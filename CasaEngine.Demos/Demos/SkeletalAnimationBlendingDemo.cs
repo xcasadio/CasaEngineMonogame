@@ -206,9 +206,10 @@ public class SkeletalAnimationBlendingDemo : Demo
         _characterEntity.RootComponent = _skinnedMeshComponent;
         // Ground top surface = Y 0 (BoxPrimitive 1u tall centred at Y=-0.5).
         // Tiny upward offset so foot mesh vertices (slightly below the lowest joint) don't clip.
-        // Left at the identity orientation: the soldier faces +Z, which is both where the camera
+        // The model faces -Z: turn it 180° around Y so it faces +Z, which is both where the camera
         // stands and what the key light setup above assumes.
         _skinnedMeshComponent.LocalPosition = new Vector3(0f, 0.02f, 0f);
+        _skinnedMeshComponent.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.Pi);
         _skinnedMeshComponent.LocalScale = new Vector3(CharacterScale);
 
         BuildBlendGraph();
