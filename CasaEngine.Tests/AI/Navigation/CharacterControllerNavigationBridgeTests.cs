@@ -77,6 +77,66 @@ public sealed class CharacterControllerNavigationBridgeTests
     }
 
     [Fact]
+    public void NavigationDriver_KeepsFullIntentTowardIntermediateWaypointAndSlowsOnlyForTheLast()
+    {
+        Entity entity = CreateControlledEntity(out CharacterControllerComponent controller, out CharacterControllerNavigationDriverComponent driver);
+        var waypoints = new List<Vector3>
+        {
+            new(1f, 0f, 0f),
+            new(2f, 0f, 0f),
+            new(3f, 0f, 0f),
+        };
+
+        driver.SetPath(waypoints, stoppingDistance: 0.05f);
+        entity.RootComponent!.Position = new Vector3(0.5f, 0f, 0f);
+        driver.Update(0.1f);
+
+        Assert.Equal(0, driver.CurrentWaypointIndex);
+        Assert.Equal(new Vector2(1f, 0f), controller.MoveIntent);
+
+        // Inside the stopping radius of the first waypoint: the driver moves on to the second one, less than 1 away.
+        entity.RootComponent.Position = new Vector3(1.02f, 0f, 0f);
+        driver.Update(0.1f);
+
+        Assert.Equal(1, driver.CurrentWaypointIndex);
+        Assert.Equal(1f, controller.MoveIntent.X, 3);
+        Assert.Equal(0f, controller.MoveIntent.Y, 3);
+
+        entity.RootComponent.Position = new Vector3(2.5f, 0f, 0f);
+        driver.Update(0.1f);
+
+        Assert.Equal(2, driver.CurrentWaypointIndex);
+        Assert.Equal(new Vector2(0.5f, 0f), controller.MoveIntent);
+    }
+
+    [Fact]
+    public void NavigationDriver_AdvancesPastAnIntermediateWaypointItOvershot()
+    {
+        Entity entity = CreateControlledEntity(out CharacterControllerComponent controller, out CharacterControllerNavigationDriverComponent driver);
+        var waypoints = new List<Vector3>
+        {
+            new(1f, 0f, 0f),
+            new(2f, 0f, 0f),
+            new(2f, 0f, 2f),
+        };
+
+        driver.SetPath(waypoints, stoppingDistance: 0.05f);
+        entity.RootComponent!.Position = new Vector3(1f, 0f, 0f);
+        driver.Update(0.1f);
+
+        Assert.Equal(1, driver.CurrentWaypointIndex);
+
+        // Beyond the second waypoint and outside its stopping radius: the driver must not turn back toward it.
+        entity.RootComponent.Position = new Vector3(2.5f, 0f, 0f);
+        driver.Update(0.1f);
+
+        Assert.True(driver.IsMoving);
+        Assert.Equal(2, driver.CurrentWaypointIndex);
+        Assert.True(controller.MoveIntent.X < 0f);
+        Assert.True(controller.MoveIntent.Y < 0f);
+    }
+
+    [Fact]
     public void NavigationDriverIntegration_ConvertsPathToMoveIntent()
     {
         Entity entity = CreateControlledEntity(out CharacterControllerComponent controller);
