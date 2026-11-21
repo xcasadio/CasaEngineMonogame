@@ -144,7 +144,7 @@ Relevé fait sur `1c73d73d`, puis contrôlé sur `main` `51ea3857` (24 commits d
 
 ## Phase 1 — Services d'édition (`CasaEngine.EditorServices`)
 
-### ⏳ T1.1 — Durée d'une action et commande de redimensionnement
+### ✅ T1.1 — Durée d'une action et commande de redimensionnement
 
 - Objectif : savoir quelle propriété porte la durée d'une action, et la changer en une entrée d'historique.
 - Fichiers : un fichier nouveau dans `CasaEngine.EditorServices/Cutscenes/`, tests dans `CasaEngine.Tests/EditorServices/Cutscenes/`, ce plan.
@@ -153,6 +153,11 @@ Relevé fait sur `1c73d73d`, puis contrôlé sur `main` `51ea3857` (24 commits d
   2. Une fonction de refus et une fonction de création de commande, sur le modèle de `CutscenePlacement.GetPlaceRefusal` et `TryCreatePlace` : la durée demandée est alignée selon P2 ; refus si l'action n'est pas dans la cutscene, si elle n'a pas de durée déclarée, si la durée n'est pas un nombre, si elle est inchangée après alignement. La commande est un `SetCutsceneActionPropertyCommand` dans un `EditorCompositeCommand` décrit « Resize <type> to <s> s ».
 - Validation : build ; `dotnet test` vert. Tests ajoutés : chacun des huit types rend sa propriété et son unité ; un type sans durée déclarée est refusé ; 0,5 s sur un `Wait` écrit 0,5 ; 0,26 s écrit 16 images sur un `WaitFrames` ; une demande sous une image écrit une image ; une durée inchangée est refusée sans commande ; annuler remet l'ancienne valeur.
 - Commit : `feat(editor-services): resize the declared duration of a cutscene action`
+- Note de validation (2026-11-21) :
+  - **Code** : `CasaEngine.EditorServices/Cutscenes/CutsceneActionDuration.cs` (classe statique, plus l'énumération `CutsceneDurationUnit` : secondes ou images). `TryGetProperty(action, out propriété, out unité)` rend la propriété de durée des huit types de P1 (`seconds` pour `Wait` ; `duration_seconds` pour `FadeScreen` et `FadeMusic` ; `duration` pour `TintSprite` ; `fade_in_seconds` pour `PlayMusic` ; `fade_out_seconds` pour `StopMusic` ; `frames`, en images, pour `WaitFrames` et `FadeScreenFrames`) en passant par `CutsceneActionPropertyEditor.FindProperty` ; rien pour les autres types ni pour une action inconnue. `GetResizeRefusal` et `TryCreateResize` suivent `GetPlaceRefusal` et `TryCreatePlace` : refus si l'action n'est pas dans la cutscene, si elle n'a pas de durée déclarée, si la durée n'est pas un nombre fini, si la durée est inchangée après alignement ; la commande est un `SetCutsceneActionPropertyCommand` dans un `EditorCompositeCommand` « Resize <type> to <s> s ». Alignement (P2) : nombre d'images arrondi à l'image la plus proche (au demi vers le haut), au moins 1, plafonné à `int.MaxValue` ; une demande nulle ou négative écrit donc une image, elle n'est pas refusée.
+  - **Tests** : `CasaEngine.Tests/EditorServices/Cutscenes/CutsceneActionDurationTests.cs`, fichier nouveau, 34 cas (une théorie sur les huit types ; douze types sans durée déclarée refusés ; action inconnue ; 0,5 s sur un `Wait` écrit 0,5 en une entrée d'historique, annulation et rétablissement ; 0,26 s écrit 16 images sur un `WaitFrames` ; `FadeScreenFrames` et `TintSprite` sans valeur, annulation qui remet `null` ; une demande sous une image écrit une image ; durée inchangée refusée sans commande ni historique ; non-nombres refusés ; action hors cutscene refusée ; plafond des images). Aucun fichier de tests existant modifié.
+  - **Build** : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur (164 avertissements, déjà présents) ; `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur (4 avertissements, build incrémental). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` (sans `--no-build`) : **8507 tests, 8507 réussis, 0 échec**, 1 min 2 s (8473 de départ + 34).
+  - **Non vérifié** : rien n'appelle encore cette classe depuis le document ni le panneau (T2.2).
 
 ### ⏳ T1.2 — Calcul de l'aimantation
 
