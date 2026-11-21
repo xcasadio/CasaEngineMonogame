@@ -110,7 +110,7 @@ Relevés en lecture seule par des lecteurs, chacun recontrôlé fait par fait pa
 > - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`, lancé sous le verrou `D:/development/rgce-run.lock` : **8314 réussis, 0 échec, 0 ignoré** (durée 1 min 7 s). C'est le compte de départ de ce plan.
 > - Relevé utile à la suite : le build du moteur dans le worktree produit lui-même ses 95 fichiers `.xnb`, dont les 18 shaders de `Content/Shaders`.
 
-### 🧪 T1 — Clé d'ambiant de `lit-pbr`
+### ✅ T1 — Clé d'ambiant de `lit-pbr`
 
 - Objectif : un matériau `lit-pbr` peut porter son propre ambiant plat (P2).
 - Fichiers attendus : `BuiltInMaterialDefinitions.cs`, `MaterialCompiler.cs`, `LitPbrMaterial.cs`, `Content/Shaders/LitPbr.fx`, tests, ADR, page de doc des matériaux.
@@ -182,6 +182,13 @@ Retour arrière : `git revert` du commit de la tâche (règle « Retour arrière
 > - Correction (passe 1 sur 2 du budget, faite par la session principale) : le terme est ajouté **après** `ApplyShadowTint`, et il est multiplié explicitement par `ComputeShadowTint(lightResult.ShadowFactor)` en `MultiplyLitColor`, ce qui donne le même produit. Le point 4 du contrat ci-dessus (« après la somme et avant `ApplyShadowTint` ») est remplacé par ce placement ; la sémantique de l'énoncé (b) ne change pas. Fichiers : `LitPbr.fx`, `PbrShaderCoverageTests.cs` (le test exige maintenant que rien, ni garde ni lecture de la clé, ne s'intercale entre la somme et la teinte), et l'ADR-0146, encore `Proposed` et jamais soumise, dont les deux phrases sur le placement sont corrigées dans la même tâche.
 > - Recontrôle du constat d'origine, avec le montage du vérificateur (`artifacts/render-fidelity/t1/verify/harness`, shader d'avant le commit contre shader corrigé, 600 jeux de paramètres, trois techniques, deux passes, sous verrou) : **0 différence en flottant dans les six configurations**, dont `MultiplyLitColor` ombré avec émissive (`artifacts/render-fidelity/t1/fix/harness-run1.txt`, `harness-run2.txt`).
 > - Builds à 0 erreur ; tests : 8324 réussis, 0 échec au second lancement et à un troisième limité à la classe en cause. Au premier lancement, **un** test a échoué, `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_game_commands_beyond_the_ring_capacity_do_not_wait_and_the_backend_stays_available` (« A game command waited 11,88 ms », borne de 5 ms d'horloge réelle, `:108`, `:146`) : aucun fichier audio n'est dans le diff de la tâche, et ce test avait passé aux trois lancements complets précédents du jour. Test sensible à la charge de la machine, relevé pour l'auteur (O7).
+>
+> Contre-vérification du correctif `9b9b5e60e` (2026-11-21, `verifier` frais) : **CONFIRMED** sur les quatre points, aucun constat P0 à P2.
+> - Il a recompilé lui-même le shader aux trois commits (empreintes égales à celles des passes précédentes) et élargi la comparaison de pixels : six techniques, textures de base, de détail, de métal et rugosité, d'occlusion, d'émissive et de normale, IBL et sondes, jusqu'à trois lumières directionnelles, deux ponctuelles et deux spots, vernis, deux pipelines, `ReceiveShadows` 0 ou 1, filtres d'ombre. Shader d'avant la tâche contre shader corrigé, clé à zéro, 600 scènes : **0 différence en flottant**, dont 98 scènes dans le cas du constat d'origine (`artifacts/render-fidelity/t1/verify2/harness-run1.txt`).
+> - Sémantique : avec la clé non nulle, le shader corrigé donne le produit du shader d'avant le correctif à l'arrondi près (écart relatif maximal 5,8e-6).
+> - Builds à 0 erreur ; `dotnet test` : 8324 réussis, 0 échec, 0 ignoré. Le nouveau test de couverture échouerait bien sur le shader fautif (cinq contrôles).
+> - Avis non bloquants, reportés : (A1, P4) dans son propre montage, une partie des pixels restent à zéro, ce qui réduit la couverture réelle de sa comparaison à environ 1,07 million de pixels ; non levé, le montage étant soumis au verrou de lancement. (A2, P4) la garde du test de couverture est textuelle : une copie de la clé dans une variable avant la somme lui échapperait. La preuve de fond reste la parité du jeu (F1 de son plan).
+> - Portée de la preuve : un GPU, un pilote, DesktopGL.
 
 ### ⏳ T2 — Motif par pixel du filtre d'ombre
 
