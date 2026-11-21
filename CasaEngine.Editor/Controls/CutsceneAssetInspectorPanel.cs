@@ -637,6 +637,34 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return PreparePlace(action, timelineSeconds, out _, out _);
     }
 
+    /// <summary>
+    /// Resizes an action from the timeline (ADR-0151): writes its declared duration, aligned on 1/60 s and at least one frame,
+    /// in seconds or in frames according to its type, as one entry of the history; the action is selected afterwards. Returns a
+    /// message when the resize is refused (no asset, a play session of the editor, an action that is not in the cutscene, an
+    /// action without a declared duration, a duration that is not a number or that is already the one of the action, see
+    /// <see cref="CutsceneActionDuration.GetResizeRefusal"/>), and null when it is done.
+    /// </summary>
+    public string? ResizeActionTo(CutsceneActionData action, double durationSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        string? refusal = GetEditRefusal(action, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        var command = CutsceneActionDuration.TryCreateResize(_session!, action, durationSeconds, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        SetSelection(action);
+        return null;
+    }
+
     private string? PreparePlace(CutsceneActionData action, double timelineSeconds, out EditorHistoryContext historyContext, out IEditorCommand? command)
     {
         command = null;

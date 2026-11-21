@@ -27,7 +27,8 @@ internal sealed class CutsceneTimelineItemInfo
         float labelInset,
         double labelEndSeconds,
         bool canDrag = false,
-        float lowestInstantSeconds = 0f)
+        float lowestInstantSeconds = 0f,
+        bool canResize = false)
     {
         Item = item;
         RowKind = rowKind;
@@ -37,6 +38,7 @@ internal sealed class CutsceneTimelineItemInfo
         LabelEndSeconds = labelEndSeconds;
         CanDrag = canDrag;
         LowestInstantSeconds = lowestInstantSeconds;
+        CanResize = canResize;
     }
 
     public CutsceneTimelineItem Item { get; }
@@ -61,6 +63,9 @@ internal sealed class CutsceneTimelineItemInfo
     /// <summary>For an item that can be dragged: the lowest time it can be dragged to, where the delay of its At would be 0 (P6).</summary>
     public float LowestInstantSeconds { get; }
 
+    /// <summary>Whether the right edge of the bar can be dragged to change the declared duration of the action (ADR-0151): a handle is drawn on it.</summary>
+    public bool CanResize { get; }
+
     public float LabelWidth { get; set; } = -1f;
 
     /// <summary>The truncated label last built, and the number of characters it keeps.</summary>
@@ -84,6 +89,9 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
     private const float MarkerHalfSize = 6f;
     private const float LabelPadding = 5f;
     private const float GripWidth = 3f;
+
+    // A bar narrower than two handle widths of the control (10 px) has no resize zone, so it shows no handle either.
+    private const float MinimumResizableWidth = 2f * TimelineControlMetrics.ResizeHandleWidth;
 
     public void DrawItem(
         ElementDrawArgs drawArgs,
@@ -205,6 +213,13 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
         }
 
         float textRight = right;
+        if (info.CanResize && width >= MinimumResizableWidth)
+        {
+            // The handle of the right edge (ADR-0151): the same lighter strip as the left edge of a bar that can be dragged.
+            drawArgs.Context.FillRectangle(origin, new RectangleF(right - GripWidth, top, GripWidth, height), GetGripColor(baseColor) * opacity);
+            textRight = right - GripWidth;
+        }
+
         if (open)
         {
             // An arrow head tells that the bar goes on until the end of the cutscene.

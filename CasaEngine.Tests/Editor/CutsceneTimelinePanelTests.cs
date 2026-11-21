@@ -148,10 +148,15 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.All(model.Tracks, track => Assert.False(track.IsEditable));
         Assert.All(model.Items, item =>
         {
-            Assert.False(item.IsEditable);
+            var source = ((CutsceneTimelineItemInfo)item.Source!).Item;
+            Assert.Equal(source.IsPrimary, item.IsEditable);
             Assert.False(item.CanMove);
             Assert.False(item.CanResizeStart);
-            Assert.False(item.CanResizeEnd);
+            Assert.Equal(
+                source.Role == CutsceneTimelineItemRole.Action
+                    && source.Shape == CutsceneTimelineItemShape.Bar
+                    && CutsceneActionDuration.HasDeclaredDuration(source.Action),
+                item.CanResizeEnd);
         });
         Assert.Null(panel.Timeline.Adapter);
         Assert.True(panel.Timeline.VerticalScrollEnabled);
@@ -664,15 +669,16 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         foreach (var fixedAction in new[] { rig.C2, rig.Root.Actions[0] })
         {
             var item = FindItem(rig.Panel, fixedAction);
-            Assert.False(item.IsEditable);
+            Assert.True(item.IsEditable);
             Assert.False(item.CanMove);
             Assert.False(InfoOf(item).CanDrag);
         }
 
+        // Every item of this tree is a Wait with a duration: the right edge of each can be resized, never the left one.
         Assert.All(model.Items, item =>
         {
             Assert.False(item.CanResizeStart);
-            Assert.False(item.CanResizeEnd);
+            Assert.True(item.CanResizeEnd);
         });
         Assert.All(model.Tracks, track => Assert.False(track.IsEditable));
         Assert.IsType<CutsceneTimelineEditPolicy>(rig.Timeline.EditPolicy);
@@ -721,7 +727,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
 
         Assert.True(policy.CanMoveItem(a, model.Tracks[0], 2f));
         Assert.False(policy.CanMoveItem(c2, model.Tracks[0], 2f));
-        Assert.False(policy.CanResizeItem(a, 1f, 2f));
+        Assert.True(policy.CanResizeItem(a, 1f, 2f));
         Assert.False(policy.CanInsertItem(model.Tracks[0], 1f));
         Assert.True(policy.ValidateMove(model, a, model.Tracks[0], 2f, 1f).IsValid);
 
@@ -1177,5 +1183,279 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.Equal(2, itemLines.Count(line => line.Contains("drag: none")));
         Assert.Contains("  - Parallel root_action.actions[1] starts at 1 s", text);
         Assert.Contains("  - Last drop: <none>; refusal: <none>", text);
+    }
+
+    // ---- Resizing a bar (ADR-0151, P1 to P5) --------------------------------------------------------------------------
+
+    private DragRig OpenTree(JObject root)
+    {
+        var document = new JObject
+        {
+            ["id"] = Guid.NewGuid().ToString(),
+            ["name"] = "Resize",
+            ["type"] = "CutsceneAsset",
+            ["version"] = 1,
+            ["schema_version"] = 1,
+            ["root_action"] = root,
+        };
+        string path = Path.Combine(_projectDirectory, "Resize-" + Guid.NewGuid().ToString("N") + ".cutscene");
+        File.WriteAllText(path, document.ToString());
+        Assert.True(CutsceneAssetInspectorPanel.TryLoadAsset(path, out var session));
+
+        var harness = ContentBrowserViewTestHarness.Create(900, 400);
+        var panel = new CutsceneTimelinePanel(harness.Window);
+        harness.Window.SetContent(panel.CreateContent());
+        var inspector = new CutsceneAssetInspectorPanel(harness.Window);
+        _panels.Add(inspector);
+        inspector.SetHistoryContextId(ContextId);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        inspector.LoadAsset(session!, path);
+        panel.SetEditorPanel(inspector);
+        harness.AdvanceFrame(0);
+        harness.AdvanceFrame(16);
+        panel.Update();
+        harness.AdvanceFrame(32);
+        return new DragRig { Harness = harness, Panel = panel, Document = inspector, Session = session! };
+    }
+
+    private static JObject SequenceOf(params JObject[] children) => Node("Sequence", children);
+
+    private static JObject MoveSpriteNode() => new() { ["type"] = "MoveSprite", ["entity"] = "hero", ["x"] = 1, ["y"] = 1, ["speed"] = 1 };
+
+    private static T ChildOf<T>(DragRig rig, int index) where T : CutsceneActionData => (T)rig.Root.Actions[index];
+
+    [Fact]
+    public void DraggingTheRightEdgeOfAWait_WritesTheSeconds_InOneEntry_TheFollowingItemsStartLater_AndUndoes()
+    {
+        var rig = OpenTree(SequenceOf(WaitNode(0.5), WaitNode(1)));
+        var first = ChildOf<WaitCutsceneActionData>(rig, 0);
+        var second = ChildOf<WaitCutsceneActionData>(rig, 1);
+        Assert.Equal(0.5f, FindItem(rig.Panel, second).StartTime, 4);
+        Assert.True(FindItem(rig.Panel, first).CanResizeEnd);
+
+        // The bars touch and the second is longer: the end of the first is still what is grabbed.
+        Drag(rig, FindItem(rig.Panel, first), 0.5f, 1.0f);
+
+        Assert.Equal(1f, first.Seconds, 1f / 60f);
+        Assert.Equal(1f, second.Seconds);
+        Assert.Equal(first.Seconds, FindItem(rig.Panel, second).StartTime, 4);
+        Assert.Equal(MathF.Round(first.Seconds * 60f), first.Seconds * 60f, 0.001f);
+        Assert.Same(first, rig.Document.SelectedAction);
+        Assert.True(rig.Document.IsDirty);
+        Assert.NotNull(rig.Panel.LastResizeRequestSeconds);
+        Assert.Null(rig.Panel.LastResizeRefusal);
+        Assert.Null(rig.Panel.LastPlaceRequestSeconds);
+
+        Undo();
+        Assert.Equal(0.5f, first.Seconds);
+        Assert.Equal(0.5f, FindItem(rig.Panel, second).StartTime, 4);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+        Assert.False(rig.Document.IsDirty);
+    }
+
+    [Fact]
+    public void TwoWaitsOfTheSameDurationThatTouch_TheRightEdgeOfTheFirstChangesTheFirst()
+    {
+        var rig = OpenTree(SequenceOf(WaitNode(1), WaitNode(1)));
+        var first = ChildOf<WaitCutsceneActionData>(rig, 0);
+        var second = ChildOf<WaitCutsceneActionData>(rig, 1);
+        var firstItem = FindItem(rig.Panel, first);
+        Assert.Equal(FindItem(rig.Panel, second).TrackId, firstItem.TrackId);
+
+        Drag(rig, firstItem, 1.0f, 1.5f);
+
+        Assert.Equal(1.5f, first.Seconds, 1f / 60f);
+        Assert.Equal(1f, second.Seconds);
+        Assert.True(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
+    public void DraggingTheRightEdgeOfAWaitFrames_WritesANumberOfFrames()
+    {
+        var rig = OpenTree(SequenceOf(new JObject { ["type"] = "WaitFrames", ["frames"] = 30 }, WaitNode(1)));
+        var waitFrames = ChildOf<WaitFramesCutsceneActionData>(rig, 0);
+        var item = FindItem(rig.Panel, waitFrames);
+        Assert.True(item.CanResizeEnd);
+
+        Drag(rig, item, 0.5f, 1.0f);
+
+        Assert.NotNull(waitFrames.Frames);
+        Assert.InRange(waitFrames.Frames!.Value, 59, 61);
+        Assert.Null(rig.Panel.LastResizeRefusal);
+
+        Undo();
+        Assert.Equal(30, waitFrames.Frames);
+    }
+
+    [Fact]
+    public void DraggingTheRightEdgeOfATintSprite_DoesNotMoveTheItemThatFollows()
+    {
+        var rig = OpenTree(SequenceOf(
+            new JObject { ["type"] = "TintSprite", ["entity"] = "hero", ["duration"] = 0.5 },
+            WaitNode(2)));
+        var tint = ChildOf<TintSpriteCutsceneActionData>(rig, 0);
+        var wait = ChildOf<WaitCutsceneActionData>(rig, 1);
+        var tintItem = FindItem(rig.Panel, tint);
+        Assert.True(tintItem.CanResizeEnd);
+        Assert.Equal(0f, FindItem(rig.Panel, wait).StartTime, 4);
+
+        Drag(rig, tintItem, 0.5f, 1.2f);
+
+        Assert.NotNull(tint.Duration);
+        Assert.Equal(1.2f, tint.Duration!.Value, 1f / 60f);
+        Assert.Equal(0f, FindItem(rig.Panel, wait).StartTime, 4);
+    }
+
+    [Fact]
+    public void AMeasuredBarAndTheOpenBarOfExitOnInput_HaveNoResizeHandle_AndDraggingTheirRightEdgeChangesNothing()
+    {
+        var rig = OpenTree(SequenceOf(
+            new JObject { ["type"] = "ExitOnInput", ["inputs"] = new JArray("confirm") },
+            WaitNode(2),
+            MoveSpriteNode()));
+        var exit = ChildOf<ExitOnInputCutsceneActionData>(rig, 0);
+        var move = ChildOf<MoveSpriteCutsceneActionData>(rig, 2);
+        var exitItem = FindItem(rig.Panel, exit);
+        var moveItem = FindItem(rig.Panel, move);
+
+        Assert.False(exitItem.CanResizeEnd);
+        Assert.False(InfoOf(exitItem).CanResize);
+        Assert.False(moveItem.CanResizeEnd);
+        Assert.False(InfoOf(moveItem).CanResize);
+        Assert.True(exitItem.IsEditable);
+
+        Drag(rig, exitItem, exitItem.StartTime + exitItem.Duration, exitItem.StartTime + exitItem.Duration + 0.5f);
+        Drag(rig, moveItem, moveItem.StartTime + moveItem.Duration, moveItem.StartTime + moveItem.Duration + 0.5f);
+
+        Assert.False(EditorHistoryService.Current.CanUndo);
+        Assert.False(rig.Document.IsDirty);
+        Assert.Null(rig.Panel.LastResizeRequestSeconds);
+        Assert.Null(rig.Panel.LastPlaceRequestSeconds);
+    }
+
+    [Fact]
+    public void APlacedClip_MovesByItsBody_AndIsResizedByItsRightEdge()
+    {
+        var rig = OpenDragTree();
+        var a = FindItem(rig.Panel, rig.A);
+        Assert.True(a.CanMove);
+        Assert.True(a.CanResizeEnd);
+        float start = a.StartTime;
+        float end = a.StartTime + a.Duration;
+
+        // The right edge resizes: the delay of the At stays, only the duration of the Wait changes.
+        Drag(rig, a, end, end + 0.5f);
+
+        var wait = Assert.IsType<WaitCutsceneActionData>(rig.A);
+        Assert.Equal(1.5f, wait.Seconds, 1f / 60f);
+        Assert.Equal(0.5f, rig.At.Seconds);
+        Assert.Equal(start, FindItem(rig.Panel, rig.A).StartTime, 4);
+        Assert.Null(rig.Panel.LastPlaceRequestSeconds);
+
+        Undo();
+        Assert.Equal(1f, wait.Seconds);
+
+        // The body still moves the clip, by the delay of the At.
+        Drag(rig, FindItem(rig.Panel, rig.A), start + 0.3f, start + 0.8f);
+        Assert.Equal(1.0f, rig.At.Seconds, 1f / 60f);
+        Assert.Equal(1f, wait.Seconds);
+    }
+
+    [Fact]
+    public void ABarNarrowerThanTenPixels_CannotBeResizedByTheMouse_ButStaysMovable()
+    {
+        var rig = OpenTree(SequenceOf(WaitNode(1), Node("Parallel", AtNode(0.5, WaitNode(0.1)), WaitNode(2))));
+        var a = FindItem(rig.Panel, rig.A);
+
+        // At the lowest zoom the bar is 4.8 px wide: below two handle widths the control gives no resize zone, so its end is only
+        // the body of the bar, which a drag moves.
+        rig.Timeline.PixelsPerSecond = rig.Timeline.MinimumPixelsPerSecond;
+        rig.Harness.AdvanceFrame(rig.Time += 16);
+        Assert.True(a.Duration * rig.Timeline.PixelsPerSecond < 10f);
+        float end = a.StartTime + a.Duration;
+        Drag(rig, a, end - (1f / rig.Timeline.PixelsPerSecond), end + 0.5f);
+
+        Assert.Equal(0.1f, Assert.IsType<WaitCutsceneActionData>(rig.A).Seconds, 1f / 60f);
+        Assert.Null(rig.Panel.LastResizeRequestSeconds);
+        Assert.NotNull(rig.Panel.LastPlaceRequestSeconds);
+        Assert.True(rig.At.Seconds > 0.5f);
+    }
+
+    [Fact]
+    public void ThePolicy_AlignsTheDurationOnTheFrames_AtLeastOneFrameAfterTheStart_ForTheEndOfAResizableBar()
+    {
+        var rig = OpenDragTree();
+        var policy = new CutsceneTimelineEditPolicy();
+        var model = rig.Timeline.Model!;
+        TimelineSnapContext Snap(TimelineItem? item, TimelineSnapEdge edge) => new() { Model = model, Item = item, SnapSettings = rig.Timeline.SnapSettings, Edge = edge };
+        var a = FindItem(rig.Panel, rig.A);
+        var c2 = FindItem(rig.Panel, rig.C2);
+        Assert.True(InfoOf(a).CanResize);
+
+        // a starts at 1.5 s: the end is the start plus a whole number of frames, never less than one.
+        Assert.Equal(1.5f + (90f / 60f), policy.SnapTime(1.5f + 1.5f + 0.004f, Snap(a, TimelineSnapEdge.End)), 4);
+        Assert.Equal(1.5f + (1f / 60f), policy.SnapTime(1.5f, Snap(a, TimelineSnapEdge.End)), 4);
+        Assert.Equal(1.5f + (1f / 60f), policy.SnapTime(0.2f, Snap(a, TimelineSnapEdge.End)), 4);
+
+        // The start edge of an item is still aligned the way a move is.
+        Assert.Equal(1f, policy.SnapTime(0.3f, Snap(a, TimelineSnapEdge.Start)), 4);
+
+        // An item that cannot be dragged keeps the time as it is for a start edge, and its right edge can be resized.
+        Assert.Equal(0.1234f, policy.SnapTime(0.1234f, Snap(c2, TimelineSnapEdge.Start)));
+        Assert.True(policy.CanResizeItem(c2, c2.StartTime, 2f));
+
+        // A measured bar is not resized, and its time is returned as it is.
+        var measured = OpenTree(SequenceOf(WaitNode(1), MoveSpriteNode()));
+        var move = FindItem(measured.Panel, ChildOf<MoveSpriteCutsceneActionData>(measured, 1));
+        Assert.False(policy.CanResizeItem(move, move.StartTime, 2f));
+        var moveContext = new TimelineSnapContext { Model = measured.Timeline.Model!, Item = move, SnapSettings = measured.Timeline.SnapSettings, Edge = TimelineSnapEdge.End };
+        Assert.Equal(0.1234f, policy.SnapTime(0.1234f, moveContext));
+    }
+
+    [Fact]
+    public void ResizeActionTo_IsRefusedOnAnActionWithoutDuration_WhenTheDurationIsTheSame_AndInAPlaySession()
+    {
+        var rig = OpenTree(SequenceOf(WaitNode(1), MoveSpriteNode()));
+        var wait = ChildOf<WaitCutsceneActionData>(rig, 0);
+        var move = ChildOf<MoveSpriteCutsceneActionData>(rig, 1);
+
+        Assert.NotNull(rig.Document.ResizeActionTo(move, 2d));
+        Assert.NotNull(rig.Document.ResizeActionTo(wait, 1d));
+        Assert.NotNull(rig.Document.ResizeActionTo(wait, double.NaN));
+        Assert.NotNull(rig.Document.ResizeActionTo(new WaitCutsceneActionData(), 2d));
+        Assert.False(EditorHistoryService.Current.CanUndo);
+
+        EditorHistoryService.Current.IsSuspended = true;
+        Assert.Contains("play session", rig.Document.ResizeActionTo(wait, 2d));
+        Assert.Equal(1f, wait.Seconds);
+        EditorHistoryService.Current.IsSuspended = false;
+
+        Assert.Null(rig.Document.ResizeActionTo(wait, 2d));
+        Assert.Equal(2f, wait.Seconds);
+        Assert.Same(wait, rig.Document.SelectedAction);
+    }
+
+    [Fact]
+    public void ARefusedResize_ChangesNothing_AndTheDiagnosticsSayWhat()
+    {
+        var rig = OpenTree(SequenceOf(WaitNode(1), WaitNode(2)));
+        var wait = ChildOf<WaitCutsceneActionData>(rig, 0);
+        var item = FindItem(rig.Panel, wait);
+        var builder = new System.Text.StringBuilder();
+        rig.Panel.AppendAutomationState(builder);
+        Assert.Contains("  - Last resize: <none>; refusal: <none>", builder.ToString());
+
+        // The same call the release of a drag makes, in a play session where the edits are refused.
+        EditorHistoryService.Current.IsSuspended = true;
+        rig.Timeline.CommitDraggedItemResize(item.Id, item.StartTime, 1.5f);
+        EditorHistoryService.Current.IsSuspended = false;
+
+        Assert.Equal(1f, wait.Seconds);
+        Assert.Equal(1.5f, rig.Panel.LastResizeRequestSeconds);
+        Assert.NotNull(rig.Panel.LastResizeRefusal);
+        Assert.False(rig.Document.IsDirty);
+        builder.Clear();
+        rig.Panel.AppendAutomationState(builder);
+        Assert.Contains("  - Last resize: 1.500 s; refusal: Cutscene edits are disabled during a play session.", builder.ToString());
     }
 }

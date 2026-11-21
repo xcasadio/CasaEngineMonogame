@@ -21,7 +21,8 @@ namespace CasaEngine.Editor.Controls;
 /// The timeline of the active cutscene document (ADR-0137): a projection of its action tree on rows and times,
 /// a playhead that follows the preview, and a selection shared with the outliner. The tree stays the model: the projection is
 /// read-only, except that an item the placement rule allows (ADR-0141, P5) can be dragged in time, which writes the tree through
-/// the document. The model is rebuilt when the document changes or a new duration is measured, never per frame; per frame only
+/// the document, and the right edge of the bar of an action that declares a duration (ADR-0151) can be dragged to change that
+/// duration. The model is rebuilt when the document changes or a new duration is measured, never per frame; per frame only
 /// the playhead moves. A right click on an item opens the structure menu shared with the outliner (P8, P12); the empty space
 /// of a row offers "Add here" at the time of the cursor when the selection gives a Parallel to receive the action (ADR-0141),
 /// and the track headers have no menu. A dragged bar keeps the place where it was grabbed while it follows the cursor.
@@ -61,6 +62,8 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     private int _revealDelay;
     private float? _lastPlaceRequestSeconds;
     private string? _lastPlaceRefusal;
+    private float? _lastResizeRequestSeconds;
+    private string? _lastResizeRefusal;
 
     public CutsceneTimelinePanel(MGWindow window)
     {
@@ -90,6 +93,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
     /// <summary>The message that refused the last drop of an item, or null when it was done or none was dropped.</summary>
     public string? LastPlaceRefusal => _lastPlaceRefusal;
+
+    /// <summary>The duration an item was last resized to after a drag of its right edge, or null when none was resized.</summary>
+    public float? LastResizeRequestSeconds => _lastResizeRequestSeconds;
+
+    /// <summary>The message that refused the last resize of an item, or null when it was done or none was resized.</summary>
+    public string? LastResizeRefusal => _lastResizeRefusal;
 
     /// <summary>
     /// The duration the timeline model shows for a cutscene that lasts <paramref name="realSeconds"/> (P7). When an item of the
@@ -137,6 +146,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         _timeline.SnapSettings.FrameRate = (float)CutsceneTimelineProjection.FramesPerSecond;
         _timeline.ContextMenuProvider = this;
         _timeline.ItemTimeEditCommitted += OnTimelineItemTimeEditCommitted;
+        _timeline.ItemResizeCommitted += OnTimelineItemResizeCommitted;
         _timeline.SelectedItemChanged += OnTimelineSelectedItemChanged;
         _timeline.TimeScrubbed += OnTimelineTimeScrubbed;
 
@@ -317,6 +327,8 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"  - Last drop: {(_lastPlaceRequestSeconds.HasValue ? _lastPlaceRequestSeconds.Value.ToString("0.000", CultureInfo.InvariantCulture) + " s" : "<none>")}; refusal: {_lastPlaceRefusal ?? "<none>"}"));
+        builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
+            $"  - Last resize: {(_lastResizeRequestSeconds.HasValue ? _lastResizeRequestSeconds.Value.ToString("0.000", CultureInfo.InvariantCulture) + " s" : "<none>")}; refusal: {_lastResizeRefusal ?? "<none>"}"));
         if (root != null)
         {
             AppendParallelStarts(builder, root, "root_action");
@@ -426,6 +438,19 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
         _lastPlaceRequestSeconds = seconds;
         _lastPlaceRefusal = _document.PlaceActionAt(info.Item.Action, seconds);
+    }
+
+    private void OnTimelineItemResizeCommitted(TimelineItem item, float startSeconds, float durationSeconds)
+    {
+        // Only the right edge is resized: the start stays. The document aligns the duration on the frames and writes it in the
+        // declared property of the action; a refusal changes nothing and the bar is drawn at its place by the next model.
+        if (_document == null || item.Source is not CutsceneTimelineItemInfo info)
+        {
+            return;
+        }
+
+        _lastResizeRequestSeconds = durationSeconds;
+        _lastResizeRefusal = _document.ResizeActionTo(info.Item.Action, durationSeconds);
     }
 
     MGContextMenu? ITimelineContextMenuProvider.CreateContextMenu(TimelineControl timeline, TimelineTrack? track, TimelineItem? item, float cursorTime)
@@ -633,13 +658,19 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
                     break;
             }
 
-            // P5: only the item the placement rule allows is dragged, in time only: it has no resize and does not change track.
+            // P5: only the item the placement rule allows is dragged, in time only: it does not change track.
             var rule = CutscenePlacement.Resolve(root, source);
             bool canDrag = rule.CanDrag;
             hasDraggableItem |= canDrag;
             float lowestInstant = canDrag
                 ? (float)CutscenePlacement.LowestInstant(rule.Kind == CutscenePlacementKind.ChangeAt ? rule.At!.Seconds : 0d, source.StartSeconds)
                 : 0f;
+
+            // ADR-0151: every primary item is editable (the delete key and the resize reach it); CanMove and CanResizeEnd say alone
+            // what is dragged and what is resized. Only the bar of an action that declares a duration is resized, by its right edge.
+            bool canResize = source.Role == CutsceneTimelineItemRole.Action
+                && source.Shape == CutsceneTimelineItemShape.Bar
+                && CutsceneActionDuration.HasDeclaredDuration(source.Action);
 
             var timelineItem = new TimelineItem
             {
@@ -651,9 +682,10 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
                 ItemType = source.Action.Type,
                 DisplayName = source.Label,
                 ToolTipText = string.Create(CultureInfo.InvariantCulture, $"{source.Label}\nStart {source.StartSeconds:0.###} s, duration {source.DurationSeconds:0.###} s{(source.IsEstimated && !source.IsMeasured ? " (estimated)" : string.Empty)}{GetDragToolTip(rule)}"),
-                IsEditable = canDrag,
+                IsEditable = source.IsPrimary,
                 CanMove = canDrag,
-                Source = new CutsceneTimelineItemInfo(source, row.Kind, source.Action.Type, double.PositiveInfinity, 0f, source.EndSeconds, canDrag, lowestInstant),
+                CanResizeEnd = canResize,
+                Source = new CutsceneTimelineItemInfo(source, row.Kind, source.Action.Type, double.PositiveInfinity, 0f, source.EndSeconds, canDrag, lowestInstant, canResize),
             };
             model.Items.Add(timelineItem);
         }
@@ -704,7 +736,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
                 }
             }
 
-            current.Source = new CutsceneTimelineItemInfo(info.Item, info.RowKind, info.ShortLabel, next, inset, labelEnd, info.CanDrag, info.LowestInstantSeconds);
+            current.Source = new CutsceneTimelineItemInfo(info.Item, info.RowKind, info.ShortLabel, next, inset, labelEnd, info.CanDrag, info.LowestInstantSeconds, info.CanResize);
         }
 
         return model;
