@@ -124,7 +124,11 @@ internal static class TimelineHitTest
     }
 
     /// <summary>Picks the most specific item under the cursor: an instant or marker in range wins over any bar,
-    /// and among bars and ranges the shortest wins (a duration over a range of equal length, then the later item).</summary>
+    /// and among bars and ranges the shortest wins (a duration over a range of equal length, then the later item).
+    /// One rule comes first: within the handle width of the end of a bar that can be resized by its end, and that is at
+    /// least twice the handle width wide, the resize of that bar is returned, whatever bar or marker lies there too
+    /// (the nearest end wins, the first in the list on a tie). A narrower bar has no resize zone at its end: it
+    /// returns its body.</summary>
     public static TimelineHitTestResult HitTestTrackPrecise(
         IReadOnlyList<TimelineItem> items,
         TimelineViewTransform transform,
@@ -144,6 +148,9 @@ internal static class TimelineHitTest
         TimelineItem bestBar = null;
         float bestBarStartX = 0f;
         float bestBarEndX = 0f;
+        TimelineItem endGrabBar = null;
+        float endGrabDistance = float.MaxValue;
+        float minimumResizableWidth = 2f * resizeHandleWidth;
         bool barRowHit = position.Y >= trackBounds.Top + 2 && position.Y <= trackBounds.Bottom - 2;
 
         for (var index = 0; index < items.Count; index++)
@@ -166,6 +173,18 @@ internal static class TimelineHitTest
                 if (position.X < startX - resizeHandleWidth || position.X > endX + resizeHandleWidth)
                 {
                     continue;
+                }
+
+                if (item.CanResizeEnd && endX - startX >= minimumResizableWidth)
+                {
+                    float endDistance = Math.Abs(position.X - endX);
+                    if (endDistance <= resizeHandleWidth
+                        && endDistance < endGrabDistance
+                        && !(item.CanResizeStart && Math.Abs(position.X - startX) <= resizeHandleWidth))
+                    {
+                        endGrabBar = item;
+                        endGrabDistance = endDistance;
+                    }
                 }
 
                 if (bestBar != null && IsMoreSpecific(bestBar, item))
@@ -191,6 +210,17 @@ internal static class TimelineHitTest
             bestInstant = item;
         }
 
+        if (endGrabBar != null)
+        {
+            return new TimelineHitTestResult
+            {
+                Track = track,
+                Item = endGrabBar,
+                Area = TimelineHitTestArea.ResizeEnd,
+                Time = time,
+            };
+        }
+
         if (bestInstant != null)
         {
             return new TimelineHitTestResult
@@ -209,7 +239,9 @@ internal static class TimelineHitTest
             {
                 area = TimelineHitTestArea.ResizeStart;
             }
-            else if (bestBar.CanResizeEnd && Math.Abs(position.X - bestBarEndX) <= resizeHandleWidth)
+            else if (bestBar.CanResizeEnd
+                && bestBarEndX - bestBarStartX >= minimumResizableWidth
+                && Math.Abs(position.X - bestBarEndX) <= resizeHandleWidth)
             {
                 area = TimelineHitTestArea.ResizeEnd;
             }

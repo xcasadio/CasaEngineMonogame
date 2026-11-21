@@ -656,7 +656,7 @@ internal class TimelineControl : MGGrid
         return _model.Tracks.Count > 0 ? _model.Tracks[0] : null;
     }
 
-    internal float SnapTime(float time, TimelineItem? item)
+    internal float SnapTime(float time, TimelineItem? item, TimelineSnapEdge edge = TimelineSnapEdge.Start)
     {
         if (_model == null || EditPolicy == null || !SnapSettings.IsEnabled)
         {
@@ -669,6 +669,7 @@ internal class TimelineControl : MGGrid
             Track = item != null ? GetTrack(item.TrackId) : null,
             Item = item,
             SnapSettings = SnapSettings,
+            Edge = edge,
         };
         return EditPolicy.SnapTime(time, context);
     }
