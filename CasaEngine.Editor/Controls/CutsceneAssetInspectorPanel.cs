@@ -1157,7 +1157,16 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         };
         _lastArmedInputVersion = -1;
         documentRoot.TryAddChild(_inputRow, Dock.Top);
-        documentRoot.TryAddChild(_timeText!, Dock.Top);
+        // The play time and the speed list share one line: the transport row has no room left for the list at a usual panel width.
+        var timeRow = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 6,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        _timeText!.VerticalAlignment = VerticalAlignment.Center;
+        timeRow.TryAddChild(_timeText);
+        timeRow.TryAddChild(CreateSpeedCombo());
+        documentRoot.TryAddChild(timeRow, Dock.Top);
         documentRoot.TryAddChild(_statusText!, Dock.Top);
 
         _previewStatusText = new MGTextBlock(_window, string.Empty)
@@ -1237,9 +1246,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _soundText = soundButton.Content as MGTextBlock;
         row.TryAddChild(soundButton);
 
-        row.TryAddChild(CreateSpeedCombo());
-
         // The status word and the play time sit under the buttons: the row has no room left for them at a usual panel width.
+        // The speed list sits beside them for the same reason (see CreateDocumentWithPreview).
         _timeText = new MGTextBlock(_window, string.Empty)
         {
             Margin = new Thickness(8, 0, 8, 2),
