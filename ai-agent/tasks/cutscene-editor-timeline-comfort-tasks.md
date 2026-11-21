@@ -336,7 +336,7 @@ Relevé fait sur `1c73d73d`, puis contrôlé sur `main` `51ea3857` (24 commits d
 
 ## Phase 3 — Documentation et recette
 
-### ⏳ T3.1 — Documentation
+### ✅ T3.1 — Documentation
 
 - Objectif : dire ce que la timeline fait maintenant.
 - Fichiers : `docs/editor/cutscene-editor.md`, `ai-agent/README.md`, ce plan.
@@ -345,6 +345,12 @@ Relevé fait sur `1c73d73d`, puis contrôlé sur `main` `51ea3857` (24 commits d
   2. Mettre à jour la ligne du plan dans `ai-agent/README.md`.
 - Validation : chaque phrase correspond à du code livré.
 - Commit : `docs(editor): describe the resize, the snapping, the keys and the speed of the cutscene timeline`
+- Note de validation (2026-11-21) :
+  - **Fichiers** : `docs/editor/cutscene-editor.md`, `ai-agent/README.md`, ce plan. Aucun code ni test touché : pas de build ni de `dotnet test` lancés pour cette tâche (documentation seule ; le dernier état vert est celui de T2.7 : 8594 tests réussis sur 8594).
+  - **`cutscene-editor.md`** : limites levées retirées (barre non étirable, pas d'aimantation aux voisins, Suppr et touches du contrôle sans effet, aucun raccourci du transport, aucune vitesse, déplacement au clavier) dans le résumé, la section Timeline, les limites de la timeline, la liste « Ctrl et le clavier », les limites du placement, les limites de l'aperçu, la section Limites et la section Suivant. Nouvelle sous-section « Resizing, snapping and keys » : ce qui se redimensionne (huit types, bord droit seulement), ce qui décale la suite (cinq types oui, trois non), l'écriture de la durée (1/60 s, images pour les deux types en images, une entrée d'historique), la saisie du bord droit et la barre de moins de 10 px, l'aimantation (8 px, candidats, exclusions, pas de trait de repère, pas de touche pour la couper), la demi-image, le focus clavier (Tab), les touches (Suppr, Retour arrière, Espace, Début, Fin, flèches, Alt+flèches, toujours traitées, pas de répétition) et les raccourcis globaux inchangés. Vitesse : un paragraphe dans « Transport » (quatre valeurs, x1 à l'ouverture, non mémorisée, deux pas à x2, recherche et pas à pas sans vitesse), la liste dans la description de la barre, le son donné seulement à x1 et rendu à l'éditeur quand la vitesse quitte x1 pendant une lecture. Diagnostics : les quatre lignes ajoutées (`Last resize`, `Last key request`, `Last delete`, `Preview speed`). Fichiers de code listés : `CutsceneTimelineControl`, `CutsceneActionDuration`, `CutsceneTimelineSnap`, `CutsceneTimelineAutomationOperations`. ADR-0151 ajouté à la ligne des décisions. Les limites de P21 sont gardées. Les lignes d'opérations `resize:` et `speed:` avaient été ajoutées en T2.6.
+  - **`ai-agent/README.md`** : la ligne de la tranche J dit que l'ADR-0151 est `Proposed`, que le plan est approuvé le 2026-11-21, que T0.1 à T3.1 sont terminées (8594 tests) et que T3.2 reste à faire.
+  - **Vérification** : chaque phrase a été relue contre les notes des tâches T1.1 à T2.7 et contre le code (`CutsceneTimelineControl.cs` pour les touches et Alt, `CutsceneAssetInspectorPanel.cs` pour la liste de vitesse, `TimelineControl.cs` pour Suppr et Retour arrière). Aucun nom de jeu ni de projet extérieur n'est écrit.
+  - **Non vérifié** : les mots de la documentation ne sont pas relus par l'auteur ; la sensation de l'aimantation et le comportement d'Alt seul restent à la recette (T3.2, O2, O3, O5).
 
 ### ⏳ T3.2 — Recette de l'auteur
 
