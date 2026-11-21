@@ -137,7 +137,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         {
             ItemRenderer = new CutsceneTimelineItemRenderer(),
             CornerHeaderText = "Rows",
-            EditPolicy = new CutsceneTimelineEditPolicy(),
+            EditPolicy = new CutsceneTimelineEditPolicy { Owner = this },
         };
 
         // The control calls the policy to align a drag only while the snapping is enabled: the policy aligns on the frames of the preview.
@@ -491,6 +491,27 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     MGContextMenu? ITimelineContextMenuProvider.CreateTrackHeaderContextMenu(TimelineControl timeline, TimelineTrack track)
     {
         return null;
+    }
+
+    /// <summary>
+    /// Fills <paramref name="candidates"/> with the times the dragged edge of <paramref name="item"/> may snap to, and gives the
+    /// snapping threshold in seconds at the current zoom (ADR-0151, P6): the start and the end of the other items, and the playhead
+    /// when the preview is not playing. False, with nothing filled, when there is no cutscene or the zoom is not known.
+    /// </summary>
+    internal bool TryCollectSnapCandidates(TimelineItem item, CutsceneTimelineItemInfo info, CutsceneSnapEdge edge, List<double> candidates, out double thresholdSeconds)
+    {
+        thresholdSeconds = 0d;
+        var root = _document?.LoadedCutsceneAsset?.RootAction;
+        float pixelsPerSecond = _timeline?.PixelsPerSecond ?? 0f;
+        if (_timeline == null || root == null || !float.IsFinite(pixelsPerSecond) || pixelsPerSecond <= 0f)
+        {
+            return false;
+        }
+
+        double? playhead = _document!.Preview is { IsPlaying: true } ? null : _timeline.CurrentTimeSeconds;
+        CutsceneTimelineSnap.CollectCandidates(root, _layout, info.Item.Action, edge, playhead, candidates);
+        thresholdSeconds = CutsceneTimelineEditPolicy.SnapThresholdPixels / pixelsPerSecond;
+        return true;
     }
 
     private void OnTimelineTimeScrubbed(float seconds)

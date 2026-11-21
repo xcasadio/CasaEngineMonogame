@@ -1458,4 +1458,98 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         rig.Panel.AppendAutomationState(builder);
         Assert.Contains("  - Last resize: 1.500 s; refusal: Cutscene edits are disabled during a play session.", builder.ToString());
     }
+
+    // ---- Snapping to the other items and to the playhead (ADR-0151, P6 to P8) -----------------------------------------------
+
+    private const float HalfFrameSeconds = 1f / 120f;
+
+    private static float PixelsToSeconds(DragRig rig, float pixels) => pixels / rig.Timeline.PixelsPerSecond;
+
+    [Fact]
+    public void APlacedClipReleasedFourPixelsFromTheStartOfANeighbour_TakesThatTime_AndAtTwentyPixelsTakesTheAlignedCursorTime()
+    {
+        // The Parallel starts at 1 s; the clip a (0.3 s) is at 1.5 s; the Wait b lasts from 1 s to 3 s.
+        var rig = OpenTree(SequenceOf(WaitNode(1), Node("Parallel", AtNode(0.5, WaitNode(0.3)), WaitNode(2))));
+        Assert.True(rig.Timeline.PixelsPerSecond > 40f);
+        var a = FindItem(rig.Panel, rig.A);
+        var b = FindItem(rig.Panel, rig.B);
+        Assert.Equal(1.5f, a.StartTime, 4);
+        float bEnd = b.StartTime + b.Duration;
+        float grab = a.StartTime + 0.1f;
+
+        // The start of the clip is released 4 px after the end of b: it takes that time, to half a frame (P7).
+        Drag(rig, a, grab, bEnd + PixelsToSeconds(rig, 4f) + 0.1f);
+        float start = rig.Parallel.Actions.Count > 0 ? 1f + rig.At.Seconds : 0f;
+        Assert.InRange(MathF.Abs(start - bEnd), 0f, HalfFrameSeconds + 1e-3f);
+        Assert.Null(rig.Panel.LastPlaceRefusal);
+        Undo();
+        Assert.Equal(0.5f, rig.At.Seconds);
+
+        // Released 20 px after it: nothing is near, the time is the cursor time aligned on the frames.
+        float wanted = bEnd + PixelsToSeconds(rig, 20f);
+        Drag(rig, FindItem(rig.Panel, rig.A), grab, wanted + 0.1f);
+        start = 1f + rig.At.Seconds;
+        Assert.InRange(MathF.Abs(start - wanted), 0f, PixelsToSeconds(rig, 1f) + (1f / 60f));
+        Assert.True(MathF.Abs(start - bEnd) > 2f / 60f, "the clip was snapped from 20 px");
+        Assert.Equal(MathF.Round(start * 60f), start * 60f, 0.01f);
+    }
+
+    [Fact]
+    public void TheRightEdgeOfAWaitReleasedFourPixelsFromThePlayhead_SnapsToIt_WhenThePreviewIsNotPlaying()
+    {
+        var rig = OpenTree(SequenceOf(WaitNode(1), WaitNode(3)));
+        var first = ChildOf<WaitCutsceneActionData>(rig, 0);
+        var item = FindItem(rig.Panel, first);
+        rig.Timeline.SetCurrentTimeSeconds(2f);
+
+        // The Wait that follows is not a candidate (it moves with the new end): only the playhead is within reach.
+        Drag(rig, item, 1.0f, 2f + PixelsToSeconds(rig, 4f));
+        Assert.InRange(MathF.Abs(first.Seconds - 2f), 0f, HalfFrameSeconds + 1e-3f);
+        Assert.Null(rig.Panel.LastResizeRefusal);
+        Undo();
+        Assert.Equal(1f, first.Seconds);
+
+        // 20 px from the playhead: no snapping.
+        float wanted = 2f + PixelsToSeconds(rig, 20f);
+        Drag(rig, FindItem(rig.Panel, first), 1.0f, wanted);
+        Assert.InRange(MathF.Abs(first.Seconds - wanted), 0f, PixelsToSeconds(rig, 1f) + (1f / 60f));
+        Assert.True(MathF.Abs(first.Seconds - 2f) > 2f / 60f, "the edge was snapped from 20 px");
+    }
+
+    [Fact]
+    public void AClipWhoseAtHoldsTwoActions_DoesNotSnapToTheSecondOne()
+    {
+        var rig = OpenTree(SequenceOf(WaitNode(1), Node("Parallel", AtNode(0.5, WaitNode(0.5), WaitNode(0.5)), WaitNode(3))));
+        var a = FindItem(rig.Panel, rig.A);
+        var second = FindItem(rig.Panel, rig.At.Actions[1]);
+        float secondStart = second.StartTime;
+        float grab = a.StartTime + 0.1f;
+
+        // The start of the dragged clip is released 6 px after the start of the second action of its own At, which moves with it.
+        float wanted = secondStart + PixelsToSeconds(rig, 6f);
+        Drag(rig, a, grab, wanted + 0.1f);
+
+        float start = 1f + rig.At.Seconds;
+        Assert.InRange(MathF.Abs(start - wanted), 0f, PixelsToSeconds(rig, 1f) + (1f / 60f));
+        Assert.True(MathF.Abs(start - secondStart) > 1.5f / 60f, "the clip snapped to the action that moves with it");
+    }
+
+    [Fact]
+    public void TheRightEdgeOfAWait_DoesNotSnapToTheStartOfTheItemThatFollowsIt()
+    {
+        var rig = OpenTree(SequenceOf(WaitNode(1), WaitNode(2)));
+        var first = ChildOf<WaitCutsceneActionData>(rig, 0);
+        var second = ChildOf<WaitCutsceneActionData>(rig, 1);
+        float followerStart = FindItem(rig.Panel, second).StartTime;
+        Assert.Equal(1f, followerStart, 4);
+
+        // Released 6 px after the current end, which is where the follower starts: the follower moves with the new end, so it
+        // is not a candidate and the duration is the aligned cursor time, not 1 s (which would be no change at all).
+        float wanted = 1f + PixelsToSeconds(rig, 6f);
+        Drag(rig, FindItem(rig.Panel, first), 1.0f, wanted);
+
+        Assert.True(first.Seconds > 1f + (0.5f / 60f), $"the edge snapped to the follower: {first.Seconds}");
+        Assert.InRange(MathF.Abs(first.Seconds - wanted), 0f, PixelsToSeconds(rig, 1f) + (1f / 60f));
+        Assert.True(EditorHistoryService.Current.CanUndo);
+    }
 }
