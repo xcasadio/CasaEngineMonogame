@@ -570,18 +570,26 @@ float4 ShadePbr(float2 texCoord, float3 positionWS, float3 worldNormal, float3 g
         + ambient.Specular
         + emissive;
 
-    // PbrMaterialAmbientColor (ADR-0146): the flat ambient of the material, a display colour decoded like the other material
-    // colours. It multiplies the decoded base colour, detail texture included, whatever the metallic value (it is the ambient of a
-    // material from before the PBR, not a physical term), and the occlusion of the material does not apply to it. It is added before
-    // the shadow tint below, so the MultiplyLitColor tint applies to it; in the default shadow mode it is not shadowed. At (0, 0, 0)
-    // nothing runs and the pixel is the one of a material without it.
-    if (dot(PbrMaterialAmbientColor, float3(1.0f, 1.0f, 1.0f)) > 0.0f)
-    {
-        color += linearBaseColor * DecodeColor(PbrMaterialAmbientColor) * diffuseOpacity;
-    }
-
     // The shadow tint (ShadowApplyMode = 1, ADR-0102) applies to the whole pixel except the emissive part.
     color = ApplyShadowTint(color, emissive, lightResult.ShadowFactor);
+
+    // PbrMaterialAmbientColor (ADR-0146): the flat ambient of the material, a display colour decoded like the other material
+    // colours. It multiplies the decoded base colour, detail texture included, whatever the metallic value (it is the ambient of a
+    // material from before the PBR, not a physical term), and the occlusion of the material does not apply to it. It receives the
+    // shadow tint of the MultiplyLitColor mode, multiplied here explicitly; in the default shadow mode it is not shadowed. It is
+    // added AFTER the tint of the pixel, never between the sum and the tint: a branch there changes the code the compiler writes
+    // for the tint (it no longer reduces the lit colour minus the emissive to the sum without the emissive) and the pixels of a
+    // material without the key differ in the last bit. At (0, 0, 0) nothing runs and the pixel is the one of a material without it.
+    if (dot(PbrMaterialAmbientColor, float3(1.0f, 1.0f, 1.0f)) > 0.0f)
+    {
+        float3 materialAmbient = linearBaseColor * DecodeColor(PbrMaterialAmbientColor) * diffuseOpacity;
+        if (ShadowApplyMode > 0.5f)
+        {
+            materialAmbient *= ComputeShadowTint(lightResult.ShadowFactor);
+        }
+
+        color += materialAmbient;
+    }
 
     return float4(color, baseColor.a);
 }

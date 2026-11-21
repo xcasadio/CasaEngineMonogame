@@ -683,15 +683,20 @@ public class PbrShaderCoverageTests
         Assert.DoesNotContain("PbrMaterialAmbientColor _cb", source);
         Assert.Contains("if (dot(PbrMaterialAmbientColor, float3(1.0f, 1.0f, 1.0f)) > 0.0f)", shade);
         Assert.Contains("DecodeColor(PbrMaterialAmbientColor)", shade);
-        Assert.Contains("color += linearBaseColor * DecodeColor(PbrMaterialAmbientColor) * diffuseOpacity;", shade);
+        Assert.Contains("float3 materialAmbient = linearBaseColor * DecodeColor(PbrMaterialAmbientColor) * diffuseOpacity;", shade);
         Assert.DoesNotContain("occlusion * DecodeColor(PbrMaterialAmbientColor)", shade);
         Assert.DoesNotContain("DecodeColor(PbrMaterialAmbientColor) * occlusion", shade);
 
-        // It follows the sum of the terms and precedes the shadow tint, which therefore applies to it.
+        // It is added after the shadow tint of the pixel and receives the tint of the MultiplyLitColor mode explicitly. Nothing
+        // stands between the sum of the terms and the tint: a branch there changes the code compiled for the tint, and the pixels
+        // of a material without the key no longer match the ones of the shader without the key, bit for bit.
+        Assert.Contains("if (ShadowApplyMode > 0.5f) { materialAmbient *= ComputeShadowTint(lightResult.ShadowFactor); } color += materialAmbient;", shade);
         int sum = shade.IndexOf("+ emissive;", StringComparison.Ordinal);
-        int term = shade.IndexOf("color += linearBaseColor", StringComparison.Ordinal);
-        int tint = shade.IndexOf("ApplyShadowTint(", StringComparison.Ordinal);
-        Assert.True(sum >= 0 && term > sum && tint > term, "The flat ambient is added after the sum and before ApplyShadowTint.");
+        int tint = shade.IndexOf("color = ApplyShadowTint(color, emissive, lightResult.ShadowFactor);", StringComparison.Ordinal);
+        int guard = shade.IndexOf("if (dot(PbrMaterialAmbientColor", StringComparison.Ordinal);
+        Assert.True(sum >= 0 && tint > sum && guard > tint, "The flat ambient is added after the sum and after the shadow tint.");
+        Assert.DoesNotContain("PbrMaterialAmbientColor", shade.Substring(sum, tint - sum));
+        Assert.DoesNotContain("if (", shade.Substring(sum, tint - sum));
 
         // The skinned path and LitForward.fx do not read it (their MaterialAmbientColor is another uniform, with another meaning).
         Assert.DoesNotContain("PbrMaterialAmbientColor", LoadShaderSource("skinEffect.fx"));
