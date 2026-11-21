@@ -175,7 +175,7 @@ Relevé fait sur `1c73d73d`, puis contrôlé sur `main` `51ea3857` (24 commits d
   - **Lecture littérale de P6, à signaler** : pour un redimensionnement, les éléments placés après l'action sont exclus quel que soit le type, y compris pour `TintSprite`, `PlayMusic` et `StopMusic`, dont le bord ne décale pourtant rien (P1). C'est ce que dit P6 ; le choix reste prudent (moins de candidats, jamais un candidat qui bouge). À juger à la recette (T3.2) si l'aimantation manque sur ces trois types.
   - **Non vérifié** : rien n'appelle encore ces fonctions depuis la règle d'édition (T2.3) ; le seuil de 8 px converti en secondes est à la charge de l'appelant.
 
-### ⏳ T1.3 — Vitesse du transport
+### ✅ T1.3 — Vitesse du transport
 
 - Objectif : une vitesse de lecture dans le transport de l'aperçu.
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/CutscenePreviewTransport.cs`, tests ajoutés dans `CutscenePreviewTransportTests.cs`, ce plan.
@@ -184,6 +184,11 @@ Relevé fait sur `1c73d73d`, puis contrôlé sur `main` `51ea3857` (24 commits d
   2. `Advance` en mode lecture applique P15 ; la recherche et le pas à pas ne lisent pas la vitesse.
 - Validation : build ; `dotnet test` vert, les 25 méthodes de test existantes du transport inchangées. Tests ajoutés : à ×1, un pas de la durée donnée ; à ×0,5 et ×0,25, un pas de la durée multipliée ; à ×2, deux pas de la durée donnée, y compris quand la lecture se termine au premier ; une valeur hors liste est refusée ; une recherche fait les mêmes pas fixes quelle que soit la vitesse ; le pas « normal » n'est vrai qu'à ×1 en mode lecture.
 - Commit : `feat(editor-services): add a playback speed to the cutscene preview transport`
+- Note de validation (2026-11-21) :
+  - **Code** : `CasaEngine.EditorServices/Cutscenes/CutscenePreviewTransport.cs`. `SupportedSpeeds` (0,25 ; 0,5 ; 1 ; 2) et `NormalSpeed` ; `Speed` (×1 par défaut, lecture seule) réglée par `TrySetSpeed(float)`, qui refuse toute valeur hors liste (NaN, infini, 0, négatif, 0,75, 3) sans rien changer ; `IsNormalPlayStep` : vrai seulement en mode lecture (`Running`) à ×1, ce que la session lira à la place de `Mode == Running` (T2.5). `Advance` en mode lecture : ×1, un pas de la durée donnée ; ×0,5 et ×0,25, un pas de la durée multipliée par la vitesse ; ×2, deux pas de la durée donnée, le second même si la lecture se termine au premier, et la valeur rendue est 2. La vitesse s'applique aussi quand aucune lecture ne tourne et que le monde vit seulement. La recherche et le pas à pas gardent leurs pas fixes de 1/60 s et ne lisent pas la vitesse ; `Start`, `Pause`, `Resume` et `Seek` ne la changent pas. Les trois changements de `Advance` ne créent aucune allocation.
+  - **Tests** : `CasaEngine.Tests/EditorServices/Cutscenes/CutscenePreviewTransportTests.cs`, **ajouts seulement** (182 lignes ajoutées, 0 supprimée ; les 25 méthodes de test existantes sont inchangées) : 11 méthodes ajoutées, 19 cas avec les lignes de théories (vitesse par défaut et liste ; valeurs hors liste refusées ; ×1 ; ×0,5 et ×0,25 ; ×2 deux pas ; ×2 avec la lecture finie au premier pas ; vitesse sans lecture en cours ; recherche identique à toute vitesse ; pas à pas identique à toute vitesse ; pas « normal » seulement à ×1 en mode lecture, y compris après pause, reprise, recherche et pas à pas ; vitesse conservée par `Start`, `Pause`, `Resume`, `Seek`).
+  - **Build** : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur (164 avertissements, déjà présents) ; `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur (4 avertissements). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` (sans `--no-build`) : **8552 tests, 8552 réussis, 0 échec**, 1 min 2 s (8533 après T1.2, plus 19). Le test intermittent du son n'a pas échoué dans les trois exécutions complètes de la phase 1.
+  - **Non vérifié** : la session d'aperçu ne lit pas encore la vitesse ni `IsNormalPlayStep` (T2.5) ; le coût de deux pas par image à ×2 sur un grand monde n'est pas mesuré (O4).
 
 ---
 

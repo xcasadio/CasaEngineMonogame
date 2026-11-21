@@ -470,4 +470,186 @@ public sealed class CutscenePreviewTransportTests
     {
         Assert.Equal(expected, CutscenePreviewTransport.GetStatus(isPlaying, mode, state, endedByWorldChange));
     }
+
+    // ---- the playback speed (ADR-0151, P15, P16) ----
+
+    [Fact]
+    public void TheSpeed_IsNormalByDefault_AndOnlyTheFourSpeedsAreAccepted()
+    {
+        var transport = NewTransport();
+
+        Assert.Equal(1f, transport.Speed);
+        Assert.Equal(new[] { 0.25f, 0.5f, 1f, 2f }, CutscenePreviewTransport.SupportedSpeeds);
+
+        foreach (float speed in CutscenePreviewTransport.SupportedSpeeds)
+        {
+            Assert.True(transport.TrySetSpeed(speed));
+            Assert.Equal(speed, transport.Speed);
+        }
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(0.75f)]
+    [InlineData(3f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void ASpeedOutsideTheList_IsRefusedAndChangesNothing(float speed)
+    {
+        var transport = NewTransport();
+        transport.TrySetSpeed(2f);
+
+        Assert.False(transport.TrySetSpeed(speed));
+        Assert.Equal(2f, transport.Speed);
+    }
+
+    [Fact]
+    public void AtNormalSpeed_ARunningStepIsOneStepOfTheGivenDuration()
+    {
+        var transport = NewTransport();
+        var stepper = new FakeStepper();
+        transport.TrySetSpeed(1f);
+
+        int steps = transport.Advance(stepper, 0.05f);
+
+        Assert.Equal(1, steps);
+        Assert.Equal(new[] { 0.05f }, stepper.Steps);
+    }
+
+    [Theory]
+    [InlineData(0.5f)]
+    [InlineData(0.25f)]
+    public void AtASlowSpeed_ARunningStepIsOneStepOfTheDurationTimesTheSpeed(float speed)
+    {
+        var transport = NewTransport();
+        var stepper = new FakeStepper();
+        transport.TrySetSpeed(speed);
+
+        int steps = transport.Advance(stepper, 0.05f);
+
+        Assert.Equal(1, steps);
+        Assert.Equal(new[] { 0.05f * speed }, stepper.Steps);
+    }
+
+    [Fact]
+    public void AtDoubleSpeed_ARunningStepIsTwoStepsOfTheGivenDuration()
+    {
+        var transport = NewTransport();
+        var stepper = new FakeStepper();
+        transport.TrySetSpeed(2f);
+
+        int steps = transport.Advance(stepper, 0.05f);
+
+        Assert.Equal(2, steps);
+        Assert.Equal(new[] { 0.05f, 0.05f }, stepper.Steps);
+    }
+
+    [Fact]
+    public void AtDoubleSpeed_TheSecondStepIsDoneEvenWhenThePlayEndsOnTheFirst()
+    {
+        var transport = NewTransport();
+        var stepper = new FakeStepper { EndsAtSeconds = 0.05 };
+        transport.TrySetSpeed(2f);
+
+        int steps = transport.Advance(stepper, 0.05f);
+
+        Assert.False(stepper.IsPlaying);
+        Assert.Equal(2, steps);
+        Assert.Equal(2, stepper.StepCount);
+    }
+
+    [Theory]
+    [InlineData(0.25f, 0.25f)]
+    [InlineData(0.5f, 0.5f)]
+    [InlineData(2f, 2f)]
+    public void TheSpeedAlsoAppliesWhenNoPlayRuns_AndTheWorldOnlyLives(float speed, float expectedFactor)
+    {
+        var transport = NewTransport();
+        var stepper = new FakeStepper { IsPlaying = false };
+        transport.TrySetSpeed(speed);
+
+        int steps = transport.Advance(stepper, 0.05f);
+
+        Assert.Equal(speed > 1f ? 2 : 1, steps);
+        Assert.All(stepper.Steps, step => Assert.Equal(expectedFactor > 1f ? 0.05f : 0.05f * expectedFactor, step));
+    }
+
+    [Fact]
+    public void ASeek_DoesTheSameFixedStepsWhateverTheSpeed()
+    {
+        var fixedSteps = new List<int>();
+        foreach (float speed in CutscenePreviewTransport.SupportedSpeeds)
+        {
+            var transport = NewTransport();
+            var stepper = new FakeStepper();
+            transport.TrySetSpeed(speed);
+            transport.Seek(2.0, stepper.PlayElapsedSeconds);
+
+            int steps = transport.Advance(stepper, 0.05f);
+
+            fixedSteps.Add(steps);
+            Assert.Equal(120, steps);
+            Assert.All(stepper.Steps, step => Assert.Equal(CutscenePreviewTransport.StepSeconds, step));
+            Assert.Equal(CutscenePreviewTransportMode.Paused, transport.Mode);
+        }
+
+        Assert.All(fixedSteps, count => Assert.Equal(120, count));
+    }
+
+    [Fact]
+    public void AFrameStep_DoesTheSameFixedStepWhateverTheSpeed()
+    {
+        foreach (float speed in CutscenePreviewTransport.SupportedSpeeds)
+        {
+            var transport = NewTransport();
+            var stepper = new FakeStepper();
+            transport.TrySetSpeed(speed);
+            transport.StepFrames(2);
+
+            int steps = transport.Advance(stepper, 0.05f);
+
+            Assert.Equal(2, steps);
+            Assert.All(stepper.Steps, step => Assert.Equal(CutscenePreviewTransport.StepSeconds, step));
+        }
+    }
+
+    [Fact]
+    public void ANormalPlayStep_IsOnlyARunningStepAtNormalSpeed()
+    {
+        var transport = NewTransport();
+
+        Assert.True(transport.IsNormalPlayStep);
+
+        transport.TrySetSpeed(2f);
+        Assert.False(transport.IsNormalPlayStep);
+        transport.TrySetSpeed(0.5f);
+        Assert.False(transport.IsNormalPlayStep);
+        transport.TrySetSpeed(1f);
+        Assert.True(transport.IsNormalPlayStep);
+
+        transport.Pause();
+        Assert.False(transport.IsNormalPlayStep);
+        transport.Resume();
+        Assert.True(transport.IsNormalPlayStep);
+
+        transport.Seek(1.0, 0.0);
+        Assert.False(transport.IsNormalPlayStep);
+        transport.StepFrames(1);
+        Assert.False(transport.IsNormalPlayStep);
+    }
+
+    [Fact]
+    public void TheSpeed_SurvivesStartPauseResumeAndSeek()
+    {
+        var transport = NewTransport();
+        transport.TrySetSpeed(0.5f);
+
+        transport.Start();
+        transport.Pause();
+        transport.Resume();
+        transport.Seek(1.0, 0.0);
+
+        Assert.Equal(0.5f, transport.Speed);
+    }
 }
