@@ -159,3 +159,4 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0143](0143-every-modified-document-asks-before-its-changes-are-lost.md) | Every modified document asks before its changes are lost (numbered ADR-0104 until 2026-11-19) | Accepted | 2026-11-19 |
 | [ADR-0144](0144-a-world-file-can-be-written-from-entities-that-are-not-initialized.md) | A world file can be written from entities that are not initialized (numbered ADR-0128 until 2026-11-19) | Accepted | 2026-11-18 |
 | [ADR-0145](0145-editor-remote-control-edits-entity-assets.md) | Editor remote control edits entity assets through their panel (numbered ADR-0129 until 2026-11-19) | Accepted | 2026-11-19 |
+| [ADR-0146](0146-a-lit-pbr-material-can-carry-its-own-flat-ambient-colour.md) | A lit-pbr material can carry its own flat ambient colour | Proposed | 2026-11-21 |

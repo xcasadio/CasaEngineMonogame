@@ -58,7 +58,8 @@
 // IblForceBaseLevel (debug, 0 by default) is written by LitPbrMaterial.Bind and forces the prefiltered band 0 (probes included).
 // HasPrefilteredLocalReflectionProbe and HasPrefilteredSecondaryLocalReflectionProbe are written by EnvironmentShaderBinder.
 // ClearCoat and ClearCoatRoughness (ADR-0115) are written by LitPbrMaterial.Bind every bind. EmissiveShadowFactor (ADR-0126, 0 =
-// the emissive is not shadowed) is written by LitPbrMaterial.Bind every bind. HasDetailTexture and DetailTiling (ADR-0117)
+// the emissive is not shadowed) is written by LitPbrMaterial.Bind every bind. PbrMaterialAmbientColor (ADR-0146, (0, 0, 0) = no
+// flat ambient of the material) is written by LitPbrMaterial.Bind every bind. HasDetailTexture and DetailTiling (ADR-0117)
 // carry the names of LitForward.fx but not its slots (c35.w is HasEmissiveTexture here) and are written by LitPbrMaterial.Bind every
 // bind. None of the constants of this paragraph has a
 // fixed slot: the compiler places them.
@@ -218,6 +219,7 @@ BEGIN_CONSTANTS
     float ClearCoat;
     float ClearCoatRoughness;
     float EmissiveShadowFactor;
+    float3 PbrMaterialAmbientColor;
     float HasDetailTexture;
     float DetailTiling;
     float ActiveShadowLightCount _ps(c100) _cb(c90.x);
@@ -567,6 +569,16 @@ float4 ShadePbr(float2 texCoord, float3 positionWS, float3 worldNormal, float3 g
         + ambient.Diffuse * diffuseOpacity
         + ambient.Specular
         + emissive;
+
+    // PbrMaterialAmbientColor (ADR-0146): the flat ambient of the material, a display colour decoded like the other material
+    // colours. It multiplies the decoded base colour, detail texture included, whatever the metallic value (it is the ambient of a
+    // material from before the PBR, not a physical term), and the occlusion of the material does not apply to it. It is added before
+    // the shadow tint below, so the MultiplyLitColor tint applies to it; in the default shadow mode it is not shadowed. At (0, 0, 0)
+    // nothing runs and the pixel is the one of a material without it.
+    if (dot(PbrMaterialAmbientColor, float3(1.0f, 1.0f, 1.0f)) > 0.0f)
+    {
+        color += linearBaseColor * DecodeColor(PbrMaterialAmbientColor) * diffuseOpacity;
+    }
 
     // The shadow tint (ShadowApplyMode = 1, ADR-0102) applies to the whole pixel except the emissive part.
     color = ApplyShadowTint(color, emissive, lightResult.ShadowFactor);

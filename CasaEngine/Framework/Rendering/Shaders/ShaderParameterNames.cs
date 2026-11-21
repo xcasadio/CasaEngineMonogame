@@ -56,6 +56,7 @@ public static class ShaderParameterNames
     public const string ClearCoat = "ClearCoat";
     public const string ClearCoatRoughness = "ClearCoatRoughness";
     public const string EmissiveShadowFactor = "EmissiveShadowFactor";
+    public const string PbrMaterialAmbientColor = "PbrMaterialAmbientColor";
 
     // --- Colour pipeline ---
     public const string Exposure = "Exposure";

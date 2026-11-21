@@ -284,6 +284,7 @@ public class PbrShaderCoverageTests
             ShaderParameterNames.ClearCoat,
             ShaderParameterNames.ClearCoatRoughness,
             ShaderParameterNames.EmissiveShadowFactor,
+            ShaderParameterNames.PbrMaterialAmbientColor,
             ShaderParameterNames.HasDetailTexture,
             ShaderParameterNames.DetailTiling,
             ShaderParameterNames.HasBaseColorTexture,
@@ -439,8 +440,9 @@ public class PbrShaderCoverageTests
         string source = LoadShaderSource("LitPbr.fx");
         string shade = ExtractFunctionBody(source, "float4 ShadePbr(");
 
-        // The two uses of ShadePbr plus the two decodings of the unprefiltered probe cubes (display colours, T7.1).
-        Assert.Equal(4, CountOccurrences(source, "DecodeColor("));
+        // The three decodings of ShadePbr (base colour, emissive, flat ambient of the material, ADR-0146) plus the two decodings of
+        // the unprefiltered probe cubes (display colours, T7.1).
+        Assert.Equal(5, CountOccurrences(source, "DecodeColor("));
         Assert.Contains("float3 linearBaseColor = DecodeColor(baseColor.rgb);", shade);
         Assert.Contains("emissive = DecodeColor(emissive);", shade);
 
@@ -595,8 +597,9 @@ public class PbrShaderCoverageTests
         Assert.DoesNotContain("SAMPLE_CUBEMAP_LEVEL", source);
         Assert.DoesNotContain("SAMPLE_CUBEMAP_LEVEL", pbr);
 
-        // The generated cubes are linear light: nothing of the IBL is decoded. DecodeColor stays at its two uses of ShadePbr.
-        Assert.Equal(4, CountOccurrences(source, "DecodeColor("));
+        // The generated cubes are linear light: nothing of the IBL is decoded. DecodeColor stays at its three uses of ShadePbr (base
+        // colour, emissive, flat ambient of the material, ADR-0146) and the two of the probe cubes.
+        Assert.Equal(5, CountOccurrences(source, "DecodeColor("));
         Assert.DoesNotContain("DecodeEnvironmentCube", source);
         foreach (string function in new[] { "float3 SampleIblPrefilteredBand(", "float3 SampleIblPrefiltered(", "float2 SampleIblBrdf(" })
         {
@@ -667,6 +670,33 @@ public class PbrShaderCoverageTests
         Assert.Matches(@"float EmissiveShadowFactor;", source);
         Assert.DoesNotContain("EmissiveShadowFactor _cb", source);
         Assert.Equal("EmissiveShadowFactor", ShaderParameterNames.EmissiveShadowFactor);
+    }
+
+    [Fact]
+    public void LitPbrEffect_AddsTheFlatAmbientOfTheMaterialToTheBaseColour_WithoutOcclusionNorASlot_AndTheOtherEffectsDoNotRead()
+    {
+        string source = LoadShaderSource("LitPbr.fx");
+        string shade = Normalize(ExtractFunctionBody(source, "float4 ShadePbr("));
+
+        // ADR-0146: base colour (decoded, detail included) x decoded ambient colour x diffuseOpacity, behind a guard; no occlusion.
+        Assert.Matches(@"float3 PbrMaterialAmbientColor;", source);
+        Assert.DoesNotContain("PbrMaterialAmbientColor _cb", source);
+        Assert.Contains("if (dot(PbrMaterialAmbientColor, float3(1.0f, 1.0f, 1.0f)) > 0.0f)", shade);
+        Assert.Contains("DecodeColor(PbrMaterialAmbientColor)", shade);
+        Assert.Contains("color += linearBaseColor * DecodeColor(PbrMaterialAmbientColor) * diffuseOpacity;", shade);
+        Assert.DoesNotContain("occlusion * DecodeColor(PbrMaterialAmbientColor)", shade);
+        Assert.DoesNotContain("DecodeColor(PbrMaterialAmbientColor) * occlusion", shade);
+
+        // It follows the sum of the terms and precedes the shadow tint, which therefore applies to it.
+        int sum = shade.IndexOf("+ emissive;", StringComparison.Ordinal);
+        int term = shade.IndexOf("color += linearBaseColor", StringComparison.Ordinal);
+        int tint = shade.IndexOf("ApplyShadowTint(", StringComparison.Ordinal);
+        Assert.True(sum >= 0 && term > sum && tint > term, "The flat ambient is added after the sum and before ApplyShadowTint.");
+
+        // The skinned path and LitForward.fx do not read it (their MaterialAmbientColor is another uniform, with another meaning).
+        Assert.DoesNotContain("PbrMaterialAmbientColor", LoadShaderSource("skinEffect.fx"));
+        Assert.DoesNotContain("PbrMaterialAmbientColor", LoadShaderSource("LitForward.fx"));
+        Assert.Equal("PbrMaterialAmbientColor", ShaderParameterNames.PbrMaterialAmbientColor);
     }
 
     [Fact]

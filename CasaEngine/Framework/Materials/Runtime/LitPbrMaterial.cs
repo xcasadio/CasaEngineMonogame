@@ -52,6 +52,14 @@ public class LitPbrMaterial : MaterialBase
     /// </summary>
     public float EmissiveShadowFactor { get; set; }
 
+    /// <summary>
+    /// Flat ambient of the material, a display colour (ADR-0146): the shader adds <c>base colour x AmbientColor</c> to the pixel,
+    /// the base colour being the decoded one with its detail texture, whatever the metallic value. The occlusion of the material does
+    /// not apply to it, the shadow tint of the MultiplyLitColor mode does. (0, 0, 0) (default) adds nothing, as before. Not used by the
+    /// skinned path.
+    /// </summary>
+    public Vector3 AmbientColor { get; set; } = Vector3.Zero;
+
     /// <summary>Scale of the x and y components of the tangent-space normal.</summary>
     public float NormalScale { get; set; } = 1.0f;
 
@@ -142,6 +150,7 @@ public class LitPbrMaterial : MaterialBase
         shader.SetParameter(ShaderParameterNames.ClearCoat, ClearCoat);
         shader.SetParameter(ShaderParameterNames.ClearCoatRoughness, ClearCoatRoughness);
         shader.SetParameter(ShaderParameterNames.EmissiveShadowFactor, EmissiveShadowFactor);
+        shader.SetParameter(ShaderParameterNames.PbrMaterialAmbientColor, AmbientColor);
         shader.SetParameter(ShaderParameterNames.IblForceBaseLevel, DebugForceIblBaseLevel ? 1.0f : 0.0f);
         shader.SetParameter(ShaderParameterNames.AlphaCutoff, Queue == RenderQueue.AlphaTest ? AlphaCutoff : 0.0f);
 

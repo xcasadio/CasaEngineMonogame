@@ -340,6 +340,14 @@ internal static class BuiltInMaterialDefinitions
                     maxValue: 1.0f,
                     step: 0.01f),
                 new MaterialPropertyDefinition(
+                    key: "ambient_color",
+                    displayName: "Ambient Color",
+                    valueType: MaterialPropertyType.Vector3,
+                    group: MaterialPropertyGroup.Lighting,
+                    defaultValue: Vector3.Zero,
+                    description: "Flat ambient of the material (display color): adds base color x ambient_color to the pixel, detail texture included. Independent of the ambient of the world and of the occlusion of the material. (0, 0, 0) adds nothing.",
+                    editorControlHint: "ColorPicker"),
+                new MaterialPropertyDefinition(
                     key: "occlusion_strength",
                     displayName: "Occlusion Strength",
                     valueType: MaterialPropertyType.Float,

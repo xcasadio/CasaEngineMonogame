@@ -12,7 +12,7 @@ Decisions: ADR-0103 (scope), ADR-0104 to ADR-0107 (colour pipeline, see [color-p
 4. **Add a directional light with shadows** as for any lit material; point and spot lights are evaluated by the same BRDF.
 5. **Optional**: turn bloom on, add local reflection probes, put a `PbrMaterial` on a skinned mesh, give a material a `clear_coat`, turn on FXAA and SSAO (below).
 
-`CasaEngine.Demos` has `PBR material demo` (a metal and roughness grid, a glass sphere, an emissive sphere with bloom, a skinned character, IBL, and with `CASAENGINE_PBR_DEMO_CLEARCOAT=1` a row of five clear-coated spheres, shown by default outside the validation configuration; the `F` key toggles FXAA and `O` the SSAO) and `Skinned mesh demo` (Blinn-Phong or PBR with the `P` key). Their bench variables are listed in [demos-check-notes.md](demos-check-notes.md) and [demos-main-menu.md](demos-main-menu.md).
+`CasaEngine.Demos` has `PBR material demo` (a metal and roughness grid, a glass sphere, an emissive sphere with bloom, a skinned character, IBL, and with `CASAENGINE_PBR_DEMO_CLEARCOAT=1` a row of five clear-coated spheres, shown by default outside the validation configuration; a sphere with a flat `ambient_color`, shown by default outside the validation configuration too and hidden by `CASAENGINE_PBR_DEMO_AMBIENT=0` (`=1` shows it in the validation configuration); the `F` key toggles FXAA and `O` the SSAO) and `Skinned mesh demo` (Blinn-Phong or PBR with the `P` key). Their bench variables are listed in [demos-check-notes.md](demos-check-notes.md) and [demos-main-menu.md](demos-main-menu.md).
 
 ## The `lit-pbr` material
 
@@ -32,6 +32,7 @@ Decisions: ADR-0103 (scope), ADR-0104 to ADR-0107 (colour pipeline, see [color-p
 | `roughness` | 0 to 1 | 0.5 | Perceptual roughness; `alpha = roughness^2`, floored at 0.045 in the shader. |
 | `emissive_color` | RGB | 0 | Emitted colour; also turns the emissive feature on. |
 | `emissive_shadow_factor` | 0 to 1 | 0 | How much the emissive receives the shadow, ADR-0126. 0 leaves the emissive unshadowed, as before. No per-instance override. |
+| `ambient_color` | RGB | 0 | Flat ambient of the material, ADR-0146: a display colour that adds `base colour x ambient_color` to the pixel. (0, 0, 0) adds nothing, as before. No per-instance override, not read by the skinned path. |
 | `occlusion_strength` | 0 to 1 | 1 | |
 | `normal_scale` | at least 0 | 1 | |
 | `clear_coat` | 0 to 1 | 0 | Weight of a clear varnish layer (car paint), ADR-0115. 0 renders exactly like a material without the layer. |
@@ -47,6 +48,12 @@ Colours of the material are display colours, decoded once per pixel to linear li
 ## Shadowed emissive
 
 By default the emissive is never shadowed: in the default shadow mode the shadow only scales the light that casts it, and in the `MultiplyLitColor` mode (ADR-0102) the tint leaves the emissive out. `emissive_shadow_factor` (ADR-0126) lets a material ask for the opposite. The emissive added to the pixel becomes `emissive * lerp(1, s, emissive_shadow_factor)`, where `s` is the shadow factor the rest of the pixel receives in the active mode: the visibility of the shadow-casting directional light (1 lit, 0 fully shadowed) by default, the shadow tint colour (`lerp(1, ShadowTintColor, 1 - visibility)`) in `MultiplyLitColor`. A pixel that is not in shadow, a material that does not receive shadows and a scene without a shadow-casting directional light keep the whole emissive, whatever the value. At 0 (the default) the shader branch does not run and the image is the one of a material without the key. `lit-diffuse` and the skinned path have no such key.
+
+## Flat ambient of the material
+
+`ambient_color` (ADR-0146) gives a material its own flat ambient, the way a material of a game from before the PBR carries one: a display colour, decoded like the other material colours, that multiplies the **base colour** of the pixel (the decoded base colour with its detail texture, whatever the `metallic` value) and is added to the pixel. It is independent of the ambient of the world (`AmbientColor`, IBL) and the occlusion of the material does not apply to it: the occlusion keeps cutting the sky light on the material while its own ambient stays whole. In the default shadow mode the term is not shadowed; in the `MultiplyLitColor` mode (ADR-0102) the shadow tint applies to it like to the rest of the pixel except the emissive. On a transparent surface the term is attenuated by the opacity, like the other diffuse parts. At (0, 0, 0) (the default) the shader branch does not run and the image is the one of a material without the key; a `.material` file that does not set the key carries no node for it. The term is not a physical one: it is the flat ambient of the original material, kept for fidelity. A `lit-pbr` material on a skinned mesh ignores it (`skinEffect.fx` is unchanged).
+
+`PBR material demo` shows it on one sphere above and to the left of the grid.
 
 ## Clear coat
 
@@ -121,7 +128,7 @@ FXAA costs about 2 ms, SSAO about 5.5 ms and the row (five more spheres, 39 opaq
 
 ## Limitations
 
-- **Skinned PBR has no IBL, no probes, no normal map, no transparency and no clear coat.** `skinEffect.fx` declares no IBL parameter, so a skinned mesh never triggers a generation and gets the flat ambient (ADR-0111). Normal maps on skinned meshes are out of scope.
+- **Skinned PBR has no IBL, no probes, no normal map, no transparency, no clear coat and no `ambient_color`.** `skinEffect.fx` declares no IBL parameter, so a skinned mesh never triggers a generation and gets the flat ambient (ADR-0111). Normal maps on skinned meshes are out of scope.
 - **The prefiltered specular is a 2D atlas, not a cube with mips** (ADR-0110). It costs an extra sampler and 12.6 MB per source cube; it is not seamless at the poles of the latitude-longitude mapping; a high-frequency source at high roughness is noisy (64 samples, no filtered importance sampling). If a later MonoGame honours the cube level, a GPU test fails and the choice can be revisited.
 - **Sampler budget.** `LitPbr.fx` uses 15 of the 16 pixel samplers of the target (t0 to t8 material, t9 to t11 IBL, t12 and t13 probe atlases, t14 detail texture).
 - **Detail texture limits** (ADR-0117). One more texture fetch per pixel when bound, one uniform branch otherwise; no per-instance override of the two keys; the sampler state is the device default (linear, mip filtering, wrap under DesktopGL), so a strongly tiled texture should have mipmaps; `skinEffect.fx` has no detail texture.

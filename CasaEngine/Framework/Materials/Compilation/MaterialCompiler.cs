@@ -351,6 +351,7 @@ public sealed class MaterialCompiler
         material.Roughness = GetFloat(effectiveValues["roughness"], "roughness");
         material.EmissiveColor = GetVector3(effectiveValues["emissive_color"], "emissive_color");
         material.EmissiveShadowFactor = GetFloat(effectiveValues["emissive_shadow_factor"], "emissive_shadow_factor");
+        material.AmbientColor = GetVector3(effectiveValues["ambient_color"], "ambient_color");
         material.OcclusionStrength = GetFloat(effectiveValues["occlusion_strength"], "occlusion_strength");
         material.NormalScale = GetFloat(effectiveValues["normal_scale"], "normal_scale");
         material.ClearCoat = GetFloat(effectiveValues["clear_coat"], "clear_coat");

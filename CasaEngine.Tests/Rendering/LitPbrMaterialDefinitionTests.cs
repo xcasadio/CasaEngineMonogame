@@ -26,6 +26,7 @@ public class LitPbrMaterialDefinitionTests
         "roughness",
         "emissive_color",
         "emissive_shadow_factor",
+        "ambient_color",
         "occlusion_strength",
         "normal_scale",
         "clear_coat",
@@ -378,6 +379,76 @@ public class LitPbrMaterialDefinitionTests
         var material = Assert.IsType<LitPbrMaterial>(runtime);
         Assert.Equal(0.0f, material.ClearCoat);
         Assert.Equal(0.1f, material.ClearCoatRoughness);
+    }
+
+    [Fact]
+    public void Definition_AmbientColorKey_IsAnUnflaggedDisplayColourOfZeroByDefault()
+    {
+        var definition = MaterialDefinitionRegistry.GetRequiredById("lit-pbr");
+        var defaults = new LitPbrMaterial();
+
+        var ambientColor = definition.GetRequiredProperty("ambient_color");
+        Assert.Equal(MaterialPropertyType.Vector3, ambientColor.ValueType);
+        Assert.Equal(MaterialPropertyGroup.Lighting, ambientColor.Group);
+        Assert.Equal(Vector3.Zero, ambientColor.GetDefaultValue<Vector3>());
+        Assert.Equal(defaults.AmbientColor, ambientColor.GetDefaultValue<Vector3>());
+        Assert.Equal("ColorPicker", ambientColor.EditorControlHint);
+        Assert.Empty(ambientColor.LegacyAliases);
+
+        // No override and no shader-feature flag: the key changes neither the per-instance block nor the technique.
+        Assert.Equal(MaterialPropertyFlags.None, ambientColor.Flags);
+    }
+
+    [Fact]
+    public void MaterialFile_WithTheAmbientColorKey_RoundTrips_AndWithoutItReadsZero()
+    {
+        var withKey = new MaterialAsset("lit-pbr") { Name = "Terrain" };
+        withKey.SetPropertyValue("ambient_color", MaterialValue.FromVector3(new Vector3(0.5f, 0.25f, 0.125f)));
+
+        var document = new JObject();
+        MaterialAssetJsonSerializer.Save(withKey, document);
+
+        var propertiesNode = Assert.IsType<JObject>(document["properties"]);
+        Assert.Equal(1, propertiesNode.Count);
+        Assert.NotNull(propertiesNode["ambient_color"]);
+
+        var loaded = new MaterialAsset();
+        loaded.Load(document);
+        Assert.True(loaded.GetPropertyValueOrDefault("ambient_color")!.TryGetVector3(out var loadedAmbient));
+        Assert.Equal(new Vector3(0.5f, 0.25f, 0.125f), loadedAmbient);
+
+        var (loadedCompiled, loadedRuntime) = Compile(loaded);
+        Assert.Equal(new Vector3(0.5f, 0.25f, 0.125f), Assert.IsType<LitPbrMaterial>(loadedRuntime).AmbientColor);
+        Assert.Equal(ShaderFeature.None, loadedCompiled.Features);
+
+        // Without the key the file has no node for it: it reads zero and compiles to a material without a flat ambient.
+        var legacyDocument = new JObject();
+        MaterialAssetJsonSerializer.Save(new MaterialAsset("lit-pbr") { Name = "Old file" }, legacyDocument);
+        Assert.Null(((JObject)legacyDocument["properties"]!)["ambient_color"]);
+
+        var legacy = new MaterialAsset();
+        legacy.Load(legacyDocument);
+        Assert.True(legacy.GetPropertyValueOrDefault("ambient_color")!.TryGetVector3(out var defaultAmbient));
+        Assert.Equal(Vector3.Zero, defaultAmbient);
+
+        var (legacyCompiled, legacyRuntime) = Compile(legacy);
+        Assert.Equal(Vector3.Zero, Assert.IsType<LitPbrMaterial>(legacyRuntime).AmbientColor);
+        Assert.Equal(ShaderFeature.None, legacyCompiled.Features);
+
+        // A (0, 0, 0) set explicitly is written like any other value (the serializer writes every value that is set), reads back as
+        // zero, and compiles to the same material and the same features as a material that never set the key.
+        var explicitZero = new MaterialAsset("lit-pbr") { Name = "Explicit zero" };
+        explicitZero.SetPropertyValue("ambient_color", MaterialValue.FromVector3(Vector3.Zero));
+        var zeroDocument = new JObject();
+        MaterialAssetJsonSerializer.Save(explicitZero, zeroDocument);
+        Assert.NotNull(((JObject)zeroDocument["properties"]!)["ambient_color"]);
+
+        var zeroLoaded = new MaterialAsset();
+        zeroLoaded.Load(zeroDocument);
+        var (zeroCompiled, zeroRuntime) = Compile(zeroLoaded);
+        Assert.Equal(Vector3.Zero, Assert.IsType<LitPbrMaterial>(zeroRuntime).AmbientColor);
+        Assert.Equal(ShaderFeature.None, zeroCompiled.Features);
+        Assert.Equal(legacyCompiled.Features, zeroCompiled.Features);
     }
 
     [Fact]

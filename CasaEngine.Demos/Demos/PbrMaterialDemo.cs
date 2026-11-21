@@ -40,6 +40,12 @@ namespace CasaEngine.Demos.Demos;
 /// Outside the validation configuration the clear coat row is shown by default (<c>CASAENGINE_PBR_DEMO_CLEARCOAT=0</c> hides it); in the
 /// validation configuration it needs the variable, so that the capture of plan T0.1 stays unchanged.
 /// </para>
+/// <para>
+/// The sphere with a flat ambient (ADR-0146): one sphere above the grid, one column to its left, whose <c>lit-pbr</c> material carries
+/// <c>ambient_color</c>, so its side turned away from the sun keeps its own colour. It follows the rule of the clear coat row: shown by
+/// default, hidden by <c>CASAENGINE_PBR_DEMO_AMBIENT=0</c>, and absent from the validation configuration unless the variable is
+/// <c>1</c>, so that the capture and the measurement pixels of that configuration stay unchanged.
+/// </para>
 /// </summary>
 public sealed class PbrMaterialDemo : Demo
 {
@@ -49,6 +55,7 @@ public sealed class PbrMaterialDemo : Demo
     private const string GlassVariable = "CASAENGINE_PBR_DEMO_GLASS";
     private const string SkinnedVariable = "CASAENGINE_PBR_DEMO_SKINNED";
     private const string ClearCoatVariable = "CASAENGINE_PBR_DEMO_CLEARCOAT";
+    private const string AmbientVariable = "CASAENGINE_PBR_DEMO_AMBIENT";
     private const string IblAction = "PbrMaterial.Ibl";
     private const string FxaaAction = "PbrMaterial.Fxaa";
     private const string SsaoAction = "PbrMaterial.Ssao";
@@ -96,6 +103,12 @@ public sealed class PbrMaterialDemo : Demo
     private const float ClearCoatLayerRoughness = 0.1f;
     private static readonly Color ClearCoatBaseColor = new(200, 40, 30);
     private static readonly Vector3 ClearCoatFirstSphere = new(-5.2f, GroundTopY + ClearCoatSphereRadius, -4.0f);
+
+    // The sphere with a flat ambient (ADR-0146): one column to the left of the top row of the grid, a grey dielectric whose ambient_color
+    // is orange. The sun travels towards the right, so the right side of the sphere, which the camera sees, is turned away from it.
+    private const float AmbientSphereRadius = 1.2f;
+    private static readonly Vector3 AmbientSphereCentre = GridFirstSphere + new Vector3(-GridSpacing, 0.0f, 0.0f);
+    private static readonly Vector3 AmbientSphereAmbient = new(0.45f, 0.25f, 0.1f);
 
     private static readonly Vector3 SkinnedPosition = new(16.2f, GroundTopY, 2.5f);
     private const float SkinnedScale = 0.065f;
@@ -188,6 +201,7 @@ public sealed class PbrMaterialDemo : Demo
     private CasaEngineGame? _game;
     private bool _validation;
     private ClearCoatRowMode _clearCoatRow;
+    private bool _ambientSphere;
     private bool _iblOn = true;
     private bool _bloomOn = true;
     private bool _glassOn = true;
@@ -215,6 +229,7 @@ public sealed class PbrMaterialDemo : Demo
         "The glass sphere keeps the checkerboard readable and its specular highlight bright.",
         "The skinned character is lit by the PBR skinning technique (direct light and shadows, no image-based lighting).",
         "The row of five red spheres is the clear coat (0 to 1 from left to right); F switches FXAA on the edges, O switches the ambient occlusion in the contact zones (LinearHdr only).",
+        "The orange-tinted sphere above and to the left of the grid carries a flat ambient (ambient_color): its side turned away from the sun keeps its colour, where the grey spheres of the grid go dark.",
     };
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
@@ -272,6 +287,12 @@ public sealed class PbrMaterialDemo : Demo
             null => _validation ? ClearCoatRowMode.Off : ClearCoatRowMode.Graded,
             _ => ClearCoatRowMode.Off,
         };
+        _ambientSphere = Environment.GetEnvironmentVariable(AmbientVariable) switch
+        {
+            "1" => true,
+            null => !_validation,
+            _ => false,
+        };
         _frame = 0;
         _lastLoggedGenerationCount = 0;
         _overridesApplied = false;
@@ -302,7 +323,12 @@ public sealed class PbrMaterialDemo : Demo
             AddClearCoatRow(world, graphicsDevice);
         }
 
-        Logs.WriteInfo($"[PbrMaterialDemo] validation {_validation}, IBL {_iblOn}, bloom {_bloomOn}, glass {_glassOn}, skinned {_skinnedOn}, clear coat row {_clearCoatRow}.");
+        if (_ambientSphere)
+        {
+            AddAmbientSphere(world, graphicsDevice);
+        }
+
+        Logs.WriteInfo($"[PbrMaterialDemo] validation {_validation}, IBL {_iblOn}, bloom {_bloomOn}, glass {_glassOn}, skinned {_skinnedOn}, clear coat row {_clearCoatRow}, ambient sphere {_ambientSphere}.");
     }
 
     public override void ConfigureSceneLighting(World world)
@@ -444,6 +470,7 @@ public sealed class PbrMaterialDemo : Demo
         _glassOn = true;
         _skinnedOn = true;
         _clearCoatRow = ClearCoatRowMode.Off;
+        _ambientSphere = false;
         _game = null;
     }
 
@@ -582,6 +609,26 @@ public sealed class PbrMaterialDemo : Demo
         Off,
         Graded,
         Flat,
+    }
+
+    /// <summary>The sphere with a flat ambient: <c>ambient_color</c> adds <c>base colour x ambient_color</c> on the side the sun does not reach.</summary>
+    private void AddAmbientSphere(World world, GraphicsDevice graphicsDevice)
+    {
+        AddPrimitive(
+            world,
+            graphicsDevice,
+            "PBR ambient sphere",
+            new SpherePrimitive(AmbientSphereRadius * 2.0f, 48),
+            AmbientSphereCentre,
+            new LitPbrMaterial
+            {
+                Name = "PbrAmbient",
+                BaseColor = GridBaseColor,
+                Metallic = 0.0f,
+                Roughness = 0.5f,
+                AmbientColor = AmbientSphereAmbient,
+            },
+            castShadows: false);
     }
 
     private void AddGoldSphere(World world, GraphicsDevice graphicsDevice)

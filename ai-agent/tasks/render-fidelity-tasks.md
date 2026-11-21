@@ -110,7 +110,7 @@ Relevés en lecture seule par des lecteurs, chacun recontrôlé fait par fait pa
 > - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`, lancé sous le verrou `D:/development/rgce-run.lock` : **8314 réussis, 0 échec, 0 ignoré** (durée 1 min 7 s). C'est le compte de départ de ce plan.
 > - Relevé utile à la suite : le build du moteur dans le worktree produit lui-même ses 95 fichiers `.xnb`, dont les 18 shaders de `Content/Shaders`.
 
-### 🚧 T1 — Clé d'ambiant de `lit-pbr`
+### 🧪 T1 — Clé d'ambiant de `lit-pbr`
 
 - Objectif : un matériau `lit-pbr` peut porter son propre ambiant plat (P2).
 - Fichiers attendus : `BuiltInMaterialDefinitions.cs`, `MaterialCompiler.cs`, `LitPbrMaterial.cs`, `Content/Shaders/LitPbr.fx`, tests, ADR, page de doc des matériaux.
@@ -166,6 +166,16 @@ Critères de fin : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaE
 Arrêts : un test existant, hors les deux assertions nommées plus haut, échoue pour une raison que la tâche n'explique pas ; le shader ne compile plus (limites du profil) ; le garde ne peut pas s'écrire sans changer une autre ligne de `ShadePbr` ; la clé demande une permutation de shader.
 
 Retour arrière : `git revert` du commit de la tâche (règle « Retour arrière »).
+
+> Validation (2026-11-21). Implémentée par un `executor` sur ce détail, diff relu par la session principale. Statut 🧪 jusqu'à la vérification indépendante.
+> - Code : clé `ambient_color` (`BuiltInMaterialDefinitions.cs`, après `emissive_shadow_factor`, `Vector3`, groupe `Lighting`, aucun drapeau, défaut zéro, `ColorPicker`) ; propriété `LitPbrMaterial.AmbientColor` et écriture de `PbrMaterialAmbientColor` au `Bind` ; lecture dans `MaterialCompiler.cs` ; nom dans `ShaderParameterNames.cs` ; `LitPbr.fx` : constante `float3 PbrMaterialAmbientColor;` sans emplacement, et dans `ShadePbr`, après la somme et avant `ApplyShadowTint`, `if (dot(PbrMaterialAmbientColor, float3(1.0f, 1.0f, 1.0f)) > 0.0f) { color += linearBaseColor * DecodeColor(PbrMaterialAmbientColor) * diffuseOpacity; }`. **Aucune `ShaderFeature` n'est ajoutée**, aucune permutation ; `skinEffect.fx`, `LitForward.fx`, le sérialiseur des `.material` et `RenderFeatureResolver` ne sont pas touchés.
+> - Builds : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` à 0 erreur. Tests, sous le verrou de lancement : **8324 réussis, 0 échec, 0 ignoré** (8314 au départ ; 10 de plus : définition, aller-retour en trois cas, couverture du shader, 6 cas GPU, 1 cas de l'éditeur). Les deux assertions de `PbrShaderCoverageTests` sur `DecodeColor(` sont passées de 4 à 5.
+> - Valeurs lues par les cas GPU : ambiant (1 ; 1 ; 1) sur base 128 : 0,50195 ; `MultiplyLitColor` en pleine ombre : 0,1255 / 0,1305 / 0,1355 (base × teinte 0,25 / 0,26 / 0,27) ; mode d'ombre par défaut en pleine ombre : 0,5020 (non ombré) ; occlusion noire : 0,5020 (non appliquée) ; pipeline linéaire : 0,04776 (base et ambiant décodés) ; métal 1 : base × ambiant.
+> - Preuve du « comme avant » : `Bind` écrit toujours l'uniforme, donc le cas GPU « clé à zéro » ne la porte pas seul ; elle repose sur le garde du shader et sur la parité du jeu, tranche F1 de son plan.
+> - Éditeur (P5) : la clé apparaît d'elle-même dans la section « Emission » du panneau de matériau, avec un sélecteur de couleur (`LitPbrSampleMaterialTests`, 18 descripteurs).
+> - Documents : ADR-0146 `Proposed` (« A lit-pbr material can carry its own flat ambient colour »), qui dit la lecture d'« albédo » retenue et les limites ; index des ADR ; `docs/engine/pbr-rendering.md` ; `docs/engine/materials-workflow.md`.
+> - Démo (P7) : `PbrMaterialDemo` reçoit une sphère grise d'ambiant (0,45 ; 0,25 ; 0,1), absente de la configuration de validation sauf `CASAENGINE_PBR_DEMO_AMBIENT=1`. Lancée une fois sous verrou (`CASAENGINE_START_DEMO="PBR material demo"`), capture `artifacts/render-fidelity/t1/pbr-demo-ambient.png` du worktree du jeu : sa face à l'opposé de la lumière est brun orangé là où les sphères voisines sont sombres.
+> - Relevé sans suite : la variable `CASAENGINE_PBR_DEMO_AMBIENT` n'est pas listée dans `docs/engine/demos-check-notes.md` (elle l'est dans `pbr-rendering.md` et la doc de la démo).
 
 ### ⏳ T2 — Motif par pixel du filtre d'ombre
 
