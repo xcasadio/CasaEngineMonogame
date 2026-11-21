@@ -13,6 +13,7 @@ using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using Microsoft.Xna.Framework.Input;
 using MonoGame.Extended;
 
 namespace CasaEngine.Editor.Controls;
@@ -26,9 +27,14 @@ namespace CasaEngine.Editor.Controls;
 /// the playhead moves. A right click on an item opens the structure menu shared with the outliner (P8, P12); the empty space
 /// of a row offers "Add here" at the time of the cursor when the selection gives a Parallel to receive the action (ADR-0141),
 /// and the track headers have no menu. A dragged bar keeps the place where it was grabbed while it follows the cursor.
+/// The timeline takes the keyboard focus when it is clicked: the delete key removes the selected action, and the space bar, Home, End
+/// and the arrows drive the preview transport, with Alt and an arrow moving the selected clip by one frame (ADR-0151).
 /// </summary>
 internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 {
+    private const string NoDocumentMessage = "No cutscene is open.";
+    private const string NoPreviewMessage = "This document has no preview.";
+    private const double NudgeEpsilonSeconds = 1e-6;
     private const float EmptyOpenBarSeconds = 0.25f;
     private const int CompactTrackRowHeight = 23;
     private const float FitMarginFraction = 0.04f;
@@ -64,6 +70,8 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     private string? _lastPlaceRefusal;
     private float? _lastResizeRequestSeconds;
     private string? _lastResizeRefusal;
+    private CutsceneTimelineKeyRequest? _lastKeyRequest;
+    private string? _lastDeleteRefusal;
 
     public CutsceneTimelinePanel(MGWindow window)
     {
@@ -100,6 +108,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     /// <summary>The message that refused the last resize of an item, or null when it was done or none was resized.</summary>
     public string? LastResizeRefusal => _lastResizeRefusal;
 
+    /// <summary>The last request made from the keyboard while the timeline has the focus (ADR-0151, P12), or null when none was made.</summary>
+    internal CutsceneTimelineKeyRequest? LastKeyRequest => _lastKeyRequest;
+
+    /// <summary>The message that refused the last deletion asked with the delete key, or null when it was done or none was asked.</summary>
+    public string? LastDeleteRefusal => _lastDeleteRefusal;
+
     /// <summary>
     /// The duration the timeline model shows for a cutscene that lasts <paramref name="realSeconds"/> (P7). When an item of the
     /// model can be dragged (<paramref name="hasDraggableItem"/>), it is the real duration plus the larger of a quarter of it and
@@ -133,11 +147,13 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         };
         _root.TryAddChild(_emptyText, Dock.Top);
 
-        _timeline = new TimelineControl(_window, verticalScroll: true, preciseHitTest: true, trackRowHeight: CompactTrackRowHeight, rulerDragScrub: true, keepGrabOffset: true)
+        // ADR-0151 (P10, P13): the timeline takes the keyboard focus on a click, and its subclass hands the keys of the transport to this panel.
+        _timeline = new CutsceneTimelineControl(_window, CompactTrackRowHeight, HandleTimelineKey)
         {
             ItemRenderer = new CutsceneTimelineItemRenderer(),
             CornerHeaderText = "Rows",
             EditPolicy = new CutsceneTimelineEditPolicy { Owner = this },
+            IsFocusable = true,
         };
 
         // The control calls the policy to align a drag only while the snapping is enabled: the policy aligns on the frames of the preview.
@@ -147,6 +163,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         _timeline.ContextMenuProvider = this;
         _timeline.ItemTimeEditCommitted += OnTimelineItemTimeEditCommitted;
         _timeline.ItemResizeCommitted += OnTimelineItemResizeCommitted;
+        _timeline.DeleteRequested += OnTimelineDeleteRequested;
         _timeline.SelectedItemChanged += OnTimelineSelectedItemChanged;
         _timeline.TimeScrubbed += OnTimelineTimeScrubbed;
 
@@ -329,6 +346,9 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             $"  - Last drop: {(_lastPlaceRequestSeconds.HasValue ? _lastPlaceRequestSeconds.Value.ToString("0.000", CultureInfo.InvariantCulture) + " s" : "<none>")}; refusal: {_lastPlaceRefusal ?? "<none>"}"));
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"  - Last resize: {(_lastResizeRequestSeconds.HasValue ? _lastResizeRequestSeconds.Value.ToString("0.000", CultureInfo.InvariantCulture) + " s" : "<none>")}; refusal: {_lastResizeRefusal ?? "<none>"}"));
+        builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
+            $"  - Last key request: {DescribeKeyRequest(_lastKeyRequest)}"));
+        builder.AppendLine($"  - Last delete: refusal: {_lastDeleteRefusal ?? "<none>"}");
         if (root != null)
         {
             AppendParallelStarts(builder, root, "root_action");
@@ -351,6 +371,20 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         builder.AppendLine($"  - Selected item: {selected}");
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"  - Track area: viewport {_timeline?.TrackAreaViewportHeight ?? 0} px, content {_timeline?.TrackAreaContentHeight ?? 0} px, overflow: {(_timeline?.TrackAreaContentHeight ?? 0) > (_timeline?.TrackAreaViewportHeight ?? 0)}, vertical bar shown: {_timeline?.IsVerticalScrollBarVisible ?? false}, scroll {_timeline?.ScrollY ?? 0f:0.#}"));
+    }
+
+    private static string DescribeKeyRequest(CutsceneTimelineKeyRequest? request)
+    {
+        if (request == null)
+        {
+            return "<none>";
+        }
+
+        string target = request.TargetSeconds.HasValue
+            ? request.TargetSeconds.Value.ToString("0.000", CultureInfo.InvariantCulture) + " s"
+            : "<none>";
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{request.Action}; target: {target}; accepted: {request.Accepted}; refusal: {request.Refusal ?? "<none>"}");
     }
 
     // The diagnostics of an item: what dragging it does (P5) and the lowest time it can be dragged to.
@@ -451,6 +485,147 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
         _lastResizeRequestSeconds = durationSeconds;
         _lastResizeRefusal = _document.ResizeActionTo(info.Item.Action, durationSeconds);
+    }
+
+    private void OnTimelineDeleteRequested(TimelineItem item)
+    {
+        // The delete key removes the action of the selected item, by the operation the outliner uses; a refusal changes nothing.
+        if (_document == null || item.Source is not CutsceneTimelineItemInfo info)
+        {
+            _lastDeleteRefusal = "No cutscene is open.";
+            return;
+        }
+
+        _syncingSelection = true;
+        try
+        {
+            _document.SelectAction(info.Item.Action);
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+
+        _lastDeleteRefusal = _document.RemoveSelectedAction();
+    }
+
+    /// <summary>
+    /// Applies a key of the timeline (ADR-0151, P12 and P14): the space bar plays or pauses, Home goes to 0, End goes to the end of
+    /// the timeline, the right and left arrows step one frame forward and back, and Alt with an arrow moves the selected clip by one
+    /// frame. One press, one request; the request is kept in <see cref="LastKeyRequest"/>. Returns true for every key of this list,
+    /// whether the document accepts the request or not, so that the timeline keeps the focus; false for any other key.
+    /// </summary>
+    internal bool HandleTimelineKey(Keys key, bool altDown)
+    {
+        switch (key)
+        {
+            case Keys.Space:
+                _lastKeyRequest = RequestPlayPause();
+                return true;
+            case Keys.Home:
+                _lastKeyRequest = RequestSeek(CutsceneTimelineKeyAction.GoToStart, 0d);
+                return true;
+            case Keys.End:
+                _lastKeyRequest = RequestSeek(CutsceneTimelineKeyAction.GoToEnd, _layout.DurationSeconds);
+                return true;
+            case Keys.Right:
+                _lastKeyRequest = altDown ? RequestNudge(1) : RequestStep(1);
+                return true;
+            case Keys.Left:
+                _lastKeyRequest = altDown ? RequestNudge(-1) : RequestStep(-1);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private CutsceneTimelineKeyRequest RequestPlayPause()
+    {
+        const CutsceneTimelineKeyAction kind = CutsceneTimelineKeyAction.PlayPause;
+        if (_document == null)
+        {
+            return new CutsceneTimelineKeyRequest(kind, null, false, NoDocumentMessage);
+        }
+
+        return _document.TogglePreviewPlayback()
+            ? new CutsceneTimelineKeyRequest(kind, null, true, null)
+            : new CutsceneTimelineKeyRequest(kind, null, false, NoPreviewMessage);
+    }
+
+    private CutsceneTimelineKeyRequest RequestSeek(CutsceneTimelineKeyAction kind, double seconds)
+    {
+        if (_document == null)
+        {
+            return new CutsceneTimelineKeyRequest(kind, seconds, false, NoDocumentMessage);
+        }
+
+        return _document.SeekPreview(seconds)
+            ? new CutsceneTimelineKeyRequest(kind, seconds, true, null)
+            : new CutsceneTimelineKeyRequest(kind, seconds, false, NoPreviewMessage);
+    }
+
+    // Like the buttons "+1 frame" and "-1 frame": forward does nothing while no play exists, back moves the paused preview even after the play ended.
+    private CutsceneTimelineKeyRequest RequestStep(int frames)
+    {
+        var kind = frames > 0 ? CutsceneTimelineKeyAction.StepForward : CutsceneTimelineKeyAction.StepBack;
+        double target = Math.Max(0d, _playhead + (frames * (double)CutscenePreviewTransport.StepSeconds));
+        if (_document == null)
+        {
+            return new CutsceneTimelineKeyRequest(kind, target, false, NoDocumentMessage);
+        }
+
+        bool accepted = frames > 0 ? _document.StepPreviewFrames(1) : _document.StepPreviewBack();
+        string? refusal = accepted ? null : frames > 0 ? "No play is running: there is nothing to step." : NoPreviewMessage;
+        return new CutsceneTimelineKeyRequest(kind, target, accepted, refusal);
+    }
+
+    // P14: the selected clip moves by one frame through the placement of the document, one history entry; below its lowest instant nothing is called.
+    private CutsceneTimelineKeyRequest RequestNudge(int frames)
+    {
+        var kind = frames > 0 ? CutsceneTimelineKeyAction.NudgeForward : CutsceneTimelineKeyAction.NudgeBack;
+        if (_document == null)
+        {
+            return new CutsceneTimelineKeyRequest(kind, null, false, NoDocumentMessage);
+        }
+
+        if (GetSelectedItemInfo() is not { } info)
+        {
+            return new CutsceneTimelineKeyRequest(kind, null, false, "No action is selected in the timeline.");
+        }
+
+        if (!info.CanDrag)
+        {
+            return new CutsceneTimelineKeyRequest(kind, null, false, "This action cannot be placed in time.");
+        }
+
+        double target = info.Item.StartSeconds + (frames / CutscenePlacement.FramesPerSecond);
+        if (target < info.LowestInstantSeconds - NudgeEpsilonSeconds)
+        {
+            return new CutsceneTimelineKeyRequest(kind, target, false, "The clip cannot start before the lowest instant of its container.");
+        }
+
+        string? refusal = _document.PlaceActionAt(info.Item.Action, target);
+        return new CutsceneTimelineKeyRequest(kind, target, refusal == null, refusal);
+    }
+
+    private CutsceneTimelineItemInfo? GetSelectedItemInfo()
+    {
+        var selectedId = _timeline?.ViewState.SelectedItemId;
+        var model = _timeline?.Model;
+        if (!selectedId.HasValue || model == null)
+        {
+            return null;
+        }
+
+        for (int index = 0; index < model.Items.Count; index++)
+        {
+            if (model.Items[index].Id == selectedId.Value)
+            {
+                return model.Items[index].Source as CutsceneTimelineItemInfo;
+            }
+        }
+
+        return null;
     }
 
     MGContextMenu? ITimelineContextMenuProvider.CreateContextMenu(TimelineControl timeline, TimelineTrack? track, TimelineItem? item, float cursorTime)
