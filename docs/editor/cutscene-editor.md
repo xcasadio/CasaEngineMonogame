@@ -388,6 +388,8 @@ The diagnostics add the transport options and the last transport step, the state
 | `draghover:<target path>:<before\|after\|into>` | Puts the tree in the state of a drag of the selected action over that zone of the target row, without the mouse; the marker stays for the capture |
 | `place:<seconds>` | Places the selected action at that instant of the timeline, as a drag released there would; refused for an action with no main item on the timeline, such as a container, and when the value does not change |
 | `addat:<Type>:<seconds>` | As `Add here` at that instant: adds a new action of that type, in an `At`, at the end of the target `Parallel` of the selection |
+| `resize:<seconds>` | Writes the declared duration of the selected action, as a drag of the right edge of its bar would (aligned on 1/60 s, at least one frame; in frames for `WaitFrames` and `FadeScreenFrames`); refused when no action is selected, for an action with no declared duration and when the value does not change |
+| `speed:<factor>` | Sets the playback speed of the preview, one of `0.25`, `0.5`, `1` and `2`; refused for any other value |
 
 An unknown, malformed or refused operation is written in the diagnostics, and the following operations still run. The diagnostics give the result of each operation (`done` or `refused: <reason>`), the type held by the clipboard, the tree plan (one line per action: path, type, summary), the drag marker (dragged action, zone, reference row, container, index, marker depth, accepted or refusal) and the status line of the tree.
 

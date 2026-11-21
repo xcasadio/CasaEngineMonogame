@@ -514,6 +514,73 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         }
     }
 
+    private static CutsceneEditOperation Operation(string text) => CutsceneEditOperation.ParseList(text)[0];
+
+    [Fact]
+    public void TheResizeOperation_WritesTheDurationOfTheSelectedWait_InOneHistoryEntry_AndUndoes()
+    {
+        var rig = Open();
+        rig.Panel.SelectAction(rig.Wait);
+
+        Assert.Equal("done", CutsceneTimelineAutomationOperations.Resize(rig.Panel, Operation("resize:1")));
+
+        Assert.Equal(1f, rig.Wait.Seconds);
+        Assert.True(rig.Panel.IsDirty);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(1.5f, rig.Wait.Seconds);
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out var stack) && stack.CanUndo);
+    }
+
+    [Fact]
+    public void TheResizeOperation_IsRefusedWithoutASelection_OnAnActionWithoutADeclaredDuration_OnTheSameDuration_AndOnABadValue()
+    {
+        var rig = Open(new JObject
+        {
+            ["type"] = "Sequence",
+            ["actions"] = new JArray
+            {
+                new JObject { ["type"] = "Wait", ["seconds"] = 1.5 },
+                new JObject { ["type"] = "MoveSprite", ["entity"] = "hero", ["x"] = 1, ["y"] = 1, ["speed"] = 1 },
+            },
+        });
+        var wait = rig.Wait;
+        var move = ((SequenceCutsceneActionData)rig.Session.Asset.RootAction!).Actions[1];
+
+        Assert.StartsWith("refused: no action is selected", CutsceneTimelineAutomationOperations.Resize(rig.Panel, Operation("resize:1")));
+
+        rig.Panel.SelectAction(move);
+        Assert.StartsWith("refused:", CutsceneTimelineAutomationOperations.Resize(rig.Panel, Operation("resize:1")));
+
+        rig.Panel.SelectAction(wait);
+        Assert.StartsWith("refused:", CutsceneTimelineAutomationOperations.Resize(rig.Panel, Operation("resize:1.5")));
+        Assert.StartsWith("refused: resize needs", CutsceneTimelineAutomationOperations.Resize(rig.Panel, Operation("resize:abc")));
+        Assert.StartsWith("refused: resize needs", CutsceneTimelineAutomationOperations.Resize(rig.Panel, Operation("resize:1,5")));
+        Assert.StartsWith("refused: resize needs", CutsceneTimelineAutomationOperations.Resize(rig.Panel, Operation("resize")));
+
+        Assert.Equal(1.5f, wait.Seconds);
+        Assert.False(rig.Panel.IsDirty);
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out var stack) && stack.CanUndo);
+    }
+
+    [Fact]
+    public void TheSpeedOperation_SetsTheSpeedOfADocumentWithoutAPreview_AndRefusesAValueOutOfTheList()
+    {
+        var rig = Open();
+        Assert.Null(rig.Panel.Preview);
+
+        Assert.Equal("done", CutsceneTimelineAutomationOperations.SetSpeed(rig.Panel, Operation("speed:2")));
+        Assert.Equal(2f, rig.Panel.PreviewSpeed);
+
+        Assert.Equal("done", CutsceneTimelineAutomationOperations.SetSpeed(rig.Panel, Operation("speed:0.25")));
+        Assert.Equal(0.25f, rig.Panel.PreviewSpeed);
+
+        Assert.StartsWith("refused: speed needs", CutsceneTimelineAutomationOperations.SetSpeed(rig.Panel, Operation("speed:3")));
+        Assert.StartsWith("refused: speed needs", CutsceneTimelineAutomationOperations.SetSpeed(rig.Panel, Operation("speed:fast")));
+        Assert.StartsWith("refused: speed needs", CutsceneTimelineAutomationOperations.SetSpeed(rig.Panel, Operation("speed")));
+        Assert.Equal(0.25f, rig.Panel.PreviewSpeed);
+    }
+
     [Fact]
     public void TheTransportText_WithoutAPreview_IsEmpty()
     {
