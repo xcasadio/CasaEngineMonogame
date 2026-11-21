@@ -492,6 +492,29 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void ThePlaybackSpeed_WithoutAPreview_IsNormalOnOpening_CanBeSet_AndRefusesAValueOutOfTheList()
+    {
+        var rig = Open();
+
+        Assert.Null(rig.Panel.Preview);
+        Assert.Equal(1f, rig.Panel.PreviewSpeed);
+
+        Assert.True(rig.Panel.SetPreviewSpeed(2f));
+        Assert.Equal(2f, rig.Panel.PreviewSpeed);
+
+        Assert.False(rig.Panel.SetPreviewSpeed(3f));
+        Assert.False(rig.Panel.SetPreviewSpeed(0f));
+        Assert.False(rig.Panel.SetPreviewSpeed(float.NaN));
+        Assert.Equal(2f, rig.Panel.PreviewSpeed);
+
+        foreach (float speed in new[] { 0.25f, 0.5f, 1f })
+        {
+            Assert.True(rig.Panel.SetPreviewSpeed(speed));
+            Assert.Equal(speed, rig.Panel.PreviewSpeed);
+        }
+    }
+
+    [Fact]
     public void TheTransportText_WithoutAPreview_IsEmpty()
     {
         var rig = Open();

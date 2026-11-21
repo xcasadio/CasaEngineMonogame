@@ -56,6 +56,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private MGTextBlock? _timeText;
     private MGTextBlock? _playPauseText;
     private MGTextBlock? _soundText;
+    private MGComboBox<string>? _speedCombo;
+    private float _previewSpeed = CutscenePreviewTransport.NormalSpeed;
     private MGStackPanel? _inputRow;
     private int _lastArmedInputVersion = -1;
     private int _lastTimeTenths = -1;
@@ -1235,6 +1237,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _soundText = soundButton.Content as MGTextBlock;
         row.TryAddChild(soundButton);
 
+        row.TryAddChild(CreateSpeedCombo());
+
         // The status word and the play time sit under the buttons: the row has no room left for them at a usual panel width.
         _timeText = new MGTextBlock(_window, string.Empty)
         {
@@ -1318,6 +1322,114 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// The playback speed of the document (ADR-0151): x1 when the document is opened, not remembered. It is kept by the
+    /// document, so it can be set with no preview, and it is given to the preview session when there is one.
+    /// </summary>
+    public float PreviewSpeed => _previewSpeed;
+
+    /// <summary>
+    /// Sets the playback speed: one of <see cref="CutscenePreviewTransport.SupportedSpeeds"/>. False, and no change, for any
+    /// other value or once the panel is disposed. The sound of the preview is lent to the editor only at x1.
+    /// </summary>
+    public bool SetPreviewSpeed(float speed)
+    {
+        if (_disposed || !IsSupportedSpeed(speed))
+        {
+            return false;
+        }
+
+        _previewSpeed = speed;
+        _preview?.TrySetSpeed(speed);
+        SelectSpeedInCombo();
+        RefreshPreviewStatus();
+        return true;
+    }
+
+    private static bool IsSupportedSpeed(float speed)
+    {
+        var speeds = CutscenePreviewTransport.SupportedSpeeds;
+        for (int index = 0; index < speeds.Count; index++)
+        {
+            if (speeds[index] == speed)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string GetSpeedLabel(float speed)
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"Speed x{speed}");
+    }
+
+    private MGComboBox<string> CreateSpeedCombo()
+    {
+        var combo = new MGComboBox<string>(_window)
+        {
+            MinWidth = 96,
+        };
+        combo.DropdownItemTemplate = item =>
+        {
+            var button = combo.CreateDefaultDropdownButton();
+            button.SetContent(item);
+            return button;
+        };
+        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item)
+        {
+            Padding = new Thickness(4, 1, 4, 1),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _speedCombo = combo;
+
+        var speeds = CutscenePreviewTransport.SupportedSpeeds;
+        var labels = new string[speeds.Count];
+        for (int index = 0; index < labels.Length; index++)
+        {
+            labels[index] = GetSpeedLabel(speeds[index]);
+        }
+
+        _suppressControlCallbacks = true;
+        combo.SetItemsSource(labels);
+        _suppressControlCallbacks = false;
+        SelectSpeedInCombo();
+        combo.SelectedItemChanged += (_, args) => OnSpeedComboChanged(args.NewValue);
+        return combo;
+    }
+
+    private void SelectSpeedInCombo()
+    {
+        if (_speedCombo == null)
+        {
+            return;
+        }
+
+        bool previous = _suppressControlCallbacks;
+        _suppressControlCallbacks = true;
+        _speedCombo.SelectedItem = GetSpeedLabel(_previewSpeed);
+        _suppressControlCallbacks = previous;
+    }
+
+    private void OnSpeedComboChanged(string? label)
+    {
+        if (_suppressControlCallbacks || label == null)
+        {
+            return;
+        }
+
+        var speeds = CutscenePreviewTransport.SupportedSpeeds;
+        for (int index = 0; index < speeds.Count; index++)
+        {
+            if (GetSpeedLabel(speeds[index]) == label)
+            {
+                SetPreviewSpeed(speeds[index]);
+                return;
+            }
+        }
     }
 
     private MGButton CreateTransportButton(string label, Action onClick)
@@ -1506,6 +1618,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         lines.Add(string.Create(
             CultureInfo.InvariantCulture,
             $"Preview transport: status={_preview.Status}, mode={_preview.TransportMode}, playing={_preview.IsPlaying}, seek target={_preview.SeekTargetSeconds:0.000} s, pending frame steps={_preview.PendingFrameSteps}"));
+        lines.Add(string.Create(CultureInfo.InvariantCulture, $"Preview speed: x{_previewSpeed}"));
         lines.Add(string.Create(
             CultureInfo.InvariantCulture,
             $"Preview time: {_preview.ElapsedSeconds:0.000} s, {_preview.ElapsedFrames} frames; play/pause button label='{_playPauseText?.Text}'"));
@@ -1772,7 +1885,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         bool FadeActive,
         bool Fading,
         uint FadeColor,
-        int WorldCount);
+        int WorldCount,
+        bool SoundSilentAtSpeed);
 
     /// <summary>Rebuilds the status text only when what it shows changes, never every frame.</summary>
     private void RefreshPreviewStatus()
@@ -1796,7 +1910,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             fade.Active,
             fade.IsFading,
             fade.IsFading ? 0u : ((uint)fade.R << 24) | ((uint)fade.G << 16) | ((uint)fade.B << 8) | fade.A,
-            _previewWorlds.Count);
+            _previewWorlds.Count,
+            _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed);
         if (key.Equals(_lastPreviewStatusKey))
         {
             return;
@@ -1863,6 +1978,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             text.Append(fade.IsFading
                 ? " Screen fade in progress."
                 : $" Screen overlay rgba({fade.R},{fade.G},{fade.B},{fade.A}).");
+        }
+
+        if (key.SoundSilentAtSpeed)
+        {
+            text.Append(" The sound is given only at x1.");
         }
 
         text.Append(' ').Append(PreviewLimitText);
