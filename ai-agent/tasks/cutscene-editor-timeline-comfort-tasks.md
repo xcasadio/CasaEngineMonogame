@@ -4,6 +4,8 @@ Suite des tranches A à H de l'éditeur de cutscenes ([timeline](archive/cutscen
 Les décisions D1 → D5 ci-dessous ont été arbitrées avec l'auteur le 2026-11-21 : **ce plan les applique, il ne les rediscute pas**. Les arbitrages P1 → P21 sont ceux de l'agent : à confirmer par l'auteur avec le plan.
 Relectures neuves du 2026-11-21 avant approbation : une relecture de plan (REVISE, trois points P2), une vérification des faits (neuf imprécisions) et une revue d'impact (trois points P1, quatre P2, six notes). Le plus lourd : la timeline ne prenait jamais le focus clavier, les flèches sont prises par la navigation de MGUI avant elle, et le bord droit d'une barre n'était pas saisissable devant une barre voisine. Tous les points sont repris dans cette version. Deuxième relecture neuve le même jour : REVISE (quatre points P2 : la barre étroite restait redimensionnable, des tests de touches sans rien d'observable, la vitesse sans place dans un document sans aperçu, des lignes de diagnostics nouvelles prises pour des écarts ; huit imprécisions de faits) ; tous repris ici. Relecture de clôture le même jour : REVISE sur deux points P2 (dans le test sur les raccourcis, la suppression vide la sélection et fait tomber l'assertion de copie qui la suit ; le contrôle global refusait les fichiers de tests existants qui gagnent des tests) ; les deux sont repris ici. Aucune relecture n'a été faite après cette dernière correction : **le plan n'a pas reçu de verdict READY**.
 
+**Plan approuvé par l'auteur le 2026-11-21 (« Approuvé, mode AUTO »), exception P18 comprise.** Exécution en mode autonome : arrêt au premier ⚠️ Blocked.
+
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
 ## Objectif
@@ -117,7 +119,7 @@ Relevé fait sur `1c73d73d`, puis contrôlé sur `main` `51ea3857` (24 commits d
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR-0151 et relevé de départ
+### ✅ T0.1 — ADR-0151 et relevé de départ
 
 - Objectif : écrire la décision avant le code, et relever l'état de départ.
 - Fichiers : `docs/decisions/0151-the-cutscene-timeline-resizes-snaps-and-takes-keys.md`, `docs/decisions/README.md`, ce plan.
@@ -128,6 +130,15 @@ Relevé fait sur `1c73d73d`, puis contrôlé sur `main` `51ea3857` (24 commits d
   4. Ajouter la ligne à l'index des ADR, après 0150, sans toucher à la note de renumérotation.
 - Validation : lancements de référence au code de sortie 0, fichier créé par chaque lancement supprimé, `git status --short` propre ; l'ADR ne contient que des faits de l'état vérifié et les arbitrages du plan ; le numéro 0151 est libre dans `main`.
 - Commit : `docs(adr): let the cutscene timeline resize, snap and take keys (ADR-0151)`
+- Note de validation (2026-11-21) :
+  - **Base** : `51ea3857` + le commit du plan `2ef1ea75`, branche `chantier/cutscene-timeline-comfort`. `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur (375 avertissements, déjà présents). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` (sans `--no-build`) : **8473 tests, 8473 réussis, 0 échec, 0 ignoré**, 1 min 5 s. C'est le nombre de départ pour la validation globale.
+  - **Numéro 0151** : libre dans `main` (aucun fichier ni aucune branche à ce numéro) ; le dernier de l'index est 0150.
+  - **Référence des diagnostics** (deux lancements, code de sortie 0, aucun fichier créé dans le dépôt une fois `viewport.editor.json` et son dossier supprimés après chaque lancement ; `git status --short` ne montre que le travail de la tâche). Les deux lancements sont identiques, ligne à ligne, hors l'horodatage de la ligne `Captured at` et les cinq lignes du journal (horodatées, et dont une cite le chemin de la capture) ; les deux captures PNG sont identiques octet pour octet (222185 octets). Il n'y a donc aucune ligne de la timeline ni de l'aperçu à sortir de la comparaison de T2.7 ; les seules lignes à ignorer sont celles-là (horodatages et chemin de capture). Dans un premier essai, le second lancement avait compté un élément de plus dans « Current folder items » parce que le dossier `.casaeditor` du premier n'avait pas été supprimé avant lui : les deux lancements ont été refaits en supprimant le fichier et son dossier après chacun, et ce sont ces fichiers qui font référence. Supprimer le fichier entre deux lancements est donc nécessaire pour comparer.
+  - **Fichiers de référence** (hors dépôt) : `C:/Users/casad/AppData/Local/Temp/claude/81be52a0b6a78573/e54c1193-6020-4aaf-9839-a7f6d363fb83/scratchpad/timeline-comfort-runs/reference/ref1.diagnostics.txt` et `ref2.diagnostics.txt` ; captures `ref1-final.png` et `ref2-final.png` dans le même dossier (l'éditeur ajoute `-final` au nom donné à `--screenshot-out`).
+  - **Ligne de commande exacte** (depuis `D:/development/repo/CasaEngineMonogame-cutscene`, un lancement après l'autre, `R` étant le dossier `reference` ci-dessus) : `./CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Projects/SpriteCutsceneSample/SpriteCutsceneSample.json --open-asset Cutscenes/loop.cutscene --cutscene-preview-seek 2 --capture-delay 2 --diagnostics-out "$R/ref1.diagnostics.txt" --screenshot-out "$R/ref1.png"`, puis supprimer `Projects/SpriteCutsceneSample/.casaeditor/viewport.editor.json` et le dossier `.casaeditor` vide. Le binaire est celui de la configuration Debug construite avant les lancements.
+  - **Contenu de la référence** : 7 pistes, 26 éléments (la ligne « Tracks: 7, items: 26 ») ; chaque ligne d'élément a la forme `Item track <n> '<piste>' | <résumé> | start <s> | duration <s> | <genre> | <exact ou measured> | drag: none` ; aperçu en pause à 2,000 s (120 images), aucun lancement de lecture, « Preview steps since the launch: normal play=0, other=120 » ; sélection : aucune ; arbre : 27 actions. Aucun élément n'est glissable dans `loop.cutscene` (`drag: none` partout).
+  - **ADR** : `docs/decisions/0151-the-cutscene-timeline-resizes-snaps-and-takes-keys.md`, statut `Proposed`, en anglais ; ligne ajoutée à l'index après 0150, note de renumérotation intacte. Il ne contient que des faits de l'état vérifié et les arbitrages P1 à P21. Il écrit qu'il remplace pour la durée la phrase de l'ADR-0141, sans toucher à l'ADR-0141 (hors des fichiers de la tâche).
+  - **Non vérifié / écarts** : l'ADR-0141 garde son statut `Accepted` sans renvoi vers l'ADR-0151 (le plan ne liste pas ce fichier pour T0.1) ; à décider à l'acceptation. Le titre de l'ADR mentionne la vitesse en plus de ce que dit le nom du fichier, qui suit le plan.
 
 ---
 
