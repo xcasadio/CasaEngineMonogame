@@ -198,6 +198,17 @@ public sealed class CutscenePreviewTransport
         return CutscenePreviewStatus.Stopped;
     }
 
+    /// <summary>
+    /// True when the playhead stays where it is from one editor frame to the next: no play runs, or the play is paused.
+    /// While a play runs or seeks the playhead moves, so it is no target for a snap.
+    /// </summary>
+    /// <param name="isPlaying">True while a play exists, paused or not.</param>
+    /// <param name="mode">The mode of the transport.</param>
+    public static bool IsPlayheadAtRest(bool isPlaying, CutscenePreviewTransportMode mode)
+    {
+        return !isPlaying || mode == CutscenePreviewTransportMode.Paused;
+    }
+
     private int AdvanceRunning(ICutscenePreviewStepper stepper, float frameSeconds)
     {
         if (Speed > NormalSpeed)

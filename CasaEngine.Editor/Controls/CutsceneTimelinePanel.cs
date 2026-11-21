@@ -349,6 +349,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"  - Last key request: {DescribeKeyRequest(_lastKeyRequest)}"));
         builder.AppendLine($"  - Last delete: refusal: {_lastDeleteRefusal ?? "<none>"}");
+        builder.AppendLine($"  - Playhead is a snap target: {IsPlayheadSnapTarget}");
         if (root != null)
         {
             AppendParallelStarts(builder, root, "root_action");
@@ -669,9 +670,23 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     }
 
     /// <summary>
+    /// True when a dragged or resized edge may snap to the playhead: the document has no preview, no play runs, or the play is
+    /// paused (a click in the ruler leaves it paused). False while the preview plays or seeks, since the playhead then moves.
+    /// </summary>
+    internal bool IsPlayheadSnapTarget
+    {
+        get
+        {
+            var preview = _document?.Preview;
+            return preview == null || CutscenePreviewTransport.IsPlayheadAtRest(preview.IsPlaying, preview.TransportMode);
+        }
+    }
+
+    /// <summary>
     /// Fills <paramref name="candidates"/> with the times the dragged edge of <paramref name="item"/> may snap to, and gives the
     /// snapping threshold in seconds at the current zoom (ADR-0151, P6): the start and the end of the other items, and the playhead
-    /// when the preview is not playing. False, with nothing filled, when there is no cutscene or the zoom is not known.
+    /// when it is at rest (<see cref="IsPlayheadSnapTarget"/>). False, with nothing filled, when there is no cutscene or the zoom
+    /// is not known.
     /// </summary>
     internal bool TryCollectSnapCandidates(TimelineItem item, CutsceneTimelineItemInfo info, CutsceneSnapEdge edge, List<double> candidates, out double thresholdSeconds)
     {
@@ -683,7 +698,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             return false;
         }
 
-        double? playhead = _document!.Preview is { IsPlaying: true } ? null : _timeline.CurrentTimeSeconds;
+        double? playhead = IsPlayheadSnapTarget ? _timeline.CurrentTimeSeconds : null;
         CutsceneTimelineSnap.CollectCandidates(root, _layout, info.Item.Action, edge, playhead, candidates);
         thresholdSeconds = CutsceneTimelineEditPolicy.SnapThresholdPixels / pixelsPerSecond;
         return true;

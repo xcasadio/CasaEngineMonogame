@@ -1820,4 +1820,16 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
 
         Assert.Contains("  - Last key request: GoToStart; target: 0.000 s; accepted: False; refusal: This document has no preview.", text.ToString());
     }
+
+    [Fact]
+    public void WithoutAPreview_ThePlayheadIsASnapTarget_AndTheDiagnosticsSayIt()
+    {
+        var rig = OpenDragTree();
+
+        Assert.True(rig.Panel.IsPlayheadSnapTarget);
+
+        var text = new System.Text.StringBuilder();
+        rig.Panel.AppendAutomationState(text);
+        Assert.Contains("  - Playhead is a snap target: True", text.ToString());
+    }
 }

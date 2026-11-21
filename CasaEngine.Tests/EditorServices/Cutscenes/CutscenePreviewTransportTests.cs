@@ -652,4 +652,16 @@ public sealed class CutscenePreviewTransportTests
 
         Assert.Equal(0.5f, transport.Speed);
     }
+
+    [Theory]
+    [InlineData(false, CutscenePreviewTransportMode.Running, true)]
+    [InlineData(false, CutscenePreviewTransportMode.Paused, true)]
+    [InlineData(false, CutscenePreviewTransportMode.Seeking, true)]
+    [InlineData(true, CutscenePreviewTransportMode.Paused, true)]
+    [InlineData(true, CutscenePreviewTransportMode.Running, false)]
+    [InlineData(true, CutscenePreviewTransportMode.Seeking, false)]
+    public void ThePlayhead_IsAtRest_WhenNoPlayRunsOrThePlayIsPaused(bool isPlaying, CutscenePreviewTransportMode mode, bool expected)
+    {
+        Assert.Equal(expected, CutscenePreviewTransport.IsPlayheadAtRest(isPlaying, mode));
+    }
 }
