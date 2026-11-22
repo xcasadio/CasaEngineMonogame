@@ -190,7 +190,7 @@ Retour arrière : `git revert` du commit de la tâche (règle « Retour arrière
 > - Avis non bloquants, reportés : (A1, P4) dans son propre montage, une partie des pixels restent à zéro, ce qui réduit la couverture réelle de sa comparaison à environ 1,07 million de pixels ; non levé, le montage étant soumis au verrou de lancement. (A2, P4) la garde du test de couverture est textuelle : une copie de la clé dans une variable avant la somme lui échapperait. La preuve de fond reste la parité du jeu (F1 de son plan).
 > - Portée de la preuve : un GPU, un pilote, DesktopGL.
 
-### ⏳ T2 — Motif par pixel du filtre d'ombre
+### ✅ T2 — Motif par pixel du filtre d'ombre (close sans rien appliquer)
 
 - Objectif : un réglage `ShadowSettings` (proposé : `FilterRotation`, clé `filter_rotation`, défaut coupé) fait tourner le disque de lectures à chaque pixel, pour les trois nombres de lectures.
 - Fichiers attendus : `ShadowSettings.cs`, le liant des uniformes d'ombre (`ForwardLightBinder.cs`), `ShaderParameterNames.cs`, `Content/Shaders/Lighting.fxh` et la déclaration de l'uniforme nouveau dans les trois shaders qui l'incluent (`LitForward.fx`, `LitPbr.fx`, `skinEffect.fx`, P9), tests, ADR (P3), page de doc des ombres.
@@ -198,6 +198,16 @@ Retour arrière : `git revert` du commit de la tâche (règle « Retour arrière
 - Tests : `ShadowSettingsTests` étendus ; couverture du shader ; le fichier d'un monde existant inchangé à l'enregistrement.
 - Hors périmètre : flou d'écran ; comparaison matérielle ou bilinéaire ; bruit temporel.
 - Commit : `feat(shadows): rotate the shadow filter per pixel on request`
+
+> **Close sans rien appliquer (décision de l'auteur du 2026-11-22).** Le détail de la tâche avait été écrit et relu (un `REVISE` : des tests de couverture de texte non nommés) ; deux essais faits avant de le réviser ont changé la question, et l'auteur a tranché : la tâche n'est pas faite, aucun code du moteur n'est touché, aucune ADR n'est écrite (l'ADR-0127 et l'ADR-0102 restent telles quelles : la rotation par pixel reste hors périmètre).
+>
+> Essais du 2026-11-21, sur des copies des shaders et sur un build temporaire jamais committé (`artifacts/render-fidelity/t2/` du worktree du jeu : `facts/`, `spike/`, `probe-single/`, `probe-on/`, `probe-on-zoom.jpg`) ; les shaders du moteur ont été remis à l'identique (`git status` : le plan seul) et le jeu reconstruit :
+> - **Compilation.** Le moteur se compile pour `DesktopGL` : profil `OpenGL`, shaders de pixel en `ps_3_0`. `LitPbr.fx` y tient aujourd'hui dans 182 des 224 registres de constantes (68 constantes littérales et 114 uniformes), et ses 112 lectures de la carte d'ombre (64, 32, 12 et 4) sont toutes exécutées à chaque pixel : le compilateur aplatit les branches du filtre. La position du pixel se lit sur les deux profils (`VPOS` en `ps_3_0`, traduit en `gl_FragCoord` ; membre `SV_Position` en `ps_5_0`).
+> - **La forme que demande la règle « sans effet par défaut, par construction » ne compile pas.** Garder le code actuel et lui ajouter, derrière un garde, une copie tournée des trois disques dépasse la limite : `error X4507: maximum ps_3_0 constant register index (224) exceeded`. Forcer un vrai branchement (`[branch]`) est refusé : `error X3528: can't force branch with gradients on non-inputs` (les lectures d'ombre sont des `tex2D` sur ce profil).
+> - **Seule une forme à chemin unique compile** : chaque lecture devient `shadowUv + o.x * axeX + o.y * axeY`, les deux axes valant `(rx, 0)` et `(0, ry)` quand la rotation est coupée (69 constantes, 112 lectures). Le « comme avant » n'y tient plus à un garde mais à l'arithmétique. Mesuré dans le jeu sur un build temporaire, rotation coupée : **les 15 vues et les 3 vues de tunnel en `linear` et les 15 vues en `legacy` sont identiques octet pour octet à la référence**.
+> - **Rotation active, le gain dans le jeu est nul à la mesure.** RacingGameCasaEngine filtre déjà ses ombres sur 64 lectures (ADR-0127). Deux rejeux identiques entre eux ; 12 vues sur 15 et les 3 vues de tunnel changent, de 1,09 niveau en moyenne sur les pixels touchés ; écart moyen à l'original 14,131 -> 14,130 ; moucheture de la paroi d'`Expert-tunnel` 0,426 % -> 0,429 % (original 0,363 %). Sur la planche agrandie trois fois (`probe-on-zoom.jpg`), la pénombre n'a pas de paliers visibles avant, et après elle porte un grain fin à peine visible.
+>
+> À retenir pour une tâche future du moteur : les shaders éclairés sont proches de la limite de constantes de `ps_3_0` (point ouvert O8).
 
 ### ⏳ T3 — Composant de lens flare
 
@@ -244,6 +254,7 @@ Retour arrière : `git revert` du commit de la tâche (règle « Retour arrière
 | O5 | Ce que l'éditeur liste de lui-même des clés de matériau, des réglages de monde et des composants nouveaux (P5). | T1 à T5 |
 | O6 | Validation des ADR, avance de `main`, push : à l'auteur, après le plan. | T6 |
 | O7 | `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_…` borne un appel à 5 ms d'horloge réelle et a échoué une fois sur cinq lancements complets du 2026-11-21 (11,88 ms), sans lien avec ce plan. À l'auteur : élargir la borne ou la rendre indépendante de la charge. | hors plan |
+| O8 | Limite de `ps_3_0` : `LitPbr.fx` tient dans 182 des 224 registres de constantes du profil `OpenGL`, et ses 112 lectures de la carte d'ombre s'exécutent à chaque pixel quel que soit le réglage (branches aplaties). Relevé par les essais de T2 ; toute évolution qui ajoute des constantes aux shaders éclairés (T4 en particulier) doit compiler sur ce profil avant d'être écrite en détail. | T4, rapport de fin |
 
 ## Hors périmètre
 
