@@ -7,6 +7,12 @@
       "asset_type": "world"
     },
     {
+      "id": "3f2e84d3-31cf-413c-bd66-71e872234f8c",
+      "name": "DistantWorld",
+      "file_name": "DistantWorld.world",
+      "asset_type": "world"
+    },
+    {
       "id": "a90789e2-da4c-4502-94ca-8cd137083b23",
       "name": "far-image",
       "file_name": "Images\\far.png",

@@ -22,6 +22,12 @@ dotnet run --project CasaEngine.Launcher -- Projects/OrientedSpriteSample/Orient
 
 The project asks for a 640x480 window. The scale of the pictures is computed for that height (see below): resize the window and the pictures no longer cover one pixel per pixel.
 
+## The distant world
+
+`DistantWorld.world` is the same scene fifty times farther from its camera and fifty times larger: the pictures stand 12 000 and 30 000 units in front of the camera, the box 20 000, the turned sprite 16 500. Its camera writes its own near and far planes in its data, 100 and 40 000 (`viewport.min_depth`, `viewport.max_depth`), and keeps them when it joins the world (ADR-0153). With the default planes, 1 and 1000, the frame would be empty: everything stands beyond the far plane.
+
+The project starts on `OrientedWorld.world`. To see the distant world, set `FirstWorldLoaded` to `DistantWorld.world` in a copy of `OrientedSpriteSample.json` kept in this folder, and give that copy to the Launcher. The frame must be the same as the one of `OrientedWorld.world`.
+
 ## Controls
 
 - Right / Left: move the picture to the right / to the left (`PictureOffset.X`, half a viewport per second, from -0.5 to 0.5).

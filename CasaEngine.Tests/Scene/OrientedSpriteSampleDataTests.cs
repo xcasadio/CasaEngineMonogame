@@ -342,6 +342,89 @@ public class OrientedSpriteSampleDataTests
         }
     }
 
+    // ---- DistantWorld: the same scene, fifty times farther from its camera (ADR-0153) ---------------------------
+
+    private const float DistantFactor = 50f;
+
+    [Fact]
+    public void TheDistantWorld_IsCatalogued_AndItsCameraCarriesItsOwnDepthRange()
+    {
+        var world = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "DistantWorld.world")));
+        AssertCatalogued(Catalog(), (string?)world["id"], "world");
+
+        var camera = LoadDistantCamera();
+
+        // Loaded only: the planes of the file. CameraDepthRangeTests shows that joining a world keeps them.
+        Assert.Equal(100f, camera.NearPlane);
+        Assert.Equal(40000f, camera.FarPlane);
+        Assert.True(CameraComponent.IsValidDepthRange(camera.NearPlane, camera.FarPlane));
+        Assert.Equal(LoadCamera().LocalPosition, camera.LocalPosition);
+        Assert.Equal(LoadCamera().LocalOrientation, camera.LocalOrientation);
+        Assert.Equal(LoadCamera().FieldOfView, camera.FieldOfView);
+    }
+
+    [Fact]
+    public void TheDistantWorld_HoldsTheSceneOfTheOrientedWorld_FiftyTimesFartherAndFiftyTimesLarger()
+    {
+        var near = Entities();
+        var far = DistantEntities();
+        var camera = LoadDistantCamera();
+        var forward = Vector3.Transform(Vector3.Forward, camera.LocalOrientation);
+        Assert.Equal(near.Keys.OrderBy(name => name), far.Keys.OrderBy(name => name));
+
+        var nearChildren = (JArray)near["camera"]["root_component"]!["children_component"]!;
+        var farChildren = (JArray)far["camera"]["root_component"]!["children_component"]!;
+        Assert.Equal(nearChildren.Count, farChildren.Count);
+        for (var i = 0; i < nearChildren.Count; i++)
+        {
+            var nearPosition = ReadVector(nearChildren[i]["coordinates"]!["position"]!);
+            var farPosition = ReadVector(farChildren[i]["coordinates"]!["position"]!);
+            AssertClose(nearPosition * DistantFactor, farPosition);
+            AssertClose(
+                (float)nearChildren[i]["coordinates"]!["scale"]!["x"]! * DistantFactor,
+                (float)farChildren[i]["coordinates"]!["scale"]!["x"]!);
+            AssertInsideTheDistantDepthRange(-farPosition.Z, camera);
+        }
+
+        foreach (string name in new[] { "box", "turned-sprite" })
+        {
+            var nearPosition = ReadVector(near[name]["root_component"]!["coordinates"]!["position"]!);
+            var farPosition = ReadVector(far[name]["root_component"]!["coordinates"]!["position"]!);
+            AssertClose(camera.LocalPosition + (nearPosition - camera.LocalPosition) * DistantFactor, farPosition);
+            AssertClose(
+                (float)near[name]["root_component"]!["coordinates"]!["scale"]!["x"]! * DistantFactor,
+                (float)far[name]["root_component"]!["coordinates"]!["scale"]!["x"]!);
+            AssertInsideTheDistantDepthRange(Vector3.Dot(farPosition - camera.LocalPosition, forward), camera);
+        }
+    }
+
+    // Every object stands beyond the default far plane, 1000: the scene shows only with the planes of its camera.
+    private static void AssertInsideTheDistantDepthRange(float depth, CameraComponent camera)
+    {
+        Assert.True(depth > CameraComponent.DefaultFarPlane, $"Depth {depth} must be beyond the default far plane.");
+        Assert.True(depth > camera.NearPlane && depth < camera.FarPlane, $"Depth {depth} must be inside the depth range of the camera.");
+    }
+
+    private static void AssertClose(Vector3 expected, Vector3 actual)
+    {
+        Assert.True(Vector3.Distance(expected, actual) <= 0.05f, $"Expected {expected}, got {actual}.");
+    }
+
+    private static void AssertClose(float expected, float actual)
+    {
+        Assert.True(MathF.Abs(expected - actual) <= 0.001f * MathF.Abs(expected), $"Expected {expected}, got {actual}.");
+    }
+
+    private static Dictionary<string, JToken> DistantEntities()
+        => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "DistantWorld.world")))["entity_references"]!
+            .ToDictionary(reference => (string)reference["entity"]!["name"]!, reference => reference["entity"]!);
+
+    private static PerspectiveCameraComponent LoadDistantCamera()
+    {
+        var node = (JObject)DistantEntities()["camera"]["root_component"]!;
+        return Assert.IsType<PerspectiveCameraComponent>(ElementFactory.LoadComponent<SceneComponent>(node));
+    }
+
     private static JObject LoadCatalogued(JToken catalog, Predicate<JToken> match, string assetType)
     {
         var info = Assert.Single(catalog, match);

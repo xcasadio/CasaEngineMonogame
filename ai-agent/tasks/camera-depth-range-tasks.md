@@ -95,7 +95,7 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
 - Commit : `docs(adr): record that a camera keeps its depth range`
 - Validation (2026-11-22) : ADR-0153 écrit et indexé dans `docs/decisions/README.md` ; `docs/engine/perspective-camera-component.md` disait que les profondeurs devenaient 1 et 1000 quoi que dise le fichier : phrase mise à jour. `docs/engine/rendering-2d-3d-spaces.md:54` parle des valeurs par défaut et reste juste.
 
-### ⏳ T1.2 — Scène de démonstration
+### 🧪 T1.2 — Scène de démonstration
 
 - Objectif : une scène où la caméra est à environ 20 000 unités de ce qu'elle regarde, plans à 100 et 40 000 écrits dans les données (D5).
 - Fichiers : un monde et ses entités dans un projet de sample existant (D5) ; son README.
@@ -103,6 +103,9 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
   1. Écrire le monde ; le charger au Launcher sur cette branche et sur `main` ; garder les deux captures hors dépôt.
 - Validation : l'objet est visible sur la branche, absent sur `main`. Reste 🧪 jusqu'à la recette de l'auteur.
 - Commit : `feat(sample): add a scene with a distant camera`
+- Validation (2026-11-22) : `Projects/OrientedSpriteSample/DistantWorld.world`, catalogué dans `AssetInfos.json`, est le monde `OrientedWorld` agrandi 50 fois autour de sa caméra, avec les plans 100 et 40 000 dans ses données. `dotnet build CasaEngine.MonoGame.sln` à 0 erreur ; 8562 tests passent, dont deux nouveaux dans `OrientedSpriteSampleDataTests` (la scène est bien la même à 50 fois la distance, chaque objet au-delà de 1000 et entre les deux plans). Au Launcher, fenêtre de 640x480, journal sans erreur ni avertissement : la capture de `DistantWorld` est **identique à l'octet** à celle de `OrientedWorld` (0 pixel différent sur 307 200) ; la même scène avec 1 et 1000 écrits dans ses données montre un cadre vide.
+- **Écart au plan** : la capture « sur `main` » n'est pas faite. Elle est remplacée par la capture de la scène avec 1 et 1000 dans ses données, les valeurs que `main` force à toute caméra (`CameraComponent.cs:97-98` de `main`) : même projection, sans reconstruire `main`.
+- 🧪 : reste la recette de l'auteur (la scène au Launcher, et les champs `NearPlane` et `FarPlane` de l'éditeur gardés après enregistrement et réouverture, non essayés par l'agent).
 
 ### ⏳ T1.3 — Clôture
 
