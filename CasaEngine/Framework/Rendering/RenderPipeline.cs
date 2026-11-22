@@ -5,6 +5,7 @@ using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.FrozenFrames;
 using CasaEngine.Framework.Rendering.PostProcess;
 using CasaEngine.Framework.Rendering.Shaders;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering;
@@ -1069,7 +1070,8 @@ public sealed class RenderPipeline : IDisposable
                 {
                     _graphicsDevice.SetRenderTarget(displayTarget);
                     _graphicsDevice.Viewport = new Viewport(0, 0, viewRectangle.Width, viewRectangle.Height);
-                    DrawTonemap(hdrTarget, viewRectangle.Width, viewRectangle.Height, frame.Environment.Tonemapper, frame.Environment.Exposure);
+                    DrawTonemap(hdrTarget, viewRectangle.Width, viewRectangle.Height, frame.Environment.Tonemapper, frame.Environment.Exposure,
+                        frame.Environment.Brightness, frame.Environment.Contrast, frame.Environment.ColorOffset);
 
                     BindHdrDestination(view, colorPlan.Destination, in capturePlan, initialRenderTarget, viewRectangle);
                     _fxaaRenderer.Draw(_fxaaShader, displayTarget, viewRectangle.Width, viewRectangle.Height);
@@ -1083,7 +1085,8 @@ public sealed class RenderPipeline : IDisposable
             else
             {
                 BindHdrDestination(view, colorPlan.Destination, in capturePlan, initialRenderTarget, viewRectangle);
-                DrawTonemap(hdrTarget, viewRectangle.Width, viewRectangle.Height, frame.Environment.Tonemapper, frame.Environment.Exposure);
+                DrawTonemap(hdrTarget, viewRectangle.Width, viewRectangle.Height, frame.Environment.Tonemapper, frame.Environment.Exposure,
+                    frame.Environment.Brightness, frame.Environment.Contrast, frame.Environment.ColorOffset);
             }
 
             if (composeInterfaceAfter)
@@ -1235,15 +1238,31 @@ public sealed class RenderPipeline : IDisposable
     /// Draws the HDR target 1:1 into the current viewport through the tonemap effect: opaque, no depth, every texel
     /// replaced by its tonemapped and display-encoded colour.
     /// </summary>
-    private void DrawTonemap(RenderTarget2D hdrTarget, int width, int height, TonemapOperator tonemapper, float exposure)
+    private void DrawTonemap(RenderTarget2D hdrTarget, int width, int height, TonemapOperator tonemapper, float exposure,
+        float brightness, float contrast, Vector3 colorOffset)
     {
         _tonemapShader.SelectTechnique(tonemapper == TonemapOperator.Reinhard ? ReinhardTechniqueName : AcesApproxTechniqueName);
         _tonemapShader.SetParameter(ShaderParameterNames.Exposure, exposure);
+        _tonemapShader.SetParameter(ShaderParameterNames.ColorAdjustmentActive, IsColorAdjustmentActive(brightness, contrast, colorOffset) ? 1.0f : 0.0f);
+        _tonemapShader.SetParameter(ShaderParameterNames.ColorOffset, colorOffset);
+        _tonemapShader.SetParameter(ShaderParameterNames.Brightness, brightness);
+        _tonemapShader.SetParameter(ShaderParameterNames.Contrast, contrast);
 
         _spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.Opaque,
             SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _tonemapShader.Effect);
         _spriteBatch.Draw(hdrTarget, new Rectangle(0, 0, width, height), Color.White);
         _spriteBatch.End();
+    }
+
+    /// <summary>
+    /// True when at least one of the colour settings applied to the display image (ADR-0148) differs from its neutral
+    /// value. The tonemap shader skips the adjustment when this is false.
+    /// </summary>
+    internal static bool IsColorAdjustmentActive(float brightness, float contrast, Vector3 colorOffset)
+    {
+        return brightness != ColorPipelineSettings.DefaultBrightness
+            || contrast != ColorPipelineSettings.DefaultContrast
+            || colorOffset != Vector3.Zero;
     }
 
     // ---- Throttle / update mode ----

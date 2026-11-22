@@ -111,3 +111,17 @@ configuration (`CASAENGINE_SHADOW_DEMO_VALIDATION=1`) reads optional variables f
 Check: with the perspective projection, the shadows of the three columns spread out as they move away from the virtual
 light instead of staying parallel. Take one capture in each projection with the same other variables (the ones of the
 measurement configuration, for example `CASAENGINE_SHADOW_DEMO_MAX_DISTANCE` at least as large as the fade distance you set).
+
+## Colour settings of the display image
+
+Any demo put in `LinearHdr` (`CASAENGINE_DEMO_COLOR_PIPELINE=LinearHdr`) reads three optional harness variables that set the
+colour settings of the display image (ADR-0148, [color-pipeline.md](color-pipeline.md)); without them the scene is unchanged:
+
+- `CASAENGINE_DEMO_BRIGHTNESS` (a number, default 1);
+- `CASAENGINE_DEMO_CONTRAST` (a number, default 1);
+- `CASAENGINE_DEMO_COLOR_OFFSET=r,g,b` (three numbers, default 0,0,0).
+
+Numbers use the invariant culture (a dot). Check, on `Colour pipeline demo` in `LinearHdr`: take one capture with the neutral
+values, then one with the values of the RacingGame original (`CASAENGINE_DEMO_BRIGHTNESS=0.95`,
+`CASAENGINE_DEMO_CONTRAST=1.05`, `CASAENGINE_DEMO_COLOR_OFFSET=0.027,-0.0105,-0.0175`): the second should be a little darker, more
+contrasted and pulled towards red. The settings have no effect in `Legacy`.

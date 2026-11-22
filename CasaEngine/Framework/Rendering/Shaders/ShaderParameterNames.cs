@@ -60,6 +60,10 @@ public static class ShaderParameterNames
 
     // --- Colour pipeline ---
     public const string Exposure = "Exposure";
+    public const string ColorAdjustmentActive = "ColorAdjustmentActive";
+    public const string ColorOffset = "ColorOffset";
+    public const string Brightness = "Brightness";
+    public const string Contrast = "Contrast";
     public const string SceneTexture = "SceneTexture";
 
     // --- Bloom (ADR-0108) ---

@@ -580,6 +580,255 @@ public class ColorPipelineSettingsTests
         Assert.False(ResolvedEnvironmentSettings.CreateLegacy(Color.Black, Vector3.Zero).SsaoEnabled);
     }
 
+    // ---- Colour settings of the display image (ADR-0148) --------------------------------------------------------------
+
+    [Fact]
+    public void ColorAdjustment_DefaultsAreNeutral()
+    {
+        var settings = new WorldEnvironmentSettings().ColorPipeline;
+
+        Assert.Equal(1.0f, settings.Brightness);
+        Assert.Equal(1.0f, settings.Contrast);
+        Assert.Equal(Vector3.Zero, settings.ColorOffset);
+        Assert.True(settings.IsDefault);
+    }
+
+    [Theory]
+    [InlineData(float.NaN, 1.0f)]
+    [InlineData(float.PositiveInfinity, 1.0f)]
+    [InlineData(float.NegativeInfinity, 1.0f)]
+    [InlineData(-0.5f, 0.0f)]
+    [InlineData(0.0f, 0.0f)]
+    [InlineData(0.95f, 0.95f)]
+    [InlineData(8.0f, 8.0f)]
+    [InlineData(9.0f, 8.0f)]
+    [InlineData(1.0e30f, 8.0f)]
+    public void ColorAdjustment_BrightnessAndContrastAreNormalised(float value, float expected)
+    {
+        var settings = new ColorPipelineSettings { Brightness = value, Contrast = value };
+
+        Assert.Equal(expected, settings.Brightness);
+        Assert.Equal(expected, settings.Contrast);
+    }
+
+    [Fact]
+    public void ColorAdjustment_ColorOffsetComponentsAreNormalisedOneByOne()
+    {
+        var settings = new ColorPipelineSettings { ColorOffset = new Vector3(float.NaN, 5.0f, -5.0f) };
+        Assert.Equal(new Vector3(0.0f, 1.0f, -1.0f), settings.ColorOffset);
+
+        settings.ColorOffset = new Vector3(float.PositiveInfinity, float.NegativeInfinity, 0.25f);
+        Assert.Equal(new Vector3(0.0f, 0.0f, 0.25f), settings.ColorOffset);
+
+        settings.ColorOffset = new Vector3(0.027f, -0.0105f, -0.0175f);
+        Assert.Equal(new Vector3(0.027f, -0.0105f, -0.0175f), settings.ColorOffset);
+    }
+
+    [Theory]
+    [InlineData("brightness")]
+    [InlineData("contrast")]
+    [InlineData("offset_x")]
+    [InlineData("offset_y")]
+    [InlineData("offset_z")]
+    public void ColorAdjustment_IsDefaultIsFalseAsSoonAsOneSettingDiffers(string field)
+    {
+        var settings = new ColorPipelineSettings();
+        ApplyOne(settings, field);
+
+        Assert.False(settings.IsDefault);
+
+        var saved = new JObject();
+        var world = new WorldEnvironmentSettings();
+        ApplyOne(world.ColorPipeline, field);
+        world.Save(saved);
+        Assert.True(saved.ContainsKey("color_pipeline"));
+    }
+
+    [Fact]
+    public void ColorAdjustment_SaveWritesTheThreeKeysAndLoadReadsThemBack()
+    {
+        var saved = new JObject();
+        var world = new WorldEnvironmentSettings();
+        world.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
+        ApplyAdjustment(world.ColorPipeline);
+        world.Save(saved);
+
+        var node = Assert.IsType<JObject>(saved["color_pipeline"]);
+        Assert.Equal(0.95f, (float?)node["brightness"]);
+        Assert.Equal(1.05f, (float?)node["contrast"]);
+        var offset = Assert.IsType<JObject>(node["color_offset"]);
+        Assert.Equal(0.027f, (float?)offset["x"]);
+        Assert.Equal(-0.0105f, (float?)offset["y"]);
+        Assert.Equal(-0.0175f, (float?)offset["z"]);
+
+        var loaded = new WorldEnvironmentSettings();
+        loaded.Load(saved);
+        Assert.Equal(ColorPipelineMode.LinearHdr, loaded.ColorPipeline.Mode);
+        AssertAdjustment(loaded.ColorPipeline);
+    }
+
+    [Fact]
+    public void ColorAdjustment_AColourPipelineWrittenForAnotherReasonHasNoneOfTheThreeKeys()
+    {
+        // A world already in LinearHdr must not gain a key: the file of an existing world does not change.
+        var saved = new JObject();
+        var world = new WorldEnvironmentSettings();
+        world.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
+        world.ColorPipeline.Exposure = 2.0f;
+        world.ColorPipeline.BloomEnabled = true;
+        world.Save(saved);
+
+        var node = Assert.IsType<JObject>(saved["color_pipeline"]);
+        Assert.False(node.ContainsKey("brightness"));
+        Assert.False(node.ContainsKey("contrast"));
+        Assert.False(node.ContainsKey("color_offset"));
+    }
+
+    [Fact]
+    public void ColorAdjustment_BackToNeutralRemovesTheKeys()
+    {
+        var saved = new JObject();
+        var world = new WorldEnvironmentSettings();
+        world.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
+        ApplyAdjustment(world.ColorPipeline);
+        world.Save(saved);
+        Assert.True(((JObject)saved["color_pipeline"]!).ContainsKey("brightness"));
+
+        world.ColorPipeline.Brightness = 1.0f;
+        world.ColorPipeline.Contrast = 1.0f;
+        world.ColorPipeline.ColorOffset = Vector3.Zero;
+        world.Save(saved);
+
+        var node = Assert.IsType<JObject>(saved["color_pipeline"]);
+        Assert.False(node.ContainsKey("brightness"));
+        Assert.False(node.ContainsKey("contrast"));
+        Assert.False(node.ContainsKey("color_offset"));
+    }
+
+    [Fact]
+    public void ColorAdjustment_AnAbsentKeyLoadsTheDefaultAndAnAbsentComponentLoadsZero()
+    {
+        var settings = new ColorPipelineSettings { Brightness = 2.0f, Contrast = 2.0f, ColorOffset = Vector3.One };
+
+        settings.Load(new JObject { ["mode"] = "LinearHdr" });
+        Assert.Equal(1.0f, settings.Brightness);
+        Assert.Equal(1.0f, settings.Contrast);
+        Assert.Equal(Vector3.Zero, settings.ColorOffset);
+
+        settings.Load(new JObject { ["color_offset"] = new JObject { ["y"] = 0.5f } });
+        Assert.Equal(new Vector3(0.0f, 0.5f, 0.0f), settings.ColorOffset);
+    }
+
+    [Fact]
+    public void ColorAdjustment_LoadReadsTheKeysCaseInsensitively()
+    {
+        var settings = new WorldEnvironmentSettings();
+
+        settings.Load(new JObject
+        {
+            ["color_pipeline"] = new JObject
+            {
+                ["Mode"] = "LinearHdr",
+                ["BRIGHTNESS"] = 0.95f,
+                ["Contrast"] = 1.05f,
+                ["Color_Offset"] = new JObject { ["X"] = 0.027f, ["y"] = -0.0105f, ["Z"] = -0.0175f },
+            },
+        });
+
+        AssertAdjustment(settings.ColorPipeline);
+    }
+
+    [Fact]
+    public void ColorAdjustment_CopyFromCloneAndResetToDefaultsCarryTheThreeValues()
+    {
+        var source = new WorldEnvironmentSettings();
+        ApplyAdjustment(source.ColorPipeline);
+
+        var target = new WorldEnvironmentSettings();
+        target.CopyFrom(source);
+        AssertAdjustment(target.ColorPipeline);
+
+        AssertAdjustment(source.Clone().ColorPipeline);
+
+        var settings = new ColorPipelineSettings();
+        settings.CopyFrom(source.ColorPipeline);
+        AssertAdjustment(settings);
+        settings.CopyFrom(new ColorPipelineSettings());
+        Assert.True(settings.IsDefault);
+
+        ApplyAdjustment(settings);
+        settings.ResetToDefaults();
+        Assert.True(settings.IsDefault);
+        Assert.Equal(1.0f, settings.Brightness);
+        Assert.Equal(1.0f, settings.Contrast);
+        Assert.Equal(Vector3.Zero, settings.ColorOffset);
+    }
+
+    [Fact]
+    public void ColorAdjustment_TheResolverCarriesTheValuesAndTheViewOverrideWins()
+    {
+        var world = new World();
+        ApplyAdjustment(world.EnvironmentSettings.ColorPipeline);
+        var view = new RenderView(world, new ArcBallCameraComponent(), new StubRenderSurface());
+
+        var resolved = EnvironmentResolver.Resolve(view);
+        Assert.Equal(0.95f, resolved.Brightness);
+        Assert.Equal(1.05f, resolved.Contrast);
+        Assert.Equal(new Vector3(0.027f, -0.0105f, -0.0175f), resolved.ColorOffset);
+
+        var overrideSettings = new WorldEnvironmentSettings();
+        ApplyAdjustment(overrideSettings.ColorPipeline);
+        var overridden = new RenderView(new World(), new ArcBallCameraComponent(), new StubRenderSurface())
+        {
+            EnvironmentOverride = overrideSettings,
+        };
+        var resolvedOverride = EnvironmentResolver.Resolve(overridden);
+        Assert.Equal(0.95f, resolvedOverride.Brightness);
+        Assert.Equal(1.05f, resolvedOverride.Contrast);
+        Assert.Equal(new Vector3(0.027f, -0.0105f, -0.0175f), resolvedOverride.ColorOffset);
+    }
+
+    [Fact]
+    public void ColorAdjustment_TheResolverIsNeutralByDefaultAndCreateLegacyIsNeutral()
+    {
+        var resolved = EnvironmentResolver.Resolve(new RenderView(new World(), new ArcBallCameraComponent(), new StubRenderSurface()));
+        Assert.Equal(1.0f, resolved.Brightness);
+        Assert.Equal(1.0f, resolved.Contrast);
+        Assert.Equal(Vector3.Zero, resolved.ColorOffset);
+        Assert.False(RenderPipeline.IsColorAdjustmentActive(resolved.Brightness, resolved.Contrast, resolved.ColorOffset));
+
+        var legacy = ResolvedEnvironmentSettings.CreateLegacy(Color.Black, Vector3.Zero);
+        Assert.Equal(1.0f, legacy.Brightness);
+        Assert.Equal(1.0f, legacy.Contrast);
+        Assert.Equal(Vector3.Zero, legacy.ColorOffset);
+    }
+
+    private static void ApplyOne(ColorPipelineSettings settings, string field)
+    {
+        switch (field)
+        {
+            case "brightness": settings.Brightness = 0.95f; break;
+            case "contrast": settings.Contrast = 1.05f; break;
+            case "offset_x": settings.ColorOffset = new Vector3(0.1f, 0.0f, 0.0f); break;
+            case "offset_y": settings.ColorOffset = new Vector3(0.0f, -0.1f, 0.0f); break;
+            default: settings.ColorOffset = new Vector3(0.0f, 0.0f, 0.1f); break;
+        }
+    }
+
+    private static void ApplyAdjustment(ColorPipelineSettings settings)
+    {
+        settings.Brightness = 0.95f;
+        settings.Contrast = 1.05f;
+        settings.ColorOffset = new Vector3(0.027f, -0.0105f, -0.0175f);
+    }
+
+    private static void AssertAdjustment(ColorPipelineSettings settings)
+    {
+        Assert.Equal(0.95f, settings.Brightness);
+        Assert.Equal(1.05f, settings.Contrast);
+        Assert.Equal(new Vector3(0.027f, -0.0105f, -0.0175f), settings.ColorOffset);
+    }
+
     private static WorldEnvironmentSettings CreateNonDefault()
     {
         var settings = new WorldEnvironmentSettings();

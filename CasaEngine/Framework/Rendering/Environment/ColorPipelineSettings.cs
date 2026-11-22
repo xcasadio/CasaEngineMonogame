@@ -1,4 +1,5 @@
 using CasaEngine.Core.Serialization;
+using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Rendering.Environment;
@@ -16,6 +17,9 @@ public sealed class ColorPipelineSettings
     private float _ssaoRadius = DefaultSsaoRadius;
     private float _ssaoIntensity = DefaultSsaoIntensity;
     private float _ssaoBias = DefaultSsaoBias;
+    private float _brightness = DefaultBrightness;
+    private float _contrast = DefaultContrast;
+    private Vector3 _colorOffset = Vector3.Zero;
 
     public const float DefaultExposure = 1.0f;
 
@@ -30,6 +34,16 @@ public sealed class ColorPipelineSettings
     public const float DefaultSsaoIntensity = 1.0f;
 
     public const float DefaultSsaoBias = 0.02f;
+
+    public const float DefaultBrightness = 1.0f;
+
+    public const float DefaultContrast = 1.0f;
+
+    /// <summary>Upper bound of <see cref="Brightness"/> and <see cref="Contrast"/>.</summary>
+    public const float MaxBrightnessAndContrast = 8.0f;
+
+    /// <summary>Bound of every component of <see cref="ColorOffset"/>, in both directions.</summary>
+    public const float MaxColorOffset = 1.0f;
 
     public ColorPipelineMode Mode { get; set; } = ColorPipelineMode.Legacy;
 
@@ -112,6 +126,43 @@ public sealed class ColorPipelineSettings
         set => _ssaoBias = NormalizeNonNegative(value);
     }
 
+    /// <summary>
+    /// Brightness of the display image: multiplies the colour after <see cref="ColorOffset"/> is added. 1 by default (no
+    /// change). The three image settings (<see cref="ColorOffset"/>, <see cref="Brightness"/>, <see cref="Contrast"/>) are
+    /// applied to the display image after the tonemapping, in that order, then clamped to [0, 1]; they have no effect in
+    /// <see cref="ColorPipelineMode.Legacy"/> (ADR-0148). A non-finite value becomes 1, a negative value becomes 0 and the
+    /// value is capped at <see cref="MaxBrightnessAndContrast"/>.
+    /// </summary>
+    public float Brightness
+    {
+        get => _brightness;
+        set => _brightness = NormalizeBrightnessOrContrast(value);
+    }
+
+    /// <summary>
+    /// Contrast of the display image around 0.5: <c>(c - 0.5) * Contrast + 0.5</c>, applied after
+    /// <see cref="ColorOffset"/> and <see cref="Brightness"/>. 1 by default (no change). A non-finite value becomes 1, a
+    /// negative value becomes 0 and the value is capped at <see cref="MaxBrightnessAndContrast"/>. No effect in
+    /// <see cref="ColorPipelineMode.Legacy"/>.
+    /// </summary>
+    public float Contrast
+    {
+        get => _contrast;
+        set => _contrast = NormalizeBrightnessOrContrast(value);
+    }
+
+    /// <summary>
+    /// Colour offset added per channel to the display image after the tonemapping, before <see cref="Brightness"/> and
+    /// <see cref="Contrast"/>. Zero by default (no change). A non-finite component becomes 0 and every component is
+    /// bounded to [-<see cref="MaxColorOffset"/>, <see cref="MaxColorOffset"/>]. No effect in
+    /// <see cref="ColorPipelineMode.Legacy"/>.
+    /// </summary>
+    public Vector3 ColorOffset
+    {
+        get => _colorOffset;
+        set => _colorOffset = NormalizeColorOffset(value);
+    }
+
     /// <summary>True when every field has its default value.</summary>
     public bool IsDefault => Mode == ColorPipelineMode.Legacy
         && Tonemapper == TonemapOperator.AcesApprox
@@ -124,7 +175,10 @@ public sealed class ColorPipelineSettings
         && !SsaoEnabled
         && _ssaoRadius == DefaultSsaoRadius
         && _ssaoIntensity == DefaultSsaoIntensity
-        && _ssaoBias == DefaultSsaoBias;
+        && _ssaoBias == DefaultSsaoBias
+        && _brightness == DefaultBrightness
+        && _contrast == DefaultContrast
+        && _colorOffset == Vector3.Zero;
 
     public void ResetToDefaults()
     {
@@ -140,6 +194,9 @@ public sealed class ColorPipelineSettings
         SsaoRadius = DefaultSsaoRadius;
         SsaoIntensity = DefaultSsaoIntensity;
         SsaoBias = DefaultSsaoBias;
+        Brightness = DefaultBrightness;
+        Contrast = DefaultContrast;
+        ColorOffset = Vector3.Zero;
     }
 
     public void Load(JObject element)
@@ -210,6 +267,25 @@ public sealed class ColorPipelineSettings
         {
             SsaoBias = ssaoBiasNode.Value<float>();
         }
+
+        if (element.TryGetValue("brightness", StringComparison.OrdinalIgnoreCase, out var brightnessNode))
+        {
+            Brightness = brightnessNode.Value<float>();
+        }
+
+        if (element.TryGetValue("contrast", StringComparison.OrdinalIgnoreCase, out var contrastNode))
+        {
+            Contrast = contrastNode.Value<float>();
+        }
+
+        if (element.TryGetValue("color_offset", StringComparison.OrdinalIgnoreCase, out var colorOffsetNode)
+            && colorOffsetNode is JObject colorOffsetObject)
+        {
+            ColorOffset = new Vector3(
+                ReadComponent(colorOffsetObject, "x"),
+                ReadComponent(colorOffsetObject, "y"),
+                ReadComponent(colorOffsetObject, "z"));
+        }
     }
 
     public void Save(JObject element)
@@ -228,6 +304,40 @@ public sealed class ColorPipelineSettings
         element["ssao_radius"] = SsaoRadius;
         element["ssao_intensity"] = SsaoIntensity;
         element["ssao_bias"] = SsaoBias;
+
+        // The three image settings are written only when they differ from their default and removed otherwise, so a world
+        // that already has a color_pipeline object for another reason does not gain a key (ADR-0148).
+        if (_brightness != DefaultBrightness)
+        {
+            element["brightness"] = _brightness;
+        }
+        else
+        {
+            element.Remove("brightness");
+        }
+
+        if (_contrast != DefaultContrast)
+        {
+            element["contrast"] = _contrast;
+        }
+        else
+        {
+            element.Remove("contrast");
+        }
+
+        if (_colorOffset != Vector3.Zero)
+        {
+            element["color_offset"] = new JObject
+            {
+                ["x"] = _colorOffset.X,
+                ["y"] = _colorOffset.Y,
+                ["z"] = _colorOffset.Z,
+            };
+        }
+        else
+        {
+            element.Remove("color_offset");
+        }
     }
 
     public void CopyFrom(ColorPipelineSettings other)
@@ -246,11 +356,47 @@ public sealed class ColorPipelineSettings
         SsaoRadius = other.SsaoRadius;
         SsaoIntensity = other.SsaoIntensity;
         SsaoBias = other.SsaoBias;
+        Brightness = other.Brightness;
+        Contrast = other.Contrast;
+        ColorOffset = other.ColorOffset;
     }
 
     private static float NormalizeExposure(float value)
     {
         return NormalizeNonNegative(value);
+    }
+
+    private static float NormalizeBrightnessOrContrast(float value)
+    {
+        if (float.IsNaN(value) || float.IsInfinity(value))
+        {
+            return 1.0f;
+        }
+
+        return Math.Clamp(value, 0.0f, MaxBrightnessAndContrast);
+    }
+
+    private static Vector3 NormalizeColorOffset(Vector3 value)
+    {
+        return new Vector3(
+            NormalizeOffsetComponent(value.X),
+            NormalizeOffsetComponent(value.Y),
+            NormalizeOffsetComponent(value.Z));
+    }
+
+    private static float NormalizeOffsetComponent(float value)
+    {
+        if (float.IsNaN(value) || float.IsInfinity(value))
+        {
+            return 0.0f;
+        }
+
+        return Math.Clamp(value, -MaxColorOffset, MaxColorOffset);
+    }
+
+    private static float ReadComponent(JObject element, string name)
+    {
+        return element.TryGetValue(name, StringComparison.OrdinalIgnoreCase, out var node) ? node.Value<float>() : 0.0f;
     }
 
     private static float NormalizeNonNegative(float value)

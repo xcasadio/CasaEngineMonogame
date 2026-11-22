@@ -161,3 +161,4 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0145](0145-editor-remote-control-edits-entity-assets.md) | Editor remote control edits entity assets through their panel (numbered ADR-0129 until 2026-11-19) | Accepted | 2026-11-19 |
 | [ADR-0146](0146-a-lit-pbr-material-can-carry-its-own-flat-ambient-colour.md) | A lit-pbr material can carry its own flat ambient colour | Proposed | 2026-11-21 |
 | [ADR-0147](0147-the-directional-shadow-can-be-projected-in-perspective-from-a-virtual-light.md) | The directional shadow can be projected in perspective from a virtual light | Proposed | 2026-11-22 |
+| [ADR-0148](0148-the-colour-pipeline-gains-brightness-contrast-and-colour-offset-settings.md) | The colour pipeline gains brightness, contrast and colour offset settings | Proposed | 2026-11-22 |

@@ -1,6 +1,6 @@
 # Colour pipeline
 
-How a world renders in linear light with a high dynamic range target, bloom and tonemapping (`LinearHdr`), and how it differs from the historical pipeline (`Legacy`). Decisions: see ADR-0113, ADR-0104, ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0114, ADR-0116.
+How a world renders in linear light with a high dynamic range target, bloom and tonemapping (`LinearHdr`), and how it differs from the historical pipeline (`Legacy`). Decisions: see ADR-0113, ADR-0104, ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0114, ADR-0116, ADR-0148.
 
 ## Modes
 
@@ -11,7 +11,7 @@ How a world renders in linear light with a high dynamic range target, bloom and 
 
 ## Settings: the `color_pipeline` key
 
-The settings live in `WorldEnvironmentSettings.ColorPipeline` (`ColorPipelineSettings`), are resolved by `EnvironmentResolver` into `ResolvedEnvironmentSettings` (`ColorPipelineMode`, `Tonemapper`, `Exposure`, `IsLinearHdr`, the bloom fields, `AntiAliasing` and the SSAO fields) and can be replaced per view by the environment override (the override replaces the settings as a whole).
+The settings live in `WorldEnvironmentSettings.ColorPipeline` (`ColorPipelineSettings`), are resolved by `EnvironmentResolver` into `ResolvedEnvironmentSettings` (`ColorPipelineMode`, `Tonemapper`, `Exposure`, `IsLinearHdr`, the bloom fields, `AntiAliasing`, the SSAO fields and the three image colour settings) and can be replaced per view by the environment override (the override replaces the settings as a whole).
 
 | Field | Key | Default | Effect |
 |---|---|---|---|
@@ -27,8 +27,13 @@ The settings live in `WorldEnvironmentSettings.ColorPipeline` (`ColorPipelineSet
 | `SsaoRadius` | `ssao_radius` | 0.5 | Radius of the occlusion hemisphere, in world units. |
 | `SsaoIntensity` | `ssao_intensity` | 1 | Strength of the occlusion: the scene is multiplied by `lerp(1, occlusion, intensity)` (0 leaves the image untouched). |
 | `SsaoBias` | `ssao_bias` | 0.02 | Depth bias, in world units, that keeps a flat surface from occluding itself. |
+| `Brightness` | `brightness` | 1 | Multiplies the display image after the tonemapping and after `ColorOffset` is added (ADR-0148). A NaN or infinite value becomes 1, a negative one 0, capped at 8. No effect in `Legacy`. |
+| `Contrast` | `contrast` | 1 | Scales the display image around 0.5 after the brightness: `(c - 0.5) * Contrast + 0.5`. Normalised like `Brightness`. No effect in `Legacy`. |
+| `ColorOffset` | `color_offset` | (0, 0, 0) | Added per channel to the display image after the tonemapping, before the brightness. Object `x`, `y`, `z`, each component bounded to [-1, 1] (NaN or infinite becomes 0). No effect in `Legacy`. |
 
-The key is an object written only when a field differs from its default, and removed otherwise, so existing worlds keep their format. Keys are read case-insensitively. A world without the key loads as `Legacy`; an older engine reading a world that has it ignores it. The editor's world details panel has a mode combo, a tonemapper combo, an exposure field, the bloom controls, an anti-aliasing combo and the four SSAO controls.
+The three image colour settings are applied to the display image after the tonemapping, in the order offset, brightness, contrast, then clamped to [0, 1] (ADR-0148): `c = display + ColorOffset; c = c * Brightness; c = (c - 0.5) * Contrast + 0.5`. They are the end of the post-processing of the RacingGame original (`PostScreenGlow.fx`). With the neutral values (1, 1, zero) the shader skips them, so the image is the same.
+
+The key is an object written only when a field differs from its default, and removed otherwise, so existing worlds keep their format; within it, `brightness`, `contrast` and `color_offset` are themselves written only when they differ from their default and removed otherwise (the other keys are always written), so a world already in `LinearHdr` gains no key. Keys are read case-insensitively. A world without the key loads as `Legacy`; an older engine reading a world that has it ignores it. The editor's world details panel has a mode combo, a tonemapper combo, an exposure field, the bloom controls, an anti-aliasing combo and the four SSAO controls; it has no row for the three image colour settings, which are set in the world file or by code.
 
 ```csharp
 var colorPipeline = world.EnvironmentSettings.ColorPipeline;
@@ -50,8 +55,8 @@ For a view that really uses the HDR target (`RenderPipeline.RenderHdrView`):
 1b. With `SsaoEnabled` (and a perspective view whose interface is composed afterwards), the scene depth target is cleared before the scene and each renderer draws its opaque geometry into it during its own flush (static meshes after the shadow pass, skinned meshes after the static transparent pass, ADR-0116); `SsaoRenderer` then multiplies the HDR target by the ambient occlusion computed from it (see below).
 2. If bloom is enabled for the view, `BloomRenderer` adds the glow to the HDR target (see below).
 3. The destination of the legacy path is bound (back buffer, editor host texture, scene target, retained target of the frozen frame, or the render target of the view's own surface) and its depth cleared the way the legacy path clears it.
-4. `Tonemap.fx` (`Tonemap_Reinhard` or `Tonemap_AcesApprox`, parameter `Exposure`) is drawn full-rectangle and opaque through a `SpriteBatch`. It tonemaps then encodes with `pow(c, 1 / 2.2)`.
-   With `AntiAliasing = Fxaa` (and the interface composed afterwards), steps 3 and 4 become: the tonemapping is drawn into a pooled `Color` target of the view size, then the destination is bound and `FxaaRenderer` draws that target 1:1 into it with `Fxaa.fx` (see below). The steps after are unchanged.
+4. `Tonemap.fx` (`Tonemap_Reinhard` or `Tonemap_AcesApprox`, parameter `Exposure`) is drawn full-rectangle and opaque through a `SpriteBatch`. It tonemaps then encodes with `pow(c, 1 / 2.2)`; when `Brightness`, `Contrast` or `ColorOffset` is not neutral (the flag `ColorAdjustmentActive`, set by `RenderPipeline.IsColorAdjustmentActive`), the encoded colour then goes through `AdjustDisplayColor` (offset, brightness, contrast, clamp).
+   With `AntiAliasing = Fxaa` (and the interface composed afterwards), steps 3 and 4 become: the tonemapping (with the image colour settings) is drawn into a pooled `Color` target of the view size, then the destination is bound and `FxaaRenderer` draws that target 1:1 into it with `Fxaa.fx` (see below). The steps after are unchanged.
 5. The post-tonemap flush: renderers implementing `IPostTonemapRenderer` (`Renderer2DComponent`: screen sprites, text, 2D lines) are flushed on the tonemapped image, with `DepthStencilState.None`.
 6. The interface (`IUICompositionService`) is composed on top, untouched.
 7. The HDR target goes back to the pool. The existing copy to the back buffer, the frozen-frame retention, the debug overlay and the presenter run after, unchanged.
@@ -114,7 +119,7 @@ The occlusion (`Ssao.fx`, `SsaoRenderer`) runs in `RenderHdrView` between `Rende
 
 A game selects the pipeline per world (snippet above) or per view with the environment override. A renderer that draws display-ready colours (HUD, fonts) implements `IPostTonemapRenderer`; a renderer that draws scene colours declares `float ColorPipelineIsLinear;` before including `ColorPipeline.fxh` in its effect and binds it from `frame.Environment.LinearColorActive`.
 
-For the demos, the harness variables `CASAENGINE_DEMO_COLOR_PIPELINE`, `CASAENGINE_DEMO_TONEMAPPER` and `CASAENGINE_DEMO_EXPOSURE` apply a mode to any demo, and `Colour pipeline demo` (with `CASAENGINE_COLOR_DEMO_LIGHT_INTENSITY` and `CASAENGINE_COLOR_DEMO_BUFFERED`) is the measurement scene.
+For the demos, the harness variables `CASAENGINE_DEMO_COLOR_PIPELINE`, `CASAENGINE_DEMO_TONEMAPPER` and `CASAENGINE_DEMO_EXPOSURE` apply a mode to any demo, and `Colour pipeline demo` (with `CASAENGINE_COLOR_DEMO_LIGHT_INTENSITY` and `CASAENGINE_COLOR_DEMO_BUFFERED`) is the measurement scene. `CASAENGINE_DEMO_BRIGHTNESS`, `CASAENGINE_DEMO_CONTRAST` and `CASAENGINE_DEMO_COLOR_OFFSET` (`r,g,b`) apply the image colour settings to any demo in `LinearHdr`.
 
 ## Known limits
 
@@ -130,6 +135,7 @@ For the demos, the harness variables `CASAENGINE_DEMO_COLOR_PIPELINE`, `CASAENGI
 - **Physical atmosphere.** A cube from the physical atmosphere with a sun intensity above 1 is decoded like any display cube (ADR-0106).
 - **Material colours are decoded once per pixel, not inside each light slot.** Decoding the material diffuse and specular colours inside each of the 24 unrolled light slots of `Lighting.fxh` produced a wrong `Legacy` image on the OpenGL backend even with `ColorPipelineIsLinear` at 0. The cause was not found (open point O10). The colours are therefore computed once per pixel in static variables of `Lighting.fxh`; new shaders must do the same.
 - **Small `Legacy` cost of the select form (open point O11).** `DecodeColor` is a select, not a branch, so that the constant at 0 returns the colour bit for bit; the GPU evaluates the `pow` on both sides, so a `Legacy` pixel pays the extra `pow` calls (base colour, material diffuse, specular and emissive, ambient tint) for an identical result. Measured in the final cost task: +0.12 ms of wall time (+5 %) on the `Material system demo`, CPU unchanged; accepted, not fixed (see [pbr-rendering.md](pbr-rendering.md)).
+- **The image colour settings are applied by the tonemap draw only (ADR-0148).** They have no effect in `Legacy` (no tonemap pass runs there), nor in a view that stays on the legacy path. The post-tonemap renderers and the interface are drawn after the tonemap draw and do not receive them. With FXAA the filter reads the adjusted image. The guard of `Tonemap.fx` is a selection, not a skipped branch, on the `OpenGL` profile.
 - **Format of the retained frozen frame.** The retained and captured frozen-frame targets stay `Color`: they receive the tonemapped image.
 - **A view with `ClearColorBuffer` false is not rendered in HDR.**
 - **FXAA is not applied to a view that renders its interface with the scene.** A pipeline without `IScenePhaseViewPipeline` (the editor views, `OverlayViewPipeline`) draws everything into the HDR target and is tonemapped in one draw; filtering it would blur its interface, so `AntiAliasing` has no effect there (ADR-0114). The destinations that hold the retained frozen frame and the editor host texture are not exercised by the engine measurements.
@@ -147,4 +153,4 @@ FXAA adds, for a view that enables it, one pooled `Color` target of the view siz
 
 The scene depth pre-pass adds, for a view that enables SSAO, one pooled `Single` target of the view size (4 bytes per pixel plus a 24-bit depth buffer) and one more draw of every opaque static and skinned mesh with a minimal shader; the occlusion adds two pooled `Single` targets of the view size (4 bytes per pixel each, no depth buffer) and four full-rectangle `SpriteBatch` draws (17 depth reads per pixel for the occlusion, 10 depth and 9 factor reads for each of the two blur passes, one read for the composite). The cost of the three features together (FXAA about 2 ms, SSAO about 5.5 ms, the clear coat row about 1.3 ms, 8 ms with everything on, against 10.6 ms for the base, on one Intel UHD) is in the Cost section of [pbr-rendering.md](pbr-rendering.md); a cost line counts only when the counters of its own log show the feature on or off as configured.
 
-Decisions: see ADR-0104, ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0113, ADR-0114, ADR-0116.
+Decisions: see ADR-0104, ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0113, ADR-0114, ADR-0116, ADR-0148.

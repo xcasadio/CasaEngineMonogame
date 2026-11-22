@@ -864,7 +864,8 @@ public class DemosGame : CasaEngineGame
     /// (<c>Legacy</c> or <c>LinearHdr</c>), <c>CASAENGINE_DEMO_TONEMAPPER</c> (<c>AcesApprox</c> or <c>Reinhard</c>) and
     /// <c>CASAENGINE_DEMO_EXPOSURE</c> (a number, invariant culture). Applied to the world of the demo once the demo has
     /// built its scene, lighting and camera, then followed by <c>MarkDirty</c>. Without any variable nothing changes; an
-    /// unreadable value is logged and ignored.
+    /// unreadable value is logged and ignored. The bloom, anti-aliasing, SSAO and colour adjustment variables are described
+    /// with their own helpers below.
     /// </summary>
     private static void ApplyColorPipelineHarness(World world)
     {
@@ -876,7 +877,8 @@ public class DemosGame : CasaEngineGame
             && string.IsNullOrWhiteSpace(exposureText)
             && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CASAENGINE_DEMO_AA"))
             && !HasSsaoHarnessVariable()
-            && !HasBloomHarnessVariable())
+            && !HasBloomHarnessVariable()
+            && !HasColorAdjustmentHarnessVariable())
         {
             return;
         }
@@ -921,6 +923,7 @@ public class DemosGame : CasaEngineGame
         ApplyBloomHarness(settings.ColorPipeline);
         ApplyAntiAliasingHarness(settings.ColorPipeline);
         ApplySsaoHarness(settings.ColorPipeline);
+        ApplyColorAdjustmentHarness(settings.ColorPipeline);
         settings.MarkDirty();
         Logs.WriteInfo($"[DemosGame] Colour pipeline harness: {settings.ColorPipeline.Mode}, {settings.ColorPipeline.Tonemapper}, exposure {settings.ColorPipeline.Exposure}.");
     }
@@ -1056,6 +1059,56 @@ public class DemosGame : CasaEngineGame
         }
 
         Logs.WriteInfo($"[DemosGame] SSAO harness: enabled {colorPipeline.SsaoEnabled}, radius {colorPipeline.SsaoRadius}, intensity {colorPipeline.SsaoIntensity}, bias {colorPipeline.SsaoBias}.");
+    }
+
+    /// <summary>
+    /// Harness variables of the colour settings of the display image (ADR-0148): <c>CASAENGINE_DEMO_BRIGHTNESS</c> and
+    /// <c>CASAENGINE_DEMO_CONTRAST</c> (numbers, invariant culture) and <c>CASAENGINE_DEMO_COLOR_OFFSET</c> (<c>r,g,b</c>, three numbers
+    /// separated by commas, invariant culture). Without any variable nothing changes; an unreadable value is logged and ignored.
+    /// They only take effect in <c>LinearHdr</c>.
+    /// </summary>
+    private static bool HasColorAdjustmentHarnessVariable()
+    {
+        return !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CASAENGINE_DEMO_BRIGHTNESS"))
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CASAENGINE_DEMO_CONTRAST"))
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CASAENGINE_DEMO_COLOR_OFFSET"));
+    }
+
+    private static void ApplyColorAdjustmentHarness(ColorPipelineSettings colorPipeline)
+    {
+        if (!HasColorAdjustmentHarnessVariable())
+        {
+            return;
+        }
+
+        if (TryReadFloatVariable("CASAENGINE_DEMO_BRIGHTNESS", out var brightness))
+        {
+            colorPipeline.Brightness = brightness;
+        }
+
+        if (TryReadFloatVariable("CASAENGINE_DEMO_CONTRAST", out var contrast))
+        {
+            colorPipeline.Contrast = contrast;
+        }
+
+        var offsetText = Environment.GetEnvironmentVariable("CASAENGINE_DEMO_COLOR_OFFSET");
+        if (!string.IsNullOrWhiteSpace(offsetText))
+        {
+            var parts = offsetText.Split(',');
+            if (parts.Length == 3
+                && float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var red)
+                && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var green)
+                && float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var blue))
+            {
+                colorPipeline.ColorOffset = new Vector3(red, green, blue);
+            }
+            else
+            {
+                Logs.WriteWarning($"[DemosGame] CASAENGINE_DEMO_COLOR_OFFSET '{offsetText}' is not three comma-separated numbers; ignored.");
+            }
+        }
+
+        Logs.WriteInfo($"[DemosGame] Colour adjustment harness: brightness {colorPipeline.Brightness}, contrast {colorPipeline.Contrast}, offset {colorPipeline.ColorOffset}.");
     }
 
     private static bool TryReadFloatVariable(string name, out float value)

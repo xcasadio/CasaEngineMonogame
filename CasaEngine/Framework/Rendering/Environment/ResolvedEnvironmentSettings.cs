@@ -78,6 +78,15 @@ public readonly struct ResolvedEnvironmentSettings
 
     public float SsaoBias { get; init; }
 
+    /// <summary>Brightness of the display image after the tonemapping (ADR-0148). 1 (neutral) in <see cref="CreateLegacy"/>.</summary>
+    public float Brightness { get; init; }
+
+    /// <summary>Contrast of the display image around 0.5 after the tonemapping (ADR-0148). 1 (neutral) in <see cref="CreateLegacy"/>.</summary>
+    public float Contrast { get; init; }
+
+    /// <summary>Colour offset added to the display image after the tonemapping (ADR-0148). Zero (neutral) in <see cref="CreateLegacy"/>.</summary>
+    public Vector3 ColorOffset { get; init; }
+
     /// <summary>
     /// True when this view is drawn through the HDR scene target in this frame (ADR-0106), so its display colours must be
     /// decoded to linear light. It is not the resolved mode: a view in <see cref="Environment.ColorPipelineMode.LinearHdr"/>
@@ -130,6 +139,9 @@ public readonly struct ResolvedEnvironmentSettings
             BloomThreshold = ColorPipelineSettings.DefaultBloomThreshold,
             BloomIntensity = ColorPipelineSettings.DefaultBloomIntensity,
             BloomRadius = ColorPipelineSettings.DefaultBloomRadius,
+            Brightness = ColorPipelineSettings.DefaultBrightness,
+            Contrast = ColorPipelineSettings.DefaultContrast,
+            ColorOffset = Vector3.Zero,
             UsesLegacyClearColor = true,
             UsesLegacyLighting = true,
         };

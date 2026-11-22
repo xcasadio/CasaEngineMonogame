@@ -91,6 +91,64 @@ public class TonemapShaderCoverageTests
         Assert.Contains("SetTonemapEffect(Content.Load<Effect>(BuiltInShaderCatalog.TonemapContentName))", game, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TonemapShader_DeclaresTheColourAdjustmentUniformsWithNeutralDefaults()
+    {
+        string source = ReadShader();
+
+        Assert.Contains($"float {ShaderParameterNames.ColorAdjustmentActive} = 0.0f;", source, StringComparison.Ordinal);
+        Assert.Contains($"float3 {ShaderParameterNames.ColorOffset} = float3(0.0f, 0.0f, 0.0f);", source, StringComparison.Ordinal);
+        Assert.Contains($"float {ShaderParameterNames.Brightness} = 1.0f;", source, StringComparison.Ordinal);
+        Assert.Contains($"float {ShaderParameterNames.Contrast} = 1.0f;", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TonemapShader_AdjustDisplayColorAppliesOffsetThenBrightnessThenContrastThenSaturates()
+    {
+        string source = ReadShader();
+        string body = ExtractFunctionBody(source, "float3 AdjustDisplayColor(float3 displayColor)");
+
+        int offset = body.IndexOf("float3 c = displayColor + ColorOffset;", StringComparison.Ordinal);
+        int brightness = body.IndexOf("c = c * Brightness;", StringComparison.Ordinal);
+        int contrast = body.IndexOf("c = (c - 0.5f) * Contrast + 0.5f;", StringComparison.Ordinal);
+        int saturate = body.IndexOf("return saturate(c);", StringComparison.Ordinal);
+
+        Assert.True(offset >= 0, "the offset line is missing");
+        Assert.True(brightness > offset, "the brightness line must follow the offset line");
+        Assert.True(contrast > brightness, "the contrast line must follow the brightness line");
+        Assert.True(saturate > contrast, "the result must be saturated after the contrast");
+    }
+
+    [Theory]
+    [InlineData("float4 PS_Reinhard(PS_INPUT input) : COLOR0")]
+    [InlineData("float4 PS_AcesApprox(PS_INPUT input) : COLOR0")]
+    public void TonemapShader_EachPixelShaderGuardsTheAdjustmentJustBeforeItsUnchangedReturn(string signature)
+    {
+        string body = ExtractFunctionBody(ReadShader(), signature);
+
+        const string guard = "if (ColorAdjustmentActive > 0.5f) { return float4(AdjustDisplayColor(EncodeForDisplay(c)), 1.0f); }";
+        const string existingReturn = "return float4(EncodeForDisplay(c), 1.0f);";
+
+        int guardIndex = body.IndexOf(guard, StringComparison.Ordinal);
+        int returnIndex = body.IndexOf(existingReturn, StringComparison.Ordinal);
+
+        Assert.True(guardIndex >= 0, "the guard is missing");
+        Assert.True(returnIndex > guardIndex, "the existing return must stay after the guard");
+
+        string between = body.Substring(guardIndex + guard.Length, returnIndex - guardIndex - guard.Length);
+        Assert.True(string.IsNullOrWhiteSpace(between), "nothing must sit between the guard and the existing return");
+    }
+
+    private static string ExtractFunctionBody(string source, string signature)
+    {
+        int start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{signature} is missing");
+        int open = source.IndexOf('{', start);
+        int close = source.IndexOf("\n}", open, StringComparison.Ordinal);
+        Assert.True(open >= 0 && close > open, $"the body of {signature} could not be read");
+        return source.Substring(open, close - open);
+    }
+
     private static string ReadShader()
     {
         return File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", "Tonemap.fx"));

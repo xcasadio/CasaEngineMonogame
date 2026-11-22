@@ -136,6 +136,9 @@ public static class EnvironmentResolver
             SsaoRadius = source.ColorPipeline.SsaoRadius,
             SsaoIntensity = source.ColorPipeline.SsaoIntensity,
             SsaoBias = source.ColorPipeline.SsaoBias,
+            Brightness = source.ColorPipeline.Brightness,
+            Contrast = source.ColorPipeline.Contrast,
+            ColorOffset = source.ColorPipeline.ColorOffset,
             UsesLegacyClearColor = usesLegacyClearColor,
             UsesLegacyLighting = usesLegacyLighting,
         };
