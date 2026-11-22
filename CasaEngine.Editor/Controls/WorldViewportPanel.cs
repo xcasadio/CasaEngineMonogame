@@ -159,6 +159,7 @@ public class WorldViewportPanel : IDisposable
 
     private RenderTargetSurface _surface;
     private RenderView _renderView;
+    private IPostUIOverlay _postUiOverlay;
     private MguiViewportViewHost _renderViewHost;
     private GridComponent _grid;
     private AxisComponent _axis;
@@ -181,7 +182,8 @@ public class WorldViewportPanel : IDisposable
     private Entity _selectedEntity;
     private EntityComponent _selectedComponent;
     private ITransformableObject _selectedTransformable;
-    private ArcBallCameraComponent _camera;
+    private PerspectiveCameraComponent _camera;
+    private OrbitCameraComponent _cameraOrbit;
     private Camera2dComponent _camera2d;
     private Entity _camera2dEntity;
     private bool _is2dViewMode;
@@ -479,7 +481,7 @@ public class WorldViewportPanel : IDisposable
 
             if (_camera != null)
             {
-                _cameraController.ApplyTo(_camera);
+                _cameraController.ApplyTo(_cameraOrbit);
             }
         }
 
@@ -596,6 +598,7 @@ public class WorldViewportPanel : IDisposable
         {
             navigationResult = _cameraController.Update(
                 gameTime,
+                _cameraOrbit,
                 _camera,
                 inputContext,
                 receivesInput,
@@ -760,7 +763,7 @@ public class WorldViewportPanel : IDisposable
 
         if (_camera != null)
         {
-            _cameraController.ApplyTo(_camera);
+            _cameraController.ApplyTo(_cameraOrbit);
         }
 
         if (UsesCamera2d)
@@ -782,6 +785,30 @@ public class WorldViewportPanel : IDisposable
         }
 
         SynchronizeRenderViewWorld();
+        _renderView?.Invalidate();
+    }
+
+    /// <summary>
+    /// Replaces the preview world by another one and keeps the camera as the user left it: a world that is rebuilt from its
+    /// asset (a seek or a stop of the cutscene preview) must not reset the view. When no preview world was shown yet there
+    /// is no camera to keep, and this behaves like <see cref="SetWorldOverride"/>.
+    /// </summary>
+    internal void SetWorldOverrideKeepingCamera(World world)
+    {
+        if (!HasWorldOverride || world == null || ReferenceEquals(_renderWorldOverride, world))
+        {
+            SetWorldOverride(world);
+            return;
+        }
+
+        var cameraState = _cameraController.CaptureState();
+        SetWorldOverride(world);
+        _cameraController.RestoreState(cameraState);
+        if (_camera != null)
+        {
+            _cameraController.ApplyTo(_cameraOrbit);
+        }
+
         _renderView?.Invalidate();
     }
 
@@ -825,7 +852,7 @@ public class WorldViewportPanel : IDisposable
             var diagonal = Vector3.Distance(bounds.Min, bounds.Max);
             var distance = Math.Max(5f, diagonal <= 0f ? 10f : diagonal * 1.5f);
             _cameraController.Focus(focusTarget, distance);
-            _cameraController.ApplyTo(_camera);
+            _cameraController.ApplyTo(_cameraOrbit);
         }
     }
 
@@ -865,7 +892,7 @@ public class WorldViewportPanel : IDisposable
 
         Vector3 focusTarget = (bounds.Min + bounds.Max) * 0.5f;
         _cameraController.SetState(0f, 0f, distance, focusTarget);
-        _cameraController.ApplyTo(_camera);
+        _cameraController.ApplyTo(_cameraOrbit);
         _renderView?.Invalidate();
     }
 
@@ -1134,6 +1161,7 @@ public class WorldViewportPanel : IDisposable
             Position = spawnPosition,
         };
 
+        staticModelComponent.Name = EditorComponentNames.CreateUniqueName(entity, staticModelComponent);
         entity.RootComponent = staticModelComponent;
         return entity;
     }
@@ -1294,8 +1322,8 @@ public class WorldViewportPanel : IDisposable
     {
         Vector3 basePosition = _is2dViewMode
             ? _camera2dController.Target
-            : _camera?.Target ?? _cameraController.Target;
-        Vector3 right = _camera?.Right ?? Vector3.Right;
+            : _cameraOrbit?.Target ?? _cameraController.Target;
+        Vector3 right = _cameraOrbit?.Right ?? Vector3.Right;
 
         if (right.LengthSquared() <= 0.0001f)
         {
@@ -1309,6 +1337,30 @@ public class WorldViewportPanel : IDisposable
         return basePosition + right * (dropIndex * 2.5f);
     }
 
+    /// <summary>
+    /// Sets the overlay drawn after the UI of the render view of this viewport, or removes it with null. It is registered at
+    /// once when the render view exists, otherwise when it is created, and removed when the panel is disposed. The panel
+    /// does not own the overlay: the caller disposes it.
+    /// </summary>
+    internal void SetPostUiOverlay(IPostUIOverlay overlay)
+    {
+        if (ReferenceEquals(_postUiOverlay, overlay))
+        {
+            return;
+        }
+
+        if (_postUiOverlay != null)
+        {
+            _renderView?.UnregisterPostUIOverlay(_postUiOverlay);
+        }
+
+        _postUiOverlay = overlay;
+        if (overlay != null)
+        {
+            _renderView?.RegisterPostUIOverlay(overlay);
+        }
+    }
+
     private void EnsureRenderViewCreated()
     {
         if (_renderView != null)
@@ -1318,17 +1370,7 @@ public class WorldViewportPanel : IDisposable
 
         var world = GetRenderWorld();
 
-        _cameraEntity = new Entity
-        {
-            Name = "EditorViewportCamera",
-            IsVisible = false,
-        };
-
-        _camera = _cameraController.CreateCameraComponent();
-
-        _cameraEntity.AddComponent(_camera);
-        _cameraEntity.Initialize();
-        _cameraEntity.InitializeWithWorld(world);
+        _cameraEntity = _cameraController.CreateCameraEntity("EditorViewportCamera", world, out _camera, out _cameraOrbit);
         _camera.OnScreenResized(_rtWidth, _rtHeight);
 
         _surface = new RenderTargetSurface(
@@ -1354,6 +1396,10 @@ public class WorldViewportPanel : IDisposable
         }
 
         _renderView = renderView;
+        if (_postUiOverlay != null)
+        {
+            _renderView.RegisterPostUIOverlay(_postUiOverlay);
+        }
 
         if (UsesCamera2d)
         {
@@ -1756,7 +1802,11 @@ public class WorldViewportPanel : IDisposable
         }
 
         _renderView.World = desiredWorld;
-        _cameraEntity?.InitializeWithWorld(desiredWorld);
+        if (_cameraEntity != null)
+        {
+            EditorCameraFactory.InitializeWithWorld(_cameraEntity, _camera, desiredWorld);
+        }
+
         _camera?.OnScreenResized(_rtWidth, _rtHeight);
         _camera2dEntity?.InitializeWithWorld(desiredWorld);
         _camera2d?.OnScreenResized(_rtWidth, _rtHeight);
@@ -1882,7 +1932,7 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        _cameraController.ApplyTo(_camera);
+        _cameraController.ApplyTo(_cameraOrbit);
     }
 
     /// <summary>
@@ -1893,7 +1943,7 @@ public class WorldViewportPanel : IDisposable
 
     /// <summary>
     /// Camera currently driving the view: the orthographic 2d camera in 2d mode,
-    /// the arcball camera otherwise.
+    /// the perspective camera posed by the orbit otherwise.
     /// </summary>
     private CameraComponent ActiveCamera => UsesCamera2d && _camera2d != null ? _camera2d : _camera;
 
@@ -2196,10 +2246,16 @@ public class WorldViewportPanel : IDisposable
 
         if (_renderView != null)
         {
+            if (_postUiOverlay != null)
+            {
+                _renderView.UnregisterPostUIOverlay(_postUiOverlay);
+            }
+
             _editorRuntime.GameManager.ViewManager.Remove(_renderView);
             _renderView = null;
         }
 
+        _postUiOverlay = null;
         _surface?.Dispose();
     }
 

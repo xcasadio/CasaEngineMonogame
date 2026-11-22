@@ -84,7 +84,7 @@ internal sealed class SpritePreviewViewport : IDisposable
     private Entity _previewEntity;
     private EditorSpritePreviewComponent _previewSpriteComponent;
     private Entity _cameraEntity;
-    private CameraLookAtComponent _camera;
+    private PerspectiveCameraComponent _camera;
     private SpriteData _spriteData;
     private string _statusMessage = "Open a .sprite asset from the Content Browser.";
     private int _rtWidth = 360;
@@ -311,16 +311,8 @@ internal sealed class SpritePreviewViewport : IDisposable
 
         EnsurePreviewSceneCreated();
 
-        _cameraEntity = new Entity
-        {
-            Name = "SpritePreviewCamera",
-            IsVisible = false,
-        };
-
-        _camera = new CameraLookAtComponent();
-        _cameraEntity.AddComponent(_camera);
-        _cameraEntity.Initialize();
-        _cameraEntity.InitializeWithWorld(_previewWorldDriver.World!);
+        _camera = new PerspectiveCameraComponent();
+        _cameraEntity = EditorCameraFactory.CreateCameraEntity("SpritePreviewCamera", _camera, _previewWorldDriver.World!);
         _camera.OnScreenResized(_rtWidth, _rtHeight);
 
         _surface = new RenderTargetSurface(

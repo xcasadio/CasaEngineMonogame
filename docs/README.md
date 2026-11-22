@@ -27,6 +27,7 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 - [shader-naming-convention.md](engine/shader-naming-convention.md) — convention de nommage des shaders.
 - [effect-file-inventory.md](engine/effect-file-inventory.md) — inventaire des fichiers `.fx` / `.fxh` et leurs consommateurs.
 - [light-component.md](engine/light-component.md) — `LightComponent`.
+- [component-persistence.md](engine/component-persistence.md) — chargement et sauvegarde des composants, propriétés `[SerializedProperty]` des composants de jeu (ADR-0118).
 - [environment-system-v1.md](engine/environment-system-v1.md) — système d'environnement V1.
 - [lit-ambient-and-ambient-source.md](engine/lit-ambient-and-ambient-source.md) — terme ambiant des matériaux éclairés (couleur de surface appliquée une fois) et source d'ambiant `AmbientSource` (`Auto` / `Flat`) d'un monde.
 - [lit-detail-texture.md](engine/lit-detail-texture.md) — texture de détail de `LitDiffuseMaterial` (`DetailTexture`, `DetailTiling`, formule `base * 2 * détail`, limites).
@@ -42,6 +43,7 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 - [tilemaps-gestion-profondeur.md](engine/tilemaps-gestion-profondeur.md) — gestion moderne de la profondeur des TileMaps.
 - [particle-system-features.md](engine/particle-system-features.md) — spécification fonctionnelle du système de particules.
 - [particle-system-v1-v2-migration.md](engine/particle-system-v1-v2-migration.md) — migration particules V1 → V2.
+- [video.md](engine/video.md) — lecture de vidéos MDEC ([ADR-0128](decisions/0128-the-engine-plays-mdec-videos-through-a-video-element.md)) : spécification du flux MDEC que le décodeur suit, conteneur `.mdecvideo`, lecteur, balise `<Video>`, saut, action `PlayVideo`, limites et mesure de décodage, composant vidéo du monde `VideoSpriteComponent` et action `PlayVideoSprite` ([ADR-0130](decisions/0130-a-world-video-component-and-an-any-key-input.md)), action `StartVideoSprite`, dont le film va à sa fin après la cutscene ([ADR-0132](decisions/0132-a-world-video-can-run-to-its-end-after-its-cutscene.md)) (en anglais). Le côté écrans de données est dans [data-driven-screens.md](engine/data-driven-screens.md#video-element-and-playvideo).
 
 ### Physique et collision
 
@@ -50,6 +52,7 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 ### Gameplay et scripting
 
 - [gameplay-mode.md](engine/gameplay-mode.md) — concept `GameplayMode` (règles de gameplay par `World`).
+- [world-execution-policy.md](engine/world-execution-policy.md) — règle d'exécution propre à un `World` (`ExecutionPolicyOverride`, règle `EditorLivePreview`, `RaiseGameplayNotifications`, `UpdatePhysicsEngine` par monde) (ADR-0146).
 - [character-controller-features.md](engine/character-controller-features.md) — spécification du Character Controller.
 - [navigation-engine-features.md](engine/navigation-engine-features.md) — navigation des personnages.
 - [coroutines_specifications.md](engine/coroutines_specifications.md) — spécification du système de coroutines.
@@ -71,6 +74,12 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 - [save-games.md](engine/save-games.md) — service de sauvegarde de partie au runtime (ADR-0044) : `SaveGameService` (`GameSettings.SaveGames`), objet `ISaveGameData` sérialisé par une archive symétrique, formats JSON et binaire, résultats, contrat de validation par le jeu.
 - [scrolling-layers.md](engine/scrolling-layers.md) — mécanisme des couches défilantes V1 : `ScrollingLayerService` (parallaxe/auto-défilement/cadence par tick entier, sans type GPU), `ScrollingLayerComponent` (résolution des textures, ciseaux en paramètre, soumission des quads couvrants), politique Z = 0.
 - [cellular-layers.md](engine/cellular-layers.md) — mécanisme des couches à cellules V1 (le second mode de fond d'Alundra) : `CellularLayerService` (dérive/période/parallaxe par cellule, `WaveX` sans état, cadence V-animation et `WaveTick`, sans type GPU), `CellularLayerComponent` (résolution des planches par `PalDex`, soumission cellule par cellule), mécanisme parallèle à `scrolling-layers.md` et non une extension.
+- [perspective-camera-component.md](engine/perspective-camera-component.md), section « Migrating a file that names an old camera » — les anciennes caméras sont retirées (ADR-0149) ; comment réécrire un fichier qui en nomme une.
+- [rendering-2d-3d-spaces.md](engine/rendering-2d-3d-spaces.md), fin de la section sur la caméra 2D — `Camera2dComponent` est posée par sa transformation (ADR-0150) : `CentreOn`, plus de clé `target`, comment migrer un monde.
+- [oriented-sprites.md](engine/oriented-sprites.md) — un sprite statique est dessiné avec la transformation de monde de son composant (ADR-0151) : sprite tourné, image attachée à une caméra par la hiérarchie, formule d'échelle au pixel, visibilité (ADR-0152), limites.
+- [camera-behaviour-components.md](engine/camera-behaviour-components.md) — composants de comportement de caméra (ADR-0148) : `OrbitCameraComponent` (cible, distance, lacet, tangage ; pose une caméra simple, piloté par la navigation de vue et `ScriptArcBallCamera`) et `Follow2dCameraComponent` (suivi 2D avec zone morte et limites).
+- [perspective-camera-component.md](engine/perspective-camera-component.md) — `PerspectiveCameraComponent` : caméra perspective posée par la transformation de son composant, roulis compris (ADR-0147) ; angle vertical `fieldOfView`, décalage de l'image `picture_offset` en fraction du viewport (projection décentrée) ; sample `Projects/PerspectiveCameraSample`.
+- [static-sprite-component.md](engine/static-sprite-component.md) — `StaticSpriteComponent` : champs JSON `color`, `blend_mode` et `is_visible` (ADR-0129), résolution du sprite nommé à `InitializeWithWorld`, ordre de dessin d'un sprite mélangé avec ou sans `DepthSortable2DComponent`, lien vers le film du monde (ADR-0130), convention 2D mesurée, déplacement et teinte dans le temps.
 - [sprite-psx-semi-transparency.md](engine/sprite-psx-semi-transparency.md) — semi-transparence PSX par texel d'un sprite : champ `SpriteData.PsxSemiTransparency` (`psx_semi_transparency`), deux dessins disjoints par fenêtres d'alpha brut (`AlphaWindow`), états de mélange des modes 0 à 3, capacité de la file au-delà de 10 000 entrées, démos qui lisent leur back-buffer.
 - [effect-quads.md](engine/effect-quads.md) — quads d'effets du jeu (ADR-0071) : `EffectQuad` (planche, fenêtre brute, quatre coins du monde, mode PSX, clé de tri), `EffectQuadService` (sans GPU, planches en `Guid`, image poussée qui persiste jusqu'au prochain `SetFrame` ou `Clear`), `EffectQuadComponent` (résolution des planches par handles comptés, couture `ResolveTextures` qui enregistre la version, soumission par `DrawPsxQuad`, ne trie pas), démo `Effect quads` comparée à une prévision exacte.
 - [frozen-frame.md](engine/frozen-frame.md) — image figée (ADR-0086) : `FrozenFrameService` (sans GPU : option `RetainLastFrame` éteinte par défaut, `RequestCapture`/`ShowBase`/`Release`, `LastCapture`), `FrozenFrameComponent` (superposition d'ordre -100 sous le voile), contrat « image du tour précédent, interface et voiles compris », devoir de libérer, limites, démo `Frozen frame demo`.
@@ -87,7 +96,7 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 ### UI runtime (MGUI)
 
 - [casaengine-mgui-backend.md](engine/casaengine-mgui-backend.md) — backend MGUI CasaEngine ; texte sans allocation par `SetText(ReadOnlySpan<char>)` ; image du bureau sans allocation et ses limites.
-- [data-driven-screens.md](engine/data-driven-screens.md) — écrans pilotés par les données, sans DLL : `FirstScreenName`, champs `is_modal`, `default_focus`, `fonts`, `ui_commands`, `focus_wrap`, `cancel_command`, `move_command`, `on_open_command` et `focus_markers` du `.uiscreen`, actions, fondus et attente (`fade_screen`, `wait_fade`), image soustractive (`BlendType`), navigation (`UIInputMapping`, répétition), écrans en pixels (`ScaleUI`, police bitmap), erreurs au chargement, limites (ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082).
+- [data-driven-screens.md](engine/data-driven-screens.md) — écrans pilotés par les données, sans DLL : `FirstScreenName`, champs `is_modal`, `default_focus`, `fonts`, `ui_commands`, `focus_wrap`, `cancel_command`, `move_command`, `on_open_command` et `focus_markers` du `.uiscreen`, actions, fondus et attente (`fade_screen`, `wait_fade`), image soustractive (`BlendType`), navigation (`UIInputMapping`, répétition), écrans en pixels (`ScaleUI`, police bitmap), vidéo (`<Video>`, `PlayVideo`), appareil d'entrée `AnyKey` (touche quelconque, ADR-0130), erreurs au chargement, limites (ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0128).
 - [casaengine-mgui-backend-extensibility.md](engine/casaengine-mgui-backend-extensibility.md) — backend MonoGame extensible (Apos.Shapes, NvgSharp).
 
 ## Éditeur (`editor/`)
@@ -102,6 +111,8 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 - [editor-remote-control.md](editor/editor-remote-control.md) — pilotage de l'éditeur ouvert par la CLI `casa-editor` et le serveur MCP `casa-editor-mcp` : activation, commandes, règles d'annulation, sécurité (ADR-0092).
 - [audio-profiler-panel.md](editor/audio-profiler-panel.md) — panneau « Audio » (Windows > Audio) : statistiques du backend audio et vu-mètres par bus, en lecture seule (ADR-0060).
 - [audio-mixer-panel.md](editor/audio-mixer-panel.md) — panneau de mixage d'un asset `.audioMixer` : faders, muet, solo, vu-mètres, niveau de la sortie dans le temps, effets, départs et ducking, annuler et enregistrer (ADR-0067).
+- [asset-documents.md](editor/asset-documents.md) — documents des assets sans éditeur dédié : aperçu en lecture seule (images, cubemaps, audio, polices bitmap, glTF, données), documents `.texture` et `.staticModel`, options d'automatisation (ADR-0120).
+- [cutscene-editor.md](editor/cutscene-editor.md) — document d'un asset `.cutscene` : arbre des actions dans Hierarchy, champs typés dans Inspector, ajout, duplication et suppression, annuler et rétablir, enregistrement refusé plutôt que perte de données, aperçu fidèle : fondus dessinés, entrée simulée, son à la demande (ADR-0134, ADR-0136, ADR-0142).
 - [play-in-editor.md](editor/play-in-editor.md) — mode Play (tester le niveau dans le viewport, scripts rechargeables à la volée).
 - [gameplay-csproj-scaffolding.md](editor/gameplay-csproj-scaffolding.md) — conception du scaffolding du projet C# gameplay à `CreateProject` (csproj/sln générés, Phase 1 DLL éditeur → Phase 2 NuGet).
 - [timeline_control_architecture.md](editor/timeline_control_architecture.md) — architecture du contrôle Timeline V1.

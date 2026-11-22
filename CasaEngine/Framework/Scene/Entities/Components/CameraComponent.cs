@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -7,6 +8,12 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 public abstract class CameraComponent : SceneComponent
 {
+    /// <summary>The near plane of a camera that carries no depth range when it joins a world.</summary>
+    public const float DefaultNearPlane = 1.0f;
+
+    /// <summary>The far plane of a camera that carries no depth range when it joins a world.</summary>
+    public const float DefaultFarPlane = 1000.0f;
+
     protected Matrix _viewMatrix;
     protected Matrix _projectionMatrix;
     protected Viewport _viewport;
@@ -18,7 +25,7 @@ public abstract class CameraComponent : SceneComponent
     {
         get
         {
-            if (_needToComputeViewMatrix)
+            if (_needToComputeViewMatrix || IsViewOutOfDate())
             {
                 ComputeViewMatrix();
                 _needToComputeViewMatrix = false;
@@ -94,9 +101,42 @@ public abstract class CameraComponent : SceneComponent
 
         _viewport.Width = Owner.World.Game.ScreenSizeWidth;
         _viewport.Height = Owner.World.Game.ScreenSizeHeight;
-        _viewport.MinDepth = 1.0f;
-        _viewport.MaxDepth = 1000.0f;
+
+        // The camera keeps the depth range it already carries, loaded from its data or set through NearPlane and
+        // FarPlane. A camera that carries none (0 and 0, a camera created by code or an old file) gets the default.
+        if (!IsValidDepthRange(_viewport.MinDepth, _viewport.MaxDepth))
+        {
+            if (_viewport.MinDepth != 0f || _viewport.MaxDepth != 0f)
+            {
+                Logs.WriteWarning(
+                    $"Camera '{Name}' of entity '{Owner?.Name}': the depth range {_viewport.MinDepth}..{_viewport.MaxDepth} is not valid " +
+                    $"(the near plane must be above 0 and the far plane above the near plane). The camera uses {DefaultNearPlane}..{DefaultFarPlane}.");
+            }
+
+            _viewport.MinDepth = DefaultNearPlane;
+            _viewport.MaxDepth = DefaultFarPlane;
+        }
+
         _viewDistance = _viewport.MaxDepth - _viewport.MinDepth;
+        _needToComputeProjectionMatrix = true;
+    }
+
+    /// <summary>
+    /// True when a camera can keep this depth range: the near plane above 0 and the far plane above the near plane.
+    /// An infinite far plane is valid; a NaN is not.
+    /// </summary>
+    public static bool IsValidDepthRange(float nearPlane, float farPlane)
+    {
+        return nearPlane > 0f && farPlane > nearPlane;
+    }
+
+    /// <summary>
+    /// True when the view must be recomputed although nothing set the flag: for a camera whose view follows a state it is
+    /// not told about, such as the world transform of its component. Consulted at each read of <see cref="ViewMatrix"/>.
+    /// </summary>
+    protected virtual bool IsViewOutOfDate()
+    {
+        return false;
     }
 
     protected abstract void ComputeProjectionMatrix();
@@ -110,9 +150,10 @@ public abstract class CameraComponent : SceneComponent
         _needToComputeProjectionMatrix = true;
     }
 
+    /// <summary>A small box on the camera itself (ADR-0152): it follows the world transform of the camera.</summary>
     public override BoundingBox GetBoundingBox()
     {
-        return new BoundingBox(-Vector3.One, Vector3.One);
+        return new BoundingBox(-Vector3.One, Vector3.One).Transform(WorldMatrixNoScale);
     }
 
     public override void Load(JObject element)

@@ -169,10 +169,11 @@ public class SceneDepthPrepassGpuTests
             {
                 var item = items[i];
                 item.SortKey = SortKeyGenerator.Generate(item.Queue, 0, item.Material.Id.GetHashCode(), i, 0.0f);
+                item.SubmissionIndex = i;
                 items[i] = item;
             }
 
-            items.Sort(static (a, b) => a.SortKey.CompareTo(b.SortKey));
+            items.Sort(RenderItemOrder.Comparison);
 
             // The shadow pass would keep only what casts a shadow and is below the transparent queue.
             int shadowCasters = 0;
@@ -918,9 +919,10 @@ public class SceneDepthPrepassGpuTests
             CameraComponent camera;
             if (perspective)
             {
-                var arcBall = new ArcBallCameraComponent();
-                arcBall.OnScreenResized(width, height);
-                camera = arcBall;
+                var perspectiveCamera = new PerspectiveCameraComponent();
+                perspectiveCamera.SetPositionAndTarget(new Vector3(0.0f, 0.0f, -5.0f), Vector3.Zero);
+                perspectiveCamera.OnScreenResized(width, height);
+                camera = perspectiveCamera;
             }
             else
             {

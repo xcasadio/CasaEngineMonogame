@@ -10,7 +10,7 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// Shows a tile map used as a plain 3D object: the same map is placed twice, once rotated flat on the
-/// ground and once standing as a wall, and is viewed through the regular perspective arc ball camera.
+/// ground and once standing as a wall, and is viewed through the regular orbiting perspective camera.
 /// Both instances take the rotated draw path (full world matrix + per chunk frustum culling).
 /// </summary>
 public class TileMap3dDemo : Demo
@@ -78,7 +78,7 @@ public class TileMap3dDemo : Demo
     public override void InitializeCamera(CameraComponent camera)
     {
         var target = new Vector3(0f, MapHeight / 2f, 0f);
-        ((ArcBallCameraComponent)camera).SetCamera(new Vector3(34.686f, 42.360f, 50.701f), target, Vector3.Up);
+        DemoCameraFraming.Frame(camera, new Vector3(34.686f, 42.360f, 50.701f), target);
     }
 
     public override void Update(GameTime gameTime)

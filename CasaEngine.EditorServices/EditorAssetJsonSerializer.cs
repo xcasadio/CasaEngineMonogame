@@ -8,6 +8,8 @@ using CasaEngine.Framework.Assets.TileMap;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Audio.Spatial;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Cutscenes.Serialization;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
@@ -110,6 +112,10 @@ internal static class EditorAssetJsonSerializer
 
             case AudioMixerAsset audioMixerAsset:
                 EditorAudioMixerAssetJsonWriter.Save(audioMixerAsset, rootObject);
+                return true;
+
+            case CutsceneAsset cutsceneAsset:
+                CutsceneAssetJsonSerializer.Save(cutsceneAsset, rootObject);
                 return true;
 
             default:
@@ -823,6 +829,12 @@ internal static class EditorAssetJsonSerializer
         }
 
         node.AddArray("vertices", staticModelMesh.GetVertices(), (vertex, vertexNode) => vertex.Save(vertexNode));
+        if (staticModelMesh.HasTangents)
+        {
+            //  One tangent per vertex, in the order of "vertices"; written only for a mesh that has tangents (ADR-0123).
+            node.AddArray("tangents", staticModelMesh.GetTangentVertices(), (vertex, tangentNode) => vertex.Tangent.Save(tangentNode));
+        }
+
         node.AddArray("indices", staticModelMesh.GetIndices());
     }
 
@@ -1059,6 +1071,11 @@ internal static class EditorAssetJsonSerializer
     {
         SaveObjectBase(texture, node);
         node.Add("texture_asset_id", TextureAssetIdField?.GetValue(texture) as Guid? ?? Guid.Empty);
+
+        if (texture.GenerateMipmaps)
+        {
+            node.Add("generate_mipmaps", true);
+        }
 
         var samplerStateNode = new JObject();
         texture.PreferredSamplerState.Save(samplerStateNode);

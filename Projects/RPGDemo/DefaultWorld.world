@@ -54,9 +54,9 @@
           "type": "Camera2dComponent",
           "coordinates": {
             "position": {
-              "x": 3.0748892,
-              "y": 0.5550308,
-              "z": 2.5794868
+              "x": 0.0,
+              "y": 0.0,
+              "z": 500.0
             },
             "scale": {
               "x": 1.0,
@@ -79,11 +79,6 @@
             "h": 380,
             "min_depth": 1.0,
             "max_depth": 1000.0
-          },
-          "target": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
           },
           "zoom": 1.0,
           "pixel_snap": false
@@ -307,6 +302,31 @@
           "description": null,
           "nodes": []
         }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "5d3c8f0e-7b1a-4c2e-9f40-1a2b3c4d5e6f",
+        "name": "AnnotatedComponentSample",
+        "root_component": null,
+        "components": [
+          {
+            "id": "6e4d9a1f-8c2b-4d3f-a051-2b3c4d5e6f70",
+            "name": "SampleAnnotatedComponent",
+            "type": "SampleAnnotatedComponent",
+            "label": "Saved by the editor",
+            "weight": 2.5,
+            "tint": {
+              "r": 255,
+              "g": 128,
+              "b": 0,
+              "a": 255
+            },
+            "linked_asset_id": "faab700a-eb3c-4192-8ac9-d5907af17780"
+          }
+        ],
+        "script_class_name": null
       }
     }
   ],

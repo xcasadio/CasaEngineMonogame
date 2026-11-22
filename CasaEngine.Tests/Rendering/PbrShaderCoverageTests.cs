@@ -36,9 +36,10 @@ public class PbrShaderCoverageTests
         Assert.Contains("float alpha = clampedRoughness * clampedRoughness;", source);
 
         // GGX, height-correlated Smith visibility (the 4 NoL NoV of the BRDF is folded in), Schlick Fresnel.
-        // The denominator of the GGX takes 1 - NoH^2 from the cross product (numerically stable near the highlight of a smooth surface).
-        Assert.Contains("float3 normalCrossHalf = cross(normal, halfVector);", source);
-        Assert.Contains("float d = dot(normalCrossHalf, normalCrossHalf) + noH * noH * alpha2;", source);
+        // The denominator of the GGX takes 1 - NoH^2 as (1 - NoH) * (1 + NoH) from the clamped NoH: 1 where the normal faces away
+        // from the half vector (the cross product form tended to 0 there), and no cancelling subtraction near the highlight.
+        Assert.Contains("float d = (1.0f - noH) * (1.0f + noH) + noH * noH * alpha2;", source);
+        Assert.DoesNotContain("cross(normal, halfVector)", source);
         Assert.Contains("return alphaSquaredOverPi / (d * d);", source);
         Assert.Contains("return 0.5f / (noL * smithViewTerm + noV * smithLightTerm);", source);
         Assert.Contains("return f0 + (1.0f - f0) * (squared * squared * oneMinusVoH);", source);
@@ -179,7 +180,11 @@ public class PbrShaderCoverageTests
         Assert.Contains("result.ShadowFactor = (int)ShadowedDirectionalLightIndex < numDirectionalLights ? shadowFactor : 1.0f;", lighting);
         Assert.Contains("result.ShadowFactor = (int)ShadowedDirectionalLightIndex < numDirectionalLights ? shadowFactor : 1.0f;", pbr);
         Assert.Equal(1, CountOccurrences(pbr, "ComputeDirectionalShadowFactor("));
-        Assert.Contains("ComputeDirectionalShadowFactor(worldPosition, surface.Normal);", pbr);
+        // The lookup is offset along the geometric (interpolated vertex) normal ShadePbr hands over, not along surface.Normal, which a
+        // normal map perturbs.
+        Assert.Contains("ComputeDirectionalShadowFactor(worldPosition, shadowNormal);", pbr);
+        Assert.Contains("ColorPair EvaluatePbrLights(in PbrSurface surface, float3 worldPosition, float3 shadowNormal, uniform int numDirectionalLights)", LoadShaderSource("Pbr.fxh"));
+        Assert.Contains("EvaluatePbrLights(surface, positionWS, geometricNormal, (int)ActiveDirectionalLightCount)", Normalize(ExtractFunctionBody(LoadShaderSource("LitPbr.fx"), "float4 ShadePbr(")));
 
         // The point and spot lights are never shadowed.
         Assert.DoesNotContain("ShadowFactor", Normalize(ExtractFunctionBody(LoadShaderSource("Pbr.fxh"), "void AccumulatePbrPointLightSlot(")));
@@ -278,6 +283,7 @@ public class PbrShaderCoverageTests
             ShaderParameterNames.NormalScale,
             ShaderParameterNames.ClearCoat,
             ShaderParameterNames.ClearCoatRoughness,
+            ShaderParameterNames.EmissiveShadowFactor,
             ShaderParameterNames.HasDetailTexture,
             ShaderParameterNames.DetailTiling,
             ShaderParameterNames.HasBaseColorTexture,
@@ -313,6 +319,7 @@ public class PbrShaderCoverageTests
             ShaderParameterNames.ShadowApplyMode,
             ShaderParameterNames.ShadowTintColor,
             ShaderParameterNames.ShadowFilterRadius,
+            ShaderParameterNames.ShadowFilterTaps,
             ShaderParameterNames.ShadowFadeWidth,
             ShaderParameterNames.ShadowLightViewProjection,
             ShaderParameterNames.World,
@@ -636,6 +643,30 @@ public class PbrShaderCoverageTests
     public void LitPbrMaterial_OffersTheDebugForceBaseLevelSwitch_OffByDefault()
     {
         Assert.False(CasaEngine.Framework.Materials.Runtime.LitPbrMaterial.DebugForceIblBaseLevel);
+    }
+
+    [Fact]
+    public void LitPbrEffect_ShadowsTheEmissiveByEmissiveShadowFactor_WithoutAReservedSlot()
+    {
+        string source = LoadShaderSource("LitPbr.fx");
+        string shade = Normalize(ExtractFunctionBody(source, "float4 ShadePbr("));
+
+        // ADR-0126: the emissive is scaled by lerp(1, s, EmissiveShadowFactor), s being the shadow factor the pixel receives in the
+        // active mode (the visibility by default, the shadow tint in MultiplyLitColor). Nothing happens at 0.
+        Assert.Contains("if (EmissiveShadowFactor > 0.0f)", shade);
+        Assert.Contains("float3 emissiveShadow = ShadowApplyMode > 0.5f ? ComputeShadowTint(lightResult.ShadowFactor) : float3(lightResult.ShadowFactor, lightResult.ShadowFactor, lightResult.ShadowFactor);", shade);
+        Assert.Contains("emissive *= lerp(float3(1.0f, 1.0f, 1.0f), emissiveShadow, saturate(EmissiveShadowFactor));", shade);
+
+        // It follows the light evaluation (it needs the factor) and precedes the sum and the tint, which both read the shadowed emissive.
+        int lights = shade.IndexOf("EvaluatePbrLights(", StringComparison.Ordinal);
+        int modulation = shade.IndexOf("emissive *= lerp(", StringComparison.Ordinal);
+        int sum = shade.IndexOf("+ ambient.Specular + emissive;", StringComparison.Ordinal);
+        Assert.True(lights >= 0 && modulation >= 0 && lights < modulation && modulation < sum, "The emissive is shadowed after EvaluatePbrLights and before the sum.");
+
+        // A plain constant like HasIbl: no _cb slot.
+        Assert.Matches(@"float EmissiveShadowFactor;", source);
+        Assert.DoesNotContain("EmissiveShadowFactor _cb", source);
+        Assert.Equal("EmissiveShadowFactor", ShaderParameterNames.EmissiveShadowFactor);
     }
 
     [Fact]

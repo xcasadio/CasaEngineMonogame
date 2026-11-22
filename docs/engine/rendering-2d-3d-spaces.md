@@ -63,9 +63,10 @@ perspective** sur les layers placés à un autre Z, ce qui est l'intérêt déci
 // CasaEngine.Demos/Demos/TileMapDemo.cs
 var entity = new Entity();
 var camera = new Camera2dComponent();
-camera.Target = new Vector3(game.Window.ClientBounds.Size.X / 2f,
+// Posed by its transform (ADR-0150): CentreOn places the camera 500 units in front of the point.
+camera.CentreOn(new Vector3(game.Window.ClientBounds.Size.X / 2f,
                             game.Window.ClientBounds.Size.Y / 2f,
-                            0.0f);
+                            0.0f));
 entity.AddComponent(camera);
 entity.Initialize();
 game.GameManager.CurrentWorld.AddEntity(entity);
@@ -339,16 +340,47 @@ profit de `Camera2dComponent`, qui rend le même cadrage sans ses fragilités :
 
 Si un monde sérialisé porte encore `"type": "Camera3dIn2dAxisComponent"`, il faut le migrer à la main
 — `ElementFactory` résout les composants par nom de type et échouerait au chargement. Remplacer le
-`type` et le `name` par `Camera2dComponent`, retirer `fieldOfView`, et ajouter les champs que lit
-`Camera2dComponent.Load` :
+`type` et le `name` par `Camera2dComponent`, retirer `fieldOfView`, ajouter les champs que lit
+`Camera2dComponent.Load`, et écrire la position de la caméra dans `coordinates` : le point à centrer,
+reculé de 500 en z (ADR-0150).
 
 ```json
-"target": { "x": 0.0, "y": 0.0, "z": 0.0 },
 "zoom": 1.0,
 "pixel_snap": false
 ```
 
+**Depuis l'ADR-0150**, `Camera2dComponent` est posée par la transformation de son composant et ne lit
+plus de clé `target`. Un monde qui la porte encore s'ouvre, signale la clé au journal, et montre ce que
+donne sa transformation enregistrée. Pour le migrer : écrire (cible.x, cible.y, cible.z + 500) dans
+`coordinates.position` de la caméra, puis retirer `target`.
+
 Le cadrage X/Y est équivalent à `Zoom = 1` ; seule la fenêtre de profondeur change (voir mode 2).
+
+---
+
+## Caméra 3D sans plan lointain (éditeur)
+
+Les caméras 3D de l'éditeur (caméra d'édition de la vue du monde, aperçus de modèle, matériau, sprite,
+particules et clip d'animation) n'ont pas de plan lointain : `EditorCameraFactory` leur donne
+`FarPlane = float.PositiveInfinity` (ADR-0121).
+
+- **Projection** : `Matrix.CreatePerspectiveFieldOfView(…, near, +∞)` donne la perspective à lointain infini
+  exacte (`M33 = M34 = -1`, `M43 = -near`). La précision de profondeur dépend du plan proche ; dans les 1 000
+  premières unités, c'est celle d'un lointain de 1 000.
+- **Ce qui lit la profondeur du viewport de la caméra** (`MinDepth`, `MaxDepth`, donc `NearPlane`, `FarPlane`,
+  `ViewDistance`) : la projection et l'enregistrement. `ViewDistance` vaut `+∞`, et l'enregistrement d'une
+  caméra de scène à lointain infini n'est pas pris en charge ; les caméras de l'éditeur ne sont jamais
+  enregistrées.
+- **Culling** : le frustum de `RenderFrame.ViewProjection` a un plan lointain indéfini (NaN), mais ses cinq autres
+  plans cullent comme avant. Ses coins lointains ne sont pas finis : la plage de tuiles d'une tilemap alignée
+  (`TileMapComponent.TryGetFrustumSlabBounds`) garde alors toute la plage.
+- **Rayons de sélection** : `RayHelper.CalculateRayFromScreenCoordinate` (et `GizmoRay.FromScreen` pour le gizmo)
+  déprojette les profondeurs de clip 0 et 0,5 en espace vue, puis passe l'origine et la direction en monde. Le
+  rayon ne lit que la position et la taille du viewport, reste défini sans plan lointain, et garde sa précision
+  quand la caméra est loin de l'origine, en perspective comme en orthographique.
+- **Ciel par cubemap** : `SkyCubemap.fx` calcule `normalize(worldPosition.xyz - EyePosition * worldPosition.w)`,
+  la même direction qu'avant pour une projection finie, et définie à l'infini.
+- Les caméras du mode Play et du runtime gardent leur plan lointain.
 
 ---
 

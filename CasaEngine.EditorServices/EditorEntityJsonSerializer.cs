@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets.Sprites;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting;
@@ -20,10 +21,17 @@ internal static class EditorEntityJsonSerializer
 
     public static void SaveWorld(World world, JObject node)
     {
+        SaveWorld(world, GetEntityReferences(world), node);
+    }
+
+    /// <summary>Writes the world with the given references instead of the ones the world holds, so a caller can write entities
+    /// that were never added to the world. The format is the one <see cref="SaveWorld(World, JObject)"/> writes.</summary>
+    public static void SaveWorld(World world, IReadOnlyList<EntityReference> entityReferences, JObject node)
+    {
         EditorJsonSaveHelper.SaveObjectBase(world, node);
 
         var entityReferencesArray = new JArray();
-        foreach (var entityReference in GetEntityReferences(world))
+        foreach (var entityReference in entityReferences)
         {
             if (entityReference.Entity.RootComponent != null)
             {
@@ -72,6 +80,12 @@ internal static class EditorEntityJsonSerializer
         node.Add("tick_policy", entity.Policies.TickPolicy.ToString());
         node.Add("spatial_policy", entity.Policies.SpatialPolicy.ToString());
         node.Add("render_dynamic_policy", entity.Policies.RenderDynamicPolicy.ToString());
+
+        // Written only when the entity starts hidden, so an entity saved before this field existed keeps its file unchanged.
+        if (!entity.IsVisible)
+        {
+            node.Add("is_visible", false);
+        }
 
         if (entity.RootComponent != null && ShouldSaveComponent(entity.RootComponent))
         {
@@ -176,7 +190,7 @@ internal static class EditorEntityJsonSerializer
         }
     }
 
-    private static IReadOnlyList<EntityReference> GetEntityReferences(World world)
+    public static IReadOnlyList<EntityReference> GetEntityReferences(World world)
     {
         return WorldEntityReferencesField?.GetValue(world) as IReadOnlyList<EntityReference> ?? Array.Empty<EntityReference>();
     }
@@ -203,10 +217,17 @@ internal static class EditorEntityJsonSerializer
 
     private static void SaveComponent(EntityComponent component, JObject node)
     {
+        SaveComponentCore(component, node);
+        //  Properties marked [SerializedProperty] (ADR-0118), which ElementFactory.Load reads back after the type's own keys.
+        EditorSerializedPropertyWriter.Save(component, node);
+    }
+
+    private static void SaveComponentCore(EntityComponent component, JObject node)
+    {
         switch (component)
         {
-            case ArcBallCameraComponent arcBallCameraComponent:
-                SaveArcBallCameraComponent(arcBallCameraComponent, node);
+            case UnresolvedComponent unresolvedComponent:
+                SaveUnresolvedComponent(unresolvedComponent, node);
                 return;
 
             case AnimatedSpriteComponent animatedSpriteComponent:
@@ -217,12 +238,20 @@ internal static class EditorEntityJsonSerializer
                 SaveCamera2dComponent(camera2dComponent, node);
                 return;
 
-            case Camera3dComponent camera3dComponent:
-                SaveCamera3dComponent(camera3dComponent, node);
+            case PerspectiveCameraComponent perspectiveCameraComponent:
+                SavePerspectiveCameraComponent(perspectiveCameraComponent, node);
                 return;
 
             case CameraComponent cameraComponent:
                 SaveCameraComponent(cameraComponent, node);
+                return;
+
+            case OrbitCameraComponent orbitCameraComponent:
+                SaveOrbitCameraComponent(orbitCameraComponent, node);
+                return;
+
+            case Follow2dCameraComponent follow2dCameraComponent:
+                SaveFollow2dCameraComponent(follow2dCameraComponent, node);
                 return;
 
             case CollisionComponent collisionComponent:
@@ -261,6 +290,10 @@ internal static class EditorEntityJsonSerializer
                 SaveStaticSpriteComponent(staticSpriteComponent, node);
                 return;
 
+            case VideoSpriteComponent videoSpriteComponent:
+                SaveVideoSpriteComponent(videoSpriteComponent, node);
+                return;
+
             case TileMapComponent tileMapComponent:
                 SaveTileMapComponent(tileMapComponent, node);
                 return;
@@ -280,6 +313,25 @@ internal static class EditorEntityJsonSerializer
             default:
                 SaveEntityComponent(component, node);
                 return;
+        }
+    }
+
+    /// <summary>Writes back the node the component was loaded from (ADR-0119), with the component's current id (a clone
+    /// has a new one) and its current transform (the entity may have been moved).</summary>
+    private static void SaveUnresolvedComponent(UnresolvedComponent component, JObject node)
+    {
+        foreach (var property in component.GetSourceNode().Properties())
+        {
+            node.Add(property.Name, property.Value);
+        }
+
+        node["id"] = component.Id.ToString();
+        var transformKey = node.ContainsKey("coordinates") ? "coordinates" : "local_transform";
+        if (node.ContainsKey(transformKey))
+        {
+            var transformNode = new JObject();
+            component.LocalTransform.Save(transformNode);
+            node[transformKey] = transformNode;
         }
     }
 
@@ -334,22 +386,19 @@ internal static class EditorEntityJsonSerializer
     {
         SaveCameraComponent(component, node);
 
-        var targetNode = new JObject();
-        component.Target.Save(targetNode);
-        node.Add("target", targetNode);
         node.Add("zoom", component.Zoom);
         node.Add("pixel_snap", component.PixelSnap);
     }
 
-    private static void SaveCamera3dComponent(Camera3dComponent component, JObject node)
+    private static void SavePerspectiveCameraComponent(PerspectiveCameraComponent component, JObject node)
     {
         SaveCameraComponent(component, node);
         node.Add("fieldOfView", component.FieldOfView);
     }
 
-    private static void SaveArcBallCameraComponent(ArcBallCameraComponent component, JObject node)
+    private static void SaveOrbitCameraComponent(OrbitCameraComponent component, JObject node)
     {
-        SaveCamera3dComponent(component, node);
+        SaveEntityComponent(component, node);
 
         var targetNode = new JObject();
         component.Target.Save(targetNode);
@@ -357,6 +406,16 @@ internal static class EditorEntityJsonSerializer
         node.Add("distance", component.Distance);
         node.Add("yaw", component.Yaw);
         node.Add("pitch", component.Pitch);
+    }
+
+    //  target_entity_name and dead_zone are serialized properties, written by SaveComponent.
+    private static void SaveFollow2dCameraComponent(Follow2dCameraComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+
+        var limitsNode = new JObject();
+        component.Limits.Save(limitsNode);
+        node.Add("limits", limitsNode);
     }
 
     private static void SaveAnimatedSpriteComponent(AnimatedSpriteComponent component, JObject node)
@@ -380,8 +439,45 @@ internal static class EditorEntityJsonSerializer
     private static void SaveStaticSpriteComponent(StaticSpriteComponent component, JObject node)
     {
         var spriteData = StaticSpriteDataField?.GetValue(component) as SpriteData;
-        node.Add("spriteDataName", spriteData?.Name ?? "null");
+        node.Add("spriteDataName", spriteData?.Name ?? component.PendingSpriteDataName ?? "null");
         SaveSceneComponent(component, node);
+
+        // Written only when they differ from the defaults, so a sprite saved before these fields existed keeps its file unchanged.
+        if (component.Color != Color.White)
+        {
+            var colorNode = new JObject();
+            component.Color.Save(colorNode);
+            node.Add("color", colorNode);
+        }
+
+        if (component.BlendMode != SpriteBlendMode.Opaque)
+        {
+            node.Add("blend_mode", component.BlendMode.ToString());
+        }
+
+        if (component.DrawOrder != 0)
+        {
+            node.Add("draw_order", component.DrawOrder);
+        }
+    }
+
+    private static void SaveVideoSpriteComponent(VideoSpriteComponent component, JObject node)
+    {
+        SaveSceneComponent(component, node);
+        node.Add("video", component.VideoName);
+
+        // Written only when it differs from the default.
+        if (component.Color != Color.White)
+        {
+            var colorNode = new JObject();
+            component.Color.Save(colorNode);
+            node.Add("color", colorNode);
+        }
+
+        if (component.DrawOrder != 0)
+        {
+            node.Add("draw_order", component.DrawOrder);
+        }
     }
 
     private static void SaveTileMapComponent(TileMapComponent component, JObject node)

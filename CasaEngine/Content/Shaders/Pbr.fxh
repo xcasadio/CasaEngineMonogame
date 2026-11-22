@@ -133,13 +133,15 @@ void ApplyPbrClearCoat(inout PbrSurface surface, float clearCoat, float clearCoa
 
 
 // GGX (Trowbridge-Reitz) normal distribution, alpha2 / (pi * (NoH^2 * (alpha2 - 1) + 1)^2). The denominator is written as
-// (1 - NoH^2) + NoH^2 * alpha2 with 1 - NoH^2 taken from the cross product of the normal and the half vector (Lagrange's
-// identity): computed from NoH, the sum cancels down to the last bits of a float near the highlight of a very smooth surface,
-// and the pixel then depends on how the driver rounds the operations (two runs of the same scene differed by a few levels).
+// (1 - NoH) * (1 + NoH) + NoH^2 * alpha2, from the NoH the caller clamped to [0, 1]:
+// - where the normal faces away from the half vector (a normal-mapped texel on a steep slope), NoH is 0 and the denominator is 1;
+//   1 - NoH^2 taken from the cross product of N and H (the former form) tends to 0 there and the distribution exploded;
+// - near the highlight, 1 - NoH is exact in floating point, but NoH keeps the rounding of dot(N, H), so a very smooth surface
+//   stays sensitive to it. No form here guarantees identical captures on every driver (plan pbr-ggx-back-facing-tasks.md).
+// normal and halfVector are kept for the callers; the formula only needs NoH.
 float PbrDistributionGgx(float3 normal, float3 halfVector, float noH, float alpha2, float alphaSquaredOverPi)
 {
-    float3 normalCrossHalf = cross(normal, halfVector);
-    float d = dot(normalCrossHalf, normalCrossHalf) + noH * noH * alpha2;
+    float d = (1.0f - noH) * (1.0f + noH) + noH * noH * alpha2;
     return alphaSquaredOverPi / (d * d);
 }
 
@@ -317,14 +319,16 @@ void AccumulatePbrSpotLightSlots(inout ColorPair result, in PbrSurface surface, 
 // emissive or ambient part; result.ShadowFactor is the visibility of the shadow-casting directional light (1 when there is none),
 // for the MultiplyLitColor shadow mode (ShadowApplyMode = 1) where the light is left alone and the pixel is tinted afterwards.
 // The shadow factor scales the light at ShadowedDirectionalLightIndex only, and only in the default shadow mode.
-ColorPair EvaluatePbrLights(in PbrSurface surface, float3 worldPosition, uniform int numDirectionalLights)
+// shadowNormal is the normal the shadow lookup is offset along (ShadowNormalBias): the interpolated vertex normal, normalised,
+// never the normal-mapped surface.Normal, whose per-pixel variation would roughen the edge of the shadow.
+ColorPair EvaluatePbrLights(in PbrSurface surface, float3 worldPosition, float3 shadowNormal, uniform int numDirectionalLights)
 {
     ColorPair result;
     result.Diffuse = 0;
     result.Specular = 0;
 
 #ifdef HAS_FORWARD_SHADOW_BINDINGS
-    float shadowFactor = ComputeDirectionalShadowFactor(worldPosition, surface.Normal);
+    float shadowFactor = ComputeDirectionalShadowFactor(worldPosition, shadowNormal);
     float lightOcclusionFactor = ShadowApplyMode > 0.5f ? 1.0f : shadowFactor;
 #else
     float shadowFactor = 1.0f;

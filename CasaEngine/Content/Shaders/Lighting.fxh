@@ -167,7 +167,9 @@ float3 SampleEnvironmentDiffuse(float3 worldNormal)
 
 
 #ifdef HAS_FORWARD_SHADOW_BINDINGS
-// Fixed Poisson disc (unit disc, 12 points) used when ShadowFilterRadius > 0: the taps are scaled by the radius in texels.
+// Soft-edge filter used when ShadowFilterRadius > 0: the taps are scaled by the radius in texels. ShadowFilterTaps selects the
+// disc: 64 or 32 (within half a unit) a Vogel disc of that many taps, any other value, 0 included, the fixed Poisson disc of
+// 12 points (unit disc) below, which is the filter of earlier versions.
 static const int ShadowPoissonTapCount = 12;
 static const float2 ShadowPoissonDisc[12] =
 {
@@ -186,6 +188,25 @@ static const float2 ShadowPoissonDisc[12] =
 };
 
 
+// Vogel disc: tap i of tapCount is at radius sqrt((i + 0.5) / tapCount) and at angle i * golden angle (2.39996323 rad) on the
+// unit disc, scaled by radiusUv. It is not rotated per pixel. tapCount is a literal at every call, so the loop unrolls.
+float SampleShadowVogelDisc(float2 shadowUv, float shadowDepth, float2 radiusUv, int tapCount)
+{
+    float visibility = 0.0f;
+
+    [unroll]
+    for (int tap = 0; tap < tapCount; tap++)
+    {
+        float vogelRadius = sqrt((tap + 0.5f) / tapCount);
+        float vogelAngle = tap * 2.39996323f;
+        float2 vogelOffset = float2(cos(vogelAngle), sin(vogelAngle)) * vogelRadius;
+        visibility += step(shadowDepth, SAMPLE_TEXTURE_LEVEL(ShadowMapTexture, shadowUv + vogelOffset * radiusUv, 0.0f).r);
+    }
+
+    return visibility * (1.0f / tapCount);
+}
+
+
 float SampleDirectionalShadowPcf(float2 shadowUv, float shadowDepth)
 {
     float visibility = 0.0f;
@@ -194,13 +215,24 @@ float SampleDirectionalShadowPcf(float2 shadowUv, float shadowDepth)
     {
         float2 radiusUv = ShadowMapTexelSize * ShadowFilterRadius;
 
-        [unroll]
-        for (int tap = 0; tap < ShadowPoissonTapCount; tap++)
+        if (abs(ShadowFilterTaps - 64.0f) < 0.5f)
         {
-            visibility += step(shadowDepth, SAMPLE_TEXTURE_LEVEL(ShadowMapTexture, shadowUv + ShadowPoissonDisc[tap] * radiusUv, 0.0f).r);
+            visibility = SampleShadowVogelDisc(shadowUv, shadowDepth, radiusUv, 64);
         }
+        else if (abs(ShadowFilterTaps - 32.0f) < 0.5f)
+        {
+            visibility = SampleShadowVogelDisc(shadowUv, shadowDepth, radiusUv, 32);
+        }
+        else
+        {
+            [unroll]
+            for (int tap = 0; tap < ShadowPoissonTapCount; tap++)
+            {
+                visibility += step(shadowDepth, SAMPLE_TEXTURE_LEVEL(ShadowMapTexture, shadowUv + ShadowPoissonDisc[tap] * radiusUv, 0.0f).r);
+            }
 
-        visibility *= 1.0f / ShadowPoissonTapCount;
+            visibility *= 1.0f / ShadowPoissonTapCount;
+        }
     }
     else
     {
@@ -216,6 +248,8 @@ float SampleDirectionalShadowPcf(float2 shadowUv, float shadowDepth)
 }
 
 
+// worldNormal is the normal the lookup position is offset along (ShadowNormalBias): the callers pass the interpolated vertex
+// normal, never a normal-mapped one, so that a normal map does not move the edge of the shadow.
 float ComputeDirectionalShadowFactor(float3 worldPosition, float3 worldNormal)
 {
     if (ActiveShadowLightCount <= 0.0f || ReceiveShadows <= 0.5f)
@@ -488,7 +522,8 @@ ColorPair ComputeLightsNoShadows(float3 eyeVector, float3 worldPosition, float3 
 }
 
 
-ColorPair ComputeLights(float3 eyeVector, float3 worldPosition, float3 worldNormal, uniform int numDirectionalLights)
+// worldNormal lights the pixel (it may be normal-mapped); shadowNormal, the interpolated vertex normal, offsets the shadow lookup.
+ColorPair ComputeLights(float3 eyeVector, float3 worldPosition, float3 worldNormal, float3 shadowNormal, uniform int numDirectionalLights)
 {
     ColorPair result;
     DecodedMaterialDiffuse = MaterialDiffuseColor();
@@ -499,7 +534,7 @@ ColorPair ComputeLights(float3 eyeVector, float3 worldPosition, float3 worldNorm
     // The shadow factor is computed once, outside the light loop. In the default mode it scales the shadowed light; in
     // MultiplyLitColor mode the light is left alone and the pixel shader tints the final colour with ShadowFactor.
 #ifdef HAS_FORWARD_SHADOW_BINDINGS
-    float shadowFactor = ComputeDirectionalShadowFactor(worldPosition, worldNormal);
+    float shadowFactor = ComputeDirectionalShadowFactor(worldPosition, shadowNormal);
     float lightOcclusionFactor = ShadowApplyMode > 0.5f ? 1.0f : shadowFactor;
 #else
     float shadowFactor = 1.0f;

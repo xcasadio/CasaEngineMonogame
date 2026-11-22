@@ -191,14 +191,14 @@ public class Entity : ObjectBase
         IsVisible = entity.IsVisible;
         Policies = entity.Policies.Clone();
         Parent = entity.Parent;
-        RootComponent = entity.RootComponent?.Clone() as SceneComponent;
+        RootComponent = entity.RootComponent?.CloneWithName() as SceneComponent;
         GameplayProxyClassName = entity.GameplayProxyClassName;
         GameplayProxy = entity.GameplayProxy?.Clone();
         _gameplayProxyState = entity._gameplayProxyState;
 
         foreach (var component in entity._components)
         {
-            AddComponent(component.Clone());
+            AddComponent(component.CloneWithName());
         }
 
         foreach (var child in entity._children)
@@ -393,15 +393,25 @@ public class Entity : ObjectBase
         return null;
     }
 
+    /// <summary>
+    /// The bounds the world tests to decide whether it draws this entity: its root component and its entity components,
+    /// extended by their descendants that draw (ADR-0152). Physics components and what hangs under them are left out:
+    /// they live in the physical world, not in render space.
+    /// </summary>
     public BoundingBox GetBoundingBox()
     {
         var boundingBox = RootComponent?.BoundingBox ?? new BoundingBox();
-
-        foreach (var component in Components)
+        if (RootComponent != null)
         {
-            if (component is SceneComponent sceneComponent)
+            RootComponent.ExpandByDrawableDescendants(ref boundingBox);
+        }
+
+        for (int i = 0; i < _components.Count; i++)
+        {
+            if (_components[i] is SceneComponent sceneComponent)
             {
                 boundingBox.ExpandBy(sceneComponent.BoundingBox);
+                sceneComponent.ExpandByDrawableDescendants(ref boundingBox);
             }
         }
 
@@ -535,7 +545,7 @@ public class Entity : ObjectBase
             _children[i].Policies.ClearConditionalUpdateRequest();
         }
 
-        if (World?.Game?.ExecutionPolicy.UpdateGameplayScripts ?? false)
+        if (World?.ExecutionPolicy?.UpdateGameplayScripts ?? false)
         {
             GameplayProxy?.Update(elapsedTime);
         }
@@ -613,18 +623,29 @@ public class Entity : ObjectBase
             UpdatesEnabled = element["updates_enabled"]!.GetBoolean();
         }
 
+        if (element.TryGetValue("is_visible", out var isVisibleNode))
+        {
+            if (isVisibleNode.Type != JTokenType.Boolean)
+            {
+                throw new InvalidDataException(
+                    $"Entity '{Name}': invalid 'is_visible' {isVisibleNode.ToString(Newtonsoft.Json.Formatting.None)}: expected true or false.");
+            }
+
+            IsVisible = isVisibleNode.Value<bool>();
+        }
+
         GameplayProxyClassName = element["script_class_name"].GetString();
         _gameplayProxyState = element["script"] as JObject;
 
         var node = element["root_component"];
         if (node.Type == JTokenType.Object)
         {
-            RootComponent = ElementFactory.Load<SceneComponent>((JObject)node);
+            RootComponent = ElementFactory.LoadComponent<SceneComponent>((JObject)node);
         }
 
         foreach (var componentNode in element["components"])
         {
-            var entityComponent = ElementFactory.Load<EntityComponent>((JObject)componentNode);
+            var entityComponent = ElementFactory.LoadComponent<EntityComponent>((JObject)componentNode);
             //_components.Add(entityComponent);
             AddComponent(entityComponent);
         }
