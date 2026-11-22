@@ -12,14 +12,13 @@
           "name": "Camera2dComponent",
           "type": "Camera2dComponent",
           "coordinates": {
-            "position": { "x": 0.0, "y": 0.0, "z": 10.0 },
+            "position": { "x": 0.0, "y": 0.0, "z": 500.0 },
             "scale": { "x": 1.0, "y": 1.0, "z": 1.0 },
             "rotation": { "x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0 }
           },
           "children_component": [],
           "view_distance": 0.0,
           "viewport": { "x": 0, "y": 0, "w": 320, "h": 180, "min_depth": 1.0, "max_depth": 1000.0 },
-          "target": { "x": 0.0, "y": 0.0, "z": 0.0 },
           "zoom": 1.0,
           "pixel_snap": false
         },

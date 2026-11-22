@@ -159,6 +159,18 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0143](0143-every-modified-document-asks-before-its-changes-are-lost.md) | Every modified document asks before its changes are lost (numbered ADR-0104 until 2026-11-19) | Accepted | 2026-11-19 |
 | [ADR-0144](0144-a-world-file-can-be-written-from-entities-that-are-not-initialized.md) | A world file can be written from entities that are not initialized (numbered ADR-0128 until 2026-11-19) | Accepted | 2026-11-18 |
 | [ADR-0145](0145-editor-remote-control-edits-entity-assets.md) | Editor remote control edits entity assets through their panel (numbered ADR-0129 until 2026-11-19) | Accepted | 2026-11-19 |
+| [ADR-0146](0146-a-world-can-run-under-its-own-execution-policy.md) | A world can run under its own execution policy, and the cutscene preview runs sprite animations, particles and physics | Proposed | 2026-11-19 |
+| [ADR-0147](0147-simple-cameras-and-behaviour-components.md) | Cameras become simple, their behaviours become components (numbered ADR-0144 until 2026-11-20) | Accepted | 2026-11-19 |
+| [ADR-0148](0148-camera-behaviours-are-components-that-pose-a-simple-camera.md) | Camera behaviours are components that pose a simple camera (numbered ADR-0145 until 2026-11-20) | Accepted | 2026-11-19 |
+| [ADR-0149](0149-the-old-camera-classes-are-removed-and-their-data-is-migrated-once.md) | The old camera classes are removed and their data is migrated once | Accepted | 2026-11-19 |
+| [ADR-0150](0150-the-2d-camera-is-posed-by-its-transform.md) | The 2d camera is posed by its transform | Accepted | 2026-11-19 |
+| [ADR-0151](0151-a-sprite-is-drawn-with-the-world-transform-of-its-component.md) | A sprite is drawn with the world transform of its component | Accepted | 2026-11-21 |
+| [ADR-0152](0152-the-bounds-of-an-entity-include-its-children.md) | The bounds of an entity include its child components, and the bounds of a camera stand on the camera | Accepted | 2026-11-21 |
+| [ADR-0153](0153-a-camera-keeps-its-depth-range-when-it-joins-a-world.md) | A camera keeps its depth range when it joins a world | Accepted | 2026-11-22 |
 | [ADR-0154](0154-a-lit-pbr-material-can-carry-its-own-flat-ambient-colour.md) | A lit-pbr material can carry its own flat ambient colour (numbered ADR-0146 until 2026-11-22) | Proposed | 2026-11-21 |
 | [ADR-0155](0155-the-directional-shadow-can-be-projected-in-perspective-from-a-virtual-light.md) | The directional shadow can be projected in perspective from a virtual light (numbered ADR-0147 until 2026-11-22) | Proposed | 2026-11-22 |
 | [ADR-0156](0156-the-colour-pipeline-gains-brightness-contrast-and-colour-offset-settings.md) | The colour pipeline gains brightness, contrast and colour offset settings (numbered ADR-0148 until 2026-11-22) | Proposed | 2026-11-22 |
+
+Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
+
+Renumbering of 2026-11-22: the three render fidelity records (lit-pbr ambient colour, perspective shadow, colour settings of the image) were numbered ADR-0146, ADR-0147 and ADR-0148 until origin/main, which had published other decisions under those numbers, was merged; they are ADR-0154, ADR-0155 and ADR-0156.

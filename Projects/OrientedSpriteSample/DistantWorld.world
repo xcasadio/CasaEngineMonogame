@@ -1,0 +1,220 @@
+{
+  "id": "3f2e84d3-31cf-413c-bd66-71e872234f8c",
+  "name": "DistantWorld",
+  "entity_references": [
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "e657acd2-7db2-403e-83a4-7a310accf28d",
+        "name": "camera",
+        "root_component": {
+          "id": "c76fd9ea-68b2-41f7-b1f8-383316580140",
+          "name": "PerspectiveCameraComponent",
+          "type": "PerspectiveCameraComponent",
+          "coordinates": {
+            "position": {
+              "x": 800.0,
+              "y": 300.0,
+              "z": 650.0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": -0.2693605,
+              "y": -0.81386,
+              "z": -0.0402433,
+              "w": 0.5132809
+            }
+          },
+          "children_component": [
+            {
+              "id": "b8e69fdd-d74f-4403-b809-f3d67dd374fa",
+              "name": "FarPicture",
+              "type": "StaticSpriteComponent",
+              "coordinates": {
+                "position": {
+                  "x": 0,
+                  "y": 0,
+                  "z": -30000
+                },
+                "scale": {
+                  "x": 51.7767,
+                  "y": 51.7767,
+                  "z": 1
+                },
+                "rotation": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0,
+                  "w": 1
+                }
+              },
+              "children_component": [],
+              "spriteDataName": "far-picture",
+              "blend_mode": "Opaque",
+              "draw_order": 0
+            },
+            {
+              "id": "762152f7-72c1-467e-b979-19ed84f1364b",
+              "name": "NearPicture",
+              "type": "StaticSpriteComponent",
+              "coordinates": {
+                "position": {
+                  "x": 0,
+                  "y": 0,
+                  "z": -12000
+                },
+                "scale": {
+                  "x": 20.71068,
+                  "y": 20.71068,
+                  "z": 1
+                },
+                "rotation": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0,
+                  "w": 1
+                }
+              },
+              "children_component": [],
+              "spriteDataName": "near-picture",
+              "blend_mode": "Opaque",
+              "draw_order": 0
+            }
+          ],
+          "view_distance": 39900,
+          "viewport": {
+            "x": 0,
+            "y": 0,
+            "w": 640,
+            "h": 480,
+            "min_depth": 100,
+            "max_depth": 40000
+          },
+          "fieldOfView": 0.7853982,
+          "picture_offset": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "components": [],
+        "script_class_name": "CasaEngine.PerspectiveCameraSample.PictureOffsetKeys",
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "fe3c950b-0301-487a-8abd-3e96dfcd64d8",
+        "name": "box",
+        "root_component": {
+          "id": "bcb77de0-20bb-4931-8de1-d92b67809a24",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 17744.11,
+              "y": -8782.01,
+              "z": 7257.884999999998
+            },
+            "scale": {
+              "x": 3000,
+              "y": 3000,
+              "z": 3000
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "324a21d7-522e-4881-9580-2725cd1f8519",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "5dc8b5d8-f725-483b-ae47-f7050a7969b5"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "0f47e36d-e37f-4e0e-943b-31fb5de283f2",
+        "name": "turned-sprite",
+        "root_component": {
+          "id": "a17ce170-12da-464a-befb-48e55b60cee2",
+          "name": "StaticSpriteComponent",
+          "type": "StaticSpriteComponent",
+          "coordinates": {
+            "position": {
+              "x": 13351.469999999994,
+              "y": -2491.6749999999993,
+              "z": 11995.909999999998
+            },
+            "scale": {
+              "x": 50,
+              "y": 50,
+              "z": 1
+            },
+            "rotation": {
+              "x": -0.3950169,
+              "y": -0.8698176,
+              "z": 0.2150658,
+              "w": 0.2027947
+            }
+          },
+          "children_component": [],
+          "spriteDataName": "turned-picture",
+          "blend_mode": "Opaque",
+          "draw_order": 0
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    }
+  ],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000",
+  "environment": {
+    "type": "None",
+    "background_mode": "SolidColor",
+    "background_color": {
+      "r": 20,
+      "g": 20,
+      "b": 28,
+      "a": 255
+    }
+  }
+}
