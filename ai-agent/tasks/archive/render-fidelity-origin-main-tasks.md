@@ -92,12 +92,14 @@ Celles du plan du jeu, et :
 > - **Vérification indépendante** (`verifier` frais, sur `9e72d34c5`) : **CONFIRMED** sur les six points, aucun constat P0 à P3. Fusion complète : les 46 fichiers changés par le seul travail de rendu sont identiques à ceux du premier parent (sauf le fichier adapté), les 206 changés par `origin/main` seul à ceux du second ; dans les quatre fichiers changés des deux côtés, rien n'est perdu d'aucun côté. La fusion refaite en mémoire (`git merge-tree`) ne diffère du commit que par les cinq lignes et les deux résolutions. Aucun type de caméra supprimé n'est nommé dans un `.cs` de l'arbre. Tests relancés par lui : 8706 réussis, 0 échec, 0 ignoré ; sa liste égale la liste attendue ; les 19 noms de la base absents sont les cas de `ArcBallCameraComponentTests`, supprimés par `origin/main` avec la classe. Chaque numéro d'ADR de 0140 à 0156 a un fichier et une ligne d'index ; les 157 liens de chacun des deux index se résolvent. `origin/main` n'a changé aucun shader ni aucun fichier de `Framework/Rendering` ni `SkinnedMeshRendererComponent.cs` : les preuves de pixels du travail de rendu décrivent toujours son propre changement. Rien de poussé. Sorties dans `artifacts/render-reunion/e2/verify/`. Non vérifié par lui : les démos (non relancées) ; les trois états de E0 (ses `.trx` pris tels quels) ; le serveur distant.
 > - Deux remarques P4 du vérificateur, sans suite : la note de E0 dit « six noms de cas de théorie apparaissent deux fois », alors qu'un seul nom tronqué de théorie apparaît sept fois (les comparaisons comptent les doublons, le résultat ne change pas) ; la note de renumérotation du 2026-11-22 de l'index est un texte nouveau, écrit à la résolution, comme cette tâche le prévoyait.
 
-### ⏳ E3 — Clôture
+### ✅ E3 — Clôture
 
 - Objectif : plan et index à jour ; branche copiée.
 - Étapes : statuts et notes ; ligne de `ai-agent/README.md` ; ce plan est archivé si le plan du jeu se clôt.
 - Validation : `git status --porcelain` vide ; la branche du dépôt du checkout principal est à la tête du clone.
 - Commit : `docs(ai-agent): close the merge of origin/main into the render fidelity branch`
+
+> Validation (2026-11-22). E0, E1 et E2 sont closes ; la fusion `9e72d34c5` est la dernière modification du moteur : après elle, la branche ne reçoit que des documents (`10e00776b`, puis ce commit). Côté jeu (plan `rgce-render-reunion-tasks.md`) : le jeu de `remaster` rend sur cette branche les 76 images de sa référence à l'octet (R3) ; la branche du jeu a fusionné `remaster` et pointe sur cette branche (R4, R5b) ; l'état réuni est mesuré et l'auteur a adopté sa référence (R5). La vérification finale de l'ensemble est celle de la tranche R6 du plan du jeu, faite après ce commit : son résultat est écrit là-bas. Ce plan est archivé par ce commit (`ai-agent/tasks/archive/`), le plan du jeu se clôturant dans la foulée ; `git status --porcelain` vide après le commit ; branche copiée dans le dépôt du moteur du checkout principal.
 
 ---
 
