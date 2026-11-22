@@ -37,7 +37,7 @@ Celles du plan du jeu, et :
 
 ## Tâches
 
-### ⏳ E0 — Cible dans le clone et états de départ
+### ✅ E0 — Cible dans le clone et états de départ
 
 - Objectif : la cible est disponible dans le clone ; les tests y sont comptés et nommés.
 - Deux commits, dans cet ordre, pour que l'extraction parte d'un arbre propre :
@@ -45,6 +45,13 @@ Celles du plan du jeu, et :
   2. **Mesure, trois listes.** `git fetch D:/development/repo/RacingGame/CasaEngine refs/remotes/origin/main:refs/remotes/origin/main` ; contrôler `git rev-parse origin/main` = `aac8911cf…` et `git merge-base origin/main chantier/render-fidelity` = `01cdf483f…`. Pour chacun des trois états, dans cet ordre : la branche (`chantier/render-fidelity`), la base (`git switch --detach 01cdf483f`), la cible (`git switch --detach origin/main`) : les deux solutions construites, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --logger trx`, total, 0 échec et **0 test ignoré** notés (un test GPU s'ignore quand aucun périphérique n'est disponible : un test ignoré dans un des trois états est un arrêt, les listes ne seraient pas comparables), liste des noms de tests extraite du `.trx` dans `artifacts/render-reunion/e0/` du worktree du jeu (hors git) : `tests-render.txt` (8458 attendus), `tests-base.txt` (8314 attendus), `tests-main.txt` (total `N0`). Chaque `git switch` part d'un arbre propre ; rien n'est écrit dans l'arbre hors des dossiers ignorés. Retour : `git switch chantier/render-fidelity`, `git status --porcelain` vide. Calculs notés : `A` = nombre de noms de `tests-render.txt` absents de `tests-base.txt` (144 attendus ; le nombre mesuré fait foi pour la suite) ; nombre de noms de `tests-base.txt` absents de `tests-render.txt` (0 attendu, sinon arrêt : la branche aurait retiré un test) ; nombre de noms de `tests-base.txt` absents de `tests-main.txt` (les tests qu'`origin/main` a supprimés ou renommés, attendu supérieur à 0, noté).
   3. **Note.** Statut ✅ et note (les trois totaux, `A`, les deux autres comptes) committés. Commit : `docs(ai-agent): record the test lists of the three states before the merge`
 - Validation : `N0` et `A` notés ; les trois listes écrites ; `git status --porcelain` vide.
+
+> Validation (2026-11-22).
+> - Plan committé d'abord (`61e6e7abd`), arbre propre. `git fetch … refs/remotes/origin/main:refs/remotes/origin/main` : `origin/main` = `aac8911cf373e80f0f8b7c414919b2181b11f284`, base commune avec la branche `01cdf483f5ddbd73cd83b249bb61c2fb855f0ab8`.
+> - Trois états construits et testés (`artifacts/render-reunion/e0/` du worktree du jeu : `e0_tests.sh`, `build-*.txt`, `test-*.txt`, `*.trx`), les deux solutions à 0 erreur dans chacun : **branche 8458 réussis** ; **base `01cdf483f` 8314 réussis** ; **cible `aac8911cf` : `N0` = 8562 réussis** ; 0 échec et 0 ignoré dans les trois.
+> - **Écart signalé** : le premier lancement à la cible a rendu 1 échec sur 8562, `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_game_commands_beyond_the_ring_capacity_do_not_wait_and_the_backend_stays_available` (« A game command waited 10,16 ms »), le test audio à borne d'horloge déjà relevé comme instable (point ouvert O7 du plan `render-fidelity-tasks.md`), la machine étant chargée par les tests d'une autre session. Relancé une fois, sans rien changer : 8562 réussis, 0 échec. Les deux journaux sont gardés (`test-main-run1-flaky.txt`, `test-main.txt`).
+> - **Écart signalé** : au retour de la cible, quatre fichiers de build restaient non suivis sur la branche (`CasaEngine.PerspectiveCameraSample.dll` et `.pdb` dans `Projects/OrientedSpriteSample/` et `Projects/PerspectiveCameraSample/`) : le build de la solution à la cible les écrit dans des dossiers que seul le `.gitignore` d'`origin/main` ignore. Ce sont des sorties de build ; ils ont été supprimés, l'arbre est propre. La règle « rien n'est écrit hors des dossiers ignorés » ne tient donc que dans l'état extrait lui-même.
+> - Listes de noms (`e0_lists.py`, depuis les `.trx`, comparées en multi-ensembles : six noms de cas de théorie apparaissent deux fois dans chaque liste) : `tests-render.txt` 8458, `tests-base.txt` 8314, `tests-main.txt` 8562. **`A` = 144** noms de la branche absents de la base (`tests-added-by-render.txt`) ; **0** nom de la base absent de la branche ; **19** noms de la base absents de la cible (les tests qu'`origin/main` a supprimés ou renommés). Liste attendue après la fusion : `tests-expected-merged.txt`, **8706** noms (`N0` + `A`).
 
 ### ⏳ E1 — Renuméroter les ADR 0146, 0147 et 0148
 
