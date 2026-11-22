@@ -1,10 +1,13 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -202,6 +205,30 @@ public sealed class CameraDepthRangeTests
         Vector4 clip = Vector4.Transform(new Vector4(0f, 0f, -20000f, 1f), actual);
         float depth = clip.Z / clip.W;
         Assert.InRange(depth, 0f, 1f);
+    }
+
+    [Theory]
+    [MemberData(nameof(BothCameras))]
+    public void TheDepthRangeWrittenByTheEditorSerializer_ComesBack_AfterLoadingAndJoiningAWorld(bool perspective)
+    {
+        CameraComponent camera = CreateCamera(perspective);
+        camera.FarPlane = 40000f;
+        camera.NearPlane = 50f;
+
+        var node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(new Entity { RootComponent = camera }, node);
+        var root = (JObject)node["root_component"]!;
+
+        // The keys are the ones the format already had: no new key.
+        Assert.Equal(50f, (float)root["viewport"]!["min_depth"]!);
+        Assert.Equal(40000f, (float)root["viewport"]!["max_depth"]!);
+
+        var loaded = Assert.IsAssignableFrom<CameraComponent>(ElementFactory.LoadComponent<SceneComponent>(root));
+        Assert.Equal(camera.GetType(), loaded.GetType());
+        Join(loaded, "round-trip", CreateWorld());
+
+        Assert.Equal(50f, loaded.NearPlane);
+        Assert.Equal(40000f, loaded.FarPlane);
     }
 
     [Theory]

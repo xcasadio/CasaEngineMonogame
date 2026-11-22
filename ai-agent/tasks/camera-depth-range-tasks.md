@@ -75,7 +75,7 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
 - Commit : `fix(camera): keep the depth range of a camera when it joins a world`
 - Validation (2026-11-22) : `dotnet build CasaEngine.Editor.MonoGame.sln` à 0 erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 8558 tests passent, dont les 25 de `CameraDepthRangeTests`. Ordre vérifié par lecture : les deux endroits où un monde fait entrer une entité (`World.cs:923-925`, `World.cs:1175-1179`) appellent `Initialize` puis `InitializeWithWorld` sur une entité déjà construite ou chargée ; aucun chemin lu ne charge après l'entrée. Caméras créées par le code : aucune ne pose de profondeur avant sa première entrée dans un monde (`World.cs:539-544` ; `ModelPreviewViewport.cs:329-331` pose son plan proche après) ; elles reçoivent donc toujours 1 et 1000 à la première entrée. Différence voulue : une profondeur posée par le code après une première entrée survit maintenant à une entrée suivante (test `ACamera_KeepsItsDepthRange_WhenItJoinsAWorldAgain`). Ajouts publics : `CameraComponent.DefaultNearPlane`, `DefaultFarPlane`, `IsValidDepthRange`. Les 18 caméras des données du dépôt gardent 1 et 1000 (16 les portent, 2 sont à 0 et 0).
 
-### ⏳ T0.2 — Aller et retour par l'éditeur
+### ✅ T0.2 — Aller et retour par l'éditeur
 
 - Objectif : prouver par un test que des profondeurs écrites par le sérialiseur de l'éditeur reviennent identiques après `Load` et entrée dans un monde.
 - Fichiers : un test dans le projet de test qui couvre déjà `EditorEntityJsonSerializer` (à trouver par `rg` ; s'il n'y en a pas, le dire et s'arrêter sur la question du projet de test).
@@ -83,6 +83,7 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
   1. Sérialiser une caméra à 50 et 40 000, la relire, la faire entrer dans un monde, comparer.
 - Validation : tests.
 - Commit : `test(camera): cover the depth range through the editor serializer`
+- Validation (2026-11-22) : le test `TheDepthRangeWrittenByTheEditorSerializer_ComesBack_AfterLoadingAndJoiningAWorld` de `CasaEngine.Tests/Scene/CameraDepthRangeTests.cs`, pour la caméra perspective et la caméra 2D : `EditorEntityJsonSerializer.SaveEntity` écrit 50 et 40 000 dans `viewport.min_depth` et `viewport.max_depth`, `ElementFactory.LoadComponent` les relit, l'entrée dans un monde les garde. Les 27 tests de la classe passent. Le projet de test existant couvre déjà ce sérialiseur (`PerspectiveCameraComponentTests`) : pas de nouveau projet.
 
 ## Phase 1 — Décision et démonstration
 
