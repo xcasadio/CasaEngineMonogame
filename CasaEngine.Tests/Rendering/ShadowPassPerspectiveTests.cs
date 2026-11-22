@@ -8,7 +8,7 @@ namespace CasaEngine.Tests.Rendering;
 /// <summary>
 /// The perspective light matrix of the directional shadow map (ADR-0147), tested on the processor with the constants of the
 /// shadow of the original RacingGame: a virtual light 129.25 from the aimed point, near plane 1, far plane 218.75, a rectangle of
-/// atan2(129.25, 171.6) * 129.25 (about 83.45) by 129.25 at the distance of the aimed point (so a near-plane rectangle of 0.6456
+/// atan2(129.25, 171.6) * 129.25 (about 83.44) by 129.25 at the distance of the aimed point (so a near-plane rectangle of 0.6456
 /// by 1). The light direction is not aligned on an axis.
 /// <para>The expected values are written from the geometry, not from the code under test: the view axes of the light are
 /// <c>right = direction x up</c> and <c>up = right x direction</c> (a right-handed look-at), and a point at depth w from the light
