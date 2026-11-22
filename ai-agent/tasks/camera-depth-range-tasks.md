@@ -118,7 +118,7 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
   - `InitializeWithWorld` de la classe de base demande maintenant le recalcul de la projection à chaque entrée ; la caméra 2D ne le faisait pas sur `main`. L'ADR-0153 ne le dit pas ;
   - l'ADR-0121 décrit encore l'ancienne remise à 1 et 1000 (ligne 19), sans renvoi à l'ADR-0153 ;
   - « État vérifié » parle de huit caméras créées par le code de l'éditeur : il y en a neuf, aucune ne change de comportement.
-- Reste : l'essai des champs de l'éditeur (T1.2 🧪) ; la scène est acceptée par l'auteur sur captures. Ni poussé ni fusionné.
+- Reste : l'essai des champs de l'éditeur (T1.2 🧪) ; la scène est acceptée par l'auteur sur captures. Fusionné dans `main` et poussé le 2026-11-22, à la demande de l'auteur.
 
 ---
 
