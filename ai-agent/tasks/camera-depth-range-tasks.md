@@ -107,10 +107,17 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
 - **Écart au plan** : la capture « sur `main` » n'est pas faite. Elle est remplacée par la capture de la scène avec 1 et 1000 dans ses données, les valeurs que `main` force à toute caméra (`CameraComponent.cs:97-98` de `main`) : même projection, sans reconstruire `main`.
 - 🧪 : reste la recette de l'auteur (la scène au Launcher, et les champs `NearPlane` et `FarPlane` de l'éditeur gardés après enregistrement et réouverture, non essayés par l'agent).
 
-### ⏳ T1.3 — Clôture
+### ✅ T1.3 — Clôture
 
 - Objectif : `ai-agent/README.md` à jour, notes de validation, rapport de fin.
 - Commit : `docs(plan): close the camera depth range plan`
+- Validation (2026-11-22) : **vérification indépendante sur `f9027f8c` : CONFIRMED**, aucun point P0 à P2. Contrôlé : la règle et son avertissement ; l'absence de régression (les 18 caméras des données, les caméras créées par le code, celles qui entrent plusieurs fois dans un monde, les clones) ; build de l'éditeur à 0 erreur et 8562 tests ; les tests de `CameraDepthRangeTests` échoueraient sans le correctif, sauf deux gardes de non-régression ; la scène lointaine recalculée à part (profondeurs 30 000, 12 000, 20 000 et 16 500) ; les documents ; la capture à 1 et 1000 jugée équivalente à une capture sur `main`.
+- Remarques P4 reportées, non corrigées, à trancher par l'auteur :
+  - les deux tests de `DistantWorld` contrôlent les données, pas le correctif (ils passeraient sans lui) ; l'entrée dans un monde est couverte par `CameraDepthRangeTests` ;
+  - `InitializeWithWorld` de la classe de base demande maintenant le recalcul de la projection à chaque entrée ; la caméra 2D ne le faisait pas sur `main`. L'ADR-0153 ne le dit pas ;
+  - l'ADR-0121 décrit encore l'ancienne remise à 1 et 1000 (ligne 19), sans renvoi à l'ADR-0153 ;
+  - « État vérifié » parle de huit caméras créées par le code de l'éditeur : il y en a neuf, aucune ne change de comportement.
+- Reste : la recette de l'auteur (T1.2 🧪). Ni poussé ni fusionné.
 
 ---
 
