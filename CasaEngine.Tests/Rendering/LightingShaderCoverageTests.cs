@@ -450,4 +450,57 @@ public class LightingShaderCoverageTests
 
         throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
+
+    [Theory]
+    [InlineData("LitForward.fx")]
+    [InlineData("LitPbr.fx")]
+    [InlineData("skinEffect.fx")]
+    public void ShadowLinearDepth_IsDeclaredOnceInEachReceiverShaderAfterShadowFilterTaps(string shaderFileName)
+    {
+        string source = LoadShaderSource(shaderFileName);
+
+        Assert.Equal("ShadowLinearDepthNear", ShaderParameterNames.ShadowLinearDepthNear);
+        Assert.Equal("ShadowLinearDepthScale", ShaderParameterNames.ShadowLinearDepthScale);
+        Assert.Contains($"float {ShaderParameterNames.ShadowLinearDepthNear} _ps(c107) _cb(c97.z);", source);
+        Assert.Contains($"float {ShaderParameterNames.ShadowLinearDepthScale} _ps(c107) _cb(c97.w);", source);
+        Assert.Equal(1, CountOccurrences(source, "_cb(c97.z)"));
+        Assert.Equal(1, CountOccurrences(source, "_cb(c97.w)"));
+        Assert.Equal(1, CountOccurrences(source, $"float {ShaderParameterNames.ShadowLinearDepthNear} "));
+        Assert.Equal(1, CountOccurrences(source, $"float {ShaderParameterNames.ShadowLinearDepthScale} "));
+
+        int taps = source.IndexOf($"float {ShaderParameterNames.ShadowFilterTaps} ", StringComparison.Ordinal);
+        int near = source.IndexOf($"float {ShaderParameterNames.ShadowLinearDepthNear} ", StringComparison.Ordinal);
+        int scale = source.IndexOf($"float {ShaderParameterNames.ShadowLinearDepthScale} ", StringComparison.Ordinal);
+        Assert.True(taps >= 0 && taps < near && near < scale, "The two uniforms must follow ShadowFilterTaps.");
+    }
+
+    [Fact]
+    public void ShadowLinearDepth_ReplacesTheDepthOfTheReceiverBetweenTheOpenGlRemapAndTheBias()
+    {
+        string lighting = LoadShaderSource("Lighting.fxh");
+        int definitionStart = lighting.IndexOf("float ComputeDirectionalShadowFactor(", StringComparison.Ordinal);
+        string definition = lighting[definitionStart..lighting.IndexOf("\n}", definitionStart, StringComparison.Ordinal)];
+
+        const string guard = "if (ShadowLinearDepthScale > 0.0f)";
+        const string assignment = "shadowDepth = (shadowClip.w - ShadowLinearDepthNear) * ShadowLinearDepthScale;";
+        const string bias = "shadowDepth -= ShadowDepthBias;";
+
+        Assert.Equal(1, CountOccurrences(definition, guard));
+        Assert.Equal(1, CountOccurrences(definition, assignment));
+        Assert.DoesNotContain("saturate((shadowClip.w", definition);
+
+        int remap = definition.IndexOf("shadowDepth = shadowDepth * 0.5f + 0.5f;", StringComparison.Ordinal);
+        int endif = definition.IndexOf("#endif", remap, StringComparison.Ordinal);
+        int guardIndex = definition.IndexOf(guard, StringComparison.Ordinal);
+        int assignmentIndex = definition.IndexOf(assignment, StringComparison.Ordinal);
+        int biasIndex = definition.IndexOf(bias, StringComparison.Ordinal);
+
+        Assert.True(remap >= 0 && endif > remap, "The OpenGL remap block was not found.");
+        Assert.True(guardIndex > endif, "The linear depth guard must come after #endif of the OpenGL remap.");
+        Assert.True(assignmentIndex > guardIndex && assignmentIndex < biasIndex, "The linear depth must be assigned before the bias is subtracted.");
+        Assert.Equal(1, CountOccurrences(definition, bias));
+
+        // The fade, the edge test and the depth test serve both projections: nothing of them depends on the new uniforms.
+        Assert.DoesNotContain("ShadowLinearDepth", definition[(biasIndex + bias.Length)..]);
+    }
 }

@@ -56,20 +56,15 @@ public sealed class ShadowPass : RenderPass
 
         context.Shadows.ShadowMapAtlas = _shadowMapAtlas;
 
-        Matrix lightViewProjection = BuildDirectionalShadowViewProjection(
+        ShadowLight shadowLight = CreateDirectionalShadowLight(
+            context.Shadows.Settings,
+            directionalLightIndex,
             context.Frame.CameraPosition,
             context.Lighting.DirectionalLights[directionalLightIndex].Direction,
-            context.Shadows.Settings.MaxDistance,
-            context.Shadows.Settings.DepthRange,
             resolution);
+        Matrix lightViewProjection = shadowLight.LightViewProjection;
 
-        context.Shadows.AddVisibleLight(new ShadowLight(
-            ShadowLightType.Directional,
-            directionalLightIndex,
-            lightViewProjection,
-            new Rectangle(0, 0, resolution, resolution),
-            context.Shadows.Settings.DepthBias,
-            context.Shadows.Settings.NormalBias));
+        context.Shadows.AddVisibleLight(shadowLight);
 
         using var guard = new GraphicsStateGuard(context.Device);
 
@@ -97,11 +92,11 @@ public sealed class ShadowPass : RenderPass
                 continue;
             }
 
-            DrawShadowCaster(item, lightViewProjection, context.Device, context.Stats);
+            DrawShadowCaster(item, shadowLight, context.Device, context.Stats);
         }
     }
 
-    private void DrawShadowCaster(in RenderItem item, Matrix lightViewProjection, GraphicsDevice device, RenderStats stats)
+    private void DrawShadowCaster(in RenderItem item, in ShadowLight shadowLight, GraphicsDevice device, RenderStats stats)
     {
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
@@ -112,7 +107,9 @@ public sealed class ShadowPass : RenderPass
         bool usesTextureAlpha = ConfigureMaterialMask(item.Material, stats, out float alphaCutoff);
 
         ShadowShader!.SelectTechnique(usesTextureAlpha ? "ShadowDepth_Textured" : "ShadowDepth_Solid");
-        ShadowShader.SetParameter(ShaderParameterNames.WorldViewProj, item.World * lightViewProjection);
+        ShadowShader.SetParameter(ShaderParameterNames.WorldViewProj, item.World * shadowLight.LightViewProjection);
+        ShadowShader.SetParameter(ShaderParameterNames.ShadowLinearDepthNear, shadowLight.LinearDepthNear);
+        ShadowShader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLight.LinearDepthScale);
         ShadowShader.SetParameter(ShaderParameterNames.AlphaCutoff, alphaCutoff);
 
         if (item.SubMesh is { } subMesh)
@@ -217,6 +214,65 @@ public sealed class ShadowPass : RenderPass
     }
 
     /// <summary>
+    /// Builds the light of the directional shadow map from the settings: the orthographic matrix centred on the focus point (the
+    /// <see cref="ShadowSettings.FocusPosition"/>, else the camera) with no linear depth, or, with
+    /// <see cref="ShadowProjection.Perspective"/>, the perspective matrix and the linear depth range the casters and the
+    /// receiver share.
+    /// </summary>
+    internal static ShadowLight CreateDirectionalShadowLight(
+        ShadowSettings settings,
+        int lightIndex,
+        Vector3 cameraPosition,
+        Vector3 lightDirection,
+        int resolution)
+    {
+        Vector3 focus = settings.FocusPosition ?? cameraPosition;
+        Matrix lightViewProjection;
+        float linearDepthNear = 0.0f;
+        float linearDepthScale = 0.0f;
+
+        if (settings.Projection == ShadowProjection.Perspective)
+        {
+            lightViewProjection = BuildPerspectiveShadowViewProjection(
+                focus,
+                lightDirection,
+                settings.LightDistance,
+                settings.ViewWidth,
+                settings.ViewHeight,
+                settings.NearPlane,
+                settings.FarPlane);
+            linearDepthNear = settings.NearPlane;
+            linearDepthScale = 1.0f / (ResolvePerspectiveFarPlane(settings.NearPlane, settings.FarPlane) - settings.NearPlane);
+        }
+        else
+        {
+            lightViewProjection = BuildDirectionalShadowViewProjection(
+                focus,
+                lightDirection,
+                settings.MaxDistance,
+                settings.DepthRange,
+                resolution);
+        }
+
+        return new ShadowLight(
+            ShadowLightType.Directional,
+            lightIndex,
+            lightViewProjection,
+            new Rectangle(0, 0, resolution, resolution),
+            settings.DepthBias,
+            settings.NormalBias,
+            linearDepthNear,
+            linearDepthScale);
+    }
+
+    /// <summary>
+    /// Far plane of the perspective shadow map actually used: the requested one, raised just above the near plane when it is not
+    /// above it, so the projection is always valid for settings kept in their bounds.
+    /// </summary>
+    internal static float ResolvePerspectiveFarPlane(float nearPlane, float farPlane)
+        => MathF.Max(farPlane, nearPlane * 1.01f + 0.01f);
+
+    /// <summary>
     /// Half-side, in world units, of the square the shadow map covers around the camera: the maximum distance, at least 1.
     /// </summary>
     internal static float ResolveLateralExtent(float maxDistance)
@@ -265,6 +321,45 @@ public sealed class ShadowPass : RenderPass
         view.M42 = MathF.Round(view.M42 / texelSize) * texelSize;
 
         Matrix projection = Matrix.CreateOrthographic(clampedDistance * 2.0f, clampedDistance * 2.0f, 0.1f, depthExtent * 2.0f);
+        return view * projection;
+    }
+
+    /// <summary>
+    /// Builds the perspective light matrix of the shadow map: a virtual light placed <paramref name="lightDistance"/> from
+    /// <paramref name="focus"/> against the light direction, looking at it. The map covers a <paramref name="viewWidth"/> by
+    /// <paramref name="viewHeight"/> rectangle at the distance of the focus point (the projection plane is the near plane, so the
+    /// rectangle is scaled by <c>nearPlane / lightDistance</c>). The map is not moved by whole texels: with a perspective the
+    /// texel size depends on the depth, so no single step keeps the edges still. For settings kept in their bounds the function
+    /// neither throws nor returns a non-finite term.
+    /// </summary>
+    internal static Matrix BuildPerspectiveShadowViewProjection(
+        Vector3 focus,
+        Vector3 lightDirection,
+        float lightDistance,
+        float viewWidth,
+        float viewHeight,
+        float nearPlane,
+        float farPlane)
+    {
+        Vector3 direction = lightDirection;
+        if (direction.LengthSquared() <= 0.0001f)
+        {
+            direction = Vector3.Normalize(new Vector3(-0.5f, -1.0f, -0.5f));
+        }
+        else
+        {
+            direction.Normalize();
+        }
+
+        Vector3 position = focus - direction * lightDistance;
+        Vector3 up = MathF.Abs(Vector3.Dot(direction, Vector3.Up)) > 0.99f ? Vector3.Forward : Vector3.Up;
+
+        Matrix view = Matrix.CreateLookAt(position, focus, up);
+        Matrix projection = Matrix.CreatePerspective(
+            viewWidth * nearPlane / lightDistance,
+            viewHeight * nearPlane / lightDistance,
+            nearPlane,
+            ResolvePerspectiveFarPlane(nearPlane, farPlane));
         return view * projection;
     }
 }

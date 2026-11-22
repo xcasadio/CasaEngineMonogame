@@ -645,6 +645,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             ? "RiggedModelShadowDepthDualQuaternion"
             : "RiggedModelShadowDepth");
         _shader.SetParameter(ShaderParameterNames.WorldViewProj, meshWorld * shadowLight.LightViewProjection);
+        _shader.SetParameter(ShaderParameterNames.ShadowLinearDepthNear, shadowLight.LinearDepthNear);
+        _shader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLight.LinearDepthScale);
 
         if (skinningMode == SkinningMode.DualQuaternion && _shader.HasParameter(ShaderParameterNames.BonesDualQuaternion))
         {

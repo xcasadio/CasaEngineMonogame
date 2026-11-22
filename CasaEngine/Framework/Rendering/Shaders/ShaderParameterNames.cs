@@ -240,6 +240,8 @@ public static class ShaderParameterNames
     public const string ShadowFilterRadius = "ShadowFilterRadius";
     public const string ShadowFilterTaps = "ShadowFilterTaps";
     public const string ShadowFadeWidth = "ShadowFadeWidth";
+    public const string ShadowLinearDepthNear = "ShadowLinearDepthNear";
+    public const string ShadowLinearDepthScale = "ShadowLinearDepthScale";
 
     // --- Skinning ---
     public const string Bones = "Bones";

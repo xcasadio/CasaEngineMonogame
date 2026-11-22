@@ -20,7 +20,9 @@ public readonly struct ShadowLight
         Matrix lightViewProjection,
         Rectangle atlasViewport,
         float depthBias,
-        float normalBias)
+        float normalBias,
+        float linearDepthNear = 0.0f,
+        float linearDepthScale = 0.0f)
     {
         Type = type;
         LightIndex = lightIndex;
@@ -28,6 +30,8 @@ public readonly struct ShadowLight
         AtlasViewport = atlasViewport;
         DepthBias = depthBias;
         NormalBias = normalBias;
+        LinearDepthNear = linearDepthNear;
+        LinearDepthScale = linearDepthScale;
     }
 
     public ShadowLightType Type { get; }
@@ -41,4 +45,16 @@ public readonly struct ShadowLight
     public float DepthBias { get; }
 
     public float NormalBias { get; }
+
+    /// <summary>
+    /// Perspective shadow map only: the distance from the light along the view axis (clip <c>w</c>) that maps to a stored depth
+    /// of 0. The casters write <c>(w - LinearDepthNear) * LinearDepthScale</c> and the receiver compares the same value.
+    /// </summary>
+    public float LinearDepthNear { get; }
+
+    /// <summary>
+    /// <c>1 / (far plane - near plane)</c> of a perspective shadow map. 0 (default, and always 0 for an orthographic map) means
+    /// the casters and the receiver keep the post-projection depth.
+    /// </summary>
+    public float LinearDepthScale { get; }
 }

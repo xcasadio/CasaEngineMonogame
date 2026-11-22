@@ -19,6 +19,7 @@ public class ShadowSettingsTests
         Assert.Equal(12, settings.FilterTaps);
         Assert.Equal(0.0f, settings.FadeDistance);
         Assert.Equal(0.0f, settings.DepthRange);
+        Assert.Equal(ShadowProjection.Orthographic, settings.Projection);
     }
 
     [Fact]
@@ -46,6 +47,14 @@ public class ShadowSettingsTests
         Assert.False(saved.ContainsKey("mode"));
         Assert.False(saved.ContainsKey("shadow_color"));
         Assert.True(saved.ContainsKey("max_distance"));
+
+        // The perspective projection and its five parameters are optional too: a world that does not use them keeps its file.
+        Assert.False(saved.ContainsKey("projection"));
+        Assert.False(saved.ContainsKey("light_distance"));
+        Assert.False(saved.ContainsKey("view_width"));
+        Assert.False(saved.ContainsKey("view_height"));
+        Assert.False(saved.ContainsKey("near_plane"));
+        Assert.False(saved.ContainsKey("far_plane"));
     }
 
     [Fact]
@@ -364,5 +373,263 @@ public class ShadowSettingsTests
         var world = new WorldEnvironmentSettings();
         world.Shadows.DepthRange = 150.0f;
         Assert.Equal(150.0f, world.Clone().Shadows.DepthRange);
+    }
+
+    [Fact]
+    public void PerspectiveProjection_DefaultsKeepTheOrthographicMap()
+    {
+        var settings = new ShadowSettings();
+
+        Assert.Equal(ShadowProjection.Orthographic, settings.Projection);
+        Assert.Equal(100.0f, settings.LightDistance);
+        Assert.Equal(100.0f, settings.ViewWidth);
+        Assert.Equal(100.0f, settings.ViewHeight);
+        Assert.Equal(1.0f, settings.NearPlane);
+        Assert.Equal(200.0f, settings.FarPlane);
+        Assert.Null(settings.FocusPosition);
+    }
+
+    [Theory]
+    [InlineData(0.0f, 1.0f)]
+    [InlineData(-5.0f, 1.0f)]
+    [InlineData(0.5f, 1.0f)]
+    [InlineData(float.NaN, 100.0f)]
+    [InlineData(float.PositiveInfinity, 100.0f)]
+    [InlineData(float.NegativeInfinity, 100.0f)]
+    [InlineData(250.0f, 250.0f)]
+    [InlineData(1.0e9f, 100000.0f)]
+    public void PerspectiveExtents_AreKeptInTheirBoundsAndNonFiniteBecomesTheDefault(float value, float expected)
+    {
+        var settings = new ShadowSettings { LightDistance = value, ViewWidth = value, ViewHeight = value };
+
+        Assert.Equal(expected, settings.LightDistance);
+        Assert.Equal(expected, settings.ViewWidth);
+        Assert.Equal(expected, settings.ViewHeight);
+    }
+
+    [Theory]
+    [InlineData(0.0f, 1.0f)]
+    [InlineData(-5.0f, 1.0f)]
+    [InlineData(0.5f, 1.0f)]
+    [InlineData(float.NaN, 200.0f)]
+    [InlineData(float.PositiveInfinity, 200.0f)]
+    [InlineData(float.NegativeInfinity, 200.0f)]
+    [InlineData(250.0f, 250.0f)]
+    [InlineData(1.0e9f, 100000.0f)]
+    public void FarPlane_IsKeptInItsBoundsAndNonFiniteBecomesTheDefault(float value, float expected)
+    {
+        var settings = new ShadowSettings { FarPlane = value };
+
+        Assert.Equal(expected, settings.FarPlane);
+    }
+
+    [Theory]
+    [InlineData(0.0f, 0.01f)]
+    [InlineData(-5.0f, 0.01f)]
+    [InlineData(0.001f, 0.01f)]
+    [InlineData(float.NaN, 1.0f)]
+    [InlineData(float.PositiveInfinity, 1.0f)]
+    [InlineData(float.NegativeInfinity, 1.0f)]
+    [InlineData(0.5f, 0.5f)]
+    [InlineData(1.0e6f, 100000.0f)]
+    public void NearPlane_IsKeptInItsBoundsAndNonFiniteBecomesTheDefault(float value, float expected)
+    {
+        var settings = new ShadowSettings { NearPlane = value };
+
+        Assert.Equal(expected, settings.NearPlane);
+    }
+
+    [Fact]
+    public void LoadThenCopyFrom_KeepBothPlanesWhenTheNearPlaneIsAboveTheDefaultFarPlane()
+    {
+        var loaded = new ShadowSettings();
+        loaded.Load(new JObject { ["projection"] = "Perspective", ["near_plane"] = 500.0f });
+
+        Assert.Equal(500.0f, loaded.NearPlane);
+        Assert.Equal(200.0f, loaded.FarPlane);
+
+        var copy = new ShadowSettings();
+        copy.CopyFrom(loaded);
+
+        Assert.Equal(500.0f, copy.NearPlane);
+        Assert.Equal(200.0f, copy.FarPlane);
+
+        // The order of the two planes is resolved when the matrix is built, not when the settings are posed.
+        var saved = new JObject();
+        copy.Save(saved);
+        Assert.Equal(500.0f, (float?)saved["near_plane"]);
+        Assert.False(saved.ContainsKey("far_plane"));
+    }
+
+    [Fact]
+    public void PerspectiveProjection_IsAbsentFromTheFileByDefault_SoExistingWorldsKeepTheirFormat()
+    {
+        var saved = new JObject();
+
+        new ShadowSettings().Save(saved);
+
+        foreach (string key in new[] { "projection", "light_distance", "view_width", "view_height", "near_plane", "far_plane" })
+        {
+            Assert.False(saved.ContainsKey(key), key);
+        }
+
+        // The six keys written before this setting existed are unchanged.
+        Assert.Equal(
+            new[] { "enabled", "resolution", "depth_bias", "normal_bias", "max_distance" },
+            saved.Properties().Select(property => property.Name).ToArray());
+    }
+
+    [Fact]
+    public void PerspectiveProjection_RoundTripsAndEachKeyIsWrittenOnlyWhenItDiffersFromItsDefault()
+    {
+        var original = new ShadowSettings
+        {
+            Enabled = true,
+            Projection = ShadowProjection.Perspective,
+            LightDistance = 129.25f,
+            ViewWidth = 83.45f,
+            ViewHeight = 129.25f,
+            NearPlane = 2.0f,
+            FarPlane = 218.75f,
+        };
+        var saved = new JObject();
+        original.Save(saved);
+
+        Assert.Equal("Perspective", (string?)saved["projection"]);
+        Assert.Equal(129.25f, (float?)saved["light_distance"]);
+        Assert.Equal(83.45f, (float?)saved["view_width"]);
+        Assert.Equal(129.25f, (float?)saved["view_height"]);
+        Assert.Equal(2.0f, (float?)saved["near_plane"]);
+        Assert.Equal(218.75f, (float?)saved["far_plane"]);
+
+        var loaded = new ShadowSettings();
+        loaded.Load(saved);
+
+        Assert.Equal(ShadowProjection.Perspective, loaded.Projection);
+        Assert.Equal(129.25f, loaded.LightDistance);
+        Assert.Equal(83.45f, loaded.ViewWidth);
+        Assert.Equal(129.25f, loaded.ViewHeight);
+        Assert.Equal(2.0f, loaded.NearPlane);
+        Assert.Equal(218.75f, loaded.FarPlane);
+
+        // Only the keys that differ from their default are written, and a stale key is removed.
+        var partial = new JObject { ["light_distance"] = 7.0f, ["far_plane"] = 9.0f };
+        new ShadowSettings { Projection = ShadowProjection.Perspective, ViewWidth = 60.0f }.Save(partial);
+
+        Assert.Equal("Perspective", (string?)partial["projection"]);
+        Assert.Equal(60.0f, (float?)partial["view_width"]);
+        Assert.False(partial.ContainsKey("light_distance"));
+        Assert.False(partial.ContainsKey("far_plane"));
+        Assert.False(partial.ContainsKey("view_height"));
+        Assert.False(partial.ContainsKey("near_plane"));
+
+        // The parameters are kept when the projection is orthographic (they have no effect there); only `projection` is omitted.
+        var orthographic = new JObject();
+        new ShadowSettings { LightDistance = 50.0f }.Save(orthographic);
+        Assert.False(orthographic.ContainsKey("projection"));
+        Assert.Equal(50.0f, (float?)orthographic["light_distance"]);
+    }
+
+    [Fact]
+    public void PerspectiveProjection_AFileWithoutTheKeysGivesTheDefaults()
+    {
+        var loaded = new ShadowSettings
+        {
+            Projection = ShadowProjection.Perspective,
+            LightDistance = 10.0f,
+            ViewWidth = 10.0f,
+            ViewHeight = 10.0f,
+            NearPlane = 10.0f,
+            FarPlane = 10.0f,
+        };
+
+        loaded.Load(new JObject { ["enabled"] = true });
+
+        Assert.Equal(ShadowProjection.Orthographic, loaded.Projection);
+        Assert.Equal(100.0f, loaded.LightDistance);
+        Assert.Equal(100.0f, loaded.ViewWidth);
+        Assert.Equal(100.0f, loaded.ViewHeight);
+        Assert.Equal(1.0f, loaded.NearPlane);
+        Assert.Equal(200.0f, loaded.FarPlane);
+    }
+
+    [Fact]
+    public void PerspectiveProjection_LoadNormalizesTheValuesOfTheFile()
+    {
+        var loaded = new ShadowSettings();
+
+        loaded.Load(new JObject { ["light_distance"] = -4.0f, ["view_width"] = 0.0f, ["view_height"] = 1.0e9f, ["near_plane"] = 0.0f, ["far_plane"] = 0.0f });
+
+        Assert.Equal(1.0f, loaded.LightDistance);
+        Assert.Equal(1.0f, loaded.ViewWidth);
+        Assert.Equal(100000.0f, loaded.ViewHeight);
+        Assert.Equal(0.01f, loaded.NearPlane);
+        Assert.Equal(1.0f, loaded.FarPlane);
+    }
+
+    [Fact]
+    public void PerspectiveProjection_IsCopiedAndResetFocusPositionIncluded()
+    {
+        var source = new ShadowSettings
+        {
+            Projection = ShadowProjection.Perspective,
+            LightDistance = 129.25f,
+            ViewWidth = 83.45f,
+            ViewHeight = 129.25f,
+            NearPlane = 2.0f,
+            FarPlane = 218.75f,
+            FocusPosition = new Vector3(1.0f, 2.0f, 3.0f),
+        };
+
+        var target = new ShadowSettings();
+        target.CopyFrom(source);
+
+        Assert.Equal(ShadowProjection.Perspective, target.Projection);
+        Assert.Equal(129.25f, target.LightDistance);
+        Assert.Equal(83.45f, target.ViewWidth);
+        Assert.Equal(129.25f, target.ViewHeight);
+        Assert.Equal(2.0f, target.NearPlane);
+        Assert.Equal(218.75f, target.FarPlane);
+        Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), target.FocusPosition);
+
+        // Copying a settings object without a focus point clears the focus point of the target.
+        target.CopyFrom(new ShadowSettings());
+        Assert.Null(target.FocusPosition);
+
+        target.CopyFrom(source);
+        target.ResetToDefaults();
+
+        Assert.Equal(ShadowProjection.Orthographic, target.Projection);
+        Assert.Equal(100.0f, target.LightDistance);
+        Assert.Equal(100.0f, target.ViewWidth);
+        Assert.Equal(100.0f, target.ViewHeight);
+        Assert.Equal(1.0f, target.NearPlane);
+        Assert.Equal(200.0f, target.FarPlane);
+        Assert.Null(target.FocusPosition);
+
+        var world = new WorldEnvironmentSettings();
+        world.Shadows.CopyFrom(source);
+        ShadowSettings cloned = world.Clone().Shadows;
+        Assert.Equal(ShadowProjection.Perspective, cloned.Projection);
+        Assert.Equal(218.75f, cloned.FarPlane);
+        Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), cloned.FocusPosition);
+    }
+
+    [Fact]
+    public void FocusPosition_IsNeverWritten()
+    {
+        var withoutFocus = new JObject();
+        new ShadowSettings { Enabled = true }.Save(withoutFocus);
+
+        var withFocus = new JObject();
+        new ShadowSettings { Enabled = true, FocusPosition = new Vector3(4.0f, 5.0f, 6.0f) }.Save(withFocus);
+
+        Assert.True(JToken.DeepEquals(withoutFocus, withFocus));
+        Assert.DoesNotContain("focus", withFocus.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        // A file cannot set it either.
+        var loaded = new ShadowSettings();
+        loaded.Load(new JObject { ["focus_position"] = new JObject { ["x"] = 1, ["y"] = 2, ["z"] = 3 } });
+        Assert.Null(loaded.FocusPosition);
     }
 }

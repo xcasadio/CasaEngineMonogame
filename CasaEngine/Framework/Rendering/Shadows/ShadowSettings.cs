@@ -19,6 +19,18 @@ public sealed class ShadowSettings
     private int _filterTaps = 12;
     private float _fadeDistance;
     private float _depthRange;
+    private float _lightDistance = DefaultPerspectiveExtent;
+    private float _viewWidth = DefaultPerspectiveExtent;
+    private float _viewHeight = DefaultPerspectiveExtent;
+    private float _nearPlane = DefaultNearPlane;
+    private float _farPlane = DefaultFarPlane;
+
+    private const float DefaultPerspectiveExtent = 100.0f;
+    private const float DefaultNearPlane = 1.0f;
+    private const float DefaultFarPlane = 200.0f;
+    private const float MinPerspectiveExtent = 1.0f;
+    private const float MinNearPlane = 0.01f;
+    private const float MaxPerspectiveValue = 100000.0f;
 
     public bool Enabled { get; set; } = false;
 
@@ -106,6 +118,69 @@ public sealed class ShadowSettings
         set => _depthRange = NormalizeNonNegative(value);
     }
 
+    /// <summary>
+    /// Projection of the shadow map. <see cref="ShadowProjection.Orthographic"/> (default) is the historical square map centred
+    /// on the focus point; <see cref="ShadowProjection.Perspective"/> uses the five perspective settings below.
+    /// </summary>
+    public ShadowProjection Projection { get; set; } = ShadowProjection.Orthographic;
+
+    /// <summary>
+    /// Perspective projection only: distance, in world units, from the virtual light to the focus point. Kept in [1, 100000]; a
+    /// non-finite value becomes 100 (default).
+    /// </summary>
+    public float LightDistance
+    {
+        get => _lightDistance;
+        set => _lightDistance = NormalizeRange(value, MinPerspectiveExtent, MaxPerspectiveValue, DefaultPerspectiveExtent);
+    }
+
+    /// <summary>
+    /// Perspective projection only: width, in world units, of the rectangle the map covers at the distance of the focus point.
+    /// Kept in [1, 100000]; a non-finite value becomes 100 (default).
+    /// </summary>
+    public float ViewWidth
+    {
+        get => _viewWidth;
+        set => _viewWidth = NormalizeRange(value, MinPerspectiveExtent, MaxPerspectiveValue, DefaultPerspectiveExtent);
+    }
+
+    /// <summary>
+    /// Perspective projection only: height, in world units, of the rectangle the map covers at the distance of the focus point.
+    /// Kept in [1, 100000]; a non-finite value becomes 100 (default).
+    /// </summary>
+    public float ViewHeight
+    {
+        get => _viewHeight;
+        set => _viewHeight = NormalizeRange(value, MinPerspectiveExtent, MaxPerspectiveValue, DefaultPerspectiveExtent);
+    }
+
+    /// <summary>
+    /// Perspective projection only: distance, in world units, from the virtual light to the near plane; the linear depth stored
+    /// in the map is measured from it. Kept in [0.01, 100000]; a non-finite value becomes 1 (default).
+    /// </summary>
+    public float NearPlane
+    {
+        get => _nearPlane;
+        set => _nearPlane = NormalizeRange(value, MinNearPlane, MaxPerspectiveValue, DefaultNearPlane);
+    }
+
+    /// <summary>
+    /// Perspective projection only: distance, in world units, from the virtual light to the far plane; nothing beyond it is
+    /// shadowed. Kept in [1, 100000]; a non-finite value becomes 200 (default). The order of the two planes is not enforced
+    /// here: it is resolved when the matrix is built (a far plane not above the near plane is raised just above it).
+    /// </summary>
+    public float FarPlane
+    {
+        get => _farPlane;
+        set => _farPlane = NormalizeRange(value, MinPerspectiveExtent, MaxPerspectiveValue, DefaultFarPlane);
+    }
+
+    /// <summary>
+    /// Runtime only, never serialized: the world position the shadow map is aimed at, set by the game each frame (the car in a
+    /// racing game). <c>null</c> (default) aims at the camera. Used by both projections.
+    /// </summary>
+    public Vector3? FocusPosition { get; set; }
+
     public void ResetToDefaults()
     {
         Enabled = false;
@@ -119,6 +194,13 @@ public sealed class ShadowSettings
         FilterTaps = 12;
         FadeDistance = 0.0f;
         DepthRange = 0.0f;
+        Projection = ShadowProjection.Orthographic;
+        LightDistance = DefaultPerspectiveExtent;
+        ViewWidth = DefaultPerspectiveExtent;
+        ViewHeight = DefaultPerspectiveExtent;
+        NearPlane = DefaultNearPlane;
+        FarPlane = DefaultFarPlane;
+        FocusPosition = null;
     }
 
     public void Load(JObject element)
@@ -183,6 +265,36 @@ public sealed class ShadowSettings
         if (element.TryGetValue("depth_range", StringComparison.OrdinalIgnoreCase, out var depthRangeNode))
         {
             DepthRange = depthRangeNode.Value<float>();
+        }
+
+        if (element.TryGetValue("projection", StringComparison.OrdinalIgnoreCase, out var projectionNode))
+        {
+            Projection = projectionNode.GetEnum<ShadowProjection>();
+        }
+
+        if (element.TryGetValue("light_distance", StringComparison.OrdinalIgnoreCase, out var lightDistanceNode))
+        {
+            LightDistance = lightDistanceNode.Value<float>();
+        }
+
+        if (element.TryGetValue("view_width", StringComparison.OrdinalIgnoreCase, out var viewWidthNode))
+        {
+            ViewWidth = viewWidthNode.Value<float>();
+        }
+
+        if (element.TryGetValue("view_height", StringComparison.OrdinalIgnoreCase, out var viewHeightNode))
+        {
+            ViewHeight = viewHeightNode.Value<float>();
+        }
+
+        if (element.TryGetValue("near_plane", StringComparison.OrdinalIgnoreCase, out var nearPlaneNode))
+        {
+            NearPlane = nearPlaneNode.Value<float>();
+        }
+
+        if (element.TryGetValue("far_plane", StringComparison.OrdinalIgnoreCase, out var farPlaneNode))
+        {
+            FarPlane = farPlaneNode.Value<float>();
         }
     }
 
@@ -256,6 +368,21 @@ public sealed class ShadowSettings
         {
             element.Remove("depth_range");
         }
+
+        if (Projection != ShadowProjection.Orthographic)
+        {
+            element["projection"] = Projection.ToString();
+        }
+        else
+        {
+            element.Remove("projection");
+        }
+
+        SaveIfNotDefault(element, "light_distance", LightDistance, DefaultPerspectiveExtent);
+        SaveIfNotDefault(element, "view_width", ViewWidth, DefaultPerspectiveExtent);
+        SaveIfNotDefault(element, "view_height", ViewHeight, DefaultPerspectiveExtent);
+        SaveIfNotDefault(element, "near_plane", NearPlane, DefaultNearPlane);
+        SaveIfNotDefault(element, "far_plane", FarPlane, DefaultFarPlane);
     }
 
     public void CopyFrom(ShadowSettings other)
@@ -273,6 +400,35 @@ public sealed class ShadowSettings
         FilterTaps = other.FilterTaps;
         FadeDistance = other.FadeDistance;
         DepthRange = other.DepthRange;
+        Projection = other.Projection;
+        LightDistance = other.LightDistance;
+        ViewWidth = other.ViewWidth;
+        ViewHeight = other.ViewHeight;
+        NearPlane = other.NearPlane;
+        FarPlane = other.FarPlane;
+        FocusPosition = other.FocusPosition;
+    }
+
+    private static void SaveIfNotDefault(JObject element, string key, float value, float defaultValue)
+    {
+        if (value != defaultValue)
+        {
+            element[key] = value;
+        }
+        else
+        {
+            element.Remove(key);
+        }
+    }
+
+    private static float NormalizeRange(float value, float min, float max, float defaultValue)
+    {
+        if (float.IsNaN(value) || float.IsInfinity(value))
+        {
+            return defaultValue;
+        }
+
+        return MathF.Min(max, MathF.Max(min, value));
     }
 
     private static int NormalizeResolution(int value)

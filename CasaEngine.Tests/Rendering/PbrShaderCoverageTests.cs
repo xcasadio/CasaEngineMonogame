@@ -322,6 +322,8 @@ public class PbrShaderCoverageTests
             ShaderParameterNames.ShadowFilterRadius,
             ShaderParameterNames.ShadowFilterTaps,
             ShaderParameterNames.ShadowFadeWidth,
+            ShaderParameterNames.ShadowLinearDepthNear,
+            ShaderParameterNames.ShadowLinearDepthScale,
             ShaderParameterNames.ShadowLightViewProjection,
             ShaderParameterNames.World,
             ShaderParameterNames.WorldInverseTranspose,

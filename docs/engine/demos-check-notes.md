@@ -94,3 +94,20 @@ remove the glass sphere and the skinned character; `CASAENGINE_PBR_DEMO_CLEARCOA
 when the demo logs the generation counter of the IBL cache. `CASAENGINE_THEN_DEMO=<title>` (and
 `CASAENGINE_THEN_DEMO_FRAME`, default 120) makes the game switch to another demo after that many updates of the first
 one, to check that leaving a demo leaves nothing behind.
+
+## Static shadow validation demo
+
+Directional shadows on static meshes, in three columns (normal cast and receive, receiving off, casting off). Its measurement
+configuration (`CASAENGINE_SHADOW_DEMO_VALIDATION=1`) reads optional variables for the shadow settings, all listed in
+[shadow-settings.md](shadow-settings.md); without them the scene is unchanged. The perspective shadow (ADR-0147) is selected by:
+
+- `CASAENGINE_SHADOW_DEMO_PROJECTION=Perspective` (`Orthographic` by default);
+- `CASAENGINE_SHADOW_DEMO_LIGHT_DISTANCE`, `CASAENGINE_SHADOW_DEMO_VIEW_WIDTH`, `CASAENGINE_SHADOW_DEMO_VIEW_HEIGHT`,
+  `CASAENGINE_SHADOW_DEMO_NEAR_PLANE` and `CASAENGINE_SHADOW_DEMO_FAR_PLANE`: the perspective parameters (defaults 100, 100,
+  100, 1 and 200);
+- `CASAENGINE_SHADOW_DEMO_FOCUS=x,y,z`: the point the map is aimed at (the camera when absent); it also moves the
+  orthographic map.
+
+Check: with the perspective projection, the shadows of the three columns spread out as they move away from the virtual
+light instead of staying parallel. Take one capture in each projection with the same other variables (the ones of the
+measurement configuration, for example `CASAENGINE_SHADOW_DEMO_MAX_DISTANCE` at least as large as the fade distance you set).

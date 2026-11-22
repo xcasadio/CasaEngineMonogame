@@ -83,4 +83,66 @@ public class ShadowPipelineCoverageTests
 
         throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
+
+    [Theory]
+    [InlineData("ShadowDepth.fx")]
+    [InlineData("skinEffect.fx")]
+    public void CasterShaders_WriteTheLinearDepthUnclampedAtTheHeadOfEncodeShadowDepth(string shaderFileName)
+    {
+        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", shaderFileName));
+        int start = source.IndexOf("float EncodeShadowDepth(float4 clipPosition)", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{shaderFileName} has no EncodeShadowDepth.");
+        string body = source[start..source.IndexOf("\n}", start, StringComparison.Ordinal)];
+
+        const string guard = "if (ShadowLinearDepthScale > 0.0f) { return (clipPosition.w - ShadowLinearDepthNear) * ShadowLinearDepthScale; }";
+        Assert.Equal(1, CountOccurrences(body, guard));
+
+        // The guard is the first statement; the post-projection depth below it is untouched, with its single saturate.
+        int guardIndex = body.IndexOf(guard, StringComparison.Ordinal);
+        int depthIndex = body.IndexOf("float depth = clipPosition.z / clipPosition.w;", StringComparison.Ordinal);
+        Assert.True(guardIndex >= 0 && guardIndex < depthIndex, "The linear depth guard must precede the post-projection depth.");
+        Assert.DoesNotContain("saturate", body[..(guardIndex + guard.Length)]);
+        Assert.Equal(1, CountOccurrences(body, "saturate"));
+        Assert.Contains("return saturate(depth);", body);
+    }
+
+    [Fact]
+    public void ShadowDepthShader_DeclaresTheTwoLinearDepthUniformsWithAZeroDefault()
+    {
+        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", "ShadowDepth.fx"));
+
+        Assert.Contains("float ShadowLinearDepthNear = 0.0f;", source, StringComparison.Ordinal);
+        Assert.Contains("float ShadowLinearDepthScale = 0.0f;", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShadowPass_SetsTheLinearDepthUniformsOfTheCastersFromTheShadowLight()
+    {
+        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "Draw", "ShadowPass.cs"));
+
+        Assert.Contains("ShadowShader.SetParameter(ShaderParameterNames.ShadowLinearDepthNear, shadowLight.LinearDepthNear);", source, StringComparison.Ordinal);
+        Assert.Contains("ShadowShader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLight.LinearDepthScale);", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SkinnedMeshRenderer_SetsTheLinearDepthUniformsOfTheCastersFromTheShadowLight()
+    {
+        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Application", "Components", "SkinnedMeshRendererComponent.cs"));
+
+        Assert.Contains("_shader.SetParameter(ShaderParameterNames.ShadowLinearDepthNear, shadowLight.LinearDepthNear);", source, StringComparison.Ordinal);
+        Assert.Contains("_shader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLight.LinearDepthScale);", source, StringComparison.Ordinal);
+    }
+
+    private static int CountOccurrences(string text, string value)
+    {
+        int count = 0;
+        int index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+
+        return count;
+    }
 }

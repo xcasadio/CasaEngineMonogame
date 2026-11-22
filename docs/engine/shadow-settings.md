@@ -1,6 +1,6 @@
 # Shadow settings
 
-How a world configures the forward directional shadow map and how the lit shaders (`LitForward.fx`, `skinEffect.fx`) apply it. Decisions: ADR-0102 and, for the tap count of the soft-edge filter, ADR-0127. The settings live in `WorldEnvironmentSettings.Shadows` (`ShadowSettings`), are serialized with the world (`shadows` object) and are edited in the world panel of the editor ("Directional Shadows" section).
+How a world configures the forward directional shadow map and how the lit shaders (`LitForward.fx`, `LitPbr.fx`, `skinEffect.fx`) apply it. Decisions: ADR-0102, for the tap count of the soft-edge filter ADR-0127 and, for the perspective projection, ADR-0147. The settings live in `WorldEnvironmentSettings.Shadows` (`ShadowSettings`), are serialized with the world (`shadows` object) and are edited in the world panel of the editor ("Directional Shadows" section).
 
 ## The settings
 
@@ -17,8 +17,15 @@ How a world configures the forward directional shadow map and how the lit shader
 | `FilterTaps` | `filter_taps` | 12 | Soft edge: number of shadow-map reads of the filter, 12, 32 or 64 (only when `FilterRadius` is above 0). |
 | `FadeDistance` | `fade_distance` | 0 | Width of the band before `MaxDistance` over which the shadow fades out. |
 | `DepthRange` | `depth_range` | 0 | Depth extent of the map, kept separate from `MaxDistance`. |
+| `Projection` | `projection` | `Orthographic` | `Orthographic` (the centred square map) or `Perspective` (a map seen from a virtual light, see "Perspective projection"). |
+| `LightDistance` | `light_distance` | 100 | Perspective only: distance from the virtual light to the aimed point. Kept in [1, 100000]. |
+| `ViewWidth` | `view_width` | 100 | Perspective only: width, in world units, of the rectangle the map covers at the distance of the aimed point. Kept in [1, 100000]. |
+| `ViewHeight` | `view_height` | 100 | Perspective only: height of that rectangle. Kept in [1, 100000]. |
+| `NearPlane` | `near_plane` | 1 | Perspective only: distance from the virtual light to the near plane. Kept in [0.01, 100000]. |
+| `FarPlane` | `far_plane` | 200 | Perspective only: distance from the virtual light to the far plane. Kept in [1, 100000]. |
+| `FocusPosition` | none (runtime only) | `null` | The world position the map is aimed at, set by the game each frame; `null` aims at the camera. Used by both projections, never written to the file. |
 
-`mode`, `shadow_color`, `filter_radius`, `filter_taps`, `fade_distance` and `depth_range` are optional in the file: they are written only when they differ from the default, so existing worlds keep their exact format, and an absent key reads as the default. A world with every new setting at its default renders exactly as before (checked on the demo images byte for byte).
+`mode`, `shadow_color`, `filter_radius`, `filter_taps`, `fade_distance`, `depth_range`, `projection` and the five perspective parameters are optional in the file: they are written only when they differ from the default, so existing worlds keep their exact format, and an absent key reads as the default. A world with every new setting at its default renders exactly as before (checked on the demo images byte for byte).
 
 ```csharp
 var shadows = world.EnvironmentSettings.Shadows;
@@ -30,6 +37,8 @@ shadows.FadeDistance = 15.0f;                       // fade out between 85 and 1
 shadows.FilterRadius = 2.0f;                        // soft edge, 2 texels
 shadows.FilterTaps = 64;                            // 12 (default), 32 or 64 reads for that soft edge
 shadows.Mode = ShadowMode.MultiplyLitColor;         // multiply the lit colour instead of removing the light
+shadows.Projection = ShadowProjection.Perspective;   // optional: a map seen from a virtual light (see below)
+shadows.FocusPosition = carPosition;                // optional, set each frame: the point the map is aimed at
 shadows.ShadowColor = new Vector3(0.25f, 0.26f, 0.27f);
 world.EnvironmentSettings.MarkDirty();
 ```
@@ -59,6 +68,18 @@ By default the depth of the shadow map follows `MaxDistance`: the light is `MaxD
 
 The depth bias is a fraction of the depth span, so it depends on the depth range `R` (`DepthRange`, or `MaxDistance` when it is 0): the bias in metres is `DepthBias * (2 * R - 0.1)` under DirectX and `2 * DepthBias * (2 * R - 0.1)` under DesktopGL (the shaders remap the depth with `* 0.5 + 0.5` there), for example 0.4 m for `DepthBias` 0.001 and `R` 100 on DesktopGL. Changing `DepthRange` scales it in proportion; lower `DepthBias` by the same ratio to keep the same bias in metres.
 
+## Perspective projection (`Projection`)
+
+With `Projection = Perspective` the map is no longer the square centred on the camera but the view from a virtual light placed `LightDistance` from the aimed point (`FocusPosition`, the camera when it is `null`), against the direction of the light, looking at that point. The map covers a rectangle of `ViewWidth` by `ViewHeight` at the distance of the aimed point and grows in proportion to the distance from the virtual light, so the shadows of parallel casters spread out as they move away from it instead of staying parallel. It reproduces the shadow of the RacingGame original (a light 129.25 m from a point near the car, a rectangle of 83.45 by 129.25 m, near plane 1, far plane 218.75). The matrix is `ShadowPass.BuildPerspectiveShadowViewProjection`, a pure function (ADR-0147).
+
+- **Linear depth.** The casters write the distance from the virtual light measured from the near plane, `(w - NearPlane) / (far - NearPlane)`, and the receiver compares the same value, instead of the post-projection depth, which is far from linear in perspective. The values reach the shaders as the uniforms `ShadowLinearDepthNear` and `ShadowLinearDepthScale` (0 and 0 in the orthographic mode, where the shaders keep the depth of earlier versions). The value is not clamped, so a triangle that crosses the near or the far plane keeps the right depth on its visible part. Beyond the far plane nothing is shadowed, nor outside the rectangle of the map.
+- **Planes.** The far plane is raised just above the near plane when it is not above it (`max(far, near * 1.01 + 0.01)`), so any pair of values in the bounds gives a valid matrix; the file keeps the values that were set.
+- **Units.** `DepthBias` is a fraction of the interval between the near and the far plane (the bias in metres is `DepthBias * (far - near)` on both backends: the OpenGL remap of the post-projection depth does not apply to the linear depth, so the factor 2 of the orthographic mode on DesktopGL is absent here). `MaxDistance` and `DepthRange` are not used. `FadeDistance` is measured against `ViewWidth / 2` (the band on the other axis is proportional) and stays bounded by `MaxDistance`: keep `MaxDistance` at least equal to `FadeDistance` in this mode. The original measures its depth from `far / 10` and biases both the caster and the receiver by 0.00065; the same offset in metres is `DepthBias` = 0.0013 * 196.875 / 217.75, about 0.00118.
+- **No texel snapping.** The orthographic map moves by whole texels; with a perspective the texel size depends on the depth, so the map follows the aimed point exactly and the edge of a shadow can crawl when it moves.
+- **Fade.** The fade is the square of the orthographic mode, going to zero at the corners; the original fades with a texture (a rounded square that keeps 26 / 255 in the middle of the edges).
+- **Skinned meshes** receive and project the perspective shadow like static meshes.
+- **Editor.** The "Directional Shadows" section of the world panel has no row for these settings: set them in the `shadows` object of the world file (`"projection": "Perspective"`, `"light_distance"`, `"view_width"`, `"view_height"`, `"near_plane"`, `"far_plane"`) or by code, and set `FocusPosition` from code each frame.
+
 ## Measuring it
 
 `StaticShadowValidationDemo` in its measurement configuration reads the variables below (see `docs/engine/lit-ambient-and-ambient-source.md` for the configuration itself). Without them the demo image is unchanged.
@@ -71,13 +92,20 @@ The depth bias is a fraction of the depth span, so it depends on the depth range
 | `CASAENGINE_SHADOW_DEMO_MAX_DISTANCE=28` | `ShadowSettings.MaxDistance` (48 in the demo by default) |
 | `CASAENGINE_SHADOW_DEMO_FADE_DISTANCE=2` | `ShadowSettings.FadeDistance` |
 | `CASAENGINE_SHADOW_DEMO_DEPTH_RANGE=96` | `ShadowSettings.DepthRange` |
+| `CASAENGINE_SHADOW_DEMO_PROJECTION=Perspective` | `ShadowSettings.Projection` |
+| `CASAENGINE_SHADOW_DEMO_LIGHT_DISTANCE=129.25` | `ShadowSettings.LightDistance` |
+| `CASAENGINE_SHADOW_DEMO_VIEW_WIDTH=83.45` | `ShadowSettings.ViewWidth` |
+| `CASAENGINE_SHADOW_DEMO_VIEW_HEIGHT=129.25` | `ShadowSettings.ViewHeight` |
+| `CASAENGINE_SHADOW_DEMO_NEAR_PLANE=1` | `ShadowSettings.NearPlane` |
+| `CASAENGINE_SHADOW_DEMO_FAR_PLANE=218.75` | `ShadowSettings.FarPlane` |
+| `CASAENGINE_SHADOW_DEMO_FOCUS=0,0,0` | `ShadowSettings.FocusPosition` (x,y,z; the camera when absent) |
 
 Capture with `CASAENGINE_START_DEMO="Static shadow validation demo"` and `CASAENGINE_CAPTURE_SCREENSHOT_PATH=<png>` on a 1024 x 768 window. In the measurement configuration the shadowed pixel (310, 420) is `(64, 64, 64)` and the lit pixel (240, 435) `(223, 215, 198)`; with `MultiplyLitColor` and the colour above the shadowed pixel is `(56, 56, 53)`, the lit value times the colour.
 
 ## Limits
 
 - One shadow-casting directional light and one shadow map per view; point and spot lights do not cast shadows.
-- The map is orthographic and centred on the camera, not on the shadow caster or the player.
+- By default the map is orthographic and centred on the camera, not on the shadow caster or the player; `FocusPosition` aims it at another point, and `Projection = Perspective` replaces it by a map seen from a virtual light (see above).
 - Casters in a transparent render queue are skipped by the shadow pass.
 - `FilterRadius`, `FilterTaps`, `FadeDistance`, `ShadowColor` and `Mode` apply to the lit pixel-lighting techniques and to the skinned shader (rigged models); a shadow tint on textured, normal-mapped and skinned surfaces is covered by shader source checks and compilation, the demo scene does not exercise those techniques.
 - A world saved with the new keys, read by an older engine version, loses them (unknown keys are ignored).

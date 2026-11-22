@@ -62,6 +62,8 @@ public sealed class ForwardLightBinder
             out float shadowFilterRadius,
             out float shadowFilterTaps,
             out float shadowFadeWidth,
+            out float shadowLinearDepthNear,
+            out float shadowLinearDepthScale,
             out Microsoft.Xna.Framework.Graphics.Texture2D shadowMapTexture);
 
         shader.SetParameter(ShaderParameterNames.ActiveDirectionalLightCount, (float)activeDirectionalLightCount);
@@ -78,6 +80,8 @@ public sealed class ForwardLightBinder
         shader.SetParameter(ShaderParameterNames.ShadowFilterRadius, shadowFilterRadius);
         shader.SetParameter(ShaderParameterNames.ShadowFilterTaps, shadowFilterTaps);
         shader.SetParameter(ShaderParameterNames.ShadowFadeWidth, shadowFadeWidth);
+        shader.SetParameter(ShaderParameterNames.ShadowLinearDepthNear, shadowLinearDepthNear);
+        shader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLinearDepthScale);
         shader.SetTextureParameter(ShaderParameterNames.ShadowMapTexture, shadowMapTexture, stats);
 
         for (int i = 0; i < LightingContext.MaxDirectionalLights; i++)
@@ -146,6 +150,8 @@ public sealed class ForwardLightBinder
             out float shadowFilterRadius,
             out float shadowFilterTaps,
             out float shadowFadeWidth,
+            out float shadowLinearDepthNear,
+            out float shadowLinearDepthScale,
             out Microsoft.Xna.Framework.Graphics.Texture2D shadowMapTexture);
 
         snapshot.ActiveDirectionalLightCount = activeDirectionalLightCount;
@@ -163,6 +169,8 @@ public sealed class ForwardLightBinder
         snapshot.ShadowFilterRadius = shadowFilterRadius;
         snapshot.ShadowFilterTaps = shadowFilterTaps;
         snapshot.ShadowFadeWidth = shadowFadeWidth;
+        snapshot.ShadowLinearDepthNear = shadowLinearDepthNear;
+        snapshot.ShadowLinearDepthScale = shadowLinearDepthScale;
         return snapshot;
     }
 
@@ -199,6 +207,8 @@ public sealed class ForwardLightBinder
         out float shadowFilterRadius,
         out float shadowFilterTaps,
         out float shadowFadeWidth,
+        out float shadowLinearDepthNear,
+        out float shadowLinearDepthScale,
         out Microsoft.Xna.Framework.Graphics.Texture2D shadowMapTexture)
     {
         activeDirectionalLightCount = lighting is null
@@ -222,6 +232,8 @@ public sealed class ForwardLightBinder
         shadowFilterRadius = 0.0f;
         shadowFilterTaps = 12.0f;
         shadowFadeWidth = 0.0f;
+        shadowLinearDepthNear = 0.0f;
+        shadowLinearDepthScale = 0.0f;
         shadowMapTexture = null;
 
         if (shadows is not null
@@ -244,9 +256,14 @@ public sealed class ForwardLightBinder
                 shadowFilterRadius = shadows.Settings.FilterRadius;
                 shadowFilterTaps = shadows.Settings.FilterTaps;
 
-                // Fade band as a fraction of the half-extent of the map (the map covers +-extent around the camera).
-                float lateralExtent = ShadowPass.ResolveLateralExtent(shadows.Settings.MaxDistance);
+                // Fade band as a fraction of the half-extent of the map: the map covers +-extent around the camera (orthographic)
+                // or +-ViewWidth / 2 at the aimed point (perspective, where the light also carries its linear depth range).
+                float lateralExtent = shadows.Settings.Projection == ShadowProjection.Perspective
+                    ? shadows.Settings.ViewWidth * 0.5f
+                    : ShadowPass.ResolveLateralExtent(shadows.Settings.MaxDistance);
                 shadowFadeWidth = Math.Min(shadows.Settings.FadeDistance, lateralExtent) / lateralExtent;
+                shadowLinearDepthNear = shadowLight.LinearDepthNear;
+                shadowLinearDepthScale = shadowLight.LinearDepthScale;
                 shadowMapTexture = shadows.ShadowMapAtlas;
             }
         }
@@ -325,6 +342,8 @@ internal sealed class ForwardLightBindingSnapshot
     public float ShadowFilterRadius { get; set; }
     public float ShadowFilterTaps { get; set; }
     public float ShadowFadeWidth { get; set; }
+    public float ShadowLinearDepthNear { get; set; }
+    public float ShadowLinearDepthScale { get; set; }
 
     public Vector3[] DirectionalLightDirections { get; } = new Vector3[LightingContext.MaxDirectionalLights];
     public Vector3[] DirectionalLightDiffuseColors { get; } = new Vector3[LightingContext.MaxDirectionalLights];

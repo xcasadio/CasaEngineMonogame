@@ -153,6 +153,8 @@ BEGIN_CONSTANTS
     float ShadowFilterRadius _ps(c106) _cb(c96.w);
     float ShadowFadeWidth _ps(c107) _cb(c97.x);
     float ShadowFilterTaps _ps(c107) _cb(c97.y);
+    float ShadowLinearDepthNear _ps(c107) _cb(c97.z);
+    float ShadowLinearDepthScale _ps(c107) _cb(c97.w);
 
     // Material constants of the PBR techniques (RiggedModelDrawPbr*), written by LitPbrMaterial.Bind. The Blinn-Phong
     // techniques never read them. No slot is pinned: the compiler places them. The base colour is a display colour.
@@ -351,6 +353,10 @@ void ApplyBoneDualQuaternionTransforms(VsInputSkinnedQuad input, out float4 pos,
 
 float EncodeShadowDepth(float4 clipPosition)
 {
+    // Perspective shadow map: linear depth, not clamped (see ShadowDepth.fx); the uniforms are declared once, above, and shared
+    // with the receiver.
+    if (ShadowLinearDepthScale > 0.0f) { return (clipPosition.w - ShadowLinearDepthNear) * ShadowLinearDepthScale; }
+
     float depth = clipPosition.z / clipPosition.w;
 
 #if OPENGL

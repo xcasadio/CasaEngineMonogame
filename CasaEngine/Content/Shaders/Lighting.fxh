@@ -277,6 +277,13 @@ float ComputeDirectionalShadowFactor(float3 worldPosition, float3 worldNormal)
     shadowDepth = shadowDepth * 0.5f + 0.5f;
 #endif
 
+    // Perspective shadow map (ShadowLinearDepthScale > 0): compare the linear depth the casters wrote, measured from the near
+    // plane, instead of the post-projection depth. 0 (default, orthographic map) skips this branch.
+    if (ShadowLinearDepthScale > 0.0f)
+    {
+        shadowDepth = (shadowClip.w - ShadowLinearDepthNear) * ShadowLinearDepthScale;
+    }
+
     shadowDepth -= ShadowDepthBias;
     if (shadowDepth <= 0.0f || shadowDepth >= 1.0f)
     {

@@ -1,5 +1,7 @@
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Rendering.Shadows;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -57,7 +59,27 @@ public class ForwardLightBinderTests
         Assert.Equal(0.0f, snapshot.ShadowFilterRadius);
         Assert.Equal(12.0f, snapshot.ShadowFilterTaps);
         Assert.Equal(0.0f, snapshot.ShadowFadeWidth);
+        Assert.Equal(0.0f, snapshot.ShadowLinearDepthNear);
+        Assert.Equal(0.0f, snapshot.ShadowLinearDepthScale);
     }
+
+    [Fact]
+    public void CreateSnapshot_WithoutAShadowAtlas_HasNoLinearDepthEvenWithAPerspectiveLight()
+    {
+        var shadows = new ForwardShadowResources();
+        shadows.Settings.Enabled = true;
+        shadows.Settings.Projection = ShadowProjection.Perspective;
+        shadows.AddVisibleLight(PerspectiveLight(shadows.Settings));
+
+        var snapshot = ForwardLightBinder.CreateSnapshot(null, shadows);
+
+        Assert.Equal(0, snapshot.ActiveShadowLightCount);
+        Assert.Equal(0.0f, snapshot.ShadowLinearDepthNear);
+        Assert.Equal(0.0f, snapshot.ShadowLinearDepthScale);
+    }
+
+    internal static ShadowLight PerspectiveLight(ShadowSettings settings)
+        => ShadowPass.CreateDirectionalShadowLight(settings, 0, Vector3.Zero, new Vector3(-0.5f, -1.0f, -0.5f), 1024);
 
     [Fact]
     public void Source_DeclaresForwardShadowBindings()
@@ -72,6 +94,10 @@ public class ForwardLightBinderTests
         Assert.Contains("ShaderParameterNames.ShadowApplyMode", source, StringComparison.Ordinal);
         Assert.Contains("ShaderParameterNames.ShadowTintColor", source, StringComparison.Ordinal);
         Assert.Contains("ShaderParameterNames.ShadowFilterTaps, shadowFilterTaps", source, StringComparison.Ordinal);
+        Assert.Contains("ShaderParameterNames.ShadowLinearDepthNear, shadowLinearDepthNear", source, StringComparison.Ordinal);
+        Assert.Contains("ShaderParameterNames.ShadowLinearDepthScale, shadowLinearDepthScale", source, StringComparison.Ordinal);
+        Assert.Contains("shadowLight.LinearDepthNear", source, StringComparison.Ordinal);
+        Assert.Contains("shadowLight.LinearDepthScale", source, StringComparison.Ordinal);
     }
 
     private static string FindRepositoryRoot()

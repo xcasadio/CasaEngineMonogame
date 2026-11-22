@@ -233,6 +233,8 @@ BEGIN_CONSTANTS
     float ShadowFilterRadius _ps(c106) _cb(c96.w);
     float ShadowFadeWidth _ps(c107) _cb(c97.x);
     float ShadowFilterTaps _ps(c107) _cb(c97.y);
+    float ShadowLinearDepthNear _ps(c107) _cb(c97.z);
+    float ShadowLinearDepthScale _ps(c107) _cb(c97.w);
 
     float4x4 World _vs(c34) _cb(c33);
     float3x3 WorldInverseTranspose _vs(c38) _cb(c37);

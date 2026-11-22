@@ -33,7 +33,7 @@ namespace CasaEngine.Demos.Demos;
 /// generated in memory as the world's specular environment cube. <c>CASAENGINE_SHADOW_DEMO_AMBIENT_SOURCE=Flat|Auto</c> (in that
 /// configuration) sets <see cref="WorldEnvironmentSettings.AmbientSource"/>. <c>CASAENGINE_SHADOW_DEMO_DETAIL=1</c> (in that
 /// configuration) binds a solid detail texture of value 64/255 with a tiling of 4 to the receiver
-/// (<see cref="LitDiffuseMaterial.DetailTexture"/>). <c>CASAENGINE_SHADOW_DEMO_MODE=MultiplyLitColor</c> and <c>CASAENGINE_SHADOW_DEMO_COLOR=r,g,b</c> (in that configuration) set <see cref="ShadowSettings.Mode"/> and <see cref="ShadowSettings.ShadowColor"/>. <c>CASAENGINE_SHADOW_DEMO_FILTER_RADIUS</c> (in that configuration) sets <see cref="ShadowSettings.FilterRadius"/>. <c>CASAENGINE_SHADOW_DEMO_FADE_DISTANCE</c> and <c>CASAENGINE_SHADOW_DEMO_MAX_DISTANCE</c> (in that configuration) set <see cref="ShadowSettings.FadeDistance"/> and <see cref="ShadowSettings.MaxDistance"/> (48 by default). <c>CASAENGINE_SHADOW_DEMO_DEPTH_RANGE</c> (in that configuration) sets <see cref="ShadowSettings.DepthRange"/>. Without these variables the scene is unchanged.</para>
+/// (<see cref="LitDiffuseMaterial.DetailTexture"/>). <c>CASAENGINE_SHADOW_DEMO_MODE=MultiplyLitColor</c> and <c>CASAENGINE_SHADOW_DEMO_COLOR=r,g,b</c> (in that configuration) set <see cref="ShadowSettings.Mode"/> and <see cref="ShadowSettings.ShadowColor"/>. <c>CASAENGINE_SHADOW_DEMO_FILTER_RADIUS</c> (in that configuration) sets <see cref="ShadowSettings.FilterRadius"/>. <c>CASAENGINE_SHADOW_DEMO_FADE_DISTANCE</c> and <c>CASAENGINE_SHADOW_DEMO_MAX_DISTANCE</c> (in that configuration) set <see cref="ShadowSettings.FadeDistance"/> and <see cref="ShadowSettings.MaxDistance"/> (48 by default). <c>CASAENGINE_SHADOW_DEMO_DEPTH_RANGE</c> (in that configuration) sets <see cref="ShadowSettings.DepthRange"/>. <c>CASAENGINE_SHADOW_DEMO_PROJECTION=Perspective</c> (in that configuration) sets <see cref="ShadowSettings.Projection"/>; <c>CASAENGINE_SHADOW_DEMO_LIGHT_DISTANCE</c>, <c>CASAENGINE_SHADOW_DEMO_VIEW_WIDTH</c>, <c>CASAENGINE_SHADOW_DEMO_VIEW_HEIGHT</c>, <c>CASAENGINE_SHADOW_DEMO_NEAR_PLANE</c> and <c>CASAENGINE_SHADOW_DEMO_FAR_PLANE</c> set the perspective parameters of <see cref="ShadowSettings"/>, and <c>CASAENGINE_SHADOW_DEMO_FOCUS=x,y,z</c> sets <see cref="ShadowSettings.FocusPosition"/> (the point the map is aimed at, the camera by default). Without these variables the scene is unchanged.</para>
 /// <para><c>CASAENGINE_SHADOW_DEMO_MIPMAP_CHECK=1</c> additionally runs a real-device check of <see cref="Texture2DLoader.GenerateMipmaps"/>: it
 /// writes a PNG (odd, non-square) and a TGA to a temporary folder, loads them with the option on, logs the level count and
 /// sizes, compares level 0 with <c>Texture2D.FromStream</c> and every level with the CPU chain, logs a verdict, and deletes the files.</para>
@@ -50,6 +50,13 @@ public sealed class StaticShadowValidationDemo : Demo
     private const string FadeDistanceVariable = "CASAENGINE_SHADOW_DEMO_FADE_DISTANCE";
     private const string MaxDistanceVariable = "CASAENGINE_SHADOW_DEMO_MAX_DISTANCE";
     private const string DepthRangeVariable = "CASAENGINE_SHADOW_DEMO_DEPTH_RANGE";
+    private const string ProjectionVariable = "CASAENGINE_SHADOW_DEMO_PROJECTION";
+    private const string LightDistanceVariable = "CASAENGINE_SHADOW_DEMO_LIGHT_DISTANCE";
+    private const string ViewWidthVariable = "CASAENGINE_SHADOW_DEMO_VIEW_WIDTH";
+    private const string ViewHeightVariable = "CASAENGINE_SHADOW_DEMO_VIEW_HEIGHT";
+    private const string NearPlaneVariable = "CASAENGINE_SHADOW_DEMO_NEAR_PLANE";
+    private const string FarPlaneVariable = "CASAENGINE_SHADOW_DEMO_FAR_PLANE";
+    private const string FocusVariable = "CASAENGINE_SHADOW_DEMO_FOCUS";
     private const string MipmapCheckVariable = "CASAENGINE_SHADOW_DEMO_MIPMAP_CHECK";
 
     private static readonly Color MeasurementReceiverTextureColor = new(128, 128, 128, 255);
@@ -426,6 +433,57 @@ public sealed class StaticShadowValidationDemo : Demo
         if (TryReadFloatVariable(DepthRangeVariable, out var depthRange))
         {
             shadows.DepthRange = depthRange;
+        }
+
+        var projectionValue = Environment.GetEnvironmentVariable(ProjectionVariable);
+        if (!string.IsNullOrWhiteSpace(projectionValue))
+        {
+            if (Enum.TryParse(projectionValue, true, out ShadowProjection projection))
+            {
+                shadows.Projection = projection;
+            }
+            else
+            {
+                Logs.WriteWarning($"[StaticShadowValidationDemo] {ProjectionVariable}='{projectionValue}' is not Orthographic or Perspective; using Orthographic.");
+            }
+        }
+
+        if (TryReadFloatVariable(LightDistanceVariable, out var lightDistance))
+        {
+            shadows.LightDistance = lightDistance;
+        }
+
+        if (TryReadFloatVariable(ViewWidthVariable, out var viewWidth))
+        {
+            shadows.ViewWidth = viewWidth;
+        }
+
+        if (TryReadFloatVariable(ViewHeightVariable, out var viewHeight))
+        {
+            shadows.ViewHeight = viewHeight;
+        }
+
+        if (TryReadFloatVariable(NearPlaneVariable, out var nearPlane))
+        {
+            shadows.NearPlane = nearPlane;
+        }
+
+        if (TryReadFloatVariable(FarPlaneVariable, out var farPlane))
+        {
+            shadows.FarPlane = farPlane;
+        }
+
+        var focusValue = Environment.GetEnvironmentVariable(FocusVariable);
+        if (!string.IsNullOrWhiteSpace(focusValue))
+        {
+            if (TryReadVector3(focusValue, out var focus))
+            {
+                shadows.FocusPosition = focus;
+            }
+            else
+            {
+                Logs.WriteWarning($"[StaticShadowValidationDemo] {FocusVariable}='{focusValue}' is not three comma-separated numbers; aiming the map at the camera.");
+            }
         }
     }
 
