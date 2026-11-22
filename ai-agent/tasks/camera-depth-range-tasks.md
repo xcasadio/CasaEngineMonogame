@@ -62,7 +62,7 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
 
 ## Phase 0 — Règle et tests
 
-### ⏳ T0.1 — Garder les profondeurs à l'entrée dans un monde
+### ✅ T0.1 — Garder les profondeurs à l'entrée dans un monde
 
 - Objectif : `InitializeWithWorld` garde les profondeurs déjà portées par la caméra quand elles sont valides, et met 1 et 1000 sinon (D1). La largeur et la hauteur restent celles de l'écran (D3).
 - Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs` ; `CasaEngine.Editor/Runtime/EditorCameraFactory.cs` (commentaire seulement, s'il devient faux) ; `CasaEngine.Tests/Scene/CameraDepthRangeTests.cs` (nouveau).
@@ -73,6 +73,7 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
   4. Relire les huit caméras créées par le code de l'éditeur et `World.cs:539` : leur comportement ne doit pas changer (viewport à 0 et 0 avant l'entrée, donc 1 et 1000, puis leurs propres réglages).
 - Validation : build et tests ; les 18 caméras des données du dépôt gardent 1 et 1000 (contrôle par `rg`, déjà fait, à redire dans la note).
 - Commit : `fix(camera): keep the depth range of a camera when it joins a world`
+- Validation (2026-11-22) : `dotnet build CasaEngine.Editor.MonoGame.sln` à 0 erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 8558 tests passent, dont les 25 de `CameraDepthRangeTests`. Ordre vérifié par lecture : les deux endroits où un monde fait entrer une entité (`World.cs:923-925`, `World.cs:1175-1179`) appellent `Initialize` puis `InitializeWithWorld` sur une entité déjà construite ou chargée ; aucun chemin lu ne charge après l'entrée. Caméras créées par le code : aucune ne pose de profondeur avant sa première entrée dans un monde (`World.cs:539-544` ; `ModelPreviewViewport.cs:329-331` pose son plan proche après) ; elles reçoivent donc toujours 1 et 1000 à la première entrée. Différence voulue : une profondeur posée par le code après une première entrée survit maintenant à une entrée suivante (test `ACamera_KeepsItsDepthRange_WhenItJoinsAWorldAgain`). Ajouts publics : `CameraComponent.DefaultNearPlane`, `DefaultFarPlane`, `IsValidDepthRange`. Les 18 caméras des données du dépôt gardent 1 et 1000 (16 les portent, 2 sont à 0 et 0).
 
 ### ⏳ T0.2 — Aller et retour par l'éditeur
 

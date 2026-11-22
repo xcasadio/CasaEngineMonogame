@@ -9,9 +9,10 @@ namespace CasaEngine.Editor.Runtime;
 /// Creates and configures the editor's own 3D cameras: the edit camera of the world viewport and the cameras of the
 /// asset previews. They draw everything in front of them: their far plane is infinite (ADR-0121).
 /// <para>
-/// <see cref="CameraComponent.InitializeWithWorld"/> resets the depth range to 1..1000, so an editor camera is
-/// initialized through <see cref="CreateCameraEntity"/> or <see cref="InitializeWithWorld"/>, which apply the settings
-/// afterwards. The play-mode cameras come from the played world and keep their own far plane.
+/// A camera created by code carries no depth range, and <see cref="CameraComponent.InitializeWithWorld"/> then gives
+/// it the default 1..1000, so an editor camera is initialized through <see cref="CreateCameraEntity"/> or
+/// <see cref="InitializeWithWorld"/>, which apply the settings afterwards. The play-mode cameras come from the played
+/// world and keep their own far plane.
 /// </para>
 /// </summary>
 internal static class EditorCameraFactory
@@ -48,8 +49,8 @@ internal static class EditorCameraFactory
     }
 
     /// <summary>
-    /// Initializes the editor camera entity in <paramref name="world"/>, then applies the editor settings again, since
-    /// the initialization resets the far plane.
+    /// Initializes the editor camera entity in <paramref name="world"/>, then applies the editor settings: the first
+    /// initialization of a camera created by code gives it the default far plane.
     /// </summary>
     public static void InitializeWithWorld(Entity cameraEntity, PerspectiveCameraComponent camera, World world)
     {
