@@ -87,12 +87,13 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
 
 ## Phase 1 — Décision et démonstration
 
-### ⏳ T1.1 — ADR
+### ✅ T1.1 — ADR
 
 - Objectif : enregistrer la règle (skill `adr`, numéro suivant de `docs/decisions/`, aujourd'hui 0153 à confirmer), avec son lien vers ADR-0121.
 - Fichiers : `docs/decisions/<numéro>-a-camera-keeps-its-depth-range-when-it-joins-a-world.md`, `docs/decisions/README.md`.
 - Validation : relecture ; l'index liste l'ADR.
 - Commit : `docs(adr): record that a camera keeps its depth range`
+- Validation (2026-11-22) : ADR-0153 écrit et indexé dans `docs/decisions/README.md` ; `docs/engine/perspective-camera-component.md` disait que les profondeurs devenaient 1 et 1000 quoi que dise le fichier : phrase mise à jour. `docs/engine/rendering-2d-3d-spaces.md:54` parle des valeurs par défaut et reste juste.
 
 ### ⏳ T1.2 — Scène de démonstration
 

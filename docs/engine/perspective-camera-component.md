@@ -39,7 +39,7 @@ It is the 3d camera of the engine: the arc ball, look-at and targeted 2d cameras
 ```
 
 - `picture_offset` is optional: a missing key means (0, 0). It is read and written through `[SerializedProperty]` (ADR-0118).
-- `view_distance` and `viewport` are required, as for every camera. When the camera joins a world, the size of the viewport becomes the size of the screen and the depths become 1 and 1000, whatever the file says: a scene must fit between 1 and 1000 units from the camera.
+- `view_distance` and `viewport` are required, as for every camera. When the camera joins a world, the size of the viewport becomes the size of the screen, whatever the file says. The depths of the file, `min_depth` and `max_depth`, are kept when they are valid (the near plane above 0, the far plane above the near plane); otherwise the camera gets 1 and 1000, with a warning in the log unless both are 0 (ADR-0153). A scene must fit between the two planes; a large ratio between them lowers the precision of the depth buffer.
 - The editor offers the class in the Add Component dialog as "Perspective Camera", and its inspector shows the field of view and the two depths.
 
 ## Limits
