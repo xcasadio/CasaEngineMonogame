@@ -105,7 +105,8 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
 - Commit : `feat(sample): add a scene with a distant camera`
 - Validation (2026-11-22) : `Projects/OrientedSpriteSample/DistantWorld.world`, catalogué dans `AssetInfos.json`, est le monde `OrientedWorld` agrandi 50 fois autour de sa caméra, avec les plans 100 et 40 000 dans ses données. `dotnet build CasaEngine.MonoGame.sln` à 0 erreur ; 8562 tests passent, dont deux nouveaux dans `OrientedSpriteSampleDataTests` (la scène est bien la même à 50 fois la distance, chaque objet au-delà de 1000 et entre les deux plans). Au Launcher, fenêtre de 640x480, journal sans erreur ni avertissement : la capture de `DistantWorld` est **identique à l'octet** à celle de `OrientedWorld` (0 pixel différent sur 307 200) ; la même scène avec 1 et 1000 écrits dans ses données montre un cadre vide.
 - **Écart au plan** : la capture « sur `main` » n'est pas faite. Elle est remplacée par la capture de la scène avec 1 et 1000 dans ses données, les valeurs que `main` force à toute caméra (`CameraComponent.cs:97-98` de `main`) : même projection, sans reconstruire `main`.
-- 🧪 : reste la recette de l'auteur (la scène au Launcher, et les champs `NearPlane` et `FarPlane` de l'éditeur gardés après enregistrement et réouverture, non essayés par l'agent).
+- Recette de l'auteur (2026-11-22, « Recette ok ») : la scène lointaine est acceptée sur deux captures du Launcher envoyées à distance, la scène avec 100 et 40 000, et la même avec 1 et 1000, image d'une seule couleur (`#14141C`).
+- 🧪 : restent les champs `NearPlane` et `FarPlane` de l'éditeur gardés après enregistrement et réouverture, essayés ni par l'agent ni par l'auteur.
 
 ### ✅ T1.3 — Clôture
 
@@ -117,7 +118,7 @@ Le chantier livre : la règle de conservation, ses tests, un ADR, une scène de 
   - `InitializeWithWorld` de la classe de base demande maintenant le recalcul de la projection à chaque entrée ; la caméra 2D ne le faisait pas sur `main`. L'ADR-0153 ne le dit pas ;
   - l'ADR-0121 décrit encore l'ancienne remise à 1 et 1000 (ligne 19), sans renvoi à l'ADR-0153 ;
   - « État vérifié » parle de huit caméras créées par le code de l'éditeur : il y en a neuf, aucune ne change de comportement.
-- Reste : la recette de l'auteur (T1.2 🧪). Ni poussé ni fusionné.
+- Reste : l'essai des champs de l'éditeur (T1.2 🧪) ; la scène est acceptée par l'auteur sur captures. Ni poussé ni fusionné.
 
 ---
 
