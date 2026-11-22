@@ -580,7 +580,7 @@ public class ColorPipelineSettingsTests
         Assert.False(ResolvedEnvironmentSettings.CreateLegacy(Color.Black, Vector3.Zero).SsaoEnabled);
     }
 
-    // ---- Colour settings of the display image (ADR-0148) --------------------------------------------------------------
+    // ---- Colour settings of the display image (ADR-0156) --------------------------------------------------------------
 
     [Fact]
     public void ColorAdjustment_DefaultsAreNeutral()

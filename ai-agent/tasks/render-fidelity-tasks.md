@@ -1,5 +1,7 @@
 # Plan agent IA — Évolutions du rendu pour la fidélité de RacingGame
 
+> **Numéros d'ADR.** Les décisions que ce plan cite sous ADR-0146, ADR-0147 et ADR-0148 sont numérotées ADR-0154, ADR-0155 et ADR-0156 depuis le 2026-11-22 (fusion d'`origin/main`, qui porte d'autres décisions sous ces trois numéros ; plan `render-fidelity-origin-main-tasks.md`). Ce plan garde les numéros sous lesquels ses tâches ont été faites.
+
 Plan du moteur associé au plan du jeu `ai-agent/tasks/rgce-render-fidelity-tasks.md` du dépôt RacingGame (tranches F0 à F8), qui porte l'analyse, les mesures et les décisions de l'auteur du 2026-11-21. Les décisions D1 à D6 ci-dessous viennent de ses réponses : **ce plan les applique, il ne les rediscute pas**. Les points P1 à P6 sont des arbitrages de l'agent, à valider par l'auteur à l'approbation.
 
 > Relecture du plan (2026-11-21, `plan-verifier` frais et contrôle des faits) : **REVISE**, trois P2, tous traités (`FIX`) dans cette version : (1) T0 dépend de l'initialisation de `MGUI` et de `NvgSharp` par la tranche F0 du plan du jeu, écrite en prérequis et à l'« État vérifié » ; (2) règles « Retour arrière » et « Parité réfutée » ajoutées ; (3) chaque tâche porte ses prérequis, T4 après T2. Une imprécision de l'« État vérifié » corrigée (ordre de la chaîne de couleur).

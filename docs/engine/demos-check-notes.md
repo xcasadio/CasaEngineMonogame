@@ -99,7 +99,7 @@ one, to check that leaving a demo leaves nothing behind.
 
 Directional shadows on static meshes, in three columns (normal cast and receive, receiving off, casting off). Its measurement
 configuration (`CASAENGINE_SHADOW_DEMO_VALIDATION=1`) reads optional variables for the shadow settings, all listed in
-[shadow-settings.md](shadow-settings.md); without them the scene is unchanged. The perspective shadow (ADR-0147) is selected by:
+[shadow-settings.md](shadow-settings.md); without them the scene is unchanged. The perspective shadow (ADR-0155) is selected by:
 
 - `CASAENGINE_SHADOW_DEMO_PROJECTION=Perspective` (`Orthographic` by default);
 - `CASAENGINE_SHADOW_DEMO_LIGHT_DISTANCE`, `CASAENGINE_SHADOW_DEMO_VIEW_WIDTH`, `CASAENGINE_SHADOW_DEMO_VIEW_HEIGHT`,
@@ -115,7 +115,7 @@ measurement configuration, for example `CASAENGINE_SHADOW_DEMO_MAX_DISTANCE` at 
 ## Colour settings of the display image
 
 Any demo put in `LinearHdr` (`CASAENGINE_DEMO_COLOR_PIPELINE=LinearHdr`) reads three optional harness variables that set the
-colour settings of the display image (ADR-0148, [color-pipeline.md](color-pipeline.md)); without them the scene is unchanged:
+colour settings of the display image (ADR-0156, [color-pipeline.md](color-pipeline.md)); without them the scene is unchanged:
 
 - `CASAENGINE_DEMO_BRIGHTNESS` (a number, default 1);
 - `CASAENGINE_DEMO_CONTRAST` (a number, default 1);

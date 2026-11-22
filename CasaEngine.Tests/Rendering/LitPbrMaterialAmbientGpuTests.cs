@@ -11,7 +11,7 @@ using Xunit.Abstractions;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// <c>ambient_color</c> of <c>LitPbr.fx</c> on a real device (ADR-0146). Every case renders one pixel (a quad facing the camera at 5
+/// <c>ambient_color</c> of <c>LitPbr.fx</c> on a real device (ADR-0154). Every case renders one pixel (a quad facing the camera at 5
 /// units on +Z) into a floating-point target. The only thing that can colour the pixel is the flat ambient of the material: the
 /// ambient of the world is zero, there is no IBL, there is no emissive, and the one active directional light, which sits at
 /// <c>ShadowedDirectionalLightIndex</c> (without a directional light at that index the shadow factor is always 1), has black diffuse

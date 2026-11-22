@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The colour settings of the display image (ADR-0148) in <c>Tonemap.fx</c> on a real device: a floating-point texture of known
+/// The colour settings of the display image (ADR-0156) in <c>Tonemap.fx</c> on a real device: a floating-point texture of known
 /// values is drawn through the effect into a <c>Color</c> target, the way <c>RenderPipeline.DrawTonemap</c> does, and the output
 /// is compared with a model computed on the processor. The flag at 0 gives the same pixels as an effect no uniform of which was
 /// posed; the order of the three operations is the one of the original post-processing (offset, brightness, contrast), and the

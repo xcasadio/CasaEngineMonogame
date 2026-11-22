@@ -13,7 +13,7 @@ using Xunit.Abstractions;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The linear depth of the perspective directional shadow (ADR-0147) on a real device: the receiver (<c>LitPbr</c> and
+/// The linear depth of the perspective directional shadow (ADR-0155) on a real device: the receiver (<c>LitPbr</c> and
 /// <c>LitForward</c>, which share <c>ComputeDirectionalShadowFactor</c> of <c>Lighting.fxh</c> with the skinned shader) and the
 /// caster (<c>ShadowDepth.fx</c>, whose <c>EncodeShadowDepth</c> the skinned caster of <c>skinEffect.fx</c> repeats).
 /// <para>Receiver. A 64x8 image of a quad facing the camera (the montage of <see cref="ShadowNormalOffsetGpuTests"/>) is lit by

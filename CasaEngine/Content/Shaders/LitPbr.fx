@@ -58,7 +58,7 @@
 // IblForceBaseLevel (debug, 0 by default) is written by LitPbrMaterial.Bind and forces the prefiltered band 0 (probes included).
 // HasPrefilteredLocalReflectionProbe and HasPrefilteredSecondaryLocalReflectionProbe are written by EnvironmentShaderBinder.
 // ClearCoat and ClearCoatRoughness (ADR-0115) are written by LitPbrMaterial.Bind every bind. EmissiveShadowFactor (ADR-0126, 0 =
-// the emissive is not shadowed) is written by LitPbrMaterial.Bind every bind. PbrMaterialAmbientColor (ADR-0146, (0, 0, 0) = no
+// the emissive is not shadowed) is written by LitPbrMaterial.Bind every bind. PbrMaterialAmbientColor (ADR-0154, (0, 0, 0) = no
 // flat ambient of the material) is written by LitPbrMaterial.Bind every bind. HasDetailTexture and DetailTiling (ADR-0117)
 // carry the names of LitForward.fx but not its slots (c35.w is HasEmissiveTexture here) and are written by LitPbrMaterial.Bind every
 // bind. None of the constants of this paragraph has a
@@ -575,7 +575,7 @@ float4 ShadePbr(float2 texCoord, float3 positionWS, float3 worldNormal, float3 g
     // The shadow tint (ShadowApplyMode = 1, ADR-0102) applies to the whole pixel except the emissive part.
     color = ApplyShadowTint(color, emissive, lightResult.ShadowFactor);
 
-    // PbrMaterialAmbientColor (ADR-0146): the flat ambient of the material, a display colour decoded like the other material
+    // PbrMaterialAmbientColor (ADR-0154): the flat ambient of the material, a display colour decoded like the other material
     // colours. It multiplies the decoded base colour, detail texture included, whatever the metallic value (it is the ambient of a
     // material from before the PBR, not a physical term), and the occlusion of the material does not apply to it. It receives the
     // shadow tint of the MultiplyLitColor mode, multiplied here explicitly; in the default shadow mode it is not shadowed. It is

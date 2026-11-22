@@ -12,7 +12,7 @@ using Xunit.Abstractions;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The colour settings of the display image (ADR-0148) through the whole pipeline: the settings of the world, the resolver, the
+/// The colour settings of the display image (ADR-0156) through the whole pipeline: the settings of the world, the resolver, the
 /// frame, <c>DrawTonemap</c> (with and without the FXAA path) and the tonemap shader, down to the pixels of a view rendered into
 /// a <see cref="RenderTargetSurface"/>. The world holds nothing: the image is the plain background the pipeline draws for it.
 /// The model is computed on the processor from the neutral render: for a display value <c>x</c> (read on 8 bits) the order

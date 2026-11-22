@@ -130,7 +130,7 @@ public sealed class ColorPipelineSettings
     /// Brightness of the display image: multiplies the colour after <see cref="ColorOffset"/> is added. 1 by default (no
     /// change). The three image settings (<see cref="ColorOffset"/>, <see cref="Brightness"/>, <see cref="Contrast"/>) are
     /// applied to the display image after the tonemapping, in that order, then clamped to [0, 1]; they have no effect in
-    /// <see cref="ColorPipelineMode.Legacy"/> (ADR-0148). A non-finite value becomes 1, a negative value becomes 0 and the
+    /// <see cref="ColorPipelineMode.Legacy"/> (ADR-0156). A non-finite value becomes 1, a negative value becomes 0 and the
     /// value is capped at <see cref="MaxBrightnessAndContrast"/>.
     /// </summary>
     public float Brightness
@@ -306,7 +306,7 @@ public sealed class ColorPipelineSettings
         element["ssao_bias"] = SsaoBias;
 
         // The three image settings are written only when they differ from their default and removed otherwise, so a world
-        // that already has a color_pipeline object for another reason does not gain a key (ADR-0148).
+        // that already has a color_pipeline object for another reason does not gain a key (ADR-0156).
         if (_brightness != DefaultBrightness)
         {
             element["brightness"] = _brightness;

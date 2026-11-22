@@ -442,7 +442,7 @@ public class PbrShaderCoverageTests
         string source = LoadShaderSource("LitPbr.fx");
         string shade = ExtractFunctionBody(source, "float4 ShadePbr(");
 
-        // The three decodings of ShadePbr (base colour, emissive, flat ambient of the material, ADR-0146) plus the two decodings of
+        // The three decodings of ShadePbr (base colour, emissive, flat ambient of the material, ADR-0154) plus the two decodings of
         // the unprefiltered probe cubes (display colours, T7.1).
         Assert.Equal(5, CountOccurrences(source, "DecodeColor("));
         Assert.Contains("float3 linearBaseColor = DecodeColor(baseColor.rgb);", shade);
@@ -600,7 +600,7 @@ public class PbrShaderCoverageTests
         Assert.DoesNotContain("SAMPLE_CUBEMAP_LEVEL", pbr);
 
         // The generated cubes are linear light: nothing of the IBL is decoded. DecodeColor stays at its three uses of ShadePbr (base
-        // colour, emissive, flat ambient of the material, ADR-0146) and the two of the probe cubes.
+        // colour, emissive, flat ambient of the material, ADR-0154) and the two of the probe cubes.
         Assert.Equal(5, CountOccurrences(source, "DecodeColor("));
         Assert.DoesNotContain("DecodeEnvironmentCube", source);
         foreach (string function in new[] { "float3 SampleIblPrefilteredBand(", "float3 SampleIblPrefiltered(", "float2 SampleIblBrdf(" })
@@ -680,7 +680,7 @@ public class PbrShaderCoverageTests
         string source = LoadShaderSource("LitPbr.fx");
         string shade = Normalize(ExtractFunctionBody(source, "float4 ShadePbr("));
 
-        // ADR-0146: base colour (decoded, detail included) x decoded ambient colour x diffuseOpacity, behind a guard; no occlusion.
+        // ADR-0154: base colour (decoded, detail included) x decoded ambient colour x diffuseOpacity, behind a guard; no occlusion.
         Assert.Matches(@"float3 PbrMaterialAmbientColor;", source);
         Assert.DoesNotContain("PbrMaterialAmbientColor _cb", source);
         Assert.Contains("if (dot(PbrMaterialAmbientColor, float3(1.0f, 1.0f, 1.0f)) > 0.0f)", shade);

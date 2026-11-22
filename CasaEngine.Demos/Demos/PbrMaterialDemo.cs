@@ -41,7 +41,7 @@ namespace CasaEngine.Demos.Demos;
 /// validation configuration it needs the variable, so that the capture of plan T0.1 stays unchanged.
 /// </para>
 /// <para>
-/// The sphere with a flat ambient (ADR-0146): one sphere above the grid, one column to its left, whose <c>lit-pbr</c> material carries
+/// The sphere with a flat ambient (ADR-0154): one sphere above the grid, one column to its left, whose <c>lit-pbr</c> material carries
 /// <c>ambient_color</c>, so its side turned away from the sun keeps its own colour. It follows the rule of the clear coat row: shown by
 /// default, hidden by <c>CASAENGINE_PBR_DEMO_AMBIENT=0</c>, and absent from the validation configuration unless the variable is
 /// <c>1</c>, so that the capture and the measurement pixels of that configuration stay unchanged.
@@ -104,7 +104,7 @@ public sealed class PbrMaterialDemo : Demo
     private static readonly Color ClearCoatBaseColor = new(200, 40, 30);
     private static readonly Vector3 ClearCoatFirstSphere = new(-5.2f, GroundTopY + ClearCoatSphereRadius, -4.0f);
 
-    // The sphere with a flat ambient (ADR-0146): one column to the left of the top row of the grid, a grey dielectric whose ambient_color
+    // The sphere with a flat ambient (ADR-0154): one column to the left of the top row of the grid, a grey dielectric whose ambient_color
     // is orange. The sun travels towards the right, so the right side of the sphere, which the camera sees, is turned away from it.
     private const float AmbientSphereRadius = 1.2f;
     private static readonly Vector3 AmbientSphereCentre = GridFirstSphere + new Vector3(-GridSpacing, 0.0f, 0.0f);

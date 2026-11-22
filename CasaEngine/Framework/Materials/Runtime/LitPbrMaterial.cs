@@ -53,7 +53,7 @@ public class LitPbrMaterial : MaterialBase
     public float EmissiveShadowFactor { get; set; }
 
     /// <summary>
-    /// Flat ambient of the material, a display colour (ADR-0146): the shader adds <c>base colour x AmbientColor</c> to the pixel,
+    /// Flat ambient of the material, a display colour (ADR-0154): the shader adds <c>base colour x AmbientColor</c> to the pixel,
     /// the base colour being the decoded one with its detail texture, whatever the metallic value. The occlusion of the material does
     /// not apply to it, the shadow tint of the MultiplyLitColor mode does. (0, 0, 0) (default) adds nothing, as before. Not used by the
     /// skinned path.

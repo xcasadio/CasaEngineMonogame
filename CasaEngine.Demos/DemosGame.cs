@@ -1062,7 +1062,7 @@ public class DemosGame : CasaEngineGame
     }
 
     /// <summary>
-    /// Harness variables of the colour settings of the display image (ADR-0148): <c>CASAENGINE_DEMO_BRIGHTNESS</c> and
+    /// Harness variables of the colour settings of the display image (ADR-0156): <c>CASAENGINE_DEMO_BRIGHTNESS</c> and
     /// <c>CASAENGINE_DEMO_CONTRAST</c> (numbers, invariant culture) and <c>CASAENGINE_DEMO_COLOR_OFFSET</c> (<c>r,g,b</c>, three numbers
     /// separated by commas, invariant culture). Without any variable nothing changes; an unreadable value is logged and ignored.
     /// They only take effect in <c>LinearHdr</c>.

@@ -1255,7 +1255,7 @@ public sealed class RenderPipeline : IDisposable
     }
 
     /// <summary>
-    /// True when at least one of the colour settings applied to the display image (ADR-0148) differs from its neutral
+    /// True when at least one of the colour settings applied to the display image (ADR-0156) differs from its neutral
     /// value. The tonemap shader skips the adjustment when this is false.
     /// </summary>
     internal static bool IsColorAdjustmentActive(float brightness, float contrast, Vector3 colorOffset)

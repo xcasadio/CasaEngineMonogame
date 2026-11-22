@@ -78,13 +78,13 @@ public readonly struct ResolvedEnvironmentSettings
 
     public float SsaoBias { get; init; }
 
-    /// <summary>Brightness of the display image after the tonemapping (ADR-0148). 1 (neutral) in <see cref="CreateLegacy"/>.</summary>
+    /// <summary>Brightness of the display image after the tonemapping (ADR-0156). 1 (neutral) in <see cref="CreateLegacy"/>.</summary>
     public float Brightness { get; init; }
 
-    /// <summary>Contrast of the display image around 0.5 after the tonemapping (ADR-0148). 1 (neutral) in <see cref="CreateLegacy"/>.</summary>
+    /// <summary>Contrast of the display image around 0.5 after the tonemapping (ADR-0156). 1 (neutral) in <see cref="CreateLegacy"/>.</summary>
     public float Contrast { get; init; }
 
-    /// <summary>Colour offset added to the display image after the tonemapping (ADR-0148). Zero (neutral) in <see cref="CreateLegacy"/>.</summary>
+    /// <summary>Colour offset added to the display image after the tonemapping (ADR-0156). Zero (neutral) in <see cref="CreateLegacy"/>.</summary>
     public Vector3 ColorOffset { get; init; }
 
     /// <summary>

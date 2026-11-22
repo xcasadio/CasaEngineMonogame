@@ -5,7 +5,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The binding of the colour settings of the display image (ADR-0148) in <see cref="RenderPipeline"/>: the pure rule of the
+/// The binding of the colour settings of the display image (ADR-0156) in <see cref="RenderPipeline"/>: the pure rule of the
 /// flag that lets the tonemap shader skip the adjustment, and the text of <c>RenderPipeline.cs</c> that poses the four
 /// uniforms. The pixels are checked on a real device by <c>ColorAdjustmentPipelineGpuTests</c>.
 /// </summary>

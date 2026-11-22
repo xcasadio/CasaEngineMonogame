@@ -11,7 +11,7 @@ namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
 /// What <see cref="ForwardLightBinder"/> hands to the receiver shaders for the two projections of the directional shadow map
-/// (ADR-0147): the linear depth range of the <see cref="ShadowLight"/> (0 and 0 for the orthographic map and without a shadow)
+/// (ADR-0155): the linear depth range of the <see cref="ShadowLight"/> (0 and 0 for the orthographic map and without a shadow)
 /// and the fade band measured against the extent of the map. The binder only binds a light that has a shadow atlas, which is a
 /// render target, so the cases need a device (skipped where none can be created); they only create a 4x4 target.
 /// </summary>

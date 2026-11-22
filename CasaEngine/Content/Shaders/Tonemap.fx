@@ -14,7 +14,7 @@
 // for display with pow(c, 1 / 2.2) (the engine's colour encoding is the 2.2 power law, not the exact sRGB curve). The
 // alpha of the output is 1.
 //
-// Optional colour settings of the display image (ADR-0148): when ColorAdjustmentActive is above 0.5 the encoded colour goes
+// Optional colour settings of the display image (ADR-0156): when ColorAdjustmentActive is above 0.5 the encoded colour goes
 // through AdjustDisplayColor (offset, brightness, contrast, in that order, then clamped to [0, 1]). The flag is 0 for the
 // neutral values, and the guard skips the adjustment, so an image that does not use them is unchanged.
 
