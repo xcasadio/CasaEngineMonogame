@@ -428,6 +428,18 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         SetActiveInWorld(false, tolerateFailures);
     }
 
+    // Parent then children, like the activation (ADR-0165). The loop reads the count again: a callback may add or remove
+    // a child.
+    internal override void NotifyVisibilityChanged(bool tolerateFailures)
+    {
+        base.NotifyVisibilityChanged(tolerateFailures);
+
+        for (int i = 0; i < Children.Count; i++)
+        {
+            Children[i].NotifyVisibilityChanged(tolerateFailures);
+        }
+    }
+
     public override void OnEnabledValueChange()
     {
         base.OnEnabledValueChange();

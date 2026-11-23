@@ -74,3 +74,37 @@ Precisions the implementation made, none of which changes a rule above:
 - **Editor.** A disabled entity of an edit world is no longer drawn in the viewport (it was drawn before, only `IsVisible`
   hid it): this is the rule, "disabled" means not updated and not drawn.
 
+
+## Implementation notes (task B4)
+
+Precisions the implementation made, none of which changes a rule above:
+
+- **Where it is raised.** `Entity.RefreshState` knows when the inherited visible state differs from the cached one. When the
+  entity is active before and after the change (it stays active), it tells its components through the internal entry point
+  `EntityComponent.NotifyVisibilityChanged` (the only place that raises `OnVisibilityChanged`, as `SetActiveInWorld` is for
+  the pair), then refreshes its children. An entity that becomes active, stops being active or is not active tells nothing:
+  its components read `IsVisibleInHierarchy` in `OnEnable` and have no callback while inactive. So a child added under a hidden
+  parent, a child removed from one, an entity hidden while entering (`VideoSpriteComponent`) or hidden by `Destroy` (which
+  disables first) raise no `OnVisibilityChanged`.
+- **Order.** Parent entity first, then its children (the same order as the activation). Inside an entity: the root component
+  and its scene components (parent then children), then the components of the list in order.
+- **Once per change.** Each component remembers the visible state it last read (at activation) or was told about, and is told
+  only when the entity's state differs from it. A handler that changes the visibility again therefore cannot make a component
+  receive the same state twice or an older state after a newer one.
+- **Failures.** A handler that throws propagates, as for `OnEnable` and `OnDisable` on the normal paths; the entry point takes
+  `tolerateFailures` and logs instead, as `SetActiveInWorld` does for the rollback of a failed entry (no rollback path
+  reaches it today: an entity that leaves is not active). The children are refreshed in a `finally`, so the cached flags of the
+  subtree are right whatever a handler does; during a handler the cache of the entity and its ancestors is up to date and the
+  cache of its descendants is updated just after.
+- **Reading the state.** `Entity.Draw` returns when `IsActiveInWorld` is false or `IsVisibleInHierarchy` is false;
+  `World.Draw` has no test of its own (it calls `Entity.Draw`). `WorldLightCollector` and the editor overlay collectors
+  (`EditorLightOverlayCollector`, `EditorParticleOverlayCollector`) read the inherited flags and keep their recursion into the
+  children. The overlay collectors read `IsEnabledInHierarchy` and `IsVisibleInHierarchy`, not `IsActiveInWorld`, so an edit
+  world entity that is listed but not entered (or, with B7, asleep) is still shown. Drawing is unchanged for every caller that
+  reaches an entity from a world root: the recursion already hid the subtree of a hidden entity; only a direct `Entity.Draw`
+  on a child of a hidden parent changes (it is now skipped).
+- **Writers of `IsVisible`.** Cutscene actions, `VideoSpriteComponent`, `Entity.Load`, `ReActivate`, `Destroy` and
+  `EntityActivationFlags` keep writing the entity's own flag; the setter updates the cache and tells the active components.
+  `ReActivate` enables first, so a component enabled by it reads the old (hidden) state in `OnEnable` and is then told the
+  show once. The editor's `AddEntity` gives the entity back as visible after the entry, so a component that hid its entity
+  while entering is told the show right after `OnEnable` on that path (the game's entry paths keep the hidden state).

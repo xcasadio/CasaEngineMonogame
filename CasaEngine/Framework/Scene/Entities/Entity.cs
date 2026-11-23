@@ -191,8 +191,8 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// True when this entity and all its parent entities are visible. Cached like <see cref="IsEnabledInHierarchy"/>.
-    /// Only affects rendering (ADR-0165); the notification of a change to the components is task B4 of the component
-    /// life cycle plan.
+    /// Only affects rendering (ADR-0165): <see cref="Draw"/> and the light collection read it, and a change is told to
+    /// the active components through <c>OnVisibilityChanged</c>.
     /// </summary>
     public bool IsVisibleInHierarchy { get; internal set; } = true;
 
@@ -376,7 +376,8 @@ public class Entity : ObjectBase
     // CompleteEntry and BeginLeaving. Seams for the next tasks:
     //   B3 (done): Entity.Update and Entity.Draw (and World.Update) read IsActiveInWorld; the coroutine manager and
     //       WorldLightCollector read it too.
-    //   B4: RefreshState knows when the inherited visibility changes (visibleChanged): the notification goes there.
+    //   B4 (done): RefreshState tells the active components of an entity that stays active when its inherited visibility
+    //       changes (NotifyVisibilityChanged, ADR-0165).
     //   B6: the begin and end of play hooks go where the activity changes: the transition in RefreshState (begin after the
     //       OnEnable of the components), BeginLeaving and Destroy (end of play before the OnDisable cascade).
     //   B7: ShouldBeActive gets the sleeping state of the world; the world calls RefreshState on its entities.
@@ -433,21 +434,39 @@ public class Entity : ObjectBase
         var parent = Parent;
         var enabled = _isEnabled && (parent == null || parent.IsEnabledInHierarchy);
         var visible = _isVisible && (parent == null || parent.IsVisibleInHierarchy);
-        var inheritedChanged = enabled != IsEnabledInHierarchy || visible != IsVisibleInHierarchy;
+        var visibleChanged = visible != IsVisibleInHierarchy;
+        var inheritedChanged = enabled != IsEnabledInHierarchy || visibleChanged;
 
         IsEnabledInHierarchy = enabled;
         IsVisibleInHierarchy = visible;
 
-        // B4: when visible != the previous IsVisibleInHierarchy, OnVisibilityChanged goes to the active components here.
-
         var shouldBeActive = ShouldBeActive();
         if (shouldBeActive == IsActiveInWorld)
         {
-            if (inheritedChanged)
+            if (!inheritedChanged)
             {
-                RefreshChildren(false, tolerateFailures);
+                return;
             }
 
+            // An entity that stays active tells its active components that its inherited visibility changed, parent entity
+            // before its children (ADR-0165). An entity that is not active tells nothing: its components get no callback
+            // and read IsVisibleInHierarchy in OnEnable. An exception of a handler goes up, as for OnEnable; the children
+            // are refreshed first all the same, so their cached flags are right whatever a handler does.
+            if (visibleChanged && shouldBeActive)
+            {
+                try
+                {
+                    NotifyVisibilityChanged(tolerateFailures);
+                }
+                finally
+                {
+                    RefreshChildren(false, tolerateFailures);
+                }
+
+                return;
+            }
+
+            RefreshChildren(false, tolerateFailures);
             return;
         }
 
@@ -464,6 +483,18 @@ public class Entity : ObjectBase
             IsActiveInWorld = false;
             RefreshChildren(true, tolerateFailures);
             SetComponentsActive(false, tolerateFailures);
+        }
+    }
+
+    // The root component and its scene components, then the components of the list, in the order of the activation. The
+    // loop reads the count again: a callback may add or remove a component.
+    private void NotifyVisibilityChanged(bool tolerateFailures)
+    {
+        _rootComponent?.NotifyVisibilityChanged(tolerateFailures);
+
+        for (int i = 0; i < _components.Count; i++)
+        {
+            _components[i].NotifyVisibilityChanged(tolerateFailures);
         }
     }
 
@@ -929,12 +960,12 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// Draws the components and the child entities of this entity. An entity that is not active in a world
-    /// (<see cref="IsActiveInWorld"/>) is not drawn, nor are its children and its gameplay proxy (ADR-0165); the
-    /// visibility check stays the entity's own flag until task B4 switches it to the inherited state.
+    /// (<see cref="IsActiveInWorld"/>) or not visible in the hierarchy (<see cref="IsVisibleInHierarchy"/>: itself or a
+    /// parent is hidden) is not drawn, nor are its children and its gameplay proxy (ADR-0165).
     /// </summary>
     public void Draw(float elapsedTime)
     {
-        if (!IsActiveInWorld || !IsVisible)
+        if (!IsActiveInWorld || !IsVisibleInHierarchy)
         {
             return;
         }

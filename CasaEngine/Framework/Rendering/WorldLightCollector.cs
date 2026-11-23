@@ -31,11 +31,11 @@ public static class WorldLightCollector
 
     private static void CollectFromEntity(Entity entity, LightingContext lightingContext)
     {
-        // ADR-0165: the lights of an inactive entity (not entered, leaving, disabled in the hierarchy, world asleep) are not
-        // collected. IsActiveInWorld already says "enabled in the hierarchy", so the recursion into the children needs no
-        // enabled check of its own: a disabled parent makes its children inactive. IsVisible stays read here, with the
-        // recursion, until the inherited visible state is used (B4).
-        if (!entity.IsActiveInWorld || !entity.IsVisible)
+        // ADR-0165: the lights of an inactive entity (not entered, leaving, disabled in the hierarchy, world asleep) or of an
+        // entity hidden in the hierarchy are not collected. Both flags are inherited, so a disabled or hidden parent makes its
+        // children fail the same test: leaving here is the same as visiting them. The recursion stays because the children
+        // of an entity that passes the test still have to be visited.
+        if (!entity.IsActiveInWorld || !entity.IsVisibleInHierarchy)
         {
             return;
         }

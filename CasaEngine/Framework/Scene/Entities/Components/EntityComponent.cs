@@ -96,6 +96,12 @@ public abstract class EntityComponent : ObjectBase
 
         IsActiveInWorld = active;
 
+        if (active)
+        {
+            // What the component reads in OnEnable; OnVisibilityChanged only tells about a change from here (ADR-0165).
+            _visibleInHierarchy = Owner.IsVisibleInHierarchy;
+        }
+
         if (!tolerateFailures)
         {
             RaiseActivityCallback(active);
@@ -105,6 +111,44 @@ public abstract class EntityComponent : ObjectBase
         try
         {
             RaiseActivityCallback(active);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
+    }
+
+    // The visible state this component last read (at activation) or was told about, while active. It is the memory of the
+    // last OnVisibilityChanged, like IsActiveInWorld is for the pair: a callback that changes the visibility again cannot
+    // make a component receive the same state twice or an older one after a newer one.
+    private bool _visibleInHierarchy;
+
+    /// <summary>
+    /// Tells this active component that the visibility its entity inherits changed (ADR-0165): the only place that raises
+    /// <see cref="OnVisibilityChanged"/>. It reads <see cref="Entity.IsVisibleInHierarchy"/> at the time of the call and
+    /// raises nothing for an inactive component or when that state is the one the component already has.
+    /// <paramref name="tolerateFailures"/> logs an exception of the callback instead of letting it go up.
+    /// </summary>
+    internal virtual void NotifyVisibilityChanged(bool tolerateFailures)
+    {
+        var owner = Owner;
+        if (!IsActiveInWorld || owner == null || owner.IsVisibleInHierarchy == _visibleInHierarchy)
+        {
+            return;
+        }
+
+        var visible = owner.IsVisibleInHierarchy;
+        _visibleInHierarchy = visible;
+
+        if (!tolerateFailures)
+        {
+            OnVisibilityChanged(visible);
+            return;
+        }
+
+        try
+        {
+            OnVisibilityChanged(visible);
         }
         catch (Exception exception)
         {
@@ -158,8 +202,10 @@ public abstract class EntityComponent : ObjectBase
 
     /// <summary>
     /// Called by the engine on an active component when the visibility inherited by its entity changes
-    /// (<see cref="Entity.IsVisibleInHierarchy"/>). Visibility only affects rendering (ADR-0165).
-    /// Not called yet.
+    /// (<see cref="Entity.IsVisibleInHierarchy"/>). Visibility only affects rendering (ADR-0165). Never called on an
+    /// inactive component, nor when the component becomes active (read <see cref="Entity.IsVisibleInHierarchy"/> in
+    /// <see cref="OnEnable"/>), once per change of the inherited state. An entity tells its components in the order they
+    /// are activated, and the parent entity before its children.
     /// </summary>
     protected virtual void OnVisibilityChanged(bool isVisibleInHierarchy)
     {

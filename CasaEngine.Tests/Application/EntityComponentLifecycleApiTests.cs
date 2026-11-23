@@ -155,7 +155,8 @@ public class EntityComponentLifecycleApiTests
         Assert.True(parent.IsActiveInWorld);
         Assert.True(child.IsActiveInWorld);
 
-        // Activation, then exit and re-entry through the editor: strictly paired. Visibility is not wired yet (B4).
+        // Activation, then exit and re-entry through the editor: strictly paired. Visibility is wired by B4: a hide and a show
+        // of the parent are two changes for the parent's component and for the child's.
         parent.IsEnabled = false;
         AssertCounts(all, enables: 1, disables: 1);
         parent.IsEnabled = true;
@@ -166,8 +167,8 @@ public class EntityComponentLifecycleApiTests
         Assert.Equal((3, 2), (childEntityComponent.Enables, childEntityComponent.Disables));
         parent.IsVisible = false;
         parent.IsVisible = true;
-        Assert.Equal(0, listed.VisibilityChanges);
-        Assert.Equal(0, childEntityComponent.VisibilityChanges);
+        Assert.Equal(2, listed.VisibilityChanges);
+        Assert.Equal(2, childEntityComponent.VisibilityChanges);
 
         EditorWorldEditingService.RemoveEntity(world, parent);
         Assert.Equal((2, 2), (listed.Enables, listed.Disables));
