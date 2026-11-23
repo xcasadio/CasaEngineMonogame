@@ -412,6 +412,10 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     protected override void Initialize()
     {
+        // The graphics device and its OpenGL context exist here: MonoGame creates the device before Initialize, and a hosted
+        // game (the editor) receives the device of its host.
+        OpenGlSeamlessCubeMaps.Enable();
+
         if (!string.IsNullOrWhiteSpace(_projectFileName))
         {
             ProjectSettingsHelper.Load(_projectFileName, RuntimeContext);
