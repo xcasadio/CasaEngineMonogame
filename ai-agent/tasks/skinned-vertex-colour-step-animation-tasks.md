@@ -283,7 +283,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
   - P4 : si deux entrées de `AnimationClips` sont le même clip, `CurrentAnimationIndex` rend la première ; un abonné à `AnimationLooped` qui change d'animation pendant une rafale de tours reçoit les tours restants de l'ancien clip.
   - Le test « repli d'un autre périphérique » de T1.1 a été retiré : un second périphérique graphique dans le processus de test casse les autres tests graphiques. Ce cas n'est pas couvert.
   - Une exécution de la suite pendant T3.2 a rapporté un échec non identifié ; sept exécutions suivantes n'en ont montré aucun.
-- Reste : **la recette de l'auteur sur la démo « Rigid-part character » (T3.2 🧪)**, qu'aucun agent n'a lancée, et le rendu inchangé de `SkinnedMeshDemo` à l'écran. Les ADR 0157 à 0159 sont au statut Proposed. Ni poussé ni fusionné.
+- Reste : **la recette de l'auteur sur la démo « Rigid-part character » (T3.2 🧪)**, qu'aucun agent n'a lancée, et le rendu inchangé de `SkinnedMeshDemo` à l'écran. Les ADR 0157 à 0159 sont au statut Proposed. Fusionné dans `main` et poussé le 2026-11-23, à la demande de l'auteur, avant sa recette de la démo.
 
 ---
 
