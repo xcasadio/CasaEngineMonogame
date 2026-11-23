@@ -120,7 +120,9 @@ public class SkeletalAnimationBlendingDemo : Demo
         environmentSettings.SpecularEnvironmentCubemap = null;
         // Approximate three.js HemisphereLight( 0xffffff, 0x8d8d8d, 3 ) with bright ambient.
         environmentSettings.AmbientColor = new Vector3(0.85f, 0.86f, 0.88f);
-        environmentSettings.AmbientIntensity = 1.7f;
+        // Kept moderate: with the soldier facing the camera the key light hits the visible side,
+        // and a stronger ambient on top of it washes the light armor out to white.
+        environmentSettings.AmbientIntensity = 0.9f;
         environmentSettings.SpecularIntensity = 0.15f;
         environmentSettings.Shadows.Enabled = true;
         // Tight shadow frustum: camera is ~3.8 units from the soldier, MaxDistance=8 gives
@@ -137,7 +139,7 @@ public class SkeletalAnimationBlendingDemo : Demo
             new Vector3(0.29f, -0.81f, -0.51f),
             new Color(255, 250, 244),
             Color.White,
-            2.4f,
+            1.5f,
             castShadows: true);
 
         // Soft fill from behind/above to separate the silhouette.
@@ -206,9 +208,10 @@ public class SkeletalAnimationBlendingDemo : Demo
         _characterEntity.RootComponent = _skinnedMeshComponent;
         // Ground top surface = Y 0 (BoxPrimitive 1u tall centred at Y=-0.5).
         // Tiny upward offset so foot mesh vertices (slightly below the lowest joint) don't clip.
-        // Left at the identity orientation: the soldier faces +Z, which is both where the camera
+        // The model faces -Z: turn it 180° around Y so it faces +Z, which is both where the camera
         // stands and what the key light setup above assumes.
         _skinnedMeshComponent.LocalPosition = new Vector3(0f, 0.02f, 0f);
+        _skinnedMeshComponent.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.Pi);
         _skinnedMeshComponent.LocalScale = new Vector3(CharacterScale);
 
         BuildBlendGraph();

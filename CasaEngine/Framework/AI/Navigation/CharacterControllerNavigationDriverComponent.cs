@@ -115,6 +115,7 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         }
 
         Vector2 intent;
+        bool isIntermediateWaypoint;
         while (true)
         {
             if (!TryGetCurrentTarget(out Vector3 targetPosition))
@@ -127,13 +128,18 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
             Vector3 toTarget = targetPosition - position;
             intent = new Vector2(toTarget.X, -toTarget.Z);
             float stoppingDistance = Math.Max(StoppingDistance, CompletionEpsilon);
+            isIntermediateWaypoint = !_hasTargetEntity && CurrentWaypointIndex < _waypoints.Count - 1;
 
-            if (intent.LengthSquared() > stoppingDistance * stoppingDistance)
+            // An intermediate waypoint is crossed at full speed, so it also counts as reached once the agent has gone
+            // past it: without this, an agent that steps over the stopping radius would turn back toward it.
+            bool reached = intent.LengthSquared() <= stoppingDistance * stoppingDistance
+                || (isIntermediateWaypoint && HasPassedCurrentWaypoint(toTarget));
+            if (!reached)
             {
                 break;
             }
 
-            if (!_hasTargetEntity && CurrentWaypointIndex < _waypoints.Count - 1)
+            if (isIntermediateWaypoint)
             {
                 CurrentWaypointIndex++;
                 continue;
@@ -143,7 +149,9 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
             return false;
         }
 
-        if (intent.LengthSquared() > 1f)
+        // Only the last waypoint (or a followed entity) keeps an intent proportional to the remaining distance, which
+        // slows the agent down on arrival. Slowing down at every intermediate waypoint makes the motion jerky.
+        if (isIntermediateWaypoint || intent.LengthSquared() > 1f)
         {
             intent.Normalize();
         }
@@ -240,6 +248,19 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
 
         targetPosition = _waypoints[CurrentWaypointIndex];
         return true;
+    }
+
+    // True when the agent is on the far side of the current waypoint, seen along the segment that leads to it (the
+    // horizontal X and Z components only, like the move intent). The first waypoint has no incoming segment.
+    private bool HasPassedCurrentWaypoint(Vector3 toTarget)
+    {
+        if (CurrentWaypointIndex <= 0)
+        {
+            return false;
+        }
+
+        Vector3 segment = _waypoints[CurrentWaypointIndex] - _waypoints[CurrentWaypointIndex - 1];
+        return segment.X * toTarget.X + segment.Z * toTarget.Z <= 0f;
     }
 
     private void ResolveController()
