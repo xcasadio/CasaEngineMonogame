@@ -71,6 +71,29 @@ Verified in `PhysicsBaseComponent` at `9ab107ee3`:
 - **Audio listener** (`AudioListenerComponent`): a repeated `InitializeWithWorld` that resolves another audio service
   removes the listener from the previous service before taking the new one; the same service keeps its single
   registration (audit L33).
+- **Entry by the engine, once** (`Entity`, `SceneComponent`, task A5): the rule of `Entity.AddComponent` is the one rule
+  for every way a component is attached to an entity. Once the entity is initialized, the engine initializes the
+  component (`Initialize`) and, only when the entity is also in a world, initializes it with that world
+  (`InitializeWithWorld`), once. It applies to a component put in the list (`AddComponent`), to a root component
+  (`Entity.RootComponent`) and to a scene child (`SceneComponent.AddChildComponent`, according to the state of the
+  entity its parent is attached to). An entity that is not initialized yet enters its components itself, through its own
+  `Initialize` and `InitializeWithWorld`, so nothing enters twice. Assigning the root already in place does nothing: it
+  is neither detached nor entered again (audit L13). A scene component initializes its children through `Initialize`, so
+  their guard is set and a later `Initialize` does not run `InitializePrivate` again (audit L14).
+- **Cloning never enters.** The copy of a component keeps the owner of the original (`EntityComponent` copy
+  constructor), so the copy constructor of `SceneComponent` adds the cloned children by an internal path that attaches
+  without entering. A cloned entity carries the `World` of the original without being initialized, so it enters nothing
+  either; the duplicate enters, once, when the editor puts it in the world.
+- **The editor does not enter what the engine has entered.** `EditorWorldOperations` (list, root and child placements,
+  undo and redo of an add) and `EditorParticleSystemComponentService` no longer call `Initialize` and
+  `InitializeWithWorld` after the engine did (audit L4, L40): a particle effect is not restarted by a second entry. An
+  undo that detaches a component and a redo that puts it back enter it once more, which is one entry per add.
+- **Generated sub-components.** `StaticModelComponent` enters the sub-components it generates from its model (it adds
+  them without entry, then initializes each once with the world it was entered with), because it builds them during its
+  own entry, when the owner may not give a world.
+- A game that still calls `InitializeWithWorld` itself on a component it has just added (RacingGame,
+  `RaceTrackGeneratorComponent.cs:201-202`) now enters that child twice; the second entry is safe for a
+  `StaticModelComponent` (A4) and the call is removed by the games task.
 
 **Applied by** (later tasks of the plan extend this list):
 
@@ -79,3 +102,6 @@ Verified in `PhysicsBaseComponent` at `9ab107ee3`:
 - A4: `SkinnedMeshComponent` (animation runtime), `CharacterControllerRagdollBridgeComponent` (ragdoll state and control
   mode), `StaticModelComponent` (model taken from the asset handle), `AudioListenerComponent` (listener in the previous
   audio service).
+- A5: `Entity` (root setter, shared entry rule), `SceneComponent` (`AddChildComponent`, copy constructor,
+  `InitializePrivate`), `StaticModelComponent` (generated sub-components), `EditorWorldOperations` and
+  `EditorParticleSystemComponentService` (no entry on top of the engine's).

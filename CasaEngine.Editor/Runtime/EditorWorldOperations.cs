@@ -474,11 +474,8 @@ internal static class EditorWorldOperations
                 break;
         }
 
-        component.Initialize();
-        if (entity.World != null)
-        {
-            component.InitializeWithWorld(entity.World);
-        }
+        // No Initialize or InitializeWithWorld here: the three placements above enter the component themselves when
+        // the entity is initialized and in a world, once (ADR-0159).
     }
 
     private static void Detach(Entity entity, EntityComponent component, ComponentPlacement placement, SceneComponent parent)

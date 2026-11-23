@@ -273,7 +273,10 @@ public class StaticModelComponent : PrimitiveComponent
             sub.PropertyOverridesBySlotIndex = resolvedOverrides?.PropertyOverridesBySlotIndex;
         }
 
-        parent.AddChildComponent(sub);
+        // Entered here, once, with the world this call runs for: the model enters from its own InitializeWithWorld, so
+        // the owner may not be the one that gives the world (ADR-0159).
+        parent.AddChildComponentWithoutEntry(sub);
+        sub.Initialize();
         sub.InitializeWithWorld(world);
 
         foreach (var child in node.Children)

@@ -344,9 +344,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         LocalTransform = new(other.LocalTransform);
 
+        // The cloned children are not entered: the clone still carries the owner of the original (EntityComponent copy
+        // constructor), so entering them here would run them in the original's world. The clone enters, with its
+        // entity, when that entity does (ADR-0159).
         foreach (var child in other.Children)
         {
-            AddChildComponent(child.CloneWithName() as SceneComponent);
+            AddChildComponentWithoutEntry(child.CloneWithName() as SceneComponent);
         }
     }
 
@@ -378,7 +381,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
         for (int i = 0; i < Children.Count; i++)
         {
-            Children[i].InitializePrivate();
+            // Initialize, not InitializePrivate: the guard of the child is set, so a later Initialize (editor undo)
+            // does not run its InitializePrivate again.
+            Children[i].Initialize();
         }
     }
 
@@ -439,7 +444,20 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
+    /// <summary>
+    /// Adds <paramref name="component"/> under this component. When this component is attached to an entity that is
+    /// initialized, the child is initialized, and initialized with the world of that entity when it has one: nothing
+    /// else has to call <see cref="EntityComponent.InitializeWithWorld"/> (ADR-0159). Added to a component with no
+    /// owner, or whose entity is not initialized yet, the child is entered with the rest of its entity.
+    /// </summary>
     public void AddChildComponent(SceneComponent component)
+    {
+        AddChildComponentWithoutEntry(component);
+        Owner?.EnterAttachedComponent(component);
+    }
+
+    /// <summary>Adds the child and attaches it to the owner of this component, without entering it.</summary>
+    internal void AddChildComponentWithoutEntry(SceneComponent component)
     {
         component.Parent = this;
         Children.Add(component);

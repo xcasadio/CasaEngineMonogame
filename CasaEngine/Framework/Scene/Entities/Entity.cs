@@ -72,6 +72,13 @@ public class Entity : ObjectBase
         get => _rootComponent;
         set
         {
+            // The root already in place is left alone: replacing it by itself would detach it without entering it
+            // again (ADR-0159).
+            if (ReferenceEquals(_rootComponent, value))
+            {
+                return;
+            }
+
             if (_rootComponent != null)
             {
                 _rootComponent.Detach();
@@ -84,6 +91,7 @@ public class Entity : ObjectBase
             if (_rootComponent != null)
             {
                 _rootComponent.Attach(this);
+                EnterAttachedComponent(_rootComponent);
                 ComponentAdded?.Invoke(this, _rootComponent);
             }
         }
@@ -355,19 +363,32 @@ public class Entity : ObjectBase
         _components.Add(component);
         _componentsForUpdate.Add(component);
         component.Attach(this);
-
-        if (IsInitialized)
-        {
-            component.Initialize();
-
-            if (World != null)
-            {
-                component.InitializeWithWorld(World);
-            }
-        }
+        EnterAttachedComponent(component);
 
         Policies.InvalidateConfiguredPolicySet();
         ComponentAdded?.Invoke(this, component);
+    }
+
+    /// <summary>
+    /// Enters a component the engine has just attached to this entity (list, root, or child scene component): once the
+    /// entity is initialized it initializes the component and, only when the entity is also in a world, initializes it
+    /// with that world. An entity that is not initialized yet enters its components itself, through
+    /// <see cref="Initialize"/> then <see cref="InitializeWithWorld"/>, so a clone, which carries <see cref="World"/>
+    /// without being initialized, enters nothing here (ADR-0159).
+    /// </summary>
+    internal void EnterAttachedComponent(EntityComponent component)
+    {
+        if (!IsInitialized)
+        {
+            return;
+        }
+
+        component.Initialize();
+
+        if (World != null)
+        {
+            component.InitializeWithWorld(World);
+        }
     }
 
     public void RemoveComponent(EntityComponent component)
