@@ -68,8 +68,10 @@ public static class EditorWorldEditingService
 
         if (entity.Parent != null)
         {
-            entity.Parent.RemoveChild(entity);
+            // Destroy first (ADR-0157): the components are told about the deactivation while they are still
+            // attached to the entity, then RemoveChild makes the world detach them.
             entity.Destroy();
+            entity.Parent.RemoveChild(entity);
             return;
         }
 

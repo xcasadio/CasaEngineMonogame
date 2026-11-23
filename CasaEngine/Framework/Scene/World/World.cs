@@ -31,6 +31,10 @@ public sealed class World : ObjectBase
     private readonly List<WorldUIComponent> _worldUiComponents = [];
     private readonly List<TileMapSurfaceComponent> _tileMapSurfaces = [];
     private readonly HashSet<Entity> _observedEntities = [];
+
+    // Child entities destroyed since the last update (ADR-0157): the next update removes them from their parent.
+    // Kept and cleared, so the update allocates nothing for it.
+    private readonly List<Entity> _destroyedChildEntities = [];
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
 
     private readonly List<Entity> _entitiesVisible = new(1000);
@@ -253,8 +257,10 @@ public sealed class World : ObjectBase
     /// <summary>
     /// Releases what an entity's components own, for an entity this world is throwing away: every entity when
     /// the world is cleared (<see cref="ClearEntities"/>, whose callers tear the world down or reload the world
-    /// asset over itself), and an entity removed during play once it was <c>Destroy</c>ed (the removal in
-    /// <see cref="Update(FrameTime)"/>).
+    /// asset over itself), an entity removed during play once it was <c>Destroy</c>ed (the removal in
+    /// <see cref="Update(FrameTime)"/>), and, since ADR-0157, every other way an entity leaves the world:
+    /// <see cref="RemoveEntityImmediate"/> (the editor's delete) and the removal of a child entity from an
+    /// entity of the world (<see cref="OnEntityChildRemoved"/>, which a destroyed child reaches at the next update).
     ///
     /// The whole tree is detached (ADR-0037): the root component, which is kept apart from the entity's
     /// component list and whose <c>Detach</c> cascades to the scene components under it; the other
@@ -321,6 +327,7 @@ public sealed class World : ObjectBase
 
         _entities.Clear();
         _baseObjectsToAdd.Clear();
+        _destroyedChildEntities.Clear();
         SpatialServices.WorldIndex.Clear();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
@@ -688,6 +695,8 @@ public sealed class World : ObjectBase
             DetachComponentsOfDiscardedEntity(entity);
         }
 
+        RemoveDestroyedChildEntities();
+
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
 
@@ -922,6 +931,7 @@ public sealed class World : ObjectBase
             try
             {
                 entity.Initialize();
+                entity.AttachDetachedComponents();
                 entity.InitializeWithWorld(this);
                 MessageBus.RegisterEntity(entity);
                 AddInSpacePartitioning(entity);
@@ -1176,6 +1186,7 @@ public sealed class World : ObjectBase
         entity.Initialize();
         _entities.Add(entity);
         entity.ListingWorld = this;
+        entity.AttachDetachedComponents();
         entity.InitializeWithWorld(this);
         MessageBus.RegisterEntity(entity);
         AddInSpacePartitioning(entity);
@@ -1208,6 +1219,44 @@ public sealed class World : ObjectBase
         SpatialServices.WorldIndex.Remove(entity);
         entity.Destroy();
         NotifyEntityRemovedRecursive(entity);
+
+        // ADR-0157: the editor's delete gives back what the components hold, as the removal in Update does.
+        DetachComponentsOfDiscardedEntity(entity);
+    }
+
+    /// <summary>
+    /// Called by <see cref="Entity.Destroy"/> on a child entity: noted here, removed from its parent (and so
+    /// detached) at the next <see cref="Update(FrameTime)"/>. An entity this world does not observe is not noted.
+    /// </summary>
+    internal void OnChildEntityDestroyed(Entity child)
+    {
+        if (_observedEntities.Contains(child))
+        {
+            _destroyedChildEntities.Add(child);
+        }
+    }
+
+    /// <summary>
+    /// Removes the child entities destroyed since the last update from their parent, which detaches them
+    /// (<see cref="OnEntityChildRemoved"/>). An entry is skipped when the entity is no longer under a parent
+    /// (already removed, for instance by the editor's delete), is no longer destroyed (re-activated by an undo),
+    /// or is no longer observed by this world (an ancestor left it): it is never detached twice.
+    /// </summary>
+    private void RemoveDestroyedChildEntities()
+    {
+        // Index loop: a Detach run by a removal may destroy another child, which appends to the list.
+        for (var index = 0; index < _destroyedChildEntities.Count; index++)
+        {
+            var child = _destroyedChildEntities[index];
+            var parent = child.Parent;
+
+            if (parent != null && child.ToBeRemoved && _observedEntities.Contains(child))
+            {
+                parent.RemoveChild(child);
+            }
+        }
+
+        _destroyedChildEntities.Clear();
     }
 
     private void SubscribeEntityTree(Entity entity)
@@ -1245,15 +1294,22 @@ public sealed class World : ObjectBase
     private void OnEntityChildAdded(object sender, Entity child)
     {
         child.Initialize();
+        child.AttachDetachedComponents();
         child.InitializeWithWorld(this);
         SubscribeEntityTree(child);
+        MessageBus.RegisterEntity(child);
         NotifyEntityAddedRecursive(child);
     }
 
     private void OnEntityChildRemoved(object sender, Entity child)
     {
         UnsubscribeEntityTree(child);
+        MessageBus.UnregisterEntity(child);
+        child.StopAllOwnedCoroutines();
         NotifyEntityRemovedRecursive(child);
+
+        // ADR-0157: a child that leaves an entity of the world leaves the world.
+        DetachComponentsOfDiscardedEntity(child);
     }
 
     private void NotifyEntityAddedRecursive(Entity entity)

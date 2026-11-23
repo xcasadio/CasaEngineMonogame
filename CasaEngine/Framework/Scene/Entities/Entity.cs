@@ -268,13 +268,46 @@ public class Entity : ObjectBase
         GameplayProxy?.InitializeWithWorld(world);
     }
 
-    private void OnEnabledValueChange()
+    /// <summary>
+    /// Attaches again every component of this entity's tree that has no owner: the root component (the cascade
+    /// reaches the scene components under it), the components of the list, and those of the child entities.
+    /// A component loses its owner when the entity leaves a world (<c>Detach</c>, ADR-0037 and ADR-0157); the world
+    /// calls this when the same objects come back, before <see cref="InitializeWithWorld"/>. A component that
+    /// still has an owner is left alone, so an entity entering a world for the first time is not changed.
+    /// </summary>
+    internal void AttachDetachedComponents()
     {
-        RootComponent?.OnEnabledValueChange();
+        if (_rootComponent != null && _rootComponent.Owner == null)
+        {
+            _rootComponent.Attach(this);
+        }
 
         for (int i = 0; i < _components.Count; i++)
         {
-            if (_components[i] is SceneComponent sceneComponent)
+            if (_components[i].Owner == null)
+            {
+                _components[i].Attach(this);
+            }
+        }
+
+        for (int i = 0; i < _children.Count; i++)
+        {
+            _children[i].AttachDetachedComponents();
+        }
+    }
+
+    private void OnEnabledValueChange()
+    {
+        // Only the components attached to this entity are told: a detached component (the entity left a world)
+        // reads Owner in its handler, and one still owned by another entity (a clone being built) is not ours yet.
+        if (RootComponent != null && RootComponent.Owner == this)
+        {
+            RootComponent.OnEnabledValueChange();
+        }
+
+        for (int i = 0; i < _components.Count; i++)
+        {
+            if (_components[i] is SceneComponent sceneComponent && sceneComponent.Owner == this)
             {
                 sceneComponent.OnEnabledValueChange();
             }
@@ -446,6 +479,12 @@ public class Entity : ObjectBase
         IsEnabled = false;
         IsVisible = false;
         Logs.WriteTrace($"Entity destroyed : {Name} {Id}");
+
+        // A child entity is not in the world's list, so the world's removal loop does not see it (ADR-0157).
+        if (Parent != null)
+        {
+            World?.OnChildEntityDestroyed(this);
+        }
     }
 
     public CoroutineHandle StartCoroutine(IEnumerator routine)
