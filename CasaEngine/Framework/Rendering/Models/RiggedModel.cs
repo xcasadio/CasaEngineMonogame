@@ -778,9 +778,9 @@ public class RiggedModel : IAssetable
                 continue;
             }
 
-            var translationTrack = CreateVector3Track(sourceNode.PositionTime, sourceNode.Position);
-            var rotationTrack = CreateQuaternionTrack(sourceNode.RotationTime, sourceNode.Rotation);
-            var scaleTrack = CreateVector3Track(sourceNode.ScaleTime, sourceNode.Scale);
+            var translationTrack = CreateVector3Track(sourceNode.PositionTime, sourceNode.Position, sourceNode.PositionInterpolation);
+            var rotationTrack = CreateQuaternionTrack(sourceNode.RotationTime, sourceNode.Rotation, sourceNode.RotationInterpolation);
+            var scaleTrack = CreateVector3Track(sourceNode.ScaleTime, sourceNode.Scale, sourceNode.ScaleInterpolation);
 
             if (translationTrack == null && rotationTrack == null && scaleTrack == null)
             {
@@ -801,7 +801,7 @@ public class RiggedModel : IAssetable
             (float)Math.Max(sourceAnimation.DurationInSeconds, 0d));
     }
 
-    private static Vector3AnimationTrack CreateVector3Track(List<double> times, List<Vector3> values)
+    private static Vector3AnimationTrack CreateVector3Track(List<double> times, List<Vector3> values, AnimationInterpolationMode interpolationMode)
     {
         if (times.Count == 0 || values.Count == 0)
         {
@@ -816,10 +816,10 @@ public class RiggedModel : IAssetable
             keyframes[keyframeIndex] = new AnimationKeyframe<Vector3>((float)times[keyframeIndex], values[keyframeIndex]);
         }
 
-        return new Vector3AnimationTrack(keyframes);
+        return new Vector3AnimationTrack(keyframes, interpolationMode);
     }
 
-    private static QuaternionAnimationTrack CreateQuaternionTrack(List<double> times, List<Quaternion> values)
+    private static QuaternionAnimationTrack CreateQuaternionTrack(List<double> times, List<Quaternion> values, AnimationInterpolationMode interpolationMode)
     {
         if (times.Count == 0 || values.Count == 0)
         {
@@ -834,7 +834,7 @@ public class RiggedModel : IAssetable
             keyframes[keyframeIndex] = new AnimationKeyframe<Quaternion>((float)times[keyframeIndex], values[keyframeIndex]);
         }
 
-        return new QuaternionAnimationTrack(keyframes);
+        return new QuaternionAnimationTrack(keyframes, interpolationMode);
     }
 
     public Matrix GetMeshNodeTransform(RiggedModelMesh mesh)
@@ -1328,6 +1328,11 @@ public class RiggedModel : IAssetable
         public readonly List<Vector3> Position = new();
         public readonly List<Vector3> Scale = new();
         public readonly List<Quaternion> Rotation = new();
+
+        // How each channel is interpolated between its keys; Linear unless the source data says otherwise.
+        public AnimationInterpolationMode PositionInterpolation = AnimationInterpolationMode.Linear;
+        public AnimationInterpolationMode ScaleInterpolation = AnimationInterpolationMode.Linear;
+        public AnimationInterpolationMode RotationInterpolation = AnimationInterpolationMode.Linear;
 
         // the actual calculated interpolation orientation matrice based on time.
         public double[] FrameOrientationTimes;

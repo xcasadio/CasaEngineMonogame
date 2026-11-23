@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Rendering.Models;
@@ -6,8 +7,21 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public class GltfRiggedModelReaderTests
 {
+    private sealed class CapturingLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
+    }
+
     // 1x1 transparent PNG, used only so material.FindChannel("BaseColor")?.Texture?.Sampler
     // resolves to a real texture/sampler pair; pixel content is irrelevant to these tests.
     private const string TinyPngDataUri =
@@ -368,18 +382,88 @@ public class GltfRiggedModelReaderTests
     }
 
     [Fact]
-    public void LoadAsset_CubicSplineChannel_FailsWithAnInterpolationModeArgumentException()
+    public void LoadAsset_StepChannel_GivesAStepTrackOnTheClipAndLeavesTheOtherChannelsLinear()
     {
-        string modelPath = CreateStepOrCubicChannelGltfProbe(cubic: true);
+        string modelPath = CreateStepOrCubicChannelGltfProbe(cubic: false);
 
         try
         {
-            // Pins what the reader does today: the rotation channel is read with GetLinearKeys, which
-            // SharpGLTF refuses for a CUBICSPLINE sampler, and the exception reaches the caller of
-            // LoadAsset unchanged.
-            var exception = Assert.Throws<ArgumentException>(() => new GltfRiggedModelReader().LoadAsset(modelPath));
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
 
-            Assert.Equal("InterpolationMode", exception.ParamName);
+            var node = Assert.Single(Assert.Single(model.OriginalAnimations).AnimatedNodes);
+            Assert.Equal(AnimationInterpolationMode.Step, node.PositionInterpolation);
+            Assert.Equal(AnimationInterpolationMode.Linear, node.RotationInterpolation);
+            Assert.Equal(AnimationInterpolationMode.Linear, node.ScaleInterpolation);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_LinearChannel_GivesALinearTrackOnTheClip()
+    {
+        string modelPath = CreateRigidPartsSkinGltfProbe();
+
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+
+            var clip = Assert.Single(model.AnimationClips);
+            var found = false;
+            for (var jointIndex = 0; jointIndex < clip.Skeleton.Count; jointIndex++)
+            {
+                if (clip.TryGetJointTrack(jointIndex, out var track) && track?.RotationTrack != null)
+                {
+                    found = true;
+                    Assert.Equal(AnimationInterpolationMode.Linear, track.RotationTrack.InterpolationMode);
+                }
+            }
+
+            Assert.True(found);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_CubicSplineChannel_ReadsTheKeyValuesWithoutTangentsAsLinearAndWarnsOncePerLoad()
+    {
+        string modelPath = CreateStepOrCubicChannelGltfProbe(cubic: true);
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+
+        try
+        {
+            RiggedModel model;
+            try
+            {
+                model = new GltfRiggedModelReader().LoadAsset(modelPath);
+            }
+            finally
+            {
+                Logs.Close();
+            }
+
+            // The probe holds two CUBICSPLINE channels (one per animation): one warning for the load.
+            var warning = Assert.Single(logger.Warnings);
+            Assert.Contains("CUBICSPLINE", warning);
+            Assert.Contains("CubicTurn", warning);
+            Assert.Contains("rotation", warning);
+
+            Assert.Equal(2, model.OriginalAnimations.Count);
+            foreach (var animation in model.OriginalAnimations)
+            {
+                var node = Assert.Single(animation.AnimatedNodes);
+                Assert.Equal(new[] { 0.0, 1.0 }, node.RotationTime.ToArray());
+                Assert.Equal(2, node.Rotation.Count);
+                Assert.Equal(new Quaternion(0f, 0f, 0f, 1f), node.Rotation[0]);
+                Assert.Equal(new Quaternion(0f, 0f, 1f, 0f), node.Rotation[1]);
+                Assert.Equal(AnimationInterpolationMode.Linear, node.RotationInterpolation);
+            }
         }
         finally
         {
@@ -519,6 +603,11 @@ public class GltfRiggedModelReaderTests
             ? """
             {
               "name": "CubicTurn",
+              "channels": [ { "sampler": 0, "target": { "node": 0, "path": "rotation" } } ],
+              "samplers": [ { "input": 4, "output": 5, "interpolation": "CUBICSPLINE" } ]
+            },
+            {
+              "name": "CubicTurnAgain",
               "channels": [ { "sampler": 0, "target": { "node": 0, "path": "rotation" } } ],
               "samplers": [ { "input": 4, "output": 5, "interpolation": "CUBICSPLINE" } ]
             }

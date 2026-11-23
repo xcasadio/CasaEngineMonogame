@@ -4,7 +4,9 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using EngineInterpolationMode = CasaEngine.Framework.Animations.AnimationInterpolationMode;
 using GltfAnimation = SharpGLTF.Schema2.Animation;
+using GltfInterpolationMode = SharpGLTF.Schema2.AnimationInterpolationMode;
 using GltfMaterial = SharpGLTF.Schema2.Material;
 using GltfMesh = SharpGLTF.Schema2.Mesh;
 using GltfModelRoot = SharpGLTF.Schema2.ModelRoot;
@@ -502,6 +504,7 @@ public sealed class GltfRiggedModelReader
         GltfModelRoot root,
         IReadOnlyDictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap)
     {
+        var cubicWarningLogged = false;
         foreach (var animation in root.LogicalAnimations)
         {
             var modelAnim = new RiggedModel.RiggedAnimation
@@ -520,7 +523,7 @@ public sealed class GltfRiggedModelReader
 
             foreach (var (gltfNode, modelNode) in EnumerateNodeMap(nodeMap))
             {
-                var nodeAnim = BuildAnimatedNode(animation, gltfNode, modelNode);
+                var nodeAnim = BuildAnimatedNode(animation, gltfNode, modelNode, ref cubicWarningLogged);
                 if (nodeAnim != null)
                 {
                     modelAnim.AnimatedNodes.Add(nodeAnim);
@@ -540,7 +543,8 @@ public sealed class GltfRiggedModelReader
     private static RiggedModel.RiggedAnimationNodes BuildAnimatedNode(
         GltfAnimation animation,
         GltfNode gltfNode,
-        RiggedModel.RiggedModelNode modelNode)
+        RiggedModel.RiggedModelNode modelNode,
+        ref bool cubicWarningLogged)
     {
         var translationChannel = animation.FindTranslationChannel(gltfNode);
         var rotationChannel = animation.FindRotationChannel(gltfNode);
@@ -562,7 +566,9 @@ public sealed class GltfRiggedModelReader
 
         if (rotationChannel != null)
         {
-            foreach (var (key, value) in rotationChannel.GetRotationSampler().GetLinearKeys())
+            var keys = new List<(float Time, System.Numerics.Quaternion Value)>();
+            nodeAnim.RotationInterpolation = ReadChannelKeys(rotationChannel.GetRotationSampler(), animation.Name, modelNode.Name, "rotation", ref cubicWarningLogged, keys);
+            foreach (var (key, value) in keys)
             {
                 nodeAnim.RotationTime.Add(key);
                 nodeAnim.Rotation.Add(new Quaternion(value.X, value.Y, value.Z, value.W));
@@ -576,7 +582,9 @@ public sealed class GltfRiggedModelReader
 
         if (translationChannel != null)
         {
-            foreach (var (key, value) in translationChannel.GetTranslationSampler().GetLinearKeys())
+            var keys = new List<(float Time, System.Numerics.Vector3 Value)>();
+            nodeAnim.PositionInterpolation = ReadChannelKeys(translationChannel.GetTranslationSampler(), animation.Name, modelNode.Name, "translation", ref cubicWarningLogged, keys);
+            foreach (var (key, value) in keys)
             {
                 nodeAnim.PositionTime.Add(key);
                 nodeAnim.Position.Add(new Vector3(value.X, value.Y, value.Z));
@@ -590,7 +598,9 @@ public sealed class GltfRiggedModelReader
 
         if (scaleChannel != null)
         {
-            foreach (var (key, value) in scaleChannel.GetScaleSampler().GetLinearKeys())
+            var keys = new List<(float Time, System.Numerics.Vector3 Value)>();
+            nodeAnim.ScaleInterpolation = ReadChannelKeys(scaleChannel.GetScaleSampler(), animation.Name, modelNode.Name, "scale", ref cubicWarningLogged, keys);
+            foreach (var (key, value) in keys)
             {
                 nodeAnim.ScaleTime.Add(key);
                 nodeAnim.Scale.Add(new Vector3(value.X, value.Y, value.Z));
@@ -603,6 +613,56 @@ public sealed class GltfRiggedModelReader
         }
 
         return nodeAnim;
+    }
+
+    /// <summary>
+    /// Reads the keys of one channel and returns how the clip must interpolate them: glTF STEP stays
+    /// <see cref="EngineInterpolationMode.Step"/>, LINEAR is linear. CUBICSPLINE is not supported: its key
+    /// values are kept without their tangents and played linearly, with one warning per model load.
+    /// </summary>
+    private static EngineInterpolationMode ReadChannelKeys<T>(
+        SharpGLTF.Schema2.IAnimationSampler<T> sampler,
+        string animationName,
+        string nodeName,
+        string channelName,
+        ref bool cubicWarningLogged,
+        List<(float Time, T Value)> keys)
+    {
+        switch (sampler.InterpolationMode)
+        {
+            case GltfInterpolationMode.CUBICSPLINE:
+                if (!cubicWarningLogged)
+                {
+                    cubicWarningLogged = true;
+                    Logs.WriteWarning(
+                        $"glTF animation \"{animationName}\" node \"{nodeName}\" {channelName} channel uses CUBICSPLINE interpolation, which is not supported; " +
+                        "its keyframe values are played with linear interpolation and the tangents are ignored. " +
+                        "Further CUBICSPLINE channels of this model are converted without another warning.");
+                }
+
+                foreach (var (time, cubicKey) in sampler.GetCubicKeys())
+                {
+                    keys.Add((time, cubicKey.Value));
+                }
+
+                return EngineInterpolationMode.Linear;
+
+            case GltfInterpolationMode.STEP:
+                foreach (var (time, value) in sampler.GetLinearKeys())
+                {
+                    keys.Add((time, value));
+                }
+
+                return EngineInterpolationMode.Step;
+
+            default:
+                foreach (var (time, value) in sampler.GetLinearKeys())
+                {
+                    keys.Add((time, value));
+                }
+
+                return EngineInterpolationMode.Linear;
+        }
     }
 
     /// <summary>
