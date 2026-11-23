@@ -136,6 +136,12 @@
 #begin SkinnedMesh/kid_walk.glb
 /copy:SkinnedMesh/kid_walk.glb
 
+#begin SkinnedMesh/rigid_character.gltf
+/copy:SkinnedMesh/rigid_character.gltf
+
+#begin SkinnedMesh/rigid_character.model
+/copy:SkinnedMesh/rigid_character.model
+
 #begin SkinnedMesh/KidBodyNormalMap.png
 /copy:SkinnedMesh/KidBodyNormalMap.png
 
