@@ -133,7 +133,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
 
 ## Phase 0 — Preuves par le lecteur
 
-### ⏳ T0.1 — Tests du lecteur : peau à un os, couleur de sommet
+### ✅ T0.1 — Tests du lecteur : peau à un os, couleur de sommet
 
 - Objectif : prouver par des tests, sans changer le moteur, ce que le lecteur fait d'une peau à un seul os par sommet et de `COLOR_0`.
 - Fichiers : `CasaEngine.Tests/Animation/GltfRiggedModelReaderTests.cs` (ou un fichier voisin, même fabrique de `.gltf` en mémoire).
@@ -144,6 +144,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
   4. Ces tests contrôlent la valeur brute lue ; l'encodage de P2 vient en T1.2.
 - Validation : build et tests.
 - Commit : `test(gltf): cover single-bone skins and vertex colours of rigged models`
+- Validation (2026-11-23) : six tests ajoutés à `GltfRiggedModelReaderTests.cs` (peau à un os : indices et poids, puis palette après rotation de `BoneB` de 90° au temps 0,5 s : seule la partie de `BoneB` bouge ; `COLOR_0` en `VEC4` flottant, `VEC3` flottant, `VEC4` octets normalisés ; maillage sans `COLOR_0`). Tous passent sans changer le moteur : le lecteur rend les valeurs attendues dans les trois encodages, `VEC3` avec alpha 1 (O2 levé, aucune correction de lecture). Test de preuve : en cassant temporairement `MapJoint` du lecteur (retour de l'indice brut), les deux tests de peau échouent ; lecteur restauré. `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 8714 réussis, 0 échoué, 0 sauté (aucun test graphique dans cette tâche). Aucun écart au plan.
 
 ### ⏳ T0.2 — Test du lecteur : clés d'un canal par paliers
 
@@ -273,7 +274,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
 | O1 | Les tests `[GpuFact]` tournent-ils sur la machine de l'agent ? Sinon T1.1 et T1.2 restent 🧪, prouvées par la démo et la recette. | T1.1, T1.2 |
-| O2 | Ce que rend le lecteur pour `COLOR_0` en `VEC3` et en entiers normalisés. | T0.1 |
+| O2 | ~~Ce que rend le lecteur pour `COLOR_0` en `VEC3` et en entiers normalisés.~~ Levé en T0.1 : valeurs correctes (`VEC3` : alpha 1 ; octets normalisés : divisés par 255). | T0.1 |
 | O3 | Ce que rend `GetLinearKeys` pour un canal `STEP`. | T0.2 |
 
 ## Risques

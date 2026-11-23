@@ -1,4 +1,6 @@
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -140,6 +142,393 @@ public class GltfRiggedModelReaderTests
         {
             DeleteProbeDirectory(modelPath);
         }
+    }
+
+    [Fact]
+    public void LoadAsset_SingleBoneSkin_KeepsOneBonePerVertexAndFullWeight()
+    {
+        string modelPath = CreateRigidPartsSkinGltfProbe();
+
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+
+            Assert.NotNull(model);
+            Assert.Equal(2, model.Meshes.Length);
+
+            // Palette slot 0 is the dummy bone; the bones then follow the node tree order, which is
+            // the reverse of the skin's joint order (skin joints are [BoneB, BoneA]).
+            int boneAPaletteIndex = FindBonePaletteIndex(model, "BoneA");
+            int boneBPaletteIndex = FindBonePaletteIndex(model, "BoneB");
+            Assert.Equal(1, boneAPaletteIndex);
+            Assert.Equal(2, boneBPaletteIndex);
+
+            var partA = model.Meshes[0];
+            var partB = model.Meshes[1];
+
+            Assert.All(partA.Vertices, vertex =>
+            {
+                Assert.Equal(boneAPaletteIndex, vertex.BlendIndices.X);
+                Assert.Equal(new Vector4(1f, 0f, 0f, 0f), vertex.BlendWeights);
+            });
+            Assert.All(partB.Vertices, vertex =>
+            {
+                Assert.Equal(boneBPaletteIndex, vertex.BlendIndices.X);
+                Assert.Equal(new Vector4(1f, 0f, 0f, 0f), vertex.BlendWeights);
+            });
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_SingleBoneSkin_PaletteMovesOnlyThePartOfTheRotatedBone()
+    {
+        string modelPath = CreateRigidPartsSkinGltfProbe();
+
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+            Assert.NotNull(model);
+
+            var partA = model.Meshes[0];
+            var partB = model.Meshes[1];
+            var restPartAPositions = partA.Vertices.Select(vertex => vertex.Position).ToArray();
+
+            // BoneB turns 180 degrees about Z over one second: half way is 90 degrees, about its own
+            // origin (2, 0, 0).
+            var runtime = new SkinnedMeshAnimationRuntime(model);
+            runtime.PlayAnimation(0);
+            runtime.Update(0.5f);
+
+            for (int i = 0; i < partA.Vertices.Length; i++)
+            {
+                AssertVectorEqual(restPartAPositions[i], SkinPosition(partA.Vertices[i], runtime.SkinningPalette));
+            }
+
+            // PartB rest positions: (2,0,0), (3,0,0), (2,1,0), turned 90 degrees about (2,0,0).
+            AssertVectorEqual(new Vector3(2f, 0f, 0f), SkinPosition(partB.Vertices[0], runtime.SkinningPalette));
+            AssertVectorEqual(new Vector3(2f, 1f, 0f), SkinPosition(partB.Vertices[1], runtime.SkinningPalette));
+            AssertVectorEqual(new Vector3(1f, 0f, 0f), SkinPosition(partB.Vertices[2], runtime.SkinningPalette));
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_VertexColorAsFloatVec4_KeepsTheRawColour()
+    {
+        string modelPath = CreateVertexColorGltfProbe(
+            componentType: 5126, accessorType: "VEC4", normalized: false,
+            colorBytes: FloatBytes(
+                1f, 0f, 0f, 1f,
+                0f, 0.5f, 0f, 0.25f,
+                0.5f, 0.5f, 1f, 0f));
+
+        try
+        {
+            var mesh = Assert.Single(new GltfRiggedModelReader().LoadAsset(modelPath).Meshes);
+
+            Assert.True(mesh.HasVertexColors);
+            Assert.Equal(new Vector4(1f, 0f, 0f, 1f), mesh.Vertices[0].Color);
+            Assert.Equal(new Vector4(0f, 0.5f, 0f, 0.25f), mesh.Vertices[1].Color);
+            Assert.Equal(new Vector4(0.5f, 0.5f, 1f, 0f), mesh.Vertices[2].Color);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_VertexColorAsFloatVec3_KeepsTheColourWithOpaqueAlpha()
+    {
+        string modelPath = CreateVertexColorGltfProbe(
+            componentType: 5126, accessorType: "VEC3", normalized: false,
+            colorBytes: FloatBytes(
+                1f, 0f, 0f,
+                0f, 0.5f, 0f,
+                0.5f, 0.5f, 1f));
+
+        try
+        {
+            var mesh = Assert.Single(new GltfRiggedModelReader().LoadAsset(modelPath).Meshes);
+
+            Assert.True(mesh.HasVertexColors);
+            Assert.Equal(new Vector4(1f, 0f, 0f, 1f), mesh.Vertices[0].Color);
+            Assert.Equal(new Vector4(0f, 0.5f, 0f, 1f), mesh.Vertices[1].Color);
+            Assert.Equal(new Vector4(0.5f, 0.5f, 1f, 1f), mesh.Vertices[2].Color);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_VertexColorAsNormalizedBytesVec4_ConvertsToZeroOneRange()
+    {
+        string modelPath = CreateVertexColorGltfProbe(
+            componentType: 5121, accessorType: "VEC4", normalized: true,
+            colorBytes:
+            [
+                255, 0, 0, 255,
+                0, 255, 0, 51,
+                0, 0, 255, 0,
+            ]);
+
+        try
+        {
+            var mesh = Assert.Single(new GltfRiggedModelReader().LoadAsset(modelPath).Meshes);
+
+            Assert.True(mesh.HasVertexColors);
+            AssertColorEqual(new Vector4(1f, 0f, 0f, 1f), mesh.Vertices[0].Color);
+            AssertColorEqual(new Vector4(0f, 1f, 0f, 0.2f), mesh.Vertices[1].Color);
+            AssertColorEqual(new Vector4(0f, 0f, 1f, 0f), mesh.Vertices[2].Color);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_MeshWithoutVertexColor_HasNoVertexColorsAndOpaqueWhiteVertices()
+    {
+        string modelPath = CreateMinimalGltfProbe();
+
+        try
+        {
+            var mesh = Assert.Single(new GltfRiggedModelReader().LoadAsset(modelPath).Meshes);
+
+            Assert.False(mesh.HasVertexColors);
+            Assert.All(mesh.Vertices, vertex => Assert.Equal(Vector4.One, vertex.Color));
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    private static int FindBonePaletteIndex(RiggedModel model, string boneName)
+    {
+        var node = model.FlatListToBoneNodes.Single(bone => bone.Name == boneName);
+        return node.BoneShaderFinalTransformIndex;
+    }
+
+    private static Vector3 SkinPosition(VertexPositionTextureNormalTangentWeights vertex, Matrix[] palette)
+    {
+        var result = Vector3.Zero;
+        AddInfluence(ref result, vertex.Position, vertex.BlendIndices.X, vertex.BlendWeights.X, palette);
+        AddInfluence(ref result, vertex.Position, vertex.BlendIndices.Y, vertex.BlendWeights.Y, palette);
+        AddInfluence(ref result, vertex.Position, vertex.BlendIndices.Z, vertex.BlendWeights.Z, palette);
+        AddInfluence(ref result, vertex.Position, vertex.BlendIndices.W, vertex.BlendWeights.W, palette);
+        return result;
+    }
+
+    private static void AddInfluence(ref Vector3 result, Vector3 position, float index, float weight, Matrix[] palette)
+    {
+        if (weight != 0f)
+        {
+            result += Vector3.Transform(position, palette[(int)index]) * weight;
+        }
+    }
+
+    private static void AssertVectorEqual(Vector3 expected, Vector3 actual)
+    {
+        Assert.True((expected - actual).Length() < 1e-4f, $"expected {expected} but was {actual}");
+    }
+
+    private static void AssertColorEqual(Vector4 expected, Vector4 actual)
+    {
+        Assert.True((expected - actual).Length() < 1e-4f, $"expected {expected} but was {actual}");
+    }
+
+    private static byte[] FloatBytes(params float[] values)
+    {
+        var bytes = new byte[values.Length * sizeof(float)];
+        Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
+        return bytes;
+    }
+
+    /// <summary>
+    /// One triangle with a COLOR_0 accessor of the given component type, to probe how the reader
+    /// converts each colour encoding glTF allows.
+    /// </summary>
+    private static string CreateVertexColorGltfProbe(int componentType, string accessorType, bool normalized, byte[] colorBytes)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+
+        byte[] positionBytes = FloatBytes(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f);
+        byte[] indexBytes = [0, 0, 1, 0, 2, 0, 0, 0];
+
+        var buffer = new MemoryStream();
+        buffer.Write(positionBytes);
+        int indexOffset = (int)buffer.Length;
+        buffer.Write(indexBytes);
+        int colorOffset = (int)buffer.Length;
+        buffer.Write(colorBytes);
+        string encodedBuffer = Convert.ToBase64String(buffer.ToArray());
+        string normalizedJson = normalized ? "true" : "false";
+
+        string json = $$"""
+        {
+          "asset": { "version": "2.0" },
+          "scene": 0,
+          "scenes": [ { "nodes": [ 0 ] } ],
+          "nodes": [ { "mesh": 0, "name": "ColourNode" } ],
+          "meshes": [
+            { "primitives": [ { "attributes": { "POSITION": 0, "COLOR_0": 2 }, "indices": 1 } ] }
+          ],
+          "buffers": [
+            { "uri": "data:application/octet-stream;base64,{{encodedBuffer}}", "byteLength": {{buffer.Length}} }
+          ],
+          "bufferViews": [
+            { "buffer": 0, "byteOffset": 0, "byteLength": {{positionBytes.Length}}, "target": 34962 },
+            { "buffer": 0, "byteOffset": {{indexOffset}}, "byteLength": 6, "target": 34963 },
+            { "buffer": 0, "byteOffset": {{colorOffset}}, "byteLength": {{colorBytes.Length}}, "target": 34962 }
+          ],
+          "accessors": [
+            {
+              "bufferView": 0, "byteOffset": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+              "max": [ 1.0, 1.0, 0.0 ], "min": [ 0.0, 0.0, 0.0 ]
+            },
+            { "bufferView": 1, "byteOffset": 0, "componentType": 5123, "count": 3, "type": "SCALAR", "max": [ 2 ], "min": [ 0 ] },
+            { "bufferView": 2, "byteOffset": 0, "componentType": {{componentType}}, "normalized": {{normalizedJson}}, "count": 3, "type": "{{accessorType}}" }
+          ]
+        }
+        """;
+
+        string gltfPath = Path.Combine(directory, "vertex_colour.gltf");
+        File.WriteAllText(gltfPath, json);
+        return gltfPath;
+    }
+
+    /// <summary>
+    /// Two bones (BoneA at the origin, BoneB at x = 2) and one mesh of two single-triangle parts:
+    /// PartA is bound to BoneA only, PartB to BoneB only, each vertex with weight 1. The skin lists
+    /// its joints as [BoneB, BoneA], the reverse of the node order, so the reader's joint to palette
+    /// translation is exercised. The animation "TurnB" turns BoneB 180 degrees about Z in one second.
+    /// </summary>
+    private static string CreateRigidPartsSkinGltfProbe()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+
+        // PartA: (0,0,0), (1,0,0), (0,1,0). PartB: (2,0,0), (3,0,0), (2,1,0).
+        byte[] positionBytes = FloatBytes(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 2f, 0f, 0f, 3f, 0f, 0f, 2f, 1f, 0f);
+        // Local joint indices into the skin joints [BoneB, BoneA]: PartA uses 1, PartB uses 0.
+        byte[] jointBytes =
+        [
+            1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ];
+        float[] weights = new float[6 * 4];
+        for (int vertex = 0; vertex < 6; vertex++)
+        {
+            weights[vertex * 4] = 1f;
+        }
+
+        byte[] indexBytes = [0, 0, 1, 0, 2, 0, 0, 0];
+        // Inverse bind matrices in skin joint order: BoneB (translation -2 on X), BoneA (identity).
+        byte[] inverseBindBytes = FloatBytes(
+            1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, -2f, 0f, 0f, 1f,
+            1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f);
+        byte[] animationTimeBytes = FloatBytes(0f, 1f);
+        // Rotation about Z: identity, then 180 degrees (0, 0, 1, 0).
+        byte[] animationRotationBytes = FloatBytes(0f, 0f, 0f, 1f, 0f, 0f, 1f, 0f);
+
+        var buffer = new MemoryStream();
+        int positionOffset = AppendToBuffer(buffer, positionBytes);
+        int jointOffset = AppendToBuffer(buffer, jointBytes);
+        int weightOffset = AppendToBuffer(buffer, FloatBytes(weights));
+        int indexOffset = AppendToBuffer(buffer, indexBytes);
+        int inverseBindOffset = AppendToBuffer(buffer, inverseBindBytes);
+        int timeOffset = AppendToBuffer(buffer, animationTimeBytes);
+        int rotationOffset = AppendToBuffer(buffer, animationRotationBytes);
+        string encodedBuffer = Convert.ToBase64String(buffer.ToArray());
+
+        string json = $$"""
+        {
+          "asset": { "version": "2.0" },
+          "scene": 0,
+          "scenes": [ { "nodes": [ 0, 3 ] } ],
+          "nodes": [
+            { "name": "Root", "children": [ 1, 2 ] },
+            { "name": "BoneA" },
+            { "name": "BoneB", "translation": [ 2.0, 0.0, 0.0 ] },
+            { "name": "SkinnedNode", "mesh": 0, "skin": 0 }
+          ],
+          "skins": [ { "joints": [ 2, 1 ], "inverseBindMatrices": 7 } ],
+          "meshes": [
+            {
+              "name": "Parts",
+              "primitives": [
+                { "attributes": { "POSITION": 0, "JOINTS_0": 2, "WEIGHTS_0": 4 }, "indices": 6 },
+                { "attributes": { "POSITION": 1, "JOINTS_0": 3, "WEIGHTS_0": 5 }, "indices": 6 }
+              ]
+            }
+          ],
+          "animations": [
+            {
+              "name": "TurnB",
+              "channels": [ { "sampler": 0, "target": { "node": 2, "path": "rotation" } } ],
+              "samplers": [ { "input": 8, "output": 9, "interpolation": "LINEAR" } ]
+            }
+          ],
+          "buffers": [
+            { "uri": "data:application/octet-stream;base64,{{encodedBuffer}}", "byteLength": {{buffer.Length}} }
+          ],
+          "bufferViews": [
+            { "buffer": 0, "byteOffset": {{positionOffset}}, "byteLength": {{positionBytes.Length}}, "target": 34962 },
+            { "buffer": 0, "byteOffset": {{jointOffset}}, "byteLength": {{jointBytes.Length}}, "target": 34962 },
+            { "buffer": 0, "byteOffset": {{weightOffset}}, "byteLength": {{weights.Length * sizeof(float)}}, "target": 34962 },
+            { "buffer": 0, "byteOffset": {{indexOffset}}, "byteLength": 6, "target": 34963 },
+            { "buffer": 0, "byteOffset": {{inverseBindOffset}}, "byteLength": {{inverseBindBytes.Length}} },
+            { "buffer": 0, "byteOffset": {{timeOffset}}, "byteLength": {{animationTimeBytes.Length}} },
+            { "buffer": 0, "byteOffset": {{rotationOffset}}, "byteLength": {{animationRotationBytes.Length}} }
+          ],
+          "accessors": [
+            {
+              "bufferView": 0, "byteOffset": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+              "max": [ 1.0, 1.0, 0.0 ], "min": [ 0.0, 0.0, 0.0 ]
+            },
+            {
+              "bufferView": 0, "byteOffset": 36, "componentType": 5126, "count": 3, "type": "VEC3",
+              "max": [ 3.0, 1.0, 0.0 ], "min": [ 2.0, 0.0, 0.0 ]
+            },
+            { "bufferView": 1, "byteOffset": 0, "componentType": 5121, "count": 3, "type": "VEC4" },
+            { "bufferView": 1, "byteOffset": 12, "componentType": 5121, "count": 3, "type": "VEC4" },
+            { "bufferView": 2, "byteOffset": 0, "componentType": 5126, "count": 3, "type": "VEC4" },
+            { "bufferView": 2, "byteOffset": 48, "componentType": 5126, "count": 3, "type": "VEC4" },
+            { "bufferView": 3, "byteOffset": 0, "componentType": 5123, "count": 3, "type": "SCALAR", "max": [ 2 ], "min": [ 0 ] },
+            { "bufferView": 4, "byteOffset": 0, "componentType": 5126, "count": 2, "type": "MAT4" },
+            { "bufferView": 5, "byteOffset": 0, "componentType": 5126, "count": 2, "type": "SCALAR", "max": [ 1.0 ], "min": [ 0.0 ] },
+            { "bufferView": 6, "byteOffset": 0, "componentType": 5126, "count": 2, "type": "VEC4" }
+          ]
+        }
+        """;
+
+        string gltfPath = Path.Combine(directory, "rigid_parts.gltf");
+        File.WriteAllText(gltfPath, json);
+        return gltfPath;
+    }
+
+    private static int AppendToBuffer(MemoryStream buffer, byte[] data)
+    {
+        while (buffer.Length % 4 != 0)
+        {
+            buffer.WriteByte(0);
+        }
+
+        int offset = (int)buffer.Length;
+        buffer.Write(data);
+        return offset;
     }
 
     private static void DeleteProbeDirectory(string modelPath)
