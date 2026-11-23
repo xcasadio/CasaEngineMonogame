@@ -111,3 +111,7 @@ Precisions the implementation made, none of which changes a rule above:
   activated at once only when their parent is already active; otherwise the activation of the parent or the end-of-entry
   pass raises `OnEnable`, the parent first.
 - `AttachDetachedComponents` runs before `Initialize` on the three entry paths (closes the corresponding remark of point O4).
+
+## Note (task B8, 2026-11-23)
+
+The sentences of this record that describe intermediate states of the plan are superseded by the later tasks, whose implementation notes are in ADR-0165 to ADR-0169: components receive `OnVisibilityChanged` since B4; the engine components override `OnEnable` and `OnDisable` since B5; `OnEnabledValueChange` is `[Obsolete]` since B5 (group G4) and still called for game overrides. The contract is implemented; the status stays `Proposed` until the author accepts it.

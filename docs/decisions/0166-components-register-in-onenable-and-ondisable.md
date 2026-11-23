@@ -231,3 +231,7 @@ components register in different places:
   driven from the end of its entry; the cutscene demos read `_hero.World` after a clear, unchanged since `Entity.World` is never
   reset), RacingGame (none of these components), Alundra (reads the controller of some prefabs and drives its own motion; no
   entity is disabled). No game overrides `OnEnabledValueChange` (engine, demos, Projects, RacingGame, Alundra).
+
+## Note (task B8, 2026-11-23)
+
+Superseded intermediate sentences: the migration of B5 is done (groups G1 to G4), `OnEnabledValueChange` is `[Obsolete]`, and the audio listener leaves its service when its world sleeps (B7).

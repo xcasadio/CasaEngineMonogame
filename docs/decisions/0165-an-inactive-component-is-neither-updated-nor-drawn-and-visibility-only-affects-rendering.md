@@ -108,3 +108,7 @@ Precisions the implementation made, none of which changes a rule above:
   `ReActivate` enables first, so a component enabled by it reads the old (hidden) state in `OnEnable` and is then told the
   show once. The editor's `AddEntity` gives the entity back as visible after the entry, so a component that hid its entity
   while entering is told the show right after `OnEnable` on that path (the game's entry paths keep the hidden state).
+
+## Note (task B8, 2026-11-23)
+
+Superseded intermediate sentences: the light collector reads both inherited states (`IsActiveInWorld` and `IsVisibleInHierarchy`) since B4, and a sleeping world counts as inactive since B7.
