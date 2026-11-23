@@ -88,7 +88,7 @@ Un moteur où un composant peut s'inscrire auprès d'un système (rendu, audio, 
 
 Défauts couverts (D8) : graves L1, L2, L4, L5, L7, L8, L22, L30, L37, L39, L42 ; moyens L3, L6, L12, L16, L17, L19, L20, L23, L26, L31, L32, L41, L43, L50 ; faibles couverts par le même changement L13, L14, L33, L40. Le grave L10 et les moyens L9, L11, L21, L38, L45, L48 appartiennent au contrat (tranche 2).
 
-### ⏳ A0 — Référence
+### ✅ A0 — Référence
 
 - Objectif : compte de tests et état de build de référence, avant tout changement.
 - Sources : la branche à `266b43159`.
@@ -96,6 +96,7 @@ Défauts couverts (D8) : graves L1, L2, L4, L5, L7, L8, L22, L30, L37, L39, L42 
   1. `dotnet build` des deux solutions ; noter erreurs et avertissements.
   2. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` sous le verrou ; noter le compte (réussis, ignorés faute de GPU, échecs) et les échecs connus (le test audio isolé du point O7 du plan `render-fidelity-tasks.md` se relance une fois et se signale).
 - Validation : comptes écrits sous la tâche.
+- Note de validation (2026-11-23, à `8d2a3c87f`) : `dotnet build CasaEngine.MonoGame.sln` 0 erreur, 276 avertissements ; `dotnet build CasaEngine.Editor.MonoGame.sln` 0 erreur, 349 avertissements ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` sous le verrou : **8708 réussis, 0 échec, 0 ignoré** (1 min 13 s), aucun échec connu à relancer. Compte de référence de la tranche : 8708.
 - Commit : `docs(ai-agent): record the component life cycle baseline`
 
 ### ⏳ A1 — Chaque sortie d'un monde détache ; la ré-entrée rattache (L1, L2, L3, L26, L30)
