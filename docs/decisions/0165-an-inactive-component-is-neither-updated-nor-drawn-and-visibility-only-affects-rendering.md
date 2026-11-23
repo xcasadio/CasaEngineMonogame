@@ -1,0 +1,47 @@
+# ADR-0165: An inactive component is neither updated nor drawn, and visibility only affects rendering
+
+- **Status**: Proposed
+- **Date**: 2026-11-23
+- **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (tranche 2, proposals K4 and K5, approved by the
+  author on 2026-11-23; decision D5) and the audit `ai-agent/audits/analysis-component-lifecycle.md` (L11, L38).
+
+## Context
+
+- `Entity.Update` checks neither `ToBeRemoved`, `IsEnabled` nor `IsVisible`: a disabled entity's components keep updating,
+  `CharacterMotionSystem` and the steering spatial index ignore enablement too, and a sound emitter keeps moving its voice
+  (L38, with L29).
+- Only `Entity.Draw`, `WorldLightCollector` and the editor overlay collectors inherit visibility, each by its own recursion;
+  a component that registers with a renderer cannot learn that its entity became hidden through a parent (L11).
+- Decision D5: "disabled" means the component is not updated, not drawn and unregistered from every system; "invisible"
+  touches rendering only (as Godot does), with a notification to the components.
+
+## Decision
+
+- **Inactive (K4).** An inactive component (ADR-0164) is neither updated nor drawn: the engine does not call `Update` nor
+  `Draw` on it (`World.Update`, `Entity.Update`, `World.Draw`, `Entity.Draw`).
+- **Coroutines (K4).** The coroutines of an entity and of its components are suspended while the owner is inactive and
+  resume at the re-activation. Only leaving the world stops them, as today.
+- **Systems (K4).** `CharacterMotionSystem` and the steering spatial index drive only active components (the registration
+  side is ADR-0166). `WorldLightCollector` reads the inherited state.
+- **Message bus (K4).** Unchanged: the bus keeps delivering to an inactive entity (it is point to point and is tied to the
+  existence of the entity in the world, not to its activity). This is written here on purpose.
+- **Invisible (K5).** Invisibility only affects rendering: `Entity.Draw`, the lights and any component registered with a
+  renderer read `IsVisibleInHierarchy`. It does not stop updates, coroutines, physics, audio or the bus.
+- **Notification (K5).** `OnVisibilityChanged(bool isVisibleInHierarchy)` is sent to the active components when the
+  inherited state changes. A component that becomes active reads `IsVisibleInHierarchy` in its `OnEnable`.
+
+## Consequences
+
+- Wired by B3 (update, draw, coroutines, lights) and B4 (visibility, notification); B1 only declares
+  `OnVisibilityChanged`. Until then nothing changes.
+- Behaviour changes once wired: an inactive entity is no longer updated nor drawn and its coroutines wait; a visibility
+  change reaches the components. Games touched: RPGDemo, whose sword is disabled when stored (`ScriptPlayer.cs:62-63`,
+  `MeleeWeapon.cs:23`, `:33`) stops being updated and drawn while stored (the plan has the executor check that it is already
+  hidden today); the demos and RacingGame write no entity `IsEnabled` (search of 2026-11-23); RacingGame and Alundra write
+  `IsVisible` on roots (`RacingGameCasaEngineGame.cs:581`, `ReferenceViewCaptureValidator.cs:575`, Alundra `ChestAi.cs:88`,
+  `PickupAi.cs:292`, `FrameSyncPasses.cs:109`, `:651`, `:666`): drawing is unchanged because the recursion already hid the
+  subtree.
+- Existing tests that update or draw an entity that never entered a world, or that state the old rule, are adapted in B3
+  (`AudioListenerComponentTests`, `SoundEmitterComponentSpatialTests`, `WorldExecutionPolicyOverrideTests`, GPU video tests).
+- Relation to earlier records: extends ADR-0158 (a change of enabled state notifies) and ADR-0164 (definition of active and
+  of the cached inherited state); supersedes none.

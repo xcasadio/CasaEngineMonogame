@@ -50,6 +50,41 @@ public abstract class EntityComponent : ObjectBase
         //Do nothing
     }
 
+    /// <summary>
+    /// True while the engine considers this component active in a world: attached to an entity that has finished
+    /// entering a world, is not leaving it, whose world is not asleep and whose
+    /// <see cref="Entity.IsEnabledInHierarchy"/> is true. Owned by the engine; a component never sets it.
+    /// Not maintained yet: it stays false until the contract of ADR-0164 is wired (task B2 of the component life cycle plan).
+    /// </summary>
+    public bool IsActiveInWorld { get; internal set; }
+
+    /// <summary>
+    /// Called by the engine when this component becomes active (see <see cref="IsActiveInWorld"/>), after
+    /// <see cref="InitializeWithWorld"/>; the place to register with a system. Always paired with <see cref="OnDisable"/>.
+    /// Not called yet (ADR-0164, ADR-0166).
+    /// </summary>
+    protected virtual void OnEnable()
+    {
+    }
+
+    /// <summary>
+    /// Called by the engine when this component stops being active, before <see cref="Detach"/> when it leaves a world;
+    /// the place to unregister from a system. Always paired with <see cref="OnEnable"/>.
+    /// Not called yet (ADR-0164, ADR-0166).
+    /// </summary>
+    protected virtual void OnDisable()
+    {
+    }
+
+    /// <summary>
+    /// Called by the engine on an active component when the visibility inherited by its entity changes
+    /// (<see cref="Entity.IsVisibleInHierarchy"/>). Visibility only affects rendering (ADR-0165).
+    /// Not called yet.
+    /// </summary>
+    protected virtual void OnVisibilityChanged(bool isVisibleInHierarchy)
+    {
+    }
+
     public abstract EntityComponent Clone();
 
     /// <summary>

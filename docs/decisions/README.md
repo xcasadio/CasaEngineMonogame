@@ -177,6 +177,12 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0161](0161-the-editor-enters-an-entity-before-restoring-its-flags.md) | The editor enters an entity before restoring its flags | Proposed | 2026-11-23 |
 | [ADR-0162](0162-the-engine-clears-the-current-world-when-the-game-closes.md) | The engine clears the current world when the game closes; a world passed by reference stays its caller's | Proposed | 2026-11-23 |
 | [ADR-0163](0163-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md) | A static sprite's collision contacts are dispatched like those of the other collideable components | Proposed | 2026-11-23 |
+| [ADR-0164](0164-the-component-life-cycle-contract.md) | The component life cycle contract (replaces the `World != null` entry rule of ADR-0159) | Proposed | 2026-11-23 |
+| [ADR-0165](0165-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md) | An inactive component is neither updated nor drawn, and visibility only affects rendering | Proposed | 2026-11-23 |
+| [ADR-0166](0166-components-register-in-onenable-and-ondisable.md) | Components register in OnEnable and OnDisable | Proposed | 2026-11-23 |
+| [ADR-0167](0167-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) | Play begins and ends once per entity, the world's end always runs | Proposed | 2026-11-23 |
+| [ADR-0168](0168-the-edit-world-sleeps-during-play.md) | The edit world sleeps during play | Proposed | 2026-11-23 |
+| [ADR-0169](0169-a-view-keeps-an-active-camera.md) | A view keeps an active camera | Proposed | 2026-11-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

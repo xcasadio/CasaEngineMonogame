@@ -62,6 +62,7 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 - [world-message-bus-migration-notes.md](engine/world-message-bus-migration-notes.md) — bus de messages scopé au `World` (pattern recommandé).
 - [player-input.md](engine/player-input.md) — façade `PlayerInput` par joueur (gates input enable / routage par vue / capture UI).
 - [gameplay-possession.md](engine/gameplay-possession.md) — possession `Controller`/`Entity` (`Possess`/`UnPossess`, pilotage de `CharacterControlMode`) et multi-joueur local.
+- [entity-component-lifecycle.md](engine/entity-component-lifecycle.md) — cycle de vie des composants d'entité : `OnEnable` / `OnDisable` appariés par le moteur, état actif et état hérité, ce qu'un composant qui s'inscrit auprès d'un système doit faire, exceptions et limites (ADR-0164 à ADR-0169 ; contrat en cours d'implémentation).
 
 ### Audio
 

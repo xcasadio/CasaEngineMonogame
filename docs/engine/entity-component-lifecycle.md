@@ -1,0 +1,120 @@
+# Entity component life cycle
+
+**Status: the contract is written and its API is declared; the engine does not apply it yet.** The members described below
+exist (`OnEnable`, `OnDisable`, `OnVisibilityChanged`, `IsActiveInWorld`, `Entity.IsEnabledInHierarchy`,
+`Entity.IsVisibleInHierarchy`, `Entity.IsActiveInWorld`) but nothing calls the callbacks and the states hold `false`. The
+tasks B2 to B7 of `ai-agent/tasks/component-lifecycle-tasks.md` wire them; B8 will rewrite this page to describe the
+implemented behaviour. Do not rely on the new callbacks before then.
+
+Decisions: ADR-0164 (the contract), ADR-0165 (inactive and invisible), ADR-0166 (registration in `OnEnable` and
+`OnDisable`), ADR-0167 (begin and end of play), ADR-0168 (the edit world sleeps), ADR-0169 (a view keeps an active
+camera). Audit: `ai-agent/audits/analysis-component-lifecycle.md`.
+
+## Summary
+
+A component that registers with a system (renderer, audio, physics, motion) does it in `OnEnable` and withdraws in
+`OnDisable`. The engine calls the pair once per transition, in strict alternation, on every path in and out of a world, the
+editor included, and for every component, scene component or not. A component is *active* only while its entity is: entered
+in a world, not leaving it, in a world that is not asleep, and enabled together with all its parents.
+
+## The life cycle as it will be
+
+Callbacks of a component, in order:
+
+1. `Attach(Entity)`: the component gets its `Owner`.
+2. `Initialize()`: once (guarded).
+3. `InitializeWithWorld(World)`: takes the resources tied to the component's existence (graphic buffers, asset handles).
+4. `OnEnable()`: when the component becomes active; the place to register with a system.
+5. ... updates and draws, while active ...
+6. `OnDisable()`: when it stops being active (entity or a parent disabled, world asleep, entity leaving, component removed);
+   the place to unregister.
+7. `Detach()`: when it leaves; gives back the resources of step 3.
+
+Steps 4 and 6 repeat as often as the component becomes active and inactive. They never come in two of a kind.
+
+Phases of an entity: *outside a world*, *entering* (from the moment `World` is set to the end of the entry path), *entered*,
+*leaving*. `OnEnable` is raised at the end of the entry, by one pass from the parent to the children. A component attached
+later to an active entity gets `OnEnable` right after its `InitializeWithWorld`. A component attached to an entity that is
+leaving or outside a world gets neither.
+
+Orders: entry and re-activation go parent first, then children; leaving, disabling and putting a world to sleep go children
+first, then the parent. `OnDisable` always precedes `Detach`.
+
+Proxies: the proxy of an entity gets `OnBeginPlay` when the entity becomes active in a world whose game has begun (after
+the `OnEnable` of its components) and `OnEndPlay` once, only after a begin; `Destroy` starts the end of play. The world's
+proxy gets its `OnEndPlay` at the first `Clear` even if the game never began (ADR-0167).
+
+### Active, enabled and visible
+
+- *Enabled* and *visible* are inherited. `Entity.IsEnabledInHierarchy` is true when the entity and all its parents are
+  enabled; `Entity.IsVisibleInHierarchy` likewise for `IsVisible`. They are cached in the entity and recalculated for the
+  subtree on every change, so reading them per frame costs a boolean read.
+- `IsActiveInWorld` (entity and component) says whether the engine considers the object active; the engine owns it, a
+  component never sets it.
+- An inactive component is neither updated nor drawn, and its coroutines are suspended until it is active again. The message
+  bus keeps delivering to an inactive entity.
+- Invisible only affects rendering. `OnVisibilityChanged(bool isVisibleInHierarchy)` reaches the active components when the
+  inherited state changes; read `IsVisibleInHierarchy` in `OnEnable` for the initial value.
+
+## What a component that registers with a system must do
+
+```csharp
+public sealed class MyRenderedComponent : EntityComponent
+{
+    private IMySystem _system;
+    private SomeBuffer _buffer;
+
+    public override void InitializeWithWorld(World world)
+    {
+        base.InitializeWithWorld(world);
+        _system = FindMySystem(world);                   // find the system through the world
+        _buffer = _system.CreateBuffer();                // resource tied to existence
+    }
+
+    protected override void OnEnable()
+    {
+        _system.Register(this);                          // registration tied to activity
+        // read Owner.IsVisibleInHierarchy here if the rendering depends on it
+    }
+
+    protected override void OnDisable()
+    {
+        _system.Unregister(this);
+    }
+
+    protected override void OnVisibilityChanged(bool isVisibleInHierarchy)
+    {
+        _system.SetVisible(this, isVisibleInHierarchy);
+    }
+
+    public override void Detach()
+    {
+        _buffer?.Dispose();                              // give back what InitializeWithWorld took
+        _buffer = null;
+        base.Detach();
+    }
+
+    public override EntityComponent Clone() => new MyRenderedComponent();
+}
+```
+
+Rules: register in `OnEnable` and nowhere else, withdraw in `OnDisable` only, never set `IsActiveInWorld`, keep resources
+tied to existence in `InitializeWithWorld` and `Detach` (and make a repeated `InitializeWithWorld` safe, ADR-0159).
+`IMySystem`, `SomeBuffer` and `FindMySystem` stand for your own system and the way it is reached from the world (for
+example `AudioListenerComponent` reads `world.Game.AudioSystemComponent.Service`).
+
+## Exceptions
+
+- Lights stay collected by the per-view walk of `WorldLightCollector` (one pass per view per frame), which reads the
+  inherited state; they do not register in the pair.
+- Components submitted by `Draw` (models, sprites, lines) register nothing: an inactive component is not drawn.
+- `OnEnabledValueChange` stays and keeps its behaviour until its five engine overrides migrate (B5), then is marked
+  `[Obsolete]`; it is not removed.
+
+## Limits
+
+- A world dropped without `Clear` stays registered: `SetWorldToLoad(World)` and `RestoreWorld` keep the rule "the caller
+  owns the world" (D6, ADR-0162).
+- An entity initialized with a world but never entered through an entry path of the engine never becomes active.
+- Until tasks B2 to B7 land, none of the above is applied: the callbacks are not called, the three states are `false`
+  (they are "not maintained until B2"), and a component that overrides the callbacks receives nothing.

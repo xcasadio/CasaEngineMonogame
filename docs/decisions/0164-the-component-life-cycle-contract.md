@@ -1,0 +1,80 @@
+# ADR-0164: The component life cycle contract
+
+- **Status**: Proposed
+- **Date**: 2026-11-23
+- **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (tranche 2, proposals K1, K2 and K3,
+  approved by the author on 2026-11-23; decisions D3 and D5) and the audit `ai-agent/audits/analysis-component-lifecycle.md`
+  (L9, L10, L11, L24, L27, L37, L38).
+
+## Context
+
+The audit found a set of callbacks (`Attach`, `Initialize`, `InitializeWithWorld`, `OnEnabledValueChange`, `Detach`) but no
+contract:
+
+- Only scene components receive `OnEnabledValueChange`; a component that is not a scene component is never told that its
+  entity is disabled (L9).
+- A parent disable is not inherited: the child keeps `IsEnabled == true`, and components that react read their own entity,
+  so a child's physics or sprite collisions are re-created when the parent is disabled (L10).
+- `IsVisible` has no notification and no hierarchy query (L11).
+- A component that wants to register with a system (renderer, audio, physics) in its own callbacks has no pair it can rely
+  on: "entered" is not a state the engine keeps, and each path in and out of a world does something different (the first
+  tranche of this chantier, ADR-0157 to ADR-0163, made every path detach, made entry once-only and made failed entry
+  leave nothing behind, without defining the states).
+- Teardown is parent first (L27); `Entity.World` is never cleared, so a component added to an entity that left its
+  world is still initialized with the old world (L24).
+
+Decisions D3 (components register in their own callbacks) and D5 (a disabled entity or a disabled parent makes its
+components inactive) of the plan fix the intent; this record fixes the names, the definition of "active", the phases of an
+entity, the order of the calls and the cached inherited state.
+
+## Decision
+
+- **Names (K1).** `EntityComponent` gains `protected virtual void OnEnable()`, `protected virtual void OnDisable()`,
+  `protected virtual void OnVisibilityChanged(bool isVisibleInHierarchy)` and `public bool IsActiveInWorld { get; }`
+  (read-only for games, held by the engine). `Entity` gains `public bool IsEnabledInHierarchy { get; }`,
+  `public bool IsVisibleInHierarchy { get; }` and `public bool IsActiveInWorld { get; }`. A search of the engine, the editor,
+  `Projects/`, the demos, RacingGame and Alundra found none of these names; `IsActive` was rejected because
+  `AudioListenerComponent` already has a private method `IsActive()`. The members are additions only.
+- **Active (K2).** An entity is *active in the world* when it has finished entering a world (list, immediate entry of the
+  editor, entry as a child), has not left it, that world is not asleep (ADR-0168) and `IsEnabledInHierarchy` is true. A
+  component is active when it is attached (`Owner != null`) to an active entity. The engine holds these states; a component
+  never sets them.
+- **Phases of an entity (K2).** *outside a world*, then *entering* (from the moment `World` is set, at the start of the
+  `InitializeWithWorld` cascade, until the end of the entry path), then *entered*, then *leaving*. In *entering* and
+  *entered*, `EnterAttachedComponent` initializes with the world a component that gets attached (also during the cascade:
+  `RaceTrackGeneratorComponent` and `StaticModelComponent` add components in their `InitializeWithWorld`); in *leaving* and
+  *outside a world* it does nothing. This **replaces the `World != null` test** that ADR-0159 wrote for
+  `EnterAttachedComponent` ("only when the entity is also in a world"), and closes point O4 of the plan (`Entity.World` is
+  never set back to `null`). Nothing else of ADR-0159 changes: it is extended, not superseded.
+- **When `OnEnable` is raised (K2).** At the end of the entry, by one pass from the parent to the children. A component
+  attached afterwards to an active entity gets `OnEnable` right after its `InitializeWithWorld`.
+- **Orders (K2).** Entry and re-activation: parent, then children. Leaving, disabling and putting a world to sleep:
+  children, then parent (L27). `OnDisable` comes before `Detach`; `OnEnable` after `InitializeWithWorld`. Activity strictly
+  alternates `OnEnable` and `OnDisable`, once each per transition, on every path, the editor included.
+- **Cached inherited state (K3).** `IsEnabledInHierarchy` is `IsEnabled` of the entity and of all its parents;
+  `IsVisibleInHierarchy` is `IsVisible` of the entity and of all its parents. Both are held in the entity and recalculated
+  for the subtree on every change: the `IsEnabled` setter, the `IsVisible` setter (which becomes a real setter, source
+  compatible), `AddChild`, `RemoveChild`, `UndoAddChild` and the copy. On `AddChild` and `RemoveChild` inside a world the
+  recalculation and the callbacks follow the phase of the entity: a child that leaves gets `OnDisable` from its exit, not
+  from the change of parent (no stray pair). A change that does not change the inherited state notifies nothing. Per-frame
+  paths read a boolean.
+
+## Consequences
+
+- **This task (B1) adds the declarations only.** Nothing calls the new callbacks and the three states hold `false`
+  ("not maintained until B2"); a component that overrides `OnEnable`, `OnDisable` or `OnVisibilityChanged` receives nothing
+  yet. The wiring is B2 (state and `OnEnable`/`OnDisable`), B3 (update and draw, ADR-0165), B4 (visibility), B5
+  (registrations, ADR-0166), B6 (begin and end of play, ADR-0167), B7 (sleep, ADR-0168).
+- Behaviour changes once wired (B2): the disable cascade leaves children first; a component attached to an entity that has
+  left its world is no longer initialized with the old world; non-scene components receive the activity callbacks.
+  Games touched: none (the plan's search of RacingGame, RPGDemo, the demos and `Projects/`; Alundra compiles against its own
+  copy of the engine, flagged in tranche 3).
+- Entities and components keep working as before for a game that overrides nothing; `OnEnabledValueChange` stays and keeps
+  its behaviour until B5 (ADR-0166).
+- The editor is covered by the same rule: a deleted and restored entity gets the paired callbacks (ADR-0161 already enters
+  before restoring the flags).
+- Limits: a world dropped without `Clear` stays registered, as decided in D6 (ADR-0162, "the caller owns the world"); an
+  entity that has been initialized with a world but never entered through a path of the engine never becomes active.
+- Related records: extends ADR-0157 (every exit detaches), ADR-0158 (`IsEnabled` notifies only a change), ADR-0159
+  (re-entry and once-only entry; only its `World != null` entry rule is replaced), ADR-0160 (failed entry), ADR-0161 (editor
+  entry order), ADR-0162 and ADR-0163 (unchanged).

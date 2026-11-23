@@ -144,6 +144,27 @@ public class Entity : ObjectBase
 
     public bool IsVisible { get; set; } = true;
 
+    /// <summary>
+    /// True when this entity and all its parent entities are enabled (cached, recalculated for the subtree on every
+    /// change). Not maintained yet: it stays false until the contract of ADR-0164 is wired (task B2 of the component
+    /// life cycle plan).
+    /// </summary>
+    public bool IsEnabledInHierarchy { get; internal set; }
+
+    /// <summary>
+    /// True when this entity and all its parent entities are visible (cached, recalculated for the subtree on every
+    /// change). Only affects rendering (ADR-0165). Not maintained yet: it stays false until the contract of ADR-0164 is
+    /// wired (tasks B2 and B4 of the component life cycle plan).
+    /// </summary>
+    public bool IsVisibleInHierarchy { get; internal set; }
+
+    /// <summary>
+    /// True when this entity has finished entering a world, is not leaving it, its world is not asleep and
+    /// <see cref="IsEnabledInHierarchy"/> is true (ADR-0164). Not maintained yet: it stays false until the contract
+    /// is wired (task B2 of the component life cycle plan).
+    /// </summary>
+    public bool IsActiveInWorld { get; internal set; }
+
     [EditorBrowsable(EditorBrowsableState.Never)]
     public EntityPolicySourceMode PolicySourceMode
     {
