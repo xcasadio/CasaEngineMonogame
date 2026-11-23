@@ -52,7 +52,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     public PhysicsType PhysicsType { get; }
 
-    public HashSet<Collision> Collisions { get; }
+    public HashSet<Collision> Collisions { get; } = new();
 
     /// <summary>Tint passed to the renderer. White (no tint) by default.</summary>
     public Color Color { get; set; } = Color.White;

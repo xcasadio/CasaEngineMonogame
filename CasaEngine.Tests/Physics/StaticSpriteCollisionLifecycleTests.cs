@@ -8,8 +8,10 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
+using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scripting;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -76,6 +78,39 @@ public class StaticSpriteCollisionLifecycleTests
         }
 
         public override TestSceneComponent Clone() => new(this);
+    }
+
+    /// <summary>A proxy that counts the contacts it is told about.</summary>
+    private sealed class HitRecorder : GameplayProxy
+    {
+        public int Hits;
+        public int HitsEnded;
+
+        public override void InitializeWithWorld(World world)
+        {
+        }
+
+        public override void Update(float elapsedTime)
+        {
+        }
+
+        public override void Draw()
+        {
+        }
+
+        public override void OnHit(Collision collision) => Hits++;
+
+        public override void OnHitEnded(Collision collision) => HitsEnded++;
+
+        public override void OnBeginPlay(World world)
+        {
+        }
+
+        public override void OnEndPlay(World world)
+        {
+        }
+
+        public override IGameplayProxy Clone() => throw new NotSupportedException();
     }
 
     private static SpriteData BuildSpriteData(Guid id, Guid sheetId, params ShapeRectangle[] shapes)
@@ -378,8 +413,8 @@ public class StaticSpriteCollisionLifecycleTests
     public void ASpriteRemovedWithoutDisabling_LeavesNoBody_ForTheNextSimulationStep()
     {
         // Audit L39: RemoveComponent on an enabled entity used to leave the ghost volumes in the simulation with a null owner,
-        // and the first contact made the dispatch throw. (A live static sprite's volume that is hit throws too, at
-        // StaticSpriteComponent.Collisions, which is never created: a defect outside this task, see the report.)
+        // and the first contact made the dispatch throw. (The contacts of a live static sprite are covered by the tests
+        // that follow: ADR-0163.)
         var assets = new SpriteAssets();
         using var rig = new Rig(assets);
         var host = new Entity { Name = "Host", RootComponent = new TestSceneComponent() };
@@ -402,5 +437,175 @@ public class StaticSpriteCollisionLifecycleTests
         Assert.Null(exception);
         Assert.Equal(targetBodies, rig.Physics.CollisionObjectCount);
         Assert.Empty(target.Collisions);
+    }
+
+    /// <summary>Two overlapping static sprites and a kinetic body in contact with both, each entity with a proxy that counts its contacts.</summary>
+    private sealed class ContactScene : IDisposable
+    {
+        public ContactScene(SpriteAssets assets)
+        {
+            Rig = new Rig(assets);
+            (EntityA, SpriteA) = EnterSprite(Rig, assets);
+            (EntityB, SpriteB) = EnterSprite(Rig, assets);
+            Target = AddOverlappingBody(Rig);
+            ProxyA = Record(EntityA);
+            ProxyB = Record(EntityB);
+            ProxyTarget = Record(Target.Owner!);
+        }
+
+        public Rig Rig { get; }
+        public Entity EntityA { get; }
+        public Entity EntityB { get; }
+        public StaticSpriteComponent SpriteA { get; }
+        public StaticSpriteComponent SpriteB { get; }
+        public CollisionComponent Target { get; }
+        public HitRecorder ProxyA { get; }
+        public HitRecorder ProxyB { get; }
+        public HitRecorder ProxyTarget { get; }
+
+        public void Step(int count)
+        {
+            // 1/30 s: a step of exactly 1/60 s can fall just under the fixed step of the engine and run nothing.
+            for (int i = 0; i < count; i++)
+            {
+                Rig.Physics.Update(1f / 30f);
+            }
+        }
+
+        public void Dispose() => Rig.Dispose();
+
+        private static HitRecorder Record(Entity entity)
+        {
+            var recorder = new HitRecorder();
+            SetProperty(entity, nameof(Entity.GameplayProxy), recorder);
+            return recorder;
+        }
+    }
+
+    [Fact]
+    public void ContactsOfOverlappingStaticSprites_AreHeldAndDispatchedOnce_ThenEnded()
+    {
+        // ADR-0163: the Collisions set of a static sprite used to be null, so the first contact made SendEvents throw.
+        var assets = new SpriteAssets();
+        using var scene = new ContactScene(assets);
+
+        var exception = Record.Exception(() => scene.Step(5));
+
+        Assert.Null(exception);
+        Assert.NotEmpty(scene.SpriteA.Collisions);
+        Assert.NotEmpty(scene.SpriteB.Collisions);
+        Assert.NotEmpty(scene.Target.Collisions);
+        // Each contact of a body is told once to the proxy of its entity, however many steps it lasts.
+        Assert.Equal(scene.SpriteA.Collisions.Count, scene.ProxyA.Hits);
+        Assert.Equal(scene.SpriteB.Collisions.Count, scene.ProxyB.Hits);
+        Assert.Equal(0, scene.ProxyA.HitsEnded);
+        Assert.Equal(0, scene.ProxyB.HitsEnded);
+
+        int hitsA = scene.ProxyA.Hits;
+        int hitsB = scene.ProxyB.Hits;
+        scene.Step(5);
+        Assert.Equal(hitsA, scene.ProxyA.Hits);
+        Assert.Equal(hitsB, scene.ProxyB.Hits);
+
+        // The contacts end: the kinetic body and the second sprite leave the simulation.
+        scene.Target.DisablePhysics();
+        scene.SpriteB.Detach();
+        scene.Step(2);
+
+        Assert.Empty(scene.SpriteA.Collisions);
+        Assert.Empty(scene.SpriteB.Collisions);
+        Assert.Equal(hitsA, scene.ProxyA.Hits);
+        Assert.Equal(hitsA, scene.ProxyA.HitsEnded);
+        Assert.Equal(hitsB, scene.ProxyB.Hits);
+        Assert.Equal(hitsB, scene.ProxyB.HitsEnded);
+    }
+
+    [Fact]
+    public void ContactsOfAStaticSprite_EndWhenTheOtherBodyMovesAway()
+    {
+        // The natural end of a contact: the collision is deprecated by a step, it is not removed with a component.
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        var (entity, sprite) = EnterSprite(rig, assets);
+        var proxy = new HitRecorder();
+        SetProperty(entity, nameof(Entity.GameplayProxy), proxy);
+        var target = AddOverlappingBody(rig);
+
+        rig.Physics.Update(1f / 30f);
+        rig.Physics.Update(1f / 30f);
+
+        Assert.NotEmpty(sprite.Collisions);
+        int hits = proxy.Hits;
+        Assert.Equal(sprite.Collisions.Count, hits);
+
+        var root = target.Owner!.RootComponent!;
+        root.LocalTransform.Position = new Microsoft.Xna.Framework.Vector3(100f, 0f, 0f);
+        root.Update(1f / 30f);
+        rig.Physics.Update(1f / 30f);
+        rig.Physics.Update(1f / 30f);
+
+        Assert.Empty(sprite.Collisions);
+        Assert.Equal(hits, proxy.Hits);
+        Assert.Equal(hits, proxy.HitsEnded);
+    }
+
+    [Fact]
+    public void DetachOfAStaticSprite_InContact_EndsTheContactWithoutException()
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        var (entity, sprite) = EnterSprite(rig, assets);
+        var proxy = new HitRecorder();
+        SetProperty(entity, nameof(Entity.GameplayProxy), proxy);
+        var target = AddOverlappingBody(rig);
+        var targetProxy = new HitRecorder();
+        SetProperty(target.Owner!, nameof(Entity.GameplayProxy), targetProxy);
+        rig.Physics.Update(1f / 30f);
+        rig.Physics.Update(1f / 30f);
+        Assert.NotEmpty(sprite.Collisions);
+        Assert.NotEmpty(target.Collisions);
+        int hits = proxy.Hits;
+        Assert.True(hits > 0);
+
+        var exception = Record.Exception(() =>
+        {
+            sprite.Detach();
+            rig.Physics.Update(1f / 30f);
+        });
+
+        Assert.Null(exception);
+        Assert.Empty(sprite.Collisions);
+        Assert.Empty(target.Collisions);
+        Assert.Equal(hits, proxy.Hits);
+        Assert.Equal(hits, proxy.HitsEnded);
+        Assert.Equal(targetProxy.Hits, targetProxy.HitsEnded);
+    }
+
+    [Fact]
+    public void ACloneOfAStaticSprite_HasItsOwnEmptyCollisionSet()
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        var (_, sprite) = EnterSprite(rig, assets);
+        AddOverlappingBody(rig);
+        rig.Physics.Update(1f / 30f);
+        rig.Physics.Update(1f / 30f);
+        Assert.NotEmpty(sprite.Collisions);
+
+        var clone = new StaticSpriteComponent(sprite);
+
+        Assert.NotNull(clone.Collisions);
+        Assert.NotSame(sprite.Collisions, clone.Collisions);
+        Assert.Empty(clone.Collisions);
+        Assert.NotEmpty(sprite.Collisions);
+    }
+
+    [Fact]
+    public void ANewStaticSprite_HasAnEmptyCollisionSet()
+    {
+        var sprite = new StaticSpriteComponent();
+
+        Assert.NotNull(sprite.Collisions);
+        Assert.Empty(sprite.Collisions);
     }
 }

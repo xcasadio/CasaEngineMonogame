@@ -176,6 +176,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0160](0160-a-failed-entry-leaves-the-world-as-it-was.md) | A failed entry leaves the world as it was | Proposed | 2026-11-23 |
 | [ADR-0161](0161-the-editor-enters-an-entity-before-restoring-its-flags.md) | The editor enters an entity before restoring its flags | Proposed | 2026-11-23 |
 | [ADR-0162](0162-the-engine-clears-the-current-world-when-the-game-closes.md) | The engine clears the current world when the game closes; a world passed by reference stays its caller's | Proposed | 2026-11-23 |
+| [ADR-0163](0163-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md) | A static sprite's collision contacts are dispatched like those of the other collideable components | Proposed | 2026-11-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
