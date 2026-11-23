@@ -9,6 +9,7 @@ using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting;
+using CasaEngine.Tests.Physics;
 using Microsoft.Xna.Framework;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -76,7 +77,8 @@ public class WorldExecutionPolicyOverrideTests
         var component = new ParticleSystemComponent { SimulateInEditor = false };
         var entity = new Entity();
         entity.RootComponent = component;
-        entity.InitializeWithWorld(world);
+        // ADR-0166: the effect plays and updates only while the component is active, so the entity enters the world.
+        ManualEntityEntry.Enter(entity, world);
         component.SetParticleEffectAsset(CreateRuntimeAsset());
         return component;
     }

@@ -148,6 +148,29 @@ public sealed class World : ObjectBase
     public event EventHandler<Entity> EntityAdded;
     public event EventHandler<Entity> EntityRemoved;
 
+    // ADR-0169: nested count of the clearings in progress (Clear, ClearEntities). Entities that leave while it is above
+    // zero are leaving for good: their cameras must not make a view look for another camera.
+    private int _clearDepth;
+
+    /// <summary>True while <see cref="Clear"/> or <see cref="ClearEntities"/> runs: every entity is being thrown away.</summary>
+    internal bool IsBeingCleared => _clearDepth > 0;
+
+    /// <summary>
+    /// True when the active state of this world's cameras changes for a reason that is not a camera going away for
+    /// the game: the world is being cleared, and (task B7) when it sleeps. <c>GameManager</c> does not rebind a view
+    /// then (ADR-0169). B7 adds the sleeping state here.
+    /// </summary>
+    internal bool SuspendsViewRebinding => IsBeingCleared;
+
+    /// <summary>
+    /// Raised by <see cref="CameraComponent"/> when it stops being active, in <c>OnDisable</c>. <c>GameManager</c> listens to
+    /// it for its current world (ADR-0169).
+    /// </summary>
+    internal event Action<CameraComponent> CameraDeactivated;
+
+    internal void NotifyCameraDeactivated(CameraComponent camera)
+        => CameraDeactivated?.Invoke(camera);
+
 
     public World()
         : this(null)
@@ -163,6 +186,19 @@ public sealed class World : ObjectBase
     }
 
     public void Clear()
+    {
+        _clearDepth++;
+        try
+        {
+            ClearCore();
+        }
+        finally
+        {
+            _clearDepth--;
+        }
+    }
+
+    private void ClearCore()
     {
         // Mirror BeginPlay: notify scripts before destroying anything.
         GameplayProxy?.OnEndPlay(this);
@@ -331,6 +367,19 @@ public sealed class World : ObjectBase
     }
 
     public void ClearEntities(bool clearReferences = false)
+    {
+        _clearDepth++;
+        try
+        {
+            ClearEntitiesCore(clearReferences);
+        }
+        finally
+        {
+            _clearDepth--;
+        }
+    }
+
+    private void ClearEntitiesCore(bool clearReferences)
     {
         foreach (var entity in _entities)
         {

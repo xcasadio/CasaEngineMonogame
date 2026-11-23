@@ -56,6 +56,35 @@ internal static class VirtualResolutionRuntime
     }
 
     /// <summary>
+    /// Sizes the camera a view has just been moved to (ADR-0169) the way the window resize sizes the camera it keeps: the
+    /// buffered mode frames its virtual size, the single back-buffer view of a virtual resolution takes the integer-fit
+    /// image, any other view gives its camera the size of its surface. A camera that joined the world was sized to the
+    /// whole window.
+    /// </summary>
+    internal static void FitCameraToView(
+        RenderView view, CameraComponent camera, int windowWidth, int windowHeight, int viewCount,
+        VirtualResolutionSettings virtualResolution)
+    {
+        if (view.Presenter is VirtualResolutionPresenter presenter)
+        {
+            FrameBufferedCamera(camera, presenter);
+            return;
+        }
+
+        if (virtualResolution != null && viewCount == 1 && view.Surface is BackBufferSurface surface)
+        {
+            VirtualResolutionLayout.Apply(surface, camera, windowWidth, windowHeight, virtualResolution);
+            return;
+        }
+
+        var rectangle = view.Surface?.ViewportRect ?? Rectangle.Empty;
+        if (rectangle.Width > 0 && rectangle.Height > 0)
+        {
+            camera.OnScreenResized(rectangle.Width, rectangle.Height);
+        }
+    }
+
+    /// <summary>
     /// The single view of a buffered mode (ADR-0087) after a window resize: the target keeps its virtual size, the
     /// camera goes back to the virtual viewport at zoom 1 (the world sized it to the window just before), and the
     /// presenter recomputes where it shows the target. Returns false when <paramref name="views"/> is not exactly one

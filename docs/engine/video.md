@@ -463,3 +463,13 @@ A runnable project: `Projects/VideoSpriteSample`.
 The film then runs to its end whatever happens to the cut-scene: a stop, a replacement (`ExitOnInput` among them) or a failure of the play does not touch it, and only clearing the world stops it. The component hides the entity in the update where the film ends, so the last picture is drawn exactly its duration, one game frame less than with `PlayVideoSprite`, which sees the end at the next update. A later `StartVideoSprite`, for example at the next lap of a `Repeat`, starts the film again from picture 0. A `StartVideoSprite` on a film that a `PlayVideoSprite` waits for takes it over, and a `PlayVideoSprite` on a film started by `StartVideoSprite` owns it with its cleanup (both through `PlayGeneration`). Fields and timing are also in the [cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#startvideosprite-adr-0093).
 
 A runnable project: `Projects/VideoSpriteExitSample`.
+
+### 9.6 Activity
+
+[ADR-0166](../decisions/0166-components-register-in-onenable-and-ondisable.md). The playback follows the activity of the component (the entity and all its parents enabled, the entity in a world):
+
+* When the component stops being active (`OnDisable`: the entity or a parent is disabled, the entity leaves the world) the film stops where it is and the component remembers whether it was playing, and with which `Play(hideWhenEnded)` rule.
+* When it becomes active again (`OnEnable`) a film that was playing starts again from picture 0 with the same rule, as the same play (`PlayGeneration` does not change). A film that was not playing stays stopped. An entity that enters a world never plays by itself.
+* `Stop()` called while the entity is disabled cancels the restart. Leaving the world and `Detach` do too, so entering again never resumes a film.
+* The player and the asset hold are not released by a disable: they live from `InitializeWithWorld` to `Detach`.
+* `PlayVideoSprite` waits for `IsPlaying`: when its entity is disabled the film stops, the action ends like at the end of the film and its cleanup hides the entity (unless the entity is enabled again before the coroutines run, in which case the play goes on). A `StartVideoSprite` film restarts on enable and still hides the entity at its end.

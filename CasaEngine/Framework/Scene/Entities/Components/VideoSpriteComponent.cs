@@ -23,6 +23,13 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// time received by <see cref="Update"/> (the scaled game time) only while it plays. When it ends, the last picture
 /// stays drawn as long as the entity is visible.
 /// <para/>
+/// The playback follows the activity of the component (ADR-0166): <see cref="EntityComponent.OnDisable"/> (the entity or a
+/// parent entity is disabled, the entity leaves the world) stops the film, and <see cref="EntityComponent.OnEnable"/>
+/// starts it again from its first picture when it was playing at the moment of the <c>OnDisable</c> (with the same
+/// hide-at-the-end rule). A film that was not playing stays stopped, and an entity that enters the world never plays by
+/// itself. The player and the asset hold are tied to the existence of the component: they are taken in
+/// <see cref="InitializeWithWorld"/> and given back in <see cref="Detach"/>.
+/// <para/>
 /// JSON: <c>video</c> (required), the name or the id of a catalogued <c>mdecvideo</c> asset; <c>color</c> (optional), an
 /// object <c>{ "r", "g", "b", "a" }</c> of integers from 0 to 255, white when absent.
 /// </summary>
@@ -36,6 +43,10 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     private SpriteRendererComponent _spriteRendererComponent;
     private bool _isPlaying;
     private bool _hideWhenEnded;
+    // ADR-0166: set by OnDisable when the film was playing, consumed by OnEnable; cleared by an explicit Stop() (a cutscene
+    // that gave up on the film while it was off must not see it come back) and by the release of the player.
+    private bool _resumeOnEnable;
+    private bool _resumeHidesWhenEnded;
     private int _width;
     private int _height;
 
@@ -195,11 +206,55 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         PlayGeneration++;
     }
 
-    /// <summary>Stops the film where it is. The current picture stays drawn, and the entity is no longer hidden at the end.</summary>
+    /// <summary>
+    /// Stops the film where it is. The current picture stays drawn, and the entity is no longer hidden at the end. A film
+    /// that a disable stopped is not started again by the next enable after this call.
+    /// </summary>
     public void Stop()
     {
         _isPlaying = false;
         _hideWhenEnded = false;
+        _resumeOnEnable = false;
+        _resumeHidesWhenEnded = false;
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+
+        if (!_resumeOnEnable)
+        {
+            return;
+        }
+
+        var hideWhenEnded = _resumeHidesWhenEnded;
+        _resumeOnEnable = false;
+        _resumeHidesWhenEnded = false;
+        if (_player == null)
+        {
+            return;
+        }
+
+        // The film starts again from its first picture. It is the same play, not a new one: PlayGeneration does not change,
+        // so a cutscene action that still waits for the film (a disable and an enable within one frame) keeps its claim.
+        _player.Restart();
+        _isPlaying = true;
+        _hideWhenEnded = hideWhenEnded;
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+
+        // ADR-0166: the film stops where it is; whether it comes back is decided by what it was doing now. A cutscene action
+        // that waits for the film (PlayVideoSprite) sees it stop and ends like it does at the end of the film.
+        if (_isPlaying)
+        {
+            _resumeOnEnable = true;
+            _resumeHidesWhenEnded = _hideWhenEnded;
+            _isPlaying = false;
+            _hideWhenEnded = false;
+        }
     }
 
     public override void Update(float elapsedTime)
@@ -336,6 +391,8 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     private void ReleaseVideo()
     {
         _isPlaying = false;
+        _resumeOnEnable = false;
+        _resumeHidesWhenEnded = false;
         _player?.Dispose();
         _player = null;
         _assetHandle?.Dispose();

@@ -108,7 +108,8 @@ public class EntityComponentLifecycleApiTests
     // B5 moves the registrations of the engine to OnEnable and OnDisable one group at a time; the list below is the set of
     // components that override each callback so far, and each group adds its own names here. G1 (audio): the listener and
     // the emitter. G2 (physics and collisions): the physics base component (so the collision component, which inherits it),
-    // the static and animated sprites and the tile map. OnVisibilityChanged is overridden by no engine component.
+    // the static and animated sprites and the tile map. G3 (rendering and media): the particle system, the video sprite and the
+    // camera base, for OnDisable only (so the 2D and perspective cameras, which inherit it). OnVisibilityChanged is overridden by no engine component.
 
     private static readonly string[] AudioGroup =
     [
@@ -124,11 +125,18 @@ public class EntityComponentLifecycleApiTests
         "CasaEngine.Framework.Scene.Entities.Components.TileMapComponent",
     ];
 
-    private static readonly string[] MigratedGroups = [.. AudioGroup, .. PhysicsAndCollisionsGroup];
+    private static readonly string[] RenderingAndMediaGroup =
+    [
+        "CasaEngine.Framework.Scene.Entities.Components.ParticleSystemComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.VideoSpriteComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.CameraComponent",
+    ];
+
+    private static readonly string[] MigratedGroups = [.. AudioGroup, .. PhysicsAndCollisionsGroup, .. RenderingAndMediaGroup];
 
     public static TheoryData<string, Type[], string[]> OverridesOfTheEngine => new()
     {
-        { "OnEnable", [], MigratedGroups },
+        { "OnEnable", [], MigratedGroups.Where(n => !n.EndsWith(".CameraComponent")).ToArray() },
         { "OnDisable", [], MigratedGroups },
         { "OnVisibilityChanged", [typeof(bool)], [] },
     };

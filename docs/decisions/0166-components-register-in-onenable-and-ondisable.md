@@ -137,3 +137,39 @@ components register in different places:
   entity is disabled; physics and tile map demos set velocities after the entry), RacingGame (uses none of these components),
   Alundra (kinetic collision components exported as root children, a tile map in a root edited by its proxy after the entry; no
   entity is disabled).
+
+### G3, rendering and media (task B5, third group)
+
+- **`ParticleSystemComponent`**: `OnDisable` stops the runtime effect and clears its particles (no particle is left, the
+  submitted packets and the last counters are reset, the bounds are marked dirty); `OnEnable` restarts it from the beginning
+  (`Restart`, particles cleared) when `PlayOnStart`, and leaves it stopped otherwise (what a game started by hand does not come
+  back after a disable). `InitializeWithWorld` still acquires the asset through the counted handle (ADR-0037) and builds the
+  runtime, but the runtime plays only when the component is already active: `RebuildRuntime` plays when `PlayOnStart` and
+  `IsActiveInWorld`. So an entity that enters disabled plays nothing, an asset given to an inactive or not yet entered
+  component (the demos give it before `AddEntity`) is played by `OnEnable`, and an asset changed on a live component (the
+  editor refresh, a game that initializes it again by hand) plays at once as before. `CanUpdateRuntime` reads
+  `IsActiveInWorld` instead of the entity's own flag (the flag of a child stayed true under a disabled parent). Draw and
+  update are not called while inactive (ADR-0165), so nothing is submitted.
+- **`VideoSpriteComponent`**: `OnDisable` stops the playback; "it was playing" means `IsPlaying` at the moment of the
+  `OnDisable` (the component has no play-at-start field: an entity that enters never plays by itself). `OnEnable` then starts
+  the film again from its first picture, with the hide-at-the-end rule it had (`Play(hideWhenEnded)`), without changing
+  `PlayGeneration`: it is the same play, so a `PlayVideoSprite` action that still waits for it keeps its claim when the
+  entity is disabled and enabled again before the coroutines run. An explicit `Stop()` (the cleanup of an interrupted
+  `PlayVideoSprite`, which sees the film stopped by the disable and hides the entity at its next update) cancels the
+  restart; leaving the world and the release of the player clear it too, so entering again never resumes. The player and
+  the asset hold stay tied to existence: taken in `InitializeWithWorld`, given back in `Detach` (a disabled entity keeps its
+  player, which costs one texture and no decoding). `Owner.IsVisible = false` at entry stays.
+- **Cameras** (`CameraComponent` and derived): `OnDisable` tells the world (`World.NotifyCameraDeactivated`), and `GameManager`
+  moves the views, ADR-0169. A camera registers nothing at `OnEnable`: a view only needs to hear about a loss.
+- **The reflection test of B1**: the list of components that override `OnDisable` now holds the particle system, the video
+  sprite and the camera base (so the 2D and perspective cameras); the list for `OnEnable` holds the first two.
+- Behaviour changes of G3: particles and videos stop when their entity or a parent is disabled (they kept running, and the
+  particles kept their bounds) and restart by the rules above; a view whose camera entity is disabled or destroyed in play
+  moves to another active camera of the world (ADR-0169). Games: RPGDemo (no particle, no video; `ScriptWorld` reads the
+  camera of its world; the only disabled entity is the sword, no camera), the demos (`ParticleSystemDemo` gives the asset
+  before `AddEntity`, so `OnEnable` plays it as the runtime build did; no demo disables an entity; the cycle clears the
+  outgoing world, which never rebinds), the Projects samples (video and cutscene samples: no `is_enabled` false, nothing
+  disables a film or a camera), RacingGame (cameras created by the race world and by `CarSelectionCarousel`, whose camera
+  entity is initialized with the world but never entered, so it never gets `OnEnable` nor `OnDisable`; no particle, no video;
+  no entity is disabled) and Alundra (`CameraDirector` reads the camera of its world; no particle, no video, no disabled
+  entity): none changes unless a game disables an entity.

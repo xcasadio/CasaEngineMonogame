@@ -14,6 +14,14 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
+/// <summary>
+/// Plays a particle effect asset. The effect follows the activity of the component (ADR-0166): it is stopped, with its
+/// particles cleared, in <see cref="EntityComponent.OnDisable"/> (the entity or a parent entity is disabled, the entity
+/// leaves the world), and in <see cref="EntityComponent.OnEnable"/> it starts again from the beginning when
+/// <see cref="PlayOnStart"/> is true; it stays stopped otherwise. The runtime and the asset hold are built in
+/// <see cref="InitializeWithWorld"/> and given back in <see cref="Detach"/>, which do not play. An entity that enters the
+/// world disabled plays nothing.
+/// </summary>
 [DisplayName("Particle System")]
 public class ParticleSystemComponent : SceneComponent
 {
@@ -145,6 +153,33 @@ public class ParticleSystemComponent : SceneComponent
         LoadParticleEffectAsset();
     }
 
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+
+        // ADR-0166: the effect starts here, from the beginning, and not when the runtime is built. Without PlayOnStart it
+        // stays stopped: what the game started by hand does not come back after a disable.
+        if (PlayOnStart && _runtimeInstance != null)
+        {
+            _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
+            _runtimeInstance.Restart(clearParticles: true);
+            IsBoundingBoxDirty = true;
+        }
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+
+        // ADR-0166: no particle is left alive and nothing is submitted (an inactive component is not drawn).
+        _runtimeInstance?.Stop(clearParticles: true);
+        _renderPackets.Clear();
+        LastEmittedCount = 0;
+        LastExtractedPacketCount = 0;
+        LastExtractionCpuMilliseconds = 0.0;
+        IsBoundingBoxDirty = true;
+    }
+
     public override void Detach()
     {
         ReleaseParticleEffectAssetHandle();
@@ -254,7 +289,10 @@ public class ParticleSystemComponent : SceneComponent
             _runtimeInstance.Emitters[emitterIndex].Looping = Looping;
         }
 
-        if (PlayOnStart)
+        // ADR-0166: a runtime built while the component is not active (InitializeWithWorld, an asset given before the
+        // entity enters or while it is disabled) does not play: OnEnable starts it. A component that is already active (an
+        // asset changed in play, an editor refresh, a game that initializes it again by hand) plays at once.
+        if (PlayOnStart && IsActiveInWorld)
         {
             _runtimeInstance.Play();
         }
@@ -334,7 +372,7 @@ public class ParticleSystemComponent : SceneComponent
 
     private bool CanUpdateRuntime()
     {
-        if (_runtimeInstance == null || Owner?.World == null || !Owner.IsEnabled)
+        if (_runtimeInstance == null || Owner?.World == null || !IsActiveInWorld)
         {
             return false;
         }
