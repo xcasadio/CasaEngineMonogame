@@ -235,3 +235,7 @@ components register in different places:
 ## Note (task B8, 2026-11-23)
 
 Superseded intermediate sentences: the migration of B5 is done (groups G1 to G4), `OnEnabledValueChange` is `[Obsolete]`, and the audio listener leaves its service when its world sleeps (B7).
+
+## Note (task B9, 2026-11-23)
+
+Two statements of this record are corrected by the closing verification of the slice: RPGDemo uses none of the migrated listener, emitter, particle, video, controller or steering components (the "Games touched" sentence of the decision, written before the migration, lists a listener and controllers; the group notes are right); and the Alundra port does rely on `CharacterMotionSystem` for its NPC controllers (`EntityScriptProxy.cs:2799-2802`, `WorldProxy.cs:3858-3859`), so once its engine copy moves to this contract its controllers register in `OnEnable` and stop being driven while their entity is disabled (its entities enter normally through `World.AddEntity`, so nothing breaks).

@@ -191,7 +191,7 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 - **Toggles propagate**: `IsEnabled`, `ReActivate`, `AddChild` and `RemoveChild` under a disabled parent run the whole
   cascade, then rethrow the first exception.
 - **Begin propagates**: an `OnEnable`, `OnVisibilityChanged` or `OnBeginPlay` that throws goes up to the caller of the
-  entry (the begun state is lowered first, so the end stays paired); `World.BeginPlay` tries every entity, then rethrows the
+  entry (the begun state is raised before the call, so the end stays paired); `World.BeginPlay` tries every entity, then rethrows the
   first exception.
 
 ## 10. Limits and risks

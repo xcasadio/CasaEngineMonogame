@@ -61,3 +61,7 @@ camera goes away.
   bootstrap of the views, and a camera entity that was never entered (the default camera, the carousel camera of RacingGame)
   never gets `OnDisable`, so it never starts a rebinding.
 - A move writes an Info line (`View '...': moved to the active camera '...' of world '...'`).
+
+## Note (task B9, 2026-11-23)
+
+The hook described above as "today equal to `IsBeingCleared`, and B7 adds `|| IsAsleep`" includes the sleep since B7 (ADR-0168). A camera disabled outside the world update (for example by a UI handler after it) is rebound after the next world update, so one frame can still be drawn through it.
