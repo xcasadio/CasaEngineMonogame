@@ -50,7 +50,16 @@ Verified in `PhysicsBaseComponent` at `9ab107ee3`:
 - A disabled entity has no physics body until it is enabled.
 - A component that is still attached and not entered (`PhysicsWorld` forgotten by `Detach`) builds nothing until it is
   entered.
+- **Static sprite** (`StaticSpriteComponent`): `Detach` removes the collision bodies from the simulation, clears the
+  collision data, disposes the bodies (the shape cache gets its references back) and empties the list, before it gives
+  its asset handles back and forgets the physics world; a body no longer outlives the component (audit L8, L39). A repeated
+  `InitializeWithWorld` gives back the collisions of the previous entry, in the physics world that holds them, before it
+  takes the next one. Collisions are built only with sprite data and a physics world, only while the owner entity is
+  enabled, and never twice: an entity that enters disabled has none until it is enabled, and an editor delete followed by
+  its undo ends with one set of bodies. An activation notification that arrives before the entry, or without an owner,
+  does nothing (audit L42).
 
 **Applied by** (later tasks of the plan extend this list):
 
 - A2: `PhysicsBaseComponent` and `CollisionComponent` (physics bodies and transform handlers).
+- A3: `StaticSpriteComponent` (collision bodies, sprite entry before the owner is known).
