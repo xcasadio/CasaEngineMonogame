@@ -102,6 +102,116 @@ public class SkinnedMeshAnimationRuntimeTests
         Assert.Equal(new Vector3(4f, 0f, 0f), riggedModel.LocalPose!.GetTransform(0).Translation);
     }
 
+    [Fact]
+    public void PlayAnimation_WithLoopFalse_HoldsTheLastPoseAndStopsPlaying()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+
+        runtime.PlayAnimation(1, loop: false);
+        runtime.Update(0.5f);
+        Assert.True(runtime.IsAnimationPlaying);
+
+        runtime.Update(2f);
+
+        Assert.False(runtime.IsAnimationPlaying);
+        Assert.Equal(1, runtime.CurrentPlayingAnimationIndex);
+        Assert.Equal(new Vector3(8f, 0f, 0f), runtime.LocalPose.GetTransform(0).Translation);
+    }
+
+    [Fact]
+    public void PlayAnimation_ByNameWithLoopFalse_HoldsTheLastPoseAndStopsPlaying()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+
+        Assert.True(runtime.PlayAnimation("Move", loop: false));
+        Assert.False(runtime.PlayAnimation("Missing", loop: false));
+
+        runtime.Update(2f);
+
+        Assert.False(runtime.IsAnimationPlaying);
+        Assert.Equal(new Vector3(8f, 0f, 0f), runtime.LocalPose.GetTransform(0).Translation);
+    }
+
+    [Fact]
+    public void PlayAnimation_ExistingSignatures_StillLoop()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+
+        runtime.PlayAnimation(1);
+        runtime.Update(1.5f);
+
+        Assert.True(runtime.IsAnimationPlaying);
+        Assert.Equal(new Vector3(4f, 0f, 0f), runtime.LocalPose.GetTransform(0).Translation);
+
+        Assert.True(runtime.PlayAnimation("Move"));
+        runtime.Update(1.5f);
+
+        Assert.True(runtime.IsAnimationPlaying);
+        Assert.Equal(new Vector3(4f, 0f, 0f), runtime.LocalPose.GetTransform(0).Translation);
+    }
+
+    [Fact]
+    public void CrossFadeToAnimation_WithLoopFalse_HoldsTheLastPoseOfTheTarget()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+        runtime.PlayAnimation(0);
+
+        runtime.CrossFadeToAnimation(1, 0.25f, loop: false);
+        runtime.Update(0.25f);
+        runtime.Update(2f);
+
+        Assert.False(runtime.IsAnimationPlaying);
+        Assert.Equal(new Vector3(8f, 0f, 0f), runtime.LocalPose.GetTransform(0).Translation);
+    }
+
+    [Fact]
+    public void CrossFadeToAnimation_WithSettingsAndLoopFalse_HoldsTheLastPoseOfTheTarget()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+        runtime.PlayAnimation(0);
+
+        runtime.CrossFadeToAnimation(1, 0.25f, AnimationCrossFadeSettings.Default, loop: false);
+        runtime.Update(0.25f);
+        runtime.Update(2f);
+
+        Assert.False(runtime.IsAnimationPlaying);
+        Assert.Equal(new Vector3(8f, 0f, 0f), runtime.LocalPose.GetTransform(0).Translation);
+    }
+
+    [Fact]
+    public void CrossFadeToAnimation_ExistingSignatures_StillLoop()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+        runtime.PlayAnimation(0);
+
+        runtime.CrossFadeToAnimation(1, 0.25f);
+        runtime.Update(0.25f);
+        runtime.Update(1.5f);
+
+        Assert.True(runtime.IsAnimationPlaying);
+
+        runtime.CrossFadeToAnimation(0, 0.25f, AnimationCrossFadeSettings.Default);
+        runtime.Update(0.25f);
+        runtime.Update(1.5f);
+
+        Assert.True(runtime.IsAnimationPlaying);
+    }
+
+    private static SkinnedMeshAnimationRuntime CreateRuntimeWithIdleAndMove()
+    {
+        var riggedModel = CreateRiggedModel();
+        var skeleton = CreateSkeleton();
+        riggedModel.OverrideRuntimeAnimationAssets(
+            skeleton,
+            new[]
+            {
+                CreateClip(skeleton, "Idle", Vector3.Zero, Vector3.Zero),
+                CreateClip(skeleton, "Move", Vector3.Zero, new Vector3(8f, 0f, 0f)),
+            });
+
+        return new SkinnedMeshAnimationRuntime(riggedModel);
+    }
+
     private static RiggedModel CreateRiggedModel()
     {
         var riggedModel = new RiggedModel();

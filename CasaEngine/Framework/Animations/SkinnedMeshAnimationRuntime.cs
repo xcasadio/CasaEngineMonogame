@@ -180,16 +180,35 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
     public bool PlayAnimation(string animationName)
     {
+        return PlayAnimation(animationName, loop: true);
+    }
+
+    /// <summary>
+    /// Plays the named animation. A looping animation wraps at the end of its loop period; a non-looping one holds its
+    /// last pose and <see cref="IsAnimationPlaying"/> becomes false. Returns false when no animation has this name.
+    /// </summary>
+    public bool PlayAnimation(string animationName, bool loop)
+    {
         if (!TryGetAnimationIndex(animationName, out var animationIndex))
         {
             return false;
         }
 
-        PlayAnimation(animationIndex);
+        PlayAnimation(animationIndex, loop);
         return true;
     }
 
     public void PlayAnimation(int animationIndex)
+    {
+        PlayAnimation(animationIndex, loop: true);
+    }
+
+    /// <summary>
+    /// Plays the animation at <paramref name="animationIndex"/> (an out-of-range index plays the first one). A looping
+    /// animation wraps at the end of its loop period; a non-looping one holds its last pose and
+    /// <see cref="IsAnimationPlaying"/> becomes false.
+    /// </summary>
+    public void PlayAnimation(int animationIndex, bool loop)
     {
         if (!TryResolveAnimationClip(animationIndex, out var resolvedAnimationIndex, out var clip))
         {
@@ -197,7 +216,7 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
         }
 
         _currentAnimationIndex = resolvedAnimationIndex;
-        AnimationController.Play(clip);
+        AnimationController.Play(clip, loop);
         RefreshEvaluatedPose();
     }
 
@@ -209,6 +228,21 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
     public void CrossFadeToAnimation(int animationIndex, float durationSeconds, AnimationCrossFadeSettings settings = null)
     {
+        CrossFadeToAnimation(animationIndex, durationSeconds, settings, loop: true);
+    }
+
+    /// <summary>Cross-fades to the animation at <paramref name="animationIndex"/>, looping or holding its last pose.</summary>
+    public void CrossFadeToAnimation(int animationIndex, float durationSeconds, bool loop)
+    {
+        CrossFadeToAnimation(animationIndex, durationSeconds, null, loop);
+    }
+
+    /// <summary>
+    /// Cross-fades to the animation at <paramref name="animationIndex"/> with the given transition settings (null for the
+    /// default ones), looping or holding its last pose.
+    /// </summary>
+    public void CrossFadeToAnimation(int animationIndex, float durationSeconds, AnimationCrossFadeSettings settings, bool loop)
+    {
         if (!TryResolveAnimationClip(animationIndex, out var resolvedAnimationIndex, out var clip))
         {
             return;
@@ -218,11 +252,11 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
         if (settings == null)
         {
-            AnimationController.CrossFade(clip, durationSeconds, loop: true);
+            AnimationController.CrossFade(clip, durationSeconds, loop: loop);
         }
         else
         {
-            AnimationController.CrossFade(clip, durationSeconds, settings, loop: true);
+            AnimationController.CrossFade(clip, durationSeconds, settings, loop: loop);
         }
 
         RefreshEvaluatedPose();

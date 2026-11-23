@@ -36,6 +36,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private int _footLockFirstConstraintIndex;
     private float _footLockPendingDeltaSeconds;
     private bool _footLockApplyConstraints = true;
+    private float _animationPlaybackSpeed = 1f;
 
     public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
     public SkinnedMesh SkinnedMesh
@@ -122,16 +123,46 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// <summary>Current playback time, in seconds, of the current animation state (or graph time when a graph is playing).</summary>
     public float AnimationTimeSeconds => _animationRuntime?.AnimationTimeSeconds ?? 0f;
 
-    /// <summary>Playback speed of the current (and, mid-transition, target) animation state.</summary>
+    /// <summary>
+    /// Playback speed of the animations played by this component. The component keeps the value: it applies to every
+    /// animation played afterwards, survives <see cref="StopAnimation"/> and the recreation of the animation runtime, and is
+    /// copied by the copy constructor. Setting it while an animation plays changes that animation's speed too. Not serialized.
+    /// </summary>
     public float AnimationPlaybackSpeed
     {
-        get => _animationRuntime?.AnimationPlaybackSpeed ?? 1f;
+        get => _animationPlaybackSpeed;
         set
         {
-            if (_animationRuntime != null)
+            _animationPlaybackSpeed = value;
+            ApplyPlaybackSpeedToRuntime();
+        }
+    }
+
+    /// <summary>
+    /// Index in <see cref="AnimationClips"/> of the clip of the current animation state, or -1 when no clip is current:
+    /// nothing played yet, <see cref="StopAnimation"/> called, or an animation graph playing. During a cross-fade, the clip
+    /// being faded out is still the current one.
+    /// </summary>
+    public int CurrentAnimationIndex
+    {
+        get
+        {
+            var currentState = _animationRuntime?.AnimationController.CurrentState;
+            if (currentState == null)
             {
-                _animationRuntime.AnimationPlaybackSpeed = value;
+                return -1;
             }
+
+            var clips = _animationRuntime.AnimationClips;
+            for (var clipIndex = 0; clipIndex < clips.Count; clipIndex++)
+            {
+                if (ReferenceEquals(clips[clipIndex], currentState.Clip))
+                {
+                    return clipIndex;
+                }
+            }
+
+            return -1;
         }
     }
 
@@ -154,6 +185,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _skinningModeSelection = other._skinningModeSelection;
         Material = other.Material;
         PbrMaterial = other.PbrMaterial;
+        _animationPlaybackSpeed = other._animationPlaybackSpeed;
 
         for (var constraintIndex = 0; constraintIndex < other._twoBoneIkConstraints.Count; constraintIndex++)
         {
@@ -311,26 +343,65 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     public bool PlayAnimation(string animationName)
     {
+        return PlayAnimation(animationName, loop: true);
+    }
+
+    /// <summary>
+    /// Plays the named animation at <see cref="AnimationPlaybackSpeed"/>. A non-looping animation holds its last pose and
+    /// <see cref="IsAnimationPlaying"/> becomes false. Returns false when no animation has this name.
+    /// </summary>
+    public bool PlayAnimation(string animationName, bool loop)
+    {
         EnsureAnimationRuntime();
-        return _animationRuntime?.PlayAnimation(animationName) == true;
+        if (_animationRuntime?.PlayAnimation(animationName, loop) != true)
+        {
+            return false;
+        }
+
+        ApplyPlaybackSpeedToRuntime();
+        return true;
     }
 
     public void PlayAnimation(int animationIndex)
     {
+        PlayAnimation(animationIndex, loop: true);
+    }
+
+    /// <summary>
+    /// Plays the animation at <paramref name="animationIndex"/> at <see cref="AnimationPlaybackSpeed"/>. A non-looping
+    /// animation holds its last pose and <see cref="IsAnimationPlaying"/> becomes false.
+    /// </summary>
+    public void PlayAnimation(int animationIndex, bool loop)
+    {
         EnsureAnimationRuntime();
-        _animationRuntime?.PlayAnimation(animationIndex);
+        _animationRuntime?.PlayAnimation(animationIndex, loop);
+        ApplyPlaybackSpeedToRuntime();
     }
 
     public void CrossFadeToAnimation(int animationIndex, float durationSeconds)
     {
-        EnsureAnimationRuntime();
-        _animationRuntime?.CrossFadeToAnimation(animationIndex, durationSeconds);
+        CrossFadeToAnimation(animationIndex, durationSeconds, loop: true);
     }
 
     public void CrossFadeToAnimation(int animationIndex, float durationSeconds, AnimationCrossFadeSettings settings)
     {
+        CrossFadeToAnimation(animationIndex, durationSeconds, settings, loop: true);
+    }
+
+    /// <summary>Cross-fades to the animation at <paramref name="animationIndex"/>, looping or holding its last pose.</summary>
+    public void CrossFadeToAnimation(int animationIndex, float durationSeconds, bool loop)
+    {
         EnsureAnimationRuntime();
-        _animationRuntime?.CrossFadeToAnimation(animationIndex, durationSeconds, settings);
+        _animationRuntime?.CrossFadeToAnimation(animationIndex, durationSeconds, loop);
+        ApplyPlaybackSpeedToRuntime();
+    }
+
+    /// <summary>Cross-fades with the given transition settings to the animation at <paramref name="animationIndex"/>, looping or holding its last pose.</summary>
+    public void CrossFadeToAnimation(int animationIndex, float durationSeconds, AnimationCrossFadeSettings settings, bool loop)
+    {
+        EnsureAnimationRuntime();
+        _animationRuntime?.CrossFadeToAnimation(animationIndex, durationSeconds, settings, loop);
+        ApplyPlaybackSpeedToRuntime();
     }
 
     public void PlayAnimationGraph(IAnimationGraphNode graphRoot)
@@ -637,6 +708,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         };
         _animationRuntime.AnimationEventTriggered += OnAnimationRuntimeAnimationEventTriggered;
         _animationRuntime.PosePostProcessing += OnAnimationRuntimePosePostProcessing;
+    }
+
+    private void ApplyPlaybackSpeedToRuntime()
+    {
+        if (_animationRuntime != null)
+        {
+            _animationRuntime.AnimationPlaybackSpeed = _animationPlaybackSpeed;
+        }
     }
 
     private void ReleaseAnimationRuntime()
