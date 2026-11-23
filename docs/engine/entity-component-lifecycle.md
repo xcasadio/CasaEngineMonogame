@@ -1,13 +1,13 @@
 # Entity component life cycle
 
 **Status: the contract is written, the activity state and `OnEnable` / `OnDisable` are applied (task B2), an inactive
-entity is neither updated nor drawn (task B3), and the inherited visibility is read for drawing and notified (task B4); the
-rest is not wired yet.** The engine keeps the phase of every entity,
+entity is neither updated nor drawn (task B3), and the inherited visibility is read for drawing and notified (task B4); the audio
+components register in the pair and every exit tolerates an `OnDisable` that throws (task B5, group G1); the rest is not wired yet.** The engine keeps the phase of every entity,
 `Entity.IsEnabledInHierarchy`, `Entity.IsVisibleInHierarchy` and `IsActiveInWorld` (entity and component), and raises
 `OnEnable` and `OnDisable` on every component on every path in and out of a world. `Entity.Update`, `Entity.Draw`,
 `World.Update`, the coroutine manager and `WorldLightCollector` read `IsActiveInWorld`; `Entity.Draw`, `WorldLightCollector` and
 the editor overlays read `IsVisibleInHierarchy` and `OnVisibilityChanged` is sent to the active components. Still to come, in
-`ai-agent/tasks/component-lifecycle-tasks.md`: the engine's own components do not register in the pair yet and the motion and steering systems still drive
+`ai-agent/tasks/component-lifecycle-tasks.md`: the other engine components (physics, rendering, media, motion, steering) do not register in the pair yet and the motion and steering systems still drive
 disabled components (B5), begin and end of play are not paired (B6), the edit world does not sleep (B7). B8 rewrites this page
 to describe the final behaviour.
 
@@ -63,6 +63,10 @@ proxy gets its `OnEndPlay` at the first `Clear` even if the game never began (AD
   change of the inherited state (applied by B4), the parent entity before its children; it never reaches an inactive component
   and is not raised when a component becomes active: read `IsVisibleInHierarchy` in `OnEnable` for the initial value. A handler
   that throws propagates, as `OnEnable` does.
+- A callback that throws: on a path out of a world (removal, clearing, closing, `Destroy`, removal of a child entity or of a
+  component, replaced root) an `OnDisable` that throws is logged and the exit goes to its end, so the other components are
+  disabled and detached and nothing reaches the caller (ADR-0166). A toggle (`IsEnabled`) disables every component too, then
+  gives the first exception to its caller.
 
 ## What a component that registers with a system must do
 
@@ -125,5 +129,5 @@ example `AudioListenerComponent` reads `world.Game.AudioSystemComponent.Service`
   owns the world" (D6, ADR-0162).
 - An entity initialized with a world but never entered through an entry path of the engine never becomes active.
 - Until tasks B5 to B7 land, the parts of the above about the registrations of the engine's own
-  components (the motion system and the steering index still drive disabled components), begin and end of play, and the
+  components other than the audio ones (the physics bodies, particles, videos and cameras, the motion system and the steering index still ignore the state), begin and end of play, and the
   sleeping world are not applied.

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.ComponentModel;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Newtonsoft.Json.Linq;
@@ -154,6 +155,20 @@ public abstract class EntityComponent : ObjectBase
         {
             Logs.WriteException(exception);
         }
+    }
+
+    // A deactivation never stops half way (ADR-0166): the cascades keep going when a callback throws, and the first
+    // exception is kept to go up once the cascade is complete (the entity toggles), the next ones are logged. The exits
+    // pass tolerateFailures, which logs every exception in SetActiveInWorld and so never gets here with one.
+    internal static void KeepFirstFailure(ref ExceptionDispatchInfo first, Exception exception)
+    {
+        if (first == null)
+        {
+            first = ExceptionDispatchInfo.Capture(exception);
+            return;
+        }
+
+        Logs.WriteException(exception);
     }
 
     private void RaiseActivityCallback(bool active)

@@ -103,13 +103,28 @@ public class EntityComponentLifecycleApiTests
         Assert.True(entity.IsVisible);
     }
 
-    // ---- no engine component overrides them yet ----
+    // ---- which engine components override the callbacks ----
+    //
+    // B5 moves the registrations of the engine to OnEnable and OnDisable one group at a time; the list below is the set of
+    // components that override each callback so far, and each group adds its own names here. G1 (audio): the listener and
+    // the emitter. OnVisibilityChanged is overridden by no engine component.
+
+    private static readonly string[] AudioGroup =
+    [
+        "CasaEngine.Framework.Scene.Entities.Components.AudioListenerComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.SoundEmitterComponent",
+    ];
+
+    public static TheoryData<string, Type[], string[]> OverridesOfTheEngine => new()
+    {
+        { "OnEnable", [], AudioGroup },
+        { "OnDisable", [], AudioGroup },
+        { "OnVisibilityChanged", [typeof(bool)], [] },
+    };
 
     [Theory]
-    [InlineData("OnEnable", new Type[0])]
-    [InlineData("OnDisable", new Type[0])]
-    [InlineData("OnVisibilityChanged", new[] { typeof(bool) })]
-    public void NoComponentOfTheEngineOverridesTheNewCallbacksYet(string name, Type[] parameters)
+    [MemberData(nameof(OverridesOfTheEngine))]
+    public void OnlyTheComponentsOfTheMigratedGroupsOverrideTheCallbacks(string name, Type[] parameters, string[] expected)
     {
         var overriding = new List<string>();
         foreach (var type in typeof(EntityComponent).Assembly.GetTypes())
@@ -120,13 +135,13 @@ public class EntityComponentLifecycleApiTests
             }
 
             var method = type.GetMethod(name, AnyInstance, parameters);
-            if (method != null && method.DeclaringType != typeof(EntityComponent))
+            if (method != null && method.DeclaringType == type)
             {
                 overriding.Add(type.FullName!);
             }
         }
 
-        Assert.Empty(overriding);
+        Assert.Equal(expected.OrderBy(n => n, StringComparer.Ordinal), overriding.OrderBy(n => n, StringComparer.Ordinal));
     }
 
     // ---- wired by B2: the engine calls them ----

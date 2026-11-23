@@ -59,3 +59,39 @@ components register in different places:
   gives the template.
 - Relation to earlier records: extends ADR-0159 (resources tied to existence), ADR-0164 (callbacks and definition of
   active), ADR-0158; the registration side of ADR-0165. Supersedes none.
+
+## Implementation notes
+
+### G1, audio (task B5, first group)
+
+- **`AudioListenerComponent`** registers with the audio service in `OnEnable` (`SetListener` with the pose) and is removed in
+  `OnDisable`; `Detach` still removes it, for a component detached without having been active. `Update` keeps pushing the pose,
+  only while the component is active (`IsActiveInWorld`); the private ancestor walk `IsActive()` and the
+  `OnEnabledValueChange` override are gone. `InitializeWithWorld` resolves the service and, when it changes, removes the
+  listener from the old one (ADR-0159, audit L33) without registering; the one exception is a component that is already active
+  when a game calls `InitializeWithWorld` again on it (no `OnEnable` comes), which takes its place in the service it has just
+  resolved, so a listener is registered exactly while it is active.
+- **`SoundEmitterComponent`**: `OnDisable` stops the voice or the track; `OnEnable` starts it again from the beginning when
+  `PlayOnStart` (a new voice, never a resume), and does nothing otherwise (a sound started by hand is not restarted).
+  `InitializeWithWorld` loads the asset and plays nothing, so an entity that enters disabled plays nothing until it is enabled.
+  `Detach` still stops and gives back the asset handle.
+- **Exits tolerate an `OnDisable` that throws (rule).** On every path that takes a component out of the world (removal by
+  `World.Update`, `ClearEntities` and so `Clear` and the closing, `RemoveEntityImmediate`, removal of a child entity,
+  `Destroy`, `RemoveComponent`, replaced root, `RemoveChildComponent`), an exception from `OnDisable` is logged
+  (`Logs.WriteException`) and the exit goes to its end: every other component gets its `OnDisable`, then every component is
+  detached, the lists are consistent, nothing is thrown at the caller, nothing is rethrown afterwards (like the rollback of
+  a failed entry, ADR-0160, which keeps the first exception of its own). `Entity.BeginLeaving` has no `tolerateFailures`
+  parameter any more: it always tolerates. `Destroy` disables through the same tolerant path (a throwing legacy
+  `OnEnabledValueChange` is logged there too).
+- **A toggle is not an exit.** `IsEnabled`, `ReActivate`, `AddChild` and `RemoveChild` under a disabled parent keep
+  propagating the exception of a callback to the caller (`OnEnable` as well as `OnDisable`). The deactivation cascade now goes
+  to its end all the same (children, list components, root tree, each in the reverse order of the activation): the first
+  exception is kept and rethrown once every component has received its `OnDisable`, the others are logged. Before, the first
+  exception stopped the cascade with the remaining components still marked active, and a later exit would never have given
+  them `OnDisable`.
+- Behaviour changes of G1: a voice stops when its entity or a parent is disabled (it kept playing) and restarts from the
+  beginning, when `PlayOnStart`, once everything is enabled; a listener follows the inherited enabled state (it already did
+  through the old ancestor walk) and is also unregistered when its entity leaves a world, and will be when its world sleeps (B7).
+  No game of the repositories read uses either component (RPGDemo, the demos, RacingGame and Alundra: none; `AudioDemo` talks to
+  the service directly).
+

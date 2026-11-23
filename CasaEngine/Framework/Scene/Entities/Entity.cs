@@ -1,5 +1,6 @@
 using System.Collections;
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -97,8 +98,8 @@ public class Entity : ObjectBase
 
             if (_rootComponent != null)
             {
-                // OnDisable before Detach (ADR-0164).
-                _rootComponent.SetActiveTree(false, false);
+                // OnDisable before Detach (ADR-0164); a callback that throws is logged, the replacement goes on (ADR-0166).
+                _rootComponent.SetActiveTree(false, true);
                 _rootComponent.Detach();
                 ComponentRemoved?.Invoke(this, _rootComponent);
             }
@@ -154,13 +155,35 @@ public class Entity : ObjectBase
                 return;
             }
 
-            _isEnabled = value;
-            //Logs.WriteTrace($"Entity {Name} is {(_isEnabled ? "enabled" : "disabled")}");
+            ApplyEnabled(value, tolerateFailures: false);
+        }
+    }
 
-            // The legacy notification first, then the inherited state and the OnEnable / OnDisable pair (ADR-0164).
+    // The legacy notification first, then the inherited state and the OnEnable / OnDisable pair (ADR-0164). A toggle lets
+    // an exception of a callback go up to the caller, after the deactivation went to its end; Destroy, which is a way
+    // out of the world, tolerates them (ADR-0166).
+    private void ApplyEnabled(bool value, bool tolerateFailures)
+    {
+        _isEnabled = value;
+        //Logs.WriteTrace($"Entity {Name} is {(_isEnabled ? "enabled" : "disabled")}");
+
+        if (!tolerateFailures)
+        {
             OnEnabledValueChange();
             RefreshState();
+            return;
         }
+
+        try
+        {
+            OnEnabledValueChange();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
+
+        RefreshState(tolerateFailures: true);
     }
 
     /// <summary>
@@ -396,14 +419,14 @@ public class Entity : ObjectBase
     /// <summary>
     /// Starts the exit of this entity and of its children: the phase is leaving, and an active entity stops being so,
     /// which raises <c>OnDisable</c> on its components, the children before their parent. Called first by every path out
-    /// of a world, before the components are detached. <paramref name="tolerateFailures"/> logs a callback that throws
-    /// instead of letting it go up (the rollback of a failed entry already has an exception to report, ADR-0160).
+    /// of a world, before the components are detached. A callback that throws is logged and the exit goes to its end, so
+    /// every other component gets its <c>OnDisable</c> and is detached after (ADR-0166).
     /// </summary>
-    internal void BeginLeaving(bool tolerateFailures = false)
+    internal void BeginLeaving()
     {
         // B6: an entity that leaves without being destroyed gets the end of play here, before the OnDisable cascade.
         SetPhaseRecursive(EntityWorldPhase.Leaving);
-        RefreshState(tolerateFailures);
+        RefreshState(tolerateFailures: true);
     }
 
     private void SetPhaseRecursive(EntityWorldPhase phase)
@@ -481,8 +504,30 @@ public class Entity : ObjectBase
         else
         {
             IsActiveInWorld = false;
-            RefreshChildren(true, tolerateFailures);
-            SetComponentsActive(false, tolerateFailures);
+
+            // A callback that throws does not stop the deactivation: the children and the components that remain get
+            // theirs, and the first exception goes up at the end, for a toggle (ADR-0166).
+            ExceptionDispatchInfo failure = null;
+
+            try
+            {
+                RefreshChildren(true, tolerateFailures);
+            }
+            catch (Exception exception)
+            {
+                EntityComponent.KeepFirstFailure(ref failure, exception);
+            }
+
+            try
+            {
+                SetComponentsActive(false, tolerateFailures);
+            }
+            catch (Exception exception)
+            {
+                EntityComponent.KeepFirstFailure(ref failure, exception);
+            }
+
+            failure?.Throw();
         }
     }
 
@@ -511,13 +556,24 @@ public class Entity : ObjectBase
             return;
         }
 
+        ExceptionDispatchInfo failure = null;
+
         for (int i = _children.Count - 1; i >= 0; i--)
         {
             if (i < _children.Count)
             {
-                _children[i].RefreshState(tolerateFailures);
+                try
+                {
+                    _children[i].RefreshState(tolerateFailures);
+                }
+                catch (Exception exception)
+                {
+                    EntityComponent.KeepFirstFailure(ref failure, exception);
+                }
             }
         }
+
+        failure?.Throw();
     }
 
     // Activation: the root and its scene components, then the components of the list, in order. Deactivation: the exact
@@ -536,15 +592,33 @@ public class Entity : ObjectBase
             return;
         }
 
+        ExceptionDispatchInfo failure = null;
+
         for (int i = _components.Count - 1; i >= 0; i--)
         {
             if (i < _components.Count)
             {
-                _components[i].SetActiveTree(false, tolerateFailures);
+                try
+                {
+                    _components[i].SetActiveTree(false, tolerateFailures);
+                }
+                catch (Exception exception)
+                {
+                    EntityComponent.KeepFirstFailure(ref failure, exception);
+                }
             }
         }
 
-        _rootComponent?.SetActiveTree(false, tolerateFailures);
+        try
+        {
+            _rootComponent?.SetActiveTree(false, tolerateFailures);
+        }
+        catch (Exception exception)
+        {
+            EntityComponent.KeepFirstFailure(ref failure, exception);
+        }
+
+        failure?.Throw();
     }
 
     /// <summary>
@@ -705,8 +779,8 @@ public class Entity : ObjectBase
     {
         _components.Remove(component);
         _componentsForUpdate.Remove(component);
-        // OnDisable before Detach (ADR-0164).
-        component.SetActiveTree(false, false);
+        // OnDisable before Detach (ADR-0164); a callback that throws is logged, the removal goes to its end (ADR-0166).
+        component.SetActiveTree(false, true);
         component.Detach();
         Policies.InvalidateConfiguredPolicySet();
         ComponentRemoved?.Invoke(this, component);
@@ -829,7 +903,12 @@ public class Entity : ObjectBase
         ToBeRemoved = true;
 
         // B6: the end of play starts here, before the OnDisable cascade that disabling the entity raises (ADR-0167).
-        IsEnabled = false;
+        // Destroy is a way out of the world: a callback that throws is logged and the cascade goes to its end (ADR-0166).
+        if (_isEnabled)
+        {
+            ApplyEnabled(false, tolerateFailures: true);
+        }
+
         IsVisible = false;
         Logs.WriteTrace($"Entity destroyed : {Name} {Id}");
 

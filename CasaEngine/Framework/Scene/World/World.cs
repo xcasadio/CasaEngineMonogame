@@ -1019,7 +1019,7 @@ public sealed class World : ObjectBase
     {
         // The components that received OnEnable get OnDisable, children first, and no other (ADR-0164): the exit begins
         // the rollback, as in every path out of a world. A callback that throws is logged, so the first exception goes up.
-        entity.BeginLeaving(tolerateFailures: true);
+        entity.BeginLeaving();
 
         MessageBus.UnregisterEntity(entity);
         UnsubscribeEntityTree(entity);

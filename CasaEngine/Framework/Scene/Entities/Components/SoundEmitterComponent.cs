@@ -20,7 +20,10 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// voice follows the component when it moves. The spatial mode comes from the asset only. A sound without a spatial mode
 /// plays as before, whatever the transform.
 /// The voice is scoped to the world, so leaving the world stops it, and detaching the component
-/// stops it too.
+/// stops it too. It also follows the activity of the component (ADR-0166): it is stopped in
+/// <see cref="EntityComponent.OnDisable"/>, when the entity or a parent entity is disabled, and a <see cref="PlayOnStart"/>
+/// emitter starts again from the beginning in <see cref="EntityComponent.OnEnable"/> (a sound that is not
+/// <see cref="PlayOnStart"/> is not restarted). An emitter that enters the world while its entity is disabled plays nothing.
 /// An emitter saved before it was a scene component has no transform and no children: it loads with an identity
 /// transform (<see cref="AllowsMissingSceneData"/>).
 /// </remarks>
@@ -62,7 +65,7 @@ public class SoundEmitterComponent : SceneComponent
     /// <summary>Id of the <c>.sound</c> asset to play.</summary>
     public Guid SoundAssetId { get; set; } = Guid.Empty;
 
-    /// <summary>Plays as soon as the entity enters the world.</summary>
+    /// <summary>Plays from the beginning each time the component becomes active: when its entity enters the world enabled, and again when it is enabled after having been disabled.</summary>
     public bool PlayOnStart { get; set; }
 
     /// <summary>Null keeps the loop flag of the asset.</summary>
@@ -117,11 +120,22 @@ public class SoundEmitterComponent : SceneComponent
             _audioService = world?.Game?.AudioSystemComponent?.Service;
             LoadSoundAsset(world);
         }
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
 
         if (PlayOnStart)
         {
             Play();
         }
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        Stop();
     }
 
     /// <summary>

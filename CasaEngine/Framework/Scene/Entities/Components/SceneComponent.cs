@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using CasaEngine.Core.Math;
 using CasaEngine.Framework.Assets;
 using Microsoft.Xna.Framework;
@@ -417,15 +418,35 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return;
         }
 
+        // A callback that throws does not stop the deactivation: the others get theirs, and the first exception goes up
+        // at the end (ADR-0166).
+        ExceptionDispatchInfo failure = null;
+
         for (int i = Children.Count - 1; i >= 0; i--)
         {
             if (i < Children.Count)
             {
-                Children[i].SetActiveTree(false, tolerateFailures);
+                try
+                {
+                    Children[i].SetActiveTree(false, tolerateFailures);
+                }
+                catch (Exception exception)
+                {
+                    KeepFirstFailure(ref failure, exception);
+                }
             }
         }
 
-        SetActiveInWorld(false, tolerateFailures);
+        try
+        {
+            SetActiveInWorld(false, tolerateFailures);
+        }
+        catch (Exception exception)
+        {
+            KeepFirstFailure(ref failure, exception);
+        }
+
+        failure?.Throw();
     }
 
     // Parent then children, like the activation (ADR-0165). The loop reads the count again: a callback may add or remove
@@ -507,8 +528,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         component.Parent = null;
         Children.Remove(component);
-        // OnDisable before Detach (ADR-0164).
-        component.SetActiveTree(false, false);
+        // OnDisable before Detach (ADR-0164); a callback that throws is logged, the removal goes to its end (ADR-0166).
+        component.SetActiveTree(false, true);
         component.Detach();
     }
 
