@@ -393,12 +393,39 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
         for (int i = 0; i < Children.Count; i++)
         {
-            Children[i].InitializeWithWorld(world);
+            Children[i].InitializeWithWorldOnce(world);
         }
 
         _lastWorldMatrix = WorldMatrixWithScale;
         _lastWorldInvertTransposeMatrix = _lastWorldMatrix.Invert().Transpose();
         IsBoundingBoxDirty = true;
+    }
+
+    // Activation goes parent then children, deactivation children then parent, the exact reverse (ADR-0164). The loops
+    // read the count again: a callback may add or remove a child.
+    internal override void SetActiveTree(bool active, bool tolerateFailures)
+    {
+        if (active)
+        {
+            SetActiveInWorld(true, tolerateFailures);
+
+            for (int i = 0; i < Children.Count && IsActiveInWorld; i++)
+            {
+                Children[i].SetActiveTree(true, tolerateFailures);
+            }
+
+            return;
+        }
+
+        for (int i = Children.Count - 1; i >= 0; i--)
+        {
+            if (i < Children.Count)
+            {
+                Children[i].SetActiveTree(false, tolerateFailures);
+            }
+        }
+
+        SetActiveInWorld(false, tolerateFailures);
     }
 
     public override void OnEnabledValueChange()
@@ -468,6 +495,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         component.Parent = null;
         Children.Remove(component);
+        // OnDisable before Detach (ADR-0164).
+        component.SetActiveTree(false, false);
         component.Detach();
     }
 

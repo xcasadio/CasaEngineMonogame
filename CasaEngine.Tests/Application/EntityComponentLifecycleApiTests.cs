@@ -8,9 +8,11 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0164 task B1: the life cycle API is declared and not wired. The members exist with the documented defaults, no
-/// component of the engine overrides the callbacks yet, and a component that overrides them receives nothing on
-/// entry and exit. B2 replaces the "not wired" tests (<see cref="WhatTheEngineCallsToday"/>) with the matrix of calls.
+/// ADR-0164 task B1: the life cycle API. The members exist with the documented shapes, and no component of the engine
+/// overrides the callbacks yet (B5 migrates them). Task B2 wired the engine: the defaults and the "not wired" test of B1
+/// became maintained values (<see cref="ANewEntityHoldsItsOwnFlagsInTheHierarchy"/>,
+/// <see cref="WhatTheEngineCallsNow_AComponentReceivesTheActivityCallbacksOnEntryAndExit"/>), and the matrix of calls is
+/// <see cref="ComponentActivityLifecycleTests"/>.
 /// </summary>
 public class EntityComponentLifecycleApiTests
 {
@@ -88,14 +90,15 @@ public class EntityComponentLifecycleApiTests
     }
 
     [Fact]
-    public void ANewEntityHoldsFalseForTheThreeStates()
+    public void ANewEntityHoldsItsOwnFlagsInTheHierarchy_AndIsNotActive()
     {
+        // B2: the inherited flags are maintained whatever the phase is, so a fresh entity reads its own flags; it is
+        // active only once it has entered a world.
         var entity = new Entity { Name = "Entity" };
 
-        Assert.False(entity.IsEnabledInHierarchy);
-        Assert.False(entity.IsVisibleInHierarchy);
+        Assert.True(entity.IsEnabledInHierarchy);
+        Assert.True(entity.IsVisibleInHierarchy);
         Assert.False(entity.IsActiveInWorld);
-        // The existing flags are untouched.
         Assert.True(entity.IsEnabled);
         Assert.True(entity.IsVisible);
     }
@@ -126,10 +129,10 @@ public class EntityComponentLifecycleApiTests
         Assert.Empty(overriding);
     }
 
-    // ---- not wired: nothing calls them ----
+    // ---- wired by B2: the engine calls them ----
 
     [Fact]
-    public void WhatTheEngineCallsToday_ANewCallbackReceivesNothingOnEntryAndExit()
+    public void WhatTheEngineCallsNow_AComponentReceivesTheActivityCallbacksOnEntryAndExit()
     {
         var world = EntityLeavesWorldDetachTests.CreateWorld();
         var listed = new ListeningComponent();
@@ -141,51 +144,43 @@ public class EntityComponentLifecycleApiTests
         parent.AddChild(child);
         var all = new[] { listed, childEntityComponent };
 
+        // Nothing before the entry.
+        AssertCounts(all, enables: 0, disables: 0);
+        Assert.All(all, c => Assert.False(c.IsActiveInWorld));
+
         EditorWorldEditingService.AddEntityReference(world, new EntityReference { AssetId = Guid.Empty, Entity = parent });
 
-        AssertReceivedNothing(all);
-        AssertNotMaintained(parent, child, all);
+        AssertCounts(all, enables: 1, disables: 0);
+        Assert.All(all, c => Assert.True(c.IsActiveInWorld));
+        Assert.True(parent.IsActiveInWorld);
+        Assert.True(child.IsActiveInWorld);
 
-        // Activation, visibility, exit and re-entry.
+        // Activation, then exit and re-entry through the editor: strictly paired. Visibility is not wired yet (B4).
         parent.IsEnabled = false;
+        AssertCounts(all, enables: 1, disables: 1);
         parent.IsEnabled = true;
-        parent.IsVisible = false;
-        parent.IsVisible = true;
+        AssertCounts(all, enables: 2, disables: 1);
         child.IsEnabled = false;
         child.IsEnabled = true;
+        Assert.Equal((2, 1), (listed.Enables, listed.Disables));
+        Assert.Equal((3, 2), (childEntityComponent.Enables, childEntityComponent.Disables));
+        parent.IsVisible = false;
+        parent.IsVisible = true;
+        Assert.Equal(0, listed.VisibilityChanges);
+        Assert.Equal(0, childEntityComponent.VisibilityChanges);
+
         EditorWorldEditingService.RemoveEntity(world, parent);
-        EditorWorldEditingService.AddEntityReference(world, new EntityReference { AssetId = Guid.Empty, Entity = parent });
-        world.Update(1f / 60f);
-        parent.Destroy();
-        world.Update(1f / 60f);
-        world.ClearEntities();
-
-        AssertReceivedNothing(all);
-        AssertNotMaintained(parent, child, all);
+        Assert.Equal((2, 2), (listed.Enables, listed.Disables));
+        Assert.Equal((3, 3), (childEntityComponent.Enables, childEntityComponent.Disables));
+        Assert.All(all, c => Assert.False(c.IsActiveInWorld));
     }
 
-    private static void AssertReceivedNothing(ListeningComponent[] components)
+    private static void AssertCounts(ListeningComponent[] components, int enables, int disables)
     {
         foreach (var component in components)
         {
-            Assert.Equal(0, component.Enables);
-            Assert.Equal(0, component.Disables);
-            Assert.Equal(0, component.VisibilityChanges);
-        }
-    }
-
-    private static void AssertNotMaintained(Entity parent, Entity child, ListeningComponent[] components)
-    {
-        foreach (var component in components)
-        {
-            Assert.False(component.IsActiveInWorld);
-        }
-
-        foreach (var entity in new[] { parent, child })
-        {
-            Assert.False(entity.IsEnabledInHierarchy);
-            Assert.False(entity.IsVisibleInHierarchy);
-            Assert.False(entity.IsActiveInWorld);
+            Assert.Equal(enables, component.Enables);
+            Assert.Equal(disables, component.Disables);
         }
     }
 }

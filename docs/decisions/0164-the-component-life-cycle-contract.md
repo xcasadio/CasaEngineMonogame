@@ -61,10 +61,11 @@ entity, the order of the calls and the cached inherited state.
 
 ## Consequences
 
-- **This task (B1) adds the declarations only.** Nothing calls the new callbacks and the three states hold `false`
-  ("not maintained until B2"); a component that overrides `OnEnable`, `OnDisable` or `OnVisibilityChanged` receives nothing
-  yet. The wiring is B2 (state and `OnEnable`/`OnDisable`), B3 (update and draw, ADR-0165), B4 (visibility), B5
-  (registrations, ADR-0166), B6 (begin and end of play, ADR-0167), B7 (sleep, ADR-0168).
+- **B1 declared the API; B2 wires the state and the pair.** The engine maintains the phase, the two inherited flags and
+  the activity, and raises `OnEnable` and `OnDisable` on every path (see "Implementation notes"). The rest of the wiring is
+  B3 (update and draw, ADR-0165), B4 (`OnVisibilityChanged`), B5 (registrations, ADR-0166), B6 (begin and end of play,
+  ADR-0167), B7 (sleep, ADR-0168). Until B4 a component never receives `OnVisibilityChanged`; until B5 no component of the
+  engine overrides `OnEnable` or `OnDisable`.
 - Behaviour changes once wired (B2): the disable cascade leaves children first; a component attached to an entity that has
   left its world is no longer initialized with the old world; non-scene components receive the activity callbacks.
   Games touched: none (the plan's search of RacingGame, RPGDemo, the demos and `Projects/`; Alundra compiles against its own
@@ -78,3 +79,35 @@ entity, the order of the calls and the cached inherited state.
 - Related records: extends ADR-0157 (every exit detaches), ADR-0158 (`IsEnabled` notifies only a change), ADR-0159
   (re-entry and once-only entry; only its `World != null` entry rule is replaced), ADR-0160 (failed entry), ADR-0161 (editor
   entry order), ADR-0162 and ADR-0163 (unchanged).
+
+## Implementation notes (task B2)
+
+Precisions the implementation made, none of which changes a rule above:
+
+- **Order is the exact reverse.** Activation visits an entity's root component and its scene children, then the components
+  of its list, then its child entities, each in order; deactivation visits the child entities, then the list components,
+  then the root and its scene children, all in reverse order. "Children first" therefore also means the last added first.
+- **One state machine.** The phase (`outside`, `entering`, `entered`, `leaving`), the two inherited flags and
+  `IsActiveInWorld` are recomputed by `Entity.RefreshState` from the entity's own flags, its parent and its phase; only a
+  change visits the subtree. The entry paths of the world end with `Entity.CompleteEntry` (after `EntityAdded`), and every
+  path out of a world begins with `Entity.BeginLeaving`. The phase stays `leaving` after the exit until the entity enters
+  again; `Entity.World` is still not set back to `null`.
+- **`OnEnable` and `OnDisable` have one entry point.** `EntityComponent.SetActiveInWorld` flips `IsActiveInWorld` before it
+  calls the callback, so the component reads the state it is told about, and the flag is the memory of the last callback:
+  the two strictly alternate. An activation is refused unless the owner is active. A callback that throws counts as
+  received (its pair is sent on the way out); the rollback of a failed entry (ADR-0160) logs the callbacks that throw
+  instead of letting them hide the first exception.
+- **`Destroy` disables at once.** `OnDisable` goes out inside `Destroy` (children first); `RemoveEntityImmediate` and
+  `ClearEntities` now call `Destroy` before anything else, so the exit gives `OnDisable` while the world still holds the
+  entity. `ReActivate` before the removal raises `OnEnable` again.
+- **A component attached while the entity is entering is entered once.** The cascade of `InitializeWithWorld` can reach a
+  component that an earlier callback attached, which `EnterAttachedComponent` has already entered. Each component is marked
+  with the entry (`Entity.EntryToken`) and the cascade skips the marked ones, only while the entity is entering: a game that
+  calls `InitializeWithWorld` again on a live component or entity (RacingGame) is not affected.
+- **`AddChild` and `RemoveChild`.** The inherited flags follow the new parent before `ChildAdded`; on `RemoveChild` they follow
+  the loss of the parent after `ChildRemoved`, once the child's exit has begun, which is what prevents a stray pair under a
+  disabled parent.
+- **Generated sub-components of a `StaticModelComponent`**, which are attached without entry and entered by hand, are
+  activated at once only when their parent is already active; otherwise the activation of the parent or the end-of-entry
+  pass raises `OnEnable`, the parent first.
+- `AttachDetachedComponents` runs before `Initialize` on the three entry paths (closes the corresponding remark of point O4).

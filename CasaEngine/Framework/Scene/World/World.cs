@@ -279,6 +279,9 @@ public sealed class World : ObjectBase
     /// emitters all override <c>Detach</c> for their own resources too, so this covers the family rather
     /// than one symptom.
     ///
+    /// Since ADR-0164 every exit gives <c>OnDisable</c> to the active components first (<see cref="Entity.BeginLeaving"/>,
+    /// children before parents), then calls this: <c>OnDisable</c> always precedes <c>Detach</c>.
+    ///
     /// Ordering: this runs while the physics world and the runtime systems are still alive
     /// (<see cref="Clear"/> disposes them after <see cref="ClearEntities"/>), which is what
     /// <c>TileMapComponent.Detach</c> needs to remove its collision objects.
@@ -331,9 +334,13 @@ public sealed class World : ObjectBase
     {
         foreach (var entity in _entities)
         {
+            // The exit comes first (ADR-0164): Destroy disables the entity, which gives OnDisable to its active
+            // components, children first; the phase becomes leaving; then the world lets the entity go and its
+            // components are detached.
+            entity.Destroy();
+            entity.BeginLeaving();
             MessageBus.UnregisterEntity(entity);
             UnsubscribeEntityTree(entity);
-            entity.Destroy();
             DetachComponentsOfDiscardedEntity(entity);
             ReleaseListing(entity);
         }
@@ -702,6 +709,8 @@ public sealed class World : ObjectBase
 
         foreach (var entity in toRemove)
         {
+            // Destroy has already disabled the entity, so its components got OnDisable; the phase is leaving from here.
+            entity.BeginLeaving();
             entity.StopAllOwnedCoroutines();
             MessageBus.UnregisterEntity(entity);
             UnsubscribeEntityTree(entity);
@@ -951,8 +960,8 @@ public sealed class World : ObjectBase
 
             try
             {
-                entity.Initialize();
                 entity.AttachDetachedComponents();
+                entity.Initialize();
                 entity.InitializeWithWorld(this);
                 MessageBus.RegisterEntity(entity);
                 AddInSpacePartitioning(entity);
@@ -961,6 +970,9 @@ public sealed class World : ObjectBase
                 Logs.WriteDebug($"Entity added : {entity.Name} {entity.Id}");
                 addNotificationStarted = true;
                 NotifyEntityAddedRecursive(entity);
+
+                // The end of the entry: the entity is entered, and active when enabled (OnEnable, parent first).
+                entity.CompleteEntry();
             }
             catch (ScriptTypeResolutionException e)
             {
@@ -1003,6 +1015,10 @@ public sealed class World : ObjectBase
     /// </summary>
     private void RollBackFailedEntry(Entity entity, bool addNotificationStarted)
     {
+        // The components that received OnEnable get OnDisable, children first, and no other (ADR-0164): the exit begins
+        // the rollback, as in every path out of a world. A callback that throws is logged, so the first exception goes up.
+        entity.BeginLeaving(tolerateFailures: true);
+
         MessageBus.UnregisterEntity(entity);
         UnsubscribeEntityTree(entity);
         SpatialServices.WorldIndex.Remove(entity);
@@ -1252,16 +1268,17 @@ public sealed class World : ObjectBase
 
         try
         {
+            entity.AttachDetachedComponents();
             entity.Initialize();
             _entities.Add(entity);
             entity.ListingWorld = this;
-            entity.AttachDetachedComponents();
             entity.InitializeWithWorld(this);
             MessageBus.RegisterEntity(entity);
             AddInSpacePartitioning(entity);
             SubscribeEntityTree(entity);
             addNotificationStarted = true;
             NotifyEntityAddedRecursive(entity);
+            entity.CompleteEntry();
         }
         catch (Exception)
         {
@@ -1291,12 +1308,16 @@ public sealed class World : ObjectBase
             _entityReferences.Remove(entityReference);
         }
 
+        // The exit comes first (ADR-0164): Destroy disables the entity, which gives OnDisable to its active components,
+        // children first, and the phase becomes leaving.
+        entity.Destroy();
+        entity.BeginLeaving();
+
         MessageBus.UnregisterEntity(entity);
         UnsubscribeEntityTree(entity);
         _entities.Remove(entity);
         ReleaseListing(entity);
         SpatialServices.WorldIndex.Remove(entity);
-        entity.Destroy();
         NotifyEntityRemovedRecursive(entity);
 
         // ADR-0157: the editor's delete gives back what the components hold, as the removal in Update does.
@@ -1376,13 +1397,14 @@ public sealed class World : ObjectBase
 
         try
         {
-            child.Initialize();
             child.AttachDetachedComponents();
+            child.Initialize();
             child.InitializeWithWorld(this);
             SubscribeEntityTree(child);
             MessageBus.RegisterEntity(child);
             addNotificationStarted = true;
             NotifyEntityAddedRecursive(child);
+            child.CompleteEntry();
         }
         catch (Exception)
         {
@@ -1396,6 +1418,9 @@ public sealed class World : ObjectBase
 
     private void OnEntityChildRemoved(object sender, Entity child)
     {
+        // The exit begins here (ADR-0164): the child and its children leave, and their active components get OnDisable.
+        child.BeginLeaving();
+
         UnsubscribeEntityTree(child);
         MessageBus.UnregisterEntity(child);
         child.StopAllOwnedCoroutines();

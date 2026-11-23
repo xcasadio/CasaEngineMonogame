@@ -24,10 +24,26 @@ public sealed class EntityNameChangedEventArgs : EventArgs
     public string NewName { get; }
 }
 
+/// <summary>
+/// Where an entity stands with a world (ADR-0164). The engine moves it; nothing else sets it. <c>Entering</c> starts when
+/// <see cref="Entity.InitializeWithWorld"/> gives the entity its world and ends at the end of the entry path of the world;
+/// <c>Leaving</c> starts at the beginning of every path out of a world and lasts until the entity enters again.
+/// </summary>
+internal enum EntityWorldPhase
+{
+    OutsideWorld,
+    Entering,
+    Entered,
+    Leaving,
+}
+
 //Entity is the base class for an Object that can be placed or spawned in a level.
 public class Entity : ObjectBase
 {
+    private static long s_entryTokenCounter;
+
     private bool _isEnabled = true;
+    private bool _isVisible = true;
     private readonly List<EntityComponent> _components = [];
     private readonly List<EntityComponent> _componentsForUpdate = [];
     private readonly List<Entity> _children = [];
@@ -81,6 +97,8 @@ public class Entity : ObjectBase
 
             if (_rootComponent != null)
             {
+                // OnDisable before Detach (ADR-0164).
+                _rootComponent.SetActiveTree(false, false);
                 _rootComponent.Detach();
                 ComponentRemoved?.Invoke(this, _rootComponent);
             }
@@ -138,32 +156,63 @@ public class Entity : ObjectBase
 
             _isEnabled = value;
             //Logs.WriteTrace($"Entity {Name} is {(_isEnabled ? "enabled" : "disabled")}");
+
+            // The legacy notification first, then the inherited state and the OnEnable / OnDisable pair (ADR-0164).
             OnEnabledValueChange();
+            RefreshState();
         }
     }
 
-    public bool IsVisible { get; set; } = true;
+    /// <summary>
+    /// Whether this entity is drawn. A change updates <see cref="IsVisibleInHierarchy"/> of this entity and of its
+    /// children (ADR-0164).
+    /// </summary>
+    public bool IsVisible
+    {
+        get => _isVisible;
+        set
+        {
+            if (_isVisible == value)
+            {
+                return;
+            }
+
+            _isVisible = value;
+            RefreshState();
+        }
+    }
 
     /// <summary>
-    /// True when this entity and all its parent entities are enabled (cached, recalculated for the subtree on every
-    /// change). Not maintained yet: it stays false until the contract of ADR-0164 is wired (task B2 of the component
-    /// life cycle plan).
+    /// True when this entity and all its parent entities are enabled. Cached in the entity and recalculated for the
+    /// subtree on every change (flag, <see cref="AddChild"/>, <see cref="RemoveChild"/>), whatever the phase of the entity
+    /// is: an entity outside any world reads <see cref="IsEnabled"/> when it has no parent (ADR-0164).
     /// </summary>
-    public bool IsEnabledInHierarchy { get; internal set; }
+    public bool IsEnabledInHierarchy { get; internal set; } = true;
 
     /// <summary>
-    /// True when this entity and all its parent entities are visible (cached, recalculated for the subtree on every
-    /// change). Only affects rendering (ADR-0165). Not maintained yet: it stays false until the contract of ADR-0164 is
-    /// wired (tasks B2 and B4 of the component life cycle plan).
+    /// True when this entity and all its parent entities are visible. Cached like <see cref="IsEnabledInHierarchy"/>.
+    /// Only affects rendering (ADR-0165); the notification of a change to the components is task B4 of the component
+    /// life cycle plan.
     /// </summary>
-    public bool IsVisibleInHierarchy { get; internal set; }
+    public bool IsVisibleInHierarchy { get; internal set; } = true;
 
     /// <summary>
     /// True when this entity has finished entering a world, is not leaving it, its world is not asleep and
-    /// <see cref="IsEnabledInHierarchy"/> is true (ADR-0164). Not maintained yet: it stays false until the contract
-    /// is wired (task B2 of the component life cycle plan).
+    /// <see cref="IsEnabledInHierarchy"/> is true (ADR-0164). Held by the engine: the components of an active entity
+    /// are active (<see cref="EntityComponent.IsActiveInWorld"/>). An entity initialized with a world but never entered
+    /// through an entry path of the engine is never active.
     /// </summary>
     public bool IsActiveInWorld { get; internal set; }
+
+    /// <summary>Where this entity stands with a world (ADR-0164, K2).</summary>
+    internal EntityWorldPhase WorldPhase { get; private set; }
+
+    /// <summary>
+    /// Identifies the current entry of this entity into a world: a new value each time
+    /// <see cref="InitializeWithWorld"/> runs. A component stamps itself with it while the entity is entering, so a
+    /// component attached during the cascade of <see cref="InitializeWithWorld"/> is initialized with the world once.
+    /// </summary>
+    internal long EntryToken { get; private set; }
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public EntityPolicySourceMode PolicySourceMode
@@ -224,9 +273,12 @@ public class Entity : ObjectBase
     {
         World = entity.World;
         _isEnabled = entity._isEnabled;
-        IsVisible = entity.IsVisible;
+        _isVisible = entity._isVisible;
         Policies = entity.Policies.Clone();
         Parent = entity.Parent;
+        // The copy is outside any world: only the inherited flags are given, nothing is notified (ADR-0164).
+        IsEnabledInHierarchy = _isEnabled && (Parent == null || Parent.IsEnabledInHierarchy);
+        IsVisibleInHierarchy = _isVisible && (Parent == null || Parent.IsVisibleInHierarchy);
         RootComponent = entity.RootComponent?.CloneWithName() as SceneComponent;
         GameplayProxyClassName = entity.GameplayProxyClassName;
         GameplayProxy = entity.GameplayProxy?.Clone();
@@ -289,11 +341,20 @@ public class Entity : ObjectBase
     {
         World = world;
 
-        RootComponent?.InitializeWithWorld(world);
+        // The entity is entering from now until the end of the entry path of the world. An entity that has entered
+        // stays so when a game calls this again to rebuild it (ADR-0164).
+        if (WorldPhase != EntityWorldPhase.Entered)
+        {
+            WorldPhase = EntityWorldPhase.Entering;
+        }
+
+        EntryToken = Interlocked.Increment(ref s_entryTokenCounter);
+
+        RootComponent?.InitializeWithWorldOnce(world);
 
         for (int i = 0; i < _components.Count; i++)
         {
-            _components[i].InitializeWithWorld(world);
+            _components[i].InitializeWithWorldOnce(world);
         }
 
         for (int i = 0; i < _children.Count; i++)
@@ -302,6 +363,156 @@ public class Entity : ObjectBase
         }
 
         GameplayProxy?.InitializeWithWorld(world);
+    }
+
+    // ---- The state machine of ADR-0164 ----
+    //
+    // Three things hold the state of an entity: its phase (WorldPhase), the two inherited flags (IsEnabledInHierarchy,
+    // IsVisibleInHierarchy) and IsActiveInWorld, which is the result: phase Entered and enabled in the hierarchy (and, for
+    // task B7, a world that is not asleep). A component is active when its entity is, and flips through
+    // EntityComponent.SetActiveInWorld, the only place that calls OnEnable and OnDisable.
+    //
+    // Everything that can change the state goes through RefreshState (flags, parent, phase) and the two phase entry points
+    // CompleteEntry and BeginLeaving. Seams for the next tasks:
+    //   B3: Update and Draw of the entity read IsActiveInWorld.
+    //   B4: RefreshState knows when the inherited visibility changes (visibleChanged): the notification goes there.
+    //   B6: the begin and end of play hooks go where the activity changes: the transition in RefreshState (begin after the
+    //       OnEnable of the components), BeginLeaving and Destroy (end of play before the OnDisable cascade).
+    //   B7: ShouldBeActive gets the sleeping state of the world; the world calls RefreshState on its entities.
+
+    /// <summary>
+    /// Ends the entry of this entity and of its children: they are entered, and the entity becomes active when it is
+    /// enabled in the hierarchy, which raises <c>OnEnable</c> on its components, the parent before its children. Called by
+    /// the entry paths of the world once the entity is in the world, after the notification of <c>EntityAdded</c>.
+    /// </summary>
+    internal void CompleteEntry()
+    {
+        SetPhaseRecursive(EntityWorldPhase.Entered);
+        RefreshState();
+    }
+
+    /// <summary>
+    /// Starts the exit of this entity and of its children: the phase is leaving, and an active entity stops being so,
+    /// which raises <c>OnDisable</c> on its components, the children before their parent. Called first by every path out
+    /// of a world, before the components are detached. <paramref name="tolerateFailures"/> logs a callback that throws
+    /// instead of letting it go up (the rollback of a failed entry already has an exception to report, ADR-0160).
+    /// </summary>
+    internal void BeginLeaving(bool tolerateFailures = false)
+    {
+        // B6: an entity that leaves without being destroyed gets the end of play here, before the OnDisable cascade.
+        SetPhaseRecursive(EntityWorldPhase.Leaving);
+        RefreshState(tolerateFailures);
+    }
+
+    private void SetPhaseRecursive(EntityWorldPhase phase)
+    {
+        WorldPhase = phase;
+
+        for (int i = 0; i < _children.Count; i++)
+        {
+            _children[i].SetPhaseRecursive(phase);
+        }
+    }
+
+    private bool ShouldBeActive()
+    {
+        // B7: && !World.IsAsleep.
+        return WorldPhase == EntityWorldPhase.Entered && IsEnabledInHierarchy;
+    }
+
+    /// <summary>
+    /// Brings the inherited flags and the activity of this entity up to date with its own flags, its parent and its
+    /// phase, then does the same for its children. Nothing happens, and the children are not visited, when nothing changed.
+    /// An entity that becomes active is marked first, then its components, then its children get <c>OnEnable</c> (parent
+    /// first); an entity that stops being active is marked first, then its children and then its own components get
+    /// <c>OnDisable</c> (children first). Allocates nothing; one visit per entity of the subtree that changed.
+    /// </summary>
+    internal void RefreshState(bool tolerateFailures = false)
+    {
+        var parent = Parent;
+        var enabled = _isEnabled && (parent == null || parent.IsEnabledInHierarchy);
+        var visible = _isVisible && (parent == null || parent.IsVisibleInHierarchy);
+        var inheritedChanged = enabled != IsEnabledInHierarchy || visible != IsVisibleInHierarchy;
+
+        IsEnabledInHierarchy = enabled;
+        IsVisibleInHierarchy = visible;
+
+        // B4: when visible != the previous IsVisibleInHierarchy, OnVisibilityChanged goes to the active components here.
+
+        var shouldBeActive = ShouldBeActive();
+        if (shouldBeActive == IsActiveInWorld)
+        {
+            if (inheritedChanged)
+            {
+                RefreshChildren(false, tolerateFailures);
+            }
+
+            return;
+        }
+
+        if (shouldBeActive)
+        {
+            IsActiveInWorld = true;
+            SetComponentsActive(true, tolerateFailures);
+
+            // B6: OnBeginPlay of the proxy goes here, after the OnEnable of the components.
+            RefreshChildren(false, tolerateFailures);
+        }
+        else
+        {
+            IsActiveInWorld = false;
+            RefreshChildren(true, tolerateFailures);
+            SetComponentsActive(false, tolerateFailures);
+        }
+    }
+
+    // The loops read the counts again: a callback may add or remove an entity or a component.
+    private void RefreshChildren(bool reverse, bool tolerateFailures)
+    {
+        if (!reverse)
+        {
+            for (int i = 0; i < _children.Count; i++)
+            {
+                _children[i].RefreshState(tolerateFailures);
+            }
+
+            return;
+        }
+
+        for (int i = _children.Count - 1; i >= 0; i--)
+        {
+            if (i < _children.Count)
+            {
+                _children[i].RefreshState(tolerateFailures);
+            }
+        }
+    }
+
+    // Activation: the root and its scene components, then the components of the list, in order. Deactivation: the exact
+    // reverse.
+    private void SetComponentsActive(bool active, bool tolerateFailures)
+    {
+        if (active)
+        {
+            _rootComponent?.SetActiveTree(true, tolerateFailures);
+
+            for (int i = 0; i < _components.Count && IsActiveInWorld; i++)
+            {
+                _components[i].SetActiveTree(true, tolerateFailures);
+            }
+
+            return;
+        }
+
+        for (int i = _components.Count - 1; i >= 0; i--)
+        {
+            if (i < _components.Count)
+            {
+                _components[i].SetActiveTree(false, tolerateFailures);
+            }
+        }
+
+        _rootComponent?.SetActiveTree(false, tolerateFailures);
     }
 
     /// <summary>
@@ -367,6 +578,10 @@ public class Entity : ObjectBase
 
         _children.Add(actor);
         actor.Parent = this;
+
+        // The inherited flags follow the new parent. The child is outside the world (or leaving it) until the world
+        // handles ChildAdded, so this notifies nothing: the entry of the child does (ADR-0164, K3).
+        actor.RefreshState();
         ChildAdded?.Invoke(this, actor);
     }
 
@@ -374,7 +589,18 @@ public class Entity : ObjectBase
     {
         _children.Remove(actor);
         actor.Parent = null;
-        ChildRemoved?.Invoke(this, actor);
+
+        try
+        {
+            // A child of the world leaves it here (ChildRemoved): its components get OnDisable from that exit.
+            ChildRemoved?.Invoke(this, actor);
+        }
+        finally
+        {
+            // Only then do the inherited flags follow the loss of the parent: once the exit has begun, the change
+            // notifies nothing, so a child of a disabled parent gets no OnEnable / OnDisable pair (ADR-0164, K3).
+            actor.RefreshState();
+        }
     }
 
     /// <summary>
@@ -386,6 +612,7 @@ public class Entity : ObjectBase
     {
         _children.Remove(actor);
         actor.Parent = null;
+        actor.RefreshState();
     }
 
     public void AddComponent(EntityComponent component)
@@ -403,10 +630,13 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// Enters a component the engine has just attached to this entity (list, root, or child scene component): once the
-    /// entity is initialized it initializes the component and, only when the entity is also in a world, initializes it
-    /// with that world. An entity that is not initialized yet enters its components itself, through
-    /// <see cref="Initialize"/> then <see cref="InitializeWithWorld"/>, so a clone, which carries <see cref="World"/>
-    /// without being initialized, enters nothing here (ADR-0159).
+    /// entity is initialized it initializes the component and, while the entity is entering or entered (the phases of
+    /// ADR-0164), initializes it with the world. An entity that has not been entered, or is leaving, gives no world: a
+    /// component attached then is not initialized with an old world (this replaces the <c>World != null</c> test of
+    /// ADR-0159). Once the entity is active the component is activated right after, so it gets <c>OnEnable</c>; during
+    /// the entry the end-of-entry pass raises it. An entity that is not initialized yet enters its components itself,
+    /// through <see cref="Initialize"/> then <see cref="InitializeWithWorld"/>, so a clone, which carries
+    /// <see cref="World"/> without being initialized, enters nothing here (ADR-0159).
     /// </summary>
     internal void EnterAttachedComponent(EntityComponent component)
     {
@@ -417,9 +647,25 @@ public class Entity : ObjectBase
 
         component.Initialize();
 
-        if (World != null)
+        if (WorldPhase != EntityWorldPhase.Entering && WorldPhase != EntityWorldPhase.Entered)
         {
-            component.InitializeWithWorld(World);
+            return;
+        }
+
+        component.InitializeWithWorldOnce(World);
+        ActivateEnteredComponent(component);
+    }
+
+    /// <summary>
+    /// Raises <c>OnEnable</c> on a component of this entity that has just been initialized with the world, when the
+    /// entity is active. Nothing while the entity is entering (the end-of-entry pass does) or inactive (its activation
+    /// does).
+    /// </summary>
+    internal void ActivateEnteredComponent(EntityComponent component)
+    {
+        if (WorldPhase == EntityWorldPhase.Entered && IsActiveInWorld)
+        {
+            component.SetActiveTree(true, false);
         }
     }
 
@@ -427,6 +673,8 @@ public class Entity : ObjectBase
     {
         _components.Remove(component);
         _componentsForUpdate.Remove(component);
+        // OnDisable before Detach (ADR-0164).
+        component.SetActiveTree(false, false);
         component.Detach();
         Policies.InvalidateConfiguredPolicySet();
         ComponentRemoved?.Invoke(this, component);
@@ -547,6 +795,8 @@ public class Entity : ObjectBase
     {
         StopAllOwnedCoroutines();
         ToBeRemoved = true;
+
+        // B6: the end of play starts here, before the OnDisable cascade that disabling the entity raises (ADR-0167).
         IsEnabled = false;
         IsVisible = false;
         Logs.WriteTrace($"Entity destroyed : {Name} {Id}");

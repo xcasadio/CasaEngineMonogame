@@ -1,10 +1,12 @@
 # Entity component life cycle
 
-**Status: the contract is written and its API is declared; the engine does not apply it yet.** The members described below
-exist (`OnEnable`, `OnDisable`, `OnVisibilityChanged`, `IsActiveInWorld`, `Entity.IsEnabledInHierarchy`,
-`Entity.IsVisibleInHierarchy`, `Entity.IsActiveInWorld`) but nothing calls the callbacks and the states hold `false`. The
-tasks B2 to B7 of `ai-agent/tasks/component-lifecycle-tasks.md` wire them; B8 will rewrite this page to describe the
-implemented behaviour. Do not rely on the new callbacks before then.
+**Status: the contract is written, the activity state and `OnEnable` / `OnDisable` are applied (task B2); the rest is not
+wired yet.** The engine keeps the phase of every entity, `Entity.IsEnabledInHierarchy`, `Entity.IsVisibleInHierarchy` and
+`IsActiveInWorld` (entity and component), and raises `OnEnable` and `OnDisable` on every component on every path in and out
+of a world. Still to come, in `ai-agent/tasks/component-lifecycle-tasks.md`: an inactive component is not yet skipped by
+`Update` and `Draw` (B3), `OnVisibilityChanged` is not sent (B4), the engine's own components do not register in the pair
+yet (B5), begin and end of play are not paired (B6), the edit world does not sleep (B7). B8 rewrites this page to describe
+the final behaviour.
 
 Decisions: ADR-0164 (the contract), ADR-0165 (inactive and invisible), ADR-0166 (registration in `OnEnable` and
 `OnDisable`), ADR-0167 (begin and end of play), ADR-0168 (the edit world sleeps), ADR-0169 (a view keeps an active
@@ -116,5 +118,5 @@ example `AudioListenerComponent` reads `world.Game.AudioSystemComponent.Service`
 - A world dropped without `Clear` stays registered: `SetWorldToLoad(World)` and `RestoreWorld` keep the rule "the caller
   owns the world" (D6, ADR-0162).
 - An entity initialized with a world but never entered through an entry path of the engine never becomes active.
-- Until tasks B2 to B7 land, none of the above is applied: the callbacks are not called, the three states are `false`
-  (they are "not maintained until B2"), and a component that overrides the callbacks receives nothing.
+- Until tasks B3 to B7 land, the parts of the above about updating and drawing, `OnVisibilityChanged`, the registrations of
+  the engine's own components, begin and end of play, and the sleeping world are not applied.

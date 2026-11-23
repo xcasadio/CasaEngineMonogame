@@ -279,6 +279,15 @@ public class StaticModelComponent : PrimitiveComponent
         sub.Initialize();
         sub.InitializeWithWorld(world);
 
+        // Under a parent that is already active (a live model entered again by a game or the editor) the generated
+        // component is active at once, as one added through AddChildComponent is. Otherwise its parent is not active
+        // yet (the model is being attached, or the entity is entering): the activation of the parent, or the
+        // end-of-entry pass, raises OnEnable, the parent first.
+        if (parent.IsActiveInWorld)
+        {
+            sub.Owner?.ActivateEnteredComponent(sub);
+        }
+
         foreach (var child in node.Children)
         {
             BuildHierarchy(child, sub, world);
