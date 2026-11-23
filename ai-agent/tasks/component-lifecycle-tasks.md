@@ -391,13 +391,72 @@ Arrêts propres à la tranche (en plus des arrêts communs) : un changement dema
 - Note de validation (2026-11-23) : builds des deux solutions à 0 erreur ; `dotnet test` sous le verrou : **9284 réussis, 0 échec** (relancé par un vérificateur ; le test audio chronométré a échoué une fois puis passé seul). Smoke à la tête de branche : cycle des démos `result=PASS steps=141`, RPGDemo ouvert et fermé sans erreur ; éditeur piloté à distance après B7 : 85 contrôles, deux cycles de Play, fermeture propre (code 0). Vérification indépendante (trois `verifier` frais, cœur du contrat, inscriptions, jeu et éditeur) : **CONFIRMED** sur les trois, aucun constat P0 à P2. Corrections de documentation faites dans ce commit : la page disait l'état « a commencé » abaissé avant `OnBeginPlay` (il est levé) ; ADR-0166 se contredisait sur RPGDemo et sous-estimait le recours d'Alundra à `CharacterMotionSystem` (note datée) ; ADR-0169 décrivait le crochet de sommeil comme à venir (note datée). Remarques de code P3 et P4, reportées sans toucher au code vérifié : point ouvert O6. Rapports : `facts-2026-11-23/slice2-verify.md` du dossier de notes.
 - Commit : `docs(ai-agent): close the life cycle contract slice`
 
-## Tranche 3 — Jeux et clôture (esquisse ; approbation après B9)
+## Tranche 3 — Jeux et clôture (détail écrit le 2026-11-23 après la clôture de B9 ; à relire puis à approuver par l'auteur)
 
-- **C1** — RacingGame : retirer l'initialisation manuelle devenue double (`RaceTrackGeneratorComponent.cs:201-202`), relire `LegacyCarVisualComponent` et `RaceStartLight` contre le contrat, avancer le sous-module du moteur sur une branche dédiée du jeu ; parité du jeu sous le verrou.
-- **C2** — RPGDemo : les correspondances d'entrée de `ScriptSign` prises au début du jeu et rendues à la fin (`ScriptSign.cs:15-53`, `InputMappingManager.RemoveInputMapping`) ; l'initialisation manuelle d'`EnemyDyingState.cs:15-17` retirée ; autres scripts relus contre le contrat.
-- **C3** — Note pour Alundra (D7) : ce qui change pour lui quand son moteur avancera (`WorldProxy.OnEndPlay`, deux lectures de `Owner` sans garde, membres privés lus par ses tests).
-- **C4** — Note `conclusion-pour-T3.md` dans le dossier de notes du chantier : garanties sur lesquelles la tâche T3 (lens flare) peut s'appuyer, et ce que son détail doit changer.
-- **C5** — Rapport de fin, plan archivé, index mis à jour.
+> Relecture (2026-11-23, `plan-verifier` frais) : REVISE, quatre blocages, tous `FIX` dans cette version : la mort d'un ennemi de RPGDemo aurait levé après le retrait de l'initialisation manuelle (C1, étape 2) ; les tests du moteur n'atteignent pas le code de RPGDemo (K11, C1) ; la note pour T3 devait donner un verdict explicite et le sort de O9 et O12 (C4, C5) ; le pointeur du sous-module ne pouvait pas viser « la tête » d'une branche qui avance encore, et la base du jeu n'était pas `origin/remaster` (C0, C2). Relecture de clôture (`plan-verifier` frais, même jour) : **READY**.
+
+État vérifié (2026-11-23) : `origin/main` du moteur est `1dc1d3ca0`, un commit de documentation au-dessus de notre base `abcb2942b` (trois fichiers de `ai-agent/`) ; `remaster` et `origin/remaster` du jeu sont `cb078b6`, un commit de documentation au-dessus de la tête du worktree `b6d4d9f`, qui pointe le moteur sur `1dc1d3ca0`.
+
+Énoncé de la tranche (ce que le `verifier` de C6 éprouve) : (1) la branche du moteur contient `origin/main` (`1dc1d3ca0`) ; (2) RPGDemo ne cumule plus de correspondances d'entrée à chaque retour au monde par défaut, et la mort d'un ennemi fait entrer son effet une fois, sans exception ; (3) RacingGame compile et tourne contre la branche du moteur, sans l'initialisation manuelle devenue double, sur une branche dédiée du jeu créée depuis `cb078b6`, dont le sous-module pointe le **dernier commit du moteur qui change du code** (celui de C1), noté dans le commit du pointeur, la suite de la branche du moteur ne touchant que `ai-agent/` ; (4) une note dit à Alundra ce qui change pour lui quand sa copie du moteur avancera ; (5) la note `conclusion-pour-T3.md` **ouvre sur un verdict explicite** (T3 peut-elle reprendre : oui, non, ou sous conditions, et sur quelles garanties du contrat), donne le sort des points O9 et O12 du plan de fidélité, ce que le détail de T3 doit changer et ce qui reste ; (6) le rapport de fin est écrit, le plan archivé, les index à jour (la ligne de `render-fidelity-tasks.md` répète le verdict de la note) ; rien n'est poussé, `main` du moteur et `master`/`remaster` du jeu n'ont reçu aucun commit.
+
+Décision proposée à l'approbation avec la tranche :
+
+| Réf | Proposition |
+|---|---|
+| K11 | Le projet de tests du moteur gagne une référence de projet vers `Projects/CasaEngine.RPGDemo/CasaEngine.RPGDemo.csproj` (bibliothèque), pour tester ses scripts (C1). C'est un changement de la structure du projet de tests seulement ; aucun projet livré ne change. Sans cette approbation, C1 prouve ses deux corrections par un smoke journalisé (nombre de correspondances écrit au journal à chaque début de jeu du panneau) et la tâche reste 🧪 pour la mort d'un ennemi. |
+
+Arrêts propres à la tranche : le jeu ne compile pas contre la branche du moteur pour une raison que la tranche n'explique pas ; la fusion de `1dc1d3ca0` donne un conflit hors de `ai-agent/` ; le lancement du jeu depuis ce worktree est impossible (contenu généré absent, voir la mémoire du projet) et la copie depuis le checkout principal ne suffit pas : la tâche reste 🧪 avec la raison.
+
+### ⏳ C0 — Intégrer `origin/main` du moteur
+
+- Objectif : énoncé (1).
+- Étapes : récupérer `1dc1d3ca0` depuis le clone du checkout principal (chemin local, sans réseau) ; le fusionner dans `chantier/component-lifecycle` (commit de fusion ; un conflit, s'il y en a, ne peut toucher que `ai-agent/README.md` ou les plans de fidélité : garder les deux contenus) ; builds et `dotnet test` sous le verrou (le compte ne change pas : documentation seule).
+- Commit : `merge: integrate the engine origin/main 1dc1d3ca0 into the component life cycle work`
+
+### ⏳ C1 — RPGDemo contre le contrat (moteur)
+
+- Objectif : énoncé (2).
+- Fichiers (dépôt du moteur) : `Projects/CasaEngine.RPGDemo/Scripts/ScriptSign.cs`, `Projects/CasaEngine.RPGDemo/Controllers/EnemyState/EnemyDyingState.cs`, `CasaEngine.Tests/CasaEngine.Tests.csproj` (référence de K11) ; tests nouveaux sous `CasaEngine.Tests/RPGDemo/`. (Les tests existants comme `RpgDemoCollisionKeyframesTests` ne lisent que les données de RPGDemo, pas son code.)
+- Étapes :
+  1. `ScriptSign` : les cinq correspondances d'entrée sont ajoutées dans `OnBeginPlay` et retirées dans `OnEndPlay` (`InputMappingManager.RemoveInputMapping`), appariés depuis B6 ; l'instance garde ses correspondances pour les rendre.
+  2. `EnemyDyingState.Enter` : retirer l'`Initialize` et l'`InitializeWithWorld` manuels de l'entité mise en file par `SpawnEntity`, **et l'appel `SetCurrentAnimation(0, true)` qui les suit** (l'entrée de l'entité choisit déjà l'animation 0, `AnimatedSpriteComponent.InitializeWithWorld`) ; garder la pose de la position et l'abonnement à la fin d'animation, qui ne demandent pas d'entité entrée (l'exécutant le vérifie).
+  3. Relire les autres scripts de RPGDemo contre le contrat (abonnements pris dans `InitializeWithWorld` sans retrait : `ScriptPlayer.cs:30`, `ScriptEnemy.cs:34`) ; corriger seulement ce qui fuit réellement à chaque retour de monde, signaler le reste.
+- Changements de comportement : le nombre de correspondances d'entrée reste à cinq quel que soit le nombre de retours au monde par défaut (il croissait de cinq à chaque fois) ; l'effet de mort entre une fois.
+- Tests : `ScriptSign` : nombre de correspondances du gestionnaire à 5 après deux cycles de début et de fin de jeu de son monde, puis 0 après la fin ; `EnemyDyingState.Enter` sur une entité d'ennemi d'un monde vrai, avec l'asset `smoke_ring_effect` de RPGDemo (ou un équivalent minimal si l'asset demande un périphérique) : aucune exception, l'effet reçoit `InitializeWithWorld` une fois à la vidange de la file et joue l'animation 0. Smoke : RPGDemo lancé et fermé sous le verrou.
+- Commit : `fix(rpgdemo): pair the sign's input mappings with begin and end of play and let the world enter the death effect` — **ce commit est le dernier du moteur qui change du code ; son hash est la cible du pointeur de C2.**
+
+### ⏳ C2 — RacingGame contre le contrat (jeu)
+
+- Objectif : énoncé (3).
+- Fichiers : dépôt du jeu (worktree `D:/development/repo/RacingGame/.claude/worktrees/modest-elbakyan-6eaef4`) : `RacingGame.Gameplay/Components/RaceTrackGeneratorComponent.cs` (`:201-202`), pointeur du sous-module `CasaEngine`.
+- Étapes :
+  1. Branche dédiée du jeu `chantier/rgce-component-lifecycle`, créée depuis `cb078b6` (`remaster`, `origin/remaster`) ; le worktree passe sur elle (le sous-module garde sa branche `chantier/component-lifecycle`) ; jamais de commit sur `master` ni `remaster`.
+  2. Retirer l'appel manuel `child.InitializeWithWorld(world)` de `AddGeneratedChild` (le moteur entre l'enfant depuis A5 et l'active depuis B2) ; relire `LegacyCarVisualComponent.cs:68-72` et `RaceStartLight.cs:102-105` (réinitialisations voulues d'un composant vivant, inchangées : ADR-0159) et `CarSelectionCarousel` (caméra jamais entrée, limite écrite) ; aucun autre changement de jeu.
+  3. Pointer le sous-module sur le commit de C1 (hash écrit dans le message du commit du pointeur).
+  4. `dotnet build RacingGame.slnx` ; tests du jeu s'il en a (les chercher) ; smoke sous le verrou : lancer RacingGameCasaEngine depuis ce worktree (copier d'abord les contenus générés manquants depuis le bin du checkout principal, selon la mémoire du projet), atteindre le menu puis une course si un mode automatique le permet (le chercher : options de lancement, variables d'environnement), fermer par la fenêtre ; journal sans exception, piste construite (trace ou capture). La parité d'image du chantier de fidélité n'est rejouée que si ses scripts de capture s'appliquent tels quels à ce worktree ; sinon la tâche le dit.
+  5. La note de statut de C2 dans le plan est committée dans le dépôt du moteur (documentation seule, après le commit de C1).
+- Changement de comportement : aucun visible (l'appel retiré faisait une seconde entrée sans effet).
+- Commits (dépôt du jeu) : `fix(gameplay): let the engine enter the generated track pieces`, puis `chore(casaengine): point CasaEngine at the component life cycle work <hash de C1>` ; (dépôt du moteur) `docs(ai-agent): record RacingGame against the life cycle contract`.
+
+### ⏳ C3 — Note pour Alundra
+
+- Objectif : énoncé (4) (D7) : note `alundra-et-le-cycle-de-vie.md` dans le dossier de notes du chantier, en français, et son résumé dans le rapport de fin : ce qui change quand sa copie du moteur (`chantier/theme3`) avancera — `WorldProxy.OnEndPlay` au premier vidage même sans début (inchangé pour lui), contrôleurs de PNJ inscrits à `CharacterMotionSystem` dans `OnEnable` (ne bougent plus si l'entité est désactivée ; ADR-0166, note de B9), deux lectures de `Owner` sans garde (`EntityScriptProxy.cs:1646-1648`, `:2119`) qu'un détachement plus tôt pourrait atteindre, membres privés lus par réflexion dans ses tests (`World.InternalAddEntities`, `GameManager._worldToLoad`) et leur état à la tête de la branche, entités qui entrent par `World.AddEntity` (actives à la fin de l'entrée), coroutines suspendues des entités inactives, carte de tuiles en racine (collisions reconstruites à l'activation). Aucun changement dans le dépôt d'Alundra.
+- Commit : aucun dans les dépôts (note hors dépôt) ; le plan la cite dans la note de C5.
+
+### ⏳ C4 — Note `conclusion-pour-T3.md`
+
+- Objectif : énoncé (5) : note en français dans le dossier de notes du brief (`component-lifecycle-audit/`), relue contre le code. **Première section : le verdict** — T3 peut-elle reprendre (oui, non, sous conditions), sur quelles garanties du contrat (inscription d'un `LensFlareComponent` auprès de son rendu dans `OnEnable`/`OnDisable`, appariée sur tous les chemins ; `IsVisibleInHierarchy` et `OnVisibilityChanged` ; un composant racine, enfant de la racine ou de la liste ; `Destroy` qui retire tout de suite ; sommeil du monde d'édition) ; sort de O9 (le choix « inscription corrigée » de l'auteur est-il tenu par `OnEnable`/`OnDisable`, et que devient la règle d'élagage par la chaîne des parents) et de O12 (touché ou non). Ensuite : ce que le détail de T3 (`render-fidelity-tasks.md`, section T3) doit changer (inscription par `InitializeWithWorld`/`Detach`, idempotence, élagage des `ToBeRemoved` et parcours des parents au vidage, paragraphe « Limites », arrêts, lignes citées devenues fausses) et ce qui reste (filtre par monde de la vue ; monde abandonné sans `Clear` ; entités jamais entrées ; rendus soumis par `World.Draw` élagués par la boîte d'entité). `render-fidelity-tasks.md` n'est pas modifié.
+- Commit : aucun dans les dépôts.
+
+### ⏳ C5 — Rapport de fin, archive, index
+
+- Objectif : énoncé (6) : rapport de fin (§12 d'`AGENTS.md`) dans le plan et dans la note d'état ; plan passé dans `ai-agent/tasks/archive/` avec le tableau de `ai-agent/README.md` mis à jour, la ligne de `render-fidelity-tasks.md` reprenant **le verdict de C4** (et non une affirmation propre) avec un renvoi à la note ; ce qui reste à l'auteur (acceptation des ADR 0157 à 0169, points ouverts O4 à O6, avance de `main` du moteur, push, fusion de la branche du jeu).
+- Commit : `docs(ai-agent): close the component life cycle work`
+
+### ⏳ C6 — Vérification de clôture
+
+- Étapes : `verifier` frais contre l'énoncé de la tranche, dans les deux dépôts : le commit du pointeur du jeu nomme le hash de C1 et le diff du moteur de C1 à la tête ne touche que `ai-agent/` ; état final des branches (`main` du moteur, `master` et `remaster` du jeu inchangés) ; rien de poussé.
+- Commit : la note de C6 dans le plan (dépôt du moteur, documentation seule).
 
 ---
 
