@@ -252,6 +252,150 @@ public class AnimatedSpriteCollisionTimelineTests
         Assert.NotNull(GetPrivateField<Dictionary<Guid, Sprite>>(component, "_spriteById")[spriteAssetId]);
     }
 
+    // ---- ADR-0166: the timeline bodies exist while the component is active (task B5, G2) ----
+
+    /// <summary>
+    /// A real world with a real physics world, and a grandparent, a parent and a child entity whose root is an animated
+    /// sprite parked on a collision keyframe (an animation that plays once, played to its end): the entities have not entered.
+    /// </summary>
+    private sealed class ActivityRig : IDisposable
+    {
+        public ActivityRig()
+        {
+            Physics = new PhysicsWorld(useExternalViewManagement: false);
+            World = Application.EntityLeavesWorldDetachTests.CreateWorld();
+            SetProperty(World, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), Physics);
+
+            var animation = new Animation2dData { AnimationType = AnimationType.Once };
+            animation.CollisionKeyframes.Add(BuildKeyframe(0.2f, new ColliderFixture(new Box()) { Tag = "swing" }));
+            Sprite = new AnimatedSpriteComponent { CreatePhysicsForEachFrame = true };
+            Sprite.AddAnimation(new Animation2d(animation));
+
+            Child = new Entity { Name = "child", RootComponent = Sprite };
+            Parent = new Entity { Name = "parent", RootComponent = new TestSceneComponent() };
+            Grandparent = new Entity { Name = "grandparent", RootComponent = new TestSceneComponent() };
+            Parent.AddChild(Child);
+            Grandparent.AddChild(Parent);
+        }
+
+        public PhysicsWorld Physics { get; }
+        public CasaEngine.Framework.Scene.World.World World { get; }
+        public AnimatedSpriteComponent Sprite { get; }
+        public Entity Child { get; }
+        public Entity Parent { get; }
+        public Entity Grandparent { get; }
+
+        public void Enter()
+        {
+            CasaEngine.EditorServices.EditorWorldEditingService.AddEntityReference(World,
+                new CasaEngine.Framework.Scene.Entities.EntityReference { AssetId = Guid.Empty, Entity = Grandparent });
+            // The animation is played to its end: it stays parked on its last collision keyframe.
+            Sprite.Update(0.25f);
+        }
+
+        public void Dispose() => Physics.Dispose();
+    }
+
+    [Fact]
+    public void Entry_HasTheBodiesOfTheCurrentKeyframe_OnlyOnceTheEntityIsActive()
+    {
+        using var rig = new ActivityRig();
+        rig.Child.IsEnabled = false;
+
+        rig.Enter();
+
+        // Entered disabled: the sprite samples its timeline (it is not updated, here a direct call), but holds no body.
+        Assert.Null(GetActiveCollisionBodiesOrNull(rig.Sprite));
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+
+        rig.Child.IsEnabled = true;
+
+        Assert.Single(GetActiveCollisionBodies(rig.Sprite));
+        Assert.Equal(1, rig.Physics.CollisionObjectCount);
+    }
+
+    [Theory]
+    [InlineData("self")]
+    [InlineData("parent")]
+    [InlineData("grandparent")]
+    public void DisablingTheEntityOrAnAncestor_DestroysTheBodies_AndEnablingRebuildsThemOnce(string whichEntity)
+    {
+        using var rig = new ActivityRig();
+        rig.Enter();
+        Assert.Single(GetActiveCollisionBodies(rig.Sprite));
+        Assert.Equal(1, rig.Physics.CollisionObjectCount);
+        var toggled = whichEntity switch { "self" => rig.Child, "parent" => rig.Parent, _ => rig.Grandparent };
+
+        toggled.IsEnabled = false;
+
+        Assert.Null(GetActiveCollisionBodiesOrNull(rig.Sprite));
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+
+        // The direct calls of a game on a component that is not active do not bring them back.
+        rig.Sprite.SeekCurrentAnimation(0.25f);
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+
+        toggled.IsEnabled = true;
+
+        Assert.Single(GetActiveCollisionBodies(rig.Sprite));
+        Assert.Equal(1, rig.Physics.CollisionObjectCount);
+    }
+
+    [Fact]
+    public void EveryExitPath_RemovesTheBodies()
+    {
+        // RemoveEntityImmediate.
+        using (var rig = new ActivityRig())
+        {
+            rig.Enter();
+            CasaEngine.EditorServices.EditorWorldEditingService.RemoveEntity(rig.World, rig.Grandparent);
+            Assert.Equal(0, rig.Physics.CollisionObjectCount);
+            Assert.Null(GetActiveCollisionBodiesOrNull(rig.Sprite));
+        }
+
+        // ClearEntities.
+        using (var rig = new ActivityRig())
+        {
+            rig.Enter();
+            rig.World.ClearEntities(clearReferences: true);
+            Assert.Equal(0, rig.Physics.CollisionObjectCount);
+        }
+
+        // Destroy of the child entity then the world update.
+        using (var rig = new ActivityRig())
+        {
+            rig.Enter();
+            rig.Child.Destroy();
+            rig.World.Update(1f / 60f);
+            Assert.Equal(0, rig.Physics.CollisionObjectCount);
+        }
+
+        // Removal of the child entity from its parent.
+        using (var rig = new ActivityRig())
+        {
+            rig.Enter();
+            rig.Parent.RemoveChild(rig.Child);
+            Assert.Equal(0, rig.Physics.CollisionObjectCount);
+        }
+    }
+
+    [Fact]
+    public void ADisabledEntity_KeepsNoBody_WhenItsAnimationChangesOrIsSeeked()
+    {
+        using var rig = new ActivityRig();
+        rig.Enter();
+        rig.Parent.IsEnabled = false;
+
+        rig.Sprite.SetCurrentAnimation(0, forceReset: true);
+        rig.Sprite.SeekCurrentAnimation(0.25f);
+
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+
+        rig.Parent.IsEnabled = true;
+
+        Assert.Equal(1, rig.Physics.CollisionObjectCount);
+    }
+
     private static AssetContentManager CreateAssetContentManagerWithOneTexture(out Guid spriteSheetAssetId)
     {
         var assetContentManager = new AssetContentManager();
@@ -311,6 +455,8 @@ public class AnimatedSpriteCollisionTimelineTests
         }
 
         SetPrivateField(component, "_physicsWorldContext", physicsWorldContext);
+        // The component is active in its world: the timeline bodies exist only then (ADR-0166).
+        entity.CompleteEntry();
         component.AddAnimation(new Animation2d(animation));
         component.SetCurrentAnimation(0, true);
 
@@ -334,7 +480,7 @@ public class AnimatedSpriteCollisionTimelineTests
         root.LocalTransform.Position = position;
         root.AddChildComponent(component);
 
-        component.InitializeWithWorld(world);
+        ManualEntityEntry.Enter(entity, world);
     }
 
     private static List<PhysicsBody> GetActiveCollisionBodies(AnimatedSpriteComponent component)

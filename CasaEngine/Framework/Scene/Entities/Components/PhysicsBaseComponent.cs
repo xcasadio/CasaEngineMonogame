@@ -15,6 +15,9 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     //dynamic object
     private Vector3 _velocity;
+    //The velocity a game gives a dynamic component before its body exists (a script initialized with the entity runs before
+    //OnEnable builds the bodies, ADR-0166): the body takes it when it is built.
+    private Vector3 _pendingDynamicVelocity;
     private float _maxSpeed;
     private float _maxForce;
     private float _maxTurnRate;
@@ -46,7 +49,12 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
                 return dynamicBody.LinearVelocity;
             }
 
-            return PhysicsType == PhysicsType.Kinetic ? _velocity : Vector3.Zero;
+            return PhysicsType switch
+            {
+                PhysicsType.Kinetic => _velocity,
+                PhysicsType.Dynamic => _pendingDynamicVelocity,
+                _ => Vector3.Zero
+            };
         }
         set
         {
@@ -60,6 +68,10 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             if (PhysicsType == PhysicsType.Kinetic)
             {
                 _velocity = value;
+            }
+            else if (PhysicsType == PhysicsType.Dynamic)
+            {
+                _pendingDynamicVelocity = value;
             }
         }
     }
@@ -106,11 +118,24 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         //The world constrains its bodies before they are built: the definition is consumed at creation.
         PhysicsWorld?.SpacePolicy?.ApplyDefaultConstraints(PhysicsDefinition);
 
-        //A disabled entity has no body, whether it enters or enters again; enabling it builds them.
-        if (Owner == null || Owner.IsEnabled)
+        //The bodies are OnEnable's (ADR-0166): an entity that enters, enabled or not, has none until it is active. A component that
+        //is already active when a game initializes it again has no OnEnable coming, so it takes its bodies back here.
+        if (IsActiveInWorld)
         {
             CreatePhysicsObject();
         }
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        CreatePhysicsObject();
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        DestroyPhysicsObject();
     }
 
     protected abstract BoundingBox ComputeBoundingBox();
@@ -182,25 +207,6 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         }
     }
 
-    public override void OnEnabledValueChange()
-    {
-        base.OnEnabledValueChange();
-
-        if (Owner == null)
-        {
-            return;
-        }
-
-        if (Owner.IsEnabled)
-        {
-            CreatePhysicsObject();
-        }
-        else
-        {
-            DestroyPhysicsObject();
-        }
-    }
-
     public void DisablePhysics()
     {
         DestroyPhysicsObject();
@@ -208,8 +214,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     private void CreatePhysicsObject()
     {
-        //One set of bodies at most: enabling an entity that is already enabled, or an ancestor being toggled, builds nothing more.
-        if (PhysicsWorld == null || !SimulatePhysics || _bodies.Count > 0)
+        //One set of bodies at most, and only while the component is active in its world (ADR-0166).
+        if (PhysicsWorld == null || !SimulatePhysics || !IsActiveInWorld || _bodies.Count > 0)
         {
             return;
         }
@@ -237,6 +243,13 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             var group = _fixtureGroups[i];
             _bodies.Add(CreateBody(group, ref worldMatrix));
         }
+
+        if (_pendingDynamicVelocity != Vector3.Zero && DynamicBody is { } dynamicBody)
+        {
+            dynamicBody.LinearVelocity = _pendingDynamicVelocity;
+        }
+
+        _pendingDynamicVelocity = Vector3.Zero;
     }
 
     private PhysicsBody CreateBody(FixtureGroup group, ref Matrix worldMatrix)

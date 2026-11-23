@@ -2,12 +2,12 @@
 
 **Status: the contract is written, the activity state and `OnEnable` / `OnDisable` are applied (task B2), an inactive
 entity is neither updated nor drawn (task B3), and the inherited visibility is read for drawing and notified (task B4); the audio
-components register in the pair and every exit tolerates an `OnDisable` that throws (task B5, group G1); the rest is not wired yet.** The engine keeps the phase of every entity,
+components register in the pair and every exit tolerates an `OnDisable` that throws (task B5, group G1), and the physics bodies, the sprite collisions and the tile map collision objects are built in `OnEnable` and removed in `OnDisable` (group G2); the rest is not wired yet.** The engine keeps the phase of every entity,
 `Entity.IsEnabledInHierarchy`, `Entity.IsVisibleInHierarchy` and `IsActiveInWorld` (entity and component), and raises
 `OnEnable` and `OnDisable` on every component on every path in and out of a world. `Entity.Update`, `Entity.Draw`,
 `World.Update`, the coroutine manager and `WorldLightCollector` read `IsActiveInWorld`; `Entity.Draw`, `WorldLightCollector` and
 the editor overlays read `IsVisibleInHierarchy` and `OnVisibilityChanged` is sent to the active components. Still to come, in
-`ai-agent/tasks/component-lifecycle-tasks.md`: the other engine components (physics, rendering, media, motion, steering) do not register in the pair yet and the motion and steering systems still drive
+`ai-agent/tasks/component-lifecycle-tasks.md`: the other engine components (rendering, media, motion, steering) do not register in the pair yet and the motion and steering systems still drive
 disabled components (B5), begin and end of play are not paired (B6), the edit world does not sleep (B7). B8 rewrites this page
 to describe the final behaviour.
 
@@ -129,5 +129,5 @@ example `AudioListenerComponent` reads `world.Game.AudioSystemComponent.Service`
   owns the world" (D6, ADR-0162).
 - An entity initialized with a world but never entered through an entry path of the engine never becomes active.
 - Until tasks B5 to B7 land, the parts of the above about the registrations of the engine's own
-  components other than the audio ones (the physics bodies, particles, videos and cameras, the motion system and the steering index still ignore the state), begin and end of play, and the
+  components other than the audio and the collision ones (particles, videos and cameras, the motion system and the steering index still ignore the state), begin and end of play, and the
   sleeping world are not applied.

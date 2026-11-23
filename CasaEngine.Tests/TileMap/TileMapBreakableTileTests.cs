@@ -38,7 +38,7 @@ namespace CasaEngine.Tests.TileMap;
 /// </summary>
 public class TileMapBreakableTileTests
 {
-    private const int GrassLayerIndex = 1;
+    internal const int GrassLayerIndex = 1;
     private const int GrassTileId = 3098;
 
     private sealed class CutterComponent : ICollideableComponent
@@ -205,7 +205,7 @@ public class TileMapBreakableTileTests
         public override IGameplayProxy Clone() => throw new NotSupportedException();
     }
 
-    private sealed class TileMapFixture
+    internal sealed class TileMapFixture
     {
         public PhysicsWorld PhysicsWorld;
         public TileMapComponent Component;
@@ -219,7 +219,7 @@ public class TileMapBreakableTileTests
         public int RemainingGrassTiles() => GrassLayerData.tiles.Count(t => t == GrassTileId);
     }
 
-    private static TileMapFixture BuildTileMapFixture()
+    internal static TileMapFixture BuildTileMapFixture(bool enabled = true)
     {
         var root = FindRepoRoot();
         var physicsWorld = new PhysicsWorld(useExternalViewManagement: false);
@@ -242,6 +242,10 @@ public class TileMapBreakableTileTests
         GetField<List<TileSetData>>(component, "_tileSets").Add(tileSet);
         GetField<List<Texture2D>>(component, "_tileSetTextures").Add(null);
         SetField(component, "_physicsWorldContext", physicsWorld);
+
+        // The map is active in its world: its collision objects exist only then (ADR-0166).
+        tileMapEntity.IsEnabled = enabled;
+        tileMapEntity.CompleteEntry();
 
         var layers = GetProperty<List<TileMapLayer>>(component, "Layers");
         int w = tileMapData.MapSize.Width, h = tileMapData.MapSize.Height;
@@ -289,7 +293,7 @@ public class TileMapBreakableTileTests
         return (proxy, body);
     }
 
-    private static int FirstGrassTileIndex(TileMapFixture fixture) => fixture.GrassLayerData.tiles.IndexOf(GrassTileId);
+    internal static int FirstGrassTileIndex(TileMapFixture fixture) => fixture.GrassLayerData.tiles.IndexOf(GrassTileId);
 
     private static string FindRepoRoot()
     {

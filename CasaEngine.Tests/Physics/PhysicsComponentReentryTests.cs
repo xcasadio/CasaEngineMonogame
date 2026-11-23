@@ -116,11 +116,10 @@ public class PhysicsComponentReentryTests
         return collision;
     }
 
-    /// <summary>An entity of the rig's world: a root scene component and the collision component as its scene child.</summary>
+    /// <summary>An entity: a root scene component and the collision component as its scene child. It has not entered the world yet.</summary>
     private static Entity CreateEntity(Rig rig, CollisionComponent collision, bool enabled = true)
     {
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), rig.World);
         entity.IsEnabled = enabled;
 
         var root = new TestSceneComponent();
@@ -128,6 +127,9 @@ public class PhysicsComponentReentryTests
         root.AddChildComponent(collision);
         return entity;
     }
+
+    /// <summary>The entry of the engine (ADR-0164), so that the bodies of an enabled entity are built by <c>OnEnable</c> (ADR-0166).</summary>
+    private static void Enter(Rig rig, Entity entity) => ManualEntityEntry.Enter(entity, rig.World);
 
     private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
     {
@@ -141,12 +143,11 @@ public class PhysicsComponentReentryTests
     {
         using var rig = new Rig(GameplayExecutionPolicies.Runtime);
         var collision = CreateStaticCollision(fixtureCount: 2);
-        CreateEntity(rig, collision);
-
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, CreateEntity(rig, collision));
         Assert.Equal(2, collision.Bodies.Count);
         Assert.Equal(2, rig.Physics.CollisionObjectCount);
 
+        // A game that initializes the live component again (no OnEnable comes): still one set.
         collision.InitializeWithWorld(rig.World);
 
         Assert.Equal(2, collision.Bodies.Count);
@@ -158,9 +159,7 @@ public class PhysicsComponentReentryTests
     {
         using var rig = new Rig(GameplayExecutionPolicies.EditorPreview);
         var collision = CreateStaticCollision(fixtureCount: 2);
-        CreateEntity(rig, collision);
-
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, CreateEntity(rig, collision));
         collision.InitializeWithWorld(rig.World);
 
         Assert.Equal(2, collision.Bodies.Count);
@@ -172,9 +171,7 @@ public class PhysicsComponentReentryTests
     {
         using var rig = new Rig(GameplayExecutionPolicies.Runtime);
         var collision = CreateStaticCollision();
-        CreateEntity(rig, collision);
-
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, CreateEntity(rig, collision));
         collision.InitializeWithWorld(rig.World);
         Assert.Single(collision.Bodies);
 
@@ -192,11 +189,10 @@ public class PhysicsComponentReentryTests
         using var first = new Rig(GameplayExecutionPolicies.EditorPreview);
         using var second = new Rig(GameplayExecutionPolicies.EditorPreview);
         var collision = CreateStaticCollision();
-        CreateEntity(first, collision);
-
-        collision.InitializeWithWorld(first.World);
+        Enter(first, CreateEntity(first, collision));
         Assert.Equal(1, first.Physics.CollisionObjectCount);
 
+        // A game initializes the live component with another world: what the first one holds goes back, the second one is served.
         collision.InitializeWithWorld(second.World);
 
         Assert.Equal(0, first.Physics.CollisionObjectCount);
@@ -213,11 +209,11 @@ public class PhysicsComponentReentryTests
         var collision = CreateStaticCollision();
         var entity = CreateEntity(rig, collision, enabled: false);
 
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, entity);
         Assert.Empty(collision.Bodies);
         Assert.Equal(0, rig.Physics.CollisionObjectCount);
 
-        // Entering again, still disabled: still none.
+        // Initialized again, still disabled: still none.
         collision.InitializeWithWorld(rig.World);
         Assert.Empty(collision.Bodies);
 
@@ -232,14 +228,15 @@ public class PhysicsComponentReentryTests
         using var rig = new Rig(GameplayExecutionPolicies.EditorPreview);
         var collision = CreateStaticCollision();
         var entity = CreateEntity(rig, collision);
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, entity);
         Assert.Single(collision.Bodies);
 
-        // The flag changes while the component is not notified (it is out of the entity), as in an editor move.
-        collision.Detach();
+        // The flag changes while the entity is out of the world, as in an editor move, and it enters again disabled.
+        ManualEntityEntry.Leave(entity);
+        Assert.Empty(collision.Bodies);
         entity.IsEnabled = false;
-        collision.Attach(entity);
-        collision.InitializeWithWorld(rig.World);
+        entity.AttachDetachedComponents();
+        Enter(rig, entity);
 
         Assert.Empty(collision.Bodies);
         Assert.Equal(0, rig.Physics.CollisionObjectCount);
@@ -251,7 +248,7 @@ public class PhysicsComponentReentryTests
         using var rig = new Rig(GameplayExecutionPolicies.Runtime);
         var collision = CreateStaticCollision(fixtureCount: 2);
         var entity = CreateEntity(rig, collision);
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, entity);
         var bodies = collision.Bodies.ToArray();
 
         entity.IsEnabled = true;
@@ -277,10 +274,10 @@ public class PhysicsComponentReentryTests
         // The path of a parent entity being toggled: the child entity's components are told while the child keeps its flag.
         using var rig = new Rig(GameplayExecutionPolicies.Runtime);
         var collision = CreateStaticCollision();
-        CreateEntity(rig, collision);
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, CreateEntity(rig, collision));
         var body = Assert.Single(collision.Bodies);
 
+        // The legacy notification does nothing to the bodies any more (ADR-0166: the pair OnEnable and OnDisable does).
         collision.OnEnabledValueChange();
         collision.OnEnabledValueChange();
 
@@ -293,9 +290,7 @@ public class PhysicsComponentReentryTests
     {
         using var rig = new Rig(GameplayExecutionPolicies.EditorPreview);
         var collision = CreateStaticCollision();
-        CreateEntity(rig, collision);
-
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, CreateEntity(rig, collision));
         collision.InitializeWithWorld(rig.World);
         int before = rig.Refreshes;
 
@@ -310,8 +305,7 @@ public class PhysicsComponentReentryTests
     {
         using var rig = new Rig(GameplayExecutionPolicies.EditorPreview);
         var collision = CreateStaticCollision();
-        CreateEntity(rig, collision);
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, CreateEntity(rig, collision));
         collision.InitializeWithWorld(rig.World);
 
         collision.Detach();
@@ -329,7 +323,7 @@ public class PhysicsComponentReentryTests
         var entity = CreateEntity(rig, collision);
         var sceneChild = new TestSceneComponent();
         collision.AddChildComponent(sceneChild);
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, entity);
         Assert.Same(entity, collision.Owner);
         Assert.Same(entity, sceneChild.Owner);
         Assert.Equal(2, rig.Physics.CollisionObjectCount);
@@ -348,14 +342,14 @@ public class PhysicsComponentReentryTests
         using var rig = new Rig(GameplayExecutionPolicies.Runtime);
         var collision = CreateStaticCollision();
         var entity = CreateEntity(rig, collision);
-        collision.InitializeWithWorld(rig.World);
+        Enter(rig, entity);
 
-        collision.Detach();
+        ManualEntityEntry.Leave(entity);
         collision.OnEnabledValueChange(); // no owner, no world: nothing to build
         Assert.Empty(collision.Bodies);
 
-        collision.Attach(entity);
-        collision.InitializeWithWorld(rig.World);
+        entity.AttachDetachedComponents();
+        Enter(rig, entity);
         collision.InitializeWithWorld(rig.World);
 
         Assert.Single(collision.Bodies);

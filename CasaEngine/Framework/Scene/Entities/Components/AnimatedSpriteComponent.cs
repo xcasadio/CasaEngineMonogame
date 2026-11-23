@@ -722,10 +722,9 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             return;
         }
 
-        //A disabled owner never owns active collision bodies (same convention as ParticleSystemComponent
-        //and StaticSpriteComponent): Entity.IsEnabled does not gate Entity.Update, so this method still
-        //runs every frame on a disabled owner and must not resurrect the bodies of the last keyframe.
-        var sampler = CreatePhysicsForEachFrame && Owner is { IsEnabled: true } ? _currentCompositionSampler : null;
+        //An inactive component never owns active collision bodies (ADR-0166): OnDisable destroyed them, and this method can
+        //still be reached while inactive (a seek, an animation change) and must not resurrect them; OnEnable samples again.
+        var sampler = CreatePhysicsForEachFrame && IsActiveInWorld ? _currentCompositionSampler : null;
         int keyframeIndex = sampler?.CurrentCollisionKeyframeIndex ?? -1;
 
         if (ReferenceEquals(sampler, _activeCollisionSampler) && keyframeIndex == _activeCollisionKeyframeIndex)
@@ -940,18 +939,16 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
     }
 
-    public override void OnEnabledValueChange()
+    protected override void OnEnable()
     {
-        base.OnEnabledValueChange();
+        base.OnEnable();
+        UpdateCollisionTimeline();
+    }
 
-        if (Owner.IsEnabled)
-        {
-            UpdateCollisionTimeline();
-        }
-        else
-        {
-            DestroyCollisionBodies();
-        }
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        DestroyCollisionBodies();
     }
 
     public override void Detach()

@@ -127,7 +127,7 @@ public class CollisionProfilesTests
         var component = new KineticBoxComponent();
         component.PhysicsDefinition.PhysicsType = PhysicsType.Kinetic;
         entity.RootComponent = component;
-        component.InitializeWithWorld(world);
+        ManualEntityEntry.Enter(entity, world);
 
         var ghost = component.CollisionObject;
         Assert.NotNull(ghost);

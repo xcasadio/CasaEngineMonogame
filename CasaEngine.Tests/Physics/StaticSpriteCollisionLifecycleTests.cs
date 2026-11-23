@@ -608,4 +608,147 @@ public class StaticSpriteCollisionLifecycleTests
         Assert.NotNull(sprite.Collisions);
         Assert.Empty(sprite.Collisions);
     }
+
+    // ---- ADR-0166: the collision bodies follow the enabled state the entity inherits (task B5, G2) ----
+
+    /// <summary>A grandparent, a parent and a child entity that carries the sprite; none of them has entered yet.</summary>
+    private static (Entity Grandparent, Entity Parent, Entity Child, StaticSpriteComponent Sprite) CreateSpriteFamily(SpriteAssets assets)
+    {
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId };
+        var child = new Entity { Name = "child", RootComponent = sprite };
+        var parent = new Entity { Name = "parent", RootComponent = new TestSceneComponent() };
+        var grandparent = new Entity { Name = "grandparent", RootComponent = new TestSceneComponent() };
+        parent.AddChild(child);
+        grandparent.AddChild(parent);
+        return (grandparent, parent, child, sprite);
+    }
+
+    private static void Enter(Rig rig, Entity entity)
+    {
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = entity });
+    }
+
+    [Theory]
+    [InlineData("self")]
+    [InlineData("parent")]
+    [InlineData("grandparent")]
+    public void DisablingTheEntityOrAnAncestor_RemovesTheBodies_AndEnablingBuildsOneSetAgain(string whichEntity)
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        int referencesBefore = ShapeReferences(rig.Physics);
+        var (grandparent, parent, child, sprite) = CreateSpriteFamily(assets);
+        Enter(rig, grandparent);
+        Assert.Equal(2, rig.Physics.CollisionObjectCount);
+        var toggled = whichEntity switch { "self" => child, "parent" => parent, _ => grandparent };
+
+        toggled.IsEnabled = false;
+
+        // An ancestor disabled: the child keeps its own flag and loses its bodies all the same (audit L10).
+        Assert.Equal(whichEntity == "self" ? false : true, child.IsEnabled);
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+        Assert.Equal(0, HeldCollisions(sprite));
+        Assert.Equal(referencesBefore, ShapeReferences(rig.Physics));
+
+        toggled.IsEnabled = true;
+
+        Assert.Equal(2, rig.Physics.CollisionObjectCount);
+        Assert.Equal(2, HeldCollisions(sprite));
+        Assert.Equal(referencesBefore + 2, ShapeReferences(rig.Physics));
+    }
+
+    [Fact]
+    public void AnEntityThatEntersUnderADisabledParent_HasNoBody_UntilTheParentIsEnabled()
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        var (grandparent, parent, _, sprite) = CreateSpriteFamily(assets);
+        parent.IsEnabled = false;
+
+        Enter(rig, grandparent);
+
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+        Assert.Equal(0, HeldCollisions(sprite));
+
+        parent.IsEnabled = true;
+
+        Assert.Equal(2, rig.Physics.CollisionObjectCount);
+    }
+
+    [Fact]
+    public void EveryExitPath_RemovesTheBodies()
+    {
+        var assets = new SpriteAssets();
+
+        // RemoveEntityImmediate.
+        using (var rig = new Rig(assets))
+        {
+            var (grandparent, _, _, sprite) = CreateSpriteFamily(assets);
+            Enter(rig, grandparent);
+            EditorWorldEditingService.RemoveEntity(rig.World, grandparent);
+            Assert.Equal(0, rig.Physics.CollisionObjectCount);
+            Assert.Equal(0, HeldCollisions(sprite));
+        }
+
+        // ClearEntities.
+        using (var rig = new Rig(assets))
+        {
+            var (grandparent, _, _, sprite) = CreateSpriteFamily(assets);
+            Enter(rig, grandparent);
+            rig.World.ClearEntities(clearReferences: true);
+            Assert.Equal(0, rig.Physics.CollisionObjectCount);
+            Assert.Equal(0, HeldCollisions(sprite));
+        }
+
+        // Destroy of the root, then the world update.
+        using (var rig = new Rig(assets))
+        {
+            var (grandparent, _, _, sprite) = CreateSpriteFamily(assets);
+            Enter(rig, grandparent);
+            grandparent.Destroy();
+            Assert.Equal(0, rig.Physics.CollisionObjectCount);
+            rig.World.Update(1f / 60f);
+            Assert.Equal(0, rig.Physics.CollisionObjectCount);
+            Assert.Equal(0, HeldCollisions(sprite));
+        }
+
+        // Destroy of the child entity, then the world update.
+        using (var rig = new Rig(assets))
+        {
+            var (grandparent, _, child, sprite) = CreateSpriteFamily(assets);
+            Enter(rig, grandparent);
+            child.Destroy();
+            rig.World.Update(1f / 60f);
+            Assert.Equal(0, rig.Physics.CollisionObjectCount);
+            Assert.Equal(0, HeldCollisions(sprite));
+        }
+
+        // RemoveChild of the child entity.
+        using (var rig = new Rig(assets))
+        {
+            var (grandparent, parent, child, sprite) = CreateSpriteFamily(assets);
+            Enter(rig, grandparent);
+            parent.RemoveChild(child);
+            Assert.Equal(0, rig.Physics.CollisionObjectCount);
+            Assert.Equal(0, HeldCollisions(sprite));
+        }
+    }
+
+    [Fact]
+    public void AReloadedSpriteOfADisabledEntity_BuildsNoBody_UntilTheEntityIsEnabled()
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        var (entity, sprite) = EnterSprite(rig, assets);
+        entity.IsEnabled = false;
+
+        sprite.ReloadSpriteAsset(assets.SpriteId, assets.Data);
+
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+        Assert.Equal(0, HeldCollisions(sprite));
+
+        entity.IsEnabled = true;
+
+        Assert.Equal(2, rig.Physics.CollisionObjectCount);
+    }
 }

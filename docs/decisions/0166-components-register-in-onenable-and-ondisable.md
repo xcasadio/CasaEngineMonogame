@@ -95,3 +95,45 @@ components register in different places:
   No game of the repositories read uses either component (RPGDemo, the demos, RacingGame and Alundra: none; `AudioDemo` talks to
   the service directly).
 
+### G2, physics and collisions (task B5, second group)
+
+- **`PhysicsBaseComponent` (and so `CollisionComponent`)**: the bodies are built in `OnEnable` and destroyed in `OnDisable`.
+  `InitializeWithWorld` still takes the physics world and the editor-policy transform handlers (it first gives back what the
+  previous entry holds and subscribes once, ADR-0159) but builds no body; `Detach` still releases everything and calls the
+  base. `CreatePhysicsObject` builds only while the component is active (`IsActiveInWorld`), so the guarantees of ADR-0159 stay
+  (one set of bodies, no duplicate handler, an entity that enters disabled, or under a disabled parent, builds nothing). The
+  `OnEnabledValueChange` override is gone: the bodies follow the inherited enabled state, so a child's bodies leave when a
+  parent is disabled (audit L10; before, the notification reached the child's components with its own flag still true and
+  rebuilt them).
+- **A game that calls `InitializeWithWorld` again on a live component** (no `OnEnable` comes) gets its bodies back there,
+  because the component is already active: the same exception as the audio listener in G1.
+- **The velocity given before the bodies exist.** The bodies now come after everything the entity initializes with the world,
+  scripts included (the proxy of an entity is initialized after its components, before the entry ends). RPGDemo's thrown rock
+  (`ScriptEnemyWeapon.InitializeWithWorld`) gives its dynamic component a velocity at that point, which used to reach the
+  body built a moment earlier. `PhysicsBaseComponent.Velocity` therefore keeps the value given to a dynamic component that has
+  no body, returns it meanwhile, and gives it to the body when it is built (once: a body rebuilt after a disable starts at rest,
+  as before). No public signature changes.
+- **`StaticSpriteComponent`**: the collision bodies are added in `OnEnable` and removed in `OnDisable`. The asset loading and
+  reloading keep the rules of ADR-0159, with the activity test `IsActiveInWorld` in place of `Owner?.IsEnabled` in
+  `AddCollisions` (a sprite loaded or reloaded while inactive holds no body, and `OnEnable` adds them). The
+  `OnEnabledValueChange` override is gone.
+- **`AnimatedSpriteComponent`**: the timeline bodies exist only while the component is active. `OnDisable` destroys the pooled
+  bodies, `OnEnable` samples the timeline again (`UpdateCollisionTimeline`, whose gate is now `IsActiveInWorld` instead of
+  `Owner.IsEnabled`, so a seek or an animation change on an inactive component builds nothing). The `OnEnabledValueChange`
+  override is gone.
+- **`TileMapComponent`**: the collision objects are built in `OnEnable` (every collision chunk of every layer, from the map data as
+  it is then) and removed in `OnDisable` (also `Detach`). The graphic chunks and the asset handles stay built at
+  `InitializeWithWorld` and given back at `Detach`. A collision chunk rebuild (a tile edit) builds nothing while the component is
+  inactive and marks the chunk clean; `OnEnable` rebuilds them all, so an edit made before the activation is final when the
+  objects appear. Order for the games that edit a map: the objects exist once the entry of the entity has finished (`OnEnable` is
+  raised by the end of the entry, before the world proxy initializes, `World.LoadContent`: entities are entered, then the proxy
+  runs), and every later edit (Alundra's world proxy, RPGDemo's breakable grass) rebuilds the affected chunk as before.
+- **`SceneComponent.OnEnabledValueChange`** is kept: after G2 it is the only engine override left, it only forwards to its scene
+  children, and the cascade of the engine replaces it; it is removed from the cascade, and marked `[Obsolete]`, in the last group.
+- Behaviour changes of G2: collisions (bodies, sprite collisions, tile collisions) follow the inherited enabled state (a disabled
+  parent removes a child's collisions, L10); a disabled tile map, or a map under a disabled parent, has no collision object
+  (it kept them before). Games: RPGDemo (the characters' collision components and the tile map are never disabled; the sword
+  is stored disabled and loses its timeline bodies as it did; the thrown rock keeps its velocity, see above), the demos (no
+  entity is disabled; physics and tile map demos set velocities after the entry), RacingGame (uses none of these components),
+  Alundra (kinetic collision components exported as root children, a tile map in a root edited by its proxy after the entry; no
+  entity is disabled).

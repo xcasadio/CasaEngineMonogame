@@ -340,24 +340,16 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, BlendMode, DrawOrder, scissorRectangle, drawDebug: true);
     }
 
-    public override void OnEnabledValueChange()
+    protected override void OnEnable()
     {
-        base.OnEnabledValueChange();
+        base.OnEnable();
+        AddCollisions();
+    }
 
-        // Notified before the entry (the editor enables first, audit L22) or out of an entity: nothing to add nor to give back.
-        if (Owner == null)
-        {
-            return;
-        }
-
-        if (Owner.IsEnabled)
-        {
-            AddCollisions();
-        }
-        else
-        {
-            RemoveCollisions();
-        }
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        RemoveCollisions();
     }
 
     public override void Load(JObject element)
@@ -519,12 +511,13 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     /// <summary>
     /// Builds the collision bodies of the sprite data and inserts them in the physics world. Does nothing without sprite
-    /// data or physics world (before the entry, after a <see cref="Detach"/>), when the owner entity is disabled, or when
-    /// the bodies already exist (ADR-0159: never a second set).
+    /// data or physics world (before the entry, after a <see cref="Detach"/>), while the component is not active in its world
+    /// (ADR-0166: <see cref="OnEnable"/> builds them, <see cref="OnDisable"/> removes them), or when the bodies already exist
+    /// (ADR-0159: never a second set).
     /// </summary>
     private void AddCollisions()
     {
-        if (_spriteData == null || _physicsWorldContext == null || _collisionObjects.Count > 0 || Owner?.IsEnabled == false)
+        if (_spriteData == null || _physicsWorldContext == null || _collisionObjects.Count > 0 || !IsActiveInWorld)
         {
             return;
         }

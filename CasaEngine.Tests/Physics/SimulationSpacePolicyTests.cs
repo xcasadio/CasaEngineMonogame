@@ -385,7 +385,7 @@ public class SimulationSpacePolicyTests
         //The collision component is the root of the entity: its pose is the logical pose.
         entity.RootComponent = component;
         component.LocalTransform.Position = logicalPosition;
-        component.InitializeWithWorld(world);
+        ManualEntityEntry.Enter(entity, world);
 
         return component;
     }
@@ -399,7 +399,7 @@ public class SimulationSpacePolicyTests
         var root = new TestSceneComponent();
         entity.RootComponent = root;
         root.AddChildComponent(component);
-        component.InitializeWithWorld(world);
+        ManualEntityEntry.Enter(entity, world);
 
         return root;
     }

@@ -287,6 +287,27 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         }
     }
 
+    /// <summary>
+    /// The collision objects of the tiles exist while the component is active in its world (ADR-0166): they are built here,
+    /// from the map data as it is when the entry has finished, and removed in <see cref="OnDisable"/>. The graphic chunks are
+    /// not concerned: they stay built at <see cref="InitializeWithWorld"/> and are given back at <see cref="Detach"/>.
+    /// </summary>
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+
+        for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
+        {
+            RebuildLayerCollisionChunks(layerIndex);
+        }
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        ReleaseCollisionObjects();
+    }
+
     public override TileMapComponent Clone()
     {
         return new TileMapComponent(this);
@@ -1038,7 +1059,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     public override void Detach()
     {
         DisposeChunkGraphicsResources();
-        RemoveAllCollisionObjects();
+        ReleaseCollisionObjects();
         ReleaseTileMapAssetHandles();
         base.Detach();
     }
@@ -1522,7 +1543,9 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         RemoveCollisionObjects(collisionChunk.CollisionObjects);
         collisionChunk.CollisionObjects.Clear();
 
-        if (_physicsWorldContext == null)
+        //Without a physics world, or while the component is not active, there is nothing to build: OnEnable builds the
+        //chunks from the data as it is then, so a map edited before it is active costs no body.
+        if (_physicsWorldContext == null || !IsActiveInWorld)
         {
             collisionChunk.MarkClean();
             return;
@@ -2058,6 +2081,22 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         for (var index = 0; index < collisionObjects.Count; index++)
         {
             RemoveCollisionObject(collisionObjects[index]);
+        }
+    }
+
+    /// <summary>Removes every collision object from the simulation and forgets them in the chunks that listed them.</summary>
+    private void ReleaseCollisionObjects()
+    {
+        RemoveAllCollisionObjects();
+
+        for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
+        {
+            var collisionChunks = Layers[layerIndex].CollisionChunks;
+            for (var chunkIndex = 0; chunkIndex < collisionChunks.Count; chunkIndex++)
+            {
+                collisionChunks[chunkIndex].CollisionObjects.Clear();
+                collisionChunks[chunkIndex].MarkDirty();
+            }
         }
     }
 
