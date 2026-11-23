@@ -171,6 +171,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new EnvironmentShowcaseDemo(), ThemeRendering);
 
         AddDemo(new SkinnedMeshDemo(), ThemeAnimation);
+        AddDemo(new RigidCharacterDemo(), ThemeAnimation);
         AddDemo(new AnimationBlendDemo(), ThemeAnimation);
         AddDemo(new AnimationIkDemo(), ThemeAnimation);
         AddDemo(new SkeletalAnimationBlendingDemo(), ThemeAnimation);

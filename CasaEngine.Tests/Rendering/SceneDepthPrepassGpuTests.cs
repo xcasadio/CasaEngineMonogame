@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Draw;
@@ -563,7 +564,255 @@ public class SceneDepthPrepassGpuTests
         });
     }
 
+    // ---- Meshes without a texture ----
+
+    [Fact]
+    public void ResolveMeshTexture_ReturnsNull_WithoutAMeshTextureAndWithoutAFallback()
+    {
+        var mesh = new RiggedModel.RiggedModelMesh();
+
+        Assert.Null(RiggedModel.ResolveMeshTexture(mesh, null, null));
+    }
+
+    [GpuFact]
+    public void ResolveMeshTexture_TakesTheMeshTexture_ThenAUsableFallback_ThenNothing()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            using var own = new Texture2D(device, 1, 1);
+            var fallback = new Texture2D(device, 1, 1);
+            var textured = new RiggedModel.RiggedModelMesh { Texture = own };
+            var bare = new RiggedModel.RiggedModelMesh();
+
+            Assert.Same(own, RiggedModel.ResolveMeshTexture(textured, fallback, device));
+            Assert.Same(own, RiggedModel.ResolveMeshTexture(textured, null, device));
+            Assert.Same(fallback, RiggedModel.ResolveMeshTexture(bare, fallback, device));
+            Assert.Null(RiggedModel.ResolveMeshTexture(bare, null, device));
+
+            fallback.Dispose();
+            Assert.Null(RiggedModel.ResolveMeshTexture(bare, fallback, device));
+            Assert.Same(own, RiggedModel.ResolveMeshTexture(textured, fallback, device));
+        });
+    }
+
+    [GpuFact]
+    public void TheRenderer_DrawsASkinnedMeshWithoutATexture_InTheDepthPassAndTheColourPass_ForALitDiffuseAndALitPbrMaterial()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            const float distance = 10.0f;
+            var game = GpuDeviceHost.Instance.Game;
+            using var rig = new Rig();
+            using var scope = new RendererScope(game);
+            var renderer = scope.Renderer;
+            renderer.MountShaders(new AssetContentManager());
+
+            // The quad is wound the other way round to the culled side: double sided, so that both passes draw it with no culling.
+            var mesh = SkinnedQuad(rig.Device, texture: null, left: true);
+            mesh.IsDoubleSided = true;
+            Assert.Null(mesh.Texture);
+            var model = new RiggedModel { Meshes = new[] { mesh } };
+            var pose = new TestPose(distance);
+            var frame = rig.Context(rig.Stats).Frame with
+            {
+                SceneDepth = rig.Prepass,
+                Lighting = new LightingContext { AmbientColor = Vector3.One },
+            };
+
+            foreach (bool pbr in new[] { false, true })
+            {
+                var pbrMaterial = pbr ? new LitPbrMaterial() : null;
+                rig.Begin();
+                renderer.AddMesh(model, Matrix.Identity, pose, SkinningModeSelection.LinearBlend, true, true, null, pbrMaterial);
+                renderer.Flush(in frame, rig.Stats);
+
+                var depth = rig.ReadDepth();
+                var scene = new HalfVector4[Size * Size];
+                rig.Hdr.GetData(scene);
+
+                int coveredDepth = 0;
+                int coveredColour = 0;
+                for (int y = 4; y < Size - 4; y++)
+                {
+                    for (int x = 0; x < Size; x++)
+                    {
+                        var colour = scene[y * Size + x].ToVector4();
+                        bool isClear = MathF.Abs(colour.X - 0.25f) < 0.01f && MathF.Abs(colour.Y - 0.5f) < 0.01f && MathF.Abs(colour.Z - 0.75f) < 0.01f;
+                        if (x < Size / 2 - 2)
+                        {
+                            Assert.True(MathF.Abs(depth[y * Size + x] - distance) / distance <= 0.01f, $"pbr {pbr}: ({x},{y}) depth {depth[y * Size + x]}");
+                            Assert.False(isClear, $"pbr {pbr}: ({x},{y}) colour {colour} is the clear colour");
+                            coveredDepth++;
+                            coveredColour++;
+                        }
+                        else if (x > Size / 2 + 2)
+                        {
+                            Assert.Equal(Background, depth[y * Size + x]);
+                            Assert.True(isClear, $"pbr {pbr}: ({x},{y}) colour {colour} is not the clear colour");
+                        }
+                    }
+                }
+
+                Assert.True(coveredDepth > 500 && coveredColour > 500);
+                Assert.Equal(1, rig.Stats.SceneDepthSkinnedDraws);
+                Assert.Equal(2, rig.Stats.DrawCalls);
+                Assert.Null(pbrMaterial?.BaseColorTexture);
+            }
+        });
+    }
+
+    [GpuFact]
+    public void TheRenderer_OwnsItsWhiteTexture_AndDisposesItWithItself()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var game = GpuDeviceHost.Instance.Game;
+            var previous = RiggedModel.DefaultTexture;
+            RiggedModel.DefaultTexture = null;
+            try
+            {
+                var scope = new RendererScope(game);
+
+                var white = RiggedModel.DefaultTexture;
+                Assert.NotNull(white);
+                Assert.False(white.IsDisposed);
+                Assert.Same(GpuDeviceHost.Instance.GraphicsDevice, white.GraphicsDevice);
+                var texel = new Color[1];
+                white.GetData(texel);
+                Assert.Equal(Color.White, texel[0]);
+
+                scope.Dispose();
+
+                Assert.True(white.IsDisposed);
+                Assert.Null(RiggedModel.DefaultTexture);
+            }
+            finally
+            {
+                RiggedModel.DefaultTexture = previous;
+            }
+        });
+    }
+
+    [GpuFact]
+    public void AVertexColouredQuad_IsDrawnInItsVertexColour_InBothSkinningModes_BothMaterials_BothColourPipelines()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            const float distance = 10.0f;
+            var game = GpuDeviceHost.Instance.Game;
+            using var rig = new Rig();
+            using var scope = new RendererScope(game);
+            var renderer = scope.Renderer;
+            renderer.MountShaders(new AssetContentManager());
+            var pose = new TestPose(distance);
+
+            foreach (var mode in new[] { SkinningModeSelection.LinearBlend, SkinningModeSelection.DualQuaternion })
+            {
+                foreach (bool pbr in new[] { false, true })
+                {
+                    foreach (bool linear in new[] { false, true })
+                    {
+                        var frame = rig.Context(rig.Stats).Frame with
+                        {
+                            SceneDepth = rig.Prepass,
+                            Lighting = new LightingContext { AmbientColor = new Vector3(0.5f) },
+                            Environment = new ResolvedEnvironmentSettings { LinearColorActive = linear },
+                        };
+
+                        // A red vertex colour on a white (fallback) texture: the pixel is red whichever technique draws it.
+                        var red = DrawQuadAndReadPixel(rig, renderer, frame, pose, mode, pbr, new Vector4(1.0f, 0.0f, 0.0f, 1.0f));
+                        var white = DrawQuadAndReadPixel(rig, renderer, frame, pose, mode, pbr, Vector4.One);
+                        string label = $"{mode} pbr {pbr} linear {linear}";
+                        _output.WriteLine($"{label}: red quad {red}, white quad {white}");
+
+                        Assert.True(red.X > 0.1f, $"{label}: red channel {red}");
+                        Assert.True(red.Y < 0.005f && red.Z < 0.005f, $"{label}: green and blue channels {red}");
+
+                        // A quad without vertex colour (white vertices) keeps the colour it had before the vertex colour was read: the
+                        // ambient 0.5 times a white albedo, measured on the code of that time (0.5 in the four techniques and both pipelines).
+                        // The red quad's red channel is the same: the red vertex colour has a red channel of 1.
+                        AssertNear(new Vector4(0.5f, 0.5f, 0.5f, 1.0f), white, $"{label}: white quad");
+                        Assert.True(MathF.Abs(white.X - red.X) < 0.005f, $"{label}: the red quad's red {red.X} differs from the white quad's {white.X}");
+                    }
+                }
+            }
+        });
+    }
+
+    [GpuFact]
+    public void AVertexColourAlphaBelowTheCutoff_WritesNoSceneDepth_InBothSkinningModes()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+            var shader = new ShaderWrapper(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.SkinEffectContentName));
+            using var texture = new Texture2D(rig.Device, 1, 1);
+            texture.SetData(new[] { Color.White });
+
+            foreach (var mode in new[] { SkinningMode.LinearBlend, SkinningMode.DualQuaternion })
+            {
+                // The texture is opaque: only the alpha of the vertex colour can cut the quad.
+                var transparent = SkinnedQuad(rig.Device, texture, left: true, new Vector4(1.0f, 0.0f, 0.0f, 0.2f));
+                rig.Begin();
+                rig.RunSkinned(shader, transparent, new TestPose(30.0f), mode, texture, alphaCutoff: 0.5f);
+                Assert.All(rig.ReadDepth(), value => Assert.Equal(Background, value));
+
+                var opaque = SkinnedQuad(rig.Device, texture, left: true, new Vector4(1.0f, 0.0f, 0.0f, 0.8f));
+                rig.Begin();
+                rig.RunSkinned(shader, opaque, new TestPose(30.0f), mode, texture, alphaCutoff: 0.5f);
+                var depth = rig.ReadDepth();
+                float centre = depth[(Size / 2) * Size + Size / 4];
+                Assert.True(MathF.Abs(centre - 30.0f) <= 0.3f, $"{mode}: the quad above the cutoff reads {centre}");
+            }
+        });
+    }
+
     // ---- Helpers ----
+
+    private static void AssertNear(Vector4 expected, Vector4 actual, string label)
+    {
+        Assert.True((expected - actual).Length() < 0.01f, $"{label}: expected {expected} but was {actual}");
+    }
+
+    /// <summary>Draws a double-sided textureless quad of the given vertex colour through the renderer and reads one pixel of its covered half.</summary>
+    private static Vector4 DrawQuadAndReadPixel(
+        Rig rig, SkinnedMeshRendererComponent renderer, in RenderFrame frame, TestPose pose, SkinningModeSelection mode, bool pbr, Vector4 vertexColor)
+    {
+        var mesh = SkinnedQuad(rig.Device, texture: null, left: true, vertexColor);
+        mesh.IsDoubleSided = true;
+        var model = new RiggedModel { Meshes = new[] { mesh } };
+        var pbrMaterial = pbr ? new LitPbrMaterial() : null;
+
+        rig.Begin();
+        renderer.AddMesh(model, Matrix.Identity, pose, mode, true, true, null, pbrMaterial);
+        renderer.Flush(in frame, rig.Stats);
+
+        var scene = new HalfVector4[Size * Size];
+        rig.Hdr.GetData(scene);
+        return scene[(Size / 2) * Size + Size / 4].ToVector4();
+    }
+
+    /// <summary>A skinned mesh renderer added to the shared test game, taken out of it again when disposed.</summary>
+    private sealed class RendererScope : IDisposable
+    {
+        private readonly Game _game;
+
+        public RendererScope(Game game)
+        {
+            _game = game;
+            Renderer = new SkinnedMeshRendererComponent(game);
+            Renderer.Initialize();
+        }
+
+        public SkinnedMeshRendererComponent Renderer { get; }
+
+        public void Dispose()
+        {
+            _game.Components.Remove(Renderer);
+            Renderer.Dispose();
+        }
+    }
 
     // The test device has the Reach profile, which has no 32-bit indices (StaticModelMesh.Initialize makes them): the buffers are
     // built here with 16-bit indices and handed to the mesh, whose buffer properties have a private setter.
@@ -584,14 +833,14 @@ public class SceneDepthPrepassGpuTests
         target.GetType().GetProperty(name)!.GetSetMethod(nonPublic: true)!.Invoke(target, new[] { value });
     }
 
-    private static RiggedModel.RiggedModelMesh SkinnedQuad(GraphicsDevice device, Texture2D texture, bool left)
+    private static RiggedModel.RiggedModelMesh SkinnedQuad(GraphicsDevice device, Texture2D texture, bool left, Vector4? vertexColor = null)
     {
         float x0 = -100.0f;
         float x1 = left ? 0.0f : 100.0f;
         VertexPositionTextureNormalTangentWeights Vertex(float x, float y, float u, float v) => new()
         {
             Position = new Vector3(x, y, 0.0f),
-            Color = Vector4.One,
+            Color = vertexColor ?? Vector4.One,
             Normal = Vector3.UnitZ,
             TextureCoordinate = new Vector2(u, v),
             Tangent = Vector3.UnitX,

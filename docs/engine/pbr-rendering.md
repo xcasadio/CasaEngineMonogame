@@ -97,7 +97,7 @@ A `ReflectionProbe` of the world (`World.ReflectionProbes`) refines the specular
 
 ## Skinned meshes
 
-A skinned mesh draws PBR when its `SkinnedMeshComponent.PbrMaterial` (a `LitPbrMaterial`, additive, not serialized, null by default) is set; nothing else changes for existing callers (ADR-0111). The two techniques `RiggedModelDrawPbr` (linear blend) and `RiggedModelDrawPbrDualQuaternion` live in `skinEffect.fx` and use the same `Pbr.fxh` as the static shader. When the material has no base texture, the texture of the mesh is bound for the draw. **No IBL, no probes, no normal map and no transparency on this path** (see the limitations).
+A skinned mesh draws PBR when its `SkinnedMeshComponent.PbrMaterial` (a `LitPbrMaterial`, additive, not serialized, null by default) is set; nothing else changes for existing callers (ADR-0111). The two techniques `RiggedModelDrawPbr` (linear blend) and `RiggedModelDrawPbrDualQuaternion` live in `skinEffect.fx` and use the same `Pbr.fxh` as the static shader. When the material has no base texture, the texture of the mesh is bound for the draw. The vertex colour (`COLOR_0` of the glTF file, encoded to a display colour when read) multiplies the base colour before the alpha test and the decode, and a mesh without any texture is drawn with a white texture owned by the renderer (ADR-0157). **No IBL, no probes, no normal map and no transparency on this path** (see the limitations).
 
 ## glTF import
 

@@ -1,4 +1,5 @@
-﻿using CasaEngine.Framework.Assets.Animations;
+﻿using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Rendering.Models;
 
 using CasaEngine.Framework.Rendering;
@@ -37,6 +38,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     private ShaderManager _shaderManager;
     private ShaderVariantLibrary _variantLibrary;
     private RenderShaderSelector _shaderSelector;
+    private Texture2D _whiteTexture;
     private StaticMeshRendererComponent _staticMeshRendererComponent;
 
     /// <summary>
@@ -45,7 +47,12 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     /// </summary>
     public LightingContext DefaultLighting { get; } = new();
 
-    public SkinnedMeshRendererComponent(CasaEngineGame game) : base(game)
+    public SkinnedMeshRendererComponent(CasaEngineGame game) : this((Game)game)
+    {
+    }
+
+    /// <summary>Same as the public constructor, for a host that is not a <see cref="CasaEngineGame"/> (the graphic tests).</summary>
+    internal SkinnedMeshRendererComponent(Game game) : base(game)
     {
         game.Components.Add(this);
         UpdateOrder = (int)ComponentUpdateOrder.MeshComponent;
@@ -92,16 +99,61 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
     protected override void LoadContent()
     {
+        _effect = Game.Content.Load<Effect>(BuiltInShaderCatalog.SkinEffectContentName);
+        _shader = new ShaderWrapper(_effect);
+
+        var casaEngineGame = Game as CasaEngineGame;
+        MountShaders(casaEngineGame?.AssetContentManager);
+
+        if (casaEngineGame is not null)
+        {
+            _staticMeshRendererComponent = casaEngineGame.MeshRendererComponent;
+
+            // Inject skinned shadow casters between the static shadow pass and the static
+            // opaque pass so the ground samples the full atlas (containing the soldier).
+            // Without this, the ground renders before the soldier is in the shadow atlas.
+            _staticMeshRendererComponent.RegisterPostShadowCallback(context => DrawShadowCasters(in context));
+        }
+
+        // The 1×1 white texture of the meshes that ship without one: owned by this renderer, made on its device, disposed with it.
+        _whiteTexture = new Texture2D(GraphicsDevice, 1, 1);
+        _whiteTexture.SetData(new[] { Color.White });
+
+        // Kept for the direct draw of RiggedModel, which has no renderer to ask.
+        if (RiggedModel.DefaultTexture == null || RiggedModel.DefaultTexture.IsDisposed)
+        {
+            RiggedModel.DefaultTexture = _whiteTexture;
+        }
+
+        base.LoadContent();
+    }
+
+    protected override void UnloadContent()
+    {
+        if (ReferenceEquals(RiggedModel.DefaultTexture, _whiteTexture))
+        {
+            RiggedModel.DefaultTexture = null;
+        }
+
+        _whiteTexture?.Dispose();
+        _whiteTexture = null;
+        base.UnloadContent();
+    }
+
+    /// <summary>
+    /// Registers the skinning effect under the four skinning shader ids and builds the shader selector. The shader manager and the
+    /// variant library exist only when <paramref name="assetContentManager"/> is given. <see cref="_shader"/> must be loaded.
+    /// </summary>
+    internal void MountShaders(AssetContentManager assetContentManager)
+    {
         var linearBlendShader = SkinningModeShaderResolver.Resolve(SkinningMode.LinearBlend);
         var dualQuaternionShader = SkinningModeShaderResolver.Resolve(SkinningMode.DualQuaternion);
         var linearBlendPbrShader = SkinningModeShaderResolver.ResolvePbr(SkinningMode.LinearBlend);
         var dualQuaternionPbrShader = SkinningModeShaderResolver.ResolvePbr(SkinningMode.DualQuaternion);
-        _effect = Game.Content.Load<Effect>(BuiltInShaderCatalog.SkinEffectContentName);
-        _shader = new ShaderWrapper(_effect);
 
-        if (Game is CasaEngineGame casaEngineGame)
+        if (assetContentManager is not null)
         {
-            _shaderManager = new ShaderManager(casaEngineGame.AssetContentManager);
+            _shaderManager = new ShaderManager(assetContentManager);
             _variantLibrary = new ShaderVariantLibrary(_shaderManager);
             _shaderManager.RegisterShader(linearBlendShader.ShaderId, _shader);
             _variantLibrary.RegisterTechniqueAliases(linearBlendShader.ShaderId, ShaderVariantLibrary.BuildSkinnedEffectAliases());
@@ -111,12 +163,6 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             _variantLibrary.RegisterTechniqueAliases(linearBlendPbrShader.ShaderId, ShaderVariantLibrary.BuildSkinnedPbrEffectAliases());
             _shaderManager.RegisterShader(dualQuaternionPbrShader.ShaderId, _shader);
             _variantLibrary.RegisterTechniqueAliases(dualQuaternionPbrShader.ShaderId, ShaderVariantLibrary.BuildDualQuaternionSkinnedPbrEffectAliases());
-            _staticMeshRendererComponent = casaEngineGame.MeshRendererComponent;
-
-            // Inject skinned shadow casters between the static shadow pass and the static
-            // opaque pass so the ground samples the full atlas (containing the soldier).
-            // Without this, the ground renders before the soldier is in the shadow atlas.
-            _staticMeshRendererComponent.RegisterPostShadowCallback(context => DrawShadowCasters(in context));
         }
 
         _shaderSelector = new RenderShaderSelector(_shader, _shaderManager, _variantLibrary);
@@ -124,16 +170,6 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         _shaderSelector.RegisterShader(dualQuaternionShader.ShaderId, _shader);
         _shaderSelector.RegisterShader(linearBlendPbrShader.ShaderId, _shader);
         _shaderSelector.RegisterShader(dualQuaternionPbrShader.ShaderId, _shader);
-
-        // Provide a 1×1 white fallback texture for skinned meshes without textures.
-        if (RiggedModel.DefaultTexture == null)
-        {
-            var white = new Texture2D(Game.GraphicsDevice, 1, 1);
-            white.SetData(new[] { Color.White });
-            RiggedModel.DefaultTexture = white;
-        }
-
-        base.LoadContent();
     }
 
     public bool TryReloadBuiltInShader(string contentName, Effect effect)
@@ -281,7 +317,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     /// <summary>
     /// Writes the view depth of every skinned mesh the colour pass will draw into the scene depth pre-pass target (ADR-0116), before
     /// the colour draws; does nothing when the pre-pass of the view is not active. The meshes are the ones <see cref="DrawRiggedModel"/>
-    /// draws: those without a texture are skipped, as the colour pass skips them.
+    /// draws: a mesh without a texture takes the white fallback texture of the renderer, in both passes.
     /// </summary>
     private void DrawSceneDepth(in RenderContext context)
     {
@@ -314,7 +350,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 for (int meshIndex = 0; meshIndex < riggedModel.Meshes.Length; meshIndex++)
                 {
                     var mesh = riggedModel.Meshes[meshIndex];
-                    if (mesh.Texture == null)
+                    Texture2D meshTexture = RiggedModel.ResolveMeshTexture(mesh, _whiteTexture, context.Device);
+                    if (meshTexture == null)
                     {
                         continue;
                     }
@@ -330,7 +367,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                         meshInfo.World,
                         meshInfo.PoseProvider,
                         effectiveSkinningMode,
-                        materialTexture ?? mesh.Texture,
+                        materialTexture ?? meshTexture,
                         alphaCutoff,
                         mesh.IsDoubleSided ? RasterizerState.CullNone : (material.RasterizerState ?? RasterizerState.CullCounterClockwise),
                         mesh.UseNearestFiltering ? SamplerState.PointClamp : (material.SamplerState ?? SamplerState.AnisotropicClamp),
@@ -431,7 +468,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         for (int meshIndex = 0; meshIndex < riggedModel.Meshes.Length; meshIndex++)
         {
             var mesh = riggedModel.Meshes[meshIndex];
-            var texture = mesh.Texture;
+            var texture = RiggedModel.ResolveMeshTexture(mesh, _whiteTexture, context.Device);
             if (texture == null)
             {
                 continue;

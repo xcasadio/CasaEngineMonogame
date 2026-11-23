@@ -43,7 +43,10 @@ public static class AnimationClipCompressor
             return null;
         }
 
-        var reducedKeyframes = ReduceVector3Keyframes(track.Keyframes, tolerance);
+        var isStep = track.InterpolationMode == AnimationInterpolationMode.Step;
+        var reducedKeyframes = isStep
+            ? ReduceVector3StepKeyframes(track.Keyframes, tolerance)
+            : ReduceVector3Keyframes(track.Keyframes, tolerance);
         if (AllVector3KeyframesMatch(reducedKeyframes, reducedKeyframes[0].Value, tolerance))
         {
             reducedKeyframes = new[] { reducedKeyframes[0] };
@@ -55,7 +58,7 @@ public static class AnimationClipCompressor
             return null;
         }
 
-        return new Vector3AnimationTrack(reducedKeyframes);
+        return new Vector3AnimationTrack(reducedKeyframes, track.InterpolationMode);
     }
 
     private static QuaternionAnimationTrack CompressQuaternionTrack(QuaternionAnimationTrack track, Quaternion bindValue, float toleranceRadians)
@@ -65,7 +68,10 @@ public static class AnimationClipCompressor
             return null;
         }
 
-        var reducedKeyframes = ReduceQuaternionKeyframes(track.Keyframes, toleranceRadians);
+        var isStep = track.InterpolationMode == AnimationInterpolationMode.Step;
+        var reducedKeyframes = isStep
+            ? ReduceQuaternionStepKeyframes(track.Keyframes, toleranceRadians)
+            : ReduceQuaternionKeyframes(track.Keyframes, toleranceRadians);
         if (AllQuaternionKeyframesMatch(reducedKeyframes, reducedKeyframes[0].Value, toleranceRadians))
         {
             reducedKeyframes = new[] { reducedKeyframes[0] };
@@ -77,7 +83,57 @@ public static class AnimationClipCompressor
             return null;
         }
 
-        return new QuaternionAnimationTrack(reducedKeyframes);
+        return new QuaternionAnimationTrack(reducedKeyframes, track.InterpolationMode);
+    }
+
+    // A step track holds each value until the next key: a key is only redundant when it repeats the value being held.
+    private static AnimationKeyframe<Vector3>[] ReduceVector3StepKeyframes(IReadOnlyList<AnimationKeyframe<Vector3>> source, float tolerance)
+    {
+        if (source.Count <= 1)
+        {
+            return source.Count == 0 ? Array.Empty<AnimationKeyframe<Vector3>>() : new[] { source[0] };
+        }
+
+        var toleranceSquared = tolerance * tolerance;
+        var reducedKeyframes = new List<AnimationKeyframe<Vector3>>(source.Count)
+        {
+            source[0],
+        };
+
+        for (var index = 1; index < source.Count; index++)
+        {
+            var heldValue = reducedKeyframes[reducedKeyframes.Count - 1].Value;
+            if (Vector3.DistanceSquared(source[index].Value, heldValue) > toleranceSquared)
+            {
+                reducedKeyframes.Add(source[index]);
+            }
+        }
+
+        return reducedKeyframes.ToArray();
+    }
+
+    private static AnimationKeyframe<Quaternion>[] ReduceQuaternionStepKeyframes(IReadOnlyList<AnimationKeyframe<Quaternion>> source, float toleranceRadians)
+    {
+        if (source.Count <= 1)
+        {
+            return source.Count == 0 ? Array.Empty<AnimationKeyframe<Quaternion>>() : new[] { source[0] };
+        }
+
+        var reducedKeyframes = new List<AnimationKeyframe<Quaternion>>(source.Count)
+        {
+            source[0],
+        };
+
+        for (var index = 1; index < source.Count; index++)
+        {
+            var heldValue = reducedKeyframes[reducedKeyframes.Count - 1].Value;
+            if (GetQuaternionErrorRadians(source[index].Value, heldValue) > toleranceRadians)
+            {
+                reducedKeyframes.Add(source[index]);
+            }
+        }
+
+        return reducedKeyframes.ToArray();
     }
 
     private static AnimationKeyframe<Vector3>[] ReduceVector3Keyframes(IReadOnlyList<AnimationKeyframe<Vector3>> source, float tolerance)

@@ -64,6 +64,27 @@ public class RiggedModel : IAssetable
     /// Provided by the renderer at content-load time.
     /// </summary>
     public static Texture2D DefaultTexture { get; set; }
+
+    /// <summary>
+    /// The texture a draw of <paramref name="mesh"/> binds as its base colour: the texture of the mesh, else <paramref name="fallback"/>
+    /// (a 1×1 white texture) when it is usable on <paramref name="device"/>, else null, in which case the mesh is not drawn.
+    /// A fallback is usable when it is not null, not disposed and was created by <paramref name="device"/>.
+    /// </summary>
+    internal static Texture2D ResolveMeshTexture(RiggedModelMesh mesh, Texture2D fallback, GraphicsDevice device)
+    {
+        if (mesh.Texture != null)
+        {
+            return mesh.Texture;
+        }
+
+        if (fallback != null && !fallback.IsDisposed && ReferenceEquals(fallback.GraphicsDevice, device))
+        {
+            return fallback;
+        }
+
+        return null;
+    }
+
     public RiggedModelNode RootNodeOfTree; // The actual model root node the base node of the model from here we can locate any node in the chain.
     public RiggedModelNode FirstRealBoneInTree; // unused as of yet. The actual first bone in the scene the basis of the users skeletal model he created.
                                                 //public RiggedModelNode globalPreTransformNode; // the accumulated orientations and scalars prior to the first bone acts as a scalar to the actual bone local transforms from assimp.
@@ -385,7 +406,7 @@ public class RiggedModel : IAssetable
         {
             var mesh = Meshes[index];
 
-            var texture = mesh.Texture;
+            var texture = ResolveMeshTexture(mesh, DefaultTexture, gd);
             if (texture == null)
             {
                 continue;
@@ -757,9 +778,9 @@ public class RiggedModel : IAssetable
                 continue;
             }
 
-            var translationTrack = CreateVector3Track(sourceNode.PositionTime, sourceNode.Position);
-            var rotationTrack = CreateQuaternionTrack(sourceNode.RotationTime, sourceNode.Rotation);
-            var scaleTrack = CreateVector3Track(sourceNode.ScaleTime, sourceNode.Scale);
+            var translationTrack = CreateVector3Track(sourceNode.PositionTime, sourceNode.Position, sourceNode.PositionInterpolation);
+            var rotationTrack = CreateQuaternionTrack(sourceNode.RotationTime, sourceNode.Rotation, sourceNode.RotationInterpolation);
+            var scaleTrack = CreateVector3Track(sourceNode.ScaleTime, sourceNode.Scale, sourceNode.ScaleInterpolation);
 
             if (translationTrack == null && rotationTrack == null && scaleTrack == null)
             {
@@ -780,7 +801,7 @@ public class RiggedModel : IAssetable
             (float)Math.Max(sourceAnimation.DurationInSeconds, 0d));
     }
 
-    private static Vector3AnimationTrack CreateVector3Track(List<double> times, List<Vector3> values)
+    private static Vector3AnimationTrack CreateVector3Track(List<double> times, List<Vector3> values, AnimationInterpolationMode interpolationMode)
     {
         if (times.Count == 0 || values.Count == 0)
         {
@@ -795,10 +816,10 @@ public class RiggedModel : IAssetable
             keyframes[keyframeIndex] = new AnimationKeyframe<Vector3>((float)times[keyframeIndex], values[keyframeIndex]);
         }
 
-        return new Vector3AnimationTrack(keyframes);
+        return new Vector3AnimationTrack(keyframes, interpolationMode);
     }
 
-    private static QuaternionAnimationTrack CreateQuaternionTrack(List<double> times, List<Quaternion> values)
+    private static QuaternionAnimationTrack CreateQuaternionTrack(List<double> times, List<Quaternion> values, AnimationInterpolationMode interpolationMode)
     {
         if (times.Count == 0 || values.Count == 0)
         {
@@ -813,7 +834,7 @@ public class RiggedModel : IAssetable
             keyframes[keyframeIndex] = new AnimationKeyframe<Quaternion>((float)times[keyframeIndex], values[keyframeIndex]);
         }
 
-        return new QuaternionAnimationTrack(keyframes);
+        return new QuaternionAnimationTrack(keyframes, interpolationMode);
     }
 
     public Matrix GetMeshNodeTransform(RiggedModelMesh mesh)
@@ -1307,6 +1328,11 @@ public class RiggedModel : IAssetable
         public readonly List<Vector3> Position = new();
         public readonly List<Vector3> Scale = new();
         public readonly List<Quaternion> Rotation = new();
+
+        // How each channel is interpolated between its keys; Linear unless the source data says otherwise.
+        public AnimationInterpolationMode PositionInterpolation = AnimationInterpolationMode.Linear;
+        public AnimationInterpolationMode ScaleInterpolation = AnimationInterpolationMode.Linear;
+        public AnimationInterpolationMode RotationInterpolation = AnimationInterpolationMode.Linear;
 
         // the actual calculated interpolation orientation matrice based on time.
         public double[] FrameOrientationTimes;

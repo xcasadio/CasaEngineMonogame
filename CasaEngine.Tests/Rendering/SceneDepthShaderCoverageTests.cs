@@ -49,7 +49,9 @@ public class SceneDepthShaderCoverageTests
 
         Assert.Contains($"TECHNIQUE({SceneDepthPrepass.SkinnedTechniqueName}, VertexShaderRiggedModelSceneDepth, PixelShaderRiggedModelSceneDepth)", source, StringComparison.Ordinal);
         Assert.Contains($"TECHNIQUE({SceneDepthPrepass.SkinnedDualQuaternionTechniqueName}, VertexShaderRiggedModelSceneDepthDualQuaternion, PixelShaderRiggedModelSceneDepth)", source, StringComparison.Ordinal);
-        Assert.Contains("ApplySkinnedAlphaTest(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a);", source, StringComparison.Ordinal);
+        // The vertex colour alpha enters the test like the colour pass's (texture alpha x vertex alpha).
+        Assert.Contains("ApplySkinnedAlphaTest(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a * input.VertexAlpha);", source, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Matches(source, @"output\.VertexAlpha = input\.Color\.a;").Count);
 
         // Both vertex shaders write the clip-space w, with the skinning of the colour techniques.
         int linear = source.IndexOf("VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(", StringComparison.Ordinal);
