@@ -174,6 +174,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0158](0158-entity-isenabled-notifies-only-a-change.md) | Entity.IsEnabled notifies only a change | Proposed | 2026-11-23 |
 | [ADR-0159](0159-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md) | A component's re-entry into a world is safe, and the engine enters a component once | Proposed | 2026-11-23 |
 | [ADR-0160](0160-a-failed-entry-leaves-the-world-as-it-was.md) | A failed entry leaves the world as it was | Proposed | 2026-11-23 |
+| [ADR-0161](0161-the-editor-enters-an-entity-before-restoring-its-flags.md) | The editor enters an entity before restoring its flags | Proposed | 2026-11-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

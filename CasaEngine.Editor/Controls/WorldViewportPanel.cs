@@ -44,8 +44,6 @@ namespace CasaEngine.Editor.Controls;
 /// </summary>
 public class WorldViewportPanel : IDisposable
 {
-    private readonly record struct EntityDeletion(Entity Entity, Entity Parent);
-
     public event Action<Entity> SelectedEntityChanged;
 
     public event Action PlayRequested;
@@ -1047,22 +1045,30 @@ public class WorldViewportPanel : IDisposable
             ? "Drop Asset Entity"
             : $"Drop {createdEntities.Count} Asset Entities";
 
+        // The first entry keeps the flags of the asset (is_visible false stays hidden); redo gives back the ones the
+        // entities had when undo removed them (ADR-0161).
+        var placements = new EntityWorldPlacement[createdEntities.Count];
+        for (int index = 0; index < placements.Length; index++)
+        {
+            placements[index] = new EntityWorldPlacement(createdEntities[index], null);
+        }
+
         ExecuteWorldCommand(
             description,
             () =>
             {
-                for (int index = 0; index < createdEntities.Count; index++)
+                for (int index = 0; index < placements.Length; index++)
                 {
-                    EditorWorldEditingService.AttachEntity(world, createdEntities[index], parent: null);
+                    placements[index].Enter(world);
                 }
 
                 ApplySelection(lastCreatedEntity);
             },
             () =>
             {
-                for (int index = createdEntities.Count - 1; index >= 0; index--)
+                for (int index = placements.Length - 1; index >= 0; index--)
                 {
-                    EditorWorldEditingService.DetachEntity(world, createdEntities[index]);
+                    placements[index].Leave(world);
                 }
 
                 ApplySelection(previousSelection);
@@ -1278,11 +1284,11 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        var deletions = new List<EntityDeletion>(entities.Count);
+        var deletions = new List<EntityWorldPlacement>(entities.Count);
         for (int index = 0; index < entities.Count; index++)
         {
             var entity = entities[index];
-            deletions.Add(new EntityDeletion(entity, entity.Parent));
+            deletions.Add(new EntityWorldPlacement(entity, entity.Parent));
         }
 
         Entity nextSelection = deletions.Count == 1 ? deletions[0].Parent : null;
@@ -1294,7 +1300,7 @@ public class WorldViewportPanel : IDisposable
             {
                 for (int index = 0; index < deletions.Count; index++)
                 {
-                    EditorWorldEditingService.DetachEntity(world, deletions[index].Entity);
+                    deletions[index].Leave(world);
                 }
 
                 ApplySelection(nextSelection);
@@ -1303,8 +1309,7 @@ public class WorldViewportPanel : IDisposable
             {
                 for (int index = 0; index < deletions.Count; index++)
                 {
-                    var deletion = deletions[index];
-                    EditorWorldEditingService.AttachEntity(world, deletion.Entity, deletion.Parent);
+                    deletions[index].Enter(world);
                 }
 
                 ApplySelection(deletions.Count == 1 ? deletions[0].Entity : null);

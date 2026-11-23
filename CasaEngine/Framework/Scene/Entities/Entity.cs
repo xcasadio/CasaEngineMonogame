@@ -500,6 +500,17 @@ public class Entity : ObjectBase
         Logs.WriteTrace($"Entity reactivated : {Name} {Id}");
     }
 
+    /// <summary>
+    /// Clears the destroyed mark (<see cref="ToBeRemoved"/>) without touching <see cref="IsEnabled"/> or
+    /// <see cref="IsVisible"/>, unlike <see cref="ReActivate"/>. The editor calls it when an entity that left a world
+    /// comes back, then restores the flags itself once the entity has entered (ADR-0161): left set, the next world
+    /// update would remove the entity again.
+    /// </summary>
+    internal void ClearToBeRemoved()
+    {
+        ToBeRemoved = false;
+    }
+
     public void Destroy()
     {
         StopAllOwnedCoroutines();
