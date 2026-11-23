@@ -146,7 +146,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
 - Commit : `test(gltf): cover single-bone skins and vertex colours of rigged models`
 - Validation (2026-11-23) : six tests ajoutés à `GltfRiggedModelReaderTests.cs` (peau à un os : indices et poids, puis palette après rotation de `BoneB` de 90° au temps 0,5 s : seule la partie de `BoneB` bouge ; `COLOR_0` en `VEC4` flottant, `VEC3` flottant, `VEC4` octets normalisés ; maillage sans `COLOR_0`). Tous passent sans changer le moteur : le lecteur rend les valeurs attendues dans les trois encodages, `VEC3` avec alpha 1 (O2 levé, aucune correction de lecture). Test de preuve : en cassant temporairement `MapJoint` du lecteur (retour de l'indice brut), les deux tests de peau échouent ; lecteur restauré. `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 8714 réussis, 0 échoué, 0 sauté (aucun test graphique dans cette tâche). Aucun écart au plan.
 
-### ⏳ T0.2 — Test du lecteur : clés d'un canal par paliers
+### ✅ T0.2 — Test du lecteur : clés d'un canal par paliers
 
 - Objectif : savoir par un test ce que `GetLinearKeys` rend pour un canal `STEP`, et pour un canal `CUBICSPLINE`.
 - Fichiers : le même fichier de test.
@@ -155,6 +155,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
   2. Un canal `CUBICSPLINE` : écrire ce que le lecteur rend aujourd'hui (clés, exception, ou autre), sans le changer.
 - Validation : build et tests. Si un canal `STEP` ne rend pas ses clés brutes : ⚠️ Blocked, question dans « Points ouverts ».
 - Commit : `test(gltf): pin the keys read from step and cubic animation channels`
+- Validation (2026-11-23) : deux tests ajoutés à `GltfRiggedModelReaderTests.cs`, sur un `.gltf` en mémoire à un nœud (fabrique `CreateStepOrCubicChannelGltfProbe`). Canal `STEP` (translation, clés à 0, 1 et 2 s, x = 0, 1, 3) : `GetLinearKeys` rend les temps et les valeurs bruts des trois clés (O3 levé). Canal `CUBICSPLINE` (rotation) : le lecteur **lève** une `ArgumentException` (`ParamName` = `InterpolationMode`, levée par `GetLinearKeys` de SharpGLTF à la ligne de la rotation), qui sort de `LoadAsset` telle quelle : ni clés ni repli. Le test l'épingle. Conséquence pour T2.3 : P6 s'applique dans son cas « lève une exception » (lire les valeurs des clés cubiques sans leurs tangentes, les jouer en linéaire, avertir une fois par chargement). Les deux animations sont dans deux fichiers distincts, car un fichier qui contient un canal cubique ne se charge plus du tout. Moteur inchangé. `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 8716 réussis, 0 échoué, 0 sauté (aucun test graphique dans cette tâche). Aucun écart au plan ; le test « un test doit pouvoir échouer » ne s'applique pas (tests de caractérisation, pas de changement de comportement).
 
 ## Phase 1 — Rendu
 
@@ -275,7 +276,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
 |---|---|---|
 | O1 | Les tests `[GpuFact]` tournent-ils sur la machine de l'agent ? Sinon T1.1 et T1.2 restent 🧪, prouvées par la démo et la recette. | T1.1, T1.2 |
 | O2 | ~~Ce que rend le lecteur pour `COLOR_0` en `VEC3` et en entiers normalisés.~~ Levé en T0.1 : valeurs correctes (`VEC3` : alpha 1 ; octets normalisés : divisés par 255). | T0.1 |
-| O3 | Ce que rend `GetLinearKeys` pour un canal `STEP`. | T0.2 |
+| O3 | ~~Ce que rend `GetLinearKeys` pour un canal `STEP`.~~ Levé en T0.2 : clés brutes (temps et valeurs) pour `STEP` ; pour `CUBICSPLINE`, le lecteur lève une `ArgumentException` (`InterpolationMode`). | T0.2 |
 
 ## Risques
 

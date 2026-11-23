@@ -314,6 +314,51 @@ public class GltfRiggedModelReaderTests
         }
     }
 
+    [Fact]
+    public void LoadAsset_StepChannel_ReadsTheRawKeysOfTheChannel()
+    {
+        string modelPath = CreateStepOrCubicChannelGltfProbe(cubic: false);
+
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+
+            var animation = Assert.Single(model.OriginalAnimations);
+            Assert.Equal("StepMove", animation.AnimationName);
+            var node = Assert.Single(animation.AnimatedNodes);
+
+            Assert.Equal(new[] { 0.0, 1.0, 2.0 }, node.PositionTime.ToArray());
+            Assert.Equal(3, node.Position.Count);
+            AssertVectorEqual(new Vector3(0f, 0f, 0f), node.Position[0]);
+            AssertVectorEqual(new Vector3(1f, 0f, 0f), node.Position[1]);
+            AssertVectorEqual(new Vector3(3f, 0f, 0f), node.Position[2]);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_CubicSplineChannel_FailsWithAnInterpolationModeArgumentException()
+    {
+        string modelPath = CreateStepOrCubicChannelGltfProbe(cubic: true);
+
+        try
+        {
+            // Pins what the reader does today: the rotation channel is read with GetLinearKeys, which
+            // SharpGLTF refuses for a CUBICSPLINE sampler, and the exception reaches the caller of
+            // LoadAsset unchanged.
+            var exception = Assert.Throws<ArgumentException>(() => new GltfRiggedModelReader().LoadAsset(modelPath));
+
+            Assert.Equal("InterpolationMode", exception.ParamName);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
     private static int FindBonePaletteIndex(RiggedModel model, string boneName)
     {
         var node = model.FlatListToBoneNodes.Single(bone => bone.Name == boneName);
@@ -405,6 +450,92 @@ public class GltfRiggedModelReaderTests
         """;
 
         string gltfPath = Path.Combine(directory, "vertex_colour.gltf");
+        File.WriteAllText(gltfPath, json);
+        return gltfPath;
+    }
+
+    /// <summary>
+    /// One node "Mover" with a single animation: "StepMove" translates it with a STEP channel (keys
+    /// at 0, 1 and 2 seconds, x = 0, 1, 3), or, when <paramref name="cubic"/> is set, "CubicTurn"
+    /// rotates it with a CUBICSPLINE channel (keys at 0 and 1 second, with in and out tangents around
+    /// each value, as glTF stores them).
+    /// </summary>
+    private static string CreateStepOrCubicChannelGltfProbe(bool cubic)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+
+        byte[] positionBytes = FloatBytes(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f);
+        byte[] indexBytes = [0, 0, 1, 0, 2, 0];
+        byte[] stepTimeBytes = FloatBytes(0f, 1f, 2f);
+        byte[] stepValueBytes = FloatBytes(0f, 0f, 0f, 1f, 0f, 0f, 3f, 0f, 0f);
+        byte[] cubicTimeBytes = FloatBytes(0f, 1f);
+        // Per key: in tangent, value, out tangent. Key 0 is the identity, key 1 a half turn about Z.
+        byte[] cubicValueBytes = FloatBytes(
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0.5f, 0f,
+            0f, 0f, 0.5f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f);
+
+        var buffer = new MemoryStream();
+        int positionOffset = AppendToBuffer(buffer, positionBytes);
+        int indexOffset = AppendToBuffer(buffer, indexBytes);
+        int stepTimeOffset = AppendToBuffer(buffer, stepTimeBytes);
+        int stepValueOffset = AppendToBuffer(buffer, stepValueBytes);
+        int cubicTimeOffset = AppendToBuffer(buffer, cubicTimeBytes);
+        int cubicValueOffset = AppendToBuffer(buffer, cubicValueBytes);
+        string encodedBuffer = Convert.ToBase64String(buffer.ToArray());
+
+        string animation = cubic
+            ? """
+            {
+              "name": "CubicTurn",
+              "channels": [ { "sampler": 0, "target": { "node": 0, "path": "rotation" } } ],
+              "samplers": [ { "input": 4, "output": 5, "interpolation": "CUBICSPLINE" } ]
+            }
+            """
+            : """
+            {
+              "name": "StepMove",
+              "channels": [ { "sampler": 0, "target": { "node": 0, "path": "translation" } } ],
+              "samplers": [ { "input": 2, "output": 3, "interpolation": "STEP" } ]
+            }
+            """;
+
+        string json = $$"""
+        {
+          "asset": { "version": "2.0" },
+          "scene": 0,
+          "scenes": [ { "nodes": [ 0 ] } ],
+          "nodes": [ { "mesh": 0, "name": "Mover" } ],
+          "meshes": [
+            { "primitives": [ { "attributes": { "POSITION": 0 }, "indices": 1 } ] }
+          ],
+          "animations": [ {{animation}} ],
+          "buffers": [
+            { "uri": "data:application/octet-stream;base64,{{encodedBuffer}}", "byteLength": {{buffer.Length}} }
+          ],
+          "bufferViews": [
+            { "buffer": 0, "byteOffset": {{positionOffset}}, "byteLength": {{positionBytes.Length}}, "target": 34962 },
+            { "buffer": 0, "byteOffset": {{indexOffset}}, "byteLength": {{indexBytes.Length}}, "target": 34963 },
+            { "buffer": 0, "byteOffset": {{stepTimeOffset}}, "byteLength": {{stepTimeBytes.Length}} },
+            { "buffer": 0, "byteOffset": {{stepValueOffset}}, "byteLength": {{stepValueBytes.Length}} },
+            { "buffer": 0, "byteOffset": {{cubicTimeOffset}}, "byteLength": {{cubicTimeBytes.Length}} },
+            { "buffer": 0, "byteOffset": {{cubicValueOffset}}, "byteLength": {{cubicValueBytes.Length}} }
+          ],
+          "accessors": [
+            {
+              "bufferView": 0, "byteOffset": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+              "max": [ 1.0, 1.0, 0.0 ], "min": [ 0.0, 0.0, 0.0 ]
+            },
+            { "bufferView": 1, "byteOffset": 0, "componentType": 5123, "count": 3, "type": "SCALAR", "max": [ 2 ], "min": [ 0 ] },
+            { "bufferView": 2, "byteOffset": 0, "componentType": 5126, "count": 3, "type": "SCALAR", "max": [ 2.0 ], "min": [ 0.0 ] },
+            { "bufferView": 3, "byteOffset": 0, "componentType": 5126, "count": 3, "type": "VEC3" },
+            { "bufferView": 4, "byteOffset": 0, "componentType": 5126, "count": 2, "type": "SCALAR", "max": [ 1.0 ], "min": [ 0.0 ] },
+            { "bufferView": 5, "byteOffset": 0, "componentType": 5126, "count": 6, "type": "VEC4" }
+          ]
+        }
+        """;
+
+        string gltfPath = Path.Combine(directory, "step_or_cubic.gltf");
         File.WriteAllText(gltfPath, json);
         return gltfPath;
     }
