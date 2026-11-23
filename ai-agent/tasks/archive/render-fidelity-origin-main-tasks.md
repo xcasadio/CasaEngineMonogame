@@ -107,4 +107,4 @@ Celles du plan du jeu, et :
 
 | Réf | Sujet | Tâche |
 |---|---|---|
-| O1 | Avance de `main` sur la branche fusionnée, et push : à l'auteur. | E3 |
+| O1 | ~~Avance de `main` sur la branche fusionnée, et push : à l'auteur.~~ **Fait le 2026-11-23, à la demande de l'auteur** (« Fusionne puis pousse ») : `origin/main` `f1676b747` fusionné dans la branche (`abcb2942b`, sans conflit, aucun fichier du rendu touché ; 8708 tests, 0 échec), puis poussé : `origin/main` = `abcb2942b`. | E3 |
