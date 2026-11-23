@@ -190,7 +190,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
 
 ## Phase 2 — Animation
 
-### ⏳ T2.1 — Mode d'interpolation des pistes
+### ✅ T2.1 — Mode d'interpolation des pistes
 
 - Objectif : une piste porte son mode, l'échantillonneur l'honore, couture de boucle comprise (P5).
 - Fichiers : `CasaEngine/Framework/Animations/` (un nouvel enum, `Vector3AnimationTrack.cs`, `QuaternionAnimationTrack.cs`, `AnimationClipSampler.cs`) ; `CasaEngine.Tests/Animation/AnimationClipSamplerTests.cs`.
@@ -200,6 +200,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
   3. Faire lire le mode à l'échantillonneur, sans allocation.
 - Validation : build et tests.
 - Commit : `feat(animation): let an animation track hold its values between keyframes`
+- Validation (2026-11-23) : enum `AnimationInterpolationMode` (`Linear`, `Step`) dans un nouveau fichier ; `Vector3AnimationTrack` et `QuaternionAnimationTrack` reçoivent un second constructeur `(keyframes, interpolationMode)` (mode non défini : `ArgumentOutOfRangeException`) et la propriété `InterpolationMode` ; le constructeur actuel reste et vaut `Linear`. `AnimationClipSampler` passe le mode de la piste aux deux fonctions d'interpolation : en `Step`, la valeur est celle de la clé de fin à partir de son instant exact, sinon celle de la clé de début, sans allocation ; la couture de boucle passe par les mêmes fonctions (dernière clé tenue jusqu'à la fin de la période, puis première clé). Six tests ajoutés à `AnimationClipSamplerTests.cs` : modes par défaut et mode invalide ; translation par paliers (tenue, instant exact d'une clé, au-delà de la fin) ; couture de boucle (période 1,25 s, temps négatif, non bouclé) ; première clé tardive en boucle ; rotation par paliers sans mélange, avec boucle ; clip mêlant pistes par paliers et linéaires sur un même joint et sur deux joints. Règle de preuve : avec l'enum, les constructeurs et la propriété déjà là mais l'échantillonneur d'avant, 5 des 6 nouveaux tests échouent (tous sauf le test des modes par défaut, qui ne porte pas sur l'échantillonneur) ; après le changement, les 12 tests du fichier passent (les 6 existants, dont l'interpolation de couture linéaire, sans changement). `dotnet build CasaEngine.MonoGame.sln` : 0 erreur, aucun avertissement sur les fichiers touchés ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 8731 réussis, 0 échoué, 0 sauté (aucun test graphique dans cette tâche). Solution de l'éditeur non construite (ni `CasaEngine.EditorServices` ni `CasaEngine.Editor` touchés, API purement additive). Écart au plan : aucun. Limite connue : en `Step`, deux clés de même instant donnent la valeur de la première (la dernière serait celle de glTF) ; cas hors tests, non traité.
 
 ### ⏳ T2.2 — Compression d'une piste par paliers
 
