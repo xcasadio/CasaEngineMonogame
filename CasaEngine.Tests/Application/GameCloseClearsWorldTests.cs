@@ -86,11 +86,16 @@ public class GameCloseClearsWorldTests
 
     /// <summary>A world with a proxy, and an entity with a proxy and a counting component at each of the four places a
     /// component can be (the root component, a scene child of the root, the entity's list, a child entity).</summary>
-    private static Tree BuildWorldWithATree()
+    private static Tree BuildWorldWithATree(bool playBegan = true)
     {
         var tree = new Tree
         {
-            World = new World { Name = "GameCloseWorld" },
+            // The policy is the game's: a world that begins play is one that ends it (ADR-0167).
+            World = new World
+            {
+                Name = "GameCloseWorld",
+                ExecutionPolicyOverride = playBegan ? GameplayExecutionPolicies.Runtime : GameplayExecutionPolicies.EditorPreview,
+            },
             Root = new DetachCountingSceneComponent(),
             SceneChild = new DetachCountingSceneComponent(),
             Listed = new DetachCountingComponent(),
@@ -116,6 +121,7 @@ public class GameCloseClearsWorldTests
 
         typeof(World).GetProperty(nameof(World.GameplayProxy), BindingFlags.Instance | BindingFlags.Public)!
             .SetValue(tree.World, tree.WorldProxy);
+        tree.World.BeginPlay();
         return tree;
     }
 
@@ -167,6 +173,20 @@ public class GameCloseClearsWorldTests
 
         Assert.Equal(1, tree.WorldProxy.EndPlayCount);
         Assert.Equal(1, tree.EntityProxy.EndPlayCount);
+    }
+
+    [Fact]
+    public void Close_OfAWorldThatNeverBegan_RunsOnEndPlayOfTheWorldProxyOnly()
+    {
+        // ADR-0167: the world's end always runs; an entity that never began play has no end to send.
+        var tree = BuildWorldWithATree(playBegan: false);
+        var game = CreateGame(tree.World);
+
+        CloseTheGame(game);
+
+        Assert.Equal(1, tree.WorldProxy.EndPlayCount);
+        Assert.Equal(0, tree.EntityProxy.EndPlayCount);
+        Assert.Equal(1, tree.Listed.DetachCount);
     }
 
     [Fact]

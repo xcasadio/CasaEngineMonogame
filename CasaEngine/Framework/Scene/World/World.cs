@@ -103,6 +103,13 @@ public sealed class World : ObjectBase
 
     public GameplayProxy GameplayProxy { get; private set; }
 
+    /// <summary>
+    /// True from <see cref="BeginPlay"/> (when the execution policy runs it) until <see cref="Clear"/>: an entity that becomes
+    /// active in this world then begins play at its activation, and ends it when it exits (ADR-0167). False for a world
+    /// that never began, such as an editor preview.
+    /// </summary>
+    internal bool HasBegunPlay { get; private set; }
+
     //state loaded for the proxy, applied when the proxy is created; kept afterwards so
     //a world saved before its content is loaded does not lose it
     internal JObject GameplayProxyState => _gameplayProxyState;
@@ -200,11 +207,32 @@ public sealed class World : ObjectBase
 
     private void ClearCore()
     {
-        // Mirror BeginPlay: notify scripts before destroying anything.
-        GameplayProxy?.OnEndPlay(this);
+        // Mirror BeginPlay: notify scripts before destroying anything (ADR-0167). The proxy of the world first, once per
+        // proxy and even if the game never began (the mark lives on the proxy, which LoadContent recreates); then the
+        // entities that have begun, which ClearEntities would also end, but later, once the systems are cleared. An exit
+        // does not fail because of a callback: an exception is logged and the clear goes on.
+        var worldProxy = GameplayProxy;
+        if (worldProxy != null && !worldProxy.EndPlaySent)
+        {
+            worldProxy.EndPlaySent = true;
 
-        foreach (var entity in _entities)
-            entity.GameplayProxy?.OnEndPlay(this);
+            try
+            {
+                worldProxy.OnEndPlay(this);
+            }
+            catch (Exception exception)
+            {
+                Logs.WriteException(exception);
+            }
+        }
+
+        // Index loop: a callback may add or remove an entity; the entities queued by one are never entered.
+        for (var index = 0; index < _entities.Count; index++)
+        {
+            _entities[index].EndPlayTree();
+        }
+
+        HasBegunPlay = false;
 
         GameplayModeRunner.Stop();
         RuntimeSystems.Clear();
@@ -643,12 +671,42 @@ public sealed class World : ObjectBase
 
         StartGameplayModeAsset();
 
-        GameplayProxy?.OnBeginPlay(this);
+        // From here an entity that becomes active begins play at its activation: entities added later, children, entities
+        // that were disabled now (ADR-0167).
+        HasBegunPlay = true;
 
-        foreach (var entity in _entities)
+        // A callback that throws does not stop the others: every active entity begins, then the first exception goes up
+        // and the startup cutscene is not started.
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo failure = null;
+
+        if (GameplayProxy != null)
         {
-            entity.GameplayProxy?.OnBeginPlay(this);
+            GameplayProxy.EndPlaySent = false;
+
+            try
+            {
+                GameplayProxy.OnBeginPlay(this);
+            }
+            catch (Exception exception)
+            {
+                failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+            }
         }
+
+        // Index loop: a callback may add an entity; one that enters during the loop has begun at its activation.
+        for (var index = 0; index < _entities.Count; index++)
+        {
+            try
+            {
+                _entities[index].BeginPlayActiveTree();
+            }
+            catch (Exception exception)
+            {
+                EntityComponent.KeepFirstFailure(ref failure, exception);
+            }
+        }
+
+        failure?.Throw();
 
         StartStartupCutscene();
     }

@@ -52,3 +52,46 @@
   `Detach`; `Destroy` then `ReActivate` before the removal: `OnEndPlay`, `OnDisable`, then `OnEnable`, `OnBeginPlay`.
 - Relation to earlier records: extends ADR-0162 (the second `OnEndPlay` of the world proxy on a double `Clear`, noted there)
   and ADR-0157 (exits); the order with `OnDisable` follows ADR-0164. Supersedes none.
+
+## Implementation notes (task B6)
+
+Precisions the implementation made, none of which changes a rule above:
+
+- **State.** `Entity.HasBegunPlay` (internal) is raised when `OnBeginPlay` is about to be sent and lowered when `OnEndPlay` is
+  sent; it is held whether or not the entity has a proxy, and a clone starts without it. `World.HasBegunPlay` (internal) is
+  raised by `World.BeginPlay` when the policy has `RunBeginPlay`, after the gameplay mode asset has started, and lowered by
+  `Clear`; a world that never began (an editor preview) never raises it, so none of its entities begins or ends.
+- **Where the begin is raised.** In `Entity.RefreshState`, at the activation transition, after the `OnEnable` of the
+  components and before the children are refreshed (so parent first). `World.BeginPlay` covers the entities that are already
+  active: for each root, `Entity.BeginPlayActiveTree` begins the active entities of the tree, parent first, and leaves an
+  inactive entity and its children out (they begin at their first activation). An entity that begins during the loop
+  (`OnBeginPlay` of a script that adds a child, or a queued entity) is not begun twice: the state is checked first.
+- **Where the end is raised.** `Entity.EndPlayTree` sends it to the begun entities of a tree, children before their parent
+  and the last child first (the order of the `OnDisable` cascade). `Entity.Destroy` calls it before disabling, and
+  `Entity.BeginLeaving` calls it before the phase becomes `leaving`, so every path out of a world goes through one of the two
+  (`RemoveEntity`, a child's `Destroy`, `RemoveEntityImmediate`, the editor's `LeaveWorld`, `ClearEntities`, `RemoveChild`,
+  the rollback of a failed entry). The second one finds the state lowered and sends nothing. A disabled entity that is
+  removed gets its end at `Destroy` or at its exit, after the `OnDisable` it already received.
+- **`Clear` ends early.** `World.Clear` sends the end of the entities itself, right after the world proxy's and before the
+  game mode, the runtime systems, the voices and the tile surfaces are torn down (as the former loop did), so a script can
+  still use them in `OnEndPlay`; the `Destroy` that `ClearEntities` runs later finds the state lowered. With several entities
+  the ends therefore come first, in list order, then each entity's `OnDisable` and `Detach`; per entity, the end still comes
+  before its own `OnDisable`.
+- **The world proxy.** `GameplayProxy.EndPlaySent` (internal) is the mark. `Clear` sets it before the call, so a proxy whose
+  end throws is not called again; `World.BeginPlay` lowers it, so a proxy that is begun again after a `Clear` can be ended
+  again. `LoadContent` creates a new proxy, hence a fresh mark. The world proxy's `OnBeginPlay` stays at `World.BeginPlay`.
+- **Exceptions.** An exit never fails because of `OnEndPlay` (same rule as `OnDisable`, ADR-0166): the exception is logged
+  and the exit goes on; that includes the world proxy's end in `Clear`, which used to abort the clear. A begin is not an
+  exit: `OnBeginPlay` goes up to whoever activated the entity, as `OnEnable` does. A failed entry is rolled back (ADR-0160)
+  and, since the state was raised before the call, the rollback ends the play it started. A toggle of `IsEnabled` or a
+  `ReActivate` throws after the children are refreshed, the entity staying begun. `World.BeginPlay` tries every entity, then
+  throws the first exception and does not start the startup cutscene.
+- **Games.** RPGDemo: `ScriptPlayer.OnBeginPlay` still runs once (the player is active at the begin); the sword it adds as a
+  child is active when `AddChild` returns, so its proxy gets `OnBeginPlay` there, before the script disables the sword, not at
+  a later first exit from storage as the consequences above guessed; `ScriptEnemySpawner` enemies get their empty
+  `OnBeginPlay`. Alundra, RacingGame, the demos, `ScriptArcBallCamera` and `PictureOffsetKeys`: unchanged (empty bodies, or no
+  proxy). `ScriptEnemySpawner.Clone` returns a `ScriptWorld` (existing, not touched).
+- **Tests.** `CasaEngine.Tests/Application/PlayBeginEndPairingTests.cs` (35 tests): the journals of every path listed in the
+  task, the exception rules. Counter-checks by mutation, each turning tests red: no end in `Destroy`, no end in
+  `BeginLeaving`, no begin at the activation, no world proxy mark, the state not lowered at the end, no reset of the world's
+  state at `Clear`, no world gate on the begin, the old begin loop of `World.BeginPlay`.

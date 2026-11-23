@@ -247,6 +247,7 @@ public class WorldExecutionPolicyOverrideTests
         entity.Update(0.016f);
 
         Assert.Equal(0, worldProxy.BeginPlays);
+        Assert.Equal(0, entityProxy.BeginPlays);
         Assert.Equal(0, entityProxy.Updates);
     }
 
@@ -265,6 +266,7 @@ public class WorldExecutionPolicyOverrideTests
         entity.Update(0.016f);
 
         Assert.Equal(1, worldProxy.BeginPlays);
+        Assert.Equal(1, entityProxy.BeginPlays); // ADR-0167: the entity is active, so it begins once
         Assert.Equal(1, entityProxy.Updates);
     }
 

@@ -231,6 +231,13 @@ public class Entity : ObjectBase
     internal EntityWorldPhase WorldPhase { get; private set; }
 
     /// <summary>
+    /// True from the <c>OnBeginPlay</c> of this entity's proxy until its <c>OnEndPlay</c> (ADR-0167). It is raised when the
+    /// entity becomes active in a world whose game has begun, and lowered when the end of play is sent, so a deactivation
+    /// keeps it and an entity that is activated again after its end begins again. Held whether or not a proxy exists.
+    /// </summary>
+    internal bool HasBegunPlay { get; private set; }
+
+    /// <summary>
     /// Identifies the current entry of this entity into a world: a new value each time
     /// <see cref="InitializeWithWorld"/> runs. A component stamps itself with it while the entity is entering, so a
     /// component attached during the cascade of <see cref="InitializeWithWorld"/> is initialized with the world once.
@@ -401,8 +408,9 @@ public class Entity : ObjectBase
     //       WorldLightCollector read it too.
     //   B4 (done): RefreshState tells the active components of an entity that stays active when its inherited visibility
     //       changes (NotifyVisibilityChanged, ADR-0165).
-    //   B6: the begin and end of play hooks go where the activity changes: the transition in RefreshState (begin after the
-    //       OnEnable of the components), BeginLeaving and Destroy (end of play before the OnDisable cascade).
+    //   B6 (done, ADR-0167): the begin of play is raised by the activation transition in RefreshState, after the OnEnable of
+    //       the components and before the children; the end of play by Destroy and by BeginLeaving, before the OnDisable
+    //       cascade, children before their parent. HasBegunPlay is the state between the two.
     //   B7: ShouldBeActive gets the sleeping state of the world; the world calls RefreshState on its entities.
 
     /// <summary>
@@ -424,9 +432,119 @@ public class Entity : ObjectBase
     /// </summary>
     internal void BeginLeaving()
     {
-        // B6: an entity that leaves without being destroyed gets the end of play here, before the OnDisable cascade.
+        // An entity that leaves without being destroyed gets the end of play here, before the OnDisable cascade of the
+        // components that are still active; one that Destroy already ended gets nothing (ADR-0167).
+        EndPlayTree();
         SetPhaseRecursive(EntityWorldPhase.Leaving);
         RefreshState(tolerateFailures: true);
+    }
+
+    // ---- Begin and end of play (ADR-0167) ----
+
+    // Sends OnBeginPlay to the proxy once, when this entity is active in a world whose game has begun. The state is raised
+    // before the call, so the end of play is paired with it even when the callback throws. A caller that tolerates failures
+    // (an exit path) logs the exception; the others let it go up.
+    private void BeginPlayWhenDue(bool tolerateFailures)
+    {
+        var world = World;
+        if (HasBegunPlay || !IsActiveInWorld || world == null || !world.HasBegunPlay)
+        {
+            return;
+        }
+
+        HasBegunPlay = true;
+
+        if (GameplayProxy == null)
+        {
+            return;
+        }
+
+        if (!tolerateFailures)
+        {
+            GameplayProxy.OnBeginPlay(world);
+            return;
+        }
+
+        try
+        {
+            GameplayProxy.OnBeginPlay(world);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
+    }
+
+    /// <summary>
+    /// Sends <c>OnBeginPlay</c> to this entity and to its children, parent first, for the active ones that have not begun:
+    /// what <c>World.BeginPlay</c> does for the entities that are active when the game begins. An inactive entity is left
+    /// out with its children (they are inactive too); it begins at its first activation. Every entity is tried, then the
+    /// first exception goes up.
+    /// </summary>
+    internal void BeginPlayActiveTree()
+    {
+        if (!IsActiveInWorld)
+        {
+            return;
+        }
+
+        ExceptionDispatchInfo failure = null;
+
+        try
+        {
+            BeginPlayWhenDue(false);
+        }
+        catch (Exception exception)
+        {
+            EntityComponent.KeepFirstFailure(ref failure, exception);
+        }
+
+        for (var i = 0; i < _children.Count; i++)
+        {
+            try
+            {
+                _children[i].BeginPlayActiveTree();
+            }
+            catch (Exception exception)
+            {
+                EntityComponent.KeepFirstFailure(ref failure, exception);
+            }
+        }
+
+        failure?.Throw();
+    }
+
+    /// <summary>
+    /// Sends <c>OnEndPlay</c> to the entities of this tree that have begun, children before their parent, the last child
+    /// first (the order of the <c>OnDisable</c> cascade), and lowers their state. Raised by <see cref="Destroy"/> and
+    /// <see cref="BeginLeaving"/>, so once per begun play on every path out of a world. An exit never fails because of a
+    /// callback: an exception is logged and the others are sent.
+    /// </summary>
+    internal void EndPlayTree()
+    {
+        for (var i = _children.Count - 1; i >= 0; i--)
+        {
+            if (i < _children.Count)
+            {
+                _children[i].EndPlayTree();
+            }
+        }
+
+        if (!HasBegunPlay)
+        {
+            return;
+        }
+
+        HasBegunPlay = false;
+
+        try
+        {
+            GameplayProxy?.OnEndPlay(World);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
     }
 
     private void SetPhaseRecursive(EntityWorldPhase phase)
@@ -498,8 +616,16 @@ public class Entity : ObjectBase
             IsActiveInWorld = true;
             SetComponentsActive(true, tolerateFailures);
 
-            // B6: OnBeginPlay of the proxy goes here, after the OnEnable of the components.
-            RefreshChildren(false, tolerateFailures);
+            // OnBeginPlay of the proxy, after the OnEnable of the components and before the children (ADR-0167). An
+            // exception goes up like one of OnEnable; the children are refreshed first all the same.
+            try
+            {
+                BeginPlayWhenDue(tolerateFailures);
+            }
+            finally
+            {
+                RefreshChildren(false, tolerateFailures);
+            }
         }
         else
         {
@@ -920,8 +1046,11 @@ public class Entity : ObjectBase
         StopAllOwnedCoroutines();
         ToBeRemoved = true;
 
-        // B6: the end of play starts here, before the OnDisable cascade that disabling the entity raises (ADR-0167).
-        // Destroy is a way out of the world: a callback that throws is logged and the cascade goes to its end (ADR-0166).
+        // The end of play starts here, for the entity and its begun descendants, before the OnDisable cascade that disabling
+        // the entity raises (ADR-0167). Destroy is a way out of the world: a callback that throws is logged and the cascade
+        // goes to its end (ADR-0166).
+        EndPlayTree();
+
         if (_isEnabled)
         {
             ApplyEnabled(false, tolerateFailures: true);
