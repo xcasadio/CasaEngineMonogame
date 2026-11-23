@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -308,8 +309,10 @@ public sealed class GltfRiggedModelReader
                 vertices[k].Tangent = new Vector3(t.X, t.Y, t.Z);
             }
 
+            // COLOR_0 is linear in glTF; the engine's vertex colours are display colours (ADR-0106, ADR-0112): the RGB is encoded
+            // here, the alpha is kept.
             vertices[k].Color = hasColors
-                ? new Vector4(colors![k].X, colors[k].Y, colors[k].Z, colors[k].W)
+                ? ColorSpace.Encode(new Vector4(colors![k].X, colors[k].Y, colors[k].Z, colors[k].W))
                 : new Vector4(1.0f, 1.0f, 1.0f, 1.0f);
 
             AssignVertexSkinning(ref vertices[k], joints, weights, jointPalette, k);

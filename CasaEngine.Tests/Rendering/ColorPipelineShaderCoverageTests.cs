@@ -149,6 +149,32 @@ public class ColorPipelineShaderCoverageTests
     }
 
     [Fact]
+    public void SkinEffect_PassesTheVertexColourThrough_AndMultipliesItIntoThePbrBaseColorBeforeTheDecodeAndTheAlphaTest()
+    {
+        string source = LoadShaderSource("skinEffect.fx");
+
+        int inputStruct = source.IndexOf("struct VsInputSkinnedQuad", StringComparison.Ordinal);
+        int inputStructEnd = source.IndexOf("};", inputStruct, StringComparison.Ordinal);
+        Assert.Contains("float4 Color : COLOR0;", source[inputStruct..inputStructEnd]);
+
+        // Both lit vertex shaders pass the vertex colour as it is (it is a display colour: nothing is decoded in the vertex shader).
+        Assert.Equal(2, CountOccurrences(source, "output.Color = input.Color;"));
+        Assert.Equal(0, CountOccurrences(source, "output.Color = float4(1, 1, 1, 1);"));
+
+        // PBR: factor x texture x vertex colour, then the alpha test, then the decode.
+        int texture = source.IndexOf("baseColor *= SAMPLE_TEXTURE(Texture, input.TexureCoordinateA);", StringComparison.Ordinal);
+        int vertex = source.IndexOf("baseColor *= input.Color;", StringComparison.Ordinal);
+        int alphaTest = source.IndexOf("ApplySkinnedAlphaTest(baseColor.a);", StringComparison.Ordinal);
+        int decode = source.IndexOf("float3 linearBaseColor = DecodeColor(baseColor.rgb);", StringComparison.Ordinal);
+        Assert.True(texture >= 0 && vertex > texture && alphaTest > vertex && decode > alphaTest);
+        Assert.Equal(1, CountOccurrences(source, "baseColor *= input.Color;"));
+
+        // Blinn-Phong: the product texel x vertex colour is decoded once per pixel shader (the lit draw and the normal view), and the
+        // lit draw tests its alpha (the depth pre-pass has its own test, see SceneDepthShaderCoverageTests).
+        Assert.Equal(2, CountOccurrences(source, "float4 texelColor = DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA) * input.Color);"));
+    }
+
+    [Fact]
     public void UnlitTexture_DecodesTheTextureTimesTheTintAndTheSolidTint()
     {
         string source = LoadShaderSource("UnlitTexture.fx");

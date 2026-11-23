@@ -234,6 +234,7 @@ float3 ComputeSkinnedReflectionContribution(float3 eyeVector, float3 worldNormal
 struct VsInputSkinnedQuad
 {
     float3 Position : POSITION0;
+    float4 Color : COLOR0;
     float2 TexureCoordinateA : TEXCOORD0;
     float3 Normal : NORMAL0;
     float4 BlendIndices : BLENDINDICES0;
@@ -379,7 +380,7 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDraw(VsInputSkinnedQuad input)
     float3 norm;
     ApplyBoneTransforms(input, pos, norm);
 
-    output.Color = float4(1, 1, 1, 1);
+    output.Color = input.Color;
     output.TexureCoordinateA = input.TexureCoordinateA;
     // World-space position and normal for lighting
     float4 worldPos = mul(pos, World);
@@ -421,7 +422,7 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDrawDualQuaternion(VsInputSkinnedQuad
     float3 norm;
     ApplyBoneDualQuaternionTransforms(input, pos, norm);
 
-    output.Color = float4(1, 1, 1, 1);
+    output.Color = input.Color;
     output.TexureCoordinateA = input.TexureCoordinateA;
     float4 worldPos = mul(pos, World);
     output.Position3D = worldPos.xyz;
@@ -449,6 +450,10 @@ float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input) : COLOR0
     {
         baseColor *= SAMPLE_TEXTURE(Texture, input.TexureCoordinateA);
     }
+
+    // glTF order: factor x texture x vertex colour. The vertex colour is a display colour like the others (ADR-0106): it is
+    // multiplied here, before the decode below and before the alpha test.
+    baseColor *= input.Color;
 
     ApplySkinnedAlphaTest(baseColor.a);
 
@@ -517,8 +522,8 @@ TECHNIQUE(RiggedModelShadowDepthDualQuaternion, VertexShaderRiggedModelShadowDep
 //_______________________________________________________________
 // RiggedModelSceneDepth / RiggedModelSceneDepthDualQuaternion — scene depth pre-pass (ADR-0116)
 // Writes the view depth, in world units (the clip-space w of a perspective projection), into the red channel of the pre-pass
-// target, as SceneDepth.fx does for the static meshes. The texture alpha is cut at AlphaCutoff like the colour pass does
-// (AlphaCutoff <= 0 disables the test), so a cut-out leaves the background value behind it. WorldViewProj is the world view
+// target, as SceneDepth.fx does for the static meshes. The texture alpha times the vertex colour alpha is cut at AlphaCutoff like
+// the colour pass does (AlphaCutoff <= 0 disables the test), so a cut-out leaves the background value behind it. WorldViewProj is the world view
 // projection of the camera here, not of the light.
 //_______________________________________________________________
 
@@ -527,6 +532,7 @@ struct VsSceneDepthOutput
     float4 Position : SV_Position;
     float2 TexureCoordinateA : TEXCOORD0;
     float ViewDepth : TEXCOORD1;
+    float VertexAlpha : TEXCOORD2;
 };
 
 VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(VsInputSkinnedQuad input)
@@ -541,6 +547,7 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(VsInputSkinnedQuad input)
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;
+    output.VertexAlpha = input.Color.a;
     return output;
 }
 
@@ -556,12 +563,13 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepthDualQuaternion(VsInputSkinne
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;
+    output.VertexAlpha = input.Color.a;
     return output;
 }
 
 float4 PixelShaderRiggedModelSceneDepth(VsSceneDepthOutput input) : COLOR0
 {
-    ApplySkinnedAlphaTest(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a);
+    ApplySkinnedAlphaTest(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a * input.VertexAlpha);
     return float4(input.ViewDepth, 0.0f, 0.0f, 1.0f);
 }
 

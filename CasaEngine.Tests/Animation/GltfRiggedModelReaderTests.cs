@@ -220,7 +220,7 @@ public class GltfRiggedModelReaderTests
     }
 
     [Fact]
-    public void LoadAsset_VertexColorAsFloatVec4_KeepsTheRawColour()
+    public void LoadAsset_VertexColorAsFloatVec4_EncodesTheLinearColourAsADisplayColour()
     {
         string modelPath = CreateVertexColorGltfProbe(
             componentType: 5126, accessorType: "VEC4", normalized: false,
@@ -234,9 +234,9 @@ public class GltfRiggedModelReaderTests
             var mesh = Assert.Single(new GltfRiggedModelReader().LoadAsset(modelPath).Meshes);
 
             Assert.True(mesh.HasVertexColors);
-            Assert.Equal(new Vector4(1f, 0f, 0f, 1f), mesh.Vertices[0].Color);
-            Assert.Equal(new Vector4(0f, 0.5f, 0f, 0.25f), mesh.Vertices[1].Color);
-            Assert.Equal(new Vector4(0.5f, 0.5f, 1f, 0f), mesh.Vertices[2].Color);
+            AssertColorEqual(new Vector4(1f, 0f, 0f, 1f), mesh.Vertices[0].Color);
+            AssertColorEqual(new Vector4(0f, DisplayHalf, 0f, 0.25f), mesh.Vertices[1].Color);
+            AssertColorEqual(new Vector4(DisplayHalf, DisplayHalf, 1f, 0f), mesh.Vertices[2].Color);
         }
         finally
         {
@@ -245,7 +245,7 @@ public class GltfRiggedModelReaderTests
     }
 
     [Fact]
-    public void LoadAsset_VertexColorAsFloatVec3_KeepsTheColourWithOpaqueAlpha()
+    public void LoadAsset_VertexColorAsFloatVec3_EncodesTheColourAndKeepsAnOpaqueAlpha()
     {
         string modelPath = CreateVertexColorGltfProbe(
             componentType: 5126, accessorType: "VEC3", normalized: false,
@@ -259,9 +259,9 @@ public class GltfRiggedModelReaderTests
             var mesh = Assert.Single(new GltfRiggedModelReader().LoadAsset(modelPath).Meshes);
 
             Assert.True(mesh.HasVertexColors);
-            Assert.Equal(new Vector4(1f, 0f, 0f, 1f), mesh.Vertices[0].Color);
-            Assert.Equal(new Vector4(0f, 0.5f, 0f, 1f), mesh.Vertices[1].Color);
-            Assert.Equal(new Vector4(0.5f, 0.5f, 1f, 1f), mesh.Vertices[2].Color);
+            AssertColorEqual(new Vector4(1f, 0f, 0f, 1f), mesh.Vertices[0].Color);
+            AssertColorEqual(new Vector4(0f, DisplayHalf, 0f, 1f), mesh.Vertices[1].Color);
+            AssertColorEqual(new Vector4(DisplayHalf, DisplayHalf, 1f, 1f), mesh.Vertices[2].Color);
         }
         finally
         {
@@ -270,7 +270,35 @@ public class GltfRiggedModelReaderTests
     }
 
     [Fact]
-    public void LoadAsset_VertexColorAsNormalizedBytesVec4_ConvertsToZeroOneRange()
+    public void LoadAsset_LinearVertexColourOfOneHalf_IsStoredAsAboutZeroPointSevenThree_WithTheAlphaUnchanged()
+    {
+        string modelPath = CreateVertexColorGltfProbe(
+            componentType: 5126, accessorType: "VEC4", normalized: false,
+            colorBytes: FloatBytes(
+                0.5f, 0.5f, 0.5f, 0.5f,
+                0f, 0f, 0f, 0.5f,
+                1f, 1f, 1f, 1f));
+
+        try
+        {
+            var mesh = Assert.Single(new GltfRiggedModelReader().LoadAsset(modelPath).Meshes);
+
+            // The glTF colour is linear; the engine's vertex colours are display colours (ADR-0106): c ^ (1 / 2.2).
+            Assert.InRange(mesh.Vertices[0].Color.X, 0.729f, 0.731f);
+            Assert.Equal(mesh.Vertices[0].Color.X, mesh.Vertices[0].Color.Y);
+            Assert.Equal(mesh.Vertices[0].Color.X, mesh.Vertices[0].Color.Z);
+            Assert.Equal(0.5f, mesh.Vertices[0].Color.W);
+            AssertColorEqual(new Vector4(0f, 0f, 0f, 0.5f), mesh.Vertices[1].Color);
+            AssertColorEqual(Vector4.One, mesh.Vertices[2].Color);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_VertexColorAsNormalizedBytesVec4_ConvertsToZeroOneRangeAndKeepsTheLinearEndpoints()
     {
         string modelPath = CreateVertexColorGltfProbe(
             componentType: 5121, accessorType: "VEC4", normalized: true,
@@ -387,6 +415,9 @@ public class GltfRiggedModelReaderTests
     {
         Assert.True((expected - actual).Length() < 1e-4f, $"expected {expected} but was {actual}");
     }
+
+    // 0.5 ^ (1 / 2.2): the display value of a linear 0.5.
+    private static readonly float DisplayHalf = MathF.Pow(0.5f, 1.0f / 2.2f);
 
     private static void AssertColorEqual(Vector4 expected, Vector4 actual)
     {
