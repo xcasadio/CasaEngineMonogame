@@ -26,6 +26,10 @@ public sealed class AnimationController
     private IAnimationGraphNode _graphRoot;
     private bool _graphPlaying;
     private float _graphTimeSeconds;
+    private AnimationClip _pendingFinishedClip;
+    private AnimationClip _pendingPromotedFinishedClip;
+    private AnimationClip _pendingLoopedClip;
+    private int _pendingLoopCount;
 
     public AnimationController(SkeletonDefinition skeleton)
     {
@@ -133,6 +137,25 @@ public sealed class AnimationController
     }
 
     public event Action<AnimationEventKeyframe> AnimationEventTriggered;
+
+    /// <summary>
+    /// Raised once when the current non-looping state reaches the end of its clip: the duration when playing
+    /// forward, time 0 when playing backward, the first update of a clip without duration. It follows time, not
+    /// <see cref="AnimationState.IsPlaying"/>, so a clip without events and <see cref="Advance"/> signal it too. A zero
+    /// speed raises nothing, and a state that has signalled does not signal again (even after <see cref="Seek"/> and
+    /// <see cref="Resume"/>): only a new <see cref="Play"/> or <see cref="CrossFade"/> arms it again. A cross-fade
+    /// target that ends before it is promoted signals at its promotion. Layers and graphs never signal. Raised last
+    /// in <see cref="Update"/> and <see cref="Advance"/>, when the state is stable, so a handler can start another
+    /// animation.
+    /// </summary>
+    public event Action<AnimationClip> AnimationFinished;
+
+    /// <summary>
+    /// Raised once per turn of the current looping state, counted by <see cref="AnimationClip.LoopPeriodSeconds"/> in
+    /// both directions: several times when one step covers several turns. Same rules as <see cref="AnimationFinished"/>
+    /// for the current state, the cross-fade target and the moment it is raised.
+    /// </summary>
+    public event Action<AnimationClip> AnimationLooped;
 
     public void Play(AnimationClip clip, bool loop = true, float speed = 1f)
     {
@@ -338,6 +361,7 @@ public sealed class AnimationController
 
         EvaluateStateTransition(elapsedSeconds, forced: false);
         CaptureOutputPoseHistory(elapsedSeconds);
+        RaisePendingSignals();
     }
 
     /// <summary>
@@ -374,6 +398,7 @@ public sealed class AnimationController
 
         EvaluateStateTransition(elapsedSeconds, forced: true);
         CaptureOutputPoseHistory(elapsedSeconds);
+        RaisePendingSignals();
     }
 
     /// <summary>
@@ -399,6 +424,7 @@ public sealed class AnimationController
             _sampler.Sample(_currentState.Clip, _currentState.TimeSeconds, OutputPose, _currentState.Loop);
             ApplyLayers();
             DispatchAnimationEvents(_currentState, previousCurrentTime, _currentState.TimeSeconds);
+            CollectCurrentStateSignals(_currentState, previousCurrentTime);
             UpdateRootMotionDelta();
             return;
         }
@@ -438,15 +464,77 @@ public sealed class AnimationController
 
         ApplyLayers();
         DispatchAnimationEvents(_currentState, previousCurrentTime, _currentState.TimeSeconds);
+        CollectCurrentStateSignals(_currentState, previousCurrentTime);
         UpdateRootMotionDelta();
 
         if (transitionComplete)
         {
+            if (_targetState.EndReached && !_targetState.EndSignalled)
+            {
+                _targetState.EndSignalled = true;
+                _pendingPromotedFinishedClip = _targetState.Clip;
+            }
+
             _currentState = _targetState;
             _targetState = null;
             _crossFadeDurationSeconds = 0f;
             _crossFadeElapsedSeconds = 0f;
             _crossFadeSettings = AnimationCrossFadeSettings.Default;
+        }
+    }
+
+    /// <summary>Records the signals the current state owes after this step; <see cref="RaisePendingSignals"/> raises them.</summary>
+    private void CollectCurrentStateSignals(AnimationState state, float previousTimeSeconds)
+    {
+        if (state.EndReached && !state.EndSignalled)
+        {
+            state.EndSignalled = true;
+            _pendingFinishedClip = state.Clip;
+        }
+
+        var periodSeconds = state.Clip.LoopPeriodSeconds;
+        if (state.Loop && periodSeconds > 0f)
+        {
+            var previousLoopIndex = (int)MathF.Floor(previousTimeSeconds / periodSeconds);
+            var currentLoopIndex = (int)MathF.Floor(state.TimeSeconds / periodSeconds);
+            var loopCount = Math.Abs(currentLoopIndex - previousLoopIndex);
+            if (loopCount > 0)
+            {
+                _pendingLoopedClip = state.Clip;
+                _pendingLoopCount = loopCount;
+            }
+        }
+    }
+
+    private void RaisePendingSignals()
+    {
+        var loopedClip = _pendingLoopedClip;
+        var loopCount = _pendingLoopCount;
+        var finishedClip = _pendingFinishedClip;
+        var promotedFinishedClip = _pendingPromotedFinishedClip;
+        if (loopCount == 0 && finishedClip == null && promotedFinishedClip == null)
+        {
+            return;
+        }
+
+        _pendingLoopedClip = null;
+        _pendingLoopCount = 0;
+        _pendingFinishedClip = null;
+        _pendingPromotedFinishedClip = null;
+
+        for (var loopIndex = 0; loopIndex < loopCount; loopIndex++)
+        {
+            AnimationLooped?.Invoke(loopedClip);
+        }
+
+        if (finishedClip != null)
+        {
+            AnimationFinished?.Invoke(finishedClip);
+        }
+
+        if (promotedFinishedClip != null)
+        {
+            AnimationFinished?.Invoke(promotedFinishedClip);
         }
     }
 

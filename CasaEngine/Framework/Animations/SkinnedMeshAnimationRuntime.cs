@@ -42,6 +42,8 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
         AnimationController = new AnimationController(SkeletonDefinition);
         AnimationController.AnimationEventTriggered += OnAnimationEventTriggered;
+        AnimationController.AnimationFinished += OnAnimationFinished;
+        AnimationController.AnimationLooped += OnAnimationLooped;
         ModelPose = new SkeletonPoseModel(SkeletonDefinition);
         SkinningPalette = new Matrix[riggedModel.GlobalShaderMatrixs.Length];
         DualQuaternionSkinningPalette = new Vector4[SkinningPalette.Length * 2];
@@ -127,6 +129,12 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     public bool IsAnimationTransitioning => AnimationController.IsCrossFading;
 
     public event Action<AnimationEventKeyframe> AnimationEventTriggered;
+
+    /// <summary>Relays <see cref="AnimationController.AnimationFinished"/>: the current non-looping animation reached its end.</summary>
+    public event Action<AnimationClip> AnimationFinished;
+
+    /// <summary>Relays <see cref="AnimationController.AnimationLooped"/>: once per turn of the current looping animation.</summary>
+    public event Action<AnimationClip> AnimationLooped;
 
     public event Action<SkeletonPoseLocal, SkeletonPoseModel> PosePostProcessing;
 
@@ -342,6 +350,8 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     public void Dispose()
     {
         AnimationController.AnimationEventTriggered -= OnAnimationEventTriggered;
+        AnimationController.AnimationFinished -= OnAnimationFinished;
+        AnimationController.AnimationLooped -= OnAnimationLooped;
 
         foreach (var morphRuntimeMesh in _morphRuntimeMeshesByMesh.Values)
         {
@@ -654,6 +664,16 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     private void OnAnimationEventTriggered(AnimationEventKeyframe eventKeyframe)
     {
         AnimationEventTriggered?.Invoke(eventKeyframe);
+    }
+
+    private void OnAnimationFinished(AnimationClip clip)
+    {
+        AnimationFinished?.Invoke(clip);
+    }
+
+    private void OnAnimationLooped(AnimationClip clip)
+    {
+        AnimationLooped?.Invoke(clip);
     }
 
     private enum MorphWeightBufferKind

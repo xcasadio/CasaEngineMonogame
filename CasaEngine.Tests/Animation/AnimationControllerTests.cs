@@ -467,6 +467,378 @@ public class AnimationControllerTests
         }
     }
 
+    [Fact]
+    public void AnimationFinished_IsRaisedOnceAtTheEndOfANonLoopingState_WithoutAnEventTrack()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "A", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(clip, loop: false);
+        controller.Update(0.6f);
+        Assert.Empty(recorder.Finished);
+
+        controller.Update(0.6f);
+        Assert.Equal(new[] { clip }, recorder.Finished);
+
+        controller.Update(0.6f);
+        Assert.Single(recorder.Finished);
+        Assert.Empty(recorder.Looped);
+    }
+
+    [Fact]
+    public void AnimationFinished_IsRaisedWhenAdvanceReachesTheEnd_WhilePaused()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "A", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(clip, loop: false);
+        controller.Pause();
+        controller.Update(2f);
+        Assert.Empty(recorder.Finished);
+
+        controller.Advance(0.5f);
+        Assert.Empty(recorder.Finished);
+
+        controller.Advance(0.6f);
+        Assert.Equal(new[] { clip }, recorder.Finished);
+
+        controller.Advance(0.6f);
+        Assert.Single(recorder.Finished);
+    }
+
+    [Fact]
+    public void AnimationFinished_ForAClipWithoutDuration_IsRaisedOnTheFirstUpdate()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = new AnimationClip("Zero", skeleton, Array.Empty<JointAnimationTrack>());
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(clip, loop: false);
+        Assert.Empty(recorder.Finished);
+
+        controller.Update(0.1f);
+        controller.Update(0.1f);
+
+        Assert.Equal(new[] { clip }, recorder.Finished);
+    }
+
+    [Fact]
+    public void AnimationFinished_PlayingBackward_IsRaisedAtTimeZero()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "A", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(clip, loop: false, speed: -1f);
+        controller.Seek(0.5f);
+        controller.Update(0.3f);
+        Assert.Empty(recorder.Finished);
+
+        controller.Update(0.3f);
+        Assert.Equal(new[] { clip }, recorder.Finished);
+        Assert.Equal(0f, controller.CurrentTimeSeconds);
+    }
+
+    [Fact]
+    public void AnimationFinished_IsNeverRaisedForALoopingState()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "A", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(clip, loop: true);
+        controller.Update(0.6f);
+        controller.Update(0.6f);
+        controller.Update(0.6f);
+
+        Assert.Empty(recorder.Finished);
+    }
+
+    [Fact]
+    public void AnimationFinished_IsNeverRaisedWithAZeroSpeed()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "A", Vector3.Zero, Vector3.One);
+        var zeroDurationClip = new AnimationClip("Zero", skeleton, Array.Empty<JointAnimationTrack>());
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(clip, loop: false, speed: 0f);
+        controller.Seek(1f);
+        controller.Update(1f);
+        controller.Advance(1f);
+        controller.Play(zeroDurationClip, loop: false, speed: 0f);
+        controller.Update(1f);
+        controller.Advance(1f);
+
+        Assert.Empty(recorder.Finished);
+    }
+
+    [Fact]
+    public void AnimationFinished_IsNotRaisedAgain_AfterSeekThenResume()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "A", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(clip, loop: false);
+        controller.Update(1.2f);
+        Assert.Single(recorder.Finished);
+
+        controller.Seek(0.2f);
+        controller.Resume();
+        controller.Update(1.2f);
+        Assert.Single(recorder.Finished);
+
+        controller.Play(clip, loop: false);
+        controller.Update(1.2f);
+        Assert.Equal(2, recorder.Finished.Count);
+    }
+
+    [Fact]
+    public void AnimationLooped_IsRaisedOncePerTurn_AndSeveralTimesWhenOneStepCoversSeveralTurns()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "A", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(clip, loop: true);
+        controller.Update(0.6f);
+        Assert.Empty(recorder.Looped);
+
+        controller.Update(0.6f);
+        Assert.Single(recorder.Looped);
+
+        controller.Update(2.2f);
+        Assert.Equal(3, recorder.Looped.Count);
+        Assert.All(recorder.Looped, looped => Assert.Same(clip, looped));
+        Assert.Empty(recorder.Finished);
+    }
+
+    [Fact]
+    public void AnimationLooped_UsesTheLoopPeriodOfTheClip()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "A", Vector3.Zero, Vector3.One).WithLoopPeriod(2f);
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(clip, loop: true);
+        controller.Update(1.5f);
+        Assert.Empty(recorder.Looped);
+
+        controller.Update(1f);
+        Assert.Single(recorder.Looped);
+    }
+
+    [Fact]
+    public void AnimationLooped_PlayingBackward_IsRaisedWhenTimeCrossesZero()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "A", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(clip, loop: true, speed: -1f);
+        controller.Seek(0.2f);
+        controller.Update(0.1f);
+        Assert.Empty(recorder.Looped);
+
+        controller.Update(0.3f);
+        Assert.Single(recorder.Looped);
+    }
+
+    [Fact]
+    public void Signals_ForACrossFadeTarget_AreRaisedAtItsPromotionOnly()
+    {
+        var skeleton = CreateSkeleton();
+        var source = CreateClipWithDuration(skeleton, "Source", 10f);
+        var target = CreateClip(skeleton, "Target", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(source, loop: true);
+        controller.CrossFade(target, 2f, loop: false);
+        controller.Update(1.2f);
+
+        Assert.True(controller.IsCrossFading);
+        Assert.Empty(recorder.Finished);
+        Assert.Empty(recorder.Looped);
+
+        controller.Update(1f);
+
+        Assert.False(controller.IsCrossFading);
+        Assert.Same(target, controller.CurrentState!.Clip);
+        Assert.Equal(new[] { target }, recorder.Finished);
+
+        controller.Update(1f);
+        Assert.Single(recorder.Finished);
+    }
+
+    [Fact]
+    public void AnimationLooped_ForALoopingCrossFadeTarget_IsNotRaisedBeforeItsPromotion()
+    {
+        var skeleton = CreateSkeleton();
+        var source = CreateClipWithDuration(skeleton, "Source", 10f);
+        var target = CreateClip(skeleton, "Target", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+        var recorder = new SignalRecorder(controller);
+
+        controller.Play(source, loop: true);
+        controller.CrossFade(target, 2f, loop: true);
+        controller.Update(1.5f);
+
+        Assert.True(controller.IsCrossFading);
+        Assert.Empty(recorder.Looped);
+    }
+
+    [Fact]
+    public void AnimationFinished_ARaisedHandlerCanPlayAnotherAnimation()
+    {
+        var skeleton = CreateSkeleton();
+        var first = CreateClip(skeleton, "First", Vector3.Zero, Vector3.One);
+        var next = CreateClip(skeleton, "Next", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+
+        controller.AnimationFinished += _ => controller.Play(next, loop: true);
+        controller.Play(first, loop: false);
+        controller.Update(1.2f);
+
+        Assert.Same(next, controller.CurrentState!.Clip);
+        Assert.True(controller.IsPlaying);
+        Assert.Equal(0f, controller.CurrentTimeSeconds);
+    }
+
+    [Fact]
+    public void AnimationFinished_ARaisedHandlerCanPlayAnotherAnimation_WhileACrossFadeRuns()
+    {
+        var skeleton = CreateSkeleton();
+        var first = CreateClip(skeleton, "First", Vector3.Zero, Vector3.One);
+        var fadeTarget = CreateClipWithDuration(skeleton, "FadeTarget", 10f);
+        var next = CreateClip(skeleton, "Next", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+
+        controller.AnimationFinished += _ => controller.Play(next, loop: true);
+        controller.Play(first, loop: false);
+        controller.CrossFade(fadeTarget, 2f, loop: true);
+        controller.Update(1.2f);
+
+        Assert.False(controller.IsCrossFading);
+        Assert.Same(next, controller.CurrentState!.Clip);
+        Assert.True(controller.IsPlaying);
+    }
+
+    [Fact]
+    public void AnimationFinished_ARaisedHandlerCanCrossFade_AtThePromotionOfAFinishedTarget()
+    {
+        var skeleton = CreateSkeleton();
+        var source = CreateClipWithDuration(skeleton, "Source", 10f);
+        var target = CreateClip(skeleton, "Target", Vector3.Zero, Vector3.One);
+        var next = CreateClipWithDuration(skeleton, "Next", 10f);
+        var controller = new AnimationController(skeleton);
+
+        controller.AnimationFinished += _ => controller.CrossFade(next, 1f, loop: true);
+        controller.Play(source, loop: true);
+        controller.CrossFade(target, 1f, loop: false);
+        controller.Update(1.2f);
+
+        Assert.True(controller.IsCrossFading);
+        Assert.Same(target, controller.CurrentState!.Clip);
+        Assert.Same(next, controller.TargetState!.Clip);
+    }
+
+    [Fact]
+    public void Signals_DoNotAllocateWhileUpdating()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "A", Vector3.Zero, Vector3.One);
+        var controller = new AnimationController(skeleton);
+        var counter = new SignalCounter(controller);
+
+        controller.Play(clip, loop: true);
+        for (var warmUp = 0; warmUp < 20; warmUp++)
+        {
+            controller.Update(0.3f);
+        }
+
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        for (var step = 0; step < 100; step++)
+        {
+            controller.Update(0.3f);
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        Assert.True(counter.Looped >= 30);
+        Assert.Equal(0, allocated);
+    }
+
+    private sealed class SignalRecorder
+    {
+        public SignalRecorder(AnimationController controller)
+        {
+            controller.AnimationFinished += Finished.Add;
+            controller.AnimationLooped += Looped.Add;
+        }
+
+        public List<AnimationClip> Finished { get; } = new();
+
+        public List<AnimationClip> Looped { get; } = new();
+    }
+
+    private sealed class SignalCounter
+    {
+        public SignalCounter(AnimationController controller)
+        {
+            controller.AnimationFinished += OnFinished;
+            controller.AnimationLooped += OnLooped;
+        }
+
+        public int Finished { get; private set; }
+
+        public int Looped { get; private set; }
+
+        private void OnFinished(AnimationClip clip)
+        {
+            Finished++;
+        }
+
+        private void OnLooped(AnimationClip clip)
+        {
+            Looped++;
+        }
+    }
+
+    private static AnimationClip CreateClipWithDuration(SkeletonDefinition skeleton, string name, float durationSeconds)
+    {
+        return new AnimationClip(
+            name,
+            skeleton,
+            new[]
+            {
+                new JointAnimationTrack(
+                    0,
+                    new Vector3AnimationTrack(
+                        new[]
+                        {
+                            new AnimationKeyframe<Vector3>(0f, Vector3.Zero),
+                            new AnimationKeyframe<Vector3>(1f, Vector3.One),
+                        }),
+                    null,
+                    null),
+            },
+            durationSeconds);
+    }
+
     private static SkeletonDefinition CreateThreeJointSkeleton()
     {
         return new SkeletonDefinition(

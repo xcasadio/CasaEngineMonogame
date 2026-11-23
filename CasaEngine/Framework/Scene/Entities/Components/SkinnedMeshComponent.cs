@@ -174,6 +174,19 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     public event Action<AnimationEventKeyframe> AnimationEventTriggered;
 
+    /// <summary>
+    /// Raised once when the current non-looping animation reaches its end (see <see cref="AnimationController.AnimationFinished"/>).
+    /// Not raised when the world's execution policy forbids game notifications (<see cref="GameplayExecutionPolicy.RaiseGameplayNotifications"/>),
+    /// as for <see cref="AnimatedSpriteComponent"/>. A handler can start another animation.
+    /// </summary>
+    public event Action<AnimationClip> AnimationFinished;
+
+    /// <summary>
+    /// Raised once per turn of the current looping animation (see <see cref="AnimationController.AnimationLooped"/>), under the
+    /// same execution policy rule as <see cref="AnimationFinished"/>.
+    /// </summary>
+    public event Action<AnimationClip> AnimationLooped;
+
     public SkinnedMeshComponent()
     {
 
@@ -707,6 +720,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             RootMotionMode = _rootMotionMode,
         };
         _animationRuntime.AnimationEventTriggered += OnAnimationRuntimeAnimationEventTriggered;
+        _animationRuntime.AnimationFinished += OnAnimationRuntimeAnimationFinished;
+        _animationRuntime.AnimationLooped += OnAnimationRuntimeAnimationLooped;
         _animationRuntime.PosePostProcessing += OnAnimationRuntimePosePostProcessing;
     }
 
@@ -726,6 +741,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         }
 
         _animationRuntime.AnimationEventTriggered -= OnAnimationRuntimeAnimationEventTriggered;
+        _animationRuntime.AnimationFinished -= OnAnimationRuntimeAnimationFinished;
+        _animationRuntime.AnimationLooped -= OnAnimationRuntimeAnimationLooped;
         _animationRuntime.PosePostProcessing -= OnAnimationRuntimePosePostProcessing;
         _animationRuntime.Dispose();
         _animationRuntime = null;
@@ -750,6 +767,28 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         AnimationEventTriggered?.Invoke(eventKeyframe);
     }
+
+    private void OnAnimationRuntimeAnimationFinished(AnimationClip clip)
+    {
+        if (RaisesGameplayNotifications)
+        {
+            AnimationFinished?.Invoke(clip);
+        }
+    }
+
+    private void OnAnimationRuntimeAnimationLooped(AnimationClip clip)
+    {
+        if (RaisesGameplayNotifications)
+        {
+            AnimationLooped?.Invoke(clip);
+        }
+    }
+
+    /// <summary>
+    /// True unless the world's execution policy says the engine must not call game code from its notifications
+    /// (<see cref="GameplayExecutionPolicy.RaiseGameplayNotifications"/>). No world or no policy notifies as always.
+    /// </summary>
+    private bool RaisesGameplayNotifications => Owner?.World?.ExecutionPolicy?.RaiseGameplayNotifications != false;
 
     private void OnAnimationRuntimePosePostProcessing(SkeletonPoseLocal localPose, SkeletonPoseModel modelPose)
     {

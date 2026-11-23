@@ -197,6 +197,70 @@ public class SkinnedMeshAnimationRuntimeTests
         Assert.True(runtime.IsAnimationPlaying);
     }
 
+    [Fact]
+    public void AnimationFinished_IsRelayedWithTheClipOfAFinishedNonLoopingAnimation()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+        var finished = new List<AnimationClip>();
+        runtime.AnimationFinished += finished.Add;
+
+        runtime.PlayAnimation(1, loop: false);
+        runtime.Update(0.6f);
+        Assert.Empty(finished);
+
+        runtime.Update(0.6f);
+        Assert.Single(finished);
+        Assert.Same(runtime.AnimationClips[1], finished[0]);
+    }
+
+    [Fact]
+    public void AnimationFinished_IsRelayedWhenAdvanceAnimationReachesTheEnd()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+        var finished = new List<AnimationClip>();
+        runtime.AnimationFinished += finished.Add;
+
+        runtime.PlayAnimation(1, loop: false);
+        runtime.PauseAnimation();
+        runtime.AdvanceAnimation(1.5f);
+
+        Assert.Single(finished);
+    }
+
+    [Fact]
+    public void AnimationLooped_IsRelayedOncePerTurnOfALoopingAnimation()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+        var looped = new List<AnimationClip>();
+        var finished = new List<AnimationClip>();
+        runtime.AnimationLooped += looped.Add;
+        runtime.AnimationFinished += finished.Add;
+
+        runtime.PlayAnimation(1);
+        runtime.Update(0.6f);
+        Assert.Empty(looped);
+
+        runtime.Update(1.6f);
+        Assert.Equal(new[] { runtime.AnimationClips[1], runtime.AnimationClips[1] }, looped);
+        Assert.Empty(finished);
+    }
+
+    [Fact]
+    public void Signals_AreNotRelayedAfterTheRuntimeIsDisposed()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+        var raised = 0;
+        runtime.AnimationFinished += _ => raised++;
+        runtime.AnimationLooped += _ => raised++;
+
+        runtime.PlayAnimation(1, loop: false);
+        var controller = runtime.AnimationController;
+        runtime.Dispose();
+        controller.Update(1.5f);
+
+        Assert.Equal(0, raised);
+    }
+
     private static SkinnedMeshAnimationRuntime CreateRuntimeWithIdleAndMove()
     {
         var riggedModel = CreateRiggedModel();

@@ -1,5 +1,9 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -272,6 +276,143 @@ public class SkinnedMeshComponentPlaybackTests
         component.PlayAnimationGraph(new AnimationClipNode(component.AnimationClips[0], loop: true));
 
         Assert.Equal(-1, component.CurrentAnimationIndex);
+    }
+
+    [Fact]
+    public void AnimationFinished_IsRaisedOnceAtTheEndOfANonLoopingAnimation()
+    {
+        var component = CreateComponent();
+        var finished = new List<AnimationClip>();
+        component.AnimationFinished += finished.Add;
+
+        component.PlayAnimation(1, loop: false);
+        component.Update(0.6f);
+        Assert.Empty(finished);
+
+        component.Update(0.6f);
+        component.Update(0.6f);
+
+        Assert.Single(finished);
+        Assert.Same(component.AnimationClips[1], finished[0]);
+    }
+
+    [Fact]
+    public void AnimationLooped_IsRaisedOncePerTurnOfALoopingAnimation()
+    {
+        var component = CreateComponent();
+        var looped = new List<AnimationClip>();
+        component.AnimationLooped += looped.Add;
+
+        component.PlayAnimation(1);
+        component.Update(0.6f);
+        Assert.Empty(looped);
+
+        component.Update(0.6f);
+        component.Update(1f);
+
+        Assert.Equal(2, looped.Count);
+        Assert.All(looped, clip => Assert.Same(component.AnimationClips[1], clip));
+    }
+
+    [Fact]
+    public void AnimationFinished_AHandlerCanPlayAnotherAnimation()
+    {
+        var component = CreateComponent();
+        component.AnimationFinished += _ => component.PlayAnimation(0);
+
+        component.PlayAnimation(1, loop: false);
+        component.Update(1.2f);
+
+        Assert.Equal(0, component.CurrentAnimationIndex);
+        Assert.True(component.IsAnimationPlaying);
+    }
+
+    [Fact]
+    public void Signals_KeepComingAfterTheRuntimeIsRecreated()
+    {
+        var component = CreateComponent();
+        var finished = new List<AnimationClip>();
+        component.AnimationFinished += finished.Add;
+        component.PlayAnimation(1, loop: false);
+        component.Update(0.1f);
+
+        component.SkinnedMesh = CreateSkinnedMesh();
+        component.PlayAnimation(1, loop: false);
+        component.Update(1.2f);
+
+        Assert.Single(finished);
+    }
+
+    [Fact]
+    public void Signals_AreRaisedInAWorldWhoseExecutionPolicyNotifiesGameCode()
+    {
+        var component = CreateComponent();
+        PlaceInWorld(component, GameplayExecutionPolicies.Runtime);
+        var finished = 0;
+        var looped = 0;
+        component.AnimationFinished += _ => finished++;
+        component.AnimationLooped += _ => looped++;
+
+        component.PlayAnimation(0, loop: false);
+        component.PlayAnimation(1);
+        component.Update(1.2f);
+        component.PlayAnimation(0, loop: false);
+        component.Update(1.2f);
+
+        Assert.Equal(1, looped);
+        Assert.Equal(1, finished);
+    }
+
+    [Fact]
+    public void Signals_AreNotRaisedWhenTheExecutionPolicyForbidsGameNotifications()
+    {
+        var component = CreateComponent();
+        PlaceInWorld(component, GameplayExecutionPolicies.EditorLivePreview);
+        var raised = 0;
+        component.AnimationFinished += _ => raised++;
+        component.AnimationLooped += _ => raised++;
+
+        component.PlayAnimation(1);
+        component.Update(1.2f);
+        component.PlayAnimation(0, loop: false);
+        component.Update(1.2f);
+
+        Assert.Equal(0, raised);
+        Assert.False(component.IsAnimationPlaying);
+    }
+
+    /// <summary>Puts the component under a fresh entity of a stand-in world whose game carries <paramref name="policy"/>.</summary>
+    private static void PlaceInWorld(SkinnedMeshComponent component, GameplayExecutionPolicy policy)
+    {
+        var world = new CasaEngine.Framework.Scene.World.World();
+        var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+        game.ExecutionPolicy = policy;
+        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
+
+        var entityRoot = new HostSceneComponent();
+        var entity = new Entity { RootComponent = entityRoot };
+        SetProperty(entity, nameof(Entity.World), world);
+        entityRoot.AddChildComponent(component);
+    }
+
+    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
+    {
+        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        Assert.NotNull(property);
+        property!.SetValue(target, value);
+    }
+
+    private sealed class HostSceneComponent : SceneComponent
+    {
+        public HostSceneComponent()
+        {
+        }
+
+        private HostSceneComponent(HostSceneComponent other) : base(other)
+        {
+        }
+
+        public override HostSceneComponent Clone() => new(this);
     }
 
     private static SkinnedMeshComponent CreateComponent()
