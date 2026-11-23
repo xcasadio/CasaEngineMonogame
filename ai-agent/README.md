@@ -140,6 +140,10 @@ La documentation du moteur et de l'éditeur vit dans [`docs/`](../docs/README.md
 
 Les audits sont en lecture seule. Ceux marqués « historique » décrivent un état du dépôt qui n'existe plus (backend BulletSharp et `ThirdParties/`, projets `CasaEngine.WithEditor.csproj`, `Editor/Editor.csproj`, `CasaEngine.EditorUI`) : les consulter pour le raisonnement, pas pour l'état courant.
 
+### Cycle de vie des composants
+
+- [analysis-component-lifecycle.md](audits/analysis-component-lifecycle.md) — audit du cycle de vie des composants d'entité (entrée dans un monde, activation, visibilité, sortie, destruction) à `origin/main` `abcb2942b`, le 2026-11-23 : le cycle tel qu'il est, la matrice chemin par chemin de ce que reçoit chaque sorte de composant, 53 défauts classés par gravité (12 graves, 20 moyens, 21 faibles) avec un cas chacun, et ce que garantissent Unity, Unreal et Godot (sources citées). Né de la tâche T3 (lens flare) de [render-fidelity-tasks.md](tasks/render-fidelity-tasks.md), qui l'attend.
+
 ### Manques du moteur et de MGUI
 
 - [mgui-gaps-from-xaml-screens.md](audits/mgui-gaps-from-xaml-screens.md) — ce que MGUI et le moteur ne savaient pas faire, relevé en convertissant les écrans en XAML. Ouvert le 2026-09-20. Règle de l'auteur : pas de contournement silencieux, un manque se consigne. **Les trois manques sont corrigés dans MGUI le 2026-09-20** (G1 l'étiquette de valeur d'un curseur, G3 la taille de départ surchargeable, G2 le placement par rapport au bureau), et les contournements ont disparu du moteur. **Quatre au total** : G4 corrige aussi la garde de plage du DTO `Slider`, qui lisait `MaxHeight` au lieu de `Maximum` — faute latente, masquée par le constructeur, mesurée avant d'être affirmée. 
