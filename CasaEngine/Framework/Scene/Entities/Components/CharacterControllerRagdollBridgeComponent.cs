@@ -77,6 +77,29 @@ public sealed class CharacterControllerRagdollBridgeComponent : EntityComponent
         IsRagdollActive = true;
     }
 
+    /// <summary>
+    /// Leaves the ragdoll state and gives the controller its control mode back while the owner is still known, so a
+    /// removed entity does not keep a disabled controller; without a controller there is nothing to give back.
+    /// </summary>
+    public override void Detach()
+    {
+        if (IsRagdollActive)
+        {
+            CharacterControllerComponent controller = Owner?.GetComponent<CharacterControllerComponent>();
+            if (controller != null)
+            {
+                ExitRagdoll(controller);
+            }
+            else
+            {
+                IsRagdollActive = false;
+                _hasSavedControllerState = false;
+            }
+        }
+
+        base.Detach();
+    }
+
     public void ExitRagdoll()
     {
         if (!IsRagdollActive)
@@ -84,7 +107,11 @@ public sealed class CharacterControllerRagdollBridgeComponent : EntityComponent
             return;
         }
 
-        CharacterControllerComponent controller = ResolveController();
+        ExitRagdoll(ResolveController());
+    }
+
+    private void ExitRagdoll(CharacterControllerComponent controller)
+    {
         CharacterControllerStateSnapshot state = _hasSavedControllerState
             ? _savedControllerState
             : controller.CaptureStateSnapshot();

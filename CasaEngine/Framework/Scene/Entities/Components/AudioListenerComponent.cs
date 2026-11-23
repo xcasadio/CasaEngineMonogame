@@ -48,7 +48,16 @@ public class AudioListenerComponent : SceneComponent, IEntityPolicyDefaultsProvi
     {
         base.InitializeWithWorld(world);
 
-        _audioService = world?.Game?.AudioSystemComponent?.Service ?? _boundService;
+        // A listener left in the service of the previous entry would stay active there: it is removed before another
+        // service is taken (audit L33). The same service keeps its listener, which Synchronize refreshes.
+        var audioService = world?.Game?.AudioSystemComponent?.Service ?? _boundService;
+        if (!ReferenceEquals(_audioService, audioService))
+        {
+            _audioService?.RemoveListener(this);
+            _isRegistered = false;
+        }
+
+        _audioService = audioService;
         Synchronize();
     }
 

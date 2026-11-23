@@ -62,9 +62,17 @@ public class StaticModelComponent : PrimitiveComponent
 
     public override StaticModelComponent Clone() => new(this);
 
-    /// <summary>Gives back the hold on <see cref="StaticModel"/>, if one was taken by <see cref="InitializeWithWorld"/> (ADR-0037).</summary>
+    /// <summary>
+    /// Gives back the hold on <see cref="StaticModel"/>, if one was taken by <see cref="InitializeWithWorld"/> (ADR-0037),
+    /// and forgets that model, so that a re-entry acquires it again. A model set by code is kept.
+    /// </summary>
     public override void Detach()
     {
+        if (_staticModelHandle is { IsDisposed: false } && ReferenceEquals(StaticModel, _staticModelHandle.Asset))
+        {
+            StaticModel = null;
+        }
+
         ReleaseStaticModelHandle();
         base.Detach();
     }

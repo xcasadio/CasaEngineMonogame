@@ -1,4 +1,9 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -298,6 +303,109 @@ public class AudioListenerComponentTests
 
         Assert.True(resolved.ShouldUpdateThisFrame);
         Assert.Equal(TickPolicy.EveryFrame, withListener.GetEffectivePolicySet().TickPolicy);
+    }
+
+    // ---- re-entry (ADR-0159, audit L33) ----------------------------------------
+
+    [Fact]
+    public void ReEntryWithAnotherService_LeavesTheListenerInTheNewServiceOnly()
+    {
+        using var first = new SpatialRig(SpatialBackendKind.Fallback);
+        using var second = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener };
+
+        entity.InitializeWithWorld(CreateWorldWithService(first.Service));
+
+        Assert.True(first.Service.HasListener);
+        Assert.False(second.Service.HasListener);
+
+        entity.InitializeWithWorld(CreateWorldWithService(second.Service));
+
+        Assert.False(first.Service.HasListener);
+        Assert.True(second.Service.HasListener);
+        Assert.True(listener.IsRegistered);
+
+        listener.Detach();
+
+        Assert.False(second.Service.HasListener);
+    }
+
+    [Fact]
+    public void DetachThenReEntryWithAnotherService_LeavesTheListenerInTheNewServiceOnly()
+    {
+        using var first = new SpatialRig(SpatialBackendKind.Fallback);
+        using var second = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener };
+        entity.InitializeWithWorld(CreateWorldWithService(first.Service));
+
+        listener.Detach();
+
+        Assert.False(first.Service.HasListener);
+        Assert.False(listener.IsRegistered);
+
+        entity.AttachDetachedComponents();
+        entity.InitializeWithWorld(CreateWorldWithService(second.Service));
+
+        Assert.False(first.Service.HasListener);
+        Assert.True(second.Service.HasListener);
+        Assert.True(listener.IsRegistered);
+    }
+
+    [Fact]
+    public void ReEntryWithTheSameService_KeepsASingleRegistration()
+    {
+        using var rig = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener };
+        var world = CreateWorldWithService(rig.Service);
+        entity.InitializeWithWorld(world);
+
+        entity.InitializeWithWorld(world);
+
+        Assert.True(rig.Service.HasListener);
+        Assert.True(listener.IsRegistered);
+
+        // A single registration: one removal empties the service.
+        listener.Detach();
+
+        Assert.False(rig.Service.HasListener);
+    }
+
+    [Fact]
+    public void ReEntryInAWorldWithoutAService_RemovesTheListenerFromThePreviousOne()
+    {
+        using var rig = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener };
+        entity.InitializeWithWorld(CreateWorldWithService(rig.Service));
+        Assert.True(rig.Service.HasListener);
+
+        entity.InitializeWithWorld(new World());
+
+        Assert.False(rig.Service.HasListener);
+        Assert.False(listener.IsRegistered);
+    }
+
+    private static World CreateWorldWithService(AudioService service)
+    {
+        var audioSystem = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
+        SetBackingField(audioSystem, nameof(AudioSystemComponent.Service), service);
+
+        var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+        SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
+
+        var world = new World();
+        SetBackingField(world, nameof(World.Game), game);
+        return world;
+    }
+
+    private static void SetBackingField(object instance, string propertyName, object value)
+    {
+        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(field);
+        field.SetValue(instance, value);
     }
 
     // ---- bounding box (g) -----------------------------------------------------

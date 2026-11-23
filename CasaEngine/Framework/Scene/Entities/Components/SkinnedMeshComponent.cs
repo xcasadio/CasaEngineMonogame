@@ -191,10 +191,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         EnsureAnimationRuntime();
     }
 
-    /// <summary>Gives back the hold on <see cref="SkinnedMesh"/>, if one was taken by <see cref="InitializeWithWorld"/> (ADR-0037).</summary>
+    /// <summary>
+    /// Gives back the hold on <see cref="SkinnedMesh"/>, if one was taken by <see cref="InitializeWithWorld"/> (ADR-0037),
+    /// and the animation runtime (its morph vertex buffers and the subscriptions to its events); a re-entry builds it again.
+    /// </summary>
     public override void Detach()
     {
         ReleaseSkinnedMeshHandle();
+        ReleaseAnimationRuntime();
         base.Detach();
     }
 

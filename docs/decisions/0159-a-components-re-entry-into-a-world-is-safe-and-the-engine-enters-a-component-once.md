@@ -58,8 +58,24 @@ Verified in `PhysicsBaseComponent` at `9ab107ee3`:
   enabled, and never twice: an entity that enters disabled has none until it is enabled, and an editor delete followed by
   its undo ends with one set of bodies. An activation notification that arrives before the entry, or without an owner,
   does nothing (audit L42).
+- **Skinned mesh** (`SkinnedMeshComponent`): `Detach` gives back its animation runtime through the existing
+  `ReleaseAnimationRuntime` (the morph vertex buffers, the subscriptions to the runtime's events) next to the hold on its
+  mesh asset; the next entry builds a runtime again, subscribed once (audit L31).
+- **Ragdoll bridge** (`CharacterControllerRagdollBridgeComponent`): `Detach` leaves the ragdoll state and gives the
+  controller back the control mode it had before, while the owner is still known and before the base `Detach`; it does
+  nothing when no controller is found, and a later `ExitRagdoll` on the detached bridge returns without throwing (audit L32).
+- **Static model** (`StaticModelComponent`): `Detach` gives the asset handle back and forgets the model it took from it,
+  so the next entry acquires it again; a model set by code (no handle) is kept. A game that rebuilds a live component
+  by calling `InitializeWithWorld` (RacingGame) is unchanged, and a double `Detach` of a generated child finds nothing
+  left to give back (audit L41).
+- **Audio listener** (`AudioListenerComponent`): a repeated `InitializeWithWorld` that resolves another audio service
+  removes the listener from the previous service before taking the new one; the same service keeps its single
+  registration (audit L33).
 
 **Applied by** (later tasks of the plan extend this list):
 
 - A2: `PhysicsBaseComponent` and `CollisionComponent` (physics bodies and transform handlers).
 - A3: `StaticSpriteComponent` (collision bodies, sprite entry before the owner is known).
+- A4: `SkinnedMeshComponent` (animation runtime), `CharacterControllerRagdollBridgeComponent` (ragdoll state and control
+  mode), `StaticModelComponent` (model taken from the asset handle), `AudioListenerComponent` (listener in the previous
+  audio service).
