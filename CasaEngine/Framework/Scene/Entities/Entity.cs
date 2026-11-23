@@ -121,6 +121,13 @@ public class Entity : ObjectBase
         get => _isEnabled;
         set
         {
+            // Only a change is notified: a component that builds or releases a resource on this notification must
+            // not do it again for a value it already has (ADR-0158).
+            if (_isEnabled == value)
+            {
+                return;
+            }
+
             _isEnabled = value;
             //Logs.WriteTrace($"Entity {Name} is {(_isEnabled ? "enabled" : "disabled")}");
             OnEnabledValueChange();

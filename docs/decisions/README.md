@@ -171,6 +171,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0155](0155-the-directional-shadow-can-be-projected-in-perspective-from-a-virtual-light.md) | The directional shadow can be projected in perspective from a virtual light (numbered ADR-0147 until 2026-11-22) | Proposed | 2026-11-22 |
 | [ADR-0156](0156-the-colour-pipeline-gains-brightness-contrast-and-colour-offset-settings.md) | The colour pipeline gains brightness, contrast and colour offset settings (numbered ADR-0148 until 2026-11-22) | Proposed | 2026-11-22 |
 | [ADR-0157](0157-every-way-an-entity-leaves-a-world-detaches-its-components.md) | Every way an entity leaves a world detaches its components; re-entry attaches them again (extends ADR-0037) | Proposed | 2026-11-23 |
+| [ADR-0158](0158-entity-isenabled-notifies-only-a-change.md) | Entity.IsEnabled notifies only a change | Proposed | 2026-11-23 |
+| [ADR-0159](0159-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md) | A component's re-entry into a world is safe, and the engine enters a component once | Proposed | 2026-11-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

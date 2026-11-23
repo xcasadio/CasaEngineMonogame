@@ -90,20 +90,27 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     {
         base.InitializeWithWorld(world);
 
+        //A repeated entry first gives back what the previous one holds, from the world that holds it (ADR-0159).
+        DestroyPhysicsObject();
+        UnsubscribeTransformHandlers();
+
         PhysicsWorld = world.PhysicsWorld;
         System.Diagnostics.Debug.Assert(PhysicsWorld != null);
 
-    if (world.ExecutionPolicy.UseExternalViewManagement)
-    {
-        LocalTransform.PositionChanged += OnPositionChanged;
-        LocalTransform.OrientationChanged += OnOrientationChanged;
-        DestroyPhysicsObject();
-    }
+        if (world.ExecutionPolicy.UseExternalViewManagement)
+        {
+            LocalTransform.PositionChanged += OnPositionChanged;
+            LocalTransform.OrientationChanged += OnOrientationChanged;
+        }
 
         //The world constrains its bodies before they are built: the definition is consumed at creation.
         PhysicsWorld?.SpacePolicy?.ApplyDefaultConstraints(PhysicsDefinition);
 
-        CreatePhysicsObject();
+        //A disabled entity has no body, whether it enters or enters again; enabling it builds them.
+        if (Owner == null || Owner.IsEnabled)
+        {
+            CreatePhysicsObject();
+        }
     }
 
     protected abstract BoundingBox ComputeBoundingBox();
@@ -133,7 +140,12 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     public override void Detach()
     {
+        UnsubscribeTransformHandlers();
         DestroyPhysicsObject();
+        PhysicsWorld = null;
+
+        //After the release: the base reads the owner to stop the coroutines, then clears it and detaches the children.
+        base.Detach();
     }
 
     public override void Update(float elapsedTime)
@@ -196,7 +208,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     private void CreatePhysicsObject()
     {
-        if (PhysicsWorld == null || !SimulatePhysics)
+        //One set of bodies at most: enabling an entity that is already enabled, or an ancestor being toggled, builds nothing more.
+        if (PhysicsWorld == null || !SimulatePhysics || _bodies.Count > 0)
         {
             return;
         }
@@ -371,13 +384,10 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         _lock = false;
     }
 
-    ~PhysicsBaseComponent()
+    private void UnsubscribeTransformHandlers()
     {
-        if (Owner != null)
-        {
-            LocalTransform.PositionChanged -= OnPositionChanged;
-            LocalTransform.OrientationChanged -= OnOrientationChanged;
-        }
+        LocalTransform.PositionChanged -= OnPositionChanged;
+        LocalTransform.OrientationChanged -= OnOrientationChanged;
     }
 
     private void OnPositionChanged(object sender, EventArgs e)
