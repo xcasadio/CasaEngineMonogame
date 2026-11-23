@@ -431,6 +431,12 @@ public class GameManager
         _worldToLoad = worldNameToLoad;
     }
 
+    /// <summary>
+    /// Makes <paramref name="world"/> the current world; it loads in the next <see cref="UpdateWorld"/>. The world it replaces
+    /// is not cleared: the caller keeps ownership of it and clears it (<see cref="Scene.World.World.Clear"/>) when it no longer
+    /// needs it (ADR-0162). Only a world loaded by name (<see cref="SetWorldToLoad(string)"/>) is cleared by the manager when it
+    /// is replaced. The engine clears the current world once, when the game closes.
+    /// </summary>
     public void SetWorldToLoad(Scene.World.World world)
     {
         _currentWorld = world;
@@ -441,7 +447,8 @@ public class GameManager
     /// Reinstalls an already-loaded world as the current world without running
     /// LoadContent/BeginPlay again. Used by the editor to bring the edit world back
     /// after a play-in-editor session: that world was set aside fully loaded, so the
-    /// normal load path would duplicate its entities.
+    /// normal load path would duplicate its entities. The world it replaces is not cleared: the caller keeps
+    /// ownership of it (ADR-0162).
     /// </summary>
     public void RestoreWorld(Scene.World.World world)
     {

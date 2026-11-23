@@ -21,6 +21,10 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
     private readonly List<ObstacleProviderRegistration> _obstacleProviders = [];
     private readonly List<WallProviderRegistration> _wallProviders = [];
 
+    // The entities whose component events this index listens to: World.ClearEntities empties the world's list before it
+    // raises EntitiesClear, so the index unsubscribes from what it registered itself, not from what the world holds.
+    private readonly HashSet<Entity> _registeredEntities = [];
+
     private bool _staticIndexDirty = true;
     private int _builtNeighborUpdateSequence = -1;
 
@@ -240,8 +244,11 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
 
     private void RegisterEntity(Entity entity)
     {
-        entity.ComponentAdded += OnEntityComponentAdded;
-        entity.ComponentRemoved += OnEntityComponentRemoved;
+        if (_registeredEntities.Add(entity))
+        {
+            entity.ComponentAdded += OnEntityComponentAdded;
+            entity.ComponentRemoved += OnEntityComponentRemoved;
+        }
 
         RegisterProvider(entity, entity);
 
@@ -258,8 +265,11 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
 
     private void UnregisterEntity(Entity entity)
     {
-        entity.ComponentAdded -= OnEntityComponentAdded;
-        entity.ComponentRemoved -= OnEntityComponentRemoved;
+        if (_registeredEntities.Remove(entity))
+        {
+            entity.ComponentAdded -= OnEntityComponentAdded;
+            entity.ComponentRemoved -= OnEntityComponentRemoved;
+        }
 
         RemoveRegistrations(_obstacleProviders, entity);
         RemoveRegistrations(_wallProviders, entity);
@@ -297,13 +307,13 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
 
     private void OnEntitiesClear(object sender, EventArgs e)
     {
-        for (int entityIndex = 0; entityIndex < _world.Entities.Count; entityIndex++)
+        foreach (Entity entity in _registeredEntities)
         {
-            Entity entity = _world.Entities[entityIndex];
             entity.ComponentAdded -= OnEntityComponentAdded;
             entity.ComponentRemoved -= OnEntityComponentRemoved;
         }
 
+        _registeredEntities.Clear();
         _neighborCells.Clear();
         _obstacleCells.Clear();
         _wallCells.Clear();
