@@ -374,7 +374,8 @@ public class Entity : ObjectBase
     //
     // Everything that can change the state goes through RefreshState (flags, parent, phase) and the two phase entry points
     // CompleteEntry and BeginLeaving. Seams for the next tasks:
-    //   B3: Update and Draw of the entity read IsActiveInWorld.
+    //   B3 (done): Entity.Update and Entity.Draw (and World.Update) read IsActiveInWorld; the coroutine manager and
+    //       WorldLightCollector read it too.
     //   B4: RefreshState knows when the inherited visibility changes (visibleChanged): the notification goes there.
     //   B6: the begin and end of play hooks go where the activity changes: the transition in RefreshState (begin after the
     //       OnEnable of the components), BeginLeaving and Destroy (end of play before the OnDisable cascade).
@@ -878,8 +879,18 @@ public class Entity : ObjectBase
         }
     }
 
+    /// <summary>
+    /// Updates the components, the child entities and the gameplay proxy of this entity. An entity that is not active in a
+    /// world (<see cref="IsActiveInWorld"/>: not entered, leaving, disabled in the hierarchy, or in a world that sleeps) is
+    /// not updated, nor are its components, its children and its gameplay proxy (ADR-0165).
+    /// </summary>
     public void Update(float elapsedTime)
     {
+        if (!IsActiveInWorld)
+        {
+            return;
+        }
+
         RootComponent?.Update(elapsedTime);
 
         for (int i = 0; i < _componentsForUpdate.Count; i++)
@@ -895,6 +906,11 @@ public class Entity : ObjectBase
 
         for (int i = 0; i < _children.Count; i++)
         {
+            if (!_children[i].IsActiveInWorld)
+            {
+                continue;
+            }
+
             ResolvedEntityPolicies childPolicies = EntityPolicyResolver.ResolveRuntimePolicies(_children[i]);
             if (!childPolicies.ShouldUpdateThisFrame)
             {
@@ -911,9 +927,14 @@ public class Entity : ObjectBase
         }
     }
 
+    /// <summary>
+    /// Draws the components and the child entities of this entity. An entity that is not active in a world
+    /// (<see cref="IsActiveInWorld"/>) is not drawn, nor are its children and its gameplay proxy (ADR-0165); the
+    /// visibility check stays the entity's own flag until task B4 switches it to the inherited state.
+    /// </summary>
     public void Draw(float elapsedTime)
     {
-        if (!IsVisible)
+        if (!IsActiveInWorld || !IsVisible)
         {
             return;
         }

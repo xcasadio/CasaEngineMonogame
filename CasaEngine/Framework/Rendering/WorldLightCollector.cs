@@ -31,7 +31,11 @@ public static class WorldLightCollector
 
     private static void CollectFromEntity(Entity entity, LightingContext lightingContext)
     {
-        if (!entity.IsEnabled || !entity.IsVisible)
+        // ADR-0165: the lights of an inactive entity (not entered, leaving, disabled in the hierarchy, world asleep) are not
+        // collected. IsActiveInWorld already says "enabled in the hierarchy", so the recursion into the children needs no
+        // enabled check of its own: a disabled parent makes its children inactive. IsVisible stays read here, with the
+        // recursion, until the inherited visible state is used (B4).
+        if (!entity.IsActiveInWorld || !entity.IsVisible)
         {
             return;
         }

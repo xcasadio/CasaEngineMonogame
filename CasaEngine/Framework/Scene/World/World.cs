@@ -692,7 +692,9 @@ public sealed class World : ObjectBase
                 diagnosticsBuilder.Record(entity, runtimePolicies);
                 invalidateOnDemandViews |= runtimePolicies.RequiresOnDemandViewInvalidation;
 
-                if (runtimePolicies.ShouldUpdateThisFrame)
+                // ADR-0165: an inactive entity (disabled, not entered, leaving, world asleep) is not updated; it is not counted
+                // as updated, and a conditional update request waits for it to be active again.
+                if (runtimePolicies.ShouldUpdateThisFrame && entity.IsActiveInWorld)
                 {
                     entity.Update(elapsedTime);
                     entity.Policies.ClearConditionalUpdateRequest();

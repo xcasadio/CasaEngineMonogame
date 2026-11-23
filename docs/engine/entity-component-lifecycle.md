@@ -1,12 +1,14 @@
 # Entity component life cycle
 
-**Status: the contract is written, the activity state and `OnEnable` / `OnDisable` are applied (task B2); the rest is not
-wired yet.** The engine keeps the phase of every entity, `Entity.IsEnabledInHierarchy`, `Entity.IsVisibleInHierarchy` and
-`IsActiveInWorld` (entity and component), and raises `OnEnable` and `OnDisable` on every component on every path in and out
-of a world. Still to come, in `ai-agent/tasks/component-lifecycle-tasks.md`: an inactive component is not yet skipped by
-`Update` and `Draw` (B3), `OnVisibilityChanged` is not sent (B4), the engine's own components do not register in the pair
-yet (B5), begin and end of play are not paired (B6), the edit world does not sleep (B7). B8 rewrites this page to describe
-the final behaviour.
+**Status: the contract is written, the activity state and `OnEnable` / `OnDisable` are applied (task B2), and an inactive
+entity is neither updated nor drawn (task B3); the rest is not wired yet.** The engine keeps the phase of every entity,
+`Entity.IsEnabledInHierarchy`, `Entity.IsVisibleInHierarchy` and `IsActiveInWorld` (entity and component), and raises
+`OnEnable` and `OnDisable` on every component on every path in and out of a world. `Entity.Update`, `Entity.Draw`,
+`World.Update`, the coroutine manager and `WorldLightCollector` read `IsActiveInWorld`. Still to come, in
+`ai-agent/tasks/component-lifecycle-tasks.md`: `Draw` still reads the entity's own `IsVisible`, and `OnVisibilityChanged` is not
+sent (B4), the engine's own components do not register in the pair yet and the motion and steering systems still drive
+disabled components (B5), begin and end of play are not paired (B6), the edit world does not sleep (B7). B8 rewrites this page
+to describe the final behaviour.
 
 Decisions: ADR-0164 (the contract), ADR-0165 (inactive and invisible), ADR-0166 (registration in `OnEnable` and
 `OnDisable`), ADR-0167 (begin and end of play), ADR-0168 (the edit world sleeps), ADR-0169 (a view keeps an active
@@ -53,8 +55,9 @@ proxy gets its `OnEndPlay` at the first `Clear` even if the game never began (AD
   subtree on every change, so reading them per frame costs a boolean read.
 - `IsActiveInWorld` (entity and component) says whether the engine considers the object active; the engine owns it, a
   component never sets it.
-- An inactive component is neither updated nor drawn, and its coroutines are suspended until it is active again. The message
-  bus keeps delivering to an inactive entity.
+- An inactive component is neither updated nor drawn, and its coroutines are suspended until it is active again (applied by
+  B3: an entity that never entered a world, even one initialized with a world, does nothing when `Update` or `Draw` is called
+  on it). The message bus keeps delivering to an inactive entity.
 - Invisible only affects rendering. `OnVisibilityChanged(bool isVisibleInHierarchy)` reaches the active components when the
   inherited state changes; read `IsVisibleInHierarchy` in `OnEnable` for the initial value.
 
@@ -118,5 +121,6 @@ example `AudioListenerComponent` reads `world.Game.AudioSystemComponent.Service`
 - A world dropped without `Clear` stays registered: `SetWorldToLoad(World)` and `RestoreWorld` keep the rule "the caller
   owns the world" (D6, ADR-0162).
 - An entity initialized with a world but never entered through an entry path of the engine never becomes active.
-- Until tasks B3 to B7 land, the parts of the above about updating and drawing, `OnVisibilityChanged`, the registrations of
-  the engine's own components, begin and end of play, and the sleeping world are not applied.
+- Until tasks B4 to B7 land, the parts of the above about `OnVisibilityChanged`, the registrations of the engine's own
+  components (the motion system and the steering index still drive disabled components), begin and end of play, and the
+  sleeping world are not applied.

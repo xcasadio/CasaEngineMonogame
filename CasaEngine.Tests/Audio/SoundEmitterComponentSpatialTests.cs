@@ -67,13 +67,13 @@ public class SoundEmitterComponentSpatialTests
     {
         using var rig = new SpatialRig(SpatialBackendKind.Fallback);
         rig.SetListener(NumericsVector3.Zero);
-        var emitter = CreateBoundEmitter(rig, rig.CreateAsset(), new Vector3(0f, 0f, -2f), out var entity);
+        var emitter = CreateBoundEmitter(rig, rig.CreateAsset(), new Vector3(0f, 0f, -2f), out _);
         emitter.Play();
         rig.Tick(2);
         rig.Verify(emitter.VoiceForTests, 0.5f, 0f);
 
         emitter.LocalPosition = new Vector3(0f, 0f, -4f);
-        entity.Update(0.01f);
+        emitter.Update(0.01f); // the component directly: the entity never entered a world, so the engine does not update it (ADR-0165)
         rig.Tick(2);
 
         rig.Verify(emitter.VoiceForTests, 0.25f, 0f);
@@ -84,7 +84,7 @@ public class SoundEmitterComponentSpatialTests
     {
         using var rig = new SpatialRig(SpatialBackendKind.Fallback);
         rig.SetListener(NumericsVector3.Zero);
-        var emitter = CreateBoundEmitter(rig, rig.CreateAsset(), new Vector3(0f, 0f, -2f), out var entity);
+        var emitter = CreateBoundEmitter(rig, rig.CreateAsset(), new Vector3(0f, 0f, -2f), out _);
         emitter.Play();
         rig.Tick(2);
 
@@ -93,7 +93,7 @@ public class SoundEmitterComponentSpatialTests
 
         for (var i = 0; i < 5; i++)
         {
-            entity.Update(0.01f);
+            emitter.Update(0.01f);
             rig.Tick();
         }
 
@@ -140,7 +140,7 @@ public class SoundEmitterComponentSpatialTests
         using var rig = new SpatialRig(SpatialBackendKind.Fallback);
         rig.SetListener(NumericsVector3.Zero);
         var asset = rig.CreateAsset(AudioSpatialMode.None);
-        var emitter = CreateBoundEmitter(rig, asset, new Vector3(0f, 0f, -50f), out var entity);
+        var emitter = CreateBoundEmitter(rig, asset, new Vector3(0f, 0f, -50f), out _);
 
         emitter.Play();
         rig.Tick(2);
@@ -149,7 +149,7 @@ public class SoundEmitterComponentSpatialTests
         rig.Verify(emitter.VoiceForTests, 1f, float.NaN);
 
         emitter.LocalPosition = new Vector3(0f, 0f, -80f);
-        entity.Update(0.01f);
+        emitter.Update(0.01f);
         rig.Tick(2);
 
         rig.Verify(emitter.VoiceForTests, 1f, float.NaN);

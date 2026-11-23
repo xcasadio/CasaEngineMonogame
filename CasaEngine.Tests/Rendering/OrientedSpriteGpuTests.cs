@@ -110,6 +110,11 @@ public sealed class OrientedSpriteGpuTests
         harness.World.SpatialServices.WorldIndex.Add(cameraEntity, cameraEntity.GetBoundingBox());
         harness.World.SpatialServices.WorldIndex.Add(objectEntity, objectEntity.GetBoundingBox());
 
+        //  The entities are put in the index by hand, not entered by an entry path; ending their entry makes them active, and
+        //  the world draws only active entities (ADR-0165).
+        cameraEntity.CompleteEntry();
+        objectEntity.CompleteEntry();
+
         using var target = new RenderTarget2D(device, TargetSize, TargetSize, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
         var previousTargets = device.GetRenderTargets();
         device.SetRenderTarget(target);

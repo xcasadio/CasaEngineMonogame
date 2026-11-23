@@ -154,13 +154,13 @@ public class AudioListenerComponentTests
 
         // A sentinel pose written behind the back of the component: a still listener must not overwrite it.
         rig.Service.SetListener(listener, AudioListenerPose.Create(new NumericsVector3(0f, 0f, -2f), new NumericsVector3(0f, 0f, -1f), NumericsVector3.UnitY));
-        entity.Update(0.01f);
+        listener.Update(0.01f); // the component directly: the entity never entered a world, so the engine does not update it (ADR-0165)
         rig.Tick(2);
         rig.Verify(voice, 0.5f, 0f);
 
         // Once it moves, the pose of the component replaces the sentinel.
         listener.LocalPosition = new Vector3(0f, 0f, -3f);
-        entity.Update(0.01f);
+        listener.Update(0.01f);
         rig.Tick(2);
         rig.Verify(voice, 1f, 0f);
     }
@@ -212,8 +212,9 @@ public class AudioListenerComponentTests
 
         Assert.False(rig.Service.HasListener);
 
-        // Entity.IsEnabled does not gate Entity.Update: a disabled listener must not come back from there.
-        entity.Update(0.01f);
+        // The engine no longer updates a disabled entity (ADR-0165), but a component updated by hand must still not come back
+        // while its entity is disabled: the state check of the component itself is what this line pins.
+        listener.Update(0.01f);
         Assert.False(rig.Service.HasListener);
 
         entity.IsEnabled = true;

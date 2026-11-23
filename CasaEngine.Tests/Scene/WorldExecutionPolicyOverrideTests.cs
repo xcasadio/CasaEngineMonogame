@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Particles;
@@ -237,8 +238,8 @@ public class WorldExecutionPolicyOverrideTests
         SetProperty(world, nameof(World.GameplayProxy), worldProxy);
         var entityProxy = new CountingProxy();
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
         SetProperty(entity, nameof(Entity.GameplayProxy), entityProxy);
+        EditorWorldEditingService.AddEntity(world, entity); // an entity that never entered a world is inactive and is not updated (ADR-0165)
 
         world.BeginPlay();
         entity.Update(0.016f);
@@ -255,8 +256,8 @@ public class WorldExecutionPolicyOverrideTests
         SetProperty(world, nameof(World.GameplayProxy), worldProxy);
         var entityProxy = new CountingProxy();
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
         SetProperty(entity, nameof(Entity.GameplayProxy), entityProxy);
+        EditorWorldEditingService.AddEntity(world, entity); // an entity that never entered a world is inactive and is not updated (ADR-0165)
 
         world.BeginPlay();
         entity.Update(0.016f);

@@ -45,3 +45,32 @@
   (`AudioListenerComponentTests`, `SoundEmitterComponentSpatialTests`, `WorldExecutionPolicyOverrideTests`, GPU video tests).
 - Relation to earlier records: extends ADR-0158 (a change of enabled state notifies) and ADR-0164 (definition of active and
   of the cached inherited state); supersedes none.
+
+## Implementation notes (task B3)
+
+Precisions the implementation made, none of which changes a rule above:
+
+- **Where the rule is read.** `Entity.Update` and `Entity.Draw` return at once when `Entity.IsActiveInWorld` is false, so a
+  disabled, not entered or leaving entity is not updated nor drawn, and neither are its components, its child entities and its
+  gameplay proxy (`GameplayProxy.Update` and `Draw` go through the entity). The child loop of `Entity.Update` tests the flag
+  before resolving the policies of the child, and `World.Update` adds it to its policy test, so an inactive entity is not
+  counted as updated in the policy diagnostics and a pending conditional update request waits for it to be active again. Reading a boolean per
+  entity is the whole cost; nothing is allocated. `World.Draw` needs no test of its own, it calls `Entity.Draw`.
+  `Entity.Update` and `Entity.Draw` are public: called by hand on an entity that never entered a world, they now do nothing
+  (the engine's only callers are `World.Update` and `World.Draw`). The world's own gameplay proxy is not an entity and is
+  unchanged.
+- **Gates kept.** The tick policy, the `IWorldSystemDrivenComponent` skip and the entity's own `IsVisible` check stay as they
+  were; `IsVisible` is switched to the inherited state by B4. An invisible entity is still updated.
+- **Coroutines.** `CoroutineManager.Update` skips (does not advance, does not stop) a coroutine whose owner is an
+  `EntityComponent` (`!IsActiveInWorld`) or an `Entity` (`!IsActiveInWorld`); any other owner (none, the world, a director,
+  any object) is never suspended. So a coroutine of an entity that is entering, leaving, asleep (B7) or disabled in the
+  hierarchy waits, and a coroutine started in `InitializeWithWorld` starts to run once the entry ends. The suspended
+  instructions are not evaluated, so a `WaitForSeconds` does not count down meanwhile. Leaving the world still stops them
+  (ADR-0157). The debug listing reports a suspended coroutine as `Waiting`.
+- **Lights.** `WorldLightCollector` reads `Entity.IsActiveInWorld` instead of `IsEnabled`: it is the inherited enabled state
+  and also excludes an entity that is listed but not entered yet or already leaving (and, with B7, a world that sleeps). The
+  recursion into the children stays; each child reads its own flag. `IsVisible` is still the entity's own flag with the
+  recursion until B4.
+- **Editor.** A disabled entity of an edit world is no longer drawn in the viewport (it was drawn before, only `IsVisible`
+  hid it): this is the rule, "disabled" means not updated and not drawn.
+
