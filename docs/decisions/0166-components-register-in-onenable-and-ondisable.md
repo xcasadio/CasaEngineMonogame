@@ -48,7 +48,11 @@ components register in different places:
 
 ## Consequences
 
-- B1 only declares the callbacks; nothing is migrated and nothing is called. The migration is B5, one commit per group.
+- B1 declared the callbacks, B2 wired them, and B5 migrated the registrations, one commit per group. Applied by: G1 audio
+  (the listener, the emitter), G2 physics and collisions (bodies, sprite collisions, tile map collision objects), G3 rendering
+  and media (particles, videos, the cameras' view rebinding, ADR-0169), G4 motion and steering (the controller family, the
+  steering obstacle, wall and agent) with `OnEnabledValueChange` marked `[Obsolete]`. Nothing is left to migrate: the lights
+  keep their per-view collection (exception above) and the components submitted by `Draw` register nothing.
 - Behaviour changes once migrated: a voice, a particle effect or a video stops when its entity or a parent is disabled (they
   kept going); collisions, a tile map's included, follow the inherited state (L10); a disabled controller, agent or obstacle
   no longer counts (L29, L38); a view whose camera is disabled in game moves to another active camera (L48, ADR-0169).
@@ -128,8 +132,8 @@ components register in different places:
   objects appear. Order for the games that edit a map: the objects exist once the entry of the entity has finished (`OnEnable` is
   raised by the end of the entry, before the world proxy initializes, `World.LoadContent`: entities are entered, then the proxy
   runs), and every later edit (Alundra's world proxy, RPGDemo's breakable grass) rebuilds the affected chunk as before.
-- **`SceneComponent.OnEnabledValueChange`** is kept: after G2 it is the only engine override left, it only forwards to its scene
-  children, and the cascade of the engine replaces it; it is removed from the cascade, and marked `[Obsolete]`, in the last group.
+- **`SceneComponent.OnEnabledValueChange`** was kept after G2 as the only engine override left (it only forwarded to its scene
+  children); G4 removed it, see below.
 - Behaviour changes of G2: collisions (bodies, sprite collisions, tile collisions) follow the inherited enabled state (a disabled
   parent removes a child's collisions, L10); a disabled tile map, or a map under a disabled parent, has no collision object
   (it kept them before). Games: RPGDemo (the characters' collision components and the tile map are never disabled; the sword
@@ -173,3 +177,57 @@ components register in different places:
   entity is initialized with the world but never entered, so it never gets `OnEnable` nor `OnDisable`; no particle, no video;
   no entity is disabled) and Alundra (`CameraDirector` reads the camera of its world; no particle, no video, no disabled
   entity): none changes unless a game disables an entity.
+
+### G4, motion and steering (task B5, last group)
+
+- **`CharacterMotionSystem`** keeps no entity and listens to nothing: its `EntityAdded`, `EntityRemoved` and `EntitiesClear`
+  subscriptions, the per-entity `ComponentAdded` and `ComponentRemoved` ones, `RegisterEntity`/`UnregisterEntity` and the walk of
+  `World.Entities` that `Update` did every frame to catch up are gone. Two internal members replace them,
+  `Register(EntityComponent)` and `Unregister(EntityComponent)`, both idempotent, which sort a component into the list of its
+  type (the same nine types as before). The driven components call them on `Owner.World.CharacterMotion` from `OnEnable` and
+  `OnDisable`: `CharacterControllerComponent`, `CharacterControllerAnimationBridgeComponent`,
+  `CharacterControllerMoveToDriverComponent`, `CharacterControllerRootMotionBridgeComponent`,
+  `CharacterControllerNavigationDriverComponent`, `CharacterControllerSteeringBridgeComponent`, `NavigationAgentComponent`,
+  `SteeringAgentComponent` and `SteeringPhysicsBridgeComponent` (every `IWorldSystemDrivenComponent` of the engine; the ragdoll
+  bridge is not one, its entity updates it). The system therefore drives exactly the active components, in the order of their
+  activation (parent before children, root tree then list).
+- **World clearing.** `World.Clear` clears the runtime systems before the entities leave, so the controllers withdraw from a
+  system that is already empty: `Unregister` removes nothing and throws nothing. `ClearEntities` alone (no `Clear`) disables the
+  entities, which withdraws each component. `CharacterMotionSystem.Clear()` stays (it cancels the move-to requests and empties
+  the lists).
+- **Move-to requests.** `MoveTo` no longer registers the entity and its components (it used to, whatever their state). A request
+  is not driven while its controller is inactive: it builds no command, its timeout keeps counting (so a request on a disabled
+  entity still ends by timeout), and it goes on when the controller is active again. When the controller left the world (no
+  owner any more) the request completes at the next update, as it did when the world was cleared by `World.Clear`; after a
+  `ClearEntities` alone it used to complete at once.
+- **`UniformGridSteeringSpatialIndex`** listens to nothing either (no `EntityAdded`, `EntityRemoved`, `EntitiesClear`,
+  `EntitiesCleared`, `ComponentAdded`, `ComponentRemoved`, and no set of registered entities: the A8 set existed only to
+  unsubscribe). `SteeringObstacleComponent` and `SteeringWallComponent` register in `OnEnable` and withdraw in `OnDisable`
+  through two internal members, `RegisterProvider(Entity, EntityComponent)` and `UnregisterProvider(EntityComponent)`, reached
+  by `UniformGridSteeringSpatialIndex.Of(Owner)` (the index of the owner's world when it is the uniform grid). The static index
+  is marked dirty by each change, as before. Clearing the world disables everything, which empties the index; an obstacle
+  added to an entity that left the world is never active, so it is never registered (ADR-0162, A8).
+- **Agents.** The neighbour grid is rebuilt every world update from the root entities that hold a `SteeringAgentComponent`
+  (an agent is not stored in the index), and `UniformGridSteeringNeighborhoodService` builds its frame the same way. Both now
+  skip an agent that is not active. `SteeringAgentComponent` tells both, from `OnEnable` and `OnDisable`
+  (`NotifyAgentActivityChanged`, internal, which only resets the sequence number of the last build), so a query made after an
+  agent was enabled or disabled reads the agents as they are; the rebuild itself is lazy, one per query after any number of
+  changes. The agent is also a motion-driven component (above). An agent held by a child entity is still not listed, as before.
+- **A provider outside the engine.** The index registered any component implementing `ISteeringObstacleProvider` or
+  `ISteeringWallProvider`; now only the two engine components register (the registration members are internal, no public
+  signature is added). No other implementer exists in the engine, the demos, the Projects, RacingGame or Alundra; a game that
+  writes one needs a public registration point, which is not added here (the plan allows no new public API).
+- **`OnEnabledValueChange` is `[Obsolete]`** with a message pointing to `OnEnable`, `OnDisable` and this ADR (a warning, not an
+  error; the method stays and keeps its behaviour). `SceneComponent` no longer overrides it. The entity still calls it, for the
+  games that override it, in the order the override used to forward it: the root, its scene children, the scene components of
+  the list, then the child entities (`Entity.OnEnabledValueChange` walks the scene tree itself now). The engine's only call
+  sites, in `Entity.cs`, suppress `CS0618` with a targeted `#pragma`; the builds gain no warning. The tests that call or
+  override the hook on purpose carry a file-level pragma.
+- Behaviour changes of G4: a character controller, its bridges and drivers, and a steering agent stop being driven when their
+  entity or a parent is disabled (L29, L38) and are driven again, once, when enabled; a disabled agent, obstacle or wall leaves
+  the steering queries; a move-to request waits while its controller is inactive. The two systems no longer listen to the world.
+  Games: RPGDemo (no controller, agent, obstacle nor wall, in code or in data), the demos (`PlayerInputDemo`,
+  `CutsceneMoveToDemo` and `CutsceneNavigateToDemo` add their pawn with `AddEntity` and never disable it, so the controller is
+  driven from the end of its entry; the cutscene demos read `_hero.World` after a clear, unchanged since `Entity.World` is never
+  reset), RacingGame (none of these components), Alundra (reads the controller of some prefabs and drives its own motion; no
+  entity is disabled). No game overrides `OnEnabledValueChange` (engine, demos, Projects, RacingGame, Alundra).

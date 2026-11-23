@@ -179,6 +179,19 @@ public class CharacterControllerComponent : EntityComponent, IEntityPolicyDefaul
         return new CharacterControllerComponent(this);
     }
 
+    // The motion system drives a controller only while it is active (ADR-0165, ADR-0166).
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        Owner?.World?.CharacterMotion.Register(this);
+    }
+
+    protected override void OnDisable()
+    {
+        Owner?.World?.CharacterMotion.Unregister(this);
+        base.OnDisable();
+    }
+
     public override void Detach()
     {
         _sweepShape?.Dispose();

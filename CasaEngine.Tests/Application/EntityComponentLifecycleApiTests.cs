@@ -109,7 +109,8 @@ public class EntityComponentLifecycleApiTests
     // components that override each callback so far, and each group adds its own names here. G1 (audio): the listener and
     // the emitter. G2 (physics and collisions): the physics base component (so the collision component, which inherits it),
     // the static and animated sprites and the tile map. G3 (rendering and media): the particle system, the video sprite and the
-    // camera base, for OnDisable only (so the 2D and perspective cameras, which inherit it). OnVisibilityChanged is overridden by no engine component.
+    // camera base, for OnDisable only (so the 2D and perspective cameras, which inherit it). G4 (motion and steering): the nine components
+    // driven by the character motion system and the steering obstacle and wall. OnVisibilityChanged is overridden by no engine component.
 
     private static readonly string[] AudioGroup =
     [
@@ -132,7 +133,22 @@ public class EntityComponentLifecycleApiTests
         "CasaEngine.Framework.Scene.Entities.Components.CameraComponent",
     ];
 
-    private static readonly string[] MigratedGroups = [.. AudioGroup, .. PhysicsAndCollisionsGroup, .. RenderingAndMediaGroup];
+    private static readonly string[] MotionAndSteeringGroup =
+    [
+        "CasaEngine.Framework.Scene.Entities.Components.CharacterControllerComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.CharacterControllerAnimationBridgeComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.CharacterControllerMoveToDriverComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.CharacterControllerRootMotionBridgeComponent",
+        "CasaEngine.Framework.AI.Navigation.CharacterControllerNavigationDriverComponent",
+        "CasaEngine.Framework.AI.Navigation.CharacterControllerSteeringBridgeComponent",
+        "CasaEngine.Framework.AI.Navigation.NavigationAgentComponent",
+        "CasaEngine.Framework.AI.Navigation.SteeringAgentComponent",
+        "CasaEngine.Framework.AI.Navigation.SteeringPhysicsBridgeComponent",
+        "CasaEngine.Framework.AI.Navigation.SteeringObstacleComponent",
+        "CasaEngine.Framework.AI.Navigation.SteeringWallComponent",
+    ];
+
+    private static readonly string[] MigratedGroups = [.. AudioGroup, .. PhysicsAndCollisionsGroup, .. RenderingAndMediaGroup, .. MotionAndSteeringGroup];
 
     public static TheoryData<string, Type[], string[]> OverridesOfTheEngine => new()
     {
@@ -161,6 +177,35 @@ public class EntityComponentLifecycleApiTests
         }
 
         Assert.Equal(expected.OrderBy(n => n, StringComparer.Ordinal), overriding.OrderBy(n => n, StringComparer.Ordinal));
+    }
+
+    // ---- OnEnabledValueChange: obsolete (B5, K6) ----
+
+    [Fact]
+    public void OnEnabledValueChange_IsObsolete_AndPointsToTheCallbacks()
+    {
+        var attribute = typeof(EntityComponent).GetMethod(nameof(EntityComponent.OnEnabledValueChange))!
+            .GetCustomAttribute<ObsoleteAttribute>();
+
+        Assert.NotNull(attribute);
+        Assert.False(attribute!.IsError);
+        Assert.Contains("OnEnable", attribute.Message);
+        Assert.Contains("OnDisable", attribute.Message);
+        Assert.Contains("ADR-0166", attribute.Message);
+    }
+
+    [Fact]
+    public void NoEngineComponentOverridesOnEnabledValueChangeAnyMore()
+    {
+        // SceneComponent forwarded it to its children; the engine cascades the activity callbacks now (ADR-0164) and the
+        // legacy hook is walked by the entity.
+        var overriding = typeof(EntityComponent).Assembly.GetTypes()
+            .Where(type => typeof(EntityComponent).IsAssignableFrom(type) && type != typeof(EntityComponent))
+            .Where(type => type.GetMethod(nameof(EntityComponent.OnEnabledValueChange), AnyInstance, Type.EmptyTypes)?.DeclaringType == type)
+            .Select(type => type.FullName)
+            .ToList();
+
+        Assert.Empty(overriding);
     }
 
     // ---- wired by B2: the engine calls them ----

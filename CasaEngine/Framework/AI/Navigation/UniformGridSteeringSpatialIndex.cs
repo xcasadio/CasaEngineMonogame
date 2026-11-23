@@ -21,10 +21,6 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
     private readonly List<ObstacleProviderRegistration> _obstacleProviders = [];
     private readonly List<WallProviderRegistration> _wallProviders = [];
 
-    // The entities whose component events this index listens to: World.ClearEntities empties the world's list before it
-    // raises EntitiesClear, so the index unsubscribes from what it registered itself, not from what the world holds.
-    private readonly HashSet<Entity> _registeredEntities = [];
-
     private bool _staticIndexDirty = true;
     private int _builtNeighborUpdateSequence = -1;
 
@@ -33,15 +29,51 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _cellSize = cellSize > 1.0f ? cellSize : DefaultCellSize;
 
-        _world.EntityAdded += OnEntityAdded;
-        _world.EntityRemoved += OnEntityRemoved;
-        _world.EntitiesClear += OnEntitiesClear;
-        _world.EntitiesCleared += OnEntitiesCleared;
+        // The index listens to nothing (ADR-0166): the obstacle and wall providers register in OnEnable and withdraw in
+        // OnDisable, and an agent tells it when it becomes active or inactive; so a disabled provider or agent is never
+        // in a query, and clearing a world, which disables everything, empties the index.
+    }
 
-        for (int entityIndex = 0; entityIndex < _world.Entities.Count; entityIndex++)
+    /// <summary>The index of the world of <paramref name="owner"/>, or null when it has none or is not the uniform grid.</summary>
+    internal static UniformGridSteeringSpatialIndex Of(Entity owner)
+    {
+        return owner?.World?.SpatialServices?.SteeringIndex as UniformGridSteeringSpatialIndex;
+    }
+
+    /// <summary>
+    /// Registers an obstacle or wall provider (a component implementing <see cref="ISteeringObstacleProvider"/> or
+    /// <see cref="ISteeringWallProvider"/>), called by the component in its <c>OnEnable</c>. Idempotent.
+    /// </summary>
+    internal void RegisterProvider(Entity owner, EntityComponent provider)
+    {
+        if (provider is ISteeringObstacleProvider obstacleProvider)
         {
-            RegisterEntity(_world.Entities[entityIndex]);
+            RegisterProvider(_obstacleProviders, new ObstacleProviderRegistration(owner, obstacleProvider), static registration => registration.Provider, ref _staticIndexDirty);
         }
+
+        if (provider is ISteeringWallProvider wallProvider)
+        {
+            RegisterProvider(_wallProviders, new WallProviderRegistration(owner, wallProvider), static registration => registration.Provider, ref _staticIndexDirty);
+        }
+    }
+
+    /// <summary>
+    /// Withdraws a provider, called by the component in its <c>OnDisable</c>. Idempotent; nothing happens for a component
+    /// that is not registered.
+    /// </summary>
+    internal void UnregisterProvider(EntityComponent provider)
+    {
+        RemoveRegistration(_obstacleProviders, provider, static registration => registration.Provider, ref _staticIndexDirty);
+        RemoveRegistration(_wallProviders, provider, static registration => registration.Provider, ref _staticIndexDirty);
+    }
+
+    /// <summary>
+    /// Told by a steering agent when it becomes active or inactive: the neighbour grid is rebuilt by the next query, which
+    /// reads the active agents only (an agent is not stored here, the grid is rebuilt from the world every update).
+    /// </summary>
+    internal void NotifyAgentActivityChanged()
+    {
+        _builtNeighborUpdateSequence = -1;
     }
 
     public void PrepareForWorldUpdate()
@@ -136,7 +168,8 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
         for (int entityIndex = 0; entityIndex < _world.Entities.Count; entityIndex++)
         {
             Entity entity = _world.Entities[entityIndex];
-            if (entity.GetComponent<SteeringAgentComponent>() == null)
+            SteeringAgentComponent agent = entity.GetComponent<SteeringAgentComponent>();
+            if (agent == null || !agent.IsActiveInWorld)
             {
                 continue;
             }
@@ -242,110 +275,6 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
         _staticIndexDirty = false;
     }
 
-    private void RegisterEntity(Entity entity)
-    {
-        if (_registeredEntities.Add(entity))
-        {
-            entity.ComponentAdded += OnEntityComponentAdded;
-            entity.ComponentRemoved += OnEntityComponentRemoved;
-        }
-
-        RegisterProvider(entity, entity);
-
-        if (entity.RootComponent != null)
-        {
-            RegisterProvider(entity, entity.RootComponent);
-        }
-
-        foreach (EntityComponent component in entity.Components)
-        {
-            RegisterProvider(entity, component);
-        }
-    }
-
-    private void UnregisterEntity(Entity entity)
-    {
-        if (_registeredEntities.Remove(entity))
-        {
-            entity.ComponentAdded -= OnEntityComponentAdded;
-            entity.ComponentRemoved -= OnEntityComponentRemoved;
-        }
-
-        RemoveRegistrations(_obstacleProviders, entity);
-        RemoveRegistrations(_wallProviders, entity);
-        _staticIndexDirty = true;
-    }
-
-    private void RegisterProvider(Entity owner, object providerHost)
-    {
-        if (providerHost is ISteeringObstacleProvider obstacleProvider)
-        {
-            RegisterProvider(_obstacleProviders, new ObstacleProviderRegistration(owner, obstacleProvider), static registration => registration.Provider, ref _staticIndexDirty);
-        }
-
-        if (providerHost is ISteeringWallProvider wallProvider)
-        {
-            RegisterProvider(_wallProviders, new WallProviderRegistration(owner, wallProvider), static registration => registration.Provider, ref _staticIndexDirty);
-        }
-    }
-
-    private void UnregisterProvider(object providerHost)
-    {
-        RemoveRegistration(_obstacleProviders, providerHost, static registration => registration.Provider, ref _staticIndexDirty);
-        RemoveRegistration(_wallProviders, providerHost, static registration => registration.Provider, ref _staticIndexDirty);
-    }
-
-    private void OnEntityAdded(object sender, Entity entity)
-    {
-        RegisterEntity(entity);
-    }
-
-    private void OnEntityRemoved(object sender, Entity entity)
-    {
-        UnregisterEntity(entity);
-    }
-
-    private void OnEntitiesClear(object sender, EventArgs e)
-    {
-        foreach (Entity entity in _registeredEntities)
-        {
-            entity.ComponentAdded -= OnEntityComponentAdded;
-            entity.ComponentRemoved -= OnEntityComponentRemoved;
-        }
-
-        _registeredEntities.Clear();
-        _neighborCells.Clear();
-        _obstacleCells.Clear();
-        _wallCells.Clear();
-        _obstacleProviders.Clear();
-        _wallProviders.Clear();
-        _staticIndexDirty = true;
-        _builtNeighborUpdateSequence = -1;
-    }
-
-    private void OnEntitiesCleared(object sender, EventArgs e)
-    {
-        _neighborCells.Clear();
-        _obstacleCells.Clear();
-        _wallCells.Clear();
-        _builtNeighborUpdateSequence = -1;
-    }
-
-    private void OnEntityComponentAdded(object sender, EntityComponent component)
-    {
-        if (sender is not Entity entity)
-        {
-            return;
-        }
-
-        RegisterProvider(entity, component);
-    }
-
-    private void OnEntityComponentRemoved(object sender, EntityComponent component)
-    {
-        UnregisterProvider(component);
-    }
-
     private static void RegisterProvider<TRegistration, TProvider>(List<TRegistration> registrations, TRegistration registration, Func<TRegistration, TProvider> providerSelector, ref bool isDirty)
         where TProvider : class
     {
@@ -374,28 +303,6 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
 
             registrations.RemoveAt(index);
             isDirty = true;
-        }
-    }
-
-    private static void RemoveRegistrations(List<ObstacleProviderRegistration> registrations, Entity owner)
-    {
-        for (int index = registrations.Count - 1; index >= 0; index--)
-        {
-            if (ReferenceEquals(registrations[index].Owner, owner))
-            {
-                registrations.RemoveAt(index);
-            }
-        }
-    }
-
-    private static void RemoveRegistrations(List<WallProviderRegistration> registrations, Entity owner)
-    {
-        for (int index = registrations.Count - 1; index >= 0; index--)
-        {
-            if (ReferenceEquals(registrations[index].Owner, owner))
-            {
-                registrations.RemoveAt(index);
-            }
         }
     }
 

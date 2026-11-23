@@ -1,3 +1,4 @@
+#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0166)
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Geometry;

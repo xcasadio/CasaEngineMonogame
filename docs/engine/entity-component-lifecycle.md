@@ -2,13 +2,12 @@
 
 **Status: the contract is written, the activity state and `OnEnable` / `OnDisable` are applied (task B2), an inactive
 entity is neither updated nor drawn (task B3), and the inherited visibility is read for drawing and notified (task B4); the audio
-components register in the pair and every exit tolerates an `OnDisable` that throws (task B5, group G1), the physics bodies, the sprite collisions and the tile map collision objects are built in `OnEnable` and removed in `OnDisable` (group G2), and the particle effects and the video playbacks follow the activity while a view whose camera goes inactive moves to another active camera (group G3); the rest is not wired yet.** The engine keeps the phase of every entity,
+components register in the pair and every exit tolerates an `OnDisable` that throws (task B5, group G1), the physics bodies, the sprite collisions and the tile map collision objects are built in `OnEnable` and removed in `OnDisable` (group G2), and the particle effects and the video playbacks follow the activity while a view whose camera goes inactive moves to another active camera (group G3), and the character motion system and the steering index drive and list active components only, registered in the pair (group G4, which ends task B5); begin and end of play and the sleeping world are not wired yet.** The engine keeps the phase of every entity,
 `Entity.IsEnabledInHierarchy`, `Entity.IsVisibleInHierarchy` and `IsActiveInWorld` (entity and component), and raises
 `OnEnable` and `OnDisable` on every component on every path in and out of a world. `Entity.Update`, `Entity.Draw`,
 `World.Update`, the coroutine manager and `WorldLightCollector` read `IsActiveInWorld`; `Entity.Draw`, `WorldLightCollector` and
 the editor overlays read `IsVisibleInHierarchy` and `OnVisibilityChanged` is sent to the active components. Still to come, in
-`ai-agent/tasks/component-lifecycle-tasks.md`: the other engine components (rendering, media, motion, steering) do not register in the pair yet and the motion and steering systems still drive
-disabled components (B5, group G4), begin and end of play are not paired (B6), the edit world does not sleep (B7). B8 rewrites this page
+`ai-agent/tasks/component-lifecycle-tasks.md`: begin and end of play are not paired (B6), the edit world does not sleep (B7). B8 rewrites this page
 to describe the final behaviour.
 
 Decisions: ADR-0164 (the contract), ADR-0165 (inactive and invisible), ADR-0166 (registration in `OnEnable` and
@@ -131,14 +130,14 @@ example `AudioListenerComponent` reads `world.Game.AudioSystemComponent.Service`
 - Lights stay collected by the per-view walk of `WorldLightCollector` (one pass per view per frame), which reads the
   inherited state; they do not register in the pair.
 - Components submitted by `Draw` (models, sprites, lines) register nothing: an inactive component is not drawn.
-- `OnEnabledValueChange` stays and keeps its behaviour until its five engine overrides migrate (B5), then is marked
-  `[Obsolete]`; it is not removed.
+- `OnEnabledValueChange` stays and keeps its behaviour for the games that override it, but is marked `[Obsolete]` (B5, group G4):
+  no engine component overrides it any more and the entity still calls it. Override `OnEnable` and `OnDisable` instead.
 
 ## Limits
 
 - A world dropped without `Clear` stays registered: `SetWorldToLoad(World)` and `RestoreWorld` keep the rule "the caller
   owns the world" (D6, ADR-0162).
 - An entity initialized with a world but never entered through an entry path of the engine never becomes active.
-- Until tasks B5 to B7 land, the parts of the above about the registrations of the engine's own
-  components other than the audio, collision, particle, video and camera ones (the motion system and the steering index still ignore the state), begin and end of play, and the
-  sleeping world are not applied.
+- Until tasks B6 and B7 land, the parts of the above about begin and end of play and the sleeping world are not applied.
+- The steering index registers the engine's obstacle and wall components only: a game component that implements
+  `ISteeringObstacleProvider` or `ISteeringWallProvider` is no longer listed (no such component exists in the repositories read).

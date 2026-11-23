@@ -461,16 +461,6 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    public override void OnEnabledValueChange()
-    {
-        base.OnEnabledValueChange();
-
-        for (int i = 0; i < Children.Count; i++)
-        {
-            Children[i].OnEnabledValueChange();
-        }
-    }
-
     public virtual void OnScreenResized(int width, int height)
     {
         for (int i = 0; i < Children.Count; i++)

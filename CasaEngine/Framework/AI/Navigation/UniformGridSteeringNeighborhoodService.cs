@@ -41,6 +41,15 @@ public sealed class UniformGridSteeringNeighborhoodService : ISteeringNeighborho
         EnsureFrameBuilt();
     }
 
+    /// <summary>
+    /// Told by a steering agent when it becomes active or inactive (ADR-0166): the participants are read again, active
+    /// agents only, by the next query.
+    /// </summary>
+    internal void NotifyAgentActivityChanged()
+    {
+        _builtWorldUpdateSequence = -1;
+    }
+
     public SteeringNeighborhoodAggregateContext GetNeighborhoodAggregate(SteeringAgentComponent agent, in SteeringNeighborhoodAggregateQuery query)
     {
         ArgumentNullException.ThrowIfNull(agent);
@@ -111,7 +120,7 @@ public sealed class UniformGridSteeringNeighborhoodService : ISteeringNeighborho
             Entity entity = _world.Entities[entityIndex];
             SteeringAgentComponent steeringAgent = entity.GetComponent<SteeringAgentComponent>();
             SceneComponent sceneComponent = entity.RootComponent;
-            if (steeringAgent == null || sceneComponent == null || steeringAgent.Settings.NeighborhoodParticipationMask == 0u)
+            if (steeringAgent == null || !steeringAgent.IsActiveInWorld || sceneComponent == null || steeringAgent.Settings.NeighborhoodParticipationMask == 0u)
             {
                 continue;
             }

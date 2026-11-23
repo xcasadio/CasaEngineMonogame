@@ -649,28 +649,46 @@ public class Entity : ObjectBase
         }
     }
 
+    // The legacy notification (EntityComponent.OnEnabledValueChange, obsolete since ADR-0166), kept for the games that
+    // override it: the engine's components no longer do. It goes parent scene component first, then its children, as the
+    // override of SceneComponent used to forward it; the warning of the obsolete member is suppressed here, the only
+    // place that calls it.
     private void OnEnabledValueChange()
     {
+#pragma warning disable CS0618
         // Only the components attached to this entity are told: a detached component (the entity left a world)
         // reads Owner in its handler, and one still owned by another entity (a clone being built) is not ours yet.
         if (RootComponent != null && RootComponent.Owner == this)
         {
-            RootComponent.OnEnabledValueChange();
+            NotifyEnabledValueChange(RootComponent);
         }
 
         for (int i = 0; i < _components.Count; i++)
         {
             if (_components[i] is SceneComponent sceneComponent && sceneComponent.Owner == this)
             {
-                sceneComponent.OnEnabledValueChange();
+                NotifyEnabledValueChange(sceneComponent);
             }
         }
+#pragma warning restore CS0618
 
         for (int i = 0; i < _children.Count; i++)
         {
             _children[i].OnEnabledValueChange();
         }
     }
+
+#pragma warning disable CS0618
+    private static void NotifyEnabledValueChange(SceneComponent component)
+    {
+        component.OnEnabledValueChange();
+
+        for (int i = 0; i < component.Children.Count; i++)
+        {
+            NotifyEnabledValueChange(component.Children[i]);
+        }
+    }
+#pragma warning restore CS0618
 
     public void AddChild(Entity actor)
     {

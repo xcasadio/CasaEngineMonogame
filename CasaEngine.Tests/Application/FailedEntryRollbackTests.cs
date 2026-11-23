@@ -105,6 +105,8 @@ public class FailedEntryRollbackTests
 
         failing.Entity = new Entity { Name = name, RootComponent = failing.Root };
         failing.Entity.AddComponent(failing.Messageable);
+        // Driven by the motion system once active (ADR-0166): a failed entry must leave it unregistered.
+        failing.Entity.AddComponent(new CharacterControllerComponent());
         failing.Entity.AddComponent(failing.BeforeTheThrow);
         failing.Entity.AddComponent(failing.Thrower);
         failing.Entity.AddComponent(failing.AfterTheThrow);
@@ -400,11 +402,14 @@ public class FailedEntryRollbackTests
         }
     }
 
+    // The motion system keeps no entity any more: the controller of the entity registers when it becomes active and
+    // withdraws when it stops being (ADR-0166).
     private static bool IsRegisteredInTheMotionSystem(World world, Entity entity)
     {
+        var controller = entity.GetComponent<CharacterControllerComponent>()!;
         var field = typeof(CasaEngine.Framework.Scene.CharacterMotion.CharacterMotionSystem)
-            .GetField("_registeredEntities", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        return ((HashSet<Entity>)field.GetValue(world.CharacterMotion)!).Contains(entity);
+            .GetField("_controllers", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        return ((List<CharacterControllerComponent>)field.GetValue(world.CharacterMotion)!).Contains(controller);
     }
 
     private static void ThrowOnAddedOf(World world, Entity target)
@@ -428,6 +433,7 @@ public class FailedEntryRollbackTests
         recorder.Subscribe(world);
         ThrowOnAddedOf(world, failing.Entity);
         var next = NewEntity("Next");
+        next.AddComponent(new CharacterControllerComponent());
         world.AddEntity(failing.Entity);
         world.AddEntity(next);
 

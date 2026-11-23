@@ -118,6 +118,29 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
         RefreshKinematics();
     }
 
+    // Driven by the motion system, and read by the steering index and neighbourhood service, only while active
+    // (ADR-0165, ADR-0166).
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        Owner?.World?.CharacterMotion.Register(this);
+        NotifyNeighborServicesOfActivityChange();
+    }
+
+    protected override void OnDisable()
+    {
+        Owner?.World?.CharacterMotion.Unregister(this);
+        NotifyNeighborServicesOfActivityChange();
+        base.OnDisable();
+    }
+
+    private void NotifyNeighborServicesOfActivityChange()
+    {
+        Scene.World.WorldSpatialServices services = Owner?.World?.SpatialServices;
+        (services?.SteeringIndex as UniformGridSteeringSpatialIndex)?.NotifyAgentActivityChanged();
+        (services?.NeighborhoodService as UniformGridSteeringNeighborhoodService)?.NotifyAgentActivityChanged();
+    }
+
     public override void Update(float elapsedTime)
     {
         bool capturePerformance = SteeringPerformanceDiagnostics.Enabled;
