@@ -261,6 +261,28 @@ public class SkinnedMeshAnimationRuntimeTests
         Assert.Equal(0, raised);
     }
 
+    [Fact]
+    public void StopAnimation_FromTheRelayedAnimationEvent_DoesNotThrowAndRaisesNoSignal()
+    {
+        var riggedModel = CreateRiggedModel();
+        var skeleton = CreateSkeleton();
+        riggedModel.OverrideRuntimeAnimationAssets(
+            skeleton,
+            new[] { CreateClip(skeleton, "Move", Vector3.Zero, new Vector3(8f, 0f, 0f), new AnimationEventTrack(new[] { new AnimationEventKeyframe(0.25f, "Event") })) });
+        var runtime = new SkinnedMeshAnimationRuntime(riggedModel);
+        var signals = 0;
+        runtime.AnimationEventTriggered += _ => runtime.StopAnimation();
+        runtime.AnimationFinished += _ => signals++;
+        runtime.AnimationLooped += _ => signals++;
+
+        runtime.PlayAnimation(0);
+        var exception = Record.Exception(() => runtime.Update(0.3f));
+
+        Assert.Null(exception);
+        Assert.Null(runtime.AnimationController.CurrentState);
+        Assert.Equal(0, signals);
+    }
+
     private static SkinnedMeshAnimationRuntime CreateRuntimeWithIdleAndMove()
     {
         var riggedModel = CreateRiggedModel();
@@ -310,7 +332,7 @@ public class SkinnedMeshAnimationRuntimeTests
             });
     }
 
-    private static AnimationClip CreateClip(SkeletonDefinition skeleton, string name, Vector3 start, Vector3 end)
+    private static AnimationClip CreateClip(SkeletonDefinition skeleton, string name, Vector3 start, Vector3 end, AnimationEventTrack? eventTrack = null)
     {
         return new AnimationClip(
             name,
@@ -328,6 +350,7 @@ public class SkinnedMeshAnimationRuntimeTests
                     null,
                     null),
             },
-            1f);
+            1f,
+            eventTrack);
     }
 }

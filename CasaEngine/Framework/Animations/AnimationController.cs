@@ -409,33 +409,42 @@ public sealed class AnimationController
     /// </summary>
     private void EvaluateStateTransition(float elapsedSeconds, bool forced)
     {
-        var previousCurrentTime = _currentState.TimeSeconds;
+        var currentState = _currentState;
+        var previousCurrentTime = currentState.TimeSeconds;
         if (forced)
         {
-            _currentState.AdvanceForced(elapsedSeconds);
+            currentState.AdvanceForced(elapsedSeconds);
         }
         else
         {
-            _currentState.Update(elapsedSeconds);
+            currentState.Update(elapsedSeconds);
         }
 
         if (_targetState == null)
         {
-            _sampler.Sample(_currentState.Clip, _currentState.TimeSeconds, OutputPose, _currentState.Loop);
+            _sampler.Sample(currentState.Clip, currentState.TimeSeconds, OutputPose, currentState.Loop);
             ApplyLayers();
-            DispatchAnimationEvents(_currentState, previousCurrentTime, _currentState.TimeSeconds);
-            CollectCurrentStateSignals(_currentState, previousCurrentTime);
+            DispatchAnimationEvents(currentState, previousCurrentTime, currentState.TimeSeconds);
+
+            // An event handler may have stopped or replaced the state: it owes no signal then.
+            if (ReferenceEquals(_currentState, currentState))
+            {
+                CollectCurrentStateSignals(currentState, previousCurrentTime);
+            }
+
             UpdateRootMotionDelta();
             return;
         }
 
+        var targetState = _targetState;
+
         if (forced)
         {
-            _targetState.AdvanceForced(elapsedSeconds);
+            targetState.AdvanceForced(elapsedSeconds);
         }
         else
         {
-            _targetState.Update(elapsedSeconds);
+            targetState.Update(elapsedSeconds);
         }
 
         _crossFadeElapsedSeconds += elapsedSeconds;
@@ -463,19 +472,27 @@ public sealed class AnimationController
         }
 
         ApplyLayers();
-        DispatchAnimationEvents(_currentState, previousCurrentTime, _currentState.TimeSeconds);
-        CollectCurrentStateSignals(_currentState, previousCurrentTime);
+        DispatchAnimationEvents(currentState, previousCurrentTime, currentState.TimeSeconds);
+
+        // An event handler may have stopped or replaced the current state, or replaced the target: the replaced
+        // current state owes no signal, and a stale target is not promoted over what the handler installed.
+        var currentStateKept = ReferenceEquals(_currentState, currentState);
+        if (currentStateKept)
+        {
+            CollectCurrentStateSignals(currentState, previousCurrentTime);
+        }
+
         UpdateRootMotionDelta();
 
-        if (transitionComplete)
+        if (transitionComplete && currentStateKept && ReferenceEquals(_targetState, targetState))
         {
-            if (_targetState.EndReached && !_targetState.EndSignalled)
+            if (targetState.EndReached && !targetState.EndSignalled)
             {
-                _targetState.EndSignalled = true;
-                _pendingPromotedFinishedClip = _targetState.Clip;
+                targetState.EndSignalled = true;
+                _pendingPromotedFinishedClip = targetState.Clip;
             }
 
-            _currentState = _targetState;
+            _currentState = targetState;
             _targetState = null;
             _crossFadeDurationSeconds = 0f;
             _crossFadeElapsedSeconds = 0f;
