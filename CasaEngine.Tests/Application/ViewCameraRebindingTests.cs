@@ -555,12 +555,40 @@ public class ViewCameraRebindingTests
     }
 
     [Fact]
-    public void TheSleepHookOfTheWorld_IsOnlyTheClearingForNow()
+    public void AnAwakeWorld_SuspendsTheRebindingOnlyWhileItClears()
     {
-        // B7 adds the sleeping state to SuspendsViewRebinding; until then the world is awake except while it clears.
         var world = new World();
 
         Assert.False(world.SuspendsViewRebinding);
         Assert.False(world.IsBeingCleared);
+        Assert.False(world.IsAsleep);
+    }
+
+    [Fact]
+    public void ASleepingWorld_DoesNotMoveTheViewsWhoseCameraIsDisabledByTheSleep_AndTheViewKeepsItsCameraAtTheWake()
+    {
+        using var rig = new Rig();
+        var (_, firstCamera) = rig.AddCamera("First");
+        rig.AddCamera("Second");
+        var view = rig.Install(firstCamera);
+
+        // Every camera of the world is disabled by the sleep (ADR-0168): no view is marked, whatever the end of the update does.
+        rig.World.Sleep();
+        Assert.True(rig.World.SuspendsViewRebinding);
+        Assert.False(firstCamera.IsActiveInWorld);
+        rig.Manager.RebindViewsOfInactiveCameras();
+        rig.Manager.UpdateWorld(new GameTime());
+
+        Assert.Same(firstCamera, view.Camera);
+        Assert.Empty(rig.Infos);
+        Assert.Empty(rig.Warnings);
+
+        rig.World.Wake();
+
+        Assert.False(rig.World.SuspendsViewRebinding);
+        Assert.True(firstCamera.IsActiveInWorld);
+        rig.Manager.RebindViewsOfInactiveCameras();
+        Assert.Same(firstCamera, view.Camera);
+        Assert.Empty(rig.Infos);
     }
 }

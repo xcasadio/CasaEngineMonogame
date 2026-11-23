@@ -2,13 +2,12 @@
 
 **Status: the contract is written, the activity state and `OnEnable` / `OnDisable` are applied (task B2), an inactive
 entity is neither updated nor drawn (task B3), and the inherited visibility is read for drawing and notified (task B4); the audio
-components register in the pair and every exit tolerates an `OnDisable` that throws (task B5, group G1), the physics bodies, the sprite collisions and the tile map collision objects are built in `OnEnable` and removed in `OnDisable` (group G2), and the particle effects and the video playbacks follow the activity while a view whose camera goes inactive moves to another active camera (group G3), and the character motion system and the steering index drive and list active components only, registered in the pair (group G4, which ends task B5), and the proxies get `OnBeginPlay` and `OnEndPlay` paired (task B6); the sleeping world is not wired yet.** The engine keeps the phase of every entity,
+components register in the pair and every exit tolerates an `OnDisable` that throws (task B5, group G1), the physics bodies, the sprite collisions and the tile map collision objects are built in `OnEnable` and removed in `OnDisable` (group G2), and the particle effects and the video playbacks follow the activity while a view whose camera goes inactive moves to another active camera (group G3), and the character motion system and the steering index drive and list active components only, registered in the pair (group G4, which ends task B5), and the proxies get `OnBeginPlay` and `OnEndPlay` paired (task B6), and the edit world of the editor sleeps during play while closing the editor clears its worlds (task B7).** The engine keeps the phase of every entity,
 `Entity.IsEnabledInHierarchy`, `Entity.IsVisibleInHierarchy` and `IsActiveInWorld` (entity and component), and raises
 `OnEnable` and `OnDisable` on every component on every path in and out of a world. `Entity.Update`, `Entity.Draw`,
 `World.Update`, the coroutine manager and `WorldLightCollector` read `IsActiveInWorld`; `Entity.Draw`, `WorldLightCollector` and
 the editor overlays read `IsVisibleInHierarchy` and `OnVisibilityChanged` is sent to the active components. Still to come, in
-`ai-agent/tasks/component-lifecycle-tasks.md`: the edit world does not sleep (B7). B8 rewrites this page
-to describe the final behaviour.
+`ai-agent/tasks/component-lifecycle-tasks.md`: B8 rewrites this page to describe the final behaviour.
 
 Decisions: ADR-0164 (the contract), ADR-0165 (inactive and invisible), ADR-0166 (registration in `OnEnable` and
 `OnDisable`), ADR-0167 (begin and end of play), ADR-0168 (the edit world sleeps), ADR-0169 (a view keeps an active
@@ -120,10 +119,15 @@ example `AudioListenerComponent` reads `world.Game.AudioSystemComponent.Service`
   `PlayOnStart`, else it stays stopped. Giving it an asset while it is not active builds the runtime without playing.
 - A video sprite stops in `OnDisable`; in `OnEnable` it starts again from its first picture if it was playing when it was
   disabled (an explicit `Stop()` in between cancels that). It never plays by itself when its entity enters.
+- A world can sleep (editor only, ADR-0168): `World.IsAsleep` is part of the definition of active, so putting the world to sleep
+  gives `OnDisable` (children first) to its active components with no `Detach`, no flag change and no end of play, and waking
+  gives `OnEnable` again to the entities that are enabled. The editor sleeps the edit world while the play copy runs, so
+  only the play world has a listener, bodies and registrations. When the editor closes it clears the play world, then the edit
+  world, with one log line each (`CloseWorlds: cleared the <role> world '<name>'.`).
 - A view whose camera stops being active while its world is the current world, awake and not being cleared moves, at the end
   of the update, to the first active camera of the world (roots in list order, each entity's own cameras then its child
   entities, depth first); without one it keeps its camera and a warning is logged once per loss of that camera (ADR-0169). Clearing, closing, an
-  editor that manages the views and (B7) a sleeping world never move a view.
+  editor that manages the views and a sleeping world never move a view.
 
 ## Exceptions
 
@@ -138,6 +142,8 @@ example `AudioListenerComponent` reads `world.Game.AudioSystemComponent.Service`
 - A world dropped without `Clear` stays registered: `SetWorldToLoad(World)` and `RestoreWorld` keep the rule "the caller
   owns the world" (D6, ADR-0162).
 - An entity initialized with a world but never entered through an entry path of the engine never becomes active.
-- Until task B7 lands, the parts of the above about the sleeping world are not applied.
+- A sleeping world is an editor feature (`EditorWorldSleepService`, ADR-0168): the engine keeps the state internal and no game
+  puts a world to sleep. A cleared world stays asleep if it was; the editor wakes the edit world at the end of a play and
+  clears its worlds only when it closes.
 - The steering index registers the engine's obstacle and wall components only: a game component that implements
   `ISteeringObstacleProvider` or `ISteeringWallProvider` is no longer listed (no such component exists in the repositories read).

@@ -164,10 +164,61 @@ public sealed class World : ObjectBase
 
     /// <summary>
     /// True when the active state of this world's cameras changes for a reason that is not a camera going away for
-    /// the game: the world is being cleared, and (task B7) when it sleeps. <c>GameManager</c> does not rebind a view
-    /// then (ADR-0169). B7 adds the sleeping state here.
+    /// the game: the world is being cleared or it is asleep. <c>GameManager</c> does not rebind a view then (ADR-0169).
     /// </summary>
-    internal bool SuspendsViewRebinding => IsBeingCleared;
+    internal bool SuspendsViewRebinding => IsBeingCleared || IsAsleep;
+
+    /// <summary>
+    /// True while the world sleeps (ADR-0168): no entity of it is active, so no component is updated, drawn or registered
+    /// anywhere, and the world keeps its entities, their flags, their resources and its proxy. The editor puts the edit
+    /// world to sleep while the play copy runs. Set by <see cref="Sleep"/> and <see cref="Wake"/> only.
+    /// </summary>
+    internal bool IsAsleep { get; private set; }
+
+    /// <summary>
+    /// Puts the world to sleep (ADR-0168): every active entity stops being active, which raises <c>OnDisable</c> on its
+    /// active components, the children before their parent, as a disabled entity does. Nothing is detached, no flag of an
+    /// entity or of a component changes, and it is not an end of play (<c>OnEndPlay</c> is not sent, and <c>HasBegunPlay</c>
+    /// stays). An entity that enters or is enabled while the world sleeps stays inactive. Does nothing when the world is
+    /// already asleep. A callback that throws is logged and the others are called.
+    /// </summary>
+    internal void Sleep()
+    {
+        if (IsAsleep)
+        {
+            return;
+        }
+
+        IsAsleep = true;
+        RefreshEntitiesState();
+    }
+
+    /// <summary>
+    /// Wakes the world (ADR-0168): every entity is evaluated again by the rule of ADR-0164, so an entity that is entered and
+    /// enabled in its hierarchy becomes active and raises <c>OnEnable</c> on its components, the parent before its children,
+    /// and one that was disabled while the world slept gets nothing. Does nothing when the world is not asleep.
+    /// A callback that throws is logged and the others are called.
+    /// </summary>
+    internal void Wake()
+    {
+        if (!IsAsleep)
+        {
+            return;
+        }
+
+        IsAsleep = false;
+        RefreshEntitiesState();
+    }
+
+    // The queued entities (not entered yet) are out of the pass: they are inactive, and their entry evaluates them. Index
+    // loop: a callback may add or remove an entity, which does not change this pass.
+    private void RefreshEntitiesState()
+    {
+        for (var index = 0; index < _entities.Count; index++)
+        {
+            _entities[index].RefreshState(tolerateFailures: true);
+        }
+    }
 
     /// <summary>
     /// Raised by <see cref="CameraComponent"/> when it stops being active, in <c>OnDisable</c>. <c>GameManager</c> listens to

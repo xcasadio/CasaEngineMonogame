@@ -846,7 +846,7 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// the caller disposes the game, <see cref="Dispose(bool)"/> - game components (audio, physics, renderers), the content
     /// manager, the graphics device. This runs after the exit is confirmed and before any of that, so <c>OnEndPlay</c> and
     /// <c>Detach</c> still find their services. A hosted editor game never goes through here: the editor calls
-    /// <c>Initialize</c>, <c>Update</c> and <c>Draw</c> on it and never closes it (its own close is B7 of the life cycle plan).
+    /// <c>Initialize</c>, <c>Update</c> and <c>Draw</c> on it and never closes it: the editor clears its worlds itself when it closes (<c>EditorWorldSleepService.CloseWorlds</c>, ADR-0168).
     /// A failure is logged and does not stop the close: the services are still released.
     /// </summary>
     protected override void UnloadContent()

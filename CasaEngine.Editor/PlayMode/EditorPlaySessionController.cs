@@ -11,7 +11,9 @@ namespace CasaEngine.Editor.PlayMode;
 /// Editor-side implementation of a play session: plays a serialized copy of the edit
 /// world under the EditorSimulation policy, and reinstalls the untouched edit world
 /// when the session ends. The edit world is set aside without Clear(), so stopping
-/// restores the exact editing state.
+/// restores the exact editing state. While the session runs the edit world sleeps
+/// (ADR-0168): its components are inactive and give back their listeners, voices and
+/// registrations, and it wakes when the session stops.
 /// </summary>
 internal sealed class EditorPlaySessionController : IEditorPlaySessionController
 {
@@ -46,6 +48,10 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         _editWorld = editWorld;
         _playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
 
+        // The edit world sleeps from the moment it is set aside, before the play world takes its place: only one world
+        // has an active listener, and the voices and registrations of the edit world are given back.
+        EditorWorldSleepService.Sleep(editWorld);
+
         game.ExecutionPolicy = GameplayExecutionPolicies.EditorSimulation;
         game.GameManager.TimeScale = 1f;
         game.GameManager.SetWorldToLoad(_playWorld);
@@ -71,8 +77,20 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             {
                 game.GameManager.TimeScale = 1f;
                 game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+            }
 
+            // The edit world wakes after the play world was cleared (its listener is gone), then it is current again.
+            // Restoring runs even if waking fails.
+            try
+            {
                 if (_editWorld != null)
+                {
+                    EditorWorldSleepService.Wake(_editWorld);
+                }
+            }
+            finally
+            {
+                if (game != null && _editWorld != null)
                 {
                     game.GameManager.RestoreWorld(_editWorld);
                 }
@@ -84,6 +102,36 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             Logs.WriteInfo("Play mode stopped, edit world restored.");
             SessionStopped?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// Chooses the worlds the editor clears when it closes (ADR-0168). During a play session: the edit world set aside by the
+    /// controller (it sleeps, and is not the current world) and the play world. Otherwise, with no session or with no
+    /// controller (it is created on demand, <paramref name="controller"/> is then null): the current world of
+    /// <paramref name="gameManager"/> as the edit world and no play world. Either world is null when there is none.
+    /// </summary>
+    internal static (World EditWorld, World PlayWorld) GetWorldsToClose(EditorPlaySessionController controller, GameManager gameManager)
+    {
+        if (controller?._playWorld != null && controller._editWorld != null)
+        {
+            return (controller._editWorld, controller._playWorld);
+        }
+
+        return (gameManager?.CurrentWorld, null);
+    }
+
+    /// <inheritdoc cref="GetWorldsToClose(EditorPlaySessionController, GameManager)"/>
+    internal (World EditWorld, World PlayWorld) GetWorldsToClose(GameManager gameManager)
+        => GetWorldsToClose(this, gameManager);
+
+    /// <summary>
+    /// Forgets the worlds held for the session without waking or restoring anything: the editor has just cleared them when it
+    /// closes, so a later stop finds nothing to restore.
+    /// </summary>
+    internal void ReleaseWorlds()
+    {
+        _playWorld = null;
+        _editWorld = null;
     }
 
     public void SetPaused(bool paused)

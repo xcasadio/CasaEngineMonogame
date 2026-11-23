@@ -228,7 +228,7 @@ public class GameManager
     /// Moves the views marked by <see cref="OnCameraDeactivated"/> whose camera is still inactive to the first active
     /// camera of the current world (<see cref="ActiveCameraSearch"/>), once. A view that finds none keeps its camera and
     /// logs one warning: a view is marked once per loss of its camera, and its camera has to be active again to be lost
-    /// again. A world that is being cleared, asleep (task B7) or managed by the editor changes nothing, and no camera is
+    /// again. A world that is being cleared, asleep (ADR-0168) or managed by the editor changes nothing, and no camera is
     /// ever created here.
     /// </summary>
     internal void RebindViewsOfInactiveCameras()

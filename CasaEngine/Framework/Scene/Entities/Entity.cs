@@ -398,8 +398,8 @@ public class Entity : ObjectBase
     // ---- The state machine of ADR-0164 ----
     //
     // Three things hold the state of an entity: its phase (WorldPhase), the two inherited flags (IsEnabledInHierarchy,
-    // IsVisibleInHierarchy) and IsActiveInWorld, which is the result: phase Entered and enabled in the hierarchy (and, for
-    // task B7, a world that is not asleep). A component is active when its entity is, and flips through
+    // IsVisibleInHierarchy) and IsActiveInWorld, which is the result: phase Entered, enabled in the hierarchy and a world
+    // that is not asleep. A component is active when its entity is, and flips through
     // EntityComponent.SetActiveInWorld, the only place that calls OnEnable and OnDisable.
     //
     // Everything that can change the state goes through RefreshState (flags, parent, phase) and the two phase entry points
@@ -411,7 +411,8 @@ public class Entity : ObjectBase
     //   B6 (done, ADR-0167): the begin of play is raised by the activation transition in RefreshState, after the OnEnable of
     //       the components and before the children; the end of play by Destroy and by BeginLeaving, before the OnDisable
     //       cascade, children before their parent. HasBegunPlay is the state between the two.
-    //   B7: ShouldBeActive gets the sleeping state of the world; the world calls RefreshState on its entities.
+    //   B7 (done, ADR-0168): ShouldBeActive reads the sleeping state of the world; World.Sleep and World.Wake call
+    //       RefreshState on each root entity. Sleeping is not an exit: no end of play, no Detach, no change of flag.
 
     /// <summary>
     /// Ends the entry of this entity and of its children: they are entered, and the entity becomes active when it is
@@ -559,8 +560,8 @@ public class Entity : ObjectBase
 
     private bool ShouldBeActive()
     {
-        // B7: && !World.IsAsleep.
-        return WorldPhase == EntityWorldPhase.Entered && IsEnabledInHierarchy;
+        // A world that sleeps has no active entity (ADR-0168); an entity of the phase Entered always has its world.
+        return WorldPhase == EntityWorldPhase.Entered && IsEnabledInHierarchy && World is not { IsAsleep: true };
     }
 
     /// <summary>
