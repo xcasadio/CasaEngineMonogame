@@ -250,12 +250,13 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
 
 ## Phase 3 — Décisions, documentation, démo
 
-### ⏳ T3.1 — ADR et documentation
+### ✅ T3.1 — ADR et documentation
 
 - Objectif : enregistrer les décisions (skill `adr`, numéros à partir de 0157, à confirmer) et mettre la documentation à jour.
 - Fichiers : `docs/decisions/` (un ADR pour la couleur de sommet et les maillages sans texture, un pour le mode d'interpolation et le format `.skeletonAnim`, un pour le contrôle de la lecture), `docs/decisions/README.md`, les pages de `docs/engine/` qui décrivent l'animation de squelette et les modèles à os (à trouver par `rg`).
 - Validation : relecture ; l'index liste les ADR ; aucun nom de jeu ni de projet tiers.
 - Commit : `docs(adr): record vertex colours, step tracks and playback control of skinned meshes`
+- Validation (2026-11-23) : trois ADR créés, numérotés 0157 à 0159 (0157 libre dans l'index, dernier ADR = 0156), statut `Proposed` comme les ADR de la série précédente : 0157 couleur de sommet et maillages sans texture (P2 à P4, D1, D2), 0158 mode d'interpolation et format `.skeletonAnim` (P5 à P7, dont la limite « un moteur plus ancien lit en linéaire » et le cas `CUBICSPLINE`), 0159 contrôle de la lecture, vitesse gardée, signaux et `CurrentAnimationIndex` (P8 à P10). Les faits ont été relus dans le code de la branche (shader, lecteur, asset, contrôleur, composant). `docs/decisions/README.md` liste les trois ADR. Documentation : nouvelle page `docs/engine/skinned-mesh-animation.md` (indexée dans `docs/README.md`), et une phrase ajoutée à `docs/engine/pbr-rendering.md` (section modèles à os) et à la ligne `skinEffect.fx` de `docs/engine/effect-file-inventory.md`. Relecture : `rg` des noms de jeux, consoles et projets tiers sur les quatre fichiers neufs : aucun résultat. `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 8799 réussis, 0 échoué, 0 sauté (aucun code touché ; aucun test graphique dans cette tâche). Solution de l'éditeur non construite (aucun code touché). Écart au plan : aucun.
 
 ### ⏳ T3.2 — Démo
 
