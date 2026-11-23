@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Draw;
@@ -563,7 +564,158 @@ public class SceneDepthPrepassGpuTests
         });
     }
 
+    // ---- Meshes without a texture ----
+
+    [Fact]
+    public void ResolveMeshTexture_ReturnsNull_WithoutAMeshTextureAndWithoutAFallback()
+    {
+        var mesh = new RiggedModel.RiggedModelMesh();
+
+        Assert.Null(RiggedModel.ResolveMeshTexture(mesh, null, null));
+    }
+
+    [GpuFact]
+    public void ResolveMeshTexture_TakesTheMeshTexture_ThenAUsableFallback_ThenNothing()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            using var own = new Texture2D(device, 1, 1);
+            var fallback = new Texture2D(device, 1, 1);
+            var textured = new RiggedModel.RiggedModelMesh { Texture = own };
+            var bare = new RiggedModel.RiggedModelMesh();
+
+            Assert.Same(own, RiggedModel.ResolveMeshTexture(textured, fallback, device));
+            Assert.Same(own, RiggedModel.ResolveMeshTexture(textured, null, device));
+            Assert.Same(fallback, RiggedModel.ResolveMeshTexture(bare, fallback, device));
+            Assert.Null(RiggedModel.ResolveMeshTexture(bare, null, device));
+
+            fallback.Dispose();
+            Assert.Null(RiggedModel.ResolveMeshTexture(bare, fallback, device));
+            Assert.Same(own, RiggedModel.ResolveMeshTexture(textured, fallback, device));
+        });
+    }
+
+    [GpuFact]
+    public void TheRenderer_DrawsASkinnedMeshWithoutATexture_InTheDepthPassAndTheColourPass_ForALitDiffuseAndALitPbrMaterial()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            const float distance = 10.0f;
+            var game = GpuDeviceHost.Instance.Game;
+            using var rig = new Rig();
+            using var scope = new RendererScope(game);
+            var renderer = scope.Renderer;
+            renderer.MountShaders(new AssetContentManager());
+
+            // The quad is wound the other way round to the culled side: double sided, so that both passes draw it with no culling.
+            var mesh = SkinnedQuad(rig.Device, texture: null, left: true);
+            mesh.IsDoubleSided = true;
+            Assert.Null(mesh.Texture);
+            var model = new RiggedModel { Meshes = new[] { mesh } };
+            var pose = new TestPose(distance);
+            var frame = rig.Context(rig.Stats).Frame with
+            {
+                SceneDepth = rig.Prepass,
+                Lighting = new LightingContext { AmbientColor = Vector3.One },
+            };
+
+            foreach (bool pbr in new[] { false, true })
+            {
+                var pbrMaterial = pbr ? new LitPbrMaterial() : null;
+                rig.Begin();
+                renderer.AddMesh(model, Matrix.Identity, pose, SkinningModeSelection.LinearBlend, true, true, null, pbrMaterial);
+                renderer.Flush(in frame, rig.Stats);
+
+                var depth = rig.ReadDepth();
+                var scene = new HalfVector4[Size * Size];
+                rig.Hdr.GetData(scene);
+
+                int coveredDepth = 0;
+                int coveredColour = 0;
+                for (int y = 4; y < Size - 4; y++)
+                {
+                    for (int x = 0; x < Size; x++)
+                    {
+                        var colour = scene[y * Size + x].ToVector4();
+                        bool isClear = MathF.Abs(colour.X - 0.25f) < 0.01f && MathF.Abs(colour.Y - 0.5f) < 0.01f && MathF.Abs(colour.Z - 0.75f) < 0.01f;
+                        if (x < Size / 2 - 2)
+                        {
+                            Assert.True(MathF.Abs(depth[y * Size + x] - distance) / distance <= 0.01f, $"pbr {pbr}: ({x},{y}) depth {depth[y * Size + x]}");
+                            Assert.False(isClear, $"pbr {pbr}: ({x},{y}) colour {colour} is the clear colour");
+                            coveredDepth++;
+                            coveredColour++;
+                        }
+                        else if (x > Size / 2 + 2)
+                        {
+                            Assert.Equal(Background, depth[y * Size + x]);
+                            Assert.True(isClear, $"pbr {pbr}: ({x},{y}) colour {colour} is not the clear colour");
+                        }
+                    }
+                }
+
+                Assert.True(coveredDepth > 500 && coveredColour > 500);
+                Assert.Equal(1, rig.Stats.SceneDepthSkinnedDraws);
+                Assert.Equal(2, rig.Stats.DrawCalls);
+                Assert.Null(pbrMaterial?.BaseColorTexture);
+            }
+        });
+    }
+
+    [GpuFact]
+    public void TheRenderer_OwnsItsWhiteTexture_AndDisposesItWithItself()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var game = GpuDeviceHost.Instance.Game;
+            var previous = RiggedModel.DefaultTexture;
+            RiggedModel.DefaultTexture = null;
+            try
+            {
+                var scope = new RendererScope(game);
+
+                var white = RiggedModel.DefaultTexture;
+                Assert.NotNull(white);
+                Assert.False(white.IsDisposed);
+                Assert.Same(GpuDeviceHost.Instance.GraphicsDevice, white.GraphicsDevice);
+                var texel = new Color[1];
+                white.GetData(texel);
+                Assert.Equal(Color.White, texel[0]);
+
+                scope.Dispose();
+
+                Assert.True(white.IsDisposed);
+                Assert.Null(RiggedModel.DefaultTexture);
+            }
+            finally
+            {
+                RiggedModel.DefaultTexture = previous;
+            }
+        });
+    }
+
     // ---- Helpers ----
+
+    /// <summary>A skinned mesh renderer added to the shared test game, taken out of it again when disposed.</summary>
+    private sealed class RendererScope : IDisposable
+    {
+        private readonly Game _game;
+
+        public RendererScope(Game game)
+        {
+            _game = game;
+            Renderer = new SkinnedMeshRendererComponent(game);
+            Renderer.Initialize();
+        }
+
+        public SkinnedMeshRendererComponent Renderer { get; }
+
+        public void Dispose()
+        {
+            _game.Components.Remove(Renderer);
+            Renderer.Dispose();
+        }
+    }
 
     // The test device has the Reach profile, which has no 32-bit indices (StaticModelMesh.Initialize makes them): the buffers are
     // built here with 16-bit indices and handed to the mesh, whose buffer properties have a private setter.

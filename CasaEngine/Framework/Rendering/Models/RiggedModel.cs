@@ -64,6 +64,27 @@ public class RiggedModel : IAssetable
     /// Provided by the renderer at content-load time.
     /// </summary>
     public static Texture2D DefaultTexture { get; set; }
+
+    /// <summary>
+    /// The texture a draw of <paramref name="mesh"/> binds as its base colour: the texture of the mesh, else <paramref name="fallback"/>
+    /// (a 1×1 white texture) when it is usable on <paramref name="device"/>, else null, in which case the mesh is not drawn.
+    /// A fallback is usable when it is not null, not disposed and was created by <paramref name="device"/>.
+    /// </summary>
+    internal static Texture2D ResolveMeshTexture(RiggedModelMesh mesh, Texture2D fallback, GraphicsDevice device)
+    {
+        if (mesh.Texture != null)
+        {
+            return mesh.Texture;
+        }
+
+        if (fallback != null && !fallback.IsDisposed && ReferenceEquals(fallback.GraphicsDevice, device))
+        {
+            return fallback;
+        }
+
+        return null;
+    }
+
     public RiggedModelNode RootNodeOfTree; // The actual model root node the base node of the model from here we can locate any node in the chain.
     public RiggedModelNode FirstRealBoneInTree; // unused as of yet. The actual first bone in the scene the basis of the users skeletal model he created.
                                                 //public RiggedModelNode globalPreTransformNode; // the accumulated orientations and scalars prior to the first bone acts as a scalar to the actual bone local transforms from assimp.
@@ -385,7 +406,7 @@ public class RiggedModel : IAssetable
         {
             var mesh = Meshes[index];
 
-            var texture = mesh.Texture;
+            var texture = ResolveMeshTexture(mesh, DefaultTexture, gd);
             if (texture == null)
             {
                 continue;

@@ -159,7 +159,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
 
 ## Phase 1 — Rendu
 
-### ⏳ T1.1 — Dessiner un maillage à os sans texture
+### ✅ T1.1 — Dessiner un maillage à os sans texture
 
 - Objectif : un maillage sans image de couleur de base est dessiné, avec la texture blanche de repli (P4).
 - Fichiers : `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` ; `CasaEngine/Framework/Rendering/Models/RiggedModel.cs` ; un test graphique voisin de `CasaEngine.Tests/Rendering/SceneDepthPrepassGpuTests.cs`.
@@ -172,6 +172,7 @@ Faits lus dans le code par trois lecteurs, relus par trois relecteurs contradict
   6. Vérifier que le chemin PBR reste juste : il prête la texture du maillage au matériau.
 - Validation : build, tests ; `SkinnedMeshDemo` lancée une fois, rendu inchangé.
 - Commit : `fix(rendering): draw skinned meshes that have no texture`
+- Validation (2026-11-23) : méthode `internal static RiggedModel.ResolveMeshTexture(mesh, fallback, device)` (texture du maillage, sinon repli non nul, non libéré et du même périphérique, sinon null), employée par la passe de profondeur et la passe de couleur du renderer et par `RiggedModel.Draw` (repli = `RiggedModel.DefaultTexture`). Le renderer crée sa texture blanche 1×1 dans `LoadContent` sur son périphérique et la libère dans `UnloadContent` ; il pose aussi `RiggedModel.DefaultTexture` quand il est nul ou libéré, et le remet à nul à sa libération. Pour tester par les vraies boucles : constructeur `internal SkinnedMeshRendererComponent(Game)` (le public le chaîne) et `internal MountShaders(AssetContentManager)` extrait de `LoadContent`, sans changement de comportement. Quatre tests dans `SceneDepthPrepassGpuTests.cs` (un sans carte, trois `[GpuFact]`, tous exécutés, 0 sauté) : la méthode (nulle sans repli ; maillage > repli > rien, repli libéré) ; un renderer monté sur le périphérique de test dont `Flush` dessine un quad à os sans texture, matériau diffus puis `LitPbrMaterial` : la profondeur de la passe de profondeur vaut la distance à 1 %, les pixels de couleur ne sont plus la couleur de fond, la moitié non couverte garde le fond, 1 dessin de profondeur et 2 appels de dessin, `BaseColorTexture` du matériau PBR rendu à nul (étape 6) ; la texture blanche du renderer (blanche, de son périphérique, libérée avec lui, statique remis à nul). Règle de preuve : avec le repli neutralisé dans `ResolveMeshTexture` (comportement des trois sauts d'avant), 2 des 4 tests échouent (la méthode, et la boucle des deux passes), restauré ensuite ; le test de la texture blanche vérifie le cycle de vie, pas le saut (il ne pouvait pas échouer de cette façon). Écarts au plan : le test « repli d'un autre périphérique » a été écrit puis retiré : créer un second `GraphicsDevice` dans le processus de test casse le contexte GL partagé et fait échouer 46 autres tests graphiques ; ce cas (comparaison de référence du périphérique) n'est donc pas couvert par un test. `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 8720 réussis, 0 échoué, 0 sauté. Réserve : `SkinnedMeshDemo` non lancée par l'agent (rendu inchangé non constaté à l'écran) ; la recette de l'auteur couvre ce point.
 
 ### ⏳ T1.2 — Couleur de sommet dans le shader des modèles à os
 
