@@ -356,6 +356,17 @@ public class Entity : ObjectBase
         ChildRemoved?.Invoke(this, actor);
     }
 
+    /// <summary>
+    /// Takes back an <see cref="AddChild"/> whose <see cref="ChildAdded"/> handling failed (ADR-0160): the child leaves
+    /// the children and its <see cref="Parent"/> is cleared, without raising <see cref="ChildRemoved"/>, since the
+    /// world has already put the child's tree back as it was.
+    /// </summary>
+    internal void UndoAddChild(Entity actor)
+    {
+        _children.Remove(actor);
+        actor.Parent = null;
+    }
+
     public void AddComponent(EntityComponent component)
     {
         ArgumentNullException.ThrowIfNull(component);

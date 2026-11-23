@@ -495,6 +495,114 @@ public class FailedEntryRollbackTests
         Assert.False(IsRegisteredInTheMotionSystem(world, failing.Entity));
     }
 
+    // ---- a child entity added with AddChild to an entity of the world ----
+
+    /// <summary>A parent entered in the world, and a failing entity, with its own child, not added to it yet.</summary>
+    private static (World World, Entity Parent, FailingEntity Failing, Entity Grandchild, int[] ChildRemovedCount) BuildParentAndFailingChild()
+    {
+        var world = EntityLeavesWorldDetachTests.CreateWorld();
+        var parent = NewEntity("Parent");
+        EditorWorldEditingService.AddEntity(world, parent);
+        var failing = BuildFailingEntity();
+        var childRemovedCount = new int[1];
+        parent.ChildRemoved += (_, _) => childRemovedCount[0]++;
+        return (world, parent, failing, failing.Entity.Children.First(), childRemovedCount);
+    }
+
+    private static void AssertChildEntryWasRolledBack(
+        World world, Entity parent, FailingEntity failing, Entity grandchild, int[] childRemovedCount)
+    {
+        Assert.DoesNotContain(failing.Entity, parent.Children);
+        Assert.Null(failing.Entity.Parent);
+        Assert.Equal(0, childRemovedCount[0]);
+        AssertWorldIsAsBefore(world, failing.Entity);
+        Assert.False(HasBusEndpoint(world, grandchild));
+        AssertTreeWasDetachedOnce(failing);
+
+        // The parent is untouched: still in the world, registered, indexed, and without children.
+        Assert.Empty(parent.Children);
+        Assert.Contains(parent, world.Entities);
+        Assert.True(HasBusEndpoint(world, parent));
+        Assert.True(IsIndexed(world, parent));
+        Assert.NotNull(parent.RootComponent.Owner);
+    }
+
+    [Fact]
+    public void AnExceptionInInitializeWithWorld_OfAChildAddedWithAddChild_LeavesTheWorldAsItWas_AndPropagates()
+    {
+        var (world, parent, failing, grandchild, childRemovedCount) = BuildParentAndFailingChild();
+
+        var exception = Assert.Throws<InvalidOperationException>(() => parent.AddChild(failing.Entity));
+
+        Assert.Equal("entry failure", exception.Message);
+        AssertChildEntryWasRolledBack(world, parent, failing, grandchild, childRemovedCount);
+    }
+
+    [Fact]
+    public void AnExceptionInAnEntityAddedHandler_OfAChildAddedWithAddChild_LeavesTheWorldAsItWas_AndTellsTheHandlersTheChildLeft()
+    {
+        var (world, parent, failing, grandchild, childRemovedCount) = BuildParentAndFailingChild();
+        failing.Thrower.ShouldThrow = false;
+        var recorder = new AddRemoveRecorder();
+        recorder.Subscribe(world);
+        ThrowOnAddedOf(world, failing.Entity);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => parent.AddChild(failing.Entity));
+
+        Assert.Equal("handler failure", exception.Message);
+        Assert.Equal(1, recorder.Added.Count(entity => ReferenceEquals(entity, failing.Entity)));
+        Assert.Equal(1, recorder.Removed.Count(entity => ReferenceEquals(entity, failing.Entity)));
+        Assert.False(IsRegisteredInTheMotionSystem(world, failing.Entity));
+        AssertChildEntryWasRolledBack(world, parent, failing, grandchild, childRemovedCount);
+    }
+
+    [Fact]
+    public void AFailureBeforeTheAddNotification_OfAChildAddedWithAddChild_RaisesNeitherEntityAddedNorEntityRemoved()
+    {
+        var (world, parent, failing, _, _) = BuildParentAndFailingChild();
+        var recorder = new AddRemoveRecorder();
+        recorder.Subscribe(world);
+
+        Assert.Throws<InvalidOperationException>(() => parent.AddChild(failing.Entity));
+
+        Assert.Empty(recorder.Added.Where(entity => ReferenceEquals(entity, failing.Entity)));
+        Assert.Empty(recorder.Removed);
+    }
+
+    [Fact]
+    public void AChildThatFailedToEnter_CanBeAddedAgainOnceFixed()
+    {
+        var (world, parent, failing, _, _) = BuildParentAndFailingChild();
+        Assert.Throws<InvalidOperationException>(() => parent.AddChild(failing.Entity));
+
+        failing.Thrower.ShouldThrow = false;
+        parent.AddChild(failing.Entity);
+
+        Assert.Same(parent, failing.Entity.Parent);
+        Assert.Contains(failing.Entity, parent.Children);
+        Assert.True(HasBusEndpoint(world, failing.Entity));
+        Assert.Same(failing.Entity, failing.BeforeTheThrow.Owner);
+        Assert.Equal(1, failing.BeforeTheThrow.Held);
+    }
+
+    [Fact]
+    public void AnExceptionInInitializeWithWorld_OfAChild_ThroughEnterWorldWithAParent_LeavesTheWorldUnchanged_AndPropagates()
+    {
+        var (world, parent, failing, grandchild, childRemovedCount) = BuildParentAndFailingChild();
+        failing.Entity.Destroy();
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => EditorWorldEditingService.EnterWorld(world, failing.Entity, parent, EntityActivationFlags.Active));
+
+        Assert.Equal("entry failure", exception.Message);
+        AssertChildEntryWasRolledBack(world, parent, failing, grandchild, childRemovedCount);
+        Assert.Equal(1, ReferenceCount(world)); // the parent's own: the child adds none
+
+        // The destroyed mark was cleared before the entry; the flags were not given back, the exception going up.
+        Assert.False(failing.Entity.ToBeRemoved);
+        Assert.False(failing.Entity.IsEnabled);
+    }
+
     // ---- a Detach on components that never reached InitializeWithWorld ----
 
     private static EntityComponent[] NewComponentsOfTheEngine()

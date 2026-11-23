@@ -55,6 +55,31 @@ public class EntityLeavesWorldDetachTests
         }
     }
 
+    /// <summary>Counts the calls of the life cycle of a scene component that takes no message of the bus, so the
+    /// component of the child entity that does keeps receiving them.</summary>
+    internal sealed class QuietSceneComponent : TransformComponent
+    {
+        public List<string> Calls { get; } = [];
+
+        public override void Attach(Entity actor)
+        {
+            Calls.Add(Attached);
+            base.Attach(actor);
+        }
+
+        public override void InitializeWithWorld(World world)
+        {
+            Calls.Add(Entered);
+            base.InitializeWithWorld(world);
+        }
+
+        public override void Detach()
+        {
+            Calls.Add(Detached);
+            base.Detach();
+        }
+    }
+
     /// <summary>Counts the calls of the life cycle of a component that is not a scene component.</summary>
     internal sealed class RecordingComponent : EntityComponent, IMessageable
     {
@@ -102,6 +127,8 @@ public class EntityLeavesWorldDetachTests
         public Entity Child;
         public RecordingSceneComponent Root;
         public RecordingSceneComponent SceneChild;
+        public QuietSceneComponent ChildRoot;
+        public QuietSceneComponent ChildSceneChild;
         public RecordingComponent Listed;
         public RecordingComponent OnChild;
 
@@ -109,6 +136,8 @@ public class EntityLeavesWorldDetachTests
         {
             Root.Calls.Clear();
             SceneChild.Calls.Clear();
+            ChildRoot.Calls.Clear();
+            ChildSceneChild.Calls.Clear();
             Listed.Calls.Clear();
             OnChild.Calls.Clear();
         }
@@ -117,6 +146,8 @@ public class EntityLeavesWorldDetachTests
         {
             Assert.Equal(expected, Root.Calls);
             Assert.Equal(expected, SceneChild.Calls);
+            Assert.Equal(expected, ChildRoot.Calls);
+            Assert.Equal(expected, ChildSceneChild.Calls);
             Assert.Equal(expected, Listed.Calls);
             Assert.Equal(expected, OnChild.Calls);
         }
@@ -125,6 +156,8 @@ public class EntityLeavesWorldDetachTests
         {
             Assert.Same(attached ? Entity : null, Root.Owner);
             Assert.Same(attached ? Entity : null, SceneChild.Owner);
+            Assert.Same(attached ? Child : null, ChildRoot.Owner);
+            Assert.Same(attached ? Child : null, ChildSceneChild.Owner);
             Assert.Same(attached ? Entity : null, Listed.Owner);
             Assert.Same(attached ? Child : null, OnChild.Owner);
         }
@@ -139,6 +172,8 @@ public class EntityLeavesWorldDetachTests
             World = CreateWorld(),
             Root = new RecordingSceneComponent(),
             SceneChild = new RecordingSceneComponent(),
+            ChildRoot = new QuietSceneComponent(),
+            ChildSceneChild = new QuietSceneComponent(),
             Listed = new RecordingComponent(),
             OnChild = new RecordingComponent(),
         };
@@ -146,7 +181,8 @@ public class EntityLeavesWorldDetachTests
         tree.Root.AddChildComponent(tree.SceneChild);
         tree.Entity = new Entity { Name = name, RootComponent = tree.Root };
         tree.Entity.AddComponent(tree.Listed);
-        tree.Child = new Entity { Name = name + "Child", RootComponent = new LightComponent() };
+        tree.ChildRoot.AddChildComponent(tree.ChildSceneChild);
+        tree.Child = new Entity { Name = name + "Child", RootComponent = tree.ChildRoot };
         tree.Child.AddComponent(tree.OnChild);
         tree.Entity.AddChild(tree.Child);
 
@@ -239,7 +275,10 @@ public class EntityLeavesWorldDetachTests
         tree.Entity.RemoveChild(tree.Child);
 
         Assert.Equal([Detached], tree.OnChild.Calls);
+        Assert.Equal([Detached], tree.ChildRoot.Calls);
+        Assert.Equal([Detached], tree.ChildSceneChild.Calls);
         Assert.Null(tree.OnChild.Owner);
+        Assert.Null(tree.ChildSceneChild.Owner);
         Assert.Empty(tree.Root.Calls);
         Assert.Empty(tree.SceneChild.Calls);
         Assert.Empty(tree.Listed.Calls);
@@ -249,6 +288,7 @@ public class EntityLeavesWorldDetachTests
         // The world does not detach it again when it is cleared: the child is no longer in the tree.
         tree.World.ClearEntities();
         Assert.Equal([Detached], tree.OnChild.Calls);
+        Assert.Equal([Detached], tree.ChildSceneChild.Calls);
     }
 
     [Fact]
@@ -260,7 +300,9 @@ public class EntityLeavesWorldDetachTests
         tree.Entity.AddChild(tree.Child);
 
         Assert.Equal([Detached, Attached, Entered], tree.OnChild.Calls);
+        Assert.Equal([Detached, Attached, Entered], tree.ChildSceneChild.Calls);
         Assert.Same(tree.Child, tree.OnChild.Owner);
+        Assert.Same(tree.Child, tree.ChildSceneChild.Owner);
         Assert.True(tree.World.MessageBus.SendMessage(Guid.NewGuid(), tree.Child.Id, 0.0, 1, null));
     }
 
@@ -301,7 +343,9 @@ public class EntityLeavesWorldDetachTests
         Assert.Null(tree.Child.Parent);
         Assert.DoesNotContain(tree.Child, tree.Entity.Children);
         Assert.Equal([Detached], tree.OnChild.Calls);
+        Assert.Equal([Detached], tree.ChildSceneChild.Calls);
         Assert.Null(tree.OnChild.Owner);
+        Assert.Null(tree.ChildSceneChild.Owner);
         var updatesAfterRemoval = tree.OnChild.Updates;
 
         tree.World.Update(1f / 60f);
@@ -309,6 +353,7 @@ public class EntityLeavesWorldDetachTests
 
         Assert.Equal(updatesAfterRemoval, tree.OnChild.Updates);
         Assert.Equal([Detached], tree.OnChild.Calls);
+        Assert.Equal([Detached], tree.ChildSceneChild.Calls);
         Assert.Empty(tree.Root.Calls);
         Assert.Empty(tree.Listed.Calls);
         Assert.False(tree.World.MessageBus.SendMessage(Guid.NewGuid(), tree.Child.Id, 0.0, 1, null));
@@ -348,15 +393,19 @@ public class EntityLeavesWorldDetachTests
         EditorWorldEditingService.DetachEntity(tree.World, tree.Child);
         Assert.Equal([Detached], tree.OnChild.Calls);
 
+        Assert.Equal([Detached], tree.ChildSceneChild.Calls);
         tree.World.Update(1f / 60f);
         Assert.Equal([Detached], tree.OnChild.Calls);
+        Assert.Equal([Detached], tree.ChildSceneChild.Calls);
 
         EditorWorldEditingService.AttachEntity(tree.World, tree.Child, tree.Entity);
         tree.World.Update(1f / 60f);
 
         Assert.Equal([Detached, Attached, Entered], tree.OnChild.Calls);
+        Assert.Equal([Detached, Attached, Entered], tree.ChildSceneChild.Calls);
         Assert.Same(tree.Entity, tree.Child.Parent);
         Assert.Same(tree.Child, tree.OnChild.Owner);
+        Assert.Same(tree.Child, tree.ChildSceneChild.Owner);
         Assert.Empty(tree.Root.Calls);
     }
 
@@ -414,6 +463,8 @@ public class EntityLeavesWorldDetachTests
         Assert.Equal([Detached, Attached, Entered], tree.OnChild.Calls);
         Assert.Same(newParent, tree.Child.Parent);
         Assert.Same(tree.Child, tree.OnChild.Owner);
+        Assert.Equal([Detached, Attached, Entered], tree.ChildSceneChild.Calls);
+        Assert.Same(tree.Child, tree.ChildSceneChild.Owner);
         Assert.Empty(tree.Root.Calls);
         Assert.True(tree.World.MessageBus.SendMessage(Guid.NewGuid(), tree.Child.Id, 0.0, 1, null));
     }

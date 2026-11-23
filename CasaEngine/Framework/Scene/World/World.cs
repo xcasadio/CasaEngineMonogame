@@ -1372,12 +1372,26 @@ public sealed class World : ObjectBase
 
     private void OnEntityChildAdded(object sender, Entity child)
     {
-        child.Initialize();
-        child.AttachDetachedComponents();
-        child.InitializeWithWorld(this);
-        SubscribeEntityTree(child);
-        MessageBus.RegisterEntity(child);
-        NotifyEntityAddedRecursive(child);
+        var addNotificationStarted = false;
+
+        try
+        {
+            child.Initialize();
+            child.AttachDetachedComponents();
+            child.InitializeWithWorld(this);
+            SubscribeEntityTree(child);
+            MessageBus.RegisterEntity(child);
+            addNotificationStarted = true;
+            NotifyEntityAddedRecursive(child);
+        }
+        catch (Exception)
+        {
+            // ADR-0160: the child's entry leaves the world as it was, and the exception goes up to the caller of
+            // AddChild. The child is taken out of its parent without ChildRemoved: the rollback already did its work.
+            RollBackFailedEntry(child, addNotificationStarted);
+            ((Entity)sender).UndoAddChild(child);
+            throw;
+        }
     }
 
     private void OnEntityChildRemoved(object sender, Entity child)

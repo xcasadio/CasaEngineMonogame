@@ -77,26 +77,29 @@ public class GameCloseClearsWorldTests
         public World World = null!;
         public Entity Entity = null!;
         public DetachCountingSceneComponent Root = null!;
+        public DetachCountingSceneComponent SceneChild = null!;
         public DetachCountingComponent Listed = null!;
         public DetachCountingComponent OnChild = null!;
         public EndPlayCountingProxy WorldProxy = null!;
         public EndPlayCountingProxy EntityProxy = null!;
     }
 
-    /// <summary>A world with a proxy, and an entity with a proxy and a counting component at each of the three places a
-    /// component can be (the root component, the entity's list, a child entity).</summary>
+    /// <summary>A world with a proxy, and an entity with a proxy and a counting component at each of the four places a
+    /// component can be (the root component, a scene child of the root, the entity's list, a child entity).</summary>
     private static Tree BuildWorldWithATree()
     {
         var tree = new Tree
         {
             World = new World { Name = "GameCloseWorld" },
             Root = new DetachCountingSceneComponent(),
+            SceneChild = new DetachCountingSceneComponent(),
             Listed = new DetachCountingComponent(),
             OnChild = new DetachCountingComponent(),
             WorldProxy = new EndPlayCountingProxy(),
             EntityProxy = new EndPlayCountingProxy(),
         };
 
+        tree.Root.AddChildComponent(tree.SceneChild);
         tree.Entity = new Entity { Name = "Parent", RootComponent = tree.Root };
         tree.Entity.AddComponent(tree.Listed);
         tree.Entity.SetGameplayProxy(tree.EntityProxy);
@@ -148,6 +151,7 @@ public class GameCloseClearsWorldTests
         CloseTheGame(game);
 
         Assert.Equal(1, tree.Root.DetachCount);
+        Assert.Equal(1, tree.SceneChild.DetachCount);
         Assert.Equal(1, tree.Listed.DetachCount);
         Assert.Equal(1, tree.OnChild.DetachCount);
         Assert.Empty(tree.World.Entities);
@@ -224,12 +228,22 @@ public class GameCloseClearsWorldTests
     public void Close_WhenTheClearThrows_DoesNotStopTheClose()
     {
         var world = new World { Name = "FailingCloseWorld" };
-        var entity = new Entity { Name = "Failing", RootComponent = new LightComponent() };
+        var root = new DetachCountingSceneComponent();
+        var sceneChild = new DetachCountingSceneComponent();
+        root.AddChildComponent(sceneChild);
+        var beforeTheThrow = new DetachCountingComponent();
+        var entity = new Entity { Name = "Failing", RootComponent = root };
+        entity.AddComponent(beforeTheThrow);
         entity.AddComponent(new DetachThrowingComponent());
         EditorWorldEditingService.AddEntityReference(world, new EntityReference { AssetId = Guid.Empty, Entity = entity });
         var game = CreateGame(world);
 
         // The services are still released by Dispose: a game that fails to clear must not turn its exit into a crash.
         CloseTheGame(game);
+
+        // The components of the tree that come before the one that throws were detached, once.
+        Assert.Equal(1, root.DetachCount);
+        Assert.Equal(1, sceneChild.DetachCount);
+        Assert.Equal(1, beforeTheThrow.DetachCount);
     }
 }

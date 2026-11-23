@@ -223,7 +223,8 @@ public class StaticSpriteCollisionLifecycleTests
             Assert.Equal(0, HeldCollisions(sprite));
             Assert.Equal(referencesBefore, ShapeReferences(rig.Physics));
 
-            // Undo: AddEntity enables the entity again (two ReActivate calls in all) and enters it.
+            // Undo: AddEntity goes through EnterWorld, which enters the entity while it is still disabled, then gives
+            // back the enabled and visible flags.
             EditorWorldEditingService.AddEntity(rig.World, entity);
             Assert.Equal(bodies, rig.Physics.CollisionObjectCount);
             Assert.Equal(bodies, HeldCollisions(sprite));

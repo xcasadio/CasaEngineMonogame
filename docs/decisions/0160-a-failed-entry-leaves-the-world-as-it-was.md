@@ -22,9 +22,14 @@ notification. A failure leaves any prefix of them done. Verified in the code at 
 - No component of a failed entity was detached (L20): a component that acquired something before the throw (the
   video sprite documents that it releases its own player and handle for that reason) was never told, and neither were
   the components of the same entity that had been entered before the throw.
-- `World.AddEntityReferenceImmediate` (the editor's add, undo, move) had no `try`: after a throw the entity reference
+- `World.AddEntityReferenceImmediate` (the editor's add and undo of an entity of the world's list: for a child entity the
+  editor goes through `Entity.AddChild`, below) had no `try`: after a throw the entity reference
   stayed in the world, the entity stayed listed and, after the bus registration, registered, while the command that
   failed never reached the undo history (L43).
+- `World.OnEntityChildAdded` (the entry of a child added with `Entity.AddChild` to an entity of the world, the editor's
+  path under a parent) had no `try` either: `AddChild` had already added the child to the children of its parent and set
+  its `Parent`, so after a throw the child stayed under its parent, subscribed and, after the bus registration,
+  registered, with its components not detached.
 
 ## Decision
 
@@ -41,6 +46,10 @@ notification. A failure leaves any prefix of them done. Verified in the code at 
   failed is now rolled back (before, only its listing was released, and only if it was not in the list).
 - `AddEntityReferenceImmediate` applies the same rollback, removes the entity reference it had added, and lets the
   exception go up as before: the world is unchanged for that entity and the editor history records nothing.
+- `OnEntityChildAdded` applies the same rollback to the child (its whole tree), then takes the child out of its parent
+  without raising `ChildRemoved` (an internal `Entity.UndoAddChild`: removed from the children, `Parent` cleared; the
+  rollback already did what the world does on a removal) and lets the exception go up to the caller of `AddChild`: the
+  parent is untouched and the editor command records nothing.
 - The rollback raises `EntityRemoved` (recursively, before the detach, in the order of the removal in `World.Update`) only
   when the `EntityAdded` notification had started for the entity, that is when a handler threw: the handlers that ran
   before it saw the entity and must be told it left, so that the systems that registered it on `EntityAdded`
@@ -65,3 +74,6 @@ notification. A failure leaves any prefix of them done. Verified in the code at 
   `Detach` is idempotent. The rule written in `docs/engine/video.md` is updated.
 - A failed entry through `AddEntityReferenceImmediate` leaves the entity detached (no owner): putting the same object
   back attaches it again (ADR-0157, `AttachDetachedComponents`).
+- A failed entry of a child through `AddChild` leaves the child as it was before the call (no parent, detached): the
+  editor's `EnterWorld` with a parent has cleared the destroyed mark before the call and, the exception going up, does
+  not give the flags back, as for an entity of the list.
