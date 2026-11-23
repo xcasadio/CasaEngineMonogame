@@ -283,29 +283,47 @@ public sealed class World : ObjectBase
     /// (<see cref="Clear"/> disposes them after <see cref="ClearEntities"/>), which is what
     /// <c>TileMapComponent.Detach</c> needs to remove its collision objects.
     /// </summary>
-    private static void DetachComponentsOfDiscardedEntity(Entity entity)
+    private static void DetachComponentsOfDiscardedEntity(Entity entity, bool tolerateFailures = false)
     {
-        DetachIfAttached(entity.RootComponent);
+        DetachIfAttached(entity.RootComponent, tolerateFailures);
 
         // Snapshot: Detach may mutate the entity's own component collection.
         var components = entity.AttachedComponents.ToArray();
         for (var index = 0; index < components.Length; index++)
         {
-            DetachIfAttached(components[index]);
+            DetachIfAttached(components[index], tolerateFailures);
         }
 
         var children = entity.ChildList.ToArray();
         for (var index = 0; index < children.Length; index++)
         {
-            DetachComponentsOfDiscardedEntity(children[index]);
+            DetachComponentsOfDiscardedEntity(children[index], tolerateFailures);
         }
     }
 
-    private static void DetachIfAttached(EntityComponent component)
+    // tolerateFailures: the rollback of a failed entry (ADR-0160) already has an exception to report; a Detach that
+    // throws on a half-entered component is logged so the other components are still detached and the first
+    // exception is the one that goes up.
+    private static void DetachIfAttached(EntityComponent component, bool tolerateFailures)
     {
-        if (component?.Owner != null)
+        if (component?.Owner == null)
+        {
+            return;
+        }
+
+        if (!tolerateFailures)
         {
             component.Detach();
+            return;
+        }
+
+        try
+        {
+            component.Detach();
+        }
+        catch (Exception e)
+        {
+            Logs.WriteException(e);
         }
     }
 
@@ -926,8 +944,11 @@ public sealed class World : ObjectBase
         var entitiesToAdd = new List<Entity>(_baseObjectsToAdd);
         _baseObjectsToAdd.Clear();
 
-        foreach (var entity in entitiesToAdd)
+        for (var index = 0; index < entitiesToAdd.Count; index++)
         {
+            var entity = entitiesToAdd[index];
+            var addNotificationStarted = false;
+
             try
             {
                 entity.Initialize();
@@ -938,6 +959,7 @@ public sealed class World : ObjectBase
                 _entities.Add(entity);
                 SubscribeEntityTree(entity);
                 Logs.WriteDebug($"Entity added : {entity.Name} {entity.Id}");
+                addNotificationStarted = true;
                 NotifyEntityAddedRecursive(entity);
             }
             catch (ScriptTypeResolutionException e)
@@ -945,19 +967,62 @@ public sealed class World : ObjectBase
                 // An inline entity knows no file of its own: the world completes the message, then the failure
                 // goes up (ADR-0075, D7).
                 e.CompleteFileName(FileName);
+                RollBackFailedEntry(entity, addNotificationStarted);
+
+                // ADR-0160: the entities after the failing one were not tried; they stay queued, ahead of what was
+                // queued meanwhile, and enter at the next drain. The ones before it stay entered.
+                var queuePosition = 0;
+                for (var next = index + 1; next < entitiesToAdd.Count; next++)
+                {
+                    _baseObjectsToAdd.Insert(queuePosition++, entitiesToAdd[next]);
+                }
+
                 throw;
             }
             catch (Exception e) when (e is not ScriptTypeResolutionException)
             {
                 Logs.WriteException(e);
 
-                //An entity that failed before entering the list has left the queue all the same.
-                if (!_entities.Contains(entity))
-                {
-                    ReleaseListing(entity);
-                }
+                // ADR-0160: the entity that failed has left the queue and the world is as it was for it.
+                RollBackFailedEntry(entity, addNotificationStarted);
             }
         }
+    }
+
+    /// <summary>
+    /// ADR-0160: puts the world back as it was for an entity whose entry failed, whatever step threw (the entry of an
+    /// entity is several steps, and a failure leaves any prefix of them done). Every step is safe for an entity that
+    /// never reached it: out of the bus, the subscriptions, the spatial index and the list, the listing released, the
+    /// coroutines stopped, and the whole tree detached, so a component that acquired something before the throw is
+    /// told. When the <c>EntityAdded</c> notification had started (<paramref name="addNotificationStarted"/>: a handler
+    /// threw, so the handlers before it saw the entity and the ones after it may not have), <c>EntityRemoved</c> is
+    /// raised for the tree, before the detach and in the order of the removal in <see cref="Update(FrameTime)"/>, so
+    /// the systems that registered the entity let it go; they tolerate a removal of an entity they did not see.
+    /// A handler that throws on that removal is logged. When the notification never started, nothing is raised.
+    /// The same objects can come back later: <see cref="Entity.AttachDetachedComponents"/> attaches them again.
+    /// </summary>
+    private void RollBackFailedEntry(Entity entity, bool addNotificationStarted)
+    {
+        MessageBus.UnregisterEntity(entity);
+        UnsubscribeEntityTree(entity);
+        SpatialServices.WorldIndex.Remove(entity);
+        _entities.Remove(entity);
+        ReleaseListing(entity);
+        entity.StopAllOwnedCoroutines();
+
+        if (addNotificationStarted)
+        {
+            try
+            {
+                NotifyEntityRemovedRecursive(entity);
+            }
+            catch (Exception e)
+            {
+                Logs.WriteException(e);
+            }
+        }
+
+        DetachComponentsOfDiscardedEntity(entity, tolerateFailures: true);
     }
 
     private void AddInSpacePartitioning(Entity actor)
@@ -1183,15 +1248,29 @@ public sealed class World : ObjectBase
     {
         ThrowIfChildEntity(entity);
         _entityReferences.Add(entityReference);
-        entity.Initialize();
-        _entities.Add(entity);
-        entity.ListingWorld = this;
-        entity.AttachDetachedComponents();
-        entity.InitializeWithWorld(this);
-        MessageBus.RegisterEntity(entity);
-        AddInSpacePartitioning(entity);
-        SubscribeEntityTree(entity);
-        NotifyEntityAddedRecursive(entity);
+        var addNotificationStarted = false;
+
+        try
+        {
+            entity.Initialize();
+            _entities.Add(entity);
+            entity.ListingWorld = this;
+            entity.AttachDetachedComponents();
+            entity.InitializeWithWorld(this);
+            MessageBus.RegisterEntity(entity);
+            AddInSpacePartitioning(entity);
+            SubscribeEntityTree(entity);
+            addNotificationStarted = true;
+            NotifyEntityAddedRecursive(entity);
+        }
+        catch (Exception)
+        {
+            // ADR-0160: the editor's entry leaves the world as it was (no entity reference, not listed, no bus
+            // endpoint), and the exception goes up, so the failed command never reaches the history.
+            RollBackFailedEntry(entity, addNotificationStarted);
+            _entityReferences.Remove(entityReference);
+            throw;
+        }
     }
 
     internal void RemoveEntityImmediate(Entity entity)

@@ -410,7 +410,7 @@ The excerpt shows the component keys only; a loadable entity node also needs the
 
 ### 9.2 Creation failures
 
-All of them happen in `InitializeWithWorld`. The component releases whatever it had acquired (player, asset handle) itself, because the loader does not detach an entity that failed, then throws an `InvalidDataException` that names the component, the field `video` and the value, with the original exception as inner exception when there is one. The causes:
+All of them happen in `InitializeWithWorld`. The component releases whatever it had acquired (player, asset handle) before it throws, which stays correct whatever the loader does next (the world rolls an entity that failed back and detaches its components, ADR-0160, and `Detach` releases the same things idempotently), then throws an `InvalidDataException` that names the component, the field `video` and the value, with the original exception as inner exception when there is one. The causes:
 
 1. the name or id is not in the asset catalogue (a blank name is the same failure);
 2. the catalogued asset is not of type `mdecvideo`;
