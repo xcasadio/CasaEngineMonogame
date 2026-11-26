@@ -54,7 +54,7 @@ Lecture seule, sans build ni exécution. Chemins relatifs à la racine du dépô
 
 - **Branche dédiée `chantier/video-audio-and-voice-lifetime`**, créée depuis `main`. Ne jamais committer sur `main`.
 - **Contrôle de base** : avant de créer la branche, comparer `git rev-parse main` au commit épinglé par le dépôt qui consomme le moteur (`fbf4a233ac47861ba75be5ce7f8d975842b6c6aa` au 2026-11-26). S'ils diffèrent, **s'arrêter et demander la base à l'auteur**. La branche courante `chantier/input-loss-after-cutscene-world-change` n'est pas une base : ne rien y ajouter.
-- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Deux flux parallèles (décision de l'auteur du 2026-11-26 : « en parallélisant »)** : flux A = T0.2 puis phase 1 (branche `chantier/video-audio-and-voice-lifetime-video`), flux B = phase 2 (branche `chantier/video-audio-and-voice-lifetime-cutscene`), chacun dans son worktree, créés depuis la branche d'intégration `chantier/video-audio-and-voice-lifetime`. **Une seule tâche à la fois par flux.** Les agents ne modifient pas ce fichier : le coordinateur met à jour les icônes à l'intégration. Numéros d'ADR : flux A = 0160, flux B = 0161. Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
 - **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`. Le message suggéré est donné dans chaque tâche.
 - **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
 - **Ne rien inventer** : toute API, tout fichier, toute règle utilisée existe dans le dépôt, vient d'une réponse de l'auteur, ou d'une doc officielle citée (URL). Sinon : passer la tâche en ⚠️ Blocked, écrire la question dans « Points ouverts », et **s'arrêter**.
@@ -84,7 +84,7 @@ Lecture seule, sans build ni exécution. Chemins relatifs à la racine du dépô
 
 ## Phase 0 — Base et décisions écrites
 
-### ⏳ T0.1 — Vérifier la base et ouvrir la branche
+### ✅ T0.1 — Vérifier la base et ouvrir la branche
 
 - Objectif : partir d'une base vérifiée et indexer ce plan.
 - Fichiers : `ai-agent/tasks/video-audio-and-voice-lifetime-tasks.md`, `ai-agent/README.md`.
@@ -245,7 +245,7 @@ Chaque candidat demande d'abord une lecture du code pour confirmer le manque, pu
 
 ## Points ouverts
 
-O1 et O10 sont tranchés (D5, D6). O2 à O9 sont délégués à l'agent (D7) : l'option retenue est écrite dans l'ADR de T0.2 ou T2.1 avant tout code.
+O1 et O10 sont tranchés (D5, D6). O2 à O9 ont été tranchés par le coordinateur délégué (D7) le 2026-11-26, avant lancement ; chaque ADR de T0.2 et T2.1 les confirme ou les corrige en le signalant :`n`n- O2 : position jouée dérivée des tampons consommés du mixeur (granularité d'un tampon), capacité optionnelle des backends, repli sur l'horloge actuelle.`n- O3 : la vidéo finit à sa dernière image ; une piste plus longue est coupée, une piste plus courte laisse l'horloge actuelle reprendre ; aucun décalage de démarrage.`n- O4 : la voix appartient au lecteur vidéo ; arrêtée par `Dispose`, `Restart` et la fin de la vidéo.`n- O5 : bus par défaut de `PlaySound`, volume 1, pas de réglage par donnée dans ce plan.`n- O6 : nouveaux projets sample, les trois samples vidéo existants restent sans son.`n- O7 : champ JSON `lifetime`, valeurs `World` (défaut) et `Game`, écrit seulement hors défaut.`n- O8 : propriétaire nul pour `Game`.`n- O9 : pas d'action `StopSound` dans ce plan ; `StopMusic` et les groupes d'exclusion (ADR-0083) suffisent.
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
@@ -267,4 +267,5 @@ O1 et O10 sont tranchés (D5, D6). O2 à O9 sont délégués à l'agent (D7) : l
 - La durée de vie des sons émis par des composants (`SoundEmitterComponent`) ou par les écrans d'interface : seules les actions de cutscene sont concernées.
 - Le détail du champ de collision triangulaire (plan distinct après T3.0) et l'implémentation des candidats de la phase 4.
 - Tout push et tout merge sur `main`.
+
 
