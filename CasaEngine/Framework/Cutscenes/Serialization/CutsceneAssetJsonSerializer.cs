@@ -98,12 +98,22 @@ public static class CutsceneAssetJsonSerializer
                 node["sound_asset_id"] = playSoundAction.SoundAssetId.ToString();
                 node["volume"] = playSoundAction.Volume;
                 node["bus_name"] = playSoundAction.BusName;
+                if (playSoundAction.Lifetime != CutsceneAudioLifetime.World)
+                {
+                    node["lifetime"] = playSoundAction.Lifetime.ToString();
+                }
+
                 break;
 
             case PlayMusicCutsceneActionData playMusicAction:
                 node["sound_asset_id"] = playMusicAction.SoundAssetId.ToString();
                 node["fade_in_seconds"] = playMusicAction.FadeInSeconds;
                 node["crossfade"] = playMusicAction.Crossfade;
+                if (playMusicAction.Lifetime != CutsceneAudioLifetime.World)
+                {
+                    node["lifetime"] = playMusicAction.Lifetime.ToString();
+                }
+
                 break;
 
             case StopMusicCutsceneActionData stopMusicAction:
@@ -339,18 +349,8 @@ public static class CutsceneAssetJsonSerializer
                 StoppingDistance = node["stopping_distance"]?.GetSingle() ?? 0.1f,
                 TimeoutSeconds = node["timeout_seconds"]?.GetSingle() ?? 0f,
             },
-            CutsceneActionTypes.PlaySound => new PlaySoundCutsceneActionData
-            {
-                SoundAssetId = node["sound_asset_id"] is { } playSoundIdNode ? playSoundIdNode.GetGuid() : Guid.Empty,
-                Volume = node["volume"]?.GetSingle() ?? 1f,
-                BusName = node["bus_name"]?.GetString() ?? string.Empty,
-            },
-            CutsceneActionTypes.PlayMusic => new PlayMusicCutsceneActionData
-            {
-                SoundAssetId = node["sound_asset_id"] is { } playMusicIdNode ? playMusicIdNode.GetGuid() : Guid.Empty,
-                FadeInSeconds = node["fade_in_seconds"]?.GetSingle() ?? 0f,
-                Crossfade = node["crossfade"]?.GetBoolean() ?? true,
-            },
+            CutsceneActionTypes.PlaySound => LoadPlaySound(node),
+            CutsceneActionTypes.PlayMusic => LoadPlayMusic(node),
             CutsceneActionTypes.StopMusic => new StopMusicCutsceneActionData
             {
                 FadeOutSeconds = node["fade_out_seconds"]?.GetSingle() ?? 0f,
@@ -386,6 +386,30 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.ExitOnInput => LoadExitOnInput(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
+    }
+
+    private static PlaySoundCutsceneActionData LoadPlaySound(JObject node)
+    {
+        var action = new PlaySoundCutsceneActionData
+        {
+            SoundAssetId = node["sound_asset_id"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
+            Volume = node["volume"]?.GetSingle() ?? 1f,
+            BusName = node["bus_name"]?.GetString() ?? string.Empty,
+        };
+        action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
+        return action;
+    }
+
+    private static PlayMusicCutsceneActionData LoadPlayMusic(JObject node)
+    {
+        var action = new PlayMusicCutsceneActionData
+        {
+            SoundAssetId = node["sound_asset_id"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
+            FadeInSeconds = node["fade_in_seconds"]?.GetSingle() ?? 0f,
+            Crossfade = node["crossfade"]?.GetBoolean() ?? true,
+        };
+        action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
+        return action;
     }
 
     private static WaitFramesCutsceneActionData LoadWaitFrames(JObject node)

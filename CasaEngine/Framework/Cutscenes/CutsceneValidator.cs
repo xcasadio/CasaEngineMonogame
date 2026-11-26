@@ -82,6 +82,8 @@ public static class CutsceneValidator
                     result.AddError(path, "PlaySound.volume must be between zero and one.");
                 }
 
+                ReportFormatError("lifetime", playSoundAction.FormatErrors, path, "PlaySound", result);
+
                 break;
 
             case PlayMusicCutsceneActionData playMusicAction:
@@ -94,6 +96,8 @@ public static class CutsceneValidator
                 {
                     result.AddError(path, "PlayMusic.fade_in_seconds must be greater than or equal to zero.");
                 }
+
+                ReportFormatError("lifetime", playMusicAction.FormatErrors, path, "PlayMusic", result);
 
                 break;
 
