@@ -284,7 +284,7 @@ A `.mdecvideo` file (asset type `mdecvideo`, extension `.mdecvideo`) is little-e
 | 28 | `u32` | Audio length | `(0, 0)` when there is no audio. An offset with a length of 0 is refused. |
 | 32 | `u32` x (frame count + 1) | Offset table | From the start of the file, strictly increasing. Frame `i` runs from offset `i` to offset `i + 1`. Offset 0 must not point inside the header or the table, and the last offset must not exceed the file. |
 
-Each frame is a BS frame as described in section 1.2. The audio section, a WAV file, is validated as a byte range only: it must lie inside the file and start at or after the end of the last frame. It is not played (section 7).
+Each frame is a BS frame as described in section 1.2. The audio section is a complete WAV file (16 bit PCM, mono or stereo, 8000 to 48000 Hz: the range every audio backend streams, [ADR-0160](../decisions/0160-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md)). Besides lying inside the file and starting at or after the end of the last frame, it is read at load for its header: a section that is not a readable WAV, is not 16 bit PCM, has more than 2 channels or a rate outside the range fails the load with an `InvalidDataException` that names the file and `audio section`. No rate is assumed or corrected. The load exposes `AudioSampleRate`, `AudioChannelCount`, `AudioFrameCount` and `AudioDuration` (0 without audio). A container without audio is unchanged. The WAV is read in place through `BoundedReadStream`, a read-only view on a byte range, so nothing is copied. The player does not play it yet (section 7).
 
 Tests: `CasaEngine.Tests/Video/MdecVideoAssetTests.cs`.
 

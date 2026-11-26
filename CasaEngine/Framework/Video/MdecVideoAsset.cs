@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using CasaEngine.Framework.Audio.Backends;
+using CasaEngine.Framework.Audio.Streaming;
 using CasaEngine.Framework.Configuration;
 
 namespace CasaEngine.Framework.Video;
@@ -6,7 +8,7 @@ namespace CasaEngine.Framework.Video;
 /// <summary>
 /// A <c>.mdecvideo</c> container (ADR-0128), loaded by its header and its offset table only. The frames are not read
 /// here: a player opens <see cref="FileName"/> and reads frame <c>i</c> between <see cref="GetFrameOffset"/> of
-/// <c>i</c> and of <c>i + 1</c>. The optional audio section is validated as a byte range and nothing else.
+/// <c>i</c> and of <c>i + 1</c>. The optional audio section is a wav file, read at load for its format only (ADR-0160).
 /// <para/>
 /// Layout (little-endian): magic <c>MDVC</c>, <c>u16</c> format version (1), <c>u16</c> flags (0), <c>u16</c> width,
 /// <c>u16</c> height (1 to 4096), <c>u32</c> frame count (at least 1), <c>u32</c> frame rate numerator and denominator
@@ -20,13 +22,20 @@ public sealed class MdecVideoAsset
     public const int MaxDimension = 4096;
     public const ushort FormatVersion = 1;
 
+    /// <summary>Lowest sample rate of the audio section: the lowest every audio backend streams.</summary>
+    public const int MinAudioSampleRate = MonoGameAudioBackend.MinStreamingSampleRate;
+
+    /// <summary>Highest sample rate of the audio section: the highest every audio backend streams.</summary>
+    public const int MaxAudioSampleRate = MonoGameAudioBackend.MaxStreamingSampleRate;
+
     private static ReadOnlySpan<byte> Magic => "MDVC"u8;
 
     private readonly uint[] _frameOffsets;
+    private readonly WavFormatInfo _audioFormat;
 
     private MdecVideoAsset(
         string fileName, int width, int height, int frameCount, uint rateNumerator, uint rateDenominator,
-        uint audioOffset, uint audioLength, uint[] frameOffsets)
+        uint audioOffset, uint audioLength, uint[] frameOffsets, WavFormatInfo audioFormat)
     {
         FileName = fileName;
         Width = width;
@@ -37,6 +46,7 @@ public sealed class MdecVideoAsset
         AudioOffset = audioOffset;
         AudioLength = audioLength;
         _frameOffsets = frameOffsets;
+        _audioFormat = audioFormat;
     }
 
     /// <summary>Full path of the container file, as resolved by the asset content manager.</summary>
@@ -59,10 +69,25 @@ public sealed class MdecVideoAsset
     /// <summary>Offset of the audio section from the start of the file, 0 when there is none.</summary>
     public uint AudioOffset { get; }
 
-    /// <summary>Length of the audio section in bytes, 0 when there is none. Not played by this version.</summary>
+    /// <summary>
+    /// Length in bytes of the audio section (a complete wav file, 16 bit PCM, mono or stereo, <see cref="MinAudioSampleRate"/>
+    /// to <see cref="MaxAudioSampleRate"/> Hz, validated at load), 0 when there is none.
+    /// </summary>
     public uint AudioLength { get; }
 
     public bool HasAudio => AudioLength != 0;
+
+    /// <summary>Sample rate of the audio section in Hz, 0 when there is no audio.</summary>
+    public int AudioSampleRate => _audioFormat.SampleRate;
+
+    /// <summary>Channel count of the audio section (1 or 2), 0 when there is no audio.</summary>
+    public int AudioChannelCount => _audioFormat.ChannelCount;
+
+    /// <summary>Number of sample frames (one sample per channel) of the audio section, 0 when there is no audio.</summary>
+    public long AudioFrameCount => _audioFormat.SampleFrameCount;
+
+    /// <summary>Duration of the audio section, zero when there is no audio.</summary>
+    public TimeSpan AudioDuration => _audioFormat.Duration;
 
     /// <summary>Offset from the start of the file of frame <paramref name="index"/> (0 to <see cref="FrameCount"/>; the last is the end of the last frame).</summary>
     public uint GetFrameOffset(int index) => _frameOffsets[index];
@@ -206,8 +231,38 @@ public sealed class MdecVideoAsset
             throw Error(fileName, "audio section", $"it starts at {audioOffset}, before the end of the last frame ({lastOffset})");
         }
 
+        var audioFormat = audioLength != 0 ? ReadAudioFormat(stream, fileName, audioOffset, audioLength) : default;
+
         return new MdecVideoAsset(
-            fileName, width, height, (int)frameCount, rateNumerator, rateDenominator, audioOffset, audioLength, offsets);
+            fileName, width, height, (int)frameCount, rateNumerator, rateDenominator, audioOffset, audioLength, offsets, audioFormat);
+    }
+
+    private static WavFormatInfo ReadAudioFormat(Stream stream, string fileName, uint audioOffset, uint audioLength)
+    {
+        WavFormatInfo format;
+        try
+        {
+            using var section = new BoundedReadStream(stream, audioOffset, audioLength);
+            using var reader = new WavStreamReader(section, ownsStream: false);
+            format = reader.Format;
+        }
+        catch (InvalidDataException exception)
+        {
+            throw Error(fileName, "audio section", $"it is not a readable wav file ({exception.Message})");
+        }
+        catch (NotSupportedException exception)
+        {
+            throw Error(fileName, "audio section", exception.Message);
+        }
+
+        if (format.SampleRate < MinAudioSampleRate || format.SampleRate > MaxAudioSampleRate)
+        {
+            throw Error(
+                fileName, "audio section",
+                $"the sample rate {format.SampleRate} Hz is outside {MinAudioSampleRate} to {MaxAudioSampleRate} Hz");
+        }
+
+        return format;
     }
 
     private static InvalidDataException Error(string fileName, string field, string detail)
