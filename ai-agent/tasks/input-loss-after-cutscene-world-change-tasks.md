@@ -99,10 +99,10 @@ Aucune pour l'instant. Les décisions de la correction viendront avec la phase 1
   1. Construire un petit projet local avec deux mondes et un clip synthétique. Le monde A ouvre un écran `<Video>` et arme `ExitOnInput` ; l'entrée lance `FadeScreenFrames`, puis `ChangeWorld` vers le monde B. Le monde B ouvre un écran à deux boutons, avec `default_focus` et `focus_wrap`. Le chemin témoin passe par la commande de fin du film.
   2. Lancer chaque chemin avec la même séquence d'appuis simulés que dans les mesures ci-dessus, et compter les appuis perdus.
 - Validation : le taux de perte du saut diffère de celui du témoin, ou bien la tâche note que la reproduction échoue et ce qui différait.
-- **Résultat (2026-11-26)** : l'auteur a lancé `InputLossRepro.json` dans le lanceur autonome (pas dans le Play de l'éditeur). Entrée et le bouton A ont chacun déclenché le saut jusqu'à `NAVIGATION REPRO`; 10/10 pressions distinctes de `Bas` ont changé le focus après chaque saut. Aucune perte dans le projet synthétique : la reproduction isolée n'est pas obtenue. Les pertes antérieures avaient été mesurées dans le projet FF9 complet, avec ses écrans et sa séquence d'introduction ; cette différence de contexte reste à mesurer en T0.2. La difficulté initiale d'injection clavier était un défaut du banc scripté, levé par l'essai physique de l'auteur.
+- **Résultat (2026-11-26)** : l'auteur a lancé `InputLossRepro.json` dans le lanceur autonome (pas dans le Play de l'éditeur). Entrée et le bouton A ont chacun déclenché le saut jusqu'à `NAVIGATION REPRO`; 10/10 pressions distinctes de `Bas` ont changé le focus après chaque saut. Aucune perte dans le projet synthétique : la reproduction isolée n'est pas obtenue. Les pertes antérieures avaient été observées dans le projet consommateur, avec ses écrans et sa séquence d'introduction ; cette différence de contexte reste à mesurer en T0.2. Les injections clavier initiales n'ont pas déclenché le saut ; l'essai physique de l'auteur l'a déclenché.
 - Commit : `docs(ai-agent): record the input loss reproduction`
 
-### ⏳ T0.2 — Mesurer où l'appui se perd
+### ⚠️ T0.2 — Mesurer où l'appui se perd
 
 - Objectif : situer la perte, sans rien corriger.
 - Fichiers : instrumentation locale, retirée avant le commit ; ce plan reçoit les mesures.
@@ -111,6 +111,9 @@ Aucune pour l'instant. Les décisions de la correction viendront avec la phase 1
   2. Sur les mêmes chemins, journaliser les vues vivantes et leurs `UIRoot`, les écrans de chaque pile, et l'état du film interrompu (décodeur, lecture, libération).
   3. Comparer un appui perdu avec un appui reçu.
 - Validation : le plan nomme l'étape où l'appui disparaît, avec l'extrait de journal qui le montre ; ou il passe en ⚠️ avec ce qui manque.
+- **Mesures (2026-11-26)** : lanceur autonome instrumenté, essais physiques de l'auteur sur le projet consommateur. L'auteur signale « recette OK » pour les deux chemins. Après le changement de monde, le journal contient 47 actions `NavigateDown` après un saut et 58 après la fin naturelle ; chacune est traitée et change le focus. Ce sont des actions reçues, pas un décompte indépendant des appuis physiques : elles ne permettent pas d'exclure un appui non échantillonné.
+- **Exemple, sur chaque chemin** : état lu `raw=40`, `ignoredBefore=0`, `ignoredAfter=0`, `previous=0`, `suspended=False`, focus `TitleContinue` ; puis `NavigateDown`, `handled=True`, focus `TitleNewGame`. L'ancien `UIRoot` est libéré avec deux écrans dans sa pile et un nouveau est créé. L'état du décodeur vidéo n'a pas été instrumenté.
+- **Blocage** : aucun appui perdu n'a été identifié dans ces essais ; il n'y a pas d'extrait comparable pour localiser une perte. La durée `ElapsedGameTime` enregistrée ne constitue pas à elle seule une mesure de la durée réelle entre images. L'instrumentation locale a été retirée. Les mesures précédentes par injection restent à confirmer par un dispositif dont les appuis et leur durée sont attestés indépendamment.
 - Commit : `docs(ai-agent): record where navigation presses are lost`
 
 ### ⏳ T0.3 — Proposer la correction
@@ -132,7 +135,7 @@ Aucune pour l'instant. Les décisions de la correction viendront avec la phase 1
 | --- | --- | --- |
 | O1 | Le moteur doit-il garantir qu'un appui et son relâchement dans la même image comptent pour un appui ? Sur le chemin témoin, cela marche aujourd'hui ; ce n'est écrit nulle part. | T0.3 |
 | O2 | La baisse de charge du processus après le saut est-elle liée, par exemple une cadence d'images différente ? À confirmer par T0.2. | T0.2 |
-| O3 | Reproduire les 4–5 pertes signalées dans le projet FF9 complet et comparer les états par image ; le projet synthétique ne les reproduit pas, même avec Entrée et A. | T0.2 |
+| O3 | Comment reproduire un appui perdu avec une émission et un comptage indépendamment vérifiables ? Les essais physiques sur le projet consommateur n'ont fourni aucun appui perdu identifié. | T0.2 |
 
 ## Hors périmètre
 
