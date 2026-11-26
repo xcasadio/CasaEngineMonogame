@@ -125,7 +125,9 @@ public sealed partial class TriangleMeshCollisionField : ITriangleFieldMover
             }
         }
 
-        return BuildResult(status, triangle, a, b, Mesh.HeightOf(request.Target));
+        var result = BuildResult(status, triangle, a, b, Mesh.HeightOf(request.Target));
+        RecordMove(triangle, result.Position, request.Radius);
+        return result;
     }
 
     private TriangleFieldMoveResult BuildResult(TriangleFieldMoveStatus status, int triangle, float a, float b, float height)

@@ -185,10 +185,11 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 
 ## Phase 6 — Débogage, sample, documentation
 
-### ⏳ T6.1 — Dessin de debug du champ (§9.6)
+### 🧪 T6.1 — Dessin de debug du champ (§9.6)
 
 - Objectif : triangles, arêtes franchissables/bloquantes, triangles inactifs, derniers acteurs déplacés (triangle et rayon), dans le rendu de debug physique.
 - Commit : `feat(physics): draw triangle collision fields in the physics debug view`
+- Validation : `TriangleMeshCollisionFieldDebugTests` 4/4 (lignes et couleurs enregistrées par un dessinateur de test) ; filtre champ + contrôleur 38/38. Rendu à l'écran non vérifié visuellement. Choix de l'agent : `DrawDebug(IPhysicsDebugDrawer)` sur le champ ; chaque arête une fois, verte si les deux côtés sont franchissables sans masque d'acteur, rouge sinon ; triangle inactif barré en gris ; en jaune, triangle et cercle (16 segments) des 8 derniers `Move` (`RecentMoveCapacity`, `ClearRecentMoves`) ; appelé par `PhysicsDebugViewRendererComponent` pour un `TriangleMeshCollisionField` installé sur le monde. Pas d'ADR : outil de débogage sans effet sur le comportement.
 
 ### ⏳ T6.2 — Sample
 
