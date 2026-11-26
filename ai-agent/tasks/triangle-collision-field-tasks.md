@@ -127,11 +127,12 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 - Commit : `feat(physics): add a spatial index for collision triangle meshes`
 - Validation : `CollisionTriangleMeshGridTests` 3/3 (4000 points aléatoires, tous les sommets partagés, points hors maillage). Choix de l'agent : la tolérance est portée par le maillage (et son fichier) et utilisée par le champ ; ADR-0165 amendé en ce sens. Grille d'environ un triangle par cellule, au plus 1024 cellules par axe ; `FindTriangle` rend l'indice le plus petit.
 
-### ⏳ T2.2 — `TriangleMeshCollisionField : ICollisionField`
+### ✅ T2.2 — `TriangleMeshCollisionField : ICollisionField`
 
 - Objectif : `TrySampleGround` avec hauteur interpolée sur le plan, normale, marchabilité par pente, tag de surface, surcharge à masque.
 - Validation : tests (centre, sommet, arête, hors maillage, pente) ; sans allocation.
 - Commit : `feat(physics): sample the ground of a triangle mesh field`
+- Validation : `TriangleMeshCollisionFieldSamplingTests` 8/8, dont un test d'absence d'allocation (`GC.GetAllocatedBytesForCurrentThread`). Choix de l'agent : pente marchable maximale `MaxWalkableSlope` du champ, 45° par défaut comme le contrôleur ; le sol est accepté à `-Tolerance` près sous la position ; pour un axe haut négatif, `GroundHeight` est mesuré comme produit scalaire avec l'axe haut (D8), alors que `HeightGridCollisionField` rend la coordonnée brute.
 
 ## Phase 3 — Requête de mouvement à état
 
