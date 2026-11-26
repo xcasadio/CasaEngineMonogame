@@ -49,6 +49,7 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 ### Physique et collision
 
 - [collision-2d-3d-architecture.md](engine/collision-2d-3d-architecture.md) — architecture cible de la collision 2D / 2.5D / 3D : une seule simulation 3D, espace de simulation comme politique du monde, couches Shape/Fixture/Body/World, canaux et profils, volumes et champs, backend bepuphysics2 (décisions D1 → D6, ADR-0003 → ADR-0009).
+- [triangle-collision-field.md](engine/triangle-collision-field.md) — triangle collision field: `.collisionMesh` mesh, stateful move query, activation and masks, `TriangleMover` mode of the character controller, debug drawing, demo (ADR-0165 → ADR-0168).
 
 ### Gameplay et scripting
 

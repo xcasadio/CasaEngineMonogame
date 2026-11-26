@@ -198,10 +198,11 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 - Commit : `feat(demos): add a triangle collision field demo`
 - Validation : build de `CasaEngine.Demos` 0 erreur ; tests `Demo|KeyPositionBinding` 117/117 ; lancement réel par `CASAENGINE_START_DEMO="Triangle collision field demo"` avec `CASAENGINE_TRIANGLE_FIELD_DEMO_AUTOWALK=1` et capture après 5 s (hors dépôt) : le pion a monté la rampe et s'est arrêté sur la plateforme, à un rayon du bord ; arêtes vertes et rouges, triangle et cercle jaunes visibles ; sortie code 0. Reste manuel : clavier/manette et bascule de la rampe (action `TriangleField.ToggleRamp`, R / X) non pressés par l'agent. Choix de l'agent : `TriangleCollisionFieldDemo` (thème Physics, après `TopDownElevationDemo`) ; sol, rampe (groupe 1) et plateforme à 1,5 ; pion `Kinetic`/`Pawn` à boîte, contrôleur en mode `TriangleMover`.
 
-### ⏳ T6.3 — Documentation
+### ✅ T6.3 — Documentation
 
 - Objectif : page `docs/engine/` et index à jour ; liens vers les ADR.
 - Commit : `docs(physics): document the triangle collision field`
+- Validation : page `docs/engine/triangle-collision-field.md` (anglais, règle `AGENTS.md` §5) ajoutée à l'index `docs/README.md` (« Physique et collision ») ; liens vers ADR-0165 à ADR-0168 et `character-controller-features.md` vérifiés présents ; chaque nom d'API cité vérifié par `git grep` dans le code.
 
 ---
 
