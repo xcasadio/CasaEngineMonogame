@@ -71,12 +71,20 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 
 ## Phase 0 — Cadrage
 
-### ⏳ T0.1 — Relire le code et figer l'API
+### ✅ T0.1 — Relire le code et figer l'API
 
 - Objectif : confirmer les fichiers et signatures de l'état vérifié ; produire la liste exacte des points d'extension.
 - Sources : `ICollisionField.cs`, `HeightGridCollisionField.cs`, `CharacterControllerComponent.cs`, `CharacterControllerSettings.cs`, `World.cs`, `PhysicsDebugViewRendererComponent.cs`, `AssetLoaderRegistry.cs`.
 - Validation : note de revue dans ce plan ; décisions D1–D14 consignées.
 - Commit : `docs(plan): lock triangle field decisions`
+- Note de revue (2026-11-26) — points d'extension confirmés :
+  - `ICollisionField` : implémenter `TrySampleGround(in Vector3, float, out GroundSample)` et redéfinir la surcharge à masque `TrySampleGround(in Vector3, float, uint, out GroundSample)` ; convention du sol accepté `0 <= hauteur(pos) - sol <= maxDrop` conservée. Un `DrawDebug(IPhysicsDebugDrawer)` peut être ajouté comme membre par défaut (même espace de noms).
+  - `CharacterControllerComponent` : `MoveWithCollisions` → `ResolveHorizontalDisplacementAgainstField` (sonde puis champ, axe par axe) ; `UpdateGround` → `TryUpdateGroundFromField` → `TryProbeFieldMaxGroundHeight` (4 coins) ; `Teleport` et `RestoreStateSnapshot` sont les points de remise à zéro de l'indice de triangle mis en cache. Le chemin champ exige `World.PhysicsWorld` et un `CollisionComponent` capsule ou boîte.
+  - `CharacterControllerSettings` : tout nouveau réglage entre dans le constructeur de copie, `Load(JObject)` (clé snake_case) et `Validate()`.
+  - `World` : `CollisionField` reste non sérialisé ; `Clear()` le remet à `null`, `ClearEntities()` non.
+  - `PhysicsDebugViewRendererComponent.RenderForView` : `DrawDebugWorld` puis `DrawMovementObstacleProbe` ; le dessin du champ s'ajoute à la suite.
+  - Assets : `IAssetLoader` (`LoadAsset`, `IsFileSupported`), extension dans `Constants.FileNameExtensions`, enregistrement dans `AssetLoaderRegistry`.
+  - Build de référence `CasaEngine.MonoGame.sln` sur la branche : 0 erreur.
 
 ### ⏳ T0.2 — ADR de l'architecture (D1, D2, D4, D6, D8, D9)
 
