@@ -136,10 +136,11 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 
 ## Phase 3 — Requête de mouvement à état
 
-### ⏳ T3.1 — Localisation et traversée de voisins
+### ✅ T3.1 — Localisation et traversée de voisins
 
 - Objectif : à partir d'un indice de triangle courant, localiser le triangle contenant un point par marche bornée dans les voisins, puis repli sur l'index.
 - Commit : `feat(physics): locate points on a triangle mesh field`
+- Validation : `TriangleMeshCollisionFieldMoverTests` 3/3 (2 000 points aléatoires depuis des indices aléatoires sur une grille bruitée ; égalité avec l'index sans indice ; hors champ et NaN → −1 ; indice conservé sur une arête partagée). Choix de l'agent : `ITriangleFieldMover.Locate(position, hint)` ; marche purement géométrique (l'état d'activation n'influe pas), au plus `MaxLocateSteps` = 16 pas, par l'arête dont le point est le plus à l'extérieur ; l'indice fourni est gardé s'il contient le point à la tolérance près (stabilité), sinon repli sur `FindTriangle` (D4).
 
 ### ⏳ T3.2 — Glissement le long des arêtes
 
