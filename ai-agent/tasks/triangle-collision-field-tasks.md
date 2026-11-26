@@ -162,10 +162,11 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 - Commit : `feat(physics): toggle triangle field triangles and groups`
 - Validation : `TriangleMeshCollisionFieldStateTests` 4/4, suite du champ 24/24. Choix de l'agent : `SetTriangleActive`/`IsTriangleActive`, `SetGroupActive`/`IsGroupActive`, `IsTriangleEnabled` (triangle ET groupe actifs) ; état en tableaux du champ alloués à la construction ; indice inconnu → `ArgumentOutOfRangeException` ; un triangle inactif garde son sol (non marchable) et ne peut pas être franchi.
 
-### ⏳ T4.2 — Masques par classe d'acteur (D5, D10)
+### ✅ T4.2 — Masques par classe d'acteur (D5, D10)
 
 - Objectif : masque mutable par triangle, filtre mutable du champ, masque bloquant par requête ; instantané d'état (D7) ; ADR.
 - Commit : `feat(physics): filter triangle field crossings by actor mask`
+- Validation : `TriangleMeshCollisionFieldStateTests` 6/6, suite du champ 26/26 ; ADR-0167. Choix de l'agent : `GetTriangleMask`/`SetTriangleMask`, `MaskFilter` (0xFF), `ResetState`, `CaptureState` → `TriangleMeshCollisionFieldState` immuable, `RestoreState` limité à la même instance de maillage (sinon `ArgumentException`) ; la signification des bits reste au jeu.
 
 ## Phase 5 — Intégration
 

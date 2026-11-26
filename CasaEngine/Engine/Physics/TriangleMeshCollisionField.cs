@@ -24,6 +24,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     private float _minWalkableCosine;
     private readonly bool[] _triangleInactive;
     private readonly bool[] _groupInactive;
+    private readonly byte[] _masks;
 
     public TriangleMeshCollisionField(CollisionTriangleMesh mesh, float maxWalkableSlope = DefaultMaxWalkableSlope)
     {
@@ -32,7 +33,16 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         MaxWalkableSlope = maxWalkableSlope;
         _triangleInactive = new bool[mesh.TriangleCount];
         _groupInactive = new bool[mesh.GroupCount];
+        _masks = new byte[mesh.TriangleCount];
+        ResetState();
     }
+
+    /// <summary>
+    /// Mask of the triangle masks that may block: a crossing is blocked when
+    /// (mask of the triangle &amp; <see cref="MaskFilter"/> &amp; mask of the actor) != 0 (ADR-0167).
+    /// Starts at 0xFF.
+    /// </summary>
+    public byte MaskFilter { get; set; } = 0xFF;
 
     /// <summary>Shared geometry of the field.</summary>
     public CollisionTriangleMesh Mesh { get; }
@@ -106,7 +116,53 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
 
     /// <summary>Whether an actor whose blocking mask is <paramref name="actorMask"/> may stand on a triangle.</summary>
     public bool IsWalkableTriangle(int triangle, byte actorMask)
-        => !IsTooSteep(triangle) && IsTriangleEnabled(triangle) && (Mesh.GetTriangle(triangle).Mask & actorMask) == 0;
+        => !IsTooSteep(triangle) && IsTriangleEnabled(triangle) && (_masks[triangle] & MaskFilter & actorMask) == 0;
+
+    /// <summary>Current mask of a triangle in this field; starts as the mask of the mesh.</summary>
+    public byte GetTriangleMask(int triangle)
+    {
+        CheckTriangle(triangle);
+        return _masks[triangle];
+    }
+
+    /// <summary>Changes the mask of a triangle in this field only.</summary>
+    public void SetTriangleMask(int triangle, byte mask)
+    {
+        CheckTriangle(triangle);
+        _masks[triangle] = mask;
+    }
+
+    /// <summary>Puts every triangle and group back to active, every mask back to the one of the mesh, and the filter back to 0xFF.</summary>
+    public void ResetState()
+    {
+        Array.Clear(_triangleInactive);
+        Array.Clear(_groupInactive);
+
+        for (var i = 0; i < _masks.Length; i++)
+        {
+            _masks[i] = Mesh.GetTriangle(i).Mask;
+        }
+
+        MaskFilter = 0xFF;
+    }
+
+    /// <summary>Copies the dynamic state of the field (activation, masks, filter); it is never serialized with the world (ADR-0167).</summary>
+    public TriangleMeshCollisionFieldState CaptureState()
+        => new(Mesh, (bool[])_triangleInactive.Clone(), (bool[])_groupInactive.Clone(), (byte[])_masks.Clone(), MaskFilter);
+
+    /// <summary>Restores a state captured from a field over the same mesh.</summary>
+    public void RestoreState(TriangleMeshCollisionFieldState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        if (!ReferenceEquals(state.Mesh, Mesh))
+        {
+            throw new ArgumentException("The state was captured from a field over another mesh.", nameof(state));
+        }
+
+        state.CopyTo(_triangleInactive, _groupInactive, _masks);
+        MaskFilter = state.MaskFilter;
+    }
 
     private void CheckTriangle(int triangle)
     {

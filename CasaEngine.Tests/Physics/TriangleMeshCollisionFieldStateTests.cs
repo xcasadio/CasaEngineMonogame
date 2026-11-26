@@ -68,6 +68,63 @@ public class TriangleMeshCollisionFieldStateTests
     }
 
     [Fact]
+    public void A_crossing_is_blocked_by_the_triangle_mask_the_field_filter_and_the_actor_mask_together()
+    {
+        var field = new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare(mask1: 0b0110));
+        var start = new Vector3(0.8f, 0f, 0.2f);
+
+        Assert.Equal(0, field.Move(new TriangleFieldMoveRequest(start, InTriangle1, blockingMask: 0b0010)).TriangleIndex);
+        Assert.Equal(1, field.Move(new TriangleFieldMoveRequest(start, InTriangle1, blockingMask: 0b1001)).TriangleIndex);
+
+        field.MaskFilter = 0b1101;
+
+        Assert.Equal(1, field.Move(new TriangleFieldMoveRequest(start, InTriangle1, blockingMask: 0b0010)).TriangleIndex);
+        Assert.Equal(0, field.Move(new TriangleFieldMoveRequest(start, InTriangle1, blockingMask: 0b0100)).TriangleIndex);
+        Assert.True(field.TrySampleGround(InTriangle1, 1f, 0b0100u, out var blocked));
+        Assert.False(blocked.IsWalkable);
+        Assert.True(field.TrySampleGround(InTriangle1, 1f, out var unmasked));
+        Assert.True(unmasked.IsWalkable);
+
+        field.SetTriangleMask(1, 0);
+
+        Assert.Equal(0, field.GetTriangleMask(1));
+        Assert.Equal(1, field.Move(new TriangleFieldMoveRequest(start, InTriangle1, blockingMask: 0b0100)).TriangleIndex);
+        Assert.Equal(0b0110, field.Mesh.GetTriangle(1).Mask);
+    }
+
+    [Fact]
+    public void A_captured_state_restores_activation_masks_and_filter()
+    {
+        var mesh = CollisionTriangleMeshTests.CreateSquare(mask1: 3, group1: 1);
+        var field = new TriangleMeshCollisionField(mesh);
+        field.SetTriangleActive(0, false);
+        field.SetGroupActive(1, false);
+        field.SetTriangleMask(1, 8);
+        field.MaskFilter = 0x0F;
+
+        var state = field.CaptureState();
+        field.ResetState();
+
+        Assert.True(field.IsTriangleActive(0));
+        Assert.True(field.IsGroupActive(1));
+        Assert.Equal(3, field.GetTriangleMask(1));
+        Assert.Equal(0xFF, field.MaskFilter);
+
+        var other = new TriangleMeshCollisionField(mesh);
+        other.RestoreState(state);
+
+        Assert.False(other.IsTriangleActive(0));
+        Assert.False(other.IsGroupActive(1));
+        Assert.Equal(8, other.GetTriangleMask(1));
+        Assert.Equal(0x0F, other.MaskFilter);
+
+        field.SetTriangleMask(1, 1);
+
+        Assert.Equal(8, state.GetTriangleMask(1));
+        Assert.Throws<ArgumentException>(() => new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare()).RestoreState(state));
+    }
+
+    [Fact]
     public void Unknown_triangles_and_groups_are_rejected()
     {
         var field = new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare());
