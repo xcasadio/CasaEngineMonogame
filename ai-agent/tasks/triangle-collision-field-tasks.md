@@ -191,11 +191,12 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 - Commit : `feat(physics): draw triangle collision fields in the physics debug view`
 - Validation : `TriangleMeshCollisionFieldDebugTests` 4/4 (lignes et couleurs enregistrées par un dessinateur de test) ; filtre champ + contrôleur 38/38. Rendu à l'écran non vérifié visuellement. Choix de l'agent : `DrawDebug(IPhysicsDebugDrawer)` sur le champ ; chaque arête une fois, verte si les deux côtés sont franchissables sans masque d'acteur, rouge sinon ; triangle inactif barré en gris ; en jaune, triangle et cercle (16 segments) des 8 derniers `Move` (`RecentMoveCapacity`, `ClearRecentMoves`) ; appelé par `PhysicsDebugViewRendererComponent` pour un `TriangleMeshCollisionField` installé sur le monde. Pas d'ADR : outil de débogage sans effet sur le comportement.
 
-### ⏳ T6.2 — Sample
+### 🧪 T6.2 — Sample
 
 - Objectif : démo avec un maillage à plusieurs niveaux, un pion contrôlable, activation d'un groupe à l'exécution.
 - Validation : build + lancement de la démo.
 - Commit : `feat(demos): add a triangle collision field demo`
+- Validation : build de `CasaEngine.Demos` 0 erreur ; tests `Demo|KeyPositionBinding` 117/117 ; lancement réel par `CASAENGINE_START_DEMO="Triangle collision field demo"` avec `CASAENGINE_TRIANGLE_FIELD_DEMO_AUTOWALK=1` et capture après 5 s (hors dépôt) : le pion a monté la rampe et s'est arrêté sur la plateforme, à un rayon du bord ; arêtes vertes et rouges, triangle et cercle jaunes visibles ; sortie code 0. Reste manuel : clavier/manette et bascule de la rampe (action `TriangleField.ToggleRamp`, R / X) non pressés par l'agent. Choix de l'agent : `TriangleCollisionFieldDemo` (thème Physics, après `TopDownElevationDemo`) ; sol, rampe (groupe 1) et plateforme à 1,5 ; pion `Kinetic`/`Pawn` à boîte, contrôleur en mode `TriangleMover`.
 
 ### ⏳ T6.3 — Documentation
 
