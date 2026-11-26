@@ -66,6 +66,7 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, dont ceux du champ (construction, format, voisinage, index, échantillonnage, localisation, glissement, poussée, activation, masques, contrôleur).
 - Smoke manuel : démo « Triangle collision field » de `CasaEngine.Demos` ; un pion marche, glisse le long des bords, change de triangle, monte une rampe ; un groupe s'active et se désactive ; le debug physique montre le maillage.
+- Résultat (2026-11-26, après T6.3) : les deux solutions ont été construites avec 0 erreur ; `dotnet test` a réussi 8944 tests sur 8944. Le smoke n'est que partiel : le pion a monté la rampe en marche automatique et la vue de debug était visible sur une capture. Les entrées clavier et manette et la bascule de la rampe ne sont pas testées.
 
 ---
 
