@@ -96,7 +96,7 @@ Lecture seule, sans build ni exécution. Chemins relatifs à la racine du dépô
 - Validation : `git rev-parse HEAD` = `main` avant le commit ; `git diff --stat` ne montre que les deux fichiers.
 - Commit : `docs(ai-agent): add video audio and voice lifetime plan`
 
-### ⏳ T0.2 — ADR : contenu de la section audio d'une vidéo et horloge de lecture
+### ✅ T0.2 — ADR : contenu de la section audio d'une vidéo et horloge de lecture
 
 - Objectif : écrire la décision de format et d'horloge, une fois O1 à O4 tranchés par l'auteur.
 - Fichiers : `docs/decisions/0160-<titre>.md` (numéro à revérifier), `docs/decisions/README.md`.
@@ -114,7 +114,7 @@ Lecture seule, sans build ni exécution. Chemins relatifs à la racine du dépô
 
 Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section, conforme à ADR-0128:19). Si l'auteur choisit un flux ADPCM brut, la phase est réécrite avant toute exécution (un décodeur en flux et une nouvelle version de format remplacent T1.1-T1.2).
 
-### ⏳ T1.1 — Lire un WAV situé à l'intérieur d'un autre fichier
+### ✅ T1.1 — Lire un WAV situé à l'intérieur d'un autre fichier
 
 - Objectif : permettre à `WavStreamReader` de lire un WAV placé à un offset non nul, sans copie en mémoire.
 - Fichiers : nouveau flux en lecture seule borné à une plage (par exemple `CasaEngine/Framework/Audio/Streaming/<BoundedReadStream>.cs`, nom à fixer) ; `CasaEngine.Tests/Audio/<…>Tests.cs`.
@@ -125,7 +125,7 @@ Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section
 - Validation : `dotnet build CasaEngine.MonoGame.sln` ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
 - Commit : `feat(audio): read a wav stored inside a byte range of a file`
 
-### ⏳ T1.2 — Valider la section audio au chargement d'une vidéo
+### ✅ T1.2 — Valider la section audio au chargement d'une vidéo
 
 - Objectif : une vidéo dont la section audio est illisible échoue au chargement avec un message qui nomme le fichier et le champ, comme le reste du format.
 - Fichiers : `CasaEngine/Framework/Video/MdecVideoAsset.cs`, `CasaEngine.Tests/Video/MdecVideoAssetTests.cs`, `CasaEngine.Tests/Video/MdecTestContainerWriter.cs`, `docs/engine/video.md`.
@@ -137,7 +137,7 @@ Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section
 - Validation : build ; tests.
 - Commit : `feat(video): validate the wav audio section of an mdec video`
 
-### ⏳ T1.3 — Position jouée d'une voix en flux
+### ✅ T1.3 — Position jouée d'une voix en flux
 
 - Objectif : la capacité audio que demande ADR-0128:11 : savoir combien d'échantillons d'une voix en flux ont réellement été joués.
 - Fichiers : selon O2 et T0.2 ; candidats lus : `Audio/IAudioBackend.cs`, `Audio/Backends/SoftwareAudioBackend.cs`, `Audio/Software/SoftwareMixer.cs`, `Audio/Backends/MonoGameAudioBackend.cs`, `Audio/AudioService.cs`, `Audio/Streaming/MusicPlayer.cs` ; tests dans `CasaEngine.Tests/Audio/`.
@@ -148,7 +148,7 @@ Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section
 - Validation : build ; tests.
 - Commit : `feat(audio): expose the played position of a streaming voice`
 
-### ⏳ T1.4 — Jouer l'audio d'une vidéo et caler l'image sur lui
+### ✅ T1.4 — Jouer l'audio d'une vidéo et caler l'image sur lui
 
 - Objectif : le lecteur vidéo démarre la piste avec la première image, et, tant que l'audio joue, l'image affichée suit la position jouée et non le temps additionné.
 - Fichiers : `CasaEngine/Framework/Video/MdecVideoPlayer.cs`, et selon O4 `Video/` ou `Audio/Streaming/` pour l'alimentation ; les deux hôtes `UI/Backend/MonoGame/Assets/CasaUIAssetProvider.cs` et `Scene/Entities/Components/VideoSpriteComponent.cs` ; `CasaEngine.Tests/Video/MdecVideoPlayerTests.cs`.
@@ -161,7 +161,7 @@ Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section
 - Validation : build ; tests (lecteur avec backend de test : la piste démarre, l'image suit la position simulée, l'arrêt libère la voix ; vidéo sans audio inchangée).
 - Commit : `feat(video): play the audio section and pace frames on it`
 
-### ⏳ T1.5 — Documentation et ADR
+### ✅ T1.5 — Documentation et ADR
 
 - Objectif : mettre la doc à jour et passer l'ADR de T0.2 à son état final.
 - Fichiers : `docs/engine/video.md`, `docs/engine/audio-system.md`, ADR de T0.2, `docs/decisions/0128-…md` (seulement la ligne « Status » si l'amendement est noté ainsi par le modèle).
@@ -169,7 +169,7 @@ Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section
 - Validation : liens vérifiés ; index des ADR à jour.
 - Commit : `docs(video): describe video audio playback`
 
-### ⏳ T1.6 — Sample : une vidéo synthétique avec son
+### 🧪 T1.6 — Sample : une vidéo synthétique avec son
 
 - Objectif : démontrer l'image et le son synchronisés sans code de jeu.
 - Fichiers : générateur `CasaEngine.Tests/Video/VideoSampleClip.cs` (ou un générateur voisin) étendu d'une piste synthétique (par exemple un bip par seconde aligné sur un changement d'image visible), un sample existant ou nouveau sous `Projects/` (O6), son `README.md`, le test de données correspondant.
@@ -183,7 +183,7 @@ Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section
 
 ## Phase 2 — Durée de vie des voix et musiques de cutscene
 
-### ⏳ T2.1 — ADR et données : option de durée de vie
+### ✅ T2.1 — ADR et données : option de durée de vie
 
 - Objectif : un champ additif sur `PlaySound` et `PlayMusic`, absent = comportement actuel.
 - Fichiers : `docs/decisions/<n>-<titre>.md` et index ; `CasaEngine/Framework/Cutscenes/PlaySoundCutsceneActionData.cs`, `PlayMusicCutsceneActionData.cs`, `Cutscenes/Serialization/CutsceneAssetJsonSerializer.cs`, `Cutscenes/CutsceneValidator.cs` ; `CasaEngine.EditorServices/Cutscenes/CutsceneActionPropertyEditor.cs`, `CutsceneActionSummary.cs` (côté éditeur) ; `CasaEngine.Tests/Audio/CutsceneAudioActionsTests.cs` et tests de l'éditeur concernés.
@@ -195,7 +195,7 @@ Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section
 - Validation : `dotnet build CasaEngine.MonoGame.sln` ; `dotnet build CasaEngine.Editor.MonoGame.sln` ; tests.
 - Commit : `feat(cutscenes): add a lifetime option to cutscene audio actions`
 
-### ⏳ T2.2 — Appliquer l'option à l'exécution
+### ✅ T2.2 — Appliquer l'option à l'exécution
 
 - Objectif : une voix ou une musique « indépendante du monde » n'est pas arrêtée par `World.Clear` ; le défaut reste inchangé.
 - Fichiers : `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs` (`:576`, `:596`), tests `CasaEngine.Tests/Audio/` ou `CasaEngine.Tests/Cutscenes/`.
@@ -206,7 +206,7 @@ Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section
 - Validation : build ; tests.
 - Commit : `feat(cutscenes): keep world-independent cutscene audio across world changes`
 
-### ⏳ T2.3 — Sample et documentation
+### 🧪 T2.3 — Sample et documentation
 
 - Objectif : démontrer une musique ou un son qui survit à un `ChangeWorld`, et le défaut qui s'arrête.
 - Fichiers : un sample existant qui enchaîne déjà deux mondes (par exemple `Projects/VideoSpriteExitSample`, à confirmer en O6) ou un nouveau ; son README ; `docs/engine/audio-system.md`, `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`.
@@ -216,7 +216,7 @@ Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section
 
 ---
 
-## Phase 3 — Champ de collision triangulaire (esquisse, non exécutable)
+## Notes d'intégration (2026-11-26)`n`nFlux A et B fusionnés dans la branche d'intégration : build `CasaEngine.MonoGame.sln` 0 erreur, `dotnet test` 8878 réussis, 0 échec. `CutsceneSaveTests.RepositoryCutsceneCount` = 19 (conflit résolu). Écart du flux A : la position jouée n'ajoute pas de capacité de backend (ADR-0160). 🧪 : T1.6 et T2.3 attendent l'écoute (alignement bip/image ; survie d'un son `Game` à un `ChangeWorld`) ; latence réelle du backend MonoGame non mesurée ; un hôte qui cesse d'appeler `Advance` ne met pas la voix en pause.`n`n---`n`n## Phase 3 — Champ de collision triangulaire (esquisse, non exécutable)
 
 Esquisse seulement (D3). Aucune tâche de cette phase ne démarre sans un plan détaillé distinct, approuvé.
 
@@ -267,5 +267,6 @@ O1 et O10 sont tranchés (D5, D6). O2 à O9 ont été tranchés par le coordinat
 - La durée de vie des sons émis par des composants (`SoundEmitterComponent`) ou par les écrans d'interface : seules les actions de cutscene sont concernées.
 - Le détail du champ de collision triangulaire (plan distinct après T3.0) et l'implémentation des candidats de la phase 4.
 - Tout push et tout merge sur `main`.
+
 
 
