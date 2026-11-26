@@ -65,6 +65,12 @@ public sealed partial class TriangleMeshCollisionField : ITriangleFieldMover
     /// <summary>Most blocking edges a move may slide along.</summary>
     public const int MaxSlides = 4;
 
+    /// <summary>Most push passes of a mover with a radius.</summary>
+    public const int MaxPushIterations = 4;
+
+    /// <summary>Most triangles whose edges a push considers; triangles further away in the walk are ignored.</summary>
+    public const int MaxPushTriangles = 32;
+
     /// <summary>
     /// Whether an actor whose blocking mask is <paramref name="actorMask"/> may enter a triangle from
     /// a neighbour. The triangle a mover starts on never blocks it, so that a mover is never trapped.
@@ -87,23 +93,35 @@ public sealed partial class TriangleMeshCollisionField : ITriangleFieldMover
         var moveA = CollisionTriangleMesh.Component(request.Target, Mesh.AxisA) - a;
         var moveB = CollisionTriangleMesh.Component(request.Target, Mesh.AxisB) - b;
         var tolerance = Mesh.Tolerance;
-        var status = TriangleFieldMoveStatus.Moved;
+        var moving = float.IsFinite(moveA) && float.IsFinite(moveB) && moveA * moveA + moveB * moveB > tolerance * tolerance;
+        var slid = false;
 
-        if (!float.IsFinite(moveA) || !float.IsFinite(moveB) || moveA * moveA + moveB * moveB <= tolerance * tolerance)
+        if (moving)
         {
-            status = TriangleFieldMoveStatus.Still;
+            Slide(ref triangle, ref a, ref b, moveA, moveB, request.BlockingMask, out slid);
+        }
+
+        var pushed = request.Radius > tolerance && Push(ref triangle, ref a, ref b, request.Radius, request.BlockingMask);
+        TriangleFieldMoveStatus status;
+
+        if (!moving)
+        {
+            status = pushed ? TriangleFieldMoveStatus.Pushed : TriangleFieldMoveStatus.Still;
         }
         else
         {
-            Slide(ref triangle, ref a, ref b, moveA, moveB, request.BlockingMask, out var slid);
+            var movedA = a - startA;
+            var movedB = b - startB;
 
-            if (slid)
+            if ((slid || pushed) && movedA * movedA + movedB * movedB <= tolerance * tolerance)
             {
-                var movedA = a - startA;
-                var movedB = b - startB;
-                status = movedA * movedA + movedB * movedB <= tolerance * tolerance
-                    ? TriangleFieldMoveStatus.Blocked
-                    : TriangleFieldMoveStatus.Slid;
+                status = TriangleFieldMoveStatus.Blocked;
+            }
+            else
+            {
+                status = slid ? TriangleFieldMoveStatus.Slid
+                    : pushed ? TriangleFieldMoveStatus.Pushed
+                    : TriangleFieldMoveStatus.Moved;
             }
         }
 
@@ -204,5 +222,114 @@ public sealed partial class TriangleMeshCollisionField : ITriangleFieldMover
             moveA -= into * normalA;
             moveB -= into * normalB;
         }
+    }
+
+    // Pushes the centre (a, b) of a circle away from the blocking edges closer than the radius: the
+    // edges of the triangles reachable from the current one within the box of the circle, that lead
+    // nowhere or to a triangle the actor may not enter. Each push is a slide, so the centre stays
+    // on triangles the actor may stand on.
+    private bool Push(ref int triangle, ref float a, ref float b, float radius, byte actorMask)
+    {
+        Span<int> near = stackalloc int[MaxPushTriangles];
+        var pushed = false;
+
+        for (var iteration = 0; iteration < MaxPushIterations; iteration++)
+        {
+            var count = GatherNear(triangle, a, b, radius, actorMask, near);
+            var centreA = a;
+            var centreB = b;
+
+            for (var i = 0; i < count; i++)
+            {
+                var current = near[i];
+                ref readonly var data = ref Mesh.GetTriangle(current);
+
+                for (var k = 0; k < 3; k++)
+                {
+                    var neighbour = data.GetNeighbour(k);
+
+                    if (neighbour >= 0 && CanEnter(neighbour, actorMask))
+                    {
+                        continue;
+                    }
+
+                    var from = data.GetVertex(k);
+                    var to = data.GetVertex((k + 1) % 3);
+                    var fromA = Mesh.VertexA[from];
+                    var fromB = Mesh.VertexB[from];
+                    var edgeA = Mesh.VertexA[to] - fromA;
+                    var edgeB = Mesh.VertexB[to] - fromB;
+                    var along = ((centreA - fromA) * edgeA + (centreB - fromB) * edgeB) / (edgeA * edgeA + edgeB * edgeB);
+                    along = Math.Clamp(along, 0f, 1f);
+                    var awayA = centreA - (fromA + along * edgeA);
+                    var awayB = centreB - (fromB + along * edgeB);
+                    var distance = MathF.Sqrt(awayA * awayA + awayB * awayB);
+
+                    if (distance >= radius)
+                    {
+                        continue;
+                    }
+
+                    if (distance > Mesh.Tolerance * 1e-2f)
+                    {
+                        awayA /= distance;
+                        awayB /= distance;
+                    }
+                    else
+                    {
+                        awayA = Mesh.EdgeNormalA[current * 3 + k];
+                        awayB = Mesh.EdgeNormalB[current * 3 + k];
+                    }
+
+                    centreA += awayA * (radius - distance);
+                    centreB += awayB * (radius - distance);
+                }
+            }
+
+            var pushA = centreA - a;
+            var pushB = centreB - b;
+
+            if (pushA * pushA + pushB * pushB <= Mesh.Tolerance * Mesh.Tolerance * 1e-2f)
+            {
+                break;
+            }
+
+            Slide(ref triangle, ref a, ref b, pushA, pushB, actorMask, out _);
+            pushed = true;
+        }
+
+        return pushed;
+    }
+
+    // Breadth-first walk from the triangle across enterable edges, keeping the triangles whose box
+    // overlaps the box of the circle.
+    private int GatherNear(int triangle, float a, float b, float radius, byte actorMask, Span<int> near)
+    {
+        near[0] = triangle;
+        var count = 1;
+
+        for (var i = 0; i < count; i++)
+        {
+            ref readonly var data = ref Mesh.GetTriangle(near[i]);
+
+            for (var k = 0; k < 3; k++)
+            {
+                var neighbour = data.GetNeighbour(k);
+
+                if (neighbour < 0
+                    || count == near.Length
+                    || Mesh.MinA[neighbour] > a + radius || Mesh.MaxA[neighbour] < a - radius
+                    || Mesh.MinB[neighbour] > b + radius || Mesh.MaxB[neighbour] < b - radius
+                    || !CanEnter(neighbour, actorMask)
+                    || near[..count].Contains(neighbour))
+                {
+                    continue;
+                }
+
+                near[count++] = neighbour;
+            }
+        }
+
+        return count;
     }
 }

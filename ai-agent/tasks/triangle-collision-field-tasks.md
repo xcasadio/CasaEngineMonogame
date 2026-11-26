@@ -148,10 +148,11 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 - Commit : `feat(physics): slide movers along triangle field edges`
 - Validation : `TriangleMeshCollisionFieldMoverTests` 9/9 (traversée, glissement sur arête masquée, arrêt net, bord du maillage longé à travers plusieurs triangles, 500 mouvements aléatoires sans allocation qui finissent dans leur triangle et n'atteignent la cible que si elle est sur le maillage). Choix de l'agent : `ITriangleFieldMover.Move(in TriangleFieldMoveRequest)` → `TriangleFieldMoveResult` (statut `NotOnField`/`Still`/`Moved`/`Slid`/`Blocked`, position, triangle, hauteur et normale du sol, tag) ; mouvement horizontal seulement, la hauteur de la cible est conservée et le sol est rapporté à part ; le triangle de départ n'est jamais bloquant (un acteur n'est jamais piégé) ; au plus `MaxEdgeCrossings` = 32 franchissements et `MaxSlides` = 4 glissements ; une direction quasi parallèle à une arête (|n·d| < 1e-6·|d|) ne la franchit pas.
 
-### ⏳ T3.3 — Poussée par rayon
+### ✅ T3.3 — Poussée par rayon
 
 - Objectif : repousser un acteur circulaire hors des arêtes bloquantes (distance au segment < rayon), itérations bornées.
 - Commit : `feat(physics): push circular movers out of blocking edges`
+- Validation : `TriangleMeshCollisionFieldMoverTests` 12/12 (bord, coin, acteur immobile repoussé, voisin masqué tenu à distance du rayon, 500 mouvements aléatoires avec rayon jusqu'à 1,5 sans allocation et toujours sur le champ). Choix de l'agent : statut ajouté `Pushed` ; la poussée a lieu après le glissement, sur les arêtes bloquantes (sans voisin ou voisin non franchissable) des triangles atteignables par des arêtes franchissables dont l'emprise touche la boîte du cercle (au plus `MaxPushTriangles` = 32, tampon sur la pile) ; poussées accumulées arête par arête (Gauss-Seidel), au plus `MaxPushIterations` = 4 passes ; chaque poussée est appliquée par un glissement, donc le centre ne quitte jamais les triangles franchissables. Limite consignée : pendant le glissement, le centre est un point ; un passage plus étroit que le diamètre peut être traversé, la poussée recentrant ensuite l'acteur.
 
 ## Phase 4 — Activation dynamique et masques
 

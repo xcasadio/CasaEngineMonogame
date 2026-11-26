@@ -19,6 +19,9 @@ public enum TriangleFieldMoveStatus
 
     /// <summary>A blocking edge was met before any progress.</summary>
     Blocked = 4,
+
+    /// <summary>The mover reached its target, or did not ask to move, but was pushed out of blocking edges closer than its radius.</summary>
+    Pushed = 5,
 }
 
 /// <summary>A horizontal move on a triangle field, from <see cref="Start"/> towards <see cref="Target"/>.</summary>
