@@ -10,6 +10,30 @@ public class TriangleMeshCollisionFieldStateTests
     private static readonly Vector3 InTriangle1 = new(0.2f, 0f, 0.8f);
 
     [Fact]
+    public void A_world_keeps_the_field_state_across_ClearEntities_and_the_game_restores_it_after_Clear()
+    {
+        var mesh = CollisionTriangleMeshTests.CreateSquare(group1: 1);
+        var world = new CasaEngine.Framework.Scene.World.World();
+        var field = new TriangleMeshCollisionField(mesh);
+        world.CollisionField = field;
+        field.SetGroupActive(1, false);
+        var saved = field.CaptureState();
+
+        world.ClearEntities();
+
+        Assert.Same(field, world.CollisionField);
+        Assert.False(field.IsGroupActive(1));
+
+        world.Clear();
+        Assert.Null(world.CollisionField);
+        var reloaded = new TriangleMeshCollisionField(mesh);
+        reloaded.RestoreState(saved);
+        world.CollisionField = reloaded;
+
+        Assert.False(reloaded.IsGroupActive(1));
+    }
+
+    [Fact]
     public void An_inactive_triangle_reports_its_ground_as_not_walkable_and_cannot_be_entered()
     {
         var field = new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare());

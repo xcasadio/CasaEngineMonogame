@@ -177,10 +177,11 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 - Commit : `feat(physics): drive character controllers on triangle fields`
 - Validation : filtre `CharacterController` 170/170 (tests existants inchangés), dont `CharacterControllerTriangleFieldTests` 5/5, réglage et sérialisation éditeur ; ADR-0168. Choix de l'agent : `CharacterFieldMoveMode` (`Footprint` par défaut, `TriangleMover`), clé `field_move_mode` écrite en texte ; le mode ne s'applique que si le champ implémente `ITriangleFieldMover` avec le même axe haut, sinon repli silencieux sur `Footprint` ; sonde d'obstacles d'abord, puis un seul `Move` du centre des pieds (rayon `Radius`, masque = octet bas de `WalkabilityMask`) ; hors champ, mouvement horizontal annulé ; la hauteur de marche ne limite pas un franchissement ; sol échantillonné au centre ; triangle mémorisé (`FieldTriangle`) oublié sur `Teleport`, `RestoreStateSnapshot` et changement de champ. Point ouvert O3 : le jeu choisit la position de départ.
 
-### ⏳ T5.2 — Monde, chargement et état (D7, D12)
+### ✅ T5.2 — Monde, chargement et état (D7, D12)
 
 - Objectif : enregistrement du chargeur d'asset ; installation sur le monde ; remise à zéro cohérente avec `Clear()` / `ClearEntities()` ; instantané restaurable.
 - Commit : `feat(physics): load collision meshes as assets`
+- Validation : filtre champ/format/`CollisionFieldTests` 80/80. Choix de l'agent : `CollisionTriangleMeshLoader` enregistré dans `AssetLoaderRegistry` (type `CollisionTriangleMesh`) ; le champ s'installe par `World.CollisionField` existant, non sérialisé ; `ClearEntities` le garde avec son état, `Clear` le retire ; le jeu restaure l'état par `CaptureState`/`RestoreState` sur un champ du même maillage. Pas d'ADR : aucune nouvelle décision au-delà d'ADR-0166/0167.
 
 ## Phase 6 — Débogage, sample, documentation
 

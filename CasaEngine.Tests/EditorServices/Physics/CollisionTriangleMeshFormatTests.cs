@@ -1,5 +1,6 @@
 using CasaEngine.EditorServices.Physics;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Tests.Physics;
 using Microsoft.Xna.Framework;
@@ -140,5 +141,16 @@ public class CollisionTriangleMeshFormatTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void The_asset_registry_registers_the_loader()
+    {
+        var manager = new AssetContentManager();
+        Assert.False(manager.IsFileSupported("level.collisionMesh"));
+
+        AssetLoaderRegistry.RegisterLoaders(manager);
+
+        Assert.True(manager.IsFileSupported("level.collisionMesh"));
     }
 }
