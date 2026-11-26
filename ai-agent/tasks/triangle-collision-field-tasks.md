@@ -111,11 +111,12 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 - Commit : `feat(physics): add the collision mesh asset format`
 - Validation : `CollisionTriangleMeshFormatTests` 7/7 (avec `CollisionTriangleMeshTests` : 18/18). ADR-0166. Le chargeur `CollisionTriangleMeshLoader` existe ; son enregistrement dans `AssetLoaderRegistry` est fait en T5.2.
 
-### ⏳ T1.3 — Calcul de voisinage et importeur OBJ (D14)
+### ✅ T1.3 — Calcul de voisinage et importeur OBJ (D14)
 
 - Objectif : outil générique qui déduit les voisins depuis la géométrie (arêtes partagées) ; importeur OBJ qui l'utilise.
 - Validation : tests sur un maillage à arêtes partagées par 1 ou 2 triangles ; arête partagée par plus de 2 triangles signalée comme erreur ; import d'un OBJ de test.
 - Commit : `feat(editor): import collision meshes from OBJ files`
+- Validation : `ObjCollisionMeshImporterTests` 7/7. Choix de l'agent : `CollisionTriangleMeshNeighbours` est au runtime (`CasaEngine/Engine/Physics`) pour servir aussi aux maillages construits en code ; deux arêtes sont liées si leurs extrémités coïncident horizontalement et si l'écart de hauteur aux extrémités est ≤ `maxHeightDifference` (par défaut la tolérance : une marche n'est liée que sur demande) ; l'importeur prend `usemtl` comme tag de surface, masques à 0 ; il n'est pas branché dans l'UI d'import (O4).
 
 ## Phase 2 — Champ et index spatial
 
