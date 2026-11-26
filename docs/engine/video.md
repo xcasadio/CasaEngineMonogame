@@ -320,7 +320,7 @@ Granularity and limits of the position (`AudioService.GetStreamPlayedFrames`): i
 
 Tests: `CasaEngine.Tests/Video/MdecVideoPlayerTests.cs` (fake backend: start, image follows the simulated position, longer and shorter tracks, restart, dispose, a stopped voice, no streaming backend, silent video) and `CasaEngine.Tests/Audio/AudioServiceStreamPositionTests.cs`.
 
-**Not verified by a test:** that the picture and the sound are aligned when heard on a real device. This needs a listening and looking check (the sample of the plan's T1.6).
+**Not verified by a test:** that the picture and the sound are aligned when heard on a real device. This needs a listening and looking check: the runnable project `Projects/VideoAudioSample` (a beep and a flash at the start of each second) is made for it.
 
 ## 4. The `Video` element
 
