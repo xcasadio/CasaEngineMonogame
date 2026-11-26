@@ -19,4 +19,11 @@ public interface ITriangleFieldMover
     /// index. Allocation-free.
     /// </summary>
     int Locate(in Vector3 worldPosition, int hintTriangle);
+
+    /// <summary>
+    /// Moves horizontally from the start towards the target: an edge is crossed when the triangle
+    /// behind it may be entered by the actor class of the request, otherwise the rest of the move
+    /// slides along the edge. Bounded and allocation-free.
+    /// </summary>
+    TriangleFieldMoveResult Move(in TriangleFieldMoveRequest request);
 }

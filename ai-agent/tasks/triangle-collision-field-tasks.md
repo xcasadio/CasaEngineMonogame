@@ -142,10 +142,11 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 - Commit : `feat(physics): locate points on a triangle mesh field`
 - Validation : `TriangleMeshCollisionFieldMoverTests` 3/3 (2 000 points aléatoires depuis des indices aléatoires sur une grille bruitée ; égalité avec l'index sans indice ; hors champ et NaN → −1 ; indice conservé sur une arête partagée). Choix de l'agent : `ITriangleFieldMover.Locate(position, hint)` ; marche purement géométrique (l'état d'activation n'influe pas), au plus `MaxLocateSteps` = 16 pas, par l'arête dont le point est le plus à l'extérieur ; l'indice fourni est gardé s'il contient le point à la tolérance près (stabilité), sinon repli sur `FindTriangle` (D4).
 
-### ⏳ T3.2 — Glissement le long des arêtes
+### ✅ T3.2 — Glissement le long des arêtes
 
 - Objectif : déplacement d'un segment ; franchissement d'arête vers un voisin franchissable, sinon projection sur l'arête ; nombre d'itérations borné.
 - Commit : `feat(physics): slide movers along triangle field edges`
+- Validation : `TriangleMeshCollisionFieldMoverTests` 9/9 (traversée, glissement sur arête masquée, arrêt net, bord du maillage longé à travers plusieurs triangles, 500 mouvements aléatoires sans allocation qui finissent dans leur triangle et n'atteignent la cible que si elle est sur le maillage). Choix de l'agent : `ITriangleFieldMover.Move(in TriangleFieldMoveRequest)` → `TriangleFieldMoveResult` (statut `NotOnField`/`Still`/`Moved`/`Slid`/`Blocked`, position, triangle, hauteur et normale du sol, tag) ; mouvement horizontal seulement, la hauteur de la cible est conservée et le sol est rapporté à part ; le triangle de départ n'est jamais bloquant (un acteur n'est jamais piégé) ; au plus `MaxEdgeCrossings` = 32 franchissements et `MaxSlides` = 4 glissements ; une direction quasi parallèle à une arête (|n·d| < 1e-6·|d|) ne la franchit pas.
 
 ### ⏳ T3.3 — Poussée par rayon
 

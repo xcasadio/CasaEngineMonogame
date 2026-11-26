@@ -49,4 +49,124 @@ public class TriangleMeshCollisionFieldMoverTests
         Assert.Equal(0, field.Locate(onDiagonal, -1));
         Assert.Equal(1, field.Locate(new Vector3(0.2f, 0f, 0.8f), 0));
     }
+
+    [Fact]
+    public void A_move_inside_the_field_reaches_its_target_across_edges()
+    {
+        var field = new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare());
+
+        var inside = field.Move(new TriangleFieldMoveRequest(new Vector3(0.8f, 0f, 0.2f), new Vector3(0.9f, 0f, 0.1f)));
+        var across = field.Move(new TriangleFieldMoveRequest(new Vector3(0.8f, 0f, 0.2f), new Vector3(0.2f, 3f, 0.8f), startTriangle: 0));
+
+        Assert.Equal(TriangleFieldMoveStatus.Moved, inside.Status);
+        Assert.Equal(0, inside.TriangleIndex);
+        Assert.Equal("stone", inside.SurfaceTag);
+        Assert.Equal(TriangleFieldMoveStatus.Moved, across.Status);
+        Assert.Equal(1, across.TriangleIndex);
+        AssertClose(new Vector3(0.2f, 3f, 0.8f), across.Position);
+        Assert.Equal(0f, across.GroundHeight, 5);
+    }
+
+    [Fact]
+    public void A_blocked_edge_slides_the_rest_of_the_move_along_it()
+    {
+        var field = new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare(mask1: 1));
+
+        var slid = field.Move(new TriangleFieldMoveRequest(new Vector3(0.9f, 0f, 0.1f), new Vector3(0.1f, 0f, 0.5f), blockingMask: 1));
+        var head = field.Move(new TriangleFieldMoveRequest(new Vector3(0.8f, 0f, 0.2f), new Vector3(0.2f, 0f, 0.8f), blockingMask: 1));
+        var other = field.Move(new TriangleFieldMoveRequest(new Vector3(0.9f, 0f, 0.1f), new Vector3(0.1f, 0f, 0.5f), blockingMask: 2));
+
+        Assert.Equal(TriangleFieldMoveStatus.Slid, slid.Status);
+        Assert.Equal(0, slid.TriangleIndex);
+        AssertClose(new Vector3(0.3f, 0f, 0.3f), slid.Position);
+        Assert.Equal(TriangleFieldMoveStatus.Slid, head.Status);
+        AssertClose(new Vector3(0.5f, 0f, 0.5f), head.Position);
+        Assert.Equal(TriangleFieldMoveStatus.Moved, other.Status);
+        Assert.Equal(1, other.TriangleIndex);
+    }
+
+    [Fact]
+    public void A_move_straight_into_the_border_is_blocked_and_off_field_starts_do_not_move()
+    {
+        var field = new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare());
+        var start = new Vector3(0.9f, 0f, 0f);
+
+        var blocked = field.Move(new TriangleFieldMoveRequest(start, new Vector3(0.9f, 0f, -0.5f)));
+        var still = field.Move(new TriangleFieldMoveRequest(start, start));
+        var off = field.Move(new TriangleFieldMoveRequest(new Vector3(2f, 0f, 2f), new Vector3(0.5f, 0f, 0.2f)));
+
+        Assert.Equal(TriangleFieldMoveStatus.Blocked, blocked.Status);
+        AssertClose(start, blocked.Position);
+        Assert.Equal(TriangleFieldMoveStatus.Still, still.Status);
+        Assert.Equal(0, still.TriangleIndex);
+        Assert.Equal(TriangleFieldMoveStatus.NotOnField, off.Status);
+        Assert.Equal(-1, off.TriangleIndex);
+        Assert.Equal(new Vector3(2f, 0f, 2f), off.Position);
+    }
+
+    [Fact]
+    public void The_start_triangle_never_traps_its_mover()
+    {
+        var field = new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare(mask1: 1));
+
+        var result = field.Move(new TriangleFieldMoveRequest(new Vector3(0.1f, 0f, 0.8f), new Vector3(0.2f, 0f, 0.9f), blockingMask: 1));
+
+        Assert.Equal(TriangleFieldMoveStatus.Moved, result.Status);
+        Assert.Equal(1, result.TriangleIndex);
+    }
+
+    [Fact]
+    public void A_slide_along_the_border_crosses_the_triangles_beside_it()
+    {
+        var mesh = CollisionTriangleMeshGridTests.CreateJitteredGrid(6, seed: 3, maxHeight: 0f);
+        var field = new TriangleMeshCollisionField(mesh);
+
+        var result = field.Move(new TriangleFieldMoveRequest(new Vector3(1f, 0f, 0.5f), new Vector3(3f, 0f, -1f)));
+
+        Assert.Equal(TriangleFieldMoveStatus.Slid, result.Status);
+        AssertClose(new Vector3(3f, 0f, 0f), result.Position);
+        Assert.True(mesh.ContainsHorizontal(result.TriangleIndex, 3f, 0f, mesh.Tolerance));
+    }
+
+    [Fact]
+    public void Random_moves_end_inside_their_triangle_without_allocating()
+    {
+        var mesh = CollisionTriangleMeshGridTests.CreateJitteredGrid(8, seed: 21, maxHeight: 0.5f);
+        // Every triangle walkable, whatever the slope the jitter gives it.
+        var field = new TriangleMeshCollisionField(mesh, 90f);
+        var random = new Random(4);
+        var requests = new TriangleFieldMoveRequest[500];
+
+        for (var i = 0; i < requests.Length; i++)
+        {
+            var start = new Vector3((float)random.NextDouble() * 8f, 0f, (float)random.NextDouble() * 8f);
+            var target = start + new Vector3((float)(random.NextDouble() - 0.5) * 12f, 0f, (float)(random.NextDouble() - 0.5) * 12f);
+            requests[i] = new TriangleFieldMoveRequest(start, target, random.Next(-1, mesh.TriangleCount));
+        }
+
+        field.Move(requests[0]);
+        var results = new TriangleFieldMoveResult[requests.Length];
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        for (var i = 0; i < requests.Length; i++)
+        {
+            results[i] = field.Move(requests[i]);
+        }
+
+        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+
+        for (var i = 0; i < requests.Length; i++)
+        {
+            var result = results[i];
+            Assert.True(mesh.ContainsHorizontal(result.TriangleIndex, result.Position.X, result.Position.Z, mesh.Tolerance * 10f));
+            var target = requests[i].Target;
+            var inBounds = target.X >= 0f && target.X <= 8f && target.Z >= 0f && target.Z <= 8f;
+            Assert.Equal(inBounds, result.Status == TriangleFieldMoveStatus.Moved);
+        }
+    }
+
+    private static void AssertClose(Vector3 expected, Vector3 actual)
+    {
+        Assert.True(Vector3.Distance(expected, actual) < 1e-4f, $"Expected {expected}, got {actual}.");
+    }
 }
