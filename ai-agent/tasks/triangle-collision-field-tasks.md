@@ -86,12 +86,13 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
   - Assets : `IAssetLoader` (`LoadAsset`, `IsFileSupported`), extension dans `Constants.FileNameExtensions`, enregistrement dans `AssetLoaderRegistry`.
   - Build de référence `CasaEngine.MonoGame.sln` sur la branche : 0 erreur.
 
-### ⏳ T0.2 — ADR de l'architecture (D1, D2, D4, D6, D8, D9)
+### ✅ T0.2 — ADR de l'architecture (D1, D2, D4, D6, D8, D9)
 
 - Objectif : un ADR du moteur couvrant le champ analytique à voisinage, l'arithmétique, la politique de couche unique, l'axe haut et la sémantique d'échantillonnage.
 - Fichiers : `docs/decisions/0165-…md`, `docs/decisions/README.md`.
 - Validation : ADR indexé.
 - Commit : `docs(adr): record the triangle collision field architecture`
+- Validation : ADR-0165 écrit et indexé dans `docs/decisions/README.md`.
 
 ## Phase 1 — Modèle de données et asset
 
