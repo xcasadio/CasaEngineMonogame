@@ -1,0 +1,20 @@
+{
+  "id": "25cbb35e-44a2-42af-b28c-c22f302d7cb5",
+  "name": "Play Beeps",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      {
+        "type": "PlayVideo",
+        "target": "BeepsScreen"
+      },
+      {
+        "type": "ChangeWorld",
+        "target": "VideoAudioWorld.world"
+      }
+    ]
+  }
+}

@@ -284,7 +284,7 @@ A `.mdecvideo` file (asset type `mdecvideo`, extension `.mdecvideo`) is little-e
 | 28 | `u32` | Audio length | `(0, 0)` when there is no audio. An offset with a length of 0 is refused. |
 | 32 | `u32` x (frame count + 1) | Offset table | From the start of the file, strictly increasing. Frame `i` runs from offset `i` to offset `i + 1`. Offset 0 must not point inside the header or the table, and the last offset must not exceed the file. |
 
-Each frame is a BS frame as described in section 1.2. The audio section, a WAV file, is validated as a byte range only: it must lie inside the file and start at or after the end of the last frame. It is not played (section 7).
+Each frame is a BS frame as described in section 1.2. The audio section is a complete WAV file (16 bit PCM, mono or stereo, 8000 to 48000 Hz: the range every audio backend streams, [ADR-0160](../decisions/0160-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md)). Besides lying inside the file and starting at or after the end of the last frame, it is read at load for its header: a section that is not a readable WAV, is not 16 bit PCM, has more than 2 channels or a rate outside the range fails the load with an `InvalidDataException` that names the file and `audio section`. No rate is assumed or corrected. The load exposes `AudioSampleRate`, `AudioChannelCount`, `AudioFrameCount` and `AudioDuration` (0 without audio). A container without audio is unchanged. The WAV is read in place through `BoundedReadStream`, a read-only view on a byte range, so nothing is copied. The player plays it (section 3.1).
 
 Tests: `CasaEngine.Tests/Video/MdecVideoAssetTests.cs`.
 
@@ -303,6 +303,24 @@ Tests: `CasaEngine.Tests/Video/MdecVideoAssetTests.cs`.
 * A player is created per element by `CasaUIAssetProvider.TryCreateVideo(name, out IUIVideo)`: `name` is an asset id or a catalogue name of an asset of type `mdecvideo`. The container header is loaded once per name and shared by the players of that name. An unknown name, an asset of another type, a load failure or a missing graphics device returns false and logs one warning per name. A disposed provider creates nothing and returns false, without a warning.
 
 Tests: `CasaEngine.Tests/Video/` (bitstream, frame decoder and container tests on synthetic frames with exact expected output).
+
+### 3.1 Audio
+
+A container with an audio section is played by the player when it is given an `AudioService` (the last, optional constructor argument; null means a silent video, as before). Decision: [ADR-0160](../decisions/0160-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md).
+
+* **Start.** The player opens the section with its own `FileStream` through `BoundedReadStream` and `WavStreamReader`, creates one streaming voice (`AudioService.PlayStream`) on the default `Sfx` bus at volume 1, owned by the player, queues about one second of track in buffers of about 20 ms, then starts the voice. The sound starts with the first frame; the format has no start offset.
+* **Clock.** While the voice plays, `Advance` tops the queue up and sets the elapsed time from `AudioService.GetStreamPlayedFrames(voice) / sample rate`, never backwards. The time given to `Advance` is ignored for as long as the audio paces the video, so a late frame is skipped to catch the sound, and a stalled or paused voice holds the picture.
+* **Fallback.** The summed time of the section above is used, continued from the last audio time, when the asset has no audio, when no `AudioService` is given, when the backend does not stream (the null backend) or refuses the voice, when the voice is gone (stopped by something else), and after the track has been played to its end.
+* **End.** The video ends at its last frame. A track longer than the video is cut: the voice is stopped with the video. A shorter track ends first and the summed time finishes the video.
+* **Release.** The voice is stopped by `Dispose`, `Restart` (which then starts the track again), the end of the video, a frame read failure and a track read failure (the sound ends, the video goes on). No voice outlives its player. A track that cannot be opened is logged once and the video plays silent.
+* **Hosts.** `VideoSpriteComponent` takes the service of the game (`AudioSystemComponent`); the `Video` element takes it from `CasaUIAssetProvider.AudioService`, which `UIRoot` sets from the game (`CasaMonoGameBackendOptions.AudioService` for another host). Both dispose their players, which stops the voice.
+* **Cost.** No allocation in `Advance` nor in the feed: one buffer sized once and one ring of positions per voice entry. The track is read on the game thread, about 20 ms of data per buffer.
+
+Granularity and limits of the position (`AudioService.GetStreamPlayedFrames`): it counts whole submitted buffers reported as consumed by the backend, so it moves by about 20 ms for a video voice. On the software backend a buffer counts as consumed about two output frames before it is audible; on MonoGame the backend's own latency adds. The count is wrong by one buffer if the backend drops one (it logs it). At most 255 buffers may be queued per voice, the player keeps 50. A backend that always reports no pending buffer (a test double) makes the position equal to what was submitted.
+
+Tests: `CasaEngine.Tests/Video/MdecVideoPlayerTests.cs` (fake backend: start, image follows the simulated position, longer and shorter tracks, restart, dispose, a stopped voice, no streaming backend, silent video) and `CasaEngine.Tests/Audio/AudioServiceStreamPositionTests.cs`.
+
+**Not verified by a test:** that the picture and the sound are aligned when heard on a real device. This needs a listening and looking check: the runnable project `Projects/VideoAudioSample` (a beep and a flash at the start of each second) is made for it.
 
 ## 4. The `Video` element
 
@@ -341,7 +359,8 @@ Tests: `CasaEngine.Tests/Cutscenes/PlayVideoCutsceneActionTests.cs`. A runnable 
 
 ## 7. Limits
 
-* **No sound.** The container reserves an audio section, but the player does not play it and paces on the frame rate only. Syncing on the sound needs a playback position that the audio voices do not expose.
+* **Sound** (section 3.1): WAV, 16 bit PCM, mono or stereo, 8000 to 48000 Hz, on the Sfx bus at volume 1; no volume or bus field, no start offset between picture and sound, no decoder for another format. The sound follows the playback, so it stops with a skip or a dispose. The sync is as fine as one submitted buffer (about 20 ms) plus the backend latency, and was not heard on a real device.
+* **Paused host:** a host that stops calling Advance does not pause the voice; the sound goes on and the picture catches up when Advance is called again.
 * **No interleaved streams.** Only the `.mdecvideo` container is read; interleaved STR streams and their XA audio are not.
 * **24-bit colour only.** The output is RGBA with alpha 255; the 15-bit and monochrome macroblock outputs are not used.
 * **One quantisation matrix, no field to change it** (sections 1.7 and 1.12): a picture encoded for another matrix needs a container change.

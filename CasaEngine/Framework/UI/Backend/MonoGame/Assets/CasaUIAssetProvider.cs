@@ -2,6 +2,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Sprites;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Video;
 using Microsoft.Xna.Framework.Content;
@@ -63,18 +64,24 @@ public sealed class CasaUIAssetProvider : IUIAssetProvider, IUIVideoCreationScop
     private readonly Stack<List<IUIVideo>> _outerVideoScopes = new();
 
     public ContentManager Content { get; }
+
+    /// <summary>The audio service the videos created by <see cref="TryCreateVideo"/> play their audio section on (ADR-0160).
+    /// Null: they are silent.</summary>
+    public AudioService AudioService { get; set; }
     public FontManager FontManager { get; }
 
     /// <param name="assetContentManager">The game's asset manager, used to resolve <see cref="TryResolveImage"/>
     /// names that are catalogued sprite assets (ADR-0038, ADR-0016). Optional: when null, <see cref="TryResolveImage"/>
     /// resolves nothing, same as before this parameter existed.</param>
-    public CasaUIAssetProvider(ContentManager content, FontManager fontManager, AssetContentManager assetContentManager = null)
+    /// <param name="audioService">Optional: plays the audio section of the videos (<see cref="AudioService"/>).</param>
+    public CasaUIAssetProvider(ContentManager content, FontManager fontManager, AssetContentManager assetContentManager = null, AudioService audioService = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(fontManager);
         Content = content;
         FontManager = fontManager;
         _assetContentManager = assetContentManager;
+        AudioService = audioService;
         _onVideoDisposed = OnVideoDisposed;
     }
 
@@ -299,7 +306,7 @@ public sealed class CasaUIAssetProvider : IUIAssetProvider, IUIVideoCreationScop
         MdecVideoPlayer player;
         try
         {
-            player = new MdecVideoPlayer(graphicsDevice, handle.Asset, _onVideoDisposed);
+            player = new MdecVideoPlayer(graphicsDevice, handle.Asset, _onVideoDisposed, AudioService);
         }
         catch (Exception exception)
         {

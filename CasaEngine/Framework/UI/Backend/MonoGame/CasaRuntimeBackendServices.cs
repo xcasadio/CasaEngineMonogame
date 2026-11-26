@@ -30,7 +30,7 @@ internal sealed class CasaRuntimeBackendServices
 
         Content = new ContentManager(host, "Content");
         FontManager = new FontManager(Content, "Arial");
-        AssetProvider = assetProvider ?? options.AssetProvider ?? new CasaUIAssetProvider(Content, FontManager, options.AssetContentManager);
+        AssetProvider = assetProvider ?? options.AssetProvider ?? new CasaUIAssetProvider(Content, FontManager, options.AssetContentManager, options.AudioService);
         TextureCache = new CasaTextureCache(graphicsDevice, spriteBatch);
 
         AdapterRegistry = new CasaBackendAdapterRegistry();
