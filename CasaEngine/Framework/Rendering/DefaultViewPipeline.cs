@@ -10,7 +10,7 @@ namespace CasaEngine.Framework.Rendering;
 /// Render order:
 /// <list type="number">
 ///   <item>Enqueue world draw commands (<c>World.Draw</c>).</item>
-///   <item>Flush all registered renderers in order (mesh → skinned → sprite → line).</item>
+///   <item>Flush renderers in order, sorting static and skinned transparents together before later renderers.</item>
 ///   <item>Compose the per-view UI phase through an <see cref="IUICompositionService"/>: the UI
 ///   itself, then any post-UI overlays registered on the view (<see cref="IPostUIOverlay"/>).</item>
 /// </list>
@@ -30,7 +30,7 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         in RenderFrame                        frame,
         IReadOnlyList<IViewFlushableRenderer> renderers)
     {
-        RenderSceneCore(view, in frame, renderers, skipPostTonemapRenderers: false);
+        RenderSceneCore(graphicsDevice, view, in frame, renderers, skipPostTonemapRenderers: false);
 
         // 3. Compose the UI phase on top of the 3D scene while the view's
         //    render target and viewport are still active.
@@ -54,10 +54,11 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         in RenderFrame                        frame,
         IReadOnlyList<IViewFlushableRenderer> renderers)
     {
-        RenderSceneCore(view, in frame, renderers, skipPostTonemapRenderers: frame.Environment.LinearColorActive);
+        RenderSceneCore(graphicsDevice, view, in frame, renderers, skipPostTonemapRenderers: frame.Environment.LinearColorActive);
     }
 
     private static void RenderSceneCore(
+        GraphicsDevice                        graphicsDevice,
         RenderView                            view,
         in RenderFrame                        frame,
         IReadOnlyList<IViewFlushableRenderer> renderers,
@@ -73,17 +74,91 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         // 2. Flush each renderer for this view's camera frame.
         long rendererFlushStartTimestamp = Stopwatch.GetTimestamp();
 
-        foreach (var renderer in renderers)
-        {
-            if (skipPostTonemapRenderers && renderer is IPostTonemapRenderer)
-            {
-                continue;
-            }
-
-            renderer.Flush(in frame, view.RenderStats);
-        }
+        FlushRenderers(graphicsDevice, view, in frame, renderers, skipPostTonemapRenderers);
 
         view.RenderStats.RendererFlushCpuMilliseconds += GetElapsedMilliseconds(rendererFlushStartTimestamp);
+    }
+
+    /// <summary>
+    /// Flushes a view's renderers in their supplied order, with a shared transparent pass for its static and skinned meshes.
+    /// The caller must enqueue the world's draw commands first.
+    /// </summary>
+    public static void FlushRenderers(
+        GraphicsDevice graphicsDevice,
+        RenderView view,
+        in RenderFrame frame,
+        IReadOnlyList<IViewFlushableRenderer> renderers,
+        bool skipPostTonemapRenderers = false)
+    {
+        var transparentQueue = view.TransparentQueue;
+        transparentQueue.Clear();
+        try
+        {
+            int lastMeshRenderer = -1;
+            int lastStaticRenderer = -1;
+            for (int i = 0; i < renderers.Count; i++)
+            {
+                var renderer = renderers[i];
+                if ((!skipPostTonemapRenderers || renderer is not IPostTonemapRenderer)
+                    && (renderer is StaticMeshRendererComponent || renderer is SkinnedMeshRendererComponent))
+                {
+                    lastMeshRenderer = i;
+                    if (renderer is StaticMeshRendererComponent)
+                    {
+                        lastStaticRenderer = i;
+                    }
+                }
+            }
+
+            for (int i = 0; i < renderers.Count; i++)
+            {
+                var renderer = renderers[i];
+                if (skipPostTonemapRenderers && renderer is IPostTonemapRenderer)
+                {
+                    continue;
+                }
+
+                if (renderer is StaticMeshRendererComponent staticRenderer)
+                {
+                    staticRenderer.ViewTransparentQueue = transparentQueue;
+                    try
+                    {
+                        renderer.Flush(in frame, view.RenderStats);
+                    }
+                    finally
+                    {
+                        staticRenderer.ViewTransparentQueue = null;
+                    }
+                }
+                else if (renderer is SkinnedMeshRendererComponent skinnedRenderer)
+                {
+                    skinnedRenderer.ViewTransparentQueue = transparentQueue;
+                    transparentQueue.RetainSkinnedShadowCasters = i < lastStaticRenderer;
+                    try
+                    {
+                        renderer.Flush(in frame, view.RenderStats);
+                    }
+                    finally
+                    {
+                        skinnedRenderer.ViewTransparentQueue = null;
+                        transparentQueue.RetainSkinnedShadowCasters = false;
+                    }
+                }
+                else
+                {
+                    renderer.Flush(in frame, view.RenderStats);
+                }
+
+                if (i == lastMeshRenderer)
+                {
+                    transparentQueue.Draw(graphicsDevice, in frame, view.RenderStats);
+                }
+            }
+        }
+        finally
+        {
+            transparentQueue.Clear();
+        }
     }
 
     private static double GetElapsedMilliseconds(long startTimestamp)

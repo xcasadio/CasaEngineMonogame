@@ -7,6 +7,8 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Assets.TileMap;
+using CasaEngine.Framework.Materials.Compilation;
+using CasaEngine.Framework.Materials.Runtime;
 
 using CasaEngine.Tests;
 using Microsoft.Xna.Framework;
@@ -599,6 +601,48 @@ public class EditorAssetImportServiceTests
             var staticModelDocument = JObject.Parse(File.ReadAllText(staticModelPath));
             Assert.Equal("tri", (string?)staticModelDocument["name"]);
             Assert.Empty(Directory.GetFiles(tempDirectory, "*" + Constants.FileNameExtensions.Skeleton));
+        }
+        finally
+        {
+            EditorAssetCatalogService.Clear();
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(ImportedMaterialTemplate.LitDiffuse, "diffuse_color")]
+    [InlineData(ImportedMaterialTemplate.LitPbr, "base_color")]
+    public void ImportFile_TransparentObjKeepsItsOpacity(ImportedMaterialTemplate template, string colorKey)
+    {
+        string tempDirectory = CreateTempDirectory();
+        string? previousProjectPath = EngineEnvironment.ProjectPath;
+        try
+        {
+            EngineEnvironment.ProjectPath = tempDirectory;
+            EditorAssetCatalogService.Clear();
+
+            string objPath = Path.Combine(tempDirectory, "tri.obj");
+            File.WriteAllText(objPath,
+                "mtllib tri.mtl\no Tri\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 1\nusemtl Glass\nf 1//1 2//1 3//1\n");
+            File.WriteAllText(Path.Combine(tempDirectory, "tri.mtl"),
+                "newmtl Glass\nKd 0.2 0.4 0.6\nKs 0.4 0.3 0.2\nd 0.09\nPr -0.5\n");
+
+            bool imported = EditorAssetImportService.ImportFile(
+                objPath, objPath, null, new EditorAssetImportOptions { MaterialTemplate = template });
+
+            Assert.True(imported);
+            var document = JObject.Parse(File.ReadAllText(Path.Combine(tempDirectory, "Glass" + Constants.FileNameExtensions.Material)));
+            Assert.InRange((int)document["properties"]![colorKey]!["a"]!, 22, 23);
+            var material = new MaterialAsset();
+            material.Load(document);
+            var compiled = new MaterialCompiler().Compile(material, new AssetContentManager());
+            Assert.True(compiled.IsTransparent);
+            Assert.Equal(RenderQueue.Transparent, compiled.Queue);
+            if (template == ImportedMaterialTemplate.LitPbr)
+            {
+                Assert.Equal(0f, (float)document["properties"]!["roughness"]!);
+            }
         }
         finally
         {

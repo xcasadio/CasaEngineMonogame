@@ -5,11 +5,11 @@ How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex
 ## Vertex colour and meshes without texture
 
 - `COLOR_0` of a glTF file is linear. `GltfRiggedModelReader` encodes its RGB to a display colour with `ColorSpace.Encode` (`c ^ (1 / 2.2)`, alpha unchanged) and stores it in the vertex; a mesh without `COLOR_0` gets opaque white.
-- `skinEffect.fx` multiplies the vertex colour into the base colour, in the glTF order factor x texture x vertex colour, in the four draw techniques (Blinn-Phong and PBR, linear blend and dual quaternion). The alpha of the vertex enters the alpha test, scene depth pass included.
+- `skinEffect.fx` multiplies the vertex colour by the bound material colour and texture in the four draw techniques (Blinn-Phong and PBR, linear blend and dual quaternion). Vertex alpha participates in imported `MASK` and `BLEND` coverage, including the scene depth and shadow masks.
 - A mesh without a base colour texture is drawn with a 1x1 white texture owned by `SkinnedMeshRendererComponent` (created in `LoadContent`, disposed in `UnloadContent`). Such a mesh was skipped before.
 - Lighting is the one of the engine: directional, point and spot lights of the world and its ambient. There is no unlit mode.
 
-Limits: the material of a rigged model is not read from the glTF data (`baseColorFactor`, PBR factors); the default material of the renderer applies and a script can set `SkinnedMeshComponent.Material` or `PbrMaterial`. A model outside the repository whose `COLOR_0` was ignored until now changes colour.
+The loader retains glTF material properties, but the default renderer currently uses their alpha coverage and double-sided flag only; it does not yet shade with the imported PBR factors and textures. A script can set `SkinnedMeshComponent.Material` or `PbrMaterial` as before. Transparency, override rules and sorting limits are described in [pbr-rendering.md](pbr-rendering.md#transparency). A model outside the repository whose `COLOR_0` was ignored until now changes colour.
 
 ## Step interpolation
 

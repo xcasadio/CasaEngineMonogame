@@ -1,0 +1,185 @@
+using CasaEngine.Framework.Application.Components;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace CasaEngine.Framework.Rendering.Draw;
+
+internal sealed class ViewTransparentQueue
+{
+    private static readonly Comparison<Entry> EntryComparison = CompareEntries;
+    private readonly List<Entry> _entries = new();
+    private readonly List<RenderItem> _staticItems = new();
+    private readonly List<SkinnedMeshRendererComponent.TransparentMesh> _skinnedItems = new();
+    private readonly List<SkinnedMeshRendererComponent> _skinnedSources = new();
+    private int _nextSource;
+
+    internal bool RetainSkinnedShadowCasters { get; set; }
+
+    internal int RegisterStaticSource() => _nextSource++;
+
+    internal int RegisterSkinnedSource(SkinnedMeshRendererComponent source)
+    {
+        _skinnedSources.Add(source);
+        return _nextSource++;
+    }
+
+    internal void AddStatic(
+        StaticMeshRendererComponent source, in RenderItem item, float depth, bool overlay, long submissionOrder, int itemOrder, int sourceOrder)
+    {
+        Add(new Entry(source, null, _staticItems.Count, depth, overlay, submissionOrder, itemOrder, sourceOrder));
+        _staticItems.Add(item);
+    }
+
+    internal void AddSkinned(
+        SkinnedMeshRendererComponent source, in SkinnedMeshRendererComponent.TransparentMesh item,
+        float depth, bool overlay, long submissionOrder, int itemOrder, int sourceOrder)
+    {
+        Add(new Entry(null, source, _skinnedItems.Count, depth, overlay, submissionOrder, itemOrder, sourceOrder));
+        _skinnedItems.Add(item);
+    }
+
+    private void Add(Entry entry)
+    {
+        if (!float.IsFinite(entry.Depth))
+        {
+            throw new InvalidOperationException("A transparent mesh has a non-finite view-space depth.");
+        }
+
+        _entries.Add(entry);
+    }
+
+    internal void Draw(GraphicsDevice device, in RenderFrame frame, RenderStats stats)
+    {
+        if (_entries.Count == 0)
+        {
+            Clear();
+            return;
+        }
+
+        BlendState savedBlend = device.BlendState;
+        DepthStencilState savedDepth = device.DepthStencilState;
+        RasterizerState savedRasterizer = device.RasterizerState;
+        SamplerState savedSampler0 = device.SamplerStates[0];
+        SamplerState savedSampler1 = device.SamplerStates[1];
+        try
+        {
+            _entries.Sort(EntryComparison);
+            object previousSource = null;
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                var entry = _entries[i];
+                object source = (object)entry.StaticSource ?? entry.SkinnedSource;
+                if (!ReferenceEquals(previousSource, source))
+                {
+                    if (entry.StaticSource is not null)
+                    {
+                        entry.StaticSource.ResetTransparentState();
+                    }
+                    else
+                    {
+                        entry.SkinnedSource.ResetTransparentState();
+                    }
+
+                    previousSource = source;
+                }
+
+                if (entry.StaticSource is not null)
+                {
+                    var item = _staticItems[entry.Index];
+                    entry.StaticSource.DrawTransparent(in item, in frame, stats);
+                }
+                else
+                {
+                    var item = _skinnedItems[entry.Index];
+                    entry.SkinnedSource.DrawTransparent(in item, in frame, stats);
+                }
+            }
+        }
+        finally
+        {
+            device.BlendState = savedBlend;
+            device.DepthStencilState = savedDepth;
+            device.RasterizerState = savedRasterizer;
+            device.SamplerStates[0] = savedSampler0;
+            device.SamplerStates[1] = savedSampler1;
+            Clear();
+        }
+    }
+
+    internal void Clear()
+    {
+        for (int i = 0; i < _skinnedSources.Count; i++)
+        {
+            _skinnedSources[i].ClearTransparentMeshes();
+        }
+
+        _skinnedSources.Clear();
+        _entries.Clear();
+        _staticItems.Clear();
+        _skinnedItems.Clear();
+        _nextSource = 0;
+        RetainSkinnedShadowCasters = false;
+    }
+
+    internal static float GetViewDepth(Vector3 center, Matrix world, Matrix view)
+        => Vector3.Transform(center, world * view).Z;
+
+    internal static int CompareOrder(
+        bool leftOverlay, float leftDepth, long leftSubmission, int leftItem, int leftSource,
+        bool rightOverlay, float rightDepth, long rightSubmission, int rightItem, int rightSource)
+    {
+        int layer = leftOverlay.CompareTo(rightOverlay);
+        if (layer != 0)
+        {
+            return layer;
+        }
+
+        int depth = leftDepth.CompareTo(rightDepth);
+        if (depth != 0)
+        {
+            return depth;
+        }
+
+        int submission = leftSubmission.CompareTo(rightSubmission);
+        if (submission != 0)
+        {
+            return submission;
+        }
+
+        int item = leftItem.CompareTo(rightItem);
+        return item != 0 ? item : leftSource.CompareTo(rightSource);
+    }
+
+    private readonly record struct Entry(
+        StaticMeshRendererComponent StaticSource,
+        SkinnedMeshRendererComponent SkinnedSource,
+        int Index,
+        float Depth,
+        bool Overlay,
+        long SubmissionOrder,
+        int ItemOrder,
+        int SourceOrder);
+
+    private static int CompareEntries(Entry left, Entry right)
+        => CompareOrder(
+            left.Overlay, left.Depth, left.SubmissionOrder, left.ItemOrder, left.SourceOrder,
+            right.Overlay, right.Depth, right.SubmissionOrder, right.ItemOrder, right.SourceOrder);
+}
+
+internal sealed class RenderSubmissionOrder
+{
+    private long _next;
+
+    internal long Next() => ++_next;
+
+    internal static RenderSubmissionOrder ForGame(Game game)
+    {
+        var order = (RenderSubmissionOrder)game.Services.GetService(typeof(RenderSubmissionOrder));
+        if (order is null)
+        {
+            order = new RenderSubmissionOrder();
+            game.Services.AddService(typeof(RenderSubmissionOrder), order);
+        }
+        return order;
+    }
+}
