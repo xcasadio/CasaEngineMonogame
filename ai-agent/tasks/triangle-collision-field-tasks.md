@@ -170,11 +170,12 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 
 ## Phase 5 — Intégration
 
-### ⏳ T5.1 — Contrôleur de personnage (D1, D13)
+### ✅ T5.1 — Contrôleur de personnage (D1, D13)
 
 - Objectif : mode `TriangleMover` du contrôleur, qui utilise la requête à état ; l'étage actuel reste le défaut.
 - Validation : tests existants du contrôleur inchangés ; nouveaux tests du mode.
 - Commit : `feat(physics): drive character controllers on triangle fields`
+- Validation : filtre `CharacterController` 170/170 (tests existants inchangés), dont `CharacterControllerTriangleFieldTests` 5/5, réglage et sérialisation éditeur ; ADR-0168. Choix de l'agent : `CharacterFieldMoveMode` (`Footprint` par défaut, `TriangleMover`), clé `field_move_mode` écrite en texte ; le mode ne s'applique que si le champ implémente `ITriangleFieldMover` avec le même axe haut, sinon repli silencieux sur `Footprint` ; sonde d'obstacles d'abord, puis un seul `Move` du centre des pieds (rayon `Radius`, masque = octet bas de `WalkabilityMask`) ; hors champ, mouvement horizontal annulé ; la hauteur de marche ne limite pas un franchissement ; sol échantillonné au centre ; triangle mémorisé (`FieldTriangle`) oublié sur `Teleport`, `RestoreStateSnapshot` et changement de champ. Point ouvert O3 : le jeu choisit la position de départ.
 
 ### ⏳ T5.2 — Monde, chargement et état (D7, D12)
 
