@@ -176,6 +176,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0160](0160-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md) | A video plays its WAV audio section and paces its frames on the played position of its voice | Accepted | 2026-11-26 |
 | [ADR-0161](0161-a-cutscene-sound-or-music-can-outlive-its-world.md) | A cutscene sound or music action can outlive its world | Proposed | 2026-11-26 |
 | [ADR-0165](0165-a-triangle-mesh-collision-field-is-an-analytic-field-with-neighbours.md) | A triangle mesh collision field is an analytic field with neighbours and a stateful move query | Accepted | 2026-11-26 |
+| [ADR-0166](0166-a-collision-triangle-mesh-is-a-versioned-binary-asset.md) | A collision triangle mesh is a versioned binary asset shared by the fields that use it | Accepted | 2026-11-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
