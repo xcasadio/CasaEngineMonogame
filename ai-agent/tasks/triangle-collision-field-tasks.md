@@ -96,12 +96,13 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 
 ## Phase 1 — Modèle de données et asset
 
-### ⏳ T1.1 — Structure de maillage
+### ✅ T1.1 — Structure de maillage
 
 - Objectif : sommets, triangles (sommets, voisins `-1` = aucun, groupe, masque, tag de surface), groupes ; construction immuable validée ; plan par triangle ; emprise horizontale.
 - Fichiers : `CasaEngine/Engine/Physics/CollisionTriangleMesh.cs`, tests.
 - Validation : tests de construction ; rejet des triangles dégénérés, des voisins asymétriques ou sans arête commune, des indices hors bornes, des recouvrements (D4).
 - Commit : `feat(physics): add the collision triangle mesh`
+- Validation : `CollisionTriangleMeshTests` 11/11. Choix de l'agent : l'axe haut est porté par le maillage (la validation projette sur le plan horizontal) ; voisin k = triangle de l'autre côté de l'arête (sommet k → sommet (k+1)%3) ; deux voisins partagent l'arête si leurs extrémités coïncident horizontalement à la tolérance près (les hauteurs peuvent différer, ce qui permet une marche) ; les deux sens d'enroulement sont acceptés ; groupes = plus grand indice + 1.
 
 ### ⏳ T1.2 — Format d'asset, lecteur et écrivain (D3, D11)
 
