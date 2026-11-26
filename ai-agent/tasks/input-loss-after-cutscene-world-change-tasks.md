@@ -91,7 +91,7 @@ Aucune pour l'instant. Les décisions de la correction viendront avec la phase 1
 
 ## Phase 0 — Diagnostic
 
-### ⚠️ T0.1 — Reproduire dans un projet du moteur
+### ✅ T0.1 — Reproduire dans un projet du moteur
 
 - Objectif : reproduire sans le projet consommateur, pour un diagnostic et un futur test sans ses données.
 - Fichiers : aucun fichier suivi ; le projet de reproduction reste local, et ce plan reçoit son résultat.
@@ -99,7 +99,7 @@ Aucune pour l'instant. Les décisions de la correction viendront avec la phase 1
   1. Construire un petit projet local avec deux mondes et un clip synthétique. Le monde A ouvre un écran `<Video>` et arme `ExitOnInput` ; l'entrée lance `FadeScreenFrames`, puis `ChangeWorld` vers le monde B. Le monde B ouvre un écran à deux boutons, avec `default_focus` et `focus_wrap`. Le chemin témoin passe par la commande de fin du film.
   2. Lancer chaque chemin avec la même séquence d'appuis simulés que dans les mesures ci-dessus, et compter les appuis perdus.
 - Validation : le taux de perte du saut diffère de celui du témoin, ou bien la tâche note que la reproduction échoue et ce qui différait.
-- **Résultat (2026-11-25)** : avec le clip synthétique, les chemins fin naturelle et `ExitOnInput` convergent sur l'écran à deux boutons. Sur le chemin de saut, `Down` déclenche le saut lorsque la commande de fin naturelle est désactivée ; deux appuis `Down` ensuite déplacent le focus du premier au second bouton, puis le font revenir au premier. Le même comportement est observé après la fin naturelle. Aucun appui perdu dans ce banc d'essai. En revanche, `Enter` envoyé par `SendKeys` ou `keybd_event` n'a pas déclenché `ExitOnInput` ; le déclencheur a dû être remplacé par `Down`. Le test ne valide donc pas l'entrée d'origine (Entrée tenue 150 ms ou bouton A de la manette) et ne tranche pas la reproduction signalée. **Bloquée** jusqu'à vérification avec l'entrée réelle.
+- **Résultat (2026-11-26)** : l'auteur a lancé `InputLossRepro.json` dans le lanceur autonome (pas dans le Play de l'éditeur). Entrée et le bouton A ont chacun déclenché le saut jusqu'à `NAVIGATION REPRO`; 10/10 pressions distinctes de `Bas` ont changé le focus après chaque saut. Aucune perte dans le projet synthétique : la reproduction isolée n'est pas obtenue. Les pertes antérieures avaient été mesurées dans le projet FF9 complet, avec ses écrans et sa séquence d'introduction ; cette différence de contexte reste à mesurer en T0.2. La difficulté initiale d'injection clavier était un défaut du banc scripté, levé par l'essai physique de l'auteur.
 - Commit : `docs(ai-agent): record the input loss reproduction`
 
 ### ⏳ T0.2 — Mesurer où l'appui se perd
@@ -132,7 +132,7 @@ Aucune pour l'instant. Les décisions de la correction viendront avec la phase 1
 | --- | --- | --- |
 | O1 | Le moteur doit-il garantir qu'un appui et son relâchement dans la même image comptent pour un appui ? Sur le chemin témoin, cela marche aujourd'hui ; ce n'est écrit nulle part. | T0.3 |
 | O2 | La baisse de charge du processus après le saut est-elle liée, par exemple une cadence d'images différente ? À confirmer par T0.2. | T0.2 |
-| O3 | Confirmer le dispositif et la méthode d'émission de l'entrée d'origine (Entrée tenue 150 ms ou bouton A) : les injections de clavier testées ne déclenchent pas `ExitOnInput` avec Entrée. | T0.1 |
+| O3 | Reproduire les 4–5 pertes signalées dans le projet FF9 complet et comparer les états par image ; le projet synthétique ne les reproduit pas, même avec Entrée et A. | T0.2 |
 
 ## Hors périmètre
 
