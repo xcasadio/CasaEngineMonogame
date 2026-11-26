@@ -141,7 +141,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0125](0125-the-static-mesh-draw-order-is-fully-deterministic.md) | The static mesh draw order is fully deterministic | Accepted | 2026-11-17 |
 | [ADR-0126](0126-a-lit-pbr-material-can-ask-for-its-emissive-to-receive-the-shadow.md) | A lit-pbr material can ask for its emissive to receive the shadow | Accepted | 2026-11-17 |
 | [ADR-0127](0127-the-tap-count-of-the-shadow-filter-is-a-setting.md) | The tap count of the shadow filter is a setting | Accepted | 2026-11-18 |
-| [ADR-0128](0128-the-engine-plays-mdec-videos-through-a-video-element.md) | The engine plays MDEC videos through a Video element (numbered ADR-0089 until 2026-11-19) | Accepted | 2026-11-08 |
+| [ADR-0128](0128-the-engine-plays-mdec-videos-through-a-video-element.md) | The engine plays MDEC videos through a Video element (numbered ADR-0089 until 2026-11-19) | Accepted, amended by ADR-0160 | 2026-11-08 |
 | [ADR-0129](0129-cutscene-actions-drive-named-sprite-entities-over-time.md) | Cutscene actions drive named sprite entities over time (numbered ADR-0090 until 2026-11-19) | Accepted | 2026-11-09 |
 | [ADR-0130](0130-a-world-video-component-and-an-any-key-input.md) | A world video component plays under sprites, and an input entry can react to any key (numbered ADR-0091 until 2026-11-19) | Accepted | 2026-11-09 |
 | [ADR-0131](0131-sprites-of-equal-depth-follow-a-draw-order.md) | Sprites of equal depth follow a draw order, then their submission (numbered ADR-0092 until 2026-11-19) | Accepted | 2026-11-10 |
@@ -173,7 +173,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0157](0157-skinned-meshes-multiply-their-vertex-colour-and-draw-without-a-texture.md) | Skinned meshes multiply their vertex colour into the base colour and are drawn without a texture | Proposed | 2026-11-23 |
 | [ADR-0158](0158-an-animation-track-can-hold-its-values-between-keyframes.md) | An animation track can hold its values between keyframes, and the mode is kept from glTF to `.skeletonAnim` | Proposed | 2026-11-23 |
 | [ADR-0159](0159-a-skinned-mesh-chooses-looping-keeps-its-speed-and-signals-the-end-of-an-animation.md) | A skinned mesh component chooses looping, keeps its playback speed and signals the end of an animation | Proposed | 2026-11-23 |
-| [ADR-0160](0160-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md) | A video plays its WAV audio section and paces its frames on the played position of its voice | Proposed | 2026-11-26 |
+| [ADR-0160](0160-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md) | A video plays its WAV audio section and paces its frames on the played position of its voice | Accepted | 2026-11-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

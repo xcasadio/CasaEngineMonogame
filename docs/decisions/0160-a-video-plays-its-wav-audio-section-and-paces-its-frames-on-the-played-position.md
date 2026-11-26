@@ -1,6 +1,6 @@
 # ADR-0160: A video plays its WAV audio section and paces its frames on the played position of its voice
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-26
 - **Source**: this chantier: `ai-agent/tasks/video-audio-and-voice-lifetime-tasks.md` (decisions D5 and D7, points O1 to O5, task T0.2), branch `chantier/video-audio-and-voice-lifetime-video`. Amends ADR-0128 (its "No sound in this decision" bullet); relies on ADR-0056 for the way optional audio behaviour is added, without adding a capability.
 
@@ -22,6 +22,7 @@ Verified on the code before the work:
 - **Clock and fallback (O3, confirmed).** While the audio plays, the frame shown follows the played position, converted to the time of `MdecVideoPlayer`'s own clock. Without audio, without streaming support, when the voice is refused, or after the audio has been fully played, the clock of ADR-0128 (the time given to `Advance`) is used, continued from the last audio-derived time. The video ends at its last frame: a longer track is cut (the voice is stopped), a shorter track lets the existing clock take over. No start offset between image and sound is added to the format; the sound starts with the first frame.
 - **Owner and stop (O4, confirmed).** The voice is owned by the video player, not by a world or a screen. It is stopped by `Dispose`, `Restart`, the end of the video and a read failure, so no voice outlives its player. Both hosts (the Video element and `VideoSpriteComponent`) already dispose their player; a video kept alive across a world change by its screen or entity keeps its sound, and one that is disposed loses it.
 - **Bus and volume (O5, confirmed).** The default bus of a sound (`Sfx`) and volume 1; no per-data volume in this decision. A later decision can add a field to the container or the hosts.
+- **Feeding (T1.4).** The player reads the section through its own file stream, submits buffers of 20 ms (rate / 50 frames) and keeps 50 of them queued (1 s) from Advance, so under the 255 buffers the position ring supports. The time given to Advance is ignored while the voice paces the video; a host that stops calling Advance does not pause the voice. CasaUIAssetProvider and VideoSpriteComponent get the AudioService of the game (an option of the UI backend, the audio component of the game).
 - **Additive.** A video without an audio section behaves exactly as before; the three existing video samples are unchanged.
 
 ## Consequences
@@ -31,4 +32,5 @@ Verified on the code before the work:
 - The position lags the audible output by at most the length of one submitted buffer on the software backend and by the backend's own buffer latency on MonoGame. This is not measured here: whether the alignment is audible has to be checked by listening.
 - ADR-0128 stays accepted; only its "no sound" bullet is superseded by this one.
 - Deferred: a per-video volume or bus field, a start offset, a sample-accurate position capability, interleaved STR streams, XA audio, a decoder for a raw ADPCM section.
+- Not verified: a listening and looking check on a real device (see the sample of the plan, T1.6). Tests use a fake backend and the offline software mixer.
 - The ADR number may change if `origin/main` gains ADRs before this branch is merged.
