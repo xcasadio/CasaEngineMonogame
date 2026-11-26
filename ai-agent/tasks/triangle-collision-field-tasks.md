@@ -120,11 +120,12 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 
 ## Phase 2 — Champ et index spatial
 
-### ⏳ T2.1 — Index spatial horizontal
+### ✅ T2.1 — Index spatial horizontal
 
 - Objectif : grille uniforme de listes de triangles par cellule, construite une fois, sans allocation à la requête.
 - Validation : la recherche par index égale la recherche par balayage complet (test de propriété sur maillage aléatoire déterministe).
 - Commit : `feat(physics): add a spatial index for collision triangle meshes`
+- Validation : `CollisionTriangleMeshGridTests` 3/3 (4000 points aléatoires, tous les sommets partagés, points hors maillage). Choix de l'agent : la tolérance est portée par le maillage (et son fichier) et utilisée par le champ ; ADR-0165 amendé en ce sens. Grille d'environ un triangle par cellule, au plus 1024 cellules par axe ; `FindTriangle` rend l'indice le plus petit.
 
 ### ⏳ T2.2 — `TriangleMeshCollisionField : ICollisionField`
 

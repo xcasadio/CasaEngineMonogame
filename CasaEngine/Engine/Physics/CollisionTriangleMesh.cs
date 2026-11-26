@@ -153,6 +153,7 @@ public sealed class CollisionTriangleMesh
         }
 
         ValidateNoOverlap();
+        Grid = new CollisionTriangleMeshGrid(this);
     }
 
     /// <summary>Up axis of the mesh.</summary>
@@ -175,6 +176,32 @@ public sealed class CollisionTriangleMesh
     public Vector2 HorizontalMax { get; }
 
     internal int UpAxis => _upAxis;
+
+    internal CollisionTriangleMeshGrid Grid { get; }
+
+    /// <summary>
+    /// Index of the triangle under the horizontal coordinates of <paramref name="worldPosition"/>,
+    /// edges included within <see cref="Tolerance"/>, or -1. On a shared edge or vertex the lowest
+    /// index wins (ADR-0165). Allocation-free.
+    /// </summary>
+    public int FindTriangle(in Vector3 worldPosition)
+        => FindTriangle(Component(worldPosition, _axisA), Component(worldPosition, _axisB));
+
+    internal int FindTriangle(float a, float b)
+    {
+        // Cells list their triangles in increasing order: the first match is the lowest index.
+        foreach (var t in Grid.GetCell(a, b))
+        {
+            if (a >= MinA[t] - Tolerance && a <= MaxA[t] + Tolerance
+                && b >= MinB[t] - Tolerance && b <= MaxB[t] + Tolerance
+                && ContainsHorizontal(t, a, b, Tolerance))
+            {
+                return t;
+            }
+        }
+
+        return -1;
+    }
 
     internal int AxisA => _axisA;
 

@@ -17,7 +17,7 @@ Facts verified on `main` (`f5a4ea5f`) before the work:
 
 - Add `TriangleMeshCollisionField` in `CasaEngine/Engine/Physics` (namespace `CasaEngine.Engine.Physics`). It implements `ICollisionField` and a new interface `ITriangleFieldMover`, a **stateful move query**: the caller passes the index of the triangle it stands on and receives the new position and triangle. The character controller uses it through a new move mode; the existing footprint stage stays the default.
 - The field stays **analytic**: it is never baked into a physics body (ADR-0006 unchanged).
-- Arithmetic is **`float`** with one explicit absolute tolerance, in world units, set on the field (default `1e-4`). Every "on the edge", "inside" and "parallel" test uses it.
+- Arithmetic is **`float`** with one explicit absolute tolerance, in world units, carried by the mesh (and its file, ADR-0166; default `1e-4`). Every "on the edge", "inside" and "parallel" test of the mesh and of the fields built on it uses it.
 - **One surface per horizontal point** in version 1: building a mesh rejects two triangles whose interiors overlap horizontally. A point on a shared edge or vertex belongs to the triangle with the **lowest index**.
 - The **up axis** is one of ±X, ±Y, ±Z like `HeightGridCollisionField` (default `Vector3.Up`). Height is the dot product of a position with the up axis, as in the character controller. The two other axes, in X→Y→Z order, form the horizontal plane.
 - **Sampling** reports the ground of the triangle under the point whatever its activation state. `IsWalkable` is true when the slope of the triangle is walkable (a setting of the field), the triangle is active, its group is active and, for the mask overload, the triangle is not blocked by the mask.
