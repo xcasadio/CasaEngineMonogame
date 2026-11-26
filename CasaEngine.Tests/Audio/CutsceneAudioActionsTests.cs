@@ -94,6 +94,60 @@ public class CutsceneAudioActionsTests
     }
 
     [Fact]
+    public void Lifetime_SurvivesARoundTripAndIsWrittenOnlyOffDefault()
+    {
+        var game = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), Lifetime = CutsceneAudioLifetime.Game };
+        var music = new PlayMusicCutsceneActionData { SoundAssetId = Guid.NewGuid(), Lifetime = CutsceneAudioLifetime.Game };
+        var world = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid() };
+
+        Assert.Equal(CutsceneAudioLifetime.Game, Assert.IsType<PlaySoundCutsceneActionData>(RoundTrip(game).RootAction).Lifetime);
+        Assert.Equal(CutsceneAudioLifetime.Game, Assert.IsType<PlayMusicCutsceneActionData>(RoundTrip(music).RootAction).Lifetime);
+        Assert.Equal(CutsceneAudioLifetime.World, Assert.IsType<PlaySoundCutsceneActionData>(RoundTrip(world).RootAction).Lifetime);
+
+        var document = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = world }, document);
+        Assert.Null(document["root_action"]!["lifetime"]);
+        document = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = game }, document);
+        Assert.Equal("Game", (string?)document["root_action"]!["lifetime"]);
+    }
+
+    [Theory]
+    [InlineData(CutsceneActionTypes.PlaySound, "PlaySound")]
+    [InlineData(CutsceneActionTypes.PlayMusic, "PlayMusic")]
+    public void Lifetime_IsWorldWhenAbsentAndAnUnknownValueIsRefusedByName(string type, string actionName)
+    {
+        CutsceneAsset Load(JToken? lifetime)
+        {
+            var action = new JObject { ["type"] = type, ["sound_asset_id"] = Guid.NewGuid().ToString() };
+            if (lifetime != null)
+            {
+                action["lifetime"] = lifetime;
+            }
+
+            var asset = new CutsceneAsset();
+            asset.Load(new JObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "c", ["root_action"] = action });
+            return asset;
+        }
+
+        var absent = Load(null);
+        Assert.True(CutsceneValidator.Validate(absent).IsValid);
+        CutsceneAudioLifetime lifetimeOf(CutsceneAsset asset) => asset.RootAction switch
+        {
+            PlaySoundCutsceneActionData sound => sound.Lifetime,
+            PlayMusicCutsceneActionData music => music.Lifetime,
+            _ => throw new InvalidOperationException(),
+        };
+        Assert.Equal(CutsceneAudioLifetime.World, lifetimeOf(absent));
+
+        var unknown = Load("Forever");
+        Assert.Equal(CutsceneAudioLifetime.World, lifetimeOf(unknown));
+        var result = CutsceneValidator.Validate(unknown);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Messages, x => x.Message.StartsWith($"{actionName}.lifetime must be one of World, Game", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Validate_AcceptsWellFormedAudioActions()
     {
         var asset = new CutsceneAsset

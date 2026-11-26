@@ -70,7 +70,8 @@ public sealed class CutsceneActionPropertyEditorTests
             var action = CreateAction(type);
             foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
             {
-                property.SetValue(action, Sample(property));
+                // The last enum name is never the default of an optional key, so Save writes it.
+                property.SetValue(action, property.Kind == CutsceneActionPropertyKind.Enum ? Samples(property).Last() : Sample(property));
             }
 
             var node = new JObject();
@@ -361,14 +362,15 @@ public sealed class CutsceneActionPropertyEditorTests
     }
 
     [Fact]
-    public void GetFormatErrors_ExistsForTheElevenActionClassesThatCarryOne()
+    public void GetFormatErrors_ExistsForTheThirteenActionClassesThatCarryOne()
     {
         string[] withErrors =
         [
             CutsceneActionTypes.WaitFrames, CutsceneActionTypes.FadeScreenFrames, CutsceneActionTypes.ShowSprite,
             CutsceneActionTypes.HideSprite, CutsceneActionTypes.PlayVideoSprite, CutsceneActionTypes.StartVideoSprite,
             CutsceneActionTypes.MoveSprite, CutsceneActionTypes.TintSprite, CutsceneActionTypes.Repeat,
-            CutsceneActionTypes.At, CutsceneActionTypes.ExitOnInput,
+            CutsceneActionTypes.At, CutsceneActionTypes.ExitOnInput, CutsceneActionTypes.PlaySound,
+            CutsceneActionTypes.PlayMusic,
         ];
 
         foreach (string type in ActionTypes)

@@ -573,13 +573,15 @@ internal static class CutsceneActionCoroutineFactory
                 volume: asset.Volume * action.Volume,
                 busName: action.BusName);
 
-            audioService.PlaySound(asset, overrides, world);
+            audioService.PlaySound(asset, overrides, GetVoiceOwner(action.Lifetime, world));
         });
     }
 
     private static void PlayMusic(PlayMusicCutsceneActionData action, World world, CutsceneDirector owner)
+        => PlayMusic(action, world, GetAudioService(world, owner));
+
+    private static void PlayMusic(PlayMusicCutsceneActionData action, World world, AudioService audioService)
     {
-        AudioService audioService = GetAudioService(world, owner);
         if (audioService == null)
         {
             return;
@@ -593,9 +595,13 @@ internal static class CutsceneActionCoroutineFactory
                 audioService.Music.StopAll(action.FadeInSeconds);
             }
 
-            audioService.Music.Play(asset, action.FadeInSeconds, world);
+            audioService.Music.Play(asset, action.FadeInSeconds, GetVoiceOwner(action.Lifetime, world));
         });
     }
+
+    /// <summary>The world stops its voices when it is cleared; a null owner is left alone by that (ADR-0161).</summary>
+    private static object GetVoiceOwner(CutsceneAudioLifetime lifetime, World world)
+        => lifetime == CutsceneAudioLifetime.Game ? null : world;
 
     private static bool TryStartNavigateTo(NavigateToCutsceneActionData action, World world, out NavigationAgentComponent navigationAgent, out string failureReason)
     {

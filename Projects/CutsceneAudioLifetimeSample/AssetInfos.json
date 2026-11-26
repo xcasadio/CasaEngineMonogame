@@ -1,0 +1,52 @@
+{
+  "asset_infos": [
+    {
+      "id": "16049a45-37c0-4970-a0f3-7a0413ae88a8",
+      "name": "FirstWorld",
+      "file_name": "FirstWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "df4681aa-29d9-41f9-9be2-12d4aef03edf",
+      "name": "SecondWorld",
+      "file_name": "SecondWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "545dc4af-da3e-4b53-8b56-23ebb720af11",
+      "name": "FirstCutscene",
+      "file_name": "Cutscenes\\first.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "9c08fea9-338a-440e-b965-766279dfd156",
+      "name": "SecondCutscene",
+      "file_name": "Cutscenes\\second.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "ae0999b0-30bb-45b2-b0d0-5b4577a32602",
+      "name": "theme-wav",
+      "file_name": "Audio\\theme.wav",
+      "asset_type": "wav"
+    },
+    {
+      "id": "b68df1e2-937c-4e0a-baad-0690853da92f",
+      "name": "theme",
+      "file_name": "Audio\\theme.sound",
+      "asset_type": "sound"
+    },
+    {
+      "id": "01b6ede5-e059-4ed4-87aa-199063004f3e",
+      "name": "drone-wav",
+      "file_name": "Audio\\drone.wav",
+      "asset_type": "wav"
+    },
+    {
+      "id": "8b99a047-e7c5-4afe-a4a7-64daf454213d",
+      "name": "drone",
+      "file_name": "Audio\\drone.sound",
+      "asset_type": "sound"
+    }
+  ]
+}

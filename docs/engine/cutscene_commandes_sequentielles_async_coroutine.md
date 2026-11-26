@@ -206,6 +206,19 @@ Example, the sprite actions of one lap:
 - **Measured frames** (`CasaEngine.Tests`, a film of 3 pictures at 10 pictures per second, so a step of 0.1 s; one game frame is the coroutines, then the `Update` of the entities). The film starts on picture 0 in the coroutine update of game frame 1, then the component `Update` of the same game frame advances it: it is on picture 1 at the end of game frame 1. The wait ends, and the entity is hidden, in game frame 4, the turn after the last picture of the film: the entity is visible during 3 game frames.
 - **Limits.** The only way out of the film is leaving the cut-scene, with `ExitOnInput`. Editing the action in the editor is not done: the read-only inspector shows it.
 
+## PlaySound and PlayMusic: the `lifetime` option (ADR-0161)
+
+`ChangeWorld` clears the world it leaves, and the clear stops every voice that world owns. By default `PlaySound` and `PlayMusic` give the voice to the current world, so it stops at the world change. `"lifetime": "Game"` gives it no owner: the voice survives `ChangeWorld` and goes on in the next world.
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `lifetime` | `World`, `Game` (case-sensitive) | `World` | who owns the voice; written in the file only when it is `Game` |
+
+- **Stopping a `Game` voice.** `StopMusic` stops every track whatever its lifetime, and so does a `PlayMusic` with `crossfade` true. A sound of an exclusion group is stopped by the group (ADR-0083). There is no `StopSound` action: a looped `Game` sound cannot otherwise be stopped by a cut-scene.
+- **Scope.** Only the sounds and the music started by these two actions. Sounds of a `SoundEmitterComponent` and of UI screens keep their owner.
+- **Errors.** An unknown value keeps `World` and the validator reports `PlaySound.lifetime must be one of World, Game, but is ...` (same for `PlayMusic`).
+- **Example.** `Projects/CutsceneAudioLifetimeSample`: music with `Game`, a looped sound with the default, then `ChangeWorld`. The data is tested; the sound has not been checked by listening.
+
 ## StartVideoSprite (ADR-0132)
 
 `StartVideoSprite` starts the film of a world video entity and returns at once. The film then belongs to its component, like a sprite movement or tint (ADR-0129): it runs to its end whatever happens to the cut-scene, and the component hides the entity in the update where it ends. Use it when leaving the cut-scene (for example with `ExitOnInput`) must let the film run on under the exit fade. The decision is [ADR-0132](../decisions/0132-a-world-video-can-run-to-its-end-after-its-cutscene.md), the component side is in [video.md](video.md#95-the-startvideosprite-cut-scene-action), and the working example is `Projects/VideoSpriteExitSample`.

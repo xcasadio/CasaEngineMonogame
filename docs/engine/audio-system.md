@@ -638,8 +638,8 @@ Quatre actions sont disponibles :
 
 | Action | Bloquante ? | Champs |
 |---|---|---|
-| `PlaySound` | non | `sound_asset_id`, `volume`, `bus_name` |
-| `PlayMusic` | non | `sound_asset_id`, `fade_in_seconds`, `crossfade` |
+| `PlaySound` | non | `sound_asset_id`, `volume`, `bus_name`, `lifetime` |
+| `PlayMusic` | non | `sound_asset_id`, `fade_in_seconds`, `crossfade`, `lifetime` |
 | `StopMusic` | non | `fade_out_seconds` |
 | `FadeMusic` | **oui** | `target_volume`, `duration_seconds` |
 
@@ -649,6 +649,17 @@ démarrer sur le nouveau niveau.
 
 `PlaySound` compose avec les variations de l'asset comme l'émetteur (§6) : `volume` multiplie le
 volume de l'asset, puis le tirage s'applique ; le son joue avec la priorité de l'asset.
+
+**Durée de vie** (`lifetime`, [ADR-0161](../decisions/0161-a-cutscene-sound-or-music-can-outlive-its-world.md)).
+Par défaut (`"World"`, clé absente du fichier) la voix appartient au monde courant : `ChangeWorld`
+vide ce monde et `StopVoicesOwnedBy` l'arrête. Avec `"lifetime": "Game"`, la voix n'a pas de
+propriétaire (`owner` nul de `PlaySound` et de `MusicPlayer.Play`) et survit au changement de
+monde. Une voix `Game` s'arrête par `StopMusic` (qui coupe toutes les pistes, comme un
+`PlayMusic` en `crossfade`), par son groupe d'exclusion (ADR-0083), par la fin d'une session
+play-in-editor ou par la libération du service audio. **Limites** : il n'y a pas d'action
+`StopSound`, donc un son `Game` en boucle ne s'arrête que par son groupe d'exclusion ; seuls les
+sons des deux actions sont concernés (pas `SoundEmitterComponent` ni les écrans UI). Exemple :
+`Projects/CutsceneAudioLifetimeSample` (données testées ; l'écoute n'a pas été vérifiée).
 
 ---
 
