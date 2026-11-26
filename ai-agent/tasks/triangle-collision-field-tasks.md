@@ -156,10 +156,11 @@ Ajouter au moteur un champ de collision/navigation défini par un maillage de tr
 
 ## Phase 4 — Activation dynamique et masques
 
-### ⏳ T4.1 — Activation par triangle et par groupe
+### ✅ T4.1 — Activation par triangle et par groupe
 
 - Objectif : bascule d'état ; effet sur le franchissement et sur `IsWalkable` (D9) ; aucun effet de bord entre champs partageant un maillage.
 - Commit : `feat(physics): toggle triangle field triangles and groups`
+- Validation : `TriangleMeshCollisionFieldStateTests` 4/4, suite du champ 24/24. Choix de l'agent : `SetTriangleActive`/`IsTriangleActive`, `SetGroupActive`/`IsGroupActive`, `IsTriangleEnabled` (triangle ET groupe actifs) ; état en tableaux du champ alloués à la construction ; indice inconnu → `ArgumentOutOfRangeException` ; un triangle inactif garde son sol (non marchable) et ne peut pas être franchi.
 
 ### ⏳ T4.2 — Masques par classe d'acteur (D5, D10)
 

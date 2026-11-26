@@ -12,8 +12,8 @@ namespace CasaEngine.Engine.Physics;
 /// position along <see cref="Up"/> - ground height, ground is reported when
 /// -<see cref="CollisionTriangleMesh.Tolerance"/> &lt;= delta &lt;= maxDropDistance. The ground is
 /// reported whatever its state; <see cref="GroundSample.IsWalkable"/> is false when the triangle is
-/// steeper than <see cref="MaxWalkableSlope"/>, and, for the mask overload, when the triangle is
-/// blocked by the mask. Not thread-safe.
+/// steeper than <see cref="MaxWalkableSlope"/>, when it or its group is inactive, and, for the mask
+/// overload, when the triangle is blocked by the mask. Not thread-safe.
 /// </remarks>
 public sealed partial class TriangleMeshCollisionField : ICollisionField
 {
@@ -22,12 +22,16 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
 
     private float _maxWalkableSlope;
     private float _minWalkableCosine;
+    private readonly bool[] _triangleInactive;
+    private readonly bool[] _groupInactive;
 
     public TriangleMeshCollisionField(CollisionTriangleMesh mesh, float maxWalkableSlope = DefaultMaxWalkableSlope)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         Mesh = mesh;
         MaxWalkableSlope = maxWalkableSlope;
+        _triangleInactive = new bool[mesh.TriangleCount];
+        _groupInactive = new bool[mesh.GroupCount];
     }
 
     /// <summary>Shared geometry of the field.</summary>
@@ -62,9 +66,63 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     /// <summary>Whether a triangle is steep enough to be not walkable.</summary>
     public bool IsTooSteep(int triangle) => Mesh.GetSlopeCosine(triangle) < _minWalkableCosine;
 
+    /// <summary>Whether a triangle is active in this field; every triangle starts active.</summary>
+    public bool IsTriangleActive(int triangle)
+    {
+        CheckTriangle(triangle);
+        return !_triangleInactive[triangle];
+    }
+
+    /// <summary>
+    /// Activates or deactivates a triangle of this field. An inactive triangle still reports its
+    /// ground, as not walkable, and may not be entered. Other fields sharing the mesh are unaffected.
+    /// </summary>
+    public void SetTriangleActive(int triangle, bool active)
+    {
+        CheckTriangle(triangle);
+        _triangleInactive[triangle] = !active;
+    }
+
+    /// <summary>Whether a group is active in this field; every group starts active.</summary>
+    public bool IsGroupActive(int group)
+    {
+        CheckGroup(group);
+        return !_groupInactive[group];
+    }
+
+    /// <summary>
+    /// Activates or deactivates every triangle of a group at once, on top of the state of each
+    /// triangle: a triangle is enabled when both it and its group are active.
+    /// </summary>
+    public void SetGroupActive(int group, bool active)
+    {
+        CheckGroup(group);
+        _groupInactive[group] = !active;
+    }
+
+    /// <summary>Whether a triangle and its group are both active.</summary>
+    public bool IsTriangleEnabled(int triangle)
+        => !_triangleInactive[triangle] && !_groupInactive[Mesh.GetTriangle(triangle).Group];
+
     /// <summary>Whether an actor whose blocking mask is <paramref name="actorMask"/> may stand on a triangle.</summary>
     public bool IsWalkableTriangle(int triangle, byte actorMask)
-        => !IsTooSteep(triangle) && (Mesh.GetTriangle(triangle).Mask & actorMask) == 0;
+        => !IsTooSteep(triangle) && IsTriangleEnabled(triangle) && (Mesh.GetTriangle(triangle).Mask & actorMask) == 0;
+
+    private void CheckTriangle(int triangle)
+    {
+        if ((uint)triangle >= (uint)_triangleInactive.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(triangle), triangle, "No such triangle in the field.");
+        }
+    }
+
+    private void CheckGroup(int group)
+    {
+        if ((uint)group >= (uint)_groupInactive.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(group), group, "No such group in the field.");
+        }
+    }
 
     private bool Sample(in Vector3 worldPosition, float maxDropDistance, byte actorMask, out GroundSample sample)
     {
