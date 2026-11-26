@@ -1,5 +1,7 @@
 # Plan agent IA — Isoler et fusionner les correctifs des iris et des sphères
 
+Plan clos le 2026-11-26. L'avance rapide de `main` sur le commit de clôture livre `9603ca1d` et termine la fusion autorisée. Le chantier PBR reste suspendu sur `feature/skinned-pbr`.
+
 Ce plan applique la demande de séparation du 2026-11-26 et le périmètre confirmé par l'auteur : fusionner les deux correctifs, conserver le chantier PBR pour une reprise ultérieure.
 
 ## Objectif
@@ -70,12 +72,13 @@ Conserver tout le travail PBR sur `feature/skinned-pbr`, puis fusionner dans `ma
 
 ## Phase 2 — Fusion
 
-### ⏳ T2.1 — Fusionner et laisser le PBR reprenable
+### ✅ T2.1 — Fusionner et laisser le PBR reprenable
 
 - Objectif : livrer les corrections dans `main` sans perdre le chantier suspendu.
 - Fichiers : ce plan et l'index.
 - Étapes : consigner la validation et archiver ce plan ; fusionner la branche corrective dans `main` ; vérifier l'ascendance et la conservation de `feature/skinned-pbr`.
 - Validation : `main` contient seulement le périmètre confirmé ; branche PBR et fichiers hors chantier conservés ; aucun push.
+- Résultat : branche corrective issue de `main` sans évolution concurrente de celui-ci ; `9603ca1d` contient les corrections validées. Le commit de clôture est destiné à une fusion par avance rapide, sans commit de code sur `main`. `feature/skinned-pbr` conserve `62417869`, `fix/skinned-model-eyes` conserve `5f441017` et les trois stashes préexistants sont inchangés. Les validations et réserves sont consignées en T1.1.
 - Commit : `docs(plan): close iris and ibl integration`
 
 ## Points ouverts

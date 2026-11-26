@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-25
-- **Source**: this chantier: `ai-agent/tasks/skinned-pbr-transparency-tasks.md` on the preserved `feature/skinned-pbr` branch, decisions D1–D6 and approved proposals P1–P5. The correction-only delivery is tracked by [the integration plan](../../ai-agent/tasks/iris-fix-integration-tasks.md).
+- **Source**: this chantier: `ai-agent/tasks/skinned-pbr-transparency-tasks.md` on the preserved `feature/skinned-pbr` branch, decisions D1–D6 and approved proposals P1–P5. The correction-only delivery is tracked by [the integration plan](../../ai-agent/tasks/archive/iris-fix-integration-tasks.md).
 
 ## Context
 
