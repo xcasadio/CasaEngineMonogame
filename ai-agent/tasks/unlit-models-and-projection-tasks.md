@@ -74,7 +74,14 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 - Validation : build, `dotnet test` complet.
 - Note : `dotnet build CasaEngine.MonoGame.sln` 0 erreur ; `dotnet test` 8963 tests sur 8963 (dont 52 de la caméra perspective). Avec (1, 1) la matrice est égale au bit près, avec et sans décalage (comparaison exacte des matrices).
 
-### ⏳ T1.2 — Documentation et sample
+### ✅ T1.2 — Documentation et sample
 
 - `docs/engine/perspective-camera-component.md` ; touches du sample et son `README.md`.
 - Validation : build des deux solutions, `dotnet test` complet, sample lancé.
+- Note : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` 0 erreur ; `dotnet test` 8963 tests sur 8963. Sample lancé par le launcher en 960x720 : sans touche, image identique à la description du README (deux colonnes du fond, la boîte sur le carré jaune) ; après Page Down tenue 0,9 s, le fond occupe environ 394 lignes sur 720, centré verticalement, bandes sombres au-dessus et au-dessous ; la boîte est écrasée verticalement, garde sa largeur et reste sur le carré jaune. Captures hors dépôt.
+
+## Résultat
+
+- Le moteur dessinait déjà un modèle animé « sans éclairage » : aucun code ajouté pour cela (D1) ; un jeu l'obtient par un monde sans lumière d'ambiante (1, 1, 1).
+- `PictureScale` (ADR-0169) donne des pixels non carrés à la caméra perspective, sans changer les fichiers ni les projections existants.
+- Non poussé, non fusionné : la fusion dans `main` et l'acceptation d'ADR-0169 (`Proposed`) restent à l'auteur.
