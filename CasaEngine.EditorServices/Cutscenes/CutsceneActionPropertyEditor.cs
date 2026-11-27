@@ -155,6 +155,9 @@ public static class CutsceneActionPropertyEditor
                 NullableInteger<FadeScreenFramesCutsceneActionData>("frames", a => a.Frames, (a, v) => a.Frames = v).Within(0),
                 NullableChoice<FadeScreenFramesCutsceneActionData, ScreenEffectLayer>("layer", a => a.Layer, (a, v) => a.Layer = v),
                 NullableChoice<FadeScreenFramesCutsceneActionData, SpriteBlendMode>("blend_mode", a => a.BlendMode, (a, v) => a.BlendMode = v),
+                NullableChoice<FadeScreenFramesCutsceneActionData, ScreenWipeEdge>("wipe_edge", a => a.WipeEdge, (a, v) => a.WipeEdge = v),
+                NullableNumber<FadeScreenFramesCutsceneActionData>("wipe_from", a => a.WipeFrom, (a, v) => a.WipeFrom = v).Within(0, 1),
+                NullableNumber<FadeScreenFramesCutsceneActionData>("wipe_to", a => a.WipeTo, (a, v) => a.WipeTo = v).Within(0, 1),
             ],
             [CutsceneActionTypes.OpenScreen] =
             [

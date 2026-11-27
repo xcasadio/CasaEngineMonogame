@@ -53,11 +53,12 @@ Celles de `ai-agent/plan-template.md`. Branche `chantier/sprite-color-scale-and-
 - Commit : `feat(sprites): let a static sprite scale its colour up to twice`.
 - Résultat (2026-11-27) : deux builds à 0 erreur ; `dotnet test` 9060 réussis, 0 échec. Le facteur passe par `ToShaderColor` ; ADR-0171 et section « Colour scale » de `docs/engine/static-sprite-component.md`.
 
-### ⏳ T2 — Volet du voile d'écran
+### ✅ T2 — Volet du voile d'écran
 
 - Fichiers : `ScreenWipeEdge.cs` (nouveau), `ScreenEffectService.cs`, `ScreenEffectComponent.cs`, `FadeScreenFramesCutsceneActionData.cs`, `CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutsceneActionCoroutineFactory.cs`, éditeur : `CutsceneActionPropertyEditor.cs`, `CutsceneScreenFadeOverlay.cs` ; tests ; `docs/engine/screen-effects.md`, `docs/engine/data-driven-screens.md` ; ADR-0172.
 - Validation : builds des deux solutions, `dotnet test`.
 - Commit : `feat(screen-effects): sweep the screen veil from an edge over frames`.
+- Résultat (2026-11-27) : deux builds à 0 erreur ; `dotnet test` 9098 réussis, 0 échec (un premier passage a vu échouer `CharacterControllerMovementObstacleTests.Move_ProbeIntroducesNoAllocation`, test d'allocation sans lien avec ce changement, qui passe seul et au second passage complet). Le validateur signale `wipe_edge` manquant sous la clé `wipe_edge` (et non sous `wipe_from`/`wipe_to`) pour que les bornes déclarées dans l'éditeur restent vérifiables sans bord ; ADR-0172.
 
 ### ⏳ T3 — Sample
 

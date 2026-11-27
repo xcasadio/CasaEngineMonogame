@@ -283,9 +283,16 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
             return;
         }
 
+        if (!Service.GetCoveredArea(viewportWidth, viewportHeight, out var coveredX, out var coveredY, out var coveredWidth, out var coveredHeight))
+        {
+            return;
+        }
+
         var halfWidth = viewportWidth / 2f;
         var halfHeight = viewportHeight / 2f;
-        var worldPosition = new Vector2(cameraPosition.X - halfWidth, cameraPosition.Y + halfHeight);
+        // World Y points up and the quad extends down from its position, while the covered area is
+        // measured down from the top of the view.
+        var worldPosition = new Vector2(cameraPosition.X - halfWidth + coveredX, cameraPosition.Y + halfHeight - coveredY);
         var color = new Color(Service.R, Service.G, Service.B, Service.A);
         var sortKey = new RenderSortKey2D((int)RenderPass2D.ScreenEffects, 0, 0, 0, 0, 0, 0);
         var resolvedScissorRectangle = scissorRectangle ?? new Rectangle(0, 0, viewportWidth, viewportHeight);
@@ -296,7 +303,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
             Point.Zero,
             worldPosition,
             0f,
-            new Vector2(viewportWidth, viewportHeight),
+            new Vector2(coveredWidth, coveredHeight),
             color,
             cameraPosition.Z,
             sortKey,

@@ -167,6 +167,21 @@ public static class CutsceneAssetJsonSerializer
                     node["blend_mode"] = blendMode.ToString();
                 }
 
+                if (fadeFramesAction.WipeEdge is { } wipeEdge)
+                {
+                    node["wipe_edge"] = wipeEdge.ToString();
+                }
+
+                if (fadeFramesAction.WipeFrom is { } wipeFrom)
+                {
+                    node["wipe_from"] = wipeFrom;
+                }
+
+                if (fadeFramesAction.WipeTo is { } wipeTo)
+                {
+                    node["wipe_to"] = wipeTo;
+                }
+
                 break;
 
             case OpenScreenCutsceneActionData openScreenAction:
@@ -427,6 +442,9 @@ public static class CutsceneAssetJsonSerializer
         action.Frames = ReadFrames(node, action.FormatErrors);
         action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
         action.BlendMode = ReadEnum<SpriteBlendMode>(node, "blend_mode", action.FormatErrors);
+        action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
+        action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
+        action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
         return action;
     }
 

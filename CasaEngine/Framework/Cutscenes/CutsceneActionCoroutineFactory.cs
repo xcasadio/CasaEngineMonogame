@@ -143,11 +143,25 @@ internal static class CutsceneActionCoroutineFactory
                     Color fadeTo = fadeFramesAction.To.GetValueOrDefault();
                     int fadeFrames = fadeFramesAction.Frames.GetValueOrDefault();
                     fadeFramesService.Layer = fadeFramesAction.Layer.GetValueOrDefault();
-                    fadeFramesService.StartFadeFrames(
-                        fadeFrom.R, fadeFrom.G, fadeFrom.B, fadeFrom.A,
-                        fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
-                        fadeFrames,
-                        fadeFramesAction.BlendMode.GetValueOrDefault());
+                    if (fadeFramesAction.WipeEdge is { } wipeEdge)
+                    {
+                        fadeFramesService.StartFadeFrames(
+                            fadeFrom.R, fadeFrom.G, fadeFrom.B, fadeFrom.A,
+                            fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
+                            fadeFrames,
+                            fadeFramesAction.BlendMode.GetValueOrDefault(),
+                            wipeEdge,
+                            fadeFramesAction.WipeFrom.GetValueOrDefault(1f),
+                            fadeFramesAction.WipeTo.GetValueOrDefault(1f));
+                    }
+                    else
+                    {
+                        fadeFramesService.StartFadeFrames(
+                            fadeFrom.R, fadeFrom.G, fadeFrom.B, fadeFrom.A,
+                            fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
+                            fadeFrames,
+                            fadeFramesAction.BlendMode.GetValueOrDefault());
+                    }
 
                     if (fadeFrames > 0)
                     {
