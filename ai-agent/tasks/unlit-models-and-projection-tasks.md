@@ -9,7 +9,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 Établir, par la lecture du code et par un essai réel, ce qui manque au moteur pour les deux besoins, puis n'ajouter que cela, sans changer le comportement par défaut.
 
-## État vérifié du dépôt (2026-11-26, `main` = `d971302c`)
+## État vérifié du dépôt (2026-11-27, `main` = `d971302c`)
 
 | Sujet | Constat |
 |---|---|
@@ -68,10 +68,11 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 ## Phase 1 — Échelle de l'image
 
-### ⏳ T1.1 — `PerspectiveCameraComponent.PictureScale`
+### ✅ T1.1 — `PerspectiveCameraComponent.PictureScale`
 
 - Propriété, validation, constructeur de copie, projection (chemin centré inchangé pour (1, 1) sans décalage), ADR-0169, tests : défaut au bit près ; un point à n pixels de l'axe est dessiné à n × échelle pixels, à plusieurs profondeurs, avec et sans décalage ; le décalage n'est pas mis à l'échelle ; frustum ; vue inchangée ; aller-retour de l'écrivain de l'éditeur ; clé absente = (1, 1) ; ordre des clés ; clone ; refus des valeurs invalides.
 - Validation : build, `dotnet test` complet.
+- Note : `dotnet build CasaEngine.MonoGame.sln` 0 erreur ; `dotnet test` 8963 tests sur 8963 (dont 52 de la caméra perspective). Avec (1, 1) la matrice est égale au bit près, avec et sans décalage (comparaison exacte des matrices).
 
 ### ⏳ T1.2 — Documentation et sample
 
