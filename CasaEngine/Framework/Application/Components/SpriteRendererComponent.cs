@@ -51,6 +51,10 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // ADR-0170: an entry without a sort key that blends over what lies behind it. It is drawn after every other entry
         // without a sort key, the farthest first, testing depth without writing it. Assigned on every entry, like DrawOrder.
         public bool Translucent;
+
+        // ADR-0171: factor of the red, green and blue channels of Color when it is posed on the shader, from 0 to 2. 1 for
+        // every caller that gives none. Assigned on every entry, like DrawOrder.
+        public float ColorScale;
     }
 
     private const int NbSprites = 10000;
@@ -333,7 +337,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             }
 
             _effect.Parameters["Texture"].SetValue(spriteDisplayData.Texture);
-            _effect.Parameters["Color"].SetValue(spriteDisplayData.Color.ToVector4());
+            _effect.Parameters["Color"].SetValue(ToShaderColor(spriteDisplayData.Color, spriteDisplayData.ColorScale));
             _effect.Parameters["World"].SetValue(spriteDisplayData.WorldMatrix);
             graphicsDevice.ScissorRectangle = spriteDisplayData.ScissorRectangle;
 
@@ -890,6 +894,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.PsxQuad = true;
         spriteDisplayData.DrawOrder = 0;
         spriteDisplayData.Translucent = false;
+        spriteDisplayData.ColorScale = 1f;
         spriteDisplayData.Submission = _spriteDatas.Count;
         _spriteDatas.Add(spriteDisplayData);
     }
@@ -1146,9 +1151,24 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     public void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, SpriteBlendMode blendMode, int drawOrder,
         bool translucent, Rectangle scissorRectangle, bool drawDebug)
     {
+        DrawSprite(sprite, in worldTransform, color, 1f, blendMode, drawOrder, translucent, scissorRectangle, drawDebug);
+    }
+
+    /// <summary>
+    /// The overload placed by a world transform alone and ordered by its z then its <paramref name="drawOrder"/>, whose
+    /// colour is scaled by <paramref name="colorScale"/> (ADR-0171): the red, green and blue channels of
+    /// <paramref name="color"/> are multiplied by it on the shader, so a factor above 1 brightens the texture beyond its own
+    /// colour. The result saturates in the render target.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="colorScale"/> is NaN or outside 0..2.</exception>
+    public void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, SpriteBlendMode blendMode,
+        int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug)
+    {
+        ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: false, RenderSortKey2D.Default,
-            hasWorldTransform: true, in worldTransform, blendMode: blendMode, drawOrder: drawOrder, translucent: translucent);
+            hasWorldTransform: true, in worldTransform, blendMode: blendMode, drawOrder: drawOrder, translucent: translucent,
+            colorScale: colorScale);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1162,14 +1182,53 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     public void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, in RenderSortKey2D sortKey, SpriteBlendMode blendMode,
         Rectangle scissorRectangle, bool drawDebug)
     {
+        DrawSprite(sprite, in worldTransform, color, 1f, in sortKey, blendMode, scissorRectangle, drawDebug);
+    }
+
+    /// <summary>
+    /// The overload placed by a world transform alone, ordered by <paramref name="sortKey"/>, whose colour is scaled by
+    /// <paramref name="colorScale"/> (ADR-0171).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="colorScale"/> is NaN or outside 0..2.</exception>
+    public void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, in RenderSortKey2D sortKey,
+        SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug)
+    {
+        ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: true, in sortKey,
-            hasWorldTransform: true, in worldTransform, blendMode: blendMode);
+            hasWorldTransform: true, in worldTransform, blendMode: blendMode, colorScale: colorScale);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
             DrawCollisions(sprite, in worldTransform);
         }
+    }
+
+    /// <summary>Smallest colour factor a sprite accepts (ADR-0171).</summary>
+    public const float MinColorScale = 0f;
+
+    /// <summary>Largest colour factor a sprite accepts (ADR-0171): twice the colour, as a hardware blend of texture × colour / 128.</summary>
+    public const float MaxColorScale = 2f;
+
+    /// <summary>True when <paramref name="colorScale"/> is a number from <see cref="MinColorScale"/> to <see cref="MaxColorScale"/>.</summary>
+    public static bool IsValidColorScale(float colorScale)
+    {
+        return colorScale >= MinColorScale && colorScale <= MaxColorScale;
+    }
+
+    private static void ValidateColorScale(float colorScale)
+    {
+        if (!IsValidColorScale(colorScale))
+        {
+            throw new ArgumentOutOfRangeException(nameof(colorScale), colorScale, "The colour scale must be a number from 0 to 2.");
+        }
+    }
+
+    /// <summary>The value posed on the <c>Color</c> parameter of the sprite shader: the colour, its red, green and blue scaled.</summary>
+    internal static Vector4 ToShaderColor(Color color, float colorScale)
+    {
+        Vector4 value = color.ToVector4();
+        return new Vector4(value.X * colorScale, value.Y * colorScale, value.Z * colorScale, value.W);
     }
 
     //  The debug shapes are flat: they take the place and the size the transform gives, not its rotation.
@@ -1195,7 +1254,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     private void DrawSprite(Texture2D texture2d, Rectangle sourceInTexture, Point origin, Vector2 position, float rotation,
         Vector2 scale, Color color, float z, SpriteEffects effects, Rectangle scissorRectangle, bool drawDebug, bool hasSortKey, in RenderSortKey2D sortKey,
         bool hasWorldTransform = false, in Matrix worldTransform = default, SpriteBlendMode blendMode = SpriteBlendMode.Opaque, bool ignoresDepth = false,
-        float alphaMin = NeutralAlphaMin, float alphaMax = NeutralAlphaMax, int drawOrder = 0, bool translucent = false)
+        float alphaMin = NeutralAlphaMin, float alphaMax = NeutralAlphaMax, int drawOrder = 0, bool translucent = false,
+        float colorScale = 1f)
     {
         if (texture2d == null)
         {
@@ -1251,6 +1311,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.PsxQuad = false;
         spriteDisplayData.DrawOrder = drawOrder;
         spriteDisplayData.Translucent = translucent;
+        spriteDisplayData.ColorScale = colorScale;
         spriteDisplayData.Submission = _spriteDatas.Count;
         _spriteDatas.Add(spriteDisplayData);
 

@@ -46,11 +46,12 @@ Celles de `ai-agent/plan-template.md`. Branche `chantier/sprite-color-scale-and-
 
 ## Tâches
 
-### ⏳ T1 — Facteur de couleur d'un sprite statique
+### ✅ T1 — Facteur de couleur d'un sprite statique
 
 - Fichiers : `SpriteRendererComponent.cs`, `StaticSpriteComponent.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, tests `SpriteRendererComponentDrawOrderTests` et `SpriteComponentDrawOrderTests`, `docs/engine/static-sprite-component.md`, ADR-0171.
 - Validation : builds des deux solutions, `dotnet test`.
 - Commit : `feat(sprites): let a static sprite scale its colour up to twice`.
+- Résultat (2026-11-27) : deux builds à 0 erreur ; `dotnet test` 9060 réussis, 0 échec. Le facteur passe par `ToShaderColor` ; ADR-0171 et section « Colour scale » de `docs/engine/static-sprite-component.md`.
 
 ### ⏳ T2 — Volet du voile d'écran
 

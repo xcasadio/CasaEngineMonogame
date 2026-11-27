@@ -464,6 +464,11 @@ internal static class EditorEntityJsonSerializer
         {
             node.Add("translucent", true);
         }
+
+        if (component.ColorScale != 1f)
+        {
+            node.Add("color_scale", component.ColorScale);
+        }
     }
 
     private static void SaveVideoSpriteComponent(VideoSpriteComponent component, JObject node)
