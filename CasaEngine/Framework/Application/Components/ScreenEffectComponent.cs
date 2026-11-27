@@ -159,7 +159,36 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
             : new Rectangle(0, 0, viewportWidth, viewportHeight);
 
         SubmitOverlay(renderer, cameraPosition, viewportWidth, viewportHeight, scissorRectangle: scissorRectangle);
+
+        if (camera == null)
+        {
+            //  A view without a 2d camera (a perspective camera, for instance) would project the quad through its own
+            //  matrices and cover only a part of the screen: the quad is drawn through a frame that maps it to the viewport.
+            RenderFrame screenFrame = ResolveScreenSpaceFrame(in frame, viewportWidth, viewportHeight);
+            renderer.Flush(in screenFrame, view.RenderStats);
+            return;
+        }
+
         renderer.Flush(in frame, view.RenderStats);
+    }
+
+    /// <summary>
+    /// The frame that draws the overlay quad of a view without a 2d camera: an orthographic projection of
+    /// <paramref name="viewportWidth"/> x <paramref name="viewportHeight"/> world units seen from
+    /// <see cref="Camera2dComponent.DefaultDistance"/> in front of the origin, so the quad that <see cref="SubmitOverlay"/>
+    /// centres on the origin fills the viewport whatever the camera of the view. The viewport, environment, lighting and
+    /// shadows of <paramref name="frame"/> are kept.
+    /// </summary>
+    internal static RenderFrame ResolveScreenSpaceFrame(in RenderFrame frame, int viewportWidth, int viewportHeight)
+    {
+        Vector3 eye = new Vector3(0f, 0f, Camera2dComponent.DefaultDistance);
+        Matrix view = Matrix.CreateLookAt(eye, Vector3.Zero, Vector3.Up);
+        Matrix projection = Matrix.CreateOrthographic(viewportWidth, viewportHeight, 1f, 2f * Camera2dComponent.DefaultDistance);
+        return new RenderFrame(view, projection, eye, frame.ViewportRect, frame.Environment, frame.Lighting, frame.Shadows)
+        {
+            Ibl = frame.Ibl,
+            SceneDepth = frame.SceneDepth,
+        };
     }
 
     /// <summary>

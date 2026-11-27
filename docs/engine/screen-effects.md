@@ -219,6 +219,7 @@ Limits:
 ## 6. Limites connues (V1)
 
 - **No editor surface**, apart from the cutscene action `FadeScreen` (no dedicated inspector). The UI action `fade_screen` is written by hand in the JSON: the editor has no panel for actions (ADR-0078).
+- **Camera that is not 2d.** Above the UI, the overlay of a view without a `Camera2dComponent` (a perspective camera, for instance) is drawn through its own orthographic frame and covers the whole view. Below the UI it is still drawn through the frame of the view, and covers only a part of the screen under a perspective camera.
 - **Une seule couche** : le service ne gère qu'un overlay plein écran, pas une pile d'effets.
 - **Aucune caméra autre que `ViewManager.ActiveView` n'est consultée.** Un jeu avec plusieurs vues
   actives simultanément ne recevrait qu'une seule position caméra pour l'overlay.

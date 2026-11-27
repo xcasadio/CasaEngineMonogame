@@ -35,6 +35,24 @@ public class ScreenEffectComponentViewSizeTests
         Assert.Equal(480, height);
     }
 
+    // A view without a 2d camera draws the overlay through a frame that maps the quad centred on the origin to the viewport.
+    [Fact]
+    public void ResolveScreenSpaceFrame_MapsTheOverlayQuadToTheWholeViewport()
+    {
+        var perspective = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, 960f / 672f, 1f, 10000f);
+        var source = new CasaEngine.Framework.Rendering.RenderFrame(Matrix.CreateLookAt(new Vector3(10f, 20f, 3000f), Vector3.Zero, Vector3.Up), perspective, new Vector3(10f, 20f, 3000f), new Rectangle(0, 0, 960, 672));
+
+        var frame = ScreenEffectComponent.ResolveScreenSpaceFrame(in source, 960, 672);
+
+        Vector4 topLeft = Vector4.Transform(new Vector4(-480f, 336f, 0f, 1f), frame.ViewProjection);
+        Vector4 bottomRight = Vector4.Transform(new Vector4(480f, -336f, 0f, 1f), frame.ViewProjection);
+        Assert.Equal(-1f, topLeft.X / topLeft.W, 4);
+        Assert.Equal(1f, topLeft.Y / topLeft.W, 4);
+        Assert.Equal(1f, bottomRight.X / bottomRight.W, 4);
+        Assert.Equal(-1f, bottomRight.Y / bottomRight.W, 4);
+        Assert.InRange(topLeft.Z / topLeft.W, 0f, 1f);
+        Assert.Equal(source.ViewportRect, frame.ViewportRect);
+    }
     private sealed class TargetSurface : CasaEngine.Framework.Rendering.IRenderSurface
     {
         public bool IsBackBuffer => false;
