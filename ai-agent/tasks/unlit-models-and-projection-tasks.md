@@ -84,4 +84,4 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 - Le moteur dessinait déjà un modèle animé « sans éclairage » : aucun code ajouté pour cela (D1) ; un jeu l'obtient par un monde sans lumière d'ambiante (1, 1, 1).
 - `PictureScale` (ADR-0169) donne des pixels non carrés à la caméra perspective, sans changer les fichiers ni les projections existants.
-- Non poussé, non fusionné : la fusion dans `main` et l'acceptation d'ADR-0169 (`Proposed`) restent à l'auteur.
+- ADR-0169 acceptée par l'auteur le 2026-11-27 ; `main` local avancé jusqu'à cette acceptation, non poussé.

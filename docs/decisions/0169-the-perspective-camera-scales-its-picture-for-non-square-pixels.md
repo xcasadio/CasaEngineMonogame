@@ -1,6 +1,6 @@
 # ADR-0169: The perspective camera scales its picture about the camera axis for pixels that are not square
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-27
 - **Source**: this chantier: `ai-agent/tasks/unlit-models-and-projection-tasks.md` (task T1.1; decisions D2 and D3)
 

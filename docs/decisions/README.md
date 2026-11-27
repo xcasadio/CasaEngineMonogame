@@ -179,7 +179,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0166](0166-a-collision-triangle-mesh-is-a-versioned-binary-asset.md) | A collision triangle mesh is a versioned binary asset shared by the fields that use it | Accepted | 2026-11-26 |
 | [ADR-0167](0167-the-state-of-a-triangle-field-lives-in-the-field.md) | The dynamic state of a triangle field lives in the field, is filtered by actor mask, and is restored by snapshot | Accepted | 2026-11-26 |
 | [ADR-0168](0168-a-character-controller-moves-on-a-triangle-field-as-a-circle.md) | A character controller moves on a triangle field as a circle through the stateful mover query | Accepted | 2026-11-26 |
-| [ADR-0169](0169-the-perspective-camera-scales-its-picture-for-non-square-pixels.md) | The perspective camera scales its picture about the camera axis for pixels that are not square | Proposed | 2026-11-27 |
+| [ADR-0169](0169-the-perspective-camera-scales-its-picture-for-non-square-pixels.md) | The perspective camera scales its picture about the camera axis for pixels that are not square | Accepted | 2026-11-27 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
