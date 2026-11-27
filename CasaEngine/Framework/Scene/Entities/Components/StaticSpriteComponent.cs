@@ -68,6 +68,12 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// over it. 0 by default, which keeps the plain draw calls. No effect on a sprite sorted by a sort key.
     /// </summary>
     public int DrawOrder { get; set; }
+
+    /// <summary>
+    /// A sprite that blends over what lies behind it (ADR-0170): it is drawn after the sprites that are not, the farthest
+    /// first, and tests depth without writing it. False by default. No effect on a sprite sorted by a sort key.
+    /// </summary>
+    public bool Translucent { get; set; }
     public SpriteEffects SpriteEffect { get; set; }
 
     /// <summary>Name of the sprite read from the data, until the sprite itself is resolved in <see cref="InitializeWithWorld"/>.</summary>
@@ -92,6 +98,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Color = other.Color;
         BlendMode = other.BlendMode;
         DrawOrder = other.DrawOrder;
+        Translucent = other.Translucent;
     }
 
     protected override void InitializePrivate()
@@ -328,7 +335,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             return;
         }
 
-        _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, BlendMode, DrawOrder, scissorRectangle, drawDebug: true);
+        _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, BlendMode, DrawOrder, Translucent, scissorRectangle, drawDebug: true);
     }
 
     public override void OnEnabledValueChange()
@@ -357,6 +364,18 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Color = element.ContainsKey("color") ? ReadColor(element["color"]) : Color.White;
         BlendMode = element.ContainsKey("blend_mode") ? ReadBlendMode(element["blend_mode"]) : SpriteBlendMode.Opaque;
         DrawOrder = element.ContainsKey("draw_order") ? ReadDrawOrder(element["draw_order"]) : 0;
+        Translucent = element.ContainsKey("translucent") && ReadTranslucent(element["translucent"]);
+    }
+
+    private static bool ReadTranslucent(JToken token)
+    {
+        if (token.Type == JTokenType.Boolean)
+        {
+            return token.Value<bool>();
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(StaticSpriteComponent)}: invalid 'translucent' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON boolean.");
     }
 
     private static int ReadDrawOrder(JToken token)

@@ -459,6 +459,11 @@ internal static class EditorEntityJsonSerializer
         {
             node.Add("draw_order", component.DrawOrder);
         }
+
+        if (component.Translucent)
+        {
+            node.Add("translucent", true);
+        }
     }
 
     private static void SaveVideoSpriteComponent(VideoSpriteComponent component, JObject node)

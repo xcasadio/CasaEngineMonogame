@@ -12,6 +12,7 @@ All keys are on the component node, next to `spriteDataName`. Every new key is o
 | `color` | object `{"r", "g", "b", "a"}` | white | Tint passed to the renderer. Four integer keys from 0 to 255. |
 | `blend_mode` | string | `Opaque` | Exact name of `SpriteBlendMode`: `Opaque`, `AlphaBlend`, `Additive`, `Subtractive`. |
 | `draw_order` | integer | `0` | Order of the sprite among sprites of equal Z and no sort key (see [Draw order of sprites of equal depth](#draw-order-of-sprites-of-equal-depth)). |
+| `translucent` | boolean | `false` | The sprite blends over what lies behind it: drawn after the other sprites without a sort key, the farthest first, without writing depth (see [Translucent sprites](#translucent-sprites)). |
 
 The entity node gains `is_visible` (boolean, true when absent). `Entity.IsVisible` false cuts the entity's `Draw`, so an entity can start hidden and a cutscene shows it.
 
@@ -37,7 +38,7 @@ Note the two colour formats: the component uses the object of the entities, a cu
 
 ### Malformed fields
 
-A `color` without one of the four keys, with a non-integer or a value outside 0..255, a `blend_mode` that is not an exact enum name, a `draw_order` that is not a JSON integer of the `int` range (a decimal, a string, a boolean, `null`, an array or an object), or an `is_visible` that is not a boolean, fails the load with an `InvalidDataException` that names the component or the entity, the field and the value. There is no silent default.
+A `color` without one of the four keys, with a non-integer or a value outside 0..255, a `blend_mode` that is not an exact enum name, a `draw_order` that is not a JSON integer of the `int` range (a decimal, a string, a boolean, `null`, an array or an object), a `translucent` that is not a JSON boolean, or an `is_visible` that is not a boolean, fails the load with an `InvalidDataException` that names the component or the entity, the field and the value. There is no silent default.
 
 ### Sprite name resolution
 
@@ -59,6 +60,15 @@ A `color` without one of the four keys, with a non-integer or a value outside 0.
 * **Sprites with a sort key are unaffected.** With a `DepthSortable2DComponent`, the entries are compared by their keys and the `draw_order` has no effect, whatever its value. An order for keyed sprites is outside the scope of ADR-0131.
 * **Limit (O1).** At an equal Z and an equal `draw_order`, the submission rank comes from the world, which submits its visible entities in the order of a query on its octree. That order depends on the cells and can change when a sprite moves, so such sprites are ordered the same way within a frame but not necessarily from one frame to the next. Data that needs a fixed order gives the overlapping sprites different `draw_order` values.
 * **Depth.** Sorted sprites still test and write depth with `LessEqual`, so the order only matters for sprites of the same Z, which blend over each other in the order above.
+
+## Translucent sprites
+
+[ADR-0170](../decisions/0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md). Among entries without a sort key the larger Z is drawn first, and they write depth. Under a camera that looks towards smaller Z, the larger Z is the nearer, so a blended sprite is drawn before the sprites behind it and hides them by depth: it blends over the clear colour instead of over them.
+
+* **Field.** `translucent` is an optional JSON boolean on the component node, false when absent. `StaticSpriteComponent.Translucent` holds it and the copy constructor carries it. The editor save path writes it only when it is true. With false the component queues exactly what it queued before.
+* **Order.** Every translucent entry without a sort key is drawn after every other entry without a sort key. Among translucent entries the smaller Z is drawn first, then the smaller `draw_order`, then the earlier submission.
+* **Depth.** A translucent entry tests depth with `LessEqual` and does not write it: what was drawn nearer before still hides it, and it never hides what is drawn after it.
+* **Limits.** The flag has no effect on a sprite sorted by a sort key. The order assumes that a smaller Z is farther, as for the cameras that look towards smaller Z; the Z is the one of the world transform, not a depth in the view.
 
 ## 2D convention
 

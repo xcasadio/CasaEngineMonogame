@@ -226,6 +226,50 @@ public class SpriteRendererComponentDrawOrderTests
         Assert.Equal(1, (int)GetField(entries[1]!, "Submission"));
     }
 
+    // ---- Translucent entries (ADR-0170) ----
+
+    [Fact]
+    public void TranslucentEntries_ComeAfterTheOthers_FarthestFirst_ThenByDrawOrder()
+    {
+        var component = CreateComponent();
+        var sprite = CreateSprite();
+
+        // Opaque entries keep the larger z first; translucent ones come after them, the smaller z first.
+        DrawPlaced(component, sprite, 0, 1f, drawOrder: 0, translucent: true);
+        DrawPlaced(component, sprite, 1, 9f, drawOrder: 0, translucent: false);
+        DrawPlaced(component, sprite, 2, 3f, drawOrder: 5, translucent: true);
+        DrawPlaced(component, sprite, 3, 2f, drawOrder: 0, translucent: false);
+        DrawPlaced(component, sprite, 4, 3f, drawOrder: 1, translucent: true);
+        DrawTexture(component, CreateTexture(), 5, 0f, drawOrder: 0);
+
+        component.FillVertices();
+
+        AssertIds(component, [1, 3, 5, 0, 4, 2]);
+    }
+
+    [Fact]
+    public void Translucent_ReachesTheEntry_AndReusedEntriesNeverKeepIt()
+    {
+        var component = CreateComponent();
+        var sprite = CreateSprite();
+
+        DrawPlaced(component, sprite, 1, 5f, drawOrder: 0, translucent: true);
+        component.DrawSprite(sprite, Matrix.Identity, Color.White, SpriteBlendMode.Subtractive, 0, Rectangle.Empty, drawDebug: false);
+        var entries = GetSpriteDatas(component);
+        Assert.True((bool)GetField(entries[0]!, "Translucent"));
+        Assert.False((bool)GetField(entries[1]!, "Translucent"));
+
+        component.FillVertices();
+        InvokePrivate(component, "Clear");
+
+        // Both enqueue paths reuse the stale translucent entry and must reset it.
+        DrawQuad(component, CreateTexture(), 2, 5f);
+        DrawTexture(component, CreateTexture(), 3, 5f, drawOrder: 0);
+        entries = GetSpriteDatas(component);
+        Assert.False((bool)GetField(entries[0]!, "Translucent"));
+        Assert.False((bool)GetField(entries[1]!, "Translucent"));
+    }
+
     // ---- Keyed entries ----
 
     [Fact]
@@ -301,6 +345,12 @@ public class SpriteRendererComponentDrawOrderTests
     {
         component.DrawSprite(texture, Window, Point.Zero, Vector2.Zero, 0f, Vector2.One, new Color(id, 0, 0, 255), z,
             SpriteEffects.None, false, drawOrder);
+    }
+
+    private static void DrawPlaced(SpriteRendererComponent component, Sprite sprite, int id, float z, int drawOrder, bool translucent)
+    {
+        component.DrawSprite(sprite, Matrix.CreateTranslation(0f, 0f, z), new Color(id, 0, 0, 255), SpriteBlendMode.Subtractive, drawOrder,
+            translucent, Rectangle.Empty, drawDebug: false);
     }
 
     private static void DrawQuad(SpriteRendererComponent component, Texture2D texture, int id, float z)

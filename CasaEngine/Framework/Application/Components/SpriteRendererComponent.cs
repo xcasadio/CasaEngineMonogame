@@ -47,6 +47,10 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // the pool hands entries back without resetting them.
         public int DrawOrder;
         public int Submission;
+
+        // ADR-0170: an entry without a sort key that blends over what lies behind it. It is drawn after every other entry
+        // without a sort key, the farthest first, testing depth without writing it. Assigned on every entry, like DrawOrder.
+        public bool Translucent;
     }
 
     private const int NbSprites = 10000;
@@ -96,6 +100,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     public int SpriteSheetTransparency = 124;
     private Line3dRendererComponent _line3dRendererComponent;
     private readonly DepthStencilState _depthStencilState;
+    private readonly DepthStencilState _translucentDepthStencilState;
     private readonly BlendState _blendState;
     private readonly Vector3 _vertexTopLeft;
     private readonly Vector3 _vertexTopRight;
@@ -145,6 +150,13 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         {
             DepthBufferEnable = true,
             DepthBufferWriteEnable = true,
+            DepthBufferFunction = CompareFunction.LessEqual,
+        };
+
+        _translucentDepthStencilState = new DepthStencilState
+        {
+            DepthBufferEnable = true,
+            DepthBufferWriteEnable = false,
             DepthBufferFunction = CompareFunction.LessEqual,
         };
 
@@ -268,6 +280,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // a depth-state change costs no more than one DepthStencilState set per contiguous run of
         // sprites sharing the same IgnoresDepth flag (ADR-0034).
         var currentIgnoresDepth = false;
+        var currentTranslucent = false;
 
         // ADR-0068: the series of free-quad entries are drawn without face culling (a mirrored quad winds the other way) and with
         // the PsxQuad effect; the frame parameters of that effect are set once, on the first quad entry.
@@ -284,10 +297,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                 graphicsDevice.BlendState = GetBlendState(currentBlendMode);
             }
 
-            if (spriteDisplayData.IgnoresDepth != currentIgnoresDepth)
+            if (spriteDisplayData.IgnoresDepth != currentIgnoresDepth || spriteDisplayData.Translucent != currentTranslucent)
             {
                 currentIgnoresDepth = spriteDisplayData.IgnoresDepth;
-                graphicsDevice.DepthStencilState = currentIgnoresDepth ? DepthStencilState.None : _depthStencilState;
+                currentTranslucent = spriteDisplayData.Translucent;
+                graphicsDevice.DepthStencilState = currentIgnoresDepth ? DepthStencilState.None
+                    : currentTranslucent ? _translucentDepthStencilState : _depthStencilState;
             }
 
             if (spriteDisplayData.NoCull != currentNoCull)
@@ -578,12 +593,18 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             return x.SortKey.CompareTo(y.SortKey);
         }
 
+        // ADR-0170: translucent entries come after the others, and among them the smaller z (the farther) is drawn first.
+        if (x.Translucent != y.Translucent)
+        {
+            return x.Translucent ? 1 : -1;
+        }
+
         var xZ = x.WorldMatrix.Translation.Z;
         var yZ = y.WorldMatrix.Translation.Z;
 
         if (xZ != yZ)
         {
-            return xZ > yZ ? -1 : 1;
+            return (xZ > yZ) != x.Translucent ? -1 : 1;
         }
 
         // ADR-0131: at equal z, the smaller draw order first, then the earlier submission, so the order never depends on the
@@ -868,6 +889,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.NoCull = true;
         spriteDisplayData.PsxQuad = true;
         spriteDisplayData.DrawOrder = 0;
+        spriteDisplayData.Translucent = false;
         spriteDisplayData.Submission = _spriteDatas.Count;
         _spriteDatas.Add(spriteDisplayData);
     }
@@ -1113,9 +1135,20 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     public void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, SpriteBlendMode blendMode, int drawOrder,
         Rectangle scissorRectangle, bool drawDebug)
     {
+        DrawSprite(sprite, in worldTransform, color, blendMode, drawOrder, translucent: false, scissorRectangle, drawDebug);
+    }
+
+    /// <summary>
+    /// The overload placed by a world transform alone (ADR-0151) and ordered by its z then its <paramref name="drawOrder"/>
+    /// (ADR-0131), for a sprite that may be <paramref name="translucent"/> (ADR-0170): such an entry is drawn after every
+    /// entry without a sort key that is not, the farthest first, testing depth without writing it.
+    /// </summary>
+    public void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, SpriteBlendMode blendMode, int drawOrder,
+        bool translucent, Rectangle scissorRectangle, bool drawDebug)
+    {
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: false, RenderSortKey2D.Default,
-            hasWorldTransform: true, in worldTransform, blendMode: blendMode, drawOrder: drawOrder);
+            hasWorldTransform: true, in worldTransform, blendMode: blendMode, drawOrder: drawOrder, translucent: translucent);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1162,7 +1195,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     private void DrawSprite(Texture2D texture2d, Rectangle sourceInTexture, Point origin, Vector2 position, float rotation,
         Vector2 scale, Color color, float z, SpriteEffects effects, Rectangle scissorRectangle, bool drawDebug, bool hasSortKey, in RenderSortKey2D sortKey,
         bool hasWorldTransform = false, in Matrix worldTransform = default, SpriteBlendMode blendMode = SpriteBlendMode.Opaque, bool ignoresDepth = false,
-        float alphaMin = NeutralAlphaMin, float alphaMax = NeutralAlphaMax, int drawOrder = 0)
+        float alphaMin = NeutralAlphaMin, float alphaMax = NeutralAlphaMax, int drawOrder = 0, bool translucent = false)
     {
         if (texture2d == null)
         {
@@ -1217,6 +1250,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.NoCull = false;
         spriteDisplayData.PsxQuad = false;
         spriteDisplayData.DrawOrder = drawOrder;
+        spriteDisplayData.Translucent = translucent;
         spriteDisplayData.Submission = _spriteDatas.Count;
         _spriteDatas.Add(spriteDisplayData);
 
