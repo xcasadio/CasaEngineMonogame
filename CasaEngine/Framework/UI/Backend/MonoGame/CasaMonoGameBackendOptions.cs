@@ -18,7 +18,7 @@ public sealed class CasaMonoGameBackendOptions
     /// named by a catalogued sprite asset (ADR-0038, ADR-0016). Ignored when <see cref="AssetProvider"/> is set.</summary>
     public AssetContentManager AssetContentManager { get; init; }
 
-    /// <summary>The audio service the default <see cref="CasaUIAssetProvider"/> plays video audio on (ADR-0160). Ignored when
+    /// <summary>The audio service the default <see cref="CasaUIAssetProvider"/> plays video audio on (ADR-0162). Ignored when
     /// <see cref="AssetProvider"/> is set.</summary>
     public AudioService AudioService { get; init; }
     public ITextMeasurementEngine TextEngine { get; init; }

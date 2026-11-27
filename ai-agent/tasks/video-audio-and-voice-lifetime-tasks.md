@@ -216,7 +216,7 @@ Le découpage ci-dessous suppose l'option recommandée d'O1 (WAV dans la section
 
 ---
 
-## Notes d'intégration (2026-11-26)`n`nFlux A et B fusionnés dans la branche d'intégration : build `CasaEngine.MonoGame.sln` 0 erreur, `dotnet test` 8878 réussis, 0 échec. `CutsceneSaveTests.RepositoryCutsceneCount` = 19 (conflit résolu). Écart du flux A : la position jouée n'ajoute pas de capacité de backend (ADR-0160). 🧪 : T1.6 et T2.3 attendent l'écoute (alignement bip/image ; survie d'un son `Game` à un `ChangeWorld`) ; latence réelle du backend MonoGame non mesurée ; un hôte qui cesse d'appeler `Advance` ne met pas la voix en pause.`n`n---`n`n## Phase 3 — Champ de collision triangulaire (esquisse, non exécutable)
+## Notes d'intégration (2026-11-26)`n`nFlux A et B fusionnés dans la branche d'intégration : build `CasaEngine.MonoGame.sln` 0 erreur, `dotnet test` 8878 réussis, 0 échec. `CutsceneSaveTests.RepositoryCutsceneCount` = 19 (conflit résolu). Écart du flux A : la position jouée n'ajoute pas de capacité de backend (ADR-0162). 🧪 : T1.6 et T2.3 attendent l'écoute (alignement bip/image ; survie d'un son `Game` à un `ChangeWorld`) ; latence réelle du backend MonoGame non mesurée ; un hôte qui cesse d'appeler `Advance` ne met pas la voix en pause.`n`n---`n`n## Phase 3 — Champ de collision triangulaire (esquisse, non exécutable)
 
 Esquisse seulement (D3). Aucune tâche de cette phase ne démarre sans un plan détaillé distinct, approuvé.
 

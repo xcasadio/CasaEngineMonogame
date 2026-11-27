@@ -1,7 +1,7 @@
 namespace CasaEngine.Tests.Video;
 
 /// <summary>
-/// The synthetic clip with sound of Projects/VideoAudioSample (ADR-0160): 160x112 pixels, 60 frames at 15 per second
+/// The synthetic clip with sound of Projects/VideoAudioSample (ADR-0162): 160x112 pixels, 60 frames at 15 per second
 /// (4 seconds) and a mono 22050 Hz wav track of 4 seconds. Each second starts with a 100 ms beep and, on the same
 /// frames, a bright flash of the whole picture; between flashes a bar sweeps from left to right once per second on a
 /// dark picture whose tint changes every second. Picture and sound are aligned by construction: the beep of second

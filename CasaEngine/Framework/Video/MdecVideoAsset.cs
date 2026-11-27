@@ -8,7 +8,7 @@ namespace CasaEngine.Framework.Video;
 /// <summary>
 /// A <c>.mdecvideo</c> container (ADR-0128), loaded by its header and its offset table only. The frames are not read
 /// here: a player opens <see cref="FileName"/> and reads frame <c>i</c> between <see cref="GetFrameOffset"/> of
-/// <c>i</c> and of <c>i + 1</c>. The optional audio section is a wav file, read at load for its format only (ADR-0160).
+/// <c>i</c> and of <c>i + 1</c>. The optional audio section is a wav file, read at load for its format only (ADR-0162).
 /// <para/>
 /// Layout (little-endian): magic <c>MDVC</c>, <c>u16</c> format version (1), <c>u16</c> flags (0), <c>u16</c> width,
 /// <c>u16</c> height (1 to 4096), <c>u32</c> frame count (at least 1), <c>u32</c> frame rate numerator and denominator

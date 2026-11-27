@@ -1,4 +1,4 @@
-# ADR-0160: A video plays its WAV audio section and paces its frames on the played position of its voice
+# ADR-0162: A video plays its WAV audio section and paces its frames on the played position of its voice
 
 - **Status**: Accepted
 - **Date**: 2026-11-26

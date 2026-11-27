@@ -65,7 +65,7 @@ public sealed class CasaUIAssetProvider : IUIAssetProvider, IUIVideoCreationScop
 
     public ContentManager Content { get; }
 
-    /// <summary>The audio service the videos created by <see cref="TryCreateVideo"/> play their audio section on (ADR-0160).
+    /// <summary>The audio service the videos created by <see cref="TryCreateVideo"/> play their audio section on (ADR-0162).
     /// Null: they are silent.</summary>
     public AudioService AudioService { get; set; }
     public FontManager FontManager { get; }

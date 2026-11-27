@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Audio;
 
-/// <summary>Played position of a streaming voice, derived from the buffers the backend reports as consumed (ADR-0160).</summary>
+/// <summary>Played position of a streaming voice, derived from the buffers the backend reports as consumed (ADR-0162).</summary>
 public class AudioServiceStreamPositionTests
 {
     private const int StereoFrameBytes = 4;

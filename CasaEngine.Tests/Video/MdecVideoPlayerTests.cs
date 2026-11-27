@@ -586,7 +586,7 @@ public class MdecVideoPlayerTests : IDisposable
         });
     }
 
-    // Audio (ADR-0160). 8 kHz mono: one 20 ms buffer is 160 frames, the player keeps 50 of them (1 s) queued.
+    // Audio (ADR-0162). 8 kHz mono: one 20 ms buffer is 160 frames, the player keeps 50 of them (1 s) queued.
     private const int AudioRate = 8000;
     private const int FramesPerBuffer = AudioRate / 50;
 

@@ -11,7 +11,7 @@ namespace CasaEngine.Tests.UI;
 
 /// <summary>
 /// Guards the data of Projects/VideoAudioSample, a project with no gameplay DLL whose startup cutscene plays a synthetic
-/// MDEC clip with a beep track on a screen and then loops (ADR-0160). Listening and looking at it in the Launcher proves
+/// MDEC clip with a beep track on a screen and then loops (ADR-0162). Listening and looking at it in the Launcher proves
 /// the sync; this proves the data hangs together: the committed clip is byte for byte what the generator produces, its
 /// audio section is a valid wav, the cutscene validates and every id and name resolves in the sample's own catalogue.
 /// </summary>

@@ -1,6 +1,6 @@
 # VideoAudioSample
 
-A project with no gameplay DLL that plays a synthetic MDEC clip **with a sound track** from data alone (ADR-0160). It is `VideoSample` with a track: `VideoAudioWorld.world` starts a cutscene through its `startup_cutscene_asset_id` key, and the project's `FirstScreenName` is empty.
+A project with no gameplay DLL that plays a synthetic MDEC clip **with a sound track** from data alone (ADR-0162). It is `VideoSample` with a track: `VideoAudioWorld.world` starts a cutscene through its `startup_cutscene_asset_id` key, and the project's `FirstScreenName` is empty.
 
 ## Objective
 

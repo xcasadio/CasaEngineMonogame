@@ -20,10 +20,10 @@ public sealed class RenderStateCache
     /// Returns <c>true</c> if any state actually changed.
     /// </summary>
     public bool Apply(GraphicsDevice device, in RenderItem item, RenderStats stats = null)
-        => Apply(device, item.Material, item.CompiledMaterial, null, null, stats);
+        => Apply(device, item.Material, item.CompiledMaterial, null, null, null, null, stats);
 
     public bool Apply(GraphicsDevice device, MaterialBase material, RenderStats stats = null)
-        => Apply(device, material, null, null, null, stats);
+        => Apply(device, material, null, null, null, null, null, stats);
 
     /// <summary>
     /// Applies the material's render states, optionally overriding the rasterizer and/or
@@ -36,20 +36,32 @@ public sealed class RenderStateCache
         RasterizerState rasterizerOverride,
         SamplerState samplerOverride,
         RenderStats stats = null)
-        => Apply(device, material, null, rasterizerOverride, samplerOverride, stats);
+        => Apply(device, material, null, null, null, rasterizerOverride, samplerOverride, stats);
+
+    internal bool Apply(
+        GraphicsDevice device,
+        MaterialBase material,
+        BlendState blendOverride,
+        DepthStencilState depthOverride,
+        RasterizerState rasterizerOverride,
+        SamplerState samplerOverride,
+        RenderStats stats)
+        => Apply(device, material, null, blendOverride, depthOverride, rasterizerOverride, samplerOverride, stats);
 
     private bool Apply(
         GraphicsDevice device,
         MaterialBase material,
         CompiledMaterial compiledMaterial,
+        BlendState blendOverride,
+        DepthStencilState depthOverride,
         RasterizerState rasterizerOverride,
         SamplerState samplerOverride,
         RenderStats stats)
     {
         bool changed = false;
 
-        var blend     = compiledMaterial?.BlendState        ?? material.BlendState        ?? BlendState.Opaque;
-        var depth     = compiledMaterial?.DepthStencilState ?? material.DepthStencilState ?? DepthStencilState.Default;
+        var blend     = blendOverride ?? compiledMaterial?.BlendState        ?? material.BlendState        ?? BlendState.Opaque;
+        var depth     = depthOverride ?? compiledMaterial?.DepthStencilState ?? material.DepthStencilState ?? DepthStencilState.Default;
         var raster    = rasterizerOverride ?? compiledMaterial?.RasterizerState ?? material.RasterizerState ?? RasterizerState.CullCounterClockwise;
         var sampler   = samplerOverride    ?? compiledMaterial?.SamplerState    ?? material.SamplerState    ?? SamplerState.AnisotropicClamp;
 
