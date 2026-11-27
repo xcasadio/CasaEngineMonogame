@@ -60,11 +60,12 @@ Celles de `ai-agent/plan-template.md`. Branche `chantier/sprite-color-scale-and-
 - Commit : `feat(screen-effects): sweep the screen veil from an edge over frames`.
 - Résultat (2026-11-27) : deux builds à 0 erreur ; `dotnet test` 9098 réussis, 0 échec (un premier passage a vu échouer `CharacterControllerMovementObstacleTests.Move_ProbeIntroducesNoAllocation`, test d'allocation sans lien avec ce changement, qui passe seul et au second passage complet). Le validateur signale `wipe_edge` manquant sous la clé `wipe_edge` (et non sous `wipe_from`/`wipe_to`) pour que les bornes déclarées dans l'éditeur restent vérifiables sans bord ; ADR-0172.
 
-### ⏳ T3 — Sample
+### ✅ T3 — Sample
 
 - Fichiers : `Projects/TimedScreenSample` (une cutscene avec un volet), `Projects/SpriteCutsceneSample` (un sprite avec `color_scale`), leurs README.
 - Validation : chargement des cutscenes et du monde par les tests existants des samples s'il y en a, sinon lancement.
 - Commit : `docs(samples): show a screen wipe and a brightened sprite`.
+- Résultat (2026-11-27) : `SpriteCutsceneSample` : l'orbe de gauche porte `color_scale` 1.5, vérifié par `SpriteCutsceneSampleDataTests`. `TimedScreenSample` n'est pas modifié : ses cutscenes sont épinglées par `CutsceneSaveFingerprintTests` (texte enregistré inchangé) ; le volet reste montré par les tests de T2 et par l'exemple de `docs/engine/data-driven-screens.md`. `dotnet test` 9099 réussis, 0 échec.
 
 ---
 
