@@ -13,6 +13,7 @@ La documentation du moteur et de l'éditeur vit dans [`docs/`](../docs/README.md
 
 | Fichier | Sujet | Reste à faire |
 | --- | --- | --- |
+| [screen-overlay-picture-tasks.md](tasks/screen-overlay-picture-tasks.md) | Le voile d'écran dessine une image fournie par le code de jeu (dégradé, masque), étirée sur la partie couverte et teintée par sa couleur | Lancé le 2026-11-28 sur autonomie complète donnée par l'auteur. |
 | [sprite-color-scale-and-screen-wipe-tasks.md](tasks/sprite-color-scale-and-screen-wipe-tasks.md) | Facteur de couleur borné 0..2 d'un sprite statique (`color_scale`) et volet du voile d'écran ancré à un bord, piloté par `FadeScreenFrames` (`wipe_edge`, `wipe_from`, `wipe_to`) | Lancé le 2026-11-27 sur autonomie complète donnée par l'auteur. T1 à T3 terminées et fusionnées dans `main` par avance rapide le 2026-11-27. |
 | [translucent-sprites-tasks.md](tasks/translucent-sprites-tasks.md) | Un sprite statique `translucent` se mélange à ce qui est derrière lui (dessiné après les autres, du plus loin au plus proche, sans écrire la profondeur) | Exécuté directement le 2026-11-28 sur autonomie donnée par l'auteur. T1 ✅. |
 | [screen-effect-perspective-camera-tasks.md](tasks/screen-effect-perspective-camera-tasks.md) | Le voile d'écran `AboveUI` couvre toute la vue sous une caméra perspective (il ne couvrait qu'un rectangle central) | Exécuté directement le 2026-11-27 sur autonomie donnée par l'auteur. T1 ✅. Reste O1 (voile `BelowUI`). |
