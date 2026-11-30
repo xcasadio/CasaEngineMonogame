@@ -35,4 +35,10 @@ public struct RenderContext
 
     /// <summary>Host of the scene depth pre-pass (ADR-0116); null when the pipeline has none. The renderers draw their depth only when it is active.</summary>
     public SceneDepthPrepass SceneDepth;
+
+    /// <summary>
+    /// True when a picture was drawn behind the view (<see cref="ViewBackgroundRendererComponent"/>): the sky of the environment is not
+    /// drawn, it would cover the picture. The environment lighting is not affected.
+    /// </summary>
+    public bool SkipSky;
 }

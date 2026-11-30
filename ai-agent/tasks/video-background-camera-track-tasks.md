@@ -107,7 +107,7 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
 
 ## Phase 1 — La vidéo en fond de la vue
 
-### ⏳ T1.1 — Renderer de fond et placement `view_background`
+### ✅ T1.1 — Renderer de fond et placement `view_background`
 
 - Objectif : P1 et P2. Une vidéo du monde peut être dessinée en fond de la vue 3D, avant les maillages, sans écrire de profondeur.
 - Fichiers : `CasaEngine/Framework/Rendering/` (nouveau renderer de fond), `CasaEngine/Framework/Application/CasaEngineGame.cs` (tableau des renderers), `VideoSpriteComponent.cs` (champ `placement`, soumission, `CurrentFrameIndex` public), tests sous `CasaEngine.Tests/Video/` et `CasaEngine.Tests/Rendering/`.
@@ -129,6 +129,8 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
      - avis de changement d'image dans `Update` et dans `Play` ; allocation nulle au dessin ; non-régression des tests vidéo existants.
 - Validation : build des deux solutions ; `dotnet test` vert ; les nouveaux tests GPU passent.
 - Commit : `feat(video): draw a world video as the background of the 3D view`
+
+> Note (2026-11-30) : fait. `ViewBackgroundRendererComponent` (nouveau, `CasaEngine/Framework/Rendering/`) est le premier renderer du tableau de `CasaEngineGame` ; `World.Draw` lui soumet le premier fond visible inscrit (liste `_viewBackgrounds`, retrait au `Detach`, à la libération et dans `ClearEntities`) ; il dessine un quad plein viewport ajusté sans déformation (bandes noires = même texture teintée en noir), `Opaque` / `DepthStencilState.None` / `CullNone` / `LinearClamp`, états restaurés, avec une copie de l'effet du sprite (le décodage linéaire se fait dans le shader). `VideoSpriteComponent` : `Placement` (`VideoPlacement`, JSON `placement` = `sprite` | `view_background`, valeur inconnue = `InvalidDataException`, écrit seulement hors défaut par `EditorEntityJsonSerializer`), `CurrentFrameIndex` public, événement `FrameChanged(int)` (dans `Update` et dans `Play`). P10 : `RenderContext.SkipSky`, posé par `StaticMeshRendererComponent` (propriété `ViewBackgroundRenderer`, branchée par `CasaEngineGame`) quand `DrewBackground`, lu par `SkyPass`. O1 levé : le renderer n'est pas `IPostTonemapRenderer`, donc vidé dans les deux chemins (test pixel HDR linéaire à 2/255 du sprite). Validation : build `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` 0 erreur, aucun nouvel avertissement dans les fichiers touchés ; `dotnet test` 8944/8944 verts (13 nouveaux tests GPU dans `VideoViewBackgroundGpuTests` : ordre, bandes, caméra hors boîte, linéaire, deux vues/deux mondes, cache/détachement/vidage, temps nul, ciel d'environnement, avis d'image, allocation nulle de la soumission et du vidage ; 9 nouveaux cas de sérialisation dans `VideoSpriteComponentTests`).
 
 ### ⏳ T1.2 — ADR-0162 et doc
 

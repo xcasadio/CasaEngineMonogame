@@ -21,7 +21,7 @@ public sealed class SkyPass : RenderPass
         ShaderBindCache shaderCache,
         RenderShaderSelector shaderSelector)
     {
-        if (Renderer is null || !Renderer.CanDraw(context.Environment))
+        if (context.SkipSky || Renderer is null || !Renderer.CanDraw(context.Environment))
         {
             return;
         }

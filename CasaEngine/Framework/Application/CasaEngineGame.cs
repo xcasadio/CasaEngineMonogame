@@ -62,6 +62,9 @@ public class CasaEngineGame : Game, IObservableUpdate
     public InputComponent InputComponent { get; private set; }
     public Renderer2DComponent Renderer2DComponent { get; private set; }
     public SpriteRendererComponent SpriteRendererComponent { get; private set; }
+
+    /// <summary>Draws a world video placed as the background of the view; the first renderer flushed.</summary>
+    public ViewBackgroundRendererComponent ViewBackgroundRendererComponent { get; private set; }
     public ParticleRendererComponent ParticleRendererComponent { get; private set; }
     public Line3dRendererComponent Line3dRendererComponent { get; private set; }
     public StaticMeshRendererComponent MeshRendererComponent { get; private set; }
@@ -432,7 +435,8 @@ public class CasaEngineGame : Game, IObservableUpdate
         SpriteRendererComponent = new SpriteRendererComponent(this);
         ParticleRendererComponent = new ParticleRendererComponent(this);
         InputComponent = new InputComponent(this);
-        MeshRendererComponent = new StaticMeshRendererComponent(this);
+        ViewBackgroundRendererComponent = new ViewBackgroundRendererComponent(this);
+        MeshRendererComponent = new StaticMeshRendererComponent(this) { ViewBackgroundRenderer = ViewBackgroundRendererComponent };
         SkinnedMeshRendererComponent = new SkinnedMeshRendererComponent(this);
         PhysicsSystemComponent = new PhysicsSystemComponent(this);
         PhysicsDebugViewRendererComponent = new PhysicsDebugViewRendererComponent(this);
@@ -450,6 +454,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         // backbuffer (GraphicsDevice.Clear ignores the current viewport).
         _renderPipeline = new RenderPipeline(GraphicsDevice, new IViewFlushableRenderer[]
         {
+            ViewBackgroundRendererComponent,
             MeshRendererComponent,
             SkinnedMeshRendererComponent,
             SpriteRendererComponent,

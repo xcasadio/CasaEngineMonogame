@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Video;
 using CasaEngine.Tests.UI.Backend;
@@ -77,6 +78,31 @@ internal sealed class WorldVideoHarness
     }
 
     public AssetContentManager Manager { get; }
+
+    /// <summary>The view background renderer of the game, set by <see cref="UseViewBackground"/>; null before.</summary>
+    public ViewBackgroundRendererComponent ViewBackground { get; private set; }
+
+    /// <summary>
+    /// Gives the game a view background renderer that draws on the real device, as its LoadContent does for the game it is
+    /// created with: a copy of the sprite effect.
+    /// </summary>
+    public ViewBackgroundRendererComponent UseViewBackground(Game game)
+    {
+        ViewBackground = new ViewBackgroundRendererComponent(Game);
+        ViewBackground.UseEffect(game.Content.Load<Effect>(@"Shaders\SpriteBatch").Clone());
+        typeof(CasaEngineGame).GetField("<ViewBackgroundRendererComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(Game, ViewBackground);
+        return ViewBackground;
+    }
+
+    /// <summary>Another world of the same game.</summary>
+    public World NewWorld(string name)
+    {
+        var world = new World { Name = name };
+        typeof(World).GetProperty(nameof(World.Game), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .SetValue(world, Game);
+        return world;
+    }
 
     public SpriteRendererComponent Renderer { get; }
 
