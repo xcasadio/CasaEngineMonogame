@@ -1,5 +1,6 @@
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Physics;
+using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Solids;
 using CasaEngine.Framework.Scene.WalkMeshes;
 using Microsoft.Xna.Framework;
@@ -56,6 +57,8 @@ public partial class CharacterControllerComponent
     private bool _limitNextStepPasses;
     private int _stepMaxPasses;
 
+    private CharacterExternalMove _externalMove;
+
     /// <summary>
     /// Id of the walk mesh triangle the character stands on, or <see cref="GroundSample.NoTriangle"/> (-1) when there is none
     /// yet: no walk mesh in the world, or no triangle under the character.
@@ -90,12 +93,58 @@ public partial class CharacterControllerComponent
         AcquireWalkMeshTriangleAfterPlacement(triangleId);
     }
 
+    /// <summary>The external move that drives the character (see <see cref="BeginExternalMove"/>), or null when the controller walks by itself.</summary>
+    public CharacterExternalMove ExternalMove => _externalMove;
+
+    /// <summary>
+    /// Hands the position of the character to <paramref name="move"/> (a <see cref="JumpMove"/> or a <see cref="LadderMove"/>)
+    /// until it is completed or <see cref="CancelExternalMove"/> is called. At each update of the controller that runs a step
+    /// (so at the fixed step of the character motion system) the move writes the position and the current triangle; meanwhile the
+    /// controller applies no gravity, does not look up the ground, does not test walls or obstacles, does not deflect, evaluates no
+    /// segment event and leaves the heading, the orientation, the movement state and the ground information as they are. The move
+    /// intent is not consumed: a <see cref="LadderMove"/> reads it. The motion of the controller is not part of
+    /// <see cref="CaptureStateSnapshot"/>; <see cref="RestoreStateSnapshot"/> and <see cref="Teleport(Vector3, int)"/> cancel it.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="move"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The world has no walk mesh, the character has no root, a move is already active, or <paramref name="move"/> was already used.</exception>
+    /// <exception cref="ArgumentException">The move names a triangle the walk mesh does not know.</exception>
+    public void BeginExternalMove(CharacterExternalMove move)
+    {
+        ArgumentNullException.ThrowIfNull(move);
+        if (Owner?.World?.CollisionField is not WalkMeshCollisionField walkMesh || Owner.RootComponent == null)
+        {
+            throw new InvalidOperationException("An external move needs a character with a root component in a world that has a walk mesh.");
+        }
+
+        if (_externalMove != null)
+        {
+            throw new InvalidOperationException($"Entity '{Owner.Name}' already has an active external move ({_externalMove.GetType().Name}): cancel it first.");
+        }
+
+        move.StartMove(this, walkMesh, Owner.RootComponent.Position);
+        _externalMove = move;
+    }
+
+    /// <summary>Ends the active external move, if any, leaving the character where it is and on the triangle it has; the move is not completed.</summary>
+    public void CancelExternalMove()
+    {
+        _externalMove = null;
+    }
+
+    /// <summary>Writes the position of the root and the current triangle: what an external move does at each step.</summary>
+    internal void SetExternalPlacement(Vector3 position, int triangleId)
+    {
+        Owner.RootComponent.Position = position;
+        _currentTriangleId = triangleId;
+    }
+
     /// <summary>
     /// After the root was placed by <see cref="Teleport(Vector3, int)"/> or <see cref="RestoreStateSnapshot"/>: takes
     /// <paramref name="requestedTriangleId"/> when there is one (>= 0), else the triangle under the root.
     /// </summary>
     private void AcquireWalkMeshTriangleAfterPlacement(int requestedTriangleId)
     {
+        _externalMove = null;
         _currentTriangleId = GroundSample.NoTriangle;
         _requestedTriangleId = requestedTriangleId;
         if (Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh && Owner.RootComponent != null)
@@ -244,6 +293,12 @@ public partial class CharacterControllerComponent
             _currentTriangleId = GroundSample.NoTriangle;
         }
 
+        if (_externalMove != null)
+        {
+            UpdateExternalMove(rootComponent, walkMesh, elapsedTime);
+            return;
+        }
+
         if (_currentTriangleId < 0 && !AcquireWalkMeshTriangle(rootComponent, walkMesh))
         {
             Velocity = Vector3.Zero;
@@ -328,6 +383,31 @@ public partial class CharacterControllerComponent
         {
             RaisePushedOnTouchedSolids();
         }
+    }
+
+    /// <summary>One step of the active external move: it writes the position and the triangle, nothing else of the walk applies.</summary>
+    private void UpdateExternalMove(SceneComponent rootComponent, WalkMeshCollisionField walkMesh, float elapsedTime)
+    {
+        var start = rootComponent.Position;
+        var move = _externalMove;
+        move.Step(this, walkMesh, elapsedTime);
+        if (move.IsCompleted)
+        {
+            _externalMove = null;
+        }
+
+        var up = AxisVector(walkMesh.UpAxis);
+        var actual = rootComponent.Position - start;
+        var (h1, h2) = ResolveHorizontalAxes(up);
+        var actualH1 = Vector3.Dot(actual, h1);
+        var actualH2 = Vector3.Dot(actual, h2);
+        _lastRequestedDisplacement = actual;
+        _lastActualDisplacement = actual;
+        _lastContact = _lastContact.WithDisplacement(
+            Vector3.Dot(actual, up), actualH1, actualH2,
+            Vector3.Dot(actual, up), actualH1, actualH2,
+            false, false, false, null, null, _walkMeshObstacles);
+        Velocity = actual / elapsedTime;
     }
 
     /// <summary>Raises <see cref="SolidCylinderComponent.Pushed"/> on the solid of each entity touched during the step, in order.</summary>

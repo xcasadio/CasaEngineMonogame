@@ -107,6 +107,21 @@ world.SegmentTriggers.EventRaised += e =>
 
 Events of one segment come in the order `Crossed`, `TouchBegin`, `TouchEnd`, `Touching`, `Facing` (characters in registration order, segments by id). `Facing` uses the heading of the character and `SegmentTriggerSystem.FacingHalfAngle` (90 degrees by default). A touched segment with `no_slide` limits the next step of that character to two deflection passes. Handlers may edit the segments: the change applies from the next step.
 
+## Jump and ladder
+
+`controller.BeginExternalMove(move)` hands the position of a character to a move until it is completed or `CancelExternalMove()` is called ([ADR-0168](../decisions/0168-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md)). It advances once per step of the controller (the fixed step of the world): no gravity, no ground look-up, no wall, obstacle or deflection, no segment event; the move writes the position and the current triangle.
+
+```csharp
+//  Jump in 12 steps, 1.5 units above the straight line at the middle, landing on triangle 42.
+var jump = new JumpMove(root.Position, target, arrivalTriangleId: 42, stepCount: 12, height: 1.5f);
+controller.BeginExternalMove(jump);
+
+//  Climb: forward/backward intent moves along the segment, an end sets its triangle and completes the move.
+controller.BeginExternalMove(new LadderMove(bottom, 10, top, 11, LadderIntentAxis.ForwardBackward, speed: 2f));
+```
+
+At the last step of a jump the position is exactly the target and the triangle the one given. A ladder starts from the projection of the character on the segment, advances by `intent * speed * dt`, stands still without intent and, when the intent takes it to an end, puts the character exactly on that end and on its triangle (`ReachedEnd`). `Teleport` and `RestoreStateSnapshot` cancel a move.
+
 ## Debug draw
 
 The physics debug view draws the edges shared by two triangles (green, once), the walls (red), a yellow star on the triangles whose entry is locked, the segments (cyan active, magenta active without sliding, grey inactive) and the solids (orange, violet when interactive, grey when not solid).
