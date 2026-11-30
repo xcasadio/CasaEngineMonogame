@@ -1,6 +1,7 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Video;
@@ -150,6 +151,90 @@ public sealed class VideoSpriteComponentTests : IDisposable
         Assert.Contains("VideoSpriteComponent", error.Message);
         Assert.Contains("'color'", error.Message);
         Assert.Contains(JToken.Parse(colour).ToString(Newtonsoft.Json.Formatting.None), error.Message);
+    }
+
+    // ---- Sound bus ----
+
+    [Fact]
+    public void SoundBus_IsMusicByDefault_IsNotWritten_AndLoadGivesMusic()
+    {
+        var entity = VideoEntity(VideoName);
+        Assert.Equal(AudioBusNames.Music, ((VideoSpriteComponent)entity.RootComponent!).SoundBus);
+
+        var node = SaveEntity(entity);
+        Assert.Null(node["root_component"]!["sound_bus"]);
+
+        var loaded = new Entity();
+        loaded.Load(node);
+
+        Assert.Equal(AudioBusNames.Music, Assert.IsType<VideoSpriteComponent>(loaded.RootComponent).SoundBus);
+    }
+
+    [Fact]
+    public void SoundBus_OfAnotherBus_RoundTrips()
+    {
+        var entity = VideoEntity(VideoName);
+        ((VideoSpriteComponent)entity.RootComponent!).SoundBus = AudioBusNames.Voice;
+
+        var node = SaveEntity(entity);
+        Assert.Equal(AudioBusNames.Voice, (string)node["root_component"]!["sound_bus"]);
+
+        var loaded = new Entity();
+        loaded.Load(node);
+
+        Assert.Equal(AudioBusNames.Voice, Assert.IsType<VideoSpriteComponent>(loaded.RootComponent).SoundBus);
+    }
+
+    [Fact]
+    public void Load_OfAFileWrittenBeforeTheSoundBus_KeepsTheDefaultBus()
+    {
+        var node = SaveEntity(VideoEntity(VideoName));
+        Assert.Null(node["root_component"]!["sound_bus"]);
+        Assert.Equal(VideoName, (string)node["root_component"]!["video"]);
+
+        var loaded = new Entity();
+        loaded.Load(node);
+
+        Assert.Equal(AudioBusNames.Music, Assert.IsType<VideoSpriteComponent>(loaded.RootComponent).SoundBus);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void SoundBus_SetToNullOrEmpty_GivesTheDefaultBus(string bus)
+    {
+        var component = new VideoSpriteComponent { SoundBus = AudioBusNames.Sfx };
+
+        component.SoundBus = bus;
+
+        Assert.Equal(AudioBusNames.Music, component.SoundBus);
+    }
+
+    [Fact]
+    public void Clone_KeepsTheSoundBus()
+    {
+        var component = new VideoSpriteComponent { VideoName = VideoName, SoundBus = AudioBusNames.Ui };
+
+        Assert.Equal(AudioBusNames.Ui, component.Clone().SoundBus);
+    }
+
+    [Theory]
+    [InlineData("3")]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    [InlineData("\"  \"")]
+    [InlineData("true")]
+    [InlineData("[\"Music\"]")]
+    public void Load_OfAMalformedSoundBus_NamesTheComponentTheFieldAndTheValue(string bus)
+    {
+        var node = SaveEntity(VideoEntity(VideoName));
+        node["root_component"]!["sound_bus"] = JToken.Parse(bus);
+
+        var error = Assert.Throws<InvalidDataException>(() => new Entity().Load(node));
+
+        Assert.Contains("VideoSpriteComponent", error.Message);
+        Assert.Contains("'sound_bus'", error.Message);
+        Assert.Contains(JToken.Parse(bus).ToString(Newtonsoft.Json.Formatting.None), error.Message);
     }
 
     // ---- Creation failures that need no device ----

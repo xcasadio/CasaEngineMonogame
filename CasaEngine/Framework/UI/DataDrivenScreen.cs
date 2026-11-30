@@ -2,6 +2,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
+using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Input.Keyboard;
@@ -227,7 +228,14 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         for (int i = 0; i < _videos.Count; i++)
         {
-            isSkipped |= _videos[i].Skip();
+            if (_videos[i].Skip())
+            {
+                isSkipped = true;
+
+                // The host owns the sound of a video (ADR-0039): a skipped video must not go on playing it. The element
+                // keeps its player, so the property is read here, after the skip.
+                (_videos[i].Video as MdecVideoPlayer)?.StopSound();
+            }
         }
 
         return isSkipped;
@@ -304,6 +312,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         for (int i = 0; i < _videos.Count; i++)
         {
+            // Stopped before the element disposes the player, which stops it too: the element drops its reference then.
+            (_videos[i].Video as MdecVideoPlayer)?.StopSound();
             _videos[i].Dispose();
         }
 

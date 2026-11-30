@@ -3,6 +3,7 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Video;
 using Microsoft.Xna.Framework;
@@ -24,7 +25,13 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// stays drawn as long as the entity is visible.
 /// <para/>
 /// JSON: <c>video</c> (required), the name or the id of a catalogued <c>mdecvideo</c> asset; <c>color</c> (optional), an
-/// object <c>{ "r", "g", "b", "a" }</c> of integers from 0 to 255, white when absent.
+/// object <c>{ "r", "g", "b", "a" }</c> of integers from 0 to 255, white when absent; <c>sound_bus</c> (optional), the name of
+/// the audio bus that plays the sound of the container, <see cref="AudioBusNames.Music"/> when absent.
+/// <para/>
+/// The sound of the film is played by the audio service of the game, with the world as the owner of the voice, so clearing the
+/// world stops it. It starts with the film, not with the world: <see cref="Play"/> creates it and the first update that
+/// advances the film starts it. <see cref="Stop"/> and the release of the component stop it, and an update of a zero time
+/// (the game time scaled to nothing) pauses it until the first update of a positive time.
 /// </summary>
 [DisplayName("Video Sprite")]
 public class VideoSpriteComponent : SceneComponent, IDisposable
@@ -36,6 +43,8 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     private SpriteRendererComponent _spriteRendererComponent;
     private bool _isPlaying;
     private bool _hideWhenEnded;
+    private bool _isSoundPausedByTime;
+    private string _soundBus = AudioBusNames.Music;
     private int _width;
     private int _height;
 
@@ -50,6 +59,17 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
     /// <summary>Name or id of the catalogued <c>mdecvideo</c> asset. Resolved in <see cref="InitializeWithWorld"/>.</summary>
     public string VideoName { get; set; }
+
+    /// <summary>
+    /// Name of the audio bus that plays the sound of the container (ignored by a container without sound).
+    /// <see cref="AudioBusNames.Music"/> by default; null or empty gives the default. Read when the player is created, in
+    /// <see cref="InitializeWithWorld"/>.
+    /// </summary>
+    public string SoundBus
+    {
+        get => _soundBus;
+        set => _soundBus = string.IsNullOrEmpty(value) ? AudioBusNames.Music : value;
+    }
 
     /// <summary>True between <see cref="Play"/> and the end of the film or <see cref="Stop"/>.</summary>
     public bool IsPlaying => _isPlaying;
@@ -84,6 +104,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         VideoName = other.VideoName;
         Color = other.Color;
         DrawOrder = other.DrawOrder;
+        SoundBus = other.SoundBus;
     }
 
     public override VideoSpriteComponent Clone()
@@ -141,7 +162,10 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         {
             var graphicsDevice = assetContentManager.GraphicsDevice
                 ?? throw new InvalidOperationException("the asset content manager has no graphics device.");
-            player = new MdecVideoPlayer(graphicsDevice, handle.Asset);
+            // The world owns the voice of the sound, as it does the voices of its sound emitters. No audio service (a game
+            // without audio) leaves the film silent.
+            var world = Owner.World;
+            player = new MdecVideoPlayer(graphicsDevice, handle.Asset, world.Game?.AudioSystemComponent?.Service, SoundBus, world);
         }
         catch (Exception exception)
         {
@@ -190,25 +214,49 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         }
 
         _player.Restart();
+        _isSoundPausedByTime = false;
         _isPlaying = true;
         _hideWhenEnded = hideWhenEnded;
         PlayGeneration++;
     }
 
-    /// <summary>Stops the film where it is. The current picture stays drawn, and the entity is no longer hidden at the end.</summary>
+    /// <summary>
+    /// Stops the film where it is, and its sound for good. The current picture stays drawn, and the entity is no longer hidden
+    /// at the end.
+    /// </summary>
     public void Stop()
     {
         _isPlaying = false;
         _hideWhenEnded = false;
+        _isSoundPausedByTime = false;
+        _player?.StopSound();
     }
 
     public override void Update(float elapsedTime)
     {
         base.Update(elapsedTime);
 
-        if (!_isPlaying || _player == null || !(elapsedTime > 0.0f))
+        if (!_isPlaying || _player == null)
         {
             return;
+        }
+
+        if (!(elapsedTime > 0.0f))
+        {
+            // A world paused by its time scale: the sound waits with the picture, and goes on at the first positive time.
+            if (!_isSoundPausedByTime)
+            {
+                _isSoundPausedByTime = true;
+                _player.PauseSound();
+            }
+
+            return;
+        }
+
+        if (_isSoundPausedByTime)
+        {
+            _isSoundPausedByTime = false;
+            _player.ResumeSound();
         }
 
         _player.Advance(new TimeSpan((long)Math.Round(elapsedTime * (double)TimeSpan.TicksPerSecond)));
@@ -276,6 +324,18 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         VideoName = videoToken.Value<string>();
         Color = element.ContainsKey("color") ? ReadColor(element["color"]) : Color.White;
         DrawOrder = element.ContainsKey("draw_order") ? ReadDrawOrder(element["draw_order"]) : 0;
+        SoundBus = element.ContainsKey("sound_bus") ? ReadSoundBus(element["sound_bus"]) : AudioBusNames.Music;
+    }
+
+    private static string ReadSoundBus(JToken token)
+    {
+        if (token.Type == JTokenType.String && !string.IsNullOrWhiteSpace(token.Value<string>()))
+        {
+            return token.Value<string>();
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(VideoSpriteComponent)}: invalid 'sound_bus' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected the name of an audio bus.");
     }
 
     private static int ReadDrawOrder(JToken token)
@@ -336,6 +396,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     private void ReleaseVideo()
     {
         _isPlaying = false;
+        _isSoundPausedByTime = false;
         _player?.Dispose();
         _player = null;
         _assetHandle?.Dispose();

@@ -2,6 +2,8 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Sprites;
+using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Video;
 using Microsoft.Xna.Framework.Content;
@@ -19,6 +21,7 @@ public sealed class CasaUIAssetProvider : IUIAssetProvider, IUIVideoCreationScop
     private static readonly string MdecVideoAssetType = Constants.FileNameExtensions.MdecVideo.TrimStart('.');
 
     private AssetContentManager _assetContentManager;
+    private readonly Func<AudioService> _audioServiceResolver;
     private readonly HashSet<string> _warnedNames = new();
     private readonly List<AssetHandle<SpriteData>> _heldSpriteData = new();
     private readonly List<Sprite> _heldSprites = new();
@@ -68,13 +71,18 @@ public sealed class CasaUIAssetProvider : IUIAssetProvider, IUIVideoCreationScop
     /// <param name="assetContentManager">The game's asset manager, used to resolve <see cref="TryResolveImage"/>
     /// names that are catalogued sprite assets (ADR-0038, ADR-0016). Optional: when null, <see cref="TryResolveImage"/>
     /// resolves nothing, same as before this parameter existed.</param>
-    public CasaUIAssetProvider(ContentManager content, FontManager fontManager, AssetContentManager assetContentManager = null)
+    /// <param name="audioServiceResolver">Gives the audio service that plays the sound of the videos <see cref="TryCreateVideo"/>
+    /// creates, called once per video created. Optional: when null, or when it returns null, the videos are silent. The sound goes
+    /// to the <see cref="AudioBusNames.Music"/> bus, and this provider is the owner of its voices.</param>
+    public CasaUIAssetProvider(ContentManager content, FontManager fontManager, AssetContentManager assetContentManager = null,
+        Func<AudioService> audioServiceResolver = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(fontManager);
         Content = content;
         FontManager = fontManager;
         _assetContentManager = assetContentManager;
+        _audioServiceResolver = audioServiceResolver;
         _onVideoDisposed = OnVideoDisposed;
     }
 
@@ -299,7 +307,9 @@ public sealed class CasaUIAssetProvider : IUIAssetProvider, IUIVideoCreationScop
         MdecVideoPlayer player;
         try
         {
-            player = new MdecVideoPlayer(graphicsDevice, handle.Asset, _onVideoDisposed);
+            // The service is resolved here, not at construction: the game may create its audio after its UI. A null service
+            // leaves the player silent, as does a container without audio.
+            player = new MdecVideoPlayer(graphicsDevice, handle.Asset, _audioServiceResolver?.Invoke(), AudioBusNames.Music, this, _onVideoDisposed);
         }
         catch (Exception exception)
         {

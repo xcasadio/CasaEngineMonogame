@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets.Sprites;
+using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -477,6 +478,11 @@ internal static class EditorEntityJsonSerializer
         if (component.DrawOrder != 0)
         {
             node.Add("draw_order", component.DrawOrder);
+        }
+
+        if (component.SoundBus != AudioBusNames.Music)
+        {
+            node.Add("sound_bus", component.SoundBus);
         }
     }
 

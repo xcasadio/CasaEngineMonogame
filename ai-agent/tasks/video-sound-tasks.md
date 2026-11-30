@@ -212,7 +212,7 @@ Le chantier livre :
 > - Build : `MGUI.Tests` 0 erreur ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` 0 erreur, aucun avertissement dans les fichiers touchés. Tests : `MGUI.Tests`, 5303 réussis, 0 échec ; `CasaEngine.Tests`, 8891 réussis, 0 échec.
 > - Le pointeur MGUI du moteur est mis à jour dans le commit suivant. Le merge de `chantier/video-accessor` dans `develop` reste à l'auteur (O4).
 
-### ⏳ T2.2 — Les hôtes : `CasaUIAssetProvider`, `DataDrivenScreen`, `VideoSpriteComponent`
+### ✅ T2.2 — Les hôtes : `CasaUIAssetProvider`, `DataDrivenScreen`, `VideoSpriteComponent`
 
 - Objectif : P5.
 - Fichiers : `CasaEngine/Framework/UI/Backend/MonoGame/CasaMonoGameBackendOptions.cs`, `CasaEngine/Framework/UI/Backend/MonoGame/CasaRuntimeBackendServices.cs`, `CasaEngine/Framework/UI/UIRoot.cs`, `CasaEngine/Framework/UI/Backend/MonoGame/Assets/CasaUIAssetProvider.cs`, `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/Scene/Entities/Components/VideoSpriteComponent.cs` (et son sérialiseur d'éditeur s'il liste les champs), tests.
@@ -228,6 +228,16 @@ Le chantier livre :
      - les tests d'allocation du composant restent verts.
 - Validation : build des deux solutions ; suite de tests verte.
 - Commit : `feat(video): let the video hosts play and stop the sound`
+
+> Note (2026-11-30) : fait.
+> - **Fournisseur.** `CasaMonoGameBackendOptions.AudioServiceResolver` (`Func<AudioService>`, additif) est transmis par `CasaRuntimeBackendServices` au constructeur de `CasaUIAssetProvider` (nouveau paramètre facultatif `audioServiceResolver`). `UIRoot` le remplit avec `game.AudioSystemComponent?.Service`. Le fournisseur le résout à chaque `TryCreateVideo` (pas à la construction) et passe au lecteur le service, le bus Music et lui-même comme propriétaire de la voix ; sans résolveur, ou avec un résolveur qui rend null, le lecteur est muet sans erreur.
+> - **`DataDrivenScreen`.** `SkipVideos` arrête le son du lecteur (`MGVideo.Video as MdecVideoPlayer`) de chaque vidéo que `Skip()` a sautée ; `Dispose` l'arrête avant de libérer l'élément. L'accesseur est relu à chaque fois (l'élément garde la propriété du lecteur).
+> - **`VideoSpriteComponent`.** Propriété `SoundBus` (Music par défaut ; null ou vide redonne Music), champ `sound_bus` lu et écrit de façon additive : l'éditeur ne l'écrit que s'il diffère de Music ; une valeur qui n'est pas une chaîne non vide fait échouer le chargement avec le composant, le champ et la valeur dans le message. Le lecteur est créé avec le service du jeu (`Game.AudioSystemComponent?.Service`), ce bus et le monde comme propriétaire (comme `SoundEmitterComponent`) : `World.Clear` arrête le son. `Stop()` arrête le son ; un temps nul (`!(elapsedTime > 0)`) met le son en pause une seule fois, le premier temps positif le reprend ; `Play()` remet cet état à zéro, et la libération arrête le son. Le constructeur de copie reprend `SoundBus`.
+> - **Propriétaire de la voix.** Pour le composant c'est le monde ; pour le fournisseur c'est le fournisseur (aucun monde n'existe côté UI) : ce choix n'est pas dans le texte du plan, il découle de P5.
+> - **Sérialiseur d'éditeur.** `EditorEntityJsonSerializer.SaveVideoSpriteComponent` écrit `sound_bus` hors défaut.
+> - **O3** (un `MGVideo` replié n'avance plus, son son continue) : comportement inchangé, non traité.
+> - **Tests ajoutés (29).** `VideoHostSoundGpuTests` (17, collection GPU) : le fournisseur donne service, bus Music et propriétaire ; résolution à chaque création ; sans résolveur ou sans section ; câblage par `CasaMonoGameBackendBootstrap` et les options ; vidéo sautée dont la voix est arrêtée avant la libération de l'écran, vidéo non sautable qui garde son son, `Dispose` de l'écran ; composant initialisé mais pas lancé sans voix démarrée, démarrage à `Play`/`Update`, arrêt à `Stop`, pause sur temps nul et reprise, temps nul avant le premier temps positif, `Play` après une pause, bus et propriétaire (monde), bus Music par défaut, `Detach`/`Dispose`, film sans service audio, aucune allocation dans `Update` avec son et temps nuls. `VideoSpriteComponentTests` (12) : `sound_bus` par défaut non écrit, aller-retour, fichier sans le champ, valeur nulle ou vide, copie, valeurs mal formées. Un essai en retirant l'arrêt de `SkipVideos` fait échouer le test de saut. Les tests d'allocation existants du composant restent verts. `WorldVideoHarness.UseAudio` et le paramètre `audio` de `WorldVideoTestFiles.Write` ont été ajoutés pour les tests.
+> - Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur, aucun avertissement dans les fichiers touchés. Tests : `CasaEngine.Tests`, 8920 réussis, 0 échec.
 
 ## Phase 3 — Sample et documentation
 
