@@ -69,3 +69,4 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [docs-restructure-decision-coverage-03.md](docs-restructure-decision-coverage-03.md) — décisions et restes relevés avant réduction des plans terminés, lot 03.
 - [docs-restructure-decision-coverage-04.md](docs-restructure-decision-coverage-04.md) — décisions et restes relevés avant réduction des plans terminés, lot 04.
 - [docs-restructure-decision-coverage-05.md](docs-restructure-decision-coverage-05.md) — décisions et restes relevés avant réduction des plans terminés, lot 05.
+- [docs-restructure-decision-coverage-06.md](docs-restructure-decision-coverage-06.md) — décisions et restes relevés avant réduction des plans terminés, lot 06.
