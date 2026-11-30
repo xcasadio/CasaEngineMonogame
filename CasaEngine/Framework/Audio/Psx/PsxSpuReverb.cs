@@ -8,7 +8,7 @@ namespace CasaEngine.Framework.Audio.Psx;
 /// bypassed (no output, no work area write, no state change).
 ///
 /// The reverb runs at 22050 Hz: the 44100 Hz input is filtered by the FIR and decimated (one frame in two), the result of
-/// the formula is zero-stuffed back to 44100 Hz and filtered by the same FIR. Not thread safe, no allocation after
+/// the formula is zero-stuffed back to 44100 Hz and filtered by the same FIR with a gain of two. Not thread safe, no allocation after
 /// construction.
 /// </summary>
 internal sealed class PsxSpuReverb
@@ -16,6 +16,10 @@ internal sealed class PsxSpuReverb
     private const int RamSize = PsxSpu.RamSize;
     internal const int RegisterCount = 32;
     private const int Taps = PsxSpuHardwareTables.ReverbFirTapCount;
+
+    // The FIR divides the 44100 Hz input by 8000h (unity gain) and the zero-stuffed output by 4000h (gain of two).
+    private const int InputShift = 15;
+    private const int OutputShift = 14;
 
     // Register indices ((address - 1F801DC0h) / 2).
     private const int DApf1 = 0, DApf2 = 1, VIir = 2, VComb1 = 3, VComb2 = 4, VComb3 = 5, VComb4 = 6, VWall = 7, VApf1 = 8, VApf2 = 9;
@@ -92,20 +96,22 @@ internal sealed class PsxSpuReverb
         var zeroStuffedRight = 0;
         if (_tickFrame)
         {
-            Tick(Fir(_inLeft), Fir(_inRight), out zeroStuffedLeft, out zeroStuffedRight);
+            Tick(Fir(_inLeft, InputShift), Fir(_inRight, InputShift), out zeroStuffedLeft, out zeroStuffedRight);
         }
 
         _tickFrame = !_tickFrame;
         _outLeft[_head] = zeroStuffedLeft;
         _outRight[_head] = zeroStuffedRight;
-        outputLeft = Fir(_outLeft);
-        outputRight = Fir(_outRight);
+        outputLeft = Fir(_outLeft, OutputShift);
+        outputRight = Fir(_outRight, OutputShift);
     }
 
-    // y = sum(fir[i] * x[n - i]) / 8000h, saturated. AMBIGUOUS (psx-spx): the page gives the taps but no layout, rounding
-    // or gain for the resampling; read literally as a plain FIR on the 44100 Hz stream (decimation on input, zero
-    // stuffing on output), arithmetic shift, no gain compensation.
-    private int Fir(int[] history)
+    // y = sum(fir[i] * x[n - i]) / 2^shift, saturated. AMBIGUOUS (psx-spx): the page gives the taps but no layout or
+    // rounding for the resampling; read as a plain FIR on the 44100 Hz stream (decimation on input, zero stuffing on
+    // output), arithmetic shift. The page gives no gain either. The input divides by 8000h: the taps sum to about 8000h,
+    // unity gain. The output divides by 4000h: one frame in two of its history is a zero, so a filter of unity gain
+    // would halve the signal, and upsampling by two needs a gain of two (ADR-0160).
+    private int Fir(int[] history, int shift)
     {
         var fir = _fir;
         long sum = 0;
@@ -120,7 +126,7 @@ internal sealed class PsxSpuReverb
             }
         }
 
-        return Saturate((int)Math.Clamp(sum >> 15, int.MinValue, int.MaxValue));
+        return Saturate((int)Math.Clamp(sum >> shift, int.MinValue, int.MaxValue));
     }
 
     // The psx-spx "Reverb Formula", once per 22050 Hz tick. AMBIGUOUS (psx-spx): left and right are both computed in the

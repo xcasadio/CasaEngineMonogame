@@ -83,7 +83,7 @@ touche ni la formule de la réverbe, ni les coefficients du FIR, ni le reste du 
 
 ## Phase 1 — Gain de sortie
 
-### ⏳ T1.1 — Sortie de la réverbe au gain 2, avec ses tests
+### ✅ T1.1 — Sortie de la réverbe au gain 2, avec ses tests
 
 - Objectif : la partie humide sort à son niveau (P1), prouvé par un test qui ne dépend pas du modèle (P2).
 - Fichiers : `CasaEngine/Framework/Audio/Psx/PsxSpuReverb.cs`, `CasaEngine.Tests/Audio/Psx/PsxSpuReverbTests.cs`.
@@ -93,6 +93,13 @@ touche ni la formule de la réverbe, ni les coefficients du FIR, ni le reste du 
   3. Le modèle de `PsxSpuReverbTests` filtre sa sortie avec 4000h ; les tests existants repassent.
 - Validation : build 0 erreur ; suite de tests complète verte ; le nouveau test rouge avant l'étape 2, vert après.
 - Commit : `fix(audio): restore the gain of the SPU reverb output resampling`
+- Note (2026-11-30) :
+  - **Le test rouge d'abord.** `OutputResamplingKeepsTheLevelOfTheFormulaOutput` tient la sortie de la formule constante à 16 383. Avant la correction, la sortie valait 8 192 ; après, elle égale 16 383 à ±2 près.
+  - **La correction.** `Fir` prend son décalage : 15 en entrée, 14 en sortie.
+  - **Le modèle des tests** filtre sa sortie avec 14 : les deux tests qui comparent au modèle repassent à l'échantillon près.
+  - **Une tolérance doublée.** Le test des volumes négatifs compare une sortie à son image : l'écart toléré passe de 2 à 4. L'arrondi par plancher de chaque produit laisse une unité, que le filtre de sortie, de gain 2, double ; l'écart relevé était de 3.
+  - **Validation.** `dotnet build CasaEngine.MonoGame.sln` : 0 erreur, aucun avertissement dans les fichiers touchés. `dotnet test` : 8 808 réussis, 0 échec.
+  - **Démo audio non lancée.** Les règles du projet qui pilote ce chantier n'autorisent qu'un seul lancement de fenêtre : la démo reste à l'auteur.
 
 ### ⏳ T1.2 — ADR et documentation
 
