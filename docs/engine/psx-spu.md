@@ -97,12 +97,13 @@ outside this repository (ADR-0084). The captures fix these limits:
 The hardware origin of the captures rests on their comments. The default cubic interpolation is not what they show,
 and the voice volume sweeps and the reverb have no capture.
 
-The other points psx-spx leaves open (noise generator start, reverb resampling layout and gain, and others) stay marked
+The other points psx-spx leaves open (noise generator start, reverb resampling layout, and others) stay marked
 `AMBIGUOUS (psx-spx)` in the code and listed in open question O19 of `ai-agent/tasks/audio-modern-tasks.md`. For them, the
 tests recompute the psx-spx formulas with synthetic tables, so a misreading would be reproduced by them. Known
-consequences: the reverb may
-come out about half as loud as on the console (output FIR gain not compensated), and with the default tables its
-tone is approximate (formula FIR).
+consequence: with the default tables the tone of the reverb is approximate (formula FIR). Its output resampling has a
+gain of two, the factor zero stuffing needs; a test independent of the model checks it.
+
+Decisions: see ADR-0160.
 
 ## Demo and tests
 
