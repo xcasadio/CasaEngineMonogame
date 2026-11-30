@@ -356,3 +356,17 @@ Lecture indépendante des quatre plans sans tableau de décisions, originaux con
 - `modern-animation-system-implementation-plan.md`, L882 : « Phase 1 et 2 : partir des types coeur de `GameAnimationProgramming` et n'utiliser `GLTFLoader` que comme reference de forme des donnees, pas comme loader a porter tel quel. » L228-229 (T01.01) : « Definir le contrat minimum d'une pose : transforms locales, transforms modeles, dirty flags, reset bind pose. » L292 (T02.01) : « Supprimer la dependance de l'authoring aux classes runtime legacy. » L949-950 : « Si une tache touche au runtime coeur ou au DQ, consulter d'abord `GameAnimationProgramming`. » ; « Si une tache touche au controller, au layering, au retargeting, a l'IK riche ou a la compression, consulter d'abord `DigitalRune`. »
 - `multi-view-editor-tasks.md`, L292-293 (T7.1) : « Caméra 3D (ArcBallCamera ou FlyCamera). », choix non tranché dans le plan. L312-313 (T7.4) : « Vue `Animation2d` : même base que Sprite, avec playback d'animation. » L318-319 (T7.5) : « Vue `TileMap` : caméra 2D, outils de peinture tile. » L325 (T7.6) : « Nettoyer les `#if EDITOR` dans `CasaEngineGame` qui ne sont plus nécessaires. » L147 (T3.1) : « À placer en tant que contrôle invisible dans `MainWindow` (fait en PR 7). » L101 (T1.1) : « s'assurer qu'un seul `D3D11Host` rend à la fois (pas de concurrence sur le device). »
 - `new-editor-tasks.md`, L492 (T2.8) : correspondance type vers contrôle, « `float` → `NumericField`, `Vector3` → `Vector3Editor`, `bool` → `MGCheckBox`, `string` → `MGTextBox`, `Color` → `ColorEditor`, `Guid` (asset) → `AssetSelector`, `Enum` → `MGComboBox` ».
+
+## ADR de rattrapage
+
+Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses lignes `SANS ADR (architecture/format/API/backend)`. Les lignes `SANS ADR (conduite de chantier)` ne deviennent pas des ADR.
+
+| Plan | ADR | Lignes reprises |
+|---|---|---|
+| `modern-animation-system-implementation-plan.md` | [ADR-0213](../decisions/0213-backfill-modern-animation-system.md) | 22 |
+| `multi-view-editor-tasks.md` | [ADR-0214](../decisions/0214-backfill-multi-view-editor.md) | 9 |
+| `navigation-engine-tasks.md` | [ADR-0215](../decisions/0215-backfill-navigation-engine.md) | 3 |
+| `new-editor-tasks.md` | [ADR-0216](../decisions/0216-backfill-new-editor.md) | 18 |
+| `offline-world-writer-tasks.md` | [ADR-0217](../decisions/0217-backfill-offline-world-writer.md) | 1 |
+| `oriented-sprites-tasks.md` | [ADR-0218](../decisions/0218-backfill-oriented-sprites.md) | 1 |
+| `origin-main-integration-2-tasks.md` | [ADR-0219](../decisions/0219-backfill-origin-main-integration-2.md) | 7 |

@@ -272,3 +272,15 @@ Rapport de T3.1 ([docs-restructure-tasks.md](../tasks/docs-restructure-tasks.md)
 - Limites acceptées : pas d'attente dans une liste d'actions (fondu final reporté à E4, O2), pas d'écran à l'entrée d'un monde (O1), l'éditeur n'ouvre pas le premier écran et n'a pas de panneau d'actions, actions en JSON manuel (O3).
 - Hors périmètre : E2 à E4, conditions, sauvegarde, intro, panneau d'actions ; tout contenu propre à un jeu dans le moteur.
 - Section du rapport de tri : « fusionné dans `main` le 2026-10-31, non poussé » ; quatre passages de vérification dont le dernier CONFIRMED ; `CasaEngine.Tests` 4470/4470 ; ADR-0078 ; aucun reste nommé en plus.
+
+## ADR de rattrapage
+
+Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses lignes `SANS ADR (architecture/format/API/backend)`. Les lignes `SANS ADR (conduite de chantier)` ne deviennent pas des ADR.
+
+| Plan | ADR | Lignes reprises |
+|---|---|---|
+| `cutscene-editor-structure-tasks.md` | [ADR-0182](../decisions/0182-backfill-cutscene-editor-structure.md) | 4 |
+| `cutscene-editor-timeline-tasks.md` | [ADR-0183](../decisions/0183-backfill-cutscene-editor-timeline.md) | 8 |
+| `cutscene-editor-transport-tasks.md` | [ADR-0184](../decisions/0184-backfill-cutscene-editor-transport.md) | 5 |
+| `cutscene-property-editing-tasks.md` | [ADR-0185](../decisions/0185-backfill-cutscene-property-editing.md) | 5 |
+| `data-driven-screen-flow-tasks.md` | [ADR-0186](../decisions/0186-backfill-data-driven-screen-flow.md) | 3 |

@@ -370,3 +370,22 @@ Lecture indépendante des dix plans sans tableau de décisions, originaux contre
 - `casaengine-material-architecture-refactor-tasks.md`, L196-197 (T04.01) : « Introduire un objet runtime stable portant shader effectif, features, textures par semantique, constantes material et render states. » et « Eviter qu'il soit trop couple a un shader unique ou a une classe material concrete. »
 - `content-browser.md`, L417 : « Supporter les icônes personnalisées via `ContentBrowserConfig` ». L56-58 : `FileSystemScanner.cs`, `ContentItem ScanDirectory(string rootPath)`, `void Refresh(ContentItem directory)`. L376-381 : champs de `ContentBrowserConfig`, `ExcludedExtensions`, `ExcludedDirectories`, `ThumbnailSize`, `DefaultViewMode`, `ShowHiddenFiles`.
 - `coroutines-v1-implementation-plan.md`, L53-56 : `FrameTime` dans `CasaEngine.Core.Time`, fabriques depuis `GameTime` et depuis `float elapsedTime`, helpers de `GameTimeHelper` conservés. L69-73 : `CoroutineUpdateContext`, `ICoroutineManager`, `StartCoroutine`, `StopCoroutine`, `StopAllCoroutines`, `IsRunning`, fin naturelle, `yield return null`. L86-91 : `ICoroutineInstruction`, `WaitForFrames`, `WaitUntil`, `WaitWhile`. L127 : « Ajouter nommage via overload ou setter selon compatibilité minimale. »
+
+## ADR de rattrapage
+
+Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses lignes `SANS ADR (architecture/format/API/backend)`. Les lignes `SANS ADR (conduite de chantier)` ne deviennent pas des ADR.
+
+| Plan | ADR | Lignes reprises |
+|---|---|---|
+| `CasaEngine_architecture_audit_tasks.md` | [ADR-0166](../decisions/0166-backfill-casaengine-architecture-audit.md) | 1 |
+| `CasaEngine_architecture_refactor_tasks.md` | [ADR-0167](../decisions/0167-backfill-casaengine-architecture-refactor.md) | 8 |
+| `SCREEN_EDITOR_IMPLEMENTATION_TASKS.md` | [ADR-0168](../decisions/0168-backfill-screen-editor-implementation.md) | 7 |
+| `ai-guidelines-tasks.md` | [ADR-0169](../decisions/0169-backfill-ai-guidelines.md) | 1 |
+| `architecture-editor-refacto-tasks.md` | [ADR-0170](../decisions/0170-backfill-architecture-editor-refacto.md) | 12 |
+| `asset-handles-tasks.md` | [ADR-0171](../decisions/0171-backfill-asset-handles.md) | 6 |
+| `audio-stereo-voices-mute-tasks.md` | [ADR-0172](../decisions/0172-backfill-audio-stereo-voices-mute.md) | 2 |
+| `audit-verify-editor-ingame-separation.md` | [ADR-0173](../decisions/0173-backfill-audit-verify-editor-ingame-separation.md) | 2 |
+| `casaengine-folder-hierarchy-refactor-tasks.md` | [ADR-0174](../decisions/0174-backfill-casaengine-folder-hierarchy-refactor.md) | 2 |
+| `casaengine-material-architecture-refactor-tasks.md` | [ADR-0175](../decisions/0175-backfill-casaengine-material-architecture-refactor.md) | 3 |
+| `content-browser.md` | [ADR-0176](../decisions/0176-backfill-content-browser.md) | 8 |
+| `coroutines-v1-implementation-plan.md` | [ADR-0177](../decisions/0177-backfill-coroutines-v1.md) | 1 |

@@ -243,3 +243,14 @@ Lecture indépendante de `cutscene-editor-recette.md`, original contre section c
 - L86-88 : fondu de l'aperçu jusqu'au noir, restauration au `Stop`, voile limité au viewport.
 - L95 : après un `FadeMusic`, le mode Play (F5) retrouve le volume musical normal.
 - L97 : `Projects/VideoSpriteSample`, `Cutscenes/loop.cutscene`, la vidéo s'affiche et avance dans l'aperçu.
+
+## ADR de rattrapage
+
+Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses lignes `SANS ADR (architecture/format/API/backend)`. Les lignes `SANS ADR (conduite de chantier)` ne deviennent pas des ADR.
+
+| Plan | ADR | Lignes reprises |
+|---|---|---|
+| `cutscene-editor-fidelity-tasks.md` | [ADR-0178](../decisions/0178-backfill-cutscene-editor-fidelity.md) | 6 |
+| `cutscene-editor-outliner-details-tasks.md` | [ADR-0179](../decisions/0179-backfill-cutscene-editor-outliner-details.md) | 8 |
+| `cutscene-editor-placement-tasks.md` | [ADR-0180](../decisions/0180-backfill-cutscene-editor-placement.md) | 7 |
+| `cutscene-editor-preview-tasks.md` | [ADR-0181](../decisions/0181-backfill-cutscene-editor-preview.md) | 8 |

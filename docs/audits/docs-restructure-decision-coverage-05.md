@@ -339,3 +339,19 @@ Lecture indépendante des sept plans sans tableau de décisions, originaux contr
 - `light-component-implementation-plan.md`, L61 : « Un utilisateur peut ajouter un `LightComponent` depuis l'éditeur, changer son type entre `Directional`, `Point`, `Spot`, sauvegarder puis recharger sans perte. » L63 : « Les matériaux lit forward utilisent les trois familles de lumières au runtime. » L171 : « changer `Type` entre `Directional`, `Point`, `Spot` ne casse pas l'inspector ». L221 : « le cache de lumière reste cohérent quand le world ou l'environnement changent ».
 - `material-shader-deep-audit-tasks.md`, L113 (T01.02) : « Pour chaque classe, la marquer comme `active`, `migration target`, `transition`, `suspect dead code` ou `a optimiser`. » L122 (T01.03) : « Faire un inventaire `fichier effect -> consumers C# -> type de shader -> utilitaire ou material-facing -> risque si suppression/refactor`. » L133 (T01.04, question ouverte) : « Vérifier si les changements de code shader eux-mêmes disposent d'un chemin de refresh cohérent ou s'il manque une stratégie séparée. » L266-269 (T05.01) : « Vérifier systématiquement les permutations des shaders materials » ; « Ajouter des tests ou une validation de chargement pour éviter les régressions silencieuses. » L290 (T05.02) : « Réduire la dépendance au `SelectTechnique(...)` impératif dans les classes material quand c'est possible. » L300 (T05.03) : « strategie de culling forward raisonnable ». L367-369 (T06.02) : « Ajouter des checks ou smoke tests bornés sur le hot reload editor/runtime pour les régressions les plus critiques. » ; « Ajouter au moins un test de non-régression par bug ou fragilité corrigée dans les phases précédentes. »
 - `material-system-modernization-tasks.md`, L55 : « Une demo permet de verifier visuellement variants, transparence, stats et overrides ». L142-145 (T02.06) : « Cadrer le comportement attendu de `RenderFeatureResolver`. » ; « Cadrer le mapping variant -> technique. » L184-187 (T03.04) : « Verifier visuellement que les stats changent quand on change vue, materiaux ou transparence. » ; « Documenter la demo de reference pour les futures regressions. » L297-300 (T05.05) : « Garantir que le nouveau loader ne casse pas les `.material` existants. » L417-419 (T08.01) : « Ajouter un cas visible `AlphaTest` / `Transparent` / `NormalMap`. » L427-430 (T08.02) : « Rendre evidente l'utilite des `RenderStats` en split-screen ou multi-view. » ; « Donner un scenario de regression simple. »
+
+## ADR de rattrapage
+
+Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses lignes `SANS ADR (architecture/format/API/backend)`. Les lignes `SANS ADR (conduite de chantier)` ne deviennent pas des ADR.
+
+| Plan | ADR | Lignes reprises |
+|---|---|---|
+| `entity-asset-remote-tasks.md` | [ADR-0197](../decisions/0197-backfill-entity-asset-remote.md) | 6 |
+| `forward-lighting-shadows-plan.md` | [ADR-0198](../decisions/0198-backfill-forward-lighting-shadows.md) | 9 |
+| `known-defects-gltf-alpha-probe-tasks.md` | [ADR-0199](../decisions/0199-backfill-known-defects-gltf-alpha-probe.md) | 7 |
+| `light-component-editor-visualization-tasks.md` | [ADR-0200](../decisions/0200-backfill-light-component-editor-visualization.md) | 7 |
+| `light-component-implementation-plan.md` | [ADR-0201](../decisions/0201-backfill-light-component.md) | 7 |
+| `material-inspector-stability-plan.md` | [ADR-0202](../decisions/0202-backfill-material-inspector-stability.md) | 4 |
+| `material-preview-physics-isolation-plan.md` | [ADR-0203](../decisions/0203-backfill-material-preview-physics-isolation.md) | 2 |
+| `material-shader-deep-audit-tasks.md` | [ADR-0204](../decisions/0204-backfill-material-shader-deep-audit.md) | 13 |
+| `material-system-modernization-tasks.md` | [ADR-0205](../decisions/0205-backfill-material-system-modernization.md) | 7 |

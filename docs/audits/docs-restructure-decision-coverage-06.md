@@ -174,3 +174,13 @@ Lecture indépendante de `material-tasks.md`, original contre section ci-dessus.
 - L1228-1229 (fichiers à modifier) : `Framework/Game/CasaEngineGame.cs` initialise `ShaderManager` et `LightingContext` (phases 3 et 5) ; `Framework/Rendering/RenderPipeline.cs` intègre `RenderStats` et `IRenderPipeline3D`.
 - L1106-1113 (tâche 10.3) : signatures `IRenderPipeline3D.Initialize(GraphicsDevice)` et `Render(RenderContext, List<RenderItem>)`.
 - L967-970 (tâche 7.4) : la détection de features lit `material.AlphaTestEnabled`, propriété qu'aucune classe du plan ne définit.
+
+## ADR de rattrapage
+
+Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses lignes `SANS ADR (architecture/format/API/backend)`. Les lignes `SANS ADR (conduite de chantier)` ne deviennent pas des ADR.
+
+| Plan | ADR | Lignes reprises |
+|---|---|---|
+| `material-tasks.md` | [ADR-0206](../decisions/0206-backfill-material.md) | 15 |
+| `mgui-desktop-frame-nonalloc-tasks.md` | [ADR-0207](../decisions/0207-backfill-mgui-desktop-frame-nonalloc.md) | 8 |
+| `mgui-draw-nonalloc-finish-tasks.md` | [ADR-0208](../decisions/0208-backfill-mgui-draw-nonalloc-finish.md) | 10 |

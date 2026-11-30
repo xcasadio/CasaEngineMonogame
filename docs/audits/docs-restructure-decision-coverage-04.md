@@ -405,3 +405,20 @@ Lecture indépendante des cinq plans sans tableau de décisions, originaux contr
 - `editor-material-tasks.md`, L360 (tâche 13, étape 3) : « Vérifier que `AssetSaver` peut écrire un `MaterialBase` — si nécessaire, ajouter le support dans `AssetSaver` (il attend un `ISerializable`, `MaterialBase` implémente déjà `ISerializable`). »
 - `editor-workspace-layout-tasks.md`, L84 : le shell reste responsable du « dispatch vers le workspace actif ». L88-92 : « Un workspace d'édition décrit : son identifiant ; son layout par défaut ; les panneaux qu'il autorise ; la façon de binder son contexte au document actif. » L122 : « Créer un contrat minimal pour représenter un document éditable si nécessaire. » L354 (tâche 5.1) : « S'assurer que les boutons communs restent globaux. »
 - Remarque : la section de `editor-contextual-panels-tasks.md` lui attribue le document `docs/editor/editor-workspace-layouts.md` ; l'original (tâche 5.2, L244-249) ne nomme aucun fichier, ce document est nommé par `editor-workspace-layout-tasks.md`.
+
+## ADR de rattrapage
+
+Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses lignes `SANS ADR (architecture/format/API/backend)`. Les lignes `SANS ADR (conduite de chantier)` ne deviennent pas des ADR.
+
+| Plan | ADR | Lignes reprises |
+|---|---|---|
+| `demos-onboarding-tasks.md` | [ADR-0187](../decisions/0187-backfill-demos-onboarding.md) | 8 |
+| `drag-n-drop-tasks.md` | [ADR-0188](../decisions/0188-backfill-drag-n-drop.md) | 9 |
+| `editor-contextual-panels-tasks.md` | [ADR-0189](../decisions/0189-backfill-editor-contextual-panels.md) | 8 |
+| `editor-contextual-tool-panels-tasks.md` | [ADR-0190](../decisions/0190-backfill-editor-contextual-tool-panels.md) | 7 |
+| `editor-infinite-view-distance-tasks.md` | [ADR-0191](../decisions/0191-backfill-editor-infinite-view-distance.md) | 1 |
+| `editor-material-tasks.md` | [ADR-0192](../decisions/0192-backfill-editor-material.md) | 7 |
+| `editor-mouse-preferences-tasks.md` | [ADR-0193](../decisions/0193-backfill-editor-mouse-preferences.md) | 3 |
+| `editor-remote-control-2-tasks.md` | [ADR-0194](../decisions/0194-backfill-editor-remote-control-2.md) | 11 |
+| `editor-remote-control-tasks.md` | [ADR-0195](../decisions/0195-backfill-editor-remote-control.md) | 12 |
+| `editor-workspace-layout-tasks.md` | [ADR-0196](../decisions/0196-backfill-editor-workspace-layout.md) | 6 |

@@ -1,7 +1,7 @@
 # Plan agent IA — Restructuration des documents
 
 Plan d'exécution du chantier demandé par l'auteur le 2026-11-29 : rendre `docs/` (qui absorbe l'ancien dossier `ai-agent/`, D10) lisible par un agent IA sans lire les fichiers en entier.
-Les décisions D1 → D12 ci-dessous ont été arbitrées avec l'auteur les 2026-11-29 et 2026-11-30 : **ce plan les applique, il ne les rediscute pas**.
+Les décisions D1 → D13 ci-dessous ont été arbitrées avec l'auteur les 2026-11-29 et 2026-11-30 : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -51,6 +51,7 @@ Mesures faites avec `fd -e md -d 1 . <dossier> -x wc -l` et `-x cat | wc -c`.
 | D9 | Pas de limite de taille de fichier (auteur, 2026-11-30, « on oublie la limite de taille puis exécute »). Les propositions P1, P8 et P9, le découpage de P2, la liste d'exemptions, T2.3, T3.3 et O6 sont retirés. Aucun fichier n'est découpé ni compacté pour sa taille. |
 | D10 | Le dossier `ai-agent/` disparaît, tout va dans `docs/` : `docs/tasks/`, `docs/tasks/archive/`, `docs/audits/`, `docs/plan-template.md` (auteur, 2026-11-30). L'ancien `ai-agent/README.md` devient `docs/tasks/README.md`, réparti en T2.1. |
 | D11 | Les règles de niveau utilisateur (`~/.claude/rules/agent-workflow.instructions.md`, `~/.claude/skills/plan`, `~/.codex/AGENTS.md`) disent aussi `docs/tasks/` (auteur, 2026-11-30). Elles sont hors dépôt, donc hors commit. |
+| D13 | Décisions de plans terminés sans ADR : une ADR par plan (auteur, 2026-11-30, « Une ADR par plan »). Lève le blocage de T3.2 et tranche O10. |
 | D12 | Les chemins `ai-agent/...` cités dans le code (commentaires `.cs`, `.xaml`, `.csproj`, `.sh`) sont corrigés par remplacement mécanique, sans autre changement, build lancé (auteur, 2026-11-30). |
 
 ## Points à valider par l'auteur
@@ -164,13 +165,14 @@ Les index sont tenus à jour par chaque tâche des phases 3 et 4 qui ajoute ou d
 - Commit, par lot : `docs(tasks): reduce finished plans to summaries (batch <nn>)`
 - Note de validation (2026-11-30) : 79 plans réduits en 10 lots (le plan du lot 11 a rejoint le lot 10), référence `8db18fc9`. `docs/tasks/archive` passe de 2 547 943 à environ 261 000 octets. Comptes de lignes `D` égaux pour chaque plan (deux écarts de script expliqués : une ligne `D3b`, deux décisions hors tableau relevées en plus). Lot 01 contrôlé par un `verifier` : CONFIRMED, quatre avis P3 et P4 non corrigés (résumé de `asset-handles-tasks.md` moins complet que son rapport sur trois éléments hors périmètre). Seconde lecture des 40 plans sans tableau `D` : compléments ajoutés en fin de chaque rapport de couverture.
 
-### ⚠️ T3.2 — ADR des décisions sans ADR (P7)
+### ✅ T3.2 — ADR des décisions sans ADR (P7)
 
 - Objectif : chaque décision d'architecture, de format, d'API ou de backend relevée sans ADR en T3.1 a une ADR `Proposed`.
 - Étapes : la session principale trie les rapports de couverture ; regroupement par thème admis ; `Source` = chemin du plan et `sha` de référence ; `docs/decisions/README.md` mis à jour.
 - Validation : chaque ligne « sans ADR » des rapports porte soit un numéro d'ADR, soit le motif « conduite de chantier ».
+- Note de validation (2026-11-30) : 74 ADR `Proposed`, ADR-0166 à ADR-0239 (`docs/decisions/NNNN-backfill-<plan>.md`), une par plan qui avait des lignes `SANS ADR (architecture/format/API/backend)`, soit 518 lignes reprises, une puce par ligne, en anglais. Les lignes `SANS ADR (conduite de chantier)` ne sont pas reprises ; cinq plans n'avaient aucune ligne à reprendre. Chaque rapport de couverture porte une section « ADR de rattrapage » qui relie plan et ADR. Contrôle par script sur les 74 fichiers (références égales et dans l'ordre), puis par un `verifier` : CONFIRMED (exhaustivité sur les 74, fidélité sur huit ADR comparées ligne à ligne aux rapports et aux plans d'origine), trois avis P4 de formulation non corrigés (ADR-0181, ADR-0195). Chaque ADR dit que la tenue de la décision dans le code n'a pas été vérifiée.
 - Commit : `docs(decisions): backfill decisions taken in finished plans`
-- Blocage (2026-11-30) : les dix rapports de couverture relèvent environ 520 lignes `SANS ADR (architecture/format/API/backend)`, dont beaucoup sont des noms exacts d'API ou des décisions de plans jamais exécutés. Les transformer toutes en ADR dépasse P7 tel qu'il était pensé ; le choix revient à l'auteur (O10). Rien n'est perdu : chaque décision est dans son rapport de couverture.
+- Blocage (2026-11-30), levé par D13 : les dix rapports de couverture relèvent environ 520 lignes `SANS ADR (architecture/format/API/backend)`, dont beaucoup sont des noms exacts d'API ou des décisions de plans jamais exécutés. Les transformer toutes en ADR dépasse P7 tel qu'il était pensé ; le choix revient à l'auteur (O10). Rien n'est perdu : chaque décision est dans son rapport de couverture.
 
 ## Phase 4 — Documentation vérifiée contre le code (D3)
 
@@ -215,7 +217,7 @@ Commit de chaque tâche : `docs(<domaine>): verify against the code`
   - Contrôle final par un `verifier` neuf : A (arborescence), B (code intact), C (script), D (plans réduits, les 79 contrôlés sur les lignes `D`), E (restes), F (index, les 104 documents) et H (statuts du plan) confirmés. G (documents contre code, environ 70 affirmations sur dix documents) réfuté pour une phrase fausse de `gameplay-mode.md` sur la priorité de deux clés JSON ; corrigée, recontrôle CONFIRMED.
   - Phase 4 : 82 documents d'origine vérifiés, 22 fichiers `-design-notes.md` créés ; statuts des 104 fichiers : 59 `Implemented`, 21 `Partial`, 24 `Design only`. Les agents ont vérifié par lecture du code, sans rien exécuter ; les parties non lues sont listées dans chaque rapport `docs/audits/docs-restructure-verification-t4-<n>.md`.
   - Listes des points ouverts : O1 dans le rapport de tri (32 plans « à trancher ») ; O3 dans [docs-restructure-unverified.md](../audits/docs-restructure-unverified.md) (62 passages) ; O5 traité : les citations de plans archivés sous leur ancien chemin sont corrigées partout, sauf dans le rapport de tri (figé) et dans `pbr-rendering-tasks.md` (deux lignes qui racontent le déplacement).
-  - Ce plan n'est pas archivé : T3.2 est bloquée (O10).
+  - Ce plan n'est pas archivé : la branche n'est pas fusionnée et les points ouverts O1, O2, O3, O11 et O12 attendent l'auteur.
 - Commit : `docs(plan): close the documentation restructure`
 
 ---
@@ -229,7 +231,7 @@ Commit de chaque tâche : `docs(<domaine>): verify against the code`
 | O3 | Passages marqués `Unverified` : liste à produire. | T4.x |
 | O4 | `AGENTS.md` §5 demande des documents de `docs/` en anglais ; `docs/README.md` et plusieurs documents sont en français. Traduction non faite ici. | — |
 | O7 | Plans réduits sans tableau de décisions `D<n>` : relevé par lecture et seconde lecture, non prouvé par un compte ; liste dans les rapports de couverture. | T3.1 |
-| O10 | T3.2 : environ 520 décisions de plans terminés sont relevées sans ADR, nature architecture, format, API ou backend (`rg 'SANS ADR \(arch' docs/audits/docs-restructure-decision-coverage-*.md`). Lesquelles deviennent des ADR : toutes, regroupées par plan ; seulement celles que l'auteur désigne ; ou aucune, les rapports de couverture faisant foi ? | T3.2 |
+| O10 | Tranché par D13 le 2026-11-30. T3.2 : environ 520 décisions de plans terminés sont relevées sans ADR, nature architecture, format, API ou backend (`rg 'SANS ADR \(arch' docs/audits/docs-restructure-decision-coverage-*.md`). Lesquelles deviennent des ADR : toutes, regroupées par plan ; seulement celles que l'auteur désigne ; ou aucune, les rapports de couverture faisant foi ? | T3.2 |
 | O11 | Défaut de code possible, trouvé par lecture pendant T4.10, non exécuté et non corrigé (hors périmètre) : l'instantané d'annulation de l'éditeur Animation2D (`SerializeAnimationData` dans `Animation2dAssetInspectorPanel.cs`) n'écrit pas `collision_keyframes` ; elles seraient perdues après la première modification annulable. Détail dans `docs/audits/docs-restructure-verification-t4-10.md`. | T4.10 |
 | O12 | Décisions gardées dans les documents mais sans ADR, relevées en phase 4 (section « Decisions without ADR » de chaque rapport `docs-restructure-verification-t4-<n>.md`) : à transformer en ADR ou non, avec O10. | T4.x |
 | O5 | Un plan déplacé vers `archive/` voit ses citations corrigées partout par remplacement mécanique (P10, D12). Les citations déjà périmées avant ce chantier sont listées, pas devinées. | T3.1 |

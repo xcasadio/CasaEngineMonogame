@@ -540,3 +540,22 @@ Les sections de « Restes » recopient aussi les sections du plan dans [docs-res
 ## Seconde lecture des plans `sans tableau D`
 
 Lecture indépendante des sept plans sans tableau de décisions (`skeletal-animation-blending-port-tasks.md`, `sprite-viewer-and-thumbnails-plan.md`, `staticmodel-component-material-overrides-tasks.md`, `tilemap-depth-integration-plan.md`, `timeline-generic-agent-plan.md`, `viewmanager-v2-tasks.md`, `world-message-bus-migration-tasks.md`), originaux contre sections ci-dessus : rien d'omis.
+
+## ADR de rattrapage
+
+Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses lignes `SANS ADR (architecture/format/API/backend)`. Les lignes `SANS ADR (conduite de chantier)` ne deviennent pas des ADR.
+
+| Plan | ADR | Lignes reprises |
+|---|---|---|
+| `skeletal-animation-blending-port-tasks.md` | [ADR-0228](../decisions/0228-backfill-skeletal-animation-blending-port.md) | 7 |
+| `sound-exclusion-groups-tasks.md` | [ADR-0229](../decisions/0229-backfill-sound-exclusion-groups.md) | 1 |
+| `sprite-viewer-and-thumbnails-plan.md` | [ADR-0230](../decisions/0230-backfill-sprite-viewer-and-thumbnails.md) | 13 |
+| `staticmodel-component-material-overrides-tasks.md` | [ADR-0231](../decisions/0231-backfill-staticmodel-component-material-overrides.md) | 12 |
+| `tilemap-depth-integration-plan.md` | [ADR-0232](../decisions/0232-backfill-tilemap-depth-integration.md) | 7 |
+| `tilemap-depth-settings-tasks.md` | [ADR-0233](../decisions/0233-backfill-tilemap-depth-settings.md) | 13 |
+| `timeline-generic-agent-plan.md` | [ADR-0234](../decisions/0234-backfill-timeline-generic.md) | 15 |
+| `unreal-viewport-camera-tasks.md` | [ADR-0235](../decisions/0235-backfill-unreal-viewport-camera.md) | 3 |
+| `viewmanager-v2-tasks.md` | [ADR-0236](../decisions/0236-backfill-viewmanager-v2.md) | 20 |
+| `world-message-bus-migration-tasks.md` | [ADR-0237](../decisions/0237-backfill-world-message-bus-migration.md) | 10 |
+| `xaml-runtime-bridge-tasks.md` | [ADR-0238](../decisions/0238-backfill-xaml-runtime-bridge.md) | 5 |
+| `yarn-extension-points-tasks.md` | [ADR-0239](../decisions/0239-backfill-yarn-extension-points.md) | 2 |

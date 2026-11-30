@@ -369,3 +369,18 @@ Lecture indépendante des cinq plans sans tableau de décisions, originaux contr
 
 - `particle-system-implementation-tasks.md`, L83 : « modules authoring : emission, shape, initial, simulation, renderer ». L90 : « samplers de shapes ». L94 : « vertex types, sort keys, blend/depth state mapping ». L99-100 : `CasaEngine/Framework/Particles/Serialization/`, « serializer JSON dedie ». L104-105 : `CasaEngine.EditorServices/`, « support creation/sauvegarde `.particle` et catalog si necessaire ». L167 : « Ajouter les types enum publics stables : blend, sort, shape, simulation space, render mode, playback state. » L301 (T02.06) : « Supporter simulation locale et monde sans double-transform. » L232 (T01.06) : « Ajouter un fichier `.particle` minimal dans un projet/sample adapte. » L431 (T05.01) : « Ajouter au moins trois effets simples : smoke puff, spark burst, fire loop ou equivalents. » L634 (2026-05-20) : les assets modernes comme `MaterialAsset` utilisent `ObjectBase`, le système de particules doit s'aligner dessus.
 - `pbr-rendering-implementation-plan.md` (plan archivé sans exécution), L82 : « Serialisation additive : les mondes existants chargent en `Legacy`. » L81 : « Le propager dans `RenderFrame` (immutable) via `RenderFrameFactory`. » L191 : « Brancher la compilation → `CompiledMaterial` (queue opaque/alpha-test/transparent selon `base_color.A` et `alpha_cutoff`, comme lit-diffuse). » L217 : « Exposer le resultat via `EnvironmentResolver`/`RenderFrame` pour le bind shader. » L284 : « Toggles debug (clavier) : tonemapper on/off, exposure +/-, IBL on/off — pour diagnostic visuel. » L304 : limitation V1 « une seule shadow map ». Types cités : `DecodeSrgb`, `EffectiveShaderResolver`, `RenderShaderSelector`, `MaterialInstancePropertyBlockMapper`, `MaterialRuntimeResolver`, `MaterialRenderStateResolver`, `EditorAssetImportService`.
+
+## ADR de rattrapage
+
+Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses lignes `SANS ADR (architecture/format/API/backend)`. Les lignes `SANS ADR (conduite de chantier)` ne deviennent pas des ADR.
+
+| Plan | ADR | Lignes reprises |
+|---|---|---|
+| `particle-system-implementation-tasks.md` | [ADR-0220](../decisions/0220-backfill-particle-system-implementation.md) | 13 |
+| `pbr-rendering-implementation-plan.md` | [ADR-0221](../decisions/0221-backfill-pbr-rendering.md) | 6 |
+| `psx-spu-capture-conformance-tasks.md` | [ADR-0222](../decisions/0222-backfill-psx-spu-capture-conformance.md) | 1 |
+| `remote-path-segments-tasks.md` | [ADR-0223](../decisions/0223-backfill-remote-path-segments.md) | 5 |
+| `rgce-editor-project-engine-tasks.md` | [ADR-0224](../decisions/0224-backfill-rgce-editor-project-engine.md) | 4 |
+| `runtime-save-jobject-cleanup-plan.md` | [ADR-0225](../decisions/0225-backfill-runtime-save-jobject-cleanup.md) | 3 |
+| `screen-effect-above-ui-tasks.md` | [ADR-0226](../decisions/0226-backfill-screen-effect-above-ui.md) | 2 |
+| `shader-files-tasks.md` | [ADR-0227](../decisions/0227-backfill-shader-files.md) | 11 |
