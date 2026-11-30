@@ -18,6 +18,7 @@ using CasaEngine.Framework.Scripting;
 using CasaEngine.Framework.Scripting.Coroutines;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Transform;
+using CasaEngine.Framework.Scene.WalkMeshes;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -97,6 +98,13 @@ public sealed class World : ObjectBase
     /// <see cref="Clear"/> drops it, <see cref="ClearEntities"/> leaves it untouched.
     /// </summary>
     public IMovementObstacleProbe MovementObstacleProbe { get; set; }
+
+    /// <summary>
+    /// The trigger segments and named points of this world: the ones of a loaded walk mesh and the ones the game adds at run
+    /// time. It is NOT serialized. <see cref="Clear"/> empties it; <see cref="ClearEntities"/> leaves it, except for what a
+    /// component loaded, which that component removes when it leaves the world.
+    /// </summary>
+    public SegmentTriggerSystem SegmentTriggers { get; } = new();
 
     public GameplayProxy GameplayProxy { get; private set; }
 
@@ -191,6 +199,7 @@ public sealed class World : ObjectBase
         ClearEntities(true);
         CollisionField = null;
         MovementObstacleProbe = null;
+        SegmentTriggers.Clear();
         DisposePhysicsWorldContext();
         ReleasePlayerStartupSettings();
     }

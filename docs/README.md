@@ -56,6 +56,7 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 - [world-execution-policy.md](engine/world-execution-policy.md) — règle d'exécution propre à un `World` (`ExecutionPolicyOverride`, règle `EditorLivePreview`, `RaiseGameplayNotifications`, `UpdatePhysicsEngine` par monde) (ADR-0146).
 - [character-controller-features.md](engine/character-controller-features.md) — spécification du Character Controller.
 - [navigation-engine-features.md](engine/navigation-engine-features.md) — navigation des personnages.
+- [walk-mesh.md](engine/walk-mesh.md) — walk mesh : surface de marche triangulée, asset `.walkmesh`, champ de collision et localisateur de triangle, `WalkMeshComponent`, segments du monde, dessin de debug ([ADR-0164](decisions/0164-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md)).
 - [coroutines_specifications.md](engine/coroutines_specifications.md) — spécification du système de coroutines.
 - [cutscene_commandes_sequentielles_async_coroutine.md](engine/cutscene_commandes_sequentielles_async_coroutine.md) — séquences scriptées avec commandes séquentielles async/coroutine.
 - [yarn_spinner_integration.md](engine/yarn_spinner_integration.md) — intégration de Yarn Spinner (dialogues).

@@ -85,6 +85,10 @@ public sealed class WalkMeshCollisionField : ICollisionField
 {
     private const int MaxCellsPerAxis = 1024;
 
+    private static readonly Color DebugEdgeColor = new(60, 170, 60);
+    private static readonly Color DebugWallColor = new(230, 50, 50);
+    private static readonly Color DebugLockedColor = new(240, 220, 40);
+
     private readonly WalkMeshTriangleData[] _triangles;
     private readonly string[] _surfaceTags;
     private readonly int[] _sortedIds;
@@ -268,6 +272,43 @@ public sealed class WalkMeshCollisionField : ICollisionField
         }
 
         return _triangles[index].HeightAt(Component(worldPosition, HorizontalAxisA), Component(worldPosition, HorizontalAxisB));
+    }
+
+    /// <summary>
+    /// Draws the walk mesh with <paramref name="drawer"/>: the edges that join two triangles in green (drawn once), the edges
+    /// of a wall in red, and a triangle whose entry is locked with a yellow star from its centre to its corners.
+    /// No allocation.
+    /// </summary>
+    public void DrawDebug(IPhysicsDebugDrawer drawer)
+    {
+        var vertices = Asset.Vertices;
+        var triangles = Asset.Triangles;
+        for (var i = 0; i < triangles.Length; i++)
+        {
+            var triangle = triangles[i];
+            for (var edge = 0; edge < 3; edge++)
+            {
+                var neighbor = triangle.GetNeighbor(edge);
+                if (neighbor != WalkMeshTriangle.NoNeighbor && neighbor < i)
+                {
+                    continue;
+                }
+
+                var from = vertices[triangle.GetVertex(edge)];
+                var to = vertices[triangle.GetVertex((edge + 1) % 3)];
+                drawer.DrawLine(ref from, ref to, neighbor == WalkMeshTriangle.NoNeighbor ? DebugWallColor : DebugEdgeColor);
+            }
+
+            if (Locator.IsEntryLocked(triangle.Id))
+            {
+                var centre = (vertices[triangle.Vertex0] + vertices[triangle.Vertex1] + vertices[triangle.Vertex2]) / 3f;
+                for (var corner = 0; corner < 3; corner++)
+                {
+                    var to = vertices[triangle.GetVertex(corner)];
+                    drawer.DrawLine(ref centre, ref to, DebugLockedColor);
+                }
+            }
+        }
     }
 
     /// <inheritdoc />

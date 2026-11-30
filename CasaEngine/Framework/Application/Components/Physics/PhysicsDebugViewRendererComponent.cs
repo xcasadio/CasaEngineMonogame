@@ -45,6 +45,7 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
 
         _physicsDebugRenderer.DrawDebugWorld(physicsWorld);
         DrawMovementObstacleProbe(view.World, _physicsDebugRenderer);
+        DrawWalkMesh(view.World, _physicsDebugRenderer);
         _lastPhysicsWorldNamesByViewId[view.Id] = view.World.Name;
         _lastPhysicsObjectCountsByViewId[view.Id] = physicsWorld.CollisionObjectCount;
     }
@@ -56,6 +57,21 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
     internal static void DrawMovementObstacleProbe(GameWorld world, IPhysicsDebugDrawer drawer)
     {
         world?.MovementObstacleProbe?.DrawDebug(drawer);
+    }
+
+    /// <summary>
+    /// Draws the walk mesh of the collision field of <paramref name="world"/>, when it has one, and the trigger segments of
+    /// the world; does nothing when the world is null.
+    /// </summary>
+    internal static void DrawWalkMesh(GameWorld world, IPhysicsDebugDrawer drawer)
+    {
+        if (world == null)
+        {
+            return;
+        }
+
+        (world.CollisionField as WalkMeshCollisionField)?.DrawDebug(drawer);
+        world.SegmentTriggers.DrawDebug(drawer);
     }
 
     public bool TryGetLastRenderedPhysicsWorldName(ViewId viewId, out string worldName)

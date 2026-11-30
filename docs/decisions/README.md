@@ -177,6 +177,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0161](0161-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md) | A video plays the sound of its container and follows its clock | Accepted | 2026-11-30 |
 | [ADR-0162](0162-a-video-can-be-drawn-as-the-background-of-the-3d-view.md) | A video can be drawn as the background of the 3D view | Proposed | 2026-11-30 |
 | [ADR-0163](0163-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock | Proposed | 2026-11-30 |
+| [ADR-0164](0164-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md) | A walk mesh is a triangulated collision field installed by a component | Proposed | 2026-11-30 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
