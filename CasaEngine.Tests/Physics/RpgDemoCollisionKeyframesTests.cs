@@ -186,7 +186,7 @@ public class RpgDemoCollisionKeyframesTests
         entityRoot.AddChildComponent(component);
 
         SetPrivateField(component, "_physicsWorldContext", physicsWorldContext);
-        // The component is active in its world: the timeline bodies exist only then (ADR-0166).
+        // The component is active in its world: the timeline bodies exist only then (ADR-0182).
         entity.CompleteEntry();
         component.AddAnimation(new Animation2d(animation));
         component.SetCurrentAnimation(0, true);

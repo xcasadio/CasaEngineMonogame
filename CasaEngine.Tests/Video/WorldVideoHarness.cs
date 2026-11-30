@@ -101,7 +101,7 @@ internal sealed class WorldVideoHarness
 
     /// <summary>
     /// Initializes the entity in the world and ends its entry, as the world does when it adds an entity: the entity is then
-    /// active, so it is updated and drawn (ADR-0165; an entity that never completed its entry is neither).
+    /// active, so it is updated and drawn (ADR-0181; an entity that never completed its entry is neither).
     /// </summary>
     public void AddToWorld(Entity entity)
     {

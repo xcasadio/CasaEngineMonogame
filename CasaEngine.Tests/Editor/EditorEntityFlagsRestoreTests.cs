@@ -1,4 +1,4 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0166)
+#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0182)
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.History;
@@ -22,7 +22,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// ADR-0161: the editor enters an entity before it gives back its enabled and visible flags. Everything an editor
+/// ADR-0177: the editor enters an entity before it gives back its enabled and visible flags. Everything an editor
 /// command does to make an entity leave or come back goes through <see cref="EditorWorldEditingService.LeaveWorld"/> and
 /// <see cref="EditorWorldEditingService.EnterWorld"/>, held by <see cref="EntityWorldPlacement"/>: the commands of
 /// <see cref="EditorWorldOperations"/> (add, duplicate, delete, move) and those of <c>WorldViewportPanel</c>

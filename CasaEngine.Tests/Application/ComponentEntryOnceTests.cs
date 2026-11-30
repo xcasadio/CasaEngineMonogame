@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0159: the engine enters a component once. A root set, or a scene child added, on an entity that is already
+/// ADR-0175: the engine enters a component once. A root set, or a scene child added, on an entity that is already
 /// initialized is initialized and, in a world, initialized with the world, once; the same root set again does
 /// nothing; cloning never enters; a scene child has its <c>Initialize</c> guard set by the cascade.
 /// </summary>

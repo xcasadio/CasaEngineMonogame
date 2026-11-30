@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.RPGDemo;
 
 /// <summary>
-/// ADR-0159 and ADR-0164: the death of an enemy of RPGDemo spawns the <c>smoke_ring_effect</c> entity of the project, a queued entity
+/// ADR-0175 and ADR-0180: the death of an enemy of RPGDemo spawns the <c>smoke_ring_effect</c> entity of the project, a queued entity
 /// that the world enters when it takes it from its queue. The state used to enter it by hand as well: the second entry reset
 /// the animations and the world entered the entity a second time. The effect is the real asset of the project (its entity file,
 /// its animation data), loaded through the real loaders; no device is needed until a frame is drawn. The catalogue is global

@@ -11,7 +11,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0160: an entity that fails to enter a world leaves the world as it was (not listed, not indexed, no bus
+/// ADR-0176: an entity that fails to enter a world leaves the world as it was (not listed, not indexed, no bus
 /// endpoint, no listing, no entity reference), its whole tree is detached, the exception goes up as before, and the
 /// entities queued after a script type that does not resolve stay queued.
 /// </summary>
@@ -105,7 +105,7 @@ public class FailedEntryRollbackTests
 
         failing.Entity = new Entity { Name = name, RootComponent = failing.Root };
         failing.Entity.AddComponent(failing.Messageable);
-        // Driven by the motion system once active (ADR-0166): a failed entry must leave it unregistered.
+        // Driven by the motion system once active (ADR-0182): a failed entry must leave it unregistered.
         failing.Entity.AddComponent(new CharacterControllerComponent());
         failing.Entity.AddComponent(failing.BeforeTheThrow);
         failing.Entity.AddComponent(failing.Thrower);
@@ -403,7 +403,7 @@ public class FailedEntryRollbackTests
     }
 
     // The motion system keeps no entity any more: the controller of the entity registers when it becomes active and
-    // withdraws when it stops being (ADR-0166).
+    // withdraws when it stops being (ADR-0182).
     private static bool IsRegisteredInTheMotionSystem(World world, Entity entity)
     {
         var controller = entity.GetComponent<CharacterControllerComponent>()!;

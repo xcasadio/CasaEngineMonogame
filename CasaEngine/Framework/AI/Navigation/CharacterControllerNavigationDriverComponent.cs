@@ -43,7 +43,7 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         ResolveController();
     }
 
-    // The motion system drives this component only while it is active (ADR-0165, ADR-0166).
+    // The motion system drives this component only while it is active (ADR-0181, ADR-0182).
     protected override void OnEnable()
     {
         base.OnEnable();

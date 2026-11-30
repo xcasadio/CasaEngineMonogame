@@ -42,7 +42,7 @@ public sealed class UniformGridSteeringNeighborhoodService : ISteeringNeighborho
     }
 
     /// <summary>
-    /// Told by a steering agent when it becomes active or inactive (ADR-0166): the participants are read again, active
+    /// Told by a steering agent when it becomes active or inactive (ADR-0182): the participants are read again, active
     /// agents only, by the next query.
     /// </summary>
     internal void NotifyAgentActivityChanged()

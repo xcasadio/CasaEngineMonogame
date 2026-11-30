@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <summary>
 /// A camera that a <see cref="Rendering.RenderView"/> can look through. It tells its world when it stops being active
 /// (<see cref="EntityComponent.OnDisable"/>): the game manager then moves a view whose camera went away to another active
-/// camera of the world (ADR-0169).
+/// camera of the world (ADR-0185).
 /// </summary>
 public abstract class CameraComponent : SceneComponent
 {

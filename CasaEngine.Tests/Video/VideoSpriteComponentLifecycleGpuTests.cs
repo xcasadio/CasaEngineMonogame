@@ -10,7 +10,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Video;
 
 /// <summary>
-/// ADR-0166, task B5 (third group): the playback of a <see cref="VideoSpriteComponent"/> follows the activity of the
+/// ADR-0182, task B5 (third group): the playback of a <see cref="VideoSpriteComponent"/> follows the activity of the
 /// component. <c>OnDisable</c> stops the film; <c>OnEnable</c> starts it again from its first picture when it was playing at the
 /// moment of the <c>OnDisable</c> (with its hide-at-the-end rule), and leaves it stopped otherwise; the player lives from
 /// <c>InitializeWithWorld</c> to <c>Detach</c>; the cutscene actions keep their documented behaviour. Over the real player.

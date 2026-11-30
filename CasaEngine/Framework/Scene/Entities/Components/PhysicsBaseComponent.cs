@@ -16,7 +16,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     //dynamic object
     private Vector3 _velocity;
     //The velocity a game gives a dynamic component before its body exists (a script initialized with the entity runs before
-    //OnEnable builds the bodies, ADR-0166): the body takes it when it is built.
+    //OnEnable builds the bodies, ADR-0182): the body takes it when it is built.
     private Vector3 _pendingDynamicVelocity;
     private float _maxSpeed;
     private float _maxForce;
@@ -102,7 +102,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     {
         base.InitializeWithWorld(world);
 
-        //A repeated entry first gives back what the previous one holds, from the world that holds it (ADR-0159).
+        //A repeated entry first gives back what the previous one holds, from the world that holds it (ADR-0175).
         DestroyPhysicsObject();
         UnsubscribeTransformHandlers();
 
@@ -118,7 +118,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         //The world constrains its bodies before they are built: the definition is consumed at creation.
         PhysicsWorld?.SpacePolicy?.ApplyDefaultConstraints(PhysicsDefinition);
 
-        //The bodies are OnEnable's (ADR-0166): an entity that enters, enabled or not, has none until it is active. A component that
+        //The bodies are OnEnable's (ADR-0182): an entity that enters, enabled or not, has none until it is active. A component that
         //is already active when a game initializes it again has no OnEnable coming, so it takes its bodies back here.
         if (IsActiveInWorld)
         {
@@ -214,7 +214,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     private void CreatePhysicsObject()
     {
-        //One set of bodies at most, and only while the component is active in its world (ADR-0166).
+        //One set of bodies at most, and only while the component is active in its world (ADR-0182).
         if (PhysicsWorld == null || !SimulatePhysics || !IsActiveInWorld || _bodies.Count > 0)
         {
             return;

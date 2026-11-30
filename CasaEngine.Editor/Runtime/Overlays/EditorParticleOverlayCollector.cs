@@ -35,7 +35,7 @@ public sealed class EditorParticleOverlayCollector
 
     private void CollectEntity(Entity entity, Entity selectedEntity, EntityComponent selectedComponent)
     {
-        // The inherited flags, as the engine reads them (ADR-0165): the children of a disabled or hidden entity are skipped
+        // The inherited flags, as the engine reads them (ADR-0181): the children of a disabled or hidden entity are skipped
         // with it. IsActiveInWorld is not read: an entity of the edit world need not be active to be shown.
         if (entity.ToBeRemoved || !entity.IsEnabledInHierarchy || !entity.IsVisibleInHierarchy)
         {

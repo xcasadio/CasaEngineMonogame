@@ -5,7 +5,7 @@ using Xunit;
 namespace CasaEngine.Tests.TileMap;
 
 /// <summary>
-/// ADR-0166 for the tile map: its collision objects are built by <c>OnEnable</c> from the map data as it is then and removed
+/// ADR-0182 for the tile map: its collision objects are built by <c>OnEnable</c> from the map data as it is then and removed
 /// by <c>OnDisable</c>, so a disabled map, or a map under a disabled parent, has none, and the count comes back when it is
 /// enabled again (task B5, group G2). The map is the one of RPGDemo (<see cref="TileMapBreakableTileTests"/>), in a real
 /// physics world and without a GPU; its graphic chunks are not concerned.

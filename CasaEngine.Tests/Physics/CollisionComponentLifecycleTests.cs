@@ -1,4 +1,4 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0166)
+#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0182)
 using System.Reflection;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Geometry;
@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// ADR-0166 for the physics components: the bodies of a <see cref="CollisionComponent"/> are built by <c>OnEnable</c> and
+/// ADR-0182 for the physics components: the bodies of a <see cref="CollisionComponent"/> are built by <c>OnEnable</c> and
 /// removed by <c>OnDisable</c>, so they follow the enabled state the entity inherits from its parents, on every path in and
 /// out of a world (task B5, group G2). Real world, real physics world, no GPU.
 /// </summary>

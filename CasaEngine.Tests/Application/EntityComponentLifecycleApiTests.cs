@@ -8,7 +8,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0164 task B1: the life cycle API. The members exist with the documented shapes, and no component of the engine
+/// ADR-0180 task B1: the life cycle API. The members exist with the documented shapes, and no component of the engine
 /// overrides the callbacks yet (B5 migrates them). Task B2 wired the engine: the defaults and the "not wired" test of B1
 /// became maintained values (<see cref="ANewEntityHoldsItsOwnFlagsInTheHierarchy"/>,
 /// <see cref="WhatTheEngineCallsNow_AComponentReceivesTheActivityCallbacksOnEntryAndExit"/>), and the matrix of calls is
@@ -191,13 +191,13 @@ public class EntityComponentLifecycleApiTests
         Assert.False(attribute!.IsError);
         Assert.Contains("OnEnable", attribute.Message);
         Assert.Contains("OnDisable", attribute.Message);
-        Assert.Contains("ADR-0166", attribute.Message);
+        Assert.Contains("ADR-0182", attribute.Message);
     }
 
     [Fact]
     public void NoEngineComponentOverridesOnEnabledValueChangeAnyMore()
     {
-        // SceneComponent forwarded it to its children; the engine cascades the activity callbacks now (ADR-0164) and the
+        // SceneComponent forwarded it to its children; the engine cascades the activity callbacks now (ADR-0180) and the
         // legacy hook is walked by the entity.
         var overriding = typeof(EntityComponent).Assembly.GetTypes()
             .Where(type => typeof(EntityComponent).IsAssignableFrom(type) && type != typeof(EntityComponent))

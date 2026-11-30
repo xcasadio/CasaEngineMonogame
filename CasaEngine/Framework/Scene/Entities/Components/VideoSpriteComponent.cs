@@ -23,7 +23,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// time received by <see cref="Update"/> (the scaled game time) only while it plays. When it ends, the last picture
 /// stays drawn as long as the entity is visible.
 /// <para/>
-/// The playback follows the activity of the component (ADR-0166): <see cref="EntityComponent.OnDisable"/> (the entity or a
+/// The playback follows the activity of the component (ADR-0182): <see cref="EntityComponent.OnDisable"/> (the entity or a
 /// parent entity is disabled, the entity leaves the world) stops the film, and <see cref="EntityComponent.OnEnable"/>
 /// starts it again from its first picture when it was playing at the moment of the <c>OnDisable</c> (with the same
 /// hide-at-the-end rule). A film that was not playing stays stopped, and an entity that enters the world never plays by
@@ -43,7 +43,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     private SpriteRendererComponent _spriteRendererComponent;
     private bool _isPlaying;
     private bool _hideWhenEnded;
-    // ADR-0166: set by OnDisable when the film was playing, consumed by OnEnable; cleared by an explicit Stop() (a cutscene
+    // ADR-0182: set by OnDisable when the film was playing, consumed by OnEnable; cleared by an explicit Stop() (a cutscene
     // that gave up on the film while it was off must not see it come back) and by the release of the player.
     private bool _resumeOnEnable;
     private bool _resumeHidesWhenEnded;
@@ -246,7 +246,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     {
         base.OnDisable();
 
-        // ADR-0166: the film stops where it is; whether it comes back is decided by what it was doing now. A cutscene action
+        // ADR-0182: the film stops where it is; whether it comes back is decided by what it was doing now. A cutscene action
         // that waits for the film (PlayVideoSprite) sees it stop and ends like it does at the end of the film.
         if (_isPlaying)
         {

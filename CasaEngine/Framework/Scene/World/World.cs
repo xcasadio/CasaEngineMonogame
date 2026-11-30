@@ -32,7 +32,7 @@ public sealed class World : ObjectBase
     private readonly List<TileMapSurfaceComponent> _tileMapSurfaces = [];
     private readonly HashSet<Entity> _observedEntities = [];
 
-    // Child entities destroyed since the last update (ADR-0157): the next update removes them from their parent.
+    // Child entities destroyed since the last update (ADR-0173): the next update removes them from their parent.
     // Kept and cleared, so the update allocates nothing for it.
     private readonly List<Entity> _destroyedChildEntities = [];
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
@@ -105,7 +105,7 @@ public sealed class World : ObjectBase
 
     /// <summary>
     /// True from <see cref="BeginPlay"/> (when the execution policy runs it) until <see cref="Clear"/>: an entity that becomes
-    /// active in this world then begins play at its activation, and ends it when it exits (ADR-0167). False for a world
+    /// active in this world then begins play at its activation, and ends it when it exits (ADR-0183). False for a world
     /// that never began, such as an editor preview.
     /// </summary>
     internal bool HasBegunPlay { get; private set; }
@@ -155,7 +155,7 @@ public sealed class World : ObjectBase
     public event EventHandler<Entity> EntityAdded;
     public event EventHandler<Entity> EntityRemoved;
 
-    // ADR-0169: nested count of the clearings in progress (Clear, ClearEntities). Entities that leave while it is above
+    // ADR-0185: nested count of the clearings in progress (Clear, ClearEntities). Entities that leave while it is above
     // zero are leaving for good: their cameras must not make a view look for another camera.
     private int _clearDepth;
 
@@ -164,19 +164,19 @@ public sealed class World : ObjectBase
 
     /// <summary>
     /// True when the active state of this world's cameras changes for a reason that is not a camera going away for
-    /// the game: the world is being cleared or it is asleep. <c>GameManager</c> does not rebind a view then (ADR-0169).
+    /// the game: the world is being cleared or it is asleep. <c>GameManager</c> does not rebind a view then (ADR-0185).
     /// </summary>
     internal bool SuspendsViewRebinding => IsBeingCleared || IsAsleep;
 
     /// <summary>
-    /// True while the world sleeps (ADR-0168): no entity of it is active, so no component is updated, drawn or registered
+    /// True while the world sleeps (ADR-0184): no entity of it is active, so no component is updated, drawn or registered
     /// anywhere, and the world keeps its entities, their flags, their resources and its proxy. The editor puts the edit
     /// world to sleep while the play copy runs. Set by <see cref="Sleep"/> and <see cref="Wake"/> only.
     /// </summary>
     internal bool IsAsleep { get; private set; }
 
     /// <summary>
-    /// Puts the world to sleep (ADR-0168): every active entity stops being active, which raises <c>OnDisable</c> on its
+    /// Puts the world to sleep (ADR-0184): every active entity stops being active, which raises <c>OnDisable</c> on its
     /// active components, the children before their parent, as a disabled entity does. Nothing is detached, no flag of an
     /// entity or of a component changes, and it is not an end of play (<c>OnEndPlay</c> is not sent, and <c>HasBegunPlay</c>
     /// stays). An entity that enters or is enabled while the world sleeps stays inactive. Does nothing when the world is
@@ -194,7 +194,7 @@ public sealed class World : ObjectBase
     }
 
     /// <summary>
-    /// Wakes the world (ADR-0168): every entity is evaluated again by the rule of ADR-0164, so an entity that is entered and
+    /// Wakes the world (ADR-0184): every entity is evaluated again by the rule of ADR-0180, so an entity that is entered and
     /// enabled in its hierarchy becomes active and raises <c>OnEnable</c> on its components, the parent before its children,
     /// and one that was disabled while the world slept gets nothing. Does nothing when the world is not asleep.
     /// A callback that throws is logged and the others are called.
@@ -222,7 +222,7 @@ public sealed class World : ObjectBase
 
     /// <summary>
     /// Raised by <see cref="CameraComponent"/> when it stops being active, in <c>OnDisable</c>. <c>GameManager</c> listens to
-    /// it for its current world (ADR-0169).
+    /// it for its current world (ADR-0185).
     /// </summary>
     internal event Action<CameraComponent> CameraDeactivated;
 
@@ -258,7 +258,7 @@ public sealed class World : ObjectBase
 
     private void ClearCore()
     {
-        // Mirror BeginPlay: notify scripts before destroying anything (ADR-0167). The proxy of the world first, once per
+        // Mirror BeginPlay: notify scripts before destroying anything (ADR-0183). The proxy of the world first, once per
         // proxy and even if the game never began (the mark lives on the proxy, which LoadContent recreates); then the
         // entities that have begun, which ClearEntities would also end, but later, once the systems are cleared. An exit
         // does not fail because of a callback: an exception is logged and the clear goes on.
@@ -373,7 +373,7 @@ public sealed class World : ObjectBase
     /// Releases what an entity's components own, for an entity this world is throwing away: every entity when
     /// the world is cleared (<see cref="ClearEntities"/>, whose callers tear the world down or reload the world
     /// asset over itself), an entity removed during play once it was <c>Destroy</c>ed (the removal in
-    /// <see cref="Update(FrameTime)"/>), and, since ADR-0157, every other way an entity leaves the world:
+    /// <see cref="Update(FrameTime)"/>), and, since ADR-0173, every other way an entity leaves the world:
     /// <see cref="RemoveEntityImmediate"/> (the editor's delete) and the removal of a child entity from an
     /// entity of the world (<see cref="OnEntityChildRemoved"/>, which a destroyed child reaches at the next update).
     ///
@@ -394,7 +394,7 @@ public sealed class World : ObjectBase
     /// emitters all override <c>Detach</c> for their own resources too, so this covers the family rather
     /// than one symptom.
     ///
-    /// Since ADR-0164 every exit gives <c>OnDisable</c> to the active components first (<see cref="Entity.BeginLeaving"/>,
+    /// Since ADR-0180 every exit gives <c>OnDisable</c> to the active components first (<see cref="Entity.BeginLeaving"/>,
     /// children before parents), then calls this: <c>OnDisable</c> always precedes <c>Detach</c>.
     ///
     /// Ordering: this runs while the physics world and the runtime systems are still alive
@@ -419,7 +419,7 @@ public sealed class World : ObjectBase
         }
     }
 
-    // tolerateFailures: the rollback of a failed entry (ADR-0160) already has an exception to report; a Detach that
+    // tolerateFailures: the rollback of a failed entry (ADR-0176) already has an exception to report; a Detach that
     // throws on a half-entered component is logged so the other components are still detached and the first
     // exception is the one that goes up.
     private static void DetachIfAttached(EntityComponent component, bool tolerateFailures)
@@ -462,7 +462,7 @@ public sealed class World : ObjectBase
     {
         foreach (var entity in _entities)
         {
-            // The exit comes first (ADR-0164): Destroy disables the entity, which gives OnDisable to its active
+            // The exit comes first (ADR-0180): Destroy disables the entity, which gives OnDisable to its active
             // components, children first; the phase becomes leaving; then the world lets the entity go and its
             // components are detached.
             entity.Destroy();
@@ -723,7 +723,7 @@ public sealed class World : ObjectBase
         StartGameplayModeAsset();
 
         // From here an entity that becomes active begins play at its activation: entities added later, children, entities
-        // that were disabled now (ADR-0167).
+        // that were disabled now (ADR-0183).
         HasBegunPlay = true;
 
         // A callback that throws does not stop the others: every active entity begins, then the first exception goes up
@@ -850,7 +850,7 @@ public sealed class World : ObjectBase
                 diagnosticsBuilder.Record(entity, runtimePolicies);
                 invalidateOnDemandViews |= runtimePolicies.RequiresOnDemandViewInvalidation;
 
-                // ADR-0165: an inactive entity (disabled, not entered, leaving, world asleep) is not updated; it is not counted
+                // ADR-0181: an inactive entity (disabled, not entered, leaving, world asleep) is not updated; it is not counted
                 // as updated, and a conditional update request waits for it to be active again.
                 if (runtimePolicies.ShouldUpdateThisFrame && entity.IsActiveInWorld)
                 {
@@ -1141,7 +1141,7 @@ public sealed class World : ObjectBase
                 e.CompleteFileName(FileName);
                 RollBackFailedEntry(entity, addNotificationStarted);
 
-                // ADR-0160: the entities after the failing one were not tried; they stay queued, ahead of what was
+                // ADR-0176: the entities after the failing one were not tried; they stay queued, ahead of what was
                 // queued meanwhile, and enter at the next drain. The ones before it stay entered.
                 var queuePosition = 0;
                 for (var next = index + 1; next < entitiesToAdd.Count; next++)
@@ -1155,14 +1155,14 @@ public sealed class World : ObjectBase
             {
                 Logs.WriteException(e);
 
-                // ADR-0160: the entity that failed has left the queue and the world is as it was for it.
+                // ADR-0176: the entity that failed has left the queue and the world is as it was for it.
                 RollBackFailedEntry(entity, addNotificationStarted);
             }
         }
     }
 
     /// <summary>
-    /// ADR-0160: puts the world back as it was for an entity whose entry failed, whatever step threw (the entry of an
+    /// ADR-0176: puts the world back as it was for an entity whose entry failed, whatever step threw (the entry of an
     /// entity is several steps, and a failure leaves any prefix of them done). Every step is safe for an entity that
     /// never reached it: out of the bus, the subscriptions, the spatial index and the list, the listing released, the
     /// coroutines stopped, and the whole tree detached, so a component that acquired something before the throw is
@@ -1175,7 +1175,7 @@ public sealed class World : ObjectBase
     /// </summary>
     private void RollBackFailedEntry(Entity entity, bool addNotificationStarted)
     {
-        // The components that received OnEnable get OnDisable, children first, and no other (ADR-0164): the exit begins
+        // The components that received OnEnable get OnDisable, children first, and no other (ADR-0180): the exit begins
         // the rollback, as in every path out of a world. A callback that throws is logged, so the first exception goes up.
         entity.BeginLeaving();
 
@@ -1442,7 +1442,7 @@ public sealed class World : ObjectBase
         }
         catch (Exception)
         {
-            // ADR-0160: the editor's entry leaves the world as it was (no entity reference, not listed, no bus
+            // ADR-0176: the editor's entry leaves the world as it was (no entity reference, not listed, no bus
             // endpoint), and the exception goes up, so the failed command never reaches the history.
             RollBackFailedEntry(entity, addNotificationStarted);
             _entityReferences.Remove(entityReference);
@@ -1468,7 +1468,7 @@ public sealed class World : ObjectBase
             _entityReferences.Remove(entityReference);
         }
 
-        // The exit comes first (ADR-0164): Destroy disables the entity, which gives OnDisable to its active components,
+        // The exit comes first (ADR-0180): Destroy disables the entity, which gives OnDisable to its active components,
         // children first, and the phase becomes leaving.
         entity.Destroy();
         entity.BeginLeaving();
@@ -1480,7 +1480,7 @@ public sealed class World : ObjectBase
         SpatialServices.WorldIndex.Remove(entity);
         NotifyEntityRemovedRecursive(entity);
 
-        // ADR-0157: the editor's delete gives back what the components hold, as the removal in Update does.
+        // ADR-0173: the editor's delete gives back what the components hold, as the removal in Update does.
         DetachComponentsOfDiscardedEntity(entity);
     }
 
@@ -1568,7 +1568,7 @@ public sealed class World : ObjectBase
         }
         catch (Exception)
         {
-            // ADR-0160: the child's entry leaves the world as it was, and the exception goes up to the caller of
+            // ADR-0176: the child's entry leaves the world as it was, and the exception goes up to the caller of
             // AddChild. The child is taken out of its parent without ChildRemoved: the rollback already did its work.
             RollBackFailedEntry(child, addNotificationStarted);
             ((Entity)sender).UndoAddChild(child);
@@ -1578,7 +1578,7 @@ public sealed class World : ObjectBase
 
     private void OnEntityChildRemoved(object sender, Entity child)
     {
-        // The exit begins here (ADR-0164): the child and its children leave, and their active components get OnDisable.
+        // The exit begins here (ADR-0180): the child and its children leave, and their active components get OnDisable.
         child.BeginLeaving();
 
         UnsubscribeEntityTree(child);
@@ -1586,7 +1586,7 @@ public sealed class World : ObjectBase
         child.StopAllOwnedCoroutines();
         NotifyEntityRemovedRecursive(child);
 
-        // ADR-0157: a child that leaves an entity of the world leaves the world.
+        // ADR-0173: a child that leaves an entity of the world leaves the world.
         DetachComponentsOfDiscardedEntity(child);
     }
 

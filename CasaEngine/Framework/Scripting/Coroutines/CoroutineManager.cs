@@ -143,7 +143,7 @@ public sealed class CoroutineManager : ICoroutineManager
                 continue;
             }
 
-            // ADR-0165: the coroutines of an inactive entity or component wait, they are neither advanced nor stopped (only
+            // ADR-0181: the coroutines of an inactive entity or component wait, they are neither advanced nor stopped (only
             // leaving the world stops them). Their instructions do not run, so a wait does not count down meanwhile.
             if (IsOwnerInactive(instance.Owner))
             {
@@ -172,7 +172,7 @@ public sealed class CoroutineManager : ICoroutineManager
     }
 
     /// <summary>
-    /// True when the owner is an entity or an entity component that is not active in its world (ADR-0164: not entered, leaving,
+    /// True when the owner is an entity or an entity component that is not active in its world (ADR-0180: not entered, leaving,
     /// disabled in the hierarchy, or in a world that sleeps). Any other owner (null, a director, the world) is never suspended.
     /// Two type tests and a boolean read, no allocation.
     /// </summary>

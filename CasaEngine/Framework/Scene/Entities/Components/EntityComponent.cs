@@ -53,7 +53,7 @@ public abstract class EntityComponent : ObjectBase
     /// components under it, the scene components of the entity's list and those of its child entities. It does not tell
     /// whether the component is active (it ignores the parents of a child entity and the state of the world).
     /// </summary>
-    [Obsolete("Override OnEnable and OnDisable instead: the engine raises them when the component becomes active or inactive, whatever the cause (entity or parent enabled flag, entry, exit, sleeping world). See ADR-0166.")]
+    [Obsolete("Override OnEnable and OnDisable instead: the engine raises them when the component becomes active or inactive, whatever the cause (entity or parent enabled flag, entry, exit, sleeping world). See ADR-0182.")]
     public virtual void OnEnabledValueChange()
     {
         //Do nothing
@@ -63,14 +63,14 @@ public abstract class EntityComponent : ObjectBase
     /// True while the engine considers this component active in a world: attached to an entity that has finished
     /// entering a world, is not leaving it, whose world is not asleep and whose
     /// <see cref="Entity.IsEnabledInHierarchy"/> is true. Owned by the engine; a component never sets it. It is true
-    /// inside <see cref="OnEnable"/> and false inside <see cref="OnDisable"/> (ADR-0164).
+    /// inside <see cref="OnEnable"/> and false inside <see cref="OnDisable"/> (ADR-0180).
     /// </summary>
     public bool IsActiveInWorld { get; internal set; }
 
     /// <summary>
     /// Called by the engine when this component becomes active (see <see cref="IsActiveInWorld"/>), after
     /// <see cref="InitializeWithWorld"/>; the place to register with a system. Always paired with <see cref="OnDisable"/>:
-    /// never two in a row. Raised for every component, scene component or not (ADR-0164, ADR-0166).
+    /// never two in a row. Raised for every component, scene component or not (ADR-0180, ADR-0182).
     /// </summary>
     protected virtual void OnEnable()
     {
@@ -79,14 +79,14 @@ public abstract class EntityComponent : ObjectBase
     /// <summary>
     /// Called by the engine when this component stops being active, before <see cref="Detach"/> when it leaves a world;
     /// the place to unregister from a system. Always paired with <see cref="OnEnable"/>: it is only called on a component
-    /// that received <see cref="OnEnable"/> (ADR-0164, ADR-0166).
+    /// that received <see cref="OnEnable"/> (ADR-0180, ADR-0182).
     /// </summary>
     protected virtual void OnDisable()
     {
     }
 
     // The only place that raises OnEnable and OnDisable, and that flips IsActiveInWorld: the flag is the memory of the
-    // last callback sent, so the two strictly alternate whatever path asks (ADR-0164). The flag changes before the
+    // last callback sent, so the two strictly alternate whatever path asks (ADR-0180). The flag changes before the
     // callback, so the component reads the state it is told about. An activation is refused unless the owner is active,
     // which keeps a component that a callback detached or an entity deactivated meanwhile from being enabled.
     // tolerateFailures logs an exception of the callback instead of letting it go up (rollback of a failed entry).
@@ -106,7 +106,7 @@ public abstract class EntityComponent : ObjectBase
 
         if (active)
         {
-            // What the component reads in OnEnable; OnVisibilityChanged only tells about a change from here (ADR-0165).
+            // What the component reads in OnEnable; OnVisibilityChanged only tells about a change from here (ADR-0181).
             _visibleInHierarchy = Owner.IsVisibleInHierarchy;
         }
 
@@ -132,7 +132,7 @@ public abstract class EntityComponent : ObjectBase
     private bool _visibleInHierarchy;
 
     /// <summary>
-    /// Tells this active component that the visibility its entity inherits changed (ADR-0165): the only place that raises
+    /// Tells this active component that the visibility its entity inherits changed (ADR-0181): the only place that raises
     /// <see cref="OnVisibilityChanged"/>. It reads <see cref="Entity.IsVisibleInHierarchy"/> at the time of the call and
     /// raises nothing for an inactive component or when that state is the one the component already has.
     /// <paramref name="tolerateFailures"/> logs an exception of the callback instead of letting it go up.
@@ -164,7 +164,7 @@ public abstract class EntityComponent : ObjectBase
         }
     }
 
-    // A deactivation never stops half way (ADR-0166): the cascades keep going when a callback throws, and the first
+    // A deactivation never stops half way (ADR-0182): the cascades keep going when a callback throws, and the first
     // exception is kept to go up once the cascade is complete (the entity toggles), the next ones are logged. The exits
     // pass tolerateFailures, which logs every exception in SetActiveInWorld and so never gets here with one.
     internal static void KeepFirstFailure(ref ExceptionDispatchInfo first, Exception exception)
@@ -224,7 +224,7 @@ public abstract class EntityComponent : ObjectBase
 
     /// <summary>
     /// Called by the engine on an active component when the visibility inherited by its entity changes
-    /// (<see cref="Entity.IsVisibleInHierarchy"/>). Visibility only affects rendering (ADR-0165). Never called on an
+    /// (<see cref="Entity.IsVisibleInHierarchy"/>). Visibility only affects rendering (ADR-0181). Never called on an
     /// inactive component, nor when the component becomes active (read <see cref="Entity.IsVisibleInHierarchy"/> in
     /// <see cref="OnEnable"/>), once per change of the inherited state. An entity tells its components in the order they
     /// are activated, and the parent entity before its children.

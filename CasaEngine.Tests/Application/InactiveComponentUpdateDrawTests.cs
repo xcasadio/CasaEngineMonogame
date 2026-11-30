@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0165, task B3: an inactive entity (not entered, leaving, disabled in the hierarchy) is neither updated nor drawn,
+/// ADR-0181, task B3: an inactive entity (not entered, leaving, disabled in the hierarchy) is neither updated nor drawn,
 /// nor are its components, its children and its gameplay proxy; its coroutines wait, and its lights are not collected.
 /// A tree of three entities (grandparent, parent, child) each carries a counting root component, a counting plain component
 /// and a counting proxy, and is entered through the editor's immediate entry (no GPU).

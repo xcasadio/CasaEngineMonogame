@@ -1,4 +1,4 @@
-# ADR-0157: Every way an entity leaves a world detaches its components; re-entry attaches them again
+# ADR-0173: Every way an entity leaves a world detaches its components; re-entry attaches them again
 
 - **Status**: Proposed
 - **Date**: 2026-11-23

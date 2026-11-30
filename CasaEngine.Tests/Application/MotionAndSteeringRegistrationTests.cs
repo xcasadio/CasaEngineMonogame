@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0166 (task B5, group G4): the character motion system drives, and the steering index lists, only the components
+/// ADR-0182 (task B5, group G4): the character motion system drives, and the steering index lists, only the components
 /// that are active. The driven components register with the motion system in <c>OnEnable</c> and withdraw in
 /// <c>OnDisable</c>; the obstacle and wall providers do the same with the steering index, and an agent tells the index and
 /// the neighbourhood service that it became active or inactive. Neither system listens to the world any more.

@@ -1,4 +1,4 @@
-# ADR-0158: Entity.IsEnabled notifies only a change
+# ADR-0174: Entity.IsEnabled notifies only a change
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
@@ -31,7 +31,7 @@ component, the components of the list and the child entities. Verified in the co
   reparent, `ReActivate` and `Destroy` only need the notification when the flag really flips.
 - A component keeps the guarantee it had: after a real change it has been told once, in the order of the entity tree.
   A component that needs idempotence for its own entry into a world (a second `InitializeWithWorld`) gets it from
-  [ADR-0159](0159-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md), not from this
+  [ADR-0175](0175-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md), not from this
   guard.
 - The enabled state of a parent is still not inherited by its children (audit L10, tranche 2): a child's components are
   told when the parent flips, and must tolerate a notification that does not change their own entity's flag.

@@ -10,7 +10,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Particles;
 
 /// <summary>
-/// ADR-0166, task B5 (third group): the effect of a <see cref="ParticleSystemComponent"/> follows the activity of the
+/// ADR-0182, task B5 (third group): the effect of a <see cref="ParticleSystemComponent"/> follows the activity of the
 /// component. <c>OnDisable</c> stops it and clears its particles (entity or parent disabled, exit); <c>OnEnable</c> starts
 /// it again from the beginning when <c>PlayOnStart</c>, and leaves it stopped otherwise; <c>InitializeWithWorld</c> builds
 /// the runtime and plays nothing, so an entity that enters disabled plays nothing. The asset emits one particle per second

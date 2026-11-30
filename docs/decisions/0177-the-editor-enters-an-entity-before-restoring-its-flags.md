@@ -1,12 +1,12 @@
-# ADR-0161: The editor enters an entity before restoring its flags
+# ADR-0177: The editor enters an entity before restoring its flags
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A7) and the audit
   `ai-agent/audits/analysis-component-lifecycle.md` (L22, L23). It builds on
-  [ADR-0157](0157-every-way-an-entity-leaves-a-world-detaches-its-components.md) (the delete destroys the entity before
-  removing it), [ADR-0158](0158-entity-isenabled-notifies-only-a-change.md) (an activation notifies only a change) and
-  [ADR-0159](0159-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md) (a disabled
+  [ADR-0173](0173-every-way-an-entity-leaves-a-world-detaches-its-components.md) (the delete destroys the entity before
+  removing it), [ADR-0174](0174-entity-isenabled-notifies-only-a-change.md) (an activation notifies only a change) and
+  [ADR-0175](0175-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md) (a disabled
   entity builds no body when it enters).
 
 ## Context
@@ -31,7 +31,7 @@ Verified in the code at `83211f37b`:
 - One common path in `CasaEngine.EditorServices`, testable without a GPU, enters and leaves entities for every editor
   command:
   - `EditorWorldEditingService.LeaveWorld(world, entity)` removes the entity as `DetachEntity` does (destroyed first,
-    ADR-0157) and returns the `EntityActivationFlags` (enabled, visible) it had before its destruction.
+    ADR-0173) and returns the `EntityActivationFlags` (enabled, visible) it had before its destruction.
   - `EditorWorldEditingService.EnterWorld(world, entity, parent, flags)` clears the destroyed mark, enters the entity
     (the world's list, or `parent.AddChild`) with the flags it has, and only then sets the given flags. Without flags
     the entity keeps its own (a fresh entity, an asset loaded hidden). The visible flag is set before the enabled flag.
@@ -54,7 +54,7 @@ Verified in the code at `83211f37b`:
   activation once, after the re-entry.
 - A hidden entity stays hidden after an add, an undo of a delete, a duplicate, a move and a drop of a hidden asset; a
   disabled entity stays disabled. An entity that enters disabled has no physics body and no static sprite collision
-  (ADR-0158, ADR-0159); it gets them when it is enabled. A restored `IsEnabled = false` on an entity that was already
+  (ADR-0174, ADR-0175); it gets them when it is enabled. A restored `IsEnabled = false` on an entity that was already
   disabled before its destruction tells nothing to the components (the entity did not change), the entry builds
   nothing for it.
 - A component that reads `IsVisible` when it is enabled sees the restored visibility.

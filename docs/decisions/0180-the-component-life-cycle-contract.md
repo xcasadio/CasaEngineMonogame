@@ -1,4 +1,4 @@
-# ADR-0164: The component life cycle contract
+# ADR-0180: The component life cycle contract
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
@@ -18,7 +18,7 @@ contract:
 - `IsVisible` has no notification and no hierarchy query (L11).
 - A component that wants to register with a system (renderer, audio, physics) in its own callbacks has no pair it can rely
   on: "entered" is not a state the engine keeps, and each path in and out of a world does something different (the first
-  tranche of this chantier, ADR-0157 to ADR-0163, made every path detach, made entry once-only and made failed entry
+  tranche of this chantier, ADR-0173 to ADR-0179, made every path detach, made entry once-only and made failed entry
   leave nothing behind, without defining the states).
 - Teardown is parent first (L27); `Entity.World` is never cleared, so a component added to an entity that left its
   world is still initialized with the old world (L24).
@@ -36,16 +36,16 @@ entity, the order of the calls and the cached inherited state.
   `Projects/`, the demos, RacingGame and Alundra found none of these names; `IsActive` was rejected because
   `AudioListenerComponent` already has a private method `IsActive()`. The members are additions only.
 - **Active (K2).** An entity is *active in the world* when it has finished entering a world (list, immediate entry of the
-  editor, entry as a child), has not left it, that world is not asleep (ADR-0168) and `IsEnabledInHierarchy` is true. A
+  editor, entry as a child), has not left it, that world is not asleep (ADR-0184) and `IsEnabledInHierarchy` is true. A
   component is active when it is attached (`Owner != null`) to an active entity. The engine holds these states; a component
   never sets them.
 - **Phases of an entity (K2).** *outside a world*, then *entering* (from the moment `World` is set, at the start of the
   `InitializeWithWorld` cascade, until the end of the entry path), then *entered*, then *leaving*. In *entering* and
   *entered*, `EnterAttachedComponent` initializes with the world a component that gets attached (also during the cascade:
   `RaceTrackGeneratorComponent` and `StaticModelComponent` add components in their `InitializeWithWorld`); in *leaving* and
-  *outside a world* it does nothing. This **replaces the `World != null` test** that ADR-0159 wrote for
+  *outside a world* it does nothing. This **replaces the `World != null` test** that ADR-0175 wrote for
   `EnterAttachedComponent` ("only when the entity is also in a world"), and closes point O4 of the plan (`Entity.World` is
-  never set back to `null`). Nothing else of ADR-0159 changes: it is extended, not superseded.
+  never set back to `null`). Nothing else of ADR-0175 changes: it is extended, not superseded.
 - **When `OnEnable` is raised (K2).** At the end of the entry, by one pass from the parent to the children. A component
   attached afterwards to an active entity gets `OnEnable` right after its `InitializeWithWorld`.
 - **Orders (K2).** Entry and re-activation: parent, then children. Leaving, disabling and putting a world to sleep:
@@ -63,22 +63,22 @@ entity, the order of the calls and the cached inherited state.
 
 - **B1 declared the API; B2 wires the state and the pair.** The engine maintains the phase, the two inherited flags and
   the activity, and raises `OnEnable` and `OnDisable` on every path (see "Implementation notes"). The rest of the wiring is
-  B3 (update and draw, ADR-0165), B4 (`OnVisibilityChanged`), B5 (registrations, ADR-0166), B6 (begin and end of play,
-  ADR-0167), B7 (sleep, ADR-0168). Until B4 a component never receives `OnVisibilityChanged`; until B5 no component of the
+  B3 (update and draw, ADR-0181), B4 (`OnVisibilityChanged`), B5 (registrations, ADR-0182), B6 (begin and end of play,
+  ADR-0183), B7 (sleep, ADR-0184). Until B4 a component never receives `OnVisibilityChanged`; until B5 no component of the
   engine overrides `OnEnable` or `OnDisable`.
 - Behaviour changes once wired (B2): the disable cascade leaves children first; a component attached to an entity that has
   left its world is no longer initialized with the old world; non-scene components receive the activity callbacks.
   Games touched: none (the plan's search of RacingGame, RPGDemo, the demos and `Projects/`; Alundra compiles against its own
   copy of the engine, flagged in tranche 3).
 - Entities and components keep working as before for a game that overrides nothing; `OnEnabledValueChange` stays and keeps
-  its behaviour until B5 (ADR-0166).
-- The editor is covered by the same rule: a deleted and restored entity gets the paired callbacks (ADR-0161 already enters
+  its behaviour until B5 (ADR-0182).
+- The editor is covered by the same rule: a deleted and restored entity gets the paired callbacks (ADR-0177 already enters
   before restoring the flags).
-- Limits: a world dropped without `Clear` stays registered, as decided in D6 (ADR-0162, "the caller owns the world"); an
+- Limits: a world dropped without `Clear` stays registered, as decided in D6 (ADR-0178, "the caller owns the world"); an
   entity that has been initialized with a world but never entered through a path of the engine never becomes active.
-- Related records: extends ADR-0157 (every exit detaches), ADR-0158 (`IsEnabled` notifies only a change), ADR-0159
-  (re-entry and once-only entry; only its `World != null` entry rule is replaced), ADR-0160 (failed entry), ADR-0161 (editor
-  entry order), ADR-0162 and ADR-0163 (unchanged).
+- Related records: extends ADR-0173 (every exit detaches), ADR-0174 (`IsEnabled` notifies only a change), ADR-0175
+  (re-entry and once-only entry; only its `World != null` entry rule is replaced), ADR-0176 (failed entry), ADR-0177 (editor
+  entry order), ADR-0178 and ADR-0179 (unchanged).
 
 ## Implementation notes (task B2)
 
@@ -95,7 +95,7 @@ Precisions the implementation made, none of which changes a rule above:
 - **`OnEnable` and `OnDisable` have one entry point.** `EntityComponent.SetActiveInWorld` flips `IsActiveInWorld` before it
   calls the callback, so the component reads the state it is told about, and the flag is the memory of the last callback:
   the two strictly alternate. An activation is refused unless the owner is active. A callback that throws counts as
-  received (its pair is sent on the way out); the rollback of a failed entry (ADR-0160) logs the callbacks that throw
+  received (its pair is sent on the way out); the rollback of a failed entry (ADR-0176) logs the callbacks that throw
   instead of letting them hide the first exception.
 - **`Destroy` disables at once.** `OnDisable` goes out inside `Destroy` (children first); `RemoveEntityImmediate` and
   `ClearEntities` now call `Destroy` before anything else, so the exit gives `OnDisable` while the world still holds the
@@ -114,4 +114,4 @@ Precisions the implementation made, none of which changes a rule above:
 
 ## Note (task B8, 2026-11-23)
 
-The sentences of this record that describe intermediate states of the plan are superseded by the later tasks, whose implementation notes are in ADR-0165 to ADR-0169: components receive `OnVisibilityChanged` since B4; the engine components override `OnEnable` and `OnDisable` since B5; `OnEnabledValueChange` is `[Obsolete]` since B5 (group G4) and still called for game overrides. The contract is implemented; the status stays `Proposed` until the author accepts it.
+The sentences of this record that describe intermediate states of the plan are superseded by the later tasks, whose implementation notes are in ADR-0181 to ADR-0185: components receive `OnVisibilityChanged` since B4; the engine components override `OnEnable` and `OnDisable` since B5; `OnEnabledValueChange` is `[Obsolete]` since B5 (group G4) and still called for game overrides. The contract is implemented; the status stays `Proposed` until the author accepts it.

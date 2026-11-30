@@ -1,9 +1,9 @@
-# ADR-0163: A static sprite's collision contacts are dispatched like those of the other collideable components
+# ADR-0179: A static sprite's collision contacts are dispatched like those of the other collideable components
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A10, open point O3, decided by the
-  author on 2026-11-23). It follows [ADR-0159](0159-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md)
+  author on 2026-11-23). It follows [ADR-0175](0175-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md)
   (the static sprite builds and releases its collision bodies with its entry and its `Detach`); it replaces nothing.
 
 ## Context

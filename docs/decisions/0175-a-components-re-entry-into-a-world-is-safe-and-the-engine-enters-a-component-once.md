@@ -1,6 +1,6 @@
-# ADR-0159: A component's re-entry into a world is safe, and the engine enters a component once
+# ADR-0175: A component's re-entry into a world is safe, and the engine enters a component once
 
-- **Status**: Proposed; its entry rule for `EnterAttachedComponent` (`World != null`) is amended by ADR-0164
+- **Status**: Proposed; its entry rule for `EnterAttachedComponent` (`World != null`) is amended by ADR-0180
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (decision D4, task A2; completed by tasks A3,
   A4 and A5) and the audit `ai-agent/audits/analysis-component-lifecycle.md` (L5, L6, L7).

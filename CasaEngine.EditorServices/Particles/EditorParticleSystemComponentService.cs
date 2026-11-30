@@ -47,7 +47,7 @@ public static class EditorParticleSystemComponentService
         }
 
         // The three placements enter the component themselves when the entity is initialized and in a world, once
-        // (ADR-0159): a second InitializeWithWorld would restart the effect (L40).
+        // (ADR-0175): a second InitializeWithWorld would restart the effect (L40).
     }
 
     public static void DetachComponent(Entity entity, ParticleSystemComponent component, ParticleSystemComponentAttachment attachment)

@@ -31,7 +31,7 @@ public static class WorldLightCollector
 
     private static void CollectFromEntity(Entity entity, LightingContext lightingContext)
     {
-        // ADR-0165: the lights of an inactive entity (not entered, leaving, disabled in the hierarchy, world asleep) or of an
+        // ADR-0181: the lights of an inactive entity (not entered, leaving, disabled in the hierarchy, world asleep) or of an
         // entity hidden in the hierarchy are not collected. Both flags are inherited, so a disabled or hidden parent makes its
         // children fail the same test: leaving here is the same as visiting them. The recursion stays because the children
         // of an entity that passes the test still have to be visited.

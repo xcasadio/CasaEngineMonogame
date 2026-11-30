@@ -48,7 +48,7 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(entity);
 
-        // The entity keeps its own flags on this first entry; redo gives back the ones it had when undo removed it (ADR-0161).
+        // The entity keeps its own flags on this first entry; redo gives back the ones it had when undo removed it (ADR-0177).
         var placement = new EntityWorldPlacement(entity, parent);
         Execute(
             context,
@@ -187,7 +187,7 @@ internal static class EditorWorldOperations
         }
 
         // Leaving destroys the entity; its enabled and visible flags come back after it has entered under its new
-        // parent (ADR-0161), so the move keeps the entity's own state.
+        // parent (ADR-0177), so the move keeps the entity's own state.
         var flags = EditorWorldEditingService.LeaveWorld(world, entity);
         EditorWorldEditingService.EnterWorld(world, entity, parent, flags);
     }
@@ -475,7 +475,7 @@ internal static class EditorWorldOperations
         }
 
         // No Initialize or InitializeWithWorld here: the three placements above enter the component themselves when
-        // the entity is initialized and in a world, once (ADR-0159).
+        // the entity is initialized and in a world, once (ADR-0175).
     }
 
     private static void Detach(Entity entity, EntityComponent component, ComponentPlacement placement, SceneComponent parent)

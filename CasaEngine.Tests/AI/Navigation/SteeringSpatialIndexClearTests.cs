@@ -9,7 +9,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.AI.Navigation;
 
 /// <summary>
-/// ADR-0162 (L50): <c>World.ClearEntities</c> empties the world's list before it raises <c>EntitiesClear</c>, so an index
+/// ADR-0178 (L50): <c>World.ClearEntities</c> empties the world's list before it raises <c>EntitiesClear</c>, so an index
 /// that unsubscribed by walking <c>World.Entities</c> kept its component subscriptions on the old entities and registered
 /// an obstacle added to one of them after the clear.
 /// </summary>

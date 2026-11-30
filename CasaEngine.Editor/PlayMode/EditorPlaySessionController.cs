@@ -12,7 +12,7 @@ namespace CasaEngine.Editor.PlayMode;
 /// world under the EditorSimulation policy, and reinstalls the untouched edit world
 /// when the session ends. The edit world is set aside without Clear(), so stopping
 /// restores the exact editing state. While the session runs the edit world sleeps
-/// (ADR-0168): its components are inactive and give back their listeners, voices and
+/// (ADR-0184): its components are inactive and give back their listeners, voices and
 /// registrations, and it wakes when the session stops.
 /// </summary>
 internal sealed class EditorPlaySessionController : IEditorPlaySessionController
@@ -105,7 +105,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
     }
 
     /// <summary>
-    /// Chooses the worlds the editor clears when it closes (ADR-0168). During a play session: the edit world set aside by the
+    /// Chooses the worlds the editor clears when it closes (ADR-0184). During a play session: the edit world set aside by the
     /// controller (it sleeps, and is not the current world) and the play world. Otherwise, with no session or with no
     /// controller (it is created on demand, <paramref name="controller"/> is then null): the current world of
     /// <paramref name="gameManager"/> as the edit world and no play world. Either world is null when there is none.

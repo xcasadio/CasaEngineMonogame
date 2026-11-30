@@ -103,7 +103,7 @@ public class AudioListenerComponentTests
         Assert.Equal(new NumericsVector3(21f, 0f, 0f), AudioScenePose.GetWorldPosition(withParent));
     }
 
-    // ---- registration (f), ADR-0166: OnEnable registers, OnDisable removes ----------------------------------
+    // ---- registration (f), ADR-0182: OnEnable registers, OnDisable removes ----------------------------------
 
     [Fact]
     public void ABoundListenerThatHasNotEntered_IsNotRegistered_AndEnteringAWorldRegistersItsPose()
@@ -240,7 +240,7 @@ public class AudioListenerComponentTests
         Assert.False(rig.Service.HasListener);
         Assert.False(listener.IsRegistered);
 
-        // The engine does not update a disabled entity (ADR-0165), and a component updated by hand does not come back
+        // The engine does not update a disabled entity (ADR-0181), and a component updated by hand does not come back
         // either: a listener that is not active registers nothing.
         listener.Update(0.01f);
         Assert.False(rig.Service.HasListener);
@@ -507,7 +507,7 @@ public class AudioListenerComponentTests
         Assert.Equal(TickPolicy.EveryFrame, withListener.GetEffectivePolicySet().TickPolicy);
     }
 
-    // ---- re-entry (ADR-0159, audit L33; ADR-0166) --------------------------------------------------------------
+    // ---- re-entry (ADR-0175, audit L33; ADR-0182) --------------------------------------------------------------
 
     [Fact]
     public void ReEntryWithAnotherService_LeavesTheListenerInTheNewServiceOnly()

@@ -841,12 +841,12 @@ public class CasaEngineGame : Game, IObservableUpdate
     }
 
     /// <summary>
-    /// Clears the current world when the game closes (ADR-0162), once and before anything it uses is released.
+    /// Clears the current world when the game closes (ADR-0178), once and before anything it uses is released.
     /// MonoGame 3.8.5.1 closes in this order: <c>OnExiting</c> (which a handler can cancel), <c>UnloadContent</c>, then, when
     /// the caller disposes the game, <see cref="Dispose(bool)"/> - game components (audio, physics, renderers), the content
     /// manager, the graphics device. This runs after the exit is confirmed and before any of that, so <c>OnEndPlay</c> and
     /// <c>Detach</c> still find their services. A hosted editor game never goes through here: the editor calls
-    /// <c>Initialize</c>, <c>Update</c> and <c>Draw</c> on it and never closes it: the editor clears its worlds itself when it closes (<c>EditorWorldSleepService.CloseWorlds</c>, ADR-0168).
+    /// <c>Initialize</c>, <c>Update</c> and <c>Draw</c> on it and never closes it: the editor clears its worlds itself when it closes (<c>EditorWorldSleepService.CloseWorlds</c>, ADR-0184).
     /// A failure is logged and does not stop the close: the services are still released.
     /// </summary>
     protected override void UnloadContent()

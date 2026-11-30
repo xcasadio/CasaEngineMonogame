@@ -170,19 +170,19 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0154](0154-a-lit-pbr-material-can-carry-its-own-flat-ambient-colour.md) | A lit-pbr material can carry its own flat ambient colour (numbered ADR-0146 until 2026-11-22) | Proposed | 2026-11-21 |
 | [ADR-0155](0155-the-directional-shadow-can-be-projected-in-perspective-from-a-virtual-light.md) | The directional shadow can be projected in perspective from a virtual light (numbered ADR-0147 until 2026-11-22) | Proposed | 2026-11-22 |
 | [ADR-0156](0156-the-colour-pipeline-gains-brightness-contrast-and-colour-offset-settings.md) | The colour pipeline gains brightness, contrast and colour offset settings (numbered ADR-0148 until 2026-11-22) | Proposed | 2026-11-22 |
-| [ADR-0157](0157-every-way-an-entity-leaves-a-world-detaches-its-components.md) | Every way an entity leaves a world detaches its components; re-entry attaches them again (extends ADR-0037) | Proposed | 2026-11-23 |
-| [ADR-0158](0158-entity-isenabled-notifies-only-a-change.md) | Entity.IsEnabled notifies only a change | Proposed | 2026-11-23 |
-| [ADR-0159](0159-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md) | A component's re-entry into a world is safe, and the engine enters a component once | Proposed | 2026-11-23 |
-| [ADR-0160](0160-a-failed-entry-leaves-the-world-as-it-was.md) | A failed entry leaves the world as it was | Proposed | 2026-11-23 |
-| [ADR-0161](0161-the-editor-enters-an-entity-before-restoring-its-flags.md) | The editor enters an entity before restoring its flags | Proposed | 2026-11-23 |
-| [ADR-0162](0162-the-engine-clears-the-current-world-when-the-game-closes.md) | The engine clears the current world when the game closes; a world passed by reference stays its caller's | Proposed | 2026-11-23 |
-| [ADR-0163](0163-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md) | A static sprite's collision contacts are dispatched like those of the other collideable components | Proposed | 2026-11-23 |
-| [ADR-0164](0164-the-component-life-cycle-contract.md) | The component life cycle contract (replaces the `World != null` entry rule of ADR-0159) | Proposed | 2026-11-23 |
-| [ADR-0165](0165-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md) | An inactive component is neither updated nor drawn, and visibility only affects rendering | Proposed | 2026-11-23 |
-| [ADR-0166](0166-components-register-in-onenable-and-ondisable.md) | Components register in OnEnable and OnDisable | Proposed | 2026-11-23 |
-| [ADR-0167](0167-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) | Play begins and ends once per entity, the world's end always runs | Proposed | 2026-11-23 |
-| [ADR-0168](0168-the-edit-world-sleeps-during-play.md) | The edit world sleeps during play | Proposed | 2026-11-23 |
-| [ADR-0169](0169-a-view-keeps-an-active-camera.md) | A view keeps an active camera | Proposed | 2026-11-23 |
+| [ADR-0173](0173-every-way-an-entity-leaves-a-world-detaches-its-components.md) | Every way an entity leaves a world detaches its components; re-entry attaches them again (extends ADR-0037) | Proposed | 2026-11-23 |
+| [ADR-0174](0174-entity-isenabled-notifies-only-a-change.md) | Entity.IsEnabled notifies only a change | Proposed | 2026-11-23 |
+| [ADR-0175](0175-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md) | A component's re-entry into a world is safe, and the engine enters a component once | Proposed | 2026-11-23 |
+| [ADR-0176](0176-a-failed-entry-leaves-the-world-as-it-was.md) | A failed entry leaves the world as it was | Proposed | 2026-11-23 |
+| [ADR-0177](0177-the-editor-enters-an-entity-before-restoring-its-flags.md) | The editor enters an entity before restoring its flags | Proposed | 2026-11-23 |
+| [ADR-0178](0178-the-engine-clears-the-current-world-when-the-game-closes.md) | The engine clears the current world when the game closes; a world passed by reference stays its caller's | Proposed | 2026-11-23 |
+| [ADR-0179](0179-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md) | A static sprite's collision contacts are dispatched like those of the other collideable components | Proposed | 2026-11-23 |
+| [ADR-0180](0180-the-component-life-cycle-contract.md) | The component life cycle contract (replaces the `World != null` entry rule of ADR-0175) | Proposed | 2026-11-23 |
+| [ADR-0181](0181-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md) | An inactive component is neither updated nor drawn, and visibility only affects rendering | Proposed | 2026-11-23 |
+| [ADR-0182](0182-components-register-in-onenable-and-ondisable.md) | Components register in OnEnable and OnDisable | Proposed | 2026-11-23 |
+| [ADR-0183](0183-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) | Play begins and ends once per entity, the world's end always runs | Proposed | 2026-11-23 |
+| [ADR-0184](0184-the-edit-world-sleeps-during-play.md) | The edit world sleeps during play | Proposed | 2026-11-23 |
+| [ADR-0185](0185-a-view-keeps-an-active-camera.md) | A view keeps an active camera | Proposed | 2026-11-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

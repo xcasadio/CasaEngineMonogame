@@ -11,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// ADR-0159: the editor no longer enters a component the engine has already entered. A component added in the three
+/// ADR-0175: the editor no longer enters a component the engine has already entered. A component added in the three
 /// placements (list, root, scene child) is initialized and initialized with the world once per add: once when it is
 /// added, once more when the add is redone, never twice by the editor on top of the engine.
 /// </summary>

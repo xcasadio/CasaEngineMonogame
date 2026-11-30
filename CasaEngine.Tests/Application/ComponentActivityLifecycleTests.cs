@@ -1,4 +1,4 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0166)
+#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0182)
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.EditorServices;
@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0164, task B2: the engine keeps the state of an entity (phase, inherited flags, activity) on every path and
+/// ADR-0180, task B2: the engine keeps the state of an entity (phase, inherited flags, activity) on every path and
 /// raises <c>OnEnable</c> and <c>OnDisable</c> on every component, scene component or not, in strict alternation. The
 /// tests place a journaling component at the places a component can be (the root component, a scene child of the root,
 /// a scene component and a plain component of the entity's list, the root, a scene child and a plain component of a child
@@ -544,7 +544,7 @@ public class ComponentActivityLifecycleTests
     [Fact]
     public void AnEntityInitializedWithAWorldButNeverEntered_NeverBecomesActive()
     {
-        // The limit of ADR-0164: World.CreateDefaultCamera and the editor's camera entities are initialized with a world
+        // The limit of ADR-0180: World.CreateDefaultCamera and the editor's camera entities are initialized with a world
         // and never listed, so they never enter.
         var tree = BuildTree();
         tree.Journal.Clear();

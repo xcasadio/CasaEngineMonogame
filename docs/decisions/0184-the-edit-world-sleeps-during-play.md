@@ -1,4 +1,4 @@
-# ADR-0168: The edit world sleeps during play
+# ADR-0184: The edit world sleeps during play
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
@@ -9,7 +9,7 @@
 
 Play in the editor keeps the edit world fully alive during the game (L45): its physics bodies, bus endpoints and audio
 listener stay registered (two listeners registered at once during play), and stopping the play drops a world a script switched
-to without `Clear` (L17). The editor does not dispose the game it hosts (`GameEditor.cs:535-589`, noted in ADR-0162), so
+to without `Clear` (L17). The editor does not dispose the game it hosts (`GameEditor.cs:535-589`, noted in ADR-0178), so
 closing the editor clears no world and sends no `OnEndPlay`. The editor sees the engine's `internal` members through
 `InternalsVisibleTo` only for `CasaEngine.EditorServices` and the tests, not for `CasaEngine.Editor`. At the close of the
 editor outside a play, the play controller has no world to give (it is created on demand, `GameEditor.cs:1316-1321`, and
@@ -18,11 +18,11 @@ sets its worlds back to `null` at every stop, `EditorPlaySessionController.cs:81
 ## Decision
 
 - **A sleeping state of the world (K8).** An internal "asleep" state of `World`, part of the definition of active
-  (ADR-0164: an entity is active only if its world is not asleep). It is reached by the editor through a service of
+  (ADR-0180: an entity is active only if its world is not asleep). It is reached by the editor through a service of
   `CasaEngine.EditorServices`, next to `EditorWorldPlaySnapshot`: `EditorWorldSleepService.Sleep(World)` and
   `EditorWorldSleepService.Wake(World)`.
-- **Sleep and wake.** Putting a world to sleep moves its active components to inactive by the transition of ADR-0164
-  (`OnDisable`, children first, no `Detach`, no change of any flag). Waking re-evaluates every component by ADR-0164: an
+- **Sleep and wake.** Putting a world to sleep moves its active components to inactive by the transition of ADR-0180
+  (`OnDisable`, children first, no `Detach`, no change of any flag). Waking re-evaluates every component by ADR-0180: an
   entity that was disabled during the sleep gets nothing. Clearing a sleeping world detaches without a second `OnDisable`.
 - **The play controller.** `EditorPlaySessionController` puts the edit world to sleep when the play starts and wakes it when
   play ends.
@@ -40,31 +40,31 @@ sets its worlds back to `null` at every stop, `EditorPlaySessionController.cs:81
 - Behaviour changes once wired: during the play, the listener, the voices and the registrations of the edit world are
   withdrawn and come back at the end of play; closing the editor detaches the components of its worlds and sends the end
   of the world proxy. Games touched: none (editor only).
-- This completes what task A8 left to B7 (the editor's close; ADR-0162 only clears the world of a game that closes).
+- This completes what task A8 left to B7 (the editor's close; ADR-0178 only clears the world of a game that closes).
 - Limits: the service reaches the engine's internal state; `CasaEngine.Editor` itself reaches only what it sees (the build of
   the editor solution proves it).
-- Relation to earlier records: extends ADR-0162 and the editor records ADR-0161; the definition of active is ADR-0164.
+- Relation to earlier records: extends ADR-0178 and the editor records ADR-0177; the definition of active is ADR-0180.
   Supersedes none.
 
 ## Implementation notes (task B7, 2026-11-23)
 
 - **The state.** `World.IsAsleep` (internal, set only by `World.Sleep()` and `World.Wake()`). `Entity.ShouldBeActive()` reads
   it (`WorldPhase == Entered && IsEnabledInHierarchy && World is not { IsAsleep: true }`), so sleeping is one more input of
-  the state machine of ADR-0164 and no new code path raises a callback. `Sleep` sets the flag, then calls `RefreshState` on
+  the state machine of ADR-0180 and no new code path raises a callback. `Sleep` sets the flag, then calls `RefreshState` on
   every root entity of the world in list order (children first inside each tree); `Wake` clears it, then does the same
   (parent first). Entities still in the queue are not visited: they are inactive, and their entry evaluates them. Both
   tolerate failures: a callback that throws is logged and the others are called, so waking never leaves the edit world half
   active. Both are idempotent.
 - **What it is not.** No `Detach`, no change of `IsEnabled` / `IsVisible` / `ToBeRemoved`, no `OnEndPlay` (`HasBegunPlay`
   stays, so waking sends no second `OnBeginPlay`), the phase stays `Entered`. Entities and components added, removed or
-  enabled while the world sleeps follow ADR-0164: an entry completes but the entity stays inactive until the wake, an exit
+  enabled while the world sleeps follow ADR-0180: an entry completes but the entity stays inactive until the wake, an exit
   sends no second `OnDisable` (the entity is already inactive), a component added to an inactive entity gets `OnEnable` at
-  the wake. Clearing a sleeping world detaches without a second `OnDisable`; the world proxy end runs once (ADR-0167).
+  the wake. Clearing a sleeping world detaches without a second `OnDisable`; the world proxy end runs once (ADR-0183).
 - **Consumers.** `Entity.Update` / `Draw`, `World.Update`, the coroutine manager and `WorldLightCollector` already read
   `IsActiveInWorld`, so a sleeping world is not updated, drawn, lit nor does it advance coroutines. `World.SuspendsViewRebinding`
-  is `IsBeingCleared || IsAsleep` (ADR-0169): the cameras disabled by the sleep move no view. The audio listener unregisters
+  is `IsBeingCleared || IsAsleep` (ADR-0185): the cameras disabled by the sleep move no view. The audio listener unregisters
   in `OnDisable`, so only the play world's listener stays during play. Physics bodies leave their world in `OnDisable`
-  (ADR-0166); the edit world is not stepped during play, and the editor view follows the current world.
+  (ADR-0182); the edit world is not stepped during play, and the editor view follows the current world.
 - **The service.** `CasaEngine.EditorServices/PlayMode/EditorWorldSleepService.cs` (public, static): `Sleep(World)`,
   `Wake(World)`, `CloseWorlds(World editWorld, World playWorld)`. `CloseWorlds` clears the play world first, then the edit
   world (once if it is the same), skips a null, logs and goes on when a world fails to clear. It writes one `Info` line per

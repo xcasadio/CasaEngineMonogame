@@ -103,7 +103,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     {
         base.InitializeWithWorld(world);
 
-        // ADR-0159: a repeated entry gives back the collisions of the previous one, in the physics world that holds them,
+        // ADR-0175: a repeated entry gives back the collisions of the previous one, in the physics world that holds them,
         // before taking the physics world of this entry.
         RemoveCollisions();
 
@@ -133,7 +133,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     public override void Detach()
     {
-        // ADR-0159: the bodies leave the simulation (and give back their shape) while the physics world is still known:
+        // ADR-0175: the bodies leave the simulation (and give back their shape) while the physics world is still known:
         // a body left behind would make the contact dispatch read a component without owner (audit L39).
         RemoveCollisions();
         ReleaseSpriteAssetHandles();
@@ -512,8 +512,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// <summary>
     /// Builds the collision bodies of the sprite data and inserts them in the physics world. Does nothing without sprite
     /// data or physics world (before the entry, after a <see cref="Detach"/>), while the component is not active in its world
-    /// (ADR-0166: <see cref="OnEnable"/> builds them, <see cref="OnDisable"/> removes them), or when the bodies already exist
-    /// (ADR-0159: never a second set).
+    /// (ADR-0182: <see cref="OnEnable"/> builds them, <see cref="OnDisable"/> removes them), or when the bodies already exist
+    /// (ADR-0175: never a second set).
     /// </summary>
     private void AddCollisions()
     {

@@ -1,4 +1,4 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0166)
+#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0182)
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Geometry;
@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// ADR-0158 and ADR-0159 for the physics components: entering again never leaves a second set of bodies or a second
+/// ADR-0174 and ADR-0175 for the physics components: entering again never leaves a second set of bodies or a second
 /// pair of transform handlers, an entity that enters disabled has no body, <c>Detach</c> releases everything and runs
 /// the base <c>Detach</c>, and <c>Entity.IsEnabled</c> notifies only a change.
 /// </summary>
@@ -129,7 +129,7 @@ public class PhysicsComponentReentryTests
         return entity;
     }
 
-    /// <summary>The entry of the engine (ADR-0164), so that the bodies of an enabled entity are built by <c>OnEnable</c> (ADR-0166).</summary>
+    /// <summary>The entry of the engine (ADR-0180), so that the bodies of an enabled entity are built by <c>OnEnable</c> (ADR-0182).</summary>
     private static void Enter(Rig rig, Entity entity) => ManualEntityEntry.Enter(entity, rig.World);
 
     private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
@@ -278,7 +278,7 @@ public class PhysicsComponentReentryTests
         Enter(rig, CreateEntity(rig, collision));
         var body = Assert.Single(collision.Bodies);
 
-        // The legacy notification does nothing to the bodies any more (ADR-0166: the pair OnEnable and OnDisable does).
+        // The legacy notification does nothing to the bodies any more (ADR-0182: the pair OnEnable and OnDisable does).
         collision.OnEnabledValueChange();
         collision.OnEnabledValueChange();
 

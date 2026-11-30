@@ -1,4 +1,4 @@
-# ADR-0169: A view keeps an active camera
+# ADR-0185: A view keeps an active camera
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
@@ -9,8 +9,8 @@
 
 `RenderView.Camera` keeps a camera that was removed: nothing rebinds the view when the camera's entity leaves
 (`Rendering/RenderView.cs:33`, `Rendering/RenderPipeline.cs:475`, `:542`, `Application/GameManager.cs:140-153`). With the
-contract of ADR-0164, a camera also stops being active when its entity is disabled. A camera is a component that is
-registered with a view, so it follows the registration rule of ADR-0166, but the view needs a rule for what to do when its
+contract of ADR-0180, a camera also stops being active when its entity is disabled. A camera is a component that is
+registered with a view, so it follows the registration rule of ADR-0182, but the view needs a rule for what to do when its
 camera goes away.
 
 ## Decision
@@ -29,7 +29,7 @@ camera goes away.
   keeping the disabled one. `World.Clear()` of the current world, a change of world by name and the close create no default
   camera and no warning. Games touched: none known to disable a camera (the plan has the executor read RPGDemo, the demos,
   RacingGame; Alundra flagged).
-- Relation to earlier records: uses ADR-0164 (active) and ADR-0166 (registration in the pair). Supersedes none.
+- Relation to earlier records: uses ADR-0180 (active) and ADR-0182 (registration in the pair). Supersedes none.
 
 ## Implementation notes (task B5, group G3, 2026-11-23)
 
@@ -64,4 +64,4 @@ camera goes away.
 
 ## Note (task B9, 2026-11-23)
 
-The hook described above as "today equal to `IsBeingCleared`, and B7 adds `|| IsAsleep`" includes the sleep since B7 (ADR-0168). A camera disabled outside the world update (for example by a UI handler after it) is rebound after the next world update, so one frame can still be drawn through it.
+The hook described above as "today equal to `IsBeingCleared`, and B7 adds `|| IsAsleep`" includes the sleep since B7 (ADR-0184). A camera disabled outside the world update (for example by a UI handler after it) is rebound after the next world update, so one frame can still be drawn through it.

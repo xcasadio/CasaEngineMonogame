@@ -35,7 +35,7 @@ public class GameManager
     private float _timeScale = 1f;
     private long _frameIndex;
 
-    // ADR-0169: the views whose camera stopped being active, waiting for the end of the update to look for another one.
+    // ADR-0185: the views whose camera stopped being active, waiting for the end of the update to look for another one.
     // A list that keeps its capacity: a camera going inactive allocates nothing once it has grown, and a frame without
     // one reads a count.
     private readonly List<RenderView> _viewsToRebind = new(4);
@@ -195,13 +195,13 @@ public class GameManager
         FrameTime frameTime = GameTimeHelper.CreateFrameTime(gameTime, TimeScale, _scaledTotalTime, _frameIndex);
         CurrentWorld?.Update(frameTime);
 
-        // ADR-0169: after the whole update, so that a cascade of disables (a parent entity, a script that switches several
+        // ADR-0185: after the whole update, so that a cascade of disables (a parent entity, a script that switches several
         // cameras) is over and the views only see the final state, and before the draw of the same frame.
         RebindViewsOfInactiveCameras();
     }
 
     /// <summary>
-    /// ADR-0169: a camera of the current world stopped being active. It marks the views that look through it (their world is
+    /// ADR-0185: a camera of the current world stopped being active. It marks the views that look through it (their world is
     /// the current world), unless the world is being cleared, closed or asleep, or the editor manages the views. Reads the
     /// views when a camera goes inactive, never per frame.
     /// </summary>
@@ -228,7 +228,7 @@ public class GameManager
     /// Moves the views marked by <see cref="OnCameraDeactivated"/> whose camera is still inactive to the first active
     /// camera of the current world (<see cref="ActiveCameraSearch"/>), once. A view that finds none keeps its camera and
     /// logs one warning: a view is marked once per loss of its camera, and its camera has to be active again to be lost
-    /// again. A world that is being cleared, asleep (ADR-0168) or managed by the editor changes nothing, and no camera is
+    /// again. A world that is being cleared, asleep (ADR-0184) or managed by the editor changes nothing, and no camera is
     /// ever created here.
     /// </summary>
     internal void RebindViewsOfInactiveCameras()
@@ -540,7 +540,7 @@ public class GameManager
     /// <summary>
     /// Makes <paramref name="world"/> the current world; it loads in the next <see cref="UpdateWorld"/>. The world it replaces
     /// is not cleared: the caller keeps ownership of it and clears it (<see cref="Scene.World.World.Clear"/>) when it no longer
-    /// needs it (ADR-0162). Only a world loaded by name (<see cref="SetWorldToLoad(string)"/>) is cleared by the manager when it
+    /// needs it (ADR-0178). Only a world loaded by name (<see cref="SetWorldToLoad(string)"/>) is cleared by the manager when it
     /// is replaced. The engine clears the current world once, when the game closes.
     /// </summary>
     public void SetWorldToLoad(Scene.World.World world)
@@ -554,7 +554,7 @@ public class GameManager
     /// LoadContent/BeginPlay again. Used by the editor to bring the edit world back
     /// after a play-in-editor session: that world was set aside fully loaded, so the
     /// normal load path would duplicate its entities. The world it replaces is not cleared: the caller keeps
-    /// ownership of it (ADR-0162).
+    /// ownership of it (ADR-0178).
     /// </summary>
     public void RestoreWorld(Scene.World.World world)
     {

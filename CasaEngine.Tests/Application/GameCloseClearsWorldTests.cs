@@ -11,7 +11,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0162: the engine clears the current world once when the game closes. MonoGame calls
+/// ADR-0178: the engine clears the current world once when the game closes. MonoGame calls
 /// <c>UnloadContent</c> after the exit is confirmed and before <c>Dispose</c> releases the services, so the hook is
 /// <c>CasaEngineGame.UnloadContent</c>. A <see cref="CasaEngineGame"/> built without its constructor (no GPU, no window)
 /// runs the real hook: it is a protected override that the tests call by reflection, as MonoGame does.
@@ -90,7 +90,7 @@ public class GameCloseClearsWorldTests
     {
         var tree = new Tree
         {
-            // The policy is the game's: a world that begins play is one that ends it (ADR-0167).
+            // The policy is the game's: a world that begins play is one that ends it (ADR-0183).
             World = new World
             {
                 Name = "GameCloseWorld",
@@ -178,7 +178,7 @@ public class GameCloseClearsWorldTests
     [Fact]
     public void Close_OfAWorldThatNeverBegan_RunsOnEndPlayOfTheWorldProxyOnly()
     {
-        // ADR-0167: the world's end always runs; an entity that never began play has no end to send.
+        // ADR-0183: the world's end always runs; an entity that never began play has no end to send.
         var tree = BuildWorldWithATree(playBegan: false);
         var game = CreateGame(tree.World);
 
@@ -192,7 +192,7 @@ public class GameCloseClearsWorldTests
     [Fact]
     public void Close_ClearsOnlyTheCurrentWorld_NotAWorldItReplacedByReference()
     {
-        // GameManager.SetWorldToLoad(World) leaves the replaced world to its caller (ADR-0162).
+        // GameManager.SetWorldToLoad(World) leaves the replaced world to its caller (ADR-0178).
         var replaced = BuildWorldWithATree();
         var current = BuildWorldWithATree();
         var game = CreateGame(replaced.World);

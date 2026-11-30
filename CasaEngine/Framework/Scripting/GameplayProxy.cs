@@ -9,7 +9,7 @@ public abstract class GameplayProxy : ObjectBase, IGameplayProxy
     protected Entity Owner { get; private set; }
 
     /// <summary>
-    /// Whether <see cref="OnEndPlay"/> was sent to this proxy as the proxy of a world (ADR-0167): the world sends it at its
+    /// Whether <see cref="OnEndPlay"/> was sent to this proxy as the proxy of a world (ADR-0183): the world sends it at its
     /// first <c>Clear</c> after the proxy was created, and the mark is lowered when <c>World.BeginPlay</c> starts a new play
     /// with the same proxy. Kept on the proxy, which <c>LoadContent</c> recreates, so a second <c>Clear</c> does not call it
     /// again. Not used for the proxy of an entity, whose state lives in the entity.
@@ -30,7 +30,7 @@ public abstract class GameplayProxy : ObjectBase, IGameplayProxy
     public abstract void OnHit(Collision collision);
     public abstract void OnHitEnded(Collision collision);
     /// <summary>
-    /// Called when the game begins for the owner of this proxy (ADR-0167). For the proxy of an entity: when the entity becomes
+    /// Called when the game begins for the owner of this proxy (ADR-0183). For the proxy of an entity: when the entity becomes
     /// active in a world whose game has begun (<c>World.BeginPlay</c> ran with the policy's <c>RunBeginPlay</c>), after the
     /// <c>OnEnable</c> of its components. That covers an entity present at the start, an entity added during the game, a child
     /// entity, and an entity that was disabled at the start, at its first activation. For the proxy of a world: at
@@ -41,7 +41,7 @@ public abstract class GameplayProxy : ObjectBase, IGameplayProxy
     public abstract void OnBeginPlay(Scene.World.World world);
 
     /// <summary>
-    /// Called once per <see cref="OnBeginPlay"/> of an entity's proxy, never without one (ADR-0167): when the entity is destroyed
+    /// Called once per <see cref="OnBeginPlay"/> of an entity's proxy, never without one (ADR-0183): when the entity is destroyed
     /// (<c>Entity.Destroy</c> and everything that destroys, children before their parent, before the <c>OnDisable</c> of the
     /// components), or leaves the world without being destroyed (before the <c>OnDisable</c> of the components that are still
     /// active), or when its world is cleared. Disabling an entity is not an end of play. An exception raised here is logged

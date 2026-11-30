@@ -111,7 +111,7 @@ public sealed class OrientedSpriteGpuTests
         harness.World.SpatialServices.WorldIndex.Add(objectEntity, objectEntity.GetBoundingBox());
 
         //  The entities are put in the index by hand, not entered by an entry path; ending their entry makes them active, and
-        //  the world draws only active entities (ADR-0165).
+        //  the world draws only active entities (ADR-0181).
         cameraEntity.CompleteEntry();
         objectEntity.CompleteEntry();
 

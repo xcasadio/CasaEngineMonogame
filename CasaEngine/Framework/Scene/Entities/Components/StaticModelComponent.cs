@@ -274,7 +274,7 @@ public class StaticModelComponent : PrimitiveComponent
         }
 
         // Entered here, once, with the world this call runs for: the model enters from its own InitializeWithWorld, so
-        // the owner may not be the one that gives the world (ADR-0159).
+        // the owner may not be the one that gives the world (ADR-0175).
         parent.AddChildComponentWithoutEntry(sub);
         sub.Initialize();
         sub.InitializeWithWorld(world);
