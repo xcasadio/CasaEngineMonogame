@@ -1,7 +1,7 @@
 # Système audio CasaEngine — V1
 
 > **Status:** Partial
-> **Verified against:** `c88976c1`
+> **Verified against:** `4b947e4c`
 > **Summary:** The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (Ogg streaming, persisted player volumes, a PSX sequencer) is in the design notes.
 > **Code:** `CasaEngine/Framework/Audio/` (`AudioService`, `SoundAsset`, `MusicPlayer`, `SoftwareAudioBackend`, `AudioMixer`), `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`
 
@@ -463,7 +463,7 @@ ouvre le fichier, lit l'en-tête et remplit la première file de façon synchron
 fait plus que transmettre les buffers prêts à la voix. Les faux backends des tests gardent la
 lecture en ligne. En mode travailleur, `GetPosition` donne la position du dernier buffer transmis.
 
-**Position jouée d'une voix en flux (ADR-0162).** `AudioService.GetStreamPlayedFrames(voice)` donne le nombre cumulé de trames (une par canal) que le backend a fini de jouer sur une voix créée par `PlayStream`. Elle est déduite de `GetPendingBufferCount` : le service garde, par voix, un anneau (alloué une fois, `StreamPositionHistoryCapacity` = 256 entrées) du total soumis après chaque buffer, et la position est le total au rang `soumis - en attente`. Elle vaut 0 tant qu'aucun buffer n'est consommé (voix non démarrée comprise), ne recule jamais, ne dépasse jamais ce qui a été soumis, reste figée en pause ou en famine, et vaut 0 pour une voix résidente, un handle périmé ou `None`. Granularité : un buffer soumis ; sur le backend logiciel un buffer compte comme consommé environ deux trames de sortie avant d'être audible ; sur MonoGame s'ajoute la latence du backend. Moins de 256 buffers en file par voix ; un buffer abandonné par le backend (journalisé) décale le compte. Elle sert à la vidéo ([video.md §3.1](video.md)) ; `MusicPlayer.GetPosition` reste inchangé.
+**Position jouée d'une voix en flux (ADR-0162).** `AudioService.GetStreamPlayedFrames(voice)` donne le nombre cumulé de trames (une par canal) que le backend a fini de jouer sur une voix créée par `PlayStream`. Elle est déduite de `GetPendingBufferCount` : le service garde, par voix, un anneau (alloué une fois, `StreamPositionHistoryCapacity` = 256 entrées) du total soumis après chaque buffer, et la position est le total au rang `soumis - en attente`. Elle vaut 0 tant qu'aucun buffer n'est consommé (voix non démarrée comprise), ne recule jamais, ne dépasse jamais ce qui a été soumis, reste figée en pause ou en famine, et vaut 0 pour une voix résidente, un handle périmé ou `None`. Granularité : un buffer soumis ; sur le backend logiciel un buffer compte comme consommé environ deux trames de sortie avant d'être audible ; sur MonoGame s'ajoute la latence du backend. Moins de 256 buffers en file par voix ; un buffer abandonné par le backend (journalisé) décale le compte. Elle sert à la vidéo ([video.md §3.1](video.md)) ; `MusicPlayer.GetPosition` mesure autre chose : jusqu'où le décodeur a lu dans le fichier.
 
 ---
 

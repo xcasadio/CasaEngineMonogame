@@ -1,5 +1,10 @@
 # Triangle collision field
 
+> **Status:** Implemented
+> **Verified against:** `4b947e4c`
+> **Summary:** An analytic collision field made of edge-linked triangles (floors, ramps, platforms), its binary `.collisionMesh` asset, a stateful move query and the character controller mode that uses it.
+> **Code:** `CasaEngine/Engine/Physics/TriangleMeshCollisionField*.cs`, `CollisionTriangleMesh*.cs`, `ITriangleFieldMover`, `CasaEngine.EditorServices/Physics/CollisionTriangleMeshWriter.cs`, `CharacterControllerComponent`
+
 A `TriangleMeshCollisionField` (`CasaEngine/Engine/Physics`) is a `World.CollisionField` made of triangles linked by
 their edges: floors, ramps and platforms side by side. It is analytic: it never creates a physics body (ADR-0006). It
 answers `ICollisionField.TrySampleGround` like `HeightGridCollisionField`, and also offers a stateful move query,
@@ -9,7 +14,7 @@ Decisions: [ADR-0165](../decisions/0165-a-triangle-mesh-collision-field-is-an-an
 (field and query), [ADR-0166](../decisions/0166-a-collision-triangle-mesh-is-a-versioned-binary-asset.md)
 (mesh and file), [ADR-0167](../decisions/0167-the-state-of-a-triangle-field-lives-in-the-field.md)
 (dynamic state), [ADR-0168](../decisions/0168-a-character-controller-moves-on-a-triangle-field-as-a-circle.md)
-(character controller). Plan: `docs/tasks/triangle-collision-field-tasks.md`.
+(character controller).
 
 ## Data: `CollisionTriangleMesh`
 
@@ -42,7 +47,7 @@ it. The game restores the state with `CaptureState`/`RestoreState` (see below).
 
 ## Ground sampling
 
-`TrySampleGround` returns the height, normal and tag of the triangle under the point, whatever its state.
+`TrySampleGround` returns the height, normal and tag of the triangle under the point, whatever its state, when the point is not below the ground by more than the mesh tolerance and not higher than `maxDropDistance` above it.
 `IsWalkable` is true when the slope is walkable (`MaxWalkableSlope`, 45° by default), the triangle and its group are
 active and, for the mask overload, `triangle mask & MaskFilter & actor mask` is 0.
 

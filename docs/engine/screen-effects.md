@@ -1,8 +1,8 @@
 # Effets d'écran CasaEngine — fondu / teinte plein écran
 
 > **Status:** Implemented
-> **Verified against:** `bf5aa3c2`
-> **Summary:** `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint with an optional fade (seconds or frames, alpha, additive/subtractive blend, below or above the UI); the document covers their use, cutscene and UI actions, and limits.
+> **Verified against:** `4b947e4c`
+> **Summary:** `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint, or a band anchored to an edge (wipe), with an optional fade (seconds or frames, alpha, additive/subtractive blend, below or above the UI); the document covers their use, cutscene and UI actions, and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`
 
 Une teinte plein écran, avec fondu optionnel : le mécanisme générique dont le premier consommateur

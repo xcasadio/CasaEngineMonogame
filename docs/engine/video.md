@@ -1,8 +1,8 @@
 # Video playback
 
 > **Status:** Implemented
-> **Verified against:** `2c6f8cae`
-> **Summary:** MDEC video playback from the `.mdecvideo` container: the decoder specification, container format, `MdecVideoPlayer`, the MGUI `Video` element, skipping, the `PlayVideo` cut-scene action and the world `VideoSpriteComponent` with its cut-scene actions.
+> **Verified against:** `4b947e4c`
+> **Summary:** MDEC video playback from the `.mdecvideo` container: the decoder specification, container format, `MdecVideoPlayer` with its WAV audio track, the MGUI `Video` element, skipping, the `PlayVideo` cut-scene action and the world `VideoSpriteComponent` with its cut-scene actions.
 > **Code:** `CasaEngine/Framework/Video/`, `CasaEngine/Framework/Scene/Entities/Components/VideoSpriteComponent.cs`, `CasaEngine/Framework/UI/Backend/MonoGame/Assets/CasaUIAssetProvider.cs`, `MGUI/MGUI.Core/UI/MGVideo.cs`
 
 The engine plays videos stored in the `.mdecvideo` container: a header, an offset table and one MDEC-compressed picture per frame (see [ADR-0128](../decisions/0128-the-engine-plays-mdec-videos-through-a-video-element.md)). Section 1 is the written specification the decoder follows; the other sections describe what the engine delivers around it.
@@ -289,7 +289,7 @@ A `.mdecvideo` file (asset type `mdecvideo`, extension `.mdecvideo`) is little-e
 | 28 | `u32` | Audio length | `(0, 0)` when there is no audio. An offset with a length of 0 is refused. |
 | 32 | `u32` x (frame count + 1) | Offset table | From the start of the file, strictly increasing. Frame `i` runs from offset `i` to offset `i + 1`. Offset 0 must not point inside the header or the table, and the last offset must not exceed the file. |
 
-Each frame is a BS frame as described in section 1.2. The audio section is a complete WAV file (16 bit PCM, mono or stereo, 8000 to 48000 Hz: the range every audio backend streams, [ADR-0162](../decisions/0162-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md)). Besides lying inside the file and starting at or after the end of the last frame, it is read at load for its header: a section that is not a readable WAV, is not 16 bit PCM, has more than 2 channels or a rate outside the range fails the load with an `InvalidDataException` that names the file and `audio section`. No rate is assumed or corrected. The load exposes `AudioSampleRate`, `AudioChannelCount`, `AudioFrameCount` and `AudioDuration` (0 without audio). A container without audio is unchanged. The WAV is read in place through `BoundedReadStream`, a read-only view on a byte range, so nothing is copied. The player plays it (section 3.1).
+Each frame is a BS frame as described in section 1.2. The audio section is a complete WAV file (16 bit PCM, mono or stereo, 8000 to 48000 Hz: the range every audio backend streams, [ADR-0162](../decisions/0162-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md)). Besides lying inside the file and starting at or after the end of the last frame, it is read at load for its header: a section that is not a readable WAV, is not 16 bit PCM, has more than 2 channels or a rate outside the range fails the load with an `InvalidDataException` that names the file and `audio section`. No rate is assumed or corrected. The load exposes `AudioSampleRate`, `AudioChannelCount`, `AudioFrameCount` and `AudioDuration` (0 without audio). The WAV is read in place through `BoundedReadStream`, a read-only view on a byte range, so nothing is copied. The player plays it (section 3.1).
 
 Tests: `CasaEngine.Tests/Video/MdecVideoAssetTests.cs`.
 
@@ -311,13 +311,13 @@ Tests: `CasaEngine.Tests/Video/` (bitstream, frame decoder and container tests o
 
 ### 3.1 Audio
 
-A container with an audio section is played by the player when it is given an `AudioService` (the last, optional constructor argument; null means a silent video, as before). Decision: [ADR-0162](../decisions/0162-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md).
+A container with an audio section is played by the player when it is given an `AudioService` (the last, optional constructor argument; null means a silent video). Decision: [ADR-0162](../decisions/0162-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md).
 
 * **Start.** The player opens the section with its own `FileStream` through `BoundedReadStream` and `WavStreamReader`, creates one streaming voice (`AudioService.PlayStream`) on the default `Sfx` bus at volume 1, owned by the player, queues about one second of track in buffers of about 20 ms, then starts the voice. The sound starts with the first frame; the format has no start offset.
 * **Clock.** While the voice plays, `Advance` tops the queue up and sets the elapsed time from `AudioService.GetStreamPlayedFrames(voice) / sample rate`, never backwards. The time given to `Advance` is ignored for as long as the audio paces the video, so a late frame is skipped to catch the sound, and a stalled or paused voice holds the picture.
 * **Fallback.** The summed time of the section above is used, continued from the last audio time, when the asset has no audio, when no `AudioService` is given, when the backend does not stream (the null backend) or refuses the voice, when the voice is gone (stopped by something else), and after the track has been played to its end.
 * **End.** The video ends at its last frame. A track longer than the video is cut: the voice is stopped with the video. A shorter track ends first and the summed time finishes the video.
-* **Release.** The voice is stopped by `Dispose`, `Restart` (which then starts the track again), the end of the video, a frame read failure and a track read failure (the sound ends, the video goes on). No voice outlives its player. A track that cannot be opened is logged once and the video plays silent.
+* **Release.** The voice is stopped by `Dispose`, `Restart` (which then starts the track again), the end of the video, a frame read failure and a track read failure (the sound ends, the video goes on). No voice outlives its player. A track that cannot be opened is logged as an error and the video plays silent.
 * **Hosts.** `VideoSpriteComponent` takes the service of the game (`AudioSystemComponent`); the `Video` element takes it from `CasaUIAssetProvider.AudioService`, which `UIRoot` sets from the game (`CasaMonoGameBackendOptions.AudioService` for another host). Both dispose their players, which stops the voice.
 * **Cost.** No allocation in `Advance` nor in the feed: one buffer sized once and one ring of positions per voice entry. The track is read on the game thread, about 20 ms of data per buffer.
 

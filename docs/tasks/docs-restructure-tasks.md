@@ -1,7 +1,7 @@
 # Plan agent IA — Restructuration des documents
 
 Plan d'exécution du chantier demandé par l'auteur le 2026-11-29 : rendre `docs/` (qui absorbe l'ancien dossier `ai-agent/`, D10) lisible par un agent IA sans lire les fichiers en entier.
-Les décisions D1 → D13 ci-dessous ont été arbitrées avec l'auteur les 2026-11-29 et 2026-11-30 : **ce plan les applique, il ne les rediscute pas**.
+Les décisions D1 → D14 ci-dessous ont été arbitrées avec l'auteur les 2026-11-29 et 2026-11-30 : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -51,6 +51,7 @@ Mesures faites avec `fd -e md -d 1 . <dossier> -x wc -l` et `-x cat | wc -c`.
 | D9 | Pas de limite de taille de fichier (auteur, 2026-11-30, « on oublie la limite de taille puis exécute »). Les propositions P1, P8 et P9, le découpage de P2, la liste d'exemptions, T2.3, T3.3 et O6 sont retirés. Aucun fichier n'est découpé ni compacté pour sa taille. |
 | D10 | Le dossier `ai-agent/` disparaît, tout va dans `docs/` : `docs/tasks/`, `docs/tasks/archive/`, `docs/audits/`, `docs/plan-template.md` (auteur, 2026-11-30). L'ancien `ai-agent/README.md` devient `docs/tasks/README.md`, réparti en T2.1. |
 | D11 | Les règles de niveau utilisateur (`~/.claude/rules/agent-workflow.instructions.md`, `~/.claude/skills/plan`, `~/.codex/AGENTS.md`) disent aussi `docs/tasks/` (auteur, 2026-11-30). Elles sont hors dépôt, donc hors commit. |
+| D14 | Intégrer `origin/main` (47 commits absents du `main` local, découverts à la fusion) et renuméroter les ADR du chantier qui entrent en collision avec ADR-0165 à ADR-0172 créées à distance (auteur, 2026-11-30, « Oui, intègre »). |
 | D13 | Décisions de plans terminés sans ADR : une ADR par plan (auteur, 2026-11-30, « Une ADR par plan »). Lève le blocage de T3.2 et tranche O10. |
 | D12 | Les chemins `ai-agent/...` cités dans le code (commentaires `.cs`, `.xaml`, `.csproj`, `.sh`) sont corrigés par remplacement mécanique, sans autre changement, build lancé (auteur, 2026-11-30). |
 
@@ -217,8 +218,18 @@ Commit de chaque tâche : `docs(<domaine>): verify against the code`
   - Contrôle final par un `verifier` neuf : A (arborescence), B (code intact), C (script), D (plans réduits, les 79 contrôlés sur les lignes `D`), E (restes), F (index, les 104 documents) et H (statuts du plan) confirmés. G (documents contre code, environ 70 affirmations sur dix documents) réfuté pour une phrase fausse de `gameplay-mode.md` sur la priorité de deux clés JSON ; corrigée, recontrôle CONFIRMED.
   - Phase 4 : 82 documents d'origine vérifiés, 22 fichiers `-design-notes.md` créés ; statuts des 104 fichiers : 59 `Implemented`, 21 `Partial`, 24 `Design only`. Les agents ont vérifié par lecture du code, sans rien exécuter ; les parties non lues sont listées dans chaque rapport `docs/audits/docs-restructure-verification-t4-<n>.md`.
   - Listes des points ouverts : O1 dans le rapport de tri (32 plans « à trancher ») ; O3 dans [docs-restructure-unverified.md](../audits/docs-restructure-unverified.md) (62 passages) ; O5 traité : les citations de plans archivés sous leur ancien chemin sont corrigées partout, sauf dans le rapport de tri (figé) et dans `pbr-rendering-tasks.md` (deux lignes qui racontent le déplacement).
-  - Ce plan n'est pas archivé : la branche n'est pas fusionnée et les points ouverts O1, O2, O3, O11 et O12 attendent l'auteur.
+  - Ce plan n'est pas archivé : les points ouverts O1, O2, O3, O11 et O12 attendent l'auteur.
 - Commit : `docs(plan): close the documentation restructure`
+
+---
+
+## Phase 6 — Intégration d'`origin/main` (D14)
+
+### ✅ T6.1 — Fusion d'`origin/main`, renumérotation des ADR, plans et documents venus de la fusion
+- Objectif : `main` local contient le chantier et les 47 commits d'`origin/main` (`160c8566`), sans numéro d'ADR en double ni fichier sous `ai-agent/`.
+- Étapes : renuméroter les 75 ADR du chantier (+8 : ADR-0165 → ADR-0173, ADR-0166…0239 → ADR-0174…0247) avec toutes leurs citations ; fusionner `origin/main` ; ranger les six plans ajoutés à distance dans `docs/tasks/` et son index ; reporter les ajouts distants dans les trois documents en conflit ; vérifier contre le code les passages ajoutés à distance.
+- Note de validation (2026-11-30) : renumérotation par script (172 fichiers, 75 renommages, index des ADR : 247 numéros, croissants, sans doublon) ; fusion `4b947e4c`, 12 conflits résolus à la main ; six plans rangés dans `docs/tasks/` (deux `actif`, quatre `à trancher`, non réduits en résumé) ; `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; neuf documents de `docs/engine/` vérifiés par lecture du code (un entier, `triangle-collision-field.md`, et les passages ajoutés à distance de huit autres), rapport [docs-restructure-verification-t4-12.md](../audits/docs-restructure-verification-t4-12.md) : deux corrections de fond, tournures d'historique retirées, aucun passage non vérifiable ; tests non lancés ; `bash Tools/check-docs.sh --strict` : 0 violation.
+- Commits : `docs(decisions): renumber the restructure ADRs after origin/main took 0165 to 0172`, `merge: integrate origin/main into the documentation restructure`, `docs(engine): verify the documents changed by origin/main`
 
 ---
 

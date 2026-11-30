@@ -1,7 +1,7 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `caf1c6e8`
+> **Verified against:** `4b947e4c`
 > **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 24 actions, their JSON, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`), `CutsceneAssetJsonSerializer`, `World`
 

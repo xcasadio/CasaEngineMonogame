@@ -1,8 +1,8 @@
 # Static sprite component
 
 > **Status:** Implemented
-> **Verified against:** `bf5aa3c2`
-> **Summary:** `StaticSpriteComponent` draws one `.sprite` asset in the world; the document covers its JSON keys (colour, blend mode, draw order), loading rules, draw ordering, motion and tint driven by cutscenes.
+> **Verified against:** `4b947e4c`
+> **Summary:** `StaticSpriteComponent` draws one `.sprite` asset in the world; the document covers its JSON keys (colour, blend mode, draw order, translucent, colour scale), loading rules, draw ordering, motion and tint driven by cutscenes.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteRendererComponent.DrawSprite`
 
 `StaticSpriteComponent` draws one sprite (a `.sprite` asset, `SpriteData`) as the root component of an entity. This page covers its data fields and the fields that let a cutscene drive it ([ADR-0129](../decisions/0129-cutscene-actions-drive-named-sprite-entities-over-time.md), [cutscene actions](cutscene_commandes_sequentielles_async_coroutine.md#sprite-repeat-and-exit-on-input-actions-adr-0129)). Its placement by the world transform (orientation, parents) is in [oriented-sprites.md](oriented-sprites.md). `Projects/SpriteCutsceneSample` is the working example.
@@ -71,14 +71,14 @@ A `color` without one of the four keys, with a non-integer or a value outside 0.
 
 [ADR-0170](../decisions/0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md). Among entries without a sort key the larger Z is drawn first, and they write depth. Under a camera that looks towards smaller Z, the larger Z is the nearer, so a blended sprite is drawn before the sprites behind it and hides them by depth: it blends over the clear colour instead of over them.
 
-* **Field.** `translucent` is an optional JSON boolean on the component node, false when absent. `StaticSpriteComponent.Translucent` holds it and the copy constructor carries it. The editor save path writes it only when it is true. With false the component queues exactly what it queued before.
+* **Field.** `translucent` is an optional JSON boolean on the component node, false when absent. `StaticSpriteComponent.Translucent` holds it and the copy constructor carries it. The editor save path writes it only when it is true.
 * **Order.** Every translucent entry without a sort key is drawn after every other entry without a sort key. Among translucent entries the smaller Z is drawn first, then the smaller `draw_order`, then the earlier submission.
 * **Depth.** A translucent entry tests depth with `LessEqual` and does not write it: what was drawn nearer before still hides it, and it never hides what is drawn after it.
 * **Limits.** The flag has no effect on a sprite sorted by a sort key. The order assumes that a smaller Z is farther, as for the cameras that look towards smaller Z; the Z is the one of the world transform, not a depth in the view.
 
 ## Colour scale
 
-[ADR-0171](../decisions/0171-a-static-sprite-scales-its-colour-up-to-twice.md). The renderer multiplies the texture by the sprite colour, and a byte colour stops at 1 per channel, so a sprite could only darken its texture. `color_scale` lets it brighten up to twice.
+[ADR-0171](../decisions/0171-a-static-sprite-scales-its-colour-up-to-twice.md). The renderer multiplies the texture by the sprite colour, and a byte colour stops at 1 per channel, so without the scale a sprite can only darken its texture. `color_scale` lets it brighten up to twice.
 
 * **Field.** `color_scale` is an optional JSON number on the component node, 1 when absent, from 0 to 2 inclusive. `StaticSpriteComponent.ColorScale` holds it; its setter throws `ArgumentOutOfRangeException` outside 0..2 or on NaN. The copy constructor carries it. The editor save path writes it only when it differs from 1.
 * **Effect.** The colour passed to the shader is `(r * s, g * s, b * s, a)` with `r, g, b, a` the bytes of `color` over 255 and `s` the scale; alpha is not scaled. The pixel is `texture × that colour`, so a white `color` with `s` = 1.5 draws the texture 1.5 times brighter. Each channel of the result is clamped to 1 by the render target.

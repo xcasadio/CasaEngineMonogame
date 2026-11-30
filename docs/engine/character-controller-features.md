@@ -1,7 +1,7 @@
 # Character Controller - CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `7bb760f7`
+> **Verified against:** `4b947e4c`
 > **Summary:** `CharacterControllerComponent` is the kinematic character mover (intent commands, sweep and slide, ground, slope, step, dash, coyote time, jump buffer, optional collision field and obstacle probe) with its companion components; crouch, ladders, network prediction and a dedicated debug draw are not built.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs`, `CasaEngine/Framework/Physics/IMovementObstacleProbe.cs`, `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`
 
