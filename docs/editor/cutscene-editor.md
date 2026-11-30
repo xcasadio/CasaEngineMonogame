@@ -1,7 +1,7 @@
 # Cutscene editor
 
 > **Status:** Implemented
-> **Verified against:** `a3cc4a29`
+> **Verified against:** `f79f87a5`
 > **Summary:** The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, and a transport-driven preview in an isolated world.
 > **Code:** `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, `CutsceneDirector`
 
@@ -16,22 +16,22 @@ The document itself keeps the transport bar, a status line and a preview of an i
 ## Usage
 
 1. Open a `.cutscene` file from the Content Browser. Clicking its tab again makes it the active document, so undo and redo target its history.
-2. **Hierarchy** shows one row per action: its type, then a short summary (`MoveSprite  orb-left -> (-60, 35) @ 120`, `Wait  1.5 s`, `Repeat  forever`). Select a row to edit that action.
-3. **Inspector** shows the type and path of the selected action (`root_action.actions[2]`), then one row per property: a fixed-width label and a field of the right kind (see "Typed fields"). Without a selection it shows the cutscene view: title, file path, validation, load losses and the "Editor play mode" runtime state.
-4. Commit a value with Enter, or by leaving the field. A numeric field also has `-` and `+` buttons that commit at once. Each commit is one history entry. A refused value puts the old value back and the reason is shown under the field.
+2. **Hierarchy** shows one row per action: its type, then a short summary (`MoveSprite  orb-left → (-60, 35) @ 120`, `Wait  1.5 s`, `Repeat  forever` for a count of 0, `Repeat  ×3`; a missing value shows `?`, an empty name `(none)`; a `Sequence` or a `Parallel` shows `2 actions`). Select a row to edit that action.
+3. **Inspector** shows the type and path of the selected action (`root_action.actions[2]`, or `(not in the cutscene)`), a `Properties` section with one row per property (a label of fixed width and a field of the right kind, see "Typed fields"), then a `Messages` section: the validator messages of that action (`Error: ...`, `Warning: ...`), its format errors (`Format error: <key> - ...`) and its load losses (`Load loss: <key> - ...`), or `No validation message for this action.`. A `Sequence` or a `Parallel` shows `This action has no property of its own.`; an action of an unknown type shows `Unknown action type: it cannot be edited and a save is refused.`. Without a selection it shows the cutscene view: the asset name, the file path (`No source path.` when none), a `Validation` section (one line per validator message as `<Severity>: <path> - <message>`, one per load loss as `Load loss: <path> (<key>) - ...`, or `No validation warnings or errors.`) and an `Editor play mode` section (runtime state, number of coroutines and, while an action runs, its type, entity, state and stop reason).
+4. Commit a value with Enter, or by leaving the field. A numeric field also has `-` and `+` buttons that commit at once; a check box, a drop-down list and the colour editor commit when their value changes. Each commit that changes the value is one history entry; writing the value the action already holds makes none, except for a field that holds a format error or a load loss, which Enter writes even unchanged so that the problem is cleared. A refused value puts the old value back and the reason (in orange) is shown under the field. All edits are refused with `Cutscene edits are disabled during a play session.` while an editor play session runs.
 5. Text typed in a field and not yet committed is committed when another action is selected, to the action it was typed for.
-6. Undo and redo with the editor's global commands while the cutscene tab is active.
-7. A modified document shows `*` in its tab title. Save it with the editor's save command, or with "save all".
+6. Undo and redo with the editor's global commands while the cutscene tab is active: `Edit > Undo` and `Edit > Redo`, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y. Each cutscene document has its own history, which starts empty when the asset is loaded.
+7. A modified document shows ` *` after its title in the tab, and its status line reads `Modified.` (otherwise `Not modified.`) after `Validation OK.` or `N validation issue(s).`, followed by `  |  ` and the last message (the description of the last command such as `Add Wait`, `Set Wait.seconds`, `Remove Wait`, `Move Wait`, `Wrap Wait in Sequence`, `Ungroup Sequence`, `Cut Wait`, or `Undid the last change.`, `Redid the last change.`, `Saved <path>`). Save it with `File > Save` or Ctrl+S: this is the save of the project, which writes the active cutscene, then every other modified document, then the project; it is refused while an editor play session runs and when no project is loaded.
 
 ## Action tree
 
-- **Hierarchy bar.** A flat drop-down lists the creatable action types, each prefixed by its category (`Sprites / MoveSprite`); the categories are Flow, Timing, Movement, Sprites, Audio, Screen and World and input. Buttons: `Add`, `Duplicate`, `Delete`. A right click on a row opens the structure menu (see "Structure editing"). The footer shows the number of actions.
+- **Hierarchy bar.** A flat drop-down lists the creatable action types, each prefixed by its category (`Sprites / MoveSprite`); the categories are Flow, Timing, Movement, Sprites, Audio, Screen and World and input. The list starts on `Flow / Sequence`. Buttons: `Add`, `Duplicate`, `Delete`; `Add` is enabled when a cutscene is shown, `Duplicate` and `Delete` only when an action other than the root is selected. A right click on a row opens the structure menu (see "Structure editing"). The status line under the tree shows `1 action` or `N actions` (`No cutscene loaded.` without a document); a refusal message replaces it until the tree is next rebuilt.
 - **Add.** If the selected action is a `Sequence`, `Parallel`, `Repeat` or `At`, the new action becomes its last child. Otherwise it is inserted right after the selection, in the same parent. With no selection it is appended to the root when the root is a container. The new action is selected.
-- **Defaults.** A created action has the default values of its class, except `Repeat.count` = 1 and `WaitFrames.frames` = 1. It can therefore be invalid until its required fields are filled: the Inspector lists the validator messages. A save is still allowed, as for any cutscene the validator criticises.
+- **Defaults.** A created action has the default values of its class, except `Repeat.count` = 1 and `WaitFrames.frames` = 1. It can therefore be invalid until its required fields are filled: the Inspector lists the validator messages. A save is still allowed, as for any cutscene the validator criticises (only the cases of "Save" below refuse it).
 - **Duplicate.** Inserts a deep copy right after the source and selects it. The copy goes through the serializer, so it is refused, with a message, for a subtree that holds a format error, a load loss or an unknown action type: the copy would lose those marks.
 - **Delete.** Removes the action and its children. A load loss that belongs to the removed subtree is removed with it and comes back at its original place on undo. The root action can be neither deleted nor duplicated.
-- **Selection and expansion.** The tree is rebuilt only when the document changes. The selection and the expanded nodes are kept by action; everything is expanded on first opening. A selection that is no longer in the tree after an undo, a redo or a reload is cleared.
-- Add, duplicate and delete are history entries that mark the document modified. If the preview was playing, it restarts on the edited asset.
+- **Selection and expansion.** The tree is rebuilt only when the document changes. The selection and the expanded nodes are kept by action. On first opening the root and every container that holds at least one child are expanded; an empty container is collapsed. Selecting an action (from the tree, the timeline or a command) expands its collapsed ancestors and scrolls its row into view. A selection that is no longer in the tree after an undo, a redo or a reload is cleared; the Inspector then shows the cutscene view.
+- Add, duplicate and delete are history entries that mark the document modified. They are refused with `No action is selected.` (duplicate, delete), with `The root action cannot be duplicated.` or `The root action cannot be removed.`, and with `The root action is a <type>, which cannot hold actions.` (add with no target). A change of the document clears the measured durations and replays the preview: a running play restarts from the beginning, a paused play or a seek in progress goes to the same time again and stays paused, and nothing is replayed when no play runs.
 
 ## Structure editing
 
@@ -47,7 +47,7 @@ The pointer position gives the destination. The band of a row runs from its top 
 |---|---|---|---|
 | Leaf | Top half | Before the row, in its container | A line at the indentation of the row |
 | Leaf | Bottom half | After the row, in its container | A line at the indentation of the row |
-| Container (`Sequence`, `Parallel`, `Repeat`) | Top quarter | Before the row | A line at the indentation of the row |
+| Container (`Sequence`, `Parallel`, `Repeat`, `At`) | Top quarter | Before the row | A line at the indentation of the row |
 | Container | Middle half | Inside it, as its last child (also when it is collapsed or empty) | A frame around the row |
 | Container | Bottom quarter | After the row; for an expanded container that has children, as its first child | A line at the indentation of the destination |
 | Root | Middle half | Inside it, as its last child | A frame around the row |
@@ -88,7 +88,7 @@ The clipboard is an object of the editor, shared by every cutscene document: cop
 
 ### Keyboard
 
-- Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D go through the global shortcuts of the editor. When the active document is a cutscene they act on that document and nothing else; otherwise they keep their behaviour for screen documents. A text field that has the focus receives these keys itself.
+- Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D, and the `Cut`, `Copy`, `Paste` and `Duplicate` entries of the `Edit` menu, go through the global shortcuts of the editor (`GameEditor`). When the active document is a cutscene they act on that document and nothing else; otherwise they keep their behaviour for screen documents. The reason of a refusal is shown on the status line of the tree. The global shortcuts (these and Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+S, F5) are not read while a text field that is not read-only has the keyboard focus, while a context menu is open, or while a modal overlay is shown.
 - Delete removes the selected action only while the tree has the keyboard focus. It is not a global shortcut. The arrow keys, Home, End, Space and Enter belong to the tree. There is no keyboard move.
 
 ### Limits of the structure editing
@@ -104,18 +104,20 @@ The clipboard is an object of the editor, shared by every cutscene document: cop
 
 | Property | Field |
 |---|---|
-| Number, integer, byte | Numeric field with `-` and `+`, limited by the bounds of the validator (`>= 0` for durations, distances and counters, `[0, 1]` for volumes, `> 0` for `MoveSprite.speed`). The step is 1, or 0.1 when the upper bound is 1. An empty field means "no value" for a nullable property and is refused otherwise. |
+| Number, integer, byte | Numeric field (24 characters at most) with `-` and `+`, limited by the bounds declared for the property (`>= 0` for durations, distances, `At.seconds` and the integers `Repeat.count` and `WaitFrames.frames` / `FadeScreenFrames.frames`; `[0, 1]` for `PlaySound.volume` and `FadeMusic.target_volume`; `> 0` for `MoveSprite.speed`; none for `MoveSprite.x`, `y` and `ShowSprite.x`, `y`). The step is 1 for an integer, and for a number 0.1 when the upper bound is 1 and 1 otherwise. A button moves the typed value (0 when it is not a number) by one step, stays inside the bounds, and a step down that would leave them does nothing; a step up from a value below the minimum lands on the lowest accepted value. A typed value outside the bounds is refused with `<key> must be at least <n>.`, `<key> must be greater than <n>.` or `<key> must be at most <n>.`. An empty field means "no value" for a nullable property and is refused (`<key> cannot be empty.`) otherwise. `Repeat.count` = 0 repeats without end. |
 | Boolean | Check box |
-| Enumeration | Drop-down list of the names, with `(none)` when the property can be empty |
-| Colour | Colour editor |
-| `FadeScreen.r`, `g`, `b` | One colour editor: one validation writes the three bytes in one history entry |
-| Vector | Three numeric fields; the whole vector is validated together |
-| Entity name | Drop-down list of the entity names of the preview world, plus the current value marked `(missing)` if it is not there. Text box when no preview world is loaded or it has no named entity |
-| Sound, sprite, screen, world, cutscene, button mapping | Drop-down list of the assets of that type in the catalog, with `(none)` and the current value marked `(missing)` when absent. Text box when the catalog holds no asset of that type |
-| `PlaySound.bus_name`, `ExitOnInput.inputs` | Text box |
-| Other strings | Text box |
+| Enumeration | Drop-down list of the names, with `(none)` first when the property is nullable (`FadeScreenFrames.layer`, `blend_mode` of `FadeScreenFrames` and `ShowSprite`); choosing a name writes it, `(none)` writes "no value" |
+| Colour (`FadeScreenFrames.from`, `to`, `ShowSprite.color`, `TintSprite.color`) | Colour editor with its value as text `r, g, b, a` beside it, or `(not set)` when the colour has no value |
+| `FadeScreen.r`, `g`, `b` | One row labelled `Color` with a colour editor (value text `r, g, b`): one validation writes the three bytes in one history entry (`Set the fade color`); the alpha is not edited |
+| Vector (`MoveTo.destination`, `NavigateTo.destination`) | Three numeric fields labelled `X`, `Y`, `Z`, without `-` and `+` and without bounds; the three texts are joined as `x, y, z` and validated together |
+| Entity name | Drop-down list: `(none)` (writes the empty string), the entity names of the preview world, then the current value marked `(missing)` if it is not there. Text box when no preview world is loaded or it has no named entity |
+| Sound, sprite, screen, world, cutscene, button mapping | Drop-down list of the assets of that type in the catalog (catalog types `sound`, `sprite`, `uiscreen`, `world`, `cutscene`, `buttonsmapping`), sorted by label without regard to case, with `(none)` first (the empty text, or the empty GUID for a sound) and the current value marked `(missing)` last when absent. Text box (a GUID text for `sound_asset_id`) when the catalog holds no asset of that type |
+| `PlaySound.bus_name`, `ExitOnInput.inputs` | Text box (256 characters at most) |
+| Other strings | Text box (256 characters at most) |
 
-A nullable property has a small `x` button that sets it back to "no value".
+A nullable number, integer or colour has a small `x` button (tooltip `Clear value`) that sets it back to "no value"; the other rows reserve the same width. A nullable enumeration uses its `(none)` entry instead, and a string has no "no value". The properties that the validator requires (`Repeat.count`, `WaitFrames.frames`, `MoveSprite.x`, `y`, `speed`, `TintSprite.color`, `duration`) are nullable in the editor: clearing one is allowed and the validator then reports it.
+
+A label is the key with spaces and a capital: `blend_mode` reads `Blend mode`, a trailing `_seconds` becomes ` (s)` (`Fade in (s)`), and `stopping_distance` reads `Stop distance`.
 
 ### Written form of references
 
@@ -410,30 +412,30 @@ Text boxes, and the text of a numeric field, use the invariant culture.
 |---|---|---|
 | Number | finite decimal number | `1.5` |
 | Integer | whole number | `30` |
-| Byte | `0` to `255` | `255` |
-| Boolean | `true` or `false` | `true` |
+| Byte | whole number from `0` to `255` | `255` |
+| Boolean | `true` or `false`, in any letter case | `true` |
 | GUID | standard GUID text | `0f8fad5b-d9cb-469f-a165-70867728950e` |
-| Colour | `r, g, b, a`, or `r, g, b` for an opaque colour | `255, 255, 255, 255` |
-| Vector | `x, y, z` | `5, 0.5, 0` |
-| Enumeration | a defined name of the enumeration | `Additive` |
-| String | any text; the empty string is accepted by the field | `orb-right` |
-| List | entries separated by commas, none empty | `Submit, Cancel` |
+| Colour | `r, g, b, a`, or `r, g, b` for an opaque colour; each channel a whole number from 0 to 255 | `255, 255, 255, 255` |
+| Vector | `x, y, z`, three finite numbers | `5, 0.5, 0` |
+| Enumeration | a defined name of the enumeration, with the case of the definition | `Additive` |
+| String | any text, kept as typed (not trimmed); the empty string is accepted by the field | `orb-right` |
+| List | entries separated by commas, each trimmed and none empty; an empty text is an empty list | `Submit, Cancel` |
 
 `NaN`, `Infinity` and an overflow such as `1e40` are refused. A number is not accepted for an enumeration. A list entry cannot contain a comma.
 
-An empty text sets a nullable property that is not a string back to "no value".
+Except for a string and a list, the text is trimmed first. An empty text sets a nullable property that is not a string back to "no value", and is refused with `<key> cannot be empty.` for a property that is not nullable. The other refusals read `<key> must be a finite number, but is '<text>'.`, `... must be an integer, but is ...`, `... must be an integer from 0 to 255, ...`, `... must be true or false, ...`, `... must be a GUID, ...`, `... must be r, g, b, a, each an integer from 0 to 255, ...`, `... must be x, y, z, each a finite number, ...`, `... must be one of <names>, ...`, `... must not hold an empty entry (entry <n>).`
 
 ## Save
 
 - Saving rewrites the file in canonical form: default values are written explicitly, keys follow the order of the serializer, `name` takes the name of the asset catalog, and keys the engine does not know are dropped. The first save of a file may therefore change lines that were not edited.
-- A save never destroys data silently. It is refused, and the message gives the path and the key, when:
+- A save writes only a modified document (an unmodified one answers `Already saved <path>`). A save never destroys data silently. It is refused when the cases below hold: the document status line then reads `Cannot save <path>: <action path> (<key>): <reason>` (the first case found, in the order of the tree: an unknown type, then a format error, then a load loss) and the same text is logged as a warning. A failed write reads `Failed to save <path>: <exception message>`. The cases are:
   - the tree holds an action of an unknown type;
   - an action still carries a format error found by the loader;
-  - a *load loss* remains: a value of the file that the loader dropped or rewrote without an error (a `target` that is not a string, an invalid `blend_mode` of `FadeScreen`, an entry of `actions` that is not an object, an `actions` value that is not an array);
-  - the file about to be written would not load back cleanly (for example a required `entity` left empty).
+  - a *load loss* remains: a value of the file that the loader dropped or rewrote without an error (a `target` that is not a string, an invalid `blend_mode` of `FadeScreen`, an entry of `actions` that is not an object, an `actions` value that is not an array, a `root_action` that is not an object). The loader's reading and the save are compared for each known key present in the file: a key that a save would write with another kind (number, string, boolean, object, array) or another value (strings compared without regard to case), or would not write, is a load loss; unknown keys and the default values a save adds are not;
+  - the file about to be written would not load back cleanly: the save is simulated and re-read, and the reason then starts with `A save would write a file that loads back with a problem:`. The loader refuses an empty or blank string for `entity` (the sprite actions: `ShowSprite`, `HideSprite`, `PlayVideoSprite`, `StartVideoSprite`, `MoveSprite`, `TintSprite`), `sprite`, `mapping` and `next_cutscene`, so an empty value left in one of them refuses the save; the `entity` of `MoveTo` and `NavigateTo` and the `target` of `OpenScreen`, `PlayVideo` and `ChangeWorld` may be empty (the validator reports the latter).
 - Editing the faulty field clears its error; undoing brings the error back. A faulty `actions` entry has no field: fix such a file outside the editor.
-- Format errors and load losses are listed in the Validation section of the Inspector cutscene view, and under the fields of the selected action.
-- **Closing a modified cutscene asks first.** Every user close of the tab (its close button, `Close`, `Close Others` and `Close All` of the tab menu, the close of a floating window) asks "Save changes to '<name>' before closing?". `Save` saves then closes; if the save is refused, the tab stays open and the reason is shown. `Don't Save` closes and drops the changes. `Cancel` keeps the tab. Text typed in a field of the Inspector and not yet validated is written before the question, so it counts as a change. Nothing is asked while an automation switch runs.
+- Format errors and load losses are listed in the `Validation` section of the Inspector cutscene view (the loader's format errors come through the validator messages), and in the `Messages` section for the selected action.
+- **Closing a modified cutscene asks first.** Every user close of the tab (its close button, `Close`, `Close Others` and `Close All` of the tab menu, the close of a floating window) asks "Save changes to '<name>' before closing?" in a message box titled `Close Cutscene`, with the buttons `Save`, `Don't Save` and `Cancel`. `Save` saves then closes; if the save is refused, the tab stays open and the reason is shown on the document status line and logged. `Don't Save` closes and drops the changes. `Cancel` keeps the tab. Text typed in a field of the Inspector and not yet validated is written before the question, so it counts as a change. Nothing is asked while an automation switch runs.
 
 ## Code
 

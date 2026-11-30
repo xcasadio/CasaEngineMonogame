@@ -85,3 +85,4 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [docs-restructure-verification-t4-9.md](docs-restructure-verification-t4-9.md) — documentation checked against the code, editor (T4.9).
 - [docs-restructure-verification-t4-10.md](docs-restructure-verification-t4-10.md) — documentation checked against the code, editor-timeline (T4.10).
 - [docs-restructure-verification-t4-11.md](docs-restructure-verification-t4-11.md) — documentation checked against the code, ui-screen-editor (T4.11).
+- [docs-restructure-unverified.md](docs-restructure-unverified.md) — passages des documents du moteur et de l'éditeur que le code ne tranche pas (point ouvert O3).
