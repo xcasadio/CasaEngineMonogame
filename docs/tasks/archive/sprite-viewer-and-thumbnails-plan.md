@@ -1,6 +1,6 @@
 # Plan agent IA - Visualisateur Sprite et thumbnails Sprite — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/sprite-viewer-and-thumbnails-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/sprite-viewer-and-thumbnails-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : visualisateur de sprite ouvert au double-clic sur un `.sprite`, avec inspector éditable de tout `SpriteData` et thumbnails Sprite rendus par le moteur.
 - **Période** : non précisé dans le plan.

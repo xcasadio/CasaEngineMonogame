@@ -1,6 +1,6 @@
 # Plan d'implémentation — Nouvel éditeur CasaEngine.Editor (MGUI) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/new-editor-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/new-editor-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
 
 - **Sujet** : remplacer l'éditeur WPF (`CasaEngine.EditorUI`) par un éditeur MonoGame pur utilisant MGUI, projet `CasaEngine.Editor` : projet, Content Browser, logs, viewport du monde, entités, détails.
 - **Période** : seul le correctif de régression de T2.5 est daté (2026-03-13) ; le reste n'est pas précisé dans le plan.

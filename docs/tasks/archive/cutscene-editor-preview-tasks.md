@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur de cutscenes : aperçu du monde (tranche A) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-preview-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-02.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-preview-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-02.md).
 
 - **Sujet** : ouvrir un `.cutscene` montre un aperçu d'une copie isolée d'un monde du projet, avec une barre de transport (lecture, arrêt, redémarrage, choix du monde), et y joue le vrai `CutsceneDirector`.
 - **Période** : plan écrit le 2026-11-18 ; clôturé le 2026-11-19 (recette de l'auteur acceptée, « recette OK »).

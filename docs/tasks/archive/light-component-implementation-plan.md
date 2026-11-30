@@ -1,6 +1,6 @@
 # LightComponent - Plan d'implementation IA — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/light-component-implementation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/light-component-implementation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
 
 - **Sujet** : introduire un `LightComponent` (Directional, Point, Spot) éditable et sérialisable, consommé par le rendu via un collecteur et un `LightingContext`, et supprimer les lumières hardcodées.
 - **Période** : non précisé dans le plan

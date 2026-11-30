@@ -1,6 +1,6 @@
 # CasaEngine Folder Hierarchy Refactor Tasks — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/casaengine-folder-hierarchy-refactor-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/casaengine-folder-hierarchy-refactor-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : backlog de refactor (HIER-001 à HIER-011) dérivé de l'audit de hiérarchie : violations de couches, noms de dossiers et de namespaces, dossiers trop plats ou trop fins.
 - **Période** : non précisé dans le plan

@@ -1,6 +1,6 @@
 # Editor documentation (`docs/editor/`)
 
-One line per document, grouped by theme. Each document starts with a header block (`Status`, `Verified against`, `Summary`, `Code`) and describes what the code contains; design that is not implemented lives in a sibling `<name>-design-notes.md` (ADR-0165). Decisions are in [../decisions/README.md](../decisions/README.md).
+One line per document, grouped by theme. Each document starts with a header block (`Status`, `Verified against`, `Summary`, `Code`) and describes what the code contains; design that is not implemented lives in a sibling `<name>-design-notes.md` (ADR-0173). Decisions are in [../decisions/README.md](../decisions/README.md).
 
 ## Shell, history, input, viewport, preferences, remote control, panels, Play
 

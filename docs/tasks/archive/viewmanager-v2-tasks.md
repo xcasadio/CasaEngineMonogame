@@ -1,6 +1,6 @@
 # ViewManager v2 — Tâches d'évolution (éditeur + split screen) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/viewmanager-v2-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/viewmanager-v2-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : faire évoluer le `ViewManager` multi-view (PR 7 à PR 14) pour l'éditeur et le split screen : View/Host/Presenter, pooling de RT, isolation d'état GPU, pipeline par vue, picking, UpdateMode, API d'événements et d'input.
 - **Période** : non précisé dans le plan.

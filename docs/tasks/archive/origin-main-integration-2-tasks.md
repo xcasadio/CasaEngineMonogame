@@ -1,6 +1,6 @@
 # Plan agent IA — Intégrer `origin/main` dans la ligne locale du moteur (seconde fois) et pousser — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/origin-main-integration-2-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/origin-main-integration-2-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
 
 - **Sujet** : fusionner `origin/main` (`760734aea`, 197 commits d'ailleurs) dans la ligne locale du moteur, renuméroter deux ADR locales, refuser les dossiers de création écrits avec des segments à point, revérifier moteur, éditeur et jeu, puis pousser `main` du moteur et `remaster` du jeu.
 - **Période** : 2026-11-19 (plan, approbation, exécution, push et clôture le même jour).

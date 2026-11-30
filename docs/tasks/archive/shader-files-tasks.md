@@ -1,6 +1,6 @@
 # Shader Files Analysis & Tasks — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/shader-files-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/shader-files-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
 - **Sujet** : analyse de `basicEffect.fx`, `skinEffect.fx`, `Lighting.fxh`, `Structures.fxh`, `Common.fxh`, `Macros.fxh` et `UnlitTexture.fx` (`CasaEngine/Content/Shaders/`), bugs trouvés et douze tâches de correction et de remise en ordre.
 - **Période** : non précisée dans le plan.

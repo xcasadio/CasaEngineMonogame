@@ -1,6 +1,6 @@
 # Plan agent IA — Alignement sur la mise à jour du sous-module MGUI — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-package-alignment-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-07.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-package-alignment-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-07.md).
 
 - **Sujet** : après la mise à jour du sous-module MGUI (commit `72394285`), restaurer, compiler, tester et lancer l'éditeur : versions de packages alignées sur MGUI, FontStashSharp épinglé, namespaces de brushes renommés, packages de test et outils `dotnet-mgcb` alignés.
 - **Période** : 2026-09-13 (décisions arbitrées, révision 2, exécution et clôture)

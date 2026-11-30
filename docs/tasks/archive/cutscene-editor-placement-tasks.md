@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur de cutscenes : placement libre dans le temps (tranche F) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-placement-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-02.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-placement-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-02.md).
 
 - **Sujet** : poser une action à un instant précis et la déplacer dans le temps à la souris sur la timeline, grâce à une action `At` ajoutée au format `.cutscene`.
 - **Période** : plan du 2026-11-18 (« Tranche f en auto ») ; clôturé le 2026-11-19 (recette de l'auteur acceptée, « recette OK »).

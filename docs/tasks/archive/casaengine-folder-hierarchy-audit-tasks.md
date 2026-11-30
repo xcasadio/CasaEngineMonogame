@@ -1,6 +1,6 @@
 # CasaEngine Folder Hierarchy Audit Tasks — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/casaengine-folder-hierarchy-audit-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/casaengine-folder-hierarchy-audit-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : audit, sans refactor, de la hiérarchie de dossiers de `CasaEngine/Core`, `Engine` et `Framework` (noms, redondances, placement des classes, couches, hiérarchie cible).
 - **Période** : non précisé dans le plan

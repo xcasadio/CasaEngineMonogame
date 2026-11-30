@@ -1,6 +1,6 @@
 # Plan d'implementation — Panels contextuels et selection globale — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-contextual-panels-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-contextual-panels-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
 
 - **Sujet** : remplacer le layout spécial par type d'éditeur par un shell docking unique et des panels contextuels `Hierarchy`, `Inspector`, `Toolbox` alimentés par un contexte global.
 - **Période** : non précisé dans le plan.

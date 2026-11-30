@@ -1,6 +1,6 @@
 # Plan agent IA — Caméra de viewport style Unreal (éditeur et démos) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/unreal-viewport-camera-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/unreal-viewport-camera-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : donner au viewport 3D de l'éditeur et à `ScriptArcBallCamera` des démos les contrôles du viewport perspective d'Unreal, par une logique de navigation partagée.
 - **Période** : 2026-11-14.

@@ -1,6 +1,6 @@
 # Plan agent IA — Pont XAML runtime pour les écrans MGUI — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/xaml-runtime-bridge-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/xaml-runtime-bridge-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : charger un écran MGUI au runtime depuis un couple « enveloppe JSON + `.xaml` » (règle de l'auteur : l'UI et les contrôles se définissent en XAML), puis migrer les dix écrans du dépôt.
 - **Période** : 2026-09-20.

@@ -1,6 +1,6 @@
 # SCREEN_EDITOR_IMPLEMENTATION_TASKS — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/SCREEN_EDITOR_IMPLEMENTATION_TASKS.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/SCREEN_EDITOR_IMPLEMENTATION_TASKS.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : éditeur de screens MGUI intégré à CasaEngine (document model, sérialisation XAML, preview, hiérarchie, inspector, toolbox, undo/redo, surface de design).
 - **Période** : non précisé dans le plan

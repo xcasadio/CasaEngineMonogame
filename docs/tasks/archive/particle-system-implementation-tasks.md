@@ -1,6 +1,6 @@
 # Particle System — Plan d'implementation IA — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/particle-system-implementation-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/particle-system-implementation-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
 - **Sujet** : transformer la spécification `particle-system-features.md` en plan d'exécution V1 / V1.5 d'un système de particules CPU (authoring, runtime, composant, renderer, démo, éditeur MGUI).
 - **Période** : notes de suivi du 2026-05-20 ; autres dates non précisées dans le plan.

@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur de cutscenes : un aperçu plus fidèle (tranche G) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-fidelity-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-02.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-fidelity-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-02.md).
 
 - **Sujet** : rapprocher l'aperçu d'une cutscene du jeu sur trois points : fondus d'écran dessinés, entrée du joueur simulée, son audible à la demande.
 - **Période** : plan du 2026-11-18 (« Oui, tranche G »), décision « Non, tout ensemble » et exécution le 2026-11-19 ; clôturé le 2026-11-19 (recette de l'auteur acceptée, « recette OK »).

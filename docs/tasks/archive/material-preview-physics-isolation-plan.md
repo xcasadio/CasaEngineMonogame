@@ -1,6 +1,6 @@
 # Material Preview Physics Isolation — Plan d'action IA — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/material-preview-physics-isolation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/material-preview-physics-isolation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
 
 - **Sujet** : isoler la physique (et son debug draw) de chaque world de l'éditeur pour que le world principal et le preview de matériau ne partagent plus le même `DynamicsWorld`.
 - **Période** : non précisé dans le plan

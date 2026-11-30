@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur de cutscenes : pause, pas à pas et déplacement de la tête de lecture (tranche D) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-transport-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-03.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-transport-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-03.md).
 
 - **Sujet** : rendre la tête de lecture utilisable : pause, pas d'une image, clic et glisser dans la timeline pour aller à un instant (par relecture), `Stop` qui remet l'aperçu au départ, fin de lecture qui laisse la tête à la fin.
 - **Période** : plan approuvé d'avance le 2026-11-18 ; phase 4 de corrections le 2026-11-18 ; clôture le 2026-11-19 (recette de l'auteur acceptée).

@@ -377,15 +377,15 @@ Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses li
 
 | Plan | ADR | Lignes reprises |
 |---|---|---|
-| `CasaEngine_architecture_audit_tasks.md` | [ADR-0166](../decisions/0166-backfill-casaengine-architecture-audit.md) | 1 |
-| `CasaEngine_architecture_refactor_tasks.md` | [ADR-0167](../decisions/0167-backfill-casaengine-architecture-refactor.md) | 8 |
-| `SCREEN_EDITOR_IMPLEMENTATION_TASKS.md` | [ADR-0168](../decisions/0168-backfill-screen-editor-implementation.md) | 7 |
-| `ai-guidelines-tasks.md` | [ADR-0169](../decisions/0169-backfill-ai-guidelines.md) | 1 |
-| `architecture-editor-refacto-tasks.md` | [ADR-0170](../decisions/0170-backfill-architecture-editor-refacto.md) | 12 |
-| `asset-handles-tasks.md` | [ADR-0171](../decisions/0171-backfill-asset-handles.md) | 6 |
-| `audio-stereo-voices-mute-tasks.md` | [ADR-0172](../decisions/0172-backfill-audio-stereo-voices-mute.md) | 2 |
-| `audit-verify-editor-ingame-separation.md` | [ADR-0173](../decisions/0173-backfill-audit-verify-editor-ingame-separation.md) | 2 |
-| `casaengine-folder-hierarchy-refactor-tasks.md` | [ADR-0174](../decisions/0174-backfill-casaengine-folder-hierarchy-refactor.md) | 2 |
-| `casaengine-material-architecture-refactor-tasks.md` | [ADR-0175](../decisions/0175-backfill-casaengine-material-architecture-refactor.md) | 3 |
-| `content-browser.md` | [ADR-0176](../decisions/0176-backfill-content-browser.md) | 8 |
-| `coroutines-v1-implementation-plan.md` | [ADR-0177](../decisions/0177-backfill-coroutines-v1.md) | 1 |
+| `CasaEngine_architecture_audit_tasks.md` | [ADR-0174](../decisions/0174-backfill-casaengine-architecture-audit.md) | 1 |
+| `CasaEngine_architecture_refactor_tasks.md` | [ADR-0175](../decisions/0175-backfill-casaengine-architecture-refactor.md) | 8 |
+| `SCREEN_EDITOR_IMPLEMENTATION_TASKS.md` | [ADR-0176](../decisions/0176-backfill-screen-editor-implementation.md) | 7 |
+| `ai-guidelines-tasks.md` | [ADR-0177](../decisions/0177-backfill-ai-guidelines.md) | 1 |
+| `architecture-editor-refacto-tasks.md` | [ADR-0178](../decisions/0178-backfill-architecture-editor-refacto.md) | 12 |
+| `asset-handles-tasks.md` | [ADR-0179](../decisions/0179-backfill-asset-handles.md) | 6 |
+| `audio-stereo-voices-mute-tasks.md` | [ADR-0180](../decisions/0180-backfill-audio-stereo-voices-mute.md) | 2 |
+| `audit-verify-editor-ingame-separation.md` | [ADR-0181](../decisions/0181-backfill-audit-verify-editor-ingame-separation.md) | 2 |
+| `casaengine-folder-hierarchy-refactor-tasks.md` | [ADR-0182](../decisions/0182-backfill-casaengine-folder-hierarchy-refactor.md) | 2 |
+| `casaengine-material-architecture-refactor-tasks.md` | [ADR-0183](../decisions/0183-backfill-casaengine-material-architecture-refactor.md) | 3 |
+| `content-browser.md` | [ADR-0184](../decisions/0184-backfill-content-browser.md) | 8 |
+| `coroutines-v1-implementation-plan.md` | [ADR-0185](../decisions/0185-backfill-coroutines-v1.md) | 1 |

@@ -1,6 +1,6 @@
 # [ARCHIVE] Système de Materials — Architecture & Liste de tâches — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/material-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-06.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/material-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-06.md).
 
 - **Sujet** : plan en onze phases (0 à 10) pour connecter `Material` au pipeline de rendu des meshes statiques : `MaterialBase`, shaders enveloppés, submeshes, materials comme assets, tri, lumières, overrides par instance, variantes de shader, instancing, passes.
 - **Période** : non précisé dans le plan

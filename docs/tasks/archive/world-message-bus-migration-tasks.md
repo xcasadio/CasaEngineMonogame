@@ -1,6 +1,6 @@
 # World Message Bus Migration Tasks — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/world-message-bus-migration-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/world-message-bus-migration-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : remplacer `MessageManagerRouter` (singleton global, horloge système) par un `WorldMessageBus` scopé au world et piloté par le temps de simulation, et porter `WestWorldWithMessaging` dessus.
 - **Période** : état observé le 2026-03-23 (seule date écrite dans le plan).

@@ -1,6 +1,6 @@
 # [ARCHIVE] StaticModelComponent Material Overrides — Plan d'implémentation — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/staticmodel-component-material-overrides-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/staticmodel-component-material-overrides-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : matériaux par défaut dans l'asset, overrides de matériau par slot sur l'instance de `StaticModelComponent`, sans muter l'asset partagé.
 - **Période** : non précisé dans le plan.

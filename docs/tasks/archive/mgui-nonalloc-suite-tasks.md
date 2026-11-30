@@ -1,6 +1,6 @@
 # Plan agent IA — Suite du zéro allocation MGUI (dessin, contrôles, texte) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-nonalloc-suite-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-07.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-nonalloc-suite-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-07.md).
 
 - **Sujet** : retirer les allocations par image qui restent dans une interface MGUI dessinée par le moteur : API de dessin (poignées de changements temporaires et de clips, clip à stencil, transaction du `MainRenderer`), contrôles (grille, dock, listes, arbre, onglets, menus, saisie, entrée souris et clavier) et texte (soulignement, révélation, valeurs refusées, grammaire ASCII).
 - **Période** : 2026-11-15 (demande, décisions D1 à D12) au 2026-11-17 (clôture) ; phase 5 décidée le 2026-11-16

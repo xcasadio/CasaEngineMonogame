@@ -1,6 +1,6 @@
 # Plan agent IA — Pilotage de l'éditeur par une CLI et un serveur MCP — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-remote-control-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-remote-control-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
 
 - **Sujet** : un agent IA ou un script pilote l'éditeur ouvert (lire, créer, modifier, sauvegarder, capturer, Play) par une CLI `casa-editor` et un serveur MCP sur une couche de commandes typées tenue par l'éditeur.
 - **Période** : demandé, approuvé et terminé le 2026-11-14.

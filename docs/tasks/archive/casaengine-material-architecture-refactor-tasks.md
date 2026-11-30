@@ -1,6 +1,6 @@
 # Refactor d'architecture materials CasaEngine — Liste de tâches IA — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/casaengine-material-architecture-refactor-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/casaengine-material-architecture-refactor-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : plan exploratoire de refactor d'architecture des materials (contrat de capacités, registre de définitions extensible, descripteur runtime stable), déclaré archivé car largement livré par d'autres plans.
 - **Période** : non précisé dans le plan

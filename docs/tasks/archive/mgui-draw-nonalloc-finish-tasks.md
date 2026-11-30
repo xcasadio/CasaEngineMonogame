@@ -1,6 +1,6 @@
 # Plan agent IA — Fin du zéro allocation du dessin MGUI (contours, géométries de clip, appelants) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-draw-nonalloc-finish-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-06.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-draw-nonalloc-finish-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-06.md).
 
 - **Sujet** : dessiner sans allocation et avec le même rendu les restes du dessin de MGUI : contour d'un polygone, géométrie de clip des formes, triangle de `MGRatingControl`, animations de `MGHighlightBorderBrush`, glissement d'onglet qui change de groupe.
 - **Période** : 2026-11-17 (demande, approbation, exécution et clôture)

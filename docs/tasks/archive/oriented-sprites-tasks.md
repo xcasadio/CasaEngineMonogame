@@ -1,6 +1,6 @@
 # Plan agent IA — Sprites orientés par leur transformation — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/oriented-sprites-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/oriented-sprites-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
 
 - **Sujet** : dessiner un sprite statique avec la transformation de monde complète de son composant (position, orientation, échelle, parents compris), pour qu'un sprite enfant d'une caméra la suive et lui fasse face.
 - **Période** : 2026-11-21 (approbation, exécution, vérification et recette le même jour).

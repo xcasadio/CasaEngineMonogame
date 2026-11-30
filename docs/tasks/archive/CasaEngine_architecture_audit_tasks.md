@@ -1,6 +1,6 @@
 # CasaEngine Architecture Audit Tasks — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/CasaEngine_architecture_audit_tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/CasaEngine_architecture_audit_tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : audit (sans refactor) de l'aptitude de CasaEngine à héberger un framework UI de type MGUI / XAML (Screen, View, Surface, pipeline de composition, input, éditeur, split-screen).
 - **Période** : non précisé dans le plan

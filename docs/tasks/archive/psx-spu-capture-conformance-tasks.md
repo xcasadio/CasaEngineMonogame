@@ -1,6 +1,6 @@
 # Plan agent IA — Conformité de `PsxSpu` aux captures SPU — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/psx-spu-capture-conformance-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/psx-spu-capture-conformance-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
 - **Sujet** : remplacer par des comportements mesurés sur des captures SPU publiées (MIT) plusieurs lectures `AMBIGUOUS (psx-spx)` de `PsxSpu` : prédicteur ADPCM, shifts 13 à 15, départ à `KeyOn`, arrondi gaussien, décroissance ADSR, seuil de decay, première marche d'enveloppe.
 - **Période** : 2026-11-01 (décisions, plan, vérification indépendante) au 2026-11-07 (recette et fusion).

@@ -412,13 +412,13 @@ Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses li
 
 | Plan | ADR | Lignes reprises |
 |---|---|---|
-| `demos-onboarding-tasks.md` | [ADR-0187](../decisions/0187-backfill-demos-onboarding.md) | 8 |
-| `drag-n-drop-tasks.md` | [ADR-0188](../decisions/0188-backfill-drag-n-drop.md) | 9 |
-| `editor-contextual-panels-tasks.md` | [ADR-0189](../decisions/0189-backfill-editor-contextual-panels.md) | 8 |
-| `editor-contextual-tool-panels-tasks.md` | [ADR-0190](../decisions/0190-backfill-editor-contextual-tool-panels.md) | 7 |
-| `editor-infinite-view-distance-tasks.md` | [ADR-0191](../decisions/0191-backfill-editor-infinite-view-distance.md) | 1 |
-| `editor-material-tasks.md` | [ADR-0192](../decisions/0192-backfill-editor-material.md) | 7 |
-| `editor-mouse-preferences-tasks.md` | [ADR-0193](../decisions/0193-backfill-editor-mouse-preferences.md) | 3 |
-| `editor-remote-control-2-tasks.md` | [ADR-0194](../decisions/0194-backfill-editor-remote-control-2.md) | 11 |
-| `editor-remote-control-tasks.md` | [ADR-0195](../decisions/0195-backfill-editor-remote-control.md) | 12 |
-| `editor-workspace-layout-tasks.md` | [ADR-0196](../decisions/0196-backfill-editor-workspace-layout.md) | 6 |
+| `demos-onboarding-tasks.md` | [ADR-0195](../decisions/0195-backfill-demos-onboarding.md) | 8 |
+| `drag-n-drop-tasks.md` | [ADR-0196](../decisions/0196-backfill-drag-n-drop.md) | 9 |
+| `editor-contextual-panels-tasks.md` | [ADR-0197](../decisions/0197-backfill-editor-contextual-panels.md) | 8 |
+| `editor-contextual-tool-panels-tasks.md` | [ADR-0198](../decisions/0198-backfill-editor-contextual-tool-panels.md) | 7 |
+| `editor-infinite-view-distance-tasks.md` | [ADR-0199](../decisions/0199-backfill-editor-infinite-view-distance.md) | 1 |
+| `editor-material-tasks.md` | [ADR-0200](../decisions/0200-backfill-editor-material.md) | 7 |
+| `editor-mouse-preferences-tasks.md` | [ADR-0201](../decisions/0201-backfill-editor-mouse-preferences.md) | 3 |
+| `editor-remote-control-2-tasks.md` | [ADR-0202](../decisions/0202-backfill-editor-remote-control-2.md) | 11 |
+| `editor-remote-control-tasks.md` | [ADR-0203](../decisions/0203-backfill-editor-remote-control.md) | 12 |
+| `editor-workspace-layout-tasks.md` | [ADR-0204](../decisions/0204-backfill-editor-workspace-layout.md) | 6 |

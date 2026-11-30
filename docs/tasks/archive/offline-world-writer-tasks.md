@@ -1,6 +1,6 @@
 # Plan agent IA — Écrire un monde depuis des entités non initialisées — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/offline-world-writer-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/offline-world-writer-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
 
 - **Sujet** : donner à `CasaEngine.EditorServices` une voie publique pour écrire un fichier `.world` depuis un monde et une liste d'entités construites en code, sans les initialiser ni les ajouter au monde.
 - **Période** : 2026-11-18 (plan, T0 à T2) ; ADR acceptée et `main` avancé le 2026-11-19.

@@ -1,6 +1,6 @@
 # Plans terminés (`docs/tasks/archive/`)
 
-Plans terminés ou abandonnés. Chacun est réduit à un résumé : sujet, dates, branche, ADR produites, résultat, restes et points ouverts, et la commande `git show <sha>:<chemin>` qui rend le plan complet (ADR-0165).
+Plans terminés ou abandonnés. Chacun est réduit à un résumé : sujet, dates, branche, ADR produites, résultat, restes et points ouverts, et la commande `git show <sha>:<chemin>` qui rend le plan complet (ADR-0173).
 
 Plans actifs : [../README.md](../README.md).
 

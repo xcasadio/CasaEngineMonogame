@@ -1,6 +1,6 @@
 # Portage de l'exemple three.js « Skeletal Animation Blending » dans CasaEngine — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/skeletal-animation-blending-port-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/skeletal-animation-blending-port-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : recréer dans CasaEngine, en demo, l'exemple three.js `webgl_animation_skinning_blending` (personnage skinné idle/walk/run mélangés, fenêtre « Controls »).
 - **Période** : non précisé dans le plan.

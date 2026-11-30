@@ -1,6 +1,6 @@
 # Plan agent IA — Isoler et fusionner les correctifs des iris et des sphères — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/iris-fix-integration-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/iris-fix-integration-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
 
 - **Sujet** : conserver le chantier PBR suspendu sur `feature/skinned-pbr` et fusionner dans `main` les corrections des iris, de la transparence associée et du raccord IBL des sphères.
 - **Période** : 2026-11-26

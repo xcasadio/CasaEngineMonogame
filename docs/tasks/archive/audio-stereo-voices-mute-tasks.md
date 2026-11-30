@@ -1,6 +1,6 @@
 # Plan agent IA — Voix stéréo logicielles et son coupé du projet — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/audio-stereo-voices-mute-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/audio-stereo-voices-mute-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : jouer un clip mono sur une voix stéréo logicielle aux gains gauche/droite exacts, et couper le son d'un projet par un réglage du projet (partie moteur d'un plan parent du portage Alundra).
 - **Période** : approuvé le 2026-09-25 (mode AUTO), terminé le 2026-09-26

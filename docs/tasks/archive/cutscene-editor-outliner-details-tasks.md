@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur de cutscenes : arbre des actions et détails typés (tranche B) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-outliner-details-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-02.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-outliner-details-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-02.md).
 
 - **Sujet** : remplacer la colonne de champs texte du document `.cutscene` par un arbre des actions (panneau Hierarchy) et des détails à champs typés (panneau Inspector), avec ajout, suppression et duplication d'actions annulables.
 - **Période** : plan du 2026-11-18 ; clôturé le 2026-11-19 (recette de l'auteur acceptée, « recette OK »).

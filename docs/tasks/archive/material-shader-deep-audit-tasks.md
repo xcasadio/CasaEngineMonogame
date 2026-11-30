@@ -1,6 +1,6 @@
 # Audit approfondi materials + shaders + effects - Liste de taches IA — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/material-shader-deep-audit-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/material-shader-deep-audit-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
 
 - **Sujet** : audit puis remise à niveau de l'architecture materials, shaders et effects (sources de vérité, contrat de capacités, extensibilité, draw path compilé, suppression du legacy et de `BasicEffect`, lumières forward scalables, tooling `mgfxc`).
 - **Période** : non précisé dans le plan

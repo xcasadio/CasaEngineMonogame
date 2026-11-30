@@ -1,6 +1,6 @@
 # Plan agent IA — Un pas bloqué sur le champ de cellules avance jusqu'au contact — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/field-move-to-contact-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/field-move-to-contact-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
 
 - **Sujet** : sur le champ de cellules, un pas horizontal bloqué avance jusqu'au contact au lieu d'être rejeté en entier (part moteur de la tranche E19.a2 du portage Alundra).
 - **Période** : 2026-09-29 (approuvé et exécuté), recette en jeu validée le 2026-10-01

@@ -1,6 +1,6 @@
 # Plan agent IA — Le pilotage refuse tout chemin dont un segment finit par un point ou une espace — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/remote-path-segments-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/remote-path-segments-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
 - **Sujet** : fermer le point ouvert O4 du plan `origin-main-integration-2-tasks.md` : le contrôle des liens du pilotage de l'éditeur est trompé par un dossier dont le nom finit par un point ou une espace ; le contrôle commun refuse désormais tout chemin dont un segment finit ainsi.
 - **Période** : 2026-11-19 (plan, approbation, exécution en mode `AUTO`, vérification, archivage).

@@ -1,6 +1,6 @@
 # Editor — Contextual Tool Panels per Asset Type — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-contextual-tool-panels-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-contextual-tool-panels-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
 
 - **Sujet** : n'afficher le panneau « Animation2D Timeline » dans le dock que lorsque l'asset ouvert est une animation 2D, par un registre générique de panneaux par type de document.
 - **Période** : non précisé dans le plan.

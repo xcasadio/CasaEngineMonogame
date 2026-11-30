@@ -1,6 +1,6 @@
 # Plan agent IA — Pilotage de l'éditeur, deuxième tranche : assets, panneaux, automatisation — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-remote-control-2-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-remote-control-2-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
 
 - **Sujet** : étendre le pilotage de l'éditeur aux assets (matériaux, particules, écrans UI, sons), aux panneaux et au reparentage, et passer les options de contenu de l'automatisation par le registre de commandes.
 - **Période** : demandé, approuvé et terminé le 2026-11-14 ; avis A3 fermé le 2026-11-15.

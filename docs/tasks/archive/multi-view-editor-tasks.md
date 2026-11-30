@@ -1,6 +1,6 @@
 # Multi-View Editor — Migration vers une architecture "un runtime, N viewports" — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/multi-view-editor-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/multi-view-editor-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
 
 - **Sujet** : remplacer les onglets éditeur qui hébergent chacun un `CasaEngineGame` complet par un seul `CasaEngineGame` et N `RenderView`, affichées par des contrôles WPF légers.
 - **Période** : non précisé dans le plan.

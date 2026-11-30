@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur de cutscenes : édition de la structure à la souris (tranche E) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-structure-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-03.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-structure-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-03.md).
 
 - **Sujet** : construire et réorganiser une cutscene à la souris dans l'éditeur (déplacer par glisser-déposer, regrouper, dégrouper, couper, copier, coller, menu contextuel commun arbre et timeline), sans changer le format `.cutscene`.
 - **Période** : plan écrit et approuvé d'avance le 2026-11-18 (mode AUTO) ; clôture le 2026-11-19 (recette de l'auteur acceptée).

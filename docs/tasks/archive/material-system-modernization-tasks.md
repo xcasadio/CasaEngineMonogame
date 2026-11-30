@@ -1,6 +1,6 @@
 # Modernisation Materials + Rendu Mesh — Plan d'action IA — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/material-system-modernization-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/material-system-modernization-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
 
 - **Sujet** : faire évoluer CasaEngine vers des matériaux modernes (variants de shader dans le chemin normal, features runtime uniques, `RenderStats` réelles, séparation `MaterialAsset` / `CompiledMaterial` / overrides, base pour l'éditeur de matériaux et le hot reload) sans casser le pipeline pendant la migration.
 - **Période** : non précisé dans le plan

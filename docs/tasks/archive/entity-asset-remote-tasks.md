@@ -1,6 +1,6 @@
 # Plan agent IA — Le pilotage à distance de l'éditeur édite les assets `.entity` — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/entity-asset-remote-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/entity-asset-remote-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
 
 - **Sujet** : étendre les commandes du pilotage à distance (CLI `casa-editor`, serveur MCP) à l'édition d'un asset `.entity` par le panneau existant de l'éditeur (ouvrir, lire, modifier, ajouter et retirer un composant, annuler, rétablir, enregistrer, créer).
 - **Période** : 2026-11-19 (plan demandé, approuvé, exécuté et archivé le même jour)

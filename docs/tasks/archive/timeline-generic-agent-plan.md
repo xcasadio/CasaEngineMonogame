@@ -1,6 +1,6 @@
 # Plan agent IA — Timeline generique CasaEngine — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/timeline-generic-agent-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/timeline-generic-agent-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : faire évoluer `TimelineControl` (événements ponctuels) vers une base générique `Track`/`Item` réutilisable, validée par l'éditeur Animation2D seul.
 - **Période** : non précisé dans le plan.

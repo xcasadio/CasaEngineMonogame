@@ -1,6 +1,6 @@
 # Architecture Editor Refacto Tasks — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/architecture-editor-refacto-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/architecture-editor-refacto-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : séparer le runtime `CasaEngine` de l'authoring éditeur (`CasaEngine.EditorServices`, `CasaEngine.Editor`), sans réécriture horizontale.
 - **Période** : état observé le 2026-03-20 (seule date écrite dans le plan)

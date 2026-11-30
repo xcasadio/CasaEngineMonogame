@@ -1,6 +1,6 @@
 # Plan agent IA — Pipeline de texte de `MGTextBlock` sans allocation — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-text-nonalloc-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-07.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-text-nonalloc-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-07.md).
 
 - **Sujet** : un `MGTextBlock` dont le texte change n'alloue plus rien (setter, mesure, layout, dessin, balises, révélation progressive, listes de bornes) ; décision D7 du plan du slider.
 - **Période** : 2026-11-14 (questions tranchées, plan relu READY) au 2026-11-15 (clôture et acceptation par l'auteur)

@@ -1,6 +1,6 @@
 # Taches IA - lumiere forward, shadows et binding shader — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/forward-lighting-shadows-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/forward-lighting-shadows-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
 
 - **Sujet** : ajouter `CastShadows` aux lumières et `CastShadows` / `ReceiveShadows` aux composants rendus, sortir le binding des lumières de `LightingContext` vers `ForwardLightBinder`, produire une shadow map directionnelle et la consommer dans les shaders lit.
 - **Période** : non précisé dans le plan

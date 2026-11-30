@@ -1,6 +1,6 @@
 # Plan agent IA — Ressources comptées, libération différée et polices bitmap — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/asset-handles-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/asset-handles-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : handles de ressources comptés avec libération différée, polices bitmap `.fnt` comme ressources et registre de polices du jeu, à la suite d'un défaut trouvé en jeu par le portage Alundra (police `font3` perdue après un changement de carte).
 - **Période** : 2026-09-21

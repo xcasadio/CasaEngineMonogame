@@ -1,6 +1,6 @@
 # Plan agent IA — Distance d'affichage infinie des caméras de l'éditeur — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-infinite-view-distance-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-infinite-view-distance-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
 
 - **Sujet** : donner une distance d'affichage infinie aux caméras de l'éditeur (vue du monde et aperçus d'assets), sans changer les caméras du jeu.
 - **Période** : demande de l'auteur du 2026-10-09 ; tâches validées le 2026-10-09.

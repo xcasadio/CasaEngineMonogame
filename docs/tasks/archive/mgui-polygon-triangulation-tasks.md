@@ -1,6 +1,6 @@
 # Plan agent IA — Remplir un polygone sans `DrawSolidPolygon` (triangulation sans allocation) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-polygon-triangulation-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-07.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-polygon-triangulation-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-07.md).
 
 - **Sujet** : remplir un polygone (`FillPolygon`) et un rectangle en mode primitives (`FillRectangle`) sans allocation dans les deux backends, en remplaçant `PrimitiveDrawing.DrawSolidPolygon` de MonoGame.Extended par une triangulation propre (point ouvert O16 du plan de suite du zéro allocation).
 - **Période** : 2026-11-17 (demande, approbation, exécution et clôture)

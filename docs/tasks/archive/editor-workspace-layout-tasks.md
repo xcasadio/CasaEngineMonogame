@@ -1,6 +1,6 @@
 # Plan d'implémentation — Layouts par mode d'édition pour CasaEngine.Editor — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-workspace-layout-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-workspace-layout-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
 
 - **Sujet** : workspaces d'édition (World, UIScreen) avec un layout par défaut et une persistance de layout par mode dans le shell de `CasaEngine.Editor`.
 - **Période** : non précisé dans le plan.

@@ -1,6 +1,6 @@
 # Plan agent IA — Effet d'écran au-dessus de l'interface — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/screen-effect-above-ui-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/screen-effect-above-ui-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
 - **Sujet** : donner à l'effet d'écran plein viewport (fondu, teinte) une couche `AboveUI` dessinée après la composition de l'interface MGUI, sans changer le comportement par défaut (`BelowUI`), pour que l'interface s'assombrisse avec la scène pendant un fondu (besoin du portage Alundra).
 - **Période** : 2026-09-19 (plan, relectures, approbation, exécution) au 2026-09-20 (validation en jeu, clôture).

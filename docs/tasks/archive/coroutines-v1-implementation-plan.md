@@ -1,6 +1,6 @@
 # Plan agent IA — Coroutines V1 CasaEngine — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/coroutines-v1-implementation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/coroutines-v1-implementation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : implémentation des coroutines V1 de CasaEngine (`FrameTime`, `CoroutineManager`, instructions d'attente, intégration au `World`, helpers et API de debug).
 - **Période** : non précisé dans le plan

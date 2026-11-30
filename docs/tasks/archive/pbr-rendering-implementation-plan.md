@@ -1,6 +1,6 @@
 # Plan agent IA — Rendu PBR (metallic-roughness) dans CasaEngine — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/pbr-rendering-implementation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/pbr-rendering-implementation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
 - **Sujet** : plan d'ajout d'un modèle d'éclairage PBR metallic-roughness (matériau `lit-pbr`, pipeline linéaire/HDR/tonemapping, BRDF GGX, IBL, import glTF fidèle) en complément de Blinn-Phong.
 - **Période** : état du dépôt vérifié le 2026-08-09 ; archivé le 2026-11-14 sans exécution.

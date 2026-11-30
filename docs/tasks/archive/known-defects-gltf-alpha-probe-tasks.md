@@ -1,6 +1,6 @@
 # [ARCHIVE] Plan agent IA — Deux défauts connus : alpha d'un matériau glTF opaque, sonde de réflexion qui échoue à chaque image — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/known-defects-gltf-alpha-probe-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/known-defects-gltf-alpha-probe-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
 
 - **Sujet** : un matériau glTF de mode alpha `OPAQUE` est importé opaque ; une sonde de réflexion référencée par identifiant d'asset n'alloue plus rien par image et un asset qui échoue n'est tenté et journalisé qu'une fois.
 - **Période** : 2026-11-17

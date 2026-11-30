@@ -1,6 +1,6 @@
 # Plan agent IA - Navigation Engine V1 — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/navigation-engine-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/navigation-engine-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
 
 - **Sujet** : noyau de navigation V1 sur grilles de tilemap : primitives, grille, pathfinder A*, intégration au driver du character controller, debug draw.
 - **Période** : non précisé dans le plan.

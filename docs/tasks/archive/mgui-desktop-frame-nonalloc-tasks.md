@@ -1,6 +1,6 @@
 # Plan agent IA — Image complète du bureau MGUI sans allocation — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-desktop-frame-nonalloc-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-06.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/mgui-desktop-frame-nonalloc-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-06.md).
 
 - **Sujet** : une image complète du bureau MGUI (`MGDesktop.Update` puis `MGDesktop.Draw`), au repos et pendant un glissement de slider, sans allocation, dans le runtime de test de MGUI et sur le renderer réel de CasaEngine.
 - **Période** : préparé le 2026-10-06 ; questions tranchées le 2026-11-14 ; exécution et acceptation le 2026-11-15

@@ -1,6 +1,6 @@
 # Plan agent IA — Fondations moteur et éditeur pour le projet éditeur de RacingGameCasaEngine — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/rgce-editor-project-engine-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/rgce-editor-project-engine-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
 - **Sujet** : tranche S2 du programme RacingGame `rgce-editor-project-tasks.md` : corriger dans CasaEngine les manques qui bloquent le chargement et l'édition du projet `RacingGameCasaEngine/Content` dans l'éditeur (sauvegarde des composants de jeu, types inconnus, documents d'assets, réflexion de `lit-diffuse`, automatisation).
 - **Période** : 2026-10-08 (plan, exécution T1 à T9 et archivage).

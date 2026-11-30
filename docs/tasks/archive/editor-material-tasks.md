@@ -1,6 +1,6 @@
 # [ARCHIVE] Édition des propriétés de Material dans l'éditeur — Liste de tâches — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-material-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-material-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
 
 - **Sujet** : inspecteur material WPF (ViewModels, UserControls, sauvegarde, rechargement, changement et création de materials) ; le plan se déclare lui-même archivé, trace historique du besoin initial, remplacé par l'inspecteur material MGUI généré.
 - **Période** : non précisé dans le plan.

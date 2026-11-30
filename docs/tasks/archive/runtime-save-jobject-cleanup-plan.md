@@ -1,6 +1,6 @@
 # Runtime Save(JObject) cleanup plan — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/runtime-save-jobject-cleanup-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/runtime-save-jobject-cleanup-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
 - **Sujet** : retirer de `CasaEngine` les dernières méthodes `Save(JObject)` d'authoring, garder la sérialisation éditeur dans `CasaEngine.EditorServices` et laisser intact le chargement runtime.
 - **Période** : non précisée dans le plan.

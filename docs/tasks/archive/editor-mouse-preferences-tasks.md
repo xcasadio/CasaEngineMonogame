@@ -1,6 +1,6 @@
 # Plan agent IA — Préférences souris et caméra de l'éditeur — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-mouse-preferences-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/editor-mouse-preferences-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
 
 - **Sujet** : panneau dockable « Editor Preferences » réglant la souris et la caméra des viewports 3D et 2D, avec un fichier JSON par utilisateur.
 - **Période** : demandé, approuvé et terminé le 2026-11-14.

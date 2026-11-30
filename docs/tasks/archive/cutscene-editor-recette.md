@@ -1,6 +1,6 @@
 # Recette de l'auteur — Éditeur de cutscenes visuel (tranches A à G) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-recette.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-02.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-recette.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-02.md).
 
 - **Sujet** : liste de gestes à essayer dans l'éditeur lancé (clics, glisser, clavier, son réels), tranche par tranche, pour les tranches A à G de l'éditeur de cutscenes.
 - **Période** : recette acceptée le 2026-11-19 ; date d'écriture de la liste non précisée dans le plan.

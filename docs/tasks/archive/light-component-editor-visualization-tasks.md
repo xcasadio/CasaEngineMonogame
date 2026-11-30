@@ -1,6 +1,6 @@
 # Plan agent IA - Visualisation editeur des LightComponent — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/light-component-editor-visualization-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/light-component-editor-visualization-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-05.md).
 
 - **Sujet** : afficher dans le viewport éditeur une icône billboard par `LightComponent` (selon le type) et, pour une lumière sélectionnée, des helpers filaires (sphère, cône, trois flèches).
 - **Période** : non précisé dans le plan

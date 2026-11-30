@@ -363,10 +363,10 @@ Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses li
 
 | Plan | ADR | Lignes reprises |
 |---|---|---|
-| `modern-animation-system-implementation-plan.md` | [ADR-0213](../decisions/0213-backfill-modern-animation-system.md) | 22 |
-| `multi-view-editor-tasks.md` | [ADR-0214](../decisions/0214-backfill-multi-view-editor.md) | 9 |
-| `navigation-engine-tasks.md` | [ADR-0215](../decisions/0215-backfill-navigation-engine.md) | 3 |
-| `new-editor-tasks.md` | [ADR-0216](../decisions/0216-backfill-new-editor.md) | 18 |
-| `offline-world-writer-tasks.md` | [ADR-0217](../decisions/0217-backfill-offline-world-writer.md) | 1 |
-| `oriented-sprites-tasks.md` | [ADR-0218](../decisions/0218-backfill-oriented-sprites.md) | 1 |
-| `origin-main-integration-2-tasks.md` | [ADR-0219](../decisions/0219-backfill-origin-main-integration-2.md) | 7 |
+| `modern-animation-system-implementation-plan.md` | [ADR-0221](../decisions/0221-backfill-modern-animation-system.md) | 22 |
+| `multi-view-editor-tasks.md` | [ADR-0222](../decisions/0222-backfill-multi-view-editor.md) | 9 |
+| `navigation-engine-tasks.md` | [ADR-0223](../decisions/0223-backfill-navigation-engine.md) | 3 |
+| `new-editor-tasks.md` | [ADR-0224](../decisions/0224-backfill-new-editor.md) | 18 |
+| `offline-world-writer-tasks.md` | [ADR-0225](../decisions/0225-backfill-offline-world-writer.md) | 1 |
+| `oriented-sprites-tasks.md` | [ADR-0226](../decisions/0226-backfill-oriented-sprites.md) | 1 |
+| `origin-main-integration-2-tasks.md` | [ADR-0227](../decisions/0227-backfill-origin-main-integration-2.md) | 7 |

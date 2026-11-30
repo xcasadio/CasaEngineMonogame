@@ -1,6 +1,6 @@
 # Content Browser — Plan de tâches pour agent IA — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/content-browser.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/content-browser.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : navigateur de contenu façon Unity ou Unreal, implémenté dans le moteur avec les contrôles MGUI existants.
 - **Période** : non précisé dans le plan

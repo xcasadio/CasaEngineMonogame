@@ -1,6 +1,6 @@
 # CasaEngine Architecture Refactor Tasks — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/CasaEngine_architecture_refactor_tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/CasaEngine_architecture_refactor_tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
 - **Sujet** : huit tâches de refactor (CASA-ARCH-001 à 008) issues de l'audit d'architecture UI, pour rendre le moteur prêt à héberger MGUI.
 - **Période** : non précisé dans le plan

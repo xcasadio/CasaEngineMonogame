@@ -1,6 +1,6 @@
 # Systeme d'animation moderne complet - Plan d'implementation — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/modern-animation-system-implementation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/modern-animation-system-implementation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-08.md).
 
 - **Sujet** : faire passer le skinned mesh de CasaEngine d'un playback mono-clip sur `RiggedModel` à une pile d'animation 3D moderne (poses, clips, controller, blend, root motion, skinning LBS et DQ, morphs, retargeting, IK).
 - **Période** : cadrage le 2026-04-17 ; résultats datés des 2026-04-17, 2026-04-18 et 2026-04-21.

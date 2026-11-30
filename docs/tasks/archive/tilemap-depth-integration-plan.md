@@ -1,6 +1,6 @@
 # Plan agent IA - Profondeur TileMap et integration des entities — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/tilemap-depth-integration-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/tilemap-depth-integration-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : gestion moderne et progressive de la profondeur 2D pour intégrer personnages et entities à un monde TileMap, sans les rattacher à `TileMapComponent`.
 - **Période** : non précisé dans le plan.

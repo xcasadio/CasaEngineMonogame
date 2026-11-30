@@ -1,6 +1,6 @@
 # Plan agent IA — Flux d'écrans piloté par les données (E1) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/data-driven-screen-flow-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-03.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/data-driven-screen-flow-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-03.md).
 
 - **Sujet** : un projet sans DLL ouvre un écran XAML, lie un bouton à une action et change de monde par ses seules données (commandes dans l'enveloppe `.uiscreen`, `FirstScreenName` consommé).
 - **Période** : approuvé et terminé le 2026-10-31.

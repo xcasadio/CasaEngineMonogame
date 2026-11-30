@@ -264,7 +264,7 @@ Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses li
 
 | Plan | ADR | Lignes reprises |
 |---|---|---|
-| `mgui-nonalloc-suite-tasks.md` | [ADR-0209](../decisions/0209-backfill-mgui-nonalloc-suite.md) | 13 |
-| `mgui-package-alignment-tasks.md` | [ADR-0210](../decisions/0210-backfill-mgui-package-alignment.md) | 5 |
-| `mgui-polygon-triangulation-tasks.md` | [ADR-0211](../decisions/0211-backfill-mgui-polygon-triangulation.md) | 4 |
-| `mgui-text-nonalloc-tasks.md` | [ADR-0212](../decisions/0212-backfill-mgui-text-nonalloc.md) | 8 |
+| `mgui-nonalloc-suite-tasks.md` | [ADR-0217](../decisions/0217-backfill-mgui-nonalloc-suite.md) | 13 |
+| `mgui-package-alignment-tasks.md` | [ADR-0218](../decisions/0218-backfill-mgui-package-alignment.md) | 5 |
+| `mgui-polygon-triangulation-tasks.md` | [ADR-0219](../decisions/0219-backfill-mgui-polygon-triangulation.md) | 4 |
+| `mgui-text-nonalloc-tasks.md` | [ADR-0220](../decisions/0220-backfill-mgui-text-nonalloc.md) | 8 |

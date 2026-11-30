@@ -1,6 +1,6 @@
 # Plan agent IA — Faire agir `TileMapDepthSettings` au rendu (étapes 4 et 5) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/tilemap-depth-settings-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/tilemap-depth-settings-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : faire agir au rendu les propriétés `depth.*` des couches de tilemap analysées par `TileMapDepthSettings` (étapes 4 et 5 de la migration décrite dans `docs/engine/tilemaps-gestion-profondeur.md`).
 - **Période** : chantier ouvert et terminé le 2026-09-07 (révisions 2 et 3, clôture et vérification CONFIRMED le même jour).

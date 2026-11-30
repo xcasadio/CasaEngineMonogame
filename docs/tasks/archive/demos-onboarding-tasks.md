@@ -1,6 +1,6 @@
 # Plan agent IA — Démos lisibles par un nouvel utilisateur — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/demos-onboarding-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/demos-onboarding-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
 
 - **Sujet** : faire de `CasaEngine.Demos` le point d'entrée d'un nouvel utilisateur (fiches, panneau d'aide, parcours « Getting started », monde de l'éditeur, interactivité, démos manquantes).
 - **Période** : écrit, approuvé et terminé le 2026-11-14.

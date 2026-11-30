@@ -376,11 +376,11 @@ Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses li
 
 | Plan | ADR | Lignes reprises |
 |---|---|---|
-| `particle-system-implementation-tasks.md` | [ADR-0220](../decisions/0220-backfill-particle-system-implementation.md) | 13 |
-| `pbr-rendering-implementation-plan.md` | [ADR-0221](../decisions/0221-backfill-pbr-rendering.md) | 6 |
-| `psx-spu-capture-conformance-tasks.md` | [ADR-0222](../decisions/0222-backfill-psx-spu-capture-conformance.md) | 1 |
-| `remote-path-segments-tasks.md` | [ADR-0223](../decisions/0223-backfill-remote-path-segments.md) | 5 |
-| `rgce-editor-project-engine-tasks.md` | [ADR-0224](../decisions/0224-backfill-rgce-editor-project-engine.md) | 4 |
-| `runtime-save-jobject-cleanup-plan.md` | [ADR-0225](../decisions/0225-backfill-runtime-save-jobject-cleanup.md) | 3 |
-| `screen-effect-above-ui-tasks.md` | [ADR-0226](../decisions/0226-backfill-screen-effect-above-ui.md) | 2 |
-| `shader-files-tasks.md` | [ADR-0227](../decisions/0227-backfill-shader-files.md) | 11 |
+| `particle-system-implementation-tasks.md` | [ADR-0228](../decisions/0228-backfill-particle-system-implementation.md) | 13 |
+| `pbr-rendering-implementation-plan.md` | [ADR-0229](../decisions/0229-backfill-pbr-rendering.md) | 6 |
+| `psx-spu-capture-conformance-tasks.md` | [ADR-0230](../decisions/0230-backfill-psx-spu-capture-conformance.md) | 1 |
+| `remote-path-segments-tasks.md` | [ADR-0231](../decisions/0231-backfill-remote-path-segments.md) | 5 |
+| `rgce-editor-project-engine-tasks.md` | [ADR-0232](../decisions/0232-backfill-rgce-editor-project-engine.md) | 4 |
+| `runtime-save-jobject-cleanup-plan.md` | [ADR-0233](../decisions/0233-backfill-runtime-save-jobject-cleanup.md) | 3 |
+| `screen-effect-above-ui-tasks.md` | [ADR-0234](../decisions/0234-backfill-screen-effect-above-ui.md) | 2 |
+| `shader-files-tasks.md` | [ADR-0235](../decisions/0235-backfill-shader-files.md) | 11 |

@@ -250,7 +250,7 @@ Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses li
 
 | Plan | ADR | Lignes reprises |
 |---|---|---|
-| `cutscene-editor-fidelity-tasks.md` | [ADR-0178](../decisions/0178-backfill-cutscene-editor-fidelity.md) | 6 |
-| `cutscene-editor-outliner-details-tasks.md` | [ADR-0179](../decisions/0179-backfill-cutscene-editor-outliner-details.md) | 8 |
-| `cutscene-editor-placement-tasks.md` | [ADR-0180](../decisions/0180-backfill-cutscene-editor-placement.md) | 7 |
-| `cutscene-editor-preview-tasks.md` | [ADR-0181](../decisions/0181-backfill-cutscene-editor-preview.md) | 8 |
+| `cutscene-editor-fidelity-tasks.md` | [ADR-0186](../decisions/0186-backfill-cutscene-editor-fidelity.md) | 6 |
+| `cutscene-editor-outliner-details-tasks.md` | [ADR-0187](../decisions/0187-backfill-cutscene-editor-outliner-details.md) | 8 |
+| `cutscene-editor-placement-tasks.md` | [ADR-0188](../decisions/0188-backfill-cutscene-editor-placement.md) | 7 |
+| `cutscene-editor-preview-tasks.md` | [ADR-0189](../decisions/0189-backfill-cutscene-editor-preview.md) | 8 |

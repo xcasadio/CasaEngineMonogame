@@ -1,6 +1,6 @@
 # Plan agent IA — Points d'extension du runner Yarn — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/yarn-extension-points-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/yarn-extension-points-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : donner à `YarnDialogueRunner` des points d'extension génériques (stockage de variables injectable, commandes par nom, fonctions, markup, lecture d'une ligne hors dialogue) demandés par le portage Alundra, sans code propre à un jeu dans le moteur.
 - **Période** : 2026-09-27.

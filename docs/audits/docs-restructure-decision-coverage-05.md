@@ -346,12 +346,12 @@ Décision de l'auteur du 2026-11-30 : une ADR `Proposed` par plan reprend ses li
 
 | Plan | ADR | Lignes reprises |
 |---|---|---|
-| `entity-asset-remote-tasks.md` | [ADR-0197](../decisions/0197-backfill-entity-asset-remote.md) | 6 |
-| `forward-lighting-shadows-plan.md` | [ADR-0198](../decisions/0198-backfill-forward-lighting-shadows.md) | 9 |
-| `known-defects-gltf-alpha-probe-tasks.md` | [ADR-0199](../decisions/0199-backfill-known-defects-gltf-alpha-probe.md) | 7 |
-| `light-component-editor-visualization-tasks.md` | [ADR-0200](../decisions/0200-backfill-light-component-editor-visualization.md) | 7 |
-| `light-component-implementation-plan.md` | [ADR-0201](../decisions/0201-backfill-light-component.md) | 7 |
-| `material-inspector-stability-plan.md` | [ADR-0202](../decisions/0202-backfill-material-inspector-stability.md) | 4 |
-| `material-preview-physics-isolation-plan.md` | [ADR-0203](../decisions/0203-backfill-material-preview-physics-isolation.md) | 2 |
-| `material-shader-deep-audit-tasks.md` | [ADR-0204](../decisions/0204-backfill-material-shader-deep-audit.md) | 13 |
-| `material-system-modernization-tasks.md` | [ADR-0205](../decisions/0205-backfill-material-system-modernization.md) | 7 |
+| `entity-asset-remote-tasks.md` | [ADR-0205](../decisions/0205-backfill-entity-asset-remote.md) | 6 |
+| `forward-lighting-shadows-plan.md` | [ADR-0206](../decisions/0206-backfill-forward-lighting-shadows.md) | 9 |
+| `known-defects-gltf-alpha-probe-tasks.md` | [ADR-0207](../decisions/0207-backfill-known-defects-gltf-alpha-probe.md) | 7 |
+| `light-component-editor-visualization-tasks.md` | [ADR-0208](../decisions/0208-backfill-light-component-editor-visualization.md) | 7 |
+| `light-component-implementation-plan.md` | [ADR-0209](../decisions/0209-backfill-light-component.md) | 7 |
+| `material-inspector-stability-plan.md` | [ADR-0210](../decisions/0210-backfill-material-inspector-stability.md) | 4 |
+| `material-preview-physics-isolation-plan.md` | [ADR-0211](../decisions/0211-backfill-material-preview-physics-isolation.md) | 2 |
+| `material-shader-deep-audit-tasks.md` | [ADR-0212](../decisions/0212-backfill-material-shader-deep-audit.md) | 13 |
+| `material-system-modernization-tasks.md` | [ADR-0213](../decisions/0213-backfill-material-system-modernization.md) | 7 |

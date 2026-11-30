@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur de cutscenes : timeline en lecture seule (tranche C) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-timeline-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-03.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-editor-timeline-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-03.md).
 
 - **Sujet** : une timeline en lecture seule qui montre une cutscene dans le temps (calculée depuis l'arbre), avec tête de lecture suivant l'aperçu et sélection partagée avec l'arbre.
 - **Période** : plan approuvé d'avance le 2026-11-18 ; clôture le 2026-11-19 (recette de l'auteur acceptée).

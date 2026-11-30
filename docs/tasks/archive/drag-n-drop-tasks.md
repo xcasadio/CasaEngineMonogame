@@ -1,6 +1,6 @@
 # Plan de refactor — Drag & Drop d'assets vers Entity (Architecture extensible) — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/drag-n-drop-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/drag-n-drop-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-04.md).
 
 - **Sujet** : remplacer le `if/else` de `GameEditorWorldControl.OnDrop()` par une architecture Strategy / Registry de handlers de drop d'assets, réutilisable par tout contrôle cible.
 - **Période** : non précisé dans le plan.

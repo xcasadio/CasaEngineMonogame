@@ -1,6 +1,6 @@
 # Plan agent IA — Groupes d'exclusion de lecture dans `.sound` — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/sound-exclusion-groups-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/sound-exclusion-groups-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-10.md).
 
 - **Sujet** : un `.sound` peut déclarer un groupe d'exclusion ; lancer un son du groupe arrête la voix en cours du même groupe, par les données seules.
 - **Période** : 2026-11-01 (arbitrage de D1, approbation de P1 à P7, vérification indépendante) ; recettes de l'auteur le 2026-11-17.

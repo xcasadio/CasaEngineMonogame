@@ -1,6 +1,6 @@
 # Plan agent IA — Fusionner `origin/main` dans la branche du rendu — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/render-fidelity-origin-main-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/render-fidelity-origin-main-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
 - **Sujet** : fusionner la tête d'`origin/main` (`aac8911cf`, caméras simples) dans la branche `chantier/render-fidelity` (partie moteur du chantier « réunir le travail de rendu avec le moteur des caméras simples »), après renumérotation de ses trois ADR.
 - **Période** : 2026-11-22 (plan et E0 à E3) ; 2026-11-23 (fusion d'`origin/main` `f1676b747` et push, O1).

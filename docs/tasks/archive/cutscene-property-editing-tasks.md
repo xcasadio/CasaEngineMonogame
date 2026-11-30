@@ -1,6 +1,6 @@
 # Plan agent IA — Édition des propriétés d'une cutscene dans l'éditeur — résumé
 
-> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-property-editing-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-03.md).
+> Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/cutscene-property-editing-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-03.md).
 
 - **Sujet** : première tranche de l'éditeur de cutscenes : le document `.cutscene` devient éditable pour les propriétés des actions existantes (annuler, rétablir, état modifié, sauvegarde), l'arbre `RootAction` restant la seule source de vérité.
 - **Période** : plan écrit et exécuté le 2026-11-17 ; recette refusée le 2026-11-18 sur l'ergonomie ; clôture le 2026-11-19 (« recette OK »).
