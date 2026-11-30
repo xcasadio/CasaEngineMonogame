@@ -55,10 +55,13 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.4 -->
 
-- [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md) — gestion moderne de la profondeur des TileMaps.
-- [particle-system-features.md](particle-system-features.md) — spécification fonctionnelle du système de particules.
-- [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md) — migration particules V1 → V2.
-- [video.md](video.md) — lecture de vidéos MDEC ([ADR-0128](../decisions/0128-the-engine-plays-mdec-videos-through-a-video-element.md)) : spécification du flux MDEC que le décodeur suit, conteneur `.mdecvideo`, lecteur, balise `<Video>`, saut, action `PlayVideo`, limites et mesure de décodage, composant vidéo du monde `VideoSpriteComponent` et action `PlayVideoSprite` ([ADR-0130](../decisions/0130-a-world-video-component-and-an-any-key-input.md)), action `StartVideoSprite`, dont le film va à sa fin après la cutscene ([ADR-0132](../decisions/0132-a-world-video-can-run-to-its-end-after-its-cutscene.md)) (en anglais). Le côté écrans de données est dans [data-driven-screens.md](data-driven-screens.md#video-element-and-playvideo).
+- [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md) — Partial. How 2D depth is ordered between TileMap layers and entities: `RenderSortKey2D`, `RenderPass2D`, `DepthSortable2DComponent`, `depth.*` layer properties, dynamically sorted layers, the sorted tile overlay and the …
+- [tilemaps-gestion-profondeur-design-notes.md](tilemaps-gestion-profondeur-design-notes.md) — Design only. Proposals for TileMap depth handling that the code does not contain: elevation resolver, sortable objects from object layers, sorting groups, a per-view 2D render queue, and the matching samples.
+- [particle-system-features.md](particle-system-features.md) — Partial. The CPU billboard particle system: `.particle` effect assets, fixed authoring modules, runtime pools, render packets, `ParticleSystemComponent`, and the editor tools around them. Stackable modules, GPU simulation and …
+- [particle-system-features-design-notes.md](particle-system-features-design-notes.md) — Design only. Specification passages for the particle system that the code does not contain: stackable modules, GPU simulation, overrides, advanced editor features, modern-engine feature catalogue, performance budgets and the roadmap …
+- [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md) — Partial. What the V1 CPU particle system supports and where it stops, and how far the V2 direction has gone: only an internal module seam exists. The proposed V2 pipeline, mapping, migration rules and plan are in the design …
+- [particle-system-v1-v2-migration-design-notes.md](particle-system-v1-v2-migration-design-notes.md) — Design only. The proposed V2 modular particle pipeline, its V1-to-V2 module mapping, the migration rules and the transition plan; none of the public V2 module types or the `modules` JSON field exist yet.
+- [video.md](video.md) — Implemented. MDEC video playback from the `.mdecvideo` container: the decoder specification, container format, `MdecVideoPlayer`, the MGUI `Video` element, skipping, the `PlayVideo` cut-scene action and the world …
 
 ## Physics and collision
 
