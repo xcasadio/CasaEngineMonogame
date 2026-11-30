@@ -140,8 +140,11 @@ Sur du code issu de reverse engineering, décompilation, formats binaires ou com
 ## 11. Organisation des documents
 
 - `docs/` : tous les documents, index `docs/README.md`. Documentation du moteur (`docs/engine/`) et de l'éditeur (`docs/editor/`) ; décisions dans `docs/decisions/`.
-- Travail des agents : `docs/audits/` = analyses et checklists (lecture seule) ; `docs/tasks/` = plans avec du travail restant ; `docs/tasks/archive/` = plans terminés ; index et tableau des tâches restantes dans `docs/tasks/README.md` ; modèle `docs/plan-template.md`.
-- Tout nouveau document va dans le bon dossier et dans l'index correspondant. Un plan terminé passe dans `docs/tasks/archive/` et le tableau est mis à jour.
+- Travail des agents : `docs/audits/` = analyses et checklists (lecture seule) ; `docs/tasks/` = plans avec du travail restant ; `docs/tasks/archive/` = plans terminés ; index dans `docs/audits/README.md`, `docs/tasks/README.md` (tableau des tâches restantes) et `docs/tasks/archive/README.md` ; modèle `docs/plan-template.md`.
+- Chaque dossier de `docs/` a un `README.md` qui cite chacun de ses fichiers sur une ligne courte. Tout nouveau document va dans le bon dossier et dans le `README.md` de ce dossier. Pas de sous-dossier par thème : les thèmes sont des sections du `README.md` (ADR-0165).
+- Plan terminé : un plan terminé est remplacé par son résumé (une quarantaine de lignes : sujet, dates, branche, commits de fusion, ADR produites, résultat, restes à faire et points ouverts recopiés, commande `git show <sha>:<chemin>` de la version complète), déplacé dans `docs/tasks/archive/` et inscrit dans `docs/tasks/archive/README.md`. Un plan n'est terminé que si rien n'y nomme de travail restant.
+- Documents de `docs/engine/` et `docs/editor/` : bloc d'en-tête `Status` (`Implemented`, `Partial`, `Design only`), `Verified against` (commit), `Summary`, `Code`. Le document décrit ce que le code contient ; le reste va dans un voisin `<nom>-design-notes.md`.
+- Contrôle : `bash Tools/check-docs.sh --strict` (index, liens relatifs, chemins cités, en-têtes).
 - Règles par chemin : chaque fichier de `.github/instructions/` a un jumeau dans `.claude/rules/` ; toute modification se fait dans les deux. Même règle entre `.github/agents/` et `.claude/agents/`.
 
 ## 12. Rapport de fin de tâche

@@ -114,7 +114,7 @@ Arbitrages proposés par l'agent. En mode `AUTO` ils sont appliqués tels quels 
 - Validation : le script, lancé sur un export propre de `98ac0f57` (`git archive 98ac0f57 docs ai-agent` déplié dans un dossier jetable hors du dépôt), rend les nombres de fichiers et de lignes du tableau « État vérifié » ; tout écart est un échec (les octets dépendent des fins de ligne de l'extraction et ne sont pas comparés). Essais sur un dossier jetable hors du dépôt, chacun devant donner le résultat dit : fichier cité par le `README.md` → indexé ; fichier cité nulle part → erreur ; chemin cité inexistant → erreur ; fichier sans en-tête P3 → erreur.
 - Commit : `chore(docs): add the documentation layout check script`
 
-### ⏳ T0.2 — ADR et règles
+### ✅ T0.2 — ADR et règles
 
 - Objectif : la règle écrite avant d'être appliquée.
 - Fichiers : nouvelle ADR `Proposed` dans `docs/decisions/` (numéro libre suivant, skill `adr`) ; `AGENTS.md` §3 (étape 2 : où inscrire un plan), §10 et §11 ; `docs/plan-template.md` (commentaire d'en-tête, et clôture par le résumé P5) ; `.claude/skills/plan/SKILL.md` (étapes d'inscription et de clôture) ; toute autre règle par chemin ou skill de `.claude/rules`, `.claude/skills`, `.github/instructions` qui décrit l'ancienne organisation, jumeaux compris. Les règles de niveau utilisateur (`~/.claude`) ne sont pas touchées.

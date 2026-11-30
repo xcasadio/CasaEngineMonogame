@@ -176,6 +176,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0160](0160-skinned-pbr-materials-and-shared-transparency.md) | Skinned PBR materials and shared transparency (PBR extensions retained on `feature/skinned-pbr`) | Proposed | 2026-11-25 |
 | [ADR-0163](0163-global-transparency-across-renderer-boundaries.md) | Global transparency across renderer boundaries | Proposed | 2026-11-26 |
 | [ADR-0164](0164-unambiguous-converted-material-alpha.md) | Unambiguous converted material alpha | Proposed | 2026-11-26 |
+| [ADR-0165](0165-documentation-layout.md) | Documentation layout, one index per folder, finished plans kept as summaries | Proposed | 2026-11-30 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
