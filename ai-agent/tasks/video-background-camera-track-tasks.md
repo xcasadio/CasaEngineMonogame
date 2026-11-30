@@ -1,0 +1,234 @@
+# Plan agent IA — Vidéo en fond de la vue 3D et piste caméra de cutscene
+
+Plan d'exécution écrit le 2026-11-30 à la demande de l'auteur, sans audit préalable : les faits viennent d'une lecture du code au commit `6086be07` (`main` local), revérifiée par un relecteur neuf.
+Les décisions D1 → D3 ci-dessous ont été arbitrées avec l'auteur le 2026-11-30 : **ce plan les applique, il ne les rediscute pas**. **L'auteur a approuvé le plan, P1 → P10 compris, et l'a lancé en mode autonome le 2026-11-30 (« Approuvé, lance »).** Trois relectures neuves ont rendu REVISE ; toutes leurs remarques sont intégrées, celles de la troisième (P10, test du ciel) sans nouvelle relecture.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+> **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
+> **Avant d'écrire le plan** : poser toutes les questions en une seule fois ; ne rien inventer, ne rien supposer.
+> **Après approbation** : exécution autonome, tâche par tâche ; arrêt uniquement sur ⚠️ Blocked.
+
+## Objectif
+
+Un jeu doit pouvoir jouer une cutscene où :
+
+1. une vidéo MDEC (ADR-0128) est dessinée **en fond de la vue 3D**, avant les maillages, et non plus comme un sprite par-dessus eux ni comme un écran d'interface ;
+2. une **piste caméra** (une pose par image de la vidéo : position, orientation, champ de vision vertical) pose la caméra de la scène, calée sur **l'horloge de la vidéo** (ADR-0161), pas sur le temps des coroutines ;
+3. les modèles 3D de la scène sont dessinés par cette caméra par-dessus la vidéo.
+
+Le chantier livre ces trois briques génériques, deux actions de cutscene, un sample et leurs tests. Rien n'y est propre à un jeu.
+
+## État vérifié du dépôt (2026-11-30)
+
+Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` local, non poussé ; `origin/main` est `fbf4a233`.
+
+**Vidéo.**
+- `MdecVideoPlayer` est public (`CasaEngine/Framework/Video/MdecVideoPlayer.cs:40`). `CurrentFrameIndex` est public (`:160`) et part de 0 (`_currentFrame` à -1, l'image 0 décodée par le constructeur, `:22-24`, `:67`). `IsEnded` est public (`:157`). `Texture` est `internal` (`:151`). L'horloge suit la position du son quand le backend la donne (`:282-294`, ADR-0161).
+- `VideoSpriteComponent` dessine un sprite du monde par `SpriteRendererComponent`, avec `ignoresDepth: true` (`CasaEngine/Framework/Scene/Entities/Components/VideoSpriteComponent.cs:274-300`). Son `Update` avance le lecteur (`:235-272`). `Texture` (`:93`) et `CurrentFrameIndex` (`:96`) sont `internal` : un jeu ne peut pas lire l'image courante d'une vidéo du monde.
+- Une entité invisible est mise à jour quand même : `World.Update` appelle `entity.Update` selon `ShouldUpdateThisFrame` (`World.cs:663-668`, `EntityPolicyResolver.cs:36-42`), et seul `Entity.Draw` teste `IsVisible` (`Entity.cs:556`).
+
+**Rendu.**
+- Les renderers sont vidés dans cet ordre : maillages, maillages skinnés, sprites, particules, lignes 3D, 2D (`CasaEngine/Framework/Application/CasaEngineGame.cs:451-458`), après `World.Draw` (`DefaultViewPipeline.cs:66-85`). Un sprite passe donc après les maillages.
+- `SkyBackgroundViewPipeline` dessine un quad plein écran avant le pipeline interne, en `DepthStencilState.None` (`CasaEngine/Framework/Rendering/SkyBackgroundViewPipeline.cs:11`, `:30-60`, `:98-112`), avec le décodage linéaire du chemin ADR-0106 (`:98-101`). Il s'installe par `RenderView.Pipeline` (`RenderView.cs:138`) ; seule une démo l'installe (`CasaEngine.Demos/Demos/MaterialDemo.cs:388`). Aucun chemin de données n'installe un pipeline de vue.
+- La couleur et la profondeur sont effacées avant le pipeline dans les chemins HDR et `sceneRt` (`RenderPipeline.cs:497-510`) ; sur les autres surfaces, selon `ClearColorBuffer` et `ClearDepthBuffer` (`:511-535`).
+
+**Caméra.**
+- `PerspectiveCameraComponent` est posée par la transformation de son entité (vue = inverse de `WorldMatrixNoScale`, `-Z` devant), `FieldOfView` vertical borné à [0,1 ; π-0,1] (`PerspectiveCameraComponent.cs:28-33`), `PictureOffset` (`:44`). Les comportements de caméra sont des composants qui écrivent la pose et la possèdent (ADR-0148, `OrbitCameraComponent`). ADR-0020 interdit d'inventer un `CameraManager`.
+- Les pistes à clés existent pour le squelette seulement : `Vector3AnimationTrack` n'a pas de méthode d'échantillonnage (`Animations/Vector3AnimationTrack.cs:11-58`), `AnimationClipSampler.Sample` est squelettique (`AnimationClipSampler.cs:7`). Le mode `Step` existe (`AnimationClipSampler.cs:159`, ADR-0158 « Proposed »).
+
+**Cutscenes.**
+- Format `.cutscene` JSON, `schema_version` 1 (`CasaEngine/Framework/Cutscenes/CutsceneAsset.cs:9`), arbre d'actions typées, sérialiseur écrit à la main (`Serialization/CutsceneAssetJsonSerializer.cs:48-387`). Un nouveau type d'action est additif sans changer la version ; un moteur plus ancien le refuse au validateur (ADR-0141 P3, `CutsceneValidator.cs:250-251`).
+- ADR-0141 P2 refuse « un asset séparé de pistes » parce que l'arbre d'actions reste le modèle sauvegardé.
+- `PlayVideoSprite` attend la fin de la vidéo puis l'arrête et la cache (`CutsceneActionCoroutineFactory.cs:251-285`) ; `StartVideoSprite` la lance et rend la main (`:288-301`, ADR-0132). Défaut du factory : exception « Unsupported cutscene action data type » (`:471`).
+- Les coroutines tournent avant la mise à jour des entités dans le même `World.Update` (`WorldRuntimeSystems.cs:19-27`, `World.cs:648-676`) : une action qui lit l'image d'une vidéo la lit avec une mise à jour de retard.
+- Ajouter une action touche : `CutsceneActionTypes.cs`, une classe `*CutsceneActionData`, le sérialiseur, le validateur, le factory, et côté services d'édition `CutsceneActionCatalog`, `CutsceneActionSummary`, `CutsceneActionPropertyEditor` (toute clé sérialisée doit y être, sinon `CutsceneLoadFidelity` signale une perte), `CutsceneTimelineProjection` (défaut : repère sur la ligne « Other », `:192`), `CutsceneReadOnlyDocumentBuilder`. Précédent : ADR-0141 `:13`.
+
+**Dépôt.**
+- Prochain numéro d'ADR libre : 0162 (liste de `docs/decisions/` sur toutes les branches locales et distantes).
+- Fichiers non suivis préexistants : `Projects/PixelUiSample/.casaeditor/`, `Projects/SpriteCutsceneSample/.casaeditor/`. Ne jamais les indexer.
+- Clip de test partagé : `Projects/VideoSample/Videos/clip.mdecvideo`, généré par `CasaEngine.Tests/Video/VideoSampleClip.cs`.
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| D1 | La cutscene suit le modèle d'une timeline : la vidéo se lit **derrière** la scène 3D, pas dans un écran d'interface par-dessus. |
+| D2 | Les poses de caméra extraites des données de la vidéo deviennent une **piste** de la cutscene, que le moteur joue sur l'horloge de la vidéo. |
+| D3 | Plusieurs essais précèdent les décisions définitives : les ADR de ce chantier restent `Proposed` jusqu'à ce que l'auteur les valide après ses essais. |
+
+## Points à valider
+
+| Réf | Proposition |
+|---|---|
+| P1 | **Le fond passe par un renderer vidé en premier**, pas par un pipeline de vue. Un nouveau `ViewBackgroundRendererComponent` est ajouté **en tête** du tableau de `CasaEngineGame.cs:451-458`. Un seul contrat de soumission, décrit en P2 : la soumission est faite par `World.Draw`, une fois par vue, et le renderer la vide à son `Flush` de cette vue. Une vue n'affiche donc que le fond de son propre monde ; deux vues d'un même monde l'affichent toutes deux ; une vue d'un autre monde (aperçus de l'éditeur, `ModelPreviewViewport.cs:341-350`) n'en affiche aucun. Dessin en `DepthStencilState.None`, mélange opaque. Dans le chemin linéaire (ADR-0106), le décodage se fait **dans le shader**, comme le sprite vidéo (`ColorPipelineIsLinear`, `SpriteRendererComponent.cs:341-344`, `:447`), sans copie de la texture par image ; la texture précalculée du ciel (`SkyBackgroundViewPipeline.cs:111-114`, `:184-196`) ne convient pas à une vidéo. Raison du renderer : un composant du monde peut le nourrir depuis les données, alors qu'un pipeline de vue ne s'installe aujourd'hui que par code. |
+| P2 | **`VideoSpriteComponent` gagne un champ sérialisé `placement`** : `sprite` (défaut, comportement actuel inchangé) ou `view_background`. En `view_background`, il ne dessine rien dans `Draw` et ne passe pas par la requête du frustum : `World.Draw` ne dessine que les entités du frustum (`World.cs:965-972`), et la boîte d'un sprite vidéo est à la position de l'entité (`VideoSpriteComponent.cs:302-311`), donc le fond disparaîtrait quand la caméra regarde ailleurs. Le composant s'inscrit à la place dans une liste de fonds du `World`, à son attachement au monde, et s'en retire à son détachement, à sa libération et au vidage du monde. Au début de chaque `World.Draw` (une fois par vue), le monde soumet au renderer le fond inscrit dont l'entité est visible et qui a une image. Une vidéo en pause, y compris quand `TimeScale` vaut 0 et que `Update` ne fait rien (`VideoSpriteComponent.cs:239-254`), garde donc son image à l'écran. La texture est ajustée sans déformation au viewport de la caméra qui rend (bandes noires si les proportions diffèrent). Les actions `PlayVideoSprite` et `StartVideoSprite` marchent sans changement. Ajout additif, sans changer de version. |
+| P10 | **Le fond vidéo l'emporte sur le ciel de l'environnement.** Le renderer de maillages dessine le ciel d'environnement dans son propre vidage, avant les opaques, en plein écran et sans profondeur (`ForwardRenderPipeline.cs:9`, `StaticMeshRendererComponent.cs:123-128`, `SkyCubemapRenderer.cs:38-42`, `:60-61`, `:75-82`). Il recouvrirait la vidéo quand le monde a `BackgroundMode == Environment` et une cubemap. Pour une vue qui a reçu un fond vidéo, le ciel n'est pas dessiné ; l'éclairage d'environnement reste inchangé. Le défaut `LegacyClearColor` (`WorldEnvironmentSettings.cs:21`) n'est pas concerné. |
+| P3 | **Asset de piste caméra `.cameratrack`** (JSON, `asset_type` `"cameratrack"`) : `frame_rate` {`numerator`, `denominator`}, `interpolation` (`step` par défaut, `linear`), `keys` triées par `frame` (entier, base 0, celle de `CurrentFrameIndex`), chaque clé avec `position` [3], `rotation` [x, y, z, w] et `field_of_view` (radians, vertical), et en option `near_plane` et `far_plane` (toutes les clés ou aucune). Une caméra qui se déplace beaucoup sort vite de la plage de profondeur prévue pour sa pose de départ : la piste pilote alors aussi la plage de profondeur de la `PerspectiveCameraComponent` (`PerspectiveCameraComponent.cs:96-100`). Avant la première clé, la piste **n'a pas de pose**. Après la dernière, elle garde la dernière. Le chargement valide (clés triées, quaternions non nuls, champ de vision dans les bornes de `PerspectiveCameraComponent`) et signale l'erreur avec son contexte. |
+| P4 | **`CameraTrackComponent`**, comportement de caméra au sens d'ADR-0148, posé sur l'entité de la caméra. Propriétés sérialisées : `track` (nom d'asset) et `clock` (nom d'une entité dont la racine est un `VideoSpriteComponent`, facultatif ; sans horloge, le composant compte son propre temps mis à l'échelle). Tant qu'il joue, il possède la pose : transformation de l'entité, `FieldOfView`, et la plage de profondeur quand la piste la donne. Il expose en public `Play()`, `Stop()`, `IsPlaying`, `IsEnded` et `HasPose`. Avec une horloge, la piste finit quand la vidéo finit (`IsEnded`) ; sans horloge, quand son temps dépasse la dernière clé. À la fin, la caméra garde la pose de la dernière clé, comme la vidéo garde sa dernière image. |
+| P5 | **Calage sans retard sur l'image de la vidéo.** `VideoSpriteComponent` expose en public `CurrentFrameIndex` (lecture seule) et un abonnement de changement d'image. L'avis part dans son `Update` quand l'image change, et aussi dans `Play`, quand `Restart` remet l'image 0 hors d'`Update` (`MdecVideoPlayer.cs:305-316`, `VideoSpriteComponent.cs:209-221`). `CameraTrackComponent` résout son horloge à `Play()`, pas à l'initialisation : une entité du monde n'est ajoutée à `World.Entities` qu'après sa propre initialisation (`World.cs:920-931`), donc une vidéo déclarée après la caméra serait introuvable. Une horloge absente ou fausse donne une seule erreur avec son contexte. À `Play()`, le composant applique tout de suite la pose de l'image courante de l'horloge, puis s'abonne ; il se désabonne à `Stop` ou à la fin, jamais à chaque image. Il voit la fin dans son propre `Update` en lisant `IsEnded` de l'horloge, car la dernière image peut déjà être montrée sans changement (`MdecVideoPlayer.cs:297-302`). Aucune allocation par image. |
+| P6 | **Deux actions de cutscene**, sur le modèle d'ADR-0130 et ADR-0132 : `PlayCameraTrack` {`entity`} attend la fin de la piste ; `StartCameraTrack` {`entity`} la lance et rend la main. Pas de changement de `schema_version` (ADR-0141 P3). Services d'édition : catalogue, résumé, éditeur de propriétés, document en lecture seule, et projection par défaut sur la timeline. Pas d'édition des clés dans l'éditeur, comme ADR-0129 l'a fait pour les sprites. |
+| P7 | **ADR en `Proposed`** (D3) : ADR-0162 « A video can be drawn as the background of the 3D view » (P1, P2) ; ADR-0163 « A camera track plays a keyed pose on the video clock » (P3 à P6). ADR-0163 précise ADR-0141 P2 : l'arbre d'actions reste le modèle sauvegardé de la cutscene, et la piste est une donnée qu'une action désigne par son nom, comme une vidéo. |
+| P8 | **Sample `Projects/VideoCameraTrackSample`** : quelques maillages simples, le clip de test en fond, une piste caméra générée par un générateur de test (comme `VideoSampleClip.cs`) et une cutscene `Parallel(StartVideoSprite, PlayCameraTrack)`. L'agent le lance par `tools/run-launcher.ps1` du dépôt hôte pour une capture ; l'auteur le regarde. |
+| P9 | **Branche `chantier/video-background-camera-track`**, créée depuis `main` `6086be07`, égal au commit épinglé par le dépôt hôte (A-15 sans objet). |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/video-background-camera-track`**, créée depuis `main`. Ne jamais committer sur `main`.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`. Le message suggéré est donné dans chaque tâche.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : toute API, tout fichier, toute règle utilisée existe dans le dépôt, vient d'une réponse de l'auteur, ou d'une doc officielle citée (URL). Sinon : passer la tâche en ⚠️ Blocked, écrire la question dans « Points ouverts », et **s'arrêter**.
+- **Build obligatoire** avant de passer une tâche en ✅ dès que du code est touché (`dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Editor.MonoGame.sln` dès que les services d'édition sont touchés) ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` dès qu'une tâche touche du code testé. Si le build est impossible, la tâche reste 🧪 avec la raison écrite.
+- Si le code est écrit mais qu'une vérification visuelle ou manuelle manque, utiliser `🧪 Needs testing` et noter précisément ce qui manque.
+- **Ne jamais laisser une tâche en 🚧** à la fin d'une session.
+- **Ne jamais indexer** les modifications préexistantes de l'auteur : `git add` fichier par fichier, jamais `git add -A` ni `git add .`.
+- **Langue** : ce plan en français ; code, messages de commit, docs de `docs/` et ADR en anglais.
+- **Nommage.** Aucun fichier, ADR, sample ou message ne nomme un jeu ni le projet qui utilise le moteur.
+- Rappel moteur : pas d'allocation, de LINQ ni de closure dans les chemins chauds ; restaurer tout état GPU modifié ; le runtime ne dépend pas de l'éditeur ; sérialisation additive (détail dans `AGENTS.md` et les règles par chemin).
+
+## Légende des statuts
+
+- ⏳ Todo : pas encore commencé.
+- 🚧 In progress : en cours de modification locale.
+- 🧪 Needs testing : code écrit, validation incomplète ou en attente.
+- ✅ Done : code validé, build/tests OK, commit effectué.
+- ⚠️ Blocked : bloqué par une erreur non résolue ou une décision manquante.
+
+## Validation globale
+
+- `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun nouvel avertissement.
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tout vert, tests d'allocation existants compris ; le nombre de tests passe de N à N + les nouveaux, noté dans la note finale.
+- Les samples `VideoSpriteSample` et `VideoSample` se lancent toujours sans erreur au journal (non-régression du placement par défaut).
+- `Projects/VideoCameraTrackSample` : la capture montre la vidéo derrière les maillages, la caméra suit la piste, et les maillages restent devant la vidéo. L'auteur regarde le sample (🧪 tant qu'il ne l'a pas vu).
+- Un vérificateur neuf rend CONFIRMED sur l'objectif.
+
+---
+
+## Phase 1 — La vidéo en fond de la vue
+
+### ⏳ T1.1 — Renderer de fond et placement `view_background`
+
+- Objectif : P1 et P2. Une vidéo du monde peut être dessinée en fond de la vue 3D, avant les maillages, sans écrire de profondeur.
+- Fichiers : `CasaEngine/Framework/Rendering/` (nouveau renderer de fond), `CasaEngine/Framework/Application/CasaEngineGame.cs` (tableau des renderers), `VideoSpriteComponent.cs` (champ `placement`, soumission, `CurrentFrameIndex` public), tests sous `CasaEngine.Tests/Video/` et `CasaEngine.Tests/Rendering/`.
+- Étapes :
+  1. Lire `SkyBackgroundViewPipeline.cs`, `DefaultViewPipeline.cs`, `SpriteRendererComponent.cs` et l'interface `IViewFlushableRenderer`, pour reprendre leur contrat (soumission pendant `World.Draw`, vidage par vue, états GPU restaurés).
+  2. Écrire le renderer de fond : la soumission d'une vue, vidée à son `Flush` ; un quad plein viewport ajusté sans déformation à la taille de la texture ; `BlendState.Opaque`, `DepthStencilState.None` ; décodage linéaire dans le shader, comme le sprite vidéo (P1) ; sans allocation au dessin ; états GPU restaurés.
+  3. Ajouter la liste de fonds du `World` et la soumission au début de `World.Draw` (P2) ; retrait au détachement, à la libération et au vidage du monde. Le renderer de maillages ne dessine pas le ciel d'environnement pour une vue qui a un fond (P10).
+  4. Ajouter le champ `placement` à `VideoSpriteComponent` : lecture et écriture JSON additives, défaut `sprite`, valeur inconnue signalée au chargement ; en `view_background`, inscription au monde et rien dans `Draw`.
+  5. Rendre `CurrentFrameIndex` public en lecture seule, et ajouter l'abonnement de changement d'image de P5, avis compris dans `Play`.
+  6. Tests :
+     - sérialisation du champ (défaut, valeur inconnue) ;
+     - GPU : un maillage devant le fond (pixel du maillage), le fond visible ailleurs, des bandes noires quand les proportions diffèrent ;
+     - GPU : la caméra regarde à l'opposé de la position de l'entité vidéo (sa boîte hors du frustum), le fond reste visible ;
+     - GPU, chemin HDR avec `LinearColorActive` vrai : maillage devant, fond visible ailleurs, et un pixel du fond égal au même pixel dessiné par le sprite vidéo actuel à 2/255 près par canal ;
+     - deux vues de deux mondes différents : la vue du second monde n'a pas de fond ; deux vues d'un même monde : les deux ont le fond ;
+     - entité cachée ou vidéo détachée : plus de fond dès l'image suivante ;
+     - mises à jour à temps nul (`TimeScale` 0) : le fond reste dessiné, avec la même image, sur plusieurs vidages ;
+     - GPU, monde avec `BackgroundMode == Environment` et une cubemap, plus une vidéo `view_background` : le pixel de la vidéo est visible derrière le maillage, pas celui du ciel (P10) ; sans vidéo, le ciel est dessiné comme avant ;
+     - avis de changement d'image dans `Update` et dans `Play` ; allocation nulle au dessin ; non-régression des tests vidéo existants.
+- Validation : build des deux solutions ; `dotnet test` vert ; les nouveaux tests GPU passent.
+- Commit : `feat(video): draw a world video as the background of the 3D view`
+
+### ⏳ T1.2 — ADR-0162 et doc
+
+- Objectif : ADR-0162 en `Proposed`, et la doc de la vidéo du monde à jour.
+- Fichiers : `docs/decisions/0162-a-video-can-be-drawn-as-the-background-of-the-3d-view.md`, `docs/decisions/README.md`, `docs/engine/video.md`.
+- Étapes : skill `adr` ; source « this chantier: ai-agent/tasks/video-background-camera-track-tasks.md » ; décision, limites (un fond par vue, pas de profondeur, le ciel d'environnement n'est pas dessiné sous un fond vidéo, P10), conséquences.
+- Validation : lien de l'index ouvert ; aucun nom de jeu (contrôle de nommage O2).
+- Commit : `docs(adr): record that a video can be the background of the 3D view`
+
+## Phase 2 — La piste caméra
+
+### ⏳ T2.1 — Asset `.cameratrack` et son chargement
+
+- Objectif : P3. Un asset de piste caméra se charge, se valide et s'échantillonne.
+- Fichiers : `CasaEngine/Framework/Animations/` ou un dossier `Cameras/` selon les patterns trouvés (asset, données des clés, échantillonneur), un chargeur sous `CasaEngine/Framework/Assets/Loaders/`, son enregistrement (`AssetLoaderRegistry.cs`), l'extension dans `Constants.FileNameExtensions`, tests.
+- Étapes :
+  1. Lire `CutsceneAssetLoader.cs`, `AssetLoaderRegistry.cs` et le chargeur de `.mdecvideo` pour suivre le même chemin.
+  2. Écrire l'asset et le chargeur : validation de P3, message avec le nom de l'asset et l'index de la clé.
+  3. Écrire l'échantillonneur : `TrySample(frame, out pose)` sans allocation ; `step` garde la clé ≤ image ; `linear` interpole position, champ de vision et rotation (slerp, plus court chemin) ; avant la première clé, pas de pose.
+  4. Tests : chargement valide, chaque erreur de validation, échantillonnage `step` et `linear`, avant la première clé, après la dernière, et l'absence d'allocation.
+- Validation : build ; `dotnet test` vert.
+- Commit : `feat(camera): load and sample a keyed camera track asset`
+
+### ⏳ T2.2 — `CameraTrackComponent`
+
+- Objectif : P4 et P5. Un composant pose la caméra de son entité depuis la piste, sur l'horloge d'une vidéo du monde.
+- Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CameraTrackComponent.cs`, sa lecture et écriture JSON, son enregistrement parmi les composants, tests.
+- Étapes :
+  1. Lire `OrbitCameraComponent.cs` et ADR-0148 pour le contrat de possession de la pose ; lire `VideoSpriteComponent` pour le cycle `InitializeWithWorld` et `Update`.
+  2. Lire comment `PerspectiveCameraComponent` expose sa plage de profondeur (`:96-100`, ADR-0153). Si elle n'est pas modifiable par une API publique, l'ajouter de façon additive, avec un test ; si cela touche une décision d'ADR-0153, ⚠️.
+  3. Écrire le composant : `track` résolu à l'initialisation ; `clock` résolu à `Play()` (P5), avec une seule erreur nette si l'entité manque ou n'a pas de `VideoSpriteComponent` racine ; `Play`, `Stop`, `IsPlaying`, `IsEnded`, `HasPose` ; pose appliquée à l'entité, `FieldOfView` et plage de profondeur à la `PerspectiveCameraComponent`.
+  4. Sans horloge, temps mis à l'échelle comme `VideoSpriteComponent.Update`.
+  5. Tests :
+     - une piste avec `near_plane` et `far_plane` règle la plage de profondeur de la caméra à chaque clé ; sans eux, la plage d'origine reste ;
+     - la pose suit l'image de la vidéo dans le même `Update` (pas d'une mise à jour de retard) ;
+     - après `Parallel(StartVideoSprite, PlayCameraTrack)`, dans les deux ordres des enfants, la première image dessinée a la pose de sa clé ;
+     - rejouer une vidéo finie remet la caméra sur la clé de l'image 0 dans la même mise à jour ;
+     - la piste passe `IsEnded` quand la vidéo finit sur une dernière image déjà montrée ;
+     - un monde où l'entité caméra est déclarée avant l'entité vidéo : la caméra reste dans le monde et suit l'horloge ; une horloge absente donne une seule erreur, sans exception ni journal par image ;
+     - sans pose avant la première clé, la caméra garde sa pose d'origine ; `Stop` ; abonnement retiré ; aucune allocation par image.
+- Validation : build ; `dotnet test` vert.
+- Commit : `feat(camera): pose a camera from a camera track on a video clock`
+
+## Phase 3 — Les actions de cutscene
+
+### ⏳ T3.1 — `PlayCameraTrack` et `StartCameraTrack`
+
+- Objectif : P6. Une cutscene joue une piste caméra, en attendant sa fin ou non.
+- Fichiers : `CutsceneActionTypes.cs`, `PlayCameraTrackCutsceneActionData.cs`, `StartCameraTrackCutsceneActionData.cs`, `CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutsceneActionCoroutineFactory.cs` ; côté édition, `CasaEngine.EditorServices/Cutscenes/` (catalogue, résumé, éditeur de propriétés, document en lecture seule, projection) ; tests des deux côtés.
+- Étapes :
+  1. Suivre la liste d'ADR-0141 `:13` et le cas de `StartVideoSprite`.
+  2. `PlayCameraTrack` : entité nommée dont un composant est un `CameraTrackComponent`, `Play()`, attente de `IsEnded` ou de l'arrêt ; à l'arrêt de la cutscene, `Stop()`.
+  3. `StartCameraTrack` : `Play()` et main rendue.
+  4. Tests : sérialisation aller-retour, validation (entité absente, sans composant), exécution des deux actions, fidélité de chargement (`CutsceneLoadFidelity`) et catalogue.
+- Validation : build des deux solutions ; `dotnet test` vert.
+- Commit : `feat(cutscenes): play a camera track from a cutscene`
+
+### ⏳ T3.2 — ADR-0163 et doc
+
+- Objectif : ADR-0163 en `Proposed`, et la doc des cutscenes et des caméras à jour.
+- Fichiers : `docs/decisions/0163-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md`, `docs/decisions/README.md`, la doc des cutscenes et des caméras sous `docs/engine/`.
+- Étapes : skill `adr` ; la décision dit comment elle précise ADR-0141 P2 (P7).
+- Validation : liens ouverts ; contrôle de nommage.
+- Commit : `docs(adr): record the camera track and its cutscene actions`
+
+## Phase 4 — Sample et validation
+
+### ⏳ T4.1 — `Projects/VideoCameraTrackSample`
+
+- Objectif : P8. Un sample montre la vidéo en fond, la caméra sur la piste et des maillages devant.
+- Fichiers : `Projects/VideoCameraTrackSample/` (projet, monde, cutscene, piste, README), le générateur de piste et son test d'octets sous `CasaEngine.Tests/`.
+- Étapes :
+  1. Générer la piste de façon déterministe (un tour lent autour des maillages, une clé par image du clip), comme `VideoSampleClip.cs`, avec un test qui compare les octets du fichier.
+  2. Écrire le monde et la cutscene : `Parallel(StartVideoSprite, PlayCameraTrack)`.
+  3. Lancer le sample par `tools/run-launcher.ps1` du dépôt hôte, garder la capture hors dépôt, lire le journal.
+- Validation : test de données vert ; journal sans erreur ; une capture prise quand la piste a éloigné la caméra de la position de l'entité vidéo montre le fond et les maillages devant. 🧪 tant que l'auteur ne l'a pas regardé.
+- Commit : `feat(samples): show a video background with a camera track`
+
+### ⏳ T4.2 — Validation globale
+
+- Objectif : la validation globale, puis un vérificateur neuf.
+- Étapes : builds, tests, samples `VideoSpriteSample` et `VideoSample`, contrôle de nommage commit par commit, ligne du tableau de `ai-agent/README.md` mise à jour.
+- Validation : celle de la section « Validation globale ».
+- Commit : `docs(tasks): close the video background and camera track plan`
+
+---
+
+## Points ouverts
+
+À trancher pendant l'exécution, ou à remonter en ⚠️ Blocked si la réponse manque.
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| O1 | Le chemin linéaire (ADR-0106) saute certains renderers (`DefaultViewPipeline.cs:57`, `:77-80`). Vérifier que le renderer de fond est vidé dans les deux chemins (le test HDR de T1.1 le prouve), sinon ⚠️. | T1.1 |
+| O2 | Le motif large du contrôle de nommage est tenu par le dépôt hôte ; l'agent l'applique à chaque commit. | T1.2, T3.2, T4.2 |
+| O3 | L'aperçu de l'éditeur rejoue en pas fixes de 1/60 s sans son (ADR-0138, ADR-0161 D4) : la piste y suit alors le temps du lecteur. À noter dans la doc, pas à corriger ici. | T3.2 |
+
+## Hors périmètre
+
+- L'édition des clés d'une piste dans l'éditeur.
+- Une piste de `PictureOffset` ou d'autres propriétés de caméra.
+- Plusieurs fonds par vue, ou un fond qui écrit la profondeur.
+- Toute conversion propre à un jeu : elle reste dans l'outillage du jeu.
