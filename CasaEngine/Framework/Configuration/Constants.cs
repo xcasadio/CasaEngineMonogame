@@ -41,6 +41,8 @@ public static class Constants
         public const string MdecVideo = ".mdecvideo";
         /// <summary>A collision triangle mesh, binary. See ADR-0166.</summary>
         public const string CollisionMesh = ".collisionMesh";
+        /// <summary>A walking surface of triangles joined by their edges.</summary>
+        public const string WalkMesh = ".walkmesh";
 
         //project
         public const string Project = ".json";

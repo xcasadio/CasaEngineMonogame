@@ -109,11 +109,13 @@ Lecture au commit `26254030` (`git log --oneline -1 main`).
 
 ## Phase 1 — Asset, champ, suivi
 
-### ⏳ T1.1 — Asset `.walkmesh`
+### ✅ T1.1 — Asset `.walkmesh`
 
 - Objectif : P1. Fichiers : `CasaEngine/Framework/Scene/WalkMeshes/WalkMeshAsset.cs`, `Framework/Assets/Loaders/WalkMeshAssetLoader.cs`, `AssetLoaderRegistry.cs`, `Constants.cs`, `CasaEngine.Tests/Physics/WalkMeshAssetTests.cs`.
 - Validation : chargement valide en `ccw` et en `cw` ; un maillage dont un triangle ne suit pas l'enroulement déclaré est refusé ; une erreur testée par règle de P1 ; build ; tests verts.
 - Commit : `feat(physics): load a walk mesh asset`
+
+> Note (2026-11-30) : `WalkMeshAsset` (`Framework/Scene/WalkMeshes/`), `WalkMeshAssetLoader`, extension `.walkmesh` (`Constants.FileNameExtensions.WalkMesh`) et enregistrement dans `AssetLoaderRegistry` ; le type d'asset `walkmesh` est déduit de l'extension, comme les autres assets. Choix de forme que P1 laisse ouverts : un triangle porte `indices`, `neighbors`, `id`, `flags` ; un voisin est un **index dans le tableau des triangles** (pas un id) ; `up_axis` est obligatoire ; les ids (triangles, segments, points) sont des entiers >= 0, uniques dans leur liste ; segment de longueur nulle = extrémités identiques ; triangle vertical = composante de la normale sur l'axe haut <= 1e-5 de sa longueur ; un voisin qui longe l'arête partagée dans le même sens (triangles qui se recouvrent) est refusé en plus des règles de P1. Validation : 31 tests `WalkMeshAssetTests` verts (ccw, cw, Y et X vertical, une erreur testée par règle, chargeur, registre) ; `dotnet build CasaEngine.MonoGame.sln` 0 erreur, aucun avertissement sur les fichiers touchés ; `dotnet test` 9091/9091.
 
 ### ⏳ T1.2 — Champ et localisateur
 
