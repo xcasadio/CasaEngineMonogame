@@ -142,7 +142,7 @@ Le chantier livre :
 > - Tests ajoutés : `SoftwareMixerPlayedFramesTests` (10) et `AudioServicePlayedFramesTests` (9), dont deux tests sans allocation (rendu avec compte, `TryGetPlayedFrames`).
 > - Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur, aucun avertissement dans les fichiers touchés. Tests : `CasaEngine.Tests`, 8827 réussis, 0 échec.
 
-### ⏳ T1.2 — Flux fenêtré et `MusicPlayer.Play` par lecteur
+### ✅ T1.2 — Flux fenêtré et `MusicPlayer.Play` par lecteur
 
 - Objectif : jouer un WAV logé dans un autre fichier et lire sa position jouée (P2, P3).
 - Fichiers : `CasaEngine/Framework/IO/` ou `Audio/Streaming/` (classe de flux fenêtré, emplacement fixé à la lecture des espaces de noms existants), `Streaming/MusicPlayer.cs`, tests.
@@ -153,6 +153,14 @@ Le chantier livre :
   4. Tests : une piste créée avec `start: false` a 0 trame jouée et une voix non démarrée sur `FakeAudioBackend` ; elle démarre à `Start` ; le bus et le propriétaire sont ceux donnés.
 - Validation : build ; suite de tests verte ; les tests de `MusicPlayer` existants inchangés.
 - Commit : `feat(audio): stream a WAV embedded in a file and report its played frames`
+
+> Note (2026-11-30) : fait.
+> - `WindowedReadStream` (nouveau, `Framework/Audio/Streaming/`, public) : flux en lecture seule sur `[offset, offset + longueur)` d'un flux lisible et cherchable ; position 0 = début de la plage, `Length` = longueur, recherche bornée au début (un `Seek` avant 0 lève `IOException`, après la fin est permis et la lecture rend 0), la position du flux interne est remise avant chaque lecture, `Read(Span<byte>)` sans allocation, propriétaire du flux interne par défaut. Le constructeur refuse une plage hors du flux interne. `WavStreamReader` le lit sans changement.
+> - `MusicPlayer` : `Play(WavStreamReader reader, string busName, object owner, bool start)`, `Start(track)`, `TryGetPlayedFrames(track, out long)` et `GetPlayedFrames(track)` (0 quand il n'y a pas de position). `TryGetPlayedFrames` est ajouté en plus du `GetPlayedFrames` du plan, parce qu'un `long` seul ne distingue pas « pas de position » de « rien joué » (D4, nécessaire à T2.1). Le lecteur passé est la propriété du `MusicPlayer` : il est libéré à la fin de la piste, et aussi quand aucune piste n'a pu démarrer. Piste jamais en boucle, paramètres de voix par défaut. `Start` est sans effet sur une piste déjà démarrée (il ne reprend pas une pause) ou périmée.
+> - Refactor local : la mise en place d'une piste de `Play(SoundAsset, ...)` passe par un `AttachTrack` privé partagé, comportement et ordre inchangés ; les tests de `MusicPlayer` existants n'ont pas été modifiés.
+> - À savoir pour T2.1 : une piste non bouclée qui a joué jusqu'au bout est libérée par `Update` (voix arrêtée, poignée périmée) : `TryGetPlayedFrames` rend alors `false`, le lecteur vidéo doit donc retenir la dernière position pour le cas « son plus court que l'image ».
+> - Tests ajoutés : `WindowedReadStreamTests` (19, dont un test sans allocation et la lecture d'un WAV logé derrière des octets quelconques par `WavStreamReader`) et `MusicPlayerReaderPlayTests` (20, dont un test avec le backend logiciel hors ligne : 0 trame avant `Start`, environ 1102 après 0,1 s de sortie).
+> - Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur, aucun avertissement dans les fichiers touchés. Tests : `CasaEngine.Tests`, 8866 réussis, 0 échec (un premier passage complet a vu échouer deux tests d'`OpenAlCallbackDeviceLossTests` ; ils sont passés au second passage, cause non investiguée).
 
 ## Phase 2 — Le son dans le lecteur vidéo et ses hôtes
 
