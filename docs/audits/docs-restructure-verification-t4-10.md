@@ -85,13 +85,13 @@ Verified by reading `TimelineControl` (constructor, layout, zoom, scroll, select
 
 ## Index lines
 
-- [cutscene-editor.md](cutscene-editor.md) — The editor for `.cutscene` assets: outliner, typed fields, structure editing, timeline with placement in time, and a transport-driven preview.
-- [cutscene-editor-design-notes.md](cutscene-editor-design-notes.md) — Planned, unbuilt work for the cutscene editor (selection, keyboard, game view, timeline editing).
-- [graph_node_architecture_recommendation.md](graph_node_architecture_recommendation.md) — The existing MGUI node-graph contract and layering rules; CasaEngine has no graph editor yet.
-- [graph_node_architecture_recommendation-design-notes.md](graph_node_architecture_recommendation-design-notes.md) — Recommended versions plan for integrating node graphs (dialogue first), not built.
-- [timeline-generic.md](timeline-generic.md) — The generic timeline control used by the Animation2D editor and the Cutscene Timeline panel: model, abstractions, options and wiring.
-- [timeline-generic-design-notes.md](timeline-generic-design-notes.md) — Unbuilt parts of the generic timeline design: track properties, domain adapters, playback controllers, extra snap modes, MGUI extraction.
-- [animation2d_editor_casaengine.md](animation2d_editor_casaengine.md) — The Animation2D editor for `.anim2d` assets: format, composed preview, timeline editing, inspector, undo and save.
-- [animation2d_editor_casaengine-design-notes.md](animation2d_editor_casaengine-design-notes.md) — Conceptual Animation2D model and later versions that the code does not contain (clips, interpolation modes, runtime player, validation panel).
-- [timeline_control_architecture.md](timeline_control_architecture.md) — How `TimelineControl` is built: sub-controls, layout, view state, transform, ruler ticks, hit test, selection, scroll and zoom.
-- [timeline_control_architecture-design-notes.md](timeline_control_architecture-design-notes.md) — Unbuilt timeline control ideas: header buttons, mute/lock, guides, `ViewChanged`, vertical zoom, multi-selection.
+- [cutscene-editor.md](../editor/cutscene-editor.md) — The editor for `.cutscene` assets: outliner, typed fields, structure editing, timeline with placement in time, and a transport-driven preview.
+- [cutscene-editor-design-notes.md](../editor/cutscene-editor-design-notes.md) — Planned, unbuilt work for the cutscene editor (selection, keyboard, game view, timeline editing).
+- [graph_node_architecture_recommendation.md](../editor/graph_node_architecture_recommendation.md) — The existing MGUI node-graph contract and layering rules; CasaEngine has no graph editor yet.
+- [graph_node_architecture_recommendation-design-notes.md](../editor/graph_node_architecture_recommendation-design-notes.md) — Recommended versions plan for integrating node graphs (dialogue first), not built.
+- [timeline-generic.md](../editor/timeline-generic.md) — The generic timeline control used by the Animation2D editor and the Cutscene Timeline panel: model, abstractions, options and wiring.
+- [timeline-generic-design-notes.md](../editor/timeline-generic-design-notes.md) — Unbuilt parts of the generic timeline design: track properties, domain adapters, playback controllers, extra snap modes, MGUI extraction.
+- [animation2d_editor_casaengine.md](../editor/animation2d_editor_casaengine.md) — The Animation2D editor for `.anim2d` assets: format, composed preview, timeline editing, inspector, undo and save.
+- [animation2d_editor_casaengine-design-notes.md](../editor/animation2d_editor_casaengine-design-notes.md) — Conceptual Animation2D model and later versions that the code does not contain (clips, interpolation modes, runtime player, validation panel).
+- [timeline_control_architecture.md](../editor/timeline_control_architecture.md) — How `TimelineControl` is built: sub-controls, layout, view state, transform, ruler ticks, hit test, selection, scroll and zoom.
+- [timeline_control_architecture-design-notes.md](../editor/timeline_control_architecture-design-notes.md) — Unbuilt timeline control ideas: header buttons, mute/lock, guides, `ViewChanged`, vertical zoom, multi-selection.

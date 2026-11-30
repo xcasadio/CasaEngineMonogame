@@ -40,6 +40,6 @@ None. Every removed passage that carried a decision is recorded in an ADR (defau
 
 ## Index lines
 
-- [audio-system.md](audio-system.md) — The engine audio runtime: sound assets, voices, streamed music, mixing buses and effects, spatial sound, software mixer backend and the audio demo.
-- [audio-system-design-notes.md](audio-system-design-notes.md) — Planned audio features not built yet: Ogg streaming, persisted player volumes, a PSX sequencer and XA.
-- [psx-spu.md](psx-spu.md) — Software PlayStation SPU hosted by the software audio backend: emulated features, tables, usage, threading bounds and accuracy limits.
+- [audio-system.md](../engine/audio-system.md) — The engine audio runtime: sound assets, voices, streamed music, mixing buses and effects, spatial sound, software mixer backend and the audio demo.
+- [audio-system-design-notes.md](../engine/audio-system-design-notes.md) — Planned audio features not built yet: Ogg streaming, persisted player volumes, a PSX sequencer and XA.
+- [psx-spu.md](../engine/psx-spu.md) — Software PlayStation SPU hosted by the software audio backend: emulated features, tables, usage, threading bounds and accuracy limits.

@@ -7,7 +7,7 @@ puis ajouter le plan au tableau de docs/tasks/README.md.
 Règles générales : AGENTS.md à la racine du dépôt.
 -->
 
-Plan d'exécution du chantier décrit dans [<analyse>.md](../audits/<analyse>.md).
+Plan d'exécution du chantier décrit dans [<analyse>.md](audits/<analyse>.md).
 Les décisions D1 → Dn ci-dessous ont été arbitrées avec l'auteur le <date> : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.

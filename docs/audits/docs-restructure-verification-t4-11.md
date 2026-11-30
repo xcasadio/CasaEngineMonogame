@@ -74,9 +74,9 @@ None found. The removed passages state no architecture, format, API or backend d
 
 ## Index lines
 
-- [architecture.md](architecture.md) — Layered architecture of the UI screen editor: asset, document model, XAML parser/serializer, preview builder, services and MGUI panels, with dependency rules.
-- [architecture-design-notes.md](architecture-design-notes.md) — Deferred V1 architecture decisions of the UI screen editor that are not built.
-- [architecture-entry-points.md](architecture-entry-points.md) — Map of the existing code the UI screen editor sits on: asset catalog, serialization, panels, MGUI XAML parser and runtime UI.
-- [screen-authoring-conventions.md](screen-authoring-conventions.md) — How to author a CasaEngine UI screen: `.uiscreen` envelope, naming, structure, image sources, bindings, design-time data, editor workflow.
-- [xaml-support-matrix.md](xaml-support-matrix.md) — What the screen editor's XAML parser and serializer support, preserve and do not model, including lossless save.
-- [xaml-support-matrix-design-notes.md](xaml-support-matrix-design-notes.md) — Post-V1 candidates for the screen editor's XAML support, not built.
+- [architecture.md](../editor/ui-screen-editor/architecture.md) — Layered architecture of the UI screen editor: asset, document model, XAML parser/serializer, preview builder, services and MGUI panels, with dependency rules.
+- [architecture-design-notes.md](../editor/ui-screen-editor/architecture-design-notes.md) — Deferred V1 architecture decisions of the UI screen editor that are not built.
+- [architecture-entry-points.md](../editor/ui-screen-editor/architecture-entry-points.md) — Map of the existing code the UI screen editor sits on: asset catalog, serialization, panels, MGUI XAML parser and runtime UI.
+- [screen-authoring-conventions.md](../editor/ui-screen-editor/screen-authoring-conventions.md) — How to author a CasaEngine UI screen: `.uiscreen` envelope, naming, structure, image sources, bindings, design-time data, editor workflow.
+- [xaml-support-matrix.md](../editor/ui-screen-editor/xaml-support-matrix.md) — What the screen editor's XAML parser and serializer support, preserve and do not model, including lossless save.
+- [xaml-support-matrix-design-notes.md](../editor/ui-screen-editor/xaml-support-matrix-design-notes.md) — Post-V1 candidates for the screen editor's XAML support, not built.

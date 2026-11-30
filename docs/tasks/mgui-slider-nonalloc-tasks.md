@@ -546,7 +546,7 @@ Restent hors de ce plan, chacun avec un plan séparé préparé en phase 3 : le 
   questions de conception à l'auteur en une fois ; rédiger le plan ; le soumettre.
 - Validation : plan approuvé ou questions posées.
 - Commit : `docs(plan): plan the allocation-free MGUI text pipeline`
-- Note (2026-10-06) : [mgui-text-nonalloc-tasks.md](mgui-text-nonalloc-tasks.md) écrit et ajouté à l'index. Mesure
+- Note (2026-10-06) : [mgui-text-nonalloc-tasks.md](archive/mgui-text-nonalloc-tasks.md) écrit et ajouté à l'index. Mesure
   (sonde non commitée) : environ 3 200 octets par changement de texte pour le setter seul, environ 11 500 avec la mesure
   et le layout qui suivent. Inventaire des sites (setter, `ParseRuns`, tokenizer, `ParseLines` et coupure, dessin,
   révélation progressive) et de l'API publique concernée (`Runs`, `Lines`, `MGTextRun`, `MGTextLine`, moteurs de texte
@@ -564,7 +564,7 @@ Restent hors de ce plan, chacun avec un plan séparé préparé en phase 3 : le 
   plan ; le soumettre.
 - Validation : plan approuvé ou questions posées.
 - Commit : `docs(plan): plan the allocation-free MGUI desktop frame`
-- Note (2026-10-06) : [mgui-desktop-frame-nonalloc-tasks.md](mgui-desktop-frame-nonalloc-tasks.md) écrit et ajouté à
+- Note (2026-10-06) : [mgui-desktop-frame-nonalloc-tasks.md](archive/mgui-desktop-frame-nonalloc-tasks.md) écrit et ajouté à
   l'index. Mesure (sonde non commitée, runtime de test dont la transaction de dessin enregistre les appels, donc ordre
   de grandeur seulement) : environ 12 400 octets par image au repos (update 1 400, dessin 11 000), 14 500 pendant un
   glissement. Sites connus (`MGDesktop.cs:1602` et `:1739`, tri des fenêtres à chaque image ; O3), phases de mesure

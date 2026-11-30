@@ -123,17 +123,17 @@ None found. Passages removed were behavioural history (renames, "before / after"
 
 ## Index lines
 
-- [materials-workflow.md](materials-workflow.md) — How a .material asset becomes a drawn material: compilation, render state, shader resolution, overrides, hot reload and the MaterialDemo check.
-- [materials-sources-of-truth.md](materials-sources-of-truth.md) — Which type is the authoritative source for each piece of material and shader information, and the overlaps that remain.
-- [material-hot-reload-flow.md](material-hot-reload-flow.md) — Path of a saved .material to the refreshed runtime views, the isolated preview, and the separate shader source hot reload.
-- [shader-naming-convention.md](shader-naming-convention.md) — Naming rules for engine shaders and includes, and the names used by the shipping content list.
-- [effect-file-inventory.md](effect-file-inventory.md) — Inventory of the engine .fx effects and .fxh includes: consumers, role, techniques and refactor risk.
-- [light-component.md](light-component.md) — LightComponent authoring (directional, point, spot), shadow flags and the single directional shadow map.
-- [environment-system-v1.md](environment-system-v1.md) — Per-world environment settings, per-view resolution and override, shader bindings, editor authoring and the showcase demo.
-- [lit-ambient-and-ambient-source.md](lit-ambient-and-ambient-source.md) — Ambient term of the lit diffuse formula and the world-wide AmbientSource switch (Auto or Flat).
-- [lit-detail-texture.md](lit-detail-texture.md) — Optional tiled detail texture of LitDiffuseMaterial: formula, keys, limits and demo measurement.
-- [shadow-settings.md](shadow-settings.md) — ShadowSettings keys, defaults and effects of the directional shadow map, and how the lit shaders apply it.
-- [texture-mipmaps.md](texture-mipmaps.md) — CPU mipmap chain built by Texture2DLoader and the generate_mipmaps field of a .texture asset.
-- [color-pipeline.md](color-pipeline.md) — Per-world Legacy or LinearHdr colour pipeline: settings, frame order, tonemapping, bloom, FXAA, SSAO, decoding rules and limits.
-- [pbr-rendering.md](pbr-rendering.md) — The lit-pbr material, IBL, reflection probes, skinned PBR, transparency, glTF import and limits.
-- [render-stats-demo-workflow.md](render-stats-demo-workflow.md) — Manual checklist validating per-view RenderStats in DebugOverlay with SplitScreenDemo and ViewManagerSandbox.
+- [materials-workflow.md](../engine/materials-workflow.md) — How a .material asset becomes a drawn material: compilation, render state, shader resolution, overrides, hot reload and the MaterialDemo check.
+- [materials-sources-of-truth.md](../engine/materials-sources-of-truth.md) — Which type is the authoritative source for each piece of material and shader information, and the overlaps that remain.
+- [material-hot-reload-flow.md](../engine/material-hot-reload-flow.md) — Path of a saved .material to the refreshed runtime views, the isolated preview, and the separate shader source hot reload.
+- [shader-naming-convention.md](../engine/shader-naming-convention.md) — Naming rules for engine shaders and includes, and the names used by the shipping content list.
+- [effect-file-inventory.md](../engine/effect-file-inventory.md) — Inventory of the engine .fx effects and .fxh includes: consumers, role, techniques and refactor risk.
+- [light-component.md](../engine/light-component.md) — LightComponent authoring (directional, point, spot), shadow flags and the single directional shadow map.
+- [environment-system-v1.md](../engine/environment-system-v1.md) — Per-world environment settings, per-view resolution and override, shader bindings, editor authoring and the showcase demo.
+- [lit-ambient-and-ambient-source.md](../engine/lit-ambient-and-ambient-source.md) — Ambient term of the lit diffuse formula and the world-wide AmbientSource switch (Auto or Flat).
+- [lit-detail-texture.md](../engine/lit-detail-texture.md) — Optional tiled detail texture of LitDiffuseMaterial: formula, keys, limits and demo measurement.
+- [shadow-settings.md](../engine/shadow-settings.md) — ShadowSettings keys, defaults and effects of the directional shadow map, and how the lit shaders apply it.
+- [texture-mipmaps.md](../engine/texture-mipmaps.md) — CPU mipmap chain built by Texture2DLoader and the generate_mipmaps field of a .texture asset.
+- [color-pipeline.md](../engine/color-pipeline.md) — Per-world Legacy or LinearHdr colour pipeline: settings, frame order, tonemapping, bloom, FXAA, SSAO, decoding rules and limits.
+- [pbr-rendering.md](../engine/pbr-rendering.md) — The lit-pbr material, IBL, reflection probes, skinned PBR, transparency, glTF import and limits.
+- [render-stats-demo-workflow.md](../engine/render-stats-demo-workflow.md) — Manual checklist validating per-view RenderStats in DebugOverlay with SplitScreenDemo and ViewManagerSandbox.

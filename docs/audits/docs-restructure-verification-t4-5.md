@@ -41,5 +41,5 @@ The removed text states no architecture decision that is absent from the documen
 
 ## Index lines
 
-- [collision-2d-3d-architecture.md](collision-2d-3d-architecture.md) — One 3D simulation (bepuphysics2 behind IPhysicsWorld) for 2D, 2.5D and 3D; fixtures, profiles, space policy, animated fixtures, fields.
-- [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) — Unbuilt proposals of the collision architecture: world presets, policy interface, disc/hull lowering, tile-backed field.
+- [collision-2d-3d-architecture.md](../engine/collision-2d-3d-architecture.md) — One 3D simulation (bepuphysics2 behind IPhysicsWorld) for 2D, 2.5D and 3D; fixtures, profiles, space policy, animated fixtures, fields.
+- [collision-2d-3d-architecture-design-notes.md](../engine/collision-2d-3d-architecture-design-notes.md) — Unbuilt proposals of the collision architecture: world presets, policy interface, disc/hull lowering, tile-backed field.

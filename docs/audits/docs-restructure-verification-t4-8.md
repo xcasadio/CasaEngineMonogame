@@ -59,5 +59,5 @@ None found in the removed passages.
 
 ## Index lines
 
-- [asset-handles-and-bitmap-fonts-design-notes.md](asset-handles-and-bitmap-fonts-design-notes.md) — Planned follow-ups of the counted asset handles: per-map freeing of audio and environment assets, persistent UI root, async loading.
-- [casaengine-mgui-backend-extensibility-design-notes.md](casaengine-mgui-backend-extensibility-design-notes.md) — Unbuilt validation and acceptance items of the extensible UI backend (editor vector overlay sample).
+- [asset-handles-and-bitmap-fonts-design-notes.md](../engine/asset-handles-and-bitmap-fonts-design-notes.md) — Planned follow-ups of the counted asset handles: per-map freeing of audio and environment assets, persistent UI root, async loading.
+- [casaengine-mgui-backend-extensibility-design-notes.md](../engine/casaengine-mgui-backend-extensibility-design-notes.md) — Unbuilt validation and acceptance items of the extensible UI backend (editor vector overlay sample).

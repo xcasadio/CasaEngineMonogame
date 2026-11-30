@@ -54,10 +54,10 @@
 
 ## Index lines
 
-- [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md) — How 2D depth is ordered between TileMap layers and entities: sort key, passes, depth.* properties, sorted overlay, blend modes.
-- [tilemaps-gestion-profondeur-design-notes.md](tilemaps-gestion-profondeur-design-notes.md) — Unbuilt TileMap depth proposals: elevation resolver, sortable objects, sorting groups, 2D render queue.
-- [particle-system-features.md](particle-system-features.md) — The CPU billboard particle system: .particle assets, runtime pools, rendering, component and editor tools.
-- [particle-system-features-design-notes.md](particle-system-features-design-notes.md) — Unbuilt particle system specification: modules, GPU, overrides, advanced editor and roadmap.
-- [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md) — V1 particle support and limits, and the state of the V2 module seam.
-- [particle-system-v1-v2-migration-design-notes.md](particle-system-v1-v2-migration-design-notes.md) — Proposed V2 modular particle pipeline, mapping, migration rules and plan.
-- [video.md](video.md) — MDEC video playback: decoder specification, container, player, Video element, cut-scene actions and world video component.
+- [tilemaps-gestion-profondeur.md](../engine/tilemaps-gestion-profondeur.md) — How 2D depth is ordered between TileMap layers and entities: sort key, passes, depth.* properties, sorted overlay, blend modes.
+- [tilemaps-gestion-profondeur-design-notes.md](../engine/tilemaps-gestion-profondeur-design-notes.md) — Unbuilt TileMap depth proposals: elevation resolver, sortable objects, sorting groups, 2D render queue.
+- [particle-system-features.md](../engine/particle-system-features.md) — The CPU billboard particle system: .particle assets, runtime pools, rendering, component and editor tools.
+- [particle-system-features-design-notes.md](../engine/particle-system-features-design-notes.md) — Unbuilt particle system specification: modules, GPU, overrides, advanced editor and roadmap.
+- [particle-system-v1-v2-migration.md](../engine/particle-system-v1-v2-migration.md) — V1 particle support and limits, and the state of the V2 module seam.
+- [particle-system-v1-v2-migration-design-notes.md](../engine/particle-system-v1-v2-migration-design-notes.md) — Proposed V2 modular particle pipeline, mapping, migration rules and plan.
+- [video.md](../engine/video.md) — MDEC video playback: decoder specification, container, player, Video element, cut-scene actions and world video component.

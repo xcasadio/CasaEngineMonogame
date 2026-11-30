@@ -16,7 +16,9 @@
 #   NO-HEADER   docs/engine or docs/editor file without "Status:" and "Verified against:" in its first 12 lines
 #
 # Broken links found in read-only files (existing audits, numbered ADRs) are printed
-# as INFO-LINK and never counted: those files cannot be edited.
+# as INFO-LINK and never counted: those files cannot be edited. A link that leaves the
+# repository is printed as INFO-OUTSIDE and never counted: it cannot be checked from here.
+# Targets holding a placeholder (<...>) are skipped.
 
 set -u
 
@@ -102,7 +104,7 @@ rg -o --no-line-number --with-filename --path-separator // '\]\(([^)\s]+)' -r '$
   | awk '
     {
       i = index($0, ":"); file = substr($0, 1, i - 1); target = substr($0, i + 1)
-      if (target ~ /^(#|<|[a-zA-Z][a-zA-Z0-9+.-]*:)/) next
+      if (target ~ /^(#|<|[?]|[a-zA-Z][a-zA-Z0-9+.-]*:)/ || target ~ /[<>]/) next
       raw = target
       sub(/#.*$/, "", target); sub(/:[0-9]+(-[0-9]+)?$/, "", target)
       gsub(/%20/, " ", target)
@@ -115,13 +117,14 @@ rg -o --no-line-number --with-filename --path-separator // '\]\(([^)\s]+)' -r '$
         if (parts[k] == "..") { if (m > 0) m--; else { m = -1; break } ; continue }
         stack[++m] = parts[k]
       }
-      if (m < 0) { print file "\t" raw "\t"; next }
+      if (m < 0) { print file "\t" raw "\tOUTSIDE"; next }
       res = stack[1]; for (k = 2; k <= m; k++) res = res "/" stack[k]
       print file "\t" raw "\t" res
     }' > "$out.links"
 
 while IFS=$'\t' read -r file raw path; do
   in_scope "$file" || continue
+  if [ "$path" = "OUTSIDE" ]; then printf 'INFO-OUTSIDE\t%s\t%s\n' "$file" "$raw"; continue; fi
   if [ -n "$path" ] && [ -e "$path" ]; then continue; fi
   if is_read_only "$file"; then
     printf 'INFO-LINK\t%s\t%s\n' "$file" "$raw"

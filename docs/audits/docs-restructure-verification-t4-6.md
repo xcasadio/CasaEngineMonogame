@@ -119,9 +119,9 @@ All eleven documents of the section are done. The last three (`coroutines_specif
 
 ## Index lines
 
-- [gameplay-mode-design-notes.md](gameplay-mode-design-notes.md) — Editor view of the active gameplay mode and unchosen startup-config migration options (design only).
-- [character-controller-features-design-notes.md](character-controller-features-design-notes.md) — Character controller features not built: crouch, ladders, prediction, depenetration, debug draw.
-- [navigation-engine-features-design-notes.md](navigation-engine-features-design-notes.md) — Navigation panorama and V1/V2/V3 proposals (NavMesh, off-mesh links, crowds); design only.
-- [coroutines_specifications-design-notes.md](coroutines_specifications-design-notes.md) — Coroutine features not built: extra update phases, owner policies, more waits, editor window, sequence commands.
-- [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md) — Cutscene ideas not built: command objects, gameplay commands, async runner, skip, state restoration, bindings; design only.
-- [yarn_spinner_integration-design-notes.md](yarn_spinner_integration-design-notes.md) — Yarn Spinner roadmap not built: options, modal input, variable save, command dispatcher, StartDialogue action, localisation, editor tools.
+- [gameplay-mode-design-notes.md](../engine/gameplay-mode-design-notes.md) — Editor view of the active gameplay mode and unchosen startup-config migration options (design only).
+- [character-controller-features-design-notes.md](../engine/character-controller-features-design-notes.md) — Character controller features not built: crouch, ladders, prediction, depenetration, debug draw.
+- [navigation-engine-features-design-notes.md](../engine/navigation-engine-features-design-notes.md) — Navigation panorama and V1/V2/V3 proposals (NavMesh, off-mesh links, crowds); design only.
+- [coroutines_specifications-design-notes.md](../engine/coroutines_specifications-design-notes.md) — Coroutine features not built: extra update phases, owner policies, more waits, editor window, sequence commands.
+- [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](../engine/cutscene_commandes_sequentielles_async_coroutine-design-notes.md) — Cutscene ideas not built: command objects, gameplay commands, async runner, skip, state restoration, bindings; design only.
+- [yarn_spinner_integration-design-notes.md](../engine/yarn_spinner_integration-design-notes.md) — Yarn Spinner roadmap not built: options, modal input, variable save, command dispatcher, StartDialogue action, localisation, editor tools.

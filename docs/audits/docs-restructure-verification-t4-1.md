@@ -75,5 +75,5 @@ None. No removed passage stated an architecture, format, API or backend decision
 
 ## Index lines
 
-- [animation-blend-demo.md](animation-blend-demo.md) — Animation blend demo: seven pages showing blend trees, blend spaces, cross-fades, layers, additive and root motion.
-- [animation-deformer-support-policy-design-notes.md](animation-deformer-support-policy-design-notes.md) — Design only: import-side deformer policy and future morph extensions, not present in the code.
+- [animation-blend-demo.md](../engine/animation-blend-demo.md) — Animation blend demo: seven pages showing blend trees, blend spaces, cross-fades, layers, additive and root motion.
+- [animation-deformer-support-policy-design-notes.md](../engine/animation-deformer-support-policy-design-notes.md) — Design only: import-side deformer policy and future morph extensions, not present in the code.
