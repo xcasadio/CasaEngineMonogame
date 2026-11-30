@@ -1,0 +1,94 @@
+{
+  "asset_infos": [
+    {
+      "id": "7a1f0001-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "WalkMeshWorld",
+      "file_name": "WalkMeshWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "7a1f0002-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "field-walk-mesh",
+      "file_name": "Meshes\\field.walkmesh",
+      "asset_type": "walkmesh"
+    },
+    {
+      "id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+      "name": "box-model",
+      "file_name": "Models\\box.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "7a1f000a-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "player-image",
+      "file_name": "Images\\player.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f000b-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "player-texture",
+      "file_name": "Images\\player.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f000c-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "player-material",
+      "file_name": "Models\\player.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "7a1f000d-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "patrol-image",
+      "file_name": "Images\\patrol.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f000e-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "patrol-texture",
+      "file_name": "Images\\patrol.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f000f-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "patrol-material",
+      "file_name": "Models\\patrol.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "7a1f0010-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "follower-image",
+      "file_name": "Images\\follower.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f0011-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "follower-texture",
+      "file_name": "Images\\follower.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f0012-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "follower-material",
+      "file_name": "Models\\follower.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "7a1f0013-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "pillar-image",
+      "file_name": "Images\\pillar.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f0014-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "pillar-texture",
+      "file_name": "Images\\pillar.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f0015-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "pillar-material",
+      "file_name": "Models\\pillar.material",
+      "asset_type": "material"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "WindowTitle": "Walk Mesh Sample",
+  "ProjectName": "WalkMeshSample",
+  "FirstScreenName": "",
+  "AllowUserResizing": true,
+  "IsFixedTimeStep": false,
+  "IsMouseVisible": true,
+  "FirstWorldLoaded": "WalkMeshWorld.world",
+  "GameplayDllName": "CasaEngine.WalkMeshSample.dll",
+  "ExternalToolsDirectory": "ExternalTools",
+  "DebugIsFullScreen": false,
+  "DebugHeight": 540,
+  "DebugWidth": 960,
+  "VSyncEnabled": true
+}

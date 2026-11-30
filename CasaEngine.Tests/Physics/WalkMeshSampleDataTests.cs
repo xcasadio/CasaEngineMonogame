@@ -1,0 +1,511 @@
+using CasaEngine.Core.Time;
+using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Scene.CharacterMotion;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.WalkMeshes;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+using Xunit;
+using World = CasaEngine.Framework.Scene.World.World;
+
+namespace CasaEngine.Tests.Physics;
+
+/// <summary>
+/// Guards the data of Projects/WalkMeshSample, whose script is the only code of the sample (a small gameplay DLL that reads the
+/// keyboard and drives the characters through the engine): the committed files are what <see cref="WalkMeshSampleData"/> writes,
+/// the walk mesh has the shape the README describes, and the moves the script asks for (the walk up the ramp, the jump over the
+/// pit, the ladder, the gate) work on that data, driven through the same engine calls.
+/// </summary>
+public sealed class WalkMeshSampleDataTests
+{
+    private const float Tolerance = 1e-3f;
+
+    // ---- The committed files ----
+
+    [Fact]
+    public void EveryGeneratedFile_IsByteForByteTheCommittedFile()
+    {
+        foreach (var (path, expected) in WalkMeshSampleData.Files())
+        {
+            var committed = File.ReadAllBytes(Path.Combine(ProjectPath(), path));
+            // A checkout with automatic line ending conversion turns the line feeds into carriage return and line feed pairs.
+            var actual = path.EndsWith(".png", StringComparison.Ordinal) ? committed : committed.Where(value => value != 13).ToArray();
+
+            Assert.True(expected.AsSpan().SequenceEqual(actual), $"{path} differs from WalkMeshSampleData.");
+        }
+    }
+
+    [Fact]
+    public void TheBoxModel_IsTheCopyOfTheModelOfAnotherSample()
+    {
+        var committed = File.ReadAllBytes(Path.Combine(ProjectPath(), "Models", "box.staticModel")).Where(value => value != 13).ToArray();
+        var other = File.ReadAllBytes(Path.Combine(RepositoryRoot(), "Projects", "VideoCameraTrackSample", "Models", "box.staticModel")).Where(value => value != 13).ToArray();
+
+        Assert.True(other.AsSpan().SequenceEqual(committed));
+        Assert.Equal(WalkMeshSampleData.BoxModelId.ToString(), (string?)JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "Models", "box.staticModel")))["id"]);
+    }
+
+    /// <summary>Writes the generated files into the folder named by WALKMESH_SAMPLE_WRITE; does nothing when the variable is not set.</summary>
+    [Fact]
+    public void WriteTheFiles_WhenAskedByTheEnvironment()
+    {
+        var folder = Environment.GetEnvironmentVariable("WALKMESH_SAMPLE_WRITE");
+        if (string.IsNullOrEmpty(folder))
+        {
+            return;
+        }
+
+        foreach (var (path, bytes) in WalkMeshSampleData.Files())
+        {
+            var target = Path.Combine(folder, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllBytes(target, bytes);
+        }
+    }
+
+    [Fact]
+    public void EveryCataloguedFile_ExistsAndEveryIdAndNameIsUnique()
+    {
+        var catalog = Catalog();
+
+        foreach (var info in catalog)
+        {
+            Assert.True(File.Exists(Path.Combine(ProjectPath(), (string)info["file_name"]!)), (string?)info["file_name"]);
+        }
+
+        foreach (var type in new[] { "material", "texture", "staticmodel" })
+        {
+            foreach (var info in catalog.Where(info => (string?)info["asset_type"] == type))
+            {
+                var file = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), (string)info["file_name"]!)));
+                Assert.Equal((string?)info["id"], (string?)file["id"]);
+                Assert.Equal((string?)info["name"], (string?)file["name"]);
+            }
+        }
+
+        Assert.Equal(catalog.Count(), catalog.Select(info => (string?)info["id"]).Distinct().Count());
+        Assert.Equal(catalog.Count(), catalog.Select(info => (string?)info["name"]).Distinct().Count());
+    }
+
+    [Fact]
+    public void TheReferencesOfTheWorldAndOfTheMaterials_ResolveInTheCatalogue()
+    {
+        var catalog = Catalog();
+        var world = LoadWorld();
+
+        Assert.Equal(WalkMeshSampleData.WorldFile, (string?)world["name"] + ".world");
+        Assert.Contains(catalog, info => (string?)info["file_name"] == WalkMeshSampleData.WorldFile && (string?)info["asset_type"] == "world");
+        Assert.Contains(catalog, info => (string?)info["name"] == WalkMeshSampleData.WalkMeshName && (string?)info["asset_type"] == "walkmesh");
+        Assert.Equal("identity_3d_z_up", (string?)world["space_policy"]);
+        Assert.Equal(WalkMeshSampleData.ScriptClassName, (string?)world["script_class_name"]);
+
+        foreach (var name in new[] { "player", "follower", "patrol", "pillar", "ladder" })
+        {
+            var root = EntityNodes()[name]["root_component"]!;
+            Assert.Equal("StaticModelComponent", (string?)root["type"]);
+            AssertCatalogued(catalog, (string?)root["static_model_asset_id"], "staticmodel");
+            var material = LoadCatalogued(catalog, info => (string?)info["id"] == (string?)root["material_slot_overrides"]![0]!["material_asset_id"], "material");
+            var texture = LoadCatalogued(catalog, info => (string?)info["id"] == (string?)material["properties"]!["base_color_texture"], "texture");
+            AssertCatalogued(catalog, (string?)texture["texture_asset_id"], "png");
+        }
+
+        var project = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), WalkMeshSampleData.ProjectFile)));
+        Assert.Equal("CasaEngine.WalkMeshSample.dll", (string?)project["GameplayDllName"]);
+        Assert.Equal(WalkMeshSampleData.WorldFile, (string?)project["FirstWorldLoaded"]);
+    }
+
+    [Fact]
+    public void TheWorld_NamesTheEntitiesTheScriptLooksFor_WithTheirComponents()
+    {
+        var nodes = EntityNodes();
+
+        Assert.Equal(WalkMeshSampleData.EntityNames.Order(), nodes.Keys.Order());
+        Assert.Equal(WalkMeshSampleData.WalkMeshName, (string?)nodes["field"]["components"]![0]!["walk_mesh"]);
+
+        foreach (var name in new[] { "player", "follower", "patrol" })
+        {
+            var controller = Assert.IsType<CharacterControllerComponent>(LoadComponent(nodes[name], "CharacterControllerComponent"));
+            Assert.Equal((float)WalkMeshSampleData.GroundOffset, controller.Settings.GroundOffset);
+            Assert.Equal(WalkMeshSlopeMode.PerAxis, controller.Settings.SlopeMode);
+            Assert.True(controller.Settings.OrientToHeading);
+            Assert.IsType<SolidCylinderComponent>(LoadComponent(nodes[name], "SolidCylinderComponent"));
+        }
+
+        Assert.True(((CharacterControllerComponent)LoadComponent(nodes["player"], "CharacterControllerComponent")).Settings.RaisesPushOnContact);
+        Assert.True(((CharacterControllerComponent)LoadComponent(nodes["player"], "CharacterControllerComponent")).Settings.RaisesSegmentEvents);
+        Assert.True(((CharacterControllerComponent)LoadComponent(nodes["patrol"], "CharacterControllerComponent")).Settings.RaisesSegmentEvents);
+        Assert.False(((CharacterControllerComponent)LoadComponent(nodes["follower"], "CharacterControllerComponent")).Settings.RaisesSegmentEvents);
+        Assert.True(((SolidCylinderComponent)LoadComponent(nodes["pillar"], "SolidCylinderComponent")).IsInteractive);
+        Assert.False(((SolidCylinderComponent)LoadComponent(nodes["player"], "SolidCylinderComponent")).IsInteractive);
+    }
+
+    [Fact]
+    public void TheCamera_LooksAtTheTargetWithZUp()
+    {
+        var node = EntityNodes()["camera"]["root_component"]!;
+        var camera = Assert.IsType<PerspectiveCameraComponent>(ElementFactory.LoadComponent<SceneComponent>((JObject)node));
+        var target = new Vector3((float)WalkMeshSampleData.CameraTarget.X, (float)WalkMeshSampleData.CameraTarget.Y, (float)WalkMeshSampleData.CameraTarget.Z);
+
+        var forward = Vector3.Transform(Vector3.Forward, camera.LocalOrientation);
+        var up = Vector3.Transform(Vector3.Up, camera.LocalOrientation);
+
+        Assert.True(Vector3.Distance(forward, Vector3.Normalize(target - camera.LocalPosition)) < 1e-3f);
+        Assert.True(up.Z > 0.5f);
+        Assert.Equal(0f, Vector3.Dot(up, forward), 1e-3f);
+    }
+
+    // ---- The walk mesh ----
+
+    [Fact]
+    public void TheWalkMesh_LoadsWithTheShapeOfTheReadme()
+    {
+        var asset = LoadAsset();
+        var field = new WalkMeshCollisionField(asset);
+
+        Assert.Equal(WalkMeshUpAxis.Z, asset.UpAxis);
+        Assert.Equal(WalkMeshWinding.Ccw, asset.Winding);
+        Assert.Equal(WalkMeshSampleData.Cells().Count * 2, asset.Triangles.Length);
+        Assert.Equal(3, asset.Segments.Length);
+        Assert.Equal(WalkMeshSampleData.Waypoints.Length + 2, asset.Points.Length);
+
+        // The lower level, the middle of the ramp, the plateau and the balcony.
+        AssertGround(field, new Vector3(-6f, -3f, 5f), 0f);
+        AssertGround(field, new Vector3(2f, 0f, 5f), 1f);
+        AssertGround(field, new Vector3(6f, 0f, 5f), 2f);
+        AssertGround(field, new Vector3(-6f, 3f, 5f), 3f);
+        AssertGround(field, new Vector3(-6f, 3f, 1f), 0f);
+
+        // No floor in the pit, and none beside the ramp.
+        Assert.False(field.TrySampleGround(new Vector3(-3f, 0f, 1f), 5f, out _));
+        Assert.False(field.TrySampleGround(new Vector3(2f, 3f, 5f), 5f, out _));
+    }
+
+    [Fact]
+    public void TheGateTriangles_AreTheOnesEastOfTheGateSegment()
+    {
+        var asset = LoadAsset();
+        var gate = asset.Segments.ToArray().Single(segment => segment.Kind == "gate");
+        var vertices = asset.Vertices;
+
+        var flagged = 0;
+        foreach (var triangle in asset.Triangles)
+        {
+            var minX = Math.Min(vertices[triangle.Vertex0].X, Math.Min(vertices[triangle.Vertex1].X, vertices[triangle.Vertex2].X));
+            var isGate = (triangle.Flags & WalkMeshSampleData.GateFlag) != 0;
+            Assert.Equal(minX >= gate.Start.X - Tolerance, isGate);
+            flagged += isGate ? 1 : 0;
+        }
+
+        Assert.Equal(8, flagged);
+    }
+
+    [Fact]
+    public void ThePoints_LieOnTheSurface()
+    {
+        var field = new WalkMeshCollisionField(LoadAsset());
+
+        foreach (var point in LoadAsset().Points)
+        {
+            Assert.True(field.TrySampleGround(point.Position + new Vector3(0f, 0f, 0.5f), 1f, out var sample), $"point {point.Id}");
+            Assert.Equal(point.Position.Z, sample.GroundHeight, Tolerance);
+        }
+
+        var bottom = Sample(field, LoadAsset().Points.ToArray().Single(point => point.Kind == "ladder-bottom").Position);
+        var top = Sample(field, LoadAsset().Points.ToArray().Single(point => point.Kind == "ladder-top").Position);
+        Assert.NotEqual(bottom.TriangleId, top.TriangleId);
+    }
+
+    // ---- The moves the script asks for, on the data ----
+
+    [Fact]
+    public void ThePlayer_WalksUpTheRampToThePlateau_ThroughTheStepsOfTheWorld()
+    {
+        var rig = CreateRig();
+
+        // Round the pit (a straight line to the ramp would meet its walls: there is no path finding), to the foot of the ramp, up
+        // the ramp, then on the plateau.
+        var (_, arrived, _) = rig.Go(rig.Player, new Vector3(-3f, -3f, 0f));
+        Assert.True(arrived);
+        (_, arrived, _) = rig.Go(rig.Player, new Vector3(-1f, -0.5f, 0f));
+        Assert.True(arrived);
+        (_, arrived, _) = rig.Go(rig.Player, new Vector3(5f, 0f, 0f));
+        Assert.True(arrived);
+        (_, arrived, var triangle) = rig.Go(rig.Player, new Vector3(6f, -3f, 0f));
+        Assert.True(arrived);
+
+        var position = rig.Player.RootComponent!.Position;
+        Assert.Equal(2f + (float)WalkMeshSampleData.GroundOffset, position.Z, Tolerance);
+        Assert.Equal(rig.Sample(new Vector3(6f, -3f, 3f)).TriangleId, triangle);
+    }
+
+    [Fact]
+    public void ThePatrol_FollowsItsWaypointsOnThePlateau()
+    {
+        var rig = CreateRig();
+
+        foreach (var (x, y, z) in WalkMeshSampleData.Waypoints.Skip(1).Append(WalkMeshSampleData.Waypoints[0]))
+        {
+            var (_, arrived, _) = rig.Go(rig.Patrol, new Vector3((float)x, (float)y, (float)z));
+            Assert.True(arrived, $"waypoint ({x}, {y})");
+        }
+    }
+
+    [Fact]
+    public void TheGate_IsAWallWhileItsTrianglesAreLocked_AndAPassageOnceUnlocked()
+    {
+        var rig = CreateRig();
+        rig.SetGateLocked(true);
+        rig.Go(rig.Patrol, new Vector3(7f, 0f, 0f));
+
+        var (_, arrived, _) = rig.Go(rig.Patrol, new Vector3(9f, 0f, 0f), 6f);
+        Assert.False(arrived);
+        Assert.True(rig.Patrol.RootComponent!.Position.X < 8f);
+
+        rig.SetGateLocked(false);
+        (_, arrived, var triangle) = rig.Go(rig.Patrol, new Vector3(9f, 0f, 0f));
+        Assert.True(arrived);
+        Assert.NotEqual(0, rig.Asset.Triangles.ToArray().Single(candidate => candidate.Id == triangle).Flags & WalkMeshSampleData.GateFlag);
+    }
+
+    [Fact]
+    public void TheJumpOverThePit_LandsOnTheFarSideOnTheTriangleUnderTheTarget()
+    {
+        var rig = CreateRig();
+        rig.Go(rig.Player, new Vector3(-5f, 0f, 0f));
+        var controller = rig.Player.GetComponent<CharacterControllerComponent>()!;
+        var start = rig.Player.RootComponent!.Position;
+        var target = start + new Vector3(4f, 0f, 0f);
+        var sample = rig.Sample(target);
+        Assert.True(sample.HasGround);
+
+        controller.BeginExternalMove(new JumpMove(start, target, sample.TriangleId, 20, 1.2f));
+        rig.Run(20);
+
+        Assert.Null(controller.ExternalMove);
+        Assert.Equal(target.X, rig.Player.RootComponent.Position.X, Tolerance);
+        Assert.Equal(sample.TriangleId, controller.CurrentTriangleId);
+        Assert.False(rig.Sample(start + new Vector3(2f, 0f, 0f)).HasGround);
+    }
+
+    [Fact]
+    public void TheLadder_ClimbsFromTheLowerLevelToTheBalconyAndBack()
+    {
+        var rig = CreateRig();
+        var bottomPoint = rig.Asset.Points.ToArray().Single(point => point.Kind == "ladder-bottom").Position;
+        var topPoint = rig.Asset.Points.ToArray().Single(point => point.Kind == "ladder-top").Position;
+        var offset = new Vector3(0f, 0f, (float)WalkMeshSampleData.GroundOffset);
+        rig.Go(rig.Player, new Vector3(bottomPoint.X, bottomPoint.Y, 0f));
+        var controller = rig.Player.GetComponent<CharacterControllerComponent>()!;
+        var bottomTriangle = rig.Sample(bottomPoint + new Vector3(0f, 0f, 0.5f)).TriangleId;
+        var topTriangle = rig.Sample(topPoint + new Vector3(0f, 0f, 0.5f)).TriangleId;
+
+        var ladder = new LadderMove(bottomPoint + offset, bottomTriangle, topPoint + offset, topTriangle, LadderIntentAxis.ForwardBackward, 1.5f);
+        controller.BeginExternalMove(ladder);
+        controller.SetMoveIntent(new Vector2(0f, 1f), MoveIntentSource.Player);
+        rig.Run(120);
+
+        Assert.True(ladder.IsCompleted);
+        Assert.Equal(LadderEnd.To, ladder.ReachedEnd);
+        Assert.Equal(topTriangle, controller.CurrentTriangleId);
+        Assert.True(Vector3.Distance(rig.Player.RootComponent!.Position, topPoint + offset) < Tolerance);
+
+        // On the balcony the character walks on its floor, and walks off it by the ladder only: the other edges are walls.
+        controller.SetMoveIntent(new Vector2(0f, 1f), MoveIntentSource.Other);
+        rig.Run(30);
+        Assert.Equal(3f + (float)WalkMeshSampleData.GroundOffset, rig.Player.RootComponent.Position.Z, Tolerance);
+        controller.SetMoveIntent(Vector2.Zero);
+    }
+
+    [Fact]
+    public void TheSegments_RaiseTheirEventsForThePlayerOnTheRamp()
+    {
+        var rig = CreateRig();
+        rig.SetGateLocked(true);
+        foreach (var segment in rig.Asset.Segments)
+        {
+            rig.World.SegmentTriggers.Add(segment);
+        }
+
+        var crossed = new List<int>();
+        rig.World.SegmentTriggers.EventRaised += e =>
+        {
+            if (e.Kind == SegmentEventKind.Crossed && e.Entity == rig.Player)
+            {
+                crossed.Add(e.Segment.Id);
+            }
+        };
+
+        rig.Go(rig.Player, new Vector3(-3f, -3f, 0f));
+        rig.Go(rig.Player, new Vector3(-1f, -0.5f, 0f));
+        rig.Go(rig.Player, new Vector3(5f, 0f, 0f));
+
+        Assert.Equal([1], crossed);
+    }
+
+    // ---- The rig ----
+
+    private sealed class Rig
+    {
+        public Rig(World world, WalkMeshAsset asset, WalkMeshCollisionField field, Entity player, Entity follower, Entity patrol)
+        {
+            World = world;
+            Asset = asset;
+            Field = field;
+            Player = player;
+            Follower = follower;
+            Patrol = patrol;
+        }
+
+        public World World { get; }
+
+        public WalkMeshAsset Asset { get; }
+
+        public WalkMeshCollisionField Field { get; }
+
+        public Entity Player { get; }
+
+        public Entity Follower { get; }
+
+        public Entity Patrol { get; }
+
+        private int _frame;
+
+        public void Run(int steps)
+        {
+            for (var step = 0; step < steps; step++)
+            {
+                World.Update(FrameTime.FromElapsedTime((float)WalkMeshSampleData.FixedStep, ++_frame));
+            }
+        }
+
+        public GroundSample Sample(Vector3 point)
+        {
+            Field.TrySampleGround(point, 10f, out var sample);
+            return sample;
+        }
+
+        public (int Steps, bool Arrived, int Triangle) Go(Entity entity, Vector3 destination, float timeoutSeconds = 40f)
+        {
+            var handle = World.CharacterMotion.MoveTo(entity, destination, new CharacterMoveToOptions { StoppingDistance = 0.15f, TimeoutSeconds = timeoutSeconds, ControlMode = CharacterControlMode.Cutscene }, this);
+            var steps = 0;
+            while (handle.IsActive && steps < 30 * 60)
+            {
+                Run(1);
+                steps++;
+            }
+
+            handle.Cancel();
+            return (steps, handle.HasReachedDestination, entity.GetComponent<CharacterControllerComponent>()!.CurrentTriangleId);
+        }
+
+        public void SetGateLocked(bool locked)
+        {
+            foreach (var triangle in Asset.Triangles.ToArray().Where(candidate => (candidate.Flags & WalkMeshSampleData.GateFlag) != 0))
+            {
+                Field.Locator.SetEntryLocked(triangle.Id, locked);
+            }
+        }
+    }
+
+    private static Rig CreateRig()
+    {
+        var asset = LoadAsset();
+        var field = new WalkMeshCollisionField(asset);
+        var world = new World { CollisionField = field, CharacterMotionFixedTimeStep = (float)WalkMeshSampleData.FixedStep };
+        var nodes = EntityNodes();
+
+        Entity Create(string name)
+        {
+            var entity = new Entity { Name = name, RootComponent = new TestSceneComponent() };
+            var root = nodes[name]["root_component"]!["coordinates"]!["position"]!;
+            entity.RootComponent.Position = new Vector3((float)root["x"]!, (float)root["y"]!, (float)root["z"]!);
+            foreach (var type in new[] { "CharacterControllerComponent", "SolidCylinderComponent" })
+            {
+                entity.AddComponent(LoadComponent(nodes[name], type));
+            }
+
+            world.AddEntity(entity);
+            return entity;
+        }
+
+        var player = Create("player");
+        var follower = Create("follower");
+        var patrol = Create("patrol");
+
+        var pillar = new Entity { Name = "pillar", RootComponent = new TestSceneComponent() };
+        var pillarPosition = nodes["pillar"]["root_component"]!["coordinates"]!["position"]!;
+        pillar.RootComponent.Position = new Vector3((float)pillarPosition["x"]!, (float)pillarPosition["y"]!, (float)pillarPosition["z"]!);
+        pillar.AddComponent(LoadComponent(nodes["pillar"], "SolidCylinderComponent"));
+        world.AddEntity(pillar);
+
+        world.Update(FrameTime.FromElapsedTime(0f));
+        return new Rig(world, asset, field, player, follower, patrol);
+    }
+
+    private static EntityComponent LoadComponent(JToken entityNode, string type)
+    {
+        var node = (JObject)entityNode["components"]!.Single(component => (string?)component["type"] == type);
+        return ElementFactory.LoadComponent<EntityComponent>(node);
+    }
+
+    private static void AssertGround(WalkMeshCollisionField field, Vector3 point, float height)
+    {
+        Assert.True(field.TrySampleGround(point, 10f, out var sample), $"no ground at {point}");
+        Assert.Equal(height, sample.GroundHeight, Tolerance);
+    }
+
+    private static GroundSample Sample(WalkMeshCollisionField field, Vector3 floorPoint)
+    {
+        Assert.True(field.TrySampleGround(floorPoint + new Vector3(0f, 0f, 0.5f), 1f, out var sample));
+        return sample;
+    }
+
+    private static WalkMeshAsset LoadAsset() => WalkMeshAsset.Load(Path.Combine(ProjectPath(), "Meshes", "field.walkmesh"));
+
+    private static JObject LoadWorld() => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), WalkMeshSampleData.WorldFile)));
+
+    private static Dictionary<string, JToken> EntityNodes()
+        => LoadWorld()["entity_references"]!.ToDictionary(reference => (string)reference["entity"]!["name"]!, reference => reference["entity"]!);
+
+    private static JToken Catalog()
+        => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "AssetInfos.json")))["asset_infos"]!;
+
+    private static JObject LoadCatalogued(JToken catalog, Predicate<JToken> match, string assetType)
+    {
+        var info = Assert.Single(catalog, match);
+        Assert.Equal(assetType, (string?)info["asset_type"]);
+        return JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), (string)info["file_name"]!)));
+    }
+
+    private static void AssertCatalogued(JToken catalog, string? id, string assetType)
+    {
+        var info = Assert.Single(catalog, candidate => (string?)candidate["id"] == id);
+        Assert.Equal(assetType, (string?)info["asset_type"]);
+    }
+
+    private static string ProjectPath() => Path.Combine(RepositoryRoot(), "Projects", "WalkMeshSample");
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory != null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
+    }
+
+    private sealed class TestSceneComponent : SceneComponent
+    {
+        public override EntityComponent Clone() => new TestSceneComponent();
+    }
+}
