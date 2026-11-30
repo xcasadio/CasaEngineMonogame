@@ -26,11 +26,13 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.10 -->
 
-- [cutscene-editor.md](cutscene-editor.md) — document d'un asset `.cutscene` : arbre des actions dans Hierarchy, champs typés dans Inspector, ajout, duplication et suppression, annuler et rétablir, enregistrement refusé plutôt que perte de données, aperçu fidèle : fondus dessinés, entrée simulée, son à la demande (ADR-0134, ADR-0136, ADR-0142).
+- [cutscene-editor.md](cutscene-editor.md) — Implemented. The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, and a transport-driven preview in an isolated world.
+- [cutscene-editor-design-notes.md](cutscene-editor-design-notes.md) — Design only. Planned work for the cutscene editor that the code does not contain yet; the implemented editor is described in `cutscene-editor.md`.
 - [timeline_control_architecture.md](timeline_control_architecture.md) — architecture du contrôle Timeline V1.
 - [timeline-generic.md](timeline-generic.md) — base générique réutilisable pour les timelines.
 - [animation2d_editor_casaengine.md](animation2d_editor_casaengine.md) — éditeur d'animations 2D (direction produit et contraintes).
-- [graph_node_architecture_recommendation.md](graph_node_architecture_recommendation.md) — intégration des graphes à nœuds (MGUI `MGGraphView`).
+- [graph_node_architecture_recommendation.md](graph_node_architecture_recommendation.md) — Partial. The generic node-graph control and document model exist in MGUI; CasaEngine has no graph editor, graph asset or graph compiler yet. This document states the existing MGUI contract and the layering rules; the plan is in …
+- [graph_node_architecture_recommendation-design-notes.md](graph_node_architecture_recommendation-design-notes.md) — Design only. Recommended, not yet built, integration of node graphs in CasaEngine: editor document, domain node library, runtime representation, dialogue graph as first slice, versions plan.
 
 ## UI Screen Editor
 

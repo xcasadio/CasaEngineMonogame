@@ -83,3 +83,4 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [docs-restructure-verification-t4-7.md](docs-restructure-verification-t4-7.md) — documentation checked against the code, audio (T4.7).
 - [docs-restructure-verification-t4-8.md](docs-restructure-verification-t4-8.md) — documentation checked against the code, resources-ui (T4.8).
 - [docs-restructure-verification-t4-9.md](docs-restructure-verification-t4-9.md) — documentation checked against the code, editor (T4.9).
+- [docs-restructure-verification-t4-10.md](docs-restructure-verification-t4-10.md) — documentation checked against the code, editor-timeline (T4.10).
