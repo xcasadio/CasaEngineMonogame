@@ -1,8 +1,11 @@
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting.Coroutines;
+using CasaEngine.Framework.Video;
+using CasaEngine.Tests.Audio;
 using CasaEngine.Tests.UI.Backend;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -101,6 +104,70 @@ public sealed class VideoSpriteComponentLifecycleGpuTests : IDisposable
             Assert.True(video.IsPlaying);
             Assert.Equal(0, video.CurrentFrameIndex);
             Assert.Equal(generation, video.PlayGeneration);
+        });
+    }
+
+    // A film with an audio section: 3 s of 8 kHz mono sound, longer than the queue the player keeps (about 1 s).
+    private (string Path, AudioService Audio) NewVideoWithSound()
+    {
+        var path = WorldVideoTestFiles.Write(30, 10, 1, audio: WavBuilder.CreatePcm16(8000, 1, 3 * 8000));
+        _files.Add(path);
+        return (path, new AudioService(new FakeAudioBackend()));
+    }
+
+    private static MdecVideoPlayer Player(VideoSpriteComponent video) => (MdecVideoPlayer)WorldVideoHarness.Field(video, "_player");
+
+    [GpuFact]
+    public void APlayingFilmWithSound_StopsItsVoiceWhenTheEntityIsDisabled_AndStartsItAgainWhenItIsEnabled()
+    {
+        var (path, audio) = NewVideoWithSound();
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var harness = NewHarness(path);
+            harness.UseAudio(audio);
+            var entity = AddFilm(harness);
+            var video = Video(entity);
+            video.Play();
+            var player = Player(video);
+            Assert.True(player.IsPlayingAudio);
+            Assert.Equal(1, audio.ActiveVoiceCount);
+
+            entity.IsEnabled = false;
+
+            Assert.False(video.IsPlaying);
+            Assert.False(player.IsPlayingAudio);
+            Assert.Equal(0, audio.ActiveVoiceCount);
+
+            entity.IsEnabled = true;
+
+            Assert.True(video.IsPlaying);
+            Assert.True(player.IsPlayingAudio);
+            Assert.Equal(1, audio.ActiveVoiceCount);
+        });
+    }
+
+    [GpuFact]
+    public void AFilmWithSoundThatWasNotPlaying_HasNoVoiceLeftAfterADisable_AndStaysSilentAfterAnEnable()
+    {
+        var (path, audio) = NewVideoWithSound();
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var harness = NewHarness(path);
+            harness.UseAudio(audio);
+            var entity = AddFilm(harness);
+            var video = Video(entity);
+            var player = Player(video);
+
+            entity.IsEnabled = false;
+
+            Assert.False(player.IsPlayingAudio);
+            Assert.Equal(0, audio.ActiveVoiceCount);
+
+            entity.IsEnabled = true;
+
+            Assert.False(video.IsPlaying);
+            Assert.False(player.IsPlayingAudio);
+            Assert.Equal(0, audio.ActiveVoiceCount);
         });
     }
 

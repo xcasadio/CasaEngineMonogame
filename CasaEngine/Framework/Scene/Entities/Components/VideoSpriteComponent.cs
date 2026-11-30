@@ -27,7 +27,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// The playback follows the activity of the component (ADR-0182): <see cref="EntityComponent.OnDisable"/> (the entity or a
 /// parent entity is disabled, the entity leaves the world) stops the film, and <see cref="EntityComponent.OnEnable"/>
 /// starts it again from its first picture when it was playing at the moment of the <c>OnDisable</c> (with the same
-/// hide-at-the-end rule). A film that was not playing stays stopped, and an entity that enters the world never plays by
+/// hide-at-the-end rule); the <c>OnDisable</c> also stops the sound of a video that has one. A film that was not playing stays stopped, and an entity that enters the world never plays by
 /// itself. The player and the asset hold are tied to the existence of the component: they are taken in
 /// <see cref="InitializeWithWorld"/> and given back in <see cref="Detach"/>.
 /// <para/>
@@ -256,6 +256,11 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
             _isPlaying = false;
             _hideWhenEnded = false;
         }
+
+        // The film's voice (a video with an audio section) is not paced any more once Update stops advancing the player:
+        // stop it now, whether the film was playing or not, instead of letting the queued second play out. OnEnable's
+        // Restart starts it again with the picture.
+        _player?.StopSound();
     }
 
     public override void Update(float elapsedTime)

@@ -166,6 +166,21 @@ public sealed class MdecVideoPlayer : IUIVideo
         ShowFrame(frame);
     }
 
+    /// <summary>
+    /// Stops the sound now and gives its voice back. The picture stays where it is; if <see cref="Advance"/> is called
+    /// again it goes on with the summed time, silent. <see cref="Restart"/> starts the sound again from the start of the
+    /// track. Nothing happens for a video without sound or a disposed player.
+    /// </summary>
+    public void StopSound()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        StopAudio();
+    }
+
     public void Restart()
     {
         if (_isDisposed)
