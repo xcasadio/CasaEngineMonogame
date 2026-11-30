@@ -190,6 +190,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
     public override void Detach()
     {
+        _externalMove = null;
         _sweepShape?.Dispose();
         _sweepShape = null;
         base.Detach();
@@ -789,7 +790,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         return 1;
     }
 
-    private static Vector3 AxisVector(int axis) => axis switch
+    internal static Vector3 AxisVector(int axis) => axis switch
     {
         0 => Vector3.UnitX,
         2 => Vector3.UnitZ,
