@@ -104,7 +104,7 @@ Arbitrages proposés par l'agent. En mode `AUTO` ils sont appliqués tels quels 
 - Validation : `Tools/check-docs.sh` avant et après, aucun lien cassé nouveau ; build de `CasaEngine.MonoGame.sln`.
 - Commit : `refactor(docs): move ai-agent into docs`
 
-### ⏳ T0.1 — Script de contrôle `Tools/check-docs.sh`
+### ✅ T0.1 — Script de contrôle `Tools/check-docs.sh`
 
 - Objectif : un contrôle déterministe, relancé après chaque tâche.
 - Fichiers : `Tools/check-docs.sh`, `docs/audits/docs-restructure-baseline.md`.
