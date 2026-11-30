@@ -1,8 +1,13 @@
 # PerspectiveCameraComponent
 
+> **Status:** Implemented
+> **Verified against:** `bf5aa3c2`
+> **Summary:** `PerspectiveCameraComponent` is the engine's 3D camera, posed by its component transform, with a vertical field of view and an optional picture offset; the document covers view, projection, data keys, limits and migration from removed cameras.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Components/PerspectiveCameraComponent.cs`, `CameraComponent`
+
 A perspective camera posed by the transform of its component (ADR-0147). A world declares it with no code: where the component is, the camera is; how the component is turned, the camera looks, roll included.
 
-It is the 3d camera of the engine: the arc ball, look-at and targeted 2d cameras are removed, and the abstract `Camera3dComponent` is merged into it (ADR-0149). The 2d camera is `Camera2dComponent`.
+It is the 3d camera of the engine (ADR-0149); there is no arc ball, look-at, targeted 2d or abstract `Camera3dComponent` class any more. The 2d camera is `Camera2dComponent`. Orbit and 2d follow are components that write the transform of this camera: see [camera-behaviour-components.md](camera-behaviour-components.md).
 
 ## View
 
@@ -13,7 +18,7 @@ It is the 3d camera of the engine: the arc ball, look-at and targeted 2d cameras
 
 ## Projection
 
-- `FieldOfView` is the vertical angle in radians, kept whatever the shape of the viewport (ADR-0095). Default: 45 degrees.
+- `FieldOfView` is the vertical angle in radians, kept whatever the shape of the viewport (ADR-0095). Default: 45 degrees (`DefaultFieldOfView`). The setter clamps it to 0.1 .. pi - 0.1.
 - `PictureOffset` (a `Vector2`) shifts the picture without moving the point of view; the projection becomes off-centre. It is in fractions of the whole width and height of the viewport: a point drawn at pixel `p`, y down, is drawn at `p + (X * width, Y * height)`. A positive X moves the picture to the right, a positive Y moves it down. It can be changed at any time; the projection is recomputed at the next read.
 - With an offset of (0, 0) the projection is the one of every 3d camera, bit for bit.
 - Measured on a 320x240 viewport: every offset from -320 to 320 whole pixels moves the picture by the number of pixels asked, to less than 0.01 pixel, at depths 2, 50 and 900.
@@ -52,11 +57,6 @@ It is the 3d camera of the engine: the arc ball, look-at and targeted 2d cameras
 ## Sample
 
 `Projects/PerspectiveCameraSample`: a backdrop wider than the window, a box standing on it, and the arrow keys scrolling the picture under a camera that never moves.
-
-## What comes next
-
-- Slice 2 (done, ADR-0148) moved the orbit and the 2d follow into components that write the transform of this camera: see [camera-behaviour-components.md](camera-behaviour-components.md).
-- Slice 3 (done, ADR-0149) removed `ArcBallCameraComponent`, `CameraLookAtComponent`, `CameraTargeted2dComponent` and `Camera3dComponent`. `PerspectiveCameraComponent` keeps its name and its keys.
 
 ## Migrating a file that names an old camera
 
