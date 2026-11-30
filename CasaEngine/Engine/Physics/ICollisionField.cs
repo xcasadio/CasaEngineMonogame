@@ -12,6 +12,12 @@ namespace CasaEngine.Engine.Physics;
 /// </remarks>
 public readonly struct GroundSample
 {
+    /// <summary>Value of <see cref="TriangleId"/> for a sample that does not come from a walk mesh.</summary>
+    public const int NoTriangle = -1;
+
+    //  Bitwise complement of the triangle id, so that a default sample reports NoTriangle (~0 = -1).
+    private readonly int _triangleIdComplement;
+
     public GroundSample(float groundHeight, Vector3 normal, bool isWalkable, string surfaceTag)
     {
         HasGround = true;
@@ -19,6 +25,13 @@ public readonly struct GroundSample
         Normal = normal;
         IsWalkable = isWalkable;
         SurfaceTag = surfaceTag;
+        _triangleIdComplement = ~NoTriangle;
+    }
+
+    public GroundSample(float groundHeight, Vector3 normal, bool isWalkable, string surfaceTag, int triangleId)
+        : this(groundHeight, normal, isWalkable, surfaceTag)
+    {
+        _triangleIdComplement = ~triangleId;
     }
 
     /// <summary>True when the field found ground for the sample position.</summary>
@@ -41,6 +54,12 @@ public readonly struct GroundSample
 
     /// <summary>Free surface identifier of the ground, or null when the field carries none.</summary>
     public string SurfaceTag { get; }
+
+    /// <summary>
+    /// Identifier of the walk mesh triangle the ground belongs to, or <see cref="NoTriangle"/> (-1) when the field is not a
+    /// walk mesh or no ground was found.
+    /// </summary>
+    public int TriangleId => ~_triangleIdComplement;
 }
 
 /// <summary>
