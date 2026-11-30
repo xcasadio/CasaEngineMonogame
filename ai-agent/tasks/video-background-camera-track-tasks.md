@@ -182,7 +182,7 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
 
 ## Phase 3 — Les actions de cutscene
 
-### ⏳ T3.1 — `PlayCameraTrack` et `StartCameraTrack`
+### ✅ T3.1 — `PlayCameraTrack` et `StartCameraTrack`
 
 - Objectif : P6. Une cutscene joue une piste caméra, en attendant sa fin ou non.
 - Fichiers : `CutsceneActionTypes.cs`, `PlayCameraTrackCutsceneActionData.cs`, `StartCameraTrackCutsceneActionData.cs`, `CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutsceneActionCoroutineFactory.cs` ; côté édition, `CasaEngine.EditorServices/Cutscenes/` (catalogue, résumé, éditeur de propriétés, document en lecture seule, projection) ; tests des deux côtés.
@@ -193,6 +193,8 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
   4. Tests : sérialisation aller-retour, validation (entité absente, sans composant), exécution des deux actions, fidélité de chargement (`CutsceneLoadFidelity`) et catalogue.
 - Validation : build des deux solutions ; `dotnet test` vert.
 - Commit : `feat(cutscenes): play a camera track from a cutscene`
+
+> Note (2026-11-30) : fait. Deux actions additives, sans changer `schema_version` : `PlayCameraTrack` et `StartCameraTrack` {`entity`} (classes `*CutsceneActionData`, constantes dans `CutsceneActionTypes`, sérialiseur (écriture, table des types, lecture), validateur, cas du factory). Le factory retrouve l'entité par son nom et son `CameraTrackComponent` par `entity.GetComponent` (racine ou composant d'entité) ; entité absente, sans composant ou composant non initialisé = `FailPlay` avec un message nommant l'action et l'entité, comme pour la vidéo. `PlayCameraTrack` appelle `Play()`, attend `IsPlaying` faux, et son `finally` appelle `Stop()` si la piste joue encore, que la même entité est toujours dans le monde et qu'aucun autre `Play()` n'a repris la piste : pour cela `CameraTrackComponent` gagne deux membres `internal` (`PlayGeneration`, incrémenté par `Play()`, sur le modèle de la vidéo, et `IsLoaded`). Une piste qui ne démarre pas (horloge ou caméra introuvable, déjà journalisé une fois par le composant) est déjà finie : l'action ne reste pas bloquée. `StartCameraTrack` appelle `Play()` et rend la main, aucune fin de la cutscene ne touche la piste. Dans un `Parallel`, les coroutines des enfants démarrent dans la mise à jour suivante, toutes deux avant la mise à jour des entités : la première image dessinée a la pose de sa clé dans les deux ordres (test GPU). Services d'édition : catégorie `Camera` au catalogue (`CameraCategory`), résumé, éditeur de propriétés (`entity`, sens `Entity`, `FormatErrors` : treize classes), document en lecture seule, timeline (`PlayCameraTrack` = barre mesurée sur la ligne de l'entité, `UsesMeasuredDuration` vrai ; `StartCameraTrack` = repère sur la ligne de l'entité). Validation : build `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` 0 erreur, aucun avertissement dans les fichiers touchés ; `dotnet test` 9045/9045 verts (34 nouveaux : `CameraTrackCutsceneActionTests` 18 cas sans GPU, `CameraTrackCutsceneActionGpuTests` 10 cas GPU dont `Parallel` dans les deux ordres, et les tests existants du catalogue, des métadonnées et de `GetFormatErrors`, mis à jour, couvrent les deux nouveaux types).
 
 ### ⏳ T3.2 — ADR-0163 et doc
 

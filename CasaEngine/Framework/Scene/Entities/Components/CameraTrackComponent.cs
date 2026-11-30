@@ -64,6 +64,15 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// </summary>
     public bool IsEnded => _isEnded;
 
+    /// <summary>
+    /// Counts the calls of <see cref="Play"/>. A cutscene action that waits for the track reads it to know that a later play
+    /// took the track over.
+    /// </summary>
+    internal int PlayGeneration { get; private set; }
+
+    /// <summary>True once <see cref="InitializeWithWorld"/> loaded the track; false before it and after <see cref="Detach"/>.</summary>
+    internal bool IsLoaded => _asset != null;
+
     /// <summary>True once the track gave a pose to the camera since the last <see cref="Play"/>.</summary>
     public bool HasPose => _hasPose;
 
@@ -105,6 +114,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
                 $"{nameof(CameraTrackComponent)}: the track '{Track}' is not loaded; the component is not initialized in a world.");
         }
 
+        PlayGeneration++;
         Unsubscribe();
         _isPlaying = false;
         _isEnded = false;

@@ -116,6 +116,14 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("entity", startVideoSpriteAction.EntityName ?? string.Empty);
                 break;
 
+            case PlayCameraTrackCutsceneActionData playCameraTrackAction:
+                node.AddProperty("entity", playCameraTrackAction.EntityName ?? string.Empty);
+                break;
+
+            case StartCameraTrackCutsceneActionData startCameraTrackAction:
+                node.AddProperty("entity", startCameraTrackAction.EntityName ?? string.Empty);
+                break;
+
             case MoveSpriteCutsceneActionData moveSpriteAction:
                 node.AddProperty("entity", moveSpriteAction.EntityName ?? string.Empty);
                 node.AddProperty("x", moveSpriteAction.X?.ToString("0.###", CultureInfo.InvariantCulture) ?? string.Empty);

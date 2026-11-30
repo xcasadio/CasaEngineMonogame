@@ -48,6 +48,8 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["HideSprite.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["PlayVideoSprite.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["StartVideoSprite.entity"] = new(CutsceneActionPropertySemantic.Entity),
+        ["PlayCameraTrack.entity"] = new(CutsceneActionPropertySemantic.Entity),
+        ["StartCameraTrack.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["MoveSprite.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["MoveSprite.speed"] = new(Minimum: 0, IsMinimumExclusive: true),
         ["TintSprite.entity"] = new(CutsceneActionPropertySemantic.Entity),

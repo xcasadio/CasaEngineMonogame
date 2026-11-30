@@ -59,7 +59,7 @@ public static class CutsceneActionPropertyEditor
     }
 
     /// <summary>
-    /// The <c>FormatErrors</c> dictionary of the eleven action classes that carry one, keyed by JSON key; null for the others.
+    /// The <c>FormatErrors</c> dictionary of the thirteen action classes that carry one, keyed by JSON key; null for the others.
     /// </summary>
     public static Dictionary<string, string>? GetFormatErrors(CutsceneActionData action)
     {
@@ -72,6 +72,8 @@ public static class CutsceneActionPropertyEditor
             HideSpriteCutsceneActionData hideSprite => hideSprite.FormatErrors,
             PlayVideoSpriteCutsceneActionData playVideoSprite => playVideoSprite.FormatErrors,
             StartVideoSpriteCutsceneActionData startVideoSprite => startVideoSprite.FormatErrors,
+            PlayCameraTrackCutsceneActionData playCameraTrack => playCameraTrack.FormatErrors,
+            StartCameraTrackCutsceneActionData startCameraTrack => startCameraTrack.FormatErrors,
             MoveSpriteCutsceneActionData moveSprite => moveSprite.FormatErrors,
             TintSpriteCutsceneActionData tintSprite => tintSprite.FormatErrors,
             RepeatCutsceneActionData repeat => repeat.FormatErrors,
@@ -184,6 +186,14 @@ public static class CutsceneActionPropertyEditor
             [CutsceneActionTypes.StartVideoSprite] =
             [
                 Text<StartVideoSpriteCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+            ],
+            [CutsceneActionTypes.PlayCameraTrack] =
+            [
+                Text<PlayCameraTrackCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+            ],
+            [CutsceneActionTypes.StartCameraTrack] =
+            [
+                Text<StartCameraTrackCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
             ],
             [CutsceneActionTypes.MoveSprite] =
             [

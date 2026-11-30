@@ -178,6 +178,14 @@ public static class CutsceneValidator
                 ValidateRequiredString(startVideoSpriteAction.EntityName, "entity", startVideoSpriteAction.FormatErrors, path, "StartVideoSprite", result);
                 break;
 
+            case PlayCameraTrackCutsceneActionData playCameraTrackAction:
+                ValidateRequiredString(playCameraTrackAction.EntityName, "entity", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
+                break;
+
+            case StartCameraTrackCutsceneActionData startCameraTrackAction:
+                ValidateRequiredString(startCameraTrackAction.EntityName, "entity", startCameraTrackAction.FormatErrors, path, "StartCameraTrack", result);
+                break;
+
             case MoveSpriteCutsceneActionData moveSpriteAction:
                 ValidateRequiredString(moveSpriteAction.EntityName, "entity", moveSpriteAction.FormatErrors, path, "MoveSprite", result);
                 ValidateRequiredNumber(moveSpriteAction.X, "x", moveSpriteAction.FormatErrors, path, "MoveSprite", result);

@@ -27,6 +27,7 @@ public static class CutsceneTimelineProjection
         return action is MoveToCutsceneActionData
             or NavigateToCutsceneActionData
             or PlayVideoSpriteCutsceneActionData
+            or PlayCameraTrackCutsceneActionData
             or PlayVideoCutsceneActionData
             or MoveSpriteCutsceneActionData;
     }
@@ -142,6 +143,9 @@ public static class CutsceneTimelineProjection
                 case PlayVideoSpriteCutsceneActionData playVideoSprite:
                     return PlaceMeasured(action, CutsceneTimelineRowKind.Entity, playVideoSprite.EntityName, start, true);
 
+                case PlayCameraTrackCutsceneActionData playCameraTrack:
+                    return PlaceMeasured(action, CutsceneTimelineRowKind.Entity, playCameraTrack.EntityName, start, true);
+
                 case PlayVideoCutsceneActionData:
                     return PlaceMeasured(action, CutsceneTimelineRowKind.Screen, null, start, true);
 
@@ -187,6 +191,10 @@ public static class CutsceneTimelineProjection
 
                 case StartVideoSpriteCutsceneActionData startVideoSprite:
                     AddMarker(action, CutsceneTimelineRowKind.Entity, startVideoSprite.EntityName, start);
+                    return 0;
+
+                case StartCameraTrackCutsceneActionData startCameraTrack:
+                    AddMarker(action, CutsceneTimelineRowKind.Entity, startCameraTrack.EntityName, start);
                     return 0;
 
                 default:
