@@ -4,6 +4,7 @@
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (decision D4, task A2; completed by tasks A3,
   A4 and A5) and the audit `ai-agent/audits/analysis-component-lifecycle.md` (L5, L6, L7).
+- Renumbered from ADR-0159 on 2026-11-30 when origin/main was merged (its ADR-0159 is another decision)
 
 ## Context
 

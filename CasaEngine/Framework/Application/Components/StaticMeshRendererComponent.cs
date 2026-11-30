@@ -14,6 +14,8 @@ namespace CasaEngine.Framework.Application.Components;
 public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushableRenderer
 {
     private readonly List<MeshInfo> _meshInfos = new();
+    private readonly RenderSubmissionOrder _submissionOrder;
+    internal ViewTransparentQueue ViewTransparentQueue { get; set; }
     private Effect _effect;
     private Effect _skyEffect;
     private ShaderWrapper _legacyShaderWrapper;
@@ -67,6 +69,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
     public StaticMeshRendererComponent(Game game) : base(game)
     {
+        _submissionOrder = RenderSubmissionOrder.ForGame(game);
         game.Components.Add(this);
         UpdateOrder = (int)ComponentUpdateOrder.MeshComponent;
         DrawOrder = (int)ComponentDrawOrder.MeshComponent;
@@ -110,6 +113,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             PropertyOverridesBySlotIndex = propertyOverridesBySlotIndex,
             CastShadows = castShadows,
             ReceiveShadows = receiveShadows,
+            SubmissionOrder = _submissionOrder.Next(),
         });
     }
 
@@ -278,6 +282,12 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
     /// so each view correctly uses its own camera data.
     /// </remarks>
     public void Flush(in RenderFrame frame, RenderStats stats = null)
+        => Flush(in frame, stats, ViewTransparentQueue);
+
+    internal void FlushForView(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
+        => Flush(in frame, stats, transparentQueue);
+
+    private void Flush(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
     {
         GraphicsDevice graphicsDevice = _effect.GraphicsDevice;
 
@@ -353,6 +363,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
                         PropertyOverrides     = propertyOverrides,
                         Features              = ResolveRenderFeatures(mat, compiledMaterial, mesh),
                         SubmissionIndex       = _renderItems.Count,
+                        SubmissionOrder       = meshInfo.SubmissionOrder,
                     };
                     item.SortKey = _order.GenerateKey(item.Queue, item.EffectiveShaderId, mat.Id, vb, dist);
                     _renderItems.Add(item);
@@ -387,9 +398,23 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
                     PropertyOverrides     = propertyOverrides,
                     Features              = ResolveRenderFeatures(mat, compiledMaterial, mesh),
                     SubmissionIndex       = _renderItems.Count,
+                    SubmissionOrder       = meshInfo.SubmissionOrder,
                 };
                 item.SortKey = _order.GenerateKey(item.Queue, item.EffectiveShaderId, mat.Id, vb, dist);
                 _renderItems.Add(item);
+            }
+        }
+
+        if (transparentQueue is not null)
+        {
+            for (int i = 0; i < _renderItems.Count; i++)
+            {
+                var item = _renderItems[i];
+                if (item.Queue >= RenderQueue.Transparent)
+                {
+                    item.Features &= ~ShaderFeature.Instanced;
+                    _renderItems[i] = item;
+                }
             }
         }
 
@@ -462,9 +487,49 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         }
 
         // --- Phase 10: delegate sorted items to ForwardRenderPipeline ---
-        _pipeline.Render(context, _renderItems, _stateCache, _shaderCache, _shaderSelector!);
+        _pipeline.Render(context, _renderItems, _stateCache, _shaderCache, _shaderSelector!, transparentQueue is not null);
+
+        if (transparentQueue is not null)
+        {
+            int sourceOrder = transparentQueue.RegisterStaticSource();
+            for (int i = 0; i < _renderItems.Count; i++)
+            {
+                var item = _renderItems[i];
+                if (item.Queue < RenderQueue.Transparent)
+                {
+                    continue;
+                }
+
+                Vector3 center = item.Mesh.GetDrawCenter(item.SubMesh);
+                float depth = ViewTransparentQueue.GetViewDepth(center, item.World, frame.View);
+                transparentQueue.AddStatic(
+                    this, in item, depth, item.Queue != RenderQueue.Transparent, item.SubmissionOrder, item.SubmissionIndex, sourceOrder);
+            }
+        }
 
         _meshInfos.Clear();
+    }
+
+    internal void ResetTransparentState()
+    {
+        _stateCache.ResetFrame();
+        _shaderCache.ResetFrame();
+    }
+
+    internal void DrawTransparent(in RenderItem item, in RenderFrame frame, RenderStats stats)
+    {
+        var context = new RenderContext
+        {
+            Device = _effect.GraphicsDevice,
+            Frame = frame,
+            Lighting = frame.Lighting ?? DefaultLighting,
+            Environment = frame.Environment,
+            Shadows = _shadowResources,
+            Ibl = frame.Ibl,
+            SceneDepth = frame.SceneDepth,
+            Stats = stats,
+        };
+        TransparentPass.DrawTransparentItem(in item, in context, _stateCache, _shaderCache, _shaderSelector!);
     }
 
     private static void ApplyShadowSettings(ShadowSettings source, ShadowSettings destination)
@@ -530,6 +595,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public MaterialPropertyBlock PropertyOverrides;
         public IReadOnlyDictionary<int, MaterialPropertyBlock> PropertyOverridesBySlotIndex;
         public bool CastShadows = true;
+        public long SubmissionOrder;
         public bool ReceiveShadows = true;
     }
 }

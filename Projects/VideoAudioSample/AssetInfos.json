@@ -1,0 +1,34 @@
+{
+  "asset_infos": [
+    {
+      "id": "865d4e66-1898-4fda-a81b-2d3059cba8ff",
+      "name": "VideoAudioWorld",
+      "file_name": "VideoAudioWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "25cbb35e-44a2-42af-b28c-c22f302d7cb5",
+      "name": "PlayBeeps",
+      "file_name": "Cutscenes\\play.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "61b8ebb3-c2f6-49fc-bcda-90817192551c",
+      "name": "BeepsScreen",
+      "file_name": "Screens\\beeps.uiscreen",
+      "asset_type": "uiscreen"
+    },
+    {
+      "id": "f63d283d-6213-4f11-bfa3-ab24fa69d2f3",
+      "name": "beeps",
+      "file_name": "Videos\\beeps.mdecvideo",
+      "asset_type": "mdecvideo"
+    },
+    {
+      "id": "13c1d70f-2f6f-4da9-b57b-bef62b03b508",
+      "name": "ui-input",
+      "file_name": "ui-input.buttonsMapping",
+      "asset_type": "buttonsmapping"
+    }
+  ]
+}

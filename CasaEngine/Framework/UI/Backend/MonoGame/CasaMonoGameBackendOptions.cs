@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.UI.Backend.MonoGame.Assets;
 using CasaEngine.Framework.UI.Backend.MonoGame.Primitives;
 using MGUI.Shared.Assets;
@@ -16,6 +17,10 @@ public sealed class CasaMonoGameBackendOptions
     /// <summary>The game's asset manager, so the default <see cref="CasaUIAssetProvider"/> can resolve UI images
     /// named by a catalogued sprite asset (ADR-0038, ADR-0016). Ignored when <see cref="AssetProvider"/> is set.</summary>
     public AssetContentManager AssetContentManager { get; init; }
+
+    /// <summary>The audio service the default <see cref="CasaUIAssetProvider"/> plays video audio on (ADR-0162). Ignored when
+    /// <see cref="AssetProvider"/> is set.</summary>
+    public AudioService AudioService { get; init; }
     public ITextMeasurementEngine TextEngine { get; init; }
     public Action<CasaBackendAdapterRegistry> ConfigureAdapters { get; init; }
     public Func<CasaDrawTransaction, IShapeRenderer2D> CreateShapeRenderer { get; init; }

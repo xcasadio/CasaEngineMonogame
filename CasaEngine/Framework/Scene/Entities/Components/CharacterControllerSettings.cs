@@ -38,6 +38,7 @@ public sealed class CharacterControllerSettings
         WalkabilityMask = other.WalkabilityMask;
         MaxFallSpeed = other.MaxFallSpeed;
         MinMoveDistance = other.MinMoveDistance;
+        FieldMoveMode = other.FieldMoveMode;
     }
 
     public float Radius { get; set; } = 0.35f;
@@ -95,6 +96,9 @@ public sealed class CharacterControllerSettings
     /// </summary>
     public float MinMoveDistance { get; set; } = 0.001f;
 
+    /// <summary>How the controller moves against the collision field of its world (ADR-0168). Serialized as <c>field_move_mode</c>.</summary>
+    public CharacterFieldMoveMode FieldMoveMode { get; set; } = CharacterFieldMoveMode.Footprint;
+
     /// <summary>
     /// Channels the character sweeps against: what its own collision profile blocks.
     /// Resolved once per profile name, never looked up again while the name does not change.
@@ -140,6 +144,7 @@ public sealed class CharacterControllerSettings
         WalkabilityMask = ReadUInt32(element, "walkability_mask", WalkabilityMask);
         MaxFallSpeed = ReadSingle(element, "max_fall_speed", MaxFallSpeed);
         MinMoveDistance = ReadSingle(element, "min_move_distance", MinMoveDistance);
+        FieldMoveMode = ReadFieldMoveMode(element, "field_move_mode", FieldMoveMode);
 
         Validate();
     }
@@ -215,6 +220,28 @@ public sealed class CharacterControllerSettings
         {
             throw new InvalidOperationException("Character controller min move distance cannot be negative.");
         }
+
+        if (!Enum.IsDefined(FieldMoveMode))
+        {
+            throw new InvalidOperationException($"Character controller field move mode {(int)FieldMoveMode} is unknown.");
+        }
+    }
+
+    private static CharacterFieldMoveMode ReadFieldMoveMode(JObject element, string propertyName, CharacterFieldMoveMode defaultValue)
+    {
+        var value = element[propertyName]?.Value<string>();
+
+        if (value == null)
+        {
+            return defaultValue;
+        }
+
+        if (!Enum.TryParse<CharacterFieldMoveMode>(value, ignoreCase: true, out var mode) || !Enum.IsDefined(mode) || int.TryParse(value, out _))
+        {
+            throw new InvalidOperationException($"Character controller field move mode '{value}' is unknown.");
+        }
+
+        return mode;
     }
 
     private static float ReadSingle(JObject element, string propertyName, float defaultValue)

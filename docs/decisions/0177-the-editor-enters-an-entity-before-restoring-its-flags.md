@@ -8,6 +8,7 @@
   removing it), [ADR-0174](0174-entity-isenabled-notifies-only-a-change.md) (an activation notifies only a change) and
   [ADR-0175](0175-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md) (a disabled
   entity builds no body when it enters).
+- Renumbered from ADR-0161 on 2026-11-30 when origin/main was merged (its ADR-0161 is another decision)
 
 ## Context
 

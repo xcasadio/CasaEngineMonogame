@@ -15,9 +15,12 @@ It is the 3d camera of the engine: the arc ball, look-at and targeted 2d cameras
 
 - `FieldOfView` is the vertical angle in radians, kept whatever the shape of the viewport (ADR-0095). Default: 45 degrees.
 - `PictureOffset` (a `Vector2`) shifts the picture without moving the point of view; the projection becomes off-centre. It is in fractions of the whole width and height of the viewport: a point drawn at pixel `p`, y down, is drawn at `p + (X * width, Y * height)`. A positive X moves the picture to the right, a positive Y moves it down. It can be changed at any time; the projection is recomputed at the next read.
-- With an offset of (0, 0) the projection is the one of every 3d camera, bit for bit.
+- `PictureScale` (a `Vector2`, default (1, 1)) stretches the picture about the point where the camera axis is drawn, for pixels that are not square (ADR-0169): a point drawn n pixels right of and m pixels below that point is drawn n * X pixels right of and m * Y pixels below it. A Y of 0.9 makes the vertical focal length 0.9 times the horizontal one. The field of view applies before the scale, the offset after it, unscaled. Each component must be positive and finite, otherwise `ArgumentOutOfRangeException`.
+- With an offset of (0, 0) and a scale of (1, 1) the projection is the one of every 3d camera, bit for bit; with a scale of (1, 1) an offset gives the same matrix as before the scale existed.
 - Measured on a 320x240 viewport: every offset from -320 to 320 whole pixels moves the picture by the number of pixels asked, to less than 0.01 pixel, at depths 2, 50 and 900.
-- The culling frustum comes from the view and the projection, so it follows the offset.
+- Measured on the same viewport: with a scale of (1.25, 0.9333), at depths 2, 50 and 900, with and without an offset, every point is drawn at its distance from the axis times the scale, to less than 0.01 pixel; the axis does not move.
+- The culling frustum comes from the view and the projection, so it follows the offset and the scale.
+- Everything the camera draws is scaled, its child sprites included: a picture that must keep its size divides its own scale by the picture scale.
 
 ## Data
 
@@ -34,24 +37,26 @@ It is the 3d camera of the engine: the arc ball, look-at and targeted 2d cameras
   "view_distance": 999,
   "viewport": { "x": 0, "y": 0, "w": 960, "h": 720, "min_depth": 1, "max_depth": 1000 },
   "fieldOfView": 0.7853982,
-  "picture_offset": { "x": 0, "y": 0 }
+  "picture_offset": { "x": 0, "y": 0 },
+  "picture_scale": { "x": 1, "y": 1 }
 }
 ```
 
-- `picture_offset` is optional: a missing key means (0, 0). It is read and written through `[SerializedProperty]` (ADR-0118).
+- `picture_offset` is optional: a missing key means (0, 0). `picture_scale` is optional: a missing key means (1, 1). Both are read and written through `[SerializedProperty]` (ADR-0118).
 - `view_distance` and `viewport` are required, as for every camera. When the camera joins a world, the size of the viewport becomes the size of the screen, whatever the file says. The depths of the file, `min_depth` and `max_depth`, are kept when they are valid (the near plane above 0, the far plane above the near plane); otherwise the camera gets 1 and 1000, with a warning in the log unless both are 0 (ADR-0153). A scene must fit between the two planes; a large ratio between them lowers the precision of the depth buffer.
 - The editor offers the class in the Add Component dialog as "Perspective Camera", and its inspector shows the field of view and the two depths.
 
 ## Limits
 
 - A static sprite is drawn with its world transform (ADR-0151): a sprite of the world faces the camera only if its own orientation makes it. To keep a picture facing the camera whatever its orientation, make the sprite a child component of the camera: see [oriented-sprites.md](oriented-sprites.md).
-- No cutscene action drives the offset.
-- The inspector does not show the offset: its generic section edits no `Vector2`. The offset is set in the file or by code.
+- No cutscene action drives the offset or the scale.
+- The inspector does not show the offset nor the scale: its generic section edits no `Vector2`. They are set in the file or by code.
+- A negative scale (a mirrored picture) is refused: it would reverse the winding of the triangles.
 - The offset shifts the whole picture: it is not a per-layer parallax.
 
 ## Sample
 
-`Projects/PerspectiveCameraSample`: a backdrop wider than the window, a box standing on it, and the arrow keys scrolling the picture under a camera that never moves.
+`Projects/PerspectiveCameraSample`: a backdrop wider than the window, a box standing on it, the arrow keys scrolling the picture under a camera that never moves, and Page Up / Page Down stretching it vertically.
 
 ## What comes next
 

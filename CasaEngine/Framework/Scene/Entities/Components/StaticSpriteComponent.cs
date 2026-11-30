@@ -49,6 +49,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     private float _tintDuration;
     private float _tintElapsed;
     private IPhysicsWorld _physicsWorldContext;
+    private float _colorScale = 1f;
 
     public PhysicsType PhysicsType { get; }
 
@@ -68,6 +69,33 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// over it. 0 by default, which keeps the plain draw calls. No effect on a sprite sorted by a sort key.
     /// </summary>
     public int DrawOrder { get; set; }
+
+    /// <summary>
+    /// A sprite that blends over what lies behind it (ADR-0170): it is drawn after the sprites that are not, the farthest
+    /// first, and tests depth without writing it. False by default. No effect on a sprite sorted by a sort key.
+    /// </summary>
+    public bool Translucent { get; set; }
+
+    /// <summary>
+    /// Factor of the red, green and blue channels of <see cref="Color"/> on the texture (ADR-0171), from
+    /// <see cref="SpriteRendererComponent.MinColorScale"/> to <see cref="SpriteRendererComponent.MaxColorScale"/>. 1 by
+    /// default; above 1 the sprite is brighter than its texture, saturating in the render target.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is NaN or outside 0..2.</exception>
+    public float ColorScale
+    {
+        get => _colorScale;
+        set
+        {
+            if (!SpriteRendererComponent.IsValidColorScale(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The colour scale must be a number from 0 to 2.");
+            }
+
+            _colorScale = value;
+        }
+    }
+
     public SpriteEffects SpriteEffect { get; set; }
 
     /// <summary>Name of the sprite read from the data, until the sprite itself is resolved in <see cref="InitializeWithWorld"/>.</summary>
@@ -92,6 +120,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Color = other.Color;
         BlendMode = other.BlendMode;
         DrawOrder = other.DrawOrder;
+        Translucent = other.Translucent;
+        _colorScale = other._colorScale;
     }
 
     protected override void InitializePrivate()
@@ -333,11 +363,11 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);
-            _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, in sortKey, BlendMode, scissorRectangle, drawDebug: true);
+            _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle, drawDebug: true);
             return;
         }
 
-        _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, BlendMode, DrawOrder, scissorRectangle, drawDebug: true);
+        _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle, drawDebug: true);
     }
 
     protected override void OnEnable()
@@ -364,6 +394,34 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Color = element.ContainsKey("color") ? ReadColor(element["color"]) : Color.White;
         BlendMode = element.ContainsKey("blend_mode") ? ReadBlendMode(element["blend_mode"]) : SpriteBlendMode.Opaque;
         DrawOrder = element.ContainsKey("draw_order") ? ReadDrawOrder(element["draw_order"]) : 0;
+        Translucent = element.ContainsKey("translucent") && ReadTranslucent(element["translucent"]);
+        ColorScale = element.ContainsKey("color_scale") ? ReadColorScale(element["color_scale"]) : 1f;
+    }
+
+    private static float ReadColorScale(JToken token)
+    {
+        if (token.Type is JTokenType.Integer or JTokenType.Float)
+        {
+            var value = token.Value<double>();
+            if (value >= SpriteRendererComponent.MinColorScale && value <= SpriteRendererComponent.MaxColorScale)
+            {
+                return (float)value;
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(StaticSpriteComponent)}: invalid 'color_scale' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON number from 0 to 2.");
+    }
+
+    private static bool ReadTranslucent(JToken token)
+    {
+        if (token.Type == JTokenType.Boolean)
+        {
+            return token.Value<bool>();
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(StaticSpriteComponent)}: invalid 'translucent' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON boolean.");
     }
 
     private static int ReadDrawOrder(JToken token)

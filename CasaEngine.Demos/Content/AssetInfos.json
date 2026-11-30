@@ -1133,6 +1133,14 @@
       "file_name": "SkinnedMesh\\kid_idle.model"
     },
     {
+      "id": "a97fd5c9-20c6-4df4-855f-999a3e26dbb0",
+      "file_name": "SkinnedMesh\\rigid_character.gltf"
+    },
+    {
+      "id": "8df3529b-6e0e-44ae-aac1-18ee36ebed0a",
+      "file_name": "SkinnedMesh\\rigid_character.model"
+    },
+    {
       "id": "7093fe82-182d-4e9a-b725-e54508ca1bb8",
       "file_name": "Cutscenes\\move_to_direct.cutscene"
     },

@@ -1,8 +1,9 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Video;
 using Microsoft.Xna.Framework;
@@ -110,7 +111,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         _spriteRendererComponent = Owner.World.Game.GetGameComponent<SpriteRendererComponent>();
 
         ReleaseVideo();
-        CreatePlayer(Owner.World.Game.AssetContentManager);
+        CreatePlayer(Owner.World.Game.AssetContentManager, Owner.World.Game.AudioSystemComponent?.Service);
         IsBoundingBoxDirty = true;
     }
 
@@ -119,7 +120,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// not detach an entity that failed) and an <see cref="InvalidDataException"/> naming the component, the field and
     /// the value is thrown.
     /// </summary>
-    private void CreatePlayer(AssetContentManager assetContentManager)
+    private void CreatePlayer(AssetContentManager assetContentManager, AudioService audio)
     {
         if (string.IsNullOrEmpty(VideoName))
         {
@@ -152,7 +153,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         {
             var graphicsDevice = assetContentManager.GraphicsDevice
                 ?? throw new InvalidOperationException("the asset content manager has no graphics device.");
-            player = new MdecVideoPlayer(graphicsDevice, handle.Asset);
+            player = new MdecVideoPlayer(graphicsDevice, handle.Asset, audio: audio);
         }
         catch (Exception exception)
         {

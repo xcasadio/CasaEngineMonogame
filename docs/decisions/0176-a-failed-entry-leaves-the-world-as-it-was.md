@@ -6,6 +6,7 @@
   `ai-agent/audits/analysis-component-lifecycle.md` (L19, L20, L43). It completes
   [ADR-0173](0173-every-way-an-entity-leaves-a-world-detaches-its-components.md) (every way an entity leaves a world
   detaches its tree) for the entities that never finished entering.
+- Renumbered from ADR-0160 on 2026-11-30 when origin/main was merged (its ADR-0160 is another decision)
 
 ## Context
 

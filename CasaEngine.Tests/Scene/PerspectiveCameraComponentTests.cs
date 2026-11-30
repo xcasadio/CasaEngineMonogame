@@ -204,7 +204,7 @@ public sealed class PerspectiveCameraComponentTests
     }
 
     private static readonly string[] ExpectedCameraKeys =
-        ["id", "name", "type", "local_transform", "children_component", "view_distance", "viewport", "fieldOfView", "picture_offset"];
+        ["id", "name", "type", "local_transform", "children_component", "view_distance", "viewport", "fieldOfView", "picture_offset", "picture_scale"];
 
     [Fact]
     public void TheCamera2d_OverridesTheViewRefreshHook_SinceItIsPosedByItsTransform()
@@ -389,5 +389,155 @@ public sealed class PerspectiveCameraComponentTests
         camera.PictureOffset = new Vector2(-0.3f, 0.2f);
 
         Assert.Equal(new Vector2(-0.3f, 0.2f), camera.Clone().PictureOffset);
+    }
+
+    // ---- Picture scale (ADR-0169) --------------------------------------------------------------------------
+
+    // Where the camera axis is drawn: the centre of the viewport moved by the offset.
+    private static Vector2 AxisPixel(PerspectiveCameraComponent camera) => new(
+        camera.Viewport.Width * (0.5f + camera.PictureOffset.X),
+        camera.Viewport.Height * (0.5f + camera.PictureOffset.Y));
+
+    [Fact]
+    public void ANewCamera_HasAPictureScaleOfOne_AndTheSameProjectionBitForBit()
+    {
+        var camera = CreateCamera();
+        var reference = CreateCamera();
+
+        Assert.Equal(Vector2.One, camera.PictureScale);
+
+        camera.PictureScale = new Vector2(2f, 0.5f);
+        camera.PictureScale = Vector2.One;
+
+        Assert.Equal(Matrix.CreatePerspectiveFieldOfView(camera.FieldOfView, 320f / 240f, 1f, 1000f), camera.ProjectionMatrix);
+        Assert.Equal(reference.ProjectionMatrix, camera.ProjectionMatrix);
+
+        camera.PictureOffset = new Vector2(0.25f, -0.1f);
+        Assert.Equal(ExpectedOffCentreProjection(camera, new Vector2(0.25f, -0.1f)), camera.ProjectionMatrix);
+    }
+
+    [Theory]
+    [InlineData(2f, 0f, 0f)]
+    [InlineData(50f, 0f, 0f)]
+    [InlineData(900f, 0f, 0f)]
+    [InlineData(2f, 0.25f, -0.1f)]
+    [InlineData(50f, -0.4f, 0.3f)]
+    [InlineData(900f, 0.1f, 0.45f)]
+    public void AScale_StretchesThePicture_AboutTheAxis_AtEveryDepth(float depth, float offsetX, float offsetY)
+    {
+        var square = CreateCamera();
+        var scaled = CreateCamera();
+        square.PictureOffset = new Vector2(offsetX, offsetY);
+        scaled.PictureOffset = new Vector2(offsetX, offsetY);
+        scaled.PictureScale = new Vector2(1.25f, 0.9333f);
+        var point = ViewPointAtPixel(CreateCamera(), 30f, 200f, depth);
+
+        var axis = AxisPixel(square);
+        var before = ProjectToPixels(square, point) - axis;
+        var after = ProjectToPixels(scaled, point) - axis;
+
+        Assert.Equal(before.X * 1.25f, after.X, PixelTolerance);
+        Assert.Equal(before.Y * 0.9333f, after.Y, PixelTolerance);
+    }
+
+    [Fact]
+    public void TheAxis_StaysWhereTheOffsetDrawsIt_WhateverTheScale()
+    {
+        var camera = CreateCamera();
+        camera.PictureOffset = new Vector2(0.25f, -0.1f);
+        var onAxis = new Vector3(0f, 0f, -50f);
+        var before = ProjectToPixels(camera, onAxis);
+
+        camera.PictureScale = new Vector2(3f, 0.25f);
+        var after = ProjectToPixels(camera, onAxis);
+
+        Assert.Equal(AxisPixel(camera).X, before.X, PixelTolerance);
+        Assert.Equal(AxisPixel(camera).Y, before.Y, PixelTolerance);
+        Assert.Equal(before.X, after.X, PixelTolerance);
+        Assert.Equal(before.Y, after.Y, PixelTolerance);
+    }
+
+    [Fact]
+    public void TheFrustum_FollowsTheScale()
+    {
+        var camera = CreateCamera();
+        // 100 pixels above the axis of a 240 pixel high viewport: inside, until a vertical scale of 1.5 puts it at 150.
+        var point = ViewPointAtPixel(camera, 160f, 20f, 50f);
+        var squareFrustum = new BoundingFrustum(camera.ViewMatrix * camera.ProjectionMatrix);
+
+        camera.PictureScale = new Vector2(1f, 1.5f);
+        var scaledFrustum = new BoundingFrustum(camera.ViewMatrix * camera.ProjectionMatrix);
+
+        Assert.Equal(ContainmentType.Contains, squareFrustum.Contains(point));
+        Assert.Equal(ContainmentType.Disjoint, scaledFrustum.Contains(point));
+    }
+
+    [Fact]
+    public void TheScale_DoesNotMoveThePointOfView_AndIsSeenAtTheNextRead()
+    {
+        var camera = CreateCamera();
+        camera.LocalPosition = new Vector3(1f, 2f, 3f);
+        var view = camera.ViewMatrix;
+        var first = camera.ProjectionMatrix;
+
+        camera.PictureScale = new Vector2(1f, 0.5f);
+
+        Assert.Equal(view, camera.ViewMatrix);
+        Assert.NotEqual(first, camera.ProjectionMatrix);
+    }
+
+    [Theory]
+    [InlineData(0f, 1f)]
+    [InlineData(1f, 0f)]
+    [InlineData(-1f, 1f)]
+    [InlineData(1f, -0.5f)]
+    [InlineData(float.NaN, 1f)]
+    [InlineData(1f, float.PositiveInfinity)]
+    public void AScaleThatIsNotPositiveAndFinite_IsRefused_AndTheScaleIsKept(float x, float y)
+    {
+        var camera = CreateCamera();
+        camera.PictureScale = new Vector2(2f, 0.5f);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.PictureScale = new Vector2(x, y));
+        Assert.Equal(new Vector2(2f, 0.5f), camera.PictureScale);
+    }
+
+    [Fact]
+    public void TheScale_RoundTripsThroughTheEditorWriter_UnderItsKey()
+    {
+        var camera = CreateCamera();
+        camera.PictureScale = new Vector2(1f, 0.9333f);
+        var node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(new Entity { RootComponent = camera }, node);
+        var cameraNode = (JObject)node["root_component"]!;
+
+        Assert.Equal(1f, (float)cameraNode["picture_scale"]!["x"]!, ViewTolerance);
+        Assert.Equal(0.9333f, (float)cameraNode["picture_scale"]!["y"]!, ViewTolerance);
+
+        var loaded = Assert.IsType<PerspectiveCameraComponent>(ElementFactory.LoadComponent<SceneComponent>(cameraNode));
+
+        Assert.Equal(new Vector2(1f, 0.9333f), loaded.PictureScale);
+    }
+
+    [Fact]
+    public void ACameraSavedWithoutTheScaleKey_LoadsWithAScaleOfOne()
+    {
+        var node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(new Entity { RootComponent = CreateCamera() }, node);
+        var cameraNode = (JObject)node["root_component"]!;
+        Assert.True(cameraNode.Remove("picture_scale"));
+
+        var loaded = Assert.IsType<PerspectiveCameraComponent>(ElementFactory.LoadComponent<SceneComponent>(cameraNode));
+
+        Assert.Equal(Vector2.One, loaded.PictureScale);
+    }
+
+    [Fact]
+    public void Clone_KeepsTheScale()
+    {
+        var camera = CreateCamera();
+        camera.PictureScale = new Vector2(1.5f, 0.75f);
+
+        Assert.Equal(new Vector2(1.5f, 0.75f), camera.Clone().PictureScale);
     }
 }

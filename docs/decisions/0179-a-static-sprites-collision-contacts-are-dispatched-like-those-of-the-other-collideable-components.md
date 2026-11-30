@@ -5,6 +5,7 @@
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A10, open point O3, decided by the
   author on 2026-11-23). It follows [ADR-0175](0175-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md)
   (the static sprite builds and releases its collision bodies with its entry and its `Detach`); it replaces nothing.
+- Renumbered from ADR-0163 on 2026-11-30 when origin/main was merged (its ADR-0163 is another decision)
 
 ## Context
 

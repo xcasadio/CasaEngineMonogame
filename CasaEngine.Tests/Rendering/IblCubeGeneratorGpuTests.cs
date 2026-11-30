@@ -173,6 +173,75 @@ public class IblCubeGeneratorGpuTests
         });
     }
 
+    [GpuFact]
+    public void Irradiance_FaceEdgesAndCornersAreContinuous()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var generator = CreateGenerator(out Effect effect);
+            using var source = CreateGradientCube(64);
+            using TextureCube irradiance = generator.GenerateIrradiance(source, sourceIsLinear: true);
+
+            const int size = IblCubeGenerator.IrradianceSize;
+            var faces = new Vector4[Faces.Length][];
+            for (int face = 0; face < Faces.Length; face++)
+            {
+                faces[face] = new Vector4[size * size];
+                irradiance.GetData(Faces[face], faces[face]);
+            }
+
+            int comparisons = 0;
+            for (int face = 0; face < Faces.Length; face++)
+            {
+                IblCubeGenerator.GetFaceBasis(Faces[face], out Vector3 forward, out Vector3 right, out Vector3 up);
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        if (x != 0 && x != size - 1 && y != 0 && y != size - 1)
+                        {
+                            continue;
+                        }
+
+                        float u = (2.0f * x / (size - 1)) - 1.0f;
+                        float v = 1.0f - (2.0f * y / (size - 1));
+                        Vector3 direction = forward + (u * right) + (v * up);
+                        for (int other = 0; other < Faces.Length; other++)
+                        {
+                            if (other == face)
+                            {
+                                continue;
+                            }
+
+                            IblCubeGenerator.GetFaceBasis(Faces[other], out Vector3 otherForward, out Vector3 otherRight, out Vector3 otherUp);
+                            if (Vector3.Dot(direction, otherForward) < 0.9999f)
+                            {
+                                continue;
+                            }
+
+                            int otherX = (int)MathF.Round((Vector3.Dot(direction, otherRight) + 1.0f) * 0.5f * (size - 1));
+                            int otherY = (int)MathF.Round((1.0f - Vector3.Dot(direction, otherUp)) * 0.5f * (size - 1));
+                            Vector4 a = faces[face][y * size + x];
+                            Vector4 b = faces[other][otherY * size + otherX];
+                            Assert.True(Vector4.Distance(a, b) < 0.0003f,
+                                $"{Faces[face]} ({x},{y}) = {a}, {Faces[other]} ({otherX},{otherY}) = {b}");
+                            comparisons++;
+                        }
+                    }
+                }
+            }
+
+            Assert.Equal(24 * size, comparisons);
+
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            Vector3 before = Vector3.Normalize(new Vector3(0.0f, -0.9999f, 1.0f));
+            Vector3 after = Vector3.Normalize(new Vector3(0.0f, -1.0001f, 1.0f));
+            Vector4 first = SampleLevel(device, effect, irradiance, before, 0.0f);
+            Vector4 second = SampleLevel(device, effect, irradiance, after, 0.0f);
+            Assert.True(Vector4.Distance(first, second) < 0.0003f, $"sampled seam: {first} vs {second}");
+        });
+    }
+
     // Plan test (2): the irradiance of a uniform linear cube is its colour.
     [GpuFact]
     public void Irradiance_OfAUniformLinearCube_IsItsColour()

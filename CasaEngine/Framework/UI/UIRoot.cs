@@ -81,7 +81,7 @@ public sealed class UIRoot : IUIViewRuntime
     {
         var host    = new ViewRenderHost(game, surface, runtimeContext?.WindowInputSource);
         var backend = CasaMonoGameBackendBootstrap.Create(host, surface: new CasaRenderSurfaceAdapter(surface),
-            options: new CasaMonoGameBackendOptions { AssetContentManager = game.AssetContentManager });
+            options: new CasaMonoGameBackendOptions { AssetContentManager = game.AssetContentManager, AudioService = game.AudioSystemComponent?.Service });
         Runtime     = backend.Runtime;
         Desktop     = new MGDesktop(Runtime);
         _textEngine = CreateFontStashSharpTextEngine(game);

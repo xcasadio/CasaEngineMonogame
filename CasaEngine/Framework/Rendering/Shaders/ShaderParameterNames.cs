@@ -32,6 +32,10 @@ public static class ShaderParameterNames
     public const string Alpha = "Alpha";
     public const string AlphaCutoff = "AlphaCutoff";
     public const string OpacityTexture = "OpacityTexture";
+    internal const string SkinnedSourceCoverage = "SkinnedSourceCoverage";
+    internal const string SkinnedOverrideCoverage = "SkinnedOverrideCoverage";
+    internal const string SkinnedDoubleSided = "SkinnedDoubleSided";
+    internal const string SkinnedPremultiplyOutput = "SkinnedPremultiplyOutput";
     public const string NormalTexture = "NormalTexture";
     public const string DetailTexture = "DetailTexture";
     public const string HasDetailTexture = "HasDetailTexture";

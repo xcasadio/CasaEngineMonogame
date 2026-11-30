@@ -39,6 +39,8 @@ public static class Constants
         public const string AudioMixer = ".audioMixer";
         /// <summary>A video container of MDEC frames. See ADR-0128.</summary>
         public const string MdecVideo = ".mdecvideo";
+        /// <summary>A collision triangle mesh, binary. See ADR-0166.</summary>
+        public const string CollisionMesh = ".collisionMesh";
 
         //project
         public const string Project = ".json";

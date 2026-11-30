@@ -5,6 +5,7 @@
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (tranche 2, proposals K6 and K10, approved by the
   author on 2026-11-23; decision D3, task B5) and the audit `ai-agent/audits/analysis-component-lifecycle.md` (L9, L10, L29,
   L30, L38, L48, L47).
+- Renumbered from ADR-0166 on 2026-11-30 when origin/main was merged (its ADR-0166 is another decision)
 
 ## Context
 

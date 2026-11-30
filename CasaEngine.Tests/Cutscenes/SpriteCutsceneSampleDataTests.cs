@@ -183,6 +183,19 @@ public class SpriteCutsceneSampleDataTests
     }
 
     [Fact]
+    public void TheLeftOrb_LoadsItsColourScale_AndTheOtherSpritesKeepOne()
+    {
+        var entities = EntitiesOf("SpriteWorld.world");
+
+        foreach (var name in SpriteEntities)
+        {
+            var component = new CasaEngine.Framework.Scene.Entities.Components.StaticSpriteComponent();
+            component.Load((JObject)entities[name]["root_component"]!);
+            Assert.Equal(name == "orb-left" ? 1.5f : 1f, component.ColorScale);
+        }
+    }
+
+    [Fact]
     public void EveryEntityTheCutsceneNames_IsAStaticSpriteOfTheSpriteWorld()
     {
         var entities = EntitiesOf("SpriteWorld.world");

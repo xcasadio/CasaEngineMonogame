@@ -7,6 +7,7 @@
   [ADR-0037](0037-counted-handles-replace-load-and-categories.md) (a world change gives back what the world holds) and
   [ADR-0173](0173-every-way-an-entity-leaves-a-world-detaches-its-components.md) (`Clear` detaches the components of
   the discarded entities); it replaces neither.
+- Renumbered from ADR-0162 on 2026-11-30 when origin/main was merged (its ADR-0162 is another decision)
 
 ## Context
 

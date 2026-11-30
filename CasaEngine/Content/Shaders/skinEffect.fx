@@ -15,6 +15,7 @@
 
 
 DECLARE_TEXTURE(Texture, 0);
+DECLARE_TEXTURE(OpacityTexture, 1);
 DECLARE_CUBEMAP(EnvironmentCubeTexture, 3);
 DECLARE_CUBEMAP(LocalReflectionProbeCubeTexture, 4);
 DECLARE_CUBEMAP(SecondaryLocalReflectionProbeCubeTexture, 5);
@@ -162,6 +163,10 @@ BEGIN_CONSTANTS
     float Metallic;
     float Roughness;
     float HasBaseColorTexture;
+    float4 SkinnedSourceCoverage;
+    float4 SkinnedOverrideCoverage;
+    float SkinnedDoubleSided;
+    float SkinnedPremultiplyOutput;
 
     float4x4 World       _vs(c30) _cb(c30);
     float3x3 WorldInverseTranspose _vs(c34) _cb(c34);
@@ -207,6 +212,59 @@ void ApplySkinnedAlphaTest(float alpha)
     }
 }
 
+float ComputeSkinnedCoverage(float primaryAlpha, float vertexAlpha, float2 uv)
+{
+    if (SkinnedSourceCoverage.x < 0.5f)
+    {
+        float legacyAlpha = primaryAlpha * vertexAlpha;
+        ApplySkinnedAlphaTest(legacyAlpha);
+        return legacyAlpha;
+    }
+
+    float sourceAlpha = SkinnedSourceCoverage.y * vertexAlpha;
+    if (SkinnedSourceCoverage.x > 1.5f && SkinnedSourceCoverage.w > 0.5f)
+    {
+        sourceAlpha *= SAMPLE_TEXTURE(OpacityTexture, uv).a;
+    }
+
+    if (SkinnedSourceCoverage.x > 1.5f && SkinnedSourceCoverage.x < 2.5f)
+    {
+        clip(sourceAlpha - SkinnedSourceCoverage.z);
+    }
+
+    float coverage = SkinnedSourceCoverage.x > 2.5f ? sourceAlpha : 1.0f;
+    float overrideAlpha = SkinnedOverrideCoverage.y * primaryAlpha * vertexAlpha;
+    if (SkinnedOverrideCoverage.x > 1.5f && SkinnedOverrideCoverage.x < 2.5f)
+    {
+        clip(overrideAlpha - SkinnedOverrideCoverage.z);
+    }
+    else if (SkinnedOverrideCoverage.x > 2.5f)
+    {
+        if (SkinnedSourceCoverage.x > 2.5f)
+        {
+            coverage *= SkinnedOverrideCoverage.y;
+            if (SkinnedOverrideCoverage.w < 0.5f)
+            {
+                coverage *= primaryAlpha;
+            }
+        }
+        else
+        {
+            coverage *= overrideAlpha;
+        }
+    }
+
+    return saturate(coverage);
+}
+
+#if OPENGL
+#define SKINNED_FRONT_FACE float face : VFACE
+#define SKINNED_FACE_SIGN (face >= 0.0f ? 1.0f : -1.0f)
+#else
+#define SKINNED_FRONT_FACE bool face : SV_IsFrontFace
+#define SKINNED_FACE_SIGN (face ? 1.0f : -1.0f)
+#endif
+
 
 float3 ComputeSkinnedDiffuseContribution(float3 baseColor, ColorPair lightResult)
 {
@@ -234,6 +292,7 @@ float3 ComputeSkinnedReflectionContribution(float3 eyeVector, float3 worldNormal
 struct VsInputSkinnedQuad
 {
     float3 Position : POSITION0;
+    float4 Color : COLOR0;
     float2 TexureCoordinateA : TEXCOORD0;
     float3 Normal : NORMAL0;
     float4 BlendIndices : BLENDINDICES0;
@@ -253,6 +312,8 @@ struct VsShadowDepthOutput
 {
     float4 Position : SV_Position;
     float Depth : TEXCOORD0;
+    float2 TexureCoordinateA : TEXCOORD1;
+    float VertexAlpha : TEXCOORD2;
 };
 
 
@@ -379,7 +440,7 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDraw(VsInputSkinnedQuad input)
     float3 norm;
     ApplyBoneTransforms(input, pos, norm);
 
-    output.Color = float4(1, 1, 1, 1);
+    output.Color = input.Color;
     output.TexureCoordinateA = input.TexureCoordinateA;
     // World-space position and normal for lighting
     float4 worldPos = mul(pos, World);
@@ -390,13 +451,14 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDraw(VsInputSkinnedQuad input)
     return output;
 }
 
-float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input) : COLOR0
+float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input, SKINNED_FRONT_FACE) : COLOR0
 {
-    float4 texelColor = DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA) * input.Color);
-    ApplySkinnedAlphaTest(texelColor.a);
+    float4 texel = SAMPLE_TEXTURE(Texture, input.TexureCoordinateA);
+    float4 texelColor = DecodeColor4(texel * input.Color);
+    texelColor.a = ComputeSkinnedCoverage(texel.a, input.Color.a, input.TexureCoordinateA);
 
     float3 eyeVector  = normalize(EyePosition - input.Position3D);
-    float3 worldNormal = normalize(input.Normal3D);
+    float3 worldNormal = normalize(input.Normal3D) * (SkinnedDoubleSided > 0.5f ? SKINNED_FACE_SIGN : 1.0f);
 
     ColorPair lightResult = ComputeLights(eyeVector, input.Position3D, worldNormal, worldNormal, (int)ActiveDirectionalLightCount);
 
@@ -404,8 +466,19 @@ float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input) : COLOR0
     float3 directDiffuse = max(lightResult.Diffuse - MaterialEmissiveColor(), 0.0f);
     float3 ambientContribution = ComputeSkinnedAmbientContribution(worldNormal);
     color.rgb = ComposeLitSurfaceColor(color.rgb, directDiffuse, ambientContribution, MaterialEmissiveColor());
-    AddSpecular(color, lightResult.Specular);
+    if (SkinnedSourceCoverage.x < 0.5f)
+    {
+        AddSpecular(color, lightResult.Specular);
+    }
+    else
+    {
+        color.rgb += lightResult.Specular;
+    }
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
+    if (SkinnedPremultiplyOutput > 0.5f)
+    {
+        color.rgb *= color.a;
+    }
 
     return color;
 }
@@ -421,7 +494,7 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDrawDualQuaternion(VsInputSkinnedQuad
     float3 norm;
     ApplyBoneDualQuaternionTransforms(input, pos, norm);
 
-    output.Color = float4(1, 1, 1, 1);
+    output.Color = input.Color;
     output.TexureCoordinateA = input.TexureCoordinateA;
     float4 worldPos = mul(pos, World);
     output.Position3D = worldPos.xyz;
@@ -438,24 +511,36 @@ TECHNIQUE(RiggedModelDrawDualQuaternion, VertexShaderRiggedModelDrawDualQuaterni
 //
 // The skinning is the one of the Blinn-Phong techniques above. The shading is LitPbr.fx's, minus what a skinned mesh
 // does not carry in this version: direct lights and received shadows (Pbr.fxh), a flat ambient (no image-based lighting,
-// no probes), the emissive colour. No metallic-roughness, occlusion, emissive or normal texture, no transparency.
+// no probes), the emissive colour. No metallic-roughness, occlusion, emissive or normal texture.
 // Like LitPbr.fx the output is linear light when the colour pipeline is linear, unclamped.
 //_______________________________________________________________
 
-float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input) : COLOR0
+float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input, SKINNED_FRONT_FACE) : COLOR0
 {
     float4 baseColor = BaseColor;
+    float primaryAlpha = 1.0f;
     if (HasBaseColorTexture > 0.5f)
     {
-        baseColor *= SAMPLE_TEXTURE(Texture, input.TexureCoordinateA);
+        float4 texel = SAMPLE_TEXTURE(Texture, input.TexureCoordinateA);
+        baseColor *= texel;
+        primaryAlpha = texel.a;
     }
 
-    ApplySkinnedAlphaTest(baseColor.a);
+    // The bound material colour and texture multiply the vertex colour before decoding (ADR-0106).
+    baseColor *= input.Color;
+
+    float coverage = SkinnedSourceCoverage.x < 0.5f
+        ? baseColor.a
+        : ComputeSkinnedCoverage(primaryAlpha, input.Color.a, input.TexureCoordinateA);
+    if (SkinnedSourceCoverage.x < 0.5f)
+    {
+        ApplySkinnedAlphaTest(baseColor.a);
+    }
 
     float3 linearBaseColor = DecodeColor(baseColor.rgb);
     float3 emissive = DecodeColor(EmissiveColor);
 
-    float3 worldNormal = normalize(input.Normal3D);
+    float3 worldNormal = normalize(input.Normal3D) * (SkinnedDoubleSided > 0.5f ? SKINNED_FACE_SIGN : 1.0f);
     float3 eyeVector = normalize(EyePosition - input.Position3D);
     PbrSurface surface = ComputePbrSurface(linearBaseColor, saturate(Metallic), saturate(Roughness), worldNormal, eyeVector);
 
@@ -469,8 +554,12 @@ float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input) : COLOR0
 
     float3 color = lightResult.Diffuse + lightResult.Specular + ambient * surface.DiffuseAlbedo + emissive;
     color = ApplyShadowTint(color, emissive, lightResult.ShadowFactor);
+    if (SkinnedPremultiplyOutput > 0.5f)
+    {
+        color *= coverage;
+    }
 
-    return float4(color, baseColor.a);
+    return float4(color, coverage);
 }
 
 TECHNIQUE(RiggedModelDrawPbr, VertexShaderRiggedModelDraw, PixelShaderRiggedModelDrawPbr)
@@ -488,6 +577,8 @@ VsShadowDepthOutput VertexShaderRiggedModelShadowDepth(VsInputSkinnedQuad input)
     float4 clipPosition = mul(pos, WorldViewProj);
     output.Position = clipPosition;
     output.Depth = EncodeShadowDepth(clipPosition);
+    output.TexureCoordinateA = input.TexureCoordinateA;
+    output.VertexAlpha = input.Color.a;
     return output;
 }
 
@@ -502,12 +593,19 @@ VsShadowDepthOutput VertexShaderRiggedModelShadowDepthDualQuaternion(VsInputSkin
     float4 clipPosition = mul(pos, WorldViewProj);
     output.Position = clipPosition;
     output.Depth = EncodeShadowDepth(clipPosition);
+    output.TexureCoordinateA = input.TexureCoordinateA;
+    output.VertexAlpha = input.Color.a;
     return output;
 }
 
 float4 PixelShaderRiggedModelShadowDepth(VsShadowDepthOutput input) : COLOR0
 {
-    return float4(input.Depth, input.Depth, input.Depth, 1.0f);
+    float coverage = 1.0f;
+    if (SkinnedSourceCoverage.x > 0.5f)
+    {
+        coverage = ComputeSkinnedCoverage(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a, input.VertexAlpha, input.TexureCoordinateA);
+    }
+    return float4(input.Depth, input.Depth, input.Depth, coverage);
 }
 
 TECHNIQUE(RiggedModelShadowDepth, VertexShaderRiggedModelShadowDepth, PixelShaderRiggedModelShadowDepth)
@@ -517,8 +615,8 @@ TECHNIQUE(RiggedModelShadowDepthDualQuaternion, VertexShaderRiggedModelShadowDep
 //_______________________________________________________________
 // RiggedModelSceneDepth / RiggedModelSceneDepthDualQuaternion — scene depth pre-pass (ADR-0116)
 // Writes the view depth, in world units (the clip-space w of a perspective projection), into the red channel of the pre-pass
-// target, as SceneDepth.fx does for the static meshes. The texture alpha is cut at AlphaCutoff like the colour pass does
-// (AlphaCutoff <= 0 disables the test), so a cut-out leaves the background value behind it. WorldViewProj is the world view
+// target, as SceneDepth.fx does for the static meshes. The texture alpha times the vertex colour alpha is cut at AlphaCutoff like
+// the colour pass does (AlphaCutoff <= 0 disables the test), so a cut-out leaves the background value behind it. WorldViewProj is the world view
 // projection of the camera here, not of the light.
 //_______________________________________________________________
 
@@ -527,6 +625,7 @@ struct VsSceneDepthOutput
     float4 Position : SV_Position;
     float2 TexureCoordinateA : TEXCOORD0;
     float ViewDepth : TEXCOORD1;
+    float VertexAlpha : TEXCOORD2;
 };
 
 VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(VsInputSkinnedQuad input)
@@ -541,6 +640,7 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(VsInputSkinnedQuad input)
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;
+    output.VertexAlpha = input.Color.a;
     return output;
 }
 
@@ -556,12 +656,13 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepthDualQuaternion(VsInputSkinne
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;
+    output.VertexAlpha = input.Color.a;
     return output;
 }
 
 float4 PixelShaderRiggedModelSceneDepth(VsSceneDepthOutput input) : COLOR0
 {
-    ApplySkinnedAlphaTest(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a);
+    ComputeSkinnedCoverage(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a, input.VertexAlpha, input.TexureCoordinateA);
     return float4(input.ViewDepth, 0.0f, 0.0f, 1.0f);
 }
 
