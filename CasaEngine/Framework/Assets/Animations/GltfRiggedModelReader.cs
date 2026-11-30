@@ -1,9 +1,12 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using EngineInterpolationMode = CasaEngine.Framework.Animations.AnimationInterpolationMode;
 using GltfAnimation = SharpGLTF.Schema2.Animation;
+using GltfInterpolationMode = SharpGLTF.Schema2.AnimationInterpolationMode;
 using GltfMaterial = SharpGLTF.Schema2.Material;
 using GltfMesh = SharpGLTF.Schema2.Mesh;
 using GltfModelRoot = SharpGLTF.Schema2.ModelRoot;
@@ -79,12 +82,40 @@ public sealed class GltfRiggedModelReader
             return null;
         }
 
+        if (!GltfRiggedMaterialReader.ValidateExtensions(root, filePath))
+        {
+            return null;
+        }
+
         var model = new RiggedModel();
         if (_effectToUse != null)
         {
             model.Effect = _effectToUse;
         }
 
+        var materials = new GltfRiggedMaterialReader(filePath, content?.GraphicsDevice, model, root);
+        bool loaded = false;
+        try
+        {
+            if (!PopulateModel(model, root, materials))
+            {
+                return null;
+            }
+
+            loaded = true;
+            return model;
+        }
+        finally
+        {
+            if (!loaded)
+            {
+                model.Dispose();
+            }
+        }
+    }
+
+    private bool PopulateModel(RiggedModel model, GltfModelRoot root, GltfRiggedMaterialReader materials)
+    {
         // Collect every skin joint and its inverse-bind matrix (first occurrence wins).
         var inverseBindByJoint = new Dictionary<GltfNode, Matrix>();
         foreach (var skin in root.LogicalSkins)
@@ -140,14 +171,17 @@ public sealed class GltfRiggedModelReader
         var meshList = new List<RiggedModel.RiggedModelMesh>();
         foreach (var (gltfNode, modelNode) in meshNodes)
         {
-            BuildMeshesForNode(gltfNode, modelNode, nodeMap, meshList, content);
+            if (!BuildMeshesForNode(gltfNode, modelNode, nodeMap, meshList, materials))
+            {
+                return false;
+            }
         }
         model.Meshes = meshList.ToArray();
 
         BuildOriginalAnimations(model, root, nodeMap);
 
         model.InitializeRuntimeAnimation();
-        return model;
+        return true;
     }
 
     private static void CreateDummyFlatListNodeZero(RiggedModel model)
@@ -225,23 +259,30 @@ public sealed class GltfRiggedModelReader
     //  Geometry + skinning
     // ------------------------------------------------------------------
 
-    private void BuildMeshesForNode(
+    private bool BuildMeshesForNode(
         GltfNode gltfNode,
         RiggedModel.RiggedModelNode modelNode,
         IReadOnlyDictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap,
         List<RiggedModel.RiggedModelMesh> meshList,
-        AssetContentManager content)
+        GltfRiggedMaterialReader materials)
     {
         int[] jointPalette = BuildJointPalette(gltfNode.Skin, nodeMap);
 
         foreach (var primitive in gltfNode.Mesh.Primitives)
         {
-            var mesh = BuildMesh(gltfNode.Mesh.Name, primitive, jointPalette, content);
+            var mesh = BuildMesh(gltfNode.Mesh.Name, primitive, jointPalette, materials);
+            if (mesh == null)
+            {
+                return false;
+            }
+
             mesh.NodeRefContainingAnimatedTransform = modelNode;
             mesh.MeshInitialTransformFromNodeMg = modelNode.LocalTransformMg;
             mesh.MeshCombinedFinalTransformMg = Matrix.Identity;
             meshList.Add(mesh);
         }
+
+        return true;
     }
 
     private static int[] BuildJointPalette(GltfSkin skin, IReadOnlyDictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap)
@@ -263,13 +304,24 @@ public sealed class GltfRiggedModelReader
         return palette;
     }
 
-    private RiggedModel.RiggedModelMesh BuildMesh(string gltfMeshName, GltfPrimitive primitive, int[] jointPalette, AssetContentManager content)
+    private RiggedModel.RiggedModelMesh BuildMesh(string gltfMeshName, GltfPrimitive primitive, int[] jointPalette, GltfRiggedMaterialReader materials)
     {
+        if (!materials.TryRead(primitive.Material, out var importedMaterial))
+        {
+            return null;
+        }
+
         var mesh = new RiggedModel.RiggedModelMesh
         {
             NameOfMesh = gltfMeshName ?? string.Empty,
             MaterialIndex = primitive.Material?.LogicalIndex ?? -1,
+            ImportedMaterial = importedMaterial,
+            Texture = importedMaterial.BaseColorTexture?.LegacyTexture,
         };
+        if (mesh.Texture != null)
+        {
+            mesh.TextureName = string.IsNullOrWhiteSpace(importedMaterial.Name) ? mesh.NameOfMesh : importedMaterial.Name;
+        }
 
         var positions = primitive.GetVertexAccessor("POSITION")?.AsVector3Array();
         int vertexCount = positions?.Count ?? 0;
@@ -308,8 +360,10 @@ public sealed class GltfRiggedModelReader
                 vertices[k].Tangent = new Vector3(t.X, t.Y, t.Z);
             }
 
+            // COLOR_0 is linear in glTF; the engine's vertex colours are display colours (ADR-0106, ADR-0112): the RGB is encoded
+            // here, the alpha is kept.
             vertices[k].Color = hasColors
-                ? new Vector4(colors![k].X, colors[k].Y, colors[k].Z, colors[k].W)
+                ? ColorSpace.Encode(new Vector4(colors![k].X, colors[k].Y, colors[k].Z, colors[k].W))
                 : new Vector4(1.0f, 1.0f, 1.0f, 1.0f);
 
             AssignVertexSkinning(ref vertices[k], joints, weights, jointPalette, k);
@@ -336,7 +390,6 @@ public sealed class GltfRiggedModelReader
         mesh.Indices = indexList.ToArray();
 
         ApplyMaterialFlags(mesh, primitive.Material);
-        LoadBaseColorTexture(mesh, primitive.Material, content);
         return mesh;
     }
 
@@ -387,8 +440,10 @@ public sealed class GltfRiggedModelReader
             return;
         }
 
-        mesh.IsDoubleSided = material.DoubleSided;
-        mesh.AlphaCutoff = material.Alpha == SharpGLTF.Schema2.AlphaMode.MASK ? material.AlphaCutoff : -1f;
+        mesh.IsDoubleSided = mesh.ImportedMaterial.DoubleSided;
+        mesh.AlphaCutoff = mesh.ImportedMaterial.AlphaMode == RiggedMaterialAlphaMode.Mask
+            ? mesh.ImportedMaterial.AlphaCutoff
+            : -1f;
 
         var sampler = material.FindChannel("BaseColor")?.Texture?.Sampler;
         mesh.UseNearestFiltering = IsNearestFilter(sampler);
@@ -464,32 +519,6 @@ public sealed class GltfRiggedModelReader
         mesh.Centroid = vertices.Length > 0 ? centroid / vertices.Length : Vector3.Zero;
     }
 
-    private void LoadBaseColorTexture(RiggedModel.RiggedModelMesh mesh, GltfMaterial material, AssetContentManager content)
-    {
-        var graphicsDevice = content?.GraphicsDevice;
-        if (graphicsDevice == null || material == null)
-        {
-            return;
-        }
-
-        var image = material.FindChannel("BaseColor")?.Texture?.PrimaryImage;
-        if (image == null || image.Content.IsEmpty)
-        {
-            return;
-        }
-
-        try
-        {
-            using var stream = new MemoryStream(image.Content.Content.ToArray());
-            mesh.Texture = Texture2D.FromStream(graphicsDevice, stream);
-            mesh.TextureName = string.IsNullOrWhiteSpace(material.Name) ? mesh.NameOfMesh : material.Name;
-        }
-        catch (Exception ex)
-        {
-            Logs.WriteException(ex);
-        }
-    }
-
     // ------------------------------------------------------------------
     //  Animations
     // ------------------------------------------------------------------
@@ -499,6 +528,7 @@ public sealed class GltfRiggedModelReader
         GltfModelRoot root,
         IReadOnlyDictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap)
     {
+        var cubicWarningLogged = false;
         foreach (var animation in root.LogicalAnimations)
         {
             var modelAnim = new RiggedModel.RiggedAnimation
@@ -517,7 +547,7 @@ public sealed class GltfRiggedModelReader
 
             foreach (var (gltfNode, modelNode) in EnumerateNodeMap(nodeMap))
             {
-                var nodeAnim = BuildAnimatedNode(animation, gltfNode, modelNode);
+                var nodeAnim = BuildAnimatedNode(animation, gltfNode, modelNode, ref cubicWarningLogged);
                 if (nodeAnim != null)
                 {
                     modelAnim.AnimatedNodes.Add(nodeAnim);
@@ -537,7 +567,8 @@ public sealed class GltfRiggedModelReader
     private static RiggedModel.RiggedAnimationNodes BuildAnimatedNode(
         GltfAnimation animation,
         GltfNode gltfNode,
-        RiggedModel.RiggedModelNode modelNode)
+        RiggedModel.RiggedModelNode modelNode,
+        ref bool cubicWarningLogged)
     {
         var translationChannel = animation.FindTranslationChannel(gltfNode);
         var rotationChannel = animation.FindRotationChannel(gltfNode);
@@ -559,7 +590,9 @@ public sealed class GltfRiggedModelReader
 
         if (rotationChannel != null)
         {
-            foreach (var (key, value) in rotationChannel.GetRotationSampler().GetLinearKeys())
+            var keys = new List<(float Time, System.Numerics.Quaternion Value)>();
+            nodeAnim.RotationInterpolation = ReadChannelKeys(rotationChannel.GetRotationSampler(), animation.Name, modelNode.Name, "rotation", ref cubicWarningLogged, keys);
+            foreach (var (key, value) in keys)
             {
                 nodeAnim.RotationTime.Add(key);
                 nodeAnim.Rotation.Add(new Quaternion(value.X, value.Y, value.Z, value.W));
@@ -573,7 +606,9 @@ public sealed class GltfRiggedModelReader
 
         if (translationChannel != null)
         {
-            foreach (var (key, value) in translationChannel.GetTranslationSampler().GetLinearKeys())
+            var keys = new List<(float Time, System.Numerics.Vector3 Value)>();
+            nodeAnim.PositionInterpolation = ReadChannelKeys(translationChannel.GetTranslationSampler(), animation.Name, modelNode.Name, "translation", ref cubicWarningLogged, keys);
+            foreach (var (key, value) in keys)
             {
                 nodeAnim.PositionTime.Add(key);
                 nodeAnim.Position.Add(new Vector3(value.X, value.Y, value.Z));
@@ -587,7 +622,9 @@ public sealed class GltfRiggedModelReader
 
         if (scaleChannel != null)
         {
-            foreach (var (key, value) in scaleChannel.GetScaleSampler().GetLinearKeys())
+            var keys = new List<(float Time, System.Numerics.Vector3 Value)>();
+            nodeAnim.ScaleInterpolation = ReadChannelKeys(scaleChannel.GetScaleSampler(), animation.Name, modelNode.Name, "scale", ref cubicWarningLogged, keys);
+            foreach (var (key, value) in keys)
             {
                 nodeAnim.ScaleTime.Add(key);
                 nodeAnim.Scale.Add(new Vector3(value.X, value.Y, value.Z));
@@ -600,6 +637,56 @@ public sealed class GltfRiggedModelReader
         }
 
         return nodeAnim;
+    }
+
+    /// <summary>
+    /// Reads the keys of one channel and returns how the clip must interpolate them: glTF STEP stays
+    /// <see cref="EngineInterpolationMode.Step"/>, LINEAR is linear. CUBICSPLINE is not supported: its key
+    /// values are kept without their tangents and played linearly, with one warning per model load.
+    /// </summary>
+    private static EngineInterpolationMode ReadChannelKeys<T>(
+        SharpGLTF.Schema2.IAnimationSampler<T> sampler,
+        string animationName,
+        string nodeName,
+        string channelName,
+        ref bool cubicWarningLogged,
+        List<(float Time, T Value)> keys)
+    {
+        switch (sampler.InterpolationMode)
+        {
+            case GltfInterpolationMode.CUBICSPLINE:
+                if (!cubicWarningLogged)
+                {
+                    cubicWarningLogged = true;
+                    Logs.WriteWarning(
+                        $"glTF animation \"{animationName}\" node \"{nodeName}\" {channelName} channel uses CUBICSPLINE interpolation, which is not supported; " +
+                        "its keyframe values are played with linear interpolation and the tangents are ignored. " +
+                        "Further CUBICSPLINE channels of this model are converted without another warning.");
+                }
+
+                foreach (var (time, cubicKey) in sampler.GetCubicKeys())
+                {
+                    keys.Add((time, cubicKey.Value));
+                }
+
+                return EngineInterpolationMode.Linear;
+
+            case GltfInterpolationMode.STEP:
+                foreach (var (time, value) in sampler.GetLinearKeys())
+                {
+                    keys.Add((time, value));
+                }
+
+                return EngineInterpolationMode.Step;
+
+            default:
+                foreach (var (time, value) in sampler.GetLinearKeys())
+                {
+                    keys.Add((time, value));
+                }
+
+                return EngineInterpolationMode.Linear;
+        }
     }
 
     /// <summary>

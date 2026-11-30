@@ -1,5 +1,8 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Audio.Backends;
+using CasaEngine.Tests.Audio;
 using CasaEngine.Framework.UI.Backend.MonoGame.Assets;
 using CasaEngine.Framework.Video;
 using CasaEngine.Framework.Video.Mdec;
@@ -580,6 +583,203 @@ public class MdecVideoPlayerTests : IDisposable
             Assert.Throws<InvalidOperationException>(() => scope.EndVideoCreationScope());
 
             provider.Dispose();
+        });
+    }
+
+    // Audio (ADR-0162). 8 kHz mono: one 20 ms buffer is 160 frames, the player keeps 50 of them (1 s) queued.
+    private const int AudioRate = 8000;
+    private const int FramesPerBuffer = AudioRate / 50;
+
+    private string WriteVideoWithAudio(int frameCount, uint rateNumerator, int audioSampleCount)
+    {
+        var frames = new List<byte[]>();
+        for (var i = 0; i < frameCount; i++)
+        {
+            frames.Add(Frame(i));
+        }
+
+        var audio = WavBuilder.CreatePcm16(AudioRate, 1, audioSampleCount);
+        var path = Path.Combine(Path.GetTempPath(), $"player-{Guid.NewGuid():N}.mdecvideo");
+        File.WriteAllBytes(path, MdecTestContainerWriter.Write(frames, 16, 16, rateNumerator, 1, audio));
+        _files.Add(path);
+        return path;
+    }
+
+    private static AudioService CreateAudio(out FakeAudioBackend backend)
+    {
+        backend = new FakeAudioBackend();
+        return new AudioService(backend);
+    }
+
+    [GpuFact]
+    public void Audio_StartsWithTheFirstFrame_AndQueuesAboutASecondOfTrack()
+    {
+        var path = WriteVideoWithAudio(30, 10, 3 * AudioRate);
+        var audio = CreateAudio(out var backend);
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var player = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path), null, audio);
+
+            Assert.True(player.IsPlayingAudio);
+            Assert.Equal(1, backend.StreamingVoiceCount);
+            Assert.Equal(AudioRate, backend.GetSampleRate(player.AudioVoice));
+            Assert.Equal(1, backend.GetChannelCount(player.AudioVoice));
+            Assert.Equal(50L * FramesPerBuffer * 2, backend.GetSubmittedBytes(player.AudioVoice));
+            Assert.Equal(AudioVoiceState.Playing, backend.GetState(player.AudioVoice));
+        });
+    }
+
+    [GpuFact]
+    public void Audio_TheImageFollowsThePlayedPosition_NotTheElapsedTime()
+    {
+        var path = WriteVideoWithAudio(30, 10, 3 * AudioRate);
+        var audio = CreateAudio(out var backend);
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var player = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path), null, audio);
+
+            // Time passes but nothing was played: the picture stays on frame 0.
+            player.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal(0, player.CurrentFrameIndex);
+
+            // 10 buffers = 1600 frames = 0.2 s of track = frame 2 at 10 frames per second.
+            backend.ConsumeBuffers(player.AudioVoice, 10);
+            player.Advance(TimeSpan.FromTicks(1));
+            Assert.Equal(2, player.CurrentFrameIndex);
+            Assert.Equal(Expected(2), ReadTexture(player));
+
+            // The queue was topped up while playing.
+            Assert.Equal(60L * FramesPerBuffer * 2, backend.GetSubmittedBytes(player.AudioVoice));
+
+            backend.ConsumeBuffers(player.AudioVoice, 25);
+            player.Advance(TimeSpan.FromTicks(1));
+            Assert.Equal(7, player.CurrentFrameIndex);
+        });
+    }
+
+    [GpuFact]
+    public void Audio_ALongerTrack_IsCutWithTheVideo()
+    {
+        var path = WriteVideoWithAudio(10, 10, 3 * AudioRate);
+        var audio = CreateAudio(out var backend);
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var player = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path), null, audio);
+
+            backend.ConsumeBuffers(player.AudioVoice, 50);
+            player.Advance(TimeSpan.FromTicks(1));
+
+            Assert.True(player.IsEnded);
+            Assert.Equal(9, player.CurrentFrameIndex);
+            Assert.False(player.IsPlayingAudio);
+            Assert.Equal(0, audio.ActiveVoiceCount);
+        });
+    }
+
+    [GpuFact]
+    public void Audio_AShorterTrack_LetsTheElapsedTimeResumeFromTheEndOfTheTrack()
+    {
+        var path = WriteVideoWithAudio(10, 10, AudioRate / 2);
+        var audio = CreateAudio(out var backend);
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var player = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path), null, audio);
+
+            backend.ConsumeBuffers(player.AudioVoice, 50);
+            player.Advance(TimeSpan.FromTicks(1));
+
+            // The whole half second was played: the voice is released and the clock goes on from there.
+            Assert.False(player.IsPlayingAudio);
+            Assert.Equal(0, audio.ActiveVoiceCount);
+            Assert.Equal(5, player.CurrentFrameIndex);
+            Assert.False(player.IsEnded);
+
+            player.Advance(TimeSpan.FromSeconds(0.25));
+            Assert.Equal(7, player.CurrentFrameIndex);
+            player.Advance(TimeSpan.FromSeconds(1));
+            Assert.True(player.IsEnded);
+        });
+    }
+
+    [GpuFact]
+    public void Audio_RestartAndDispose_ReleaseTheVoice()
+    {
+        var path = WriteVideoWithAudio(30, 10, 3 * AudioRate);
+        var audio = CreateAudio(out var backend);
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var player = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path), null, audio);
+            backend.ConsumeBuffers(player.AudioVoice, 10);
+            player.Advance(TimeSpan.FromTicks(1));
+            Assert.Equal(2, player.CurrentFrameIndex);
+
+            player.Restart();
+
+            Assert.Equal(0, player.CurrentFrameIndex);
+            Assert.Equal(1, audio.ActiveVoiceCount);
+            Assert.Equal(2, backend.StreamingVoiceCount);
+            Assert.Equal(50L * FramesPerBuffer * 2, backend.GetSubmittedBytes(player.AudioVoice));
+
+            player.Dispose();
+
+            Assert.Equal(0, audio.ActiveVoiceCount);
+            Assert.False(player.IsPlayingAudio);
+        });
+    }
+
+    [GpuFact]
+    public void Audio_WhenTheVoiceIsStopped_TheElapsedTimeTakesOverFromTheLastPlayedPosition()
+    {
+        var path = WriteVideoWithAudio(30, 10, 3 * AudioRate);
+        var audio = CreateAudio(out var backend);
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var player = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path), null, audio);
+            backend.ConsumeBuffers(player.AudioVoice, 10);
+            player.Advance(TimeSpan.FromTicks(1));
+
+            audio.StopAll();
+            player.Advance(TimeSpan.FromSeconds(0.5));
+
+            Assert.False(player.IsPlayingAudio);
+            Assert.Equal(7, player.CurrentFrameIndex);
+        });
+    }
+
+    [GpuFact]
+    public void Audio_WithoutAStreamingBackendOrWithoutAService_TheVideoRunsOnItsClock()
+    {
+        var path = WriteVideoWithAudio(30, 10, 3 * AudioRate);
+        var audio = CreateAudio(out var backend);
+        backend.SupportsStreaming = false;
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var withoutStreaming = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path), null, audio);
+            using var withoutService = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path));
+
+            Assert.False(withoutStreaming.IsPlayingAudio);
+            Assert.False(withoutService.IsPlayingAudio);
+            withoutStreaming.Advance(TimeSpan.FromSeconds(0.5));
+            withoutService.Advance(TimeSpan.FromSeconds(0.5));
+            Assert.Equal(5, withoutStreaming.CurrentFrameIndex);
+            Assert.Equal(5, withoutService.CurrentFrameIndex);
+            Assert.Equal(0, backend.StreamingVoiceCount);
+        });
+    }
+
+    [GpuFact]
+    public void Audio_ASilentVideo_PlaysNoVoiceWhateverTheService()
+    {
+        var path = WriteVideo(6, 15, 1);
+        var audio = CreateAudio(out var backend);
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var player = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path), null, audio);
+
+            Assert.False(player.IsPlayingAudio);
+            Assert.Equal(0, backend.StreamingVoiceCount);
+            player.Advance(TimeSpan.FromTicks(666667));
+            Assert.Equal(1, player.CurrentFrameIndex);
         });
     }
 }

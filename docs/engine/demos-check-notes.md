@@ -68,6 +68,25 @@ instant of its first clip, so two captures of one mode are identical; `CASAENGIN
 PBR mode; `CASAENGINE_SKINNED_DEMO_SHADOWS=0` turns the shadows of the world off. The pixel rectangles and thresholds of
 the measurements are the constants of `SkinnedMeshDemo.Measurement`.
 
+## Rigid-part character demo
+
+A character made of seven rigid boxes, with no texture (`RigidCharacterDemo.cs`): each box follows one bone, its colour
+comes from its vertices (`COLOR_0`, ADR-0157), and the only lights are one directional light and an ambient light. The
+model is `Content/SkinnedMesh/rigid_character.gltf`, a small glTF with its buffer embedded (base64), and its asset
+`rigid_character.model`; both are listed in `AssetInfos.json` and `Content.mgcb`. It has two animations: `Sway`, linear,
+which the demo loops, and `Poses`, step (ADR-0158), which it plays once.
+
+- Space (or A on a gamepad, action `RigidCharacter.Replay`) plays `Poses` once. The arms jump from pose to pose, the
+  head turns, and the whole character jumps in the third pose, with nothing in between. When the animation ends on its
+  last pose, `AnimationFinished` sends the character back to `Sway` (ADR-0159).
+- The text on screen shows `CurrentAnimationIndex`, `AnimationTimeSeconds`, the number of `AnimationLooped` and
+  `AnimationFinished` signals, and the last signal.
+- Check: the boxes are coloured and shaded (brighter on the side facing the light, darker at the bottom of each box), and
+  none is invisible although none has a texture; `Sway` swings smoothly and loops without a jump; `Poses` holds each
+  pose for half a second and ends at two seconds; the loop count goes up once a second during `Sway`.
+
+Start it with `CASAENGINE_START_DEMO=Rigid-part character`.
+
 ## PBR material demo
 
 The reference scene of the `lit-pbr` material (`PbrMaterialDemo.cs`, ADR-0109 to ADR-0112), in the `LinearHdr` colour

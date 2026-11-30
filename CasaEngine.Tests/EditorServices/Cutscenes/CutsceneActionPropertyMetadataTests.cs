@@ -40,6 +40,8 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["FadeScreen.duration_seconds"] = new(Minimum: 0),
         ["WaitFrames.frames"] = new(Minimum: 0),
         ["FadeScreenFrames.frames"] = new(Minimum: 0),
+        ["FadeScreenFrames.wipe_from"] = new(Minimum: 0, Maximum: 1),
+        ["FadeScreenFrames.wipe_to"] = new(Minimum: 0, Maximum: 1),
         ["OpenScreen.target"] = new(CutsceneActionPropertySemantic.Screen),
         ["PlayVideo.target"] = new(CutsceneActionPropertySemantic.Screen),
         ["ChangeWorld.target"] = new(CutsceneActionPropertySemantic.World),

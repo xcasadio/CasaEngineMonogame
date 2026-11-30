@@ -55,6 +55,9 @@ public class RiggedModel : IAssetable
     public readonly int MaxGlobalBones = 128; // 78       
     public readonly Matrix[] GlobalShaderMatrixs; // these are the real final bone matrices they end up on the shader.
     private readonly Vector4[] _dualQuaternionSkinningPalette;
+    private readonly List<RiggedMaterialImage> _ownedMaterialImages = new();
+    private readonly List<ImmediateTransparentMesh> _immediateTransparentMeshes = new();
+    private static readonly Comparison<ImmediateTransparentMesh> ImmediateTransparentOrder = CompareImmediateTransparentMeshes;
     public readonly List<RiggedModelNode> FlatListToBoneNodes = new();
     public readonly List<RiggedModelNode> FlatListToAllNodes = new();
     public RiggedModelMesh[] Meshes;
@@ -64,6 +67,27 @@ public class RiggedModel : IAssetable
     /// Provided by the renderer at content-load time.
     /// </summary>
     public static Texture2D DefaultTexture { get; set; }
+
+    /// <summary>
+    /// The texture a draw of <paramref name="mesh"/> binds as its base colour: the texture of the mesh, else <paramref name="fallback"/>
+    /// (a 1×1 white texture) when it is usable on <paramref name="device"/>, else null, in which case the mesh is not drawn.
+    /// A fallback is usable when it is not null, not disposed and was created by <paramref name="device"/>.
+    /// </summary>
+    internal static Texture2D ResolveMeshTexture(RiggedModelMesh mesh, Texture2D fallback, GraphicsDevice device)
+    {
+        if (mesh.Texture != null)
+        {
+            return mesh.Texture;
+        }
+
+        if (fallback != null && !fallback.IsDisposed && ReferenceEquals(fallback.GraphicsDevice, device))
+        {
+            return fallback;
+        }
+
+        return null;
+    }
+
     public RiggedModelNode RootNodeOfTree; // The actual model root node the base node of the model from here we can locate any node in the chain.
     public RiggedModelNode FirstRealBoneInTree; // unused as of yet. The actual first bone in the scene the basis of the users skeletal model he created.
                                                 //public RiggedModelNode globalPreTransformNode; // the accumulated orientations and scalars prior to the first bone acts as a scalar to the actual bone local transforms from assimp.
@@ -127,16 +151,83 @@ public class RiggedModel : IAssetable
 
     public void Dispose()
     {
-        for (var meshIndex = 0; meshIndex < Meshes.Length; meshIndex++)
+        ReleaseMeshGraphicsResources();
+        for (int i = 0; i < _ownedMaterialImages.Count; i++)
         {
-            Meshes[meshIndex].ReleaseGraphicsResources();
+            _ownedMaterialImages[i].Dispose();
         }
+        _ownedMaterialImages.Clear();
     }
 
     public void OnDeviceReset(GraphicsDevice device, AssetContentManager assetContentManager)
     {
-        Dispose();
+        ArgumentNullException.ThrowIfNull(device);
+
+        for (int i = 0; i < _ownedMaterialImages.Count; i++)
+        {
+            var image = _ownedMaterialImages[i];
+            var previousTexture = image.Texture;
+            var previousLegacyTexture = image.LegacyTexture;
+            try
+            {
+                image.Load(device);
+            }
+            catch (Exception exception) when (exception is IOException or ArgumentException or InvalidOperationException or NotSupportedException)
+            {
+                throw new InvalidOperationException($"Failed to restore image {image.ImageIndex} of rigged model '{image.ModelPath}'.", exception);
+            }
+
+            if (Meshes == null || (ReferenceEquals(previousTexture, image.Texture)
+                && ReferenceEquals(previousLegacyTexture, image.LegacyTexture)))
+            {
+                continue;
+            }
+
+            for (int meshIndex = 0; meshIndex < Meshes.Length; meshIndex++)
+            {
+                var mesh = Meshes[meshIndex];
+                mesh.Texture = RemapTexture(mesh.Texture, previousTexture, image.Texture);
+                mesh.Texture = RemapTexture(mesh.Texture, previousLegacyTexture, image.LegacyTexture);
+                mesh.TextureNormalMap = RemapTexture(mesh.TextureNormalMap, previousTexture, image.Texture);
+                mesh.TextureNormalMap = RemapTexture(mesh.TextureNormalMap, previousLegacyTexture, image.LegacyTexture);
+                mesh.TextureHeightMap = RemapTexture(mesh.TextureHeightMap, previousTexture, image.Texture);
+                mesh.TextureHeightMap = RemapTexture(mesh.TextureHeightMap, previousLegacyTexture, image.LegacyTexture);
+                mesh.TextureReflectionMap = RemapTexture(mesh.TextureReflectionMap, previousTexture, image.Texture);
+                mesh.TextureReflectionMap = RemapTexture(mesh.TextureReflectionMap, previousLegacyTexture, image.LegacyTexture);
+
+                if (previousLegacyTexture == null && mesh.Texture == null
+                    && ReferenceEquals(mesh.ImportedMaterial?.BaseColorTexture?.Image, image))
+                {
+                    mesh.Texture = image.LegacyTexture;
+                }
+            }
+        }
+
+        ReleaseMeshGraphicsResources();
         Initialize(device);
+    }
+
+    private static Texture2D RemapTexture(Texture2D current, Texture2D previous, Texture2D replacement)
+    {
+        return previous != null && ReferenceEquals(current, previous) ? replacement : current;
+    }
+
+    internal void OwnMaterialImage(RiggedMaterialImage image)
+    {
+        _ownedMaterialImages.Add(image);
+    }
+
+    private void ReleaseMeshGraphicsResources()
+    {
+        if (Meshes == null)
+        {
+            return;
+        }
+
+        for (int meshIndex = 0; meshIndex < Meshes.Length; meshIndex++)
+        {
+            Meshes[meshIndex].ReleaseGraphicsResources();
+        }
     }
     /*
     /// <summary>
@@ -381,32 +472,140 @@ public class RiggedModel : IAssetable
             }
         }
 
-        for (var index = 0; index < Meshes.Length; index++)
+        bool supportsCoverage = Effect.Parameters[ShaderParameterNames.SkinnedSourceCoverage] is not null
+            && Effect.Parameters[ShaderParameterNames.SkinnedOverrideCoverage] is not null
+            && Effect.Parameters[ShaderParameterNames.SkinnedDoubleSided] is not null
+            && Effect.Parameters[ShaderParameterNames.SkinnedPremultiplyOutput] is not null
+            && Effect.Parameters[ShaderParameterNames.OpacityTexture] is not null;
+        if (!supportsCoverage)
         {
-            var mesh = Meshes[index];
-
-            var texture = mesh.Texture;
-            if (texture == null)
+            for (var index = 0; index < Meshes.Length; index++)
             {
-                continue;
+                var mesh = Meshes[index];
+                var texture = ResolveMeshTexture(mesh, DefaultTexture, gd);
+                if (texture is not null && mesh.VertexBuffer is not null && mesh.IndexBuffer is not null)
+                {
+                    DrawImmediateMesh(gd, mesh, texture, world, viewProjection, false, default);
+                }
             }
 
-            if (mesh.VertexBuffer == null || mesh.IndexBuffer == null)
+            return;
+        }
+
+        BlendState savedBlend = gd.BlendState;
+        DepthStencilState savedDepth = gd.DepthStencilState;
+        RasterizerState savedRasterizer = gd.RasterizerState;
+        SamplerState savedSampler0 = gd.SamplerStates[0];
+        SamplerState savedSampler1 = gd.SamplerStates[1];
+        var sourceParameter = Effect.Parameters[ShaderParameterNames.SkinnedSourceCoverage];
+        var overrideParameter = Effect.Parameters[ShaderParameterNames.SkinnedOverrideCoverage];
+        var doubleSidedParameter = Effect.Parameters[ShaderParameterNames.SkinnedDoubleSided];
+        var premultiplyParameter = Effect.Parameters[ShaderParameterNames.SkinnedPremultiplyOutput];
+        Vector4 savedSource = sourceParameter.GetValueVector4();
+        Vector4 savedOverride = overrideParameter.GetValueVector4();
+        float savedDoubleSided = doubleSidedParameter.GetValueSingle();
+        float savedPremultiply = premultiplyParameter?.GetValueSingle() ?? 0.0f;
+        try
+        {
+            premultiplyParameter?.SetValue(0.0f);
+            for (int index = 0; index < Meshes.Length; index++)
             {
-                continue;
+                var mesh = Meshes[index];
+                var texture = ResolveMeshTexture(mesh, DefaultTexture, gd);
+                if (texture is null || mesh.VertexBuffer is null || mesh.IndexBuffer is null)
+                {
+                    continue;
+                }
+
+                var coverage = SkinnedMaterialCoverage.Resolve(mesh, null, null);
+                if (coverage.IsBlend)
+                {
+                    Matrix meshWorld = world * GetMeshNodeTransform(mesh);
+                    Vector4 clip = Vector4.Transform(new Vector4(mesh.Centroid, 1.0f), meshWorld * viewProjection);
+                    float depth = MathF.Abs(clip.W) > 1e-8f ? clip.Z / clip.W : clip.Z;
+                    _immediateTransparentMeshes.Add(new ImmediateTransparentMesh(mesh, texture, depth, index));
+                }
+                else
+                {
+                    if (coverage.IsLegacy)
+                    {
+                        gd.BlendState = savedBlend;
+                        gd.DepthStencilState = savedDepth;
+                    }
+
+                    gd.RasterizerState = mesh.IsDoubleSided ? RasterizerState.CullNone : savedRasterizer;
+                    gd.SamplerStates[0] = mesh.UseNearestFiltering ? SamplerState.PointClamp : savedSampler0;
+                    gd.SamplerStates[1] = gd.SamplerStates[0];
+                    DrawImmediateMesh(gd, mesh, texture, world, viewProjection, true, coverage);
+                }
             }
 
-            Effect.Parameters[ShaderParameterNames.BasColorTexture]?.SetValue(texture);
-            var meshWorld = world * GetMeshNodeTransform(mesh);
-            Effect.Parameters[ShaderParameterNames.World]?.SetValue(meshWorld);
-            Effect.Parameters[ShaderParameterNames.WorldInverseTranspose]?.SetValue(Matrix.Transpose(Matrix.Invert(meshWorld)));
-            Effect.Parameters[ShaderParameterNames.WorldViewProj]?.SetValue(meshWorld * viewProjection);
-            Effect.CurrentTechnique.Passes[0].Apply();
-            gd.SetVertexBuffer(mesh.VertexBuffer);
-            gd.Indices = mesh.IndexBuffer;
-            gd.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, mesh.NumberOfVertices, 0, mesh.NumberOfIndices / 3);
+            _immediateTransparentMeshes.Sort(ImmediateTransparentOrder);
+            foreach (var item in _immediateTransparentMeshes)
+            {
+                gd.RasterizerState = item.Mesh.IsDoubleSided ? RasterizerState.CullNone : savedRasterizer;
+                gd.SamplerStates[0] = item.Mesh.UseNearestFiltering ? SamplerState.PointClamp : savedSampler0;
+                gd.SamplerStates[1] = gd.SamplerStates[0];
+                DrawImmediateMesh(gd, item.Mesh, item.Texture, world, viewProjection, true,
+                    SkinnedMaterialCoverage.Resolve(item.Mesh, null, null));
+            }
+        }
+        finally
+        {
+            gd.BlendState = savedBlend;
+            gd.DepthStencilState = savedDepth;
+            gd.RasterizerState = savedRasterizer;
+            gd.SamplerStates[0] = savedSampler0;
+            gd.SamplerStates[1] = savedSampler1;
+            sourceParameter.SetValue(savedSource);
+            overrideParameter.SetValue(savedOverride);
+            doubleSidedParameter.SetValue(savedDoubleSided);
+            premultiplyParameter?.SetValue(savedPremultiply);
+            _immediateTransparentMeshes.Clear();
         }
     }
+
+    private void DrawImmediateMesh(
+        GraphicsDevice gd,
+        RiggedModelMesh mesh,
+        Texture2D texture,
+        Matrix world,
+        Matrix viewProjection,
+        bool supportsCoverage,
+        SkinnedMaterialCoverage coverage)
+    {
+        if (supportsCoverage)
+        {
+            if (!coverage.IsLegacy)
+            {
+                gd.BlendState = coverage.IsBlend ? BlendState.AlphaBlend : BlendState.Opaque;
+                gd.DepthStencilState = coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
+            }
+
+            coverage.Bind(Effect, DefaultTexture ?? texture);
+            Effect.Parameters[ShaderParameterNames.SkinnedDoubleSided]?.SetValue(mesh.IsDoubleSided ? 1.0f : 0.0f);
+            Effect.Parameters[ShaderParameterNames.SkinnedPremultiplyOutput]?.SetValue(coverage.IsBlend ? 1.0f : 0.0f);
+            texture = coverage.ResolveColorTexture(texture);
+        }
+
+        Effect.Parameters[ShaderParameterNames.BasColorTexture]?.SetValue(texture);
+        var meshWorld = world * GetMeshNodeTransform(mesh);
+        Effect.Parameters[ShaderParameterNames.World]?.SetValue(meshWorld);
+        Effect.Parameters[ShaderParameterNames.WorldInverseTranspose]?.SetValue(Matrix.Transpose(Matrix.Invert(meshWorld)));
+        Effect.Parameters[ShaderParameterNames.WorldViewProj]?.SetValue(meshWorld * viewProjection);
+        Effect.CurrentTechnique.Passes[0].Apply();
+        gd.SetVertexBuffer(mesh.VertexBuffer);
+        gd.Indices = mesh.IndexBuffer;
+        gd.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, mesh.NumberOfVertices, 0, mesh.NumberOfIndices / 3);
+    }
+
+    private static int CompareImmediateTransparentMeshes(ImmediateTransparentMesh left, ImmediateTransparentMesh right)
+    {
+        int depth = right.Depth.CompareTo(left.Depth);
+        return depth != 0 ? depth : left.SubmissionIndex.CompareTo(right.SubmissionIndex);
+    }
+
+    private readonly record struct ImmediateTransparentMesh(RiggedModelMesh Mesh, Texture2D Texture, float Depth, int SubmissionIndex);
 
     public void RefreshDualQuaternionSkinningPalette()
     {
@@ -757,9 +956,9 @@ public class RiggedModel : IAssetable
                 continue;
             }
 
-            var translationTrack = CreateVector3Track(sourceNode.PositionTime, sourceNode.Position);
-            var rotationTrack = CreateQuaternionTrack(sourceNode.RotationTime, sourceNode.Rotation);
-            var scaleTrack = CreateVector3Track(sourceNode.ScaleTime, sourceNode.Scale);
+            var translationTrack = CreateVector3Track(sourceNode.PositionTime, sourceNode.Position, sourceNode.PositionInterpolation);
+            var rotationTrack = CreateQuaternionTrack(sourceNode.RotationTime, sourceNode.Rotation, sourceNode.RotationInterpolation);
+            var scaleTrack = CreateVector3Track(sourceNode.ScaleTime, sourceNode.Scale, sourceNode.ScaleInterpolation);
 
             if (translationTrack == null && rotationTrack == null && scaleTrack == null)
             {
@@ -780,7 +979,7 @@ public class RiggedModel : IAssetable
             (float)Math.Max(sourceAnimation.DurationInSeconds, 0d));
     }
 
-    private static Vector3AnimationTrack CreateVector3Track(List<double> times, List<Vector3> values)
+    private static Vector3AnimationTrack CreateVector3Track(List<double> times, List<Vector3> values, AnimationInterpolationMode interpolationMode)
     {
         if (times.Count == 0 || values.Count == 0)
         {
@@ -795,10 +994,10 @@ public class RiggedModel : IAssetable
             keyframes[keyframeIndex] = new AnimationKeyframe<Vector3>((float)times[keyframeIndex], values[keyframeIndex]);
         }
 
-        return new Vector3AnimationTrack(keyframes);
+        return new Vector3AnimationTrack(keyframes, interpolationMode);
     }
 
-    private static QuaternionAnimationTrack CreateQuaternionTrack(List<double> times, List<Quaternion> values)
+    private static QuaternionAnimationTrack CreateQuaternionTrack(List<double> times, List<Quaternion> values, AnimationInterpolationMode interpolationMode)
     {
         if (times.Count == 0 || values.Count == 0)
         {
@@ -813,7 +1012,7 @@ public class RiggedModel : IAssetable
             keyframes[keyframeIndex] = new AnimationKeyframe<Quaternion>((float)times[keyframeIndex], values[keyframeIndex]);
         }
 
-        return new QuaternionAnimationTrack(keyframes);
+        return new QuaternionAnimationTrack(keyframes, interpolationMode);
     }
 
     public Matrix GetMeshNodeTransform(RiggedModelMesh mesh)
@@ -873,6 +1072,9 @@ public class RiggedModel : IAssetable
         public VertexBuffer VertexBuffer { get; private set; }
         public IndexBuffer IndexBuffer { get; private set; }
         public bool HasVertexColors { get; set; }
+
+        /// <summary>glTF material data retained for this submesh, independently of material overrides.</summary>
+        public RiggedModelMaterial ImportedMaterial { get; internal set; }
 
         /// <summary>
         /// glTF <c>material.doubleSided</c>: the renderer must disable back-face culling for this mesh.
@@ -1307,6 +1509,11 @@ public class RiggedModel : IAssetable
         public readonly List<Vector3> Position = new();
         public readonly List<Vector3> Scale = new();
         public readonly List<Quaternion> Rotation = new();
+
+        // How each channel is interpolated between its keys; Linear unless the source data says otherwise.
+        public AnimationInterpolationMode PositionInterpolation = AnimationInterpolationMode.Linear;
+        public AnimationInterpolationMode ScaleInterpolation = AnimationInterpolationMode.Linear;
+        public AnimationInterpolationMode RotationInterpolation = AnimationInterpolationMode.Linear;
 
         // the actual calculated interpolation orientation matrice based on time.
         public double[] FrameOrientationTimes;

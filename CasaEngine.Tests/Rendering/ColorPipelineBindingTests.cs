@@ -15,6 +15,23 @@ public class ColorPipelineBindingTests
     private static readonly float Grey = MathF.Pow(0.5f, 2.2f);
 
     [Fact]
+    public void Encode_IsTheInverseOfDecode_ClampsToZeroOneAndKeepsAlpha()
+    {
+        Assert.Equal(0.0f, ColorSpace.Encode(0.0f));
+        Assert.Equal(1.0f, ColorSpace.Encode(1.0f));
+        Assert.Equal(MathF.Pow(0.5f, 1.0f / 2.2f), ColorSpace.Encode(0.5f), 6);
+        Assert.Equal(0.5f, ColorSpace.Decode(ColorSpace.Encode(0.5f)), 5);
+        Assert.Equal(1.0f, ColorSpace.Encode(4.0f));
+        Assert.Equal(0.0f, ColorSpace.Encode(-0.5f));
+
+        Vector4 encoded = ColorSpace.Encode(new Vector4(0.5f, 0.0f, 2.0f, 0.25f));
+        Assert.Equal(0.7297f, encoded.X, 3);
+        Assert.Equal(0.0f, encoded.Y);
+        Assert.Equal(1.0f, encoded.Z);
+        Assert.Equal(0.25f, encoded.W);
+    }
+
+    [Fact]
     public void Decode_IsThePowerLawAndKeepsAlpha()
     {
         Assert.Equal(0.0f, ColorSpace.Decode(0.0f));

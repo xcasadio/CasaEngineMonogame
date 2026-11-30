@@ -171,6 +171,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new EnvironmentShowcaseDemo(), ThemeRendering);
 
         AddDemo(new SkinnedMeshDemo(), ThemeAnimation);
+        AddDemo(new RigidCharacterDemo(), ThemeAnimation);
         AddDemo(new AnimationBlendDemo(), ThemeAnimation);
         AddDemo(new AnimationIkDemo(), ThemeAnimation);
         AddDemo(new SkeletalAnimationBlendingDemo(), ThemeAnimation);
@@ -178,6 +179,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new Collision3dBasicDemo(), ThemePhysics);
         AddDemo(new Collision2dBasicDemo(), ThemePhysics);
         AddDemo(new TopDownElevationDemo(), ThemePhysics);
+        AddDemo(new TriangleCollisionFieldDemo(), ThemePhysics);
 
         AddDemo(new PlayerInputDemo(), ThemeGameplay);
         AddDemo(new CoroutineDemo(), ThemeGameplay);
