@@ -217,6 +217,8 @@ Lecture au commit `26254030` (`git log --oneline -1 main`).
 
 - Commit : `docs(tasks): close the walk mesh plan`
 
+> Correction F1 du vérificateur (2026-12-01) : en mode walk mesh le cap croissait toujours dans le sens horaire vu de +haut (direction = a cos h - b sin h) et la correction du mur de face (`h -= côté × DeflectStep`, le côté venant de l'arête du mur dans l'ordre de stockage des sommets) tournait le cap le long du mur sur une walk mesh ccw mais vers le mur sur une cw : le cap oscillait, les `MaxPasses` passes étaient épuisées et le pas refusé (6,5 x 10, haut z, personnage en (5,5), rayon 1, pas 1, intentions 0 / +30 / -30 degrés vers le mur : ccw glisse, cw reste sur place). Correction : le sens du cap suit l'enroulement déclaré (ccw : direction = a cos h - b sin h, cw : direction = a cos h + b sin h), ce qui rend une walk mesh cw exactement l'image miroir de la même en ccw, égalités comprises ; toutes les règles de la boucle de déviation sont inchangées. La conversion cap/direction est centralisée dans `WalkMeshCollisionField` (`HeadingSign`, `GetHeadingDirection`, `GetHeadingOfDirection`) et utilisée par le pas, les sondes, l'intention vers le cap (décalage `InputHeadingOffset` compris), l'orientation (`OrientToHeading`), `TryFindInteractionTarget`, l'événement `Facing` et le saut du sample. Le côté d'un mur vient bien de l'ordre de stockage de l'arête (`WalkMeshLocator.TryWalk`, arête du sommet `wallEdge` au suivant). Avertissement CS8632 de `WalkMeshAsset.Invalid` supprimé (A1). Validation : 19 tests `CharacterControllerWalkMeshWindingTests` (le cas du défaut sur les deux enroulements, six cas ; la propriété miroir sur huit scénarios dont une égalité exacte de face, un obstacle de côté et un obstacle de face ; cible d'interaction, événement `Facing`, `InputHeadingOffset` et `OrientToHeading` sur une walk mesh cw) ; 14 de ces 19 tests échouent avec l'ancien comportement ; aucun test existant modifié.
+
 ---
 
 ## Points ouverts
@@ -224,7 +226,7 @@ Lecture au commit `26254030` (`git log --oneline -1 main`).
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
 | O1 | Contrôle de nommage commit par commit avec le motif large du dépôt hôte. | toutes |
-| O2 | Sens du cap du mode walk mesh (horaire, retenu en T2.1, voir la note) : à confirmer par l'auteur ou par la mesure contre le jeu, car il fixe l'effet de la correction du mur de face sur un maillage `ccw` ou `cw`. Non bloquant. | T2.1, T2.2, T6.2 |
+| O2 | Sens du cap du mode walk mesh. **Fermé** : le sens du cap suit l'enroulement : horaire sur une walk mesh ccw, antihoraire sur une cw, image miroir exacte (décision de la session principale après le défaut F1 du vérificateur : avec un sens horaire sur les deux enroulements, la correction du mur de face tournait vers le mur sur une walk mesh cw). ADR-0165. | T2.1, T2.2, T6.2 |
 
 ## Hors périmètre
 

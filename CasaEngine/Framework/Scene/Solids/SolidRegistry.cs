@@ -133,8 +133,8 @@ public sealed class SolidRegistry
     /// entity (bound included). A candidate exactly on the entity has no direction and counts as straight ahead. Two candidates at
     /// the same angle: the first in registry order.
     /// <para/>
-    /// The heading is <see cref="CharacterControllerComponent.CurrentHeading"/>, and the axes are those of the walk mesh of the
-    /// world: with no character controller on the entity, no root, or no walk mesh in its world, nothing is found. No allocation.
+    /// The heading is <see cref="CharacterControllerComponent.CurrentHeading"/>, and the axes and the sense of the heading (that of the
+    /// winding) are those of the walk mesh of the world: with no character controller on the entity, no root, or no walk mesh in its world, nothing is found. No allocation.
     /// </summary>
     /// <param name="entity">The entity that looks for a target.</param>
     /// <param name="range">Reach, in world units, beyond the radius of the entity. Zero or more.</param>
@@ -180,8 +180,7 @@ public sealed class SolidRegistry
         var reachSquared = reach * reach;
         var minCosine = MathF.Cos(coneHalfAngle);
         var heading = controller.CurrentHeading;
-        var facingA = MathF.Cos(heading);
-        var facingB = -MathF.Sin(heading);
+        walkMesh.GetHeadingDirection(heading, out var facingA, out var facingB);
 
         var bestCosine = float.NegativeInfinity;
         for (var i = 0; i < _solids.Count; i++)

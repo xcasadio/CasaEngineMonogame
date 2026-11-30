@@ -244,7 +244,8 @@ public sealed class WalkMeshSampleScript : GameplayProxy
         var heading = _playerController.CurrentHeading;
         var axisA = Axis(_field.HorizontalAxisA);
         var axisB = Axis(_field.HorizontalAxisB);
-        var target = root + (axisA * MathF.Cos(heading) - axisB * MathF.Sin(heading)) * JumpDistance;
+        _field.GetHeadingDirection(heading, out var headingA, out var headingB);
+        var target = root + (axisA * headingA + axisB * headingB) * JumpDistance;
 
         // The jump lands on the triangle under the target, at the height of its plane: nothing to land on, no jump.
         var probe = target + Axis(_field.UpAxis) * 0.5f;

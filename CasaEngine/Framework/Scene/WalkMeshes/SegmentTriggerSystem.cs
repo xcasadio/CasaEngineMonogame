@@ -227,7 +227,7 @@ public sealed class SegmentTriggerSystem
     /// point the step tried to reach, even a step that was refused. A point on the line counts as the positive side of
     /// <c>cross(end - start, point - start)</c>, so that a crossing is reported once whether or not the character stops
     /// exactly on the line. <see cref="SegmentEventKind.Facing"/> means the angle between the heading of the character
-    /// (<see cref="CharacterControllerComponent.CurrentHeading"/>) and the vector from the position to the foot of the
+    /// (<see cref="CharacterControllerComponent.CurrentHeading"/>, in the sense of the winding of the walk mesh) and the vector from the position to the foot of the
     /// perpendicular is at most <see cref="FacingHalfAngle"/>; a position on the segment faces it. A touched segment that has
     /// <see cref="SegmentTrigger.NoSlide"/> limits the next step of the character to two deflection passes. A character that ran
     /// no step (disabled, no triangle) is left alone, its touches kept.
@@ -238,7 +238,7 @@ public sealed class SegmentTriggerSystem
         for (var i = 0; i < controllers.Count; i++)
         {
             var controller = controllers[i];
-            if (!controller.Settings.RaisesSegmentEvents || !controller.TryGetWalkMeshAxes(out var axisA, out var axisB))
+            if (!controller.Settings.RaisesSegmentEvents || !controller.TryGetWalkMeshAxes(out var axisA, out var axisB, out var walkMesh))
             {
                 controller.SegmentTouches.Clear();
                 continue;
@@ -246,7 +246,7 @@ public sealed class SegmentTriggerSystem
 
             if (controller.SegmentStepValid)
             {
-                EvaluateController(controller, axisA, axisB);
+                EvaluateController(controller, axisA, axisB, walkMesh);
             }
         }
 
@@ -258,7 +258,7 @@ public sealed class SegmentTriggerSystem
         _pendingEvents.Clear();
     }
 
-    private void EvaluateController(CharacterControllerComponent controller, Vector3 axisA, Vector3 axisB)
+    private void EvaluateController(CharacterControllerComponent controller, Vector3 axisA, Vector3 axisB, WalkMeshCollisionField walkMesh)
     {
         var start = controller.SegmentStepStart;
         var candidate = controller.SegmentStepCandidate;
@@ -269,8 +269,7 @@ public sealed class SegmentTriggerSystem
         var radius = controller.Settings.Radius;
         var radiusSquared = radius * radius;
         var heading = controller.CurrentHeading;
-        var headingA = MathF.Cos(heading);
-        var headingB = -MathF.Sin(heading);
+        walkMesh.GetHeadingDirection(heading, out var headingA, out var headingB);
         var cosHalfAngle = MathF.Cos(_facingHalfAngle);
 
         var previous = controller.SegmentTouches;
