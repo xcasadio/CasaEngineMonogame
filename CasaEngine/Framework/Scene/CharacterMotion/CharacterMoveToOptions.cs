@@ -12,7 +12,8 @@ public struct CharacterMoveToOptions
 
     /// <summary>
     /// When greater than 0, the distance at which the request arrives, instead of <see cref="StoppingDistance"/>
-    /// (measured on the horizontal plane of the character). Default 0: <see cref="StoppingDistance"/> is used.
+    /// (measured on the horizontal plane of the character). When the request follows an entity that has a
+    /// <see cref="SolidCylinderComponent"/>, the radius of that solid is added to it. Default 0: <see cref="StoppingDistance"/> is used.
     /// </summary>
     public float ArrivalRadius { get; set; }
 

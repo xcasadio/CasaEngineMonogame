@@ -634,6 +634,7 @@ internal static class EditorEntityJsonSerializer
         settingsNode.Add("front_wall_deflects", settings.FrontWallDeflects);
         settingsNode.Add("orient_to_heading", settings.OrientToHeading);
         settingsNode.Add("input_heading_offset", settings.InputHeadingOffset);
+        settingsNode.Add("raises_push_on_contact", settings.RaisesPushOnContact);
         node.Add("settings", settingsNode);
 
         node.Add("control_mode", component.ControlMode.ToString());
