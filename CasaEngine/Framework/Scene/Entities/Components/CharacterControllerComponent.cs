@@ -21,6 +21,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
     private float MinMoveDistanceSquared => _settings.MinMoveDistance * _settings.MinMoveDistance;
     private Vector2 _moveIntent;
+    private MoveIntentSource _moveIntentSource;
     private bool _jumpRequested;
     private float _jumpBufferRemainingSeconds;
     private float _coyoteTimeRemainingSeconds;
@@ -363,11 +364,23 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
     public void SetMoveIntent(Vector2 direction)
     {
+        SetMoveIntent(direction, MoveIntentSource.Other);
+    }
+
+    /// <summary>
+    /// Sets the move intent and remembers where it comes from: in walk mesh mode, only an intent from
+    /// <see cref="MoveIntentSource.Player"/> is turned by <see cref="CharacterControllerSettings.InputHeadingOffset"/>.
+    /// </summary>
+    public void SetMoveIntent(Vector2 direction, MoveIntentSource source)
+    {
         if (ControlMode == CharacterControlMode.Disabled)
         {
             _moveIntent = Vector2.Zero;
+            _moveIntentSource = MoveIntentSource.Other;
             return;
         }
+
+        _moveIntentSource = source;
 
         if (direction.LengthSquared() > 1f)
         {
@@ -427,6 +440,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     public void Stop()
     {
         _moveIntent = Vector2.Zero;
+        _moveIntentSource = MoveIntentSource.Other;
         _jumpRequested = false;
         _jumpBufferRemainingSeconds = 0f;
         _coyoteTimeRemainingSeconds = 0f;
@@ -541,7 +555,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
     public void ApplyInputSnapshot(CharacterControllerInputSnapshot inputSnapshot)
     {
-        SetMoveIntent(inputSnapshot.MoveIntent);
+        SetMoveIntent(inputSnapshot.MoveIntent, MoveIntentSource.Player);
 
         if (inputSnapshot.JumpRequested)
         {
@@ -579,7 +593,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             _lastRequestedDisplacement,
             _lastActualDisplacement,
             _currentTriangleId,
-            CurrentHeading);
+            CurrentHeading,
+            _moveIntentSource);
     }
 
     public void RestoreStateSnapshot(CharacterControllerStateSnapshot stateSnapshot)
@@ -595,6 +610,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         MovementState = stateSnapshot.MovementState;
         Velocity = stateSnapshot.Velocity;
         _moveIntent = NormalizeDirection(stateSnapshot.MoveIntent);
+        _moveIntentSource = stateSnapshot.MoveIntentSource;
         _jumpRequested = stateSnapshot.JumpRequested;
         _jumpBufferRemainingSeconds = Math.Max(0f, stateSnapshot.JumpBufferRemainingSeconds);
         _coyoteTimeRemainingSeconds = Math.Max(0f, stateSnapshot.CoyoteTimeRemainingSeconds);

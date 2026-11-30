@@ -48,6 +48,13 @@ internal static class EditorEntityJsonSerializer
         node.Add("script_class_name", world.GameplayProxyClassName);
         AddGameplayProxyState(world.GameplayProxy, world.GameplayProxyState, node);
         node.Add("space_policy", world.SpacePolicyName);
+
+        // Written only when the world sets a fixed step for its character motion, so a world without one keeps its file unchanged.
+        if (world.CharacterMotionFixedTimeStep > 0f)
+        {
+            node.Add("character_motion_fixed_step", world.CharacterMotionFixedTimeStep);
+        }
+
         node.Add("player_startup_settings_asset_id", world.PlayerStartupSettingsAssetId);
         node.Add("gameplay_mode_asset_id", world.GameplayModeAssetId);
 
@@ -626,6 +633,7 @@ internal static class EditorEntityJsonSerializer
         settingsNode.Add("obstacle_contact_stops", settings.ObstacleContactStops);
         settingsNode.Add("front_wall_deflects", settings.FrontWallDeflects);
         settingsNode.Add("orient_to_heading", settings.OrientToHeading);
+        settingsNode.Add("input_heading_offset", settings.InputHeadingOffset);
         node.Add("settings", settingsNode);
 
         node.Add("control_mode", component.ControlMode.ToString());

@@ -48,6 +48,7 @@ public class SimulationSpacePolicyTests
     [InlineData(SimulationSpacePolicyNames.Identity3d, typeof(Identity3dSimulationSpacePolicy))]
     [InlineData(SimulationSpacePolicyNames.Planar2d, typeof(Planar2dSimulationSpacePolicy))]
     [InlineData(SimulationSpacePolicyNames.TopDownElevation, typeof(TopDownElevationSimulationSpacePolicy))]
+    [InlineData("identity_3d_z_up", typeof(Identity3dZUpSimulationSpacePolicy))]
     public void CreateByName_RoundTripsThePolicyName(string name, Type expectedType)
     {
         var policy = SimulationSpacePolicy.CreateByName(name);
@@ -55,6 +56,21 @@ public class SimulationSpacePolicyTests
         Assert.IsType(expectedType, policy);
         Assert.Equal(name, policy.Name);
         Assert.IsType(expectedType, SimulationSpacePolicy.CreateByName(policy.Name));
+    }
+
+    [Fact]
+    public void Identity3dZUp_ElevatesAlongZ_AndRendersAndSnapsNothing()
+    {
+        var policy = SimulationSpacePolicy.CreateByName("identity_3d_z_up");
+
+        Assert.Equal(Vector3.UnitZ, policy.Up);
+        Assert.Equal(new Vector3(3.7f, -4.2f, 5.9f), policy.DeriveRenderPosition(new Vector3(3.7f, -4.2f, 5.9f)));
+        Assert.Equal(new Vector3(3.7f, -4.2f, 5.9f), policy.SnapRenderPosition(new Vector3(3.7f, -4.2f, 5.9f)));
+
+        var definition = new PhysicsDefinition();
+        policy.ApplyDefaultConstraints(definition);
+        Assert.Equal(Vector3.One, definition.LinearFactor);
+        Assert.Equal(Vector3.One, definition.AngularFactor);
     }
 
     [Fact]

@@ -83,6 +83,50 @@ public partial class CharacterControllerComponent
         }
     }
 
+    /// <summary>
+    /// Up axis and the two horizontal axes (in the X, Y, Z order, as the intent maps onto them) a motion driver must use to
+    /// turn a world displacement into a move intent: those of the walk mesh when the world has one, else those of the
+    /// simulation space policy.
+    /// </summary>
+    internal void GetMotionAxes(out Vector3 up, out Vector3 horizontal1, out Vector3 horizontal2)
+    {
+        up = Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh ? AxisVector(walkMesh.UpAxis) : ResolveUp();
+        (horizontal1, horizontal2) = ResolveHorizontalAxes(up);
+    }
+
+    /// <summary>Whether the world of this character has a walk mesh, that is whether the controller is in walk mesh mode.</summary>
+    internal bool IsOnWalkMeshWorld => Owner?.World?.CollisionField is WalkMeshCollisionField;
+
+    /// <summary>
+    /// Moves the character to <paramref name="target"/> (its up coordinate is ignored) by walking the walk mesh from the
+    /// current triangle: the current triangle becomes the triangle of arrival and the root is put on its plane (plus
+    /// <see cref="CharacterControllerSettings.GroundOffset"/>). Refused, with nothing changed, when there is no current
+    /// triangle or when the walk reaches a wall or a locked triangle.
+    /// </summary>
+    internal bool TryJumpOnWalkMesh(Vector3 target)
+    {
+        var rootComponent = Owner?.RootComponent;
+        if (rootComponent == null
+            || Owner.World?.CollisionField is not WalkMeshCollisionField walkMesh
+            || !ReferenceEquals(_walkMeshField, walkMesh)
+            || _currentTriangleId < 0)
+        {
+            return false;
+        }
+
+        var up = AxisVector(walkMesh.UpAxis);
+        var start = rootComponent.Position;
+        var destination = target + up * (Vector3.Dot(start, up) - Vector3.Dot(target, up));
+        if (!walkMesh.Locator.TryWalk(_currentTriangleId, start, destination, out var arrival))
+        {
+            return false;
+        }
+
+        _currentTriangleId = arrival.TriangleId;
+        rootComponent.Position = destination + up * (arrival.GroundHeight + _settings.GroundOffset - Vector3.Dot(destination, up));
+        return true;
+    }
+
     private bool AcquireWalkMeshTriangle(SceneComponent rootComponent, WalkMeshCollisionField walkMesh)
     {
         _walkMeshField = walkMesh;
@@ -160,6 +204,11 @@ public partial class CharacterControllerComponent
             var (h1, h2) = ResolveHorizontalAxes(up);
             var intentDirection = h1 * _moveIntent.X - h2 * _moveIntent.Y;
             var heading = MathF.Atan2(-Vector3.Dot(intentDirection, axisB), Vector3.Dot(intentDirection, axisA));
+            if (_moveIntentSource == MoveIntentSource.Player)
+            {
+                heading += _settings.InputHeadingOffset;
+            }
+
             CurrentHeading = heading;
 
             var horizontalSpeed = (Velocity - up * Vector3.Dot(Velocity, up)).Length();

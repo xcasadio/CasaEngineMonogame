@@ -80,6 +80,18 @@ public sealed class World : ObjectBase
     /// <see cref="LoadContent(CasaEngineGame)"/> runs.
     /// </summary>
     public string SpacePolicyName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Duration in seconds of the fixed step of the character motion of this world (see
+    /// <see cref="CharacterMotionSystem.FixedTimeStep"/>); 0 keeps the variable step. Read from the <c>character_motion_fixed_step</c>
+    /// key of the .world and written only when it is positive; a world file without the key leaves the value as the code set it.
+    /// </summary>
+    public float CharacterMotionFixedTimeStep
+    {
+        get => RuntimeSystems.CharacterMotion.FixedTimeStep;
+        set => RuntimeSystems.CharacterMotion.FixedTimeStep = value;
+    }
+
     /// <summary>
     /// Collision field of this world, or null when it has none. A field carries dense environment
     /// data (ground height, walkability, surface tag) sampled analytically; it is never expressed as
@@ -1133,6 +1145,11 @@ public sealed class World : ObjectBase
         _gameplayProxyState = element["script"] as JObject;
 
         SpacePolicyName = element["space_policy"]?.Value<string>() ?? string.Empty;
+
+        if (element["character_motion_fixed_step"] is { } fixedStepToken)
+        {
+            CharacterMotionFixedTimeStep = Math.Max(0f, fixedStepToken.Value<float>());
+        }
 
         if (element.ContainsKey("game_mode_asset_id"))
         {
