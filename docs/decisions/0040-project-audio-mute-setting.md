@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-25
-- **Source**: this chantier: `ai-agent/tasks/audio-stereo-voices-mute-tasks.md`, consumer plan `docs/plan-audio-mix-exact-muet.md` of the parent repository `alundra-casaengine-project-converter` (decision D4 and proposal P6; the author asked on 2026-09-25 for a persisted setting read at startup, then for that setting to live in the project rather than in the user's local files).
+- **Source**: this chantier: `docs/tasks/audio-stereo-voices-mute-tasks.md`, consumer plan `docs/plan-audio-mix-exact-muet.md` of the parent repository `alundra-casaengine-project-converter` (decision D4 and proposal P6; the author asked on 2026-09-25 for a persisted setting read at startup, then for that setting to live in the project rather than in the user's local files).
 
 ## Context
 

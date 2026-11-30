@@ -142,7 +142,7 @@ A frame's part position shifts the image in the element's own pixels, **X to the
 pixels. A clip with several parts shows its first part in draw order only.
 
 Not declarable in XAML: an image's filtering when it is scaled down (`UseLinearFilteringWhenDownscaling`, gap G8
-of `ai-agent/audits/mgui-gaps-from-xaml-screens.md`). A pixel-art screen sets it in `OnWindowLoaded`.
+of `docs/audits/mgui-gaps-from-xaml-screens.md`). A pixel-art screen sets it in `OnWindowLoaded`.
 
 ---
 

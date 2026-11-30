@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.Physics;
 /// <summary>
 /// ADR-0047: the field stage of <see cref="CharacterControllerComponent"/> stops at the dynamic obstacles of a
 /// <see cref="World.MovementObstacleProbe"/> with the exact contact of ADR-0045, and the contact report says which
-/// obstacle shortened each axis (T-ENG-1 to T-ENG-12 of <c>ai-agent/tasks/field-movement-obstacles-tasks.md</c>).
+/// obstacle shortened each axis (T-ENG-1 to T-ENG-12 of <c>docs/tasks/field-movement-obstacles-tasks.md</c>).
 /// The mover is a 20 x 14 x 32 box (half extents 10 x 7) on a flat field of 72 x 72 cells of 16 px, Z up
 /// (h1 = X, h2 = Y); the test probe uses semi-open boxes [min ; max) on X, Y and Z.
 /// </summary>

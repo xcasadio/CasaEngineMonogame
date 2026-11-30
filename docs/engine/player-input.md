@@ -79,4 +79,4 @@ Voir [`CasaEngine.Tests/Input/PlayerInputTests.cs`](../../CasaEngine.Tests/Input
 - ~~Ajouter une API `Possess`/`UnPossess` reliant `PlayerController` ↔ `Entity` et pilotant `CharacterControllerComponent.SetControlMode`.~~ Fait, voir [gameplay-possession.md](gameplay-possession.md).
 - ~~Câbler le multi-joueur local de bout en bout (plusieurs `LocalPlayer`/`PlayerStart`).~~ Fait côté spawn/contrôleurs, voir [gameplay-possession.md](gameplay-possession.md) ; restent le join/leave à chaud et l'appairage des devices.
 
-Origine : [ai-agent/audits/analysis-possession-gameplay-framework.md](../../ai-agent/audits/analysis-possession-gameplay-framework.md), point 3 des recommandations.
+Origine : [docs/audits/analysis-possession-gameplay-framework.md](../audits/analysis-possession-gameplay-framework.md), point 3 des recommandations.

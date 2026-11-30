@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-14
-- **Source**: this chantier: `ai-agent/tasks/editor-remote-control-2-tasks.md` (decisions D1 to D3 settled with the author on 2026-11-14, proposals P1 to P13), branch `chantier/editor-remote-control-2`. Extends ADR-0092.
+- **Source**: this chantier: `docs/tasks/editor-remote-control-2-tasks.md` (decisions D1 to D3 settled with the author on 2026-11-14, proposals P1 to P13), branch `chantier/editor-remote-control-2`. Extends ADR-0092.
 
 ## Context
 

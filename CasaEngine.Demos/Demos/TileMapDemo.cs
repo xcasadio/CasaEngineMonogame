@@ -21,7 +21,7 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// Renders a 2D tile map. Also hosts the above-UI screen effect smoke (T2.2,
-/// ai-agent/tasks/screen-effect-above-ui-tasks.md, ADR-0033): this is the only demo built on a
+/// docs/tasks/screen-effect-above-ui-tasks.md, ADR-0033): this is the only demo built on a
 /// <see cref="Camera2dComponent"/> (<see cref="CreateCamera"/> below), the only camera kind the
 /// effect quad's placement formula supports (<see cref="Application.Components.ScreenEffectComponent"/>).
 /// </summary>

@@ -1,7 +1,7 @@
 # Documentation CasaEngine
 
-Ce dossier contient uniquement la documentation du moteur (`engine/`) et de l'éditeur (`editor/`).
-Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/README.md).
+Ce dossier contient la documentation du moteur (`engine/`) et de l'éditeur (`editor/`), les décisions (`decisions/`), et le travail des agents IA (`tasks/`, `audits/`).
+Les audits, analyses et plans de tâches sont indexés dans [tasks/README.md](tasks/README.md) ; le modèle de plan est [plan-template.md](plan-template.md).
 
 ## Décisions d'architecture (`decisions/`)
 
@@ -132,4 +132,4 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 ## Voir aussi
 
 - `MGUI/docs/` — documentation propre au framework MGUI (graph view, plans MGUI).
-- [ai-agent/README.md](../ai-agent/README.md) — audits, analyses et suivi des tâches restantes.
+- [docs/tasks/README.md](tasks/README.md) — audits, analyses et suivi des tâches restantes.

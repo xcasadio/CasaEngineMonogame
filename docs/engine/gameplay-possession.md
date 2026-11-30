@@ -62,4 +62,4 @@ L'affectation vue/UI par joueur (`GameManager.SyncPlayerViewAssignments`, `Playe
 - Pas de `ControlRotation` : contrairement au modèle Unreal d'origine, rien ne sépare la visée de l'orientation du corps possédé.
 - `AIController` reste minimal : il applique `CharacterControlMode.AI` à la possession mais n'a toujours pas de logique de décision (pas de cerveau IA) ; navigation et steering restent portés par des composants dédiés (`CharacterControllerNavigationDriverComponent`, `CharacterControllerSteeringBridgeComponent`).
 
-Origine : [ai-agent/audits/analysis-possession-gameplay-framework.md](../../ai-agent/audits/analysis-possession-gameplay-framework.md), points 2, 4, 5 et 6 des recommandations.
+Origine : [docs/audits/analysis-possession-gameplay-framework.md](../audits/analysis-possession-gameplay-framework.md), points 2, 4, 5 et 6 des recommandations.

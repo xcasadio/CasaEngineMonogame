@@ -151,5 +151,5 @@ The `lit-pbr` material (`LitPbrMaterial`, ADR-0109) complements `lit-diffuse` wi
 
 - `docs/engine/effect-file-inventory.md` pour la cartographie effect -> consumers et la separation material/debug.
 - `docs/engine/shader-naming-convention.md` pour la convention de nommage appliquee aux shaders actifs et aux shaders archives.
-- `ai-agent/tasks/shader-source-hot-reload-tasks.md` pour le backlog du hot reload des sources `.fx` / `.fxh`.
+- `docs/tasks/shader-source-hot-reload-tasks.md` pour le backlog du hot reload des sources `.fx` / `.fxh`.
 - `docs/engine/pbr-rendering.md` for PBR rendering (`lit-pbr`, IBL, bloom, limits).

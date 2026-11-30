@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-22
-- **Source**: this chantier: `ai-agent/tasks/render-fidelity-tasks.md`, decision D2 and point P4, task T4 (requested by the RacingGame plan `ai-agent/tasks/rgce-render-fidelity-tasks.md` of the game repository, on the author's answers of 2026-11-21; T4 moved before T3 on the author's decision of 2026-11-22)
+- **Source**: this chantier: `docs/tasks/render-fidelity-tasks.md`, decision D2 and point P4, task T4 (requested by the RacingGame plan `docs/tasks/rgce-render-fidelity-tasks.md` of the game repository, on the author's answers of 2026-11-21; T4 moved before T3 on the author's decision of 2026-11-22)
 - Renumbered from ADR-0147 on 2026-11-22 when origin/main was merged (its ADR-0147 is another decision)
 
 ## Context

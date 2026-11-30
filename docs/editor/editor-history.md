@@ -87,6 +87,6 @@ When adding a new editable panel:
 
 ## Validation
 
-Use the bounded smoke checklist in `ai-agent/audits/editor-history-smoke.md` together with a targeted solution build:
+Use the bounded smoke checklist in `docs/audits/editor-history-smoke.md` together with a targeted solution build:
 
 - `dotnet build CasaEngine.Editor.MonoGame.sln -clp:"ErrorsOnly;Summary"`

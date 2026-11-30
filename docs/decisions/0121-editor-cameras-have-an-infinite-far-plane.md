@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-09
-- **Source**: this chantier: `ai-agent/tasks/archive/editor-infinite-view-distance-tasks.md`, decisions D1 to D4 (author answers, 2026-10-09), proposals P1 to P7, tasks T1.1 and T1.2
+- **Source**: this chantier: `docs/tasks/archive/editor-infinite-view-distance-tasks.md`, decisions D1 to D4 (author answers, 2026-10-09), proposals P1 to P7, tasks T1.1 and T1.2
 
 ## Context
 

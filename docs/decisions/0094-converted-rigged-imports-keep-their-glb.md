@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-15
-- **Source**: this chantier: `ai-agent/tasks/gltf-import-migration-tasks.md`, question Q-E4, answered by the author on 2026-11-15
+- **Source**: this chantier: `docs/tasks/gltf-import-migration-tasks.md`, question Q-E4, answered by the author on 2026-11-15
 
 ## Context
 

@@ -14,7 +14,7 @@ namespace CasaEngine.Tests.Rendering.ScreenEffects;
 
 /// <summary>
 /// Covers <see cref="ScreenEffectComponent"/>'s <see cref="ScreenEffectLayer.AboveUI"/> registration
-/// lifecycle (D2/D3, ai-agent/tasks/screen-effect-above-ui-tasks.md, T1.2):
+/// lifecycle (D2/D3, docs/tasks/screen-effect-above-ui-tasks.md, T1.2):
 /// <see cref="ScreenEffectComponent.Update"/> submits directly only while
 /// <see cref="ScreenEffectLayer.BelowUI"/> (the pre-existing, byte-for-byte unchanged path); while
 /// <see cref="ScreenEffectLayer.AboveUI"/> it submits nothing and instead registers/unregisters the

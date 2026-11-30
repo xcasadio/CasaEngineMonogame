@@ -14,7 +14,7 @@ namespace CasaEngine.Tests.Physics;
 
 /// <summary>
 /// Covers the findings deferred from the Tranche 1 verification (see
-/// ai-agent/tasks/bepu-physics-migration-tasks.md, Tranche 2): dynamic sleep with a real
+/// docs/tasks/bepu-physics-migration-tasks.md, Tranche 2): dynamic sleep with a real
 /// <see cref="PhysicsDefinition.SleepThreshold"/>, a static's <c>RefreshBodyAabb</c> waking a
 /// sleeping dynamic resting on it, and composite inertia for a dynamic compound.
 /// </summary>

@@ -5,7 +5,7 @@
 > Ce document est une **vision de conception**. Il a été confronté au code réel du dépôt.
 > Les corrections ci-dessous **font autorité** sur le reste du document quand il y a conflit.
 > Le plan d'exécution dérivé se trouve dans
-> [`ai-agent/tasks/archive/timeline-generic-agent-plan.md`](../../ai-agent/tasks/archive/timeline-generic-agent-plan.md).
+> [`docs/tasks/archive/timeline-generic-agent-plan.md`](../tasks/archive/timeline-generic-agent-plan.md).
 >
 > ### Décisions verrouillées
 >

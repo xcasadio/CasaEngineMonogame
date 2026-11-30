@@ -2,7 +2,7 @@
 
 - **Status**: Accepted. Amended by ADR-0082 (`on_open_command` lifts the limit on a fade when a screen opens)
 - **Date**: 2026-10-31
-- **Source**: this chantier: `ai-agent/tasks/screen-fade-actions-tasks.md` (decisions D1 to D10, delegated to and settled by the author on 2026-10-31, complements C1 to C8), branch `chantier/screen-fade-actions`. Amends ADR-0078.
+- **Source**: this chantier: `docs/tasks/screen-fade-actions-tasks.md` (decisions D1 to D10, delegated to and settled by the author on 2026-10-31, complements C1 to C8), branch `chantier/screen-fade-actions`. Amends ADR-0078.
 
 ## Context
 

@@ -146,7 +146,7 @@ The font then stays pending, and the next world's screen takes the same instance
   that already resolved the family keeps the font it got, so whoever displays a font must hold it.
 - **Silent fallback.** MGUI ignores a XAML `FontFamily` it cannot resolve, without any message. A window
   built before its font is held falls back to the default font silently. This gap is recorded in
-  `ai-agent/audits/mgui-gaps-from-xaml-screens.md` (G6).
+  `docs/audits/mgui-gaps-from-xaml-screens.md` (G6).
 - **Threading.** The asset manager is single-threaded.
 
 ## Next steps

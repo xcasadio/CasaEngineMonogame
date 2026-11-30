@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-21
-- **Source**: this chantier: `ai-agent/tasks/asset-handles-migration-tasks.md`, branch
+- **Source**: this chantier: `docs/tasks/asset-handles-migration-tasks.md`, branch
   `chantier/asset-handles-migration`. Decided with the author on 2026-09-21, right after
   [ADR-0036](0036-reference-counted-asset-handles-and-bitmap-fonts.md) was delivered.
 

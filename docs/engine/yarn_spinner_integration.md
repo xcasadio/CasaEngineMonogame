@@ -11,7 +11,7 @@
 > **Note (E15.a, 2026-09-27)** : `YarnDialogueRunner` a reçu ses points d'extension génériques
 > (stockage de variables injectable, registre de commandes, fonctions, markup). Voir
 > [Points d'extension du runner Yarn](#points-dextension-du-runner-yarn) plus bas, l'ADR-0042 et
-> l'ADR-0043, et le plan `ai-agent/tasks/yarn-extension-points-tasks.md` (qui réalise les tâches 14
+> l'ADR-0043, et le plan `docs/tasks/yarn-extension-points-tasks.md` (qui réalise les tâches 14
 > et 15 de ce document, ci-dessous).
 
 ## Objectif
@@ -1429,7 +1429,7 @@ Cette approche évite de mélanger UI, gameplay, cutscenes et narration, et perm
 
 # Points d'extension du runner Yarn
 
-Ajoutés par le chantier E15.a (`ai-agent/tasks/yarn-extension-points-tasks.md`, ADR-0042, ADR-0043),
+Ajoutés par le chantier E15.a (`docs/tasks/yarn-extension-points-tasks.md`, ADR-0042, ADR-0043),
 sur le modèle de l'intégration Unity de Yarn Spinner (`DialogueRunner.AddCommandHandler`, stockage de
 variables remplaçable), sans code propre à un jeu dans le moteur.
 

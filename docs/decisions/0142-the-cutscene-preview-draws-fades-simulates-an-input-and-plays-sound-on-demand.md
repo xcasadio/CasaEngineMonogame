@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-19
-- **Source**: this chantier: `ai-agent/tasks/cutscene-editor-fidelity-tasks.md` (decisions D1 to D5, settled with the author, and choices P1 to P15, taken by the agent and to be confirmed by the author at the acceptance), branch `chantier/cutscene-property-editing`. Completes ADR-0135, which deferred the drawing of fades, the sound button and the simulated input to later slices; it does not rewrite it.
+- **Source**: this chantier: `docs/tasks/cutscene-editor-fidelity-tasks.md` (decisions D1 to D5, settled with the author, and choices P1 to P15, taken by the agent and to be confirmed by the author at the acceptance), branch `chantier/cutscene-property-editing`. Completes ADR-0135, which deferred the drawing of fades, the sound button and the simulated input to later slices; it does not rewrite it.
 - Renumbered from ADR-0103 on 2026-11-19 when origin/main was merged (its ADR-0103 is another decision)
 
 ## Context

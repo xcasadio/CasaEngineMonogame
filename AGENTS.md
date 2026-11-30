@@ -19,7 +19,7 @@ Source unique des règles pour tous les agents IA qui travaillent dans ce dépô
 ## 3. Workflow d'une tâche
 
 1. **Questions groupées.** Avant tout plan ou toute modification, poser en une seule fois toutes les questions dont la réponse change le travail. Ensuite, exécuter en autonomie.
-2. **Plan obligatoire dès que le travail demande plus d'un commit.** Le plan est écrit dans `ai-agent/tasks/<sujet>-tasks.md` selon `ai-agent/plan-template.md` (skill `plan`), ajouté au tableau de `ai-agent/README.md`, puis soumis à l'auteur. Aucune modification de code avant son approbation. En dessous du seuil : exécution directe, puis rapport de fin (§12).
+2. **Plan obligatoire dès que le travail demande plus d'un commit.** Le plan est écrit dans `docs/tasks/<sujet>-tasks.md` selon `docs/plan-template.md` (skill `plan`), ajouté au tableau de `docs/tasks/README.md`, puis soumis à l'auteur. Aucune modification de code avant son approbation. En dessous du seuil : exécution directe, puis rapport de fin (§12).
 3. **Exécution tâche par tâche.** Chaque tâche du plan porte une icône de statut devant son nom : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une seule tâche à la fois : passer en 🚧 avant de commencer, en ✅ (ou 🧪 si une validation manuelle manque) à la fin, et mettre à jour le plan **dans le même commit** que la tâche. Ne jamais laisser une tâche en 🚧 en fin de session.
 4. **Blocage.** Information manquante, contradiction, décision à prendre : passer la tâche en ⚠️ Blocked, écrire la question dans « Points ouverts » du plan, et **s'arrêter**. Ne pas contourner, ne pas deviner.
 5. **Rapport de fin** (§12) pour toute tâche, avec ou sans plan.
@@ -34,7 +34,7 @@ Source unique des règles pour tous les agents IA qui travaillent dans ce dépô
 
 ## 5. Langue
 
-- Français : ce fichier, les règles par chemin, les agents, les skills, les plans de `ai-agent/tasks/`, les réponses à l'auteur.
+- Français : ce fichier, les règles par chemin, les agents, les skills, les plans de `docs/tasks/`, les réponses à l'auteur.
 - Anglais : le code (types, membres, commentaires), les messages de commit, les documents de `docs/` et les ADR de `docs/decisions/`.
 
 ## 6. Build, tests, samples
@@ -135,13 +135,13 @@ Sur du code issu de reverse engineering, décompilation, formats binaires ou com
 ## 10. Documentation et ADR
 
 - Mettre la documentation à jour quand une API publique ou une feature est ajoutée, quand le comportement de l'éditeur ou un format d'asset change, quand un nouveau workflow apparaît. Courte et utile : résumé, extrait d'usage, limites, risques, suites.
-- **ADR.** Toute décision d'architecture, de format d'asset, d'API publique ou de backend, prise pendant un plan ou une discussion, est enregistrée dans `docs/decisions/` : un fichier par décision, regroupement possible par thématique, modèle `docs/decisions/template.md`, index `docs/decisions/README.md`, skill `adr`. Les audits de `ai-agent/audits/` sont en lecture seule : une décision qui y figure est recopiée en ADR, l'audit n'est pas modifié.
+- **ADR.** Toute décision d'architecture, de format d'asset, d'API publique ou de backend, prise pendant un plan ou une discussion, est enregistrée dans `docs/decisions/` : un fichier par décision, regroupement possible par thématique, modèle `docs/decisions/template.md`, index `docs/decisions/README.md`, skill `adr`. Les audits de `docs/audits/` sont en lecture seule : une décision qui y figure est recopiée en ADR, l'audit n'est pas modifié.
 
 ## 11. Organisation des documents
 
-- `docs/` : documentation du moteur (`docs/engine/`) et de l'éditeur (`docs/editor/`), index `docs/README.md` ; décisions dans `docs/decisions/`.
-- `ai-agent/` : travail des agents. `audits/` = analyses et checklists (lecture seule) ; `tasks/` = plans avec du travail restant ; `tasks/archive/` = plans terminés ; index et tableau des tâches restantes dans `ai-agent/README.md` ; modèle `ai-agent/plan-template.md`.
-- Tout nouveau document va dans le bon dossier et dans l'index correspondant. Un plan terminé passe dans `tasks/archive/` et le tableau est mis à jour.
+- `docs/` : tous les documents, index `docs/README.md`. Documentation du moteur (`docs/engine/`) et de l'éditeur (`docs/editor/`) ; décisions dans `docs/decisions/`.
+- Travail des agents : `docs/audits/` = analyses et checklists (lecture seule) ; `docs/tasks/` = plans avec du travail restant ; `docs/tasks/archive/` = plans terminés ; index et tableau des tâches restantes dans `docs/tasks/README.md` ; modèle `docs/plan-template.md`.
+- Tout nouveau document va dans le bon dossier et dans l'index correspondant. Un plan terminé passe dans `docs/tasks/archive/` et le tableau est mis à jour.
 - Règles par chemin : chaque fichier de `.github/instructions/` a un jumeau dans `.claude/rules/` ; toute modification se fait dans les deux. Même règle entre `.github/agents/` et `.claude/agents/`.
 
 ## 12. Rapport de fin de tâche

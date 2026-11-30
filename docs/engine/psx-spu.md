@@ -98,7 +98,7 @@ The hardware origin of the captures rests on their comments. The default cubic i
 and the voice volume sweeps and the reverb have no capture.
 
 The other points psx-spx leaves open (noise generator start, reverb resampling layout and gain, and others) stay marked
-`AMBIGUOUS (psx-spx)` in the code and listed in open question O19 of `ai-agent/tasks/audio-modern-tasks.md`. For them, the
+`AMBIGUOUS (psx-spx)` in the code and listed in open question O19 of `docs/tasks/audio-modern-tasks.md`. For them, the
 tests recompute the psx-spx formulas with synthetic tables, so a misreading would be reproduced by them. Known
 consequences: the reverb may
 come out about half as loud as on the console (output FIR gain not compensated), and with the default tables its

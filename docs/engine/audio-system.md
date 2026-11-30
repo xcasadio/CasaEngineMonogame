@@ -1,7 +1,7 @@
 # Système audio CasaEngine — V1
 
 Sons courts, musiques streamées et bus de mixage. Les décisions d'architecture sont figées dans
-[analysis-audio-system.md](../../ai-agent/audits/analysis-audio-system.md) (§3).
+[analysis-audio-system.md](../audits/analysis-audio-system.md) (§3).
 Decisions: see [ADR-0001](../decisions/0001-audio-runtime-architecture-v1.md), [ADR-0002](../decisions/0002-audio-asset-format-and-editor-scope-v1.md), [ADR-0039](../decisions/0039-software-stereo-voices.md), [ADR-0040](../decisions/0040-project-audio-mute-setting.md) and [ADR-0055](../decisions/0055-engine-owned-software-audio-mixer-with-thin-native-outputs.md) (mixeur logiciel du moteur, §1 bis).
 SPU PlayStation logiciel, hébergé par le backend logiciel : [psx-spu.md](psx-spu.md) ([ADR-0058](../decisions/0058-a-software-playstation-spu-hosted-by-the-software-audio-backend.md)).
 Graphe de bus, effets, départs, ducking, fondus et snapshots du backend logiciel : §2 bis ([ADR-0059](../decisions/0059-a-bus-graph-with-effects-mixed-by-the-software-audio-backend.md)).
@@ -49,7 +49,7 @@ les fades et le streaming testables, un périphérique OpenAL ne pouvant pas êt
 Le moteur mixe lui-même son audio, en C# ; une sortie native minimale envoie le flux à la carte.
 Depuis l'ADR-0133, c'est OpenAL Soft qui demande le mix, au moment où il en a besoin : le moteur ne
 garde plus d'avance. C'est la première tranche (S1) du programme
-« audio moderne » ([plan](../../ai-agent/tasks/audio-modern-tasks.md)) : même contrat
+« audio moderne » ([plan](../tasks/audio-modern-tasks.md)) : même contrat
 `IAudioBackend`, même API d'`AudioService`, aucun changement côté jeu.
 
 ```text
@@ -738,7 +738,7 @@ L'éditeur et le jeu partagent le même processus et le même périphérique. La
 
 ## 10. Évolutions prévues
 
-Le programme « audio moderne » ([plan](../../ai-agent/tasks/audio-modern-tasks.md), ADR-0055)
+Le programme « audio moderne » ([plan](../tasks/audio-modern-tasks.md), ADR-0055)
 enchaîne, sur le mixeur logiciel, les tranches suivantes : temps réel et streaming hors du thread de
 jeu (S2), formats Ogg et ADPCM (S3), bus et effets (S4, §2 bis), couche jeu avec priorités,
 conteneurs et 3D (S5), outils de l'éditeur (S6), puis le module PSX (SPU logiciel livré,

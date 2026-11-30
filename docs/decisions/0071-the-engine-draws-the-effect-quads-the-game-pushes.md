@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-07 (plan E19.g G2e read until READY on two lenses; work in the engine authorized by the author on 2026-10-03)
-- **Source**: this chantier: `ai-agent/tasks/e19g2e-effect-quads-tasks.md` (tasks G2e-1 to G2e-3). Parent repository:
+- **Source**: this chantier: `docs/tasks/e19g2e-effect-quads-tasks.md` (tasks G2e-1 to G2e-3). Parent repository:
   `docs/plan-e19-opcodes.md`, step E19.g G2e (rules G2E-R1 to R5); prediction and comparator in `docs/plan-e19-g3c-annexe/`
   (`g2e_predict.py`, `g2e_expected.json`, `g2e_compare.py`). Builds on ADR-0068 (`DrawPsxQuad`) and ADR-0037 (counted asset handles);
   replaces no ADR.

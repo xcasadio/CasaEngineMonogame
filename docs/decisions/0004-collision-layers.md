@@ -41,7 +41,7 @@ marks it "MANQUANT — le trou central"), `PhysicsBody` is mono-shape, and `Shap
   it remains true with Bepu, which also filters per collidable (body or static) via
   `AllowContactGeneration`, not per compound child
   (source: `docs/engine/collision-2d-3d-architecture.md:220-225`; confirmed for Bepu by
-  `ai-agent/audits/analysis-bepuphysics2-migration.md:80-90`).
+  `docs/audits/analysis-bepuphysics2-migration.md:80-90`).
 - Implementation status verified in code: `CasaEngine/Engine/Physics/ColliderFixture.cs` defines
   `ColliderFixture`; no `class PhysicsShape` matches in the repository (`rg -n "class PhysicsShape\b"`
   returns nothing) — `PhysicsShape` is removed; `CasaEngine/Engine/Geometry/Shape2d.cs` declares

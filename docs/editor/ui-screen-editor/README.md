@@ -22,7 +22,7 @@ Créer un éditeur de screens MGUI intégré à CasaEngine avec un modèle de do
 
 ## Documents de suivi
 
-- backlog d'implémentation V1 (terminé) : `ai-agent/tasks/archive/SCREEN_EDITOR_IMPLEMENTATION_TASKS.md`
-- backlog de refactor post-V1 : `ai-agent/tasks/SCREEN_EDITOR_REFACTOR_TASKS.md`
-- évaluation de performance de la preview : `ai-agent/audits/ui-screen-editor-perf-assessment.md`
+- backlog d'implémentation V1 (terminé) : `docs/tasks/archive/SCREEN_EDITOR_IMPLEMENTATION_TASKS.md`
+- backlog de refactor post-V1 : `docs/tasks/SCREEN_EDITOR_REFACTOR_TASKS.md`
+- évaluation de performance de la preview : `docs/audits/ui-screen-editor-perf-assessment.md`
 - les documents d'architecture et de cadrage vivent dans ce dossier (`architecture.md`, `architecture-entry-points.md`, `screen-authoring-conventions.md`, `xaml-support-matrix.md`)

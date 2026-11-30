@@ -37,8 +37,8 @@ Cette section décrit uniquement ce qui est observable dans le dépôt au moment
 
 > **Backend Bepu (2026-08).** Les mentions de Bullet ci-dessous décrivent l'état du dépôt au moment
 > de la rédaction de ce document ; le backend a depuis été remplacé par bepuphysics2 (voir
-> [analysis-bepuphysics2-migration.md](../../ai-agent/audits/analysis-bepuphysics2-migration.md) et
-> [bepu-physics-migration-tasks.md](../../ai-agent/tasks/bepu-physics-migration-tasks.md)). Ce qui a
+> [analysis-bepuphysics2-migration.md](../audits/analysis-bepuphysics2-migration.md) et
+> [bepu-physics-migration-tasks.md](../tasks/bepu-physics-migration-tasks.md)). Ce qui a
 > changé pour les points touchés par ce document : Bepu n'a pas d'échelle de forme, l'échelle locale
 > est cuite dans les dimensions et les offsets de compound à la création ; le capteur n'est plus un
 > flag de corps mais une décision prise dans le callback de narrow-phase
