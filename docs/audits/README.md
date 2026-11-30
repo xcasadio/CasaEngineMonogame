@@ -78,3 +78,4 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [docs-restructure-verification-t4-2.md](docs-restructure-verification-t4-2.md) — documentation checked against the code, rendering (T4.2).
 - [docs-restructure-verification-t4-3.md](docs-restructure-verification-t4-3.md) — documentation checked against the code, rendering-2d (T4.3).
 - [docs-restructure-verification-t4-4.md](docs-restructure-verification-t4-4.md) — documentation checked against the code, tilemaps-particles-video (T4.4).
+- [docs-restructure-verification-t4-5.md](docs-restructure-verification-t4-5.md) — documentation checked against the code, physics (T4.5).

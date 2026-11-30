@@ -67,7 +67,8 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.5 -->
 
-- [collision-2d-3d-architecture.md](collision-2d-3d-architecture.md) — architecture cible de la collision 2D / 2.5D / 3D : une seule simulation 3D, espace de simulation comme politique du monde, couches Shape/Fixture/Body/World, canaux et profils, volumes et champs, backend bepuphysics2 (décisions D1 → D6, ADR-0003 → ADR-0009).
+- [collision-2d-3d-architecture.md](collision-2d-3d-architecture.md) — Partial. One 3D physics simulation (bepuphysics2 behind `IPhysicsWorld`) serves 2D, 2.5D and 3D games; dimensionality is a world policy (`SimulationSpacePolicy`). Covers fixtures, collision profiles, animated fixtures, collision …
+- [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) — Design only. Proposals of the collision architecture that the code does not contain: world presets, an `ISimulationSpacePolicy` interface with a matrix render transform, disc and hull lowering of 2D shapes, a Convex2D optimisation …
 
 ## Gameplay and scripting
 
