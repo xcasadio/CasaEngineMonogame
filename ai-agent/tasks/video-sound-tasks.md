@@ -259,13 +259,20 @@ Le chantier livre :
 > - Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur, aucun avertissement dans les fichiers touchés. Tests : `CasaEngine.Tests`, 8922 réussis, 0 échec.
 > - **Reste : l'écoute (O1).** Le critère d'une image près n'est pas vérifiable sans fenêtre : à l'auteur de lancer `Projects/VideoSample`, `VideoSpriteSample` et `VideoSpriteExitSample` et de dire si chaque repère tombe sur la bonne image. Aucune fenêtre n'a été lancée.
 
-### ⏳ T3.2 — ADR-0161 et documentation
+### ✅ T3.2 — ADR-0161 et documentation
 
 - Objectif : P7.
 - Fichiers : `docs/decisions/0161-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md`, `docs/decisions/README.md`, les lignes de statut d'ADR-0128, ADR-0130 et ADR-0132 (renvoi seulement), `docs/engine/video.md`, `docs/engine/audio-system.md`.
 - Étapes : écrire l'ADR avec le skill `adr`, ajouter les renvois, mettre à jour les deux docs ; relire les liens.
 - Validation : build inchangé ; liens relus.
 - Commit : `docs(video): record that a video plays its container's sound`
+
+> Note (2026-11-30) : fait.
+> - **ADR-0161** « A video plays the sound of its container and follows its clock » (`Accepted`, 2026-11-30), écrit avec le skill `adr` : contexte vérifié, D1 à D5, la capacité `IAudioStreamPositionBackend`, `WindowedReadStream`, les ajouts de `MusicPlayer`, le nouveau constructeur et les membres de `MdecVideoPlayer`, les hôtes (`AudioServiceResolver`, accesseur MGUI `MGVideo.Video` et son ADR 0040, `SkipVideos`, `VideoSpriteComponent.SoundBus`), le sample ; conséquences dont le risque de l'appareil figé (pas de garde-fou), O2, O3 et O4. Ligne ajoutée à l'index `docs/decisions/README.md`.
+> - **Renvois** : les lignes de statut d'ADR-0128, ADR-0130 et ADR-0132 (fichiers et index) portent « the sound it defers is played under ADR-0161 », comme ADR-0058 le fait pour ses amendements ; rien d'autre n'y est modifié.
+> - **`docs/engine/video.md`** : §2 (la section audio est validée en bornes au chargement, le WAV à la création du son), nouveau §3.1 « Sound » (constructeur, horloge exacte en entiers 128 bits, repli, cas muets, fin, `Restart`, `Dispose`, membres, pause), §4 et §5 (le fournisseur, `MGVideo.Video`, `SkipVideos`), §7 (la puce « No sound » est remplacée par les limites du son : backend logiciel seulement, formats, appareil figé, avance de la position), §9.1 (`sound_bus`) et §9.3 (le son du composant). **`docs/engine/audio-system.md`** : §5 (position jouée, `MusicPlayer.Play` par lecteur, `WindowedReadStream`) et §9 (limite). Ces ajouts sont en anglais dans un fichier en français, selon la règle de langue. `docs/engine/data-driven-screens.md` (la ligne « no sound » et le son d'un `Video`) et `docs/README.md` (ligne d'index) sont aussi mis à jour : ils disaient que le clip n'avait pas de son.
+> - Liens relus par un script (fichiers cibles et ancres des fichiers touchés) : aucun lien cassé ajouté. Aucun code touché : build et tests inchangés par rapport à T3.1 (0 erreur ; `CasaEngine.Tests` 8922 réussis), non relancés.
+> - **Reste (à l'auteur).** L'écoute de T3.1 (O1), O2 (aperçu de cutscene de l'éditeur), O3 (`MGVideo` replié), O4 (merge de `chantier/video-sound`, de la branche MGUI `chantier/video-accessor` dans `develop`, et pointeur du sous-module du projet qui utilise le moteur).
 
 ---
 

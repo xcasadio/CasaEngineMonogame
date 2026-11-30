@@ -1,6 +1,6 @@
 # Video playback
 
-The engine plays videos stored in the `.mdecvideo` container: a header, an offset table and one MDEC-compressed picture per frame (see [ADR-0128](../decisions/0128-the-engine-plays-mdec-videos-through-a-video-element.md)). Section 1 is the written specification the decoder follows, written before any code; the other sections describe what the engine delivers around it.
+The engine plays videos stored in the `.mdecvideo` container: a header, an offset table and one MDEC-compressed picture per frame (see [ADR-0128](../decisions/0128-the-engine-plays-mdec-videos-through-a-video-element.md)). Section 1 is the written specification the decoder follows, written before any code; the other sections describe what the engine delivers around it. The audio section of the container is played, and is the clock of the picture when the audio backend reports a position ([ADR-0161](../decisions/0161-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md), section 3.1).
 
 Sections:
 
@@ -284,7 +284,7 @@ A `.mdecvideo` file (asset type `mdecvideo`, extension `.mdecvideo`) is little-e
 | 28 | `u32` | Audio length | `(0, 0)` when there is no audio. An offset with a length of 0 is refused. |
 | 32 | `u32` x (frame count + 1) | Offset table | From the start of the file, strictly increasing. Frame `i` runs from offset `i` to offset `i + 1`. Offset 0 must not point inside the header or the table, and the last offset must not exceed the file. |
 
-Each frame is a BS frame as described in section 1.2. The audio section, a WAV file, is validated as a byte range only: it must lie inside the file and start at or after the end of the last frame. It is not played (section 7).
+Each frame is a BS frame as described in section 1.2. The audio section, a WAV file, is validated as a byte range only when the asset is loaded: it must lie inside the file and start at or after the end of the last frame. That it is a WAV is checked when a player creates its sound (section 3.1), so a container whose audio section is not a WAV still loads. The sound is played and drives the picture clock (section 3.1).
 
 Tests: `CasaEngine.Tests/Video/MdecVideoAssetTests.cs`.
 
@@ -304,6 +304,23 @@ Tests: `CasaEngine.Tests/Video/MdecVideoAssetTests.cs`.
 
 Tests: `CasaEngine.Tests/Video/` (bitstream, frame decoder and container tests on synthetic frames with exact expected output).
 
+### 3.1 Sound
+
+[ADR-0161](../decisions/0161-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md). A second constructor, `MdecVideoPlayer(GraphicsDevice, MdecVideoAsset, AudioService, string soundBus = null, object soundOwner = null, Action<MdecVideoPlayer> disposed = null)`, plays the audio section of the container. The first constructor stays and makes a silent player; `IUIVideo` is unchanged.
+
+* **Set-up.** With a container that has an audio section and a non-null service, the constructor opens a second `FileStream` on the file, windows the audio section with a `WindowedReadStream`, reads it with `WavStreamReader` (16-bit PCM, mono or stereo, any positive rate on the software backend) and creates a track with `MusicPlayer.Play(reader, bus, owner, start: false)`. A null or empty bus is `Music`. The owner is the host, so that `AudioService.StopVoicesOwnedBy(owner)` stops the sound; it may be null. The sound is never looped.
+* **Start.** The track is started by the first `Advance` of positive time, so a host that creates a player and does not advance it yet is silent.
+* **Clock.** While the track reports the frames it has played (`MusicPlayer.TryGetPlayedFrames`, which the software backend gives, see [audio-system.md](audio-system.md#5-musique-streamée)), picture `k` is shown while those frames are in `[k, k + 1)` periods: `k = floor(frames * numerator / (rate * denominator))`, in 128-bit integers with no rounding, where `rate` is the sample rate of the WAV. The video ends when the played frames cover every picture, again with no rounding. The time given to `Advance` then only decides when to look; it is not summed into the picture. The count leads the audible position by about two frames of the sound (0.1 ms at 22 050 Hz) and ignores the latency of the output device: neither is compensated.
+* **Fallback to the time of `Advance`.** The picture follows the time given to `Advance`, from the last position read, when the backend reports no position (MonoGame backend), when the sound is shorter than the picture, and after the sound was stopped. The sound still plays when it can, unsynchronised.
+* **Silent player.** A container without an audio section, a null audio service, a voice the service refuses, and a WAV that is invalid or not 16-bit PCM leave the player silent, on the clock of the time it is given, and the constructor does not throw for the sound. An invalid WAV is logged once per player (a warning naming the file) and `Restart` does not try it again.
+* **End.** The end of the picture, and a frame that cannot be read or decoded, stop the sound, whatever is left of it. Fading out the end of a longer sound belongs to the game.
+* **Restart and Dispose.** `Restart` stops the track and creates a new one from the start, started by the next `Advance` of positive time; the volume set is kept. `Dispose` stops the sound before it closes the file handles.
+* **Members.** `HasSound` (a track could be created; stays true after the sound ended or was stopped), `IsSoundClock` (the track is alive and the backend reports a position), `SoundVolume` (get and set, clamped, applied before the bus gain), `FadeSoundVolume(target, seconds)`, `StopSound()`, `PauseSound()` and `ResumeSound()`. The volume and the target of a fade are kept for the sound of a `Restart`.
+* **Pause.** While the sound is the clock, pausing it pauses the picture, because the played count stands still. With no position, pausing the sound does not stop the picture. A sound paused before its first start stays unstarted until `ResumeSound`.
+* **Allocation.** `Advance` allocates nothing, with or without sound.
+
+Tests: `CasaEngine.Tests/Video/MdecVideoPlayerSoundGpuTests.cs` (the clock on the played frames, the fallbacks, the end, `Restart`, `Dispose`, the volume and the fade, the pause, the allocation), `CasaEngine.Tests/Audio/` for the position and the windowed stream.
+
 ## 4. The `Video` element
 
 In a data-driven screen's XAML, `<Video SourceName="clip" />` creates an `MGVideo` (a subclass of `MGImage`, so it stretches and filters like an image). It asks the host for the video through `IUIAssetProvider.TryCreateVideo`; MGUI itself knows nothing about MDEC. See [Data-driven screens](data-driven-screens.md#video-element-and-playvideo) for the attributes.
@@ -315,6 +332,7 @@ In a data-driven screen's XAML, `<Video SourceName="clip" />` creates an `MGVide
 * The video is disposed when `SourceName` changes and when the element is disposed. `MGImage.Source` is stored but ignored: setting it neither replaces nor restarts the video.
 * A data-driven screen disposes the videos it holds with itself, when it is hidden or disposed and when it fails to load (a screen whose XAML fails to load disposes the videos its elements had already created, even though it never reaches a stack; this needs the engine's own `CasaUIAssetProvider`, which records the videos created during the load, and a host provider of another kind leaves them to be released with itself), so the texture and the open file of each player are released with the screen. An element removed from another tree is not disposed by MGUI (section 7).
 * A disposed player keeps `IsEnded` as it was, ignores `Advance` and `Restart`, and returns a null `CurrentImage`: an element that still holds it raises no `Ended` and draws nothing.
+* **Sound** ([ADR-0161](../decisions/0161-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md)). `CasaUIAssetProvider` gives each player the audio service of the game (`CasaMonoGameBackendOptions.AudioServiceResolver`, filled by `UIRoot` with `game.AudioSystemComponent?.Service` and resolved at each creation of a player, not at construction), the `Music` bus (the XAML of `Video` has no bus) and itself as the owner of the voice. With no resolver or no service, the player is silent, with no error. A game sets the volume or a fade of the sound of an element through `MGVideo.Video` (a read-only accessor, MGUI's ADR-0040): `(mgVideo.Video as MdecVideoPlayer)?.FadeSoundVolume(0.2f, 1f)`. The element owns the video and replaces it when the source changes, so read the property each time and neither cache nor dispose it.
 
 ## 5. Skipping
 
@@ -323,6 +341,7 @@ A video with `IsSkippable="True"` is skipped by a Submit or a Cancel press of th
 * `UINavigationInput` calls its `SubmitOrCancelPressed` hook for each Submit or Cancel press (phase Pressed, never a repeat), before the MGUI desktop sees the action.
 * `UIRoot` answers by asking the screen at the top of the stack, when it is a `DataDrivenScreen`, to skip its playing skippable videos.
 * When at least one video was skipped, the press is consumed: the desktop does not get it, so no focused button is clicked and no `cancel_command` runs. Otherwise nothing changes: Submit goes to the focused button and an unhandled Cancel goes to the `cancel_command`.
+* `DataDrivenScreen.SkipVideos` stops the sound of the player of each video that `Skip()` skipped, through `MGVideo.Video`, as MGUI's ADR-0039 asks of the host; `Dispose` of the screen stops the sound of every video it holds before it disposes the element.
 * Only the screen at the top is concerned. Without a `UIInputMapping`, no key skips a video; `MGVideo.Skip()` can still be called by code.
 
 Tests: `CasaEngine.Tests/UI/DataDrivenScreenVideoTests.cs`.
@@ -341,14 +360,17 @@ Tests: `CasaEngine.Tests/Cutscenes/PlayVideoCutsceneActionTests.cs`. A runnable 
 
 ## 7. Limits
 
-* **No sound.** The container reserves an audio section, but the player does not play it and paces on the frame rate only. Syncing on the sound needs a playback position that the audio voices do not expose.
+* **The sound is the clock only on the software audio backend**, the default. On the MonoGame backend, which has no position for a stream, the sound plays and the picture keeps its frame rate, without synchronisation. Without an audio service or device the video is silent.
+* **Sound formats.** The audio section is read as a WAV of 16-bit PCM, mono or stereo. A WAV of another format is not played and the video is silent. Only the audio section of the container is played; interleaved XA audio is not.
+* **Frozen device.** If the audio device stops consuming while the voice exists, the played count stands still and so does the picture. No watchdog falls back to the time of `Advance` after a stall.
+* **Audible position.** The count leads the audible position by about two frames of the sound and does not include the latency of the output device (22 to 32 ms measured on the software backend, see [audio-system.md](audio-system.md#9-limites-connues-v1)).
 * **No interleaved streams.** Only the `.mdecvideo` container is read; interleaved STR streams and their XA audio are not.
 * **24-bit colour only.** The output is RGBA with alpha 255; the 15-bit and monochrome macroblock outputs are not used.
 * **One quantisation matrix, no field to change it** (sections 1.7 and 1.12): a picture encoded for another matrix needs a container change.
 * **Not bit-exact with the console.** psx-spx says the hardware arithmetic is not reproduced bit for bit; the engine's formulas are its own (sections 1.9 and 1.10).
 * **Decoding runs on the game thread.** Section 8 gives the cost. A late frame is skipped, not decoded.
 * **Encrypted and other BS header variants** are refused (section 1.2).
-* **Collapsed element:** it does not advance, like an animated image. A `Video` that is collapsed or has no visible area (zero size, or fully clipped by its parent or the view) and is not skippable never ends, and a `PlayVideo` on its screen keeps waiting; nothing times the wait out.
+* **Collapsed element:** it does not advance, like an animated image. A `Video` that is collapsed or has no visible area (zero size, or fully clipped by its parent or the view) and is not skippable never ends, and a `PlayVideo` on its screen keeps waiting; nothing times the wait out. Its sound, if it started, goes on until the video is released.
 * **Outside data-driven screens:** MGUI does not dispose an `MGVideo` that is removed from a tree; the host calls `Dispose` on it.
 * **No skip while the navigation is suspended:** a screen whose command waits for a fade ignores the presses of Submit and Cancel meanwhile.
 * **Editor:** the asset has no editor.
@@ -385,6 +407,7 @@ The slowest case measured, 816 frames per second, is 6.8 times the 120 frames pe
 | `video` | string | required | Name or id of a catalogued `mdecvideo` asset. |
 | `color` | object `{"r", "g", "b", "a"}` | white | Tint passed to the renderer as is. Four integer keys from 0 to 255 (the object format of the entities, not the array of cut-scene actions). |
 | `draw_order` | integer | `0` | Order of the film among sprites of equal Z (section 9.3). A JSON integer; any other shape fails the load. |
+| `sound_bus` | string | `Music` | Name of the audio bus that plays the sound of the container (section 3.1). A non-blank string; the name is not checked against the project mixer. Ignored by a container without sound. |
 
 ```json
 {
@@ -401,11 +424,11 @@ The slowest case measured, 816 frames per second, is 6.8 times the 120 frames pe
 
 The excerpt shows the component keys only; a loadable entity node also needs the keys listed in [static-sprite-component.md](static-sprite-component.md#json).
 
-* A missing, blank or non-string `video`, a `color` that is not an object with the four integer keys in 0..255, or a `draw_order` that is not a JSON integer of the `int` range, fails the load with an `InvalidDataException` naming the component, the field and the value.
+* A missing, blank or non-string `video`, a `color` that is not an object with the four integer keys in 0..255, a `draw_order` that is not a JSON integer of the `int` range, or a `sound_bus` that is not a non-blank string, fails the load with an `InvalidDataException` naming the component, the field and the value.
 * `Load` only keeps the name. The asset is resolved in `InitializeWithWorld`, once the world is known.
 * **The entity is hidden at load.** `InitializeWithWorld` sets `Entity.IsVisible` to false whatever `is_visible` says. Only a cut-scene action shows it (section 9.4).
 * The copy constructor carries the name and the colour; each clone creates its own player and asset handle.
-* `Detach` and `Dispose` release the player and the asset handle. The editor save path writes `video`, `color` only when it is not white, and `draw_order` only when it is not 0. The copy constructor also carries `draw_order`.
+* `Detach` and `Dispose` release the player and the asset handle. The editor save path writes `video`, `color` only when it is not white, `draw_order` only when it is not 0, and `sound_bus` only when it is not `Music`. The copy constructor also carries `draw_order` and `sound_bus`.
 * The component applies the `Scale` of its transform. Its bounding box is the size of the picture around the position, so the world frustum does not cut the film.
 
 ### 9.2 Creation failures
@@ -431,6 +454,7 @@ What happens next depends on the path that initialised the entity:
 * `Play(bool hideWhenEnded)` ([ADR-0132](../decisions/0132-a-world-video-can-run-to-its-end-after-its-cutscene.md)) does the same, and with `true` the component hides its entity in the update where the film ends. `Play()` is `Play(false)`. Each play sets the flag again, and `Stop()` clears it.
 * `Update` advances the player by the received time (the scaled game time, as for the sprite actions of ADR-0129), only while the film plays. At the end, the playback stops and the last picture stays drawn as long as the entity is visible; after `Play(true)` the entity is hidden in that same update, a picture that cannot be decoded included. `Update` and the draw do not allocate.
 * **First picture shown.** `PlayVideoSprite` and `StartVideoSprite` start the film in the coroutine update, and the component's `Update` advances it in the same game frame, before the draw. The first picture drawn is therefore the one reached after the first game step: picture 0 is skipped when a game step is at least one film frame long (for example a 15 fps film under a game step of 1/15 s or more). At 60 updates per second, a 15 fps film shows picture 0.
+* **Sound** ([ADR-0161](../decisions/0161-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md)). The player is created at the initialisation of the world with the audio service of the game, `SoundBus` (`Music` when null or empty) and the world as the owner of the voice, so clearing the world stops the sound, as it does for sound emitters. The sound starts with the film, not at the load: the voice is created at the initialisation but started by the first `Update` after `Play()`. `Stop()` stops the sound for good. A scaled time of zero or less pauses the sound once, and the first positive time resumes it; `Play()` and the release reset that state. A game that has no audio service gets a silent film. The film is the clock only on the software backend (section 3.1).
 * **Draw.** The whole texture of the player is the source and its centre is the origin, so the position is the centre of the film. The Z is `Position.Z`. The call is a key-less `SpriteRendererComponent.DrawSprite(Texture2D, Rectangle, Point, Vector2, float, Vector2, Color, float z, SpriteEffects, bool ignoresDepth)` (an additive overload) with `ignoresDepth: true`. With a `draw_order` other than 0 it calls the overload that takes a final `int drawOrder`. Nothing is drawn while there is no player.
 * **Depth rule.** Sprites without a sort key are ordered by Z and the larger Z is drawn first; the 2D camera sits at a larger Z than its target, so a larger Z is nearer but is drawn earlier. The film neither tests nor writes the depth buffer: a sprite of a smaller Z, drawn after it, blends over it instead of being rejected by the depth test. A film of a smaller Z than a sprite is drawn after that sprite and covers it.
 * **Limit (O3).** Only the film leaves the depth test. Blended sprites of different Z still write depth in larger-Z-first order, so a sprite of a smaller Z drawn after a blended sprite of a larger Z fails under it. Sprites that must blend over each other keep one Z; their order at an equal Z follows `draw_order` (see below). See [static-sprite-component.md](static-sprite-component.md#draw-order-of-a-blended-sprite).
