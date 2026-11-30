@@ -20,20 +20,20 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.2 -->
 
-- [materials-workflow.md](materials-workflow.md) — workflow cible des materials (authoring → runtime).
-- [materials-sources-of-truth.md](materials-sources-of-truth.md) — sources de vérité materials/shaders.
-- [material-hot-reload-flow.md](material-hot-reload-flow.md) — flux de hot reload des materials.
-- [shader-naming-convention.md](shader-naming-convention.md) — convention de nommage des shaders.
-- [effect-file-inventory.md](effect-file-inventory.md) — inventaire des fichiers `.fx` / `.fxh` et leurs consommateurs.
-- [light-component.md](light-component.md) — `LightComponent`.
-- [environment-system-v1.md](environment-system-v1.md) — système d'environnement V1.
-- [lit-ambient-and-ambient-source.md](lit-ambient-and-ambient-source.md) — terme ambiant des matériaux éclairés (couleur de surface appliquée une fois) et source d'ambiant `AmbientSource` (`Auto` / `Flat`) d'un monde.
-- [lit-detail-texture.md](lit-detail-texture.md) — texture de détail de `LitDiffuseMaterial` (`DetailTexture`, `DetailTiling`, formule `base * 2 * détail`, limites).
-- [shadow-settings.md](shadow-settings.md) — réglages d'ombre directionnelle du monde (`ShadowSettings` : mode `OccludeDirectLight` / `MultiplyLitColor` et teinte, rayon de filtre, fondu, profondeur de carte, biais de profondeur, limites).
-- [texture-mipmaps.md](texture-mipmaps.md) — chaîne de mipmaps du chargeur de textures (`Texture2DLoader.GenerateMipmaps`, `MipmapChain`, rafraîchissement d'une texture peinte à l'exécution).
-- [color-pipeline.md](color-pipeline.md) — pipeline couleur `Legacy` / `LinearHdr` (clé `color_pipeline`, ordre de l'image, décodage shader ou CPU, tonemapping, limites connues ; ADR-0104 à ADR-0108, bloom compris ; FXAA et SSAO, ADR-0113, ADR-0114 et ADR-0116).
-- [pbr-rendering.md](pbr-rendering.md) — rendu PBR metallic-roughness (matériau `lit-pbr`, IBL et sondes de réflexion, bloom, transparent, skinné, import glTF, coût, limites ; ADR-0103 à ADR-0116, clear coat, FXAA et SSAO compris).
-- [render-stats-demo-workflow.md](render-stats-demo-workflow.md) — workflow de la démo de render stats.
+- [materials-workflow.md](materials-workflow.md) — Implemented. How a `.material` asset becomes a drawn material: authoring types, compilation, render-state and shader resolution, per-object overrides, hot reload, and the `MaterialDemo` check.
+- [materials-sources-of-truth.md](materials-sources-of-truth.md) — Implemented. Map of which type is the authoritative source for each piece of material and shader information (schema, values, render state, features, shader id, textures, hot reload scope), with the overlaps that remain.
+- [material-hot-reload-flow.md](material-hot-reload-flow.md) — Implemented. End-to-end path of a saved `.material` from the editor save event to the refreshed runtime views, the isolated preview path, and the separate shader source (`.fx` / `.fxh`) hot reload.
+- [shader-naming-convention.md](shader-naming-convention.md) — Implemented. Naming rules for engine shaders (material-facing, debug, 2D utility, includes) and the names the shipping content list `CasaEngine/Content/Content.mgcb` follows today.
+- [effect-file-inventory.md](effect-file-inventory.md) — Implemented. Inventory of the `.fx` effects and `.fxh` includes of `CasaEngine/Content/Shaders`: type, consumers, role, techniques and refactor risk of each.
+- [light-component.md](light-component.md) — Implemented. `LightComponent` authors directional, point and spot lights for the forward renderer, with the shadow flags of lights and rendered components and the single directional shadow map the pipeline supports.
+- [environment-system-v1.md](environment-system-v1.md) — Implemented. Per-world environment (`WorldEnvironmentSettings`), its per-view resolution with an optional override, the shader bindings, the editor authoring and the `EnvironmentShowcaseDemo`; also lists the environment sources and …
+- [lit-ambient-and-ambient-source.md](lit-ambient-and-ambient-source.md) — Implemented. The ambient term of the lit diffuse formula in `LitForward.fx` and `skinEffect.fx`, and the world-wide `AmbientSource` switch (`Auto` or `Flat`) that decides whether a reflection cube also drives the ambient.
+- [lit-detail-texture.md](lit-detail-texture.md) — Implemented. The optional tiled detail texture of `LitDiffuseMaterial` (`detail_texture`, `detail_tiling`): formula in `LitForward.fx`, use, limits and the demo measurement.
+- [shadow-settings.md](shadow-settings.md) — Implemented. `ShadowSettings` of a world: keys, defaults and effect of the directional shadow map (mode, bias, soft edges, fade, depth range, perspective projection) and how the lit shaders apply it.
+- [texture-mipmaps.md](texture-mipmaps.md) — Implemented. How `Texture2DLoader.GenerateMipmaps` and the `generate_mipmaps` field of a `.texture` asset build a CPU mipmap chain through `MipmapChain`, with limits and the device check in the static shadow demo.
+- [color-pipeline.md](color-pipeline.md) — Implemented. The per-world colour pipeline (`Legacy` or `LinearHdr`): settings and `color_pipeline` keys, frame order with tonemapping, bloom, FXAA and SSAO, what is decoded to linear light and where, limits and cost.
+- [pbr-rendering.md](pbr-rendering.md) — Implemented. The `lit-pbr` material and its keys, image-based lighting, local reflection probes, skinned PBR, transparency, glTF import and the limits of the PBR path next to the Blinn-Phong `lit-diffuse` path.
+- [render-stats-demo-workflow.md](render-stats-demo-workflow.md) — Implemented. Manual checklist that validates the per-view `RenderStats` shown by `DebugOverlay` with `SplitScreenDemo` and `ViewManagerSandbox`, including build and launch commands.
 
 ## 2D rendering, cameras, sprites, screen effects, layers
 

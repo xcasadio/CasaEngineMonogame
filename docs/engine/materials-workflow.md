@@ -1,14 +1,19 @@
 # Material Workflow
 
-Ce document decrit le workflow cible des materials dans CasaEngineMonogame apres la migration authoring/runtime.
+> **Status:** Implemented
+> **Verified against:** `5dce7cc7`
+> **Summary:** How a `.material` asset becomes a drawn material: authoring types, compilation, render-state and shader resolution, per-object overrides, hot reload, and the `MaterialDemo` check.
+> **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Rendering/Draw/`, `CasaEngine.Demos/Demos/MaterialDemo.cs`
 
-## Etat final
+Ce document decrit le workflow des materials dans CasaEngineMonogame, de l'asset authoring au draw.
 
-- La source de verite authoring est `MaterialAsset` + `MaterialDefinition`; le runtime ne maintient plus de chemin legacy material/shader parallele.
+## Principes
+
+- La source de verite authoring est `MaterialAsset` + `MaterialDefinition`; le runtime ne maintient pas de chemin legacy material/shader parallele.
 - `CompiledMaterial` est la representation compilee partagee entre cache, inspection runtime et draw path (etats de rendu, features et shader effectif via `RenderItem.CompiledMaterial`) ; le binding des parametres au draw reste porte par `MaterialBase` (voir `materials-sources-of-truth.md`).
-- Les renderers runtime CasaEngine n'instancient plus `Microsoft.Xna.Framework.Graphics.BasicEffect`; les besoins debug/outillage passent par des effects CasaEngine explicites.
-- Le pipeline forward utilise un plafond fixe de 8 directional lights avec `ActiveDirectionalLightCount`, compatible MonoGame/mgfxc et extensible vers une strategie de culling plus fine plus tard.
-- Les shaders utilitaires actifs sont maintenant separes de l'architecture material et documentes a part via l'inventaire des effects et la convention de nommage.
+- Les renderers runtime CasaEngine n'instancient pas `Microsoft.Xna.Framework.Graphics.BasicEffect` (aucune reference dans le code); les besoins debug/outillage passent par des effects CasaEngine explicites.
+- Le pipeline forward utilise un plafond fixe de 8 directional lights avec `ActiveDirectionalLightCount`, compatible MonoGame/mgfxc.
+- Les shaders utilitaires actifs sont separes de l'architecture material et documentes a part via l'inventaire des effects et la convention de nommage.
 
 ## Pieces du pipeline
 
@@ -72,7 +77,9 @@ Ce document decrit le workflow cible des materials dans CasaEngineMonogame apres
   - un `MaterialPropertyBlock` par slot.
 - `MaterialInstancePropertyBlockMapper` ne mappe que les overrides sûrs:
   - `diffuse_color`, `specular_color`, `specular_power` pour `lit-diffuse`,
-  - `tint_color` et `alpha` quand le chemin unlit le permet.
+  - `tint_color` et `alpha` pour `unlit-texture`, quand le chemin unlit le permet (`alpha` n'est applique que si `CanApplyUnlitAlphaOverride` l'accepte),
+  - `base_color`, `metallic`, `roughness`, `emissive_color`, `clear_coat`, `clear_coat_roughness` pour `lit-pbr`.
+  - Les mappers sont enregistres par id de definition (`RegisterOverrideMapper`) ; une definition sans mapper ne produit aucun override.
 - Regle importante:
   - un override par instance ne doit pas muter les defaults de l'asset ni changer implicitement la queue, le blend state ou la permutation shader du material source.
 
@@ -106,10 +113,10 @@ Ce document decrit le workflow cible des materials dans CasaEngineMonogame apres
   - `reflection_add_amount` (1), `reflection_multiply_base` (1) et `reflection_multiply_factor` (0) dosent la reflexion ajoutee et multipliee ; ces valeurs par defaut sont celles du runtime, un `.material` qui ne les ecrit pas garde son rendu.
 - Lighting forward:
   - `LightingContext` expose un plafond fixe de 8 directional lights pour rester compatible avec MonoGame/mgfxc.
-  - `ActiveDirectionalLightCount` pilote le sous-ensemble actif sans reconfigurer les shaders ni les materials.
-- Legacy retire:
-  - le runtime ne charge plus l'ancien type `Material` ni d'adaptateur de compatibilite legacy.
-  - les utilitaires runtime/debug n'utilisent plus `BasicEffect` MonoGame; ils passent par `DebugPrimitiveColor.fx`, `DebugSolidColor.fx`, `SpriteBatch.fx` ou `TexturedPrimitive.fx` selon le besoin.
+  - `ActiveDirectionalLightCount` pilote le sous-ensemble actif sans reconfigurer les shaders ni les materials (`LightingContext.ClampActiveDirectionalLightCount`, `ForwardLightBinder`).
+- Pas de chemin legacy:
+  - le runtime ne contient pas d'ancien type `Material` ni d'adaptateur de compatibilite legacy.
+  - les utilitaires runtime/debug n'utilisent pas `BasicEffect` MonoGame; ils passent par `DebugPrimitiveColor.fx`, `DebugSolidColor.fx`, `SpriteBatch.fx` ou `TexturedPrimitive.fx` selon le besoin.
   - `TexturedPrimitive.fx` couvre le cas `VertexPositionColorTexture` (position + couleur de vertex + texture) que les autres utilitaires ne traitaient pas.
 
 ## Validation manuelle de reference
@@ -135,7 +142,7 @@ Points a verifier dans `MaterialDemo`:
 2. Le panneau `AlphaTest` a une silhouette decoupee et n'apparait pas comme un simple rectangle transparent.
 3. Le cube `Glass` passe dans la queue transparente et reste visible.
 4. Le `NormalMapBox` montre une reponse lumineuse differente du simple checker albedo.
-5. La touche `L` doit faire varier l'eclairage de 1 jusqu'au plafond forward sans artefact ni regression visuelle quand on depasse 3 lumières.
+5. La touche `T` (action `Material.Tint`, `demos-input.buttonsMapping`) fait defiler les teintes par instance des spheres.
 
 Nettoyage optionnel:
 
