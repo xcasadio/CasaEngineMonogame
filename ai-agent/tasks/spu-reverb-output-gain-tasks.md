@@ -122,7 +122,7 @@ touche ni la formule de la réverbe, ni les coefficients du FIR, ni le reste du 
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Le merge dans `main`, puis la mise à jour du pointeur du sous-module dans le projet qui l'utilise, restent des décisions de l'auteur. | après T1.2 |
+| O1 | Le merge dans `main` est fait le 2026-11-30, sur l'accord de l'auteur (« Oui, fusionne »). La mise à jour du pointeur du sous-module dans le projet qui l'utilise reste sa décision. | après T1.2 |
 
 ## Hors périmètre
 
