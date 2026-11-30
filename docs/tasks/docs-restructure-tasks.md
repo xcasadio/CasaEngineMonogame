@@ -141,7 +141,7 @@ Arbitrages proposés par l'agent. En mode `AUTO` ils sont appliqués tels quels 
 - Validation : script, zéro manque d'index pour ces trois dossiers.
 - Commit : `docs(tasks): split the index into one README per folder`
 
-### ⏳ T2.2 — Index de `docs/`
+### ✅ T2.2 — Index de `docs/`
 
 - Objectif : `docs/README.md` réduit à la table des dossiers ; `docs/engine/README.md` et `docs/editor/README.md` par thème, une ligne par fichier.
 - Étapes : chaque section de thème de ces deux index porte la référence de sa tâche de phase 4 (T4.1 à T4.11) ; chaque fichier est rangé dans une seule section. Ces sections sont la répartition des fichiers entre les tâches de la phase 4. `docs/editor/ui-screen-editor/README.md` existe déjà : il est complété s'il ne cite pas ses quatre voisins.
