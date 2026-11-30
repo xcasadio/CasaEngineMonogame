@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using CasaEngine.Framework.Scene.WalkMeshes;
 
 namespace CasaEngine.EditorServices.AssetPreview;
 
@@ -98,6 +99,9 @@ public static class AssetPreviewReader
                     break;
                 case AssetPreviewKind.Model:
                     ReadModel(info);
+                    break;
+                case AssetPreviewKind.WalkMesh:
+                    ReadWalkMesh(info);
                     break;
                 case AssetPreviewKind.Text:
                     ReadText(info);
@@ -574,6 +578,95 @@ public static class AssetPreviewReader
 
         return line[valueStart..space];
     }
+
+    // ------------------------------------------------------------------ walk mesh
+
+    /// <summary>Largest side of the picture of a walk mesh.</summary>
+    public const int WalkMeshImageSide = 512;
+
+    private static void ReadWalkMesh(AssetPreviewInfo info)
+    {
+        WalkMeshAsset asset;
+        try
+        {
+            asset = WalkMeshAsset.Load(info.FullPath);
+        }
+        catch (InvalidDataException exception)
+        {
+            // The asset error already names the file, the triangle, segment or point, and the field.
+            SetProblem(info, exception.Message);
+            return;
+        }
+
+        ReadOnlySpan<Microsoft.Xna.Framework.Vector3> vertices = asset.Vertices;
+        ReadOnlySpan<WalkMeshTriangle> triangles = asset.Triangles;
+        ReadOnlySpan<WalkMeshSegment> segments = asset.Segments;
+
+        int walls = 0;
+        int flagged = 0;
+        int minId = int.MaxValue;
+        int maxId = int.MinValue;
+        for (int i = 0; i < triangles.Length; i++)
+        {
+            for (int edge = 0; edge < 3; edge++)
+            {
+                if (triangles[i].GetNeighbor(edge) < 0)
+                {
+                    walls++;
+                }
+            }
+
+            if (triangles[i].Flags != 0)
+            {
+                flagged++;
+            }
+
+            minId = Math.Min(minId, triangles[i].Id);
+            maxId = Math.Max(maxId, triangles[i].Id);
+        }
+
+        int inactive = 0;
+        int noSlide = 0;
+        for (int i = 0; i < segments.Length; i++)
+        {
+            if (!segments[i].Active)
+            {
+                inactive++;
+            }
+
+            if (segments[i].NoSlide)
+            {
+                noSlide++;
+            }
+        }
+
+        Microsoft.Xna.Framework.Vector3 min = vertices[0];
+        Microsoft.Xna.Framework.Vector3 max = vertices[0];
+        for (int i = 1; i < vertices.Length; i++)
+        {
+            min = Microsoft.Xna.Framework.Vector3.Min(min, vertices[i]);
+            max = Microsoft.Xna.Framework.Vector3.Max(max, vertices[i]);
+        }
+
+        info.AddLine("Up axis", asset.UpAxis.ToString().ToLowerInvariant());
+        info.AddLine("Winding", asset.Winding.ToString().ToLowerInvariant());
+        info.AddLine("Vertices", vertices.Length.ToString(CultureInfo.InvariantCulture));
+        info.AddLine("Triangles", triangles.Length.ToString(CultureInfo.InvariantCulture)
+            + " (ids " + minId.ToString(CultureInfo.InvariantCulture) + " to " + maxId.ToString(CultureInfo.InvariantCulture)
+            + ", " + flagged.ToString(CultureInfo.InvariantCulture) + " with flags)");
+        info.AddLine("Wall edges", walls.ToString(CultureInfo.InvariantCulture));
+        info.AddLine("Segments", segments.Length.ToString(CultureInfo.InvariantCulture)
+            + " (" + inactive.ToString(CultureInfo.InvariantCulture) + " inactive, "
+            + noSlide.ToString(CultureInfo.InvariantCulture) + " without slide)");
+        info.AddLine("Points", asset.Points.Length.ToString(CultureInfo.InvariantCulture));
+        info.AddLine("Bounds min", FormatVector(min));
+        info.AddLine("Bounds max", FormatVector(max));
+
+        info.WalkMeshImage = WalkMeshPreviewRasterizer.Render(asset, WalkMeshImageSide);
+    }
+
+    private static string FormatVector(Microsoft.Xna.Framework.Vector3 value)
+        => string.Create(CultureInfo.InvariantCulture, $"({value.X:0.###}, {value.Y:0.###}, {value.Z:0.###})");
 
     // --------------------------------------------------------------------- model
 
