@@ -1,149 +1,24 @@
-# Plan agent IA — Coroutines V1 CasaEngine
+# Plan agent IA — Coroutines V1 CasaEngine — résumé
 
-## Analyse critique
+> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/coroutines-v1-implementation-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
-Statut : aucune decision critique bloquante restante apres l'ajout de `# Decisions V1 validees` dans `docs/engine/coroutines_specifications.md`.
+- **Sujet** : implémentation des coroutines V1 de CasaEngine (`FrameTime`, `CoroutineManager`, instructions d'attente, intégration au `World`, helpers et API de debug).
+- **Période** : non précisé dans le plan
+- **Branche** : non précisé dans le plan
+- **Fusion** : non précisé dans le plan
+- **ADR produites** : aucune (décisions portées par [ADR-0021](../../decisions/0021-coroutines-v1.md))
+- **Documents** : [coroutines_specifications.md](../../engine/coroutines_specifications.md)
 
-Les points precedemment ambigus sont maintenant tranches : scope par `World`, manager par monde, `FrameTime`, pause via `TimeScale`, ownership, structure robuste de `CoroutineHandle`, comportement de `yield return CoroutineHandle`, exceptions, phase unique `Update`, et debug API sans fenetre editeur obligatoire.
+## Résultat
 
-Points d'adaptation non bloquants au code existant :
+Les 7 tâches sont ✅. `FrameTime` dans `CasaEngine.Core.Time`, `CoroutineHandle`, `ICoroutineManager`, `CoroutineManager` et `CoroutineInstance` sous `CasaEngine/Framework/Scripting/Coroutines`, instructions `WaitForSeconds`, `WaitForSecondsRealtime`, `WaitForFrames`, `WaitUntil`, `WaitWhile`, coroutines imbriquées, `CoroutineManager` dans le `World` avec `World.Update(FrameTime)` et ownership (`World.Clear()`, `Entity.Destroy()`, `Detach()`), `CoroutineDebugInfo` et `GetActiveCoroutines()`, validation par `dotnet test` filtré sur `Coroutines` et build de solution.
 
-- Le chemin reel est `CasaEngine/Framework/Scripting/Coroutines`, pas un projet `CasaEngine.Framework` separe.
-- Les composants CasaEngine sont des `EntityComponent`, pas des `Component` Unity-like.
-- L'API `World.Update(float)` doit rester compatible et deleguer vers une surcharge `World.Update(FrameTime)`.
+## Décisions
 
-## Regles d'execution de l'agent
+- E1 à E9 : scope par `World`, `FrameTime`, pause par `TimeScale`, ownership, structure du handle, `yield return CoroutineHandle`, exceptions, phase `Update` seule, API de debug ; ADR-0021.
+- E10 : adaptations au code existant (chemin réel, `EntityComponent`, `World.Update(float)` conservé) ; sans ADR.
+- E11 : un commit par tâche, build avant de finir ; sans ADR.
 
-- Apres chaque tache terminee, mettre a jour l'icone de statut dans ce fichier.
-- Chaque tache terminee doit etre commitee separement avec un message explicite.
-- Les changements non lies deja presents dans le workspace ne doivent pas etre inclus dans les commits.
-- Executer au minimum un test cible apres chaque tranche de code quand c'est possible.
-- Executer un build de solution avant de terminer.
+## Restes à faire et points ouverts
 
-## Legende des statuts
-
-- ✅ Done
-- 🚧 In progress
-- ⏳ Todo
-- 🧪 Needs testing
-- ⚠️ Blocked
-
-## Taches
-
-### ✅ Tache 1 — Plan agent et analyse
-
-Objectif : formaliser l'analyse critique et le plan executable.
-
-Actions :
-
-- Creer ce fichier de plan.
-- Confirmer que la section `Decisions V1 validees` supprime les points critiques.
-- Committer uniquement le plan.
-
-Validation :
-
-- Verification git des fichiers inclus dans le commit.
-
-### ✅ Tache 2 — FrameTime runtime compatible
-
-Objectif : introduire le temps frame complet sans casser les APIs existantes.
-
-Actions :
-
-- Ajouter `FrameTime` dans `CasaEngine.Core.Time`.
-- Ajouter une factory depuis `GameTime` et une factory depuis `float elapsedTime`.
-- Ajouter `TimeScale`, `DeltaTime`, `UnscaledDeltaTime`, `TotalTime`, `UnscaledTotalTime`, `FrameIndex`.
-- Conserver les helpers existants de `GameTimeHelper`.
-
-Validation :
-
-- Tests unitaires `FrameTime`.
-- Build du projet `CasaEngine` si necessaire.
-
-### ✅ Tache 3 — Noyau CoroutineManager
-
-Objectif : creer le scheduler sans integration monde.
-
-Actions :
-
-- Ajouter `CoroutineHandle` avec `ManagerId`, `Slot`, `Generation`, `IsValid`.
-- Ajouter `CoroutineUpdateContext`.
-- Ajouter `ICoroutineManager`.
-- Ajouter `CoroutineManager` et `CoroutineInstance`.
-- Supporter `StartCoroutine`, `StopCoroutine`, `StopAllCoroutines`, `IsRunning`, fin naturelle et `yield return null`.
-- Gerer les handles obsoletes via generation.
-
-Validation :
-
-- Tests unitaires fin naturelle, handle obsolete, stop, `yield return null`.
-
-### ✅ Tache 4 — Instructions V1 et coroutines imbriquees
-
-Objectif : couvrir les instructions V1 de la specification.
-
-Actions :
-
-- Ajouter `ICoroutineInstruction`.
-- Ajouter `WaitForSeconds`.
-- Ajouter `WaitForSecondsRealtime`.
-- Ajouter `WaitForFrames`.
-- Ajouter `WaitUntil`.
-- Ajouter `WaitWhile`.
-- Supporter `yield return IEnumerator`.
-- Supporter `yield return CoroutineHandle` pour le meme manager.
-
-Validation :
-
-- Tests unitaires timing scaled/unscaled, frames, conditions, IEnumerator imbrique, CoroutineHandle imbrique, handle invalide, self-wait.
-
-### ✅ Tache 5 — Integration World et ownership
-
-Objectif : attacher les coroutines V1 au `World` et au cycle de vie gameplay.
-
-Actions :
-
-- Ajouter `CoroutineManager` au `World`.
-- Ajouter `World.Update(FrameTime)` et garder `World.Update(float)` compatible.
-- Mettre a jour `GameManager.UpdateWorld(GameTime)` pour construire un `FrameTime`.
-- Stopper les coroutines du monde dans `World.Clear()`.
-- Stopper les coroutines d'une `Entity` dans `Entity.Destroy()`.
-- Stopper les coroutines d'une `Entity` lors du retrait effectif du `World`.
-- Stopper les coroutines d'un `EntityComponent` dans `Detach()`.
-
-Validation :
-
-- Tests unitaires/integration ownership entity/component/world.
-
-### ✅ Tache 6 — Helpers composants et debug API
-
-Objectif : exposer l'API pratique et les donnees de debug V1.
-
-Actions :
-
-- Ajouter helpers protected/public adaptes sur `EntityComponent` pour demarrer/arreter avec owner composant.
-- Ajouter helpers sur `Entity` si necessaire pour owner entite.
-- Ajouter `CoroutineDebugInfo`.
-- Ajouter `GetActiveCoroutines()`.
-- Ajouter nommage via overload ou setter selon compatibilite minimale.
-- Logger les exceptions avec nom et owner.
-- Ajouter mode debug strict configurable.
-
-Validation :
-
-- Tests debug info, noms, owner name, exception stoppee, strict mode.
-
-### ✅ Tache 7 — Validation finale solution
-
-Objectif : verifier que le repo reste compilable avec les changements.
-
-Actions :
-
-- Executer les tests coroutine cibles.
-- Executer `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Debug --no-restore --filter FullyQualifiedName~Coroutines`.
-- Executer un build local de solution.
-- Committer la mise a jour finale du plan si necessaire.
-
-Validation :
-
-- Tests coroutine verts.
-- Build solution vert ou probleme externe documente.
+- Aucun.

@@ -6,18 +6,18 @@ Plans actifs : [../README.md](../README.md).
 
 | Plan | Sujet |
 |---|---|
-| [ai-guidelines-tasks.md](ai-guidelines-tasks.md) | Plan agent IA — Fichiers de guidage des agents IA (AGENTS.md, CLAUDE.md, .github, .claude, ADR) |
-| [architecture-editor-refacto-tasks.md](architecture-editor-refacto-tasks.md) | Architecture Editor Refacto Tasks |
-| [asset-handles-tasks.md](asset-handles-tasks.md) | Ressources comptées avec libération différée, polices bitmap comme ressources et registre de polices du jeu (ADR-0036) |
-| [audio-stereo-voices-mute-tasks.md](audio-stereo-voices-mute-tasks.md) | Voix stéréo logicielles aux gains gauche/droite exacts, modifiables pendant la lecture, et son coupé porté par les réglages du projet (ADR-0039, ADR-0040) |
-| [audit-verify-editor-ingame-separation.md](audit-verify-editor-ingame-separation.md) | Editor / Runtime Separation Audit Report |
-| [casaengine-folder-hierarchy-audit-tasks.md](casaengine-folder-hierarchy-audit-tasks.md) | CasaEngine Folder Hierarchy Audit Tasks |
-| [casaengine-folder-hierarchy-refactor-tasks.md](casaengine-folder-hierarchy-refactor-tasks.md) | CasaEngine Folder Hierarchy Refactor Tasks |
-| [casaengine-material-architecture-refactor-tasks.md](casaengine-material-architecture-refactor-tasks.md) | [ARCHIVE] Refactor d'architecture materials CasaEngine — Liste de taches IA |
-| [CasaEngine_architecture_audit_tasks.md](CasaEngine_architecture_audit_tasks.md) | CasaEngine Architecture Audit Tasks |
-| [CasaEngine_architecture_refactor_tasks.md](CasaEngine_architecture_refactor_tasks.md) | CasaEngine Architecture Refactor Tasks |
-| [content-browser.md](content-browser.md) | Content Browser — Plan de tâches pour agent IA |
-| [coroutines-v1-implementation-plan.md](coroutines-v1-implementation-plan.md) | Plan agent IA — Coroutines V1 CasaEngine |
+| [ai-guidelines-tasks.md](ai-guidelines-tasks.md) | faire d'`AGENTS.md` la source unique des règles des agents IA, créer les mécanismes Claude Code (règles, agents, skills, hooks) et introduire les ADR avec … |
+| [architecture-editor-refacto-tasks.md](architecture-editor-refacto-tasks.md) | séparer le runtime `CasaEngine` de l'authoring éditeur (`CasaEngine.EditorServices`, `CasaEngine.Editor`), sans réécriture horizontale. |
+| [asset-handles-tasks.md](asset-handles-tasks.md) | handles de ressources comptés avec libération différée, polices bitmap `.fnt` comme ressources et registre de polices du jeu, à la suite d'un défaut trouvé en jeu par le … |
+| [audio-stereo-voices-mute-tasks.md](audio-stereo-voices-mute-tasks.md) | jouer un clip mono sur une voix stéréo logicielle aux gains gauche/droite exacts, et couper le son d'un projet par un réglage du projet (partie moteur d'un plan parent … |
+| [audit-verify-editor-ingame-separation.md](audit-verify-editor-ingame-separation.md) | audit, sans refactor, de la séparation entre le code éditeur et le code runtime (usages de `#if EDITOR`, dépendances, pipeline d'assets, services), pour produire une … |
+| [casaengine-folder-hierarchy-audit-tasks.md](casaengine-folder-hierarchy-audit-tasks.md) | audit, sans refactor, de la hiérarchie de dossiers de `CasaEngine/Core`, `Engine` et `Framework` (noms, redondances, placement des classes, couches, hiérarchie cible). |
+| [casaengine-folder-hierarchy-refactor-tasks.md](casaengine-folder-hierarchy-refactor-tasks.md) | backlog de refactor (HIER-001 à HIER-011) dérivé de l'audit de hiérarchie : violations de couches, noms de dossiers et de namespaces, dossiers trop plats ou trop fins. |
+| [casaengine-material-architecture-refactor-tasks.md](casaengine-material-architecture-refactor-tasks.md) | plan exploratoire de refactor d'architecture des materials (contrat de capacités, registre de définitions extensible, descripteur runtime stable), déclaré archivé car … |
+| [CasaEngine_architecture_audit_tasks.md](CasaEngine_architecture_audit_tasks.md) | audit (sans refactor) de l'aptitude de CasaEngine à héberger un framework UI de type MGUI / XAML (Screen, View, Surface, pipeline de composition, input, éditeur, … |
+| [CasaEngine_architecture_refactor_tasks.md](CasaEngine_architecture_refactor_tasks.md) | huit tâches de refactor (CASA-ARCH-001 à 008) issues de l'audit d'architecture UI, pour rendre le moteur prêt à héberger MGUI. |
+| [content-browser.md](content-browser.md) | navigateur de contenu façon Unity ou Unreal, implémenté dans le moteur avec les contrôles MGUI existants. |
+| [coroutines-v1-implementation-plan.md](coroutines-v1-implementation-plan.md) | implémentation des coroutines V1 de CasaEngine (`FrameTime`, `CoroutineManager`, instructions d'attente, intégration au `World`, helpers et API de debug). |
 | [cutscene-editor-fidelity-tasks.md](cutscene-editor-fidelity-tasks.md) | Éditeur de cutscenes visuel, tranche G : un aperçu plus fidèle (fondus d'écran dessinés, entrée simulée pour `ExitOnInput`, bouton du son) (ADR-0142) |
 | [cutscene-editor-outliner-details-tasks.md](cutscene-editor-outliner-details-tasks.md) | Éditeur de cutscenes visuel, tranche B : arbre des actions dans Hierarchy, détails typés dans Inspector, ajout, duplication et suppression d'actions (ADR-0136) |
 | [cutscene-editor-placement-tasks.md](cutscene-editor-placement-tasks.md) | Éditeur de cutscenes visuel, tranche F : placement libre dans le temps (action `At` du format, glisser une barre dans la timeline, ajout à l'instant du … |
@@ -71,7 +71,7 @@ Plans actifs : [../README.md](../README.md).
 | [rgce-editor-project-engine-tasks.md](rgce-editor-project-engine-tasks.md) | Fondations moteur et éditeur du projet éditeur de RacingGameCasaEngine : propriétés sérialisées des composants de jeu, composants de type inconnu conservés, … |
 | [runtime-save-jobject-cleanup-plan.md](runtime-save-jobject-cleanup-plan.md) | Runtime Save(JObject) cleanup plan |
 | [screen-effect-above-ui-tasks.md](screen-effect-above-ui-tasks.md) | Effet d'écran au-dessus de l'interface MGUI, puis canal alpha et voile sans test de profondeur |
-| [SCREEN_EDITOR_IMPLEMENTATION_TASKS.md](SCREEN_EDITOR_IMPLEMENTATION_TASKS.md) |  |
+| [SCREEN_EDITOR_IMPLEMENTATION_TASKS.md](SCREEN_EDITOR_IMPLEMENTATION_TASKS.md) | éditeur de screens MGUI intégré à CasaEngine (document model, sérialisation XAML, preview, hiérarchie, inspector, toolbox, undo/redo, surface de design). |
 | [shader-files-tasks.md](shader-files-tasks.md) | Shader Files Analysis & Tasks |
 | [skeletal-animation-blending-port-tasks.md](skeletal-animation-blending-port-tasks.md) | Portage de l'exemple three.js « Skeletal Animation Blending » dans CasaEngine |
 | [sound-exclusion-groups-tasks.md](sound-exclusion-groups-tasks.md) | Groupes d'exclusion de lecture dans `.sound` |
