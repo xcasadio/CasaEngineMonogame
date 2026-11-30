@@ -1,6 +1,6 @@
 # Documentation restructure: verification against the code, t4-6
 
-Three documents of the section are NOT done and were left untouched: `coroutines_specifications.md` (1349 lines), `cutscene_commandes_sequentielles_async_coroutine.md` (2159 lines), `yarn_spinner_integration.md` (1511 lines). They have no header block yet.
+All eleven documents of the section are done. The last three (`coroutines_specifications.md`, `cutscene_commandes_sequentielles_async_coroutine.md`, `yarn_spinner_integration.md`) were rewritten against the code at `caf1c6e8`; their unbuilt design moved to sibling `-design-notes.md` files. Their new body text is English, except `coroutines_specifications.md` (rewritten in French like the original) and the French "Points d'extension" section of the Yarn document.
 
 | Document | Status | Confirmed | Corrected | Moved to design notes | Unverified |
 |---|---|---|---|---|---|
@@ -8,9 +8,9 @@ Three documents of the section are NOT done and were left untouched: `coroutines
 | world-execution-policy.md | Implemented | yes | yes | no | 0 |
 | character-controller-features.md | Partial | yes | yes | yes (character-controller-features-design-notes.md) | 0 |
 | navigation-engine-features.md | Partial | yes | yes | yes (navigation-engine-features-design-notes.md, old text from line 220, verbatim) | 0 |
-| coroutines_specifications.md | NOT DONE | - | - | - | - |
-| cutscene_commandes_sequentielles_async_coroutine.md | NOT DONE | - | - | - | - |
-| yarn_spinner_integration.md | NOT DONE | - | - | - | - |
+| coroutines_specifications.md | Partial | yes | yes | yes (coroutines_specifications-design-notes.md) | 0 |
+| cutscene_commandes_sequentielles_async_coroutine.md | Partial | yes | yes | yes (cutscene_commandes_sequentielles_async_coroutine-design-notes.md) | 0 |
+| yarn_spinner_integration.md | Partial | yes | yes | yes (yarn_spinner_integration-design-notes.md) | 1 |
 | dialogue-choices-and-bitmap-fonts.md | Implemented | yes | yes | no | 0 |
 | world-message-bus-migration-notes.md | Implemented | yes | yes | no | 0 |
 | player-input.md | Implemented | yes | yes | no | 0 |
@@ -69,13 +69,59 @@ Three documents of the section are NOT done and were left untouched: `coroutines
 - Corrected: `InitializePlayerControllers` returns early when `DefaultPawnAssetId` is empty; the controller class can come from `PlayerControllerClass`; `SpawnEntity<T>(Guid)` = `LoadCopy` + `Clone()` (new `Id` via the `ObjectBase` copy constructor).
 - History removed: "breaking changes" section and migration notes (ADR-0027 covers them).
 
+## coroutines_specifications.md
+
+- Corrected: spec "proposed API" -> real API: `ICoroutineManager` also has `StartCoroutine(routine, owner, name)` and `SetCoroutineName`; `CoroutineManager` adds `ManagerId` and `ThrowCoroutineExceptionsInDebug` (`CoroutineManager.cs`, `ICoroutineManager.cs`).
+- Corrected: `CoroutineHandle` "Id/IsValid" -> `ManagerId`, `Slot`, `Generation`, `Invalid`, `IsValid` (`CoroutineHandle.cs`); `CoroutineInstance` is `internal`, its fields differ (`WaitingHandle`, `ResumeFrameIndex`, `Fault`, `Name`).
+- Corrected: `CoroutineDebugInfo` also has `Handle` and `State` (`Running`, `Waiting`, `Stopped`, `Completed`, `Faulted`); `Id` is the slot; `IsPaused` is true when waiting.
+- Corrected: `CoroutineUpdateContext` has a second constructor from `FrameTime`; `WaitForFrames` and `WaitForSeconds` expose `RemainingFrames` and `RemainingTime`; `WaitForSeconds` completes at a remaining time of at most 1e-6.
+- Corrected: "Component helpers" -> `EntityComponent.StartCoroutine/StopCoroutine/StopAllCoroutines` are `protected` and the start throws when the component is not on an entity in a world; `Entity` has public equivalents; `Entity.Destroy()`, `World` entity removal (`World.cs`), `EntityComponent.Detach()` and `WorldRuntimeSystems.Clear()` stop coroutines; entity destruction also covers the component tree and child entities.
+- Corrected: update order -> `WorldRuntimeSystems.Update` runs the coroutine manager first, then the cutscene play clock, then `CharacterMotion`; `World.Update(float)` builds a `FrameTime` with scale 1.
+- Corrected: exception handling and strict mode (`CreateExceptionMessage`; `ThrowCoroutineExceptionsInDebug` rethrows after cleanup); an invalid or foreign handle yield warns (throws in strict mode), a self-wait always throws.
+- Confirmed: the validated V1 decisions (world-scoped manager, `FrameTime`, pause by `TimeScale = 0`, ownership, handle generation, single `Update` phase); the test classes listed under "Tests" exist in `CasaEngine.Tests/Scripting/Coroutines/`; `CoroutineDemo` exists.
+- Moved: `CoroutineUpdatePhase` and future waits, `CoroutineOwnerPolicy`, V2/V3 wait list, editor window `Debug > Coroutines`, JSON "script" alternative for saved sequences, `ISequenceCommand` layer, pooling options -> coroutines_specifications-design-notes.md (none exists in the code).
+- Unverified: none.
+- History removed: implementation plan (6 steps), "decisions to validate" list (answered by the validated decisions), minimal architecture sketch and scheduler pseudo-code (replaced by the real behaviour), DO/DON'T lists (the true points kept under "Règles d'usage"), usage examples for dialogue and cutscene.
+
+## cutscene_commandes_sequentielles_async_coroutine.md
+
+- Corrected: "V1 limited to Wait, Sequence, Parallel" and the dated "implemented state" -> 24 actions in `CutsceneActionTypes` (`NavigateTo`, audio, screen, frame, video, world, sprite, `Repeat`, `At`, `ExitOnInput` included), each with its JSON keys from `CutsceneAssetJsonSerializer`.
+- Corrected: `MoveTo` is not run by a `CharacterControllerMoveToDriverComponent` any more -> `CharacterMotion.MoveTo` with `CharacterControlMode.Cutscene`, owner = the director, cancelled by `CharacterMotion.CancelOwner` (`CutsceneActionCoroutineFactory.TryStartMoveTo`, `CutsceneDirector.Stop`).
+- Corrected: "runtime does not use navigation / NavigateTo to implement" -> `NavigateTo` is built, with its preconditions, states and failure reasons (`TryStartNavigateTo`, `NavigateToCutsceneInstruction`).
+- Corrected: "read-only editor, no edition, no timeline" -> the editor edits, previews and has a timeline (`CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/Cutscene*Panel.cs`, docs/editor/cutscene-editor.md); removed the "editing is not done: the read-only inspector shows it" sentences of the sprite, repeat, exit and video sections.
+- Corrected: director API (`Play`, `Stop`, `IsPlaying`, `GetDebugSnapshot`) -> also `Ended`, `ActionStarted`, `ActionEnded`, `PlayElapsedSeconds/Frames`, `EffectHost` (`ICutsceneEffectHost`), `CutsceneRuntimeState` with `Invalid` and `Failed`; the snapshot has five navigation-action fields.
+- Corrected: validator rules -> the real rules for all actions (`CutsceneValidator.cs`); the `.cutscene` asset type is inferred from the extension (`AssetInfo.InferAssetType`).
+- Added: `startup_cutscene_asset_id` (`World.StartupCutsceneAssetId`, `StartStartupCutscene`) and the `WorldRuntimeSystems` update order.
+- Confirmed (spot-checked against code): the ADR-0129 sections (field types, colour array form and 4-entry saver, zero-frame guard of `Repeat`, `At` semantics, `ExitOnInput` watch arming, failure messages), `PlayVideoSprite` and `StartVideoSprite` behaviour (`TryGetVideoSpriteEntity`, `PlayGeneration`, `Play(hideWhenEnded: true)`), sprite move and tint rules (`StaticSpriteComponent`). The "measured frames" figures and the frame-order paragraph of `ExitOnInput` were not re-measured; they come from tests that exist (`ExitOnInputCutsceneActionTests`, `PlayVideoSpriteCutsceneActionTests`, `StartVideoSpriteCutsceneActionTests`).
+- Moved: entity-binding future, `FollowEntity` and out-of-scope list, `CutsceneContext`, authority during a cutscene, character-movement approaches, animation, dialogue, input, camera, wait/async/await, `CutsceneApi`, `CutsceneRunner` with `Task`, parallel with tasks, coroutine vs async, skip and `CompleteImmediately`, state restoration, C# script builder, full example, recommended command lists -> cutscene_commandes_sequentielles_async_coroutine-design-notes.md (none of the named types exists).
+- Unverified: none.
+- History removed: "Décisions V1 validées" (kept in ADR-0020), "État implémenté au 2026-05-23" with test counts, "Analyse des prérequis V2" (eight prerequisites, now mostly built), "Sample de cutscene : faisabilité" (the demos exist), implementation order (7 steps), final summary.
+
+## yarn_spinner_integration.md
+
+- Corrected: the whole roadmap -> a description of what is built: `YarnDialogueCompiler` (`CasaEngine.Compiler/Dialogue/`), `DialogueAsset` and its JSON keys (`start_node`, `program_base64`, `line_texts`), `DialogueAssetLoader`, `YarnDialogueRunner`, `DialogueService`/`IDialoguePresenter`, `DialogueScreen`.
+- Corrected: proposed `YarnDialogueAsset`, `YarnDialogueAssetLoader`, `YarnDialogueImporter`, `YarnDialoguePresenter`, `YarnLineProvider`, `YarnVariableStore`, `YarnCommandDispatcher`, `DialogueContext`, `DialogueStartRequest`, `DialogueValidationResult` -> none exists; the real names are `DialogueAsset`, `DialogueAssetLoader`, `DialogueService` as presenter, `VariableStorage`, `AddCommandHandler`/`RegisterFunction`.
+- Corrected: "unhandled command warning logged" -> a `Debug.WriteLine` once per name (`YarnDialogueRunner.OnCommand`), not a `Logs` entry.
+- Corrected: "Yarn compilation in the asset pipeline" -> no editor code calls the compiler (rg "yarn" in `CasaEngine.Editor*` and `CasaEngine.EditorServices` finds nothing); only tests call `YarnDialogueCompiler`.
+- Added: `OnOptions` is empty in the runner, so options are not presented or selected (limit); the command tokenizer rule (`YarnCommandLine`); `Start` refusal rules; demo `UIOverlayDemo`; tests.
+- Confirmed: the "Points d'extension du runner Yarn" section (variable storage, command handlers, functions with compiler declarations, markup, `TryGetLineText` + `YarnLineTextParser`); kept in French. The claim that an undeclared function call inside `<<if>>` compiles is only recorded by ADR-0043 (no test covers it); kept as "l'ADR-0043 note que".
+- Moved: modal input (step 6), choices (9), variable save (10), command dispatcher interfaces (12), `StartDialogue` cutscene action (13), localisation (14), save (15), editor tools (16), decisions 2 and 5 (pause gameplay, cutscene vs dialogue first), "what CasaEngine must add" -> yarn_spinner_integration-design-notes.md. Steps 6, 9, 10 and 12 are partly overtaken by the built extension points (noted in the header of the design notes).
+- Unverified: the "known French plural defect of Yarn Spinner 3.2.1" (third-party package behaviour, not checkable in this repository); kept in "Limites" prefixed `> **Unverified:**`.
+- History removed: preface notes E12.a and E15.a, prerequisites, target architecture tree, steps 0-5, 7, 8, 11 (task list, built), roadmap V1 to V5, "first visual step" definition, decisions 1, 3 and 4 (recorded in ADR-0022), example Yarn file and asset layout, list of consulted sources, final summary.
+
 ## Decisions without ADR
 
 - Message bus direction (world-scoped `World.MessageBus` instead of a global Buckland dispatcher, simulation-time dispatch, stable deferred queue): no ADR mentions `MessageBus`. Kept in `world-message-bus-migration-notes.md`.
 - Dialogue: "the engine carries no Alundra semantics (close mask, Result, control codes); only a generic choice state and a bitmap font registration path": not found in an ADR. Kept in `dialogue-choices-and-bitmap-fonts.md`.
+- Cutscene navigation order: "the first navigation action must be `NavigateTo`, not `FollowEntity`: a fixed destination reuses `NavigationAgentComponent.MoveTo(destination)` without introducing a moving target, periodic repath or a dynamic obstacle policy; `FollowEntity` stays a separate future action that must define when to recompute the path, what to do if the target disappears, and how to tell a voluntary stop, target reached and target unreachable apart." `NavigateTo` exists, no ADR records the choice. Kept in `cutscene_commandes_sequentielles_async_coroutine-design-notes.md`.
+- Coroutines: "runtime coroutines are not saved: the state of a saveable sequence belongs to an explicit script system (a list of actions with the current action index and elapsed time), not to the `IEnumerator`" (reasons: compiled iterator state, closures capturing non-serialisable references, code versions, fragile resume). ADR-0021 only mentions the goal "no direct serialization of `IEnumerator`". Kept in `coroutines_specifications.md` ("Sérialisation") and in `coroutines_specifications-design-notes.md`.
+- Dialogue architecture: "the narrative runtime must be testable without UI; the dialogue UI is a presentation, not the narrative engine; CasaEngine does not reimplement a dialogue language but wraps Yarn Spinner" (the runner talks to `IDialoguePresenter`). Not found in an ADR. Kept in `yarn_spinner_integration.md` ("Objectif").
 
 ## Index lines
 
 - [gameplay-mode-design-notes.md](gameplay-mode-design-notes.md) — Editor view of the active gameplay mode and unchosen startup-config migration options (design only).
 - [character-controller-features-design-notes.md](character-controller-features-design-notes.md) — Character controller features not built: crouch, ladders, prediction, depenetration, debug draw.
 - [navigation-engine-features-design-notes.md](navigation-engine-features-design-notes.md) — Navigation panorama and V1/V2/V3 proposals (NavMesh, off-mesh links, crowds); design only.
+- [coroutines_specifications-design-notes.md](coroutines_specifications-design-notes.md) — Coroutine features not built: extra update phases, owner policies, more waits, editor window, sequence commands.
+- [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md) — Cutscene ideas not built: command objects, gameplay commands, async runner, skip, state restoration, bindings; design only.
+- [yarn_spinner_integration-design-notes.md](yarn_spinner_integration-design-notes.md) — Yarn Spinner roadmap not built: options, modal input, variable save, command dispatcher, StartDialogue action, localisation, editor tools.
