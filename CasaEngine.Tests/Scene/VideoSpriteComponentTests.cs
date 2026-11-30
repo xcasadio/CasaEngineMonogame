@@ -237,6 +237,71 @@ public sealed class VideoSpriteComponentTests : IDisposable
         Assert.Contains(JToken.Parse(bus).ToString(Newtonsoft.Json.Formatting.None), error.Message);
     }
 
+    // ---- Placement ----
+
+    [Fact]
+    public void Placement_IsSpriteByDefault_IsNotWritten_AndLoadGivesSprite()
+    {
+        var entity = VideoEntity(VideoName);
+        Assert.Equal(VideoPlacement.Sprite, ((VideoSpriteComponent)entity.RootComponent!).Placement);
+
+        var node = SaveEntity(entity);
+        Assert.Null(node["root_component"]!["placement"]);
+
+        var loaded = new Entity();
+        loaded.Load(node);
+
+        Assert.Equal(VideoPlacement.Sprite, Assert.IsType<VideoSpriteComponent>(loaded.RootComponent).Placement);
+    }
+
+    [Fact]
+    public void Placement_OfAViewBackground_RoundTrips_AndIsCloned()
+    {
+        var entity = VideoEntity(VideoName);
+        ((VideoSpriteComponent)entity.RootComponent!).Placement = VideoPlacement.ViewBackground;
+
+        var node = SaveEntity(entity);
+        Assert.Equal("view_background", (string)node["root_component"]!["placement"]);
+
+        var loaded = new Entity();
+        loaded.Load(node);
+        var component = Assert.IsType<VideoSpriteComponent>(loaded.RootComponent);
+
+        Assert.Equal(VideoPlacement.ViewBackground, component.Placement);
+        Assert.Equal(VideoPlacement.ViewBackground, component.Clone().Placement);
+    }
+
+    [Fact]
+    public void Load_OfTheSpriteName_GivesSprite()
+    {
+        var node = SaveEntity(VideoEntity(VideoName));
+        node["root_component"]!["placement"] = "sprite";
+
+        var loaded = new Entity();
+        loaded.Load(node);
+
+        Assert.Equal(VideoPlacement.Sprite, Assert.IsType<VideoSpriteComponent>(loaded.RootComponent).Placement);
+    }
+
+    [Theory]
+    [InlineData("\"screen\"")]
+    [InlineData("\"View_Background\"")]
+    [InlineData("\"\"")]
+    [InlineData("1")]
+    [InlineData("null")]
+    [InlineData("true")]
+    public void Load_OfAnUnknownPlacement_NamesTheComponentTheFieldAndTheValue(string placement)
+    {
+        var node = SaveEntity(VideoEntity(VideoName));
+        node["root_component"]!["placement"] = JToken.Parse(placement);
+
+        var error = Assert.Throws<InvalidDataException>(() => new Entity().Load(node));
+
+        Assert.Contains("VideoSpriteComponent", error.Message);
+        Assert.Contains("'placement'", error.Message);
+        Assert.Contains(JToken.Parse(placement).ToString(Newtonsoft.Json.Formatting.None), error.Message);
+    }
+
     // ---- Creation failures that need no device ----
 
     [Fact]

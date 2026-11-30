@@ -408,6 +408,7 @@ The slowest case measured, 816 frames per second, is 6.8 times the 120 frames pe
 | `color` | object `{"r", "g", "b", "a"}` | white | Tint passed to the renderer as is. Four integer keys from 0 to 255 (the object format of the entities, not the array of cut-scene actions). |
 | `draw_order` | integer | `0` | Order of the film among sprites of equal Z (section 9.3). A JSON integer; any other shape fails the load. |
 | `sound_bus` | string | `Music` | Name of the audio bus that plays the sound of the container (section 3.1). A non-blank string; the name is not checked against the project mixer. Ignored by a container without sound. |
+| `placement` | string | `sprite` | `sprite` draws a sprite of the world (this section); `view_background` draws the film behind the 3D view (section 9.6). Any other value fails the load. |
 
 ```json
 {
@@ -424,11 +425,11 @@ The slowest case measured, 816 frames per second, is 6.8 times the 120 frames pe
 
 The excerpt shows the component keys only; a loadable entity node also needs the keys listed in [static-sprite-component.md](static-sprite-component.md#json).
 
-* A missing, blank or non-string `video`, a `color` that is not an object with the four integer keys in 0..255, a `draw_order` that is not a JSON integer of the `int` range, or a `sound_bus` that is not a non-blank string, fails the load with an `InvalidDataException` naming the component, the field and the value.
+* A missing, blank or non-string `video`, a `color` that is not an object with the four integer keys in 0..255, a `draw_order` that is not a JSON integer of the `int` range, a `sound_bus` that is not a non-blank string, or a `placement` that is not `sprite` or `view_background`, fails the load with an `InvalidDataException` naming the component, the field and the value.
 * `Load` only keeps the name. The asset is resolved in `InitializeWithWorld`, once the world is known.
 * **The entity is hidden at load.** `InitializeWithWorld` sets `Entity.IsVisible` to false whatever `is_visible` says. Only a cut-scene action shows it (section 9.4).
 * The copy constructor carries the name and the colour; each clone creates its own player and asset handle.
-* `Detach` and `Dispose` release the player and the asset handle. The editor save path writes `video`, `color` only when it is not white, `draw_order` only when it is not 0, and `sound_bus` only when it is not `Music`. The copy constructor also carries `draw_order` and `sound_bus`.
+* `Detach` and `Dispose` release the player and the asset handle. The editor save path writes `video`, `color` only when it is not white, `draw_order` only when it is not 0, `sound_bus` only when it is not `Music`, and `placement` only when it is not `sprite`. The copy constructor also carries `draw_order` and `sound_bus`.
 * The component applies the `Scale` of its transform. Its bounding box is the size of the picture around the position, so the world frustum does not cut the film.
 
 ### 9.2 Creation failures
@@ -487,3 +488,16 @@ A runnable project: `Projects/VideoSpriteSample`.
 The film then runs to its end whatever happens to the cut-scene: a stop, a replacement (`ExitOnInput` among them) or a failure of the play does not touch it, and only clearing the world stops it. The component hides the entity in the update where the film ends, so the last picture is drawn exactly its duration, one game frame less than with `PlayVideoSprite`, which sees the end at the next update. A later `StartVideoSprite`, for example at the next lap of a `Repeat`, starts the film again from picture 0. A `StartVideoSprite` on a film that a `PlayVideoSprite` waits for takes it over, and a `PlayVideoSprite` on a film started by `StartVideoSprite` owns it with its cleanup (both through `PlayGeneration`). Fields and timing are also in the [cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#startvideosprite-adr-0093).
 
 A runnable project: `Projects/VideoSpriteExitSample`.
+
+### 9.6 The film as the background of the 3D view
+
+[ADR-0162](../decisions/0162-a-video-can-be-drawn-as-the-background-of-the-3d-view.md). With `"placement": "view_background"`, the component does not draw a sprite. The film is drawn behind everything else of the view, so meshes, sprites and particles are drawn over it. The camera that follows its pictures is the camera track ([camera-behaviour-components.md](camera-behaviour-components.md#cameratrackcomponent), ADR-0163).
+
+* **Registration.** In `InitializeWithWorld` the component registers itself in its world; it unregisters at `Detach`, at `Dispose` and when the world is cleared. The entity still starts hidden (section 9.1), and `PlayVideoSprite` and `StartVideoSprite` show it as usual.
+* **Submission.** At the start of each `World.Draw`, once per view, the world submits the first registered background whose entity is visible and which has a picture. The `ViewBackgroundRendererComponent`, the first renderer flushed, draws it at its flush of that view and forgets it. A paused film (`TimeScale` 0) keeps its last picture on screen, and the background does not go through the frustum query, so it stays visible wherever the camera looks.
+* **Views.** A view shows the background of its own world: two views of one world both show it, a view of another world, such as the editor previews, shows none.
+* **Fit.** The picture is fitted to the viewport without distortion; a different aspect ratio leaves black bars. The position, scale and z of the entity play no part.
+* **State.** The quad is drawn with an opaque blend and without testing or writing the depth, and the previous blend, depth, rasterizer and sampler states are restored. In the linear colour path the shader decodes the display colours, as for the sprite film, with no copy of the texture.
+* **Sky.** For a view that received a background, the sky of the environment is not drawn, because it would cover the film; the environment lighting is unchanged. The default clear colour mode is not concerned.
+* **Limits.** One background per view (the first visible one registered); no depth written, so nothing of the scene is hidden by it and it is never in front of anything.
+* **Picture notice.** `CurrentFrameIndex` (0 is the first picture, -1 without a player) is public, and `FrameChanged(int)` is raised in `Update` when the picture changes and by each `Play()` once the film is back on its first picture, so a subscriber sees the picture of the frame being drawn.

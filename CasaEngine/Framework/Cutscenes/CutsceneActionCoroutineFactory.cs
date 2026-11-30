@@ -300,6 +300,55 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case PlayCameraTrackCutsceneActionData playCameraTrackAction:
+                {
+                    if (!TryGetCameraTrackEntity(world, playCameraTrackAction.EntityName, "PlayCameraTrack", out Entity trackEntity, out CameraTrackComponent cameraTrack, out string playCameraTrackFailure))
+                    {
+                        FailPlay(owner, playCameraTrackFailure, playToken);
+                        yield break;
+                    }
+
+                    // A track that cannot start (clock or camera not found) is reported by the component and is already ended.
+                    cameraTrack.Play();
+                    int trackGeneration = cameraTrack.PlayGeneration;
+                    try
+                    {
+                        // A later play of the same track (another cutscene, or this one replaced) takes it over.
+                        while (cameraTrack.IsPlaying && cameraTrack.PlayGeneration == trackGeneration)
+                        {
+                            yield return null;
+                        }
+                    }
+                    finally
+                    {
+                        // A cleared world has already detached the component and dropped the entity, and a later play owns
+                        // the track it started: in both cases there is nothing to undo here. A stopped coroutine runs this
+                        // at the end of a later coroutine update, after a replacing play may have started.
+                        if (cameraTrack.PlayGeneration == trackGeneration
+                            && cameraTrack.IsPlaying
+                            && ReferenceEquals(FindEntityByName(world, trackEntity.Name), trackEntity))
+                        {
+                            cameraTrack.Stop();
+                        }
+                    }
+
+                    break;
+                }
+
+            case StartCameraTrackCutsceneActionData startCameraTrackAction:
+                {
+                    if (!TryGetCameraTrackEntity(world, startCameraTrackAction.EntityName, "StartCameraTrack", out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
+                    {
+                        FailPlay(owner, startCameraTrackFailure, playToken);
+                        yield break;
+                    }
+
+                    // Nothing of the cutscene stays with the track: a stop, a replacement or a failure of the play leaves it
+                    // running to its end.
+                    startTrack.Play();
+                    break;
+                }
+
             case MoveSpriteCutsceneActionData moveSpriteAction:
                 {
                     if (!TryGetSpriteEntity(world, moveSpriteAction.EntityName, "MoveSprite", out _, out StaticSpriteComponent moveSprite, out string moveSpriteFailure))
@@ -720,6 +769,33 @@ internal static class CutsceneActionCoroutineFactory
         if (!video.HasPlayer)
         {
             failure = $"{actionName}: the video of entity '{entityName}' is not loaded (the component was not initialized in a world).";
+            return false;
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private static bool TryGetCameraTrackEntity(World world, string entityName, string actionName, out Entity entity, out CameraTrackComponent track, out string failure)
+    {
+        track = null;
+        entity = FindEntityByName(world, entityName);
+        if (entity == null)
+        {
+            failure = $"{actionName}: entity '{entityName}' was not found in the world.";
+            return false;
+        }
+
+        track = entity.GetComponent<CameraTrackComponent>();
+        if (track == null)
+        {
+            failure = $"{actionName}: entity '{entityName}' has no CameraTrackComponent.";
+            return false;
+        }
+
+        if (!track.IsLoaded)
+        {
+            failure = $"{actionName}: the camera track of entity '{entityName}' is not loaded (the component was not initialized in a world).";
             return false;
         }
 

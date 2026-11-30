@@ -484,6 +484,11 @@ internal static class EditorEntityJsonSerializer
         {
             node.Add("sound_bus", component.SoundBus);
         }
+
+        if (component.Placement != VideoPlacement.Sprite)
+        {
+            node.Add("placement", VideoSpriteComponent.GetPlacementName(component.Placement));
+        }
     }
 
     private static void SaveTileMapComponent(TileMapComponent component, JObject node)

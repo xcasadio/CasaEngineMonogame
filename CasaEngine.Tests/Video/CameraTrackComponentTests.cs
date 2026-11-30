@@ -1,0 +1,378 @@
+using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+namespace CasaEngine.Tests.Video;
+
+/// <summary>
+/// The camera track component (ADR-0163) without a graphics device: the track that counts its own time, the depth range, the
+/// data, the failures reported once with their context, the release of the asset hold. The component that follows a video is
+/// tested in <see cref="CameraTrackComponentGpuTests"/>. Runs in <see cref="ProjectEnvironmentCollection"/>: the asset
+/// catalogue and the log seam are global state.
+/// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class CameraTrackComponentTests
+{
+    private sealed class CapturingLogger : ILogger
+    {
+        public List<string> Errors { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) { }
+        public void WriteError(string msg) => Errors.Add(msg);
+    }
+
+    // ---- Own time ----
+
+    [Fact]
+    public void WithoutAClock_PlayPosesTheCameraOnTheFirstKey_AndTheTimeAdvancesAtTheFrameRateOfTheTrack()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var home = camera.LocalPosition;
+
+        Assert.False(track.IsPlaying);
+        Assert.Equal(home, camera.LocalPosition);
+
+        track.Play();
+        Assert.True(track.IsPlaying);
+        Assert.True(track.HasPose);
+        Assert.Equal(new Vector3(10f, 0f, 0f), camera.LocalPosition);
+        Assert.Equal(0.5f, camera.FieldOfView, 4);
+
+        entity.Update(0.05f);
+        Assert.Equal(new Vector3(10f, 0f, 0f), camera.LocalPosition);
+
+        entity.Update(0.06f);
+        Assert.Equal(new Vector3(20f, 0f, 0f), camera.LocalPosition);
+        Assert.Equal(0.51f, camera.FieldOfView, 4);
+
+        entity.Update(0.1f);
+        Assert.Equal(new Vector3(30f, 0f, 0f), camera.LocalPosition);
+        Assert.True(track.IsPlaying);
+        Assert.False(track.IsEnded);
+    }
+
+    [Fact]
+    public void WithoutAClock_TheTrackEndsOnceTheLastKeyWasShownAWholeFrame_AndTheCameraKeepsItsPose()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        track.Play();
+
+        entity.Update(0.25f);
+        Assert.True(track.IsPlaying);
+
+        entity.Update(0.06f);
+
+        Assert.False(track.IsPlaying);
+        Assert.True(track.IsEnded);
+        Assert.Equal(new Vector3(30f, 0f, 0f), camera.LocalPosition);
+
+        entity.Update(5f);
+        Assert.Equal(new Vector3(30f, 0f, 0f), camera.LocalPosition);
+    }
+
+    [Fact]
+    public void WithoutAClock_AnUpdateOfAZeroTimeLeavesTheTrackWhereItIs()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var entity = rig.AddCamera(null);
+        var track = CameraTrackTestRig.Track(entity);
+        track.Play();
+
+        for (var i = 0; i < 5; i++)
+        {
+            entity.Update(0f);
+        }
+
+        Assert.Equal(new Vector3(10f, 0f, 0f), CameraTrackTestRig.Camera(entity).LocalPosition);
+        Assert.True(track.IsPlaying);
+    }
+
+    [Fact]
+    public void BeforeTheFirstKey_TheTrackHasNoPose_AndTheCameraKeepsItsOwn()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 2, 3 }));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        camera.LocalPosition = new Vector3(1f, 2f, 3f);
+
+        track.Play();
+        entity.Update(0.1f);
+
+        Assert.True(track.IsPlaying);
+        Assert.False(track.HasPose);
+        Assert.Equal(new Vector3(1f, 2f, 3f), camera.LocalPosition);
+
+        entity.Update(0.1f);
+
+        Assert.True(track.HasPose);
+        Assert.Equal(new Vector3(30f, 0f, 0f), camera.LocalPosition);
+    }
+
+    [Fact]
+    public void Stop_KeepsThePose_AndTheTrackNoLongerAdvances_AndPlayStartsAgain()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        track.Play();
+        entity.Update(0.11f);
+
+        track.Stop();
+        entity.Update(0.1f);
+
+        Assert.False(track.IsPlaying);
+        Assert.False(track.IsEnded);
+        Assert.Equal(new Vector3(20f, 0f, 0f), camera.LocalPosition);
+
+        track.Play();
+        Assert.Equal(new Vector3(10f, 0f, 0f), camera.LocalPosition);
+        entity.Update(0.11f);
+        Assert.Equal(new Vector3(20f, 0f, 0f), camera.LocalPosition);
+    }
+
+    [Fact]
+    public void Update_AllocatesNothing()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(Enumerable.Range(0, 50).ToArray(), "linear"));
+        var entity = rig.AddCamera(null);
+        var track = CameraTrackTestRig.Track(entity);
+        track.Play();
+        track.Update(0.1f);
+
+        var before = AllocationWindow.Start();
+        for (var i = 0; i < 30; i++)
+        {
+            track.Update(0.1f);
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+        Assert.True(track.IsPlaying);
+    }
+
+    // ---- Depth range ----
+
+    [Fact]
+    public void ATrackWithADepthRange_SetsTheDepthRangeOfTheCameraAtEachKey()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }, depthRange: true));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        Assert.Equal(CameraComponent.DefaultNearPlane, camera.NearPlane);
+        Assert.Equal(CameraComponent.DefaultFarPlane, camera.FarPlane);
+
+        track.Play();
+        Assert.Equal(0.5f, camera.NearPlane);
+        Assert.Equal(100f, camera.FarPlane);
+
+        entity.Update(0.11f);
+        Assert.Equal(1.5f, camera.NearPlane);
+        Assert.Equal(200f, camera.FarPlane);
+
+        entity.Update(0.1f);
+        Assert.Equal(2.5f, camera.NearPlane);
+        Assert.Equal(300f, camera.FarPlane);
+    }
+
+    [Fact]
+    public void ADepthRangeThatMovesPastTheOldFarPlane_IsSetWholeAndInOrder()
+    {
+        // Keys: near 0.5 far 100, then near 1000.5 far 1100: the new near plane is past the old far plane.
+        var json = "{\"frame_rate\": {\"numerator\": 10, \"denominator\": 1}, \"keys\": ["
+                   + "{\"frame\": 0, \"position\": [0,0,0], \"rotation\": [0,0,0,1], \"field_of_view\": 0.8, \"near_plane\": 0.5, \"far_plane\": 100},"
+                   + "{\"frame\": 1, \"position\": [0,0,0], \"rotation\": [0,0,0,1], \"field_of_view\": 0.8, \"near_plane\": 1000.5, \"far_plane\": 1100}]}";
+        using var rig = new CameraTrackTestRig(json);
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        track.Play();
+
+        entity.Update(0.11f);
+
+        Assert.Equal(1000.5f, camera.NearPlane);
+        Assert.Equal(1100f, camera.FarPlane);
+    }
+
+    [Fact]
+    public void ATrackWithoutADepthRange_LeavesTheDepthRangeOfTheCamera()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1 }));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        camera.NearPlane = 3f;
+        camera.FarPlane = 500f;
+        var track = CameraTrackTestRig.Track(entity);
+
+        track.Play();
+        entity.Update(0.11f);
+
+        Assert.Equal(3f, camera.NearPlane);
+        Assert.Equal(500f, camera.FarPlane);
+    }
+
+    // ---- Failures ----
+
+    [Fact]
+    public void AnAbsentClock_IsReportedOnceByPlay_WithItsContext_AndNothingIsLoggedByTheFrames()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var entity = rig.AddCamera("No Such Film");
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var home = camera.LocalPosition;
+        var logger = new CapturingLogger();
+
+        Logs.AddLogger(logger);
+        try
+        {
+            track.Play();
+            for (var i = 0; i < 10; i++)
+            {
+                entity.Update(0.1f);
+            }
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        var error = Assert.Single(logger.Errors);
+        Assert.Contains("No Such Film", error);
+        Assert.Contains("Camera", error);
+        Assert.False(track.IsPlaying);
+        Assert.True(track.IsEnded);
+        Assert.False(track.HasPose);
+        Assert.Equal(home, camera.LocalPosition);
+    }
+
+    [Fact]
+    public void AClockThatIsNotAFilm_IsReportedOnce()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0 }));
+        var other = new Entity { Name = "Other", RootComponent = new TransformComponent() };
+        rig.World.AddEntityReferenceImmediate(new EntityReference { Entity = other }, other);
+        var entity = rig.AddCamera("Other");
+        var track = CameraTrackTestRig.Track(entity);
+        var logger = new CapturingLogger();
+
+        Logs.AddLogger(logger);
+        try
+        {
+            track.Play();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        var error = Assert.Single(logger.Errors);
+        Assert.Contains("Other", error);
+        Assert.True(track.IsEnded);
+    }
+
+    [Fact]
+    public void AnEntityWithoutAPerspectiveCamera_IsReportedOnce()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0 }));
+        var entity = new Entity { Name = "Bare", RootComponent = new TransformComponent() };
+        var track = new CameraTrackComponent { Track = CameraTrackTestRig.TrackName };
+        entity.AddComponent(track);
+        rig.World.AddEntityReferenceImmediate(new EntityReference { Entity = entity }, entity);
+        var logger = new CapturingLogger();
+
+        Logs.AddLogger(logger);
+        try
+        {
+            track.Play();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        var error = Assert.Single(logger.Errors);
+        Assert.Contains("Bare", error);
+        Assert.True(track.IsEnded);
+        Assert.False(track.IsPlaying);
+    }
+
+    [Fact]
+    public void Play_WithoutAWorld_Throws()
+    {
+        var track = new CameraTrackComponent { Track = CameraTrackTestRig.TrackName };
+
+        Assert.Throws<InvalidOperationException>(() => track.Play());
+    }
+
+    [Theory]
+    [InlineData("", "no track is named")]
+    [InlineData("missing-track", "not in the asset catalog")]
+    [InlineData(CameraTrackTestRig.FilmName, "not a camera track")]
+    public void InitializeWithWorld_WithAnInvalidTrack_ThrowsWithItsContext(string track, string expected)
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0 }));
+        var entity = new Entity { Name = "Camera", RootComponent = new PerspectiveCameraComponent() };
+        entity.AddComponent(new CameraTrackComponent { Track = track });
+
+        var exception = Assert.Throws<InvalidDataException>(
+            () => rig.World.AddEntityReferenceImmediate(new EntityReference { Entity = entity }, entity));
+
+        Assert.Contains(nameof(CameraTrackComponent), exception.Message);
+        Assert.Contains(expected, exception.Message);
+    }
+
+    [Fact]
+    public void Detach_GivesTheAssetBack_AndThePlayStops()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1 }));
+        var entity = rig.AddCamera(null);
+        var track = CameraTrackTestRig.Track(entity);
+        track.Play();
+
+        track.Detach();
+
+        Assert.False(track.IsPlaying);
+        Assert.False(track.HasPose);
+        Assert.Throws<InvalidOperationException>(() => track.Play());
+    }
+
+    // ---- Data ----
+
+    [Fact]
+    public void SaveThenLoad_RoundTripsTheTrackAndTheClock_AndCloneKeepsThem()
+    {
+        var entity = new Entity { Name = "Camera", RootComponent = new PerspectiveCameraComponent() };
+        entity.AddComponent(new CameraTrackComponent { Track = "intro-track", Clock = "Film" });
+        var node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(entity, node);
+
+        var loaded = new Entity();
+        loaded.Load(node);
+
+        var track = Assert.IsType<CameraTrackComponent>(loaded.GetComponent<CameraTrackComponent>());
+        Assert.Equal("intro-track", track.Track);
+        Assert.Equal("Film", track.Clock);
+        var clone = track.Clone();
+        Assert.Equal("intro-track", clone.Track);
+        Assert.Equal("Film", clone.Clock);
+        Assert.NotSame(track, clone);
+    }
+}

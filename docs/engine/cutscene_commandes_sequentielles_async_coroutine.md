@@ -227,6 +227,34 @@ Example, the sprite actions of one lap:
 - **Measured frames** (`CasaEngine.Tests`, same film and steps as `PlayVideoSprite` above). Started in game frame 1, the film of 3 pictures ends, and the entity is hidden, in game frame 3: the entity is visible during 2 game frames.
 - **Limits.** No action stops or hides a film started this way from another cut-scene. Editing the action in the editor is not done: the read-only inspector shows it.
 
+## PlayCameraTrack and StartCameraTrack (ADR-0163)
+
+`PlayCameraTrack` and `StartCameraTrack` play the camera track of a world entity: a `CameraTrackComponent` that poses the camera from a `.cameratrack` asset, on the clock of a video of the world. The decision is [ADR-0163](../decisions/0163-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md); the component, the asset and their JSON are in [camera-behaviour-components.md](camera-behaviour-components.md#cameratrackcomponent). Together with a video drawn as the background of the 3D view ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)), they make a film played behind a 3D scene with the camera following its pictures.
+
+| Action | Field | Required | Meaning |
+|---|---|---|---|
+| `PlayCameraTrack` | `entity` | yes | Name of a world entity that has a `CameraTrackComponent`. A string that is not blank. |
+| `StartCameraTrack` | `entity` | yes | Same. |
+
+```json
+{
+  "type": "Parallel",
+  "actions": [
+    { "type": "StartVideoSprite", "entity": "film" },
+    { "type": "PlayCameraTrack", "entity": "camera" }
+  ]
+}
+```
+
+- **`PlayCameraTrack` waits.** It calls `Play()` and waits until the track is no longer playing: the end of the video that clocks it, or its own time past the last key without a clock. If the play stops first (stop, replacement by `ExitOnInput`, failure), it stops the track, unless a later `Play()` of the same component took the track over or the world was cleared.
+- **`StartCameraTrack` does not wait.** It calls `Play()` and ends in the same update, like `StartVideoSprite`: nothing of the cut-scene stays with the track, which runs to its end whatever happens to the cut-scene. In an endless `Repeat`, add a `Wait` to the lap.
+- **Order in a `Parallel`.** The coroutines of both children start in the same update, before the entities are updated. The camera is posed at `Play()` for the picture the clock shows and again in the update that changes the picture, so the first picture drawn has the pose of its key, whatever the order of the children.
+- **Restart.** Another play of the same entity restarts the track and poses the camera for the picture the clock then shows.
+- **Failures.** The play ends `Failed`, with a message that begins with the action name and names the entity, when the entity is not in the world, has no `CameraTrackComponent`, or its component is not initialised in a world. A clock or a camera that cannot be found is logged once by the component; the track then does not play and the action ends at once. The validator refuses a missing or blank `entity`.
+- **No schema change.** `schema_version` stays 1; an engine without these actions reads them as unknown types and the validator refuses the cut-scene.
+- **In the editor.** Category `Camera` of the add list; the summary shows the type and the entity; the `entity` field is edited in the Inspector. On the timeline, `PlayCameraTrack` is a bar on the row of its entity, measured by a play (1 s estimated until then), and `StartCameraTrack` a marker on the same row ([cutscene-editor.md](../editor/cutscene-editor.md)). The keys of a track are not edited in the editor.
+- **Limits.** The preview of the editor replays by steps of 1/60 s without sound and draws with its own 2D camera: the pose of the track is not seen there.
+
 ---
 
 ## Bindings d’entités actuels et limites V2

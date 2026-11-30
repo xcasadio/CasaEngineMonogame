@@ -34,6 +34,7 @@ public sealed class World : ObjectBase
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
 
     private readonly List<Entity> _entitiesVisible = new(1000);
+    private readonly List<VideoSpriteComponent> _viewBackgrounds = new();
 
     private readonly List<PlayerController> _playerControllers = [];
 
@@ -321,6 +322,7 @@ public sealed class World : ObjectBase
 
         _entities.Clear();
         _baseObjectsToAdd.Clear();
+        _viewBackgrounds.Clear();
         SpatialServices.WorldIndex.Clear();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
@@ -956,12 +958,46 @@ public sealed class World : ObjectBase
         actor.ClearBoundingBoxDirty();
     }
 
+    /// <summary>Registers a film placed as the background of the view; <see cref="Draw"/> submits it to the view background renderer.</summary>
+    internal void RegisterViewBackground(VideoSpriteComponent component)
+    {
+        if (!_viewBackgrounds.Contains(component))
+        {
+            _viewBackgrounds.Add(component);
+        }
+    }
+
+    internal void UnregisterViewBackground(VideoSpriteComponent component)
+    {
+        _viewBackgrounds.Remove(component);
+    }
+
+    // The first registered background whose entity is visible and has a picture; the renderer draws one picture per view.
+    private void SubmitViewBackground()
+    {
+        var renderer = Game?.ViewBackgroundRendererComponent;
+        if (renderer == null)
+        {
+            return;
+        }
+
+        for (var i = 0; i < _viewBackgrounds.Count; i++)
+        {
+            if (_viewBackgrounds[i].TrySubmitBackground(renderer))
+            {
+                return;
+            }
+        }
+    }
+
     public void Draw(in RenderFrame frame)
     {
         CurrentRenderFrame = frame;
 
         try
         {
+            SubmitViewBackground();
+
             var boundingFrustum = new BoundingFrustum(frame.ViewProjection);
             SpatialServices.WorldIndex.Query(boundingFrustum, _entitiesVisible);
 

@@ -224,6 +224,22 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case PlayCameraTrackCutsceneActionData playCameraTrackAction:
+                if (playCameraTrackAction.EntityName != null)
+                {
+                    node["entity"] = playCameraTrackAction.EntityName;
+                }
+
+                break;
+
+            case StartCameraTrackCutsceneActionData startCameraTrackAction:
+                if (startCameraTrackAction.EntityName != null)
+                {
+                    node["entity"] = startCameraTrackAction.EntityName;
+                }
+
+                break;
+
             case MoveSpriteCutsceneActionData moveSpriteAction:
                 if (moveSpriteAction.EntityName != null)
                 {
@@ -377,6 +393,8 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.HideSprite => LoadHideSprite(node),
             CutsceneActionTypes.PlayVideoSprite => LoadPlayVideoSprite(node),
             CutsceneActionTypes.StartVideoSprite => LoadStartVideoSprite(node),
+            CutsceneActionTypes.PlayCameraTrack => LoadPlayCameraTrack(node),
+            CutsceneActionTypes.StartCameraTrack => LoadStartCameraTrack(node),
             CutsceneActionTypes.MoveSprite => LoadMoveSprite(node),
             CutsceneActionTypes.TintSprite => LoadTintSprite(node),
             CutsceneActionTypes.Sequence => LoadSequence(node),
@@ -435,6 +453,20 @@ public static class CutsceneAssetJsonSerializer
     private static StartVideoSpriteCutsceneActionData LoadStartVideoSprite(JObject node)
     {
         var action = new StartVideoSpriteCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        return action;
+    }
+
+    private static PlayCameraTrackCutsceneActionData LoadPlayCameraTrack(JObject node)
+    {
+        var action = new PlayCameraTrackCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        return action;
+    }
+
+    private static StartCameraTrackCutsceneActionData LoadStartCameraTrack(JObject node)
+    {
+        var action = new StartCameraTrackCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         return action;
     }

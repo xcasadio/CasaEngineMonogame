@@ -5,6 +5,7 @@ using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Configuration;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Video;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -26,7 +27,8 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <para/>
 /// JSON: <c>video</c> (required), the name or the id of a catalogued <c>mdecvideo</c> asset; <c>color</c> (optional), an
 /// object <c>{ "r", "g", "b", "a" }</c> of integers from 0 to 255, white when absent; <c>sound_bus</c> (optional), the name of
-/// the audio bus that plays the sound of the container, <see cref="AudioBusNames.Music"/> when absent.
+/// the audio bus that plays the sound of the container, <see cref="AudioBusNames.Music"/> when absent; <c>placement</c>
+/// (optional), <c>sprite</c> (the default) or <c>view_background</c> (see <see cref="Placement"/>).
 /// <para/>
 /// The sound of the film is played by the audio service of the game, with the world as the owner of the voice, so clearing the
 /// world stops it. It starts with the film, not with the world: <see cref="Play"/> creates it and the first update that
@@ -47,6 +49,8 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     private string _soundBus = AudioBusNames.Music;
     private int _width;
     private int _height;
+    private int _notifiedFrame = -1;
+    private CasaEngine.Framework.Scene.World.World _backgroundWorld;
 
     /// <summary>Tint passed to the renderer, as is. White (no tint) by default.</summary>
     public Color Color { get; set; } = Color.White;
@@ -56,6 +60,16 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// over it. 0 by default, which keeps the plain draw calls. No effect on a sprite sorted by a sort key.
     /// </summary>
     public int DrawOrder { get; set; }
+
+    /// <summary>
+    /// Where the film is drawn, read when <see cref="InitializeWithWorld"/> runs. <see cref="VideoPlacement.Sprite"/> (the default)
+    /// draws a sprite of the world. <see cref="VideoPlacement.ViewBackground"/> draws nothing here: the component registers itself
+    /// in its world, which submits the current picture to the view background renderer at the start of the draw of every view, so
+    /// the film stays on screen wherever the camera looks, even paused, as long as the entity is visible. It is drawn before the
+    /// meshes, fitted without distortion to the viewport; the position, scale and z of the entity play no part. A world draws one
+    /// background per view: the first visible one registered. Meshes are drawn over it, and the sky of the environment is not drawn.
+    /// </summary>
+    public VideoPlacement Placement { get; set; } = VideoPlacement.Sprite;
 
     /// <summary>Name or id of the catalogued <c>mdecvideo</c> asset. Resolved in <see cref="InitializeWithWorld"/>.</summary>
     public string VideoName { get; set; }
@@ -92,8 +106,15 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// <summary>The texture the film is drawn from, null without a player.</summary>
     internal Texture2D Texture => _player?.Texture;
 
-    /// <summary>Index of the picture in the texture, -1 without a player.</summary>
-    internal int CurrentFrameIndex => _player?.CurrentFrameIndex ?? -1;
+    /// <summary>Index of the picture in the texture (0 is the first picture), -1 without a player.</summary>
+    public int CurrentFrameIndex => _player?.CurrentFrameIndex ?? -1;
+
+    /// <summary>
+    /// Raised with the new <see cref="CurrentFrameIndex"/> when the picture changes in <see cref="Update"/>, and by each
+    /// <see cref="Play()"/> once the film is back to its first picture (whatever picture it showed before), so a subscriber sees
+    /// the picture a frame is drawn with in the same update. Not raised by <see cref="Stop"/>.
+    /// </summary>
+    public event Action<int> FrameChanged;
 
     public VideoSpriteComponent()
     {
@@ -105,6 +126,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         Color = other.Color;
         DrawOrder = other.DrawOrder;
         SoundBus = other.SoundBus;
+        Placement = other.Placement;
     }
 
     public override VideoSpriteComponent Clone()
@@ -122,6 +144,33 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         ReleaseVideo();
         CreatePlayer(Owner.World.Game.AssetContentManager);
         IsBoundingBoxDirty = true;
+
+        if (Placement == VideoPlacement.ViewBackground)
+        {
+            _backgroundWorld = Owner.World;
+            _backgroundWorld.RegisterViewBackground(this);
+        }
+    }
+
+    /// <summary>
+    /// Submits the current picture to <paramref name="renderer"/> when this film is a view background whose entity is visible.
+    /// Called by the world at the start of the draw of each view. Returns whether it submitted.
+    /// </summary>
+    internal bool TrySubmitBackground(ViewBackgroundRendererComponent renderer)
+    {
+        if (Owner is not { IsVisible: true })
+        {
+            return false;
+        }
+
+        var texture = _player?.Texture;
+        if (texture == null)
+        {
+            return false;
+        }
+
+        renderer.Submit(texture, Color);
+        return true;
     }
 
     /// <summary>
@@ -218,6 +267,9 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         _isPlaying = true;
         _hideWhenEnded = hideWhenEnded;
         PlayGeneration++;
+
+        _notifiedFrame = _player.CurrentFrameIndex;
+        FrameChanged?.Invoke(_notifiedFrame);
     }
 
     /// <summary>
@@ -260,6 +312,14 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         }
 
         _player.Advance(new TimeSpan((long)Math.Round(elapsedTime * (double)TimeSpan.TicksPerSecond)));
+
+        var frameIndex = _player.CurrentFrameIndex;
+        if (frameIndex != _notifiedFrame)
+        {
+            _notifiedFrame = frameIndex;
+            FrameChanged?.Invoke(frameIndex);
+        }
+
         if (_player.IsEnded)
         {
             _isPlaying = false;
@@ -273,7 +333,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
     public override void Draw(float elapsedTime)
     {
-        if (_player == null || _spriteRendererComponent == null)
+        if (Placement == VideoPlacement.ViewBackground || _player == null || _spriteRendererComponent == null)
         {
             return;
         }
@@ -325,6 +385,36 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         Color = element.ContainsKey("color") ? ReadColor(element["color"]) : Color.White;
         DrawOrder = element.ContainsKey("draw_order") ? ReadDrawOrder(element["draw_order"]) : 0;
         SoundBus = element.ContainsKey("sound_bus") ? ReadSoundBus(element["sound_bus"]) : AudioBusNames.Music;
+        Placement = element.ContainsKey("placement") ? ReadPlacement(element["placement"]) : VideoPlacement.Sprite;
+    }
+
+    internal const string SpritePlacementName = "sprite";
+    internal const string ViewBackgroundPlacementName = "view_background";
+
+    /// <summary>The JSON name of <paramref name="placement"/>.</summary>
+    internal static string GetPlacementName(VideoPlacement placement)
+    {
+        return placement == VideoPlacement.ViewBackground ? ViewBackgroundPlacementName : SpritePlacementName;
+    }
+
+    private static VideoPlacement ReadPlacement(JToken token)
+    {
+        if (token.Type == JTokenType.String)
+        {
+            var name = token.Value<string>();
+            if (name == SpritePlacementName)
+            {
+                return VideoPlacement.Sprite;
+            }
+
+            if (name == ViewBackgroundPlacementName)
+            {
+                return VideoPlacement.ViewBackground;
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(VideoSpriteComponent)}: invalid 'placement' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected \"{SpritePlacementName}\" or \"{ViewBackgroundPlacementName}\".");
     }
 
     private static string ReadSoundBus(JToken token)
@@ -395,6 +485,9 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
     private void ReleaseVideo()
     {
+        _backgroundWorld?.UnregisterViewBackground(this);
+        _backgroundWorld = null;
+        _notifiedFrame = -1;
         _isPlaying = false;
         _isSoundPausedByTime = false;
         _player?.Dispose();

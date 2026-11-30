@@ -1,0 +1,30 @@
+{
+  "id": "f00ad1fc-e922-40df-b87d-f27441415558",
+  "name": "Play Camera Track",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "root_action": {
+    "type": "Repeat",
+    "count": 0,
+    "actions": [
+      {
+        "type": "Parallel",
+        "actions": [
+          {
+            "type": "StartVideoSprite",
+            "entity": "clip"
+          },
+          {
+            "type": "PlayCameraTrack",
+            "entity": "camera"
+          }
+        ]
+      },
+      {
+        "type": "Wait",
+        "seconds": 0.5
+      }
+    ]
+  }
+}
