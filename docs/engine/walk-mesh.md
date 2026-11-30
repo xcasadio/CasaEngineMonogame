@@ -79,9 +79,24 @@ controller.SetMoveIntent(new Vector2(0f, 1f), MoveIntentSource.Player);
 
 `MoveTo(entity, target, options, owner)` goes to a point; `MoveTo(entity, targetEntity, options, owner)` (on `CharacterMotionSystem`) follows an entity whose position is read at each step, and ends without arrival if the target loses its root. `CharacterMoveToOptions.ArrivalRadius` (greater than 0) replaces `StoppingDistance`. `JumpToTargetWithinStep` (walk mesh mode) ends the move by walking the mesh straight to the target when it is under one step away; the triangle of arrival is set, and the jump is refused if a wall is met. `Cancel` ends a request without arrival. There is no path finding.
 
+## Solids and who to talk to
+
+`SolidCylinderComponent` ([ADR-0166](../decisions/0166-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md)) is a circle on the horizontal plane of the mesh, `radius` wide, with a vertical window of `half_height` around the root of the entity. Its entity joins `World.Solids` when it enters the world and leaves it when it leaves. JSON: `radius`, `half_height`, `is_solid`, `is_interactive`.
+
+- **Blocking.** Only a controller in walk mesh mode consults the registry, at the position of each probe of the deflection, after the obstacle probe of the game. A grid field or a world without a field ignores it. The reach is the mean of the two radii (`World.Solids.RadiusRule`, or their sum); the radius of the moving character is the one of its own solid, else `CharacterControllerSettings.Radius`.
+- **Contact report.** `LastContact.WalkMeshObstacles` lists the entities touched during the step, in the order of the first contact. With `RaisesPushOnContact`, `SolidCylinderComponent.Pushed(solid, pusher)` is raised once per step on each of them after the move.
+- **Who to talk to.** `World.Solids.TryFindInteractionTarget(entity, range, coneHalfAngle, maxVerticalGap, out target)` returns the entity with `is_interactive` whose root is the closest in angle to the heading of the character, inside the cone, closer than `range` plus the radius of the character, and within the vertical gap. It needs a controller on the entity and a walk mesh in its world.
+
+```csharp
+if (world.Solids.TryFindInteractionTarget(player, range: 1.5f, coneHalfAngle: MathF.PI / 4f, maxVerticalGap: 1f, out var target))
+{
+    StartDialog(target);
+}
+```
+
 ## Debug draw
 
-The physics debug view draws the edges shared by two triangles (green, once), the walls (red), a yellow star on the triangles whose entry is locked, and the segments (cyan active, magenta active without sliding, grey inactive).
+The physics debug view draws the edges shared by two triangles (green, once), the walls (red), a yellow star on the triangles whose entry is locked, the segments (cyan active, magenta active without sliding, grey inactive) and the solids (orange, violet when interactive, grey when not solid).
 
 ## Limits
 
