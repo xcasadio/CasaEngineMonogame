@@ -643,7 +643,7 @@ public sealed class WalkMeshAsset
         return new Vector3(values[0], values[1], values[2]);
     }
 
-    private static InvalidDataException Invalid(string name, string? where, string field, string detail)
+    private static InvalidDataException Invalid(string name, string where, string field, string detail)
         => new(where != null
             ? $"Walk mesh '{name}': {where}: invalid {field}: {detail}."
             : $"Walk mesh '{name}': invalid {field}: {detail}.");

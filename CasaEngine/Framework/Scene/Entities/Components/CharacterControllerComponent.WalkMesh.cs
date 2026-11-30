@@ -16,15 +16,20 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// bisect against the field: the foot rests on the plane of the triangle under the center of the character (plus
 /// <see cref="CharacterControllerSettings.GroundOffset"/>), and a step is resolved by <see cref="WalkMeshLocator"/>.
 /// The up axis and the two horizontal axes (a, b) are those of the walk mesh. A heading is an angle, in radians,
-/// that grows <b>clockwise</b> seen from +up, and whose zero is the first horizontal axis <c>a</c>
-/// (<see cref="WalkMeshCollisionField.HorizontalAxisA"/>): direction(h) = a cos h - b sin h. With this orientation the
-/// correction of a wall straight ahead (see below) turns the heading toward the direction of the wall edge, that is along
-/// the wall, on a counter-clockwise mesh; on a clockwise mesh it turns toward the wall.</para>
+/// whose zero is the first horizontal axis <c>a</c> (<see cref="WalkMeshCollisionField.HorizontalAxisA"/>) and whose sense
+/// <b>follows the winding</b> declared by the walk mesh (<see cref="WalkMeshCollisionField.HeadingSign"/>): it grows clockwise
+/// seen from +up on a counter-clockwise mesh, direction(h) = a cos h - b sin h, and counter-clockwise on a clockwise mesh,
+/// direction(h) = a cos h + b sin h. A clockwise mesh is the mirror image of a counter-clockwise one, so a walker on it behaves
+/// as the exact mirror image of the same walker on the counter-clockwise mesh, ties included, with headings of equal value.
+/// With this sense the correction of a wall straight ahead (see below), which turns by the side of the wall edge in the
+/// stored vertex order, makes the heading follow the wall on both windings. Every conversion between a heading and a
+/// direction goes through <see cref="WalkMeshCollisionField.GetHeadingDirection"/> and
+/// <see cref="WalkMeshCollisionField.GetHeadingOfDirection"/>.</para>
 /// <para>Each step: the heading is the one of the current move intent; the step is the speed (the intent length times
 /// <see cref="CharacterControllerSettings.MaxHorizontalSpeed"/>, reached at <see cref="CharacterControllerSettings.Acceleration"/>)
 /// times the elapsed time, shortened by the slope; then up to <see cref="CharacterControllerSettings.MaxPasses"/> deflection
 /// passes turn the heading away from the walls and the obstacles seen by a probe at +<see cref="CharacterControllerSettings.ProbeAngle"/>
-/// from the heading (the "left" probe of the design, which lies on the right of the character since the heading grows clockwise),
+/// from the heading (the "left" probe of the design, which lies on the right of the character on a counter-clockwise mesh, where the heading grows clockwise, and on its left on a clockwise one),
 /// a probe at -ProbeAngle and a front probe. The deflection
 /// lasts one step: the next step starts again from the intent. Without intent there is no step and
 /// <see cref="CurrentHeading"/> does not change.</para>
@@ -66,7 +71,7 @@ public partial class CharacterControllerComponent
     public int CurrentTriangleId => _currentTriangleId;
 
     /// <summary>
-    /// Heading of the last step, in radians, clockwise from the first horizontal axis (see the remarks of this partial class), after deflection. Not reset by a step
+    /// Heading of the last step, in radians, from the first horizontal axis, in the sense of the winding of the walk mesh (see the remarks of this partial class), after deflection. Not reset by a step
     /// refused or without intent.
     /// </summary>
     public float CurrentHeading { get; private set; }
@@ -176,20 +181,22 @@ public partial class CharacterControllerComponent
 
     /// <summary>
     /// The two horizontal axes of the walk mesh of the world, as <see cref="WalkMeshCollisionField.HorizontalAxisA"/> and
-    /// <see cref="WalkMeshCollisionField.HorizontalAxisB"/>, the frame in which <see cref="CurrentHeading"/> is expressed.
-    /// False when the world has no walk mesh.
+    /// <see cref="WalkMeshCollisionField.HorizontalAxisB"/>, the frame in which <see cref="CurrentHeading"/> is expressed, and the
+    /// walk mesh that gives the sense of the heading. False when the world has no walk mesh.
     /// </summary>
-    internal bool TryGetWalkMeshAxes(out Vector3 axisA, out Vector3 axisB)
+    internal bool TryGetWalkMeshAxes(out Vector3 axisA, out Vector3 axisB, out WalkMeshCollisionField walkMeshField)
     {
         if (Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh)
         {
             axisA = AxisVector(walkMesh.HorizontalAxisA);
             axisB = AxisVector(walkMesh.HorizontalAxisB);
+            walkMeshField = walkMesh;
             return true;
         }
 
         axisA = default;
         axisB = default;
+        walkMeshField = null;
         return false;
     }
 
@@ -325,7 +332,7 @@ public partial class CharacterControllerComponent
         {
             var (h1, h2) = ResolveHorizontalAxes(up);
             var intentDirection = h1 * _moveIntent.X - h2 * _moveIntent.Y;
-            var heading = MathF.Atan2(-Vector3.Dot(intentDirection, axisB), Vector3.Dot(intentDirection, axisA));
+            var heading = walkMesh.GetHeadingOfDirection(Vector3.Dot(intentDirection, axisA), Vector3.Dot(intentDirection, axisB));
             if (_moveIntentSource == MoveIntentSource.Player)
             {
                 heading += _settings.InputHeadingOffset;
@@ -349,7 +356,7 @@ public partial class CharacterControllerComponent
 
             if (_settings.OrientToHeading)
             {
-                rootComponent.Orientation = Quaternion.CreateFromAxisAngle(up, -CurrentHeading);
+                rootComponent.Orientation = Quaternion.CreateFromAxisAngle(up, -walkMesh.HeadingSign * CurrentHeading);
             }
         }
 
@@ -473,7 +480,8 @@ public partial class CharacterControllerComponent
         var firstPass = true;
         for (var pass = 0; pass < _stepMaxPasses; pass++)
         {
-            var displacement = axisA * (MathF.Cos(h) * distance * factorA) - axisB * (MathF.Sin(h) * distance * factorB);
+            walkMesh.GetHeadingDirection(h, out var directionA, out var directionB);
+            var displacement = axisA * (directionA * distance * factorA) + axisB * (directionB * distance * factorB);
             if (firstPass)
             {
                 requested = displacement;
@@ -575,7 +583,8 @@ public partial class CharacterControllerComponent
         out int wallSide,
         out bool obstacle)
     {
-        var point = candidate + axisA * (MathF.Cos(probeHeading) * radius) - axisB * (MathF.Sin(probeHeading) * radius);
+        _walkMeshField.GetHeadingDirection(probeHeading, out var probeA, out var probeB);
+        var point = candidate + axisA * (probeA * radius) + axisB * (probeB * radius);
         var arrived = locator.TryWalk(_currentTriangleId, start, point, out var result);
         wall = !arrived;
         wallSide = result.WallSide;

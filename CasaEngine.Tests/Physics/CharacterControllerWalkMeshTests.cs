@@ -12,7 +12,7 @@ namespace CasaEngine.Tests.Physics;
 
 /// <summary>
 /// Walk mesh mode of <see cref="CharacterControllerComponent"/> (P5 and the triangle acquisition of P3). The walk meshes are
-/// Z-up rectangles, so the horizontal axes are a = X and b = Y and a heading h, which grows clockwise seen from +Z, points to
+/// counter-clockwise Z-up rectangles, so the horizontal axes are a = X and b = Y and a heading h, which grows clockwise seen from +Z (the sense follows the winding: see <see cref="CharacterControllerWalkMeshWindingTests"/>), points to
 /// (cos h, -sin h). Every character has a radius of 1, a step of 1 (speed 2 for 0.5 s, infinite acceleration) and, unless
 /// said otherwise, a probe angle of 90 degrees and a deflect step of 11.25 degrees (pi / 16): the probes of a step from
 /// (5, 5) to the east are then at c + (0, -1) ("plus" probe, h + 90), c + (0, 1) ("minus" probe) and c + (1, 0) (front),

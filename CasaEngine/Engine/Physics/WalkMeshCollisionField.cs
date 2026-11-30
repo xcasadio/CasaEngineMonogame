@@ -241,6 +241,27 @@ public sealed class WalkMeshCollisionField : ICollisionField
     /// <summary>Number of triangles.</summary>
     public int TriangleCount => _triangles.Length;
 
+    /// <summary>
+    /// Sense of a walk heading (see <see cref="GetHeadingDirection"/>): +1 on a counter-clockwise walk mesh, where a heading grows
+    /// clockwise seen from +up, and -1 on a clockwise one, where it grows counter-clockwise. A clockwise mesh is the mirror
+    /// image of a counter-clockwise one, so the behaviour of a walker on it is the exact mirror image too.
+    /// </summary>
+    public float HeadingSign => _windingSign;
+
+    /// <summary>
+    /// Components, along <see cref="HorizontalAxisA"/> and <see cref="HorizontalAxisB"/>, of the unit direction of the walk
+    /// heading <paramref name="heading"/> (radians, zero along <c>a</c>): <c>a = cos h</c>, <c>b = -sin h</c> on a counter-clockwise
+    /// mesh and <c>b = sin h</c> on a clockwise one (see <see cref="HeadingSign"/>).
+    /// </summary>
+    public void GetHeadingDirection(float heading, out float a, out float b)
+    {
+        a = MathF.Cos(heading);
+        b = -_windingSign * MathF.Sin(heading);
+    }
+
+    /// <summary>The walk heading, in radians, of the horizontal direction (<paramref name="a"/>, <paramref name="b"/>); the inverse of <see cref="GetHeadingDirection"/>.</summary>
+    public float GetHeadingOfDirection(float a, float b) => MathF.Atan2(-_windingSign * b, a);
+
     /// <summary>The state that follows a walker from triangle to triangle, and the entry locks of this walk mesh.</summary>
     public WalkMeshLocator Locator { get; }
 
