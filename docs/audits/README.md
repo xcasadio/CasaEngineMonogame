@@ -65,3 +65,4 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 
 - [editor-remote-control-2-baseline/README.md](editor-remote-control-2-baseline/README.md) — sorties de référence des smokes d'automation du pilotage de l'éditeur.
 - [docs-restructure-decision-coverage-01.md](docs-restructure-decision-coverage-01.md) — décisions et restes relevés avant réduction des plans terminés, lot 01.
+- [docs-restructure-decision-coverage-02.md](docs-restructure-decision-coverage-02.md) — décisions et restes relevés avant réduction des plans terminés, lot 02.
