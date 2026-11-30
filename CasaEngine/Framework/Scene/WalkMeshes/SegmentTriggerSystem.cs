@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.WalkMeshes;
@@ -44,7 +45,8 @@ public sealed class SegmentTrigger
 /// <summary>
 /// The trigger segments and named points of a world (<see cref="Scene.World.World.SegmentTriggers"/>): the segments and points
 /// of a loaded walk mesh (<c>WalkMeshComponent</c>) and the ones a game adds at run time. This holds the data and its
-/// edits; the segments are kept ordered by increasing id, the order every evaluation follows.
+/// edits; the segments are kept ordered by increasing id, the order every evaluation follows. It also raises the events of the
+/// segments for the walking characters (<see cref="EventRaised"/>, see <see cref="Evaluate"/>).
 /// Like <see cref="Scene.World.World.CollisionField"/> it is not serialized: <c>World.Clear</c> empties it,
 /// <c>World.ClearEntities</c> leaves it, and the component that loaded an item removes it when it leaves the world.
 /// </summary>
@@ -56,6 +58,35 @@ public sealed class SegmentTriggerSystem
 
     private readonly List<SegmentTrigger> _segments = [];
     private readonly List<WalkMeshPoint> _points = [];
+    private readonly List<SegmentEvent> _pendingEvents = new(16);
+    private float _facingHalfAngle = MathF.PI / 2f;
+
+    /// <summary>
+    /// Raised, once per event and with no allocation, by <see cref="Evaluate"/>: in the order of the characters of the motion
+    /// system, then of the segment ids, then <see cref="SegmentEventKind"/>. A handler can change the segments (add, move,
+    /// remove, activate): the events of an evaluation are all computed before the first one is raised, and the changes apply
+    /// from the next evaluation.
+    /// </summary>
+    public event Action<SegmentEvent> EventRaised;
+
+    /// <summary>
+    /// Half angle, in radians, of the cone in which the heading of a character must point toward a touched segment for
+    /// <see cref="SegmentEventKind.Facing"/>. From 0 to pi, default pi / 2 (90 degrees).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not in [0, pi].</exception>
+    public float FacingHalfAngle
+    {
+        get => _facingHalfAngle;
+        set
+        {
+            if (!(value >= 0f && value <= MathF.PI))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The facing half angle must be in [0, pi].");
+            }
+
+            _facingHalfAngle = value;
+        }
+    }
 
     /// <summary>The segments, by increasing id. Not to be changed while iterating.</summary>
     public IReadOnlyList<SegmentTrigger> Segments => _segments;
@@ -181,6 +212,158 @@ public sealed class SegmentTriggerSystem
     {
         _segments.Clear();
         _points.Clear();
+    }
+
+    /// <summary>
+    /// Evaluates the active segments against the characters whose controller has
+    /// <see cref="CharacterControllerSettings.RaisesSegmentEvents"/> and ran a step on a walk mesh, then raises the events.
+    /// Called by the motion system once per step, right after the controllers were updated.
+    /// </summary>
+    /// <remarks>
+    /// All the geometry is in the horizontal plane of the walk mesh. A segment is <b>touched</b> by a character when the
+    /// perpendicular from the position <b>before the step</b> falls on the segment (its ends included; a segment with no
+    /// horizontal extent is never touched) and is shorter than <see cref="CharacterControllerSettings.Radius"/>. The step is then
+    /// <see cref="SegmentEventKind.Crossed"/> when the line of the segment separates the position before the step from the last
+    /// point the step tried to reach, even a step that was refused. A point on the line counts as the positive side of
+    /// <c>cross(end - start, point - start)</c>, so that a crossing is reported once whether or not the character stops
+    /// exactly on the line. <see cref="SegmentEventKind.Facing"/> means the angle between the heading of the character
+    /// (<see cref="CharacterControllerComponent.CurrentHeading"/>) and the vector from the position to the foot of the
+    /// perpendicular is at most <see cref="FacingHalfAngle"/>; a position on the segment faces it. A touched segment that has
+    /// <see cref="SegmentTrigger.NoSlide"/> limits the next step of the character to two deflection passes. A character that ran
+    /// no step (disabled, no triangle) is left alone, its touches kept.
+    /// </remarks>
+    internal void Evaluate(List<CharacterControllerComponent> controllers)
+    {
+        _pendingEvents.Clear();
+        for (var i = 0; i < controllers.Count; i++)
+        {
+            var controller = controllers[i];
+            if (!controller.Settings.RaisesSegmentEvents || !controller.TryGetWalkMeshAxes(out var axisA, out var axisB))
+            {
+                controller.SegmentTouches.Clear();
+                continue;
+            }
+
+            if (controller.SegmentStepValid)
+            {
+                EvaluateController(controller, axisA, axisB);
+            }
+        }
+
+        for (var i = 0; i < _pendingEvents.Count; i++)
+        {
+            EventRaised?.Invoke(_pendingEvents[i]);
+        }
+
+        _pendingEvents.Clear();
+    }
+
+    private void EvaluateController(CharacterControllerComponent controller, Vector3 axisA, Vector3 axisB)
+    {
+        var start = controller.SegmentStepStart;
+        var candidate = controller.SegmentStepCandidate;
+        var startA = Vector3.Dot(start, axisA);
+        var startB = Vector3.Dot(start, axisB);
+        var candidateA = Vector3.Dot(candidate, axisA);
+        var candidateB = Vector3.Dot(candidate, axisB);
+        var radius = controller.Settings.Radius;
+        var radiusSquared = radius * radius;
+        var heading = controller.CurrentHeading;
+        var headingA = MathF.Cos(heading);
+        var headingB = -MathF.Sin(heading);
+        var cosHalfAngle = MathF.Cos(_facingHalfAngle);
+
+        var previous = controller.SegmentTouches;
+        var touches = controller.SegmentTouchesNext;
+        touches.Clear();
+        var previousIndex = 0;
+
+        for (var i = 0; i < _segments.Count; i++)
+        {
+            var segment = _segments[i];
+            while (previousIndex < previous.Count && previous[previousIndex].Id < segment.Id)
+            {
+                _pendingEvents.Add(new SegmentEvent(SegmentEventKind.TouchEnd, previous[previousIndex], controller));
+                previousIndex++;
+            }
+
+            var wasTouched = previousIndex < previous.Count && previous[previousIndex].Id == segment.Id;
+            if (wasTouched)
+            {
+                previousIndex++;
+            }
+
+            var touched = false;
+            var crossed = false;
+            var facing = false;
+            if (segment.Active)
+            {
+                var fromA = Vector3.Dot(segment.Start, axisA);
+                var fromB = Vector3.Dot(segment.Start, axisB);
+                var directionA = Vector3.Dot(segment.End, axisA) - fromA;
+                var directionB = Vector3.Dot(segment.End, axisB) - fromB;
+                var lengthSquared = directionA * directionA + directionB * directionB;
+                if (lengthSquared > 0f)
+                {
+                    var t = ((startA - fromA) * directionA + (startB - fromB) * directionB) / lengthSquared;
+                    if (t >= 0f && t <= 1f)
+                    {
+                        var toFootA = fromA + t * directionA - startA;
+                        var toFootB = fromB + t * directionB - startB;
+                        var distanceSquared = toFootA * toFootA + toFootB * toFootB;
+                        if (distanceSquared < radiusSquared)
+                        {
+                            touched = true;
+                            var sideBefore = directionA * (startB - fromB) - directionB * (startA - fromA);
+                            var sideAfter = directionA * (candidateB - fromB) - directionB * (candidateA - fromA);
+                            crossed = (sideBefore >= 0f) != (sideAfter >= 0f);
+                            facing = toFootA * headingA + toFootB * headingB >= cosHalfAngle * MathF.Sqrt(distanceSquared);
+                        }
+                    }
+                }
+            }
+
+            if (crossed)
+            {
+                _pendingEvents.Add(new SegmentEvent(SegmentEventKind.Crossed, segment, controller));
+            }
+
+            if (touched)
+            {
+                touches.Add(segment);
+                if (!wasTouched)
+                {
+                    _pendingEvents.Add(new SegmentEvent(SegmentEventKind.TouchBegin, segment, controller));
+                }
+
+                _pendingEvents.Add(new SegmentEvent(SegmentEventKind.Touching, segment, controller));
+                if (facing)
+                {
+                    _pendingEvents.Add(new SegmentEvent(SegmentEventKind.Facing, segment, controller));
+                }
+
+                if (segment.NoSlide)
+                {
+                    controller.LimitNextStepPasses();
+                }
+            }
+            else if (wasTouched)
+            {
+                _pendingEvents.Add(new SegmentEvent(SegmentEventKind.TouchEnd, segment, controller));
+            }
+        }
+
+        while (previousIndex < previous.Count)
+        {
+            _pendingEvents.Add(new SegmentEvent(SegmentEventKind.TouchEnd, previous[previousIndex], controller));
+            previousIndex++;
+        }
+
+        previous.Clear();
+        for (var i = 0; i < touches.Count; i++)
+        {
+            previous.Add(touches[i]);
+        }
     }
 
     /// <summary>

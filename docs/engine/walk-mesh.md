@@ -94,6 +94,19 @@ if (world.Solids.TryFindInteractionTarget(player, range: 1.5f, coneHalfAngle: Ma
 }
 ```
 
+## Segment events
+
+A controller with `raises_segment_events` (`CharacterControllerSettings.RaisesSegmentEvents`, false by default) is evaluated against the active segments of `World.SegmentTriggers` once per step, right after the controllers moved ([ADR-0167](../decisions/0167-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md)). The contact is measured from the position **before** the step, within `Settings.Radius` of the segment, and a crossing is a change of side of the line of the segment between that position and the last point the step tried to reach, even when the step was refused.
+
+```csharp
+world.SegmentTriggers.EventRaised += e =>
+{
+    if (e.Kind == SegmentEventKind.Crossed && e.Segment.Kind == "exit") { LeaveField(e.Segment.Properties["to"]); }
+};
+```
+
+Events of one segment come in the order `Crossed`, `TouchBegin`, `TouchEnd`, `Touching`, `Facing` (characters in registration order, segments by id). `Facing` uses the heading of the character and `SegmentTriggerSystem.FacingHalfAngle` (90 degrees by default). A touched segment with `no_slide` limits the next step of that character to two deflection passes. Handlers may edit the segments: the change applies from the next step.
+
 ## Debug draw
 
 The physics debug view draws the edges shared by two triangles (green, once), the walls (red), a yellow star on the triangles whose entry is locked, the segments (cyan active, magenta active without sliding, grey inactive) and the solids (orange, violet when interactive, grey when not solid).
