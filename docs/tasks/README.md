@@ -48,7 +48,6 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 | [editor-mgui-dark-theme-plan.md](editor-mgui-dark-theme-plan.md) | Thème dark de l'éditeur | actif |
 | [editor-undo-redo-tasks.md](editor-undo-redo-tasks.md) | Undo/redo global de l'éditeur | actif |
 | [editor-unsaved-documents-tasks.md](editor-unsaved-documents-tasks.md) | Éditeur : la question « sauvegarder ? » posée pour tous les documents modifiés (fermeture d'un document, sortie de l'éditeur, changement de projet), pas … | actif |
-| [field-move-to-contact-tasks.md](field-move-to-contact-tasks.md) | Un pas bloqué sur le champ de cellules avance jusqu'au contact au lieu d'être rejeté en entier (bisection sur la position de la racine, ADR-0045) pour le … | terminé |
 | [field-movement-obstacles-tasks.md](field-movement-obstacles-tasks.md) | Obstacles dynamiques dans l'étage champ du contrôleur de personnage : sonde optionnelle installée sur `World`, contact exact par la bisection d'ADR-0045, … | à trancher |
 | [gameplay-mode-implementation-plan.md](gameplay-mode-implementation-plan.md) | GameplayMode | actif |
 | [gltf-import-migration-tasks.md](gltf-import-migration-tasks.md) | Migration import glTF (SharpGLTF/AssimpNetter) | actif |
@@ -57,8 +56,6 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 | [mgui-message-boxes-tasks.md](mgui-message-boxes-tasks.md) | Les 13 boîtes de message natives de l'éditeur deviennent des boîtes MGUI : contrôle `MGMessageBox` dans MGUI (surcouche modale du bureau), cause « fenêtre … | actif |
 | [mgui-native-dark-theme-plan.md](mgui-native-dark-theme-plan.md) | Thème dark natif MGUI | actif |
 | [mgui-slider-nonalloc-tasks.md](mgui-slider-nonalloc-tasks.md) | `MGSlider` sans allocation quand on le fait glisser (D20 du plan audio) : événement additif `ValueChangedNonAlloc` et abonnés migrés, texte de la valeur … | actif |
-| [offline-world-writer-tasks.md](offline-world-writer-tasks.md) | Une surcharge publique `EditorWorldWriter.SaveWorld(World, IReadOnlyList<Entity>)` qui écrit un `.world` depuis des entités construites en code, sans les … | terminé |
-| [oriented-sprites-tasks.md](oriented-sprites-tasks.md) | Sprites orientés par leur transformation : `StaticSpriteComponent` est dessiné avec la transformation de monde complète de son composant, parents compris ; un … | terminé |
 | [origin-main-integration-3-tasks.md](origin-main-integration-3-tasks.md) | Troisième intégration d'`origin/main` : réunir le `main` local (caméras), l'aperçu vivant de l'éditeur de cutscenes et `origin/main`, renuméroter les ADR … | à trancher |
 | [origin-main-integration-tasks.md](origin-main-integration-tasks.md) | Intégration d'`origin/main` dans le `main` local, branche `chantier/integrate-origin-main` : 16 ADR locales renumérotées 0128 à 0143 (Video de MGUI : 0039), … | actif |
 | [pbr-clearcoat-ssao-fxaa-tasks.md](pbr-clearcoat-ssao-fxaa-tasks.md) | Suite du plan PBR : FXAA après le tonemapping, clear coat sur `lit-pbr`, SSAO à partir d'une pré-passe de profondeur (ADR-0113 à 0116) | actif |
@@ -66,7 +63,6 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 | [pbr-rendering-tasks.md](pbr-rendering-tasks.md) | Rendu PBR metallic-roughness : pipeline couleur par monde (linéaire, HDR, tonemapping), bloom, BRDF GGX, matériau `lit-pbr` opaque et transparent, IBL, sondes … | actif |
 | [pixel-ui-screens-tasks.md](pixel-ui-screens-tasks.md) | Écrans UI en pixels (E2) : un projet sans DLL déclare une résolution de conception (clé `ScaleUI` de `VirtualResolution`) et ses écrans de données suivent … | actif |
 | [play-in-editor-tasks.md](play-in-editor-tasks.md) | Play-in-Editor (Play/Pause/Stop dans le viewport + scripts compilés/rechargés à la volée) | actif |
-| [psx-spu-capture-conformance-tasks.md](psx-spu-capture-conformance-tasks.md) | Conformité de `PsxSpu` aux captures SPU publiées | terminé |
 | [racinggame-car-profile-parity-plan.md](racinggame-car-profile-parity-plan.md) | Profils de voiture RacingGame | à trancher |
 | [render-fidelity-tasks.md](render-fidelity-tasks.md) | Cinq évolutions optionnelles du rendu, sans effet par défaut, pour la fidélité de RacingGame : clé d'ambiant de `lit-pbr`, motif par pixel du filtre d'ombre, … | actif |
 | [rpgdemo-collision-keyframes-migration.md](rpgdemo-collision-keyframes-migration.md) | Migration RPGDemo des volumes de sprite (`.sprite` `collisions`) vers `collision_keyframes` d'animation | actif |
@@ -80,7 +76,6 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 | [simple-cameras-and-behaviours-tasks.md](simple-cameras-and-behaviours-tasks.md) | Caméras simples, comportements en composants : une caméra 3D et une caméra 2D décrites par leurs données (pose par la transformation du composant, projection … | à trancher |
 | [skinned-vertex-colour-step-animation-tasks.md](skinned-vertex-colour-step-animation-tasks.md) | Modèles à os : couleur de sommet `COLOR_0`, maillages sans texture, mode d'interpolation de glTF (paliers), contrôle de la lecture depuis le composant (boucle, … | actif |
 | [sky-environment-implementation-plan.md](sky-environment-implementation-plan.md) | Sky / Environment | actif |
-| [sound-exclusion-groups-tasks.md](sound-exclusion-groups-tasks.md) | Groupes d'exclusion de lecture dans `.sound` | terminé |
 | [sprite-cutscene-actions-tasks.md](sprite-cutscene-actions-tasks.md) | Actions de cutscene pour des sprites, comptées en temps : `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite` sur des entités nommées (couleur, mélange … | à trancher |
 | [sprite-draw-order-tasks.md](sprite-draw-order-tasks.md) | Ordre de dessin des sprites à Z égal : champ `draw_order` sur les composants sprite et vidéo, départage par la soumission dans la file du renderer (ADR-0131) ; … | à trancher |
 | [static-model-import-tasks.md](static-model-import-tasks.md) | Import de modèles 3D statiques | actif |
@@ -96,7 +91,6 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 | [world-game-mode-inspector-tasks.md](world-game-mode-inspector-tasks.md) | Lignes « Game Mode », « Default Pawn » et « Gameplay Mode » de l'inspecteur du monde, perdues avec l'éditeur WPF (`dc2f4d25`) ; le pion du mode est modifiable … | actif |
 | [world-render-buffer-tasks.md](world-render-buffer-tasks.md) | Résolution de conception par monde et rendu dans un buffer : bloc `virtual_resolution` du `.world`, modes `BufferedIntegerFit` (facteur entier, au plus proche) … | à trancher |
 | [world-video-and-any-key-tasks.md](world-video-and-any-key-tasks.md) | Film dans le monde et touche quelconque : `VideoSpriteComponent` (un film dessiné comme un sprite, sous les sprites de Z plus petit), action `PlayVideoSprite`, … | à trancher |
-| [yarn-extension-points-tasks.md](yarn-extension-points-tasks.md) | Points d'extension génériques du runner Yarn (stockage de variables injectable, registre de commandes, fonctions, markup) pour le portage Alundra (ADR-0042, … | terminé |
 | [yarn-spinner-integration-agent-plan.md](yarn-spinner-integration-agent-plan.md) | Intégration Yarn Spinner | actif |
 
 ### Points d'attention

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-27
-- **Source**: this chantier: `docs/tasks/yarn-extension-points-tasks.md` (decisions D1-D4 and the
+- **Source**: this chantier: `docs/tasks/archive/yarn-extension-points-tasks.md` (decisions D1-D4 and the
   technical choices approved with the plan), branch `chantier/yarn-extension-points`. Consumer: the
   Alundra port (E15, `docs/plan-e15-yarn.md`, tranche E15.a).
 

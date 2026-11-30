@@ -6,9 +6,6 @@ Plans actifs : [../README.md](../README.md).
 
 | Plan | Sujet |
 |---|---|
-| [CasaEngine_architecture_audit_tasks.md](CasaEngine_architecture_audit_tasks.md) | CasaEngine Architecture Audit Tasks |
-| [CasaEngine_architecture_refactor_tasks.md](CasaEngine_architecture_refactor_tasks.md) | CasaEngine Architecture Refactor Tasks |
-| [SCREEN_EDITOR_IMPLEMENTATION_TASKS.md](SCREEN_EDITOR_IMPLEMENTATION_TASKS.md) |  |
 | [ai-guidelines-tasks.md](ai-guidelines-tasks.md) | Plan agent IA — Fichiers de guidage des agents IA (AGENTS.md, CLAUDE.md, .github, .claude, ADR) |
 | [architecture-editor-refacto-tasks.md](architecture-editor-refacto-tasks.md) | Architecture Editor Refacto Tasks |
 | [asset-handles-tasks.md](asset-handles-tasks.md) | Ressources comptées avec libération différée, polices bitmap comme ressources et registre de polices du jeu (ADR-0036) |
@@ -17,6 +14,8 @@ Plans actifs : [../README.md](../README.md).
 | [casaengine-folder-hierarchy-audit-tasks.md](casaengine-folder-hierarchy-audit-tasks.md) | CasaEngine Folder Hierarchy Audit Tasks |
 | [casaengine-folder-hierarchy-refactor-tasks.md](casaengine-folder-hierarchy-refactor-tasks.md) | CasaEngine Folder Hierarchy Refactor Tasks |
 | [casaengine-material-architecture-refactor-tasks.md](casaengine-material-architecture-refactor-tasks.md) | [ARCHIVE] Refactor d'architecture materials CasaEngine — Liste de taches IA |
+| [CasaEngine_architecture_audit_tasks.md](CasaEngine_architecture_audit_tasks.md) | CasaEngine Architecture Audit Tasks |
+| [CasaEngine_architecture_refactor_tasks.md](CasaEngine_architecture_refactor_tasks.md) | CasaEngine Architecture Refactor Tasks |
 | [content-browser.md](content-browser.md) | Content Browser — Plan de tâches pour agent IA |
 | [coroutines-v1-implementation-plan.md](coroutines-v1-implementation-plan.md) | Plan agent IA — Coroutines V1 CasaEngine |
 | [cutscene-editor-fidelity-tasks.md](cutscene-editor-fidelity-tasks.md) | Éditeur de cutscenes visuel, tranche G : un aperçu plus fidèle (fondus d'écran dessinés, entrée simulée pour `ExitOnInput`, bouton du son) (ADR-0142) |
@@ -40,6 +39,7 @@ Plans actifs : [../README.md](../README.md).
 | [editor-remote-control-tasks.md](editor-remote-control-tasks.md) | Pilotage de l’éditeur ouvert par une CLI (`casa-editor`) et un serveur MCP, outils séparés, sur une couche de commandes typées servie par un tube local … |
 | [editor-workspace-layout-tasks.md](editor-workspace-layout-tasks.md) | Plan d'implémentation — Layouts par mode d'édition pour CasaEngine.Editor |
 | [entity-asset-remote-tasks.md](entity-asset-remote-tasks.md) | Le pilotage à distance de l'éditeur (CLI `casa-editor`, serveur MCP) édite les assets `.entity` par leur panneau : famille `entity_asset.*` (créer, lire, … |
+| [field-move-to-contact-tasks.md](field-move-to-contact-tasks.md) | Un pas bloqué sur le champ de cellules avance jusqu'au contact au lieu d'être rejeté en entier (bisection sur la position de la racine, ADR-0045) pour le … |
 | [forward-lighting-shadows-plan.md](forward-lighting-shadows-plan.md) | Taches IA - lumiere forward, shadows et binding shader |
 | [iris-fix-integration-tasks.md](iris-fix-integration-tasks.md) | Fusion des correctifs des iris et des sphères, sans le chantier PBR avancé |
 | [known-defects-gltf-alpha-probe-tasks.md](known-defects-gltf-alpha-probe-tasks.md) | Deux défauts connus du chantier RacingGame : un matériau glTF de mode `OPAQUE` importé opaque quel que soit l'alpha de son facteur de couleur, et une sonde de … |
@@ -60,16 +60,21 @@ Plans actifs : [../README.md](../README.md).
 | [multi-view-editor-tasks.md](multi-view-editor-tasks.md) | Multi-View Editor — Migration vers une architecture "un runtime, N viewports" |
 | [navigation-engine-tasks.md](navigation-engine-tasks.md) | Plan agent IA - Navigation Engine V1 |
 | [new-editor-tasks.md](new-editor-tasks.md) | Plan d'implémentation — Nouvel éditeur CasaEngine.Editor (MGUI) |
+| [offline-world-writer-tasks.md](offline-world-writer-tasks.md) | Une surcharge publique `EditorWorldWriter.SaveWorld(World, IReadOnlyList<Entity>)` qui écrit un `.world` depuis des entités construites en code, sans les … |
+| [oriented-sprites-tasks.md](oriented-sprites-tasks.md) | Sprites orientés par leur transformation : `StaticSpriteComponent` est dessiné avec la transformation de monde complète de son composant, parents compris ; un … |
 | [origin-main-integration-2-tasks.md](origin-main-integration-2-tasks.md) | Seconde intégration d'`origin/main` dans la ligne locale du moteur (197 commits arrivés d'ailleurs le 2026-11-19) : ADR locales 0128 et 0129 renumérotées en … |
 | [particle-system-implementation-tasks.md](particle-system-implementation-tasks.md) | Particle System — Plan d'implementation IA |
 | [pbr-rendering-implementation-plan.md](pbr-rendering-implementation-plan.md) | Plan agent IA — Rendu PBR (metallic-roughness) dans CasaEngine |
+| [psx-spu-capture-conformance-tasks.md](psx-spu-capture-conformance-tasks.md) | Conformité de `PsxSpu` aux captures SPU publiées |
 | [remote-path-segments-tasks.md](remote-path-segments-tasks.md) | Le pilotage de l'éditeur refuse tout chemin dont un segment finit par un point ou une espace : le contrôle des liens (ADR-0093, A3) lisait pour un tel nom un … |
 | [render-fidelity-origin-main-tasks.md](render-fidelity-origin-main-tasks.md) | Fusion d'`origin/main` (`aac8911cf` : caméras simples, portée de profondeur des caméras) dans la branche du rendu `chantier/render-fidelity`, ses trois ADR … |
 | [rgce-editor-project-engine-tasks.md](rgce-editor-project-engine-tasks.md) | Fondations moteur et éditeur du projet éditeur de RacingGameCasaEngine : propriétés sérialisées des composants de jeu, composants de type inconnu conservés, … |
 | [runtime-save-jobject-cleanup-plan.md](runtime-save-jobject-cleanup-plan.md) | Runtime Save(JObject) cleanup plan |
 | [screen-effect-above-ui-tasks.md](screen-effect-above-ui-tasks.md) | Effet d'écran au-dessus de l'interface MGUI, puis canal alpha et voile sans test de profondeur |
+| [SCREEN_EDITOR_IMPLEMENTATION_TASKS.md](SCREEN_EDITOR_IMPLEMENTATION_TASKS.md) |  |
 | [shader-files-tasks.md](shader-files-tasks.md) | Shader Files Analysis & Tasks |
 | [skeletal-animation-blending-port-tasks.md](skeletal-animation-blending-port-tasks.md) | Portage de l'exemple three.js « Skeletal Animation Blending » dans CasaEngine |
+| [sound-exclusion-groups-tasks.md](sound-exclusion-groups-tasks.md) | Groupes d'exclusion de lecture dans `.sound` |
 | [sprite-viewer-and-thumbnails-plan.md](sprite-viewer-and-thumbnails-plan.md) | Plan agent IA - Visualisateur Sprite et thumbnails Sprite |
 | [staticmodel-component-material-overrides-tasks.md](staticmodel-component-material-overrides-tasks.md) | [ARCHIVE] StaticModelComponent Material Overrides — Plan d'implémentation |
 | [tilemap-depth-integration-plan.md](tilemap-depth-integration-plan.md) | Plan agent IA - Profondeur TileMap et integration des entities |
@@ -79,3 +84,4 @@ Plans actifs : [../README.md](../README.md).
 | [viewmanager-v2-tasks.md](viewmanager-v2-tasks.md) | ViewManager v2 — Tâches d'évolution (éditeur + split screen) |
 | [world-message-bus-migration-tasks.md](world-message-bus-migration-tasks.md) | World Message Bus Migration Tasks |
 | [xaml-runtime-bridge-tasks.md](xaml-runtime-bridge-tasks.md) | Pont XAML runtime : charger les écrans MGUI depuis un `.xaml`, puis y migrer les dix écrans construits en C# |
+| [yarn-extension-points-tasks.md](yarn-extension-points-tasks.md) | Points d'extension génériques du runner Yarn (stockage de variables injectable, registre de commandes, fonctions, markup) pour le portage Alundra (ADR-0042, … |

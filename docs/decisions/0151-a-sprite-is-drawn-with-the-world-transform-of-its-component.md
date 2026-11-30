@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-21
-- **Source**: `docs/tasks/oriented-sprites-tasks.md`, decisions D1 to D5, answers of the author on 2026-11-21; ADR-0147 for the camera posed by its transform and its picture offset
+- **Source**: `docs/tasks/archive/oriented-sprites-tasks.md`, decisions D1 to D5, answers of the author on 2026-11-21; ADR-0147 for the camera posed by its transform and its picture offset
 
 ## Context
 

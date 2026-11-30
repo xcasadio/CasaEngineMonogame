@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-29 (decisions D-E19-8 and D-E19-11 taken with the author on 2026-09-29; plan approved on 2026-09-29)
-- **Source**: this chantier: `docs/tasks/field-move-to-contact-tasks.md` (decisions D1-D4, points P1-P5), branch
+- **Source**: this chantier: `docs/tasks/archive/field-move-to-contact-tasks.md` (decisions D1-D4, points P1-P5), branch
   `chantier/field-move-to-contact`. Parent repository: `docs/plan-e19-opcodes.md` (D-E19-8, D-E19-11, step E19.a2) and
   `docs/plan-e3-collisions.md` (decision C5, the "no partial displacement" rule this ADR refines). Refines ADR-0006
   (collision volumes versus fields), which is not replaced.

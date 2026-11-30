@@ -163,7 +163,7 @@ l'interface `ICollisionField`.
 *(fait le 2026-09-29 : branche `chantier/field-move-to-contact` créée depuis `main` en `a550859f`, `Program.cs` resté non indexé ; ADR-0045 en anglais, ligne d'index et ligne du tableau d'`docs/tasks/README.md` ajoutées. Preuve rouge d'A1c côté parent faite avant cette tâche : `HEAD` du sous-module `a550859f`, échec à l'image 899 sur `0x1E @658`.)*
 
 - Objectif : créer la branche du chantier, commiter ce plan et consigner la décision.
-- Fichiers : `docs/tasks/field-move-to-contact-tasks.md`, `docs/tasks/README.md` (ligne du tableau), `docs/decisions/0045-a-blocked-field-step-advances-to-contact.md`, `docs/decisions/README.md` (index).
+- Fichiers : `docs/tasks/archive/field-move-to-contact-tasks.md`, `docs/tasks/README.md` (ligne du tableau), `docs/decisions/0045-a-blocked-field-step-advances-to-contact.md`, `docs/decisions/README.md` (index).
 - Étapes :
   1. Créer `chantier/field-move-to-contact` depuis `main`, sans toucher à `CasaEngine.Launcher/Program.cs`.
   2. Écrire ADR-0045 avec le skill `adr` du dépôt :

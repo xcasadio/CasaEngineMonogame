@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-01
-- **Source**: this chantier: `docs/tasks/psx-spu-capture-conformance-tasks.md` (decisions D1 to D4, points P1 to P6, approved by the author on 2026-11-01), branch `chantier/psx-spu-capture-conformance`. Amends ADR-0058 and ADR-0061.
+- **Source**: this chantier: `docs/tasks/archive/psx-spu-capture-conformance-tasks.md` (decisions D1 to D4, points P1 to P6, approved by the author on 2026-11-01), branch `chantier/psx-spu-capture-conformance`. Amends ADR-0058 and ADR-0061.
 
 ## Context
 
