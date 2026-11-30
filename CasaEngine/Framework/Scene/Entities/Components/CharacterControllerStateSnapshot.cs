@@ -25,7 +25,8 @@ public readonly record struct CharacterControllerStateSnapshot(
     Vector3 LastRequestedDisplacement,
     Vector3 LastActualDisplacement,
     int CurrentTriangleId = -1,
-    float CurrentHeading = 0f)
+    float CurrentHeading = 0f,
+    MoveIntentSource MoveIntentSource = MoveIntentSource.Other)
 {
     public JObject Save()
     {
@@ -52,6 +53,7 @@ public readonly record struct CharacterControllerStateSnapshot(
             ["last_actual_displacement"] = SaveVector3(LastActualDisplacement),
             ["current_triangle_id"] = CurrentTriangleId,
             ["current_heading"] = CurrentHeading,
+            ["move_intent_source"] = MoveIntentSource.ToString(),
         };
     }
 
@@ -80,7 +82,8 @@ public readonly record struct CharacterControllerStateSnapshot(
             element["last_requested_displacement"]?.GetVector3() ?? Vector3.Zero,
             element["last_actual_displacement"]?.GetVector3() ?? Vector3.Zero,
             element["current_triangle_id"]?.Value<int>() ?? -1,
-            ReadSingle(element, "current_heading"));
+            ReadSingle(element, "current_heading"),
+            ReadEnum(element, "move_intent_source", MoveIntentSource.Other));
     }
 
     private static T ReadEnum<T>(JObject element, string propertyName, T defaultValue) where T : struct

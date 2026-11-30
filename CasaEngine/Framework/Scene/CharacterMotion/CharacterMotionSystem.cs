@@ -68,6 +68,20 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     /// </summary>
     public long ExecutedFixedStepCount { get; private set; }
 
+    /// <summary>
+    /// Called once per step, at the start of the step, before any motion is computed: the place for a game to run its scripts
+    /// before the movement. The argument is the duration of the step in seconds. In the variable-step mode (<see cref="FixedTimeStep"/>
+    /// is 0) a step is a whole frame. Raising it allocates nothing.
+    /// </summary>
+    public event Action<float> BeforeStep;
+
+    /// <summary>
+    /// Called once per step, at the end of the step, after the controllers and the animation bridges were updated and the
+    /// completed requests removed: the place for a game to read the results of the movement. The argument is the duration of
+    /// the step in seconds. Raising it allocates nothing.
+    /// </summary>
+    public event Action<float> AfterStep;
+
     public ICharacterMotionHandle MoveTo(Entity entity, Vector3 destination, CharacterMoveToOptions options, object owner = null)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -81,7 +95,38 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             throw new InvalidOperationException($"MoveTo target entity '{entity.Name}' has no root component.");
         }
 
-        var request = new CharacterMoveToRequest(this, owner, entity, controller, destination, options);
+        var request = new CharacterMoveToRequest(this, owner, entity, controller, destination, null, options);
+        _moveToRequests.Add(request);
+        request.Begin();
+        RegisterEntity(entity);
+        RegisterComponent(controller);
+        return request;
+    }
+
+    /// <summary>
+    /// Moves <paramref name="entity"/> toward <paramref name="target"/>, whose position is read again at each step, so the
+    /// request follows a target that moves. It ends, without arrival, when the target has no root component any more.
+    /// </summary>
+    public ICharacterMotionHandle MoveTo(Entity entity, Entity target, CharacterMoveToOptions options, object owner = null)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(target);
+        options.Validate();
+
+        CharacterControllerComponent controller = entity.GetComponent<CharacterControllerComponent>()
+            ?? throw new InvalidOperationException($"MoveTo target entity '{entity.Name}' has no CharacterControllerComponent.");
+
+        if (entity.RootComponent == null)
+        {
+            throw new InvalidOperationException($"MoveTo target entity '{entity.Name}' has no root component.");
+        }
+
+        if (target.RootComponent == null)
+        {
+            throw new InvalidOperationException($"MoveTo followed entity '{target.Name}' has no root component.");
+        }
+
+        var request = new CharacterMoveToRequest(this, owner, entity, controller, target.RootComponent.Position, target, options);
         _moveToRequests.Add(request);
         request.Begin();
         RegisterEntity(entity);
@@ -199,6 +244,8 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     // together with steering agents or moving rigid platforms.
     private void RunStep(float elapsedTime)
     {
+        BeforeStep?.Invoke(elapsedTime);
+
         _commands.Clear();
 
         UpdateNavigationAgents(elapsedTime);
@@ -213,6 +260,8 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         UpdateControllers(elapsedTime);
         UpdateAnimationBridges(elapsedTime);
         RemoveCompletedMoveToRequests();
+
+        AfterStep?.Invoke(elapsedTime);
     }
 
     public void Clear()
@@ -540,6 +589,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         private readonly Entity _entity;
         private readonly CharacterControllerComponent _controller;
         private readonly CharacterMoveToOptions _options;
+        private readonly Entity _followedEntity;
         private CharacterControlMode _previousControlMode;
         private float _elapsedSeconds;
         private bool _hasPreviousControlMode;
@@ -550,6 +600,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             Entity entity,
             CharacterControllerComponent controller,
             Vector3 destination,
+            Entity followedEntity,
             CharacterMoveToOptions options)
         {
             _system = system;
@@ -557,12 +608,14 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             _entity = entity;
             _controller = controller;
             Destination = destination;
+            _followedEntity = followedEntity;
             _options = options;
         }
 
         public object Owner { get; }
 
-        public Vector3 Destination { get; }
+        /// <summary>The point the request goes to: the one given at the start, or the last position read of the followed entity.</summary>
+        public Vector3 Destination { get; private set; }
 
         public bool IsActive { get; private set; }
 
@@ -613,10 +666,26 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
                 }
             }
 
+            if (_followedEntity != null)
+            {
+                if (_followedEntity.RootComponent == null)
+                {
+                    Complete(reachedDestination: false, timedOut: false);
+                    return false;
+                }
+
+                Destination = _followedEntity.RootComponent.Position;
+            }
+
+            // The intent maps (x, y) onto (h1, -h2): the horizontal axes are those the controller moves on (the walk mesh
+            // ones in walk mesh mode, else those of the simulation space policy), so that this is (X, -Z) in a Y-up world.
+            _controller.GetMotionAxes(out _, out Vector3 horizontal1, out Vector3 horizontal2);
             Vector3 position = _entity.RootComponent!.Position;
             Vector3 toDestination = Destination - position;
-            Vector2 intent = new(toDestination.X, -toDestination.Z);
-            float stoppingDistance = Math.Max(_options.StoppingDistance, CompletionEpsilon);
+            Vector2 intent = new(Vector3.Dot(toDestination, horizontal1), -Vector3.Dot(toDestination, horizontal2));
+            float stoppingDistance = _options.ArrivalRadius > 0f
+                ? _options.ArrivalRadius
+                : Math.Max(_options.StoppingDistance, CompletionEpsilon);
 
             if (intent.LengthSquared() <= stoppingDistance * stoppingDistance)
             {
@@ -624,7 +693,18 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
                 return false;
             }
 
-            if (intent.LengthSquared() > 1f)
+            if (_options.JumpToTargetWithinStep && _controller.IsOnWalkMeshWorld)
+            {
+                float step = _controller.Settings.MaxHorizontalSpeed * Math.Max(0f, elapsedTime);
+                if (intent.LengthSquared() <= step * step && _controller.TryJumpOnWalkMesh(Destination))
+                {
+                    Complete(reachedDestination: true, timedOut: false);
+                    return false;
+                }
+
+                intent.Normalize();
+            }
+            else if (intent.LengthSquared() > 1f)
             {
                 intent.Normalize();
             }
