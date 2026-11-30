@@ -73,15 +73,15 @@ Plans actifs : [../README.md](../README.md).
 | [screen-effect-above-ui-tasks.md](screen-effect-above-ui-tasks.md) | donner à l'effet d'écran plein viewport (fondu, teinte) une couche `AboveUI` dessinée après la composition de l'interface MGUI, sans changer le comportement par défaut … |
 | [SCREEN_EDITOR_IMPLEMENTATION_TASKS.md](SCREEN_EDITOR_IMPLEMENTATION_TASKS.md) | éditeur de screens MGUI intégré à CasaEngine (document model, sérialisation XAML, preview, hiérarchie, inspector, toolbox, undo/redo, surface de design). |
 | [shader-files-tasks.md](shader-files-tasks.md) | analyse de `basicEffect.fx`, `skinEffect.fx`, `Lighting.fxh`, `Structures.fxh`, `Common.fxh`, `Macros.fxh` et `UnlitTexture.fx` (`CasaEngine/Content/Shaders/`), bugs … |
-| [skeletal-animation-blending-port-tasks.md](skeletal-animation-blending-port-tasks.md) | Portage de l'exemple three.js « Skeletal Animation Blending » dans CasaEngine |
-| [sound-exclusion-groups-tasks.md](sound-exclusion-groups-tasks.md) | Groupes d'exclusion de lecture dans `.sound` |
-| [sprite-viewer-and-thumbnails-plan.md](sprite-viewer-and-thumbnails-plan.md) | Plan agent IA - Visualisateur Sprite et thumbnails Sprite |
-| [staticmodel-component-material-overrides-tasks.md](staticmodel-component-material-overrides-tasks.md) | [ARCHIVE] StaticModelComponent Material Overrides — Plan d'implémentation |
-| [tilemap-depth-integration-plan.md](tilemap-depth-integration-plan.md) | Plan agent IA - Profondeur TileMap et integration des entities |
-| [tilemap-depth-settings-tasks.md](tilemap-depth-settings-tasks.md) | Faire agir `TileMapDepthSettings` au rendu (étapes 4 et 5 de `docs/engine/tilemaps-gestion-profondeur.md`) |
-| [timeline-generic-agent-plan.md](timeline-generic-agent-plan.md) | Plan agent IA — Timeline generique CasaEngine |
-| [unreal-viewport-camera-tasks.md](unreal-viewport-camera-tasks.md) | Caméra de viewport style Unreal (perspective) dans l'éditeur et les démos : navigation partagée dans le runtime (ADR-0089), sélection au clic relâché, modes du … |
-| [viewmanager-v2-tasks.md](viewmanager-v2-tasks.md) | ViewManager v2 — Tâches d'évolution (éditeur + split screen) |
-| [world-message-bus-migration-tasks.md](world-message-bus-migration-tasks.md) | World Message Bus Migration Tasks |
-| [xaml-runtime-bridge-tasks.md](xaml-runtime-bridge-tasks.md) | Pont XAML runtime : charger les écrans MGUI depuis un `.xaml`, puis y migrer les dix écrans construits en C# |
-| [yarn-extension-points-tasks.md](yarn-extension-points-tasks.md) | Points d'extension génériques du runner Yarn (stockage de variables injectable, registre de commandes, fonctions, markup) pour le portage Alundra (ADR-0042, … |
+| [skeletal-animation-blending-port-tasks.md](skeletal-animation-blending-port-tasks.md) | recréer dans CasaEngine, en demo, l'exemple three.js `webgl_animation_skinning_blending` (personnage skinné idle/walk/run mélangés, fenêtre « Controls »). |
+| [sound-exclusion-groups-tasks.md](sound-exclusion-groups-tasks.md) | un `.sound` peut déclarer un groupe d'exclusion ; lancer un son du groupe arrête la voix en cours du même groupe, par les données seules. |
+| [sprite-viewer-and-thumbnails-plan.md](sprite-viewer-and-thumbnails-plan.md) | visualisateur de sprite ouvert au double-clic sur un `.sprite`, avec inspector éditable de tout `SpriteData` et thumbnails Sprite rendus par le moteur. |
+| [staticmodel-component-material-overrides-tasks.md](staticmodel-component-material-overrides-tasks.md) | matériaux par défaut dans l'asset, overrides de matériau par slot sur l'instance de `StaticModelComponent`, sans muter l'asset partagé. |
+| [tilemap-depth-integration-plan.md](tilemap-depth-integration-plan.md) | gestion moderne et progressive de la profondeur 2D pour intégrer personnages et entities à un monde TileMap, sans les rattacher à `TileMapComponent`. |
+| [tilemap-depth-settings-tasks.md](tilemap-depth-settings-tasks.md) | faire agir au rendu les propriétés `depth.*` des couches de tilemap analysées par `TileMapDepthSettings` (étapes 4 et 5 de la migration décrite dans … |
+| [timeline-generic-agent-plan.md](timeline-generic-agent-plan.md) | faire évoluer `TimelineControl` (événements ponctuels) vers une base générique `Track`/`Item` réutilisable, validée par l'éditeur Animation2D seul. |
+| [unreal-viewport-camera-tasks.md](unreal-viewport-camera-tasks.md) | donner au viewport 3D de l'éditeur et à `ScriptArcBallCamera` des démos les contrôles du viewport perspective d'Unreal, par une logique de navigation partagée. |
+| [viewmanager-v2-tasks.md](viewmanager-v2-tasks.md) | faire évoluer le `ViewManager` multi-view (PR 7 à PR 14) pour l'éditeur et le split screen : View/Host/Presenter, pooling de RT, isolation d'état GPU, pipeline par vue, … |
+| [world-message-bus-migration-tasks.md](world-message-bus-migration-tasks.md) | remplacer `MessageManagerRouter` (singleton global, horloge système) par un `WorldMessageBus` scopé au world et piloté par le temps de simulation, et porter … |
+| [xaml-runtime-bridge-tasks.md](xaml-runtime-bridge-tasks.md) | charger un écran MGUI au runtime depuis un couple « enveloppe JSON + `.xaml` » (règle de l'auteur : l'UI et les contrôles se définissent en XAML), puis migrer les dix … |
+| [yarn-extension-points-tasks.md](yarn-extension-points-tasks.md) | donner à `YarnDialogueRunner` des points d'extension génériques (stockage de variables injectable, commandes par nom, fonctions, markup, lecture d'une ligne hors … |
