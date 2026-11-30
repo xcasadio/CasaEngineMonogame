@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Automation smokes S1-S8 of docs/tasks/editor-remote-control-2-tasks.md (T0.2 baseline, T3.1 comparison).
+# Automation smokes S1-S8 of docs/tasks/archive/editor-remote-control-2-tasks.md (T0.2 baseline, T3.1 comparison).
 # Usage: Tools/automation-smokes.sh <output-folder>
 # Each smoke runs the built editor on a fresh copy of Projects/SampleProject and records, in <output-folder>:
 #   sN-automation.txt  [Automation] / [PlaySmoke] diagnostics lines, timestamps and copy paths removed

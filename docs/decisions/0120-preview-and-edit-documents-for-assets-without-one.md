@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-08
-- **Source**: this chantier: `docs/tasks/rgce-editor-project-engine-tasks.md`, proposals P6, P7 and P8 (validated with the plan), tasks T6, T7 and T8
+- **Source**: this chantier: `docs/tasks/archive/rgce-editor-project-engine-tasks.md`, proposals P6, P7 and P8 (validated with the plan), tasks T6, T7 and T8
 
 ## Context
 

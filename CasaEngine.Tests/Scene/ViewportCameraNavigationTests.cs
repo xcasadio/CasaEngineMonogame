@@ -9,7 +9,7 @@ namespace CasaEngine.Tests.Scene;
 
 /// <summary>
 /// Pins the Unreal-style viewport navigation of ADR-0089 (one test per control of decision D7 of
-/// docs/tasks/unreal-viewport-camera-tasks.md, plus the click/drag and gizmo-handle rules).
+/// docs/tasks/archive/unreal-viewport-camera-tasks.md, plus the click/drag and gizmo-handle rules).
 /// </summary>
 public class ViewportCameraNavigationTests
 {

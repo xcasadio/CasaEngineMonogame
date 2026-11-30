@@ -56,7 +56,7 @@ Sources : `docs/engine/collision-2d-3d-architecture.md`, `docs/audits/analysis-b
 
 ## 3. Rendu, materials, shaders, tilemaps, PBR (30 lignes, 5 sources)
 
-Sources : `docs/engine/shader-naming-convention.md`, `docs/engine/materials-sources-of-truth.md`, `docs/engine/rendering-2d-3d-spaces.md`, `docs/audits/analysis-tilemap-render-spaces.md`, `docs/tasks/pbr-rendering-implementation-plan.md`.
+Sources : `docs/engine/shader-naming-convention.md`, `docs/engine/materials-sources-of-truth.md`, `docs/engine/rendering-2d-3d-spaces.md`, `docs/audits/analysis-tilemap-render-spaces.md`, `docs/tasks/archive/pbr-rendering-implementation-plan.md`.
 
 | # | Décision | Source | Date | Doublon avec | Statut |
 |---|---|---|---|---|---|

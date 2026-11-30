@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-18
-- **Source**: this chantier: `docs/tasks/cutscene-editor-structure-tasks.md` (decisions D1 to D5 settled with the author, choices P1 to P16 taken by the agent, approved with the plan on 2026-11-18 and open to correction at its acceptance), branch `chantier/cutscene-property-editing`. Completes ADR-0135 and ADR-0136, which deferred the moving, wrapping, copy and paste of actions.
+- **Source**: this chantier: `docs/tasks/archive/cutscene-editor-structure-tasks.md` (decisions D1 to D5 settled with the author, choices P1 to P16 taken by the agent, approved with the plan on 2026-11-18 and open to correction at its acceptance), branch `chantier/cutscene-property-editing`. Completes ADR-0135 and ADR-0136, which deferred the moving, wrapping, copy and paste of actions.
 - Renumbered from ADR-0101 on 2026-11-19 when origin/main was merged (its ADR-0101 is another decision)
 
 ## Context

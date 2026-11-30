@@ -27,7 +27,7 @@ namespace CasaEngine.Framework.Application.Components;
 ///
 /// While <see cref="ScreenEffectLayer.AboveUI"/>, <see cref="Update"/> submits nothing: this
 /// component instead registers itself as an <see cref="IPostUIOverlay"/> on the active view (D2/D3,
-/// docs/tasks/screen-effect-above-ui-tasks.md, T1.2), and <see cref="Draw"/> submits the same
+/// docs/tasks/archive/screen-effect-above-ui-tasks.md, T1.2), and <see cref="Draw"/> submits the same
 /// quad and flushes it immediately, the same out-of-pipeline pattern as
 /// <see cref="Rendering.TileMapSurfaceComponent"/>'s own direct <c>Flush</c> call.
 /// </remarks>
@@ -94,7 +94,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
 
     /// <summary>
     /// Registers/unregisters this component as a post-UI overlay on the active view (D2/D3,
-    /// docs/tasks/screen-effect-above-ui-tasks.md, T1.2). Registered exactly while
+    /// docs/tasks/archive/screen-effect-above-ui-tasks.md, T1.2). Registered exactly while
     /// <see cref="ScreenEffectLayer.AboveUI"/> and <see cref="ScreenEffectService.Active"/> both
     /// hold; unregistered the moment either stops holding (layer flips back to
     /// <see cref="ScreenEffectLayer.BelowUI"/>, <c>Active</c> goes false - including via

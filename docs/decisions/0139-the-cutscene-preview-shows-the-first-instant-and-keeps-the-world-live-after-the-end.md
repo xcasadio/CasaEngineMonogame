@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-18
-- **Source**: this chantier: `docs/tasks/cutscene-editor-transport-tasks.md` (phase 4, choices P16 to P18, taken after the independent verification of the transport and the author's request of 2026-11-18 to correct its reported points), branch `chantier/cutscene-property-editing`. Refines ADR-0138 without rewriting it; makes precise its point on the end of a play during a seek.
+- **Source**: this chantier: `docs/tasks/archive/cutscene-editor-transport-tasks.md` (phase 4, choices P16 to P18, taken after the independent verification of the transport and the author's request of 2026-11-18 to correct its reported points), branch `chantier/cutscene-property-editing`. Refines ADR-0138 without rewriting it; makes precise its point on the end of a play during a seek.
 - Renumbered from ADR-0100 on 2026-11-19 when origin/main was merged (its ADR-0100 is another decision)
 
 ## Context

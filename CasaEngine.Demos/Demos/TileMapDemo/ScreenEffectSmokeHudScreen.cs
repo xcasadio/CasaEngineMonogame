@@ -7,7 +7,7 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// Non-modal MGUI screen for the above-UI screen effect smoke (T2.2,
-/// docs/tasks/screen-effect-above-ui-tasks.md). A dedicated screen rather than a reuse of
+/// docs/tasks/archive/screen-effect-above-ui-tasks.md). A dedicated screen rather than a reuse of
 /// <see cref="HudScreen"/>: <see cref="HudScreen"/>'s buttons open a pause menu and a dialogue
 /// screen that <see cref="TileMapDemo"/> does not have, so its content would not fit this smoke's
 /// purpose even though it has no 3D-scene dependency of its own.

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-08
-- **Source**: this chantier: `docs/tasks/rgce-editor-project-engine-tasks.md`, task T1 and proposal P1, applying proposal P7 of the RacingGame program `docs/tasks/rgce-editor-project-tasks.md` (validated by the author, 2026-10-08)
+- **Source**: this chantier: `docs/tasks/archive/rgce-editor-project-engine-tasks.md`, task T1 and proposal P1, applying proposal P7 of the RacingGame program `docs/tasks/rgce-editor-project-tasks.md` (validated by the author, 2026-10-08)
 
 ## Context
 

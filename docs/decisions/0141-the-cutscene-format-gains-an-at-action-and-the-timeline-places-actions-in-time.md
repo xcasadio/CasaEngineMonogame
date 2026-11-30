@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-18
-- **Source**: this chantier: `docs/tasks/cutscene-editor-placement-tasks.md` (decisions D1 to D6, settled with the author, and choices P1 to P17, taken by the agent and to be confirmed by the author at the acceptance), branch `chantier/cutscene-property-editing`. Builds on ADR-0135 and ADR-0137, and amends the read-only rule of ADR-0137 without rewriting it.
+- **Source**: this chantier: `docs/tasks/archive/cutscene-editor-placement-tasks.md` (decisions D1 to D6, settled with the author, and choices P1 to P17, taken by the agent and to be confirmed by the author at the acceptance), branch `chantier/cutscene-property-editing`. Builds on ADR-0135 and ADR-0137, and amends the read-only rule of ADR-0137 without rewriting it.
 - Renumbered from ADR-0102 on 2026-11-19 when origin/main was merged (its ADR-0102 is another decision)
 
 ## Context

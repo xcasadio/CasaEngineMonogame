@@ -5,7 +5,7 @@ namespace CasaEngine.Framework.Rendering;
 /// <summary>
 /// A drawable registered on a <see cref="RenderView"/> that is composed immediately after the
 /// view's own UI (<see cref="RenderView.UIView"/>) has been drawn (D2,
-/// docs/tasks/screen-effect-above-ui-tasks.md, T1.1). Every pipeline that goes through
+/// docs/tasks/archive/screen-effect-above-ui-tasks.md, T1.1). Every pipeline that goes through
 /// <see cref="IUICompositionService"/> - <see cref="DefaultViewPipeline"/> and
 /// <c>OverlayViewPipeline</c> alike - draws registered overlays in this same spot.
 /// </summary>

@@ -204,9 +204,18 @@ Commit de chaque tâche : `docs(<domaine>): verify against the code`
 
 ## Phase 5 — Clôture
 
-### ⏳ T5.1 — Contrôle global
+### ✅ T5.1 — Contrôle global
 
 - Étapes : « Validation globale » en entier ; `verifier` neuf sur l'ensemble ; listes O1, O3 et O5 écrites dans ce plan ou dans un rapport d'audit cité.
+- Note de validation (2026-11-30) :
+  - `bash Tools/check-docs.sh --strict` rend 0 violation. Limites du script, connues : il ne contrôle pas les liens des fichiers de `docs/audits/` (lecture seule, 8 liens cassés dans les cellules recopiées mot pour mot du rapport de tri) ni les ancres `#...` ; un lien qui sort du dépôt est signalé `INFO-OUTSIDE` sans être compté (un cas, `bound-screens-tasks.md`, déjà présent avant le chantier).
+  - Hors de `docs/`, le diff contre `main` ne contient que des remplacements de chemins de documents (commentaires de code, un `.csproj`, un `.sh`) ; `CasaEngine.MonoGame.sln` builde à 0 erreur. Le dossier `ai-agent/` n'existe plus.
+  - Les 120 cellules « Reste à faire » de l'ancien index sont mot pour mot dans [docs-restructure-plan-triage.md](../audits/docs-restructure-plan-triage.md).
+  - Essai de lecture par un `scout` neuf : 5 questions sur 6 résolues avec l'index du dossier et un seul fichier. Échec partiel sur un plan archivé : l'agent a cherché `asset-handles-tasks` dans l'index des plans actifs et a pris le plan de suite au nom voisin, sans ouvrir `archive/README.md`.
+  - Contrôle final par un `verifier` neuf : A (arborescence), B (code intact), C (script), D (plans réduits, les 79 contrôlés sur les lignes `D`), E (restes), F (index, les 104 documents) et H (statuts du plan) confirmés. G (documents contre code, environ 70 affirmations sur dix documents) réfuté pour une phrase fausse de `gameplay-mode.md` sur la priorité de deux clés JSON ; corrigée, recontrôle CONFIRMED.
+  - Phase 4 : 82 documents d'origine vérifiés, 22 fichiers `-design-notes.md` créés ; statuts des 104 fichiers : 59 `Implemented`, 21 `Partial`, 24 `Design only`. Les agents ont vérifié par lecture du code, sans rien exécuter ; les parties non lues sont listées dans chaque rapport `docs/audits/docs-restructure-verification-t4-<n>.md`.
+  - Listes des points ouverts : O1 dans le rapport de tri (32 plans « à trancher ») ; O3 dans [docs-restructure-unverified.md](../audits/docs-restructure-unverified.md) (62 passages) ; O5 traité : les citations de plans archivés sous leur ancien chemin sont corrigées partout, sauf dans le rapport de tri (figé) et dans `pbr-rendering-tasks.md` (deux lignes qui racontent le déplacement).
+  - Ce plan n'est pas archivé : T3.2 est bloquée (O10).
 - Commit : `docs(plan): close the documentation restructure`
 
 ---
@@ -221,6 +230,8 @@ Commit de chaque tâche : `docs(<domaine>): verify against the code`
 | O4 | `AGENTS.md` §5 demande des documents de `docs/` en anglais ; `docs/README.md` et plusieurs documents sont en français. Traduction non faite ici. | — |
 | O7 | Plans réduits sans tableau de décisions `D<n>` : relevé par lecture et seconde lecture, non prouvé par un compte ; liste dans les rapports de couverture. | T3.1 |
 | O10 | T3.2 : environ 520 décisions de plans terminés sont relevées sans ADR, nature architecture, format, API ou backend (`rg 'SANS ADR \(arch' docs/audits/docs-restructure-decision-coverage-*.md`). Lesquelles deviennent des ADR : toutes, regroupées par plan ; seulement celles que l'auteur désigne ; ou aucune, les rapports de couverture faisant foi ? | T3.2 |
+| O11 | Défaut de code possible, trouvé par lecture pendant T4.10, non exécuté et non corrigé (hors périmètre) : l'instantané d'annulation de l'éditeur Animation2D (`SerializeAnimationData` dans `Animation2dAssetInspectorPanel.cs`) n'écrit pas `collision_keyframes` ; elles seraient perdues après la première modification annulable. Détail dans `docs/audits/docs-restructure-verification-t4-10.md`. | T4.10 |
+| O12 | Décisions gardées dans les documents mais sans ADR, relevées en phase 4 (section « Decisions without ADR » de chaque rapport `docs-restructure-verification-t4-<n>.md`) : à transformer en ADR ou non, avec O10. | T4.x |
 | O5 | Un plan déplacé vers `archive/` voit ses citations corrigées partout par remplacement mécanique (P10, D12). Les citations déjà périmées avant ce chantier sont listées, pas devinées. | T3.1 |
 | O8 | Le sous-module `MGUI` (hors périmètre, D4) cite des chemins `ai-agent/...` de ce dépôt dans ses ADR et plans : périmés depuis T0.0, à corriger dans le dépôt MGUI. | T0.0 |
 | O9 | Des plans gardent le mot `ai-agent` en prose (récit de chantier) : non réécrit. | T0.0 |

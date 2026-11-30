@@ -45,7 +45,7 @@
     <None Include="..\CasaEngine.Demos\Content\Screens\demo-help.xaml" Link="Content\Screens\demo-help.xaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The polygons and the read-back of the primitive batch of the proof of FillPolygon (docs/tasks/mgui-polygon-triangulation-tasks.md, T1.2):
+  <!-- The polygons and the read-back of the primitive batch of the proof of FillPolygon (docs/tasks/archive/mgui-polygon-triangulation-tasks.md, T1.2):
        the same sources as the tests of MGUI, linked so that the corpus of T1.1 exists once. -->
   <ItemGroup>
     <Compile Include="..\MGUI\MGUI.Tests\Rendering\PolygonCorpus.cs" Link="UI\Backend\PolygonCorpus.cs" />

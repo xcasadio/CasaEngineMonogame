@@ -9,7 +9,7 @@ namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
 /// Covers <see cref="DefaultUICompositionService.Compose"/>'s post-UI overlay hook (D2,
-/// docs/tasks/screen-effect-above-ui-tasks.md, T1.1): overlays registered on a
+/// docs/tasks/archive/screen-effect-above-ui-tasks.md, T1.1): overlays registered on a
 /// <see cref="RenderView"/> are drawn immediately after <c>view.UIView.Draw()</c>, in every pipeline
 /// that goes through this service, and never left registered once removed.
 /// </summary>

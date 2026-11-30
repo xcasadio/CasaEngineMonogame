@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-18
-- **Source**: this chantier: `docs/tasks/cutscene-editor-timeline-tasks.md` (decisions D1 to D5, settled with the author, and choices P1 to P14, approved with the plan and open to correction at its acceptance), branch `chantier/cutscene-property-editing`. Refines ADR-0135.
+- **Source**: this chantier: `docs/tasks/archive/cutscene-editor-timeline-tasks.md` (decisions D1 to D5, settled with the author, and choices P1 to P14, approved with the plan and open to correction at its acceptance), branch `chantier/cutscene-property-editing`. Refines ADR-0135.
 - Renumbered from ADR-0098 on 2026-11-19 when origin/main was merged (its ADR-0098 is another decision)
 
 ## Context

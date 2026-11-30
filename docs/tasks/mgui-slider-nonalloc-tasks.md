@@ -539,7 +539,7 @@ Restent hors de ce plan, chacun avec un plan séparé préparé en phase 3 : le 
 ### ✅ T3.1 — Plan séparé « `MGTextBlock` sans allocation »
 
 - Objectif : D7. Écrire le plan du chantier séparé, sans code.
-- Fichiers : `docs/tasks/mgui-text-nonalloc-tasks.md` (nouveau), `docs/tasks/README.md`.
+- Fichiers : `docs/tasks/archive/mgui-text-nonalloc-tasks.md` (nouveau), `docs/tasks/README.md`.
 - Étapes : partir de l'état vérifié « Texte » ci-dessus ; inventorier, par lecture et par une mesure d'allocation
   (test temporaire non commité), chaque allocation d'un changement de texte, de la mesure et du dessin
   (`ParseRuns`, tokenizer, `ParseLines`, coupure en mots, invalidation du layout, révélation progressive) ; poser les
@@ -557,7 +557,7 @@ Restent hors de ce plan, chacun avec un plan séparé préparé en phase 3 : le 
 
 - Objectif : écrire le plan du chantier séparé qui rend une image complète du bureau sans allocation (resserrement
   du 2026-10-06 après la relecture du plan), sans code.
-- Fichiers : `docs/tasks/mgui-desktop-frame-nonalloc-tasks.md` (nouveau), `docs/tasks/README.md`.
+- Fichiers : `docs/tasks/archive/mgui-desktop-frame-nonalloc-tasks.md` (nouveau), `docs/tasks/README.md`.
 - Étapes : partir de l'état vérifié « Bureau » ci-dessus ; mesurer une image complète du bureau avec un slider
   glissé, une fois ce chantier livré (test temporaire non commité) ; inventorier chaque site restant
   (`MGDesktop.Update`, dessin du bureau, `MGWindow`, layout) ; poser les questions à l'auteur en une fois ; rédiger le

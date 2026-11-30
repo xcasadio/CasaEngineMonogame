@@ -2,7 +2,7 @@
 
 - **Status**: Accepted. Amended by ADR-0078 (a screen with no code declares its commands in its envelope)
 - **Date**: 2026-09-20
-- **Source**: this chantier: `docs/tasks/xaml-runtime-bridge-tasks.md`, branch
+- **Source**: this chantier: `docs/tasks/archive/xaml-runtime-bridge-tasks.md`, branch
   `chantier/xaml-runtime-bridge`. Born of a rule the author set on 2026-09-20: everything that is UI, and
   every control definition, is declared in XAML files.
 
