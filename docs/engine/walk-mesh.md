@@ -1,6 +1,6 @@
 # Walk mesh
 
-A walk mesh is a walking surface made of triangles joined by their edges. An edge with no neighbour is a wall. The engine reads it as a collision field (ADR-0006) and follows a walker from triangle to triangle. Decisions: [ADR-0164](../decisions/0164-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md). This page covers the asset, the field, the locator, the component and the debug draw; the controller mode, the solids, the segment events and the jump and ladder moves are added by the later records of the same plan.
+A walk mesh is a walking surface made of triangles joined by their edges. An edge with no neighbour is a wall. The engine reads it as a collision field (ADR-0006) and follows a walker from triangle to triangle. Decisions: [ADR-0164](../decisions/0164-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md). This page covers the asset, the field, the locator, the component, the debug draw, the controller mode, the fixed step and `MoveTo` ([ADR-0165](../decisions/0165-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md)); the solids, the segment events and the jump and ladder moves are added by the later records of the same plan.
 
 ## The `.walkmesh` asset
 
@@ -52,6 +52,32 @@ JSON, asset type `walkmesh` (inferred from the extension). `WalkMeshAsset.Load(p
 When its entity joins a world it sets the field as `World.CollisionField` and loads the segments and points into `World.SegmentTriggers`. When the entity leaves, or the world is cleared, it removes only what it installed. A world has one field: if one is already set, or an id of the asset is already used by a segment or a point of the world, the component fails with a message that names it and replaces nothing (the world logs the error and does not add the entity).
 
 `World.SegmentTriggers` (`SegmentTriggerSystem`) holds the segments (ordered by id) and the points; a game adds its own with `Add`, `Move`, `SetActive`, `SetNoSlide` and `Remove`. It is not serialized: `World.Clear` empties it, `World.ClearEntities` leaves it.
+
+## The controller mode
+
+A `CharacterControllerComponent` walks the mesh when `World.CollisionField` is a walk mesh ([ADR-0165](../decisions/0165-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md)). Outside this case it is unchanged (grid fields, bisection, obstacle probe).
+
+- **Foot.** No gravity, no footprint-corner follow: the root rests on the plane of the triangle under the centre, plus `GroundOffset`. The up axis and the two horizontal axes are those of the mesh. `CurrentTriangleId` and `CurrentHeading` are public and part of the state snapshot.
+- **Triangle.** `Teleport(position, triangleId)` gives the triangle; without it (and at the first update, and after `RestoreStateSnapshot`) the controller takes the one under it. An unknown id throws an `ArgumentException`.
+- **Heading.** An angle in radians, clockwise seen from +up, zero on the first horizontal axis. Without a move intent there is no step. With `OrientToHeading` the controller writes the orientation of the entity.
+- **Slope** (`SlopeMode`): `None`, `Uniform` (length times `|n_up| / |n|`) or `PerAxis` (each horizontal component times `|n_up| / sqrt(n_k^2 + n_up^2)`).
+- **Deflection.** Three probes (heading plus and minus `ProbeAngle`, and straight ahead) at the radius of the character look for walls (locator) and obstacles (`World.MovementObstacleProbe`, called with the position of each probe). A wall or an obstacle turns the heading by `DeflectStep`, up to `MaxPasses` passes, then the step is refused; `ObstacleContactStops` refuses on any obstacle, `FrontWallDeflects` turns on a wall or obstacle straight ahead. The deflection lasts one step: the next one starts again from the intent. Rules and defaults (45 degrees, 11.25 degrees, 16 passes): ADR-0165. Angles are stored in radians.
+- **Input offset.** `InputHeadingOffset` (radians) turns the heading of an intent that comes from the player (`SetMoveIntent(intent, MoveIntentSource.Player)`, `ApplyInputSnapshot`); the other sources are not turned.
+
+```csharp
+controller.Teleport(new Vector3(1f, 1f, 0f), triangleId: 10);
+controller.SetMoveIntent(new Vector2(0f, 1f), MoveIntentSource.Player);
+```
+
+## The fixed step, the hooks and the up axis
+
+- `World.CharacterMotionFixedTimeStep` (saved as `character_motion_fixed_step` when above 0) sets `CharacterMotionSystem.FixedTimeStep`. With 0 a step is the whole frame.
+- `CharacterMotionSystem.BeforeStep` and `AfterStep` (`Action<float>`, the duration of the step) run once per step, the first before the commands and the controllers, the second after them, without allocation.
+- The simulation space `identity_3d_z_up` has Z up and an identity render. `MoveTo` follows the horizontal axes of the controller, so it works with Z up as with Y up.
+
+## `MoveTo`
+
+`MoveTo(entity, target, options, owner)` goes to a point; `MoveTo(entity, targetEntity, options, owner)` (on `CharacterMotionSystem`) follows an entity whose position is read at each step, and ends without arrival if the target loses its root. `CharacterMoveToOptions.ArrivalRadius` (greater than 0) replaces `StoppingDistance`. `JumpToTargetWithinStep` (walk mesh mode) ends the move by walking the mesh straight to the target when it is under one step away; the triangle of arrival is set, and the jump is refused if a wall is met. `Cancel` ends a request without arrival. There is no path finding.
 
 ## Debug draw
 
