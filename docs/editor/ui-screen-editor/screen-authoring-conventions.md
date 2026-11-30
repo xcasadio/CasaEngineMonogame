@@ -1,8 +1,12 @@
 # CasaEngine UI Screen Authoring Conventions
 
+> **Status:** Implemented
+> **Verified against:** `531d3c42`
+> **Summary:** How to author a CasaEngine UI screen: the `.uiscreen` envelope and its XAML, naming, structure, image sources, bindings, design-time data, and the editor workflow.
+> **Code:** `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/XamlUIScreenBase.cs`, `CasaEngine.EditorServices/ScreenEditor/`, `CasaEngine.Editor/Controls/UIScreen*Panel.cs`
+
 This guide defines the conventions for creating, naming, and structuring UI screens
-in CasaEngine. Following these conventions ensures correct editor import, consistent
-runtime behaviour, and maintainable XAML assets.
+in CasaEngine. Following them gives a correct editor import, consistent runtime behaviour, and maintainable XAML assets.
 
 ---
 
@@ -16,8 +20,9 @@ Every UI screen is represented by two files:
 | `*.xaml` | MGUI XAML markup defining the visual tree |
 
 > **Not to be confused with `*.screen`.** That extension belongs to a different, legacy format from an older
-> widget toolkit — an entity envelope plus a flat list of absolutely positioned widgets. No code reads it.
-> See ADR-0035.
+> widget toolkit: an entity envelope plus a flat list of absolutely positioned widgets. No code loads it
+> (`Constants.FileNameExtensions.Screen`). The editor still routes the extension to the screen editor, which refuses a
+> file that has no `source_xaml_file` (`GameEditor.TryLoadUIScreenAsset`). See ADR-0035.
 
 The `.uiscreen` file must contain:
 
@@ -29,28 +34,29 @@ The `.uiscreen` file must contain:
 }
 ```
 
-It may also declare these optional fields:
+It may also declare these optional fields (all read by `UIScreenAsset.Load`):
 
 | Field | Purpose |
 |-------|---------|
-| `theme_name` | Name of an `MGTheme` (registered in `MGResources`) applied to the loaded window. An unknown or missing name keeps whatever theme the document itself declares. |
-| `preview_resolution` | `{ "x": <int>, "y": <int> }`, the resolution the editor preview builds the window at. Defaults to 1920×1080. |
-| `resource_files` | List of extra files (resource dictionaries, etc.) the editor loads alongside the XAML. |
+| `theme_name` | Name of an `MGTheme` applied to the window by `UIScreenLoader.Load`. An empty name keeps the theme the document itself declares; an unknown name falls back to MGUI's default theme (`MGResources.GetThemeOrDefault`). The editor preview does not read it. |
+| `preview_resolution` | `{ "x": <int>, "y": <int> }`. Defaults to 1920x1080. Read and written by `UIScreenAsset`, but no code uses it: the editor preview builds its window at the resolution preset chosen in the preview panel (1280x720 by default). |
+| `resource_files` | List of extra file names. Read and written by `UIScreenAsset`; no editor or runtime code reads the list. |
 | `design_time_data_file` | Path (same resolution rules as `source_xaml_file`) of a JSON document naming a view-model type and giving it property values. The editor preview instantiates that type from the loaded gameplay assembly, populates it, and uses it as the preview's data context; a missing or invalid file is logged and reported in the preview, which then renders without a data context (ADR-0038). The runtime never reads this field. |
 
-The `.uiscreen` format is additive: an envelope written before a field existed loads with that field at
-its default, and saving it again does not add fields it never had.
+`UIScreenAsset` also carries the fields of a data-driven screen (`is_modal`, `default_focus`, `ui_commands`, `fonts`, `focus_wrap`, `cancel_command`, `move_command`, `on_open_command`, `focus_markers`), read by `DataDrivenScreen`: see ADR-0078 to ADR-0082.
+
+The `.uiscreen` format is additive: an envelope written before a field existed loads with that field at its default.
+`EditorAssetJsonSerializer.SaveUIScreenAsset` always writes `theme_name`, `preview_resolution` and `resource_files`; the other fields are written only when set (non-empty, or true for `is_modal`).
 
 The `source_xaml_file` path may be:
 - Absolute, or
 - Relative to the `.uiscreen` file (preferred), or
 - Relative to the project root (`EngineEnvironment.ProjectPath`).
 
-Each candidate must exist on disk to be used; when none does, loading fails and names every path it tried.
+The runtime loader (`UIScreenLoader`) requires the path it picks to exist on disk; when none does, loading fails with a `FileNotFoundException` that names the paths it tried.
 
 > **Decisions: see ADR-0038** (`docs/decisions/0038-game-screens-are-assets-bound-to-view-models.md`) for why
-> screens are catalogued assets, how design-time data is meant to be consumed, and the rest of this chantier's
-> decisions.
+> screens are catalogued assets and how design-time data is consumed.
 
 ---
 
@@ -62,7 +68,7 @@ Each candidate must exist on disk to be used; when none does, loading fails and 
 - Store screens under `Content/Screens/` or a sub-folder that mirrors their category.
 
 ### XAML control names
-- All named controls use `PascalCase` prefixed with a three-letter type hint, followed by a number or a role:
+- All named controls use a three-letter type hint in lower case, followed by a number or a role, as `UIScreenNodeNames.GetPrefix` assigns it:
   - `btn` — Buttons: `btnConfirm`, `btnCancel`
   - `lbl` — Text blocks / labels: `lblTitle`, `lblScore`
   - `img` — Images: `imgAvatar`, `imgBackground`
@@ -76,7 +82,7 @@ Each candidate must exist on disk to be used; when none does, loading fails and 
   - `wnd` — Windows: `wndPause`
   - `pnl` — Panels and containers (StackPanel, DockPanel, Grid, UniformGrid, ScrollViewer, Border, Expander, OverlayPanel): `pnlHeader`, `pnlFooter`
 - A type is read with or without the `MG` prefix. A type that is not in the list takes its name without `MG`, first letter in lower case (`contextMenu`).
-- Every element has a `Name` that is unique in the screen (MGUI rejects a duplicate in a window). The editor gives one at creation, duplication and paste: the prefix and the smallest free number (`img1`, `btn2`), and a copied name gets a number (`btnPlay` becomes `btnPlay2`).
+- Every element has a `Name` that is unique in the screen (the strict runtime loader fails on a name declared twice). The editor gives one at creation (`UIScreenNodeFactory`), duplication (`DuplicateNodeCommand`) and paste (`PasteNodeCommand`): the prefix and the smallest free number (`img1`, `btn2`), and a copied name gets a number (`btnPlay` becomes `btnPlay2`).
 
 > **Decisions: see ADR-0122** (`docs/decisions/0122-the-editor-names-the-elements-and-components-it-creates.md`).
 
@@ -85,9 +91,9 @@ Each candidate must exist on disk to be used; when none does, loading fails and 
 ## 3. XAML Structure Best Practices
 
 ### Root element
-- Use `MGDockPanel` or `MGStackPanel` as the root unless the screen maps 1:1 to a window.
-- Do **not** use a raw `Window` as root unless you intentionally want a floating window — the editor wraps non-Window roots in a preview window automatically.
-- The editor does not duplicate a `Window` root: the root and its copy would be wrapped in a `StackPanel` that becomes the root, and the screen loader (`UIScreenLoader`) only accepts a `Window` root.
+- A screen that `UIScreenLoader` loads must have a `Window` root: it parses the root as a window and only accepts a `Window` root.
+- The editor preview wraps a non-`Window` root in a preview `Window` (`UIScreenPreviewBuilder.CreatePreviewMarkup`), so a non-`Window` root previews but is not a loadable runtime screen.
+- The editor does not duplicate a `Window` root: the root and its copy would be wrapped in a `StackPanel` that becomes the root (`UIScreenRootWrapperTests`).
 
 ### Layout hierarchy
 - Favour `MGDockPanel` for header/footer/sidebar layouts.
@@ -111,9 +117,8 @@ Each candidate must exist on disk to be used; when none does, loading fails and 
 
 ## 5. Resource References
 
-- Textures, fonts, and sounds referenced inside XAML must be registered in the Content pipeline (`.mgcb`).
-- Reference textures by their `Content path` key, not an absolute file path.
-- Fonts: declare the font family name as registered in `FontStashSharp`.
+- A text element names the `face` of a `.fnt` bitmap font asset in its `FontFamily` (ADR-0079). A family nobody holds silently falls back to the default font. A data-driven screen holds its fonts through the envelope's `fonts` list.
+- `CasaUIAssetProvider.LoadImage` loads a texture by name through the MonoGame `ContentManager` (`Content.Load<Texture2D>`), i.e. a Content pipeline key. An `Image`'s `SourceName` is resolved first as a catalogued sprite or 2D animation (below).
 
 ### Image sources: project sprites and 2D animations
 
@@ -132,17 +137,18 @@ A 2D animation plays on the UI clock, in real time, not on the game's logic tick
 | `IsAnimationPlaying` (`bool`, default true) | False restarts the animation at `AnimationStartOffset` and holds that frame; true resumes playing from it. |
 
 Both are bindable, so a view model can start an animation in phase with the game (the Alundra HUD restarts its
-magic pips at the frame the original's counter gives). An image that is collapsed or entirely clipped is not
-updated (`MGUI/MGUI.Core/UI/MGElement.cs:3936-3945`): its animation pauses until it shows again.
+magic pips at the frame the original's counter gives). A collapsed element is not updated (MGUI ADR-0016), so its animation pauses until it shows again.
+
+> **Unverified:** that an image that is entirely clipped (not collapsed) is also not updated: `MGElement.Update` calls `UpdateSelf` in the code read, and the clipped case was not settled.
 
 A frame's part position shifts the image in the element's own pixels, **X to the right and Y downward**
-(`MGImage` translates its destination by it, `MGUI/MGUI.Core/UI/MGImage.cs:495`, from
-`CasaUIAssetProvider.CasaUIAnimatedImage.CurrentDrawOffset`). A world animation's part positions are Y **up**
-(`CasaEngine/Framework/Assets/Animations/Animation2dBoundsCalculator.cs:28-31`): author a UI animation in screen
-pixels. A clip with several parts shows its first part in draw order only.
+(`MGImage` translates its destination bounds by `_AnimatedDrawOffset`, taken from
+`CasaUIAssetProvider.CasaUIAnimatedImage.CurrentDrawOffset`, the rounded part position). A world animation's part positions are Y **up**
+(`Animation2dBoundsCalculator`: a sprite's top corner is at `+Origin.Y`): author a UI animation in screen
+pixels. A clip with several parts shows its first part in draw order only (`TryGetCurrentPart`).
 
-Not declarable in XAML: an image's filtering when it is scaled down (`UseLinearFilteringWhenDownscaling`, gap G8
-of `docs/audits/mgui-gaps-from-xaml-screens.md`). A pixel-art screen sets it in `OnWindowLoaded`.
+Not declarable in XAML: an image's filtering when it is scaled down (`MGImage.UseLinearFilteringWhenDownscaling`, gap G8
+of `docs/audits/mgui-gaps-from-xaml-screens.md`, still open: the XAML `Image` element has no such attribute). A pixel-art screen sets it in `OnWindowLoaded`.
 
 ---
 
@@ -173,11 +179,10 @@ protected override void OnWindowLoaded(MGWindow window)
 - **Match the target's type.** A binding whose source property has the same declared type as its target copies
   the value through compiled, typed accessors, without allocating (MGUI ADR-0016). A converter, a string format or
   a type conversion takes the general path. An element's canvas coordinates are bindable through its
-  `CanvasLeft` and `CanvasTop` properties, as `int?`.
-- **Not bindable**, so the screen applies them in code from its view model: a `RenderTransform`'s properties (gap
-  G9) and an image's downscale filtering (gap G8).
+  `CanvasLeft` and `CanvasTop` properties, as `int?` (`MGCanvas.GetLeft` returns `int?`).
+- **A `RenderTransform`'s translation and scale are bindable** through the `RenderTransformTranslation` and `RenderTransformScale` attributes (gap G9, fixed by MGUI ADR-0020). An image's downscale filtering is not (gap G8): the screen applies it in code.
 - **Dispose the screen.** `XamlUIScreenBase.Dispose` takes the window's bindings out of MGUI's static registry
-  (gap G10). A screen that is rebuilt, for example at every world change, must be disposed, or the registry keeps
+  (`RemoveDataBindings`). A screen that is rebuilt, for example at every world change, must be disposed, or the registry keeps
   its previous window and view model reachable.
 - **Tests.** MGUI's binding registry is static and single-threaded: a test class that loads bound XAML or sets a
   data context joins a serial xUnit collection (`MguiDataBindingCollection` in `CasaEngine.Tests`).
@@ -226,8 +231,7 @@ A project can also replace the markup of the engine's **dialogue box** with its 
 project setting `DialogueScreenAsset`; the element names that markup must keep are listed in
 [dialogue-choices-and-bitmap-fonts.md](../../engine/dialogue-choices-and-bitmap-fonts.md).
 
-Parsing runs in `XamlLoaderMode.Strict`, which is **stricter than the editor's preview** — the preview parses
-in `Compatibility`, where no validation runs. A document the editor previews happily can still be refused at
+`UIScreenLoader` parses in `XamlLoaderMode.Strict`, which is **stricter than the editor's preview**: the preview loads through `XAMLParser.LoadRootWindow(MGDesktop, string)`, which parses in `Compatibility`, where no validation runs. A document the editor previews happily can still be refused at
 runtime, for an unknown element or a name declared twice. See ADR-0035.
 
 ### Design-time data file (`design_time_data_file`)
@@ -245,7 +249,7 @@ The file is a JSON document of the shape:
 ```
 
 - `view_model_type` names the view model's type by its **full name** (namespace included, exact case), as for every
-  script object (ADR-0075) -- a simple name no longer resolves. It must be a public top-level type with a public
+  script object (ADR-0075); a simple name no longer resolves. It must be a public top-level type with a public
   parameterless constructor, found in the project's registered gameplay assembly only
   (`ElementFactory.RegisterScriptAssembly`). A name that does not resolve, or that is in two registered assemblies,
   makes the preview fail with a message citing the key, the data file and a hint.
@@ -256,10 +260,9 @@ The file is a JSON document of the shape:
   Path=...}` in the markup binds against it exactly as it would against a real game view model.
 
 At design time (`UIDesignModeContext.IsDesignTime == true`):
-- The preview builder injects placeholder values from `UIScreenMockDataContext`.
-- Name controls meaningfully so the mock system can select relevant placeholder text:
-  - A `MGTextBlock` named `lblScore` → mock text `"12,500"`
-  - A `MGTextBlock` named `lblTitle` → mock text `"Screen Title"`
+- `UIDesignModeContext.EnterDesignTime()` is called by `UIScreenPreviewPanel` after each preview build and never reset, so the flag is on from the second build of a preview onward.
+- The preview builder (`UIScreenPreviewBuilder.InjectMockData`) fills the text of a `TextBlock` or `TextBox` that has no `Text`, and the `Content` of a `Button` that has no child element, with `UIScreenMockDataContext.GetText(key)`. The key is the element's `Name` (or the control type, or `Label` for a `Button`, when it has no name).
+- `UIScreenMockDataContext` registers bare keys: `Title` gives `"Screen Title"`, `Score` gives `"12,500"`, and so on. An element named `Title` or `Score` gets that text; an element named `lblScore` gets `"(lblScore)"`, the fallback for an unregistered key.
 - Register custom mock values via `UIScreenMockDataContext.Register(key, value)` for project-specific content.
 
 ---
@@ -280,29 +283,26 @@ Place each category in a matching sub-directory under `Content/Screens/`.
 
 ## 8. Editor Workflow
 
-1. Right-click in Content Browser → **New › UIScreen** to create the paired `.uiscreen` + `.xaml` files.
-2. Double-click the `.uiscreen` file to open it in the screen editor.
-3. Use the **Toolbox** to drag controls into the hierarchy.
+1. Create the `.uiscreen` envelope and its `.xaml` file by hand (section 1); the Content Browser context menu registers no command that creates a UI screen. The runtime acquires a screen through the asset catalogue, by id or name.
+2. Open the `.uiscreen` file in the screen editor (`GameEditor.TryOpenUIScreenAsset`, routed by file extension from the Content Browser).
+3. Use the **Toolbox** to add controls: clicking a control button inserts it after, or inside, the selected node (`GameEditor.OnToolboxControlRequested`); the toolbox has no drag and drop.
 4. Edit properties in the **Properties** panel.
    An `Image`'s **Source** row edits its `SourceName`: type an asset id or name (or a binding), or use the
    browse button under it to pick a sprite or 2D animation from the catalogue, which writes that asset's id
    and updates the preview (ADR-0038).
-5. Adjust visual position with the drag handles in the preview surface.
-6. Switch resolution presets (1280×720, 1920×1080, etc.) to verify responsiveness.
+5. Adjust visual position with the drag handles in the preview surface: dragging an element moves it (`Margin`, or its position in a `StackPanel`), dragging a corner handle resizes it; optional 32 px grid snapping.
+6. Switch resolution presets (1280x720, 1920x1080, 375x667, 768x1024) to verify responsiveness.
 7. Save with **File > Save** or **Ctrl+S**: every modified screen writes its XAML back, losslessly (only the edited
    attributes change), and loses its `*`; the screen keeps its selection and undo history. Closing a modified screen,
    or quitting the editor with one, asks whether to save it first. A XAML file changed on disk by another program
    reloads the preview automatically.
-8. All edits are undoable with `Ctrl+Z` / `Ctrl+Y`.
+8. All edits are undoable with `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z` to redo).
 
 ---
 
 ## 9. Performance Notes
 
+Authoring guidance, not checked against the code:
 - Avoid deeply nested layout containers (limit to ~5 levels).
 - Prefer `IsHitTestVisible=false` on purely decorative elements to reduce hit-testing cost.
 - Large background images should use `Stretch` alignment rather than being scaled in code.
-
----
-
-*Last updated: see git history for `docs/editor/ui-screen-editor/screen-authoring-conventions.md`.*
