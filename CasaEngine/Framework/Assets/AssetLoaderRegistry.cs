@@ -1,3 +1,4 @@
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Fonts;
@@ -60,5 +61,6 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(AudioMixerAsset), new AudioMixerAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(BitmapFont), new BitmapFontLoader());
         assetContentManager.RegisterAssetLoader(typeof(MdecVideoAsset), new MdecVideoAssetLoader());
+        assetContentManager.RegisterAssetLoader(typeof(CollisionTriangleMesh), new CollisionTriangleMeshLoader());
     }
 }

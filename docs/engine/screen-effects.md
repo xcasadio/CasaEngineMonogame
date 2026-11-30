@@ -64,6 +64,23 @@ supplémentaire, il ne fait que ramper entre les deux valeurs qu'on lui donne.
 
 `StartFadeFrames(…, int frames, blend)` ajoute une rampe comptée en appels d'`Update` : le pas k donne l'interpolation par k / `frames`, le pas `frames` pose la cible exacte, quel que soit le temps écoulé. `StartFade`, `SetOverlay` et `Clear` l'annulent. Elle sert l'action de cutscene `FadeScreenFrames` ; voir [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene) (ADR-0088).
 
+### 2.0 Wipe (`Coverage`, `WipeEdge`)
+
+[ADR-0172](../decisions/0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md). The overlay can cover only a band of the view that touches one edge, which makes a wipe: a reveal or an occlusion swept across the view.
+
+```csharp
+// Cover the view from the left in black over 30 updates, then keep it covered.
+effects.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, frames: 30, SpriteBlendMode.Opaque,
+    ScreenWipeEdge.Left, fromCoverage: 0f, toCoverage: 1f);
+```
+
+- `Coverage` (`float`, 0 to 1, 1 by default) is the part of the view covered; `WipeEdge` (`ScreenWipeEdge`: `Left`, `Right`, `Top`, `Bottom`) is the edge the band touches.
+- The wipe overload of `StartFadeFrames` ramps the coverage from `fromCoverage` to `toCoverage` by k / `frames`, with the colour, and sets the exact target on the last step; with `frames` at 0 or less it sets the target at once. A coverage outside 0..1 or NaN, or an undefined edge, throws `ArgumentOutOfRangeException`. `ScreenEffectService.IsValidCoverage` gives the range.
+- `SetOverlay`, `StartFade` and the `StartFadeFrames` overload without an edge set the coverage back to 1. `Clear` leaves it, like the colour; the next overlay sets it.
+- `GetCoveredArea(width, height, out x, out y, out w, out h)` gives the covered rectangle of a view in pixels, x to the right and y down from the top-left corner: its extent along the swept axis is `Coverage` times the view size, rounded to the nearest pixel. It returns false when that rectangle is empty, and nothing is drawn. `ScreenEffectComponent.SubmitOverlay` and the overlay of the cutscene preview in the editor both draw that rectangle.
+- Cutscene data reaches it through the keys `wipe_edge`, `wipe_from` and `wipe_to` of `FadeScreenFrames` (see [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene)).
+- A band in the middle of the view, a diagonal wipe and a wipe through a mask are not supported; the ramp in seconds (`StartFade`) has no wipe.
+
 ### 2.1 Alpha channel (`A`, byte)
 
 `ScreenEffectService` also carries an alpha channel, `A` (byte, default `255`, fully opaque). Two overloads take it
@@ -229,7 +246,8 @@ Limits:
 - **No dedicated editor panel for the service itself**: the editor reaches it through the cutscene actions `FadeScreen` and `FadeScreenFrames` (`CutsceneActionCatalog`). The UI action `fade_screen` is written by hand in the JSON: the editor has no panel for UI screen actions (ADR-0078).
 
   > **Unverified:** "no panel for UI screen actions" rests on ADR-0078; the only editor-side `fade_screen` code found is the asset serializer `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`.
-- **Une seule couche** : le service ne gère qu'un overlay plein écran, pas une pile d'effets.
+- **Camera that is not 2d.** Above the UI, the overlay of a view without a `Camera2dComponent` (a perspective camera, for instance) is drawn through its own orthographic frame and covers the whole view. Below the UI it is still drawn through the frame of the view, and covers only a part of the screen under a perspective camera.
+- **Une seule couche** : le service ne gère qu'un overlay, plein écran ou en bande ancrée à un bord (volet, §2.0), pas une pile d'effets.
 - **Aucune caméra autre que `ViewManager.ActiveView` n'est consultée.** Un jeu avec plusieurs vues
   actives simultanément ne recevrait qu'une seule position caméra pour l'overlay.
 - Toute la fidélité PSX (16.16, échange de canaux, division tronquante, verrous de persistance,

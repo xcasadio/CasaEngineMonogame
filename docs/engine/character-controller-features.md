@@ -52,6 +52,7 @@ Dependances verifiees par `ValidateDependencies()` : un `Owner`, son `RootCompon
 | `WalkabilityMask` (`walkability_mask`) | 0 | Masque de marchabilite opaque passe a la sonde de sol par champ (`ICollisionField`) ; 0 ne bloque rien, un bit de classe present dans le masque rend la cellule non marchable. |
 | `MaxFallSpeed` (`max_fall_speed`) | 0 | Vitesse de chute terminale ; 0 laisse la chute non bornee. |
 | `MinMoveDistance` (`min_move_distance`) | 0.001 | Un deplacement demande d'une longueur egale ou inferieure (meme unite que la position) est jete au lieu d'etre applique. `0` applique tout deplacement non nul (pour un proprietaire qui avance par pas d'une unite fixe) ; un deplacement nul reste jete. Ne peut pas etre negatif. |
+| `FieldMoveMode` (`field_move_mode`, texte) | `Footprint` | Mode de deplacement contre `World.CollisionField`. `Footprint` : les quatre coins de l'empreinte. `TriangleMover` : un cercle de rayon `Radius` deplace par la requete a etat d'un champ triangulaire (`ITriangleFieldMover`), sol echantillonne au centre ; repli sur `Footprint` si le champ n'offre pas cette requete ou n'a pas le meme axe haut ([ADR-0168](../decisions/0168-a-character-controller-moves-on-a-triangle-field-as-a-circle.md)). `Validate()` refuse une valeur hors de l'enum. |
 
 `Validate()` exige aussi `Height >= 2 * Radius`, `0 <= SkinWidth < Radius`, des vitesses, accelerations, gravite, saut, timings de saut et de dash, `GroundSnapDistance`, `StepHeight`, `MaxFallSpeed` non negatifs et un nom de profil non vide.
 

@@ -162,6 +162,84 @@ public sealed class FrameCutsceneActionsTests
         Assert.Empty(ValidateAction(JObject.Parse("{\"type\":\"WaitFrames\",\"frames\":0}")));
     }
 
+    // ---- Wipe ----
+
+    [Fact]
+    public void SaveLoad_RoundTripsAWipe_AndWritesItsKeysOnlyWhenPresent()
+    {
+        var wipe = Fade(new Color(0, 0, 0, 255), new Color(0, 0, 0, 255), 8, ScreenEffectLayer.AboveUI);
+        wipe.WipeEdge = ScreenWipeEdge.Bottom;
+        wipe.WipeFrom = 0f;
+        wipe.WipeTo = 0.75f;
+        var plain = Fade(new Color(0, 0, 0, 255), new Color(0, 0, 0, 0), 8, ScreenEffectLayer.AboveUI);
+        var node = new JObject();
+
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = new SequenceCutsceneActionData { Actions = { wipe, plain } } }, node);
+        var loaded = new CutsceneAsset();
+        CutsceneAssetJsonSerializer.Load(loaded, node);
+
+        var actions = Assert.IsType<SequenceCutsceneActionData>(loaded.RootAction).Actions;
+        var loadedWipe = Assert.IsType<FadeScreenFramesCutsceneActionData>(actions[0]);
+        Assert.Equal(ScreenWipeEdge.Bottom, loadedWipe.WipeEdge);
+        Assert.Equal(0f, loadedWipe.WipeFrom);
+        Assert.Equal(0.75f, loadedWipe.WipeTo);
+        Assert.True(loaded.Validate().IsValid);
+        var plainNode = (JObject)node["root_action"]!["actions"]![1]!;
+        Assert.Null(plainNode["wipe_edge"]);
+        Assert.Null(plainNode["wipe_from"]);
+        Assert.Null(plainNode["wipe_to"]);
+    }
+
+    [Theory]
+    [InlineData("\"wipe_edge\":\"Left\",\"wipe_from\":0,\"wipe_to\":1")]
+    [InlineData("\"wipe_edge\":\"Top\",\"wipe_from\":1,\"wipe_to\":0.25")]
+    public void Validate_OfAWellFormedWipe_IsAccepted(string keys)
+    {
+        var node = JObject.Parse("{\"type\":\"FadeScreenFrames\",\"from\":[0,0,0,255],\"to\":[0,0,0,255],\"frames\":4,\"layer\":\"AboveUI\",\"blend_mode\":\"AlphaBlend\"," + keys + "}");
+
+        Assert.Empty(ValidateAction(node));
+    }
+
+    [Theory]
+    [InlineData("\"wipe_edge\":\"Left\",\"wipe_to\":1", "FadeScreenFrames.wipe_from is required with a wipe_edge.")]
+    [InlineData("\"wipe_edge\":\"Left\",\"wipe_from\":0", "FadeScreenFrames.wipe_to is required with a wipe_edge.")]
+    [InlineData("\"wipe_from\":0", "FadeScreenFrames.wipe_edge is required with wipe_from and wipe_to.")]
+    [InlineData("\"wipe_edge\":\"Left\",\"wipe_from\":0,\"wipe_to\":1.5", "FadeScreenFrames.wipe_to must be a number from 0 to 1, but is 1.5.")]
+    [InlineData("\"wipe_edge\":\"Left\",\"wipe_from\":-0.5,\"wipe_to\":1", "FadeScreenFrames.wipe_from must be a number from 0 to 1, but is -0.5.")]
+    [InlineData("\"wipe_edge\":\"left\",\"wipe_from\":0,\"wipe_to\":1", "FadeScreenFrames.wipe_edge must be")]
+    [InlineData("\"wipe_edge\":\"Left\",\"wipe_from\":\"0\",\"wipe_to\":1", "FadeScreenFrames.wipe_from must be a number")]
+    public void Validate_OfAMalformedWipe_IsRefused(string keys, string message)
+    {
+        var node = JObject.Parse("{\"type\":\"FadeScreenFrames\",\"from\":[0,0,0,255],\"to\":[0,0,0,255],\"frames\":4,\"layer\":\"AboveUI\",\"blend_mode\":\"AlphaBlend\"," + keys + "}");
+
+        var error = Assert.Single(ValidateAction(node));
+        Assert.StartsWith(message, error.Message);
+    }
+
+    [Fact]
+    public void Wipe_RampsTheCoverageFrameByFrame_AndAPlainFadeAfterItCoversTheWholeView()
+    {
+        var harness = new Harness();
+        var wipe = Fade(new Color(0, 0, 0, 255), new Color(0, 0, 0, 255), 4, ScreenEffectLayer.AboveUI);
+        wipe.WipeEdge = ScreenWipeEdge.Right;
+        wipe.WipeFrom = 1f;
+        wipe.WipeTo = 0f;
+        harness.Play(new SequenceCutsceneActionData { Actions = { wipe, Witness() } });
+
+        for (int update = 1; update <= 4; update++)
+        {
+            harness.CoroutineStep(update);
+            harness.Service.Update(0.1f);
+
+            Assert.Equal(ScreenWipeEdge.Right, harness.Service.WipeEdge);
+            Assert.Equal(1f - (update / 4f), harness.Service.Coverage, 5);
+        }
+
+        harness.CoroutineStep(5);
+        Assert.Equal(WitnessMarker, harness.Service.R);
+        Assert.Equal(1f, harness.Service.Coverage);
+    }
+
     // ---- Timing (contract C2) ----
 
     [Fact]

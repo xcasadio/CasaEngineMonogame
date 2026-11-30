@@ -3,8 +3,8 @@ using CasaEngine.Framework.Rendering.Depth;
 namespace CasaEngine.Framework.Rendering.ScreenEffects;
 
 /// <summary>
-/// Engine-side screen fade/tint logic: a single full-viewport colour overlay, with an optional
-/// ramp toward a target colour.
+/// Engine-side screen fade/tint logic: a single colour overlay over the viewport, or over a band of it anchored to an edge
+/// (a wipe), with an optional ramp toward a target colour.
 /// </summary>
 /// <remarks>
 /// Deliberately free of any MonoGame type, including <c>Color</c> and <c>Game</c>: this is what
@@ -31,6 +31,8 @@ public sealed class ScreenEffectService
     private float _fadeElapsed;
     private int _fadeFrameCount;
     private int _fadeFrameStep;
+    private float _coverageFrom = 1f;
+    private float _coverageTo = 1f;
 
     /// <summary>False when no overlay should be submitted this frame.</summary>
     public bool Active { get; private set; }
@@ -69,6 +71,82 @@ public sealed class ScreenEffectService
     public ScreenEffectLayer Layer { get; set; } = ScreenEffectLayer.BelowUI;
 
     /// <summary>
+    /// Part of the view the overlay covers, from 0 (nothing) to 1 (the whole view, the default),
+    /// anchored to <see cref="WipeEdge"/>. Only the wipe overload of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
+    /// sets it below 1; every other way of setting the overlay resets it to 1.
+    /// </summary>
+    public float Coverage { get; private set; } = 1f;
+
+    /// <summary>The edge of the view the covered part is anchored to. Meaningless while <see cref="Coverage"/> is 1.</summary>
+    public ScreenWipeEdge WipeEdge { get; private set; } = ScreenWipeEdge.Left;
+
+    /// <summary>
+    /// The rectangle of a <paramref name="width"/> by <paramref name="height"/> view the overlay
+    /// covers, in pixels, with x to the right and y down from the top-left corner. Its extent along
+    /// the swept axis is <see cref="Coverage"/> times the view size, rounded to the nearest pixel, and
+    /// it touches <see cref="WipeEdge"/>. Returns false, with an empty rectangle, when it covers nothing.
+    /// </summary>
+    public bool GetCoveredArea(int width, int height, out int x, out int y, out int coveredWidth, out int coveredHeight)
+    {
+        x = 0;
+        y = 0;
+        coveredWidth = Math.Max(width, 0);
+        coveredHeight = Math.Max(height, 0);
+
+        if (Coverage < 1f)
+        {
+            switch (WipeEdge)
+            {
+                case ScreenWipeEdge.Left:
+                    coveredWidth = Extent(coveredWidth);
+                    break;
+                case ScreenWipeEdge.Right:
+                    var right = Extent(coveredWidth);
+                    x = coveredWidth - right;
+                    coveredWidth = right;
+                    break;
+                case ScreenWipeEdge.Top:
+                    coveredHeight = Extent(coveredHeight);
+                    break;
+                case ScreenWipeEdge.Bottom:
+                    var bottom = Extent(coveredHeight);
+                    y = coveredHeight - bottom;
+                    coveredHeight = bottom;
+                    break;
+            }
+        }
+
+        if (coveredWidth > 0 && coveredHeight > 0)
+        {
+            return true;
+        }
+
+        x = 0;
+        y = 0;
+        coveredWidth = 0;
+        coveredHeight = 0;
+        return false;
+    }
+
+    private int Extent(int size)
+    {
+        return (int)Math.Clamp(MathF.Round(Coverage * size), 0f, size);
+    }
+
+    /// <summary>True when <paramref name="coverage"/> is a part of the view: a number from 0 to 1 inclusive.</summary>
+    public static bool IsValidCoverage(float coverage)
+    {
+        return coverage >= 0f && coverage <= 1f;
+    }
+
+    private void ResetCoverage()
+    {
+        Coverage = 1f;
+        _coverageFrom = 1f;
+        _coverageTo = 1f;
+    }
+
+    /// <summary>
     /// Sets the overlay colour and blend mode immediately, with no ramp. Cancels any ramp in
     /// progress. Equivalent to <see cref="SetOverlay(byte,byte,byte,byte,SpriteBlendMode)"/> with
     /// <c>a = 255</c> (fully opaque), so every existing caller keeps its current behaviour.
@@ -91,6 +169,7 @@ public sealed class ScreenEffectService
         Blend = blend;
         Active = true;
         _isFading = false;
+        ResetCoverage();
     }
 
     /// <summary>Deactivates the overlay: nothing is submitted until <see cref="SetOverlay"/> or
@@ -133,6 +212,7 @@ public sealed class ScreenEffectService
     {
         Blend = blend;
         Active = true;
+        ResetCoverage();
 
         if (durationSeconds <= 0f || float.IsNaN(durationSeconds))
         {
@@ -177,8 +257,40 @@ public sealed class ScreenEffectService
     /// </summary>
     public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend)
     {
+        StartFadeFrames(fromR, fromG, fromB, fromA, toR, toG, toB, toA, frames, blend, ScreenWipeEdge.Left, 1f, 1f);
+    }
+
+    /// <summary>
+    /// The frame ramp of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode)"/>,
+    /// with the covered part of the view (<see cref="Coverage"/>) ramped as well, from
+    /// <paramref name="fromCoverage"/> to <paramref name="toCoverage"/>, anchored to <paramref name="edge"/>:
+    /// a wipe. The coverage is interpolated by k / frames like the colour, without rounding, and the
+    /// <paramref name="frames"/>-th <see cref="Update"/> sets the exact target. A count of zero or
+    /// less applies the target coverage immediately.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A coverage is outside 0..1 or NaN, or the edge is not a <see cref="ScreenWipeEdge"/>.</exception>
+    public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend, ScreenWipeEdge edge, float fromCoverage, float toCoverage)
+    {
+        if (!Enum.IsDefined(edge))
+        {
+            throw new ArgumentOutOfRangeException(nameof(edge), edge, "The wipe edge is not a ScreenWipeEdge.");
+        }
+
+        if (!IsValidCoverage(fromCoverage))
+        {
+            throw new ArgumentOutOfRangeException(nameof(fromCoverage), fromCoverage, "A coverage is a number from 0 to 1.");
+        }
+
+        if (!IsValidCoverage(toCoverage))
+        {
+            throw new ArgumentOutOfRangeException(nameof(toCoverage), toCoverage, "A coverage is a number from 0 to 1.");
+        }
+
         Blend = blend;
         Active = true;
+        WipeEdge = edge;
+        _coverageFrom = fromCoverage;
+        _coverageTo = toCoverage;
 
         if (frames <= 0)
         {
@@ -186,9 +298,12 @@ public sealed class ScreenEffectService
             G = toG;
             B = toB;
             A = toA;
+            Coverage = toCoverage;
             _isFading = false;
             return;
         }
+
+        Coverage = fromCoverage;
 
         R = fromR;
         G = fromG;
@@ -237,6 +352,9 @@ public sealed class ScreenEffectService
         G = Lerp(_fadeFromG, _fadeToG, progress);
         B = Lerp(_fadeFromB, _fadeToB, progress);
         A = Lerp(_fadeFromA, _fadeToA, progress);
+        Coverage = progress >= 1f
+            ? _coverageTo
+            : _coverageFrom + ((_coverageTo - _coverageFrom) * progress);
 
         if (progress >= 1f)
         {

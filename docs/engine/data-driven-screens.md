@@ -304,7 +304,7 @@ Four actions join `Wait`, `FadeScreen` and the others in a `.cutscene`. Every fi
 | `type` | Fields | Fails validation when |
 |---|---|---|
 | `WaitFrames` | `frames` | `frames` is missing, not an integer or negative |
-| `FadeScreenFrames` | `from`, `to`, `frames`, `layer`, `blend_mode` | a colour is not `[r, g, b]` or `[r, g, b, a]` of integers from 0 to 255, `layer` or `blend_mode` is not an exact name of `ScreenEffectLayer` (`BelowUI`, `AboveUI`) or `SpriteBlendMode` (`Opaque`, `AlphaBlend`, `Additive`, `Subtractive`), or `frames` is missing, not an integer or negative |
+| `FadeScreenFrames` | `from`, `to`, `frames`, `layer`, `blend_mode`; optional wipe: `wipe_edge`, `wipe_from`, `wipe_to` | `wipe_edge` is not an exact name of `ScreenWipeEdge` (`Left`, `Right`, `Top`, `Bottom`), `wipe_from` or `wipe_to` is not a number from 0 to 1, one of them is missing while `wipe_edge` is given, or one is given without `wipe_edge`; a colour is not `[r, g, b]` or `[r, g, b, a]` of integers from 0 to 255, `layer` or `blend_mode` is not an exact name of `ScreenEffectLayer` (`BelowUI`, `AboveUI`) or `SpriteBlendMode` (`Opaque`, `AlphaBlend`, `Additive`, `Subtractive`), or `frames` is missing, not an integer or negative |
 | `OpenScreen` | `target`: a screen asset name or id | `target` is missing, empty, blank or not text |
 | `ChangeWorld` | `target`: a world file name, as written in the catalogue | `target` is missing, empty, blank or not text |
 
@@ -316,6 +316,7 @@ At run time:
 - `OpenScreen` fails the play when the project has no such screen, when no active view hosts a UI, or when the world has no game. `ChangeWorld` fails the play when the project has no such world, or when the world has no game. The reason is logged once as an error, the director's state becomes `Failed`, and `Ended` is raised.
 - `ChangeWorld` requests the world with `GameManager.SetWorldToLoad` and completes at once. The world changes at the next `UpdateWorld`. If the cutscene still plays then, clearing the old world stops it and `Ended` is raised with `Stopped`. It has no guard for the editor's simulation.
 - `FadeScreenFrames` completes at once when the game has no screen effect service.
+- With `wipe_edge`, `FadeScreenFrames` is a wipe ([ADR-0172](../decisions/0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md)): the overlay covers only a band of the view that touches that edge, `wipe_from` of the view at frame 0 and `wipe_to` on the last frame, interpolated by k/N like the colour. A band of 0 draws nothing. For instance `"wipe_edge": "Left", "wipe_from": 0, "wipe_to": 1` with an opaque black covers the view from the left over N frames, and `"wipe_from": 1, "wipe_to": 0` uncovers it towards the left. Without `wipe_edge` the overlay covers the whole view, as before. The next `FadeScreen`, `FadeScreenFrames` without a wipe or `fade_screen` covers the whole view again.
 
 ### Timing
 

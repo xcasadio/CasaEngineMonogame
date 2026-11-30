@@ -459,6 +459,16 @@ internal static class EditorEntityJsonSerializer
         {
             node.Add("draw_order", component.DrawOrder);
         }
+
+        if (component.Translucent)
+        {
+            node.Add("translucent", true);
+        }
+
+        if (component.ColorScale != 1f)
+        {
+            node.Add("color_scale", component.ColorScale);
+        }
     }
 
     private static void SaveVideoSpriteComponent(VideoSpriteComponent component, JObject node)
@@ -607,6 +617,7 @@ internal static class EditorEntityJsonSerializer
         settingsNode.Add("walkability_mask", settings.WalkabilityMask);
         settingsNode.Add("max_fall_speed", settings.MaxFallSpeed);
         settingsNode.Add("min_move_distance", settings.MinMoveDistance);
+        settingsNode.Add("field_move_mode", settings.FieldMoveMode.ToString());
         node.Add("settings", settingsNode);
 
         node.Add("control_mode", component.ControlMode.ToString());
