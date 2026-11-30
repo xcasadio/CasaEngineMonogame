@@ -1,0 +1,22 @@
+{
+  "id": "31ef6782-83e4-4ed6-a6e2-66fe7801b270",
+  "name": "box-texture",
+  "texture_asset_id": "7e6155ba-e11d-493e-94ff-9b68e13eabc1",
+  "sampler_state": {
+    "texture_filter": "Point",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

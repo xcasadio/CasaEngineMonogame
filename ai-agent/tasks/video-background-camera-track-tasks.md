@@ -208,7 +208,7 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
 
 ## Phase 4 — Sample et validation
 
-### ⏳ T4.1 — `Projects/VideoCameraTrackSample`
+### 🧪 T4.1 — `Projects/VideoCameraTrackSample`
 
 - Objectif : P8. Un sample montre la vidéo en fond, la caméra sur la piste et des maillages devant.
 - Fichiers : `Projects/VideoCameraTrackSample/` (projet, monde, cutscene, piste, README), le générateur de piste et son test d'octets sous `CasaEngine.Tests/`.
@@ -218,6 +218,8 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
   3. Lancer le sample par `tools/run-launcher.ps1` du dépôt hôte, garder la capture hors dépôt, lire le journal.
 - Validation : test de données vert ; journal sans erreur ; une capture prise quand la piste a éloigné la caméra de la position de l'entité vidéo montre le fond et les maillages devant. 🧪 tant que l'auteur ne l'a pas regardé.
 - Commit : `feat(samples): show a video background with a camera track`
+
+> Note (2026-11-30) : fait, 🧪 tant que l'auteur ne l'a pas regardé. `Projects/VideoCameraTrackSample` (sans DLL) : monde `CameraTrackWorld.world` (caméra perspective, quatre maillages = cube, pilier, dalle et sol, tous instances du modèle de boîte non éclairé copié de `PerspectiveCameraSample` avec de nouveaux identifiants, entité `clip` cachée au chargement, `placement` `view_background`, placée en (0, 0, 200) donc hors de tous les frustums de la piste), cutscene `play.cutscene` = `Repeat` infini de `Parallel(StartVideoSprite clip, PlayCameraTrack camera)` puis `Wait` 0,5 s, clip copié de `VideoSample`, README. Piste `Tracks/orbit.cameratrack` : 60 clés (une par image du clip, 15 par seconde, `step`), arc de 120 degrés à 9 unités et 3 de hauteur autour de (0, 1, 0), champ de vision 0,7, plage de profondeur 0,5 à 100 ; générée par `CasaEngine.Tests/Video/VideoCameraTrackSampleTrack.cs` (nombres à 5 décimales, octets stables). Tests de données : `VideoCameraTrackSampleDataTests` (13 : octets du clip et de la piste, pixels de la texture, une clé par image, la piste regarde la cible à chaque clé, plage de profondeur, caméra à la pose de la clé 0, vidéo cachée et hors frustum, références du catalogue, cutscene valide). `CutsceneSaveTests` : compteur des `.cutscene` du dépôt passé de 16 à 17 (le nouveau fichier passe aussi les tests de sauvegarde/rechargement sans perte). Lancement par `tools/run-launcher.ps1` (Launcher Debug, captures à 3 à 8 s, hors dépôt) : journal du Launcher sans erreur ni avertissement, stdout et stderr vides, code de sortie 0 ; les captures montrent le clip en fond avec des bandes noires, les maillages devant, la caméra qui a bougé entre deux captures (pose différente à 4 s et 5 s), le fond vidéo qui reste visible alors que l'entité vidéo est à 200 unités, et la couleur d'effacement pendant la pause entre deux tours. Validation : build `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` 0 erreur ; `dotnet test` 9060/9060 verts (9045 avant T4.1 : +13 tests du sample, +2 cas de théorie des fichiers `.cutscene` du dépôt pour la nouvelle cutscene). Reste : l'auteur regarde le sample.
 
 ### ⏳ T4.2 — Validation globale
 
