@@ -81,3 +81,4 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [docs-restructure-verification-t4-5.md](docs-restructure-verification-t4-5.md) — documentation checked against the code, physics (T4.5).
 - [docs-restructure-verification-t4-6.md](docs-restructure-verification-t4-6.md) — documentation checked against the code, gameplay (T4.6).
 - [docs-restructure-verification-t4-7.md](docs-restructure-verification-t4-7.md) — documentation checked against the code, audio (T4.7).
+- [docs-restructure-verification-t4-8.md](docs-restructure-verification-t4-8.md) — documentation checked against the code, resources-ui (T4.8).

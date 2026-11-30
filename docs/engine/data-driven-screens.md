@@ -1,8 +1,13 @@
 # Data-driven screens
 
+> **Status:** Implemented
+> **Verified against:** `20aedb99`
+> **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, plays videos and chains timed screens from a startup cutscene.
+> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
+
 A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081 and ADR-0082. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens and a marker on the focused button.
 
-A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL now opens that screen, and one that names no screen stops the game when the first world loads.
+A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
 ## Opening the first screen
 
@@ -16,7 +21,7 @@ The engine opens it once, after the first `WorldLoaded`, on the active view. In 
 
 ## The envelope
 
-A `.uiscreen` gains nine optional fields. A field left out keeps its default and is not written back.
+A `.uiscreen` has nine optional fields besides its XAML source. A field left out keeps its default and is not written back.
 
 ```json
 {
@@ -333,7 +338,7 @@ A handler may call `Play`:
 
 ### Known limits
 
-- An exception thrown by an action, for example `MoveTo` on a missing entity or a timeout, is caught by the coroutine manager, which stops the coroutine and logs it. When it comes from the root coroutine, including a `Sequence`, whose actions run inside it, the director stays `Playing` and `Ended` is not raised until a `Stop` or a world clear, which raise `Stopped`. A `Play` that replaces it raises nothing for it. When it comes from a branch of a `Parallel`, only that branch is stopped: the play goes on and can end `Completed`, with `Ended(Completed)`. This predates the actions above and is unchanged.
+- An exception thrown by an action, for example `MoveTo` on a missing entity or a timeout, is caught by the coroutine manager, which stops the coroutine and logs it. When it comes from the root coroutine, including a `Sequence`, whose actions run inside it, the director stays `Playing` and `Ended` is not raised until a `Stop` or a world clear, which raise `Stopped`. A `Play` that replaces it raises nothing for it. When it comes from a branch of a `Parallel`, only that branch is stopped: the play goes on and can end `Completed`, with `Ended(Completed)`.
 - An `OpenScreen` whose screen cannot be built (an invalid envelope or XAML, see [Errors](#errors)) throws inside the action, so it falls under the limit above, not under `Failed`.
 - The screens' `fade_screen` stays in seconds, and the `FadeScreen` action in seconds is unchanged.
 - No action sets a sprite, waits for a key or loops. `PlayVideo` plays a video (see [Video element and PlayVideo](#video-element-and-playvideo)).
@@ -424,6 +429,8 @@ A project's mapping stops the game at one of two moments. While the game initial
 - `repeat_initial_delay_ms` is negative, or `repeat_interval_ms` is not positive.
 
 ## Limits
+
+> **Unverified:** the passages of this section that say "measured" (Launcher runs, headless desktop runs, frame counts, pixel values) and those that say "has not been run" or "from reading the code" come from runs made when the feature was written. This verification re-read the code and did not repeat any run; where a test covers a point it is named in the section concerned.
 
 - Actions are edited by hand in the JSON: the editor has no panel for them.
 - `FirstScreenName` runs once, on the first world. A world loaded later opens a screen from its startup cutscene, see [Timed screens from a cutscene](#timed-screens-from-a-cutscene).
