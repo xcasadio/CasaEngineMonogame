@@ -1,8 +1,13 @@
-# Input Routing Target Architecture
+# Input Routing Architecture
+
+> **Status:** Implemented
+> **Verified against:** `6d3557a9`
+> **Summary:** The single input model shared by in-game views, editor viewports and MGUI: one raw snapshot per frame, routed per view by `InputRouter`, with the responsibility split between host, view manager, router, UI runtime and editor controllers.
+> **Code:** `CasaEngine/Framework/Input/InputRouter.cs`, `ViewInputContext`, `IWindowInputSource`, `ViewManager`, `IUIViewRuntime`, `WorldViewportPanel`
 
 ## Objective
 
-Define a single input model shared by in-game views, editor viewports, and MGUI.
+A single input model shared by in-game views, editor viewports, and MGUI.
 
 ## Canonical Flow
 
@@ -10,8 +15,7 @@ Define a single input model shared by in-game views, editor viewports, and MGUI.
    - keyboard state
    - mouse buttons
    - mouse screen position
-   - wheel deltas
-   - optional gamepad states
+   - wheel values (carried by the mouse state)
 
 2. Engine translates the raw snapshot into per-view input contexts.
    - `ViewManager` owns screen-space to view-local conversion
@@ -20,6 +24,7 @@ Define a single input model shared by in-game views, editor viewports, and MGUI.
 
 3. UI runtime exposes capture state but does not own gameplay logic.
    - `IUIViewRuntime.IsPointerOverUI`
+   - `IUIViewRuntime.IsPointerCaptured`
    - `IUIViewRuntime.IsKeyboardCaptured`
    - `IUIViewRuntime.HasModalInput`
 
@@ -104,42 +109,29 @@ Must not:
 - own gizmo update logic
 - own camera movement logic
 
-## Target Runtime Objects
+## Runtime Objects
 
 ### WindowInputSnapshot
-A raw host-level snapshot for one frame.
+A raw host-level snapshot for one frame (`CasaEngine/Framework/Input/IWindowInputSource.cs`), produced by an `IWindowInputSource` (for example `Win32WindowInputSource`, `MonoGameWindowInputSource`, `FrameCachedWindowInputSource`).
 
-Suggested fields:
+Fields:
+- `long FrameId`
 - `KeyboardState KeyboardState`
 - `MouseState MouseState`
-- `int VerticalWheelDelta`
-- `int HorizontalWheelDelta`
 
 ### ViewInputContext
-A routed view-local input payload.
+A routed view-local input payload (`CasaEngine/Framework/Input/ViewInputContext.cs`).
 
-Suggested fields:
+Fields:
 - `ViewId ViewId`
+- `long FrameId`
 - `KeyboardState KeyboardState`
 - `MouseState MouseState`
+- `Rectangle ScreenBounds`
 - `Point ScreenPosition`
 - `Point LocalPosition`
 - `int VerticalWheelDelta`
 - `int HorizontalWheelDelta`
 - `InputRoutingState RoutingState`
 
-## Migration Rules
-
-1. Introduce the shared raw snapshot source first.
-2. Make `InputRouter` carry wheel delta and local coordinates.
-3. Move editor camera logic into a runtime controller.
-4. Move editor gizmo logic into a runtime controller.
-5. Remove panel-local polling and Win32 hooks last.
-
-## Success Criteria
-
-The architecture is considered correct when:
-- editor and in-game use the same routing model
-- MGUI only exposes UI capture state and consumes UI events
-- `WorldViewportPanel` is no longer an input orchestrator
-- wheel, capture, focus, and hover behavior are explained by one central routing path
+`IsFallback` is true when the routing reason is `InputRoutingReason.Fallback`.

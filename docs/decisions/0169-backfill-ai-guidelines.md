@@ -1,0 +1,18 @@
+# ADR-0169: AI agent guidance files, decisions of the plan (backfill)
+
+- **Status**: Proposed
+- **Date**: 2026-11-30 (backfill; plan dated 2026-09-06)
+- **Source**: `docs/tasks/archive/ai-guidelines-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/ai-guidelines-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-01.md`
+
+## Context
+
+The plan made `AGENTS.md` the single source of the rules of the AI agents, created the Claude Code mechanisms (rules, agents, skills, hooks) and introduced ADRs with a backfill. Its 27 tasks are done; the summary says it was merged into `main` at the request of the author. Most of its decisions are recorded in ADR-0030, ADR-0031 and ADR-0032. These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
+
+## Decision
+
+- **P2**: No public API break without an explicit request; if unavoidable, `[Obsolete]` or an overload, and report it in the report.
+
+## Consequences
+
+- A public API break needs an explicit request, and a compatibility path (`[Obsolete]` or overload) when it is unavoidable.
+- Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/ai-guidelines-tasks.md`.

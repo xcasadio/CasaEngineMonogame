@@ -14,7 +14,7 @@ namespace CasaEngine.Demos;
 /// <c>CASAENGINE_DEMO_CYCLE</c>: goes from the main screen to every demo and back, twice, through the same paths as the
 /// player (the Launch request with its loading frame, and the return to the menu that Esc and Select ask for), then
 /// exits with code 0 when every check passed and 1 otherwise. The value is the number of frames each world runs
-/// (default 60). See <c>ai-agent/tasks/demos-main-menu-tasks.md</c>, T1.1 and T2.3.
+/// (default 60). See <c>docs/tasks/demos-main-menu-tasks.md</c>, T1.1 and T2.3.
 /// <para/>
 /// After each world change it checks that the current world is a new instance, that the world left behind holds no
 /// entity, that the camera of every view belongs to the new world, that the camera the demo (or the menu) created is the

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-19
-- **Source**: this chantier: `ai-agent/tasks/simple-cameras-and-behaviours-tasks.md`, slice 2, decisions D10 to D13 and open points O9 and O10, approved by the author on 2026-11-19
+- **Source**: this chantier: `docs/tasks/simple-cameras-and-behaviours-tasks.md`, slice 2, decisions D10 to D13 and open points O9 and O10, approved by the author on 2026-11-19
 - Renumbered from ADR-0145 on 2026-11-20 when origin/main was merged (its ADR-0145 is another decision)
 
 ## Context

@@ -1,4 +1,9 @@
-# Effect quads (E19.g G2e)
+# Effect quads
+
+> **Status:** Implemented
+> **Verified against:** `bf5aa3c2`
+> **Summary:** `EffectQuadService` and `EffectQuadComponent` draw, every frame, a list of free PS1 quads pushed by the game through `SpriteRendererComponent.DrawPsxQuad`; the document covers the quad value, the service, the component and limits.
+> **Code:** `CasaEngine/Framework/Rendering/EffectQuads/EffectQuadService.cs`, `EffectQuad.cs`, `CasaEngine/Framework/Application/Components/EffectQuadComponent.cs`
 
 The engine side of the effects of the Alundra port (ADR-0071): a game pushes, every drawn frame, a list of **free PS1 quads** with their
 sheet, raw texture window, four world corners, PSX mode and sort key, and the engine draws them through
@@ -38,9 +43,9 @@ No GPU type, so it is tested headless.
 
 ## `EffectQuadComponent`
 
-Same house pattern as `CellularLayerComponent`; `ComponentUpdateOrder.EffectQuads` is appended after `CellularLayers`.
+Same house pattern as `CellularLayerComponent`; `ComponentUpdateOrder.EffectQuads` comes right after `CellularLayers`.
 
-- Each `Update`: if `SheetsVersion` changed, the sheets are resolved through `AssetContentManager.Acquire<Texture>` (the counted handles are
+- Each `Update` (a drawn frame submits only when `QuadCount` is above 0): if `SheetsVersion` changed, the sheets are resolved through `AssetContentManager.Acquire<Texture>` (the counted handles are
   released at the next resolution and at `Dispose`, ADR-0037); then every quad of the frame is submitted.
 - The submission is from `Update`, not `Draw`: the game pushes from `GameManager.UpdateWorld`, which runs before every component `Update`. The
   frame persists, so each drawn frame submits it once; a fixed time step that ran several updates per drawn frame would queue it several
@@ -55,15 +60,9 @@ Same house pattern as `CellularLayerComponent`; `ComponentUpdateOrder.EffectQuad
 - **The component does not sort.** The order is the one of the sprite pass, from `RenderSortKey2D`: the producer fixes it with the key (the
   Alundra DLL gives image `k` of `N` the local offset `N - 1 - k`, so that image 0 is drawn last, on top).
 
-## Demo and proof
+## Tests
 
-The proof of E19.g G2e was made with a demo, `CasaEngine.Demos/Demos/PsxSemiTransparency/EffectQuadDemo.cs` ("Effect quads", commit
-`96862da3`): a synthetic 512 x 1105 address texture (one colour per texel, STP texels and holes), four scenes, the camera mapping one PS1
-pixel to `k` screen pixels, and an in-process dump of its back-buffer compared with the prediction of the parent repository
-(`docs/plan-e19-g3c-annexe/g2e_compare.py`): opaque pixels exact, pixels blended by a PSX mode within one level per channel, outside the
-noise zone. The demo was removed on 2026-10-10 with the other PSX validation demos (the demos main screen, ADR-0072); it stays in the
-history at that commit. `EffectQuadServiceTests` and `EffectQuadComponentSubmissionTests` (`CasaEngine.Tests/Rendering/EffectQuads/`)
-keep covering the service and the component.
+No demo shows this feature. `EffectQuadServiceTests` and `EffectQuadComponentSubmissionTests` (`CasaEngine.Tests/Rendering/EffectQuads/`) cover the service and the component; they check what is submitted, not the pixels drawn.
 
 ## Limits
 

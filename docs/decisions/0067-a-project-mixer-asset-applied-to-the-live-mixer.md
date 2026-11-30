@@ -2,7 +2,7 @@
 
 - **Status**: Accepted (agent arbitrations P45 to P58 to be confirmed by the author)
 - **Date**: 2026-10-06
-- **Source**: `ai-agent/tasks/audio-modern-tasks.md`, slice S6b (tasks T10.1-T10.11, arbitrations P45-P58, open points
+- **Source**: `docs/tasks/audio-modern-tasks.md`, slice S6b (tasks T10.1-T10.11, arbitrations P45-P58, open points
   O34-O39), implementing the author's decisions D15 to D21 recorded in ADR-0061. Completes ADR-0059 (bus graph built
   by code) and ADR-0060 (read-only audio panel).
 

@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-09-20
 - **Source**: this chantier: branch `chantier/effet-ecran-alpha`, commits `e9fa401e`, `7a192581`,
-  `0ccf1746`; recorded in the journal of `ai-agent/tasks/screen-effect-above-ui-tasks.md`, whose
+  `0ccf1746`; recorded in the journal of `docs/tasks/archive/screen-effect-above-ui-tasks.md`, whose
   ADR-0033 this one follows. Executed without a written plan beforehand, at the author's explicit
   request.
 

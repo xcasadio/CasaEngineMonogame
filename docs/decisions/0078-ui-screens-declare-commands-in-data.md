@@ -2,7 +2,7 @@
 
 - **Status**: Accepted. Amended by ADR-0079 (the envelope gains `fonts`; a data-driven screen follows the design resolution), ADR-0080 (the envelope gains `focus_wrap`, `cancel_command` and `move_command`), ADR-0081 (the actions `fade_screen` and `wait_fade`; a list can wait for a fade) and ADR-0082 (the envelope gains `on_open_command` and `focus_markers`)
 - **Date**: 2026-10-31
-- **Source**: this chantier: `ai-agent/tasks/data-driven-screen-flow-tasks.md` (decisions D1 to D3, P1 to P4, open points O1 to O7 settled by the author on 2026-10-31), branch `chantier/data-driven-screen-flow`. Amends ADR-0035 and ADR-0038.
+- **Source**: this chantier: `docs/tasks/archive/data-driven-screen-flow-tasks.md` (decisions D1 to D3, P1 to P4, open points O1 to O7 settled by the author on 2026-10-31), branch `chantier/data-driven-screen-flow`. Amends ADR-0035 and ADR-0038.
 
 ## Context
 

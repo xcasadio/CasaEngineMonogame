@@ -28,7 +28,7 @@
     <None Include="EditorServices\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The demos main screen, tested on its own source (ai-agent/tasks/demos-main-menu-tasks.md, T5.4): the demos app is a
+  <!-- The demos main screen, tested on its own source (docs/tasks/demos-main-menu-tasks.md, T5.4): the demos app is a
        WinExe that builds MonoGame content, so the screen and its XAML are linked here instead of referencing the app.
        The XAML lands where DemoScreenXaml looks for it: Content/Screens beside the test assembly. -->
   <ItemGroup>
@@ -45,7 +45,7 @@
     <None Include="..\CasaEngine.Demos\Content\Screens\demo-help.xaml" Link="Content\Screens\demo-help.xaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The polygons and the read-back of the primitive batch of the proof of FillPolygon (ai-agent/tasks/mgui-polygon-triangulation-tasks.md, T1.2):
+  <!-- The polygons and the read-back of the primitive batch of the proof of FillPolygon (docs/tasks/archive/mgui-polygon-triangulation-tasks.md, T1.2):
        the same sources as the tests of MGUI, linked so that the corpus of T1.1 exists once. -->
   <ItemGroup>
     <Compile Include="..\MGUI\MGUI.Tests\Rendering\PolygonCorpus.cs" Link="UI\Backend\PolygonCorpus.cs" />

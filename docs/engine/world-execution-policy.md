@@ -1,19 +1,24 @@
 # Execution policy of a world
 
+> **Status:** Implemented
+> **Verified against:** `7bb760f7`
+> **Summary:** `GameplayExecutionPolicy` is a set of booleans that decides what a game runs; a world can carry its own policy instead of the game's, which the cutscene editor preview uses (ADR-0146).
+> **Code:** `CasaEngine/Framework/Application/GameplayExecutionPolicy.cs`, `World.ExecutionPolicyOverride`, `PhysicsSystemComponent`, `PreviewWorldDriver`
+
 ## Purpose
 
-`GameplayExecutionPolicy` is a set of booleans that says what a game runs: script updates, `BeginPlay`, player controllers, sprite animations, physics, and so on. The game carries one (`CasaEngineGame.ExecutionPolicy`, `Runtime` by default). A world can now carry its own, so that one world runs under rules that differ from the game's (ADR-0146). Only the preview world of the cutscene editor uses this; without an own policy, every world behaves exactly as before.
+`GameplayExecutionPolicy` is a set of booleans that says what a game runs: script updates, `BeginPlay`, player controllers, sprite animations, physics, and so on. The game carries one (`CasaEngineGame.ExecutionPolicy`, `Runtime` by default). A world can carry its own, so that one world runs under rules that differ from the game's (ADR-0146). Only the preview world of the cutscene editor uses this; without an own policy, every world behaves exactly as before.
 
 ## World members
 
 - `World.ExecutionPolicyOverride`: the policy of this world, or null to follow the game. It can only be set while the world has no game, that is before `LoadContent(CasaEngineGame)`, because the load-time rules are read during that call; setting it afterwards throws an `InvalidOperationException`. It is not serialized in a `.world` and not copied with the world.
 - `World.ExecutionPolicy`: `ExecutionPolicyOverride ?? Game?.ExecutionPolicy`. It is null for a world that has neither an own policy nor a game; each reader keeps the tolerance it had for that case.
 
-The readers that concern one world read `World.ExecutionPolicy`: `World`, `Entity` (script update), `AnimatedSpriteComponent`, `PhysicsBaseComponent`, `ParticleSystemComponent` and `PhysicsSystemComponent` (physics context creation and the stepping of worlds). The readers of `CasaEngineGame` and `GameManager` (window, views, first screen, virtual resolution) keep reading the policy of the game.
+The readers that concern one world read `World.ExecutionPolicy`: `World`, `Entity` (script update), `AnimatedSpriteComponent`, `SkinnedMeshComponent` (animation finished and looped notifications only), `PhysicsBaseComponent`, `ParticleSystemComponent` and `PhysicsSystemComponent` (physics context creation and the stepping of worlds). The readers of `CasaEngineGame` and `GameManager` (window, views, first screen, virtual resolution) keep reading the policy of the game.
 
 ## `EditorLivePreview`
 
-A fourth named policy, `GameplayExecutionPolicies.EditorLivePreview`. It is `EditorPreview` except for:
+The fourth named policy (after `Runtime`, `EditorPreview` and `EditorSimulation`) is `GameplayExecutionPolicies.EditorLivePreview`. It is `EditorPreview` except for the first, second, third and fifth members below (`UpdatePhysicsEngine` is false in both):
 
 | Member | Value | Meaning |
 |---|---|---|
@@ -27,11 +32,11 @@ A fourth named policy, `GameplayExecutionPolicies.EditorLivePreview`. It is `Edi
 
 ### `RaiseGameplayNotifications`
 
-A new boolean, true in `Runtime`, `EditorPreview` and `EditorSimulation` (nothing changes for them). When false, the simulation calls no game code: `BepuPhysicsEngine` does not call `OnHit` or `OnHitEnded` of the gameplay proxies of the two entities of a collision, and `AnimatedSpriteComponent` does not raise `AnimationFinished`, `AnimationLooped` or `AnimationEventTriggered`. The collision lists of the components are still kept up to date. The boolean is read on the world of the entity; an entity without a world, or a world without a policy, notifies as before.
+A boolean, true in `Runtime`, `EditorPreview` and `EditorSimulation`. When false, the simulation calls no game code: `BepuPhysicsEngine` does not call `OnHit` or `OnHitEnded` of the gameplay proxies of the two entities of a collision, `AnimatedSpriteComponent` does not raise `AnimationFinished`, `AnimationLooped` or `AnimationEventTriggered`, and `SkinnedMeshComponent` does not raise `AnimationFinished` or `AnimationLooped` (its `AnimationEventTriggered` is raised regardless). The collision lists of the components are still kept up to date. The boolean is read on the world of the entity; an entity without a world, or a world without a policy, notifies as before.
 
 ### `UpdatePhysicsEngine` per world
 
-The physics component of the game (`PhysicsSystemComponent`) steps the worlds of the views and the current world once per frame. It now skips a world whose own policy has `UpdatePhysicsEngine` false, before asking for its physics context. For `EditorLivePreview` the value false means: the component of the game does not step this world, whoever drives the world steps its physics itself. So a game that also steps its worlds (the editor in play mode) never steps the preview world twice. The preview world calls `World.PhysicsWorld.Update` itself, after `World.Update`, with the step of its transport.
+The physics component of the game (`PhysicsSystemComponent`) steps the worlds of the views and the current world once per frame. It skips a world whose own policy has `UpdatePhysicsEngine` false, before asking for its physics context. For `EditorLivePreview` the value false means: the component of the game does not step this world, whoever drives the world steps its physics itself. So a game that also steps its worlds (the editor in play mode) never steps the preview world twice. The preview world calls `World.PhysicsWorld.Update` itself, after `World.Update`, with the step of its transport.
 
 ## Usage
 
@@ -57,5 +62,4 @@ In the editor, `PreviewWorldDriver` does this when `PreviewWorldDriverOptions.St
 
 - A world cannot change its own policy after it is loaded.
 - The own policy is not part of any asset format.
-- The physics advances by fixed steps of 1/60 s, one per call: a call that holds two steps or more makes one.
-- The skeletal animation of 3D models was not read for this change and is not covered.
+- The physics advances by fixed steps of `FixedTimeStep` (default 1/60 s) with at most `MaxSubSteps` steps per call (default 1, `PhysicsEngineSettings`): with the defaults, a call that holds two steps or more makes one.

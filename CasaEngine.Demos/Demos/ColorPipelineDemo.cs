@@ -19,7 +19,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// The measurement scene of the colour pipeline (ADR-0104, <c>ai-agent/tasks/pbr-rendering-tasks.md</c>, phase 1). A fixed
+/// The measurement scene of the colour pipeline (ADR-0104, <c>docs/tasks/pbr-rendering-tasks.md</c>, phase 1). A fixed
 /// camera looks at a ramp of five grey planes (<c>unlit-texture</c>, 0, 64, 128, 191 and 255), three <c>lit-diffuse</c>
 /// spheres under one directional light, a strong emissive plane on a dark background, a solid MGUI panel and a block of
 /// screen text drawn by the 2D renderer. Every measurement pixel is a constant below; the colour pipeline is chosen by the

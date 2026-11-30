@@ -1,6 +1,11 @@
 # Video playback
 
-The engine plays videos stored in the `.mdecvideo` container: a header, an offset table and one MDEC-compressed picture per frame (see [ADR-0128](../decisions/0128-the-engine-plays-mdec-videos-through-a-video-element.md)). Section 1 is the written specification the decoder follows, written before any code; the other sections describe what the engine delivers around it.
+> **Status:** Implemented
+> **Verified against:** `2c6f8cae`
+> **Summary:** MDEC video playback from the `.mdecvideo` container: the decoder specification, container format, `MdecVideoPlayer`, the MGUI `Video` element, skipping, the `PlayVideo` cut-scene action and the world `VideoSpriteComponent` with its cut-scene actions.
+> **Code:** `CasaEngine/Framework/Video/`, `CasaEngine/Framework/Scene/Entities/Components/VideoSpriteComponent.cs`, `CasaEngine/Framework/UI/Backend/MonoGame/Assets/CasaUIAssetProvider.cs`, `MGUI/MGUI.Core/UI/MGVideo.cs`
+
+The engine plays videos stored in the `.mdecvideo` container: a header, an offset table and one MDEC-compressed picture per frame (see [ADR-0128](../decisions/0128-the-engine-plays-mdec-videos-through-a-video-element.md)). Section 1 is the written specification the decoder follows; the other sections describe what the engine delivers around it.
 
 Sections:
 
@@ -166,7 +171,7 @@ End of block. A block ends at the first end-of-block word. `[BS-V: BS v1/v2/v3]`
 6. **Zig-zag.** When `q > 0` the value is stored at raster position `zagzig[k]` of the 8x8 block (row-major, `index = row * 8 + column`).
 7. The end-of-block word (`FE00`) finishes the block; remaining coefficients stay 0. `[M: data input format]`: an `FE00` at the very start of a block, or right after an end-of-block, is padding and is ignored. This padding rule applies to raw run-length input only: words produced by the bitstream decoder of 1.5 are never treated as padding, so a DC word that happens to equal `FE00` is a DC.
 
-**Quantisation matrix.** The matrix is not part of the BS data: the hardware gets it from a separate command, and psx-spx gives only the start and the end of the default table (`[BS-H: BS fraquant]`: "The decoder is using the default_quant_table (02h,10h,10h,13h,..,53h)"; the same sub-section says that header quant values 0001h..0003h "should give same results as for normal BS decoding", which ties normal decoding to that table). It also says that a luminance table of 64 unsigned bytes is used for Y1..Y4, that an optional second table is used for Cr and Cb, and that entry `qt[k]` is the one the formula above uses for scan position `k`). **Decided by the author on 2026-11-08**: one matrix for all six blocks. Entry 0 is 2, as psx-spx lists it (the MPEG-1 value 8 would clip most of the DC range and contradict the scale-0 rule `s10 * 2`). Entries 1..63 are the default intra quantiser matrix of MPEG-1 (ISO/IEC 11172-2, "default intra quantizer matrix"), kept because they agree with the three other entries psx-spx lists (10h, 10h, 13h in scan order, and 53h = 83 last); entries 4..62 are not given by psx-spx. The table is indexed in scan order `k`:
+**Quantisation matrix.** The matrix is not part of the BS data: the hardware gets it from a separate command, and psx-spx gives only the start and the end of the default table (`[BS-H: BS fraquant]`: "The decoder is using the default_quant_table (02h,10h,10h,13h,..,53h)"; the same sub-section says that header quant values 0001h..0003h "should give same results as for normal BS decoding", which ties normal decoding to that table). It also says that a luminance table of 64 unsigned bytes is used for Y1..Y4, that an optional second table is used for Cr and Cb, and that entry `qt[k]` is the one the formula above uses for scan position `k`). **Engine decision**: one matrix for all six blocks. Entry 0 is 2, as psx-spx lists it (the MPEG-1 value 8 would clip most of the DC range and contradict the scale-0 rule `s10 * 2`). Entries 1..63 are the default intra quantiser matrix of MPEG-1 (ISO/IEC 11172-2, "default intra quantizer matrix"), kept because they agree with the three other entries psx-spx lists (10h, 10h, 13h in scan order, and 53h = 83 last); entries 4..62 are not given by psx-spx. The table is indexed in scan order `k`:
 
 ```text
  2 16 19 22 26 27 29 34
@@ -246,22 +251,22 @@ b = y + (( 116130 * cb                  + 32768) >> 16)
 channel = clamp(channel, -128, 127) + 128
 ```
 
-Rounding is half up (the added 32768 then a flooring shift). `y`, `cb`, `cr` are the unclamped IDCT outputs; no 9-bit limit is applied before the formula. With the bounds of 1.9 (outputs within about +-15 800) the products stay inside 32 bits (the largest is `116130 * 15 800`, about 1.84e9). The result is RGBA with alpha 255 (decision D3 of the plan: output is always 24-bit colour).
+Rounding is half up (the added 32768 then a flooring shift). `y`, `cb`, `cr` are the unclamped IDCT outputs; no 9-bit limit is applied before the formula. With the bounds of 1.9 (outputs within about +-15 800) the products stay inside 32 bits (the largest is `116130 * 15 800`, about 1.84e9). The result is RGBA with alpha 255 (the output is always 24-bit colour).
 
 Monochrome macroblocks (`y_to_mono`) and the 15-bit output are not used.
 
 ### 1.11 Macroblock order and cropping
 
 * A picture of `width x height` displayed pixels has `mbColumns = ceil(width / 16)` macroblock columns and `mbRows = ceil(height / 16)` macroblock rows. Macroblocks are 16x16 pixels.
-* `[M: macroblock layout]` states that native data is usually arranged vertically (strips 16 pixels wide). **Decided by the author on 2026-11-08**: the macroblocks of a frame are stored column by column: macroblock number `i` (0-based, in stream order) is at column `i / mbRows` and row `i % mbRows`, its top left pixel at `(16 * column, 16 * row)`. The left-most column comes first and each column is read from top to bottom.
+* `[M: macroblock layout]` states that native data is usually arranged vertically (strips 16 pixels wide). **Engine decision**: the macroblocks of a frame are stored column by column: macroblock number `i` (0-based, in stream order) is at column `i / mbRows` and row `i % mbRows`, its top left pixel at `(16 * column, 16 * row)`. The left-most column comes first and each column is read from top to bottom.
 * **Cropping** (psx-spx, section "STR Resolution": the decoding buffer is rounded up to multiples of 16 pixels and the picture is cropped to the given width and height): the decoded area is `16 * mbColumns` by `16 * mbRows`, anchored at the top left; pixels with `x >= width` or `y >= height` are decoded and discarded. **Engine choice**: the top-left anchoring and the output layout below. The output buffer is `width * height * 4` bytes, RGBA, rows top to bottom, no row padding.
 
 ### 1.12 Choices a reference could contradict
 
 These engine choices change the decoded picture if they differ from what a real encoder and player used. They are the points to check first when a decoded frame is compared with a reference player; changing one is a change of this specification, of the tests that prove it, and of the ADR.
 
-1. **Quantisation matrix** (1.7, decided by the author on 2026-11-08): entry 0 is 2 (psx-spx), entries 1..63 are those of the MPEG-1 default intra matrix (entries 4..62 are not given by psx-spx). The `.mdecvideo` container has no field for a matrix, so a picture encoded for another matrix needs a container change.
-2. **Macroblock order** (1.11, decided by the author on 2026-11-08): column by column.
+1. **Quantisation matrix** (1.7): entry 0 is 2 (psx-spx), entries 1..63 are those of the MPEG-1 default intra matrix (entries 4..62 are not given by psx-spx). The `.mdecvideo` container has no field for a matrix, so a picture encoded for another matrix needs a container change.
+2. **Macroblock order** (1.11): column by column.
 3. **Negative magnitudes of the version 3 DC** (1.4): `n = 0` is the largest magnitude.
 4. **IDCT and colour rounding** (1.9, 1.10): psx-spx says the hardware is not reproduced bit for bit; the engine's formulas are exact and documented, so the output may differ from the hardware by small rounding differences.
 5. **DC when the scale is 0** (1.7): `s10 * 2`, as written by psx-spx, which marks the DC formula as uncertain.
@@ -355,13 +360,15 @@ Tests: `CasaEngine.Tests/Cutscenes/PlayVideoCutsceneActionTests.cs`. A runnable 
 
 ## 8. Measure
 
-Plan choice C9: the decoding of a synthetic 320x224 frame, in frames per second, in Release, compared with 4 times the rate of a 30 frames per second video (120 frames per second).
+The decoding of a synthetic 320x224 frame, in frames per second, in Release, compared with 4 times the rate of a 30 frames per second video (120 frames per second, the threshold used below).
 
 What is measured: `MdecBitstreamDecoder.Decode` followed by `MdecFrameDecoder.Decode` on one frame, in a loop on one thread, into reused buffers. The file read and the texture `SetData` are not included (the first is a small read of one frame, the second needs a graphics device).
 
 The frames are synthetic version 2 frames of 20 x 14 macroblocks, written by the test encoder (`CasaEngine.Tests/Video/MdecTestEncoder.cs`) with small AC levels and the same number of AC codes in each of the six blocks of every macroblock. The AC density sets the frame size, so the figure is given for several densities.
 
 Machine and configuration: AMD Ryzen 9 9900X (12 cores, 24 logical processors), Windows 11 (10.0.26300), `CasaEngine.dll` built in Release (target `net9.0-windows`), run by a console program on the .NET 10.0.14 runtime, workstation garbage collector, one thread. Method: 300 warm-up decodes, then 5 runs of 2 seconds each; the table gives the minimum, median and maximum of the 5 runs. The program was a throwaway console program outside the repository.
+
+> **Unverified:** the figures of this section come from that program, which is not in the repository; they cannot be reproduced from the code. `CasaEngine.Tests/Video/MdecTestEncoder.cs` only builds the synthetic frames.
 
 | AC codes per block | Frame size (bytes) | Frames per second (min / median / max) |
 |---|---|---|
@@ -370,7 +377,7 @@ Machine and configuration: AMD Ryzen 9 9900X (12 cores, 24 logical processors), 
 | 10 | 20 170 | 1076 / 1077 / 1082 |
 | 20 | 37 810 | 816 / 820 / 823 |
 
-The slowest case measured, 816 frames per second, is 6.8 times the 120 frames per second threshold of C9. At 30 frames per second a frame lasts 33.3 ms, and this decode takes about 1.2 ms at the slowest density measured. The figure holds for this machine only, and the frames are synthetic: it is not a measure of any particular video content.
+The slowest case measured, 816 frames per second, is 6.8 times the 120 frames per second threshold. At 30 frames per second a frame lasts 33.3 ms, and this decode takes about 1.2 ms at the slowest density measured. The figure holds for this machine only, and the frames are synthetic: it is not a measure of any particular video content.
 
 ## 9. The world video component
 
@@ -433,9 +440,9 @@ What happens next depends on the path that initialised the entity:
 * **First picture shown.** `PlayVideoSprite` and `StartVideoSprite` start the film in the coroutine update, and the component's `Update` advances it in the same game frame, before the draw. The first picture drawn is therefore the one reached after the first game step: picture 0 is skipped when a game step is at least one film frame long (for example a 15 fps film under a game step of 1/15 s or more). At 60 updates per second, a 15 fps film shows picture 0.
 * **Draw.** The whole texture of the player is the source and its centre is the origin, so the position is the centre of the film. The Z is `Position.Z`. The call is a key-less `SpriteRendererComponent.DrawSprite(Texture2D, Rectangle, Point, Vector2, float, Vector2, Color, float z, SpriteEffects, bool ignoresDepth)` (an additive overload) with `ignoresDepth: true`. With a `draw_order` other than 0 it calls the overload that takes a final `int drawOrder`. Nothing is drawn while there is no player.
 * **Depth rule.** Sprites without a sort key are ordered by Z and the larger Z is drawn first; the 2D camera sits at a larger Z than its target, so a larger Z is nearer but is drawn earlier. The film neither tests nor writes the depth buffer: a sprite of a smaller Z, drawn after it, blends over it instead of being rejected by the depth test. A film of a smaller Z than a sprite is drawn after that sprite and covers it.
-* **Limit (O3).** Only the film leaves the depth test. Blended sprites of different Z still write depth in larger-Z-first order, so a sprite of a smaller Z drawn after a blended sprite of a larger Z fails under it. Sprites that must blend over each other keep one Z; their order at an equal Z follows `draw_order` (see below). See [static-sprite-component.md](static-sprite-component.md#draw-order-of-a-blended-sprite).
+* **Limit.** Only the film leaves the depth test. Blended sprites of different Z still write depth in larger-Z-first order, so a sprite of a smaller Z drawn after a blended sprite of a larger Z fails under it. Sprites that must blend over each other keep one Z; their order at an equal Z follows `draw_order` (see below). See [static-sprite-component.md](static-sprite-component.md#draw-order-of-a-blended-sprite).
 * **Draw order ([ADR-0131](../decisions/0131-sprites-of-equal-depth-follow-a-draw-order.md)).** At an equal Z, the entry with the smaller `draw_order` is drawn first, so the film (`draw_order` 0 by default) is covered by a sprite of the same Z with a larger `draw_order` and covers one with a smaller value. At an equal `draw_order`, the submission rank of the frame decides; it comes from the world's octree query and can change when an entity moves, so overlapping entities of the same Z should be given different `draw_order` values. Entries with a sort key are not affected. See [static-sprite-component.md](static-sprite-component.md#draw-order-of-sprites-of-equal-depth).
-* The film has no skip of its own (O1). A cut-scene leaves it with `ExitOnInput`.
+* The film has no skip of its own. A cut-scene leaves it with `ExitOnInput`.
 
 ### 9.4 The `PlayVideoSprite` cut-scene action
 

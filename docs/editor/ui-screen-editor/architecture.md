@@ -1,8 +1,15 @@
 # Architecture
 
+> **Status:** Partial
+> **Verified against:** `531d3c42`
+> **Summary:** Layered architecture of the UI screen editor: screen asset, document model, XAML parser/serializer, preview builder, editor services and MGUI panels, with the allowed and forbidden dependencies. The deferred V1 decisions are in the design notes.
+> **Code:** `CasaEngine.EditorServices/ScreenEditor/`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine.Editor/Controls/UIScreen*Panel.cs`
+
+Décisions : voir [ADR-0016](../../decisions/0016-ui-screen-editor-v1.md). Décisions V1 reportées : [architecture-design-notes.md](architecture-design-notes.md).
+
 ## 1. Objectif architectural
 
-Le screen editor doit permettre l'édition de screens MGUI dans CasaEngine sans faire des instances runtime MGUI la source de vérité.
+Le screen editor permet l'édition de screens MGUI dans CasaEngine sans faire des instances runtime MGUI la source de vérité.
 
 Le principe central est le suivant :
 - le **Screen Document Model** porte l'état éditable
@@ -14,121 +21,80 @@ Le principe central est le suivant :
 
 ### 2.1 Screen Asset
 
+Type : `UIScreenAsset` (`CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, projet runtime `CasaEngine`, car le runtime charge aussi cet asset).
+
 Responsabilité :
 - représenter un screen comme asset CasaEngine
 - référencer le fichier source XAML et les métadonnées d'édition minimales
 - s'intégrer au catalogue d'assets et au cycle open/save/reload du projet
 
-Exemples de contenu attendus :
-- identifiant d'asset
-- nom
-- chemin du XAML
-- métadonnées de preview ou de thème si nécessaire
+Contenu (clés JSON lues par `UIScreenAsset.Load`) : `source_xaml_file` (`SourceXamlFile`), `theme_name` (`ThemeName`), `preview_resolution` (`PreviewResolution`, défaut 1920x1080), `resource_files` (`ResourceFiles`), `design_time_data_file` (`DesignTimeDataFile`, lu par l'éditeur seulement). Il porte aussi les champs de screen data-driven (commandes, focus, polices, modal) lus par `DataDrivenScreen` ; ils ne concernent pas l'édition.
 
-Cette couche ne doit pas :
-- contenir l'arbre éditable complet du screen
-- porter la logique de preview runtime
-- dépendre directement des contrôles runtime MGUI
+Cette couche ne contient pas l'arbre éditable du screen, ni la logique de preview, et ne dépend pas des contrôles runtime MGUI.
 
 ### 2.2 Screen Document Model
+
+Namespace `CasaEngine.EditorServices.ScreenEditor.DocumentModel`.
 
 Responsabilité :
 - représenter la source de vérité de l'écran en mémoire côté éditeur
 - stocker la hiérarchie des nœuds, les propriétés, les ids stables et les métadonnées de design-time
-- supporter les opérations d'édition, de sélection et plus tard d'undo/redo
 
-Exemples de types :
-- `UIScreenDocument`
-- `UIScreenNode`
-- `UIScreenPropertyValue`
+Types : `UIScreenDocument` (racine `Root`, `Resources`, `FindNode`), `UIScreenNode`, `UIScreenPropertyValue`, `UIScreenBindingValue` (expression `{Binding Path}`), `UIScreenResourceEntry`, `DocumentNodeId` (record struct autour d'un `Guid`), `UIScreenDesignFlags`, `UIScreenSemanticSnapshot`.
 
-Cette couche ne doit pas :
-- contenir des références directes à `MGElement`, `MGWindow` ou autres instances runtime
-- dépendre d'une vue d'éditeur concrète
-- dépendre du host de preview
+Cette couche ne référence ni `MGElement`, ni `MGWindow`, ni une vue d'éditeur, ni le host de preview (aucun `using` MGUI dans `DocumentModel/`).
 
 ### 2.3 XAML Serializer / Parser
 
+Namespace `CasaEngine.EditorServices.ScreenEditor.Xaml`.
+
 Responsabilité :
-- convertir le XAML MGUI vers le document model
-- convertir le document model vers un XAML déterministe et valide
-- centraliser les limites de support de la v1
+- `UIScreenXamlParser` : XAML MGUI vers `UIScreenDocument` (`Parse`, `ParseFile`)
+- `UIScreenXamlSerializer` : `UIScreenDocument` vers XAML (`Serialize`). Le parser conserve l'`XDocument` source et le formatage de départ dans le document, et la sérialisation corrige cet arbre en place : commentaires, déclarations de namespace et espaces non touchés sont préservés (`UIScreenXamlSourceWriter`)
+- `UIScreenValidator` : validation du document (`Validate` renvoie des `UIScreenValidationError`)
+- l'écriture sur disque est faite par `UIScreenDocumentFileWriter.Write` (namespace `Session`) : rejoue les octets d'origine si le document n'a pas changé sémantiquement (`UIScreenSemanticSnapshot`), sinon sérialise et remet le BOM d'origine
 
-Cette couche doit :
-- rester déterministe
-- exposer des erreurs structurées pour le chargement et la sauvegarde
-- encapsuler les détails de parsing et de génération XAML
-
-Cette couche ne doit pas :
-- stocker l'état d'édition courant
-- reconstruire ou posséder durablement la preview runtime
+Cette couche ne stocke pas l'état d'édition courant ni la preview runtime.
 
 ### 2.4 Runtime Preview Adapter
 
+Type : `UIScreenPreviewBuilder` (`Preview/`).
+
 Responsabilité :
-- transformer un `UIScreenDocument` en arbre runtime MGUI visualisable
-- reconstruire la preview à chaque changement selon la stratégie v1
-- isoler les objets runtime des couches d'édition
+- `CreatePreviewMarkup` : sérialise le document et, si la racine n'est pas un `Window`, l'enveloppe dans un `Window` de preview (taille 1280x720 par défaut)
+- `Build` / `BuildWithMapping` : charge ce XAML via `XAMLParser.LoadRootWindow` ; `BuildWithMapping` renvoie aussi `DocumentNodeId -> MGElement`, en nommant chaque élément `_cse_<guid N>` (`NodeIdNamePrefix`)
+- avec un `UIScreenAsset`, charge le fichier de données design-time (ADR-0038) et le pose comme `WindowDataContext` ; une erreur est renvoyée par `designTimeDataError` sans lever
+- en design-time (`UIDesignModeContext.IsDesignTime`), injecte un texte d'exemple (`UIScreenMockDataContext`) dans les `TextBlock`, `TextBox` et `Button` sans texte
 
-Exemples de types :
-- `UIScreenPreviewBuilder`
-- mapping `DocumentNodeId -> runtime control`
-
-Cette couche peut dépendre :
-- du document model
-- des APIs runtime MGUI et CasaEngine nécessaires à la preview
-
-Cette couche ne doit pas :
-- modifier le document directement sans passer par les services d'édition
-- devenir une source de vérité secondaire
+Cette couche ne modifie pas le document et n'est pas une source de vérité secondaire. Le mapping nœud -> contrôle runtime n'est qu'un index de preview.
 
 ### 2.5 Editor Services
 
-Responsabilité :
-- orchestrer le cycle open/save/reload
-- maintenir la session d'édition
-- gérer sélection, dirty state, commandes et coordination entre document et preview
-- fournir des services testables indépendants de l'UI concrète
+Namespace `CasaEngine.EditorServices.ScreenEditor`, sans contrôle UI.
 
-Exemples de types :
-- `UIScreenEditorSession`
-- `UIScreenSelectionService`
-- futurs services de commandes et d'insertion
-
-Cette couche ne doit pas :
-- contenir des contrôles WPF ou MGUI d'interface
-- sérialiser l'UI visuelle elle-même
+- `UIScreenEditorSession` (`Session/`) : asset courant, chemin XAML, `Document`, `IsDirty`, `SelectedNodeId`, `PreviewMarkup`, `DesignTimeDataContext`, `LastErrorMessage` ; `Open`, `Reload`, `Save`, `UpdateDocument`, `SetSelection`. Elle ne produit que du texte de preview, pas de fenêtre MGUI. Dans le dépôt, seuls des tests (`CasaEngine.Tests/ScreenEditor`) l'utilisent : les panneaux de l'éditeur ne s'en servent pas (voir 2.6)
+- `UIScreenSelectionService` (`Selection/`) : sélection simple et multiple (`Select`, `AddToSelection`, `RemoveFromSelection`, `ToggleSelection`, `SetMultiSelection`) et événements `SelectionChanged` / `MultiSelectionChanged`
+- `UICommandStack` (`Commands/`) : enveloppe un `EditorHistoryStack` (`BeginTransaction`, `CommitTransaction`, `Execute`, `Undo`, `Redo`) ; commandes `IUIScreenCommand` : `AddNodeCommand`, `RemoveNodeCommand`, `DuplicateNodeCommand`, `PasteNodeCommand`, `MoveChildCommand`, `RenameNodeCommand`, `SetPropertyCommand`, `ApplyConstraintCommand`, `CompositeCommand`
+- registres : `UIControlRegistry` (toolbox), `UIPropertyRegistry` (inspector), `UIScreenNodeFactory`, `UIScreenTemplateLibrary`, `UIScreenNodeNames`, `DesignConstraint`
 
 ### 2.6 Editor UI
 
-Responsabilité :
-- afficher la hiérarchie, l'inspector, la toolbox et la preview
-- relayer les actions utilisateur vers les services d'édition
-- refléter l'état de session sans l'héberger comme vérité métier diffuse
+Projet `CasaEngine.Editor`, `Controls/` : `UIScreenHierarchyPanel`, `UIScreenInspectorPanel`, `UIScreenPreviewPanel`, `UIScreenToolboxPanel`. `GameEditor` les relie (sélection partagée `UIScreenSelectionService`, une pile `UICommandStack` par panneau de screen, créée sur un `EditorHistoryContext` de type `UIScreen`).
 
-Exemples de vues :
-- panneau hiérarchie
-- panneau propriétés
-- host de preview
-- toolbox
+Le panneau de preview porte lui-même le document courant : il charge l'asset, parse le XAML (`UIScreenXamlParser`), reconstruit la preview (`BuildWithMapping`), surveille les fichiers `.uiscreen` et XAML pour recharger, et sauvegarde par `TrySaveDocument` (`UIScreenDocumentFileWriter.Write`, mêmes garanties que `UIScreenEditorSession.Save`).
 
-Cette couche ne doit pas :
-- muter directement le document hors des services dédiés
-- persister le XAML elle-même
-- contenir la logique métier de conversion document/runtime
+Cette couche ne persiste pas le XAML elle-même hors de `UIScreenDocumentFileWriter`, et agit sur le document par les commandes de `UICommandStack`.
 
-## 3. Dépendances autorisées
+## 3. Dépendances
 
-Le graphe de dépendances cible est :
+Graphe cible :
 
-- `Screen Asset` -> aucune dépendance vers les autres couches métier du screen editor
-- `Screen Document Model` -> aucune dépendance vers les couches runtime ou UI
+- `Screen Asset` -> aucune dépendance vers les autres couches du screen editor
+- `Screen Document Model` -> aucune dépendance vers le runtime MGUI ni l'UI
 - `XAML Serializer / Parser` -> dépend de `Screen Document Model`
-- `Runtime Preview Adapter` -> dépend de `Screen Document Model`
-- `Editor Services` -> dépend de `Screen Asset`, `Screen Document Model`, `XAML Serializer / Parser`, `Runtime Preview Adapter`
-- `Editor UI` -> dépend de `Editor Services` et peut consommer des DTO ou view-models issus de la session
-
-Représentation textuelle :
+- `Runtime Preview Adapter` -> dépend de `Screen Document Model` et du serializer (`UIScreenPreviewBuilder` prend un `UIScreenXamlSerializer`), plus de MGUI (`MGDesktop`, `XAMLParser`)
+- `Editor Services` -> dépendent de `Screen Asset`, `Screen Document Model`, parser/serializer, preview adapter
+- `Editor UI` -> dépend des Editor Services
 
 ```text
 Screen Asset
@@ -144,70 +110,47 @@ XAML Serializer  Runtime Preview Adapter
             Editor UI
 ```
 
-## 4. Dépendances interdites
-
-Sont explicitement interdites :
-- `Screen Document Model` -> runtime MGUI
-- `Screen Document Model` -> Editor UI
+Interdit :
+- `Screen Document Model` -> runtime MGUI ou Editor UI
 - `Screen Asset` -> Runtime Preview Adapter
-- `Editor UI` -> XAML Serializer / Parser en accès direct pour muter le document
 - `Editor UI` -> contrôles runtime MGUI comme source de vérité d'édition
 - `Runtime Preview Adapter` -> Editor UI
 
-Conséquences pratiques :
-- un clic dans la preview ne modifie pas directement un contrôle runtime pour le rendre persistant
-- la preview sélectionne un `DocumentNodeId`, puis les services mettent à jour la session
+> **Unverified:** la règle « l'Editor UI n'appelle pas le serializer pour muter le document » : `UIScreenPreviewPanel` et `GameEditor` instancient `UIScreenXamlParser` / `UIScreenXamlSerializer` (chargement, sauvegarde, presse-papiers de nœuds) ; aucun outil du dépôt ne vérifie la règle.
+
+Conséquences :
+- un clic dans la preview ne modifie pas un contrôle runtime : la preview sélectionne un `DocumentNodeId`
 - toute sauvegarde passe par le document puis par le serializer
 
-## 5. Flux principaux
+## 4. Flux
 
-### 5.1 Ouverture
+### 4.1 Ouverture (panneau de preview)
 1. l'utilisateur ouvre un `UIScreenAsset`
-2. `Editor Services` charge le XAML
-3. le parser produit un `UIScreenDocument`
-4. la session devient propriétaire du document courant
-5. le preview adapter reconstruit l'arbre runtime
-6. l'Editor UI affiche hiérarchie, inspector et preview
+2. le XAML source est résolu et parsé en `UIScreenDocument`
+3. le panneau de preview devient propriétaire du document courant
+4. la preview est reconstruite (`BuildWithMapping`), hiérarchie et inspector affichent le document
 
-### 5.2 Édition
-1. l'utilisateur agit depuis la hiérarchie, l'inspector ou la preview
-2. l'Editor UI traduit l'action en commande ou appel de service
-3. `Editor Services` modifie le document
-4. la session passe en dirty
-5. la preview runtime est reconstruite depuis le document
-6. l'UI se resynchronise sur l'état de session
+### 4.2 Édition
+1. l'action vient de la hiérarchie, de l'inspector ou de la preview
+2. elle devient une commande exécutée sur `UICommandStack`, qui modifie le document
+3. `GameEditor.RefreshScreenPanelsAfterCommand` recharge la preview complète depuis le document (`LoadDocumentDirectly`)
 
-Règles d'interaction retenues pour l'édition courante :
-- un drag de preview ou un resize produit une seule commande d'historique à la fin de l'interaction
-- une saisie texte dans l'inspector peut mettre à jour la preview en direct, mais le commit undo/redo est regroupé en une seule transaction à la sortie du champ
-- les toggles booléens et actions structurelles restent des opérations unitaires immédiates
+Exception pour l'édition d'une propriété dans l'inspector (`UIScreenInspectorPanel.PropertyModified`) : `UIScreenPreviewPanel.TryApplyPropertyUpdate` applique la valeur directement à l'`MGElement` de la preview via `MGElementPropertyApplier` (`Opacity`, `IsVisible`, `IsEnabled`, `Width`, `Height`, `Text` d'un `MGTextBlock` ou `MGTextBox`, `WrapText`, `FontSize`, `IsChecked`, `Orientation`, `SourceName`). Si la propriété ou l'élément n'est pas pris en charge, la preview est reconstruite (`RefreshPreviewOnly`). Le document reste la source de vérité dans les deux cas.
 
-### 5.3 Sauvegarde
-1. `Editor Services` récupère le document courant
-2. le serializer produit le XAML
-3. le fichier est écrit sur disque
-4. la session repasse en état non dirty si l'opération réussit
+Règles d'interaction :
+- un drag de preview (déplacement ou resize) produit une seule commande à la fin du drag (`UIScreenPreviewPanel.OnPreviewDragEnd` puis `GameEditor.OnScreenNodeMoveRequested` / `OnScreenNodeResizeRequested` ; le resize est un `CompositeCommand` "Resize")
+- une saisie texte dans l'inspector est regroupée en une transaction (`BeginTransaction` / `CommitTransaction` dans `UIScreenInspectorPanel`)
+- les autres modifications (propriété, renommage, suppression, duplication, collage) sont une commande unitaire exécutée immédiatement
 
-## 6. Règles de séparation à respecter pendant l'implémentation
+### 4.3 Sauvegarde
+1. le document courant est récupéré
+2. `UIScreenDocumentFileWriter.Write` écrit le XAML (voir 2.3)
+3. la session ou le panneau repasse en non dirty si l'écriture réussit
 
-- Toute nouvelle feature doit choisir explicitement sa couche avant d'être codée.
-- Si une donnée doit survivre à open/save/reload, elle appartient au document ou à l'asset, pas à la preview.
-- Si une donnée n'a de sens que pour l'affichage ou l'interaction immédiate, elle appartient à la session ou à l'UI, pas au document sérialisé.
-- La preview v1 peut être reconstruite intégralement après chaque modification, tant que l'isolation architecturale reste stricte.
-- Les mappings runtime vers `DocumentNodeId` sont autorisés, mais uniquement comme index de preview, pas comme source métier.
+## 5. Règles de séparation
 
-## 7. Décisions de v1
-
-Décisions retenues :
-- le document model est la source de vérité unique
-- le XAML MGUI est le format principal de persistance
-- la preview runtime est reconstruite intégralement en v1
-- la session d'édition centralise dirty state, sélection, document courant et preview
-
-Décisions reportées :
-- mises à jour incrémentales de preview
-- support complet des bindings, styles et resources avancés
-- édition visuelle avancée avec drag and drop complet et resize intelligent
-- composants réutilisables et templates authoring avancés
-
-Decisions: see [ADR-0016](../../decisions/0016-ui-screen-editor-v1.md).
+- Toute nouvelle feature choisit explicitement sa couche avant d'être codée.
+- Une donnée qui doit survivre à open/save/reload appartient au document ou à l'asset, pas à la preview.
+- Une donnée propre à l'affichage ou à l'interaction immédiate appartient à la session ou à l'UI, pas au document sérialisé.
+- La preview est reconstruite intégralement après une commande, sauf le patch direct des propriétés listées en 4.2.
+- Le mapping runtime -> `DocumentNodeId` sert d'index de preview, pas de source métier.
