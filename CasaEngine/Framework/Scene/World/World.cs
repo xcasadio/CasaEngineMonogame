@@ -17,6 +17,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scripting;
 using CasaEngine.Framework.Scripting.Coroutines;
 using CasaEngine.Framework.Scene.CharacterMotion;
+using CasaEngine.Framework.Scene.Solids;
 using CasaEngine.Framework.Scene.Transform;
 using CasaEngine.Framework.Scene.WalkMeshes;
 using Microsoft.Xna.Framework;
@@ -117,6 +118,13 @@ public sealed class World : ObjectBase
     /// component loaded, which that component removes when it leaves the world.
     /// </summary>
     public SegmentTriggerSystem SegmentTriggers { get; } = new();
+
+    /// <summary>
+    /// The solid cylinders of this world (<see cref="SolidCylinderComponent"/>), which a character controller in walk mesh mode
+    /// cannot walk through (ADR-0166). Each component adds itself when its entity enters the world and removes itself when it
+    /// leaves; <see cref="Clear"/> and <see cref="ClearEntities"/> empty it. It is NOT serialized.
+    /// </summary>
+    public SolidRegistry Solids { get; } = new();
 
     public GameplayProxy GameplayProxy { get; private set; }
 
@@ -343,6 +351,7 @@ public sealed class World : ObjectBase
 
         _entities.Clear();
         _baseObjectsToAdd.Clear();
+        Solids.Clear();
         _viewBackgrounds.Clear();
         SpatialServices.WorldIndex.Clear();
         _observedEntities.Clear();

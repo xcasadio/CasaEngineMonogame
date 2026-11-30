@@ -60,8 +60,9 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
     }
 
     /// <summary>
-    /// Draws the walk mesh of the collision field of <paramref name="world"/>, when it has one, and the trigger segments of
-    /// the world; does nothing when the world is null.
+    /// Draws the walk mesh of the collision field of <paramref name="world"/>, when it has one, the solid cylinders of the world
+    /// (only when it has a walk mesh, the only field that uses them) and the trigger segments of the world; does nothing when
+    /// the world is null.
     /// </summary>
     internal static void DrawWalkMesh(GameWorld world, IPhysicsDebugDrawer drawer)
     {
@@ -70,7 +71,12 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
             return;
         }
 
-        (world.CollisionField as WalkMeshCollisionField)?.DrawDebug(drawer);
+        if (world.CollisionField is WalkMeshCollisionField walkMesh)
+        {
+            walkMesh.DrawDebug(drawer);
+            world.Solids.DrawDebug(drawer, walkMesh.UpAxis);
+        }
+
         world.SegmentTriggers.DrawDebug(drawer);
     }
 

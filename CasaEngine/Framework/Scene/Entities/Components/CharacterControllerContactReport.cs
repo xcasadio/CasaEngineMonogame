@@ -33,6 +33,8 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// </remarks>
 public readonly struct CharacterControllerContactReport
 {
+    private readonly IReadOnlyList<Entity> _walkMeshObstacles;
+
     internal CharacterControllerContactReport(
         float requestedUpAmount,
         float requestedH1Amount,
@@ -48,8 +50,10 @@ public readonly struct CharacterControllerContactReport
         bool isGrounded,
         Vector3 groundNormal,
         string groundSurfaceTag,
-        PhysicsBaseComponent groundCollider)
+        PhysicsBaseComponent groundCollider,
+        IReadOnlyList<Entity> walkMeshObstacles = null)
     {
+        _walkMeshObstacles = walkMeshObstacles;
         RequestedUpAmount = requestedUpAmount;
         RequestedH1Amount = requestedH1Amount;
         RequestedH2Amount = requestedH2Amount;
@@ -66,6 +70,16 @@ public readonly struct CharacterControllerContactReport
         GroundSurfaceTag = groundSurfaceTag;
         GroundCollider = groundCollider;
     }
+
+    /// <summary>
+    /// Walk mesh mode only (displacement half): the entities the character touched during the last step, without duplicates, in
+    /// the order of the first contact. A touched entity is one of an obstacle of the game probe
+    /// (<see cref="IMovementObstacleProbe"/>) or a solid of the registry of the world (<see cref="SolidCylinderComponent"/>), at
+    /// any probe of any deflection pass of the step; a front probe that is on a wall does not count. Empty outside walk mesh
+    /// mode and after a reset. The list is kept and refilled by the controller at its next step: read it by index, and copy what
+    /// must outlive the step.
+    /// </summary>
+    public IReadOnlyList<Entity> WalkMeshObstacles => _walkMeshObstacles ?? Array.Empty<Entity>();
 
     /// <summary>Requested displacement for the step, projected on the resolved up axis.</summary>
     public float RequestedUpAmount { get; }
@@ -156,6 +170,17 @@ public readonly struct CharacterControllerContactReport
             IsGrounded, GroundNormal, GroundSurfaceTag, GroundCollider);
     }
 
+    /// <summary>Returns a copy without the list of <see cref="WalkMeshObstacles"/>, for a copy of the component.</summary>
+    internal CharacterControllerContactReport WithoutWalkMeshObstacles()
+    {
+        return new CharacterControllerContactReport(
+            RequestedUpAmount, RequestedH1Amount, RequestedH2Amount,
+            ActualUpAmount, ActualH1Amount, ActualH2Amount,
+            H1Curtailed, H2Curtailed, SweepHit,
+            H1Obstacle, H2Obstacle,
+            IsGrounded, GroundNormal, GroundSurfaceTag, GroundCollider);
+    }
+
     /// <summary>Returns a copy with the displacement half replaced, keeping the ground half unchanged.</summary>
     internal CharacterControllerContactReport WithDisplacement(
         float requestedUpAmount,
@@ -168,14 +193,16 @@ public readonly struct CharacterControllerContactReport
         bool h2Curtailed,
         bool sweepHit,
         Entity h1Obstacle,
-        Entity h2Obstacle)
+        Entity h2Obstacle,
+        IReadOnlyList<Entity> walkMeshObstacles = null)
     {
         return new CharacterControllerContactReport(
             requestedUpAmount, requestedH1Amount, requestedH2Amount,
             actualUpAmount, actualH1Amount, actualH2Amount,
             h1Curtailed, h2Curtailed, sweepHit,
             h1Obstacle, h2Obstacle,
-            IsGrounded, GroundNormal, GroundSurfaceTag, GroundCollider);
+            IsGrounded, GroundNormal, GroundSurfaceTag, GroundCollider,
+            walkMeshObstacles);
     }
 
     /// <summary>Returns a copy with the ground half replaced, keeping the displacement half unchanged.</summary>
@@ -186,6 +213,7 @@ public readonly struct CharacterControllerContactReport
             ActualUpAmount, ActualH1Amount, ActualH2Amount,
             H1Curtailed, H2Curtailed, SweepHit,
             H1Obstacle, H2Obstacle,
-            isGrounded, groundNormal, groundSurfaceTag, groundCollider);
+            isGrounded, groundNormal, groundSurfaceTag, groundCollider,
+            _walkMeshObstacles);
     }
 }

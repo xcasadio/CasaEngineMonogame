@@ -62,6 +62,7 @@ public sealed class CharacterControllerSettings
         FrontWallDeflects = other.FrontWallDeflects;
         OrientToHeading = other.OrientToHeading;
         InputHeadingOffset = other.InputHeadingOffset;
+        RaisesPushOnContact = other.RaisesPushOnContact;
     }
 
     public float Radius { get; set; } = 0.35f;
@@ -159,6 +160,12 @@ public sealed class CharacterControllerSettings
     public float InputHeadingOffset { get; set; }
 
     /// <summary>
+    /// Walk mesh mode only: when true, the controller raises <see cref="SolidCylinderComponent.Pushed"/> on every solid it touched
+    /// during a step, once per step, after the move was tried. Default false.
+    /// </summary>
+    public bool RaisesPushOnContact { get; set; }
+
+    /// <summary>
     /// Channels the character sweeps against: what its own collision profile blocks.
     /// Resolved once per profile name, never looked up again while the name does not change.
     /// </summary>
@@ -214,6 +221,7 @@ public sealed class CharacterControllerSettings
         FrontWallDeflects = ReadBoolean(element, "front_wall_deflects", FrontWallDeflects);
         OrientToHeading = ReadBoolean(element, "orient_to_heading", OrientToHeading);
         InputHeadingOffset = ReadSingle(element, "input_heading_offset", InputHeadingOffset);
+        RaisesPushOnContact = ReadBoolean(element, "raises_push_on_contact", RaisesPushOnContact);
 
         Validate();
     }

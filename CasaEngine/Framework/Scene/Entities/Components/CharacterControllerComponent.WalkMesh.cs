@@ -1,5 +1,6 @@
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Physics;
+using CasaEngine.Framework.Scene.Solids;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
@@ -25,6 +26,11 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// a probe at -ProbeAngle and a front probe. The deflection
 /// lasts one step: the next step starts again from the intent. Without intent there is no step and
 /// <see cref="CurrentHeading"/> does not change.</para>
+/// <para>An obstacle is, at each probe, an obstacle of the game probe (<see cref="Scene.World.World.MovementObstacleProbe"/>, asked
+/// first) or a solid of <see cref="Scene.World.World.Solids"/>, both tested at the position of the probe. The entities touched
+/// during the step are listed in <see cref="CharacterControllerContactReport.WalkMeshObstacles"/>; with
+/// <see cref="CharacterControllerSettings.RaisesPushOnContact"/> each one that has a <see cref="SolidCylinderComponent"/> gets
+/// <see cref="SolidCylinderComponent.Pushed"/>, once, after the step, in that order.</para>
 /// </remarks>
 public partial class CharacterControllerComponent
 {
@@ -34,6 +40,7 @@ public partial class CharacterControllerComponent
     private WalkMeshCollisionField _walkMeshField;
     private int _currentTriangleId = GroundSample.NoTriangle;
     private int _requestedTriangleId = GroundSample.NoTriangle;
+    private readonly List<Entity> _walkMeshObstacles = new(8);
 
     /// <summary>
     /// Id of the walk mesh triangle the character stands on, or <see cref="GroundSample.NoTriangle"/> (-1) when there is none
@@ -174,6 +181,7 @@ public partial class CharacterControllerComponent
         _lastCollisionHit = default;
         _hasStepSupportHit = false;
         _stepSupportHit = default;
+        _walkMeshObstacles.Clear();
 
         if (!ReferenceEquals(_walkMeshField, walkMesh))
         {
@@ -249,13 +257,27 @@ public partial class CharacterControllerComponent
             Vector3.Dot(actual, up), actualH1, actualH2,
             !accepted || Math.Abs(requestedH1 - actualH1) > 1e-6f,
             !accepted || Math.Abs(requestedH2 - actualH2) > 1e-6f,
-            false, null, null);
+            false, null, null, _walkMeshObstacles);
 
         Velocity = actual / elapsedTime;
         MovementState = CharacterMovementState.Grounded;
         var normal = walkMesh.GetTriangleNormal(_currentTriangleId);
         var slopeAngle = MathHelper.ToDegrees(MathF.Acos(MathHelper.Clamp(Vector3.Dot(normal, up), -1f, 1f)));
         SetGroundInfo(new CharacterControllerGroundInfo(true, normal, null, slopeAngle), walkMesh.GetSurfaceTag(_currentTriangleId));
+
+        if (_settings.RaisesPushOnContact)
+        {
+            RaisePushedOnTouchedSolids();
+        }
+    }
+
+    /// <summary>Raises <see cref="SolidCylinderComponent.Pushed"/> on the solid of each entity touched during the step, in order.</summary>
+    private void RaisePushedOnTouchedSolids()
+    {
+        for (var i = 0; i < _walkMeshObstacles.Count; i++)
+        {
+            _walkMeshObstacles[i].GetComponent<SolidCylinderComponent>()?.RaisePushed(Owner);
+        }
     }
 
     /// <summary>
@@ -306,6 +328,8 @@ public partial class CharacterControllerComponent
 
         var radius = _settings.Radius;
         var upCoordinate = Vector3.Dot(start, up);
+        var solids = Owner.World.Solids;
+        var moverRadius = solids.Count > 0 ? Owner.GetComponent<SolidCylinderComponent>()?.Radius ?? radius : radius;
         var h = heading;
         var firstPass = true;
         for (var pass = 0; pass < _settings.MaxPasses; pass++)
@@ -319,9 +343,9 @@ public partial class CharacterControllerComponent
 
             var candidate = start + displacement;
 
-            ProbeAt(locator, gameProbe, up, axisA, axisB, start, candidate, h + _settings.ProbeAngle, radius, upCoordinate, out var wallPlus, out _, out var obstaclePlus);
-            ProbeAt(locator, gameProbe, up, axisA, axisB, start, candidate, h - _settings.ProbeAngle, radius, upCoordinate, out var wallMinus, out _, out var obstacleMinus);
-            ProbeAt(locator, gameProbe, up, axisA, axisB, start, candidate, h, radius, upCoordinate, out var wallFront, out var frontSide, out var obstacleFront);
+            ProbeAt(locator, gameProbe, solids, moverRadius, false, up, axisA, axisB, start, candidate, h + _settings.ProbeAngle, radius, upCoordinate, out var wallPlus, out _, out var obstaclePlus);
+            ProbeAt(locator, gameProbe, solids, moverRadius, false, up, axisA, axisB, start, candidate, h - _settings.ProbeAngle, radius, upCoordinate, out var wallMinus, out _, out var obstacleMinus);
+            ProbeAt(locator, gameProbe, solids, moverRadius, true, up, axisA, axisB, start, candidate, h, radius, upCoordinate, out var wallFront, out var frontSide, out var obstacleFront);
             obstacleFront &= !wallFront;
 
             var obstacleTouched = obstaclePlus || obstacleMinus || obstacleFront;
@@ -389,11 +413,16 @@ public partial class CharacterControllerComponent
     /// <summary>
     /// One probe of a deflection pass: the point at <paramref name="radius"/> from <paramref name="candidate"/> in the
     /// direction of <paramref name="probeHeading"/>, reached by a walk from <paramref name="start"/> in the current
-    /// triangle, and tested against the obstacle probe of the game at that point.
+    /// triangle, and tested at that point against the obstacle probe of the game, then against the solids of the world. What it
+    /// touches is added to the entities touched during the step, except when this is the front probe
+    /// (<paramref name="isFrontProbe"/>) and it is on a wall: a front obstacle counts only if the front is not a wall.
     /// </summary>
     private void ProbeAt(
         WalkMeshLocator locator,
         IMovementObstacleProbe gameProbe,
+        SolidRegistry solids,
+        float moverRadius,
+        bool isFrontProbe,
         Vector3 up,
         Vector3 axisA,
         Vector3 axisB,
@@ -412,12 +441,38 @@ public partial class CharacterControllerComponent
         wallSide = result.WallSide;
 
         obstacle = false;
-        if (gameProbe != null)
+        if (gameProbe != null || solids.Count > 0)
         {
             var height = wall ? upCoordinate : result.GroundHeight + _settings.GroundOffset;
             var obstaclePosition = point + up * (height - Vector3.Dot(point, up));
-            obstacle = gameProbe.TryFindObstacle(Owner, obstaclePosition, out _);
+            var record = !(isFrontProbe && wall);
+            if (gameProbe != null && gameProbe.TryFindObstacle(Owner, obstaclePosition, out var gameObstacle))
+            {
+                obstacle = true;
+                if (record)
+                {
+                    AddTouchedEntity(gameObstacle);
+                }
+            }
+
+            if (solids.Count > 0 && solids.Touches(Owner, obstaclePosition, moverRadius, _walkMeshField.UpAxis, record ? _walkMeshObstacles : null))
+            {
+                obstacle = true;
+            }
         }
+    }
+
+    private void AddTouchedEntity(Entity entity)
+    {
+        for (var i = 0; i < _walkMeshObstacles.Count; i++)
+        {
+            if (ReferenceEquals(_walkMeshObstacles[i], entity))
+            {
+                return;
+            }
+        }
+
+        _walkMeshObstacles.Add(entity);
     }
 
     private static float MoveTowardsScalar(float current, float target, float maxDelta)

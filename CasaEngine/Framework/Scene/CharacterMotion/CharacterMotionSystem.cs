@@ -684,7 +684,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             Vector3 toDestination = Destination - position;
             Vector2 intent = new(Vector3.Dot(toDestination, horizontal1), -Vector3.Dot(toDestination, horizontal2));
             float stoppingDistance = _options.ArrivalRadius > 0f
-                ? _options.ArrivalRadius
+                ? _options.ArrivalRadius + (_followedEntity?.GetComponent<SolidCylinderComponent>()?.Radius ?? 0f)
                 : Math.Max(_options.StoppingDistance, CompletionEpsilon);
 
             if (intent.LengthSquared() <= stoppingDistance * stoppingDistance)

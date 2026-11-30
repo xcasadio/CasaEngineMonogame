@@ -71,7 +71,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _hasStepSupportHit = other._hasStepSupportHit;
         _lastRequestedDisplacement = other._lastRequestedDisplacement;
         _lastActualDisplacement = other._lastActualDisplacement;
-        _lastContact = other._lastContact;
+        _lastContact = other._lastContact.WithoutWalkMeshObstacles();
         // _externalVerticalDisplacement is intentionally NOT copied: the copy constructor resets
         // the latch to 0, consistent with Stop()/RestoreStateSnapshot also clearing it.
         IsVerticalOwnedExternally = other.IsVerticalOwnedExternally;
