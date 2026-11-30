@@ -491,7 +491,7 @@ A runnable project: `Projects/VideoSpriteExitSample`.
 
 ### 9.6 The film as the background of the 3D view
 
-[ADR-0162](../decisions/0162-a-video-can-be-drawn-as-the-background-of-the-3d-view.md). With `"placement": "view_background"`, the component does not draw a sprite. The film is drawn behind everything else of the view, so meshes, sprites and particles are drawn over it. Working example: none yet (a sample comes with the camera track).
+[ADR-0162](../decisions/0162-a-video-can-be-drawn-as-the-background-of-the-3d-view.md). With `"placement": "view_background"`, the component does not draw a sprite. The film is drawn behind everything else of the view, so meshes, sprites and particles are drawn over it. The camera that follows its pictures is the camera track ([camera-behaviour-components.md](camera-behaviour-components.md#cameratrackcomponent), ADR-0163).
 
 * **Registration.** In `InitializeWithWorld` the component registers itself in its world; it unregisters at `Detach`, at `Dispose` and when the world is cleared. The entity still starts hidden (section 9.1), and `PlayVideoSprite` and `StartVideoSprite` show it as usual.
 * **Submission.** At the start of each `World.Draw`, once per view, the world submits the first registered background whose entity is visible and which has a picture. The `ViewBackgroundRendererComponent`, the first renderer flushed, draws it at its flush of that view and forgets it. A paused film (`TimeScale` 0) keeps its last picture on screen, and the background does not go through the frustum query, so it stays visible wherever the camera looks.

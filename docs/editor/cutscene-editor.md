@@ -20,7 +20,7 @@ The document itself keeps the transport bar, a status line and a preview of an i
 
 ## Action tree
 
-- **Hierarchy bar.** A flat drop-down lists the creatable action types, each prefixed by its category (`Sprites / MoveSprite`); the categories are Flow, Timing, Movement, Sprites, Audio, Screen and World and input. Buttons: `Add`, `Duplicate`, `Delete`. A right click on a row opens the structure menu (see "Structure editing"). The footer shows the number of actions.
+- **Hierarchy bar.** A flat drop-down lists the creatable action types, each prefixed by its category (`Sprites / MoveSprite`); the categories are Flow, Timing, Movement, Sprites, Camera, Audio, Screen and World and input. Buttons: `Add`, `Duplicate`, `Delete`. A right click on a row opens the structure menu (see "Structure editing"). The footer shows the number of actions.
 - **Add.** If the selected action is a `Sequence`, `Parallel`, `Repeat` or `At`, the new action becomes its last child. Otherwise it is inserted right after the selection, in the same parent. With no selection it is appended to the root when the root is a container. The new action is selected.
 - **Defaults.** A created action has the default values of its class, except `Repeat.count` = 1 and `WaitFrames.frames` = 1. It can therefore be invalid until its required fields are filled: the Inspector lists the validator messages. A save is still allowed, as for any cutscene the validator criticises.
 - **Duplicate.** Inserts a deep copy right after the source and selects it. The copy goes through the serializer, so it is refused, with a message, for a subtree that holds a format error, a load loss or an unknown action type: the copy would lose those marks.
@@ -141,7 +141,7 @@ Rows are created only when something uses them, in this order:
 |---|---|
 | Loops | The ranges of `Repeat` |
 | Flow | `Wait`, `WaitFrames` |
-| One row per entity | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `MoveTo`, `NavigateTo`, `PlayVideoSprite`, `StartVideoSprite`, in order of first appearance; `(no entity)` when the name is empty |
+| One row per entity | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `MoveTo`, `NavigateTo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, in order of first appearance; `(no entity)` when the name is empty |
 | Screen | `FadeScreen`, `FadeScreenFrames`, `OpenScreen`, `PlayVideo` |
 | Audio | `PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
 | World and input | `ChangeWorld`, `ExitOnInput` |
@@ -154,7 +154,7 @@ Rows are created only when something uses them, in this order:
 | Shape | Meaning |
 |---|---|
 | Solid bar | A known duration: `Wait`, `WaitFrames`, `FadeScreen`, `FadeScreenFrames`, `FadeMusic`, `TintSprite`, the fade of `PlayMusic` and `StopMusic` |
-| Dashed outline, lighter fill | An **estimated** duration: one that only a play can measure (`MoveSprite` effect, `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`, shown as 1 s), or a duration given in frames and converted at 60 frames per second |
+| Dashed outline, lighter fill | An **estimated** duration: one that only a play can measure (`MoveSprite` effect, `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`, `PlayCameraTrack`, shown as 1 s), or a duration given in frames and converted at 60 frames per second |
 | Bar open on the right | `ExitOnInput`: it lasts until the end of the cutscene |
 | Range | The span of a `Repeat`, on the Loops row |
 | Diamond with its label | An instant: an action with no duration |
@@ -168,7 +168,7 @@ Time on the ruler is in seconds. The text under the transport buttons reads a st
 - A `Parallel` starts all its children at the same instant and lasts as long as its longest branch. The one-update shift the runtime adds to each branch is not drawn.
 - An `At` holds its sequence for `seconds`, then its children follow one after the other from that instant: the children are drawn at the start of the `At` plus `seconds`, and what follows the `At` is placed after the children.
 - A `Repeat` is drawn as **one lap** under a range `Repeat ×N` or `Repeat forever`. For a count above 1, a second range `×(N-1) more` covers the other laps and what follows is placed after them. A `Repeat` with no count is drawn as `Repeat ×?`, one lap.
-- The durations that move the sequence on are those of `Wait`, `WaitFrames`, `FadeScreen`, `FadeScreenFrames` and `FadeMusic` (their value), and `MoveTo`, `NavigateTo`, `PlayVideo` and `PlayVideoSprite` (measured, else 1 s estimated). Every other action takes no time in the sequence; a `MoveSprite` or a `TintSprite` does not block it.
+- The durations that move the sequence on are those of `Wait`, `WaitFrames`, `FadeScreen`, `FadeScreenFrames` and `FadeMusic` (their value), and `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite` and `PlayCameraTrack` (measured, else 1 s estimated). Every other action takes no time in the sequence; a `MoveSprite` or a `TintSprite` does not block it.
 
 ### Playhead
 
