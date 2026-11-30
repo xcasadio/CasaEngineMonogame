@@ -29,7 +29,7 @@ touche ni la formule de la réverbe, ni les coefficients du FIR, ni le reste du 
   - Le point O19 et D26 d'`ai-agent/tasks/audio-modern-tasks.md:170` disent que les lectures ambiguës se jugent par une écoute comparée à un enregistrement de la console.
 - **Références lues.**
   - **psx-spx**, « SPU Reverb Buffer Resampling » (https://psx-spx.consoledev.net/soundprocessingunitspu/), donne les taps mais aucun gain pour la sortie.
-  - **L'émulateur pcsx-redux**, dans la branche du fork de l'auteur `xcasadio/spu-wav-capture`, `src/spu/reverb.cc:78-85` et `:107-112` :
+  - **L'émulateur pcsx-redux**, dans la branche du fork de l'auteur `xcasadio/spu-wav-capture`, `src/spu/reverb.cc:77-85` et `:105-115` :
     - en sortie, les 39 taps se partagent entre les deux phases : 4000h seul d'un côté, 16 382 de l'autre ;
     - il divise donc la sortie par 4000h, et l'entrée par 8000h.
   - **DuckStation**, `src/core/spu.cpp`, `ProcessReverb`, selon la revue : son FIR de sortie se décale de 14.

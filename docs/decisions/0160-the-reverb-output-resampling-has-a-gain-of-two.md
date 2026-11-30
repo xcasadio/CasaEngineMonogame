@@ -17,7 +17,7 @@
   - ADR-0058 had flagged it as a possibility: "may be about half as loud as on the console (FIR gain not compensated)".
 - **What psx-spx says.** The page, section "SPU Reverb Buffer Resampling" (https://psx-spx.consoledev.net/soundprocessingunitspu/), gives the taps but no gain for either direction.
 - **What two emulators do (read, nothing copied).**
-  - The emulator fork used for the captures (`pcsx-redux`, branch `xcasadio/spu-wav-capture`, `src/spu/reverb.cc:78-85` and `:107-112`) divides the input by 8000h and the output by 4000h. Its comment works the split out of the taps.
+  - The emulator fork used for the captures (`pcsx-redux`, branch `xcasadio/spu-wav-capture`, `src/spu/reverb.cc:77-85` and `:105-115`) divides the input by 8000h and the output by 4000h. Its comment works the split out of the taps.
   - DuckStation (`src/core/spu.cpp`, `ProcessReverb`) shifts its output filter by 14, according to the review that found the fault. That source was not read again for this record.
 
 ## Decision
