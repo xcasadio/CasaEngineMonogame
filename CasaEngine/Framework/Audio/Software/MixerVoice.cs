@@ -95,4 +95,7 @@ internal struct MixerVoice
 
     /// <summary>Streaming buffers consumed (or dropped on queue overflow) since the voice was created.</summary>
     public int ConsumedBuffers;
+
+    /// <summary>Source frames pulled from the queue since the voice was created (the ones entering the interpolation window).</summary>
+    public long PulledFrames;
 }

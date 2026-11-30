@@ -116,7 +116,7 @@ Le chantier livre :
 
 ## Phase 1 — Position jouée d'une voix en flux et WAV logé
 
-### ⏳ T1.1 — Capacité `IAudioStreamPositionBackend`
+### ✅ T1.1 — Capacité `IAudioStreamPositionBackend`
 
 - Objectif : connaître le nombre de trames source tirées d'une voix en flux (P1).
 - Fichiers : `CasaEngine/Framework/Audio/IAudioStreamPositionBackend.cs` (nouveau), `Software/SoftwareMixer.cs`, `Backends/SoftwareAudioBackend.cs`, `AudioService.cs`, `CasaEngine.Tests/Audio/FakeAudioBackend.cs`, nouveaux tests.
@@ -133,6 +133,14 @@ Le chantier livre :
      - pas d'allocation dans le rendu.
 - Validation : build des deux solutions ; suite de tests verte.
 - Commit : `feat(audio): report the frames a streaming voice has played`
+
+> Note (2026-11-30) : fait.
+> - `IAudioStreamPositionBackend.TryGetPlayedFrames(voice, out long)` (nouveau), implémenté par `SoftwareAudioBackend` et `FakeAudioBackend` ; `AudioService.TryGetPlayedFrames(voice, out long)` le détecte par un test de type et rend `false` (et 0) pour un backend sans la capacité (MonoGame, Null), une poignée périmée ou une voix non streamée.
+> - Mixeur : `MixerVoice.PulledFrames` compte les trames tirées de la file dans `RenderStreaming` (celles qui entrent dans la fenêtre d'interpolation) ; une seule publication `Volatile` par bloc, `(génération << 32) | compte` comme les tampons consommés ; remise à zéro et publication à `CreateStreaming`. Le compte tient sur 32 bits : il boucle après 2^32 trames (environ 24,8 h à 48 kHz), documenté sur `GetPulledFrameCount`.
+> - Valeur observable : à la fréquence de sortie, `N` trames rendues donnent `N + 2` trames tirées (la fenêtre de 4 trames en tire 3 au premier rendu). Le compte n'avance ni avant le démarrage, ni en pause, ni en sous-alimentation.
+> - `FakeAudioBackend` gagne `ReportsPlayedFrames` (false : « pas de position ») et `AdvancePlayedFrames(voice, frames)` pour piloter la position dans les tests.
+> - Tests ajoutés : `SoftwareMixerPlayedFramesTests` (10) et `AudioServicePlayedFramesTests` (9), dont deux tests sans allocation (rendu avec compte, `TryGetPlayedFrames`).
+> - Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur, aucun avertissement dans les fichiers touchés. Tests : `CasaEngine.Tests`, 8827 réussis, 0 échec.
 
 ### ⏳ T1.2 — Flux fenêtré et `MusicPlayer.Play` par lecteur
 
