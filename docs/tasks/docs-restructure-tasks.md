@@ -124,7 +124,7 @@ Arbitrages proposés par l'agent. En mode `AUTO` ils sont appliqués tels quels 
 
 ## Phase 1 — Tri des plans, avant tout changement d'index
 
-### ⏳ T1.1 — Tri des plans et sauvegarde des restes à faire
+### ✅ T1.1 — Tri des plans et sauvegarde des restes à faire
 
 - Objectif : classer les 87 plans de `docs/tasks/` en terminé, actif, à trancher (P6), et garder mot pour mot chaque cellule « Reste à faire » du tableau avant que T2.1 ne le raccourcisse.
 - Fichiers : `docs/audits/docs-restructure-plan-triage.md` (rapport d'audit).
