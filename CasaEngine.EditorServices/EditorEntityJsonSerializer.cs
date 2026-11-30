@@ -618,6 +618,14 @@ internal static class EditorEntityJsonSerializer
         settingsNode.Add("walkability_mask", settings.WalkabilityMask);
         settingsNode.Add("max_fall_speed", settings.MaxFallSpeed);
         settingsNode.Add("min_move_distance", settings.MinMoveDistance);
+        settingsNode.Add("ground_offset", settings.GroundOffset);
+        settingsNode.Add("slope_mode", settings.SlopeMode.ToString());
+        settingsNode.Add("probe_angle", settings.ProbeAngle);
+        settingsNode.Add("deflect_step", settings.DeflectStep);
+        settingsNode.Add("max_passes", settings.MaxPasses);
+        settingsNode.Add("obstacle_contact_stops", settings.ObstacleContactStops);
+        settingsNode.Add("front_wall_deflects", settings.FrontWallDeflects);
+        settingsNode.Add("orient_to_heading", settings.OrientToHeading);
         node.Add("settings", settingsNode);
 
         node.Add("control_mode", component.ControlMode.ToString());

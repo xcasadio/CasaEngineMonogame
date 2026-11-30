@@ -4,6 +4,21 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
+/// <summary>How the slope of the current walk mesh triangle shortens a character step.</summary>
+public enum WalkMeshSlopeMode
+{
+    /// <summary>The slope changes nothing.</summary>
+    None,
+
+    /// <summary>The step length is multiplied by |n_up| / |n|, <c>n</c> being the normal of the triangle.</summary>
+    Uniform,
+
+    /// <summary>
+    /// Each horizontal component <c>k</c> of the step is multiplied by |n_up| / sqrt(n_k^2 + n_up^2).
+    /// </summary>
+    PerAxis,
+}
+
 public sealed class CharacterControllerSettings
 {
     private string _resolvedProfileName;
@@ -38,6 +53,14 @@ public sealed class CharacterControllerSettings
         WalkabilityMask = other.WalkabilityMask;
         MaxFallSpeed = other.MaxFallSpeed;
         MinMoveDistance = other.MinMoveDistance;
+        GroundOffset = other.GroundOffset;
+        SlopeMode = other.SlopeMode;
+        ProbeAngle = other.ProbeAngle;
+        DeflectStep = other.DeflectStep;
+        MaxPasses = other.MaxPasses;
+        ObstacleContactStops = other.ObstacleContactStops;
+        FrontWallDeflects = other.FrontWallDeflects;
+        OrientToHeading = other.OrientToHeading;
     }
 
     public float Radius { get; set; } = 0.35f;
@@ -96,6 +119,38 @@ public sealed class CharacterControllerSettings
     public float MinMoveDistance { get; set; } = 0.001f;
 
     /// <summary>
+    /// Walk mesh mode only: distance, along the up axis, between the plane under the character's center and the root of its
+    /// entity. Default 0: the root rests on the plane.
+    /// </summary>
+    public float GroundOffset { get; set; }
+
+    /// <summary>Walk mesh mode only: how the slope of the current triangle shortens a step. Default <see cref="WalkMeshSlopeMode.None"/>.</summary>
+    public WalkMeshSlopeMode SlopeMode { get; set; } = WalkMeshSlopeMode.None;
+
+    /// <summary>
+    /// Walk mesh mode only: angle, in radians, between the heading and each of the left and right wall probes. Default 45 degrees.
+    /// </summary>
+    public float ProbeAngle { get; set; } = MathF.PI / 4f;
+
+    /// <summary>Walk mesh mode only: angle, in radians, the heading turns by at each deflection pass. Default 11.25 degrees.</summary>
+    public float DeflectStep { get; set; } = MathF.PI / 16f;
+
+    /// <summary>Walk mesh mode only: number of deflection passes tried before a step is refused. Default 16.</summary>
+    public int MaxPasses { get; set; } = 16;
+
+    /// <summary>Walk mesh mode only: when true, a step that touches an obstacle is refused instead of deflected. Default false.</summary>
+    public bool ObstacleContactStops { get; set; }
+
+    /// <summary>Walk mesh mode only: when true, a wall or an obstacle straight ahead turns the heading. Default true.</summary>
+    public bool FrontWallDeflects { get; set; } = true;
+
+    /// <summary>
+    /// Walk mesh mode only: when true, the controller writes the entity orientation from the heading (a clockwise rotation of the
+    /// heading angle around the up axis, the first horizontal axis being heading 0). Default false.
+    /// </summary>
+    public bool OrientToHeading { get; set; }
+
+    /// <summary>
     /// Channels the character sweeps against: what its own collision profile blocks.
     /// Resolved once per profile name, never looked up again while the name does not change.
     /// </summary>
@@ -140,6 +195,16 @@ public sealed class CharacterControllerSettings
         WalkabilityMask = ReadUInt32(element, "walkability_mask", WalkabilityMask);
         MaxFallSpeed = ReadSingle(element, "max_fall_speed", MaxFallSpeed);
         MinMoveDistance = ReadSingle(element, "min_move_distance", MinMoveDistance);
+        GroundOffset = ReadSingle(element, "ground_offset", GroundOffset);
+        SlopeMode = element["slope_mode"]?.Value<string>() is { } slopeMode
+            ? Enum.Parse<WalkMeshSlopeMode>(slopeMode, ignoreCase: true)
+            : SlopeMode;
+        ProbeAngle = ReadSingle(element, "probe_angle", ProbeAngle);
+        DeflectStep = ReadSingle(element, "deflect_step", DeflectStep);
+        MaxPasses = element["max_passes"]?.Value<int>() ?? MaxPasses;
+        ObstacleContactStops = ReadBoolean(element, "obstacle_contact_stops", ObstacleContactStops);
+        FrontWallDeflects = ReadBoolean(element, "front_wall_deflects", FrontWallDeflects);
+        OrientToHeading = ReadBoolean(element, "orient_to_heading", OrientToHeading);
 
         Validate();
     }
@@ -214,6 +279,16 @@ public sealed class CharacterControllerSettings
         if (MinMoveDistance < 0f)
         {
             throw new InvalidOperationException("Character controller min move distance cannot be negative.");
+        }
+
+        if (ProbeAngle < 0f || DeflectStep < 0f)
+        {
+            throw new InvalidOperationException("Character controller probe angle and deflect step cannot be negative.");
+        }
+
+        if (MaxPasses < 1)
+        {
+            throw new InvalidOperationException("Character controller max passes must be at least 1.");
         }
     }
 

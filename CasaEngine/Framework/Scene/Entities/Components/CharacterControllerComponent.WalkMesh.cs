@@ -1,0 +1,383 @@
+using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Physics;
+using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Framework.Scene.Entities.Components;
+
+/// <summary>
+/// Walk mesh mode of the character controller: active while <see cref="Scene.World.World.CollisionField"/> is a
+/// <see cref="WalkMeshCollisionField"/>.
+/// </summary>
+/// <remarks>
+/// <para>In this mode the controller does not apply gravity, does not snap to the ground by footprint corners and does not
+/// bisect against the field: the foot rests on the plane of the triangle under the center of the character (plus
+/// <see cref="CharacterControllerSettings.GroundOffset"/>), and a step is resolved by <see cref="WalkMeshLocator"/>.
+/// The up axis and the two horizontal axes (a, b) are those of the walk mesh. A heading is an angle, in radians,
+/// that grows <b>clockwise</b> seen from +up, and whose zero is the first horizontal axis <c>a</c>
+/// (<see cref="WalkMeshCollisionField.HorizontalAxisA"/>): direction(h) = a cos h - b sin h. With this orientation the
+/// correction of a wall straight ahead (see below) turns the heading toward the direction of the wall edge, that is along
+/// the wall, on a counter-clockwise mesh; on a clockwise mesh it turns toward the wall.</para>
+/// <para>Each step: the heading is the one of the current move intent; the step is the speed (the intent length times
+/// <see cref="CharacterControllerSettings.MaxHorizontalSpeed"/>, reached at <see cref="CharacterControllerSettings.Acceleration"/>)
+/// times the elapsed time, shortened by the slope; then up to <see cref="CharacterControllerSettings.MaxPasses"/> deflection
+/// passes turn the heading away from the walls and the obstacles seen by a probe at +<see cref="CharacterControllerSettings.ProbeAngle"/>
+/// from the heading (the "left" probe of the design, which lies on the right of the character since the heading grows clockwise),
+/// a probe at -ProbeAngle and a front probe. The deflection
+/// lasts one step: the next step starts again from the intent. Without intent there is no step and
+/// <see cref="CurrentHeading"/> does not change.</para>
+/// </remarks>
+public partial class CharacterControllerComponent
+{
+    //  Added above the root when the triangle under it is looked up, so that a root exactly on its plane is not lost to rounding.
+    private const float AcquireProbeMargin = 1e-3f;
+
+    private WalkMeshCollisionField _walkMeshField;
+    private int _currentTriangleId = GroundSample.NoTriangle;
+    private int _requestedTriangleId = GroundSample.NoTriangle;
+
+    /// <summary>
+    /// Id of the walk mesh triangle the character stands on, or <see cref="GroundSample.NoTriangle"/> (-1) when there is none
+    /// yet: no walk mesh in the world, or no triangle under the character.
+    /// </summary>
+    public int CurrentTriangleId => _currentTriangleId;
+
+    /// <summary>
+    /// Heading of the last step, in radians, clockwise from the first horizontal axis (see the remarks of this partial class), after deflection. Not reset by a step
+    /// refused or without intent.
+    /// </summary>
+    public float CurrentHeading { get; private set; }
+
+    /// <summary>
+    /// Places the character at <paramref name="position"/> on the walk mesh triangle <paramref name="triangleId"/> (the
+    /// root is put on the plane of that triangle), and clears the motion state like <see cref="Teleport(Vector3)"/>.
+    /// With no walk mesh in the world yet, the id is kept until the first update that finds one; an id that mesh does not
+    /// know is then ignored and the triangle is looked up under the character.
+    /// </summary>
+    /// <exception cref="ArgumentException">A walk mesh is installed and has no triangle with this id.</exception>
+    public void Teleport(Vector3 position, int triangleId)
+    {
+        var rootComponent = ResolveRootComponent();
+        var walkMesh = Owner.World?.CollisionField as WalkMeshCollisionField;
+        if (triangleId >= 0 && walkMesh != null && !walkMesh.TryGetTriangleIndex(triangleId, out _))
+        {
+            throw new ArgumentException($"Walk mesh '{walkMesh.Asset.Name}' has no triangle with id {triangleId}.", nameof(triangleId));
+        }
+
+        rootComponent.Position = position;
+        Stop();
+        _lastCollisionHit = default;
+        AcquireWalkMeshTriangleAfterPlacement(triangleId);
+    }
+
+    /// <summary>
+    /// After the root was placed by <see cref="Teleport(Vector3, int)"/> or <see cref="RestoreStateSnapshot"/>: takes
+    /// <paramref name="requestedTriangleId"/> when there is one (>= 0), else the triangle under the root.
+    /// </summary>
+    private void AcquireWalkMeshTriangleAfterPlacement(int requestedTriangleId)
+    {
+        _currentTriangleId = GroundSample.NoTriangle;
+        _requestedTriangleId = requestedTriangleId;
+        if (Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh && Owner.RootComponent != null)
+        {
+            AcquireWalkMeshTriangle(Owner.RootComponent, walkMesh);
+        }
+    }
+
+    private bool AcquireWalkMeshTriangle(SceneComponent rootComponent, WalkMeshCollisionField walkMesh)
+    {
+        _walkMeshField = walkMesh;
+        _currentTriangleId = GroundSample.NoTriangle;
+
+        var up = AxisVector(walkMesh.UpAxis);
+        var position = rootComponent.Position;
+        if (_requestedTriangleId >= 0 && walkMesh.TryGetTriangleIndex(_requestedTriangleId, out _))
+        {
+            _currentTriangleId = _requestedTriangleId;
+        }
+        else
+        {
+            var probe = position + up * (AcquireProbeMargin - _settings.GroundOffset);
+            if (walkMesh.TrySampleGround(probe, float.MaxValue, out var sample))
+            {
+                _currentTriangleId = sample.TriangleId;
+            }
+        }
+
+        _requestedTriangleId = GroundSample.NoTriangle;
+        if (_currentTriangleId < 0)
+        {
+            return false;
+        }
+
+        PlaceOnPlane(rootComponent, walkMesh, up, position);
+        return true;
+    }
+
+    /// <summary>Puts the root at <paramref name="position"/> with its up coordinate on the plane of the current triangle.</summary>
+    private void PlaceOnPlane(SceneComponent rootComponent, WalkMeshCollisionField walkMesh, Vector3 up, Vector3 position)
+    {
+        var height = walkMesh.GetPlaneHeight(_currentTriangleId, position) + _settings.GroundOffset;
+        var placed = position + up * (height - Vector3.Dot(position, up));
+        if (placed != rootComponent.Position)
+        {
+            rootComponent.Position = placed;
+        }
+    }
+
+    private void UpdateOnWalkMesh(SceneComponent rootComponent, WalkMeshCollisionField walkMesh, float elapsedTime)
+    {
+        _settings.Validate();
+        _lastCollisionHit = default;
+        _hasStepSupportHit = false;
+        _stepSupportHit = default;
+
+        if (!ReferenceEquals(_walkMeshField, walkMesh))
+        {
+            _currentTriangleId = GroundSample.NoTriangle;
+        }
+
+        if (_currentTriangleId < 0 && !AcquireWalkMeshTriangle(rootComponent, walkMesh))
+        {
+            Velocity = Vector3.Zero;
+            _lastRequestedDisplacement = Vector3.Zero;
+            _lastActualDisplacement = Vector3.Zero;
+            SetGroundInfo(CharacterControllerGroundInfo.None);
+            MovementState = CharacterMovementState.Falling;
+            return;
+        }
+
+        var up = AxisVector(walkMesh.UpAxis);
+        var axisA = AxisVector(walkMesh.HorizontalAxisA);
+        var axisB = AxisVector(walkMesh.HorizontalAxisB);
+        var start = rootComponent.Position;
+
+        var requested = Vector3.Zero;
+        var actual = Vector3.Zero;
+        var accepted = true;
+
+        if (_moveIntent != Vector2.Zero)
+        {
+            var (h1, h2) = ResolveHorizontalAxes(up);
+            var intentDirection = h1 * _moveIntent.X - h2 * _moveIntent.Y;
+            var heading = MathF.Atan2(-Vector3.Dot(intentDirection, axisB), Vector3.Dot(intentDirection, axisA));
+            CurrentHeading = heading;
+
+            var horizontalSpeed = (Velocity - up * Vector3.Dot(Velocity, up)).Length();
+            var speed = MoveTowardsScalar(horizontalSpeed, _moveIntent.Length() * _settings.MaxHorizontalSpeed, _settings.Acceleration * elapsedTime);
+            var distance = speed * elapsedTime;
+            if (distance > _settings.MinMoveDistance)
+            {
+                accepted = TryWalkStep(walkMesh, up, axisA, axisB, start, distance, heading, out var target, out var targetTriangleId, out var targetHeight, out requested);
+                if (accepted)
+                {
+                    _currentTriangleId = targetTriangleId;
+                    rootComponent.Position = target + up * (targetHeight + _settings.GroundOffset - Vector3.Dot(target, up));
+                    actual = rootComponent.Position - start;
+                }
+            }
+
+            if (_settings.OrientToHeading)
+            {
+                rootComponent.Orientation = Quaternion.CreateFromAxisAngle(up, -CurrentHeading);
+            }
+        }
+
+        if (actual == Vector3.Zero)
+        {
+            PlaceOnPlane(rootComponent, walkMesh, up, rootComponent.Position);
+            actual = rootComponent.Position - start;
+        }
+
+        var (reportH1, reportH2) = ResolveHorizontalAxes(up);
+        var requestedH1 = Vector3.Dot(requested, reportH1);
+        var requestedH2 = Vector3.Dot(requested, reportH2);
+        var actualH1 = Vector3.Dot(actual, reportH1);
+        var actualH2 = Vector3.Dot(actual, reportH2);
+        _lastRequestedDisplacement = requested;
+        _lastActualDisplacement = actual;
+        _lastContact = _lastContact.WithDisplacement(
+            0f, requestedH1, requestedH2,
+            Vector3.Dot(actual, up), actualH1, actualH2,
+            !accepted || Math.Abs(requestedH1 - actualH1) > 1e-6f,
+            !accepted || Math.Abs(requestedH2 - actualH2) > 1e-6f,
+            false, null, null);
+
+        Velocity = actual / elapsedTime;
+        MovementState = CharacterMovementState.Grounded;
+        var normal = walkMesh.GetTriangleNormal(_currentTriangleId);
+        var slopeAngle = MathHelper.ToDegrees(MathF.Acos(MathHelper.Clamp(Vector3.Dot(normal, up), -1f, 1f)));
+        SetGroundInfo(new CharacterControllerGroundInfo(true, normal, null, slopeAngle), walkMesh.GetSurfaceTag(_currentTriangleId));
+    }
+
+    /// <summary>
+    /// One step of <paramref name="distance"/> from <paramref name="start"/>, with the deflection passes. Returns false when
+    /// the step is refused (the position does not change). <paramref name="requested"/> is the displacement of the first pass.
+    /// </summary>
+    private bool TryWalkStep(
+        WalkMeshCollisionField walkMesh,
+        Vector3 up,
+        Vector3 axisA,
+        Vector3 axisB,
+        Vector3 start,
+        float distance,
+        float heading,
+        out Vector3 target,
+        out int targetTriangleId,
+        out float targetHeight,
+        out Vector3 requested)
+    {
+        target = start;
+        targetTriangleId = _currentTriangleId;
+        targetHeight = 0f;
+        requested = Vector3.Zero;
+
+        var locator = walkMesh.Locator;
+        var gameProbe = Owner.World.MovementObstacleProbe;
+        var normal = walkMesh.GetTriangleNormal(_currentTriangleId);
+        var normalUp = Vector3.Dot(normal, up);
+        var normalA = Vector3.Dot(normal, axisA);
+        var normalB = Vector3.Dot(normal, axisB);
+        float factorA;
+        float factorB;
+        switch (_settings.SlopeMode)
+        {
+            case WalkMeshSlopeMode.PerAxis:
+                factorA = MathF.Abs(normalUp) / MathF.Sqrt(normalA * normalA + normalUp * normalUp);
+                factorB = MathF.Abs(normalUp) / MathF.Sqrt(normalB * normalB + normalUp * normalUp);
+                break;
+            case WalkMeshSlopeMode.Uniform:
+                factorA = MathF.Abs(normalUp) / normal.Length();
+                factorB = factorA;
+                break;
+            default:
+                factorA = 1f;
+                factorB = 1f;
+                break;
+        }
+
+        var radius = _settings.Radius;
+        var upCoordinate = Vector3.Dot(start, up);
+        var h = heading;
+        var firstPass = true;
+        for (var pass = 0; pass < _settings.MaxPasses; pass++)
+        {
+            var displacement = axisA * (MathF.Cos(h) * distance * factorA) - axisB * (MathF.Sin(h) * distance * factorB);
+            if (firstPass)
+            {
+                requested = displacement;
+                firstPass = false;
+            }
+
+            var candidate = start + displacement;
+
+            ProbeAt(locator, gameProbe, up, axisA, axisB, start, candidate, h + _settings.ProbeAngle, radius, upCoordinate, out var wallPlus, out _, out var obstaclePlus);
+            ProbeAt(locator, gameProbe, up, axisA, axisB, start, candidate, h - _settings.ProbeAngle, radius, upCoordinate, out var wallMinus, out _, out var obstacleMinus);
+            ProbeAt(locator, gameProbe, up, axisA, axisB, start, candidate, h, radius, upCoordinate, out var wallFront, out var frontSide, out var obstacleFront);
+            obstacleFront &= !wallFront;
+
+            var obstacleTouched = obstaclePlus || obstacleMinus || obstacleFront;
+            if (!wallPlus && !wallMinus && !wallFront && !obstacleTouched)
+            {
+                CurrentHeading = h;
+                if (!locator.TryWalk(_currentTriangleId, start, candidate, out var arrival))
+                {
+                    return false;
+                }
+
+                target = candidate;
+                targetTriangleId = arrival.TriangleId;
+                targetHeight = arrival.GroundHeight;
+                return true;
+            }
+
+            if (_settings.ObstacleContactStops && obstacleTouched)
+            {
+                break;
+            }
+
+            var turned = false;
+            if (_settings.FrontWallDeflects)
+            {
+                if (wallFront && !wallPlus && !wallMinus)
+                {
+                    h -= frontSide * _settings.DeflectStep;
+                    turned = true;
+                }
+                else if (obstacleFront && !obstaclePlus && !obstacleMinus)
+                {
+                    h -= _settings.DeflectStep;
+                    turned = true;
+                }
+            }
+
+            if (wallPlus && wallMinus)
+            {
+                break;
+            }
+
+            if (wallPlus || obstaclePlus)
+            {
+                h -= _settings.DeflectStep;
+                turned = true;
+            }
+            else if (wallMinus || obstacleMinus)
+            {
+                h += _settings.DeflectStep;
+                turned = true;
+            }
+
+            if (!turned)
+            {
+                //  Nothing turns the heading: every remaining pass would give the same result.
+                break;
+            }
+        }
+
+        CurrentHeading = h;
+        return false;
+    }
+
+    /// <summary>
+    /// One probe of a deflection pass: the point at <paramref name="radius"/> from <paramref name="candidate"/> in the
+    /// direction of <paramref name="probeHeading"/>, reached by a walk from <paramref name="start"/> in the current
+    /// triangle, and tested against the obstacle probe of the game at that point.
+    /// </summary>
+    private void ProbeAt(
+        WalkMeshLocator locator,
+        IMovementObstacleProbe gameProbe,
+        Vector3 up,
+        Vector3 axisA,
+        Vector3 axisB,
+        Vector3 start,
+        Vector3 candidate,
+        float probeHeading,
+        float radius,
+        float upCoordinate,
+        out bool wall,
+        out int wallSide,
+        out bool obstacle)
+    {
+        var point = candidate + axisA * (MathF.Cos(probeHeading) * radius) - axisB * (MathF.Sin(probeHeading) * radius);
+        var arrived = locator.TryWalk(_currentTriangleId, start, point, out var result);
+        wall = !arrived;
+        wallSide = result.WallSide;
+
+        obstacle = false;
+        if (gameProbe != null)
+        {
+            var height = wall ? upCoordinate : result.GroundHeight + _settings.GroundOffset;
+            var obstaclePosition = point + up * (height - Vector3.Dot(point, up));
+            obstacle = gameProbe.TryFindObstacle(Owner, obstaclePosition, out _);
+        }
+    }
+
+    private static float MoveTowardsScalar(float current, float target, float maxDelta)
+    {
+        if (target - current <= maxDelta)
+        {
+            return target;
+        }
+
+        return current + maxDelta;
+    }
+}
