@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 [DisplayName("Character controller")]
-public class CharacterControllerComponent : EntityComponent, IEntityPolicyDefaultsProvider, IWorldSystemDrivenComponent
+public partial class CharacterControllerComponent : EntityComponent, IEntityPolicyDefaultsProvider, IWorldSystemDrivenComponent
 {
     private const int MaxSweepIterations = 3;
     private const float MinSweepShapeSize = 0.001f;
@@ -84,6 +84,7 @@ public class CharacterControllerComponent : EntityComponent, IEntityPolicyDefaul
         ControlMode = other.ControlMode;
         MovementState = other.MovementState;
         Velocity = other.Velocity;
+        CurrentHeading = other.CurrentHeading;
     }
 
     public CharacterControllerSettings Settings
@@ -222,6 +223,12 @@ public class CharacterControllerComponent : EntityComponent, IEntityPolicyDefaul
         {
             _lastRequestedDisplacement = Vector3.Zero;
             _lastActualDisplacement = Vector3.Zero;
+            return;
+        }
+
+        if (Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh)
+        {
+            UpdateOnWalkMesh(rootComponent, walkMesh, elapsedTime);
             return;
         }
 
@@ -577,7 +584,9 @@ public class CharacterControllerComponent : EntityComponent, IEntityPolicyDefaul
             GroundNormal,
             GroundSlopeAngle,
             _lastRequestedDisplacement,
-            _lastActualDisplacement);
+            _lastActualDisplacement,
+            _currentTriangleId,
+            CurrentHeading);
     }
 
     public void RestoreStateSnapshot(CharacterControllerStateSnapshot stateSnapshot)
@@ -612,15 +621,13 @@ public class CharacterControllerComponent : EntityComponent, IEntityPolicyDefaul
         _lastContact = default;
         _externalVerticalDisplacement = 0f;
         _fieldTriangle = -1;
+        CurrentHeading = stateSnapshot.CurrentHeading;
+        AcquireWalkMeshTriangleAfterPlacement(stateSnapshot.CurrentTriangleId);
     }
 
     public void Teleport(Vector3 position)
     {
-        var rootComponent = ResolveRootComponent();
-        rootComponent.Position = position;
-        Stop();
-        _lastCollisionHit = default;
-        _fieldTriangle = -1;
+        Teleport(position, -1);
     }
 
     /// <summary>

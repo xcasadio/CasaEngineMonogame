@@ -274,6 +274,22 @@ public sealed class WalkMeshCollisionField : ICollisionField
         return _triangles[index].HeightAt(Component(worldPosition, HorizontalAxisA), Component(worldPosition, HorizontalAxisB));
     }
 
+    /// <summary>Unit normal of the plane of the triangle <paramref name="triangleId"/>, on the positive side of the up axis.</summary>
+    public Vector3 GetTriangleNormal(int triangleId) => _triangles[RequireIndex(triangleId)].Normal;
+
+    /// <summary>Surface tag (<c>walkmesh:&lt;id&gt;</c>) of the triangle <paramref name="triangleId"/>, the one a ground sample reports.</summary>
+    public string GetSurfaceTag(int triangleId) => _surfaceTags[RequireIndex(triangleId)];
+
+    private int RequireIndex(int triangleId)
+    {
+        if (!TryGetTriangleIndex(triangleId, out var index))
+        {
+            throw new ArgumentException($"Walk mesh '{Asset.Name}' has no triangle with id {triangleId}.", nameof(triangleId));
+        }
+
+        return index;
+    }
+
     /// <summary>
     /// Draws the walk mesh with <paramref name="drawer"/>: the edges that join two triangles in green (drawn once), the edges
     /// of a wall in red, and a triangle whose entry is locked with a yellow star from its centre to its corners.
