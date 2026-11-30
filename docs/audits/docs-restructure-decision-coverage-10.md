@@ -536,3 +536,7 @@ Les sections de « Restes » recopient aussi les sections du plan dans [docs-res
 - Le plan Yarn existant `docs/tasks/yarn-spinner-integration-agent-plan.md` garde les tâches 12, 13 et 16 à 18 en ⏳ d'après l'état vérifié du plan (ce plan ne réalise que 14 et 15).
 - Reste noté par le rapport de tri à l'époque : archivage (fait, le plan est dans `docs/tasks/archive/`).
 
+
+## Seconde lecture des plans `sans tableau D`
+
+Lecture indépendante des sept plans sans tableau de décisions (`skeletal-animation-blending-port-tasks.md`, `sprite-viewer-and-thumbnails-plan.md`, `staticmodel-component-material-overrides-tasks.md`, `tilemap-depth-integration-plan.md`, `timeline-generic-agent-plan.md`, `viewmanager-v2-tasks.md`, `world-message-bus-migration-tasks.md`), originaux contre sections ci-dessus : rien d'omis.

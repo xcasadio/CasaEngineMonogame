@@ -152,7 +152,7 @@ Les index sont tenus à jour par chaque tâche des phases 3 et 4 qui ajoute ou d
 
 ## Phase 3 — Plans
 
-### ⏳ T3.1 — Couverture des décisions et résumés, par lots
+### ✅ T3.1 — Couverture des décisions et résumés, par lots
 
 - Objectif : pour chaque plan terminé (les 73 de `archive/` et les « terminé » de T1.1), les décisions et les restes relevés dans un rapport, puis le plan réduit (D1, P5). Portée de la preuve : pour un plan qui a un tableau de décisions `D<n>`, le compte est prouvé ligne à ligne ; pour un plan sans ce tableau (40 des 73 de `archive/` à `98ac0f57`), le relevé est fait par lecture, contrôlé par une seconde lecture indépendante, et reste « au mieux, récupérable par `git show` » : ces plans sont marqués `sans tableau D` dans le rapport et listés dans O7.
 - Fichiers : `docs/audits/docs-restructure-decision-coverage-<nn>.md` (un par lot), les plans du lot, leur déplacement vers `archive/` s'ils sont dans `tasks/`, les liens Markdown qui les citent, les `README.md` concernés.
@@ -162,13 +162,15 @@ Les index sont tenus à jour par chaque tâche des phases 3 et 4 qui ajoute ou d
   3. Remplacer le plan par son résumé P5 ; déplacer vers `archive/` si besoin et corriger les liens Markdown.
 - Validation, par lot : chaque plan du lot a sa section ; pour chaque plan `sans tableau D`, un `scout` neuf, avant la réduction, lit l'original et la section du rapport et rend « rien d'omis » ou la liste des décisions et restes omis, que l'`executor` ajoute avant de réduire (résultat écrit dans la section) ; table de comptes où, pour chaque plan, le nombre de décisions verrouillées de l'original (`git show <sha>:<chemin> | rg -c '^\| D[0-9]+'`) égale le nombre de lignes « D » de sa section ; script sans lien cassé. Après le premier lot : contrôle `verifier` sur trois plans tirés au sort, originaux contre résumés et rapport (règle « Points de contrôle et arrêts »).
 - Commit, par lot : `docs(tasks): reduce finished plans to summaries (batch <nn>)`
+- Note de validation (2026-11-30) : 79 plans réduits en 10 lots (le plan du lot 11 a rejoint le lot 10), référence `8db18fc9`. `docs/tasks/archive` passe de 2 547 943 à environ 261 000 octets. Comptes de lignes `D` égaux pour chaque plan (deux écarts de script expliqués : une ligne `D3b`, deux décisions hors tableau relevées en plus). Lot 01 contrôlé par un `verifier` : CONFIRMED, quatre avis P3 et P4 non corrigés (résumé de `asset-handles-tasks.md` moins complet que son rapport sur trois éléments hors périmètre). Seconde lecture des 40 plans sans tableau `D` : compléments ajoutés en fin de chaque rapport de couverture.
 
-### ⏳ T3.2 — ADR des décisions sans ADR (P7)
+### ⚠️ T3.2 — ADR des décisions sans ADR (P7)
 
 - Objectif : chaque décision d'architecture, de format, d'API ou de backend relevée sans ADR en T3.1 a une ADR `Proposed`.
 - Étapes : la session principale trie les rapports de couverture ; regroupement par thème admis ; `Source` = chemin du plan et `sha` de référence ; `docs/decisions/README.md` mis à jour.
 - Validation : chaque ligne « sans ADR » des rapports porte soit un numéro d'ADR, soit le motif « conduite de chantier ».
 - Commit : `docs(decisions): backfill decisions taken in finished plans`
+- Blocage (2026-11-30) : les dix rapports de couverture relèvent environ 520 lignes `SANS ADR (architecture/format/API/backend)`, dont beaucoup sont des noms exacts d'API ou des décisions de plans jamais exécutés. Les transformer toutes en ADR dépasse P7 tel qu'il était pensé ; le choix revient à l'auteur (O10). Rien n'est perdu : chaque décision est dans son rapport de couverture.
 
 ## Phase 4 — Documentation vérifiée contre le code (D3)
 
@@ -218,6 +220,7 @@ Commit de chaque tâche : `docs(<domaine>): verify against the code`
 | O3 | Passages marqués `Unverified` : liste à produire. | T4.x |
 | O4 | `AGENTS.md` §5 demande des documents de `docs/` en anglais ; `docs/README.md` et plusieurs documents sont en français. Traduction non faite ici. | — |
 | O7 | Plans réduits sans tableau de décisions `D<n>` : relevé par lecture et seconde lecture, non prouvé par un compte ; liste dans les rapports de couverture. | T3.1 |
+| O10 | T3.2 : environ 520 décisions de plans terminés sont relevées sans ADR, nature architecture, format, API ou backend (`rg 'SANS ADR \(arch' docs/audits/docs-restructure-decision-coverage-*.md`). Lesquelles deviennent des ADR : toutes, regroupées par plan ; seulement celles que l'auteur désigne ; ou aucune, les rapports de couverture faisant foi ? | T3.2 |
 | O5 | Un plan déplacé vers `archive/` voit ses citations corrigées partout par remplacement mécanique (P10, D12). Les citations déjà périmées avant ce chantier sont listées, pas devinées. | T3.1 |
 | O8 | Le sous-module `MGUI` (hors périmètre, D4) cite des chemins `ai-agent/...` de ce dépôt dans ses ADR et plans : périmés depuis T0.0, à corriger dans le dépôt MGUI. | T0.0 |
 | O9 | Des plans gardent le mot `ai-agent` en prose (récit de chantier) : non réécrit. | T0.0 |
