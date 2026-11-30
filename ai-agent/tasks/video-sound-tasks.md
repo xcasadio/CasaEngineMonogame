@@ -241,7 +241,7 @@ Le chantier livre :
 
 ## Phase 3 — Sample et documentation
 
-### ⏳ T3.1 — Le clip des samples vidéo reçoit une piste son
+### 🧪 T3.1 — Le clip des samples vidéo reçoit une piste son
 
 - Objectif : P6.
 - Fichiers : `CasaEngine.Tests/Video/VideoSampleClip.cs`, `Projects/*/Videos/clip.mdecvideo` (régénérés), les trois tests de données, les `README` des samples.
@@ -250,6 +250,14 @@ Le chantier livre :
   2. Régénérer le clip et mettre à jour les tests de données, puis noter dans les README ce qu'on doit entendre.
 - Validation : suite de tests verte ; **écoute par l'auteur** des samples, la tâche restant 🧪 jusque-là.
 - Commit : `feat(samples): give the video samples' clip a sound track`
+
+> Note (2026-11-30) : code fait, écoute à faire par l'auteur (🧪).
+> - **Générateur.** `VideoSampleClip.Build()` pose une section audio : un WAV mono 16 bits à 22 050 Hz, de 88 200 échantillons (4 s, une image = 1 470 échantillons, donc les repères tombent sur des images entières), en entiers seulement, donc identique sur toute machine. Un triangle grave continu (période de 100 échantillons, 220,5 Hz, crête 3 000) et, au début de chaque seconde (images 0, 15, 30, 45), un éclat de 0,1 s plus fort (crête 12 000, décroissante), dont la hauteur monte à chaque seconde (périodes de 36, 30, 24 et 18 échantillons, de 612 à 1 225 Hz). Le WAV est construit par `WavBuilder` ; `BuildSound`, `SoundSample` et les constantes du son sont publics dans le générateur pour les tests.
+> - **Données.** Les trois `Projects/*/Videos/clip.mdecvideo` sont régénérés (42 556 puis 219 000 octets, +176 444 : l'en-tête WAV de 44 octets et 176 400 octets de données) et restent identiques entre eux. Les trois tests d'égalité octet par octet passent sans changement de code.
+> - **Tests.** `VideoSampleDataTests` : `HasAudio` devient vrai (assertion inversée) ; deux tests ajoutés : le WAV du fichier est mono, 16 bits, 22 050 Hz, et dure exactement autant que les images ; chaque seconde commence par un repère fort, sur la première image de cette seconde, et entre deux repères seule la tonalité douce joue.
+> - **README.** Les trois README (`VideoSample`, `VideoSpriteSample`, `VideoSpriteExitSample`) décrivent le son et ce qu'on doit entendre (une section « What to listen to »). Ils renvoient à ADR-0161, que T3.2 écrit.
+> - Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur, aucun avertissement dans les fichiers touchés. Tests : `CasaEngine.Tests`, 8922 réussis, 0 échec.
+> - **Reste : l'écoute (O1).** Le critère d'une image près n'est pas vérifiable sans fenêtre : à l'auteur de lancer `Projects/VideoSample`, `VideoSpriteSample` et `VideoSpriteExitSample` et de dire si chaque repère tombe sur la bonne image. Aucune fenêtre n'a été lancée.
 
 ### ⏳ T3.2 — ADR-0161 et documentation
 
