@@ -63,16 +63,16 @@ Plans actifs : [../README.md](../README.md).
 | [offline-world-writer-tasks.md](offline-world-writer-tasks.md) | donner à `CasaEngine.EditorServices` une voie publique pour écrire un fichier `.world` depuis un monde et une liste d'entités construites en code, sans les initialiser … |
 | [oriented-sprites-tasks.md](oriented-sprites-tasks.md) | dessiner un sprite statique avec la transformation de monde complète de son composant (position, orientation, échelle, parents compris), pour qu'un sprite enfant d'une … |
 | [origin-main-integration-2-tasks.md](origin-main-integration-2-tasks.md) | fusionner `origin/main` (`760734aea`, 197 commits d'ailleurs) dans la ligne locale du moteur, renuméroter deux ADR locales, refuser les dossiers de création écrits avec … |
-| [particle-system-implementation-tasks.md](particle-system-implementation-tasks.md) | Particle System — Plan d'implementation IA |
-| [pbr-rendering-implementation-plan.md](pbr-rendering-implementation-plan.md) | Plan agent IA — Rendu PBR (metallic-roughness) dans CasaEngine |
-| [psx-spu-capture-conformance-tasks.md](psx-spu-capture-conformance-tasks.md) | Conformité de `PsxSpu` aux captures SPU publiées |
-| [remote-path-segments-tasks.md](remote-path-segments-tasks.md) | Le pilotage de l'éditeur refuse tout chemin dont un segment finit par un point ou une espace : le contrôle des liens (ADR-0093, A3) lisait pour un tel nom un … |
-| [render-fidelity-origin-main-tasks.md](render-fidelity-origin-main-tasks.md) | Fusion d'`origin/main` (`aac8911cf` : caméras simples, portée de profondeur des caméras) dans la branche du rendu `chantier/render-fidelity`, ses trois ADR … |
-| [rgce-editor-project-engine-tasks.md](rgce-editor-project-engine-tasks.md) | Fondations moteur et éditeur du projet éditeur de RacingGameCasaEngine : propriétés sérialisées des composants de jeu, composants de type inconnu conservés, … |
-| [runtime-save-jobject-cleanup-plan.md](runtime-save-jobject-cleanup-plan.md) | Runtime Save(JObject) cleanup plan |
-| [screen-effect-above-ui-tasks.md](screen-effect-above-ui-tasks.md) | Effet d'écran au-dessus de l'interface MGUI, puis canal alpha et voile sans test de profondeur |
+| [particle-system-implementation-tasks.md](particle-system-implementation-tasks.md) | transformer la spécification `particle-system-features.md` en plan d'exécution V1 / V1.5 d'un système de particules CPU (authoring, runtime, composant, renderer, démo, … |
+| [pbr-rendering-implementation-plan.md](pbr-rendering-implementation-plan.md) | plan d'ajout d'un modèle d'éclairage PBR metallic-roughness (matériau `lit-pbr`, pipeline linéaire/HDR/tonemapping, BRDF GGX, IBL, import glTF fidèle) en complément de … |
+| [psx-spu-capture-conformance-tasks.md](psx-spu-capture-conformance-tasks.md) | remplacer par des comportements mesurés sur des captures SPU publiées (MIT) plusieurs lectures `AMBIGUOUS (psx-spx)` de `PsxSpu` : prédicteur ADPCM, shifts 13 à 15, … |
+| [remote-path-segments-tasks.md](remote-path-segments-tasks.md) | fermer le point ouvert O4 du plan `origin-main-integration-2-tasks.md` : le contrôle des liens du pilotage de l'éditeur est trompé par un dossier dont le nom finit par … |
+| [render-fidelity-origin-main-tasks.md](render-fidelity-origin-main-tasks.md) | fusionner la tête d'`origin/main` (`aac8911cf`, caméras simples) dans la branche `chantier/render-fidelity` (partie moteur du chantier « réunir le travail de rendu avec … |
+| [rgce-editor-project-engine-tasks.md](rgce-editor-project-engine-tasks.md) | tranche S2 du programme RacingGame `rgce-editor-project-tasks.md` : corriger dans CasaEngine les manques qui bloquent le chargement et l'édition du projet … |
+| [runtime-save-jobject-cleanup-plan.md](runtime-save-jobject-cleanup-plan.md) | retirer de `CasaEngine` les dernières méthodes `Save(JObject)` d'authoring, garder la sérialisation éditeur dans `CasaEngine.EditorServices` et laisser intact le … |
+| [screen-effect-above-ui-tasks.md](screen-effect-above-ui-tasks.md) | donner à l'effet d'écran plein viewport (fondu, teinte) une couche `AboveUI` dessinée après la composition de l'interface MGUI, sans changer le comportement par défaut … |
 | [SCREEN_EDITOR_IMPLEMENTATION_TASKS.md](SCREEN_EDITOR_IMPLEMENTATION_TASKS.md) | éditeur de screens MGUI intégré à CasaEngine (document model, sérialisation XAML, preview, hiérarchie, inspector, toolbox, undo/redo, surface de design). |
-| [shader-files-tasks.md](shader-files-tasks.md) | Shader Files Analysis & Tasks |
+| [shader-files-tasks.md](shader-files-tasks.md) | analyse de `basicEffect.fx`, `skinEffect.fx`, `Lighting.fxh`, `Structures.fxh`, `Common.fxh`, `Macros.fxh` et `UnlitTexture.fx` (`CasaEngine/Content/Shaders/`), bugs … |
 | [skeletal-animation-blending-port-tasks.md](skeletal-animation-blending-port-tasks.md) | Portage de l'exemple three.js « Skeletal Animation Blending » dans CasaEngine |
 | [sound-exclusion-groups-tasks.md](sound-exclusion-groups-tasks.md) | Groupes d'exclusion de lecture dans `.sound` |
 | [sprite-viewer-and-thumbnails-plan.md](sprite-viewer-and-thumbnails-plan.md) | Plan agent IA - Visualisateur Sprite et thumbnails Sprite |

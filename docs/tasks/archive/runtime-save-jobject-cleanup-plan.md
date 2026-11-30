@@ -1,27 +1,23 @@
-# Runtime Save(JObject) cleanup plan
+# Runtime Save(JObject) cleanup plan — résumé
 
-Objective: remove the last authoring-only `Save(JObject)` methods from `CasaEngine`, keep editor serialization in `CasaEngine.EditorServices`, and leave runtime loading intact.
+> Plan terminé, réduit à ce résumé (ADR-0165). Version complète : `git show 8db18fc9:docs/tasks/archive/runtime-save-jobject-cleanup-plan.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
-Status legend:
-- ✅ Done
-- 🚧 In progress
-- ⏳ Todo
-- 🧪 Needs testing
-- ⚠️ Blocked
+- **Sujet** : retirer de `CasaEngine` les dernières méthodes `Save(JObject)` d'authoring, garder la sérialisation éditeur dans `CasaEngine.EditorServices` et laisser intact le chargement runtime.
+- **Période** : non précisée dans le plan.
+- **Branche** : non précisée dans le plan.
+- **Fusion** : non précisé dans le plan.
+- **ADR produites** : aucune (l'[ADR-0044](../../decisions/0044-runtime-save-games.md) cite ce plan en contexte seulement).
+- **Documents** : aucun.
 
-Tasks:
-1. ✅ Inventory every remaining `Save(JObject)` method in `CasaEngine` and identify editor call sites.
-2. ✅ Confirm the runtime serialization contract only requires `Load(JObject)` for loaders and factories.
-3. ✅ Remove `Save(JObject)` from runtime base types and leaf types in `CasaEngine`.
-4. ✅ Move the last runtime-backed asset catalog serialization (`AssetInfo.Save`) into `CasaEngine.EditorServices`.
-5. ✅ Re-scan the workspace to confirm `CasaEngine` no longer contains `Save(JObject)` methods.
-6. ✅ Build the touched projects/solution to validate the refactor.
+## Résultat
 
-Acceptance criteria:
-- `CasaEngine` contains no remaining `Save(JObject)` methods.
-- `CasaEngine.EditorServices` still serializes editor/authored data correctly.
-- Runtime JSON loading paths still compile unchanged.
+Les six tâches sont ✅ : inventaire des `Save(JObject)` restants et de leurs appels éditeur, confirmation que le contrat runtime n'exige que `Load(JObject)`, retrait des méthodes `Save(JObject)` des types de base et feuilles, déplacement de `AssetInfo.Save` (catalogue d'assets) dans `CasaEngine.EditorServices`, nouveau balayage (plus aucune méthode `Save(JObject)` dans `CasaEngine`) et build. `dotnet build CasaEngine.Editor.MonoGame.sln -c Debug` réussi ; avertissements préexistants (contextes nullables, manifestes DPI), aucune nouvelle erreur.
 
-Validation note:
-- `dotnet build CasaEngine.Editor.MonoGame.sln -c Debug` succeeded.
-- Existing warnings remain in editor projects (mostly nullable-context warnings and DPI manifest warnings), but no new build error was introduced by this cleanup.
+## Décisions
+
+- E1 à E3 : plus de `Save(JObject)` dans `CasaEngine`, contrat runtime limité à `Load(JObject)`, `AssetInfo.Save` déplacé dans `CasaEngine.EditorServices` ; sans ADR.
+- E4 : critères d'acceptation et validation par build de la solution éditeur ; sans ADR.
+
+## Restes à faire et points ouverts
+
+- Aucun.
