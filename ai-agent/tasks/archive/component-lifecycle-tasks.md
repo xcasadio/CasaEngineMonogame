@@ -29,7 +29,7 @@ Un moteur où un composant peut s'inscrire auprès d'un système (rendu, audio, 
 - RPGDemo initialise aussi à la main une entité qu'il vient de mettre en file (`Projects/CasaEngine.RPGDemo/Controllers/EnemyState/EnemyDyingState.cs:15-17`) : elle entre deux fois quand la file se vide (effet bénin aujourd'hui, audit §7) ; c'est le jeu qui le cause, traité en C2.
 - L'éditeur est un `Game` MonoGame (`CasaEngine.Editor/GameEditor.cs:68`) qui héberge un `CasaEngineGame` (`CasaEngine.Editor/Runtime/HostedEditorGameAdapter.cs:7`) et ne le libère pas à sa fermeture (`GameEditor.cs:535-589`) : une sortie posée dans `CasaEngineGame` ne s'exécute pas quand l'éditeur ferme.
 - Une entité clonée construit ses composants de scène enfants par `AddChildComponent` pendant que leur `Owner` est encore l'entité d'origine (`EntityComponent.cs:31-34`, constructeur de copie de `SceneComponent` `:343-351`) ; l'éditeur clone des entités vivantes (`CasaEngine.Editor/Controls/EntitiesPanel.cs:792`, `CasaEngine.Editor/Remote/EditorRemoteEditCommands.cs:201`).
-- Premier numéro d'ADR libre : 0173.
+- Premier numéro d'ADR libre : 0157 (au moment de l'écriture ; les ADR du chantier sont renumérotées 0173 à 0185 le 2026-11-30, à la fusion d'`origin/main` `160c8566c`).
 
 ## Décisions verrouillées
 

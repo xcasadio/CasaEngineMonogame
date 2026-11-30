@@ -4,7 +4,7 @@
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A1) and the audit
   `ai-agent/audits/analysis-component-lifecycle.md` (L1, L2, L3, L16, L26, L30). It extends
-  [ADR-0037](0037-counted-handles-replace-load-and-asset-categories.md) (the whole tree of a discarded entity is
+  [ADR-0037](0037-counted-handles-replace-load-and-categories.md) (the whole tree of a discarded entity is
   detached) without superseding it.
 - Renumbered from ADR-0157 on 2026-11-30 when origin/main was merged (its ADR-0157 is another decision)
 
