@@ -8,7 +8,7 @@ namespace CasaEngine.Tests.Audio;
 /// It records what the engine asked for and lets a test drive the voices (finish them, saturate
 /// the backend) with no timing dependency.
 /// </summary>
-public sealed class FakeAudioBackend : IAudioBackend
+public sealed class FakeAudioBackend : IAudioBackend, IAudioStreamPositionBackend
 {
     private readonly List<Slot> _slots = new();
 
@@ -203,6 +203,7 @@ public sealed class FakeAudioBackend : IAudioBackend
         slot.ChannelCount = channelCount;
         slot.PendingBuffers = 0;
         slot.SubmittedBytes = 0;
+        slot.PlayedFrames = 0;
         slot.SubmittedBuffers.Clear();
 
         StreamingVoiceCount++;
@@ -278,6 +279,33 @@ public sealed class FakeAudioBackend : IAudioBackend
         if (TryGetSlot(voice, out var slot))
         {
             slot.PendingBuffers = Math.Max(0, slot.PendingBuffers - count);
+        }
+    }
+
+    /// <summary>
+    /// False makes <see cref="TryGetPlayedFrames"/> report no position, as a backend without a position for streams does
+    /// (the capability is still implemented: the type test cannot be switched off).
+    /// </summary>
+    public bool ReportsPlayedFrames { get; set; } = true;
+
+    public bool TryGetPlayedFrames(AudioVoiceHandle voice, out long frames)
+    {
+        if (ReportsPlayedFrames && TryGetSlot(voice, out var slot) && slot.IsStreaming)
+        {
+            frames = slot.PlayedFrames;
+            return true;
+        }
+
+        frames = 0;
+        return false;
+    }
+
+    /// <summary>Simulates the hardware playing <paramref name="frames"/> more source frames of a streaming voice.</summary>
+    public void AdvancePlayedFrames(AudioVoiceHandle voice, long frames)
+    {
+        if (TryGetSlot(voice, out var slot) && slot.IsStreaming)
+        {
+            slot.PlayedFrames += frames;
         }
     }
 
@@ -388,6 +416,7 @@ public sealed class FakeAudioBackend : IAudioBackend
         public int ChannelCount;
         public int PendingBuffers;
         public long SubmittedBytes;
+        public long PlayedFrames;
         public readonly List<byte[]> SubmittedBuffers = new();
     }
 }

@@ -141,11 +141,11 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0125](0125-the-static-mesh-draw-order-is-fully-deterministic.md) | The static mesh draw order is fully deterministic | Accepted | 2026-11-17 |
 | [ADR-0126](0126-a-lit-pbr-material-can-ask-for-its-emissive-to-receive-the-shadow.md) | A lit-pbr material can ask for its emissive to receive the shadow | Accepted | 2026-11-17 |
 | [ADR-0127](0127-the-tap-count-of-the-shadow-filter-is-a-setting.md) | The tap count of the shadow filter is a setting | Accepted | 2026-11-18 |
-| [ADR-0128](0128-the-engine-plays-mdec-videos-through-a-video-element.md) | The engine plays MDEC videos through a Video element (numbered ADR-0089 until 2026-11-19) | Accepted | 2026-11-08 |
+| [ADR-0128](0128-the-engine-plays-mdec-videos-through-a-video-element.md) | The engine plays MDEC videos through a Video element (numbered ADR-0089 until 2026-11-19) | Accepted (the sound it defers is played under ADR-0161) | 2026-11-08 |
 | [ADR-0129](0129-cutscene-actions-drive-named-sprite-entities-over-time.md) | Cutscene actions drive named sprite entities over time (numbered ADR-0090 until 2026-11-19) | Accepted | 2026-11-09 |
-| [ADR-0130](0130-a-world-video-component-and-an-any-key-input.md) | A world video component plays under sprites, and an input entry can react to any key (numbered ADR-0091 until 2026-11-19) | Accepted | 2026-11-09 |
+| [ADR-0130](0130-a-world-video-component-and-an-any-key-input.md) | A world video component plays under sprites, and an input entry can react to any key (numbered ADR-0091 until 2026-11-19) | Accepted (the sound it defers is played under ADR-0161) | 2026-11-09 |
 | [ADR-0131](0131-sprites-of-equal-depth-follow-a-draw-order.md) | Sprites of equal depth follow a draw order, then their submission (numbered ADR-0092 until 2026-11-19) | Accepted | 2026-11-10 |
-| [ADR-0132](0132-a-world-video-can-run-to-its-end-after-its-cutscene.md) | A world video can run to its end after the cutscene that started it (numbered ADR-0093 until 2026-11-19) | Accepted | 2026-11-12 |
+| [ADR-0132](0132-a-world-video-can-run-to-its-end-after-its-cutscene.md) | A world video can run to its end after the cutscene that started it (numbered ADR-0093 until 2026-11-19) | Accepted (the sound it defers is played under ADR-0161) | 2026-11-12 |
 | [ADR-0133](0133-the-openal-output-pulls-the-mix-with-a-small-device-buffer.md) | The OpenAL output lets OpenAL Soft pull the mix, with a small device buffer (numbered ADR-0094 until 2026-11-19) | Accepted | 2026-11-17 |
 | [ADR-0134](0134-cutscene-assets-are-edited-in-the-editor-on-their-action-tree.md) | Cutscene assets are edited in the editor, on their action tree (numbered ADR-0095 until 2026-11-19) | Accepted | 2026-11-17 |
 | [ADR-0135](0135-the-cutscene-editor-previews-in-an-isolated-world-and-projects-the-tree-on-a-timeline.md) | The cutscene editor previews in an isolated world and projects its action tree on a timeline (numbered ADR-0096 until 2026-11-19) | Accepted | 2026-11-18 |
@@ -174,6 +174,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0158](0158-an-animation-track-can-hold-its-values-between-keyframes.md) | An animation track can hold its values between keyframes, and the mode is kept from glTF to `.skeletonAnim` | Proposed | 2026-11-23 |
 | [ADR-0159](0159-a-skinned-mesh-chooses-looping-keeps-its-speed-and-signals-the-end-of-an-animation.md) | A skinned mesh component chooses looping, keeps its playback speed and signals the end of an animation | Proposed | 2026-11-23 |
 | [ADR-0160](0160-the-reverb-output-resampling-has-a-gain-of-two.md) | The reverb output resampling has a gain of two | Accepted | 2026-11-30 |
+| [ADR-0161](0161-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md) | A video plays the sound of its container and follows its clock | Accepted | 2026-11-30 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

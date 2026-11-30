@@ -26,6 +26,7 @@ public sealed class AudioService : IDisposable
     private readonly IAudioBusBackend _busBackend;
     private readonly IAudioMeteringBackend _meteringBackend;
     private readonly IAudioVoiceModulationBackend _modulationBackend;
+    private readonly IAudioStreamPositionBackend _streamPositionBackend;
     private readonly AudioLogThrottle _meteringLog = new();
     // Per bus of Mixer.Buses (same order): index on the backend, or -1 when it is not on it (routed to Master).
     private readonly List<int> _backendBusIndices = new();
@@ -90,6 +91,7 @@ public sealed class AudioService : IDisposable
         _busBackend = _backend as IAudioBusBackend;
         _meteringBackend = _backend as IAudioMeteringBackend;
         _modulationBackend = _backend as IAudioVoiceModulationBackend;
+        _streamPositionBackend = _backend as IAudioStreamPositionBackend;
         SyncBuses();
         SyncEffects();
         SyncSends();
@@ -963,6 +965,23 @@ public sealed class AudioService : IDisposable
     public int GetPendingBufferCount(AudioVoiceHandle voice)
     {
         return TryGetEntry(voice, out _) ? _backend.GetPendingBufferCount(voice) : 0;
+    }
+
+    /// <summary>
+    /// Gets the source frames a streaming voice has played (pulled by the mixer), at the rate of the stream. Returns false
+    /// when the handle is stale or not a streaming voice, and when the backend has no position for streams
+    /// (<see cref="IAudioStreamPositionBackend"/>); <paramref name="frames"/> is 0 then. The value leads the audible
+    /// position by a couple of frames and ignores the latency of the output device. Allocation free.
+    /// </summary>
+    public bool TryGetPlayedFrames(AudioVoiceHandle voice, out long frames)
+    {
+        if (_streamPositionBackend != null && TryGetEntry(voice, out var entry) && entry.IsStreaming)
+        {
+            return _streamPositionBackend.TryGetPlayedFrames(voice, out frames);
+        }
+
+        frames = 0;
+        return false;
     }
 
     /// <summary>Starts a voice created but not started yet.</summary>

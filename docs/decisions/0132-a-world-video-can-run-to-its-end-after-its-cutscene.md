@@ -1,6 +1,6 @@
 # ADR-0132: A world video can run to its end after the cutscene that started it
 
-- **Status**: Accepted
+- **Status**: Accepted (the sound it defers is played under ADR-0161)
 - **Date**: 2026-11-12
 - **Source**: this chantier: `ai-agent/tasks/video-sprite-runs-to-end-tasks.md` (decisions D1 to D6, settled with the author on 2026-11-12, and choices C1 to C9, locked by the approval of the plan on 2026-11-12), branch `chantier/video-sprite-runs-to-end`. Follows ADR-0129 and ADR-0130.
 - Renumbered from ADR-0093 on 2026-11-19 when origin/main was merged (its ADR-0093 is another decision)

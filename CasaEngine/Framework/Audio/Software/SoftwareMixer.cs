@@ -85,6 +85,9 @@ internal sealed class SoftwareMixer
     // Per slot, (generation << 32) | consumed buffer count; written by the render thread only.
     private readonly long[] _consumedBuffers;
 
+    // Per slot, (generation << 32) | source frames pulled by a streaming voice (low 32 bits); written by the render thread only.
+    private readonly long[] _pulledFrames;
+
     // Per slot, (generation << 32) | float bits of the last published per-voice gain, spatial pan and speed ratio.
     // Written by the producer thread (PublishVoiceModulation), read by the render thread; never queued.
     private readonly long[] _modGain;
@@ -203,6 +206,7 @@ internal sealed class SoftwareMixer
         _voices = new MixerVoice[voiceCapacity];
         _producerChannels = new int[voiceCapacity];
         _consumedBuffers = new long[voiceCapacity];
+        _pulledFrames = new long[voiceCapacity];
         _modGain = new long[voiceCapacity];
         _modPan = new long[voiceCapacity];
         _modRate = new long[voiceCapacity];
@@ -913,6 +917,25 @@ internal sealed class SoftwareMixer
 
         var published = Volatile.Read(ref _consumedBuffers[slot]);
         return (int)(published >> 32) == generation ? (int)(published & 0xFFFFFFFFL) : 0;
+    }
+
+    /// <summary>
+    /// Source frames the voice of <paramref name="generation"/> in <paramref name="slot"/> pulled from its queue since it was
+    /// created: the frames that entered its interpolation window, which is two frames ahead of what is audible and does not
+    /// include the output latency. A frame is pulled only while the voice is started, not paused and fed, so the count stays
+    /// still before the start, in pause and on an underrun. The count is carried by 32 bits and wraps after 2^32 frames
+    /// (about 24.8 hours at 48 kHz). 0 while the render thread has not yet applied the creation of that generation.
+    /// Producer thread only. Allocation free.
+    /// </summary>
+    public long GetPulledFrameCount(int slot, int generation)
+    {
+        if ((uint)slot >= (uint)_pulledFrames.Length)
+        {
+            return 0;
+        }
+
+        var published = Volatile.Read(ref _pulledFrames[slot]);
+        return (int)(published >> 32) == generation ? published & 0xFFFFFFFFL : 0;
     }
 
     // Generation tag no voice ever has (generations are positive): a slot nothing was published for.
@@ -2041,8 +2064,10 @@ internal sealed class SoftwareMixer
         voice.CurrentChunk = null;
         voice.CurrentIndex = 0;
         voice.ConsumedBuffers = 0;
+        voice.PulledFrames = 0;
         voice.ExplicitGains = false;
         PublishConsumed(command.Slot, ref voice);
+        PublishPulledFrames(command.Slot, ref voice);
         ApplyStartModulation(command.Slot, ref voice);
         SetParameters(ref voice, command.Parameters.Volume, command.Parameters.Pan, command.Parameters.Pitch, true);
     }
@@ -2052,6 +2077,12 @@ internal sealed class SoftwareMixer
     private void PublishConsumed(int slot, ref MixerVoice voice)
     {
         Volatile.Write(ref _consumedBuffers[slot], ((long)(uint)voice.Generation << 32) | (uint)voice.ConsumedBuffers);
+    }
+
+    // Render thread. Same single store as PublishConsumed: the generation and the frame count travel together.
+    private void PublishPulledFrames(int slot, ref MixerVoice voice)
+    {
+        Volatile.Write(ref _pulledFrames[slot], ((long)(uint)voice.Generation << 32) | (voice.PulledFrames & 0xFFFFFFFFL));
     }
 
     // Render thread. A region invalid against the clip (already warned about on the producer side) is the whole clip.
@@ -2293,6 +2324,7 @@ internal sealed class SoftwareMixer
         var rampLeft = voice.RampFramesLeft;
         var panLeft = voice.PanLeftFactor;
         var panRight = voice.PanRightFactor;
+        var pulledFrames = 0;
 
         for (var i = 0; i < frameCount; i++)
         {
@@ -2305,6 +2337,8 @@ internal sealed class SoftwareMixer
                     underrun = true;
                     break;
                 }
+
+                pulledFrames++;
 
                 if (!voice.WindowStarted)
                 {
@@ -2358,6 +2392,12 @@ internal sealed class SoftwareMixer
         voice.CurrentLeftGain = voice.TargetLeftGain;
         voice.CurrentRightGain = voice.TargetRightGain;
         voice.ModGainApplied = modTarget;
+
+        if (pulledFrames > 0)
+        {
+            voice.PulledFrames += pulledFrames;
+            PublishPulledFrames(slot, ref voice);
+        }
     }
 
     /// <summary>Reads the next source frame of a streaming voice; false when its queue ran dry.</summary>

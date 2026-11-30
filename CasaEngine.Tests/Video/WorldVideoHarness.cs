@@ -65,6 +65,17 @@ internal sealed class WorldVideoHarness
 
     public CasaEngineGame Game { get; }
 
+    /// <summary>Gives the game an audio component over <paramref name="service"/>, without the device nor the project it
+    /// would otherwise need: the game of this harness is built without its constructor.</summary>
+    public void UseAudio(CasaEngine.Framework.Audio.AudioService service)
+    {
+        var component = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
+        typeof(AudioSystemComponent).GetField("<Service>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(component, service);
+        typeof(CasaEngineGame).GetField("<AudioSystemComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(Game, component);
+    }
+
     public AssetContentManager Manager { get; }
 
     public SpriteRendererComponent Renderer { get; }

@@ -342,7 +342,7 @@ Tests: `CasaEngine.Tests/Cutscenes/FrameCutsceneActionsTests.cs` proves the timi
 
 ## Video element and PlayVideo
 
-A screen can play a video stored in a `.mdecvideo` container (asset type `mdecvideo`), and a cutscene can open such a screen and wait for the video to finish. The decision is ADR-0128, the container, the player and the measures are in [video.md](video.md), and `Projects/VideoSample` is the working example (a 160x112 synthetic clip, no sound).
+A screen can play a video stored in a `.mdecvideo` container (asset type `mdecvideo`), and a cutscene can open such a screen and wait for the video to finish. The decision is ADR-0128, the container, the player and the measures are in [video.md](video.md), and `Projects/VideoSample` is the working example (a 160x112 synthetic clip with a synthetic sound track).
 
 ### The `Video` tag
 
@@ -359,6 +359,7 @@ A screen can play a video stored in a `.mdecvideo` container (asset type `mdecvi
 | `SkippedCommandName` | A command of `ui_commands`, run once when the video is skipped. |
 
 - Each `Video` element gets its own player, which decodes into a texture of the clip's size. The container is described in [video.md](video.md).
+- A clip with an audio section plays its sound on the `Music` bus ([ADR-0161](../decisions/0161-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md)): the XAML has no attribute for the bus. On the software audio backend the picture follows the samples played; otherwise it keeps its frame rate. A skip stops the sound, and so does disposing the screen. A game sets a volume or a fade on the sound through `MGVideo.Video`, see [video.md](video.md#4-the-video-element).
 - A source the project cannot resolve (unknown name, an asset of another type, a file that cannot be opened) shows nothing and plays nothing; one warning per name is logged.
 - A collapsed `Video` does not advance. A `Video` that is collapsed, or that has no visible area (zero size, or fully clipped by its parent or the view), and that is not skippable therefore never ends: a `PlayVideo` on its screen keeps waiting. Nothing times the wait out.
 - The videos of a screen are disposed with it: when the screen is hidden or disposed, and when it fails to load, including when a later element of the XAML fails after a `Video` was built (with the engine's own `CasaUIAssetProvider`; another kind of provider keeps those videos until it is released itself). Each player's texture and open file are released then, so a looping `PlayVideo` does not accumulate them.
