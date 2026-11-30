@@ -11,6 +11,7 @@ using CasaEngine.Framework.Dialogue.Assets;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.WalkMeshes;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Environment;
@@ -62,5 +63,6 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(BitmapFont), new BitmapFontLoader());
         assetContentManager.RegisterAssetLoader(typeof(MdecVideoAsset), new MdecVideoAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(CameraTrackAsset), new CameraTrackAssetLoader());
+        assetContentManager.RegisterAssetLoader(typeof(WalkMeshAsset), new WalkMeshAssetLoader());
     }
 }
