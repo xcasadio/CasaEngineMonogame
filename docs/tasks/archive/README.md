@@ -56,13 +56,13 @@ Plans actifs : [../README.md](../README.md).
 | [mgui-package-alignment-tasks.md](mgui-package-alignment-tasks.md) | après la mise à jour du sous-module MGUI (commit `72394285`), restaurer, compiler, tester et lancer l'éditeur : versions de packages alignées sur MGUI, FontStashSharp … |
 | [mgui-polygon-triangulation-tasks.md](mgui-polygon-triangulation-tasks.md) | remplir un polygone (`FillPolygon`) et un rectangle en mode primitives (`FillRectangle`) sans allocation dans les deux backends, en remplaçant … |
 | [mgui-text-nonalloc-tasks.md](mgui-text-nonalloc-tasks.md) | un `MGTextBlock` dont le texte change n'alloue plus rien (setter, mesure, layout, dessin, balises, révélation progressive, listes de bornes) ; décision D7 du plan du … |
-| [modern-animation-system-implementation-plan.md](modern-animation-system-implementation-plan.md) | Systeme d'animation moderne complet - Plan d'implementation |
-| [multi-view-editor-tasks.md](multi-view-editor-tasks.md) | Multi-View Editor — Migration vers une architecture "un runtime, N viewports" |
-| [navigation-engine-tasks.md](navigation-engine-tasks.md) | Plan agent IA - Navigation Engine V1 |
-| [new-editor-tasks.md](new-editor-tasks.md) | Plan d'implémentation — Nouvel éditeur CasaEngine.Editor (MGUI) |
-| [offline-world-writer-tasks.md](offline-world-writer-tasks.md) | Une surcharge publique `EditorWorldWriter.SaveWorld(World, IReadOnlyList<Entity>)` qui écrit un `.world` depuis des entités construites en code, sans les … |
-| [oriented-sprites-tasks.md](oriented-sprites-tasks.md) | Sprites orientés par leur transformation : `StaticSpriteComponent` est dessiné avec la transformation de monde complète de son composant, parents compris ; un … |
-| [origin-main-integration-2-tasks.md](origin-main-integration-2-tasks.md) | Seconde intégration d'`origin/main` dans la ligne locale du moteur (197 commits arrivés d'ailleurs le 2026-11-19) : ADR locales 0128 et 0129 renumérotées en … |
+| [modern-animation-system-implementation-plan.md](modern-animation-system-implementation-plan.md) | faire passer le skinned mesh de CasaEngine d'un playback mono-clip sur `RiggedModel` à une pile d'animation 3D moderne (poses, clips, controller, blend, root motion, … |
+| [multi-view-editor-tasks.md](multi-view-editor-tasks.md) | remplacer les onglets éditeur qui hébergent chacun un `CasaEngineGame` complet par un seul `CasaEngineGame` et N `RenderView`, affichées par des contrôles WPF légers. |
+| [navigation-engine-tasks.md](navigation-engine-tasks.md) | noyau de navigation V1 sur grilles de tilemap : primitives, grille, pathfinder A*, intégration au driver du character controller, debug draw. |
+| [new-editor-tasks.md](new-editor-tasks.md) | remplacer l'éditeur WPF (`CasaEngine.EditorUI`) par un éditeur MonoGame pur utilisant MGUI, projet `CasaEngine.Editor` : projet, Content Browser, logs, viewport du … |
+| [offline-world-writer-tasks.md](offline-world-writer-tasks.md) | donner à `CasaEngine.EditorServices` une voie publique pour écrire un fichier `.world` depuis un monde et une liste d'entités construites en code, sans les initialiser … |
+| [oriented-sprites-tasks.md](oriented-sprites-tasks.md) | dessiner un sprite statique avec la transformation de monde complète de son composant (position, orientation, échelle, parents compris), pour qu'un sprite enfant d'une … |
+| [origin-main-integration-2-tasks.md](origin-main-integration-2-tasks.md) | fusionner `origin/main` (`760734aea`, 197 commits d'ailleurs) dans la ligne locale du moteur, renuméroter deux ADR locales, refuser les dossiers de création écrits avec … |
 | [particle-system-implementation-tasks.md](particle-system-implementation-tasks.md) | Particle System — Plan d'implementation IA |
 | [pbr-rendering-implementation-plan.md](pbr-rendering-implementation-plan.md) | Plan agent IA — Rendu PBR (metallic-roughness) dans CasaEngine |
 | [psx-spu-capture-conformance-tasks.md](psx-spu-capture-conformance-tasks.md) | Conformité de `PsxSpu` aux captures SPU publiées |
