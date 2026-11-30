@@ -163,3 +163,14 @@ Toutes les tâches (T0.1, T1.1 à T1.5, T2.1, T2.2) sont ✅ ; O1 tranché par D
 - Hors périmètre déclaré : retirer MonoGame.Extended ou remplacer `SpriteBatch.DrawPolygon` ; les opérations ponctuelles (déplacement ou redimensionnement d'une forme, changement de police, ouverture d'un menu) ; les contrôles et familles non mesurés par T0.1.
 - Écart avec P4 à connaître de l'auteur : tampons par thread au lieu de par instance (E7).
 - Push à faire par l'auteur, MGUI d'abord (source : rapport de tri).
+
+## Seconde lecture des plans `sans tableau D`
+
+Lecture indépendante de `material-tasks.md`, original contre section ci-dessus. Numéros de ligne de l'original (`git show 8db18fc9:docs/tasks/archive/material-tasks.md`). Compléments relevés :
+
+- L58-63 (conventions du moteur) : « Pattern deferred rendering : components appellent `renderer.AddXxx()` pendant `Draw()`, puis `RenderPipeline` appelle `renderer.Flush(frame)` une fois par vue ».
+- L381-389 (tâche 1.4) : nouveau shader `CasaEngine/Content/Shaders/UnlitTexture.fx`, techniques `Unlit_Textured` et `Unlit_Colored`, compilé en `.mgfxc`.
+- L481 (tâche 3.1) : « Migrer les 8 slots de textures (BaseColor, Normal, Specular, etc.) vers la nouvelle hiérarchie ».
+- L1228-1229 (fichiers à modifier) : `Framework/Game/CasaEngineGame.cs` initialise `ShaderManager` et `LightingContext` (phases 3 et 5) ; `Framework/Rendering/RenderPipeline.cs` intègre `RenderStats` et `IRenderPipeline3D`.
+- L1106-1113 (tâche 10.3) : signatures `IRenderPipeline3D.Initialize(GraphicsDevice)` et `Render(RenderContext, List<RenderItem>)`.
+- L967-970 (tâche 7.4) : la détection de features lit `material.AlphaTestEnabled`, propriété qu'aucune classe du plan ne définit.

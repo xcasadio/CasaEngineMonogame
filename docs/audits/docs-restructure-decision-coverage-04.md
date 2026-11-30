@@ -397,3 +397,11 @@ Pour les plans sans tableau `D`, les décisions relevées par lecture (`E1`, `E2
 - Critères d'acceptation (World sans panneaux UIScreen par défaut, UIScreen sans panneaux World, `Content Browser` et `Logs` dans les deux modes, layout persisté séparément, bascule par document actif, projet et écran UI existants non cassés) : aucune vérification manuelle notée dans le plan.
 - Suite (source : `docs/tasks/archive/editor-contextual-panels-tasks.md`, tâche 2.2) : cette suite supprime `EditorWorkspaceManager` et les layouts par workspace au profit d'un shell unique.
 
+
+## Seconde lecture des plans `sans tableau D`
+
+Lecture indépendante des cinq plans sans tableau de décisions, originaux contre sections ci-dessus. Numéros de ligne de l'original (`git show 8db18fc9:docs/tasks/archive/<fichier>`). Rien d'omis pour `drag-n-drop-tasks.md`, `editor-contextual-panels-tasks.md` et `editor-contextual-tool-panels-tasks.md`. Compléments relevés :
+
+- `editor-material-tasks.md`, L360 (tâche 13, étape 3) : « Vérifier que `AssetSaver` peut écrire un `MaterialBase` — si nécessaire, ajouter le support dans `AssetSaver` (il attend un `ISerializable`, `MaterialBase` implémente déjà `ISerializable`). »
+- `editor-workspace-layout-tasks.md`, L84 : le shell reste responsable du « dispatch vers le workspace actif ». L88-92 : « Un workspace d'édition décrit : son identifiant ; son layout par défaut ; les panneaux qu'il autorise ; la façon de binder son contexte au document actif. » L122 : « Créer un contrat minimal pour représenter un document éditable si nécessaire. » L354 (tâche 5.1) : « S'assurer que les boutons communs restent globaux. »
+- Remarque : la section de `editor-contextual-panels-tasks.md` lui attribue le document `docs/editor/editor-workspace-layouts.md` ; l'original (tâche 5.2, L244-249) ne nomme aucun fichier, ce document est nommé par `editor-workspace-layout-tasks.md`.

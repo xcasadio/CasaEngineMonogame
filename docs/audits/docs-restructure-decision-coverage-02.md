@@ -233,3 +233,13 @@ Rapport de T3.1 ([docs-restructure-tasks.md](../tasks/docs-restructure-tasks.md)
 - Mesure demandée : chaque retour en arrière de la tête de lecture reconstruit le monde d'aperçu, un glisser vers l'arrière peut être lent sur un grand monde ; « le mesurer sur un de vos mondes serait utile ».
 - Le son n'a pas pu être écouté sur un sample du dépôt : il demande une cutscene d'un projet de l'auteur.
 - Triage : aucun autre reste (recette faite par l'auteur le 2026-11-19, archivée).
+
+## Seconde lecture des plans `sans tableau D`
+
+Lecture indépendante de `cutscene-editor-recette.md`, original contre section ci-dessus. Numéros de ligne de l'original (`git show 8db18fc9:docs/tasks/archive/cutscene-editor-recette.md`). Tous les restes et points ouverts sont couverts. Compléments relevés :
+
+- L82 (format de fichier) : « La forme écrite est `{"type": "At", "seconds": …, "actions": [ … ]}` ».
+- L20 : « Fermer et rouvrir le document : le dernier monde choisi est retenu ».
+- L86-88 : fondu de l'aperçu jusqu'au noir, restauration au `Stop`, voile limité au viewport.
+- L95 : après un `FadeMusic`, le mode Play (F5) retrouve le volume musical normal.
+- L97 : `Projects/VideoSpriteSample`, `Cutscenes/loop.cutscene`, la vidéo s'affiche et avance dans l'aperçu.
