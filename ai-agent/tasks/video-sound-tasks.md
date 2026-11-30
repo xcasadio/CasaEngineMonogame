@@ -195,7 +195,7 @@ Le chantier livre :
 > - Tests ajoutés (25, `CasaEngine.Tests/Video/MdecVideoPlayerSoundGpuTests.cs`) : image calée sur les trames jouées et pas sur le temps reçu, taux rationnel sans arrondi, démarrage au premier `Advance`, fin qui coupe le son, son plus court, backend sans position, sans section, sans service, WAV invalide et non PCM 16 bits, voix refusée, bus et propriétaire, `Restart`, `Dispose`, volume, fondu, pause et reprise, `StopSound`, image illisible, un test avec le backend logiciel hors ligne, deux tests sans allocation (avec son, et sans son).
 > - Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur, aucun avertissement dans les fichiers touchés. Tests : `CasaEngine.Tests`, 8891 réussis, 0 échec.
 
-### ⏳ T2.1b — MGUI : accesseur `MGVideo.Video`
+### ✅ T2.1b — MGUI : accesseur `MGVideo.Video`
 
 - Objectif : P9.
 - Fichiers : dans le sous-module MGUI, `MGUI.Core/UI/MGVideo.cs`, `MGUI.Tests/Architecture/VideoElementTests.cs`, `Docs/decisions/0040-…md` et son index. Dans le moteur, le pointeur `MGUI`.
@@ -204,6 +204,13 @@ Le chantier livre :
   2. Commit dans MGUI, puis commit du pointeur dans le moteur. Le merge de la branche MGUI dans `develop` reste à l'auteur (O4).
 - Validation : build de MGUI et de ses tests ; build des deux solutions du moteur ; suites de tests vertes.
 - Commit : `feat(video): expose the video an element plays` (MGUI) puis `chore(mgui): take the video element accessor` (moteur)
+
+> Note (2026-11-30) : fait.
+> - MGUI, branche `chantier/video-accessor` depuis `develop` (`2f9773d0`), un commit `2fca26fe` : `MGVideo.Video` (`public IUIVideo Video => _Video;`, lecture seule, `null` sans source résolue, après un changement de source vers rien ou un nom inconnu, et après `Dispose`). Le lecteur reste la propriété de l'élément : il l'avance et le libère, et un changement de source le remplace, donc l'hôte relit la propriété à chaque fois.
+> - ADR MGUI 0040 « A video element exposes the video it plays » (numéro libre sur toutes les branches locales et distantes) et sa ligne d'index.
+> - Tests ajoutés dans `VideoElementTests` (2) : l'élément rend le lecteur créé par le fournisseur, puis `null` après un changement de source, un nom inconnu et la libération, avec une nouvelle instance à chaque résolution ; `null` quand l'hôte ne crée rien.
+> - Build : `MGUI.Tests` 0 erreur ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` 0 erreur, aucun avertissement dans les fichiers touchés. Tests : `MGUI.Tests`, 5303 réussis, 0 échec ; `CasaEngine.Tests`, 8891 réussis, 0 échec.
+> - Le pointeur MGUI du moteur est mis à jour dans le commit suivant. Le merge de `chantier/video-accessor` dans `develop` reste à l'auteur (O4).
 
 ### ⏳ T2.2 — Les hôtes : `CasaUIAssetProvider`, `DataDrivenScreen`, `VideoSpriteComponent`
 
