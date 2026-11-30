@@ -13,12 +13,10 @@ public class EnemyDyingState : IState<Controller>
     {
         controller.Character.Dying();
         var effectEntity = controller.Character.Owner.RootComponent.Owner.World.SpawnEntity<Entity>("smoke_ring_effect");
-        effectEntity.Initialize();
-        effectEntity.InitializeWithWorld(controller.Character.Owner.World);
         effectEntity.RootComponent.LocalTransform.Position = controller.Character.Owner.RootComponent.Position;
         var animatedSpriteComponent = effectEntity.GetComponent<AnimatedSpriteComponent>();
-        animatedSpriteComponent.SetCurrentAnimation(0, true);
 
+        //The world enters the entity when it takes it from its queue (SpawnEntity only queues it): the animation 0 is chosen there.
         animatedSpriteComponent.AnimationFinished += OnAnimationFinished;
     }
 
