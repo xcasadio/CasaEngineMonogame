@@ -258,6 +258,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         UpdateRootMotionBridges(elapsedTime);
         ApplyCommands();
         UpdateControllers(elapsedTime);
+        _world.SegmentTriggers.Evaluate(_controllers);
         UpdateAnimationBridges(elapsedTime);
         RemoveCompletedMoveToRequests();
 

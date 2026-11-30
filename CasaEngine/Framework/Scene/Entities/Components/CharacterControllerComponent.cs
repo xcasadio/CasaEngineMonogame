@@ -196,6 +196,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         // of every Update, including every early-return path below - the ground half (last
         // resolved by a previous Update) is preserved.
         _lastContact = _lastContact.WithDisplacementReset();
+        _segmentStepValid = false;
 
         if (elapsedTime <= 0f)
         {

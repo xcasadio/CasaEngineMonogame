@@ -1,6 +1,7 @@
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.Solids;
+using CasaEngine.Framework.Scene.WalkMeshes;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
@@ -37,10 +38,23 @@ public partial class CharacterControllerComponent
     //  Added above the root when the triangle under it is looked up, so that a root exactly on its plane is not lost to rounding.
     private const float AcquireProbeMargin = 1e-3f;
 
+    //  Deflection passes left after a touched no-slide segment, for the next step.
+    private const int NoSlideMaxPasses = 2;
+
     private WalkMeshCollisionField _walkMeshField;
     private int _currentTriangleId = GroundSample.NoTriangle;
     private int _requestedTriangleId = GroundSample.NoTriangle;
     private readonly List<Entity> _walkMeshObstacles = new(8);
+
+    //  Segment trigger data of the last step (see SegmentTriggerSystem): where the step started, the last point it tried to
+    //  reach (refused or not), and whether this update ran a step at all.
+    private bool _segmentStepValid;
+    private Vector3 _segmentStepStart;
+    private Vector3 _segmentStepCandidate;
+
+    //  Set by a touched no-slide segment: the next step runs with at most two deflection passes.
+    private bool _limitNextStepPasses;
+    private int _stepMaxPasses;
 
     /// <summary>
     /// Id of the walk mesh triangle the character stands on, or <see cref="GroundSample.NoTriangle"/> (-1) when there is none
@@ -88,6 +102,46 @@ public partial class CharacterControllerComponent
         {
             AcquireWalkMeshTriangle(Owner.RootComponent, walkMesh);
         }
+    }
+
+    /// <summary>True when the last update ran a step on a walk mesh, so that <see cref="SegmentStepStart"/> and <see cref="SegmentStepCandidate"/> are set.</summary>
+    internal bool SegmentStepValid => _segmentStepValid;
+
+    /// <summary>Position of the root before the last step.</summary>
+    internal Vector3 SegmentStepStart => _segmentStepStart;
+
+    /// <summary>
+    /// Last point the last step tried to reach: the final position when the step was accepted, the point of the last deflection
+    /// pass when it was refused, the start when there was no step.
+    /// </summary>
+    internal Vector3 SegmentStepCandidate => _segmentStepCandidate;
+
+    /// <summary>Segments this character touched at the last evaluation, by increasing id (state of <see cref="SegmentTriggerSystem"/>).</summary>
+    internal List<SegmentTrigger> SegmentTouches { get; } = new(4);
+
+    /// <summary>Work list of <see cref="SegmentTriggerSystem"/>, swapped with <see cref="SegmentTouches"/>.</summary>
+    internal List<SegmentTrigger> SegmentTouchesNext { get; } = new(4);
+
+    /// <summary>The next step of this character runs with at most two deflection passes (a touched no-slide segment).</summary>
+    internal void LimitNextStepPasses() => _limitNextStepPasses = true;
+
+    /// <summary>
+    /// The two horizontal axes of the walk mesh of the world, as <see cref="WalkMeshCollisionField.HorizontalAxisA"/> and
+    /// <see cref="WalkMeshCollisionField.HorizontalAxisB"/>, the frame in which <see cref="CurrentHeading"/> is expressed.
+    /// False when the world has no walk mesh.
+    /// </summary>
+    internal bool TryGetWalkMeshAxes(out Vector3 axisA, out Vector3 axisB)
+    {
+        if (Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh)
+        {
+            axisA = AxisVector(walkMesh.HorizontalAxisA);
+            axisB = AxisVector(walkMesh.HorizontalAxisB);
+            return true;
+        }
+
+        axisA = default;
+        axisB = default;
+        return false;
     }
 
     /// <summary>
@@ -182,6 +236,8 @@ public partial class CharacterControllerComponent
         _hasStepSupportHit = false;
         _stepSupportHit = default;
         _walkMeshObstacles.Clear();
+        _stepMaxPasses = _limitNextStepPasses ? Math.Min(NoSlideMaxPasses, _settings.MaxPasses) : _settings.MaxPasses;
+        _limitNextStepPasses = false;
 
         if (!ReferenceEquals(_walkMeshField, walkMesh))
         {
@@ -202,6 +258,9 @@ public partial class CharacterControllerComponent
         var axisA = AxisVector(walkMesh.HorizontalAxisA);
         var axisB = AxisVector(walkMesh.HorizontalAxisB);
         var start = rootComponent.Position;
+        _segmentStepValid = true;
+        _segmentStepStart = start;
+        _segmentStepCandidate = start;
 
         var requested = Vector3.Zero;
         var actual = Vector3.Zero;
@@ -332,7 +391,7 @@ public partial class CharacterControllerComponent
         var moverRadius = solids.Count > 0 ? Owner.GetComponent<SolidCylinderComponent>()?.Radius ?? radius : radius;
         var h = heading;
         var firstPass = true;
-        for (var pass = 0; pass < _settings.MaxPasses; pass++)
+        for (var pass = 0; pass < _stepMaxPasses; pass++)
         {
             var displacement = axisA * (MathF.Cos(h) * distance * factorA) - axisB * (MathF.Sin(h) * distance * factorB);
             if (firstPass)
@@ -342,6 +401,7 @@ public partial class CharacterControllerComponent
             }
 
             var candidate = start + displacement;
+            _segmentStepCandidate = candidate;
 
             ProbeAt(locator, gameProbe, solids, moverRadius, false, up, axisA, axisB, start, candidate, h + _settings.ProbeAngle, radius, upCoordinate, out var wallPlus, out _, out var obstaclePlus);
             ProbeAt(locator, gameProbe, solids, moverRadius, false, up, axisA, axisB, start, candidate, h - _settings.ProbeAngle, radius, upCoordinate, out var wallMinus, out _, out var obstacleMinus);

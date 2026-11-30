@@ -63,6 +63,7 @@ public sealed class CharacterControllerSettings
         OrientToHeading = other.OrientToHeading;
         InputHeadingOffset = other.InputHeadingOffset;
         RaisesPushOnContact = other.RaisesPushOnContact;
+        RaisesSegmentEvents = other.RaisesSegmentEvents;
     }
 
     public float Radius { get; set; } = 0.35f;
@@ -166,6 +167,12 @@ public sealed class CharacterControllerSettings
     public bool RaisesPushOnContact { get; set; }
 
     /// <summary>
+    /// Walk mesh mode only: when true, the trigger segments of the world (<see cref="Scene.World.World.SegmentTriggers"/>) are
+    /// evaluated against this character after each step and raise their events for it. Default false.
+    /// </summary>
+    public bool RaisesSegmentEvents { get; set; }
+
+    /// <summary>
     /// Channels the character sweeps against: what its own collision profile blocks.
     /// Resolved once per profile name, never looked up again while the name does not change.
     /// </summary>
@@ -222,6 +229,7 @@ public sealed class CharacterControllerSettings
         OrientToHeading = ReadBoolean(element, "orient_to_heading", OrientToHeading);
         InputHeadingOffset = ReadSingle(element, "input_heading_offset", InputHeadingOffset);
         RaisesPushOnContact = ReadBoolean(element, "raises_push_on_contact", RaisesPushOnContact);
+        RaisesSegmentEvents = ReadBoolean(element, "raises_segment_events", RaisesSegmentEvents);
 
         Validate();
     }
