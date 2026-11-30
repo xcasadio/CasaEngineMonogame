@@ -407,10 +407,11 @@ Décision proposée à l'approbation avec la tranche :
 
 Arrêts propres à la tranche : le jeu ne compile pas contre la branche du moteur pour une raison que la tranche n'explique pas ; la fusion de `1dc1d3ca0` donne un conflit hors de `ai-agent/` ; le lancement du jeu depuis ce worktree est impossible (contenu généré absent, voir la mémoire du projet) et la copie depuis le checkout principal ne suffit pas : la tâche reste 🧪 avec la raison.
 
-### ⏳ C0 — Intégrer `origin/main` du moteur
+### ✅ C0 — Intégrer `origin/main` du moteur
 
 - Objectif : énoncé (1).
 - Étapes : récupérer `1dc1d3ca0` depuis le clone du checkout principal (chemin local, sans réseau) ; le fusionner dans `chantier/component-lifecycle` (commit de fusion ; un conflit, s'il y en a, ne peut toucher que `ai-agent/README.md` ou les plans de fidélité : garder les deux contenus) ; builds et `dotnet test` sous le verrou (le compte ne change pas : documentation seule).
+- Note de validation (2026-11-30) : fusion de `1dc1d3ca0` ; un conflit dans `ai-agent/README.md` seulement (la ligne de ce plan à côté des deux lignes de fidélité modifiées par `origin/main`), résolu en gardant les deux contenus ; le diff de la fusion par rapport à `1dc1d3ca0` ne contient que les ajouts de ce chantier. `dotnet test` sous le verrou : **9284 réussis, 0 échec** (inchangé). Constat : `origin/main` du moteur a avancé depuis la rédaction de la tranche, jusqu'à `756c50a09` (63 commits, 2026-11-27, code compris) ; la tranche intègre `1dc1d3ca0` comme approuvé (le pointeur de `remaster` du jeu) et laisse la suite à l'auteur (rapport de fin).
 - Commit : `merge: integrate the engine origin/main 1dc1d3ca0 into the component life cycle work`
 
 ### ⏳ C1 — RPGDemo contre le contrat (moteur)
