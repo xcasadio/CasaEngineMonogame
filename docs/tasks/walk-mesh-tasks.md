@@ -197,11 +197,13 @@ Lecture au commit `26254030` (`git log --oneline -1 main`).
 
 ## Phase 6 — Éditeur, sample, validation
 
-### ⏳ T6.1 — Aperçu dans l'éditeur
+### 🧪 T6.1 — Aperçu dans l'éditeur
 
 - Objectif : un document en lecture seule pour un `.walkmesh` (triangles, murs, segments), sur le modèle des aperçus d'assets existants (ADR-0120). Fichiers : `CasaEngine.EditorServices/` et `CasaEngine.Editor/` selon ce modèle, tests de services.
 - Validation : build de `CasaEngine.Editor.MonoGame.sln` ; test de services qui ouvre le document d'un asset de test ; l'éditeur n'est pas lancé par l'agent : 🧪 pour le regard.
 - Commit : `feat(editor): preview a walk mesh asset`
+
+> Note (2026-11-30) : l'aperçu réutilise l'aperçu en lecture seule d'ADR-0120 (`AssetPreviewPanel`, un panneau par fichier, fermé avec son onglet) avec un nouveau genre `AssetPreviewKind.WalkMesh` ; `.walkmesh` n'est pas dans la liste des formats moteur refusés (jusque-là il s'ouvrait comme du texte) et le classeur lui donne son genre. `AssetPreviewReader.ReadWalkMesh` charge l'asset par `WalkMeshAsset.Load` et écrit les lignes (axe haut, enroulement, nombres de sommets, triangles avec plage d'ids et drapeaux, bords-murs, segments dont inactifs et sans glissement, points, bornes) ; un fichier invalide garde le genre, l'erreur du chargeur (nom, triangle, champ) va dans `Problem` et les lignes. `WalkMeshPreviewRasterizer` (`CasaEngine.EditorServices/AssetPreview`, pur, sans périphérique graphique) dessine la vue de dessus en RGBA : axes horizontaux = ceux qui suivent l'axe haut (le premier à droite, le second vers le haut), triangles remplis du plus bas au plus haut (tri stable par hauteur puis index) avec une teinte qui suit la hauteur, arêtes partagées vertes une fois, murs rouges, segments cyan / magenta (sans glissement) / gris (inactif), points jaunes, mêmes couleurs que le debug draw ; le panneau en fait une `Texture2D` (libérée avec l'onglet) affichée par `MGImage`. Aucun changement de GameEditor (la route de repli `TryOpenAssetPreview` ouvre déjà ces fichiers). Doc : section « Editor preview » de `docs/engine/walk-mesh.md`. Validation : 10 tests `WalkMeshPreviewTests` (genre et casse de l'extension, fichier absent, lignes d'un maillage valide, pixels attendus : fond, murs haut/bas/gauche/droite, arête partagée, trois segments, point, remplissage, second axe vers le haut, déterminisme, proportions, axes d'un maillage Y haut en `cw`, étage supérieur de deux étages superposés, fichier invalide, pas JSON, argument refusé) ; `dotnet build` des deux solutions 0 erreur, aucun avertissement sur les fichiers touchés ; tests `AssetPreviewTests` + `WalkMeshPreviewTests` 79/79, `dotnet test` complet 9304/9304 (9294 + 10), aucun test existant modifié ; contrôle de nommage sur le diff : rien. 🧪 : l'éditeur n'est pas lancé par l'agent, le regard sur l'onglet (lisibilité de la vue, texte d'état) reste à faire par l'auteur.
 
 ### ⏳ T6.2 — `Projects/WalkMeshSample`
 

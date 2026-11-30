@@ -47,6 +47,9 @@ public sealed class AssetPreviewInfo
     /// <summary>Side n of a binary file whose size is n * n bytes (n from 2 to 8192), 0 otherwise.</summary>
     public int SquareMapSide { get; internal set; }
 
+    /// <summary>The top-down picture of a walk mesh, or null when the file is not a valid walk mesh.</summary>
+    public WalkMeshPreviewImage WalkMeshImage { get; internal set; }
+
     /// <summary>Why the header could not be read, or null.</summary>
     public string Problem { get; internal set; }
 

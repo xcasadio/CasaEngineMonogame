@@ -258,6 +258,8 @@ internal sealed class AssetPreviewPanel : IDisposable
                 return BuildBitmapFontPreview();
             case AssetPreviewKind.Model:
                 return BuildModelPreview();
+            case AssetPreviewKind.WalkMesh:
+                return BuildWalkMeshPreview();
             case AssetPreviewKind.Text:
                 return BuildTextPreview();
             case AssetPreviewKind.Binary:
@@ -309,6 +311,32 @@ internal sealed class AssetPreviewPanel : IDisposable
             MinHeight = minHeight,
             IsHitTestVisible = false,
         };
+    }
+
+    // --------------------------------------------------------------- walk mesh
+
+    private MGElement BuildWalkMeshPreview()
+    {
+        WalkMeshPreviewImage image = _info.WalkMeshImage;
+        if (image == null)
+        {
+            // The reader already put the reason in the information lines and in the status line.
+            return null;
+        }
+
+        var pixels = new Color[image.Width * image.Height];
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            int offset = i * 4;
+            pixels[i] = new Color(image.Rgba[offset], image.Rgba[offset + 1], image.Rgba[offset + 2], image.Rgba[offset + 3]);
+        }
+
+        var texture = new Texture2D(_graphicsDevice, image.Width, image.Height, false, SurfaceFormat.Color);
+        texture.SetData(pixels);
+        _textures.Add(texture);
+
+        SetStatus("Seen from above: first horizontal axis to the right, second one up. Green: shared edges, red: walls, cyan: segments (magenta: without slide, gray: inactive), yellow: points. Lighter triangles are higher.");
+        return CreateFitImage(texture, minHeight: 320);
     }
 
     // ---------------------------------------------------------------- cube map
