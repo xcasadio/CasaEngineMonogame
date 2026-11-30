@@ -188,7 +188,7 @@ Validation de chaque tâche : `bash Tools/check-docs.sh --strict --only <fichier
 
 | Tâche | Domaine | Agent |
 |---|---|---|
-| ⏳ T4.1 | Animation (`animation-*`, `skinned-mesh-animation`, `animation2d-composed-format-v1`) | `executor` |
+| ✅ T4.1 | Animation (`animation-*`, `skinned-mesh-animation`, `animation2d-composed-format-v1`) | `executor` |
 | ⏳ T4.2 | Rendu, materials, shaders, lumière, ombres, PBR, couleur, environnement | `rendering-pipeline` |
 | ⏳ T4.3 | Rendu 2D, caméras, sprites, effets d'écran, couches | `rendering-pipeline` |
 | ⏳ T4.4 | Tilemaps, particules, vidéo | `executor` |

@@ -1,5 +1,10 @@
 # Animation Clip Loop Period
 
+> **Status:** Implemented
+> **Verified against:** `c164e603`
+> **Summary:** `AnimationClip.LoopPeriodSeconds`, the length of one looped cycle when it differs from the clip duration, and what honours it.
+> **Code:** `CasaEngine/Framework/Animations/AnimationClip.cs`, `AnimationClipSampler`, `AnimationClipNode`, `AnimationController`, `AnimationClipAsset`
+
 `AnimationClip.DurationSeconds` is the time of the last keyframe (or the explicit duration passed
 to the constructor): the clip's playable range is `[0, DurationSeconds]`.
 

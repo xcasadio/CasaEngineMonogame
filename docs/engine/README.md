@@ -6,14 +6,15 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.1 -->
 
-- [animation-blend-demo.md](animation-blend-demo.md) — démo de blend d'animations squelettiques.
-- [animation-ik-demo.md](animation-ik-demo.md) — démo d'IK.
-- [skinned-mesh-animation.md](skinned-mesh-animation.md) — modèles à os : couleur de sommet, maillages sans texture, pistes par paliers (`STEP`), boucle, vitesse, signaux de fin et de tour.
-- [animation-clip-loop-period.md](animation-clip-loop-period.md) — `AnimationClip.LoopPeriodSeconds` : période de boucle distincte de la durée (dernière clé distincte de la première).
-- [animation-foot-lock.md](animation-foot-lock.md) — foot-lock (épinglage des pieds via IK deux-os) : usage `AttachFootLock`, réglages, limites.
-- [animation-motion-matching.md](animation-motion-matching.md) — périmètre du motion matching dans CasaEngine.
-- [animation-deformer-support-policy.md](animation-deformer-support-policy.md) — politique de support des déformeurs.
-- [animation2d-composed-format-v1.md](animation2d-composed-format-v1.md) — format composé `.anim2d` V1 (parts, tracks, events, collision keyframes), règles de chargement et échantillonnage runtime, décrits depuis le code.
+- [animation-blend-demo.md](animation-blend-demo.md) — Implemented. The `Animation blend demo` of `CasaEngine.Demos`: seven pages that show the animation runtime (blend tree, blend spaces, cross-fades, layers, additive, root motion) on the `kid_idle`, `kid_walk` and `kid_run` clips.
+- [animation-ik-demo.md](animation-ik-demo.md) — Implemented. `AnimationIkDemo`, the showcase of the two-bone IK solver on the `kid_idle` skinned character, with a debug view of the chain, target and pole.
+- [skinned-mesh-animation.md](skinned-mesh-animation.md) — Implemented. How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture) and how its animation is played: step interpolation and playback control.
+- [animation-clip-loop-period.md](animation-clip-loop-period.md) — Implemented. `AnimationClip.LoopPeriodSeconds`, the length of one looped cycle when it differs from the clip duration, and what honours it.
+- [animation-foot-lock.md](animation-foot-lock.md) — Implemented. `FootLockController` pins a stance foot's ankle to the world through two-bone IK, and `SkinnedMeshComponent.AttachFootLock` drives it. Covers usage, settings, controller API and limits.
+- [animation-motion-matching.md](animation-motion-matching.md) — Design only. Scope, prerequisites and phase-1 architecture proposed for a motion matching research layer. No motion matching code exists; the document lists the existing animation foundations it would reuse.
+- [animation-deformer-support-policy.md](animation-deformer-support-policy.md) — Partial. Which deformation paths the runtime supports (bone skinning, morph targets) and the limits of morph application. Morph data import is not in the code; see the design notes.
+- [animation-deformer-support-policy-design-notes.md](animation-deformer-support-policy-design-notes.md) — Design only. Import-side policy and future extension points of the deformer support policy, moved from the main document because the code does not contain them.
+- [animation2d-composed-format-v1.md](animation2d-composed-format-v1.md) — Implemented. The `.anim2d` JSON format of composed (multi-part) 2D sprite animations, its load rules, the runtime sampler, the logical tick clock of `AnimatedSpriteComponent`, and the limits of the format.
 
 ## Rendering, materials, shaders, lighting
 

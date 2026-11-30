@@ -1,49 +1,29 @@
 # Animation Deformer Support Policy
 
-This note defines which deformation paths the current animation pipeline supports, which ones are converted at import time, and which ones are intentionally ignored.
+> **Status:** Partial
+> **Verified against:** `c164e603`
+> **Summary:** Which deformation paths the runtime supports (bone skinning, morph targets) and the limits of morph application. Morph data import is not in the code; see the design notes.
+> **Code:** `SkinnedMeshAnimationRuntime`, `MorphVertexApplicator`, `MorphTarget`, `MorphClip`, `RiggedModel.OverrideRuntimeMorphAssets`, `SkinningModeShaderResolver`
+
+The import side of this policy (what the importers convert, empty-channel filtering, unsupported deformer families): [animation-deformer-support-policy-design-notes.md](animation-deformer-support-policy-design-notes.md).
 
 ## Supported deformers
 
-- Bone skinning authored as mesh bone weights is supported end to end.
-- The runtime supports both linear blend skinning and dual quaternion skinning on the GPU.
-- Blend-shape style morph targets are supported when Assimp exposes them through mesh animation attachments plus morph animation channels.
-
-## Import conversions
-
-- Assimp mesh bones are converted into the existing rigged-model bone palette and runtime skeleton data.
-- Assimp mesh animation attachments are converted into MorphTarget runtime objects.
-- Assimp mesh morph animation channels are converted into MorphClip, MorphChannel, and MorphKeyframe runtime objects.
-- Empty Assimp UV and color channels are filtered during import so fixed-size Assimp channel arrays do not inflate runtime data.
+- Bone skinning with mesh bone weights, on the GPU, in two modes: linear blend and dual quaternion (`SkinningModeShaderResolver`, techniques `RiggedModelDraw*` of `skinEffect.fx`).
+- Morph targets (blend shapes): the runtime holds them as `MorphTarget` and `MorphClip` / `MorphChannel` / `MorphKeyframe` objects on `RiggedModel` (`MorphTargets`, `MorphClips`), and applies them.
 
 ## Runtime application order
 
-- Morph deltas are applied on the CPU in mesh local space first.
-- The morphed vertices are then sent through the existing GPU skinning path.
-- This order is identical for linear blend skinning and dual quaternion skinning.
+- `SkinnedMeshAnimationRuntime.GetVertexBufferOverride` applies the morph deltas on the CPU in mesh local space (`MorphVertexApplicator.Apply`: positions, normals, tangents, bitangents, one UV set, one vertex colour), into an instance vertex buffer.
+- The morphed vertices then go through the normal GPU skinning path, linear blend or dual quaternion alike.
+- A `MorphClip` is found by the name of the animation clip being played (`_morphClipsByName`); a channel is resolved by its mesh index, then by its mesh name, and skipped when neither resolves, so it never mutates another mesh.
 
-## Explicit limitations
+## Limitations
 
-- Runtime morph application only targets the single UV set and single vertex-color channel exposed by VertexPositionTextureNormalTangentWeights. Additional UV or color channels are preserved in MorphTarget data but are not applied by the current renderer.
-- Morph sampling currently follows direct clip playback and cross-fade transitions only. Animation graphs, layer masks, additive layers, and IK do not contribute extra morph blending yet.
-- Runtime morphing uses per-instance dynamic vertex buffers. Shared RiggedModel asset vertices are never mutated at draw time.
-- Mesh bounds are not expanded dynamically from morph weights; culling and editor bounds still rely on imported mesh extents.
-
-## Unsupported deformers
-
-- Deformer families that do not lower to bone skinning or Assimp mesh attachments are not supported.
-- This includes lattice-style deformers, wire deformers, muscle systems, cloth or physics-driven deformers, and cache-driven geometry deformation paths.
-- The importer keeps the base mesh, skeleton, and supported animation data, but does not build runtime objects for those unsupported deformers.
-
-## Fallback behavior
-
-- If a morph animation channel cannot resolve a target mesh index, the runtime attempts a mesh-name fallback.
-- If that fallback also fails, the channel is skipped instead of mutating the wrong mesh.
-- Files that only rely on unsupported deformers still import, but the unsupported deformation result is absent at runtime.
-
-## Future extension points
-
-- Add graph-aware morph blending so blend trees and layered animation can drive morph weights alongside skeletal pose blending.
-- Expand the vertex format and renderer if multiple UV sets or multiple color channels must be morphed at runtime.
-- Revisit bounds inflation when morph-heavy content becomes important for culling or editor framing.
+- Runtime morph application targets the single UV set and the single vertex-colour channel of `VertexPositionTextureNormalTangentWeights`. `MorphTarget` keeps additional UV and colour channels in its data, but `MorphVertexApplicator` applies channel 0 only.
+- Morph weights follow direct clip playback and cross-fade transitions only (`UpdateMorphWeights`): with an animation graph playing, morph weights stay at their defaults; layers and IK add no morph blending.
+- Runtime morphing uses per-instance vertex buffers (`MorphRuntimeMesh.VertexBuffer`); the shared `RiggedModel` vertices are copied, not mutated.
+- Mesh bounds are not expanded from morph weights: `SkinnedMeshComponent.GetBoundingBox` builds them from the imported extents of each mesh (`mesh.Min`, `mesh.Max`) transformed by the pose.
+- Morph assets are not produced by any importer in the repository: `RiggedModel.OverrideRuntimeMorphAssets` is the only entry point, and in this repository only `CasaEngine.Tests/Animation/MorphVertexApplicatorTests.cs` builds a `MorphTarget`.
 
 Decisions: see [ADR-0026](../decisions/0026-animation-deformer-support-policy-and-motion-matching-rd.md).
