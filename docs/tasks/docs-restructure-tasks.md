@@ -196,7 +196,7 @@ Validation de chaque tâche : `bash Tools/check-docs.sh --strict --only <fichier
 | ✅ T4.6 | Gameplay et scripting (mode, règle d'exécution du monde, bus de messages, coroutines, cutscenes, dialogues, navigation, input, possession) | `executor` |
 | ✅ T4.7 | Audio (moteur ; les panneaux audio de l'éditeur sont en T4.9) | `executor` |
 | 🧪 T4.8 | Ressources, sauvegardes, persistance des composants, démos, UI runtime et backend MGUI | `executor` |
-| ⏳ T4.9 | Éditeur : shell, historique, input, viewport, préférences, pilotage, panneaux, Play | `editor-mgui` |
+| ✅ T4.9 | Éditeur : shell, historique, input, viewport, préférences, pilotage, panneaux, Play | `editor-mgui` |
 | ⏳ T4.10 | Éditeur : timeline, animation 2D, graphes | `editor-mgui` |
 | ⏳ T4.11 | UI Screen Editor | `editor-mgui` |
 

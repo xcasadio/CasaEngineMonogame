@@ -6,19 +6,21 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.9 -->
 
-- [editor-workspace-layouts.md](editor-workspace-layouts.md) — shell MGUI, panneaux dockables et layout par défaut.
-- [editor-history.md](editor-history.md) — undo/redo global (un historique par contexte d'édition).
-- [editor-message-boxes.md](editor-message-boxes.md) — boîtes de message MGUI de l'éditeur : file, libellés, questions d'enregistrement asynchrones (fermer un écran, quitter, ouvrir un monde), sélecteurs natifs gardés.
-- [editor-input-routing-architecture.md](editor-input-routing-architecture.md) — architecture du routage des inputs (vues, viewports, MGUI).
-- [editor-2d-viewport.md](editor-2d-viewport.md) — mode 2D du viewport monde (bascule, navigation, grille, gizmo XY, persistance).
-- [viewport-camera-controls.md](viewport-camera-controls.md) — contrôles de la caméra perspective du viewport et des démos, style Unreal (souris, vol au clic droit, F, W/E/R, sélection au clic relâché, ADR-0089).
-- [editor-preferences.md](editor-preferences.md) — panneau « Editor Preferences » et fichier `%APPDATA%/CasaEngine/editor.preferences.json` : sensibilités des caméras 3D et 2D, vitesse de vol mémorisée, inversion de Y, bornes et lecture tolérante (ADR-0091).
-- [editor-remote-control.md](editor-remote-control.md) — pilotage de l'éditeur ouvert par la CLI `casa-editor` et le serveur MCP `casa-editor-mcp` : activation, commandes, règles d'annulation, sécurité (ADR-0092).
-- [audio-profiler-panel.md](audio-profiler-panel.md) — panneau « Audio » (Windows > Audio) : statistiques du backend audio et vu-mètres par bus, en lecture seule (ADR-0060).
-- [audio-mixer-panel.md](audio-mixer-panel.md) — panneau de mixage d'un asset `.audioMixer` : faders, muet, solo, vu-mètres, niveau de la sortie dans le temps, effets, départs et ducking, annuler et enregistrer (ADR-0067).
-- [asset-documents.md](asset-documents.md) — documents des assets sans éditeur dédié : aperçu en lecture seule (images, cubemaps, audio, polices bitmap, glTF, données), documents `.texture` et `.staticModel`, options d'automatisation (ADR-0120).
-- [play-in-editor.md](play-in-editor.md) — mode Play (tester le niveau dans le viewport, scripts rechargeables à la volée).
-- [gameplay-csproj-scaffolding.md](gameplay-csproj-scaffolding.md) — conception du scaffolding du projet C# gameplay à `CreateProject` (csproj/sln générés, Phase 1 DLL éditeur → Phase 2 NuGet).
+- [editor-workspace-layouts.md](editor-workspace-layouts.md) — Implemented. The fixed MGUI editor shell (menu bar, status bar, dock host, one persisted layout per project) whose Hierarchy, Inspector and Toolbox panels change their content with the active document, and how a document opens in it.
+- [editor-history.md](editor-history.md) — Implemented. The global undo/redo system of the editor shell: one history stack per authoring context, grouping rules, dirty tracking, reversible content browser operations and how to plug a new panel in.
+- [editor-message-boxes.md](editor-message-boxes.md) — Implemented. Every question and message of the editor is an MGUI message box shown one at a time over the editor desktop, and every modified document asks to save before its changes are lost.
+- [editor-input-routing-architecture.md](editor-input-routing-architecture.md) — Implemented. The single input model shared by in-game views, editor viewports and MGUI: one raw snapshot per frame, routed per view by `InputRouter`, with the responsibility split between host, view manager, router, UI runtime and …
+- [editor-2d-viewport.md](editor-2d-viewport.md) — Implemented. The world viewport can switch between a 3D perspective view and an orthographic 2D view with its own camera controller, tile grid, XY-constrained gizmo and persisted view state.
+- [viewport-camera-controls.md](viewport-camera-controls.md) — Implemented. Mouse and keyboard controls of the editor 3D world viewport and of the demos' arc-ball camera, which share `ViewportCameraNavigation` and follow Unreal's perspective viewport.
+- [editor-preferences.md](editor-preferences.md) — Implemented. The per-user mouse and camera preferences of the editor viewports: the `Windows > Editor Preferences` panel and the `%APPDATA%/CasaEngine/editor.preferences.json` file with its keys, defaults and bounds.
+- [editor-remote-control.md](editor-remote-control.md) — Implemented. How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server: commands, rules, automation flags, security and limits.
+- [audio-profiler-panel.md](audio-profiler-panel.md) — Implemented. A read-only "Audio" tool panel showing the audio backend statistics and one level meter per mixing bus, while editing and in play-in-editor.
+- [audio-mixer-panel.md](audio-mixer-panel.md) — Implemented. The document panel of a `.audioMixer` asset: bus faders, mute, solo, meters, output level history, effects, sends and ducking, with undo/redo and save, applied to the live mixer.
+- [asset-documents.md](asset-documents.md) — Implemented. The read-only preview tab for media and unknown files, the `.texture` and `.staticModel` documents, the offline world writer, and the automation options that edit them.
+- [play-in-editor.md](play-in-editor.md) — Implemented. Play / Pause / Stop of the world being edited inside the editor viewport, on a serialized copy of the world, plus the on-the-fly rebuild and reload of the gameplay scripts.
+- [play-in-editor-design-notes.md](play-in-editor-design-notes.md) — Design only. Possible follow-ups of Play-in-Editor that are not built: frame-step, eject camera, HUD in the viewport, source watcher with automatic build, "play from here".
+- [gameplay-csproj-scaffolding.md](gameplay-csproj-scaffolding.md) — Partial. `CreateProject` generates a gameplay Visual Studio project (csproj, sln, starter code) that references the editor installation DLLs, wires the project settings and builds once. The NuGet migration (phase 2) is design …
+- [gameplay-csproj-scaffolding-design-notes.md](gameplay-csproj-scaffolding-design-notes.md) — Design only. Phase 2 (NuGet reference instead of the machine-local props), positioning against other engines, and open risks of the gameplay project scaffolding. None of it is built; phase 1 is in the main document.
 
 ## Timeline, 2D animation, graphs, cutscenes
 
