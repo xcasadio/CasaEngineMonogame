@@ -144,7 +144,7 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
 
 ## Phase 2 — La piste caméra
 
-### ⏳ T2.1 — Asset `.cameratrack` et son chargement
+### ✅ T2.1 — Asset `.cameratrack` et son chargement
 
 - Objectif : P3. Un asset de piste caméra se charge, se valide et s'échantillonne.
 - Fichiers : `CasaEngine/Framework/Animations/` ou un dossier `Cameras/` selon les patterns trouvés (asset, données des clés, échantillonneur), un chargeur sous `CasaEngine/Framework/Assets/Loaders/`, son enregistrement (`AssetLoaderRegistry.cs`), l'extension dans `Constants.FileNameExtensions`, tests.
@@ -155,6 +155,8 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
   4. Tests : chargement valide, chaque erreur de validation, échantillonnage `step` et `linear`, avant la première clé, après la dernière, et l'absence d'allocation.
 - Validation : build ; `dotnet test` vert.
 - Commit : `feat(camera): load and sample a keyed camera track asset`
+
+> Note (2026-11-30) : fait. `CameraTrackAsset` (nouveau, `CasaEngine/Framework/Scene/Cameras/`, avec `CameraTrackKey`, `CameraTrackPose`, `CameraTrackInterpolation`) lit le JSON de P3 (`Parse(json, name)` et `Load(fileName)`) ; `CameraTrackAssetLoader` l'enregistre dans `AssetLoaderRegistry` ; extension `.cameratrack` dans `Constants.FileNameExtensions` (le type d'asset `cameratrack` vient de l'extension, `AssetInfo.InferAssetType`). Erreurs de données : `InvalidDataException` nommant l'asset, l'index de la clé et le champ (même contrat que `MdecVideoAssetLoader`, sans journal ni `null`). Choix : les frames des clés sont strictement croissantes (un doublon rend l'échantillonnage ambigu) ; la rotation est normalisée au chargement ; `near_plane`/`far_plane` exigent `near > 0` et `far > near`. `TrySample(int frame, out CameraTrackPose)` : recherche dichotomique, sans allocation ; `step` garde la clé <= image, `linear` interpole position, champ de vision, plage de profondeur, et `Quaternion.Slerp` (chemin le plus court, couvert par un test avec le signe opposé) ; avant la première clé, faux ; après la dernière, dernière pose. Validation : build `CasaEngine.MonoGame.sln` 0 erreur, aucun avertissement dans les fichiers touchés (l'éditeur n'est pas touché, solution éditeur non rebâtie) ; `dotnet test` 8984/8984 verts (40 nouveaux dans `CameraTrackAssetTests` : chargement, chaque erreur de validation, `step`, `linear`, avant/après les clés, allocation nulle, chargeur, registre).
 
 ### ⏳ T2.2 — `CameraTrackComponent`
 

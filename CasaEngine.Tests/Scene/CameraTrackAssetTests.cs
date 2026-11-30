@@ -1,0 +1,322 @@
+using System.Globalization;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Loaders;
+using CasaEngine.Framework.Configuration;
+using CasaEngine.Framework.Scene.Cameras;
+using Microsoft.Xna.Framework;
+using Xunit;
+
+namespace CasaEngine.Tests.Scene;
+
+public sealed class CameraTrackAssetTests
+{
+    private const string Name = "tracks/intro.cameratrack";
+
+    private static string Key(int frame, float x = 0f, float fov = 0.8f, string rotation = "[0, 0, 0, 1]", string? extra = null)
+        => string.Create(CultureInfo.InvariantCulture,
+            $"{{\"frame\": {frame}, \"position\": [{x}, 0, 0], \"rotation\": {rotation}, \"field_of_view\": {fov}{(extra == null ? "" : ", " + extra)}}}");
+
+    private static string Track(string keys, string interpolation = "", string rate = "{\"numerator\": 15, \"denominator\": 1}")
+        => $"{{\"frame_rate\": {rate}, {interpolation}\"keys\": [{keys}]}}";
+
+    private static CameraTrackAsset Parse(string json) => CameraTrackAsset.Parse(json, Name);
+
+    private static void AssertError(string json, string expected)
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Parse(json));
+        Assert.Contains(Name, exception.Message);
+        Assert.Contains(expected, exception.Message);
+    }
+
+    [Fact]
+    public void Parse_ReadsTheRateTheInterpolationAndTheKeys()
+    {
+        var asset = Parse(Track(Key(0, 1f) + "," + Key(4, 2f, 1.2f), "\"interpolation\": \"linear\", ",
+            "{\"numerator\": 30000, \"denominator\": 1001}"));
+
+        Assert.Equal(Name, asset.Name);
+        Assert.Equal(30000u, asset.FrameRateNumerator);
+        Assert.Equal(1001u, asset.FrameRateDenominator);
+        Assert.Equal(CameraTrackInterpolation.Linear, asset.Interpolation);
+        Assert.False(asset.HasDepthRange);
+        Assert.Equal(2, asset.KeyCount);
+        Assert.Equal(4, asset.LastFrame);
+        Assert.Equal(new Vector3(2f, 0f, 0f), asset.GetKey(1).Pose.Position);
+        Assert.Equal(1.2f, asset.GetKey(1).Pose.FieldOfView);
+    }
+
+    [Fact]
+    public void Parse_TheInterpolationDefaultsToStep()
+        => Assert.Equal(CameraTrackInterpolation.Step, Parse(Track(Key(0))).Interpolation);
+
+    [Fact]
+    public void Parse_NormalisesTheRotation()
+    {
+        var asset = Parse(Track(Key(0, rotation: "[0, 0, 0, 4]")));
+
+        Assert.Equal(Quaternion.Identity, asset.GetKey(0).Pose.Rotation);
+    }
+
+    [Fact]
+    public void Parse_ReadsTheDepthRangeWhenEveryKeyGivesIt()
+    {
+        var asset = Parse(Track(
+            Key(0, extra: "\"near_plane\": 0.5, \"far_plane\": 50") + "," + Key(2, extra: "\"near_plane\": 1, \"far_plane\": 90")));
+
+        Assert.True(asset.HasDepthRange);
+        Assert.True(asset.GetKey(1).Pose.HasDepthRange);
+        Assert.Equal(0.5f, asset.GetKey(0).Pose.NearPlane);
+        Assert.Equal(90f, asset.GetKey(1).Pose.FarPlane);
+    }
+
+    [Fact]
+    public void Parse_InvalidJson_NamesTheAsset()
+        => AssertError("{ not json", "invalid JSON");
+
+    [Fact]
+    public void Parse_FrameRate_Missing() => AssertError("{\"keys\": [" + Key(0) + "]}", "invalid frame_rate");
+
+    [Theory]
+    [InlineData("{\"numerator\": 0, \"denominator\": 1}", "frame_rate.numerator")]
+    [InlineData("{\"numerator\": 15, \"denominator\": 0}", "frame_rate.denominator")]
+    [InlineData("{\"numerator\": 15}", "frame_rate.denominator")]
+    [InlineData("{\"numerator\": 1.5, \"denominator\": 1}", "frame_rate.numerator")]
+    public void Parse_FrameRate_Invalid(string rate, string field)
+        => AssertError(Track(Key(0), "", rate), "invalid " + field);
+
+    [Fact]
+    public void Parse_Interpolation_Unknown()
+        => AssertError(Track(Key(0), "\"interpolation\": \"cubic\", "), "invalid interpolation");
+
+    [Fact]
+    public void Parse_Keys_Empty() => AssertError(Track(""), "invalid keys");
+
+    [Fact]
+    public void Parse_Keys_Missing()
+        => AssertError("{\"frame_rate\": {\"numerator\": 15, \"denominator\": 1}}", "invalid keys");
+
+    [Fact]
+    public void Parse_Key_NotAnObject() => AssertError(Track(Key(0) + ",3"), "key 1: invalid key");
+
+    [Fact]
+    public void Parse_Frame_Negative() => AssertError(Track(Key(-1)), "key 0: invalid frame");
+
+    [Fact]
+    public void Parse_Frame_NotAnInteger()
+        => AssertError(Track("{\"frame\": 1.5, \"position\": [0,0,0], \"rotation\": [0,0,0,1], \"field_of_view\": 1}"), "key 0: invalid frame");
+
+    [Fact]
+    public void Parse_Frames_NotSorted() => AssertError(Track(Key(3) + "," + Key(2)), "key 1: invalid frame");
+
+    [Fact]
+    public void Parse_Frames_Duplicated() => AssertError(Track(Key(2) + "," + Key(2)), "key 1: invalid frame");
+
+    [Fact]
+    public void Parse_Position_WrongLength()
+        => AssertError(Track("{\"frame\": 0, \"position\": [0,0], \"rotation\": [0,0,0,1], \"field_of_view\": 1}"), "key 0: invalid position");
+
+    [Fact]
+    public void Parse_Position_NotANumber()
+        => AssertError(Track("{\"frame\": 0, \"position\": [0,\"a\",0], \"rotation\": [0,0,0,1], \"field_of_view\": 1}"), "key 0: invalid position");
+
+    [Fact]
+    public void Parse_Rotation_Zero() => AssertError(Track(Key(0, rotation: "[0, 0, 0, 0]")), "key 0: invalid rotation");
+
+    [Fact]
+    public void Parse_Rotation_WrongLength() => AssertError(Track(Key(0, rotation: "[0, 0, 1]")), "key 0: invalid rotation");
+
+    [Theory]
+    [InlineData(0.05f)]
+    [InlineData(3.1f)]
+    public void Parse_FieldOfView_OutsideTheBoundsOfTheCamera(float fov)
+        => AssertError(Track(Key(0) + "," + Key(1, fov: fov)), "key 1: invalid field_of_view");
+
+    [Fact]
+    public void Parse_FieldOfView_Missing()
+        => AssertError(Track("{\"frame\": 0, \"position\": [0,0,0], \"rotation\": [0,0,0,1]}"), "key 0: invalid field_of_view");
+
+    [Fact]
+    public void Parse_FieldOfView_AtTheBoundsIsValid()
+    {
+        var asset = Parse(Track(Key(0, fov: 0.1f) + "," + Key(1, fov: CameraTrackAsset.MaxFieldOfView)));
+
+        Assert.Equal(2, asset.KeyCount);
+    }
+
+    [Fact]
+    public void Parse_DepthRange_OnlyOnSomeKeys()
+        => AssertError(Track(Key(0, extra: "\"near_plane\": 1, \"far_plane\": 10") + "," + Key(1)), "key 1: invalid near_plane/far_plane");
+
+    [Fact]
+    public void Parse_DepthRange_NearWithoutFar()
+        => AssertError(Track(Key(0, extra: "\"near_plane\": 1")), "key 0: invalid far_plane");
+
+    [Fact]
+    public void Parse_DepthRange_FarNotAfterNear()
+        => AssertError(Track(Key(0, extra: "\"near_plane\": 5, \"far_plane\": 5")), "key 0: invalid far_plane");
+
+    [Fact]
+    public void Parse_DepthRange_NearNotPositive()
+        => AssertError(Track(Key(0, extra: "\"near_plane\": 0, \"far_plane\": 5")), "key 0: invalid near_plane");
+
+    [Fact]
+    public void TrySample_BeforeTheFirstKey_HasNoPose()
+    {
+        var asset = Parse(Track(Key(3, 1f) + "," + Key(6, 2f)));
+
+        Assert.False(asset.TrySample(2, out var pose));
+        Assert.Equal(default, pose.Position);
+        Assert.False(asset.TrySample(-1, out _));
+    }
+
+    [Fact]
+    public void TrySample_Step_KeepsTheLastKeyAtOrBeforeTheFrame()
+    {
+        var asset = Parse(Track(Key(0, 1f) + "," + Key(4, 2f) + "," + Key(8, 3f)));
+
+        Assert.True(asset.TrySample(0, out var pose));
+        Assert.Equal(1f, pose.Position.X);
+        asset.TrySample(3, out pose);
+        Assert.Equal(1f, pose.Position.X);
+        asset.TrySample(4, out pose);
+        Assert.Equal(2f, pose.Position.X);
+        asset.TrySample(7, out pose);
+        Assert.Equal(2f, pose.Position.X);
+        asset.TrySample(8, out pose);
+        Assert.Equal(3f, pose.Position.X);
+    }
+
+    [Fact]
+    public void TrySample_AfterTheLastKey_KeepsTheLastPose()
+    {
+        foreach (var interpolation in new[] { "", "\"interpolation\": \"linear\", " })
+        {
+            var asset = Parse(Track(Key(0, 1f) + "," + Key(4, 2f), interpolation));
+
+            Assert.True(asset.TrySample(1000, out var pose));
+            Assert.Equal(2f, pose.Position.X);
+        }
+    }
+
+    [Fact]
+    public void TrySample_Linear_BlendsPositionFieldOfViewAndDepthRange()
+    {
+        var asset = Parse(Track(
+            Key(0, 0f, 1f, extra: "\"near_plane\": 1, \"far_plane\": 100") + "," +
+            Key(4, 8f, 2f, extra: "\"near_plane\": 3, \"far_plane\": 200"),
+            "\"interpolation\": \"linear\", "));
+
+        Assert.True(asset.TrySample(1, out var pose));
+
+        Assert.Equal(2f, pose.Position.X, 5);
+        Assert.Equal(1.25f, pose.FieldOfView, 5);
+        Assert.True(pose.HasDepthRange);
+        Assert.Equal(1.5f, pose.NearPlane, 5);
+        Assert.Equal(125f, pose.FarPlane, 5);
+        asset.TrySample(4, out pose);
+        Assert.Equal(8f, pose.Position.X);
+    }
+
+    [Fact]
+    public void TrySample_Linear_TakesTheShortestArcForTheRotation()
+    {
+        //  The second key is written with the opposite sign: it is the same orientation, and the blend must still
+        //  go the short way, through 30 degrees, not the long way round.
+        var a = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.ToRadians(10f));
+        var b = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.ToRadians(50f));
+        var flipped = new Quaternion(-b.X, -b.Y, -b.Z, -b.W);
+        var asset = Parse(Track(
+            Key(0, rotation: Format(a)) + "," + Key(2, rotation: Format(flipped)),
+            "\"interpolation\": \"linear\", "));
+
+        Assert.True(asset.TrySample(1, out var pose));
+
+        var expected = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.ToRadians(30f));
+        var dot = Quaternion.Dot(pose.Rotation, expected);
+        Assert.Equal(1f, MathF.Abs(dot), 4);
+        Assert.Equal(1f, pose.Rotation.Length(), 4);
+    }
+
+    private static string Format(Quaternion q)
+        => string.Create(CultureInfo.InvariantCulture, $"[{q.X:R}, {q.Y:R}, {q.Z:R}, {q.W:R}]");
+
+    [Fact]
+    public void TrySample_AllocatesNothing()
+    {
+        var asset = Parse(Track(Key(0, 0f) + "," + Key(10, 5f) + "," + Key(20, 9f), "\"interpolation\": \"linear\", "));
+        asset.TrySample(5, out _);
+        var sum = 0f;
+
+        var before = AllocationWindow.Start();
+        for (var frame = -2; frame < 30; frame++)
+        {
+            asset.TrySample(frame, out var pose);
+            sum += pose.Position.X;
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+        Assert.True(sum > 0f);
+    }
+
+    [Fact]
+    public void Loader_LoadsAFileFromDisk()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "casa-cameratrack-" + Guid.NewGuid().ToString("N") + ".cameratrack");
+        File.WriteAllText(path, Track(Key(0, 1f)));
+        try
+        {
+            var loader = new CameraTrackAssetLoader();
+
+            var asset = Assert.IsType<CameraTrackAsset>(loader.LoadAsset(path, new AssetContentManager()));
+
+            Assert.Equal(path, asset.Name);
+            Assert.Equal(1, asset.KeyCount);
+            Assert.True(loader.IsFileSupported(path));
+            Assert.True(loader.IsFileSupported("A.CAMERATRACK"));
+            Assert.False(loader.IsFileSupported("a.mdecvideo"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Loader_OnAnInvalidFile_ThrowsAnErrorNamingTheFileTheKeyAndTheField()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "casa-cameratrack-" + Guid.NewGuid().ToString("N") + ".cameratrack");
+        File.WriteAllText(path, Track(Key(0) + "," + Key(1, fov: 9f)));
+        try
+        {
+            var exception = Assert.Throws<InvalidDataException>(
+                () => new CameraTrackAssetLoader().LoadAsset(path, new AssetContentManager()));
+
+            Assert.Contains(path, exception.Message);
+            Assert.Contains("key 1: invalid field_of_view", exception.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Extension_IsDeclaredAndTheAssetTypeIsInferredFromIt()
+    {
+        Assert.Equal(".cameratrack", Constants.FileNameExtensions.CameraTrack);
+        Assert.Equal("cameratrack", AssetInfo.InferAssetType(@"Tracks\intro.cameratrack"));
+    }
+
+    [Fact]
+    public void Registry_RegistersTheLoader()
+    {
+        var manager = new AssetContentManager();
+        Assert.False(manager.IsFileSupported("intro.cameratrack"));
+
+        AssetLoaderRegistry.RegisterLoaders(manager);
+
+        Assert.True(manager.IsFileSupported("intro.cameratrack"));
+    }
+}
