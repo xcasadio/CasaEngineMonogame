@@ -27,6 +27,7 @@ public sealed class SolidRegistry
 
     private static readonly Color SolidColor = new(255, 160, 0);
     private static readonly Color NonSolidColor = new(110, 110, 110);
+    private static readonly Color InteractiveColor = new(200, 100, 255);
 
     private readonly List<SolidCylinderComponent> _solids = [];
 
@@ -123,8 +124,105 @@ public sealed class SolidRegistry
     }
 
     /// <summary>
+    /// Finds the entity <paramref name="entity"/> can talk to: among the solids with
+    /// <see cref="SolidCylinderComponent.IsInteractive"/> (whether or not they are solid, the entity itself excluded), the one whose
+    /// centre is the closest in angle to the heading of the entity. A candidate must be inside the cone of half angle
+    /// <paramref name="coneHalfAngle"/> around that heading, on the horizontal plane of the walk mesh; at a horizontal distance
+    /// under <paramref name="range"/> plus the radius of the entity (the radius of its <see cref="SolidCylinderComponent"/>, else
+    /// <see cref="CharacterControllerSettings.Radius"/>); and at most <paramref name="maxVerticalGap"/> above or below the
+    /// entity (bound included). A candidate exactly on the entity has no direction and counts as straight ahead. Two candidates at
+    /// the same angle: the first in registry order.
+    /// <para/>
+    /// The heading is <see cref="CharacterControllerComponent.CurrentHeading"/>, and the axes are those of the walk mesh of the
+    /// world: with no character controller on the entity, no root, or no walk mesh in its world, nothing is found. No allocation.
+    /// </summary>
+    /// <param name="entity">The entity that looks for a target.</param>
+    /// <param name="range">Reach, in world units, beyond the radius of the entity. Zero or more.</param>
+    /// <param name="coneHalfAngle">Half angle of the cone, in radians, from 0 to pi.</param>
+    /// <param name="maxVerticalGap">Largest up distance between the roots of the entity and of the target. Zero or more.</param>
+    /// <param name="target">The entity found, else null.</param>
+    /// <returns>Whether a target was found.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">A parameter is out of the range given above, or not finite.</exception>
+    public bool TryFindInteractionTarget(Entity entity, float range, float coneHalfAngle, float maxVerticalGap, out Entity target)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        if (!(range >= 0f) || float.IsInfinity(range))
+        {
+            throw new ArgumentOutOfRangeException(nameof(range), range, "The range must be finite and not negative.");
+        }
+
+        if (!(coneHalfAngle >= 0f) || coneHalfAngle > MathF.PI)
+        {
+            throw new ArgumentOutOfRangeException(nameof(coneHalfAngle), coneHalfAngle, "The half angle of the cone must be between 0 and pi.");
+        }
+
+        if (!(maxVerticalGap >= 0f) || float.IsInfinity(maxVerticalGap))
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxVerticalGap), maxVerticalGap, "The vertical gap must be finite and not negative.");
+        }
+
+        target = null;
+        var controller = entity.GetComponent<CharacterControllerComponent>();
+        if (controller == null || entity.RootComponent == null || entity.World?.CollisionField is not WalkMeshCollisionField walkMesh)
+        {
+            return false;
+        }
+
+        var upAxis = walkMesh.UpAxis;
+        var axisA = walkMesh.HorizontalAxisA;
+        var axisB = walkMesh.HorizontalAxisB;
+        var origin = entity.RootComponent.Position;
+        var originA = Get(origin, axisA);
+        var originB = Get(origin, axisB);
+        var originUp = Get(origin, upAxis);
+        var entityRadius = entity.GetComponent<SolidCylinderComponent>()?.Radius ?? controller.Settings.Radius;
+        var reach = range + entityRadius;
+        var reachSquared = reach * reach;
+        var minCosine = MathF.Cos(coneHalfAngle);
+        var heading = controller.CurrentHeading;
+        var facingA = MathF.Cos(heading);
+        var facingB = -MathF.Sin(heading);
+
+        var bestCosine = float.NegativeInfinity;
+        for (var i = 0; i < _solids.Count; i++)
+        {
+            var solid = _solids[i];
+            var owner = solid.Owner;
+            if (!solid.IsInteractive || owner == null || ReferenceEquals(owner, entity) || owner.RootComponent == null)
+            {
+                continue;
+            }
+
+            var center = owner.RootComponent.Position;
+            if (MathF.Abs(Get(center, upAxis) - originUp) > maxVerticalGap)
+            {
+                continue;
+            }
+
+            var da = Get(center, axisA) - originA;
+            var db = Get(center, axisB) - originB;
+            var distanceSquared = da * da + db * db;
+            if (distanceSquared >= reachSquared)
+            {
+                continue;
+            }
+
+            var cosine = distanceSquared > 0f ? (da * facingA + db * facingB) / MathF.Sqrt(distanceSquared) : 1f;
+            if (cosine < minCosine || cosine <= bestCosine)
+            {
+                continue;
+            }
+
+            bestCosine = cosine;
+            target = owner;
+        }
+
+        return target != null;
+    }
+
+    /// <summary>
     /// Draws every solid with <paramref name="drawer"/>: the circle at the bottom and at the top of its vertical window and four
-    /// lines between them, in orange (grey when <see cref="SolidCylinderComponent.IsSolid"/> is false), on the plane that follows
+    /// lines between them, in orange (violet when <see cref="SolidCylinderComponent.IsInteractive"/>, else grey when <see cref="SolidCylinderComponent.IsSolid"/> is false), on the plane that follows
     /// <paramref name="upAxis"/> (0 = X, 1 = Y, 2 = Z). No allocation.
     /// </summary>
     public void DrawDebug(IPhysicsDebugDrawer drawer, int upAxis)
@@ -140,7 +238,7 @@ public sealed class SolidRegistry
             }
 
             var center = solid.Owner.RootComponent.Position;
-            var color = solid.IsSolid ? SolidColor : NonSolidColor;
+            var color = solid.IsInteractive ? InteractiveColor : solid.IsSolid ? SolidColor : NonSolidColor;
             var rootUp = Get(center, upAxis);
             for (var level = -1; level <= 1; level += 2)
             {

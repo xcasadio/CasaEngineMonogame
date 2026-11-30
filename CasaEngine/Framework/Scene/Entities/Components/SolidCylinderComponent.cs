@@ -14,7 +14,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// the game (<see cref="GameWorld.MovementObstacleProbe"/>); a world without a walk mesh, or with a height grid field,
 /// ignores it. A solid never blocks its own entity.
 /// <para/>
-/// JSON: <c>radius</c>, <c>half_height</c>, <c>is_solid</c>.
+/// JSON: <c>radius</c>, <c>half_height</c>, <c>is_solid</c>, <c>is_interactive</c>.
 /// </summary>
 [DisplayName("Solid Cylinder")]
 public class SolidCylinderComponent : EntityComponent, IDisposable
@@ -37,6 +37,13 @@ public class SolidCylinderComponent : EntityComponent, IDisposable
     public bool IsSolid { get; set; } = true;
 
     /// <summary>
+    /// When true the entity can be the target of <see cref="Solids.SolidRegistry.TryFindInteractionTarget"/> (the entity a character
+    /// can talk to). It does not depend on <see cref="IsSolid"/>. False by default.
+    /// </summary>
+    [SerializedProperty("is_interactive")]
+    public bool IsInteractive { get; set; }
+
+    /// <summary>
     /// Raised once per step, after the move was tried, on every solid a controller that has
     /// <see cref="CharacterControllerSettings.RaisesPushOnContact"/> touched during that step; the arguments are this solid and the
     /// entity of the controller. It is raised by the controller after its move, never from an obstacle probe.
@@ -52,6 +59,7 @@ public class SolidCylinderComponent : EntityComponent, IDisposable
         Radius = other.Radius;
         HalfHeight = other.HalfHeight;
         IsSolid = other.IsSolid;
+        IsInteractive = other.IsInteractive;
     }
 
     public override SolidCylinderComponent Clone()
