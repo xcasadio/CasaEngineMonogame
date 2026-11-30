@@ -132,13 +132,15 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
 
 > Note (2026-11-30) : fait. `ViewBackgroundRendererComponent` (nouveau, `CasaEngine/Framework/Rendering/`) est le premier renderer du tableau de `CasaEngineGame` ; `World.Draw` lui soumet le premier fond visible inscrit (liste `_viewBackgrounds`, retrait au `Detach`, à la libération et dans `ClearEntities`) ; il dessine un quad plein viewport ajusté sans déformation (bandes noires = même texture teintée en noir), `Opaque` / `DepthStencilState.None` / `CullNone` / `LinearClamp`, états restaurés, avec une copie de l'effet du sprite (le décodage linéaire se fait dans le shader). `VideoSpriteComponent` : `Placement` (`VideoPlacement`, JSON `placement` = `sprite` | `view_background`, valeur inconnue = `InvalidDataException`, écrit seulement hors défaut par `EditorEntityJsonSerializer`), `CurrentFrameIndex` public, événement `FrameChanged(int)` (dans `Update` et dans `Play`). P10 : `RenderContext.SkipSky`, posé par `StaticMeshRendererComponent` (propriété `ViewBackgroundRenderer`, branchée par `CasaEngineGame`) quand `DrewBackground`, lu par `SkyPass`. O1 levé : le renderer n'est pas `IPostTonemapRenderer`, donc vidé dans les deux chemins (test pixel HDR linéaire à 2/255 du sprite). Validation : build `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` 0 erreur, aucun nouvel avertissement dans les fichiers touchés ; `dotnet test` 8944/8944 verts (13 nouveaux tests GPU dans `VideoViewBackgroundGpuTests` : ordre, bandes, caméra hors boîte, linéaire, deux vues/deux mondes, cache/détachement/vidage, temps nul, ciel d'environnement, avis d'image, allocation nulle de la soumission et du vidage ; 9 nouveaux cas de sérialisation dans `VideoSpriteComponentTests`).
 
-### ⏳ T1.2 — ADR-0162 et doc
+### ✅ T1.2 — ADR-0162 et doc
 
 - Objectif : ADR-0162 en `Proposed`, et la doc de la vidéo du monde à jour.
 - Fichiers : `docs/decisions/0162-a-video-can-be-drawn-as-the-background-of-the-3d-view.md`, `docs/decisions/README.md`, `docs/engine/video.md`.
 - Étapes : skill `adr` ; source « this chantier: ai-agent/tasks/video-background-camera-track-tasks.md » ; décision, limites (un fond par vue, pas de profondeur, le ciel d'environnement n'est pas dessiné sous un fond vidéo, P10), conséquences.
 - Validation : lien de l'index ouvert ; aucun nom de jeu (contrôle de nommage O2).
 - Commit : `docs(adr): record that a video can be the background of the 3D view`
+
+> Note (2026-11-30) : fait. ADR-0162 (`Proposed`, D3) écrite d'après le code de T1.1 : renderer vidé en premier, champ `placement`, liste de fonds du monde soumise une fois par vue, ciel d'environnement non dessiné sous un fond (P10), `CurrentFrameIndex` et `FrameChanged` publics ; limites (un fond par vue, pas de profondeur) et conséquences. Ligne ajoutée à l'index de `docs/decisions/README.md`. `docs/engine/video.md` : clé `placement` au tableau de la section 9.1, erreurs de chargement et écriture éditeur mises à jour, nouvelle section 9.6. Contrôle de nommage (O2) : aucun nom de jeu dans les fichiers touchés. Docs seulement : pas de build ni de test relancés (aucun code touché ; 8944/8944 verts à T1.1).
 
 ## Phase 2 — La piste caméra
 
