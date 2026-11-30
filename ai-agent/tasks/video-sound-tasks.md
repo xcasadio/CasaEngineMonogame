@@ -164,7 +164,7 @@ Le chantier livre :
 
 ## Phase 2 — Le son dans le lecteur vidéo et ses hôtes
 
-### ⏳ T2.1 — `MdecVideoPlayer` joue son son et suit son horloge
+### ✅ T2.1 — `MdecVideoPlayer` joue son son et suit son horloge
 
 - Objectif : P4.
 - Fichiers : `CasaEngine/Framework/Video/MdecVideoPlayer.cs`, tests dans `CasaEngine.Tests/Video/`.
@@ -182,6 +182,18 @@ Le chantier livre :
      - aucune allocation dans `Advance` avec le son.
 - Validation : build ; suite de tests verte.
 - Commit : `feat(video): play the sound of an MDEC container and follow its clock`
+
+> Note (2026-11-30) : fait.
+> - `MdecVideoPlayer` : nouveau constructeur `(GraphicsDevice, MdecVideoAsset, AudioService, string soundBus = null, object soundOwner = null, Action<MdecVideoPlayer> disposed = null)` ; l'ancien reste. `soundOwner` est ajouté au plan (P5 veut que l'hôte soit le propriétaire de la voix) ; bus nul ou vide = Music (D2).
+> - Le son : avec une section audio et un service, le constructeur ouvre un second flux sur le fichier, le fenêtre (`WindowedReadStream`), le lit par `WavStreamReader` et crée la piste par `MusicPlayer.Play(reader, bus, owner, start: false)`. Le premier `Advance` de temps positif la démarre.
+> - L'horloge : tant que `MusicPlayer.TryGetPlayedFrames` rend une position, l'image vaut ⌊trames jouées × num / (fréquence du WAV × den)⌋ en `Int128`, sans arrondi ; le temps d'`Advance` ne sert plus. Quand la piste est périmée (son plus court, son arrêté) ou que le backend n'a pas de position, l'image suit le temps d'`Advance`, à partir de la dernière position lue. Les trames jouées avancent de 2 trames avant l'audible (T1.1) : non compensé, 0,1 ms à 22 050 Hz.
+> - La fin de l'image (ou une image illisible) arrête le son. `Restart` recrée la piste du début (démarrée au `Advance` suivant), `Dispose` l'arrête et libère les deux flux.
+> - Membres publics ajoutés : `HasSound`, `IsSoundClock`, `SoundVolume` (get/set, borné), `FadeSoundVolume(target, seconds)`, `StopSound()`, `PauseSound()`, `ResumeSound()`. `IUIVideo` est inchangé. Le volume réglé est gardé pour le son d'un `Restart`.
+> - Choix de comportement : mettre le son en pause fige l'image tant que le son est l'horloge (le compte n'avance pas) ; un son en pause avant son démarrage n'est démarré qu'après `ResumeSound`.
+> - Repli (D4) : conteneur sans audio, pas de service, voix refusée (muet, sans journal propre), WAV invalide ou non PCM 16 bits (muet, un avertissement par lecteur, pas de nouvel essai au `Restart`). Aucune exception ne sort du constructeur pour le son.
+> - Risque connu, non traité : si le périphérique audio ne consomme plus rien alors que la voix existe, le compte reste figé et l'image avec lui, aucun garde-fou de durée n'est prévu par le plan.
+> - Tests ajoutés (25, `CasaEngine.Tests/Video/MdecVideoPlayerSoundGpuTests.cs`) : image calée sur les trames jouées et pas sur le temps reçu, taux rationnel sans arrondi, démarrage au premier `Advance`, fin qui coupe le son, son plus court, backend sans position, sans section, sans service, WAV invalide et non PCM 16 bits, voix refusée, bus et propriétaire, `Restart`, `Dispose`, volume, fondu, pause et reprise, `StopSound`, image illisible, un test avec le backend logiciel hors ligne, deux tests sans allocation (avec son, et sans son).
+> - Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur, aucun avertissement dans les fichiers touchés. Tests : `CasaEngine.Tests`, 8891 réussis, 0 échec.
 
 ### ⏳ T2.1b — MGUI : accesseur `MGVideo.Video`
 
