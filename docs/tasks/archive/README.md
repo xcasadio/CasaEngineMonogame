@@ -1,0 +1,81 @@
+# Plans terminés (`docs/tasks/archive/`)
+
+Plans terminés ou abandonnés. Chacun est réduit à un résumé : sujet, dates, branche, ADR produites, résultat, restes et points ouverts, et la commande `git show <sha>:<chemin>` qui rend le plan complet (ADR-0165).
+
+Plans actifs : [../README.md](../README.md).
+
+| Plan | Sujet |
+|---|---|
+| [CasaEngine_architecture_audit_tasks.md](CasaEngine_architecture_audit_tasks.md) | CasaEngine Architecture Audit Tasks |
+| [CasaEngine_architecture_refactor_tasks.md](CasaEngine_architecture_refactor_tasks.md) | CasaEngine Architecture Refactor Tasks |
+| [SCREEN_EDITOR_IMPLEMENTATION_TASKS.md](SCREEN_EDITOR_IMPLEMENTATION_TASKS.md) |  |
+| [ai-guidelines-tasks.md](ai-guidelines-tasks.md) | Plan agent IA — Fichiers de guidage des agents IA (AGENTS.md, CLAUDE.md, .github, .claude, ADR) |
+| [architecture-editor-refacto-tasks.md](architecture-editor-refacto-tasks.md) | Architecture Editor Refacto Tasks |
+| [asset-handles-tasks.md](asset-handles-tasks.md) | Ressources comptées avec libération différée, polices bitmap comme ressources et registre de polices du jeu (ADR-0036) |
+| [audio-stereo-voices-mute-tasks.md](audio-stereo-voices-mute-tasks.md) | Voix stéréo logicielles aux gains gauche/droite exacts, modifiables pendant la lecture, et son coupé porté par les réglages du projet (ADR-0039, ADR-0040) |
+| [audit-verify-editor-ingame-separation.md](audit-verify-editor-ingame-separation.md) | Editor / Runtime Separation Audit Report |
+| [casaengine-folder-hierarchy-audit-tasks.md](casaengine-folder-hierarchy-audit-tasks.md) | CasaEngine Folder Hierarchy Audit Tasks |
+| [casaengine-folder-hierarchy-refactor-tasks.md](casaengine-folder-hierarchy-refactor-tasks.md) | CasaEngine Folder Hierarchy Refactor Tasks |
+| [casaengine-material-architecture-refactor-tasks.md](casaengine-material-architecture-refactor-tasks.md) | [ARCHIVE] Refactor d'architecture materials CasaEngine — Liste de taches IA |
+| [content-browser.md](content-browser.md) | Content Browser — Plan de tâches pour agent IA |
+| [coroutines-v1-implementation-plan.md](coroutines-v1-implementation-plan.md) | Plan agent IA — Coroutines V1 CasaEngine |
+| [cutscene-editor-fidelity-tasks.md](cutscene-editor-fidelity-tasks.md) | Éditeur de cutscenes visuel, tranche G : un aperçu plus fidèle (fondus d'écran dessinés, entrée simulée pour `ExitOnInput`, bouton du son) (ADR-0142) |
+| [cutscene-editor-outliner-details-tasks.md](cutscene-editor-outliner-details-tasks.md) | Éditeur de cutscenes visuel, tranche B : arbre des actions dans Hierarchy, détails typés dans Inspector, ajout, duplication et suppression d'actions (ADR-0136) |
+| [cutscene-editor-placement-tasks.md](cutscene-editor-placement-tasks.md) | Éditeur de cutscenes visuel, tranche F : placement libre dans le temps (action `At` du format, glisser une barre dans la timeline, ajout à l'instant du … |
+| [cutscene-editor-preview-tasks.md](cutscene-editor-preview-tasks.md) | Éditeur de cutscenes visuel, tranche A : aperçu du monde dans une copie isolée, lecture et arrêt, point d'injection `ICutsceneEffectHost`, `MoveTo` qui échoue … |
+| [cutscene-editor-recette.md](cutscene-editor-recette.md) | Éditeur de cutscenes visuel : liste de recette de l'auteur pour les tranches A à G (gestes à essayer dans l'éditeur lancé : clics, glisser, clavier, son), … |
+| [cutscene-editor-structure-tasks.md](cutscene-editor-structure-tasks.md) | Éditeur de cutscenes visuel, tranche E : édition de la structure à la souris (glisser-déposer dans l'arbre, regrouper, dégrouper, couper, copier, coller, menu … |
+| [cutscene-editor-timeline-tasks.md](cutscene-editor-timeline-tasks.md) | Éditeur de cutscenes visuel, tranche C : timeline en lecture seule (rangées par cible, tête de lecture, sélection partagée), horloge de lecture et … |
+| [cutscene-editor-transport-tasks.md](cutscene-editor-transport-tasks.md) | Éditeur de cutscenes visuel, tranche D : pause, pas à pas et déplacement de la tête de lecture de l'aperçu, par relecture à pas fixes (ADR-0138) |
+| [cutscene-property-editing-tasks.md](cutscene-property-editing-tasks.md) | Édition des propriétés d'une cutscene dans l'éditeur : champs éditables, annuler/rétablir, état modifié, sauvegarde |
+| [data-driven-screen-flow-tasks.md](data-driven-screen-flow-tasks.md) | Flux d'écrans piloté par les données : un projet sans DLL ouvre un écran XAML, lie un bouton à une action et change de monde par ses seules données (champs … |
+| [demos-onboarding-tasks.md](demos-onboarding-tasks.md) | `CasaEngine.Demos` lisible par un nouvel utilisateur : contrat `Demo` enrichi (contrôles, « à observer », lien doc), fiche du menu et panneau d'aide repliable … |
+| [drag-n-drop-tasks.md](drag-n-drop-tasks.md) | Plan de refactor — Drag & Drop d'assets vers Entity (Architecture extensible) |
+| [editor-contextual-panels-tasks.md](editor-contextual-panels-tasks.md) | Plan d'implementation — Panels contextuels et selection globale |
+| [editor-contextual-tool-panels-tasks.md](editor-contextual-tool-panels-tasks.md) | Editor — Contextual Tool Panels per Asset Type |
+| [editor-infinite-view-distance-tasks.md](editor-infinite-view-distance-tasks.md) | Distance d'affichage infinie des caméras de l'éditeur (vue du monde en mode édition, aperçus d'assets) par une fabrique de l'éditeur, recul de la caméra … |
+| [editor-material-tasks.md](editor-material-tasks.md) | [ARCHIVE] Édition des propriétés de Material dans l'éditeur — Liste de tâches |
+| [editor-mouse-preferences-tasks.md](editor-mouse-preferences-tasks.md) | Préférences souris et caméra de l'éditeur : fichier JSON par utilisateur (ADR-0091), panneau dockable « Editor Preferences » appliqué en direct, caméras 3D et … |
+| [editor-remote-control-2-tasks.md](editor-remote-control-2-tasks.md) | Pilotage de l’éditeur, deuxième tranche (ADR-0093) : commandes de matériaux, particules, écrans UI et sons, panneaux, reparentage, plusieurs clients sur le … |
+| [editor-remote-control-tasks.md](editor-remote-control-tasks.md) | Pilotage de l’éditeur ouvert par une CLI (`casa-editor`) et un serveur MCP, outils séparés, sur une couche de commandes typées servie par un tube local … |
+| [editor-workspace-layout-tasks.md](editor-workspace-layout-tasks.md) | Plan d'implémentation — Layouts par mode d'édition pour CasaEngine.Editor |
+| [entity-asset-remote-tasks.md](entity-asset-remote-tasks.md) | Le pilotage à distance de l'éditeur (CLI `casa-editor`, serveur MCP) édite les assets `.entity` par leur panneau : famille `entity_asset.*` (créer, lire, … |
+| [forward-lighting-shadows-plan.md](forward-lighting-shadows-plan.md) | Taches IA - lumiere forward, shadows et binding shader |
+| [iris-fix-integration-tasks.md](iris-fix-integration-tasks.md) | Fusion des correctifs des iris et des sphères, sans le chantier PBR avancé |
+| [known-defects-gltf-alpha-probe-tasks.md](known-defects-gltf-alpha-probe-tasks.md) | Deux défauts connus du chantier RacingGame : un matériau glTF de mode `OPAQUE` importé opaque quel que soit l'alpha de son facteur de couleur, et une sonde de … |
+| [light-component-editor-visualization-tasks.md](light-component-editor-visualization-tasks.md) | Plan agent IA - Visualisation editeur des LightComponent |
+| [light-component-implementation-plan.md](light-component-implementation-plan.md) | LightComponent - Plan d'implementation IA |
+| [material-inspector-stability-plan.md](material-inspector-stability-plan.md) | Material Inspector Stability Fix — Plan d'action IA |
+| [material-preview-physics-isolation-plan.md](material-preview-physics-isolation-plan.md) | Material Preview Physics Isolation — Plan d'action IA |
+| [material-shader-deep-audit-tasks.md](material-shader-deep-audit-tasks.md) | Audit approfondi materials + shaders + effects - Liste de taches IA |
+| [material-system-modernization-tasks.md](material-system-modernization-tasks.md) | Modernisation Materials + Rendu Mesh — Plan d'action IA |
+| [material-tasks.md](material-tasks.md) | [ARCHIVE] Système de Materials — Architecture & Liste de tâches |
+| [mgui-desktop-frame-nonalloc-tasks.md](mgui-desktop-frame-nonalloc-tasks.md) | Image complète du bureau MGUI sans allocation (`MGDesktop.Update` et `Draw`, fenêtres, conteneurs), reste du resserrement du chantier du slider |
+| [mgui-draw-nonalloc-finish-tasks.md](mgui-draw-nonalloc-finish-tasks.md) | Fin du zéro allocation du dessin MGUI : contour d'un polygone dans les deux backends, géométrie de clip triangulée des formes, triangle de `MGRatingControl`, … |
+| [mgui-nonalloc-suite-tasks.md](mgui-nonalloc-suite-tasks.md) | Suite du zéro allocation MGUI : poignées à génération de l'API de dessin (changements temporaires, clips, stencil, transaction du `MainRenderer`), contrôles … |
+| [mgui-package-alignment-tasks.md](mgui-package-alignment-tasks.md) | Alignement sur la mise à jour du sous-module MGUI : packages MonoGame et FontStashSharp, renommage des namespaces de brushes, packages de test, outils … |
+| [mgui-polygon-triangulation-tasks.md](mgui-polygon-triangulation-tasks.md) | Remplir un polygone sans `DrawSolidPolygon` de MonoGame.Extended : triangulation sans allocation dans `MGUI.Shared`, identique à `Triangulator.Triangulate`, … |
+| [mgui-text-nonalloc-tasks.md](mgui-text-nonalloc-tasks.md) | Pipeline de texte de `MGTextBlock` sans allocation (changement de texte, mesure, layout, dessin), décision D7 du chantier du slider |
+| [modern-animation-system-implementation-plan.md](modern-animation-system-implementation-plan.md) | Systeme d'animation moderne complet - Plan d'implementation |
+| [multi-view-editor-tasks.md](multi-view-editor-tasks.md) | Multi-View Editor — Migration vers une architecture "un runtime, N viewports" |
+| [navigation-engine-tasks.md](navigation-engine-tasks.md) | Plan agent IA - Navigation Engine V1 |
+| [new-editor-tasks.md](new-editor-tasks.md) | Plan d'implémentation — Nouvel éditeur CasaEngine.Editor (MGUI) |
+| [origin-main-integration-2-tasks.md](origin-main-integration-2-tasks.md) | Seconde intégration d'`origin/main` dans la ligne locale du moteur (197 commits arrivés d'ailleurs le 2026-11-19) : ADR locales 0128 et 0129 renumérotées en … |
+| [particle-system-implementation-tasks.md](particle-system-implementation-tasks.md) | Particle System — Plan d'implementation IA |
+| [pbr-rendering-implementation-plan.md](pbr-rendering-implementation-plan.md) | Plan agent IA — Rendu PBR (metallic-roughness) dans CasaEngine |
+| [remote-path-segments-tasks.md](remote-path-segments-tasks.md) | Le pilotage de l'éditeur refuse tout chemin dont un segment finit par un point ou une espace : le contrôle des liens (ADR-0093, A3) lisait pour un tel nom un … |
+| [render-fidelity-origin-main-tasks.md](render-fidelity-origin-main-tasks.md) | Fusion d'`origin/main` (`aac8911cf` : caméras simples, portée de profondeur des caméras) dans la branche du rendu `chantier/render-fidelity`, ses trois ADR … |
+| [rgce-editor-project-engine-tasks.md](rgce-editor-project-engine-tasks.md) | Fondations moteur et éditeur du projet éditeur de RacingGameCasaEngine : propriétés sérialisées des composants de jeu, composants de type inconnu conservés, … |
+| [runtime-save-jobject-cleanup-plan.md](runtime-save-jobject-cleanup-plan.md) | Runtime Save(JObject) cleanup plan |
+| [screen-effect-above-ui-tasks.md](screen-effect-above-ui-tasks.md) | Effet d'écran au-dessus de l'interface MGUI, puis canal alpha et voile sans test de profondeur |
+| [shader-files-tasks.md](shader-files-tasks.md) | Shader Files Analysis & Tasks |
+| [skeletal-animation-blending-port-tasks.md](skeletal-animation-blending-port-tasks.md) | Portage de l'exemple three.js « Skeletal Animation Blending » dans CasaEngine |
+| [sprite-viewer-and-thumbnails-plan.md](sprite-viewer-and-thumbnails-plan.md) | Plan agent IA - Visualisateur Sprite et thumbnails Sprite |
+| [staticmodel-component-material-overrides-tasks.md](staticmodel-component-material-overrides-tasks.md) | [ARCHIVE] StaticModelComponent Material Overrides — Plan d'implémentation |
+| [tilemap-depth-integration-plan.md](tilemap-depth-integration-plan.md) | Plan agent IA - Profondeur TileMap et integration des entities |
+| [tilemap-depth-settings-tasks.md](tilemap-depth-settings-tasks.md) | Faire agir `TileMapDepthSettings` au rendu (étapes 4 et 5 de `docs/engine/tilemaps-gestion-profondeur.md`) |
+| [timeline-generic-agent-plan.md](timeline-generic-agent-plan.md) | Plan agent IA — Timeline generique CasaEngine |
+| [unreal-viewport-camera-tasks.md](unreal-viewport-camera-tasks.md) | Caméra de viewport style Unreal (perspective) dans l'éditeur et les démos : navigation partagée dans le runtime (ADR-0089), sélection au clic relâché, modes du … |
+| [viewmanager-v2-tasks.md](viewmanager-v2-tasks.md) | ViewManager v2 — Tâches d'évolution (éditeur + split screen) |
+| [world-message-bus-migration-tasks.md](world-message-bus-migration-tasks.md) | World Message Bus Migration Tasks |
+| [xaml-runtime-bridge-tasks.md](xaml-runtime-bridge-tasks.md) | Pont XAML runtime : charger les écrans MGUI depuis un `.xaml`, puis y migrer les dix écrans construits en C# |

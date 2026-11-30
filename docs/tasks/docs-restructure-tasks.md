@@ -134,7 +134,7 @@ Arbitrages proposés par l'agent. En mode `AUTO` ils sont appliqués tels quels 
 
 ## Phase 2 — Index par dossier
 
-### ⏳ T2.1 — Index de `docs/tasks`, `docs/tasks/archive`, `docs/audits`
+### ✅ T2.1 — Index de `docs/tasks`, `docs/tasks/archive`, `docs/audits`
 
 - Objectif : `docs/tasks/README.md` court, et un `README.md` dans `tasks/`, `tasks/archive/`, `audits/`.
 - Étapes : répartir le contenu actuel de `docs/tasks/README.md` ; une ligne courte par fichier (sujet, état en quelques mots, renvoi au rapport de tri pour le détail des restes).

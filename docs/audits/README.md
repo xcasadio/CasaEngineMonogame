@@ -1,0 +1,66 @@
+# Audits et analyses (`docs/audits/`)
+
+
+Les audits sont en lecture seule. Ceux marqués « historique » décrivent un état du dépôt qui n'existe plus (backend BulletSharp et `ThirdParties/`, projets `CasaEngine.WithEditor.csproj`, `Editor/Editor.csproj`, `CasaEngine.EditorUI`) : les consulter pour le raisonnement, pas pour l'état courant.
+
+## Manques du moteur et de MGUI
+
+- [mgui-gaps-from-xaml-screens.md](mgui-gaps-from-xaml-screens.md) — ce que MGUI et le moteur ne savaient pas faire, relevé en convertissant les écrans en XAML. Ouvert le 2026-09-20. Règle de l'auteur : pas de contournement silencieux, un manque se consigne. **Les trois manques sont corrigés dans MGUI le 2026-09-20** (G1 l'étiquette de valeur d'un curseur, G3 la taille de départ surchargeable, G2 le placement par rapport au bureau), et les contournements ont disparu du moteur. **Quatre au total** : G4 corrige aussi la garde de plage du DTO `Slider`, qui lisait `MaxHeight` au lieu de `Maximum` — faute latente, masquée par le constructeur, mesurée avant d'être affirmée. 
+
+## Agents IA et décisions
+
+- [analysis-ai-agent-files.md](analysis-ai-agent-files.md) — audit des fichiers de guidage des agents IA (`AGENTS.md`, `CLAUDE.md`, `.github`, plans, docs) : 128 constats confirmés par réfutation croisée (2026-09-06).
+- [analysis-decisions-inventory.md](analysis-decisions-inventory.md) — inventaire des décisions d'architecture existantes ayant servi au rétro-remplissage des ADR de [`docs/decisions/`](../decisions/README.md) (2026-09-06).
+
+## Architecture
+
+- [CasaEngine_architecture_audit_report.md](CasaEngine_architecture_audit_report.md) — audit d'architecture globale (hébergement d'un runtime UI type MGUI/XAML). Historique.
+- [CasaEngine_folder_hierarchy_audit_report.md](CasaEngine_folder_hierarchy_audit_report.md) — audit de la hiérarchie de dossiers `Core`/`Engine`/`Framework`.
+- [CasaEngine_folder_hierarchy_namespace_compatibility.md](CasaEngine_folder_hierarchy_namespace_compatibility.md) — compatibilité namespaces vs dossiers.
+- [CasaEngine_layering_project_split_evaluation.md](CasaEngine_layering_project_split_evaluation.md) — évaluation d'un découpage en projets.
+- [structure-analyze-tasks.md](structure-analyze-tasks.md) — analyse détaillée structure & architecture (constats ⚠️ encore exploitables). Historique pour l'état des projets et du backend physique.
+- [editor-runtime-separation-audit-report.md](editor-runtime-separation-audit-report.md) — audit de la séparation éditeur/runtime. Historique (projets `EditorUI`/`WithEditor` disparus).
+- [runtime-editor-separation-reliquats-audit.md](runtime-editor-separation-reliquats-audit.md) — reliquats de séparation runtime/éditeur (dernière passe).
+- [analysis-possession-gameplay-framework.md](analysis-possession-gameplay-framework.md) — état de la possession (Pawn/Controller/PlayerController) et comparaison Unreal/Unity/Godot.
+- [analysis-bepuphysics2-migration.md](analysis-bepuphysics2-migration.md) — migration du backend physique BulletSharp → bepuphysics2 2.5.0-beta.29 : surface consommée, correspondance concept par concept, risques sémantiques, plan en 6 tranches. Historique pour l'état d'avant migration (décisions reprises dans ADR-0008 et ADR-0009).
+
+## Éditeur
+
+- [analysis-play-in-editor.md](analysis-play-in-editor.md) — analyse du mode Play dans l'éditeur (jouer une copie du monde, hôte d'assemblies collectible), source du plan play-in-editor et de l'ADR-0018.
+
+## Audio
+
+- [analysis-audio-system.md](analysis-audio-system.md) — analyse du système audio et décisions D1 → D13 (bus, streaming, asset `.sound`, éditeur), reprises dans ADR-0001 et ADR-0002.
+
+## Rendu et materials
+
+- [material-shader-class-audit.md](material-shader-class-audit.md) — classification des types material/shader (actif, transition, dead code).
+- [analysis-graphic-pipeline.md](analysis-graphic-pipeline.md) — analyse du pipeline graphique.
+
+## Animation et 2D
+
+- [animation-example-analysis-report.md](animation-example-analysis-report.md) — analyse DigitalRune / GameAnimationProgramming.
+- [animation2d-editor-surface-notes.md](animation2d-editor-surface-notes.md) — surface éditeur Animation2D vérifiée.
+- [analysis_tilemaps_casaengine.md](analysis_tilemaps_casaengine.md) — analyse de la gestion des TileMaps (source du plan de modernisation).
+- [analysis-tilemap-render-spaces.md](analysis-tilemap-render-spaces.md) — espaces de rendu des TileMaps (2D pixel-perfect vs monde 3D) : caméra ortho, pixel-perfect, RT→quad, viewport 2D éditeur.
+
+## Démos et assets
+
+- [analysis-example-project.md](analysis-example-project.md) — qualité des démos (`CasaEngine.Demos`, `Projects`).
+- [analysis-LoadDirectly.md](analysis-LoadDirectly.md) — chargement d'assets dans les démos (`LoadDirectly`).
+
+## Validations et checklists
+
+- [editor-input-routing-validation.md](editor-input-routing-validation.md) — validation du routage input éditeur.
+- [ui-screen-editor-perf-assessment.md](ui-screen-editor-perf-assessment.md) — perf de la preview du screen editor.
+- [editor-final-smoke-checklist.md](editor-final-smoke-checklist.md) — checklist finale de smoke tests éditeur.
+- [editor-history-smoke.md](editor-history-smoke.md) — checklist smoke undo/redo.
+
+## Restructuration des documents (2026-11-30)
+
+- [docs-restructure-baseline.md](docs-restructure-baseline.md) — mesure de départ du contrôle `Tools/check-docs.sh`.
+- [docs-restructure-plan-triage.md](docs-restructure-plan-triage.md) — classement des plans de `docs/tasks/` et copie mot pour mot de leurs restes à faire.
+
+## Sous-dossiers
+
+- [editor-remote-control-2-baseline/README.md](editor-remote-control-2-baseline/README.md) — sorties de référence des smokes d'automation du pilotage de l'éditeur.
