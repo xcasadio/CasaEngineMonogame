@@ -74,17 +74,20 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.6 -->
 
-- [gameplay-mode.md](gameplay-mode.md) — concept `GameplayMode` (règles de gameplay par `World`).
-- [world-execution-policy.md](world-execution-policy.md) — règle d'exécution propre à un `World` (`ExecutionPolicyOverride`, règle `EditorLivePreview`, `RaiseGameplayNotifications`, `UpdatePhysicsEngine` par monde) (ADR-0146).
-- [character-controller-features.md](character-controller-features.md) — spécification du Character Controller.
-- [navigation-engine-features.md](navigation-engine-features.md) — navigation des personnages.
+- [gameplay-mode.md](gameplay-mode.md) — Partial. `GameplayMode` holds the gameplay rules of a `World` (result, pause, restart, objectives, events) and `GameplayModeRunner` runs the active mode; the player startup settings (`.gameMode`) are a separate asset. The editor …
+- [gameplay-mode-design-notes.md](gameplay-mode-design-notes.md) — Design only. Proposals around `GameplayMode` that the code does not contain: an editor view of the active mode and its state, and migration options for the player startup configuration.
+- [world-execution-policy.md](world-execution-policy.md) — Implemented. `GameplayExecutionPolicy` is a set of booleans that decides what a game runs; a world can carry its own policy instead of the game's, which the cutscene editor preview uses (ADR-0146).
+- [character-controller-features.md](character-controller-features.md) — Partial. `CharacterControllerComponent` is the kinematic character mover (intent commands, sweep and slide, ground, slope, step, dash, coyote time, jump buffer, optional collision field and obstacle probe) with its companion …
+- [character-controller-features-design-notes.md](character-controller-features-design-notes.md) — Design only. Character controller features that the code does not contain: crouch and prone, full moving platforms, controller-integrated foot IK, ladders and other traversal moves, network prediction, deterministic replay, a …
+- [navigation-engine-features.md](navigation-engine-features.md) — Partial. Describes the built V1 navigation core (TileMap navigation grid, grid A* pathfinder, navigation agent, controller driver, debug draw); NavMesh 3D, off-mesh links, V2 and V3 features are design only.
+- [navigation-engine-features-design-notes.md](navigation-engine-features-design-notes.md) — Design only. Panorama of how engines navigate characters in 3D, 2D TileMap, top-down and platformer worlds, with the V1, V2 and V3 proposals for CasaEngine; only the V1 grid core is built (see navigation-engine-features.md).
 - [coroutines_specifications.md](coroutines_specifications.md) — spécification du système de coroutines.
 - [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) — séquences scriptées avec commandes séquentielles async/coroutine.
 - [yarn_spinner_integration.md](yarn_spinner_integration.md) — intégration de Yarn Spinner (dialogues).
-- [dialogue-choices-and-bitmap-fonts.md](dialogue-choices-and-bitmap-fonts.md) — choix de dialogue et police bitmap dans le pipeline de dialogue existant (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`) ; remplacement du balisage de la boîte par un asset du projet (`DialogueScreenAsset`) et son contrat d'éléments.
-- [world-message-bus-migration-notes.md](world-message-bus-migration-notes.md) — bus de messages scopé au `World` (pattern recommandé).
-- [player-input.md](player-input.md) — façade `PlayerInput` par joueur (gates input enable / routage par vue / capture UI).
-- [gameplay-possession.md](gameplay-possession.md) — possession `Controller`/`Entity` (`Possess`/`UnPossess`, pilotage de `CharacterControlMode`) et multi-joueur local.
+- [dialogue-choices-and-bitmap-fonts.md](dialogue-choices-and-bitmap-fonts.md) — Implemented. Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, and replacement of the dialogue box markup by a …
+- [world-message-bus-migration-notes.md](world-message-bus-migration-notes.md) — Implemented. Describes the world-scoped message bus (`World.MessageBus`, `IWorldMessageBus`) used for AI messaging between entities, its simulation-time dispatch, and the endpoint resolution rules.
+- [player-input.md](player-input.md) — Implemented. `PlayerInput` is the per-player input facade that gates gameplay reads of keyboard, mouse, gamepad and input mappings behind input enabling, per-view routing and UI capture.
+- [gameplay-possession.md](gameplay-possession.md) — Implemented. Explicit `Controller` to `Entity` possession that drives movement authority (`CharacterControlMode`), and the local multi-player spawn loop of `World` built on it.
 
 ## Audio
 
