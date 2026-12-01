@@ -30,7 +30,7 @@ Branche depuis `main` = `756c50a0`.
 
 ## Règles d'exécution pour l'agent
 
-Celles de `docs/tasks/plan-template.md`. Branche `feature/screen-gradient-overlay`, dans un worktree hors du dépôt parent. Fusion en avance rapide dans le `main` local à la fin, sans push.
+Celles de `docs/plan-template.md`. Branche `feature/screen-gradient-overlay`, dans un worktree hors du dépôt parent. Fusion en avance rapide dans le `main` local à la fin, sans push.
 
 ## Légende des statuts
 
