@@ -112,11 +112,12 @@ Sous-module sur `main` à `32760651` (contient le walk mesh, les entités caché
 
 ## Phase 1 — Icône, clic, frustum
 
-### ⏳ T1.1 — Icône des caméras
+### 🧪 T1.1 — Icône des caméras
 
 - Objectif : P1.
 - Fichiers : `CasaEngine.Editor/Runtime/Overlays/` (collecteur, item, renderer billboard), `WorldViewportPanel.cs` (`EnsureEditorOverlays`, `RenderEditorUiOverlay`, garde Play), tests.
 - Validation : tests du collecteur (caméras perspective et 2D retenues, filtres `ToBeRemoved`/`IsEnabled`/`IsVisible`, enfants et composants d'entité, liste réutilisée, rien en Play par la règle pure) ; build ; tests complets. 🧪 pour le regard.
+- Note de validation (2026-12-01) : `EditorCameraOverlayCollector` (même parcours et mêmes filtres que celui des lumières, liste réutilisée, position = translation de `WorldMatrixNoScale`), `EditorCameraOverlayItem`, `EditorCameraBillboardOverlayRenderer` (`EditorIcons.Camera`, 26 px, sans test de profondeur, `GraphicsStateGuard`), règle pure `EditorCameraOverlayRules.ShouldDrawCameraIcons(showEditorOverlays, isPlayModeActive)`, branchés dans `RenderEditorUiOverlay` de `WorldViewportPanel` (ligne de diagnostic « Camera icons »). Choix là où le plan se taisait : l icône est blanche, sans teinte de sélection (comme les lumières) ; la position vient de `WorldMatrixNoScale` (la matrice dont la vue est déduite) et non de `SceneComponent.Position`. 11 cas dans `CasaEngine.Tests/Editor/CameraOverlayTests.cs` (caméras perspective et 2D, position, `ToBeRemoved`, `IsEnabled`, `IsVisible`, enfants, composants enfants et d entité, liste réutilisée, sélection, règle Play, icône chargée et référencée par le pipeline de contenu). Builds `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun avertissement sur les fichiers touchés. `dotnet test` : 9504 réussis, 0 échec. Reste 🧪 : le regard de l auteur dans l éditeur (icône visible à taille constante, absente en Play et dans les aperçus sans overlays). Aucun sample lancé : la tâche n en exige pas.
 - Commit : `feat(editor): mark the cameras of the world with an icon in the viewport`
 
 ### ⏳ T1.2 — Clic sur une icône

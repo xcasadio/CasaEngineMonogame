@@ -177,10 +177,12 @@ public class WorldViewportPanel : IDisposable
     private GridComponent _grid;
     private AxisComponent _axis;
     private readonly EditorLightOverlayCollector _lightOverlayCollector = new();
+    private readonly EditorCameraOverlayCollector _cameraOverlayCollector = new();
     private readonly EditorParticleOverlayCollector _particleOverlayCollector = new();
     private readonly EditorHiddenEntityOverlayCollector _hiddenEntityOverlayCollector = new();
     private EditorHiddenEntityWireOverlayRenderer _hiddenEntityWireOverlayRenderer;
     private EditorLightBillboardOverlayRenderer _lightBillboardOverlayRenderer;
+    private EditorCameraBillboardOverlayRenderer _cameraBillboardOverlayRenderer;
     private EditorLightWireOverlayRenderer _lightWireOverlayRenderer;
     private EditorParticleWireOverlayRenderer _particleWireOverlayRenderer;
     private Action<GraphicsDevice, RenderView, RenderFrame> _externalVectorOverlayAction;
@@ -624,6 +626,7 @@ public class WorldViewportPanel : IDisposable
             $"Gizmo space: {_gizmoController.ActiveSpace}",
             $"Light gizmos: {_lightOverlayCollector.Items.Count}",
             $"Light billboard gizmos: {_lightBillboardOverlayRenderer?.LastDrawnItemCount ?? 0}",
+            $"Camera icons: {_cameraBillboardOverlayRenderer?.LastDrawnItemCount ?? 0}",
             $"Light wire gizmos: {_lightWireOverlayRenderer?.LastDrawnItemCount ?? 0}",
             $"Light gizmo lines: {_lightWireOverlayRenderer?.LastDrawnLineCount ?? 0}",
             $"Particle gizmos: {_particleWireOverlayRenderer?.LastDrawnItemCount ?? 0}",
@@ -2280,6 +2283,7 @@ public class WorldViewportPanel : IDisposable
         _grid ??= CreateGridComponent();
         _axis ??= CreateAxisComponent();
         _lightBillboardOverlayRenderer ??= new EditorLightBillboardOverlayRenderer(_graphicsDevice);
+        _cameraBillboardOverlayRenderer ??= new EditorCameraBillboardOverlayRenderer(_graphicsDevice);
         _lightWireOverlayRenderer ??= new EditorLightWireOverlayRenderer(_editorRuntime.Content);
         _particleWireOverlayRenderer ??= new EditorParticleWireOverlayRenderer(_editorRuntime.Content);
         _hiddenEntityWireOverlayRenderer ??= new EditorHiddenEntityWireOverlayRenderer(_editorRuntime.Content);
@@ -2351,6 +2355,16 @@ public class WorldViewportPanel : IDisposable
 
         var lightItems = _lightOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
         _lightBillboardOverlayRenderer?.Draw(graphicsDevice, in frame, lightItems);
+
+        if (EditorCameraOverlayRules.ShouldDrawCameraIcons(ShowEditorOverlays, _isPlayModeActive))
+        {
+            var cameraItems = _cameraOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+            _cameraBillboardOverlayRenderer?.Draw(graphicsDevice, in frame, cameraItems);
+        }
+        else if (_cameraBillboardOverlayRenderer != null)
+        {
+            _cameraBillboardOverlayRenderer.LastDrawnItemCount = 0;
+        }
     }
 
     private void CaptureLightingDiagnostics(in RenderFrame frame)
@@ -2441,6 +2455,8 @@ public class WorldViewportPanel : IDisposable
         DisposeOverlayComponent(_axis);
         _lightBillboardOverlayRenderer?.Dispose();
         _lightBillboardOverlayRenderer = null;
+        _cameraBillboardOverlayRenderer?.Dispose();
+        _cameraBillboardOverlayRenderer = null;
         _lightWireOverlayRenderer?.Dispose();
         _lightWireOverlayRenderer = null;
         _particleWireOverlayRenderer?.Dispose();
