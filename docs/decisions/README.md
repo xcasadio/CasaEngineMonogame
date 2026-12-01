@@ -182,6 +182,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0166](0166-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md) | Solid cylinders block characters on a walk mesh and tell who to talk to | Proposed | 2026-11-30 |
 | [ADR-0167](0167-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md) | Trigger segments raise touch, cross and facing events for walking characters | Proposed | 2026-11-30 |
 | [ADR-0168](0168-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) | A character hands its position to a jump or a ladder move | Proposed | 2026-11-30 |
+| [ADR-0169](0169-the-editor-viewport-draws-hidden-entities-without-changing-them.md) | The editor viewport draws hidden entities without changing them | Proposed | 2026-12-01 |
+| [ADR-0170](0170-the-editor-viewport-follows-the-up-axis-of-the-worlds-space-policy.md) | The editor viewport follows the up axis of the world's space policy | Proposed | 2026-12-01 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

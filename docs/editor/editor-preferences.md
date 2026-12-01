@@ -30,6 +30,9 @@
     "pan_speed": 1.0,
     "zoom_steps_per_notch": 1,
     "invert_y": false
+  },
+  "viewport": {
+    "show_hidden_entities": true
   }
 }
 ```
@@ -47,6 +50,7 @@
 | `camera_2d.pan_speed` | 2D pan multiplier (1 = the world follows the cursor). | 1 | 0.1 – 10 |
 | `camera_2d.zoom_steps_per_notch` | 2D zoom steps per wheel notch. | 1 | 1 – 5 |
 | `camera_2d.invert_y` | Inverts the vertical 2D pan. | false | — |
+| `viewport.show_hidden_entities` | The "Hidden entities" toolbar button of the world viewport: draws, marks and picks the entities whose `is_visible` is false (ADR-0169). Set by the button, not by the panel. | true | — |
 
 - A missing key takes its default.
 - A value out of its bounds is clamped; a value of the wrong type takes its default. Both are reported once as a warning naming the key.

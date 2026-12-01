@@ -186,7 +186,7 @@ Branche courante du sous-module : `chantier/walk-mesh` à `9c9c5a76` ; `main` à
 
 ## Phase 3 — Clôture
 
-### ⏳ T3.1 — ADR, documentation, vérification
+### 🧪 T3.1 — ADR, documentation, vérification
 
 - Objectif : P8, docs, vérification indépendante.
 - Fichiers : `docs/decisions/0169-…md`, `docs/decisions/0170-…md`, `docs/decisions/README.md`, `docs/editor/` (page de la World Viewport ou nouvelle page indexée dans `docs/README.md`), ce plan, `ai-agent/README.md`.
@@ -197,6 +197,7 @@ Branche courante du sous-module : `chantier/walk-mesh` à `9c9c5a76` ; `main` à
   4. Vérificateur neuf sur la branche entière.
 - Validation : validation globale ; verdict du vérificateur.
 - Commit : `docs(adr): record hidden entities and the world up axis in the editor viewport`
+- Note de validation (2026-12-01) : ADR-0169 « The editor viewport draws hidden entities without changing them » (surcharges `World.Draw` et `Entity.Draw`, réglage de la vue, marque, bouton et préférence, case « Visible in game », opérations qui gardent `is_visible`) et ADR-0170 « The editor viewport follows the up axis of the world's space policy » (`ViewportUpAxis`, base Z, résolveur de rendu, grille), `Proposed`, liées à ADR-0018, ADR-0089, ADR-0091, ADR-0129, ADR-0130 et ADR-0165 ; ajoutées à `docs/decisions/README.md`. Documentation : nouvelle page `docs/editor/world-viewport-hidden-entities-and-up-axis.md` (bouton, marque, case, axe haut, limites), indexée dans `docs/README.md`, avec un renvoi dans `viewport-camera-controls.md` et le bloc `viewport` ajouté à `editor-preferences.md`. Contrôle de nommage (motif large du dépôt parent, insensible à la casse) sur les lignes ajoutées et le message de chacun des 6 commits depuis `9c9c5a76`, puis sur les fichiers de cette tâche : aucun résultat. Builds des deux solutions : 0 erreur (incrémental, aucun code touché par cette tâche). `dotnet test` complet : 9412 verts sur 9412. Hors tâche, constaté : `WorldViewportPanel.cs` a gagné un BOM UTF-8 en tête dans le commit de T1.2 (sans effet, non corrigé). Étape 4 (vérificateur neuf sur la branche entière) : vérification indépendante en attente. Reste à voir par l'auteur dans l'éditeur (non lancé) : voir la validation globale.
 
 ---
 
