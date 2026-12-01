@@ -306,6 +306,10 @@ internal static class EditorEntityJsonSerializer
                 SaveSoundEmitterComponent(soundEmitterComponent, node);
                 return;
 
+            case LensFlareComponent lensFlareComponent:
+                SaveLensFlareComponent(lensFlareComponent, node);
+                return;
+
             case SceneComponent sceneComponent:
                 SaveSceneComponent(sceneComponent, node);
                 return;
@@ -507,6 +511,71 @@ internal static class EditorEntityJsonSerializer
         node.Add("is_looped_override", component.IsLoopedOverride.HasValue
             ? new JValue(component.IsLoopedOverride.Value)
             : JValue.CreateNull());
+    }
+
+    /// <summary>
+    /// ADR-0186: the settings of the flare, each written only when it differs from its default, and the list of its
+    /// elements, always written; the four keys that place and paint an element are always written, its intensity and its
+    /// fade only when they differ from their default. <see cref="LensFlareComponent.Load"/> reads them back.
+    /// </summary>
+    private static void SaveLensFlareComponent(LensFlareComponent component, JObject node)
+    {
+        SaveSceneComponent(component, node);
+
+        if (component.CameraRelative)
+        {
+            node.Add("camera_relative", true);
+        }
+
+        if (component.Intensity != 1f)
+        {
+            node.Add("intensity", component.Intensity);
+        }
+
+        if (component.Size != LensFlareComponent.DefaultSize)
+        {
+            node.Add("size", component.Size);
+        }
+
+        if (component.EdgeFadeStart != 0f)
+        {
+            node.Add("edge_fade_start", component.EdgeFadeStart);
+        }
+
+        var elementsArray = new JArray();
+        foreach (var element in component.Elements)
+        {
+            // A null entry is skipped, as the layout skips it.
+            if (element == null)
+            {
+                continue;
+            }
+
+            var elementNode = new JObject
+            {
+                { "texture_asset_id", element.TextureAssetId.ToString() },
+                { "position", element.Position },
+                { "scale", element.Scale },
+            };
+
+            var colorNode = new JObject();
+            element.Color.Save(colorNode);
+            elementNode.Add("color", colorNode);
+
+            if (element.Intensity != 1f)
+            {
+                elementNode.Add("intensity", element.Intensity);
+            }
+
+            if (!element.FadesAtScreenEdge)
+            {
+                elementNode.Add("fades_at_screen_edge", false);
+            }
+
+            elementsArray.Add(elementNode);
+        }
+
+        node.Add("elements", elementsArray);
     }
 
     private static void SaveParticleSystemComponent(ParticleSystemComponent component, JObject node)

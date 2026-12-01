@@ -63,6 +63,7 @@ public class CasaEngineGame : Game, IObservableUpdate
     public Renderer2DComponent Renderer2DComponent { get; private set; }
     public SpriteRendererComponent SpriteRendererComponent { get; private set; }
     public ParticleRendererComponent ParticleRendererComponent { get; private set; }
+    public LensFlareRendererComponent LensFlareRendererComponent { get; private set; }
     public Line3dRendererComponent Line3dRendererComponent { get; private set; }
     public StaticMeshRendererComponent MeshRendererComponent { get; private set; }
     public SkinnedMeshRendererComponent SkinnedMeshRendererComponent { get; private set; }
@@ -431,6 +432,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         Renderer2DComponent = new Renderer2DComponent(this) { SpriteBatch = SpriteBatch };
         SpriteRendererComponent = new SpriteRendererComponent(this);
         ParticleRendererComponent = new ParticleRendererComponent(this);
+        LensFlareRendererComponent = new LensFlareRendererComponent(this);
         InputComponent = new InputComponent(this);
         MeshRendererComponent = new StaticMeshRendererComponent(this);
         SkinnedMeshRendererComponent = new SkinnedMeshRendererComponent(this);
@@ -455,9 +457,15 @@ public class CasaEngineGame : Game, IObservableUpdate
             SpriteRendererComponent,
             ParticleRendererComponent,
             Line3dRendererComponent,
+            // After the tone curve and before the interface (ADR-0186): the flares are drawn before Renderer2DComponent.
+            LensFlareRendererComponent,
             Renderer2DComponent,
         }, SpriteBatch!);
-        _renderPipeline.BeforeViewRender = view => PhysicsDebugViewRendererComponent.RenderForView(view);
+        _renderPipeline.BeforeViewRender = view =>
+        {
+            PhysicsDebugViewRendererComponent.RenderForView(view);
+            LensFlareRendererComponent.BeginView(view);
+        };
         _renderPipeline.Retention = FrozenFrameComponent.Retention;
 
         // Initialize the shared RT pool so RenderTargetSurface can return obsolete

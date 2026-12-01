@@ -109,7 +109,8 @@ public class EntityComponentLifecycleApiTests
     // components that override each callback so far, and each group adds its own names here. G1 (audio): the listener and
     // the emitter. G2 (physics and collisions): the physics base component (so the collision component, which inherits it),
     // the static and animated sprites and the tile map. G3 (rendering and media): the particle system, the video sprite and the
-    // camera base, for OnDisable only (so the 2D and perspective cameras, which inherit it). G4 (motion and steering): the nine components
+    // camera base, for OnDisable only (so the 2D and perspective cameras, which inherit it); the lens flare
+    // (ADR-0186) joins it. G4 (motion and steering): the nine components
     // driven by the character motion system and the steering obstacle and wall. OnVisibilityChanged is overridden by no engine component.
 
     private static readonly string[] AudioGroup =
@@ -131,6 +132,7 @@ public class EntityComponentLifecycleApiTests
         "CasaEngine.Framework.Scene.Entities.Components.ParticleSystemComponent",
         "CasaEngine.Framework.Scene.Entities.Components.VideoSpriteComponent",
         "CasaEngine.Framework.Scene.Entities.Components.CameraComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.LensFlareComponent",
     ];
 
     private static readonly string[] MotionAndSteeringGroup =
