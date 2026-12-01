@@ -72,6 +72,9 @@ internal sealed class EditorViewportCameraController
     /// <summary>Current fly speed; right button + wheel changes it.</summary>
     public float FlySpeed => _navigation.FlySpeed;
 
+    /// <summary>Pivot distance at which the fly speed applies as is; 0 when the fly speed does not follow the distance (ADR-0172).</summary>
+    public float FlySpeedReferenceDistance => _navigation.FlySpeedReferenceDistance;
+
     /// <summary>Applies the user's 3D camera preferences (ADR-0091).</summary>
     public void ApplyPreferences(Camera3dPreferences preferences)
     {
@@ -81,6 +84,8 @@ internal sealed class EditorViewportCameraController
         _navigation.WheelStepRatio = preferences.WheelStepRatio;
         _navigation.FlySpeed = preferences.FlySpeed;
         _navigation.FlySpeedWheelFactor = preferences.FlySpeedWheelFactor;
+        // At the start distance the fly keeps the speed of the preference; farther it grows with the distance.
+        _navigation.FlySpeedReferenceDistance = preferences.FlySpeedFollowsDistance ? DefaultDistance : 0f;
         _navigation.FieldOfViewRate = MathHelper.ToRadians(preferences.FieldOfViewRateDegrees);
         _navigation.DragThresholdPixels = preferences.DragThresholdPixels;
         _navigation.InvertY = preferences.InvertY;

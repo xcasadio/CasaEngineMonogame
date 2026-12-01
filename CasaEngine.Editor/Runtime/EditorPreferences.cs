@@ -10,6 +10,10 @@ internal sealed record Camera3dPreferences
     public float WheelStepRatio { get; init; } = 0.1f;
     public float FlySpeed { get; init; } = 10f;
     public float FlySpeedWheelFactor { get; init; } = 1.25f;
+
+    /// <summary>The fly speed grows with the distance to the pivot, from the speed set here at the start distance of the view (ADR-0172).</summary>
+    public bool FlySpeedFollowsDistance { get; init; } = true;
+
     public float FieldOfViewRateDegrees { get; init; } = 45f;
     public float DragThresholdPixels { get; init; } = 4f;
     public bool InvertY { get; init; }

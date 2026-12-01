@@ -17,6 +17,7 @@ internal static class EditorPreferencesSerializer
     private const string ViewportKey = "viewport";
     private const string ShowHiddenEntitiesKey = "show_hidden_entities";
     private const string InvertYKey = "invert_y";
+    private const string FlySpeedFollowsDistanceKey = "fly_speed_follows_distance";
 
     public static string Write(EditorPreferences preferences)
     {
@@ -34,6 +35,7 @@ internal static class EditorPreferencesSerializer
                 [EditorPreferenceBounds.WheelStepRatio.Key] = c3.WheelStepRatio,
                 [EditorPreferenceBounds.FlySpeed.Key] = c3.FlySpeed,
                 [EditorPreferenceBounds.FlySpeedWheelFactor.Key] = c3.FlySpeedWheelFactor,
+                [FlySpeedFollowsDistanceKey] = c3.FlySpeedFollowsDistance,
                 [EditorPreferenceBounds.FieldOfViewRateDegrees.Key] = c3.FieldOfViewRateDegrees,
                 [EditorPreferenceBounds.DragThresholdPixels.Key] = c3.DragThresholdPixels,
                 [InvertYKey] = c3.InvertY,
@@ -101,6 +103,7 @@ internal static class EditorPreferencesSerializer
                 WheelStepRatio = ReadFloat(c3, EditorPreferenceBounds.WheelStepRatio.Key, defaults3d.WheelStepRatio, warn),
                 FlySpeed = ReadFloat(c3, EditorPreferenceBounds.FlySpeed.Key, defaults3d.FlySpeed, warn),
                 FlySpeedWheelFactor = ReadFloat(c3, EditorPreferenceBounds.FlySpeedWheelFactor.Key, defaults3d.FlySpeedWheelFactor, warn),
+                FlySpeedFollowsDistance = ReadBool(c3, FlySpeedFollowsDistanceKey, defaults3d.FlySpeedFollowsDistance, warn),
                 FieldOfViewRateDegrees = ReadFloat(c3, EditorPreferenceBounds.FieldOfViewRateDegrees.Key, defaults3d.FieldOfViewRateDegrees, warn),
                 DragThresholdPixels = ReadFloat(c3, EditorPreferenceBounds.DragThresholdPixels.Key, defaults3d.DragThresholdPixels, warn),
                 InvertY = ReadBool(c3, InvertYKey, defaults3d.InvertY, warn),
