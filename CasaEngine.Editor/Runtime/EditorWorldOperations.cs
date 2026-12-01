@@ -48,12 +48,14 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(entity);
 
+        // Attaching reactivates the entity, which shows it; keep an entity that starts hidden hidden (ADR-0129).
+        bool wasVisible = entity.IsVisible;
         Execute(
             context,
             "Add Entity",
             () =>
             {
-                EditorWorldEditingService.AttachEntity(world, entity, parent);
+                EditorWorldEditingService.AttachEntity(world, entity, parent, wasVisible);
                 select?.Invoke(entity);
             },
             () =>
@@ -68,12 +70,13 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(duplicate);
 
+        bool wasVisible = duplicate.IsVisible;
         Execute(
             context,
             "Duplicate Entity",
             () =>
             {
-                EditorWorldEditingService.AttachEntity(world, duplicate, parent);
+                EditorWorldEditingService.AttachEntity(world, duplicate, parent, wasVisible);
                 select?.Invoke(duplicate);
             },
             () =>
@@ -89,6 +92,9 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(entity);
 
         Entity parent = entity.Parent;
+
+        // Detaching hides the entity and attaching it again shows it: read the flag before the first detach.
+        bool wasVisible = entity.IsVisible;
         Execute(
             context,
             "Delete Entity",
@@ -99,9 +105,40 @@ internal static class EditorWorldOperations
             },
             () =>
             {
-                EditorWorldEditingService.AttachEntity(world, entity, parent);
+                EditorWorldEditingService.AttachEntity(world, entity, parent, wasVisible);
                 select?.Invoke(entity);
             });
+    }
+
+    /// <summary>
+    /// Sets whether the game draws <paramref name="entity"/> at start (<see cref="Entity.IsVisible"/>, the <c>is_visible</c>
+    /// field, ADR-0129). One undoable entry; false, without an entry, when the value does not change. <paramref name="afterApply"/>
+    /// runs after execute, undo and redo so the views can refresh.
+    /// </summary>
+    public static bool SetEntityVisibleInGame(EditorHistoryContext context, Entity entity, bool isVisible, Action afterApply = null)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        bool previous = entity.IsVisible;
+        if (previous == isVisible)
+        {
+            return false;
+        }
+
+        Execute(
+            context,
+            "Change Entity Visibility",
+            () =>
+            {
+                entity.IsVisible = isVisible;
+                afterApply?.Invoke();
+            },
+            () =>
+            {
+                entity.IsVisible = previous;
+                afterApply?.Invoke();
+            });
+        return true;
     }
 
     /// <summary>

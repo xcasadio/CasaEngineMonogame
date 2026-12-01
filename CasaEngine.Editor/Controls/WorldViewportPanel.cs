@@ -44,7 +44,7 @@ namespace CasaEngine.Editor.Controls;
 /// </summary>
 public class WorldViewportPanel : IDisposable
 {
-    private readonly record struct EntityDeletion(Entity Entity, Entity Parent);
+    private readonly record struct EntityDeletion(Entity Entity, Entity Parent, bool WasVisible);
 
     public event Action<Entity> SelectedEntityChanged;
 
@@ -1352,7 +1352,7 @@ public class WorldViewportPanel : IDisposable
         for (int index = 0; index < entities.Count; index++)
         {
             var entity = entities[index];
-            deletions.Add(new EntityDeletion(entity, entity.Parent));
+            deletions.Add(new EntityDeletion(entity, entity.Parent, entity.IsVisible));
         }
 
         Entity nextSelection = deletions.Count == 1 ? deletions[0].Parent : null;
@@ -1374,7 +1374,7 @@ public class WorldViewportPanel : IDisposable
                 for (int index = 0; index < deletions.Count; index++)
                 {
                     var deletion = deletions[index];
-                    EditorWorldEditingService.AttachEntity(world, deletion.Entity, deletion.Parent);
+                    EditorWorldEditingService.AttachEntity(world, deletion.Entity, deletion.Parent, deletion.WasVisible);
                 }
 
                 ApplySelection(deletions.Count == 1 ? deletions[0].Entity : null);

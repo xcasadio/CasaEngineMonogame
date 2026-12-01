@@ -61,6 +61,22 @@ public static class EditorWorldEditingService
         AddEntity(world, entity);
     }
 
+    /// <summary>
+    /// Attaches <paramref name="entity"/> as <see cref="AttachEntity(World, Entity, Entity?)"/> does, then hides it again when
+    /// <paramref name="wasVisible"/> is false. The reactivation shows the entity and detaching hides it, so an entity that
+    /// starts hidden (<c>is_visible</c> false, ADR-0129) would come back visible: the caller reads
+    /// <see cref="Entity.IsVisible"/> before the entity is detached or first added and gives it here.
+    /// </summary>
+    public static void AttachEntity(World world, Entity entity, Entity parent, bool wasVisible)
+    {
+        AttachEntity(world, entity, parent);
+
+        if (!wasVisible)
+        {
+            entity.IsVisible = false;
+        }
+    }
+
     public static void DetachEntity(World world, Entity entity)
     {
         ArgumentNullException.ThrowIfNull(world);
