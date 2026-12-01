@@ -246,6 +246,9 @@ public class SoundEmitterComponent : SceneComponent
         _isBoundForTests = true;
     }
 
+    /// <summary>Draws nothing: its box only marks its place (ADR-0171).</summary>
+    internal override bool DrawsContent => false;
+
     public override SoundEmitterComponent Clone() => new(this);
 
     public override void Load(JObject element)

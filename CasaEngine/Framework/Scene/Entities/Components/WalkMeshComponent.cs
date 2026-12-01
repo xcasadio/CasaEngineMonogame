@@ -1,9 +1,12 @@
 using System.ComponentModel;
+using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Scene.WalkMeshes;
+using Microsoft.Xna.Framework;
 using GameWorld = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
@@ -24,7 +27,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// the segments.
 /// </summary>
 [DisplayName("Walk Mesh")]
-public class WalkMeshComponent : EntityComponent, IDisposable
+public class WalkMeshComponent : EntityComponent, IDisposable, IEntityExtentSource
 {
     private static readonly string WalkMeshAssetType = Constants.FileNameExtensions.WalkMesh.TrimStart('.');
 
@@ -34,6 +37,8 @@ public class WalkMeshComponent : EntityComponent, IDisposable
     private GameWorld _world;
     private SegmentTrigger[] _segments = [];
     private WalkMeshPoint[] _points = [];
+    private BoundingBox _renderExtent;
+    private bool _hasRenderExtent;
 
     /// <summary>Name or id of the catalogued <c>walkmesh</c> asset. Resolved by <see cref="InitializeWithWorld"/>.</summary>
     [SerializedProperty("walk_mesh")]
@@ -44,6 +49,16 @@ public class WalkMeshComponent : EntityComponent, IDisposable
 
     /// <summary>The loaded asset, or null when the component is not initialized in a world.</summary>
     public WalkMeshAsset Asset => _asset;
+
+    /// <summary>
+    /// The box of the vertices of the walk mesh in render space (ADR-0171), computed once when the component is installed: false
+    /// when it is not installed. The entity counts it in its bounds, so the editor frames and picks the walk mesh where it is.
+    /// </summary>
+    public bool TryGetRenderExtent(out BoundingBox extent)
+    {
+        extent = _renderExtent;
+        return _hasRenderExtent;
+    }
 
     public WalkMeshComponent()
     {
@@ -134,6 +149,42 @@ public class WalkMeshComponent : EntityComponent, IDisposable
             _points[i] = points[i];
             segmentTriggers.AddPoint(points[i]);
         }
+
+        ComputeRenderExtent(world);
+        Owner?.RootComponent?.MarkBoundingBoxDirty();
+    }
+
+    /// <summary>
+    /// The box of the vertices, whose eight corners go through the render position of the space policy of the world, as the
+    /// render projection does for the root of an entity: the policy maps a position linearly, so the box of the corners holds
+    /// every mapped vertex.
+    /// </summary>
+    private void ComputeRenderExtent(GameWorld world)
+    {
+        var vertices = _asset.Vertices;
+        if (vertices.Length == 0)
+        {
+            return;
+        }
+
+        var min = vertices[0];
+        var max = vertices[0];
+        for (var i = 1; i < vertices.Length; i++)
+        {
+            min = Vector3.Min(min, vertices[i]);
+            max = Vector3.Max(max, vertices[i]);
+        }
+
+        var policy = world.PhysicsWorld?.SpacePolicy ?? PhysicsSystemComponent.ResolveSpacePolicy(world);
+        var simulationBox = new BoundingBox(min, max);
+        var extent = BoundingBoxHelper.Create();
+        for (uint corner = 0; corner < 8; corner++)
+        {
+            extent.ExpandBy(policy.DeriveRenderPosition(simulationBox.Corner(corner)));
+        }
+
+        _renderExtent = extent;
+        _hasRenderExtent = true;
     }
 
     private void Uninstall()
@@ -164,10 +215,18 @@ public class WalkMeshComponent : EntityComponent, IDisposable
             }
         }
 
+        var hadExtent = _hasRenderExtent;
         _world = null;
         _field = null;
         _segments = [];
         _points = [];
+        _renderExtent = default;
+        _hasRenderExtent = false;
+
+        if (hadExtent)
+        {
+            Owner?.RootComponent?.MarkBoundingBoxDirty();
+        }
     }
 
     /// <summary>

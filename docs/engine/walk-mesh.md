@@ -51,6 +51,8 @@ JSON, asset type `walkmesh` (inferred from the extension). `WalkMeshAsset.Load(p
 
 When its entity joins a world it sets the field as `World.CollisionField` and loads the segments and points into `World.SegmentTriggers`. When the entity leaves, or the world is cleared, it removes only what it installed. A world has one field: if one is already set, or an id of the asset is already used by a segment or a point of the world, the component fails with a message that names it and replaces nothing (the world logs the error and does not add the entity).
 
+The component also gives its entity an extent (`IEntityExtentSource`, [ADR-0171](../decisions/0171-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md)): the box of the vertices of the asset, taken once at installation and passed through the render position of the space policy of the world, which `Entity.GetBoundingBox` counts. The editor frames and picks the entity there, and the world index finds it there. An entity that draws nothing (a `TransformComponent` root, a light, a camera) takes that extent alone; one that draws has the union of its box and the extent.
+
 `World.SegmentTriggers` (`SegmentTriggerSystem`) holds the segments (ordered by id) and the points; a game adds its own with `Add`, `Move`, `SetActive`, `SetNoSlide` and `Remove`. It is not serialized: `World.Clear` empties it, `World.ClearEntities` leaves it.
 
 ## The controller mode

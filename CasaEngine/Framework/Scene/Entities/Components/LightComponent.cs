@@ -89,6 +89,9 @@ public class LightComponent : SceneComponent, IRenderLightSource
         _outerConeAngleDegrees = other._outerConeAngleDegrees;
     }
 
+    /// <summary>Draws nothing: its box only marks its place (ADR-0171).</summary>
+    internal override bool DrawsContent => false;
+
     public override LightComponent Clone() => new(this);
 
     public void AppendLights(LightingContext lightingContext)

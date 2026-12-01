@@ -232,6 +232,35 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>
+    /// False for a component that draws nothing: its box only marks its place (ADR-0171), a light or a camera for instance.
+    /// True by default, so a component that does not say otherwise is counted as content.
+    /// </summary>
+    internal virtual bool DrawsContent => true;
+
+    /// <summary>
+    /// True when this component, or a descendant outside physics, draws something (<see cref="DrawsContent"/>): what the bounds
+    /// of an entity take in account when a walk mesh gives them an extent (ADR-0171).
+    /// </summary>
+    internal bool HasDrawnContent()
+    {
+        if (DrawsContent)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < Children.Count; i++)
+        {
+            SceneComponent child = Children[i];
+            if (child is not PhysicsBaseComponent && child.HasDrawnContent())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Marks this component's bounding box as needing to be recomputed by whatever tracks it (for example
     /// a world's spatial index, which only inspects the root and entity-level components of an entity,
     /// see <see cref="CasaEngine.Framework.Scene.Entities.Entity"/>). Additive API for callers that move

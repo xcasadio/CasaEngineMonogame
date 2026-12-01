@@ -30,6 +30,9 @@ public class TransformComponent : SceneComponent
     {
     }
 
+    /// <summary>Draws nothing: its box only marks its place (ADR-0171).</summary>
+    internal override bool DrawsContent => false;
+
     public override TransformComponent Clone()
     {
         return new TransformComponent(this);

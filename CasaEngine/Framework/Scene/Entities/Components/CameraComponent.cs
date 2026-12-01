@@ -150,6 +150,9 @@ public abstract class CameraComponent : SceneComponent
         _needToComputeProjectionMatrix = true;
     }
 
+    /// <summary>Draws nothing: its box only marks its place (ADR-0171).</summary>
+    internal override bool DrawsContent => false;
+
     /// <summary>A small box on the camera itself (ADR-0152): it follows the world transform of the camera.</summary>
     public override BoundingBox GetBoundingBox()
     {

@@ -397,12 +397,25 @@ public class Entity : ObjectBase
     /// The bounds the world tests to decide whether it draws this entity: its root component and its entity components,
     /// extended by their descendants that draw (ADR-0152). Physics components and what hangs under them are left out:
     /// they live in the physical world, not in render space.
+    /// <para/>
+    /// An entity component that has a place in render space, a walk mesh for instance (<see cref="IEntityExtentSource"/>), adds
+    /// its extent (ADR-0171). When nothing of the entity draws (<see cref="SceneComponent.DrawsContent"/>), the bounds are that
+    /// extent alone: the small box of a root that marks a place is not counted, since it would stretch the bounds to a point
+    /// where the entity has nothing. An entity with no extent keeps the small box of its components, each centered on its own
+    /// position, and an entity with no component at all has an empty box at the origin.
     /// </summary>
     public BoundingBox GetBoundingBox()
     {
-        var boundingBox = RootComponent?.BoundingBox ?? new BoundingBox();
+        bool hasExtent = TryGetEntityExtent(out BoundingBox extent);
+        if (hasExtent && !HasDrawnContent())
+        {
+            return extent;
+        }
+
+        var boundingBox = BoundingBoxHelper.Create();
         if (RootComponent != null)
         {
+            boundingBox = RootComponent.BoundingBox;
             RootComponent.ExpandByDrawableDescendants(ref boundingBox);
         }
 
@@ -415,7 +428,49 @@ public class Entity : ObjectBase
             }
         }
 
-        return boundingBox;
+        if (hasExtent)
+        {
+            boundingBox.ExpandBy(extent);
+        }
+
+        return boundingBox.Valid() ? boundingBox : new BoundingBox();
+    }
+
+    /// <summary>The union of the extents of the entity components that have one (<see cref="IEntityExtentSource"/>).</summary>
+    private bool TryGetEntityExtent(out BoundingBox extent)
+    {
+        extent = BoundingBoxHelper.Create();
+        bool hasExtent = false;
+
+        for (int i = 0; i < _components.Count; i++)
+        {
+            if (_components[i] is IEntityExtentSource source && source.TryGetRenderExtent(out BoundingBox componentExtent))
+            {
+                extent.ExpandBy(componentExtent);
+                hasExtent = true;
+            }
+        }
+
+        return hasExtent;
+    }
+
+    /// <summary>True when the root component, or an entity component that is a scene component, draws something.</summary>
+    private bool HasDrawnContent()
+    {
+        if (RootComponent != null && RootComponent.HasDrawnContent())
+        {
+            return true;
+        }
+
+        for (int i = 0; i < _components.Count; i++)
+        {
+            if (_components[i] is SceneComponent sceneComponent && sceneComponent.HasDrawnContent())
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void ClearBoundingBoxDirty()

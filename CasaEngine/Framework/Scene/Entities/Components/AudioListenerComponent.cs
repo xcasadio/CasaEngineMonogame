@@ -42,6 +42,9 @@ public class AudioListenerComponent : SceneComponent, IEntityPolicyDefaultsProvi
     /// <summary>True while this component is registered as a listener of the audio service.</summary>
     public bool IsRegistered => _isRegistered;
 
+    /// <summary>Draws nothing: its box only marks its place (ADR-0171).</summary>
+    internal override bool DrawsContent => false;
+
     public override AudioListenerComponent Clone() => new(this);
 
     public override void InitializeWithWorld(World.World world)

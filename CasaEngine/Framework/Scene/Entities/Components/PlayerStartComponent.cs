@@ -19,6 +19,9 @@ public class PlayerStartComponent : SceneComponent
         PlayerIndex = other.PlayerIndex;
     }
 
+    /// <summary>Draws nothing: its box only marks its place (ADR-0171).</summary>
+    internal override bool DrawsContent => false;
+
     public override PlayerStartComponent Clone()
     {
         return new PlayerStartComponent(this);
