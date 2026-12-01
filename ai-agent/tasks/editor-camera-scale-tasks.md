@@ -134,12 +134,13 @@ Branche courante du sous-module : `chantier/editor-hidden-entities-up-axis` à `
 
 ## Phase 3 — Clôture
 
-### ⏳ T3.1 — ADR, documentation, vérification
+### 🧪 T3.1 — ADR, documentation, vérification
 
 - Objectif : P6, docs, vérification indépendante.
 - Fichiers : `docs/decisions/0172-…md`, index, `docs/editor/viewport-camera-controls.md`, `docs/editor/editor-preferences.md`, ce plan, `ai-agent/README.md`.
 - Étapes : ADR-0172 `Proposed` ; docs (vol lié à la distance, grille, bouton, préférences) ; contrôle de nommage par commit ; vérificateur neuf sur la branche.
 - Validation : validation globale ; verdict du vérificateur.
+- Note de validation (2026-12-01) : ADR-0172 `Proposed` écrit d'après `docs/decisions/template.md` et ajouté à l'index ; docs mises à jour : `viewport-camera-controls.md` (vol lié à la distance, grille, bouton), `editor-preferences.md` (clés `camera_3d.fly_speed_follows_distance` et `viewport.show_grid`, exemple Json), et une phrase de `world-viewport-hidden-entities-and-up-axis.md` qui disait la grille fixée à Z = 0 (renvoi vers la nouvelle section). Contrôle de nommage fait commit par commit sur les lignes ajoutées depuis `f637a6f0` (5 commits) et sur l'arbre de travail, avec un motif large non recopié : aucun nom de jeu tiers ni de projet client (seuls deux mots génériques, dans la règle de nommage du plan et dans une phrase de l'ADR, sont ressortis). Builds des deux solutions : 0 erreur (aucun code touché dans cette tâche, donc aucun avertissement nouveau) ; `dotnet test` : 9493 verts, 0 échec. Vérification indépendante en attente : verdict du vérificateur neuf sur la branche à reporter ici.
 - Commit : `docs(adr): record the fly speed and the grid at the scale of the camera`
 
 ---

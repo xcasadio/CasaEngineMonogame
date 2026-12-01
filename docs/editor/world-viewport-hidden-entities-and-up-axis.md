@@ -38,7 +38,7 @@ The perspective camera of the view (orbit, fly, pan, look) and the 3D grid follo
 
 - An empty name takes the policy of the project, as the physics world does. An unknown name, or a render space whose up is neither +Y nor +Z, gives Y and one warning in the Logs.
 - The axis is resolved when the world or the name of its policy changes; a `space_policy` edited in the open world is taken at the next image.
-- Z up: at yaw 0 and pitch 0 the camera looks along +Y, the right vector is +X, and a rightward drag turns the view to the right, as in Y up. The "up in the world" fly keys (E / Q) move along Z. The 3D grid lies in the XY plane at Z = 0.
+- Z up: at yaw 0 and pitch 0 the camera looks along +Y, the right vector is +X, and a rightward drag turns the view to the right, as in Y up. The "up in the world" fly keys (E / Q) move along Z. The 3D grid lies in the XY plane, at Z = 0 (ADR-0172: it follows the pivot and scales with the distance, see [viewport-camera-controls.md](viewport-camera-controls.md)).
 - The gizmo and the 2D view do not change: the gizmo handles work on the world axes, and the XY handle is the ground handle of a Z-up world.
 - The axis is deduced from the world: it is not saved in the camera state, and `OrbitCameraComponent.UpAxis` is not serialized.
 - Not covered (effect not measured): the shadow, the procedural sky, the image-based lighting, the atmosphere and the light and particle overlays in a Z-up world. The asset previews keep Y up.
