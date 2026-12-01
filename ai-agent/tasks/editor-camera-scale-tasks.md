@@ -94,12 +94,13 @@ Branche courante du sous-module : `chantier/editor-hidden-entities-up-axis` à `
 
 ## Phase 1 — Vol
 
-### ⏳ T1.1 — Vitesse de vol proportionnelle à la distance (runtime)
+### ✅ T1.1 — Vitesse de vol proportionnelle à la distance (runtime)
 
 - Objectif : P1.
 - Fichiers : `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, tests (`CasaEngine.Tests/Scene/ViewportCameraNavigationTests.cs` ou nouveau fichier).
 - Étapes : ajouter `FlySpeedReferenceDistance` (doc XML) ; `Fly` applique le facteur `Distance / FlySpeedReferenceDistance` quand elle est positive ; refuser une valeur négative (exception d'usage).
 - Validation : tests (à 0, déplacement identique au bit près à aujourd'hui ; à 10 et distance 10, identique ; à 10 et distance 3000, ×300 ; distance inchangée par le vol ; molette avec clic droit qui change toujours `FlySpeed` dans ses bornes ; valeur négative refusée) ; build ; tests complets.
+- Note de validation (2026-12-01) : `FlySpeedReferenceDistance` ajoutée à `ViewportCameraNavigation` (0 par défaut ; valeur négative ou NaN refusée par `ArgumentOutOfRangeException`, la valeur restant inchangée) ; `Fly` multiplie `FlySpeed` par `Distance / FlySpeedReferenceDistance` quand elle est positive, sans allocation. Nouveau fichier `CasaEngine.Tests/Scene/ViewportCameraNavigationFlySpeedTests.cs` (à 0 : déplacement identique à `FlySpeed × secondes` sur trois distances et indépendant de la distance ; à 10 et distance 10 : identique ; à 10 et distance 3000 : ×300, pivot Z = -300 pour 0,1 s ; distance 1 : ×0,1 ; distance inchangée par le vol ; molette avec le clic droit : `FlySpeed` toujours dans ses bornes ; valeurs négatives et NaN refusées ; retour à 0). `dotnet build` des deux solutions : 0 erreur, aucun avertissement sur les fichiers touchés ; `dotnet test` : 9443 verts, dont 67 de navigation de vue.
 - Commit : `feat(cameras): scale the fly speed with the pivot distance on request`
 
 ### ⏳ T1.2 — Préférence et réglage de l'éditeur

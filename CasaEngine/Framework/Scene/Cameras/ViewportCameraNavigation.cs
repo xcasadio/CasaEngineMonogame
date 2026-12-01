@@ -194,6 +194,28 @@ public sealed class ViewportCameraNavigation
 
     public float MaxFlySpeed { get; set; } = 1000f;
 
+    private float _flySpeedReferenceDistance;
+
+    /// <summary>
+    /// Pivot distance at which <see cref="FlySpeed"/> applies as is. When positive, the fly moves by
+    /// <c>FlySpeed * (Distance / FlySpeedReferenceDistance)</c> per second, like the wheel step and the pan are
+    /// proportional to the distance; <see cref="FlySpeed"/>, its bounds and the wheel adjustment are unchanged.
+    /// 0 (the default) keeps a fixed speed in world units per second. A negative or NaN value is refused.
+    /// </summary>
+    public float FlySpeedReferenceDistance
+    {
+        get => _flySpeedReferenceDistance;
+        set
+        {
+            if (value < 0f || float.IsNaN(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The fly speed reference distance must be zero or positive.");
+            }
+
+            _flySpeedReferenceDistance = value;
+        }
+    }
+
     /// <summary>Fly speed factor applied per wheel notch while the right button is held.</summary>
     public float FlySpeedWheelFactor { get; set; } = 1.25f;
 
@@ -629,7 +651,10 @@ public sealed class ViewportCameraNavigation
         }
 
         move.Normalize();
-        state.Pivot += move * (FlySpeed * elapsedSeconds);
+        float speed = _flySpeedReferenceDistance > 0f
+            ? FlySpeed * (state.Distance / _flySpeedReferenceDistance)
+            : FlySpeed;
+        state.Pivot += move * (speed * elapsedSeconds);
         return true;
     }
 
