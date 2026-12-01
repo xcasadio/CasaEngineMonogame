@@ -117,7 +117,7 @@ Branche courante du sous-module : `chantier/walk-mesh` à `9c9c5a76` ; `main` à
 
 ## Phase 1 — Entités cachées
 
-### ⏳ T1.1 — Dessiner les cachées sur demande d'une image
+### ✅ T1.1 — Dessiner les cachées sur demande d'une image
 
 - Objectif : P1 dans le runtime, sans effet par défaut.
 - Fichiers : `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, tests dans `CasaEngine.Tests`.
@@ -127,6 +127,7 @@ Branche courante du sous-module : `chantier/walk-mesh` à `9c9c5a76` ; `main` à
   3. Vérifier par `rg` qu'aucun appelant du runtime n'utilise la nouvelle surcharge.
 - Validation : tests unitaires (entité cachée non dessinée par défaut, dessinée avec le réglage, `IsVisible` inchangé après l'image, enfant d'un parent caché) ; build des deux solutions ; tests complets.
 - Commit : `feat(scene): let a world draw its hidden entities on request`
+- Note de validation (2026-12-01) : `World.Draw(in RenderFrame, bool drawHiddenEntities)` et `Entity.Draw(float, bool drawHidden)` ajoutées ; les anciennes surcharges les appellent avec `false`, le drapeau est transmis aux enfants. `IsVisible` n'est jamais écrit. `rg` : seul `World.Draw` appelle la nouvelle surcharge d'`Entity` ; aucun appelant du runtime n'utilise `World.Draw(in frame, bool)`. Tests `CasaEngine.Tests/Scene/DrawHiddenEntitiesTests.cs` : 9 verts (cachée non dessinée par défaut, dessinée avec le réglage, `IsVisible` inchangé, parent caché et enfant, enfant caché, monde). Builds des deux solutions : 0 erreur, aucun avertissement sur les fichiers touchés. `dotnet test` complet : 9347 verts sur 9348 ; l'échec `OpenAlCallbackDeviceLossTests` (flaky connu) est vert rejoué isolément.
 
 ### ⏳ T1.2 — La World Viewport dessine, marque et choisit les cachées
 

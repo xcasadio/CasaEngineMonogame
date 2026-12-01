@@ -553,7 +553,17 @@ public class Entity : ObjectBase
 
     public void Draw(float elapsedTime)
     {
-        if (!IsVisible)
+        Draw(elapsedTime, false);
+    }
+
+    /// <summary>
+    /// Draws the entity and its children. An entity whose <see cref="IsVisible"/> is <c>false</c> is skipped, with its whole
+    /// subtree, unless <paramref name="drawHidden"/> is <c>true</c>: a view that edits the world then shows it, and
+    /// <see cref="IsVisible"/> is read, never written.
+    /// </summary>
+    public void Draw(float elapsedTime, bool drawHidden)
+    {
+        if (!IsVisible && !drawHidden)
         {
             return;
         }
@@ -570,7 +580,7 @@ public class Entity : ObjectBase
 
         for (int i = 0; i < _children.Count; i++)
         {
-            _children[i].Draw(elapsedTime);
+            _children[i].Draw(elapsedTime, drawHidden);
         }
 
         GameplayProxy?.Draw();

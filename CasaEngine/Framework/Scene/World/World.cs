@@ -1022,6 +1022,16 @@ public sealed class World : ObjectBase
 
     public void Draw(in RenderFrame frame)
     {
+        Draw(in frame, false);
+    }
+
+    /// <summary>
+    /// Draws the world for <paramref name="frame"/>. With <paramref name="drawHiddenEntities"/> set, the entities whose
+    /// <see cref="Entity.IsVisible"/> is <c>false</c> are drawn too, without changing it: only a view that edits the world
+    /// asks for it, the game never does.
+    /// </summary>
+    public void Draw(in RenderFrame frame, bool drawHiddenEntities)
+    {
         CurrentRenderFrame = frame;
 
         try
@@ -1035,7 +1045,7 @@ public sealed class World : ObjectBase
             {
                 if (entityBase.RootComponent != null)
                 {
-                    entityBase.Draw(0f);
+                    entityBase.Draw(0f, drawHiddenEntities);
                 }
             }
 
