@@ -517,6 +517,16 @@ public sealed class EntitiesPanel
         };
         item.Header = BuildEntityHeader(entity);
 
+        // MGTreeView.ItemDoubleClicked fires only for items that have children, so an item without children listens to
+        // its own double click, as the demos main menu does. An item with children is left to the tree's event.
+        item.MouseHandler.LMBDoubleClickedInside += (_, _) =>
+        {
+            if (!item.HasItems)
+            {
+                EntityDoubleClicked?.Invoke(entity);
+            }
+        };
+
         _itemToEntity[item] = entity;
         _entityToItem[entity] = item;
 
