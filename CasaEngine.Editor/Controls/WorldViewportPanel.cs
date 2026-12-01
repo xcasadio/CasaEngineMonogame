@@ -167,6 +167,8 @@ public class WorldViewportPanel : IDisposable
     private bool _suspendToolbarCallbacks;
     private MGToggleButton _hiddenEntitiesToggleButton;
     private bool _showHiddenEntities = true;
+    private MGToggleButton _gridToggleButton;
+    private bool _showGrid = true;
 
     private RenderTargetSurface _surface;
     private RenderView _renderView;
@@ -256,6 +258,8 @@ public class WorldViewportPanel : IDisposable
         _cameraController.ApplyPreferences(preferences.Camera3d);
         _camera2dController.ApplyPreferences(preferences.Camera2d);
         _showHiddenEntities = preferences.Viewport.ShowHiddenEntities;
+        _showGrid = preferences.Viewport.ShowGrid;
+        SynchronizeGridToolbarState();
         SynchronizeHiddenEntitiesToolbarState();
         SynchronizeHiddenEntitiesState();
     }
@@ -299,6 +303,39 @@ public class WorldViewportPanel : IDisposable
         _preferences.Update(current with { Viewport = current.Viewport with { ShowHiddenEntities = value } });
         // The store did not raise Changed when the value was already the stored one: put the button back in line.
         SynchronizeHiddenEntitiesToolbarState();
+    }
+
+    private void SetShowGrid(bool value)
+    {
+        if (_preferences == null)
+        {
+            _showGrid = value;
+            SynchronizeGridToolbarState();
+            return;
+        }
+
+        EditorPreferences current = _preferences.Current;
+        _preferences.Update(current with { Viewport = current.Viewport with { ShowGrid = value } });
+        // The store did not raise Changed when the value was already the stored one: put the button back in line.
+        SynchronizeGridToolbarState();
+    }
+
+    private void SynchronizeGridToolbarState()
+    {
+        if (_gridToggleButton == null)
+        {
+            return;
+        }
+
+        _suspendToolbarCallbacks = true;
+        try
+        {
+            _gridToggleButton.IsChecked = _showGrid;
+        }
+        finally
+        {
+            _suspendToolbarCallbacks = false;
+        }
     }
 
     private void SynchronizeHiddenEntitiesToolbarState()
@@ -1664,6 +1701,19 @@ public class WorldViewportPanel : IDisposable
             SynchronizeHiddenEntitiesToolbarState();
         }
 
+        _gridToggleButton = CreateGizmoToggleButton(EditorIcons.Grid3x3, "Grid", SetShowGrid);
+        var gridToolTip = new MGToolTip(_window, _gridToggleButton, 170, 30)
+        {
+            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
+        };
+        gridToolTip.SetContent(new MGTextBlock(_window, "Grid", null, null, false)
+        {
+            Margin = new Thickness(6, 4, 6, 4),
+        });
+        _gridToggleButton.ToolTip = gridToolTip;
+        toolbar.TryAddChild(_gridToggleButton);
+        SynchronizeGridToolbarState();
+
         toolbar.TryAddChild(new MGSeparator(_window, Orientation.Vertical)
         {
             Margin = new Thickness(4, 2, 4, 2),
@@ -2254,7 +2304,7 @@ public class WorldViewportPanel : IDisposable
 
     private void RenderEditorGrid(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
     {
-        if (_grid == null)
+        if (_grid == null || !GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid))
         {
             return;
         }

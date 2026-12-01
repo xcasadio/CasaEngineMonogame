@@ -32,6 +32,9 @@ internal sealed record ViewportPreferences
 {
     /// <summary>Draws, marks and picks the entities whose <c>is_visible</c> is false, in the world viewport of the edited world.</summary>
     public bool ShowHiddenEntities { get; init; } = true;
+
+    /// <summary>Draws the grid of the main world viewport (the toolbar "Grid" button). The asset previews always draw theirs.</summary>
+    public bool ShowGrid { get; init; } = true;
 }
 
 /// <summary>Per-user editor preferences, saved in <c>%APPDATA%/CasaEngine/editor.preferences.json</c> (ADR-0091).</summary>
