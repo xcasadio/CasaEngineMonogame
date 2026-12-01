@@ -2265,7 +2265,14 @@ public class WorldViewportPanel : IDisposable
         }
         else
         {
-            _grid.DrawForView(graphicsDevice, in frame, _cameraController.UpAxis);
+            GridPlacement placement = GridComponent.ComputeGridPlacement(
+                _isPlayModeActive,
+                UseFront2dCamera,
+                UsesCamera2d,
+                _cameraController.Distance,
+                _cameraController.Target,
+                _cameraController.UpAxis);
+            _grid.DrawForView(graphicsDevice, in frame, _cameraController.UpAxis, in placement);
         }
     }
 

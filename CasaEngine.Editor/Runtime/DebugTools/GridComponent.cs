@@ -1,4 +1,5 @@
-﻿using CasaEngine.Framework.Rendering;
+﻿using System;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Scene.Cameras;
 using Microsoft.Xna.Framework;
@@ -16,6 +17,7 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
         private VertexPositionColor[] _lines2dVertices;
         private int _lines2dTileSize;
         private const int Size = 50;
+        private const float MaxSpacing = 1.0e9f;
         private Effect _gridEffect;
         private CasaEngineGame _game;
 
@@ -60,7 +62,76 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
         /// </summary>
         public void DrawForView(GraphicsDevice gd, in RenderFrame frame, ViewportUpAxis upAxis = ViewportUpAxis.Y)
         {
-            DrawLines(gd, in frame, upAxis == ViewportUpAxis.Z ? _linesVerticesZUp : _linesVertices);
+            DrawForView(gd, in frame, upAxis, GridPlacement.Default);
+        }
+
+        /// <summary>
+        /// Draws the grid for a specific view at the given <paramref name="placement"/>: the unit lines are scaled to the
+        /// spacing and moved to the origin of the placement (ADR-0172), with no new vertex array.
+        /// </summary>
+        public void DrawForView(GraphicsDevice gd, in RenderFrame frame, ViewportUpAxis upAxis, in GridPlacement placement)
+        {
+            DrawLines(gd, in frame, upAxis == ViewportUpAxis.Z ? _linesVerticesZUp : _linesVertices, placement.ToWorldMatrix());
+        }
+
+        /// <summary>
+        /// The spacing of the 3d grid for a camera at <paramref name="distance"/> from its pivot: 1 up to a distance of 100,
+        /// then multiplied by 10 each time the distance reaches ten times the next spacing (10 up to 1000, 100 up to
+        /// 10 000...). Powers of 10, so the lines of a spacing are among those of the next.
+        /// </summary>
+        internal static float ComputeSpacing(float distance)
+        {
+            float spacing = 1.0f;
+            // Written as a loop on exact powers of 10: no logarithm to round at the edge of a decade. The bound only
+            // keeps an infinite distance from looping.
+            while (distance >= spacing * 100.0f && spacing < MaxSpacing)
+            {
+                spacing *= 10.0f;
+            }
+
+            return spacing;
+        }
+
+        /// <summary>
+        /// The origin of the grid: the pivot projected on the horizon plane of <paramref name="upAxis"/> (Z = 0 when Z is
+        /// up, Y = 0 when Y is up), rounded to the nearest multiple of 10 times <paramref name="spacing"/>, so the major
+        /// lines stay fixed in the world while the camera moves.
+        /// </summary>
+        internal static Vector3 ComputeOrigin(Vector3 pivot, float spacing, ViewportUpAxis upAxis)
+        {
+            float cell = spacing * 10.0f;
+            float a = MathF.Round(pivot.X / cell, MidpointRounding.AwayFromZero) * cell;
+
+            if (upAxis == ViewportUpAxis.Z)
+            {
+                float b = MathF.Round(pivot.Y / cell, MidpointRounding.AwayFromZero) * cell;
+                return new Vector3(a, b, 0.0f);
+            }
+
+            float c = MathF.Round(pivot.Z / cell, MidpointRounding.AwayFromZero) * cell;
+            return new Vector3(a, 0.0f, c);
+        }
+
+        /// <summary>
+        /// The spacing and the origin of the 3d grid of a view. The grid of today (spacing 1 at the origin) stays in play
+        /// mode, where the view shows the camera of the game and the controller state is frozen, in a front 2d view,
+        /// whose distance comes from the pixels per unit, and in a 2d view; any other view scales and follows its camera.
+        /// </summary>
+        internal static GridPlacement ComputeGridPlacement(
+            bool isPlayModeActive,
+            bool usesFront2dCamera,
+            bool usesCamera2d,
+            float distance,
+            Vector3 pivot,
+            ViewportUpAxis upAxis)
+        {
+            if (isPlayModeActive || usesFront2dCamera || usesCamera2d)
+            {
+                return GridPlacement.Default;
+            }
+
+            float spacing = ComputeSpacing(distance);
+            return new GridPlacement(spacing, ComputeOrigin(pivot, spacing, upAxis));
         }
 
         /// <summary>
@@ -134,7 +205,7 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
                 Build2dLines(tileSizeInPixels);
             }
 
-            DrawLines(gd, in frame, _lines2dVertices);
+            DrawLines(gd, in frame, _lines2dVertices, Matrix.Identity);
         }
 
         private void Build2dLines(int tileSizeInPixels)
@@ -168,7 +239,7 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
             _lines2dVertices[i] = new VertexPositionColor(new Vector3(0.0f, -extent, 0.0f), Color.DarkGreen);
         }
 
-        private void DrawLines(GraphicsDevice gd, in RenderFrame frame, VertexPositionColor[] vertices)
+        private void DrawLines(GraphicsDevice gd, in RenderFrame frame, VertexPositionColor[] vertices, in Matrix world)
         {
             if (_gridEffect == null || vertices == null)
             {
@@ -181,7 +252,7 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
             gd.Indices = null;
             gd.SetVertexBuffer(null);
 
-            _gridEffect.Parameters[ShaderParameterNames.WorldViewProj]?.SetValue(frame.View * frame.Projection);
+            _gridEffect.Parameters[ShaderParameterNames.WorldViewProj]?.SetValue(world * frame.View * frame.Projection);
             _gridEffect.Parameters[ShaderParameterNames.ColorMultiplier]?.SetValue(Vector4.One);
 
             foreach (EffectPass pass in _gridEffect.CurrentTechnique.Passes)
