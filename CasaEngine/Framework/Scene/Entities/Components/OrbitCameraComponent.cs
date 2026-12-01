@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Scene.Cameras;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -11,6 +12,9 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// A negative distance is accepted: the camera then stands beyond the target along <see cref="Direction"/> and still
 /// looks at the target.
 /// <para/>
+/// The angles are taken around <see cref="UpAxis"/>: with <see cref="ViewportUpAxis.Z"/> the horizon is the XY plane. The
+/// up axis is not serialized, the editor viewport sets it from the space policy of its world (ADR-0170).
+/// <para/>
 /// It writes at each change of one of its values, when its entity is initialised and when it joins a world, never per
 /// frame. It owns the pose: a pose written directly on the camera is overwritten at its next write.
 /// </summary>
@@ -20,7 +24,21 @@ public class OrbitCameraComponent : EntityComponent
     private Vector3 _target;
     private float _distance = 5.0f;
     private float _yaw = MathHelper.Pi;
+    private static readonly Quaternion QuarterTurnToZUp = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.PiOver2);
+
     private float _pitch;
+    private ViewportUpAxis _upAxis;
+
+    /// <summary>The world axis the yaw and the pitch are taken around; <see cref="ViewportUpAxis.Y"/> by default. Not serialized.</summary>
+    public ViewportUpAxis UpAxis
+    {
+        get => _upAxis;
+        set
+        {
+            _upAxis = value;
+            ApplyToCamera();
+        }
+    }
 
     /// <summary>The point the camera looks at and turns around.</summary>
     public Vector3 Target
@@ -66,7 +84,10 @@ public class OrbitCameraComponent : EntityComponent
         }
     }
 
-    /// <summary>Unit vector from the camera to the target: (sin Yaw cos Pitch, sin Pitch, -cos Yaw cos Pitch).</summary>
+    /// <summary>
+    /// Unit vector from the camera to the target: (sin Yaw cos Pitch, sin Pitch, -cos Yaw cos Pitch) for Y up,
+    /// (sin Yaw cos Pitch, cos Yaw cos Pitch, sin Pitch) for Z up.
+    /// </summary>
     public Vector3 Direction => Vector3.Transform(Vector3.Forward, ComputeOrientation());
 
     /// <summary>Unit vector to the right of the camera.</summary>
@@ -82,6 +103,7 @@ public class OrbitCameraComponent : EntityComponent
         _distance = other._distance;
         _yaw = other._yaw;
         _pitch = other._pitch;
+        _upAxis = other._upAxis;
     }
 
     public override OrbitCameraComponent Clone()
@@ -114,6 +136,11 @@ public class OrbitCameraComponent : EntityComponent
         if (_distance > float.Epsilon)
         {
             Vector3 zAxis = fromTarget / _distance;
+            if (_upAxis == ViewportUpAxis.Z)
+            {
+                //  The inverse of the quarter turn about X that takes the Y up basis to the Z up one: (x, y, z) to (x, z, -y).
+                zAxis = new Vector3(zAxis.X, zAxis.Z, -zAxis.Y);
+            }
 
             //  Direction(Yaw, Pitch) must equal -zAxis (camera towards target). Atan2 keeps the whole turn.
             _yaw = MathF.Atan2(-zAxis.X, zAxis.Z);
@@ -135,7 +162,12 @@ public class OrbitCameraComponent : EntityComponent
 
     private Quaternion ComputeOrientation()
     {
-        return Quaternion.CreateFromAxisAngle(Vector3.Up, -_yaw) * Quaternion.CreateFromAxisAngle(Vector3.Right, _pitch);
+        Quaternion orientation = Quaternion.CreateFromAxisAngle(Vector3.Up, -_yaw) * Quaternion.CreateFromAxisAngle(Vector3.Right, _pitch);
+
+        //  The Z up basis is the Y up one turned a quarter of a turn about X: (x, y, z) to (x, -z, y).
+        return _upAxis == ViewportUpAxis.Z
+            ? QuarterTurnToZUp * orientation
+            : orientation;
     }
 
     //  The camera is looked up at each write: a clone must pose the camera of its own entity. A camera added to an
