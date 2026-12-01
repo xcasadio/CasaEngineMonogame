@@ -2406,6 +2406,11 @@ public class WorldViewportPanel : IDisposable
 
     private void UpdateGizmoInput(GameTime gameTime, ViewInputContext inputContext, bool receivesInput, bool isKeyboardFocused, ViewportNavigationResult? navigationResult)
     {
+        // A click touches the icons the view draws, no others (P2): the lists of the last drawn frame, or none.
+        _gizmoController.SetPickableIcons(
+            EditorCameraOverlayRules.ShouldDrawCameraIcons(ShowEditorOverlays, _isPlayModeActive) ? _cameraOverlayCollector.Items : null,
+            ShowEditorOverlays ? _lightOverlayCollector.Items : null);
+
         _gizmoController.Update(gameTime, inputContext, receivesInput, isKeyboardFocused, ActiveCamera, _surface, _renderView?.World, navigationResult);
     }
 

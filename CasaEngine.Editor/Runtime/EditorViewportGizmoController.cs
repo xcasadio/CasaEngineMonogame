@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Scene.Cameras;
@@ -45,6 +46,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private ManipulationSession _activeManipulation;
     private GizmoMode _activeMode = GizmoMode.Translate;
     private TransformSpace _activeSpace = TransformSpace.World;
+    private IReadOnlyList<EditorCameraOverlayItem> _pickableCameraIcons;
+    private IReadOnlyList<EditorLightOverlayItem> _pickableLightIcons;
 
     public EditorViewportGizmoController(HostedEditorGameAdapter editorRuntime)
     {
@@ -375,14 +378,14 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (selection.Pick == ViewportSelectionPick.OnPress)
         {
-            _gizmo.Gizmo.SelectEntities(new Vector2(mouseState.X, mouseState.Y), selection.AddToSelection, selection.RemoveFromSelection);
+            PickSelection(mouseState, selection, camera, surface);
         }
 
         _gizmo.Gizmo.Update(gameTime, keyboardState, mouseState);
 
         if (selection.Pick == ViewportSelectionPick.OnClickRelease)
         {
-            _gizmo.Gizmo.SelectEntities(new Vector2(mouseState.X, mouseState.Y), selection.AddToSelection, selection.RemoveFromSelection);
+            PickSelection(mouseState, selection, camera, surface);
         }
 
         if (leftJustReleased)
@@ -392,6 +395,85 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         _previousKeyboardState = keyboardState;
         _previousMouseState = mouseState;
+    }
+
+    /// <summary>
+    /// Gives the camera and light icons a click can touch (ai-agent/tasks/editor-camera-gizmo-tasks.md, P2): the lists the
+    /// overlay collectors filled for the last drawn frame, or null for a kind of icon the view does not draw. The lists
+    /// are kept, not copied.
+    /// </summary>
+    public void SetPickableIcons(
+        IReadOnlyList<EditorCameraOverlayItem> cameras,
+        IReadOnlyList<EditorLightOverlayItem> lights)
+    {
+        _pickableCameraIcons = cameras;
+        _pickableLightIcons = lights;
+    }
+
+    /// <summary>
+    /// A click on an icon wins over the bounds test; otherwise the gizmo picks by ray against the bounds of the entities.
+    /// A handle of the gizmo under the pointer keeps the click, as it does for the bounds test.
+    /// </summary>
+    private void PickSelection(MouseState mouseState, ViewportSelectionRequest selection, CameraComponent camera, RenderTargetSurface surface)
+    {
+        var pointer = new Vector2(mouseState.X, mouseState.Y);
+
+        if (_gizmo.Gizmo.ActiveAxis == GizmoAxis.None && TrySelectIcon(pointer, selection, camera, surface))
+        {
+            return;
+        }
+
+        _gizmo.Gizmo.SelectEntities(pointer, selection.AddToSelection, selection.RemoveFromSelection);
+    }
+
+    private bool TrySelectIcon(Vector2 pointer, ViewportSelectionRequest selection, CameraComponent camera, RenderTargetSurface surface)
+    {
+        if (_pickableCameraIcons == null && _pickableLightIcons == null)
+        {
+            return false;
+        }
+
+        var viewport = new Viewport(0, 0, surface.ViewportRect.Width, surface.ViewportRect.Height);
+        Matrix view = camera.ViewMatrix;
+        Matrix projection = camera.ProjectionMatrix;
+        Entity owner = EditorOverlayIconPicker.Pick(
+            pointer,
+            viewport,
+            in view,
+            in projection,
+            camera.WorldMatrixNoScale.Translation,
+            _pickableCameraIcons,
+            _pickableLightIcons);
+
+        // The icons are those of the last drawn frame: the entity may have gone since.
+        SceneComponent root = owner != null && !owner.ToBeRemoved ? owner.RootComponent : null;
+        if (root == null)
+        {
+            return false;
+        }
+
+        if (selection.RemoveFromSelection)
+        {
+            _gizmo.RemoveFromSelection(root);
+            return true;
+        }
+
+        if (!selection.AddToSelection)
+        {
+            // Same as the bounds pick: the selection starts empty, and the change is reported once, with the new entity.
+            _suppressSelectionChanged = true;
+            try
+            {
+                _gizmo.ClearSelection();
+            }
+            finally
+            {
+                _suppressSelectionChanged = false;
+            }
+        }
+
+        _gizmo.AddToSelection(root);
+        return true;
     }
 
     public void Dispose()
