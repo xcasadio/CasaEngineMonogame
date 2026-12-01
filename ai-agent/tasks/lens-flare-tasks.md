@@ -148,7 +148,7 @@ Base : **`66f47ef97`** (« fix(video): stop a video sprite's sound when the comp
   - Cycle des démos (`CASAENGINE_DEMO_CYCLE=60`, `artifacts/lens-flare/scripts/demo_cycle.sh`) : sortie 0, `result=PASS steps=153 failedChecks=0 errors=0 defaultCameraWarnings=0`, la démo du flare visitée deux fois. Deux avertissements, aucun nouveau : `DockClose` dans Skeletal animation blending (déjà noté antérieur dans `demo-browser-split-tasks.md`) et `[FrozenFrame] Capture unavailable` dans Frozen frame (attendu une fois par passage par le contrôle D6d de la démo).
   - Liens de l'ADR, de la page et des deux index résolus (contrôle par script).
 
-### ⏳ L3 — Vérification indépendante et clôture du moteur
+### ✅ L3 — Vérification indépendante et clôture du moteur
 
 - Prérequis : L2 ✅.
 - Objectif : L1 et L2 vérifiés par un `verifier` frais avant que le jeu n'avance son pointeur sur le composant (G2 de son plan).
@@ -156,6 +156,9 @@ Base : **`66f47ef97`** (« fix(video): stop a video sprite's sound when the comp
 - Validation : verdict CONFIRMED ; constats dispositionnés (`FIX`, `DEFER`, `REJECT`) selon les règles de sévérité.
 - Fichiers : ce plan (note de clôture), `ai-agent/README.md`.
 - Commit : `docs(ai-agent): record the verification of the lens flare component`
+- **Note de validation (2026-12-01)** : `verifier` frais sur `7010d2b84..5dec4fafc` (L1 `daf91454d`, L2 `5dec4fafc`) : **CONFIRMED** sur (a) à (f) et sur L2, aucun constat P0, P1 ni P2. Il a refait les deux builds (0 erreur) et la suite sous le verrou (**9763 réussis, 0 échec, 0 ignoré**, `artifacts/lens-flare/l3/tests.trx` du worktree du jeu ; tous les noms de L0 présents, les seuls noms nouveaux sont ceux de `Rendering.LensFlare*`), relu la mise en page ligne à ligne contre `LensFlare.cs` (seuls les quatre écarts écrits), les neuf cas d'inscription, la remise des états, la portée des deux commits (20 fichiers, rien sous `MGUI/` ni `NvgSharp/`, aucun shader ni `RenderPipeline.cs`/`DefaultViewPipeline.cs`), l'absence de branche distante, les captures et le journal du cycle des démos. Il juge légitime la mise à jour d'`EntityComponentLifecycleApiTests` (égalité d'ensemble inchangée, un nom ajouté).
+  - Remarques, dispositionnées : **A1** (P3) le contrôle « monde sans le composant » est un test neuf de `LensFlareComponentTests` et non un ajout au test existant d'`EditorWorldWriterTests` : **REJECT**, contrôle équivalent sur le même écrivain, le test existant passe inchangé. **A2** (P3) la remise des états n'est pas dans un `try`/`finally` et `Textures[0]`/`Indices` ne sont pas remis : **DEFER**, aucun lecteur après le dessin ; durcissement à reprendre hors de ce chantier. **A3** (P4) `Assert.Null(clone.RegisteredRenderer)` du test de clone est trivial (l'original n'est pas inscrit) : **DEFER**. **A4** (P4) l'ADR-0186 cite `LensFlare.cs:291-294` pour la requête d'occlusion commentée, qui est en 292-295 : **DEFER** (citation à corriger à la validation de l'ADR par l'auteur).
+  - Rien de poussé ; branche `chantier/lens-flare` recopiée dans le dépôt du moteur du checkout principal. Suite : G2 du plan du jeu (pointeur sur `5dec4fafc`).
 
 ---
 
