@@ -1,0 +1,152 @@
+using System;
+using CasaEngine.Framework.Scene.Entities.Components;
+using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Editor.Runtime.Overlays;
+
+/// <summary>What <see cref="EditorCameraFrustum.Compute"/> found to draw for a camera.</summary>
+public enum EditorCameraFrustumShape
+{
+    /// <summary>Nothing to draw: the camera cannot give a frustum (depth range or field of view not valid).</summary>
+    None,
+
+    /// <summary>The near plane, the far plane and the four edges between them.</summary>
+    Full,
+
+    /// <summary>The near plane and four edges of <see cref="EditorCameraFrustum.OpenEdgeLength"/> units, no far plane.</summary>
+    OpenEnded
+}
+
+/// <summary>
+/// The corners of the frustum of a perspective camera, for the wireframe the editor draws when the camera is selected
+/// (ai-agent/tasks/editor-camera-gizmo-tasks.md, P3). Pure: it reads the camera and modifies nothing on it.
+/// </summary>
+public static class EditorCameraFrustum
+{
+    /// <summary>Corners written by <see cref="Compute"/>: four on the near plane, then four at the other end of the edges.</summary>
+    public const int CornerCount = 8;
+
+    /// <summary>Length of the edges of an open-ended frustum, from the near plane, in world units.</summary>
+    public const float OpenEdgeLength = 1000.0f;
+
+    // Corners of the NDC cube, x and y, in the order of the corners written to the array: the same order for the near
+    // and the far plane, so that corner i of the near plane is linked to corner i + 4.
+    private static readonly Vector2[] NdcCorners =
+    [
+        new(-1.0f, -1.0f),
+        new(1.0f, -1.0f),
+        new(1.0f, 1.0f),
+        new(-1.0f, 1.0f)
+    ];
+
+    /// <summary>
+    /// Fills <paramref name="corners"/> (<see cref="CornerCount"/> entries): [0..3] the corners of the near plane,
+    /// [4..7] the corners of the far plane for <see cref="EditorCameraFrustumShape.Full"/>, or the ends of the four
+    /// edges for <see cref="EditorCameraFrustumShape.OpenEnded"/>.
+    /// <para/>
+    /// A full frustum comes from the inverse of the view times the projection of the camera itself, applied to the
+    /// corners of the NDC cube, so it carries the aspect ratio, the depth range and the picture offset of the camera.
+    /// A camera whose far plane is not finite, or whose viewport has no width or no height (its aspect ratio is not
+    /// defined: one is taken), gives an open-ended frustum: the near plane and four edges of
+    /// <see cref="OpenEdgeLength"/> units along the rays through its corners.
+    /// </summary>
+    public static EditorCameraFrustumShape Compute(PerspectiveCameraComponent camera, Vector3[] corners)
+    {
+        ArgumentNullException.ThrowIfNull(camera);
+        ArgumentNullException.ThrowIfNull(corners);
+        if (corners.Length < CornerCount)
+        {
+            throw new ArgumentException($"The corners array needs {CornerCount} entries.", nameof(corners));
+        }
+
+        float near = camera.NearPlane;
+        float far = camera.FarPlane;
+        if (!CameraComponent.IsValidDepthRange(near, far) || !float.IsFinite(camera.FieldOfView))
+        {
+            return EditorCameraFrustumShape.None;
+        }
+
+        var viewport = camera.Viewport;
+        bool hasAspect = viewport.Width > 0 && viewport.Height > 0;
+        Matrix view = camera.ViewMatrix;
+
+        if (hasAspect && float.IsFinite(far))
+        {
+            Matrix viewProjection = view * camera.ProjectionMatrix;
+            Matrix inverse = Matrix.Invert(viewProjection);
+            for (int index = 0; index < 4; index++)
+            {
+                if (!Unproject(NdcCorners[index], 0.0f, in inverse, out corners[index])
+                    || !Unproject(NdcCorners[index], 1.0f, in inverse, out corners[index + 4]))
+                {
+                    return EditorCameraFrustumShape.None;
+                }
+            }
+
+            return EditorCameraFrustumShape.Full;
+        }
+
+        // Open-ended: only the near plane matters, so the projection is rebuilt with a finite far plane (an infinite one
+        // is not safe in an off-centre projection) and the aspect ratio of the viewport, or 1 without one.
+        float aspect = hasAspect ? viewport.AspectRatio : 1.0f;
+        Matrix openProjection = CreateNearProjection(camera, aspect, near);
+        Matrix openInverse = Matrix.Invert(view * openProjection);
+        Vector3 eye = Matrix.Invert(view).Translation;
+        for (int index = 0; index < 4; index++)
+        {
+            if (!Unproject(NdcCorners[index], 0.0f, in openInverse, out Vector3 nearCorner))
+            {
+                return EditorCameraFrustumShape.None;
+            }
+
+            Vector3 direction = nearCorner - eye;
+            float length = direction.Length();
+            if (length < 1e-12f)
+            {
+                return EditorCameraFrustumShape.None;
+            }
+
+            corners[index] = nearCorner;
+            corners[index + 4] = nearCorner + direction * (OpenEdgeLength / length);
+        }
+
+        return EditorCameraFrustumShape.OpenEnded;
+    }
+
+    // Same construction as PerspectiveCameraComponent.ComputeProjectionMatrix, with an explicit aspect ratio and a far
+    // plane twice the near one.
+    private static Matrix CreateNearProjection(PerspectiveCameraComponent camera, float aspect, float near)
+    {
+        float far = near * 2.0f;
+        Vector2 offset = camera.PictureOffset;
+        if (offset == Vector2.Zero)
+        {
+            return Matrix.CreatePerspectiveFieldOfView(camera.FieldOfView, aspect, near, far);
+        }
+
+        float halfHeight = near * MathF.Tan(camera.FieldOfView * 0.5f);
+        float halfWidth = halfHeight * aspect;
+        float centreX = -offset.X * 2.0f * halfWidth;
+        float centreY = offset.Y * 2.0f * halfHeight;
+        return Matrix.CreatePerspectiveOffCenter(
+            centreX - halfWidth,
+            centreX + halfWidth,
+            centreY - halfHeight,
+            centreY + halfHeight,
+            near,
+            far);
+    }
+
+    private static bool Unproject(Vector2 ndc, float depth, in Matrix inverse, out Vector3 world)
+    {
+        Vector4 point = Vector4.Transform(new Vector4(ndc.X, ndc.Y, depth, 1.0f), inverse);
+        if (!float.IsFinite(point.W) || MathF.Abs(point.W) < 1e-12f)
+        {
+            world = default;
+            return false;
+        }
+
+        world = new Vector3(point.X, point.Y, point.Z) / point.W;
+        return float.IsFinite(world.X) && float.IsFinite(world.Y) && float.IsFinite(world.Z);
+    }
+}

@@ -11,4 +11,13 @@ public static class EditorCameraOverlayRules
     {
         return showEditorOverlays && !isPlayModeActive;
     }
+
+    /// <summary>
+    /// True when the view draws the frustum of the selected camera (P3): same rule as the icons, edit mode in a view that
+    /// shows the editor overlays.
+    /// </summary>
+    public static bool ShouldDrawSelectedCameraFrustum(bool showEditorOverlays, bool isPlayModeActive)
+    {
+        return ShouldDrawCameraIcons(showEditorOverlays, isPlayModeActive);
+    }
 }
