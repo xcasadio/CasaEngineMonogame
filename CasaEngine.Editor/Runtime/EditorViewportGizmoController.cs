@@ -122,6 +122,31 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
     public bool AllowDeleteSelection { get; set; } = true;
 
+    private bool _isSuspended;
+
+    /// <summary>
+    /// True while the view looks through a camera of the world (ai-agent/tasks/editor-camera-gizmo-tasks.md, P6 h): the
+    /// gizmo is not drawn and picks nothing, a manipulation in progress is dropped. The caller does not run
+    /// <see cref="Update"/> meanwhile.
+    /// </summary>
+    public bool IsSuspended
+    {
+        get => _isSuspended;
+        set
+        {
+            if (_isSuspended == value)
+            {
+                return;
+            }
+
+            _isSuspended = value;
+            if (value)
+            {
+                CancelManipulation();
+            }
+        }
+    }
+
     public EditorHistoryContext HistoryContext { get; set; } = DefaultHistoryContext;
 
     public GizmoMode ActiveMode
@@ -196,7 +221,13 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _gizmo.SetSelectionPool(GetViewportSelectableObjects(world, _picksHiddenEntities));
 
         var overlayPipeline = renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
-        overlayPipeline.RenderGizmosAction = (_, _, frame) => _gizmo.DrawForView(in frame);
+        overlayPipeline.RenderGizmosAction = (_, _, frame) =>
+        {
+            if (!_isSuspended)
+            {
+                _gizmo.DrawForView(in frame);
+            }
+        };
         renderView.Pipeline = overlayPipeline;
     }
 

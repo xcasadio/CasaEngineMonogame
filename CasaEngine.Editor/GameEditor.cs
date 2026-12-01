@@ -1328,6 +1328,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void OnPlaySessionStarted()
     {
+        // First: a look-through in progress records its gesture, which the suspended history would refuse.
+        _worldViewportPanel?.StopCameraPilot();
         _editorHistory.IsSuspended = true;
         _worldViewportPanel?.EnterPlayMode();
 

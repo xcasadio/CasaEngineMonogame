@@ -17,6 +17,12 @@ public sealed class EditorCameraOverlayCollector
 
     public IReadOnlyList<EditorCameraOverlayItem> Items => _items;
 
+    /// <summary>
+    /// A camera the collector leaves out: the one the view looks through (P6): its icon and its frustum are not drawn from
+    /// its own point of view. Null (the default) leaves none out.
+    /// </summary>
+    public CameraComponent ExcludedCamera { get; set; }
+
     public IReadOnlyList<EditorCameraOverlayItem> Collect(
         World world,
         Entity selectedEntity,
@@ -134,6 +140,11 @@ public sealed class EditorCameraOverlayCollector
         bool isSelectedEntity,
         EntityComponent selectedComponent)
     {
+        if (ReferenceEquals(cameraComponent, ExcludedCamera))
+        {
+            return;
+        }
+
         bool isSelectedCamera = ReferenceEquals(cameraComponent, selectedComponent);
         bool isSelected = isSelectedCamera || (selectedComponent == null && isSelectedEntity);
 

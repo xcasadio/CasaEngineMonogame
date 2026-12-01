@@ -173,6 +173,13 @@ public class WorldViewportPanel : IDisposable
     private MGToggleButton _cameraPreviewToggleButton;
     private bool _showCameraPreview = true;
 
+    // "Look through" the selected camera (P5, P6): the session is created with the view, the rest only wires it.
+    private EditorCameraPilotSession _cameraPilot;
+    private MGToggleButton _pilotToggleButton;
+    private MGTextBlock _pilotToolTipText;
+    private string _pilotToolTip = string.Empty;
+    private bool _pilotEscapeWasDown;
+
     // The preview of the selected camera in the corner of the main view (P4): created at the first use, never otherwise.
     private MGOverlayPanel _viewportOverlay;
     private RenderTargetSurface _cameraPreviewSurface;
@@ -559,7 +566,16 @@ public class WorldViewportPanel : IDisposable
     public void PrepareForHostDraw()
     {
         SynchronizeRenderViewWorld();
+
+        // A camera that stopped being eligible since the input ended the pilot before the view draws through it (P5).
+        if (_cameraPilot is { IsActive: true }
+            && EditorCameraPilotSession.CheckCamera(_cameraPilot.Camera, _renderView?.World, Is3dEditView) != EditorCameraPilotBlock.None)
+        {
+            StopCameraPilot();
+        }
+
         SynchronizeCameraPreview();
+        SynchronizePilotToolbar();
     }
 
     /// <summary>True while a play-in-editor session drives this viewport.</summary>
@@ -579,6 +595,9 @@ public class WorldViewportPanel : IDisposable
         {
             return;
         }
+
+        // The editor stops the pilot before it suspends the history; this keeps the view right when it was not asked to.
+        StopCameraPilot();
 
         _isPlayModeActive = true;
         _playModeCamera = null;
@@ -695,6 +714,7 @@ public class WorldViewportPanel : IDisposable
             $"Camera frustums: {_cameraFrustumOverlayRenderer?.LastDrawnItemCount ?? 0}",
             $"Camera frustum lines: {_cameraFrustumOverlayRenderer?.LastDrawnLineCount ?? 0}",
             $"Camera preview: {DescribeCameraPreviewForAutomation()}",
+            $"Camera pilot: {DescribeCameraPilotForAutomation()}",
             $"Light wire gizmos: {_lightWireOverlayRenderer?.LastDrawnItemCount ?? 0}",
             $"Light gizmo lines: {_lightWireOverlayRenderer?.LastDrawnLineCount ?? 0}",
             $"Particle gizmos: {_particleWireOverlayRenderer?.LastDrawnItemCount ?? 0}",
@@ -766,6 +786,7 @@ public class WorldViewportPanel : IDisposable
         // click release. The 2D views pass no result and keep their press-time selection (D9).
         ViewportNavigationResult? navigationResult = null;
         bool gizmoReceivesInput = !HasWorldOverride || EnablePreviewGizmo;
+        bool isPiloting = UpdateCameraPilot(inputContext, isKeyboardFocused, out bool pilotEndedByEscape);
 
         if (UsesCamera2d)
         {
@@ -796,9 +817,14 @@ public class WorldViewportPanel : IDisposable
                 !editorShellCapturesKeyboard,
                 ActivateThisView,
                 _releaseViewInputAction,
-                gizmoReceivesInput && _gizmoController.IsHoveringHandle);
+                gizmoReceivesInput && !isPiloting && _gizmoController.IsHoveringHandle);
 
             SyncFlySpeedToPreferences();
+
+            if (isPiloting)
+            {
+                _cameraPilot.CompleteFrame(navigationResult);
+            }
 
             // F frames the selection (ADR-0089); with the right button held F flies down instead, and the
             // navigation then reports no focus request.
@@ -808,10 +834,193 @@ public class WorldViewportPanel : IDisposable
             }
         }
 
-        if (gizmoReceivesInput)
+        // The gizmo and the picking are off while the view looks through a camera (P6 h). The frame an Escape ends the pilot,
+        // the gizmo does not read it as its own Escape.
+        if (gizmoReceivesInput && !isPiloting)
         {
-            UpdateGizmoInput(gameTime, inputContext, receivesInput, isKeyboardFocused, navigationResult);
+            UpdateGizmoInput(gameTime, inputContext, receivesInput, isKeyboardFocused && !pilotEndedByEscape, navigationResult);
         }
+    }
+
+    /// <summary>
+    /// The pilot at the start of an input frame, before the navigation: it ends when the camera stopped being eligible or on
+    /// Escape (the view having the keyboard), and otherwise keeps the controller on the camera and the surface at the
+    /// aspect of the camera. True while the view looks through the camera.
+    /// </summary>
+    private bool UpdateCameraPilot(in ViewInputContext inputContext, bool isKeyboardFocused, out bool endedByEscape)
+    {
+        endedByEscape = false;
+        bool escapeDown = inputContext.KeyboardState.IsKeyDown(Keys.Escape);
+        bool escapePressed = escapeDown && !_pilotEscapeWasDown;
+        _pilotEscapeWasDown = escapeDown;
+
+        if (_cameraPilot is not { IsActive: true })
+        {
+            return false;
+        }
+
+        if (!_cameraPilot.PrepareFrame(_renderView?.World, Is3dEditView))
+        {
+            OnCameraPilotEnded();
+            return false;
+        }
+
+        if (isKeyboardFocused && escapePressed)
+        {
+            StopCameraPilot();
+            endedByEscape = true;
+            return false;
+        }
+
+        ApplySurfaceSize();
+        return true;
+    }
+
+    /// <summary>True while the view looks through a camera of the world and the navigation moves that camera (P5).</summary>
+    public bool IsCameraPilotActive => _cameraPilot is { IsActive: true };
+
+    /// <summary>
+    /// Ends the look-through, if it is on: a gesture in progress is recorded in the history first. The editor calls it before
+    /// it suspends the history for a play session.
+    /// </summary>
+    public void StopCameraPilot()
+    {
+        if (_cameraPilot is not { IsActive: true })
+        {
+            return;
+        }
+
+        _cameraPilot.End();
+        OnCameraPilotEnded();
+    }
+
+    // The 3D view of the edited world: the only one that can look through a camera.
+    private bool Is3dEditView => !_is2dViewMode && !HasWorldOverride && !_isPlayModeActive;
+
+    private bool BeginCameraPilot()
+    {
+        if (_cameraPilot == null || _renderView == null || _cameraPilot.IsActive || !ShowGizmoToolbar)
+        {
+            return false;
+        }
+
+        _cameraPilot.HistoryContext = _gizmoController.HistoryContext;
+        if (!_cameraPilot.TryBegin(_selectedEntity, _selectedComponent, _renderView.World, Is3dEditView, out _))
+        {
+            return false;
+        }
+
+        _gizmoController.IsSuspended = true;
+        _cameraOverlayCollector.ExcludedCamera = _cameraPilot.Camera;
+        _renderView.Camera = _cameraPilot.Camera;
+        if (_viewportImage != null)
+        {
+            _viewportImage.Stretch = Stretch.Uniform;
+        }
+
+        ApplySurfaceSize();
+        _renderView.Invalidate();
+        return true;
+    }
+
+    // What the panel gives back when the session is over: the camera of the mode for the view, the gizmo, the icon of the
+    // camera, the size of the panel for the surface and the image that fills it.
+    private void OnCameraPilotEnded()
+    {
+        _gizmoController.IsSuspended = false;
+        _cameraOverlayCollector.ExcludedCamera = null;
+
+        if (_renderView != null)
+        {
+            CameraComponent viewCamera = ActiveCamera;
+            if (viewCamera != null)
+            {
+                _renderView.Camera = viewCamera;
+            }
+
+            _renderView.Invalidate();
+        }
+
+        if (_viewportImage != null)
+        {
+            _viewportImage.Stretch = Stretch.Fill;
+        }
+
+        ApplySurfaceSize();
+        SynchronizePilotToolbarState();
+    }
+
+    /// <summary>Asks the surface of the view for its size: the panel's, or the part of it at the aspect of the piloted camera.</summary>
+    private void ApplySurfaceSize()
+    {
+        if (_surface == null)
+        {
+            return;
+        }
+
+        Point size = _cameraPilot != null
+            ? _cameraPilot.GetSurfaceSize(_rtWidth, _rtHeight)
+            : new Point(_rtWidth, _rtHeight);
+        _surface.RequestResize(size.X, size.Y);
+    }
+
+    private void SetCameraPilotRequested(bool isChecked)
+    {
+        if (isChecked)
+        {
+            BeginCameraPilot();
+        }
+        else
+        {
+            StopCameraPilot();
+        }
+
+        SynchronizePilotToolbarState();
+    }
+
+    private void SynchronizePilotToolbarState()
+    {
+        if (_pilotToggleButton == null)
+        {
+            return;
+        }
+
+        _suspendToolbarCallbacks = true;
+        try
+        {
+            _pilotToggleButton.IsChecked = IsCameraPilotActive;
+        }
+        finally
+        {
+            _suspendToolbarCallbacks = false;
+        }
+    }
+
+    private const string PilotStopToolTip = "Stop looking through the camera (Esc)";
+
+    // The tooltip tells what the button does, or why it cannot: the text is a constant, nothing is built per frame.
+    private void SynchronizePilotToolbar()
+    {
+        if (_pilotToolTipText == null)
+        {
+            return;
+        }
+
+        string text = IsCameraPilotActive
+            ? PilotStopToolTip
+            : EditorCameraPilotSession.Evaluate(_selectedEntity, _selectedComponent, _renderView?.World, Is3dEditView).Reason;
+        if (!string.Equals(_pilotToolTip, text, StringComparison.Ordinal))
+        {
+            _pilotToolTip = text;
+            _pilotToolTipText.Text = text;
+        }
+    }
+
+    internal string DescribeCameraPilotForAutomation()
+    {
+        return _cameraPilot is { IsActive: true }
+            ? $"{_cameraPilot.Camera.Owner?.Name} {_surface?.ViewportRect.Width}x{_surface?.ViewportRect.Height}"
+            : "<none>";
     }
 
     private bool IsBlockedByEditorModal()
@@ -917,6 +1126,7 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
+        StopCameraPilot();
         bool enteringPreview = _renderWorldOverride == null && world != null;
         bool leavingPreview = _renderWorldOverride != null && world == null;
 
@@ -1003,7 +1213,7 @@ public class WorldViewportPanel : IDisposable
 
     public void FocusEntity(Entity entity)
     {
-        if (entity?.RootComponent == null || _camera == null)
+        if (entity?.RootComponent == null || _camera == null || IsCameraPilotActive)
         {
             return;
         }
@@ -1013,7 +1223,8 @@ public class WorldViewportPanel : IDisposable
 
     public void FocusBounds(BoundingBox bounds)
     {
-        if (_camera == null)
+        // The view looks through a camera: framing moves neither the controller nor the camera (P6 d).
+        if (_camera == null || IsCameraPilotActive)
         {
             return;
         }
@@ -1159,7 +1370,7 @@ public class WorldViewportPanel : IDisposable
 
         _renderViewHost?.NotifyResized(width, height);
 
-        _surface?.RequestResize(width, height);
+        ApplySurfaceSize();
         _camera?.OnScreenResized(width, height);
         _camera2d?.OnScreenResized(width, height);
         if (UseFront2dCamera)
@@ -1562,6 +1773,7 @@ public class WorldViewportPanel : IDisposable
 
         _cameraEntity = _cameraController.CreateCameraEntity("EditorViewportCamera", world, out _camera, out _cameraOrbit);
         _camera.OnScreenResized(_rtWidth, _rtHeight);
+        _cameraPilot = new EditorCameraPilotSession(_cameraController, _cameraOrbit, _camera);
 
         _surface = new RenderTargetSurface(
             _graphicsDevice,
@@ -1797,6 +2009,21 @@ public class WorldViewportPanel : IDisposable
         _cameraPreviewToggleButton.ToolTip = cameraPreviewToolTip;
         toolbar.TryAddChild(_cameraPreviewToggleButton);
         SynchronizeCameraPreviewToolbarState();
+
+        _pilotToggleButton = CreateGizmoToggleButton(EditorIcons.Eye, "Pilot", SetCameraPilotRequested);
+        var pilotToolTip = new MGToolTip(_window, _pilotToggleButton, 330, 30)
+        {
+            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
+        };
+        _pilotToolTip = EditorCameraPilotSession.Describe(EditorCameraPilotBlock.NoSelection);
+        _pilotToolTipText = new MGTextBlock(_window, _pilotToolTip, null, null, false)
+        {
+            Margin = new Thickness(6, 4, 6, 4),
+        };
+        pilotToolTip.SetContent(_pilotToolTipText);
+        _pilotToggleButton.ToolTip = pilotToolTip;
+        toolbar.TryAddChild(_pilotToggleButton);
+        SynchronizePilotToolbarState();
 
         toolbar.TryAddChild(new MGSeparator(_window, Orientation.Vertical)
         {
@@ -2036,6 +2263,8 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
+        // The camera that is piloted belongs to the world that goes (P5).
+        StopCameraPilot();
         _renderView.World = desiredWorld;
         if (_cameraEntity != null)
         {
@@ -2226,6 +2455,11 @@ public class WorldViewportPanel : IDisposable
         if (_is2dViewMode == use2d)
         {
             return;
+        }
+
+        if (use2d)
+        {
+            StopCameraPilot();
         }
 
         _is2dViewMode = use2d;
@@ -2672,6 +2906,7 @@ public class WorldViewportPanel : IDisposable
 
     public void Dispose()
     {
+        StopCameraPilot();
         DetachWorld();
         _gizmoController.DeleteEntitiesRequested -= OnGizmoDeleteEntitiesRequested;
         _gizmoController.SelectedEntityChanged -= OnGizmoSelectedEntityChanged;
