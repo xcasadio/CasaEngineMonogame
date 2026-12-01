@@ -129,7 +129,7 @@ Branche courante du sous-module : `chantier/walk-mesh` à `9c9c5a76` ; `main` à
 - Commit : `feat(scene): let a world draw its hidden entities on request`
 - Note de validation (2026-12-01) : `World.Draw(in RenderFrame, bool drawHiddenEntities)` et `Entity.Draw(float, bool drawHidden)` ajoutées ; les anciennes surcharges les appellent avec `false`, le drapeau est transmis aux enfants. `IsVisible` n'est jamais écrit. `rg` : seul `World.Draw` appelle la nouvelle surcharge d'`Entity` ; aucun appelant du runtime n'utilise `World.Draw(in frame, bool)`. Tests `CasaEngine.Tests/Scene/DrawHiddenEntitiesTests.cs` : 9 verts (cachée non dessinée par défaut, dessinée avec le réglage, `IsVisible` inchangé, parent caché et enfant, enfant caché, monde). Builds des deux solutions : 0 erreur, aucun avertissement sur les fichiers touchés. `dotnet test` complet : 9347 verts sur 9348 ; l'échec `OpenAlCallbackDeviceLossTests` (flaky connu) est vert rejoué isolément.
 
-### 🧪 T1.2 — La World Viewport dessine, marque et choisit les cachées
+### ✅ T1.2 — La World Viewport dessine, marque et choisit les cachées
 
 - Objectif : P2 et P3 dans l'éditeur ; P4 respecté.
 - Fichiers : `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs` (propriété `DrawsHiddenEntities` passée par `RenderOpaque`, P1), `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Controls/EntitiesPanel.cs`, préférences de l'éditeur (`EditorPreferences`), tests.
@@ -143,7 +143,7 @@ Branche courante du sous-module : `chantier/walk-mesh` à `9c9c5a76` ; `main` à
 - Commit : `feat(editor): draw, mark and pick hidden entities in the world viewport`
 - Note de validation (2026-12-01) : réglage pur `HiddenEntitiesViewRules.ShouldDrawHiddenEntities(allows, hasWorldOverride, isPlayModeActive, bouton)` ; `OverlayViewPipeline.DrawsHiddenEntities` (faux par défaut) passé par `RenderOpaque` à `World.Draw(in frame, true)` ; `WorldViewportPanel.AllowsHiddenEntities` (faux par défaut), posé à `true` seulement dans `GameEditor.GetOrCreateWorldViewportContent` (`rg "AllowsHiddenEntities = true"` : un seul résultat, `GameEditor.cs`). Marque : `EditorHiddenEntityOverlayCollector` (liste réutilisée) et `EditorHiddenEntityWireOverlayRenderer` (boîte filaire orange, état GPU restauré par `GraphicsStateGuard`), tirés dans la passe d'overlay vectoriel ; une entité cachée ou sous une entité cachée est marquée. Picking : `EditorViewportGizmoController.PicksHiddenEntities` reconstruit le pool sans les cachées (et leur sous-arbre) ; choix là où le plan se taisait : une vue qui n'autorise pas les cachées (`AllowsHiddenEntities` faux) garde son picking tel quel (`PicksHiddenEntities = !AllowsHiddenEntities || réglage`), pour ne rien changer aux aperçus. Hiérarchie : nom à 50 % d'opacité pour une entité cachée ou sous une cachée (affichage rafraîchi à la reconstruction de l'arbre : T1.3 le rafraîchira après un changement d'`is_visible`). Bouton à bascule (icône `EyeOff`, infobulle « Hidden entities »), ajouté seulement si `AllowsHiddenEntities`, actif par défaut ; préférence `viewport.show_hidden_entities` (nouveau bloc additif de `editor.preferences.json`, `true` par défaut, lecture tolérante). Tests `CasaEngine.Tests/Editor/HiddenEntitiesViewTests.cs` : 18 verts (table du réglage, une seule combinaison vraie sur 16, pool de picking, collecteur, préférence lue, écrite, clamp). Builds des deux solutions : 0 erreur, aucun avertissement sur les fichiers touchés. `dotnet test` complet : 9366 verts sur 9366. Reste à voir par l'auteur dans l'éditeur (non lancé) : entités cachées dessinées et marquées, bouton, clic, nom grisé.
 
-### 🧪 T1.3 — Case « Visible in game » et opérations qui gardent l'état
+### ✅ T1.3 — Case « Visible in game » et opérations qui gardent l'état
 
 - Objectif : P5.
 - Fichiers : `CasaEngine.Editor/Controls/EntityDetailsPanel.cs` (ou l'éditeur de section d'entité), `CasaEngine.Editor/…/EditorWorldEditingService.cs`, `EditorWorldOperations.cs` si besoin, tests.
@@ -190,7 +190,7 @@ Ajoutée le 2026-12-01 à la demande de l'auteur, après son regard dans l'édit
 - Commit : `feat(cameras): navigate and orbit around a given up axis`
 - Note de validation (2026-12-01) : `ViewportUpAxis { Y = 0, Z = 1 }` ajouté ; `ViewportCameraState.UpAxis` (constructeur à 5 arguments, celui à 4 reste et vaut Y ; `Forward`, `Eye`, `From` et `ApplyTo` l'utilisent) ; `OrbitCameraComponent.UpAxis` (non sérialisé, ni lu ni écrit par `Load` ou le sérialiseur, copié par le constructeur de copie, son setter repose la caméra). Surcharges `ComputeForward(yaw, pitch, upAxis)`, `ComputeRight(yaw, upAxis)` et `GetUpVector(upAxis)` ; pour Y elles appellent les anciennes méthodes, inchangées ; la navigation (marche, rotation sur place, orbite, panoramique, molette, vol) passe `state.UpAxis`, les touches de vol « haut du monde » prennent `GetUpVector`. `OrbitCameraComponent` : orientation Z = quart de tour +90° autour de X × orientation Y (Hamilton, comme l'expression existante), `SetCamera` applique l'inverse (x, y, z) vers (x, z, -y) au vecteur cible vers position avant la formule existante, demi-tour de la distance négative inchangé dans son expression. Choix là où le plan se taisait : `ApplyTo` écrit `UpAxis` avant le pivot, la distance et les angles, pour que la première pose utilise déjà la bonne base ; `Direction` et `Right` suivent l'axe. Tests `CasaEngine.Tests/Scene/ViewportCameraNavigationUpAxisTests.cs` : 19 verts (Y : formules et pose d'orbite égales au bit près sur 11 yaws x 8 pitches ; Z : avant +Y et droite +X à zéro, pitch positif vers +Z, base = base Y tournée, base directe, œil fixe sous Look, pas de montée sous MoveAndTurn, panoramique, vol sur Z et sur Y, glissé à droite tourne à droite pour Y et Z, `ApplyTo`, `From`, `SetCamera` aller-retour et au zénith, distance négative sans roulis, clone). Tests existants inchangés. Builds des deux solutions : 0 erreur, aucun avertissement sur les fichiers touchés. `dotnet test` complet : 9395 verts sur 9395.
 
-### 🧪 T2.2 — La World Viewport prend l'axe haut du monde
+### ✅ T2.2 — La World Viewport prend l'axe haut du monde
 
 - Objectif : P7.
 - Fichiers : `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Runtime/EditorViewportCameraController.cs`, `CasaEngine.Editor/Runtime/DebugTools/GridComponent.cs`, tests.
@@ -204,7 +204,7 @@ Ajoutée le 2026-12-01 à la demande de l'auteur, après son regard dans l'édit
 
 ## Phase 3 — Clôture
 
-### 🧪 T3.1 — ADR, documentation, vérification
+### ✅ T3.1 — ADR, documentation, vérification
 
 - Objectif : P8, docs, vérification indépendante.
 - Fichiers : `docs/decisions/0169-…md`, `docs/decisions/0170-…md`, `docs/decisions/README.md`, `docs/editor/` (page de la World Viewport ou nouvelle page indexée dans `docs/README.md`), ce plan, `ai-agent/README.md`.
@@ -219,7 +219,7 @@ Ajoutée le 2026-12-01 à la demande de l'auteur, après son regard dans l'édit
 
 ---
 
-> Regard de l'auteur (2026-12-01) : le cadrage par F sur le walk mesh fonctionne, puis le double-clic dans la hiérarchie après le correctif O3 (« le double clic fonctionne ») ; T1.4 passe en ✅. T1.2, T1.3, T2.2 et T3.1 attendent encore son regard explicite (entités cachées, case « Visible in game », axe haut).
+> Regard de l'auteur (2026-12-01) : le cadrage par F sur le walk mesh fonctionne, puis le double-clic dans la hiérarchie après le correctif O3 (« le double clic fonctionne ») ; T1.4 passe en ✅. Puis « Oui, tout est bon » le 2026-12-01 pour les entités cachées, la case « Visible in game » et l'axe haut : T1.2, T1.3, T2.2 et T3.1 passent en ✅. Plan terminé ; ni poussé ni fusionné.
 
 ## Points ouverts
 
