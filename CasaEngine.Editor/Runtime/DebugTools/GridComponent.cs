@@ -1,5 +1,6 @@
 ﻿using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Scene.Cameras;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -11,6 +12,7 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
         public const int DefaultTileSizeInPixels = 32;
 
         private VertexPositionColor[] _linesVertices;
+        private VertexPositionColor[] _linesVerticesZUp;
         private VertexPositionColor[] _lines2dVertices;
         private int _lines2dTileSize;
         private const int Size = 50;
@@ -35,44 +37,9 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
 
         protected override void LoadContent()
         {
-            int nbVertices = Size * 8 + 4;
             _gridEffect = Game.Content.Load<Effect>("Shaders\\DebugPrimitiveColor").Clone();
-            _linesVertices = new VertexPositionColor[nbVertices];
-            int i = 0;
-
-            for (int x = Size; x > 0; x--)
-            {
-                Color color;
-                if (x % 10 == 0)
-                {
-                    color = Color.DarkBlue;
-                }
-                else if (x % 5 == 0)
-                {
-                    color = Color.DarkGray;
-                }
-                else
-                {
-                    color = Color.DimGray;
-                }
-
-                _linesVertices[i++] = new VertexPositionColor(new Vector3(x, 0.0f, Size), color);
-                _linesVertices[i++] = new VertexPositionColor(new Vector3(x, 0.0f, -Size), color);
-
-                _linesVertices[i++] = new VertexPositionColor(new Vector3(-x, 0.0f, Size), color);
-                _linesVertices[i++] = new VertexPositionColor(new Vector3(-x, 0.0f, -Size), color);
-
-                _linesVertices[i++] = new VertexPositionColor(new Vector3(Size, 0.0f, x), color);
-                _linesVertices[i++] = new VertexPositionColor(new Vector3(-Size, 0.0f, x), color);
-
-                _linesVertices[i++] = new VertexPositionColor(new Vector3(Size, 0.0f, -x), color);
-                _linesVertices[i++] = new VertexPositionColor(new Vector3(-Size, 0.0f, -x), color);
-            }
-
-            _linesVertices[i++] = new VertexPositionColor(new Vector3(-Size, 0.0f, 0), Color.DarkBlue);
-            _linesVertices[i++] = new VertexPositionColor(new Vector3(Size, 0.0f, 0), Color.DarkBlue);
-            _linesVertices[i++] = new VertexPositionColor(new Vector3(0, 0.0f, Size), Color.DarkBlue);
-            _linesVertices[i++] = new VertexPositionColor(new Vector3(0, 0.0f, -Size), Color.DarkBlue);
+            _linesVertices = BuildLines(ViewportUpAxis.Y);
+            _linesVerticesZUp = BuildLines(ViewportUpAxis.Z);
 
             // Drawing is handled by OverlayViewPipeline.RenderGrid per-view.
             Visible = false;
@@ -91,9 +58,62 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
         /// Draws the grid for a specific view using the supplied camera frame.
         /// Called by <see cref="OverlayViewPipeline"/> with the view's render target active.
         /// </summary>
-        public void DrawForView(GraphicsDevice gd, in RenderFrame frame)
+        public void DrawForView(GraphicsDevice gd, in RenderFrame frame, ViewportUpAxis upAxis = ViewportUpAxis.Y)
         {
-            DrawLines(gd, in frame, _linesVertices);
+            DrawLines(gd, in frame, upAxis == ViewportUpAxis.Z ? _linesVerticesZUp : _linesVertices);
+        }
+
+        /// <summary>
+        /// The lines of the 3d grid, on the horizon of <paramref name="upAxis"/>: the XZ plane at Y = 0 when Y is up, the
+        /// XY plane at Z = 0 when Z is up. The Z-up grid is the Y-up one with the Y and Z coordinates exchanged.
+        /// </summary>
+        internal static VertexPositionColor[] BuildLines(ViewportUpAxis upAxis)
+        {
+            int nbVertices = Size * 8 + 4;
+            var vertices = new VertexPositionColor[nbVertices];
+            int i = 0;
+
+            for (int x = Size; x > 0; x--)
+            {
+                Color color;
+                if (x % 10 == 0)
+                {
+                    color = Color.DarkBlue;
+                }
+                else if (x % 5 == 0)
+                {
+                    color = Color.DarkGray;
+                }
+                else
+                {
+                    color = Color.DimGray;
+                }
+
+                vertices[i++] = new VertexPositionColor(OnHorizon(x, Size, upAxis), color);
+                vertices[i++] = new VertexPositionColor(OnHorizon(x, -Size, upAxis), color);
+
+                vertices[i++] = new VertexPositionColor(OnHorizon(-x, Size, upAxis), color);
+                vertices[i++] = new VertexPositionColor(OnHorizon(-x, -Size, upAxis), color);
+
+                vertices[i++] = new VertexPositionColor(OnHorizon(Size, x, upAxis), color);
+                vertices[i++] = new VertexPositionColor(OnHorizon(-Size, x, upAxis), color);
+
+                vertices[i++] = new VertexPositionColor(OnHorizon(Size, -x, upAxis), color);
+                vertices[i++] = new VertexPositionColor(OnHorizon(-Size, -x, upAxis), color);
+            }
+
+            vertices[i++] = new VertexPositionColor(OnHorizon(-Size, 0, upAxis), Color.DarkBlue);
+            vertices[i++] = new VertexPositionColor(OnHorizon(Size, 0, upAxis), Color.DarkBlue);
+            vertices[i++] = new VertexPositionColor(OnHorizon(0, Size, upAxis), Color.DarkBlue);
+            vertices[i] = new VertexPositionColor(OnHorizon(0, -Size, upAxis), Color.DarkBlue);
+
+            return vertices;
+        }
+
+        /// <summary>A point of the horizon plane: (a, 0, b) when Y is up, (a, b, 0) when Z is up.</summary>
+        private static Vector3 OnHorizon(float a, float b, ViewportUpAxis upAxis)
+        {
+            return upAxis == ViewportUpAxis.Z ? new Vector3(a, b, 0.0f) : new Vector3(a, 0.0f, b);
         }
 
         /// <summary>

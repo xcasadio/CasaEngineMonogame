@@ -60,6 +60,12 @@ internal sealed class EditorViewportCameraController
     public float Distance { get; private set; } = DefaultDistance;
     public Vector3 Target { get; private set; } = Vector3.Zero;
 
+    /// <summary>
+    /// World axis that points up for the view (ADR-0170). The navigation state and the orbit receive this same axis, so
+    /// the yaw and the pitch keep the same meaning for the gestures and for the pose of the camera.
+    /// </summary>
+    public ViewportUpAxis UpAxis { get; set; } = ViewportUpAxis.Y;
+
     /// <summary>True while a mouse gesture of the navigation (or a gizmo press it waits on) is in progress.</summary>
     public bool IsGestureActive => _navigation.IsGestureActive;
 
@@ -120,10 +126,18 @@ internal sealed class EditorViewportCameraController
 
     public void ApplyTo(OrbitCameraComponent orbit)
     {
+        // The axis first: the pose the orbit computes from the other values already uses the right basis.
+        orbit.UpAxis = UpAxis;
         orbit.Target = Target;
         orbit.Distance = Distance;
         orbit.Yaw = Yaw;
         orbit.Pitch = Pitch;
+    }
+
+    /// <summary>The state the navigation moves: the pivot, distance, yaw and pitch of the controller, with its up axis.</summary>
+    internal ViewportCameraState CreateNavigationState()
+    {
+        return new ViewportCameraState(Target, Distance, Yaw, Pitch, UpAxis);
     }
 
     public EditorViewportCameraState CaptureState()
@@ -262,7 +276,7 @@ internal sealed class EditorViewportCameraController
             _navigation.Reset();
         }
 
-        var state = new ViewportCameraState(Target, Distance, Yaw, Pitch);
+        var state = CreateNavigationState();
         ViewportNavigationResult result = _navigation.Update(ref state, input);
 
         if (result.CameraChanged)

@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
@@ -11,6 +12,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -203,7 +205,12 @@ public class WorldViewportPanel : IDisposable
     private MGToggleButton _pauseToggleButton;
     private MGBorder _playModeBorder;
     private readonly EditorViewportCameraController _cameraController = new();
-    private readonly EditorViewport2dCameraController _camera2dController = new();
+
+    // The up axis resolved for the world the view edits (ADR-0170), kept with what it was resolved from: the world and the
+    // name of its space policy. It is resolved again only when one of them changes, never per frame.
+    private World _upAxisWorld;
+    private string _upAxisPolicyName;
+    private ViewportUpAxis _upAxis = ViewportUpAxis.Y;    private readonly EditorViewport2dCameraController _camera2dController = new();
     private readonly EditorViewportGizmoController _gizmoController;
     private readonly Action _releaseViewInputAction;
     private readonly EditorPreferencesStore _preferences;
@@ -1439,6 +1446,7 @@ public class WorldViewportPanel : IDisposable
         }
 
         var world = GetRenderWorld();
+        SynchronizeUpAxis(world);
 
         _cameraEntity = _cameraController.CreateCameraEntity("EditorViewportCamera", world, out _camera, out _cameraOrbit);
         _camera.OnScreenResized(_rtWidth, _rtHeight);
@@ -1883,6 +1891,7 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
+        SynchronizeUpAxis(desiredWorld);
         AttachWorld(desiredWorld);
         if (ReferenceEquals(_renderView.World, desiredWorld))
         {
@@ -1911,8 +1920,46 @@ public class WorldViewportPanel : IDisposable
         _gizmoController.SetSelectedTransformable(_selectedTransformable, desiredWorld);
     }
 
-    private void AttachWorld(World world)
+    /// <summary>
+    /// Gives the camera controller the up axis of the world the view shows (ADR-0170): the render-space axis of its space
+    /// policy, resolved when the world or the name of its policy changes. A substituted preview world keeps Y.
+    /// </summary>
+    private void SynchronizeUpAxis(World world)
     {
+        ViewportUpAxis axis = ViewportUpAxis.Y;
+        if (_renderWorldOverride == null && world != null)
+        {
+            if (!ReferenceEquals(_upAxisWorld, world)
+                || !string.Equals(_upAxisPolicyName, world.SpacePolicyName, StringComparison.Ordinal))
+            {
+                _upAxisWorld = world;
+                _upAxisPolicyName = world.SpacePolicyName;
+                _upAxis = ViewportUpAxisResolver.Resolve(
+                    world.SpacePolicyName,
+                    GameSettings.PhysicsEngineSettings.SpacePolicy,
+                    out string warning);
+                if (warning != null)
+                {
+                    Logs.WriteWarning(warning);
+                }
+            }
+
+            axis = _upAxis;
+        }
+
+        if (_cameraController.UpAxis == axis)
+        {
+            return;
+        }
+
+        _cameraController.UpAxis = axis;
+        if (_cameraOrbit != null)
+        {
+            _cameraController.ApplyTo(_cameraOrbit);
+        }
+    }
+
+    private void AttachWorld(World world)    {
         if (ReferenceEquals(_observedWorld, world))
         {
             return;
@@ -2213,7 +2260,7 @@ public class WorldViewportPanel : IDisposable
         }
         else
         {
-            _grid.DrawForView(graphicsDevice, in frame);
+            _grid.DrawForView(graphicsDevice, in frame, _cameraController.UpAxis);
         }
     }
 
