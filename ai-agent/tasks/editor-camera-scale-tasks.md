@@ -103,7 +103,7 @@ Branche courante du sous-module : `chantier/editor-hidden-entities-up-axis` à `
 - Note de validation (2026-12-01) : `FlySpeedReferenceDistance` ajoutée à `ViewportCameraNavigation` (0 par défaut ; valeur négative ou NaN refusée par `ArgumentOutOfRangeException`, la valeur restant inchangée) ; `Fly` multiplie `FlySpeed` par `Distance / FlySpeedReferenceDistance` quand elle est positive, sans allocation. Nouveau fichier `CasaEngine.Tests/Scene/ViewportCameraNavigationFlySpeedTests.cs` (à 0 : déplacement identique à `FlySpeed × secondes` sur trois distances et indépendant de la distance ; à 10 et distance 10 : identique ; à 10 et distance 3000 : ×300, pivot Z = -300 pour 0,1 s ; distance 1 : ×0,1 ; distance inchangée par le vol ; molette avec le clic droit : `FlySpeed` toujours dans ses bornes ; valeurs négatives et NaN refusées ; retour à 0). `dotnet build` des deux solutions : 0 erreur, aucun avertissement sur les fichiers touchés ; `dotnet test` : 9443 verts, dont 67 de navigation de vue.
 - Commit : `feat(cameras): scale the fly speed with the pivot distance on request`
 
-### 🧪 T1.2 — Préférence et réglage de l'éditeur
+### ✅ T1.2 — Préférence et réglage de l'éditeur
 
 - Objectif : P2.
 - Fichiers : `CasaEngine.Editor/Runtime/EditorPreferences.cs`, `EditorPreferencesSerializer.cs`, `EditorViewportCameraController.cs`, panneau « Editor Preferences », tests.
@@ -114,7 +114,7 @@ Branche courante du sous-module : `chantier/editor-hidden-entities-up-axis` à `
 
 ## Phase 2 — Grille
 
-### 🧪 T2.1 — Grille adaptative
+### ✅ T2.1 — Grille adaptative
 
 - Objectif : P3 et P4.
 - Fichiers : `CasaEngine.Editor/Runtime/DebugTools/GridComponent.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`RenderEditorGrid` passe la distance et le pivot), tests.
@@ -123,7 +123,7 @@ Branche courante du sous-module : `chantier/editor-hidden-entities-up-axis` à `
 - Note de validation (2026-12-01) : `GridComponent` reçoit les fonctions pures `ComputeSpacing(distance)` (boucle sur des puissances de 10 exactes, sans logarithme, donc sans arrondi au bord d'une décade ; 1 jusqu à 100, 10 jusqu à 1000, etc. ; plancher 1 ; distance NaN, nulle ou négative : 1 ; infinie : borne à 1e9), `ComputeOrigin(pivot, spacing, upAxis)` (projection sur le plan horizontal, `MidpointRounding.AwayFromZero`, multiple de 10 x pas) et `ComputeGridPlacement(...)` (Play, face 2D ou vue 2D : pas 1 à l'origine). Nouveau type `GridPlacement` (pas, origine, `ToWorldMatrix()` = échelle x translation, sans allocation par image) ; `DrawForView` a une surcharge qui prend le placement, l'ancienne reste (placement par défaut) ; `DrawLines` envoie `World x View x Projection` (identité pour la grille 2D, inchangée). `WorldViewportPanel.RenderEditorGrid` passe l'état Play, `UseFront2dCamera`, `UsesCamera2d`, la distance, le pivot (`Target`) et l'axe haut du contrôleur. Nouveau fichier `CasaEngine.Tests/Editor/GridPlacementTests.cs` (31 cas : pas aux bords de décade, origine Y et Z, arrondi à mi-chemin, identité à distance 10, Play, face 2D, vue 2D, aperçu d'entité (distance 600, pas 10, origine (1000, 0, 1000)), vue principale Z haut (distance 3000, pivot (3700, 28000, 300) -> pas 100, origine (4000, 28000, 0)), matrice monde). Builds des deux solutions : 0 erreur, aucun avertissement sur les fichiers touchés ; `dotnet test` : 9485 verts (9454 + 31). Pas de sample lancé (non exigé par la tâche ; validation globale en clôture). Reste le regard de l'auteur dans l'éditeur (grille qui change de pas en s'éloignant et suit la caméra).
 - Commit : `feat(editor): scale and follow the viewport grid with the camera`
 
-### 🧪 T2.2 — Bouton « Grid »
+### ✅ T2.2 — Bouton « Grid »
 
 - Objectif : P5.
 - Fichiers : `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `EditorPreferences.cs`, `EditorPreferencesSerializer.cs`, tests.
@@ -134,7 +134,7 @@ Branche courante du sous-module : `chantier/editor-hidden-entities-up-axis` à `
 
 ## Phase 3 — Clôture
 
-### 🧪 T3.1 — ADR, documentation, vérification
+### ✅ T3.1 — ADR, documentation, vérification
 
 - Objectif : P6, docs, vérification indépendante.
 - Fichiers : `docs/decisions/0172-…md`, index, `docs/editor/viewport-camera-controls.md`, `docs/editor/editor-preferences.md`, ce plan, `ai-agent/README.md`.
@@ -144,6 +144,8 @@ Branche courante du sous-module : `chantier/editor-hidden-entities-up-axis` à `
 - Commit : `docs(adr): record the fly speed and the grid at the scale of the camera`
 
 ---
+
+> Regard de l'auteur (2026-12-01) : « le vol et la grille fonctionnent » ; T1.2, T2.1, T2.2 et T3.1 passent en ✅. Plan terminé ; ni poussé ni fusionné.
 
 ## Points ouverts
 
