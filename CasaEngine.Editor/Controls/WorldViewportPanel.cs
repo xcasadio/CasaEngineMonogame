@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using CasaEngine.Core.Logging;
@@ -210,7 +210,8 @@ public class WorldViewportPanel : IDisposable
     // name of its space policy. It is resolved again only when one of them changes, never per frame.
     private World _upAxisWorld;
     private string _upAxisPolicyName;
-    private ViewportUpAxis _upAxis = ViewportUpAxis.Y;    private readonly EditorViewport2dCameraController _camera2dController = new();
+    private ViewportUpAxis _upAxis = ViewportUpAxis.Y;
+    private readonly EditorViewport2dCameraController _camera2dController = new();
     private readonly EditorViewportGizmoController _gizmoController;
     private readonly Action _releaseViewInputAction;
     private readonly EditorPreferencesStore _preferences;
@@ -280,6 +281,9 @@ public class WorldViewportPanel : IDisposable
 
         _gizmoController.PicksHiddenEntities = !AllowsHiddenEntities || drawsHiddenEntities;
     }
+
+    /// <summary>An entity was hidden or shown in game outside the viewport: a click must follow the new state.</summary>
+    public void OnEntityVisibilityChanged() => _gizmoController.RefreshPickingPool();
 
     private void SetShowHiddenEntities(bool value)
     {
@@ -1959,7 +1963,8 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
-    private void AttachWorld(World world)    {
+    private void AttachWorld(World world)
+    {
         if (ReferenceEquals(_observedWorld, world))
         {
             return;

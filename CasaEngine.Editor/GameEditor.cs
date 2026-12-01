@@ -2381,7 +2381,11 @@ public partial class GameEditor : Game, IObservableUpdate
                 GameModeEdits = _pendingGameModeEdits,
             };
             _entityDetailsPanel.SelectedComponentChanged += OnEntityDetailsSelectedComponentChanged;
-            _entityDetailsPanel.EntityVisibilityChanged += _ => _entitiesPanel?.Refresh();
+            _entityDetailsPanel.EntityVisibilityChanged += _ =>
+            {
+                _entitiesPanel?.Refresh();
+                _worldViewportPanel?.OnEntityVisibilityChanged();
+            };
         }
 
         _entityDetailsContent ??= _entityDetailsPanel.CreateContent();

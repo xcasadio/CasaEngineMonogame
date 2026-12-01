@@ -93,6 +93,9 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
     }
 
+    /// <summary>Rebuilds the picking pool, for when an entity was hidden or shown outside this controller.</summary>
+    public void RefreshPickingPool() => RefreshSelectionPool();
+
     private void RefreshSelectionPool()
     {
         if (_gizmo?.SelectionWorld == null)
