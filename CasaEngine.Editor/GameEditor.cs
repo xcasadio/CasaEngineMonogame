@@ -1563,6 +1563,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             _worldViewportPanel = new WorldViewportPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             _worldViewportPanel.ShowGizmoToolbar = true;
+            _worldViewportPanel.AllowsHiddenEntities = true;
             _worldViewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;

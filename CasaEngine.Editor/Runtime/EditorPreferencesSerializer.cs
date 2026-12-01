@@ -14,6 +14,8 @@ internal static class EditorPreferencesSerializer
     private const string VersionKey = "version";
     private const string Camera3dKey = "camera_3d";
     private const string Camera2dKey = "camera_2d";
+    private const string ViewportKey = "viewport";
+    private const string ShowHiddenEntitiesKey = "show_hidden_entities";
     private const string InvertYKey = "invert_y";
 
     public static string Write(EditorPreferences preferences)
@@ -41,6 +43,10 @@ internal static class EditorPreferencesSerializer
                 [EditorPreferenceBounds.PanSpeed2d.Key] = c2.PanSpeed,
                 [EditorPreferenceBounds.ZoomStepsPerNotch2d.Key] = c2.ZoomStepsPerNotch,
                 [InvertYKey] = c2.InvertY,
+            },
+            [ViewportKey] = new JObject
+            {
+                [ShowHiddenEntitiesKey] = preferences.Viewport.ShowHiddenEntities,
             },
         };
 
@@ -81,8 +87,10 @@ internal static class EditorPreferencesSerializer
 
         var defaults3d = new Camera3dPreferences();
         var defaults2d = new Camera2dPreferences();
+        var defaultsViewport = new ViewportPreferences();
         JObject c3 = ReadBlock(json, Camera3dKey, warn);
         JObject c2 = ReadBlock(json, Camera2dKey, warn);
+        JObject viewport = ReadBlock(json, ViewportKey, warn);
 
         var read = new EditorPreferences
         {
@@ -102,6 +110,10 @@ internal static class EditorPreferencesSerializer
                 PanSpeed = ReadFloat(c2, EditorPreferenceBounds.PanSpeed2d.Key, defaults2d.PanSpeed, warn),
                 ZoomStepsPerNotch = (int)MathF.Round(ReadFloat(c2, EditorPreferenceBounds.ZoomStepsPerNotch2d.Key, defaults2d.ZoomStepsPerNotch, warn)),
                 InvertY = ReadBool(c2, InvertYKey, defaults2d.InvertY, warn),
+            },
+            Viewport = new ViewportPreferences
+            {
+                ShowHiddenEntities = ReadBool(viewport, ShowHiddenEntitiesKey, defaultsViewport.ShowHiddenEntities, warn),
             },
         };
 

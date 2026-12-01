@@ -63,6 +63,13 @@ public class WorldViewportPanel : IDisposable
     public bool ShowGizmoToolbar { get; set; }
 
     /// <summary>
+    /// True for the view that edits the world (set once, by the editor, on the main world viewport): it may draw, mark and
+    /// pick the entities whose <c>is_visible</c> is false, while the toolbar button is on. False (the default) for the
+    /// previews, which show the game as it is.
+    /// </summary>
+    public bool AllowsHiddenEntities { get; set; }
+
+    /// <summary>
     /// Switches the viewport between the perspective 3d camera and the orthographic 2d camera.
     /// Both modes keep their own camera controller, so toggling back restores the previous framing.
     /// </summary>
@@ -156,6 +163,8 @@ public class WorldViewportPanel : IDisposable
     private MGToggleButton _worldSpaceToggleButton;
     private MGToggleButton _localSpaceToggleButton;
     private bool _suspendToolbarCallbacks;
+    private MGToggleButton _hiddenEntitiesToggleButton;
+    private bool _showHiddenEntities = true;
 
     private RenderTargetSurface _surface;
     private RenderView _renderView;
@@ -165,6 +174,8 @@ public class WorldViewportPanel : IDisposable
     private AxisComponent _axis;
     private readonly EditorLightOverlayCollector _lightOverlayCollector = new();
     private readonly EditorParticleOverlayCollector _particleOverlayCollector = new();
+    private readonly EditorHiddenEntityOverlayCollector _hiddenEntityOverlayCollector = new();
+    private EditorHiddenEntityWireOverlayRenderer _hiddenEntityWireOverlayRenderer;
     private EditorLightBillboardOverlayRenderer _lightBillboardOverlayRenderer;
     private EditorLightWireOverlayRenderer _lightWireOverlayRenderer;
     private EditorParticleWireOverlayRenderer _particleWireOverlayRenderer;
@@ -236,6 +247,65 @@ public class WorldViewportPanel : IDisposable
     {
         _cameraController.ApplyPreferences(preferences.Camera3d);
         _camera2dController.ApplyPreferences(preferences.Camera2d);
+        _showHiddenEntities = preferences.Viewport.ShowHiddenEntities;
+        SynchronizeHiddenEntitiesToolbarState();
+        SynchronizeHiddenEntitiesState();
+    }
+
+    /// <summary>True when this view draws, marks and picks the entities the game would not draw.</summary>
+    internal bool DrawsHiddenEntities => HiddenEntitiesViewRules.ShouldDrawHiddenEntities(
+        AllowsHiddenEntities,
+        HasWorldOverride,
+        _isPlayModeActive,
+        _showHiddenEntities);
+
+    /// <summary>
+    /// Gives the render view and the picking the current "hidden entities" setting. A view that does not allow hidden
+    /// entities keeps its picking as it is.
+    /// </summary>
+    private void SynchronizeHiddenEntitiesState()
+    {
+        bool drawsHiddenEntities = DrawsHiddenEntities;
+        if (_renderView?.Pipeline is OverlayViewPipeline pipeline)
+        {
+            pipeline.DrawsHiddenEntities = drawsHiddenEntities;
+        }
+
+        _gizmoController.PicksHiddenEntities = !AllowsHiddenEntities || drawsHiddenEntities;
+    }
+
+    private void SetShowHiddenEntities(bool value)
+    {
+        if (_preferences == null)
+        {
+            _showHiddenEntities = value;
+            SynchronizeHiddenEntitiesToolbarState();
+            SynchronizeHiddenEntitiesState();
+            return;
+        }
+
+        EditorPreferences current = _preferences.Current;
+        _preferences.Update(current with { Viewport = current.Viewport with { ShowHiddenEntities = value } });
+        // The store did not raise Changed when the value was already the stored one: put the button back in line.
+        SynchronizeHiddenEntitiesToolbarState();
+    }
+
+    private void SynchronizeHiddenEntitiesToolbarState()
+    {
+        if (_hiddenEntitiesToggleButton == null)
+        {
+            return;
+        }
+
+        _suspendToolbarCallbacks = true;
+        try
+        {
+            _hiddenEntitiesToggleButton.IsChecked = _showHiddenEntities;
+        }
+        finally
+        {
+            _suspendToolbarCallbacks = false;
+        }
     }
 
     /// <summary>Right button + wheel changed this viewport's fly speed: share it through the store (written later).</summary>
@@ -1566,6 +1636,22 @@ public class WorldViewportPanel : IDisposable
             Margin = new Thickness(4, 2, 4, 2),
         });
         toolbar.TryAddChild(_view2dToggleButton);
+        if (AllowsHiddenEntities)
+        {
+            _hiddenEntitiesToggleButton = CreateGizmoToggleButton(EditorIcons.EyeOff, "Hid.", SetShowHiddenEntities);
+            var hiddenEntitiesToolTip = new MGToolTip(_window, _hiddenEntitiesToggleButton, 170, 30)
+            {
+                ShowDelayOverride = TimeSpan.FromMilliseconds(300),
+            };
+            hiddenEntitiesToolTip.SetContent(new MGTextBlock(_window, "Hidden entities", null, null, false)
+            {
+                Margin = new Thickness(6, 4, 6, 4),
+            });
+            _hiddenEntitiesToggleButton.ToolTip = hiddenEntitiesToolTip;
+            toolbar.TryAddChild(_hiddenEntitiesToggleButton);
+            SynchronizeHiddenEntitiesToolbarState();
+        }
+
         toolbar.TryAddChild(new MGSeparator(_window, Orientation.Vertical)
         {
             Margin = new Thickness(4, 2, 4, 2),
@@ -1784,6 +1870,8 @@ public class WorldViewportPanel : IDisposable
         {
             return;
         }
+
+        SynchronizeHiddenEntitiesState();
 
         var desiredWorld = _renderWorldOverride ?? _editorRuntime.GameManager.CurrentWorld ?? _fallbackWorld ?? CreateFallbackWorld();
 
@@ -2092,6 +2180,7 @@ public class WorldViewportPanel : IDisposable
         _lightBillboardOverlayRenderer ??= new EditorLightBillboardOverlayRenderer(_graphicsDevice);
         _lightWireOverlayRenderer ??= new EditorLightWireOverlayRenderer(_editorRuntime.Content);
         _particleWireOverlayRenderer ??= new EditorParticleWireOverlayRenderer(_editorRuntime.Content);
+        _hiddenEntityWireOverlayRenderer ??= new EditorHiddenEntityWireOverlayRenderer(_editorRuntime.Content);
 
         var overlayPipeline = _renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
         overlayPipeline.RenderGridAction = RenderEditorGrid;
@@ -2138,6 +2227,12 @@ public class WorldViewportPanel : IDisposable
 
         var particleItems = _particleOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
         _particleWireOverlayRenderer?.Draw(graphicsDevice, in frame, particleItems);
+
+        if (DrawsHiddenEntities)
+        {
+            var hiddenBounds = _hiddenEntityOverlayCollector.Collect(view.World);
+            _hiddenEntityWireOverlayRenderer?.Draw(graphicsDevice, in frame, hiddenBounds);
+        }
     }
 
     private void RenderEditorUiOverlay(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
@@ -2241,6 +2336,8 @@ public class WorldViewportPanel : IDisposable
         _lightWireOverlayRenderer = null;
         _particleWireOverlayRenderer?.Dispose();
         _particleWireOverlayRenderer = null;
+        _hiddenEntityWireOverlayRenderer?.Dispose();
+        _hiddenEntityWireOverlayRenderer = null;
         _grid = null;
         _axis = null;
 
