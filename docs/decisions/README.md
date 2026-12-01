@@ -199,6 +199,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0183](0183-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) | Play begins and ends once per entity, the world's end always runs (numbered ADR-0167 until 2026-11-30) | Proposed | 2026-11-23 |
 | [ADR-0184](0184-the-edit-world-sleeps-during-play.md) | The edit world sleeps during play (numbered ADR-0168 until 2026-11-30) | Proposed | 2026-11-23 |
 | [ADR-0185](0185-a-view-keeps-an-active-camera.md) | A view keeps an active camera (numbered ADR-0169 until 2026-11-30) | Proposed | 2026-11-23 |
+| [ADR-0186](0186-a-lens-flare-component-drawn-after-the-tone-curve.md) | A lens flare component drawn after the tone curve | Proposed | 2026-12-01 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

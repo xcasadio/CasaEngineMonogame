@@ -43,7 +43,7 @@ The themes and their demos are a learning path, in this order (ADR-0090). The re
 | Theme | Demos |
 | --- | --- |
 | Getting started | Hello world, Moving an entity, Loading a model, World made in the editor: the minimal, commented demos to read first. |
-| Rendering | Static model, Material system, Particle system, Environment showcase |
+| Rendering | Static model, Material system, Particle system, Lens flare, Environment showcase |
 | Animation | Skinned mesh, Animation blend, Animation IK, Skeletal animation blending |
 | Physics | Collision 3d basic, Collision 2d basic, Top down elevation |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
