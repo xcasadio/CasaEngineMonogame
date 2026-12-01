@@ -156,9 +156,11 @@ Sous-module sur `main` à `32760651` (contient le walk mesh, les entités caché
 
 ## Phase 3 — Clôture
 
-### ⏳ T3.1 — ADR, documentation, vérification
+### 🧪 T3.1 — ADR, documentation, vérification
 
 - Objectif : P8, docs (`docs/editor/`, index), contrôle de nommage par commit, vérificateur neuf sur la branche.
+- Étapes : ADR-0173 `Proposed` ; docs (`docs/editor/`, index) ; contrôle de nommage par commit ; vérificateur neuf sur la branche.
+- Note de validation (2026-12-01) : ADR-0173 « The editor viewport shows the cameras of the world, previews and pilots the selected one » écrite d'après `docs/decisions/template.md`, `Proposed`, liée à ADR-0018, ADR-0089, ADR-0121, ADR-0148, ADR-0153, ADR-0170 et ADR-0172, ajoutée à `docs/decisions/README.md`. Documentation : nouvelle page `docs/editor/world-viewport-cameras.md` (icône et clic, frustum, aperçu en coin, pilotage, limites), indexée dans `docs/README.md` ; clé `viewport.show_camera_preview` ajoutée à `editor-preferences.md` (exemple Json, tableau, renvoi à l'ADR) ; renvoi ajouté dans `viewport-camera-controls.md`. Choix là où le plan se taisait : la page de docs décrit seulement ce que les notes de T1.1 à T2.2 et le code établissent (Ctrl ou Maj ajoute au clic sur une icône, Échap n'agit que si la vue a le focus clavier, les touches de champ de vision sont aussi coupées pendant le pilotage, l'aperçu garde la caméra d'une entité cachée) ; l'ADR range le détail du pilotage en puces sous une seule décision. Contrôle de nommage fait commit par commit sur les lignes ajoutées (message compris) de `32760651` à `HEAD` (6 commits), puis sur l'arbre de travail et les deux nouveaux fichiers, avec un motif large non recopié dans un fichier : aucun nom de jeu tiers ni de projet client ; seule ressort la ligne « Nommage » de la règle d'exécution du plan, un mot générique déjà présent dans le plan commité en `c8d31408`. Aucun code touché dans cette tâche : builds des deux solutions et `dotnet test` relancés pour la preuve (voir le rapport de fin). Le vérificateur indépendant (neuf, sur la branche) n'est pas lancé par cet agent. Reste 🧪 : vérification indépendante en attente, puis le regard de l'auteur dans l'éditeur (liste de « Validation globale »).
 - Commit : `docs(adr): record the cameras of the world in the editor viewport`
 
 ---

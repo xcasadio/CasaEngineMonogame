@@ -1,6 +1,6 @@
 # Editor preferences
 
-`Windows > Editor Preferences` edits the per-user mouse and camera preferences of the editor's viewports. Decision: [ADR-0091](../decisions/0091-editor-user-preferences-file.md); the fly speed and grid keys: [ADR-0172](../decisions/0172-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md). The controls themselves are described in [viewport-camera-controls.md](viewport-camera-controls.md).
+`Windows > Editor Preferences` edits the per-user mouse and camera preferences of the editor's viewports. Decision: [ADR-0091](../decisions/0091-editor-user-preferences-file.md); the fly speed and grid keys: [ADR-0172](../decisions/0172-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md); the camera preview key: [ADR-0173](../decisions/0173-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md). The controls themselves are described in [viewport-camera-controls.md](viewport-camera-controls.md).
 
 ## Panel
 
@@ -34,7 +34,8 @@
   },
   "viewport": {
     "show_hidden_entities": true,
-    "show_grid": true
+    "show_grid": true,
+    "show_camera_preview": true
   }
 }
 ```
@@ -55,6 +56,7 @@
 | `camera_2d.invert_y` | Inverts the vertical 2D pan. | false | — |
 | `viewport.show_hidden_entities` | The "Hidden entities" toolbar button of the world viewport: draws, marks and picks the entities whose `is_visible` is false (ADR-0169). Set by the button, not by the panel. | true | — |
 | `viewport.show_grid` | The "Grid" toolbar button of the main view: shows or hides the grid (3D and 2D) (ADR-0172). The asset previews always draw their grid. Set by the button, not by the panel. | true | — |
+| `viewport.show_camera_preview` | The "Camera preview" toolbar button of the main view: shows in a corner what the selected perspective camera sees (ADR-0173, see [world-viewport-cameras.md](world-viewport-cameras.md)). Set by the button, not by the panel. | true | — |
 
 - A missing key takes its default.
 - A value out of its bounds is clamped; a value of the wrong type takes its default. Both are reported once as a warning naming the key.
