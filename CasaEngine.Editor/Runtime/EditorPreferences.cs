@@ -35,6 +35,9 @@ internal sealed record ViewportPreferences
 
     /// <summary>Draws the grid of the main world viewport (the toolbar "Grid" button). The asset previews always draw theirs.</summary>
     public bool ShowGrid { get; init; } = true;
+
+    /// <summary>Shows, in a corner of the main world viewport, what the selected camera sees (the toolbar "Camera preview" button).</summary>
+    public bool ShowCameraPreview { get; init; } = true;
 }
 
 /// <summary>Per-user editor preferences, saved in <c>%APPDATA%/CasaEngine/editor.preferences.json</c> (ADR-0091).</summary>

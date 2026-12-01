@@ -27,6 +27,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Responsive;
 using MGUI.Core.UI.DragDrop;
 using MGUI.Shared.Helpers;
 using MGUI.Shared.Input.Mouse;
@@ -169,6 +170,18 @@ public class WorldViewportPanel : IDisposable
     private bool _showHiddenEntities = true;
     private MGToggleButton _gridToggleButton;
     private bool _showGrid = true;
+    private MGToggleButton _cameraPreviewToggleButton;
+    private bool _showCameraPreview = true;
+
+    // The preview of the selected camera in the corner of the main view (P4): created at the first use, never otherwise.
+    private MGOverlayPanel _viewportOverlay;
+    private RenderTargetSurface _cameraPreviewSurface;
+    private EditorCameraPreviewView _cameraPreview;
+    private MGBorder _cameraPreviewBox;
+    private MGImage _cameraPreviewImage;
+    private MGTextBlock _cameraPreviewLabel;
+    private Texture2D _boundCameraPreviewTexture;
+    private string _cameraPreviewName = string.Empty;
 
     private RenderTargetSurface _surface;
     private RenderView _renderView;
@@ -262,7 +275,9 @@ public class WorldViewportPanel : IDisposable
         _camera2dController.ApplyPreferences(preferences.Camera2d);
         _showHiddenEntities = preferences.Viewport.ShowHiddenEntities;
         _showGrid = preferences.Viewport.ShowGrid;
+        _showCameraPreview = preferences.Viewport.ShowCameraPreview;
         SynchronizeGridToolbarState();
+        SynchronizeCameraPreviewToolbarState();
         SynchronizeHiddenEntitiesToolbarState();
         SynchronizeHiddenEntitiesState();
     }
@@ -321,6 +336,39 @@ public class WorldViewportPanel : IDisposable
         _preferences.Update(current with { Viewport = current.Viewport with { ShowGrid = value } });
         // The store did not raise Changed when the value was already the stored one: put the button back in line.
         SynchronizeGridToolbarState();
+    }
+
+    private void SetShowCameraPreview(bool value)
+    {
+        if (_preferences == null)
+        {
+            _showCameraPreview = value;
+            SynchronizeCameraPreviewToolbarState();
+            return;
+        }
+
+        EditorPreferences current = _preferences.Current;
+        _preferences.Update(current with { Viewport = current.Viewport with { ShowCameraPreview = value } });
+        // The store did not raise Changed when the value was already the stored one: put the button back in line.
+        SynchronizeCameraPreviewToolbarState();
+    }
+
+    private void SynchronizeCameraPreviewToolbarState()
+    {
+        if (_cameraPreviewToggleButton == null)
+        {
+            return;
+        }
+
+        _suspendToolbarCallbacks = true;
+        try
+        {
+            _cameraPreviewToggleButton.IsChecked = _showCameraPreview;
+        }
+        finally
+        {
+            _suspendToolbarCallbacks = false;
+        }
     }
 
     private void SynchronizeGridToolbarState()
@@ -436,7 +484,22 @@ public class WorldViewportPanel : IDisposable
 
         RegisterViewportInput();
 
-        _viewportHost.TryAddChild(_viewportImage, Dock.Top);
+        if (ShowGizmoToolbar)
+        {
+            // The main view wraps its image in an overlay panel: the camera preview is laid over it, in a corner (P4).
+            _viewportOverlay = new MGOverlayPanel(_window)
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                IsHitTestVisible = false,
+            };
+            _viewportOverlay.TryAddChild(_viewportImage);
+            _viewportHost.TryAddChild(_viewportOverlay, Dock.Top);
+        }
+        else
+        {
+            _viewportHost.TryAddChild(_viewportImage, Dock.Top);
+        }
 
         _playModeBorder = new MGBorder(
             _window,
@@ -496,6 +559,7 @@ public class WorldViewportPanel : IDisposable
     public void PrepareForHostDraw()
     {
         SynchronizeRenderViewWorld();
+        SynchronizeCameraPreview();
     }
 
     /// <summary>True while a play-in-editor session drives this viewport.</summary>
@@ -630,6 +694,7 @@ public class WorldViewportPanel : IDisposable
             $"Camera icons: {_cameraBillboardOverlayRenderer?.LastDrawnItemCount ?? 0}",
             $"Camera frustums: {_cameraFrustumOverlayRenderer?.LastDrawnItemCount ?? 0}",
             $"Camera frustum lines: {_cameraFrustumOverlayRenderer?.LastDrawnLineCount ?? 0}",
+            $"Camera preview: {DescribeCameraPreviewForAutomation()}",
             $"Light wire gizmos: {_lightWireOverlayRenderer?.LastDrawnItemCount ?? 0}",
             $"Light gizmo lines: {_lightWireOverlayRenderer?.LastDrawnLineCount ?? 0}",
             $"Particle gizmos: {_particleWireOverlayRenderer?.LastDrawnItemCount ?? 0}",
@@ -1720,6 +1785,19 @@ public class WorldViewportPanel : IDisposable
         toolbar.TryAddChild(_gridToggleButton);
         SynchronizeGridToolbarState();
 
+        _cameraPreviewToggleButton = CreateGizmoToggleButton(EditorIcons.Camera, "Cam.", SetShowCameraPreview);
+        var cameraPreviewToolTip = new MGToolTip(_window, _cameraPreviewToggleButton, 170, 30)
+        {
+            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
+        };
+        cameraPreviewToolTip.SetContent(new MGTextBlock(_window, "Camera preview", null, null, false)
+        {
+            Margin = new Thickness(6, 4, 6, 4),
+        });
+        _cameraPreviewToggleButton.ToolTip = cameraPreviewToolTip;
+        toolbar.TryAddChild(_cameraPreviewToggleButton);
+        SynchronizeCameraPreviewToolbarState();
+
         toolbar.TryAddChild(new MGSeparator(_window, Orientation.Vertical)
         {
             Margin = new Thickness(4, 2, 4, 2),
@@ -2228,6 +2306,8 @@ public class WorldViewportPanel : IDisposable
 
     private void RefreshTextureBinding()
     {
+        RefreshCameraPreviewTextureBinding();
+
         var texture = _surface?.Texture;
         if (texture == null || ReferenceEquals(texture, _boundTexture))
         {
@@ -2269,6 +2349,158 @@ public class WorldViewportPanel : IDisposable
         }
 
         return _editorRuntime.PhysicsDebugViewRendererComponent.GetLastRenderedPhysicsObjectCount(_renderView.Id);
+    }
+
+    internal string DescribeCameraPreviewForAutomation()
+    {
+        return _cameraPreview is { IsActive: true }
+            ? $"{_cameraPreviewName} {_cameraPreview.Width}x{_cameraPreview.Height}"
+            : "<none>";
+    }
+
+    /// <summary>
+    /// Shows the preview of the selected camera in the corner of the main view, or hides it (P4). Runs once per frame,
+    /// before the hosted runtime draws the views: it only compares and assigns, nothing is allocated while the selection
+    /// and the sizes do not change.
+    /// </summary>
+    private void SynchronizeCameraPreview()
+    {
+        if (!ShowGizmoToolbar)
+        {
+            return;
+        }
+
+        World world = _renderView?.World;
+        PerspectiveCameraComponent camera = _renderView == null || _isPlayModeActive
+            ? null
+            : EditorCameraPreviewRules.FindSelectedPerspectiveCamera(_selectedEntity, _selectedComponent, world);
+
+        int width = 0;
+        int height = 0;
+        bool show = EditorCameraPreviewRules.ShouldShowPreview(ShowGizmoToolbar, _isPlayModeActive, camera != null, _showCameraPreview)
+            && EditorCameraPreviewRules.TryGetAspect(camera.Viewport, out float aspect)
+            && EditorCameraPreviewRules.TryComputeSize(_rtWidth, aspect, out width, out height);
+
+        if (!show)
+        {
+            HideCameraPreview();
+            return;
+        }
+
+        if (_cameraPreview == null)
+        {
+            if (_viewportOverlay == null)
+            {
+                return;
+            }
+
+            CreateCameraPreview(world, camera, width, height);
+        }
+
+        _cameraPreview.Show(world, camera);
+        if (_cameraPreview.Resize(width, height))
+        {
+            _cameraPreviewBox.PreferredWidth = width + 2;
+            _cameraPreviewBox.PreferredHeight = height + 2;
+        }
+
+        string name = camera.Owner.Name ?? string.Empty;
+        if (!string.Equals(_cameraPreviewName, name, StringComparison.Ordinal))
+        {
+            _cameraPreviewName = name;
+            _cameraPreviewLabel.Text = name;
+        }
+
+        if (_cameraPreviewBox.Visibility != Visibility.Visible)
+        {
+            _cameraPreviewBox.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void HideCameraPreview()
+    {
+        _cameraPreview?.Hide();
+        if (_cameraPreviewBox != null && _cameraPreviewBox.Visibility != Visibility.Collapsed)
+        {
+            _cameraPreviewBox.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void CreateCameraPreview(World world, PerspectiveCameraComponent camera, int width, int height)
+    {
+        _cameraPreviewSurface = new RenderTargetSurface(
+            _graphicsDevice,
+            width,
+            height,
+            renderTargetPool: _editorRuntime.RenderTargetPool);
+
+        RenderTargetSurface surface = _cameraPreviewSurface;
+        _cameraPreview = new EditorCameraPreviewView(
+            _editorRuntime.GameManager.ViewManager,
+            surface,
+            surface.RequestResize,
+            world,
+            camera,
+            IsMainViewShown);
+        _cameraPreview.Resize(width, height);
+
+        _cameraPreviewImage = new MGImage(_window, new MGTextureData(EditorIcons.AsImage(surface.Texture)!), Stretch: Stretch.Fill)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsHitTestVisible = false,
+        };
+        _boundCameraPreviewTexture = surface.Texture;
+
+        _cameraPreviewLabel = new MGTextBlock(_window, string.Empty, Color.White, 11, false)
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(4),
+            Padding = new Thickness(4, 1, 4, 1),
+            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(new Color(0, 0, 0, 150))),
+            IsHitTestVisible = false,
+        };
+
+        var content = new MGOverlayPanel(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsHitTestVisible = false,
+        };
+        content.TryAddChild(_cameraPreviewImage);
+        content.TryAddChild(_cameraPreviewLabel);
+
+        _cameraPreviewBox = new MGBorder(
+            _window,
+            new Thickness(1),
+            new MGUniformBorderBrush(new MGSolidFillBrush(EditorThemePalette.PanelBorder)))
+        {
+            ResponsiveAnchor = ResponsiveAnchor.BottomRight,
+            PreferredWidth = width + 2,
+            PreferredHeight = height + 2,
+            IsHitTestVisible = false,
+        };
+        _cameraPreviewBox.SetContent(content);
+        _viewportOverlay.TryAddChild(_cameraPreviewBox, new Thickness(EditorCameraPreviewRules.Margin));
+    }
+
+    /// <summary>True while the main view is in the visual tree: the preview renders only then.</summary>
+    private bool IsMainViewShown() => _renderViewHost is { IsVisible: true };
+
+    private void RefreshCameraPreviewTextureBinding()
+    {
+        Texture2D texture = _cameraPreviewSurface?.Texture;
+        if (texture == null || ReferenceEquals(texture, _boundCameraPreviewTexture))
+        {
+            return;
+        }
+
+        _boundCameraPreviewTexture = texture;
+        if (_cameraPreviewImage != null)
+        {
+            _cameraPreviewImage.Source = new MGTextureData(EditorIcons.AsImage(texture)!);
+        }
     }
 
     private void EnsureEditorGizmo(World world)
@@ -2455,6 +2687,12 @@ public class WorldViewportPanel : IDisposable
         {
             _viewportHost.MouseHandler.Scrolled -= OnViewportScrolled;
         }
+
+        // The preview view leaves the view manager before the main view, and its surface goes back to the pool.
+        _cameraPreview?.Dispose();
+        _cameraPreview = null;
+        _cameraPreviewSurface?.Dispose();
+        _cameraPreviewSurface = null;
 
         if (_renderView != null)
         {
