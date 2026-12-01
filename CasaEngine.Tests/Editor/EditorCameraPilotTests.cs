@@ -883,6 +883,48 @@ public sealed class EditorCameraPilotTests : IDisposable
         Assert.Equal(0, allocated);
     }
 
+    // The render pipeline resizes the surface of a hosted view to the size of its host at each render
+    // (RenderPipeline.ApplyResolutionScale), and the panel asks the surface for the size of the pilot at each input frame.
+    // When the host gave the size of the whole panel, the surface went from one size to the other at every frame, and the
+    // image of the view jumped. The host now gives the size of the pilot, on every frame of the session.
+    [Fact]
+    public void TheHostOfTheView_GivesTheRenderPipelineTheSizeOfThePilot_AtEveryFrame()
+    {
+        var scene = new PilotScene(this);
+        scene.Camera.OnScreenResized(800, 600);
+        var bounds = new Rectangle(40, 30, 1000, 500);
+        var host = new WorldViewportPanel.MguiViewportViewHost(ViewId.Next(), () => bounds, scene.Session.GetSurfaceSize);
+
+        Assert.Equal(1000, host.Width);
+        Assert.Equal(500, host.Height);
+
+        Assert.True(scene.Begin());
+        for (int i = 0; i < 4; i++)
+        {
+            scene.Frame();
+            Point requested = scene.Session.GetSurfaceSize(bounds.Width, bounds.Height);
+            Assert.Equal(new Point(667, 500), requested);
+            Assert.Equal(requested.X, host.Width);
+            Assert.Equal(requested.Y, host.Height);
+        }
+
+        // The panel is resized while piloting: the host follows it at the aspect of the camera.
+        bounds = new Rectangle(40, 30, 800, 800);
+        Assert.Equal(800, host.Width);
+        Assert.Equal(600, host.Height);
+
+        scene.Session.End();
+        Assert.Equal(800, host.Width);
+        Assert.Equal(800, host.Height);
+        Assert.Equal(new Rectangle(40, 30, 800, 800), host.ScreenBounds);
+
+        // A panel that is not shown has no size, as before.
+        bounds = Rectangle.Empty;
+        Assert.Equal(0, host.Width);
+        Assert.Equal(0, host.Height);
+        Assert.False(host.IsVisible);
+    }
+
     // ---- What the view leaves out ----
 
     [Fact]

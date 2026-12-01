@@ -110,22 +110,44 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
-    private sealed class MguiViewportViewHost : IViewHost, IViewScreenBoundsHost
+    /// <summary>
+    /// The host of the main render view. Its size is the size the render pipeline gives the surface at each render
+    /// (<c>RenderPipeline.ApplyResolutionScale</c>), so it is the size of the surface the panel asks for, not always the size
+    /// of the panel: while the view looks through a camera, the part of the panel at the aspect of that camera.
+    /// </summary>
+    internal sealed class MguiViewportViewHost : IViewHost, IViewScreenBoundsHost
     {
         private readonly Func<Rectangle> _getScreenBounds;
+        private readonly Func<int, int, Point> _getSurfaceSize;
         private bool _disposed;
 
-        public MguiViewportViewHost(ViewId viewId, Func<Rectangle> getScreenBounds)
+        /// <param name="viewId">The view hosted.</param>
+        /// <param name="getScreenBounds">The bounds of the panel on the screen; empty when it is not shown.</param>
+        /// <param name="getSurfaceSize">The size the surface must have for a panel of the given width and height.</param>
+        public MguiViewportViewHost(ViewId viewId, Func<Rectangle> getScreenBounds, Func<int, int, Point> getSurfaceSize)
         {
             ViewId = viewId;
-            _getScreenBounds = getScreenBounds;
+            _getScreenBounds = getScreenBounds ?? throw new ArgumentNullException(nameof(getScreenBounds));
+            _getSurfaceSize = getSurfaceSize ?? throw new ArgumentNullException(nameof(getSurfaceSize));
         }
 
         public ViewId ViewId { get; }
 
-        public int Width => ScreenBounds.Width;
+        public int Width => SurfaceSize.X;
 
-        public int Height => ScreenBounds.Height;
+        public int Height => SurfaceSize.Y;
+
+        /// <summary>The size of the surface for the current bounds of the panel; zero when the panel is not shown.</summary>
+        private Point SurfaceSize
+        {
+            get
+            {
+                Rectangle bounds = ScreenBounds;
+                return bounds.Width > 0 && bounds.Height > 0
+                    ? _getSurfaceSize(bounds.Width, bounds.Height)
+                    : Point.Zero;
+            }
+        }
 
         public bool IsVisible => ScreenBounds.Width > 0 && ScreenBounds.Height > 0;
 
@@ -958,10 +980,20 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        Point size = _cameraPilot != null
-            ? _cameraPilot.GetSurfaceSize(_rtWidth, _rtHeight)
-            : new Point(_rtWidth, _rtHeight);
+        // The same size the host gives the render pipeline, which resizes the surface to it at each render: two different
+        // sizes would make the surface, and the image, change size at every frame.
+        Point size = _renderViewHost is { Width: > 0, Height: > 0 }
+            ? new Point(_renderViewHost.Width, _renderViewHost.Height)
+            : GetSurfaceSize(_rtWidth, _rtHeight);
         _surface.RequestResize(size.X, size.Y);
+    }
+
+    /// <summary>The size the surface of the view must have for a panel of this size (see <see cref="EditorCameraPilotSession.GetSurfaceSize"/>).</summary>
+    private Point GetSurfaceSize(int panelWidth, int panelHeight)
+    {
+        return _cameraPilot != null
+            ? _cameraPilot.GetSurfaceSize(panelWidth, panelHeight)
+            : new Point(Math.Max(1, panelWidth), Math.Max(1, panelHeight));
     }
 
     private void SetCameraPilotRequested(bool isChecked)
@@ -1812,7 +1844,7 @@ public class WorldViewportPanel : IDisposable
         // Only report real bounds when the element is in the visual tree (active dock tab).
         // When the viewport is a background tab, SetParent(null) detaches it but LayoutBounds
         // retains its last value → ScreenToView would incorrectly route input to this view.
-        _renderViewHost = new MguiViewportViewHost(renderView.Id, GetViewportScreenBounds);
+        _renderViewHost = new MguiViewportViewHost(renderView.Id, GetViewportScreenBounds, GetSurfaceSize);
         _renderView.Host = _renderViewHost;
         AttachWorld(world);
         if (ShowEditorOverlays)
