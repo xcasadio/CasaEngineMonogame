@@ -108,13 +108,14 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Commit : `feat(ui): let a data-driven screen fill the view at the design scale`
 - Note (2026-12-02) : `DataDrivenScreen.PrepareFill` et `ApplyFill` : place et taille de `ComputeFill`, au facteur de la résolution de conception ou 1 sans elle ; les quatre bornes de taille de la fenêtre sont effacées ; alignement refusé. 14 cas de tests (tailles, suivi des bornes, sans résolution de conception, vue de 5000 × 3000, `MaxWidth` déclaré sans effet, refus, élément ancré en bas à droite à trois tailles, fenêtre sans `fill_view` inchangée). Validation : voir T1.1.
 
-### ⏳ T2.2 — Sample
+### 🧪 T2.2 — Sample
 
 - Objectif : P5, au Launcher.
 - Fichiers : `Projects/PixelUiSample/Screens/*`, `Projects/PixelUiSample/README.md`.
 - Étapes : lire d'abord comment le sample ouvre ses écrans sans DLL ; ajouter ou adapter un écran en `fill_view` avec un élément ancré en bas à droite ; si aucun moyen de l'afficher sans DLL et sans changer le comportement existant du sample : ⚠️ Blocked, question à l'auteur.
 - Validation : build, tests, Launcher aux tailles de la validation globale, captures.
 - Commit : `feat(samples): show a screen that fills the view with an anchored element`
+- Note (2026-12-02) : bouton `EDGES` ajouté à la rangée de l'écran Options, qui ouvre l'écran `Edges` (`fill_view`, modal, Annuler ferme) avec un libellé ancré à chaque coin ; le reste du sample est inchangé. Launcher de ce worktree sur une copie du sample hors dépôt ouvrant `Edges` d'emblée, à 960×540, 1280×720 et 1000×600 : les quatre libellés sont aux coins de la vue, nets. Constat (O3) : la vue d'un projet `IntegerFit` avec `ScaleUI` est toujours l'image de conception × k (ADR-0048), donc la fenêtre y garde 320×180 pixels de conception ; à 1000×600 les bandes noires restent. 🧪 : regard de l'auteur au Launcher (navigation Options → EDGES → Annuler, redimensionnement).
 
 ## Phase 3 — Éditeur
 
@@ -148,6 +149,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 |---|---|---|
 | O1 | Le prérequis de P4 (`chantier/editor-preview-resolution`) n'est pas fini au 2026-12-02 ; les phases 1 et 2 n'en dépendent pas. | T3.1 |
 | O2 | L'aperçu du prérequis dimensionne son conteneur en `ceil(W/k)` alors que P2 arrondit vers le bas comme au jeu : garder l'arrondi du jeu pour la fenêtre, à vérifier contre le code du prérequis une fois fusionné. | T3.2 |
+| O3 | Dans un projet `IntegerFit` ou `BufferedIntegerFit` avec `ScaleUI`, la vue d'un écran data-driven est l'image de conception × k : `fill_view` n'y donne pas d'espace en plus (constaté en T2.2). Le gain existe pour une vue qui n'est pas réduite à l'image : un projet sans `ScaleUI`, une UI de fenêtre (ADR-0070) qui appelle `ComputeFill`, et l'aperçu de l'éditeur (T3.2). À dire dans l'ADR. | T2.2, T4.1 |
 
 ## Hors périmètre
 
