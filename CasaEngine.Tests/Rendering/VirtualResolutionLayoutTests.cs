@@ -129,4 +129,41 @@ public class VirtualResolutionLayoutTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => VirtualResolutionLayout.Compute(640, 480, virtualWidth, virtualHeight));
     }
+
+    // ADR-0175: a screen that fills the view, in design pixels at the whole factor k.
+    [Theory]
+    [InlineData(960, 540, 3, 0, 0, 320, 180)]   // an exact multiple: no remainder
+    [InlineData(1280, 540, 3, 1, 0, 426, 180)]  // 1280 = 426 * 3 + 2: one column on each side
+    [InlineData(1000, 600, 3, 0, 0, 333, 200)]  // 1000 = 333 * 3 + 1: the single column goes right
+    [InlineData(1001, 602, 3, 1, 1, 333, 200)]  // 2 left over on each axis: one on each side
+    [InlineData(800, 600, 1, 0, 0, 800, 600)]   // k = 1 takes the whole view
+    [InlineData(5000, 3000, 1, 0, 0, 5000, 3000)]
+    [InlineData(0, 0, 2, 0, 0, 0, 0)]           // a minimized view
+    public void ComputeFill_GivesTheDesignSizeAndSharesTheRemainder(
+        int viewWidth, int viewHeight, int scale, int originX, int originY, int designWidth, int designHeight)
+    {
+        var fill = VirtualResolutionLayout.ComputeFill(viewWidth, viewHeight, scale);
+
+        Assert.Equal(scale, fill.Scale);
+        Assert.Equal(new Point(originX, originY), fill.Origin);
+        Assert.Equal(new Point(designWidth, designHeight), fill.DesignSize);
+    }
+
+    [Fact]
+    public void ComputeFill_WithTheFactorOfCompute_HoldsTheDesignResolution()
+    {
+        var fit = VirtualResolutionLayout.Compute(1000, 600, 320, 180);
+        var fill = VirtualResolutionLayout.ComputeFill(1000, 600, fit.Scale);
+
+        Assert.True(fill.DesignSize.X >= 320 && fill.DesignSize.Y >= 180);
+        Assert.True(fill.DesignSize.X * fill.Scale <= 1000 && fill.DesignSize.Y * fill.Scale <= 600);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-2)]
+    public void ComputeFill_RejectsAScaleThatIsNotPositive(int scale)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => VirtualResolutionLayout.ComputeFill(640, 480, scale));
+    }
 }

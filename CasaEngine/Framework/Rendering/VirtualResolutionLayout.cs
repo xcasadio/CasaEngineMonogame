@@ -23,6 +23,26 @@ public readonly struct VirtualResolutionFit
     public bool CoversWindow { get; }
 }
 
+/// <summary>The result of <see cref="VirtualResolutionLayout.ComputeFill"/>.</summary>
+public readonly struct VirtualResolutionFill
+{
+    public VirtualResolutionFill(int scale, Point origin, Point designSize)
+    {
+        Scale = scale;
+        Origin = origin;
+        DesignSize = designSize;
+    }
+
+    /// <summary>Integer factor from design pixels to view pixels.</summary>
+    public int Scale { get; }
+
+    /// <summary>Top-left corner of the screen in view pixels.</summary>
+    public Point Origin { get; }
+
+    /// <summary>Size of the screen in design pixels; times <see cref="Scale"/>, it covers the view but for the shared remainder.</summary>
+    public Point DesignSize { get; }
+}
+
 /// <summary>
 /// Integer-fit layout of a virtual resolution inside a window (ADR-0048): the largest whole factor that fits, the scaled
 /// image centered, the rest of the window left for black bands. Pure: no device, no state.
@@ -128,6 +148,22 @@ public static class VirtualResolutionLayout
         }
 
         return new Rectangle(FloorHalf(windowWidth - imageWidth), FloorHalf(windowHeight - imageHeight), imageWidth, imageHeight);
+    }
+
+    /// <summary>
+    /// Where a screen that fills the view goes at the whole factor <paramref name="scale"/> (ADR-0175): its size in design
+    /// pixels is <c>floor(view width / k) by floor(view height / k)</c>, and the at most <c>k - 1</c> view pixels left
+    /// over on each axis are shared on both sides, the offsets floored as in <see cref="Compute"/>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="scale"/> is not positive.</exception>
+    public static VirtualResolutionFill ComputeFill(int viewWidth, int viewHeight, int scale)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(scale, 0);
+
+        int width = Math.Max(0, viewWidth) / scale;
+        int height = Math.Max(0, viewHeight) / scale;
+        var origin = new Point(FloorHalf(Math.Max(0, viewWidth) - width * scale), FloorHalf(Math.Max(0, viewHeight) - height * scale));
+        return new VirtualResolutionFill(scale, origin, new Point(width, height));
     }
 
     // Floor, not truncation: the offset of a window smaller than the image is negative.

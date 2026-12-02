@@ -88,13 +88,14 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Commit : `feat(ui): add the fill_view field of a screen asset`
 - Note (2026-12-02) : `UIScreenAsset.FillView`, lu avec contrôle de type, réécrit seulement quand vrai ; 6 tests dans `UIScreenAssetSerializationTests`. ADR réservée : 0175 (0173 et 0174 pris sur d'autres branches), à revérifier en T4.1. Validation commune à T1.1, T1.2 et T2.1 (code écrit ensemble, committé par tâche) : les deux `.sln` à 0 erreur, `CasaEngine.Tests` 9523/9523, dont 30 nouveaux.
 
-### ⏳ T1.2 — Calcul pur de la place d'un écran qui remplit la vue
+### ✅ T1.2 — Calcul pur de la place d'un écran qui remplit la vue
 
 - Objectif : P2.
 - Fichiers : `CasaEngine/Framework/Rendering/VirtualResolutionLayout.cs`, `CasaEngine.Tests/Rendering/VirtualResolutionLayoutTests.cs`.
 - Étapes : `ComputeFill` ; tests : vue multiple exacte de la conception (décalage 0, taille = conception), vue plus large, vue non multiple (reste partagé, arrondi vers le bas), `k = 1`, arguments invalides.
 - Validation : build, tests verts.
 - Commit : `feat(rendering): compute where a screen that fills the view goes`
+- Note (2026-12-02) : `VirtualResolutionLayout.ComputeFill` et `VirtualResolutionFill` (échelle, coin en pixels de la vue, taille en pixels de conception) ; 10 cas de tests (multiple exact, restes partagés, `k = 1`, vue vide, échelle refusée). Validation : voir T1.1.
 
 ## Phase 2 — Jeu
 
