@@ -20,7 +20,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// voice follows the component when it moves. The spatial mode comes from the asset only. A sound without a spatial mode
 /// plays as before, whatever the transform.
 /// The voice is scoped to the world, so leaving the world stops it, and detaching the component
-/// stops it too. It also follows the activity of the component (ADR-0182): it is stopped in
+/// stops it too. It also follows the activity of the component (ADR-0257): it is stopped in
 /// <see cref="EntityComponent.OnDisable"/>, when the entity or a parent entity is disabled, and a <see cref="PlayOnStart"/>
 /// emitter starts again from the beginning in <see cref="EntityComponent.OnEnable"/> (a sound that is not
 /// <see cref="PlayOnStart"/> is not restarted). An emitter that enters the world while its entity is disabled plays nothing.

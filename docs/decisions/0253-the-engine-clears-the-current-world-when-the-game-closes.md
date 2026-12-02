@@ -1,11 +1,11 @@
-# ADR-0178: The engine clears the current world when the game closes; a world passed by reference stays its caller's
+# ADR-0253: The engine clears the current world when the game closes; a world passed by reference stays its caller's
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A8, decision D6) and the audit
   `ai-agent/audits/analysis-component-lifecycle.md` (L17, L50). It builds on
   [ADR-0037](0037-counted-handles-replace-load-and-categories.md) (a world change gives back what the world holds) and
-  [ADR-0173](0173-every-way-an-entity-leaves-a-world-detaches-its-components.md) (`Clear` detaches the components of
+  [ADR-0248](0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) (`Clear` detaches the components of
   the discarded entities); it replaces neither.
 - Renumbered from ADR-0162 on 2026-11-30 when origin/main was merged (its ADR-0162 is another decision)
 

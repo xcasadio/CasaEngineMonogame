@@ -1,6 +1,6 @@
-# ADR-0186: A lens flare component drawn after the tone curve
+# ADR-0261: A lens flare component drawn after the tone curve
 
-- **Status**: Proposed; occlusion amended by ADR-0187
+- **Status**: Proposed; occlusion amended by ADR-0262
 - **Date**: 2026-12-01
 - **Source**: this chantier: `ai-agent/tasks/lens-flare-tasks.md` (decisions D1 to D4, proposal P1, task L1), which takes over
   task T3 of `ai-agent/tasks/render-fidelity-tasks.md`; the author's answers of 2026-11-30 (registration through
@@ -19,7 +19,7 @@
 - The render pipeline already calls the renderers of a view in a fixed list (`CasaEngineGame`, `RenderPipeline`), and in the
   `LinearHdr` colour pipeline it flushes the renderers that implement `IPostTonemapRenderer` after the tone curve and before
   the interface (ADR-0107). `RenderPipeline.BeforeViewRender` is called before each view.
-- The component life cycle records (ADR-0180 to ADR-0182, Proposed) make `OnEnable`/`OnDisable` the place where a component
+- The component life cycle records (ADR-0255 to ADR-0257, Proposed) make `OnEnable`/`OnDisable` the place where a component
   registers with a system: the pair alternates strictly, and a component is registered exactly while it is active.
 
 ## Decision
@@ -40,7 +40,7 @@
   opacity `A / 255 * element.Intensity * Intensity * fade`, clamped to [0, 1]; an element of zero side or zero opacity byte is
   left out). It writes into a list the caller clears and keeps: no allocation.
 - **Registration.** The component registers with the game's `LensFlareRendererComponent` in `OnEnable` and leaves it in
-  `OnDisable` (ADR-0180, ADR-0182); there is no rule of its own, no walk of the world and no idempotence guard (an assertion
+  `OnDisable` (ADR-0255, ADR-0257); there is no rule of its own, no walk of the world and no idempotence guard (an assertion
   refuses a double registration).
 - **Drawing.** `LensFlareRendererComponent` (a `DrawableGameComponent`, `IViewFlushableRenderer`, `IPostTonemapRenderer`) is
   created by `CasaEngineGame` with the other renderers, exposed by a property, and placed in the renderer list of the pipeline
@@ -75,6 +75,6 @@
   original's sun colour is neutral (white).
 - The editor shows the component through `GenericComponentEditor`, as for any component without a panel of its own: the scalar
   settings are editable there; the list of elements is not.
-- Limits: a world dropped without `Clear` keeps its registered components (ADR-0178); the filter by the world of the view keeps
+- Limits: a world dropped without `Clear` keeps its registered components (ADR-0253); the filter by the world of the view keeps
   them from being drawn in another world. An entity that never entered a world (the default camera, the tool cameras) never
   carries a drawn flare. Registration does not throw, so an activation is not left half done by it.

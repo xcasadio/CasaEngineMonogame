@@ -4,7 +4,7 @@ namespace CasaEngine.EditorServices;
 
 /// <summary>
 /// The enabled and visible flags of an entity, saved when it leaves a world and given back after it has entered again
-/// (ADR-0177).
+/// (ADR-0252).
 /// </summary>
 public readonly record struct EntityActivationFlags(bool IsEnabled, bool IsVisible)
 {

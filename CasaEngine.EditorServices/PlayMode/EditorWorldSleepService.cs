@@ -4,7 +4,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.EditorServices.PlayMode;
 
 /// <summary>
-/// What the editor does to its worlds around a play session and when it closes (ADR-0184). The engine keeps the sleeping
+/// What the editor does to its worlds around a play session and when it closes (ADR-0259). The engine keeps the sleeping
 /// state of a world and the clearing sequence internal; this service sees them (<c>InternalsVisibleTo</c>) and gives the
 /// editor, which does not, a public way to use them, next to <see cref="EditorWorldPlaySnapshot"/>.
 /// </summary>

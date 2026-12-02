@@ -10,7 +10,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0183, task B6: <c>OnBeginPlay</c> and <c>OnEndPlay</c> of the proxy of an entity are paired, on every path. A
+/// ADR-0258, task B6: <c>OnBeginPlay</c> and <c>OnEndPlay</c> of the proxy of an entity are paired, on every path. A
 /// recording proxy and a recording component (<c>OnEnable</c>, <c>OnDisable</c>, <c>Detach</c>) write in the same journal, so
 /// each test reads the exact order of the calls an entity gets. The world's own proxy writes in it too, under the label "W".
 /// </summary>

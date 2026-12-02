@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Rendering;
 
-/// <summary>One sprite of a lens flare: a texture asset, a rectangle relative to the view, a colour (ADR-0186).</summary>
+/// <summary>One sprite of a lens flare: a texture asset, a rectangle relative to the view, a colour (ADR-0261).</summary>
 public readonly struct LensFlareSprite
 {
     public LensFlareSprite(Guid textureAssetId, Rectangle rectangle, Color color)
@@ -24,7 +24,7 @@ public readonly struct LensFlareSprite
 }
 
 /// <summary>
-/// Pure layout of a lens flare (ADR-0186): where the source falls on the view, then the rectangle and the colour of every
+/// Pure layout of a lens flare (ADR-0261): where the source falls on the view, then the rectangle and the colour of every
 /// element along the line from the source through the centre of the view. The formulas are those of the lens flare of the
 /// original RacingGame (<c>LensFlare.Render</c>, <c>BaseGame.Convert3DPointTo2D</c>), with the four differences the ADR
 /// lists. No device, no allocation: the caller owns the output list.

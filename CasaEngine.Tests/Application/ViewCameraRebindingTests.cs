@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0185, task B5 (third group): a view whose camera stops being active while its world is the current world, awake and
+/// ADR-0260, task B5 (third group): a view whose camera stops being active while its world is the current world, awake and
 /// not being cleared moves to the first active camera of that world (roots in list order, each one's own cameras and then its
 /// child entities, depth first); with none it keeps its camera and a warning is written once. The clearing of the world, a
 /// change of world by name, the close of the game and an editor that manages the views change nothing and create no camera.
@@ -456,7 +456,7 @@ public class ViewCameraRebindingTests
         var (first, firstCamera) = rig.AddCamera("First");
         rig.AddCamera("Second");
         var view = rig.Install(firstCamera);
-        // The caller keeps ownership of the world it replaces (ADR-0178).
+        // The caller keeps ownership of the world it replaces (ADR-0253).
         rig.Manager.SetWorldToLoad(new World { Name = "Next" });
 
         first.IsEnabled = false;
@@ -572,7 +572,7 @@ public class ViewCameraRebindingTests
         rig.AddCamera("Second");
         var view = rig.Install(firstCamera);
 
-        // Every camera of the world is disabled by the sleep (ADR-0184): no view is marked, whatever the end of the update does.
+        // Every camera of the world is disabled by the sleep (ADR-0259): no view is marked, whatever the end of the update does.
         rig.World.Sleep();
         Assert.True(rig.World.SuspendsViewRebinding);
         Assert.False(firstCamera.IsActiveInWorld);

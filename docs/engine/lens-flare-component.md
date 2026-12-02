@@ -1,7 +1,7 @@
 # Lens flare component
 
-Decisions: see [ADR-0186](../decisions/0186-a-lens-flare-component-drawn-after-the-tone-curve.md) and, for the occlusion,
-[ADR-0187](../decisions/0187-the-lens-flare-is-occluded-by-an-occlusion-query.md).
+Decisions: see [ADR-0261](../decisions/0261-a-lens-flare-component-drawn-after-the-tone-curve.md) and, for the occlusion,
+[ADR-0262](../decisions/0262-the-lens-flare-is-occluded-by-an-occlusion-query.md).
 
 `LensFlareComponent` draws a lens flare: a list of sprites, the elements, on the line that joins the screen position of a
 source to the centre of the view, added over the image after the tone curve and before the interface. Without `Occlusion`
@@ -62,7 +62,7 @@ drawn additively (`BlendState.Additive`) with `SamplerState.LinearClamp`; the sa
 ## How it is drawn
 
 - The component registers with `LensFlareRendererComponent` (created by `CasaEngineGame`) in `OnEnable` and leaves it in
-  `OnDisable` ([entity-component-lifecycle.md](entity-component-lifecycle.md), ADR-0182): it is registered exactly while it
+  `OnDisable` ([entity-component-lifecycle.md](entity-component-lifecycle.md), ADR-0257): it is registered exactly while it
   is active in its world.
 - For each view, the renderer draws the registered components of the view's world whose entity is visible in the hierarchy
   and whose intensity is positive. A source behind the camera draws nothing.
@@ -72,7 +72,7 @@ drawn additively (`BlendState.Additive`) with `SamplerState.LinearClamp`; the sa
 
 ## Occlusion
 
-Set `Occlusion` to hide the flare while its source is behind the geometry of the scene (ADR-0187):
+Set `Occlusion` to hide the flare while its source is behind the geometry of the scene (ADR-0262):
 
 ```csharp
 var flare = new LensFlareComponent { CameraRelative = true, LocalPosition = sunOffset, Occlusion = true };
@@ -136,10 +136,10 @@ with `InvalidDataException`.
 
 ## Porting the flare of the original RacingGame
 
-The formulas follow the original's `LensFlare.Render`, with four differences (ADR-0186): the fade distance is the larger of
+The formulas follow the original's `LensFlare.Render`, with four differences (ADR-0261): the fade distance is the larger of
 the two absolute offsets from the centre; the elements that do not fade stay beyond twice the fade start; the source is in
 front of the camera when its clip `w` is positive; the intensity is not smoothed over time (the fade of the occlusion,
-`OcclusionFadeSpeed`, is the only smoothing, and its default is about the rate of the original's, ADR-0187; the original never
+`OcclusionFadeSpeed`, is the only smoothing, and its default is about the rate of the original's, ADR-0262; the original never
 ran its occlusion test). The original's data in its steady state: `Size` 250 / 1024, `EdgeFadeStart` 1 / 1.75, the sun and
 glow elements at `Intensity` 0.75 without fade, the others at 0.5625 with fade, a white sun colour.
 

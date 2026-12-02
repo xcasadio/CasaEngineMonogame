@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0173: every way an entity leaves a world detaches the components of its tree once, and the same objects
+/// ADR-0248: every way an entity leaves a world detaches the components of its tree once, and the same objects
 /// coming back are attached again and initialised with the world once. The tests place a counting component at the
 /// four places a component can be (the root component, a scene child of the root, a component of the entity's list,
 /// a component of a child entity), on the model of <see cref="WorldEntityTeardownTests"/>.
@@ -671,7 +671,7 @@ public class EntityLeavesWorldDetachTests
     }
 }
 
-/// <summary>ADR-0173 on the audio components: what a deletion or a removal gives back, through the fallback backend.</summary>
+/// <summary>ADR-0248 on the audio components: what a deletion or a removal gives back, through the fallback backend.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public class EntityLeavesWorldAudioTests
 {

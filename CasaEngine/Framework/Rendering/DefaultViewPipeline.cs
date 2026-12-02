@@ -115,7 +115,7 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                 var renderer = renderers[i];
                 if (skipPostTonemapRenderers && renderer is IPostTonemapRenderer)
                 {
-                    // The depth of the scene is bound only here: a renderer that measures it does so at its slot (ADR-0187).
+                    // The depth of the scene is bound only here: a renderer that measures it does so at its slot (ADR-0262).
                     if (renderer is ISceneDepthQueryRenderer depthQueryRenderer)
                     {
                         depthQueryRenderer.QuerySceneDepth(view, in frame);

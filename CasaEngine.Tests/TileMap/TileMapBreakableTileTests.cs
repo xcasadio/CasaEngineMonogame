@@ -243,7 +243,7 @@ public class TileMapBreakableTileTests
         GetField<List<Texture2D>>(component, "_tileSetTextures").Add(null);
         SetField(component, "_physicsWorldContext", physicsWorld);
 
-        // The map is active in its world: its collision objects exist only then (ADR-0182).
+        // The map is active in its world: its collision objects exist only then (ADR-0257).
         tileMapEntity.IsEnabled = enabled;
         tileMapEntity.CompleteEntry();
 

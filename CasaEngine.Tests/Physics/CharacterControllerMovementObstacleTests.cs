@@ -433,7 +433,7 @@ public class CharacterControllerMovementObstacleTests
         ConfigureForUpdate(rig.Controller);
         rig.Controller.SetMoveIntent(new Vector2(0f, 1f));
         // The rig is not entered (it has no game for a physics context), so the controller does not become active and
-        // register by itself (ADR-0182): the test registers it, which is what its OnEnable does.
+        // register by itself (ADR-0257): the test registers it, which is what its OnEnable does.
         world.CharacterMotion.Register(rig.Controller);
         world.CharacterMotion.FixedTimeStep = 0.02f;
 

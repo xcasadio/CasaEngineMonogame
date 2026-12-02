@@ -722,7 +722,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             return;
         }
 
-        //An inactive component never owns active collision bodies (ADR-0182): OnDisable destroyed them, and this method can
+        //An inactive component never owns active collision bodies (ADR-0257): OnDisable destroyed them, and this method can
         //still be reached while inactive (a seek, an animation change) and must not resurrect them; OnEnable samples again.
         var sampler = CreatePhysicsForEachFrame && IsActiveInWorld ? _currentCompositionSampler : null;
         int keyframeIndex = sampler?.CurrentCollisionKeyframeIndex ?? -1;

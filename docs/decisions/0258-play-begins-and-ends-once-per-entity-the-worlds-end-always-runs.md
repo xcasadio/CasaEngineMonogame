@@ -1,4 +1,4 @@
-# ADR-0183: Play begins and ends once per entity, the world's end always runs
+# ADR-0258: Play begins and ends once per entity, the world's end always runs
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
@@ -14,13 +14,13 @@
   the execution policy has `RunBeginPlay`. End runs only from `World.Clear`, for every listed root, unconditionally.
 - So an entity added after the start of the game, a child entity or an entity of an editor preview (`RunBeginPlay` false)
   gets `OnEndPlay` without `OnBeginPlay` or neither; a removed or destroyed entity gets no `OnEndPlay`. A second `Clear` of
-  a world sends the world proxy's `OnEndPlay` again (noted in ADR-0178).
+  a world sends the world proxy's `OnEndPlay` again (noted in ADR-0253).
 - Alundra's world proxy releases in `OnEndPlay` what it took outside `OnBeginPlay`, so the end of a world that never began
   must still run (decision D7).
 
 ## Decision
 
-- **Begin.** The proxy of an entity receives `OnBeginPlay` when the entity becomes active (ADR-0180) in a world whose game
+- **Begin.** The proxy of an entity receives `OnBeginPlay` when the entity becomes active (ADR-0255) in a world whose game
   has begun (`World.BeginPlay` ran with `RunBeginPlay`): an entity present at the start, an entity added during the game, a
   child entity, and an entity that was disabled at the start, at its first activation. It comes after the `OnEnable` of the
   entity's components.
@@ -51,8 +51,8 @@
 - Expected logs: `RemoveEntity` then `World.Update`: `OnEndPlay`, `OnDisable`, then at the removal `Detach`; `Destroy` of a
   child then `World.Update`: the same; `Clear`: the world proxy's `OnEndPlay`, then by entity `OnEndPlay`, `OnDisable`,
   `Detach`; `Destroy` then `ReActivate` before the removal: `OnEndPlay`, `OnDisable`, then `OnEnable`, `OnBeginPlay`.
-- Relation to earlier records: extends ADR-0178 (the second `OnEndPlay` of the world proxy on a double `Clear`, noted there)
-  and ADR-0173 (exits); the order with `OnDisable` follows ADR-0180. Supersedes none.
+- Relation to earlier records: extends ADR-0253 (the second `OnEndPlay` of the world proxy on a double `Clear`, noted there)
+  and ADR-0248 (exits); the order with `OnDisable` follows ADR-0255. Supersedes none.
 
 ## Implementation notes (task B6)
 
@@ -81,9 +81,9 @@ Precisions the implementation made, none of which changes a rule above:
 - **The world proxy.** `GameplayProxy.EndPlaySent` (internal) is the mark. `Clear` sets it before the call, so a proxy whose
   end throws is not called again; `World.BeginPlay` lowers it, so a proxy that is begun again after a `Clear` can be ended
   again. `LoadContent` creates a new proxy, hence a fresh mark. The world proxy's `OnBeginPlay` stays at `World.BeginPlay`.
-- **Exceptions.** An exit never fails because of `OnEndPlay` (same rule as `OnDisable`, ADR-0182): the exception is logged
+- **Exceptions.** An exit never fails because of `OnEndPlay` (same rule as `OnDisable`, ADR-0257): the exception is logged
   and the exit goes on; that includes the world proxy's end in `Clear`, which used to abort the clear. A begin is not an
-  exit: `OnBeginPlay` goes up to whoever activated the entity, as `OnEnable` does. A failed entry is rolled back (ADR-0176)
+  exit: `OnBeginPlay` goes up to whoever activated the entity, as `OnEnable` does. A failed entry is rolled back (ADR-0251)
   and, since the state was raised before the call, the rollback ends the play it started. A toggle of `IsEnabled` or a
   `ReActivate` throws after the children are refreshed, the entity staying begun. `World.BeginPlay` tries every entity, then
   throws the first exception and does not start the startup cutscene.

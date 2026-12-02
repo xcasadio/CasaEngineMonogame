@@ -288,7 +288,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     }
 
     /// <summary>
-    /// The collision objects of the tiles exist while the component is active in its world (ADR-0182): they are built here,
+    /// The collision objects of the tiles exist while the component is active in its world (ADR-0257): they are built here,
     /// from the map data as it is when the entry has finished, and removed in <see cref="OnDisable"/>. The graphic chunks are
     /// not concerned: they stay built at <see cref="InitializeWithWorld"/> and are given back at <see cref="Detach"/>.
     /// </summary>

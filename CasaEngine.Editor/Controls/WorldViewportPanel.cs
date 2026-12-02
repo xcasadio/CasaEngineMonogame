@@ -1046,7 +1046,7 @@ public class WorldViewportPanel : IDisposable
             : $"Drop {createdEntities.Count} Asset Entities";
 
         // The first entry keeps the flags of the asset (is_visible false stays hidden); redo gives back the ones the
-        // entities had when undo removed them (ADR-0177).
+        // entities had when undo removed them (ADR-0252).
         var placements = new EntityWorldPlacement[createdEntities.Count];
         for (int index = 0; index < placements.Length; index++)
         {

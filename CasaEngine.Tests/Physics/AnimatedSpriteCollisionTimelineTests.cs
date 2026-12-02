@@ -252,7 +252,7 @@ public class AnimatedSpriteCollisionTimelineTests
         Assert.NotNull(GetPrivateField<Dictionary<Guid, Sprite>>(component, "_spriteById")[spriteAssetId]);
     }
 
-    // ---- ADR-0182: the timeline bodies exist while the component is active (task B5, G2) ----
+    // ---- ADR-0257: the timeline bodies exist while the component is active (task B5, G2) ----
 
     /// <summary>
     /// A real world with a real physics world, and a grandparent, a parent and a child entity whose root is an animated
@@ -455,7 +455,7 @@ public class AnimatedSpriteCollisionTimelineTests
         }
 
         SetPrivateField(component, "_physicsWorldContext", physicsWorldContext);
-        // The component is active in its world: the timeline bodies exist only then (ADR-0182).
+        // The component is active in its world: the timeline bodies exist only then (ADR-0257).
         entity.CompleteEntry();
         component.AddAnimation(new Animation2d(animation));
         component.SetCurrentAnimation(0, true);

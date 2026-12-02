@@ -11,8 +11,8 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0186 on a real <see cref="World"/>: a <see cref="LensFlareComponent"/> registers with the renderer of its game in
-/// <c>OnEnable</c> and leaves it in <c>OnDisable</c> (ADR-0180, ADR-0182), whatever the place of the component and the
+/// ADR-0261 on a real <see cref="World"/>: a <see cref="LensFlareComponent"/> registers with the renderer of its game in
+/// <c>OnEnable</c> and leaves it in <c>OnDisable</c> (ADR-0255, ADR-0257), whatever the place of the component and the
 /// path by which its entity enters or leaves; the renderer draws, for the view of a world, the registered components of
 /// that world whose entity is visible in the hierarchy. "Drawn" is read without a device: the sprites the renderer lays
 /// out for the view (<see cref="LensFlareRendererComponent.CollectSprites"/>).

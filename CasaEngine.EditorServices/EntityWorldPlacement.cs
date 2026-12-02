@@ -6,7 +6,7 @@ namespace CasaEngine.EditorServices;
 /// <summary>
 /// One entity and the place it enters (the world's list, or <see cref="Parent"/>), for an undoable editor command: the
 /// command runs <see cref="Enter"/> and <see cref="Leave"/> in the direction its history asks, and the flags the entity
-/// had when it last left are given back each time it enters again (ADR-0177). The first entry of an entity that has
+/// had when it last left are given back each time it enters again (ADR-0252). The first entry of an entity that has
 /// never left keeps its own flags.
 /// </summary>
 public sealed class EntityWorldPlacement

@@ -17,7 +17,7 @@ public sealed class SteeringObstacleComponent : EntityComponent, ISteeringObstac
 
     public float Radius { get; set; }
 
-    // The index registers this provider only while it is active (ADR-0182).
+    // The index registers this provider only while it is active (ADR-0257).
     protected override void OnEnable()
     {
         base.OnEnable();

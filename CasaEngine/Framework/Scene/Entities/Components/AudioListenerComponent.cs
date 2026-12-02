@@ -11,7 +11,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// </summary>
 /// <remarks>
 /// With several listeners the last registered one is the active one. The listener registers in <see cref="EntityComponent.OnEnable"/>
-/// and is removed in <see cref="EntityComponent.OnDisable"/> (ADR-0182): it is registered while it is active in its world
+/// and is removed in <see cref="EntityComponent.OnDisable"/> (ADR-0257): it is registered while it is active in its world
 /// (<see cref="EntityComponent.IsActiveInWorld"/>), so not while its entity or an ancestor entity is disabled, nor before
 /// its entity has entered a world, nor once it has left it. <see cref="Detach"/> removes it too, for a component that is
 /// detached without having been active.
@@ -62,7 +62,7 @@ public class AudioListenerComponent : SceneComponent, IEntityPolicyDefaultsProvi
 
         _audioService = audioService;
 
-        // The registration is OnEnable's (ADR-0182). A component that is already active when it is initialized again
+        // The registration is OnEnable's (ADR-0257). A component that is already active when it is initialized again
         // (a game calling InitializeWithWorld on a live component) has no OnEnable coming, so it takes its place in the
         // service it has just resolved.
         if (IsActiveInWorld)

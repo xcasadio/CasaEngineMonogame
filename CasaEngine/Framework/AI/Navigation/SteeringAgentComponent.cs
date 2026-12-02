@@ -119,7 +119,7 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
     }
 
     // Driven by the motion system, and read by the steering index and neighbourhood service, only while active
-    // (ADR-0181, ADR-0182).
+    // (ADR-0256, ADR-0257).
     protected override void OnEnable()
     {
         base.OnEnable();

@@ -5,7 +5,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0187, the logic of the occlusion of a lens flare without a device: the test square, the visibility a result gives, the
+/// ADR-0262, the logic of the occlusion of a lens flare without a device: the test square, the visibility a result gives, the
 /// depth of the square, the fade, and the use of the two queries of <see cref="LensFlareOcclusionState"/> through the
 /// internal query seam (<see cref="IVisibilityQuery"/>).
 /// </summary>
@@ -374,7 +374,7 @@ public sealed class LensFlareOcclusionTests
 }
 
 /// <summary>
-/// ADR-0187: <see cref="DefaultViewPipeline.FlushRenderers"/> calls the hook of an <see cref="ISceneDepthQueryRenderer"/>, in
+/// ADR-0262: <see cref="DefaultViewPipeline.FlushRenderers"/> calls the hook of an <see cref="ISceneDepthQueryRenderer"/>, in
 /// place of the flush it skips, in the scene phase of the linear pipeline, once per view; the legacy order is unchanged.
 /// </summary>
 public sealed class SceneDepthQueryHookTests

@@ -514,7 +514,7 @@ internal static class EditorEntityJsonSerializer
     }
 
     /// <summary>
-    /// ADR-0186: the settings of the flare, each written only when it differs from its default, and the list of its
+    /// ADR-0261: the settings of the flare, each written only when it differs from its default, and the list of its
     /// elements, always written; the four keys that place and paint an element are always written, its intensity and its
     /// fade only when they differ from their default. <see cref="LensFlareComponent.Load"/> reads them back.
     /// </summary>
@@ -542,7 +542,7 @@ internal static class EditorEntityJsonSerializer
             node.Add("edge_fade_start", component.EdgeFadeStart);
         }
 
-        // ADR-0187: the occlusion settings, additive keys, written only when they differ from their default.
+        // ADR-0262: the occlusion settings, additive keys, written only when they differ from their default.
         if (component.Occlusion)
         {
             node.Add("occlusion", true);

@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// ADR-0175 (audit L31): <see cref="SkinnedMeshComponent.Detach"/> gives back the animation runtime (its morph vertex
+/// ADR-0250 (audit L31): <see cref="SkinnedMeshComponent.Detach"/> gives back the animation runtime (its morph vertex
 /// buffers and the subscriptions to its events) and a re-entry builds it again, once.
 /// The morph vertex buffers themselves cannot be observed here: they are created at the first upload to a
 /// <c>GraphicsDevice</c>, which these headless tests do not have. What is observed is the runtime: released by the

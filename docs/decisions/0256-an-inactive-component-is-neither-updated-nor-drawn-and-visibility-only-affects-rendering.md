@@ -1,4 +1,4 @@
-# ADR-0181: An inactive component is neither updated nor drawn, and visibility only affects rendering
+# ADR-0256: An inactive component is neither updated nor drawn, and visibility only affects rendering
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
@@ -18,12 +18,12 @@
 
 ## Decision
 
-- **Inactive (K4).** An inactive component (ADR-0180) is neither updated nor drawn: the engine does not call `Update` nor
+- **Inactive (K4).** An inactive component (ADR-0255) is neither updated nor drawn: the engine does not call `Update` nor
   `Draw` on it (`World.Update`, `Entity.Update`, `World.Draw`, `Entity.Draw`).
 - **Coroutines (K4).** The coroutines of an entity and of its components are suspended while the owner is inactive and
   resume at the re-activation. Only leaving the world stops them, as today.
 - **Systems (K4).** `CharacterMotionSystem` and the steering spatial index drive only active components (the registration
-  side is ADR-0182). `WorldLightCollector` reads the inherited state.
+  side is ADR-0257). `WorldLightCollector` reads the inherited state.
 - **Message bus (K4).** Unchanged: the bus keeps delivering to an inactive entity (it is point to point and is tied to the
   existence of the entity in the world, not to its activity). This is written here on purpose.
 - **Invisible (K5).** Invisibility only affects rendering: `Entity.Draw`, the lights and any component registered with a
@@ -44,7 +44,7 @@
   subtree.
 - Existing tests that update or draw an entity that never entered a world, or that state the old rule, are adapted in B3
   (`AudioListenerComponentTests`, `SoundEmitterComponentSpatialTests`, `WorldExecutionPolicyOverrideTests`, GPU video tests).
-- Relation to earlier records: extends ADR-0174 (a change of enabled state notifies) and ADR-0180 (definition of active and
+- Relation to earlier records: extends ADR-0249 (a change of enabled state notifies) and ADR-0255 (definition of active and
   of the cached inherited state); supersedes none.
 
 ## Implementation notes (task B3)
@@ -67,7 +67,7 @@ Precisions the implementation made, none of which changes a rule above:
   any object) is never suspended. So a coroutine of an entity that is entering, leaving, asleep (B7) or disabled in the
   hierarchy waits, and a coroutine started in `InitializeWithWorld` starts to run once the entry ends. The suspended
   instructions are not evaluated, so a `WaitForSeconds` does not count down meanwhile. Leaving the world still stops them
-  (ADR-0173). The debug listing reports a suspended coroutine as `Waiting`.
+  (ADR-0248). The debug listing reports a suspended coroutine as `Waiting`.
 - **Lights.** `WorldLightCollector` reads `Entity.IsActiveInWorld` instead of `IsEnabled`: it is the inherited enabled state
   and also excludes an entity that is listed but not entered yet or already leaving (and, with B7, a world that sleeps). The
   recursion into the children stays; each child reads its own flag. `IsVisible` is still the entity's own flag with the

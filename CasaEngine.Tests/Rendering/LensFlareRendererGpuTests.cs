@@ -13,11 +13,11 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0186 on a real device: what <see cref="LensFlareRendererComponent"/> draws on a black target, through the flush
+/// ADR-0261 on a real device: what <see cref="LensFlareRendererComponent"/> draws on a black target, through the flush
 /// of the legacy pipeline and the post-tone-curve flush of the linear one, and the states it gives back. The textures are
 /// a white texel given by the test seam of the renderer. View of 64 x 64 pixels, camera at the origin looking down -Z,
 /// field of view 90 degrees, near plane 1, far plane 1000: a flare of <c>Size</c> 0.25 has a reference size of 16 pixels.
-/// The target has a depth buffer and the view is kept from one frame to the next, so the occlusion queries of ADR-0187 are
+/// The target has a depth buffer and the view is kept from one frame to the next, so the occlusion queries of ADR-0262 are
 /// measured against the depth of a scene (quads drawn with depth, no colour) as the pipelines bind it. The linear flow is
 /// the hook of <see cref="ISceneDepthQueryRenderer"/> then <see cref="IPostTonemapRenderer.FlushPostTonemap"/>.
 /// </summary>
@@ -346,7 +346,7 @@ public sealed class LensFlareRendererGpuTests
         });
     }
 
-    // ---- (7) the occlusion of ADR-0187 ----
+    // ---- (7) the occlusion of ADR-0262 ----
 
     /// <summary>A query that never completes: it counts what the renderer does with it.</summary>
     private sealed class FakeQuery : IVisibilityQuery

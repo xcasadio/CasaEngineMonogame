@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
-/// A renderer that measures the depth buffer of the scene with GPU queries (the occlusion of a lens flare, ADR-0187). The
+/// A renderer that measures the depth buffer of the scene with GPU queries (the occlusion of a lens flare, ADR-0262). The
 /// measure needs the depth of the scene, which in the linear HDR pipeline lives in the HDR target, bound only during the
 /// scene phase, while an <see cref="IPostTonemapRenderer"/> is flushed after the tone curve, when it is no longer bound.
 /// <see cref="DefaultViewPipeline.FlushRenderers"/> therefore calls <see cref="QuerySceneDepth"/>, at the slot the renderer

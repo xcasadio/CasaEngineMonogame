@@ -5,9 +5,9 @@ namespace CasaEngine.Tests.Physics;
 
 /// <summary>
 /// Enters an entity in a world the way the engine does, without a world list: every component is initialized with the
-/// world, then the entry completes, which makes the entity active and raises <c>OnEnable</c> on its components (ADR-0180).
+/// world, then the entry completes, which makes the entity active and raises <c>OnEnable</c> on its components (ADR-0255).
 /// Tests of the collision components use it where they used to call <c>InitializeWithWorld</c> on the component alone,
-/// which no longer builds any body (ADR-0182: the bodies are <c>OnEnable</c>'s).
+/// which no longer builds any body (ADR-0257: the bodies are <c>OnEnable</c>'s).
 /// </summary>
 internal static class ManualEntityEntry
 {

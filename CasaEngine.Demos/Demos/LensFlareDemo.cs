@@ -10,11 +10,11 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A sun drawn as a lens flare (ADR-0186): an entity whose root is a <see cref="LensFlareComponent"/> relative to the
+/// A sun drawn as a lens flare (ADR-0261): an entity whose root is a <see cref="LensFlareComponent"/> relative to the
 /// camera, so its position is a direction from the camera of the view, and four elements on the soft round sprite of the
 /// demo content, from the sun to the opposite side of the centre of the view. The camera sweeps slowly from side to side
 /// so the flare crosses the view; once the camera is moved with the mouse the sweep stops and the flare follows the
-/// orbit. The flare is occluded (ADR-0187): a block stands in front of the sun, and the flare fades out while the sweep
+/// orbit. The flare is occluded (ADR-0262): a block stands in front of the sun, and the flare fades out while the sweep
 /// holds the sun behind it.
 /// <para/>
 /// Types to look at: <see cref="LensFlareComponent"/> (the settings of the flare), <see cref="LensFlareElement"/> (one

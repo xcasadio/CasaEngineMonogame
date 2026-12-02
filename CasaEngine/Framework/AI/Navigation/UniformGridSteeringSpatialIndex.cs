@@ -29,7 +29,7 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _cellSize = cellSize > 1.0f ? cellSize : DefaultCellSize;
 
-        // The index listens to nothing (ADR-0182): the obstacle and wall providers register in OnEnable and withdraw in
+        // The index listens to nothing (ADR-0257): the obstacle and wall providers register in OnEnable and withdraw in
         // OnDisable, and an agent tells it when it becomes active or inactive; so a disabled provider or agent is never
         // in a query, and clearing a world, which disables everything, empties the index.
     }

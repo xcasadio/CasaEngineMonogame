@@ -10,7 +10,7 @@ using ProbeScene = CasaEngine.Tests.Application.ComponentActivityLifecycleTests.
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0182, task B5 (first group): every path out of a world tolerates a component whose <c>OnDisable</c> throws. The
+/// ADR-0257, task B5 (first group): every path out of a world tolerates a component whose <c>OnDisable</c> throws. The
 /// exception is logged and the exit goes to its end: every other component gets its <c>OnDisable</c> then its
 /// <c>Detach</c>, the lists are consistent, nothing is thrown at the caller. A toggle of <c>IsEnabled</c> is not an exit: it
 /// goes to its end too (every component is disabled) and the first exception goes up to the caller.

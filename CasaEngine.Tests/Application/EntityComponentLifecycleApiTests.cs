@@ -8,7 +8,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0180 task B1: the life cycle API. The members exist with the documented shapes, and no component of the engine
+/// ADR-0255 task B1: the life cycle API. The members exist with the documented shapes, and no component of the engine
 /// overrides the callbacks yet (B5 migrates them). Task B2 wired the engine: the defaults and the "not wired" test of B1
 /// became maintained values (<see cref="ANewEntityHoldsItsOwnFlagsInTheHierarchy"/>,
 /// <see cref="WhatTheEngineCallsNow_AComponentReceivesTheActivityCallbacksOnEntryAndExit"/>), and the matrix of calls is
@@ -110,7 +110,7 @@ public class EntityComponentLifecycleApiTests
     // the emitter. G2 (physics and collisions): the physics base component (so the collision component, which inherits it),
     // the static and animated sprites and the tile map. G3 (rendering and media): the particle system, the video sprite and the
     // camera base, for OnDisable only (so the 2D and perspective cameras, which inherit it); the lens flare
-    // (ADR-0186) joins it. G4 (motion and steering): the nine components
+    // (ADR-0261) joins it. G4 (motion and steering): the nine components
     // driven by the character motion system and the steering obstacle and wall. OnVisibilityChanged is overridden by no engine component.
 
     private static readonly string[] AudioGroup =
@@ -193,13 +193,13 @@ public class EntityComponentLifecycleApiTests
         Assert.False(attribute!.IsError);
         Assert.Contains("OnEnable", attribute.Message);
         Assert.Contains("OnDisable", attribute.Message);
-        Assert.Contains("ADR-0182", attribute.Message);
+        Assert.Contains("ADR-0257", attribute.Message);
     }
 
     [Fact]
     public void NoEngineComponentOverridesOnEnabledValueChangeAnyMore()
     {
-        // SceneComponent forwarded it to its children; the engine cascades the activity callbacks now (ADR-0180) and the
+        // SceneComponent forwarded it to its children; the engine cascades the activity callbacks now (ADR-0255) and the
         // legacy hook is walked by the entity.
         var overriding = typeof(EntityComponent).Assembly.GetTypes()
             .Where(type => typeof(EntityComponent).IsAssignableFrom(type) && type != typeof(EntityComponent))

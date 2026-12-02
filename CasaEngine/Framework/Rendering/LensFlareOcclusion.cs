@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
-/// The GPU query of the occlusion test of a lens flare (ADR-0187): the members of <see cref="OcclusionQuery"/> the test
+/// The GPU query of the occlusion test of a lens flare (ADR-0262): the members of <see cref="OcclusionQuery"/> the test
 /// uses, so the logic of <see cref="LensFlareOcclusionState"/> can be exercised without a device.
 /// </summary>
 internal interface IVisibilityQuery : IDisposable
@@ -42,7 +42,7 @@ internal sealed class GpuVisibilityQuery : IVisibilityQuery
 }
 
 /// <summary>
-/// Pure computations of the occlusion of a lens flare (ADR-0187): the test square, the visibility a query result gives, the
+/// Pure computations of the occlusion of a lens flare (ADR-0262): the test square, the visibility a query result gives, the
 /// depth the square is drawn at, the fade step. No device, no allocation.
 /// </summary>
 internal static class LensFlareOcclusion
@@ -127,7 +127,7 @@ internal static class LensFlareOcclusion
 }
 
 /// <summary>
-/// The measure of the occlusion of one lens flare in one view (ADR-0187): two queries used in turn, the visibility they
+/// The measure of the occlusion of one lens flare in one view (ADR-0262): two queries used in turn, the visibility they
 /// measured and the smoothed visibility the flare is drawn with. A query is begun only when it is free (never begun, or its
 /// result already read); a pending one is never restarted, and a result is read only when it is complete.
 /// </summary>

@@ -7,7 +7,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.RPGDemo;
 
 /// <summary>
-/// ADR-0180 and ADR-0183: the input mappings of the sign of RPGDemo live in the input manager of the game, which outlives its
+/// ADR-0255 and ADR-0258: the input mappings of the sign of RPGDemo live in the input manager of the game, which outlives its
 /// world, so they are added at the begin of play of the world and taken back at its end of play. They used to be added when
 /// the sign entered the world: each return to the default world added five more, and nothing took them back.
 /// </summary>

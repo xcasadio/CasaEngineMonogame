@@ -36,7 +36,7 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 - [texture-mipmaps.md](engine/texture-mipmaps.md) — chaîne de mipmaps du chargeur de textures (`Texture2DLoader.GenerateMipmaps`, `MipmapChain`, rafraîchissement d'une texture peinte à l'exécution).
 - [color-pipeline.md](engine/color-pipeline.md) — pipeline couleur `Legacy` / `LinearHdr` (clé `color_pipeline`, ordre de l'image, décodage shader ou CPU, tonemapping, limites connues ; ADR-0104 à ADR-0108, bloom compris ; FXAA et SSAO, ADR-0113, ADR-0114 et ADR-0116).
 - [pbr-rendering.md](engine/pbr-rendering.md) — rendu PBR metallic-roughness (matériau `lit-pbr`, IBL et sondes de réflexion, bloom, transparent, skinné, import glTF, coût, limites ; ADR-0103 à ADR-0116, clear coat, FXAA et SSAO compris).
-- [lens-flare-component.md](engine/lens-flare-component.md) — composant de lens flare (`LensFlareComponent`, éléments, inscription par `OnEnable`/`OnDisable`, dessin additif après la courbe de tons, forme sauvée, portage du flare de RacingGame, occlusion par requête GPU ; [ADR-0186](decisions/0186-a-lens-flare-component-drawn-after-the-tone-curve.md), [ADR-0187](decisions/0187-the-lens-flare-is-occluded-by-an-occlusion-query.md)).
+- [lens-flare-component.md](engine/lens-flare-component.md) — composant de lens flare (`LensFlareComponent`, éléments, inscription par `OnEnable`/`OnDisable`, dessin additif après la courbe de tons, forme sauvée, portage du flare de RacingGame, occlusion par requête GPU ; [ADR-0261](decisions/0261-a-lens-flare-component-drawn-after-the-tone-curve.md), [ADR-0262](decisions/0262-the-lens-flare-is-occluded-by-an-occlusion-query.md)).
 - [render-stats-demo-workflow.md](engine/render-stats-demo-workflow.md) — workflow de la démo de render stats.
 - [rendering-2d-3d-spaces.md](engine/rendering-2d-3d-spaces.md) — espaces de rendu 2D/3D (caméra ortho, tilemap 3D, render-to-texture, pixel-perfect).
 
@@ -65,7 +65,7 @@ Les audits, analyses et listes de tâches vivent dans [`ai-agent/`](../ai-agent/
 - [world-message-bus-migration-notes.md](engine/world-message-bus-migration-notes.md) — bus de messages scopé au `World` (pattern recommandé).
 - [player-input.md](engine/player-input.md) — façade `PlayerInput` par joueur (gates input enable / routage par vue / capture UI).
 - [gameplay-possession.md](engine/gameplay-possession.md) — possession `Controller`/`Entity` (`Possess`/`UnPossess`, pilotage de `CharacterControlMode`) et multi-joueur local.
-- [entity-component-lifecycle.md](engine/entity-component-lifecycle.md) — cycle de vie des composants d'entité : `OnEnable` / `OnDisable` appariés par le moteur, état actif et état hérité, ce qu'un composant qui s'inscrit auprès d'un système doit faire, exceptions et limites (ADR-0180 à ADR-0185 ; implémenté).
+- [entity-component-lifecycle.md](engine/entity-component-lifecycle.md) — cycle de vie des composants d'entité : `OnEnable` / `OnDisable` appariés par le moteur, état actif et état hérité, ce qu'un composant qui s'inscrit auprès d'un système doit faire, exceptions et limites (ADR-0255 à ADR-0260 ; implémenté).
 
 ### Audio
 

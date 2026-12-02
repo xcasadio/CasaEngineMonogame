@@ -4,7 +4,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
 /// One sprite of a <see cref="LensFlareComponent"/>: a texture drawn additively on the line that joins the flare source to
-/// the centre of the view (ADR-0186).
+/// the centre of the view (ADR-0261).
 /// </summary>
 public class LensFlareElement
 {

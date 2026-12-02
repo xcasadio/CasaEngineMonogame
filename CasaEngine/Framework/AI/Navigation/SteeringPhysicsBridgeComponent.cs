@@ -26,7 +26,7 @@ public sealed class SteeringPhysicsBridgeComponent : EntityComponent, IWorldSyst
         ResolveDependencies();
     }
 
-    // The motion system drives this component only while it is active (ADR-0181, ADR-0182).
+    // The motion system drives this component only while it is active (ADR-0256, ADR-0257).
     protected override void OnEnable()
     {
         base.OnEnable();

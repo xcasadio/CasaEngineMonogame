@@ -6,7 +6,7 @@ namespace CasaEngine.EditorServices;
 
 /// <summary>
 /// The world edits that make an entity leave a world or come back to it. Every editor command that does so goes through
-/// <see cref="LeaveWorld"/> and <see cref="EnterWorld(World, Entity, Entity?, EntityActivationFlags?)"/> (ADR-0177): the
+/// <see cref="LeaveWorld"/> and <see cref="EnterWorld(World, Entity, Entity?, EntityActivationFlags?)"/> (ADR-0252): the
 /// enabled and visible flags the entity had are given back after it has entered, so its components are initialized
 /// with the world before any activation reaches them and a hidden or disabled entity stays so.
 /// </summary>
@@ -71,7 +71,7 @@ public static class EditorWorldEditingService
 
         if (entity.Parent != null)
         {
-            // Destroy first (ADR-0173): the components are told about the deactivation while they are still
+            // Destroy first (ADR-0248): the components are told about the deactivation while they are still
             // attached to the entity, then RemoveChild makes the world detach them.
             entity.Destroy();
             entity.Parent.RemoveChild(entity);

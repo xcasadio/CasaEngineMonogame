@@ -1,15 +1,15 @@
 # Entity component life cycle
 
 **Status: implemented** (chantier `ai-agent/tasks/component-lifecycle-tasks.md`, tranche 2, tasks B1 to B7). Decisions:
-[ADR-0180](../decisions/0180-the-component-life-cycle-contract.md) (the contract),
-[ADR-0181](../decisions/0181-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md)
+[ADR-0255](../decisions/0255-the-component-life-cycle-contract.md) (the contract),
+[ADR-0256](../decisions/0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md)
 (inactive and invisible),
-[ADR-0182](../decisions/0182-components-register-in-onenable-and-ondisable.md) (registration in `OnEnable` and `OnDisable`),
-[ADR-0183](../decisions/0183-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) (begin and end of play),
-[ADR-0184](../decisions/0184-the-edit-world-sleeps-during-play.md) (the edit world sleeps),
-[ADR-0185](../decisions/0185-a-view-keeps-an-active-camera.md) (a view keeps an active camera). The first tranche
-([ADR-0173](../decisions/0173-every-way-an-entity-leaves-a-world-detaches-its-components.md) to
-[ADR-0179](../decisions/0179-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md))
+[ADR-0257](../decisions/0257-components-register-in-onenable-and-ondisable.md) (registration in `OnEnable` and `OnDisable`),
+[ADR-0258](../decisions/0258-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) (begin and end of play),
+[ADR-0259](../decisions/0259-the-edit-world-sleeps-during-play.md) (the edit world sleeps),
+[ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md) (a view keeps an active camera). The first tranche
+([ADR-0248](../decisions/0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) to
+[ADR-0254](../decisions/0254-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md))
 made every exit detach and every entry once-only. Audit: `ai-agent/audits/analysis-component-lifecycle.md`.
 
 ## 1. Summary
@@ -22,7 +22,7 @@ is neither updated nor drawn. Invisible only affects rendering.
 
 ## 2. The callbacks, in order
 
-([ADR-0180](../decisions/0180-the-component-life-cycle-contract.md))
+([ADR-0255](../decisions/0255-the-component-life-cycle-contract.md))
 
 | # | Callback | When | Who |
 |---|---|---|---|
@@ -43,7 +43,7 @@ kind. `OnDisable` always precedes `Detach`. `OnVisibilityChanged` is not raised 
 
 ## 3. States
 
-([ADR-0180](../decisions/0180-the-component-life-cycle-contract.md))
+([ADR-0255](../decisions/0255-the-component-life-cycle-contract.md))
 
 - **Entity phases** (internal): *outside a world*, *entering* (from the moment `World` is set to the end of the entry
   path), *entered*, *leaving*. `OnEnable` is raised at the end of the entry.
@@ -58,8 +58,8 @@ kind. `OnDisable` always precedes `Detach`. `OnVisibilityChanged` is not raised 
 
 ## 4. Orders
 
-([ADR-0180](../decisions/0180-the-component-life-cycle-contract.md),
-[ADR-0183](../decisions/0183-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md))
+([ADR-0255](../decisions/0255-the-component-life-cycle-contract.md),
+[ADR-0258](../decisions/0258-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md))
 
 - Entry and re-activation: parent first, then children. Exit, disabling and putting a world to sleep: children first (last
   child first), then the parent; the disable order is the exact reverse of the activation.
@@ -73,7 +73,7 @@ kind. `OnDisable` always precedes `Detach`. `OnVisibilityChanged` is not raised 
 
 ## 5. What inactive and invisible mean
 
-([ADR-0181](../decisions/0181-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md))
+([ADR-0256](../decisions/0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md))
 
 - An inactive component gets no `Update` and no `Draw` (`World.Update`, `Entity.Update` and `Entity.Draw` skip it). Its
   coroutines are suspended, neither advanced nor stopped, and resume on re-activation; only an exit stops them. Systems that
@@ -87,7 +87,7 @@ kind. `OnDisable` always precedes `Detach`. `OnVisibilityChanged` is not raised 
 
 ## 6. Writing a component that registers with a system
 
-([ADR-0182](../decisions/0182-components-register-in-onenable-and-ondisable.md))
+([ADR-0257](../decisions/0257-components-register-in-onenable-and-ondisable.md))
 
 ```csharp
 public sealed class MyRenderedComponent : EntityComponent
@@ -100,7 +100,7 @@ public sealed class MyRenderedComponent : EntityComponent
         base.InitializeWithWorld(world);
         // Reach the system through the world (AudioListenerComponent reads world.Game.AudioSystemComponent.Service).
         _system = FindMySystem(Owner.World);
-        _buffer ??= _system.CreateBuffer();      // safe if a game calls InitializeWithWorld again (ADR-0175)
+        _buffer ??= _system.CreateBuffer();      // safe if a game calls InitializeWithWorld again (ADR-0250)
     }
 
     protected override void OnEnable()
@@ -137,8 +137,8 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 
 ## 7. Engine components
 
-([ADR-0182](../decisions/0182-components-register-in-onenable-and-ondisable.md),
-[ADR-0185](../decisions/0185-a-view-keeps-an-active-camera.md))
+([ADR-0257](../decisions/0257-components-register-in-onenable-and-ondisable.md),
+[ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md))
 
 | Component | `OnEnable` | `OnDisable` |
 |---|---|---|
@@ -163,8 +163,8 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 
 ## 8. Editor
 
-([ADR-0177](../decisions/0177-the-editor-enters-an-entity-before-restoring-its-flags.md),
-[ADR-0184](../decisions/0184-the-edit-world-sleeps-during-play.md))
+([ADR-0252](../decisions/0252-the-editor-enters-an-entity-before-restoring-its-flags.md),
+[ADR-0259](../decisions/0259-the-edit-world-sleeps-during-play.md))
 
 - The editor enters an entity in the world and then restores its enabled and visible flags, so a restored entity gets the
   paired callbacks.
@@ -179,9 +179,9 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 
 ## 9. Failures
 
-([ADR-0176](../decisions/0176-a-failed-entry-leaves-the-world-as-it-was.md),
-[ADR-0182](../decisions/0182-components-register-in-onenable-and-ondisable.md),
-[ADR-0183](../decisions/0183-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md))
+([ADR-0251](../decisions/0251-a-failed-entry-leaves-the-world-as-it-was.md),
+[ADR-0257](../decisions/0257-components-register-in-onenable-and-ondisable.md),
+[ADR-0258](../decisions/0258-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md))
 
 - **Rollback**: a failed entry leaves the world as it was; an entry that had begun the game ends it.
 - **Exit tolerates**: on every path out of a world (removal, `Clear`, closing, `Destroy`, removing a child entity or a
@@ -197,7 +197,7 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 ## 10. Limits and risks
 
 - A world dropped without `Clear` keeps its registrations: `SetWorldToLoad(World)` and `RestoreWorld` keep the rule "the
-  caller owns the world" (D6, [ADR-0178](../decisions/0178-the-engine-clears-the-current-world-when-the-game-closes.md)).
+  caller owns the world" (D6, [ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)).
 - An entity initialized with a world but never entered through an engine entry path never becomes active: its components
   get no `OnEnable`, it is neither updated nor drawn by the engine (the default camera, the tool cameras, the RacingGame
   carousel camera).
@@ -207,7 +207,7 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 - `OnEnabledValueChange` is `[Obsolete]`: no engine component overrides it, the engine still calls it (before the pair) for
   games that do. Override `OnEnable` and `OnDisable` instead.
 - A game that calls `InitializeWithWorld` by hand on a component already entered (RacingGame does for generated children)
-  gets that second call after `OnEnable`: the component must tolerate it (ADR-0175); the engine's registered components
+  gets that second call after `OnEnable`: the component must tolerate it (ADR-0250); the engine's registered components
   rebind to the new service.
 - Shipped games are unaffected (they do not use the migrated components), but projects built in the editor feel the
   behaviour changes: voices stop with a disabled parent, disabled entities are not drawn, bodies follow activity instead of

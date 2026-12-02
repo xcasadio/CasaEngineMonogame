@@ -4,7 +4,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 namespace CasaEngine.Framework.Application;
 
 /// <summary>
-/// Finds the camera a view moves to when its own camera stops being active (ADR-0185). Walks the entities of the world
+/// Finds the camera a view moves to when its own camera stops being active (ADR-0260). Walks the entities of the world
 /// depth first: each root entity in the order of the world's list, its own cameras first (its root component and the scene
 /// components under it, then its entity components), then its child entities in the order of their list. Reads
 /// <see cref="EntityComponent.IsActiveInWorld"/> only and allocates nothing.

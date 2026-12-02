@@ -11,7 +11,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Audio;
 
 /// <summary>
-/// ADR-0182, task B5 (first group): the voice of a <see cref="SoundEmitterComponent"/> follows the activity of the
+/// ADR-0257, task B5 (first group): the voice of a <see cref="SoundEmitterComponent"/> follows the activity of the
 /// component. It stops in <c>OnDisable</c> (entity or parent disabled, every exit path), and a <c>PlayOnStart</c> emitter
 /// starts again from the beginning in <c>OnEnable</c>; <c>InitializeWithWorld</c> loads the asset and plays nothing.
 /// Fallback backend: a new voice is a new play on the backend (<c>PlayCount</c>).

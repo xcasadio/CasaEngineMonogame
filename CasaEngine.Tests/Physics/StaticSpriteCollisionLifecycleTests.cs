@@ -1,4 +1,4 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0182)
+#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0257)
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -20,7 +20,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// ADR-0175 for the static sprite: its collision bodies leave the simulation (and give their shape back to the cache)
+/// ADR-0250 for the static sprite: its collision bodies leave the simulation (and give their shape back to the cache)
 /// on <c>Detach</c>, a repeated entry never doubles them, an entity that enters disabled has none, and an activation
 /// that arrives before the entry does not throw (audit L8, L39, L42). The sprite is built the production way
 /// (<c>SpriteAssetId</c>, <c>Sprite.Create</c>) on assets registered in a real <see cref="AssetContentManager"/>, in a world
@@ -415,7 +415,7 @@ public class StaticSpriteCollisionLifecycleTests
     {
         // Audit L39: RemoveComponent on an enabled entity used to leave the ghost volumes in the simulation with a null owner,
         // and the first contact made the dispatch throw. (The contacts of a live static sprite are covered by the tests
-        // that follow: ADR-0179.)
+        // that follow: ADR-0254.)
         var assets = new SpriteAssets();
         using var rig = new Rig(assets);
         var host = new Entity { Name = "Host", RootComponent = new TestSceneComponent() };
@@ -486,7 +486,7 @@ public class StaticSpriteCollisionLifecycleTests
     [Fact]
     public void ContactsOfOverlappingStaticSprites_AreHeldAndDispatchedOnce_ThenEnded()
     {
-        // ADR-0179: the Collisions set of a static sprite used to be null, so the first contact made SendEvents throw.
+        // ADR-0254: the Collisions set of a static sprite used to be null, so the first contact made SendEvents throw.
         var assets = new SpriteAssets();
         using var scene = new ContactScene(assets);
 
@@ -610,7 +610,7 @@ public class StaticSpriteCollisionLifecycleTests
         Assert.Empty(sprite.Collisions);
     }
 
-    // ---- ADR-0182: the collision bodies follow the enabled state the entity inherits (task B5, G2) ----
+    // ---- ADR-0257: the collision bodies follow the enabled state the entity inherits (task B5, G2) ----
 
     /// <summary>A grandparent, a parent and a child entity that carries the sprite; none of them has entered yet.</summary>
     private static (Entity Grandparent, Entity Parent, Entity Child, StaticSpriteComponent Sprite) CreateSpriteFamily(SpriteAssets assets)

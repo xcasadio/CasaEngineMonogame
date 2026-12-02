@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0181, task B4: <c>OnVisibilityChanged</c> reaches the active components once per change of the visibility their
+/// ADR-0256, task B4: <c>OnVisibilityChanged</c> reaches the active components once per change of the visibility their
 /// entity inherits, parent entity first; never to an inactive component, never at activation (<c>OnEnable</c> reads
 /// <c>IsVisibleInHierarchy</c>); <c>Entity.Draw</c>, the light collection and the editor overlays read the inherited state.
 /// A tree of three entities (grandparent, parent, child) each carries a root component, a scene child of the root and a plain

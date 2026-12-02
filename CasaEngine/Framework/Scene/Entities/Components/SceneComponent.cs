@@ -347,7 +347,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
         // The cloned children are not entered: the clone still carries the owner of the original (EntityComponent copy
         // constructor), so entering them here would run them in the original's world. The clone enters, with its
-        // entity, when that entity does (ADR-0175).
+        // entity, when that entity does (ADR-0250).
         foreach (var child in other.Children)
         {
             AddChildComponentWithoutEntry(child.CloneWithName() as SceneComponent);
@@ -402,7 +402,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         IsBoundingBoxDirty = true;
     }
 
-    // Activation goes parent then children, deactivation children then parent, the exact reverse (ADR-0180). The loops
+    // Activation goes parent then children, deactivation children then parent, the exact reverse (ADR-0255). The loops
     // read the count again: a callback may add or remove a child.
     internal override void SetActiveTree(bool active, bool tolerateFailures)
     {
@@ -419,7 +419,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
 
         // A callback that throws does not stop the deactivation: the others get theirs, and the first exception goes up
-        // at the end (ADR-0182).
+        // at the end (ADR-0257).
         ExceptionDispatchInfo failure = null;
 
         for (int i = Children.Count - 1; i >= 0; i--)
@@ -449,7 +449,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         failure?.Throw();
     }
 
-    // Parent then children, like the activation (ADR-0181). The loop reads the count again: a callback may add or remove
+    // Parent then children, like the activation (ADR-0256). The loop reads the count again: a callback may add or remove
     // a child.
     internal override void NotifyVisibilityChanged(bool tolerateFailures)
     {
@@ -497,7 +497,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// <summary>
     /// Adds <paramref name="component"/> under this component. When this component is attached to an entity that is
     /// initialized, the child is initialized, and initialized with the world of that entity when it has one: nothing
-    /// else has to call <see cref="EntityComponent.InitializeWithWorld"/> (ADR-0175). Added to a component with no
+    /// else has to call <see cref="EntityComponent.InitializeWithWorld"/> (ADR-0250). Added to a component with no
     /// owner, or whose entity is not initialized yet, the child is entered with the rest of its entity.
     /// </summary>
     public void AddChildComponent(SceneComponent component)
@@ -518,7 +518,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         component.Parent = null;
         Children.Remove(component);
-        // OnDisable before Detach (ADR-0180); a callback that throws is logged, the removal goes to its end (ADR-0182).
+        // OnDisable before Detach (ADR-0255); a callback that throws is logged, the removal goes to its end (ADR-0257).
         component.SetActiveTree(false, true);
         component.Detach();
     }

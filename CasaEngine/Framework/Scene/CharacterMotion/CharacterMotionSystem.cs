@@ -29,7 +29,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     public CharacterMotionSystem(GameWorld world)
     {
         // The system listens to nothing: the components it drives register in OnEnable and withdraw in OnDisable
-        // (ADR-0182), so it drives exactly the active ones (ADR-0181).
+        // (ADR-0257), so it drives exactly the active ones (ADR-0256).
         ArgumentNullException.ThrowIfNull(world);
     }
 
@@ -354,7 +354,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     }
 
     /// <summary>
-    /// Registers a driven component, called by the component in its <c>OnEnable</c> (ADR-0182): the system drives only
+    /// Registers a driven component, called by the component in its <c>OnEnable</c> (ADR-0257): the system drives only
     /// what is registered, that is the active components. Idempotent.
     /// </summary>
     internal void Register(EntityComponent component)
@@ -533,7 +533,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
                 }
             }
 
-            // A request is not driven while its controller is inactive (disabled entity or parent, ADR-0181): it waits,
+            // A request is not driven while its controller is inactive (disabled entity or parent, ADR-0256): it waits,
             // its timeout still counts, and it ends by itself when the controller leaves the world (no owner above).
             if (!_controller.IsActiveInWorld)
             {

@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// ADR-0184, task B7, editor side: <see cref="EditorPlaySessionController"/> puts the edit world to sleep when a session
+/// ADR-0259, task B7, editor side: <see cref="EditorPlaySessionController"/> puts the edit world to sleep when a session
 /// starts and wakes it when it stops, and <c>GetWorldsToClose</c> chooses the worlds the editor clears when it closes. A game
 /// that never ran stands for the editor runtime: it holds the manager of the current world and nothing else (no GPU).
 /// </summary>

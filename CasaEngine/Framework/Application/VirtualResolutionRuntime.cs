@@ -56,7 +56,7 @@ internal static class VirtualResolutionRuntime
     }
 
     /// <summary>
-    /// Sizes the camera a view has just been moved to (ADR-0185) the way the window resize sizes the camera it keeps: the
+    /// Sizes the camera a view has just been moved to (ADR-0260) the way the window resize sizes the camera it keeps: the
     /// buffered mode frames its virtual size, the single back-buffer view of a virtual resolution takes the integer-fit
     /// image, any other view gives its camera the size of its surface. A camera that joined the world was sized to the
     /// whole window.

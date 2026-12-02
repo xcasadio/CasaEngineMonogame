@@ -16,10 +16,10 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.EditorServices;
 
 /// <summary>
-/// ADR-0184, task B7: a world sleeps (<see cref="EditorWorldSleepService.Sleep"/>) and wakes
+/// ADR-0259, task B7: a world sleeps (<see cref="EditorWorldSleepService.Sleep"/>) and wakes
 /// (<see cref="EditorWorldSleepService.Wake"/>), and the editor clears its worlds when it closes
 /// (<see cref="EditorWorldSleepService.CloseWorlds"/>). A sleeping world has no active entity: its components get
-/// <c>OnDisable</c> through the transition of ADR-0180 (children first), nothing is detached, no flag changes, and it is
+/// <c>OnDisable</c> through the transition of ADR-0255 (children first), nothing is detached, no flag changes, and it is
 /// not an end of play. The journaling components of the tests of B2 write in a journal shared with the proxies, so each
 /// test reads the exact order of the calls. Headless: no GPU, no game (a service-only audio rig for the listener).
 /// </summary>

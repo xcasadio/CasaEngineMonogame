@@ -10,20 +10,20 @@ using TextureAsset = CasaEngine.Framework.Assets.Textures.Texture;
 namespace CasaEngine.Framework.Application.Components;
 
 /// <summary>
-/// Draws the <see cref="LensFlareComponent"/>s registered with it (ADR-0186): additive sprites laid out by
+/// Draws the <see cref="LensFlareComponent"/>s registered with it (ADR-0261): additive sprites laid out by
 /// <see cref="LensFlareLayout"/>, after the tone curve and before the interface in the linear HDR pipeline
 /// (<see cref="IPostTonemapRenderer"/>), in the usual renderer loop in the legacy one. A component registers in its
-/// <c>OnEnable</c> and leaves in its <c>OnDisable</c> (ADR-0180, ADR-0182), so every registered component is active; at the
+/// <c>OnEnable</c> and leaves in its <c>OnDisable</c> (ADR-0255, ADR-0257), so every registered component is active; at the
 /// flush the renderer draws those whose world is the world of the view being rendered (<see cref="BeginView"/>) and whose
 /// entity is visible in the hierarchy.
 /// <para>
-/// A component whose <see cref="LensFlareComponent.Occlusion"/> is set is occluded by the scene (ADR-0187): at the slot of
+/// A component whose <see cref="LensFlareComponent.Occlusion"/> is set is occluded by the scene (ADR-0262): at the slot of
 /// the renderer, with the depth of the scene bound, <see cref="QuerySceneDepth"/> draws a small square at the source, with
 /// the depth test and no output, inside an occlusion query; the share of its pixels that pass is read a frame or two later,
 /// never waited for, and multiplies the intensity of the flare after a fade advanced in <see cref="Update"/>. In the
 /// linear pipeline <see cref="DefaultViewPipeline"/> calls <see cref="QuerySceneDepth"/> in place of the flush it skips; in
 /// the legacy one <see cref="Flush"/> issues the queries before it draws. The Reach profile has no occlusion query and is
-/// not handled: the first query of a flare that enables the occlusion throws there (ADR-0187).
+/// not handled: the first query of a flare that enables the occlusion throws there (ADR-0262).
 /// </para>
 /// </summary>
 public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlushableRenderer, IPostTonemapRenderer, ISceneDepthQueryRenderer
@@ -103,7 +103,7 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
         }
     }
 
-    /// <summary>Takes the effect of the test square: the debug primitive effect of the engine, no shader of its own (ADR-0187).</summary>
+    /// <summary>Takes the effect of the test square: the debug primitive effect of the engine, no shader of its own (ADR-0262).</summary>
     protected override void LoadContent()
     {
         EnsureQueryEffect();
@@ -126,7 +126,7 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
 
     internal void Register(LensFlareComponent component)
     {
-        System.Diagnostics.Debug.Assert(!_registered.Contains(component), "A lens flare component registered twice (ADR-0180 alternates the pair).");
+        System.Diagnostics.Debug.Assert(!_registered.Contains(component), "A lens flare component registered twice (ADR-0255 alternates the pair).");
         _registered.Add(component);
     }
 

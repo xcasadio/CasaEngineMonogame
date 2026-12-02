@@ -6,7 +6,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0186: the pure layout of a lens flare against values computed by hand from the original RacingGame
+/// ADR-0261: the pure layout of a lens flare against values computed by hand from the original RacingGame
 /// (<c>LensFlare.Render</c>, <c>BaseGame.Convert3DPointTo2D</c>), in 32-bit float arithmetic, on a 1280 x 720 view whose
 /// reference size is 250 / 1024 of the width (312 pixels, as the original's <c>250 * Width / 1024</c>).
 /// </summary>

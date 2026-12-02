@@ -77,7 +77,7 @@ public class WorldExecutionPolicyOverrideTests
         var component = new ParticleSystemComponent { SimulateInEditor = false };
         var entity = new Entity();
         entity.RootComponent = component;
-        // ADR-0182: the effect plays and updates only while the component is active, so the entity enters the world.
+        // ADR-0257: the effect plays and updates only while the component is active, so the entity enters the world.
         ManualEntityEntry.Enter(entity, world);
         component.SetParticleEffectAsset(CreateRuntimeAsset());
         return component;
@@ -241,7 +241,7 @@ public class WorldExecutionPolicyOverrideTests
         var entityProxy = new CountingProxy();
         var entity = new Entity();
         SetProperty(entity, nameof(Entity.GameplayProxy), entityProxy);
-        EditorWorldEditingService.AddEntity(world, entity); // an entity that never entered a world is inactive and is not updated (ADR-0181)
+        EditorWorldEditingService.AddEntity(world, entity); // an entity that never entered a world is inactive and is not updated (ADR-0256)
 
         world.BeginPlay();
         entity.Update(0.016f);
@@ -260,13 +260,13 @@ public class WorldExecutionPolicyOverrideTests
         var entityProxy = new CountingProxy();
         var entity = new Entity();
         SetProperty(entity, nameof(Entity.GameplayProxy), entityProxy);
-        EditorWorldEditingService.AddEntity(world, entity); // an entity that never entered a world is inactive and is not updated (ADR-0181)
+        EditorWorldEditingService.AddEntity(world, entity); // an entity that never entered a world is inactive and is not updated (ADR-0256)
 
         world.BeginPlay();
         entity.Update(0.016f);
 
         Assert.Equal(1, worldProxy.BeginPlays);
-        Assert.Equal(1, entityProxy.BeginPlays); // ADR-0183: the entity is active, so it begins once
+        Assert.Equal(1, entityProxy.BeginPlays); // ADR-0258: the entity is active, so it begins once
         Assert.Equal(1, entityProxy.Updates);
     }
 

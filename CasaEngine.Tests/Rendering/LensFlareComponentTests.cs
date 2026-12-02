@@ -10,7 +10,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0186: the settings of <see cref="LensFlareComponent"/>, its clone, its reading, and its writing by the editor
+/// ADR-0261: the settings of <see cref="LensFlareComponent"/>, its clone, its reading, and its writing by the editor
 /// (<see cref="EditorEntityJsonSerializer"/> and <see cref="EditorWorldWriter"/>), keys at their default left out.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

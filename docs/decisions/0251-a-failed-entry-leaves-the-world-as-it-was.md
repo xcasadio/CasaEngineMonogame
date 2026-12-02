@@ -1,10 +1,10 @@
-# ADR-0176: A failed entry leaves the world as it was
+# ADR-0251: A failed entry leaves the world as it was
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A6) and the audit
   `ai-agent/audits/analysis-component-lifecycle.md` (L19, L20, L43). It completes
-  [ADR-0173](0173-every-way-an-entity-leaves-a-world-detaches-its-components.md) (every way an entity leaves a world
+  [ADR-0248](0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) (every way an entity leaves a world
   detaches its tree) for the entities that never finished entering.
 - Renumbered from ADR-0160 on 2026-11-30 when origin/main was merged (its ADR-0160 is another decision)
 
@@ -37,7 +37,7 @@ notification. A failure leaves any prefix of them done. Verified in the code at 
 - One rollback, `World.RollBackFailedEntry`, safe whatever step threw because each of its steps is idempotent for an
   entity that never reached it: unregister the tree from the message bus, unsubscribe the tree, remove the entity from
   the spatial index and from the entity list, release its listing, stop the coroutines the tree owns, and detach the
-  whole tree (`DetachComponentsOfDiscardedEntity`, ADR-0173). The detach tolerates a `Detach` that throws on a
+  whole tree (`DetachComponentsOfDiscardedEntity`, ADR-0248). The detach tolerates a `Detach` that throws on a
   half-entered component: the failure is logged, the other components are still detached, and the original exception
   is the one that goes up.
 - `InternalAddEntities` applies it to the entity that failed. A `ScriptTypeResolutionException` still goes up (with
@@ -74,7 +74,7 @@ notification. A failure leaves any prefix of them done. Verified in the code at 
 - A component that releases what it acquired before throwing (`VideoSpriteComponent`) is still correct: its
   `Detach` is idempotent. The rule written in `docs/engine/video.md` is updated.
 - A failed entry through `AddEntityReferenceImmediate` leaves the entity detached (no owner): putting the same object
-  back attaches it again (ADR-0173, `AttachDetachedComponents`).
+  back attaches it again (ADR-0248, `AttachDetachedComponents`).
 - A failed entry of a child through `AddChild` leaves the child as it was before the call (no parent, detached): the
   editor's `EnterWorld` with a parent has cleared the destroyed mark before the call and, the exception going up, does
   not give the flags back, as for an entity of the list.

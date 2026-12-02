@@ -590,7 +590,7 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>
-    /// Clears the worlds of the editor before it releases anything they use (ADR-0184): the play world if a session runs, then
+    /// Clears the worlds of the editor before it releases anything they use (ADR-0259): the play world if a session runs, then
     /// the edit world, which gives <c>OnEndPlay</c> to their proxies and <c>Detach</c> to their components. Nothing to do when the
     /// editor never created its runtime or has no world. The controller forgets its worlds, so no later stop restores them.
     /// </summary>

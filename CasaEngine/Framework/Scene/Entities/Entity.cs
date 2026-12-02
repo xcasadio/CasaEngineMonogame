@@ -26,7 +26,7 @@ public sealed class EntityNameChangedEventArgs : EventArgs
 }
 
 /// <summary>
-/// Where an entity stands with a world (ADR-0180). The engine moves it; nothing else sets it. <c>Entering</c> starts when
+/// Where an entity stands with a world (ADR-0255). The engine moves it; nothing else sets it. <c>Entering</c> starts when
 /// <see cref="Entity.InitializeWithWorld"/> gives the entity its world and ends at the end of the entry path of the world;
 /// <c>Leaving</c> starts at the beginning of every path out of a world and lasts until the entity enters again.
 /// </summary>
@@ -90,7 +90,7 @@ public class Entity : ObjectBase
         set
         {
             // The root already in place is left alone: replacing it by itself would detach it without entering it
-            // again (ADR-0175).
+            // again (ADR-0250).
             if (ReferenceEquals(_rootComponent, value))
             {
                 return;
@@ -98,7 +98,7 @@ public class Entity : ObjectBase
 
             if (_rootComponent != null)
             {
-                // OnDisable before Detach (ADR-0180); a callback that throws is logged, the replacement goes on (ADR-0182).
+                // OnDisable before Detach (ADR-0255); a callback that throws is logged, the replacement goes on (ADR-0257).
                 _rootComponent.SetActiveTree(false, true);
                 _rootComponent.Detach();
                 ComponentRemoved?.Invoke(this, _rootComponent);
@@ -149,7 +149,7 @@ public class Entity : ObjectBase
         set
         {
             // Only a change is notified: a component that builds or releases a resource on this notification must
-            // not do it again for a value it already has (ADR-0174).
+            // not do it again for a value it already has (ADR-0249).
             if (_isEnabled == value)
             {
                 return;
@@ -159,9 +159,9 @@ public class Entity : ObjectBase
         }
     }
 
-    // The legacy notification first, then the inherited state and the OnEnable / OnDisable pair (ADR-0180). A toggle lets
+    // The legacy notification first, then the inherited state and the OnEnable / OnDisable pair (ADR-0255). A toggle lets
     // an exception of a callback go up to the caller, after the deactivation went to its end; Destroy, which is a way
-    // out of the world, tolerates them (ADR-0182).
+    // out of the world, tolerates them (ADR-0257).
     private void ApplyEnabled(bool value, bool tolerateFailures)
     {
         _isEnabled = value;
@@ -188,7 +188,7 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// Whether this entity is drawn. A change updates <see cref="IsVisibleInHierarchy"/> of this entity and of its
-    /// children (ADR-0180).
+    /// children (ADR-0255).
     /// </summary>
     public bool IsVisible
     {
@@ -208,30 +208,30 @@ public class Entity : ObjectBase
     /// <summary>
     /// True when this entity and all its parent entities are enabled. Cached in the entity and recalculated for the
     /// subtree on every change (flag, <see cref="AddChild"/>, <see cref="RemoveChild"/>), whatever the phase of the entity
-    /// is: an entity outside any world reads <see cref="IsEnabled"/> when it has no parent (ADR-0180).
+    /// is: an entity outside any world reads <see cref="IsEnabled"/> when it has no parent (ADR-0255).
     /// </summary>
     public bool IsEnabledInHierarchy { get; internal set; } = true;
 
     /// <summary>
     /// True when this entity and all its parent entities are visible. Cached like <see cref="IsEnabledInHierarchy"/>.
-    /// Only affects rendering (ADR-0181): <see cref="Draw"/> and the light collection read it, and a change is told to
+    /// Only affects rendering (ADR-0256): <see cref="Draw"/> and the light collection read it, and a change is told to
     /// the active components through <c>OnVisibilityChanged</c>.
     /// </summary>
     public bool IsVisibleInHierarchy { get; internal set; } = true;
 
     /// <summary>
     /// True when this entity has finished entering a world, is not leaving it, its world is not asleep and
-    /// <see cref="IsEnabledInHierarchy"/> is true (ADR-0180). Held by the engine: the components of an active entity
+    /// <see cref="IsEnabledInHierarchy"/> is true (ADR-0255). Held by the engine: the components of an active entity
     /// are active (<see cref="EntityComponent.IsActiveInWorld"/>). An entity initialized with a world but never entered
     /// through an entry path of the engine is never active.
     /// </summary>
     public bool IsActiveInWorld { get; internal set; }
 
-    /// <summary>Where this entity stands with a world (ADR-0180, K2).</summary>
+    /// <summary>Where this entity stands with a world (ADR-0255, K2).</summary>
     internal EntityWorldPhase WorldPhase { get; private set; }
 
     /// <summary>
-    /// True from the <c>OnBeginPlay</c> of this entity's proxy until its <c>OnEndPlay</c> (ADR-0183). It is raised when the
+    /// True from the <c>OnBeginPlay</c> of this entity's proxy until its <c>OnEndPlay</c> (ADR-0258). It is raised when the
     /// entity becomes active in a world whose game has begun, and lowered when the end of play is sent, so a deactivation
     /// keeps it and an entity that is activated again after its end begins again. Held whether or not a proxy exists.
     /// </summary>
@@ -306,7 +306,7 @@ public class Entity : ObjectBase
         _isVisible = entity._isVisible;
         Policies = entity.Policies.Clone();
         Parent = entity.Parent;
-        // The copy is outside any world: only the inherited flags are given, nothing is notified (ADR-0180).
+        // The copy is outside any world: only the inherited flags are given, nothing is notified (ADR-0255).
         IsEnabledInHierarchy = _isEnabled && (Parent == null || Parent.IsEnabledInHierarchy);
         IsVisibleInHierarchy = _isVisible && (Parent == null || Parent.IsVisibleInHierarchy);
         RootComponent = entity.RootComponent?.CloneWithName() as SceneComponent;
@@ -372,7 +372,7 @@ public class Entity : ObjectBase
         World = world;
 
         // The entity is entering from now until the end of the entry path of the world. An entity that has entered
-        // stays so when a game calls this again to rebuild it (ADR-0180).
+        // stays so when a game calls this again to rebuild it (ADR-0255).
         if (WorldPhase != EntityWorldPhase.Entered)
         {
             WorldPhase = EntityWorldPhase.Entering;
@@ -395,7 +395,7 @@ public class Entity : ObjectBase
         GameplayProxy?.InitializeWithWorld(world);
     }
 
-    // ---- The state machine of ADR-0180 ----
+    // ---- The state machine of ADR-0255 ----
     //
     // Three things hold the state of an entity: its phase (WorldPhase), the two inherited flags (IsEnabledInHierarchy,
     // IsVisibleInHierarchy) and IsActiveInWorld, which is the result: phase Entered, enabled in the hierarchy and a world
@@ -407,11 +407,11 @@ public class Entity : ObjectBase
     //   B3 (done): Entity.Update and Entity.Draw (and World.Update) read IsActiveInWorld; the coroutine manager and
     //       WorldLightCollector read it too.
     //   B4 (done): RefreshState tells the active components of an entity that stays active when its inherited visibility
-    //       changes (NotifyVisibilityChanged, ADR-0181).
-    //   B6 (done, ADR-0183): the begin of play is raised by the activation transition in RefreshState, after the OnEnable of
+    //       changes (NotifyVisibilityChanged, ADR-0256).
+    //   B6 (done, ADR-0258): the begin of play is raised by the activation transition in RefreshState, after the OnEnable of
     //       the components and before the children; the end of play by Destroy and by BeginLeaving, before the OnDisable
     //       cascade, children before their parent. HasBegunPlay is the state between the two.
-    //   B7 (done, ADR-0184): ShouldBeActive reads the sleeping state of the world; World.Sleep and World.Wake call
+    //   B7 (done, ADR-0259): ShouldBeActive reads the sleeping state of the world; World.Sleep and World.Wake call
     //       RefreshState on each root entity. Sleeping is not an exit: no end of play, no Detach, no change of flag.
 
     /// <summary>
@@ -429,18 +429,18 @@ public class Entity : ObjectBase
     /// Starts the exit of this entity and of its children: the phase is leaving, and an active entity stops being so,
     /// which raises <c>OnDisable</c> on its components, the children before their parent. Called first by every path out
     /// of a world, before the components are detached. A callback that throws is logged and the exit goes to its end, so
-    /// every other component gets its <c>OnDisable</c> and is detached after (ADR-0182).
+    /// every other component gets its <c>OnDisable</c> and is detached after (ADR-0257).
     /// </summary>
     internal void BeginLeaving()
     {
         // An entity that leaves without being destroyed gets the end of play here, before the OnDisable cascade of the
-        // components that are still active; one that Destroy already ended gets nothing (ADR-0183).
+        // components that are still active; one that Destroy already ended gets nothing (ADR-0258).
         EndPlayTree();
         SetPhaseRecursive(EntityWorldPhase.Leaving);
         RefreshState(tolerateFailures: true);
     }
 
-    // ---- Begin and end of play (ADR-0183) ----
+    // ---- Begin and end of play (ADR-0258) ----
 
     // Sends OnBeginPlay to the proxy once, when this entity is active in a world whose game has begun. The state is raised
     // before the call, so the end of play is paired with it even when the callback throws. A caller that tolerates failures
@@ -560,7 +560,7 @@ public class Entity : ObjectBase
 
     private bool ShouldBeActive()
     {
-        // A world that sleeps has no active entity (ADR-0184); an entity of the phase Entered always has its world.
+        // A world that sleeps has no active entity (ADR-0259); an entity of the phase Entered always has its world.
         return WorldPhase == EntityWorldPhase.Entered && IsEnabledInHierarchy && World is not { IsAsleep: true };
     }
 
@@ -591,7 +591,7 @@ public class Entity : ObjectBase
             }
 
             // An entity that stays active tells its active components that its inherited visibility changed, parent entity
-            // before its children (ADR-0181). An entity that is not active tells nothing: its components get no callback
+            // before its children (ADR-0256). An entity that is not active tells nothing: its components get no callback
             // and read IsVisibleInHierarchy in OnEnable. An exception of a handler goes up, as for OnEnable; the children
             // are refreshed first all the same, so their cached flags are right whatever a handler does.
             if (visibleChanged && shouldBeActive)
@@ -617,7 +617,7 @@ public class Entity : ObjectBase
             IsActiveInWorld = true;
             SetComponentsActive(true, tolerateFailures);
 
-            // OnBeginPlay of the proxy, after the OnEnable of the components and before the children (ADR-0183). An
+            // OnBeginPlay of the proxy, after the OnEnable of the components and before the children (ADR-0258). An
             // exception goes up like one of OnEnable; the children are refreshed first all the same.
             try
             {
@@ -633,7 +633,7 @@ public class Entity : ObjectBase
             IsActiveInWorld = false;
 
             // A callback that throws does not stop the deactivation: the children and the components that remain get
-            // theirs, and the first exception goes up at the end, for a toggle (ADR-0182).
+            // theirs, and the first exception goes up at the end, for a toggle (ADR-0257).
             ExceptionDispatchInfo failure = null;
 
             try
@@ -751,7 +751,7 @@ public class Entity : ObjectBase
     /// <summary>
     /// Attaches again every component of this entity's tree that has no owner: the root component (the cascade
     /// reaches the scene components under it), the components of the list, and those of the child entities.
-    /// A component loses its owner when the entity leaves a world (<c>Detach</c>, ADR-0037 and ADR-0173); the world
+    /// A component loses its owner when the entity leaves a world (<c>Detach</c>, ADR-0037 and ADR-0248); the world
     /// calls this when the same objects come back, before <see cref="InitializeWithWorld"/>. A component that
     /// still has an owner is left alone, so an entity entering a world for the first time is not changed.
     /// </summary>
@@ -776,7 +776,7 @@ public class Entity : ObjectBase
         }
     }
 
-    // The legacy notification (EntityComponent.OnEnabledValueChange, obsolete since ADR-0182), kept for the games that
+    // The legacy notification (EntityComponent.OnEnabledValueChange, obsolete since ADR-0257), kept for the games that
     // override it: the engine's components no longer do. It goes parent scene component first, then its children, as the
     // override of SceneComponent used to forward it; the warning of the obsolete member is suppressed here, the only
     // place that calls it.
@@ -831,7 +831,7 @@ public class Entity : ObjectBase
         actor.Parent = this;
 
         // The inherited flags follow the new parent. The child is outside the world (or leaving it) until the world
-        // handles ChildAdded, so this notifies nothing: the entry of the child does (ADR-0180, K3).
+        // handles ChildAdded, so this notifies nothing: the entry of the child does (ADR-0255, K3).
         actor.RefreshState();
         ChildAdded?.Invoke(this, actor);
     }
@@ -849,13 +849,13 @@ public class Entity : ObjectBase
         finally
         {
             // Only then do the inherited flags follow the loss of the parent: once the exit has begun, the change
-            // notifies nothing, so a child of a disabled parent gets no OnEnable / OnDisable pair (ADR-0180, K3).
+            // notifies nothing, so a child of a disabled parent gets no OnEnable / OnDisable pair (ADR-0255, K3).
             actor.RefreshState();
         }
     }
 
     /// <summary>
-    /// Takes back an <see cref="AddChild"/> whose <see cref="ChildAdded"/> handling failed (ADR-0176): the child leaves
+    /// Takes back an <see cref="AddChild"/> whose <see cref="ChildAdded"/> handling failed (ADR-0251): the child leaves
     /// the children and its <see cref="Parent"/> is cleared, without raising <see cref="ChildRemoved"/>, since the
     /// world has already put the child's tree back as it was.
     /// </summary>
@@ -882,12 +882,12 @@ public class Entity : ObjectBase
     /// <summary>
     /// Enters a component the engine has just attached to this entity (list, root, or child scene component): once the
     /// entity is initialized it initializes the component and, while the entity is entering or entered (the phases of
-    /// ADR-0180), initializes it with the world. An entity that has not been entered, or is leaving, gives no world: a
+    /// ADR-0255), initializes it with the world. An entity that has not been entered, or is leaving, gives no world: a
     /// component attached then is not initialized with an old world (this replaces the <c>World != null</c> test of
-    /// ADR-0175). Once the entity is active the component is activated right after, so it gets <c>OnEnable</c>; during
+    /// ADR-0250). Once the entity is active the component is activated right after, so it gets <c>OnEnable</c>; during
     /// the entry the end-of-entry pass raises it. An entity that is not initialized yet enters its components itself,
     /// through <see cref="Initialize"/> then <see cref="InitializeWithWorld"/>, so a clone, which carries
-    /// <see cref="World"/> without being initialized, enters nothing here (ADR-0175).
+    /// <see cref="World"/> without being initialized, enters nothing here (ADR-0250).
     /// </summary>
     internal void EnterAttachedComponent(EntityComponent component)
     {
@@ -924,7 +924,7 @@ public class Entity : ObjectBase
     {
         _components.Remove(component);
         _componentsForUpdate.Remove(component);
-        // OnDisable before Detach (ADR-0180); a callback that throws is logged, the removal goes to its end (ADR-0182).
+        // OnDisable before Detach (ADR-0255); a callback that throws is logged, the removal goes to its end (ADR-0257).
         component.SetActiveTree(false, true);
         component.Detach();
         Policies.InvalidateConfiguredPolicySet();
@@ -1034,7 +1034,7 @@ public class Entity : ObjectBase
     /// <summary>
     /// Clears the destroyed mark (<see cref="ToBeRemoved"/>) without touching <see cref="IsEnabled"/> or
     /// <see cref="IsVisible"/>, unlike <see cref="ReActivate"/>. The editor calls it when an entity that left a world
-    /// comes back, then restores the flags itself once the entity has entered (ADR-0177): left set, the next world
+    /// comes back, then restores the flags itself once the entity has entered (ADR-0252): left set, the next world
     /// update would remove the entity again.
     /// </summary>
     internal void ClearToBeRemoved()
@@ -1048,8 +1048,8 @@ public class Entity : ObjectBase
         ToBeRemoved = true;
 
         // The end of play starts here, for the entity and its begun descendants, before the OnDisable cascade that disabling
-        // the entity raises (ADR-0183). Destroy is a way out of the world: a callback that throws is logged and the cascade
-        // goes to its end (ADR-0182).
+        // the entity raises (ADR-0258). Destroy is a way out of the world: a callback that throws is logged and the cascade
+        // goes to its end (ADR-0257).
         EndPlayTree();
 
         if (_isEnabled)
@@ -1060,7 +1060,7 @@ public class Entity : ObjectBase
         IsVisible = false;
         Logs.WriteTrace($"Entity destroyed : {Name} {Id}");
 
-        // A child entity is not in the world's list, so the world's removal loop does not see it (ADR-0173).
+        // A child entity is not in the world's list, so the world's removal loop does not see it (ADR-0248).
         if (Parent != null)
         {
             World?.OnChildEntityDestroyed(this);
@@ -1140,7 +1140,7 @@ public class Entity : ObjectBase
     /// <summary>
     /// Updates the components, the child entities and the gameplay proxy of this entity. An entity that is not active in a
     /// world (<see cref="IsActiveInWorld"/>: not entered, leaving, disabled in the hierarchy, or in a world that sleeps) is
-    /// not updated, nor are its components, its children and its gameplay proxy (ADR-0181).
+    /// not updated, nor are its components, its children and its gameplay proxy (ADR-0256).
     /// </summary>
     public void Update(float elapsedTime)
     {
@@ -1188,7 +1188,7 @@ public class Entity : ObjectBase
     /// <summary>
     /// Draws the components and the child entities of this entity. An entity that is not active in a world
     /// (<see cref="IsActiveInWorld"/>) or not visible in the hierarchy (<see cref="IsVisibleInHierarchy"/>: itself or a
-    /// parent is hidden) is not drawn, nor are its children and its gameplay proxy (ADR-0181).
+    /// parent is hidden) is not drawn, nor are its children and its gameplay proxy (ADR-0256).
     /// </summary>
     public void Draw(float elapsedTime)
     {

@@ -8,10 +8,10 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
 /// A lens flare in the manner of Unity's: a list of elements drawn additively by <see cref="LensFlareRendererComponent"/>
-/// after the tone curve and before the interface (ADR-0186), occluded by the geometry of the scene only when
-/// <see cref="Occlusion"/> is set (ADR-0187). The source is the world position of the
+/// after the tone curve and before the interface (ADR-0261), occluded by the geometry of the scene only when
+/// <see cref="Occlusion"/> is set (ADR-0262). The source is the world position of the
 /// component, or an offset from the camera of the view when <see cref="CameraRelative"/> is set (a sun). The component
-/// registers with the renderer in <see cref="OnEnable"/> and leaves it in <see cref="OnDisable"/> (ADR-0180, ADR-0182);
+/// registers with the renderer in <see cref="OnEnable"/> and leaves it in <see cref="OnDisable"/> (ADR-0255, ADR-0257);
 /// the renderer draws it while its entity is visible in the hierarchy.
 /// </summary>
 /// <remarks>
@@ -75,7 +75,7 @@ public class LensFlareComponent : SceneComponent
     /// <summary>
     /// When true, the flare fades out while its source is hidden by the geometry of the scene: the renderer counts, with an
     /// occlusion query, the pixels of a small square at the source that pass the depth test, and the share that passes
-    /// multiplies the intensity (ADR-0187). False by default: the flare is then drawn as without this feature.
+    /// multiplies the intensity (ADR-0262). False by default: the flare is then drawn as without this feature.
     /// </summary>
     public bool Occlusion { get; set; }
 
@@ -109,12 +109,12 @@ public class LensFlareComponent : SceneComponent
 
     public override LensFlareComponent Clone() => new(this);
 
-    // The life cycle contract alternates the pair (ADR-0180): no idempotence guard, an assertion only.
+    // The life cycle contract alternates the pair (ADR-0255): no idempotence guard, an assertion only.
     protected override void OnEnable()
     {
         base.OnEnable();
 
-        System.Diagnostics.Debug.Assert(_registeredRenderer == null, "LensFlareComponent.OnEnable twice in a row (ADR-0180).");
+        System.Diagnostics.Debug.Assert(_registeredRenderer == null, "LensFlareComponent.OnEnable twice in a row (ADR-0255).");
 
         var renderer = Owner?.World?.Game?.GetGameComponent<LensFlareRendererComponent>();
 

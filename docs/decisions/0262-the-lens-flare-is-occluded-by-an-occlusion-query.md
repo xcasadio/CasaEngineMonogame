@@ -1,4 +1,4 @@
-# ADR-0187: The lens flare is occluded by an occlusion query
+# ADR-0262: The lens flare is occluded by an occlusion query
 
 - **Status**: Proposed
 - **Date**: 2026-12-02
@@ -6,11 +6,11 @@
   M2); the author's answers of 2026-12-02 quoted there ("Requête d'occlusion GPU", "Fondu réglable", "Non, à activer",
   "Le retirer", "ne gère pas le profil Reach ; le moteur de jeu est toujours en HiDef"); the commented occlusion call of the
   original RacingGame, `RacingGameOriginal/Core/Graphics/LensFlare.cs:292-296`, in the game repository. This record amends
-  ADR-0186, whose text is unchanged.
+  ADR-0261, whose text is unchanged.
 
 ## Context
 
-- ADR-0186 draws the flare of the original RacingGame without occlusion, as the original does: the occlusion query of the XNA 1
+- ADR-0261 draws the flare of the original RacingGame without occlusion, as the original does: the occlusion query of the XNA 1
   version is commented out (`LensFlare.cs:292-295`, a test of the sun texture at the sun position over `ScreenFlareSize / 5`),
   and the original only smooths the intensity toward 0.75 by a tenth of the gap per frame (`LensFlare.cs:296`). A flare then
   shows through the scenery, and a caller that wants it hidden has to set `Intensity` or hide the entity.
@@ -85,7 +85,7 @@
 
 ## Consequences
 
-- Off by default: a flare whose `Occlusion` is not set is laid out, drawn and saved exactly as under ADR-0186, no query is made
+- Off by default: a flare whose `Occlusion` is not set is laid out, drawn and saved exactly as under ADR-0261, no query is made
   for it, and no existing world, test or demo behaves differently unless a flare sets `Occlusion`. The changes to the pipeline are one call in a branch that only
   renderers implementing the new interface take.
 - Latency: the visibility lags the scene by the frames the GPU takes to complete the query (the result is read at a later frame,

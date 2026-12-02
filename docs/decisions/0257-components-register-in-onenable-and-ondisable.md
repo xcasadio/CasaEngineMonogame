@@ -1,4 +1,4 @@
-# ADR-0182: Components register in OnEnable and OnDisable
+# ADR-0257: Components register in OnEnable and OnDisable
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
@@ -19,7 +19,7 @@ components register in different places:
   through the world's `EntityAdded` and `ComponentAdded` events, regardless of enablement (L29, L38).
 - A tile map's collision objects, sound voices, particle effects and videos do not follow the activity of their entity
   (L10, L30).
-- A view keeps a camera that was removed or disabled (L48; ADR-0185).
+- A view keeps a camera that was removed or disabled (L48; ADR-0260).
 
 ## Decision
 
@@ -28,42 +28,42 @@ components register in different places:
   `IWorldSystemDrivenComponent` ones) and the providers of the steering spatial index (agent, obstacle, wall), which stop
   being registered by the world's events (`EntityAdded`, `ComponentAdded`).
 - **Resources tied to existence stay where they are.** Graphic buffers and asset handles are taken in `InitializeWithWorld`
-  and given back in `Detach` (ADR-0175); the graphic buffers of a tile map's chunks stay there, only its collision objects
+  and given back in `Detach` (ADR-0250); the graphic buffers of a tile map's chunks stay there, only its collision objects
   move to the pair.
 - **Inventory (B5).** G1 audio: `AudioListenerComponent` (registration with the audio service), `SoundEmitterComponent`
   (voice stopped in `OnDisable`, restarted from the start in `OnEnable` when `PlayOnStart`). G2 physics and collisions:
   `PhysicsBaseComponent`, `CollisionComponent`, `StaticSpriteComponent`, `AnimatedSpriteComponent`, `TileMapComponent`
   (bodies and collision objects). G3 rendering and media: `ParticleSystemComponent` (effect stopped and cleared in
   `OnDisable`, restarted when `PlayOnStart`), `VideoSpriteComponent` (playback stopped, restarted if it was playing), the
-  cameras (rebinding of the view, ADR-0185). G4 motion and steering: the controller family and the three steering
+  cameras (rebinding of the view, ADR-0260). G4 motion and steering: the controller family and the three steering
   components.
 - **The lights exception (K10).** Lights stay collected by the per-view walk of `WorldLightCollector` (one pass per view per
-  frame, already existing), which reads the inherited state (ADR-0181); components submitted by `Draw` (static and skinned
+  frame, already existing), which reads the inherited state (ADR-0256); components submitted by `Draw` (static and skinned
   models, sprites, lines) register nothing: an inactive component is not drawn. New renderings (task T3, the lens flare)
   register in the pair.
 - **`OnEnabledValueChange` (K6).** The public method stays and keeps its behaviour until the migration of B5. Its five
   engine overrides (`SceneComponent`, `AudioListenerComponent`, `PhysicsBaseComponent`, `StaticSpriteComponent`,
   `AnimatedSpriteComponent`) move to `OnEnable`/`OnDisable`; the cascade of `SceneComponent` becomes the engine's own
-  (ADR-0180). After the last group it is marked `[Obsolete]` (a warning for game overrides, none in the repositories read)
+  (ADR-0255). After the last group it is marked `[Obsolete]` (a warning for game overrides, none in the repositories read)
   and is not removed.
 
 ## Consequences
 
 - B1 declared the callbacks, B2 wired them, and B5 migrated the registrations, one commit per group. Applied by: G1 audio
   (the listener, the emitter), G2 physics and collisions (bodies, sprite collisions, tile map collision objects), G3 rendering
-  and media (particles, videos, the cameras' view rebinding, ADR-0185), G4 motion and steering (the controller family, the
+  and media (particles, videos, the cameras' view rebinding, ADR-0260), G4 motion and steering (the controller family, the
   steering obstacle, wall and agent) with `OnEnabledValueChange` marked `[Obsolete]`. Nothing is left to migrate: the lights
   keep their per-view collection (exception above) and the components submitted by `Draw` register nothing.
 - Behaviour changes once migrated: a voice, a particle effect or a video stops when its entity or a parent is disabled (they
   kept going); collisions, a tile map's included, follow the inherited state (L10); a disabled controller, agent or obstacle
-  no longer counts (L29, L38); a view whose camera is disabled in game moves to another active camera (L48, ADR-0185).
+  no longer counts (L29, L38); a view whose camera is disabled in game moves to another active camera (L48, ADR-0260).
   Games touched: RPGDemo (listener, sword with an animated sprite, tile map, controllers; no tile map nor controller is
   ever disabled; the stored sword loses its bodies as it does today), the demos (the automatic cycle is replayed),
   RacingGame (no disable; read), Alundra (tile map in a root: flagged in tranche 3).
 - A component that registers must do it in the pair and nowhere else; the page `docs/engine/entity-component-lifecycle.md`
   gives the template.
-- Relation to earlier records: extends ADR-0175 (resources tied to existence), ADR-0180 (callbacks and definition of
-  active), ADR-0174; the registration side of ADR-0181. Supersedes none.
+- Relation to earlier records: extends ADR-0250 (resources tied to existence), ADR-0255 (callbacks and definition of
+  active), ADR-0249; the registration side of ADR-0256. Supersedes none.
 
 ## Implementation notes
 
@@ -73,7 +73,7 @@ components register in different places:
   `OnDisable`; `Detach` still removes it, for a component detached without having been active. `Update` keeps pushing the pose,
   only while the component is active (`IsActiveInWorld`); the private ancestor walk `IsActive()` and the
   `OnEnabledValueChange` override are gone. `InitializeWithWorld` resolves the service and, when it changes, removes the
-  listener from the old one (ADR-0175, audit L33) without registering; the one exception is a component that is already active
+  listener from the old one (ADR-0250, audit L33) without registering; the one exception is a component that is already active
   when a game calls `InitializeWithWorld` again on it (no `OnEnable` comes), which takes its place in the service it has just
   resolved, so a listener is registered exactly while it is active.
 - **`SoundEmitterComponent`**: `OnDisable` stops the voice or the track; `OnEnable` starts it again from the beginning when
@@ -85,7 +85,7 @@ components register in different places:
   `Destroy`, `RemoveComponent`, replaced root, `RemoveChildComponent`), an exception from `OnDisable` is logged
   (`Logs.WriteException`) and the exit goes to its end: every other component gets its `OnDisable`, then every component is
   detached, the lists are consistent, nothing is thrown at the caller, nothing is rethrown afterwards (like the rollback of
-  a failed entry, ADR-0176, which keeps the first exception of its own). `Entity.BeginLeaving` has no `tolerateFailures`
+  a failed entry, ADR-0251, which keeps the first exception of its own). `Entity.BeginLeaving` has no `tolerateFailures`
   parameter any more: it always tolerates. `Destroy` disables through the same tolerant path (a throwing legacy
   `OnEnabledValueChange` is logged there too).
 - **A toggle is not an exit.** `IsEnabled`, `ReActivate`, `AddChild` and `RemoveChild` under a disabled parent keep
@@ -104,8 +104,8 @@ components register in different places:
 
 - **`PhysicsBaseComponent` (and so `CollisionComponent`)**: the bodies are built in `OnEnable` and destroyed in `OnDisable`.
   `InitializeWithWorld` still takes the physics world and the editor-policy transform handlers (it first gives back what the
-  previous entry holds and subscribes once, ADR-0175) but builds no body; `Detach` still releases everything and calls the
-  base. `CreatePhysicsObject` builds only while the component is active (`IsActiveInWorld`), so the guarantees of ADR-0175 stay
+  previous entry holds and subscribes once, ADR-0250) but builds no body; `Detach` still releases everything and calls the
+  base. `CreatePhysicsObject` builds only while the component is active (`IsActiveInWorld`), so the guarantees of ADR-0250 stay
   (one set of bodies, no duplicate handler, an entity that enters disabled, or under a disabled parent, builds nothing). The
   `OnEnabledValueChange` override is gone: the bodies follow the inherited enabled state, so a child's bodies leave when a
   parent is disabled (audit L10; before, the notification reached the child's components with its own flag still true and
@@ -119,7 +119,7 @@ components register in different places:
   no body, returns it meanwhile, and gives it to the body when it is built (once: a body rebuilt after a disable starts at rest,
   as before). No public signature changes.
 - **`StaticSpriteComponent`**: the collision bodies are added in `OnEnable` and removed in `OnDisable`. The asset loading and
-  reloading keep the rules of ADR-0175, with the activity test `IsActiveInWorld` in place of `Owner?.IsEnabled` in
+  reloading keep the rules of ADR-0250, with the activity test `IsActiveInWorld` in place of `Owner?.IsEnabled` in
   `AddCollisions` (a sprite loaded or reloaded while inactive holds no body, and `OnEnable` adds them). The
   `OnEnabledValueChange` override is gone.
 - **`AnimatedSpriteComponent`**: the timeline bodies exist only while the component is active. `OnDisable` destroys the pooled
@@ -154,7 +154,7 @@ components register in different places:
   component (the demos give it before `AddEntity`) is played by `OnEnable`, and an asset changed on a live component (the
   editor refresh, a game that initializes it again by hand) plays at once as before. `CanUpdateRuntime` reads
   `IsActiveInWorld` instead of the entity's own flag (the flag of a child stayed true under a disabled parent). Draw and
-  update are not called while inactive (ADR-0181), so nothing is submitted.
+  update are not called while inactive (ADR-0256), so nothing is submitted.
 - **`VideoSpriteComponent`**: `OnDisable` stops the playback; "it was playing" means `IsPlaying` at the moment of the
   `OnDisable` (the component has no play-at-start field: an entity that enters never plays by itself). `OnEnable` then starts
   the film again from its first picture, with the hide-at-the-end rule it had (`Play(hideWhenEnded)`), without changing
@@ -165,12 +165,12 @@ components register in different places:
   the asset hold stay tied to existence: taken in `InitializeWithWorld`, given back in `Detach` (a disabled entity keeps its
   player, which costs one texture and no decoding). `Owner.IsVisible = false` at entry stays.
 - **Cameras** (`CameraComponent` and derived): `OnDisable` tells the world (`World.NotifyCameraDeactivated`), and `GameManager`
-  moves the views, ADR-0185. A camera registers nothing at `OnEnable`: a view only needs to hear about a loss.
+  moves the views, ADR-0260. A camera registers nothing at `OnEnable`: a view only needs to hear about a loss.
 - **The reflection test of B1**: the list of components that override `OnDisable` now holds the particle system, the video
   sprite and the camera base (so the 2D and perspective cameras); the list for `OnEnable` holds the first two.
 - Behaviour changes of G3: particles and videos stop when their entity or a parent is disabled (they kept running, and the
   particles kept their bounds) and restart by the rules above; a view whose camera entity is disabled or destroyed in play
-  moves to another active camera of the world (ADR-0185). Games: RPGDemo (no particle, no video; `ScriptWorld` reads the
+  moves to another active camera of the world (ADR-0260). Games: RPGDemo (no particle, no video; `ScriptWorld` reads the
   camera of its world; the only disabled entity is the sword, no camera), the demos (`ParticleSystemDemo` gives the asset
   before `AddEntity`, so `OnEnable` plays it as the runtime build did; no demo disables an entity; the cycle clears the
   outgoing world, which never rebinds), the Projects samples (video and cutscene samples: no `is_enabled` false, nothing
@@ -207,7 +207,7 @@ components register in different places:
   through two internal members, `RegisterProvider(Entity, EntityComponent)` and `UnregisterProvider(EntityComponent)`, reached
   by `UniformGridSteeringSpatialIndex.Of(Owner)` (the index of the owner's world when it is the uniform grid). The static index
   is marked dirty by each change, as before. Clearing the world disables everything, which empties the index; an obstacle
-  added to an entity that left the world is never active, so it is never registered (ADR-0178, A8).
+  added to an entity that left the world is never active, so it is never registered (ADR-0253, A8).
 - **Agents.** The neighbour grid is rebuilt every world update from the root entities that hold a `SteeringAgentComponent`
   (an agent is not stored in the index), and `UniformGridSteeringNeighborhoodService` builds its frame the same way. Both now
   skip an agent that is not active. `SteeringAgentComponent` tells both, from `OnEnable` and `OnDisable`

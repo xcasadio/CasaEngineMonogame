@@ -73,7 +73,7 @@ public class SoundEmitterComponentSpatialTests
         rig.Verify(emitter.VoiceForTests, 0.5f, 0f);
 
         emitter.LocalPosition = new Vector3(0f, 0f, -4f);
-        emitter.Update(0.01f); // the component directly: the entity never entered a world, so the engine does not update it (ADR-0181)
+        emitter.Update(0.01f); // the component directly: the entity never entered a world, so the engine does not update it (ADR-0256)
         rig.Tick(2);
 
         rig.Verify(emitter.VoiceForTests, 0.25f, 0f);
