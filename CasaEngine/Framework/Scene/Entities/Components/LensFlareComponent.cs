@@ -8,7 +8,8 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
 /// A lens flare in the manner of Unity's: a list of elements drawn additively by <see cref="LensFlareRendererComponent"/>
-/// after the tone curve and before the interface, without occlusion (ADR-0186). The source is the world position of the
+/// after the tone curve and before the interface (ADR-0186), occluded by the geometry of the scene only when
+/// <see cref="Occlusion"/> is set (ADR-0187). The source is the world position of the
 /// component, or an offset from the camera of the view when <see cref="CameraRelative"/> is set (a sun). The component
 /// registers with the renderer in <see cref="OnEnable"/> and leaves it in <see cref="OnDisable"/> (ADR-0180, ADR-0182);
 /// the renderer draws it while its entity is visible in the hierarchy.
@@ -23,7 +24,18 @@ public class LensFlareComponent : SceneComponent
     /// <summary>Default reference size, as a fraction of the view width.</summary>
     public const float DefaultSize = 0.25f;
 
+    /// <summary>Default side of the occlusion test square, as a fraction of the reference size.</summary>
+    public const float DefaultOcclusionSize = 0.2f;
+
+    /// <summary>Default rate of the fade of the visibility, per second (about a tenth of the gap per frame at 60 frames per second).</summary>
+    public const float DefaultOcclusionFadeSpeed = 6.3f;
+
+    /// <summary>Smallest <see cref="OcclusionSize"/>: the editor could otherwise save a value that <see cref="Load"/> refuses.</summary>
+    public const float MinimumOcclusionSize = 0.001f;
+
     private LensFlareRendererComponent _registeredRenderer;
+    private float _occlusionSize = DefaultOcclusionSize;
+    private float _occlusionFadeSpeed = DefaultOcclusionFadeSpeed;
 
     public LensFlareComponent()
     {
@@ -35,6 +47,9 @@ public class LensFlareComponent : SceneComponent
         Intensity = other.Intensity;
         Size = other.Size;
         EdgeFadeStart = other.EdgeFadeStart;
+        Occlusion = other.Occlusion;
+        OcclusionSize = other.OcclusionSize;
+        OcclusionFadeSpeed = other.OcclusionFadeSpeed;
 
         foreach (LensFlareElement element in other.Elements)
         {
@@ -56,6 +71,35 @@ public class LensFlareComponent : SceneComponent
     /// their opacity reaches zero at twice that distance. 0 (the default): no fade.
     /// </summary>
     public float EdgeFadeStart { get; set; }
+
+    /// <summary>
+    /// When true, the flare fades out while its source is hidden by the geometry of the scene: the renderer counts, with an
+    /// occlusion query, the pixels of a small square at the source that pass the depth test, and the share that passes
+    /// multiplies the intensity (ADR-0187). False by default: the flare is then drawn as without this feature.
+    /// </summary>
+    public bool Occlusion { get; set; }
+
+    /// <summary>
+    /// Side of the occlusion test square, as a fraction of the reference size of the flare (<see cref="Size"/> times the width
+    /// of the view); 0.2 by default. A value below <see cref="MinimumOcclusionSize"/> is raised to it, and a value that is not
+    /// finite is replaced by the default, so that what is saved can always be loaded.
+    /// </summary>
+    public float OcclusionSize
+    {
+        get => _occlusionSize;
+        set => _occlusionSize = float.IsFinite(value) ? MathF.Max(value, MinimumOcclusionSize) : DefaultOcclusionSize;
+    }
+
+    /// <summary>
+    /// Rate, per second, at which the visibility reaches its measure: each frame it covers the share
+    /// <c>1 - exp(-rate * dt)</c> of the gap; 6.3 by default. 0: the visibility follows its measure at once. A negative value is
+    /// raised to 0, and a value that is not finite is replaced by the default, so that what is saved can always be loaded.
+    /// </summary>
+    public float OcclusionFadeSpeed
+    {
+        get => _occlusionFadeSpeed;
+        set => _occlusionFadeSpeed = float.IsFinite(value) ? MathF.Max(value, 0f) : DefaultOcclusionFadeSpeed;
+    }
 
     /// <summary>The elements, drawn in this order.</summary>
     public List<LensFlareElement> Elements { get; } = new();
@@ -113,6 +157,35 @@ public class LensFlareComponent : SceneComponent
         if (element.ContainsKey("edge_fade_start"))
         {
             EdgeFadeStart = ReadSingle(element, "edge_fade_start");
+        }
+
+        if (element.ContainsKey("occlusion"))
+        {
+            Occlusion = ReadBoolean(element, "occlusion");
+        }
+
+        if (element.ContainsKey("occlusion_size"))
+        {
+            float occlusionSize = ReadSingle(element, "occlusion_size");
+
+            if (occlusionSize <= 0f)
+            {
+                throw new InvalidDataException("LensFlareComponent: 'occlusion_size' must be greater than zero.");
+            }
+
+            OcclusionSize = occlusionSize;
+        }
+
+        if (element.ContainsKey("occlusion_fade_speed"))
+        {
+            float occlusionFadeSpeed = ReadSingle(element, "occlusion_fade_speed");
+
+            if (occlusionFadeSpeed < 0f)
+            {
+                throw new InvalidDataException("LensFlareComponent: 'occlusion_fade_speed' must not be negative.");
+            }
+
+            OcclusionFadeSpeed = occlusionFadeSpeed;
         }
 
         Elements.Clear();

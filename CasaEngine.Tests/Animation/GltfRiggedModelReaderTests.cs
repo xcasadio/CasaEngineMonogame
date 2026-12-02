@@ -437,7 +437,8 @@ public class GltfRiggedModelReaderTests
                         legacyImage.GetData(pixel);
                         Assert.Equal(new Color(0, 0, 0, 0), pixel[0]);
 
-                        // The shared GPU test host uses Reach, which cannot create the model's 32-bit index buffers.
+                        // The shared GPU test host used Reach, which cannot create the model's 32-bit index buffers; it is HiDef
+                        // since the lens flare occlusion, and the 16-bit buffers made here still work.
                         foreach (var mesh in model.Meshes)
                         {
                             mesh.Indices = Array.Empty<int>();

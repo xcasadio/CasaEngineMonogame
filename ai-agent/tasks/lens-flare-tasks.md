@@ -185,7 +185,7 @@ Base : **`66f47ef97`** (« fix(video): stop a video sprite's sound when the comp
 - Commit : `docs(ai-agent): plan the occlusion of the lens flare`
 - **Note de validation (2026-12-02)** : plan approuvé par l'auteur le 2026-12-02 (« oui en AUTO »), avec D11 (pas de branche `Reach`) ; relu READY après une révision (requête en cours jamais relancée, profondeur du carré bornée à 1,0, tests du soleil au-delà du plan lointain). `chantier/lens-flare` extraite, tête `e750a9c74`, arbre propre. `dotnet test` sous le verrou : **N1 = 9763**, 0 échec (`artifacts/lens-flare/m0/test.log`).
 
-### ⏳ M1 — Occlusion par requête d'occlusion GPU
+### ✅ M1 — Occlusion par requête d'occlusion GPU
 
 - Prérequis : M0 ✅.
 - Objectif : un `LensFlareComponent` dont `Occlusion` est vrai s'efface quand sa source est cachée par la géométrie de la scène (D7, D8, P3 à P5) ; un flare sans occlusion est dessiné exactement comme avant (D9).
@@ -194,6 +194,11 @@ Base : **`66f47ef97`** (« fix(video): stop a video sprite's sound when the comp
 - Validation : `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` 0 erreur ; `dotnet test` sous le verrou 0 échec, compte N1 plus les tests ajoutés ; tests existants du flare inchangés.
 - Arrêts : P6 non tenu ; requête impossible à placer sans toucher `RenderPipeline.cs` ; écart d'image d'un flare sans occlusion ; carré d'un soleil au-delà du plan lointain coupé (P5) ; un test existant qui échoue sans explication.
 - Commit : `feat(rendering): occlude the lens flare with an occlusion query`
+- **Note de validation (2026-12-02)** :
+  - Fait par un `executor` puis relu par trois relecteurs indépendants (protocole des requêtes ; allocations, états et API ; tests contre le plan) : 7 constats, tous réels, tous corrigés sauf trois commentaires de test, corrigés par la session principale (ils disaient le périphérique de test en `Reach`). Un essai de mutation (restauration de la profondeur, ajout de la position de la caméra, saut du carré hors de la vue, mesure gardée après une désactivation) fait échouer un test par mutation.
+  - Accroche : `DefaultViewPipeline.FlushRenderers`, dans la branche qui saute un `IPostTonemapRenderer` (ligne gardée telle quelle) ; `Flush` en `Legacy`. Carré en espace de découpe, profondeur `clip.Z / clip.W` bornée à [0, 1] : un soleil au-delà du plan lointain est à 1,0 exactement, non coupé (test GPU dans les deux flux, caméra en (5000, 0, 0) ; une géométrie à 0,99999 le couvre). Fondu dans `Update` sur `ElapsedGameTime`. Pas de branche `Reach` (D11).
+  - **Écarts au plan** : (1) le carré est dessiné avec l'effet `DebugPrimitiveColor` du moteur et non `BasicEffect` : le test `MonoGameBasicEffectUsageTests` interdit `BasicEffect` dans le runtime (`docs/engine/materials-workflow.md`) ; pas de shader ni de contenu nouveau, comme le voulait P5. (2) les accesseurs de `OcclusionSize` et `OcclusionFadeSpeed` bornent la valeur (taille au moins `MinimumOcclusionSize` 0,001, taux au moins 0, valeur non finie → défaut) pour que l'éditeur générique ne puisse pas écrire une valeur que `Load` refuse ; `Load` lève toujours `InvalidDataException` (P3). (3) désactiver l'occlusion libère la mesure : la réactiver attend un nouveau premier résultat.
+  - `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur. `dotnet test` sous le verrou : **9843**, 0 échec (N1 9763 + 80 ; `artifacts/lens-flare/m1-final/`). `HeadlessGame` en `HiDef` (P6) : aucun autre résultat ne change. Un échec isolé de `VideoSpriteComponentGpuTests` (compte de textures vivantes par références faibles) dans une passe intermédiaire, passé ensuite : test déjà fragile, hors du flare. `RenderPipeline.cs` inchangé.
 
 ### ⏳ M2 — ADR, page de doc, démo
 

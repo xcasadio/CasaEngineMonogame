@@ -29,6 +29,9 @@ public class LensFlareComponentTests
             Intensity = 0.8f,
             Size = 250f / 1024f,
             EdgeFadeStart = 1f / 1.75f,
+            Occlusion = true,
+            OcclusionSize = 0.35f,
+            OcclusionFadeSpeed = 12.5f,
             LocalPosition = new Vector3(1f, 2f, 3f),
         };
         component.Elements.Add(new LensFlareElement
@@ -78,6 +81,9 @@ public class LensFlareComponentTests
         Assert.Equal(expected.Intensity, actual.Intensity);
         Assert.Equal(expected.Size, actual.Size);
         Assert.Equal(expected.EdgeFadeStart, actual.EdgeFadeStart);
+        Assert.Equal(expected.Occlusion, actual.Occlusion);
+        Assert.Equal(expected.OcclusionSize, actual.OcclusionSize);
+        Assert.Equal(expected.OcclusionFadeSpeed, actual.OcclusionFadeSpeed);
         AssertSameElements(expected.Elements, actual.Elements);
     }
 
@@ -93,6 +99,11 @@ public class LensFlareComponentTests
         Assert.Equal(0.25f, component.Size);
         Assert.Equal(LensFlareComponent.DefaultSize, component.Size);
         Assert.Equal(0f, component.EdgeFadeStart);
+        Assert.False(component.Occlusion);
+        Assert.Equal(0.2f, component.OcclusionSize);
+        Assert.Equal(LensFlareComponent.DefaultOcclusionSize, component.OcclusionSize);
+        Assert.Equal(6.3f, component.OcclusionFadeSpeed);
+        Assert.Equal(LensFlareComponent.DefaultOcclusionFadeSpeed, component.OcclusionFadeSpeed);
         Assert.Empty(component.Elements);
         Assert.Null(component.RegisteredRenderer);
 
@@ -176,7 +187,61 @@ public class LensFlareComponentTests
         Assert.Equal(1f, component.Intensity);
         Assert.Equal(LensFlareComponent.DefaultSize, component.Size);
         Assert.Equal(0f, component.EdgeFadeStart);
+        Assert.False(component.Occlusion);
+        Assert.Equal(LensFlareComponent.DefaultOcclusionSize, component.OcclusionSize);
+        Assert.Equal(LensFlareComponent.DefaultOcclusionFadeSpeed, component.OcclusionFadeSpeed);
         Assert.Empty(component.Elements);
+    }
+
+    [Fact]
+    public void Load_TheOcclusionKeys_SetTheOcclusionSettings()
+    {
+        var component = new LensFlareComponent();
+
+        component.Load(ComponentNode(("occlusion", true), ("occlusion_size", 0.5f), ("occlusion_fade_speed", 0f)));
+
+        Assert.True(component.Occlusion);
+        Assert.Equal(0.5f, component.OcclusionSize);
+        Assert.Equal(0f, component.OcclusionFadeSpeed);
+    }
+
+    // What the editor can write must be what Load accepts: the setters bring the values back into the range Load accepts.
+    [Theory]
+    [InlineData(0f, LensFlareComponent.MinimumOcclusionSize)]
+    [InlineData(-3f, LensFlareComponent.MinimumOcclusionSize)]
+    [InlineData(float.NaN, LensFlareComponent.DefaultOcclusionSize)]
+    [InlineData(float.PositiveInfinity, LensFlareComponent.DefaultOcclusionSize)]
+    [InlineData(0.5f, 0.5f)]
+    public void TheOcclusionSizeSetter_KeepsAValueLoadAccepts(float value, float expected)
+    {
+        var component = new LensFlareComponent { OcclusionSize = value };
+
+        Assert.Equal(expected, component.OcclusionSize);
+    }
+
+    [Theory]
+    [InlineData(-1f, 0f)]
+    [InlineData(float.NaN, LensFlareComponent.DefaultOcclusionFadeSpeed)]
+    [InlineData(float.NegativeInfinity, LensFlareComponent.DefaultOcclusionFadeSpeed)]
+    [InlineData(0f, 0f)]
+    [InlineData(12.5f, 12.5f)]
+    public void TheOcclusionFadeSpeedSetter_KeepsAValueLoadAccepts(float value, float expected)
+    {
+        var component = new LensFlareComponent { OcclusionFadeSpeed = value };
+
+        Assert.Equal(expected, component.OcclusionFadeSpeed);
+    }
+
+    [Fact]
+    public void AnOcclusionSizeSetToZero_IsSavedAsAValueThatLoads()
+    {
+        var component = new LensFlareComponent { Occlusion = true, OcclusionSize = 0f, OcclusionFadeSpeed = -1f };
+        var loaded = new LensFlareComponent();
+
+        loaded.Load(ComponentNode(("occlusion", true), ("occlusion_size", component.OcclusionSize), ("occlusion_fade_speed", component.OcclusionFadeSpeed)));
+
+        Assert.Equal(component.OcclusionSize, loaded.OcclusionSize);
+        Assert.Equal(component.OcclusionFadeSpeed, loaded.OcclusionFadeSpeed);
     }
 
     [Fact]
@@ -215,6 +280,16 @@ public class LensFlareComponentTests
         { "size", true },
         { "edge_fade_start", new JArray() },
         { "elements", new JObject() },
+        { "occlusion", 1 },
+        { "occlusion_size", "big" },
+        { "occlusion_size", 0f },
+        { "occlusion_size", -0.5f },
+        { "occlusion_size", double.NaN },
+        { "occlusion_size", double.PositiveInfinity },
+        { "occlusion_fade_speed", -1f },
+        { "occlusion_fade_speed", double.NaN },
+        { "occlusion_fade_speed", double.PositiveInfinity },
+        { "occlusion_fade_speed", true },
     };
 
     [Theory]
@@ -293,6 +368,9 @@ public class LensFlareComponentTests
         Assert.False(node.ContainsKey("intensity"));
         Assert.False(node.ContainsKey("size"));
         Assert.False(node.ContainsKey("edge_fade_start"));
+        Assert.False(node.ContainsKey("occlusion"));
+        Assert.False(node.ContainsKey("occlusion_size"));
+        Assert.False(node.ContainsKey("occlusion_fade_speed"));
 
         var element = Assert.IsType<JObject>(Assert.Single(Assert.IsType<JArray>(node["elements"])));
         Assert.Equal(new[] { "texture_asset_id", "position", "scale", "color" }, element.Properties().Select(p => p.Name));
@@ -308,6 +386,9 @@ public class LensFlareComponentTests
         Assert.Equal(0.8f, (float)node["intensity"]!);
         Assert.Equal(250f / 1024f, (float)node["size"]!);
         Assert.Equal(1f / 1.75f, (float)node["edge_fade_start"]!);
+        Assert.True((bool)node["occlusion"]!);
+        Assert.Equal(0.35f, (float)node["occlusion_size"]!);
+        Assert.Equal(12.5f, (float)node["occlusion_fade_speed"]!);
 
         var elements = Assert.IsType<JArray>(node["elements"]);
         Assert.Equal(3, elements.Count);
@@ -316,6 +397,23 @@ public class LensFlareComponentTests
         Assert.False(((JObject)elements[1]).ContainsKey("intensity"));
         Assert.False(((JObject)elements[1]).ContainsKey("fades_at_screen_edge"));
         Assert.Equal(0.5625f, (float)elements[2]["intensity"]!);
+    }
+
+    [Fact]
+    public void Save_EachOcclusionKey_IsWrittenOnlyWhenItDiffersFromItsDefault()
+    {
+        var component = new LensFlareComponent { Occlusion = true };
+        var node = (JObject)SaveAsRoot(component, out _)["root_component"]!;
+
+        Assert.True((bool)node["occlusion"]!);
+        Assert.False(node.ContainsKey("occlusion_size"));
+        Assert.False(node.ContainsKey("occlusion_fade_speed"));
+
+        component = new LensFlareComponent { OcclusionFadeSpeed = 0f };
+        node = (JObject)SaveAsRoot(component, out _)["root_component"]!;
+
+        Assert.False(node.ContainsKey("occlusion"));
+        Assert.Equal(0f, (float)node["occlusion_fade_speed"]!);
     }
 
     [Fact]

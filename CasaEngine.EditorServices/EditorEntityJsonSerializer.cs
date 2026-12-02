@@ -542,6 +542,22 @@ internal static class EditorEntityJsonSerializer
             node.Add("edge_fade_start", component.EdgeFadeStart);
         }
 
+        // ADR-0187: the occlusion settings, additive keys, written only when they differ from their default.
+        if (component.Occlusion)
+        {
+            node.Add("occlusion", true);
+        }
+
+        if (component.OcclusionSize != LensFlareComponent.DefaultOcclusionSize)
+        {
+            node.Add("occlusion_size", component.OcclusionSize);
+        }
+
+        if (component.OcclusionFadeSpeed != LensFlareComponent.DefaultOcclusionFadeSpeed)
+        {
+            node.Add("occlusion_fade_speed", component.OcclusionFadeSpeed);
+        }
+
         var elementsArray = new JArray();
         foreach (var element in component.Elements)
         {

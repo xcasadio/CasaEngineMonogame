@@ -37,6 +37,8 @@ internal sealed class HeadlessGame : Game, IObservableUpdate
             PreferredBackBufferWidth = BackBufferWidth,
             PreferredBackBufferHeight = BackBufferHeight,
             PreferredDepthStencilFormat = DepthFormat.Depth24Stencil8,
+            // The profile of the engine (CasaEngineGame): MonoGame refuses occlusion queries in Reach (ADR-0187).
+            GraphicsProfile = GraphicsProfile.HiDef,
             SynchronizeWithVerticalRetrace = false,
         };
         Content.RootDirectory = "Content";
