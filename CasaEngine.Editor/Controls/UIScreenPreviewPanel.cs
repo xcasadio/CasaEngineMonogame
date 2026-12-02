@@ -80,7 +80,7 @@ public sealed class UIScreenPreviewPanel
     // The frame has the chosen window size times the zoom; the screen canvas inside it has the window size in
     // screen design pixels and a render transform of scale DesignScale * Zoom, so the screen is drawn as the game
     // draws it in a window of that size (ADR-0079).
-    private MGBorder _screenFrame;
+    private MGCanvas _screenFrame;
     private MGCanvas _screenCanvas;
     private UIScreenPreviewLayout _layout = UIScreenPreviewLayout.Compute(1280, 720, 1f, null);
 
@@ -256,15 +256,17 @@ public sealed class UIScreenPreviewPanel
             VerticalAlignment = VerticalAlignment.Top,
             ClipToBounds = true,
         };
-        _screenFrame = new MGBorder(_window)
+        // The frame is a canvas too: a canvas lays its children out at their full size, so the screen canvas keeps its
+        // size in design pixels when the frame is smaller than it (draw scale below 1). A single-content host would
+        // clamp it to the frame, and only part of the screen would be drawn.
+        _screenFrame = new MGCanvas(_window)
         {
-            BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             ClipToBounds = true,
         };
-        _screenFrame.SetContent(_screenCanvas);
+        _screenFrame.TryAddChild(_screenCanvas, 0, 0);
 
         // Both axes scroll: a frame of 1920 pixels wide does not fit the panel (ADR-0174).
         var previewScrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
@@ -372,6 +374,12 @@ public sealed class UIScreenPreviewPanel
 
     /// <summary>The top-left corner of the screen canvas in unscaled screen space: the pivot of its scale.</summary>
     private Point ScreenPivot => _screenCanvas.LayoutBounds.Location - _screenCanvas.Origin;
+
+    /// <summary>Test hook: the pivot of the screen scale.</summary>
+    internal Point ScreenPivotForTests => ScreenPivot;
+
+    /// <summary>Test hook: the laid-out bounds of the screen canvas, before its scale.</summary>
+    internal Rectangle ScreenCanvasLayoutBoundsForTests => _screenCanvas?.LayoutBounds ?? Rectangle.Empty;
 
     /// <summary>Fired when the user clicks a control in the preview. Contains the best-fit <see cref="DocumentNodeId"/>, or null if no match.</summary>
     public event Action<DocumentNodeId?> NodePicked;

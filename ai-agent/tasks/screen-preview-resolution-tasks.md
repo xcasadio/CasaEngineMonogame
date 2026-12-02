@@ -121,12 +121,13 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 3 — Clôture
 
-### ⏳ T3.1 — Validation globale et regard de l'auteur
+### 🧪 T3.1 — Validation globale et regard de l'auteur
 
 - Objectif : validation globale, vérification indépendante, regard de l'auteur dans l'éditeur.
 - Fichiers : ce plan, `ai-agent/README.md`.
 - Validation : la validation globale ; `🧪` jusqu'au regard de l'auteur.
 - Commit : `docs(tasks): record the screen preview resolution validation`
+- Note (2026-12-02) : première vérification indépendante REFUTED, F1 (P2, introduit) : sous une échelle de dessin inférieure à 1 (zoom arrière), le cadre `MGBorder` rabattait le canevas de l'écran à la taille du cadre, donc seule une partie de l'écran était dessinée et le picking visait des zones vides. Corrigé : le cadre est un `MGCanvas`, qui laisse le canevas de l'écran à sa taille en pixels de conception. A1 (P4) : un test calculait le pivot depuis les bornes mesurées ; il lit maintenant le pivot du panneau, et un test à zoom 0,5 et 0,25 couvre l'échelle inférieure à 1 (il échoue avec l'ancien cadre, passe avec le nouveau). Les deux `.sln` à 0 erreur ; `CasaEngine.Tests` 9527/9527 ; capture ×4 inchangée.
 
 ---
 

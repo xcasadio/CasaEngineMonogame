@@ -255,66 +255,119 @@ public class UIScreenPreviewPanelTests
         }
     }
 
-    [Fact]
-    public void GetElementBounds_FollowsTheDrawScale_AndDesignSizeStaysUnscaled()
+    private sealed record BoxScreen(
+        UIScreenPreviewPanel Panel,
+        MGDesktop Desktop,
+        HeadlessUiTestHarness.HeadlessRuntime Runtime,
+        CasaEngine.EditorServices.ScreenEditor.DocumentModel.DocumentNodeId BoxId,
+        string TempDirectory);
+
+    /// <summary>A fixed Window of <paramref name="windowWidth"/> by <paramref name="windowHeight"/> with a 40x20 box at
+    /// the given margin, loaded in a panel hosted in a large editor window and laid out.</summary>
+    private static BoxScreen LoadBoxScreen(int windowWidth, int windowHeight, int marginLeft, int marginTop,
+        int previewWidth, int previewHeight, CasaEngine.Framework.Configuration.Project.VirtualResolutionSettings virtualResolution)
     {
         string tempDirectory = CreateTempDirectory();
-        try
-        {
-            string assetPath = Path.Combine(tempDirectory, "FixedScreen.uiscreen");
-            string xamlPath = Path.Combine(tempDirectory, "FixedScreen.xaml");
-            File.WriteAllText(xamlPath, """
+        string assetPath = Path.Combine(tempDirectory, "BoxScreen.uiscreen");
+        string xamlPath = Path.Combine(tempDirectory, "BoxScreen.xaml");
+        File.WriteAllText(xamlPath, $"""
 <?xml version="1.0" encoding="utf-8"?>
-<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="368" Height="240" WindowStyle="None" Padding="0">
-  <Border Name="Box" Width="40" Height="20" Margin="10,6,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="{windowWidth}" Height="{windowHeight}" WindowStyle="None" Padding="0">
+  <Border Name="Box" Width="40" Height="20" Margin="{marginLeft},{marginTop},0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
 </Window>
 """);
-            File.WriteAllText(assetPath, "{}");
-            var asset = new UIScreenAsset
-            {
-                Name = "FixedScreen",
-                FileName = "FixedScreen.uiscreen",
-                SourceXamlFile = xamlPath,
-                PreviewResolution = new Microsoft.Xna.Framework.Point(368, 240),
-            };
+        File.WriteAllText(assetPath, "{}");
+        var asset = new UIScreenAsset
+        {
+            Name = "BoxScreen",
+            FileName = "BoxScreen.uiscreen",
+            SourceXamlFile = xamlPath,
+            PreviewResolution = new Microsoft.Xna.Framework.Point(previewWidth, previewHeight),
+        };
 
-            var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(3000, 2000);
-            var window = new MGWindow(desktop, 0, 0, 3000, 2000);
-            desktop.Windows.Add(window);
-            var panel = new UIScreenPreviewPanel(window) { VirtualResolutionSource = ScaleUIDesign };
-            window.SetContent(panel.CreateContent());
-            panel.LoadAsset(asset, assetPath);
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(3000, 2000);
+        var window = new MGWindow(desktop, 0, 0, 3000, 2000);
+        desktop.Windows.Add(window);
+        var panel = new UIScreenPreviewPanel(window) { VirtualResolutionSource = () => virtualResolution };
+        window.SetContent(panel.CreateContent());
+        panel.LoadAsset(asset, assetPath);
+        var screen = new BoxScreen(panel, desktop, runtime, panel.CurrentDocument!.Root!.Children[0].Id, tempDirectory);
+        Settle(screen);
+        return screen;
+    }
 
-            var boxId = panel.CurrentDocument!.Root!.Children[0].Id;
+    private static int _frameTime;
 
-            HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 16);
-            HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 32);
-            var boundsAtOne = panel.GetElementBounds(boxId);
-            Assert.NotNull(boundsAtOne);
-            Assert.Equal(40, boundsAtOne!.Value.Width);
-            Assert.Equal(20, boundsAtOne.Value.Height);
+    private static void Settle(BoxScreen screen)
+    {
+        HeadlessUiTestHarness.AdvanceFrame(screen.Runtime, screen.Desktop, _frameTime += 16);
+        HeadlessUiTestHarness.AdvanceFrame(screen.Runtime, screen.Desktop, _frameTime += 16);
+    }
+
+    /// <summary>Where the box's top-left corner is, relative to the pivot of the screen scale.</summary>
+    private static Microsoft.Xna.Framework.Point BoxOffsetFromPivot(BoxScreen screen)
+    {
+        var bounds = screen.Panel.GetElementBounds(screen.BoxId);
+        Assert.NotNull(bounds);
+        return bounds!.Value.Location - screen.Panel.ScreenPivotForTests;
+    }
+
+    [Fact]
+    public void GetElementBounds_FollowsTheDesignScale_AndDesignSizeStaysUnscaled()
+    {
+        var screen = LoadBoxScreen(368, 240, 10, 6, 368, 240, ScaleUIDesign());
+        try
+        {
+            var panel = screen.Panel;
+            var pivotAtOne = panel.ScreenPivotForTests;
+            var boundsAtOne = panel.GetElementBounds(screen.BoxId)!.Value;
+            var offsetAtOne = BoxOffsetFromPivot(screen);
+            Assert.Equal(40, boundsAtOne.Width);
+            Assert.Equal(20, boundsAtOne.Height);
+            Assert.InRange(offsetAtOne.X, 10, 20);
+            Assert.InRange(offsetAtOne.Y, 6, 16);
 
             panel.SetPreviewResolutionForTests(1920, 1080);
-            HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 48);
-            HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 64);
+            Settle(screen);
 
-            var boundsAtFour = panel.GetElementBounds(boxId);
-            Assert.NotNull(boundsAtFour);
-            Assert.Equal(160, boundsAtFour!.Value.Width);
-            Assert.Equal(80, boundsAtFour.Value.Height);
-            // The frame does not move, so the box's distance to the screen's top-left corner is scaled by 4 as well:
-            // with that corner at P, boundsAtFour.X - P == 4 * (boundsAtOne.X - P), that is P == (4 * X1 - X4) / 3.
-            int pivotX = (4 * boundsAtOne.Value.X - boundsAtFour.Value.X) / 3;
-            int pivotY = (4 * boundsAtOne.Value.Y - boundsAtFour.Value.Y) / 3;
-            Assert.Equal(4 * (boundsAtOne.Value.X - pivotX), boundsAtFour.Value.X - pivotX);
-            Assert.Equal(4 * (boundsAtOne.Value.Y - pivotY), boundsAtFour.Value.Y - pivotY);
-            Assert.InRange(boundsAtOne.Value.X - pivotX, 10, 20);
-            Assert.InRange(boundsAtOne.Value.Y - pivotY, 6, 16);
-            Assert.Equal(new Microsoft.Xna.Framework.Point(40, 20), panel.GetElementDesignSize(boxId));
+            var boundsAtFour = panel.GetElementBounds(screen.BoxId)!.Value;
+            Assert.Equal(pivotAtOne, panel.ScreenPivotForTests);
+            Assert.Equal(160, boundsAtFour.Width);
+            Assert.Equal(80, boundsAtFour.Height);
+            Assert.Equal(new Microsoft.Xna.Framework.Point(offsetAtOne.X * 4, offsetAtOne.Y * 4), BoxOffsetFromPivot(screen));
+            Assert.Equal(new Microsoft.Xna.Framework.Point(40, 20), panel.GetElementDesignSize(screen.BoxId));
         }
         finally
         {
-            Directory.Delete(tempDirectory, recursive: true);
+            Directory.Delete(screen.TempDirectory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(0.5f)]
+    [InlineData(0.25f)]
+    public void Zoom_BelowOne_KeepsTheWholeScreenLaidOut_AndBoundsFollowTheScale(float zoom)
+    {
+        // No ScaleUI: k = 1, so the draw scale is the zoom, below 1. The box is near the bottom-right corner of the screen.
+        var screen = LoadBoxScreen(1280, 720, 1000, 600, 1280, 720, null);
+        try
+        {
+            var panel = screen.Panel;
+            var offsetAtOne = BoxOffsetFromPivot(screen);
+
+            panel.SetZoomForTests(zoom);
+            Settle(screen);
+
+            Assert.Equal(new Microsoft.Xna.Framework.Point(1280, 720), panel.ScreenCanvasLayoutBoundsForTests.Size);
+            Assert.Equal((int)(1280 * zoom), panel.Layout.FrameWidth);
+            var bounds = panel.GetElementBounds(screen.BoxId)!.Value;
+            Assert.Equal((int)(40 * zoom), bounds.Width);
+            Assert.Equal((int)(20 * zoom), bounds.Height);
+            Assert.Equal(new Microsoft.Xna.Framework.Point((int)(offsetAtOne.X * zoom), (int)(offsetAtOne.Y * zoom)), BoxOffsetFromPivot(screen));
+        }
+        finally
+        {
+            Directory.Delete(screen.TempDirectory, recursive: true);
         }
     }
 
