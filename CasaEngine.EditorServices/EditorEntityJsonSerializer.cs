@@ -732,6 +732,7 @@ internal static class EditorEntityJsonSerializer
         settingsNode.Add("raises_push_on_contact", settings.RaisesPushOnContact);
         settingsNode.Add("raises_segment_events", settings.RaisesSegmentEvents);
         settingsNode.Add("field_move_mode", settings.FieldMoveMode.ToString());
+        settingsNode.Add("raises_region_events", settings.RaisesRegionEvents);
         node.Add("settings", settingsNode);
 
         node.Add("control_mode", component.ControlMode.ToString());

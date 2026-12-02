@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.Regions;
@@ -14,7 +15,16 @@ public sealed class GroundRegionSystem
     private const float BorderTolerance = 1e-5f;
 
     private readonly List<GroundRegion> _regions = [];
+    private readonly List<GroundRegionEvent> _pendingEvents = new(16);
     private long _nextOrder;
+
+    /// <summary>
+    /// Raised, once per event and with no allocation, by the evaluation of the motion system (see <see cref="Evaluate"/>): in
+    /// the order of the characters of the motion system, then for each one the exits, the entries and the presences, each in the
+    /// order of addition of the regions. A handler can change the regions (add, remove, activate): the events of an evaluation
+    /// are all computed before the first one is raised, and the changes apply from the next evaluation.
+    /// </summary>
+    public event Action<GroundRegionEvent> EventRaised;
 
     /// <summary>The regions, in the order they were added. Not to be changed while iterating.</summary>
     public IReadOnlyList<GroundRegion> Regions => _regions;
@@ -156,6 +166,112 @@ public sealed class GroundRegionSystem
 
         region = null;
         return false;
+    }
+
+    /// <summary>
+    /// Evaluates the active regions against the characters whose controller has
+    /// <see cref="CharacterControllerSettings.RaisesRegionEvents"/>, then raises the events. Called by the motion system once
+    /// per step, right after <see cref="Scene.World.World.SegmentTriggers"/>.
+    /// </summary>
+    /// <remarks>
+    /// A character is in a region when the position of its root is in an active region (see <see cref="Contains"/>), whatever the
+    /// collision field of the world. For each character, in the order of the motion system, the events are: the exits (regions it
+    /// was in at the previous evaluation and is not in now: moved out, made inactive, or removed), then the entries, then the
+    /// presences (every region it is in, the ones just entered included), each group in the order the regions were added; a
+    /// removed region keeps the place it had. A controller without the setting has its memberships emptied, without event, and
+    /// a character with no owner or no root is left alone.
+    /// </remarks>
+    internal void Evaluate(List<CharacterControllerComponent> controllers)
+    {
+        _pendingEvents.Clear();
+        for (var i = 0; i < controllers.Count; i++)
+        {
+            var controller = controllers[i];
+            if (!controller.Settings.RaisesRegionEvents)
+            {
+                controller.GroundRegionMemberships.Clear();
+                continue;
+            }
+
+            var root = controller.Owner?.RootComponent;
+            if (root == null)
+            {
+                continue;
+            }
+
+            EvaluateController(controller, root.Position);
+        }
+
+        for (var i = 0; i < _pendingEvents.Count; i++)
+        {
+            EventRaised?.Invoke(_pendingEvents[i]);
+        }
+
+        _pendingEvents.Clear();
+    }
+
+    private void EvaluateController(CharacterControllerComponent controller, Vector3 position)
+    {
+        var previous = controller.GroundRegionMemberships;
+        var current = controller.GroundRegionMembershipsNext;
+        current.Clear();
+        for (var i = 0; i < _regions.Count; i++)
+        {
+            var region = _regions[i];
+            if (region.Active && Contains(region, position))
+            {
+                current.Add(region);
+            }
+        }
+
+        //  Both lists are by increasing order of addition: a merge finds the exits, then the entries.
+        var previousIndex = 0;
+        var currentIndex = 0;
+        while (previousIndex < previous.Count)
+        {
+            var region = previous[previousIndex];
+            while (currentIndex < current.Count && current[currentIndex].Order < region.Order)
+            {
+                currentIndex++;
+            }
+
+            if (currentIndex < current.Count && current[currentIndex].Order == region.Order)
+            {
+                currentIndex++;
+            }
+            else
+            {
+                _pendingEvents.Add(new GroundRegionEvent(GroundRegionEventKind.Exited, region, controller));
+            }
+
+            previousIndex++;
+        }
+
+        previousIndex = 0;
+        for (var i = 0; i < current.Count; i++)
+        {
+            var region = current[i];
+            while (previousIndex < previous.Count && previous[previousIndex].Order < region.Order)
+            {
+                previousIndex++;
+            }
+
+            if (previousIndex >= previous.Count || previous[previousIndex].Order != region.Order)
+            {
+                _pendingEvents.Add(new GroundRegionEvent(GroundRegionEventKind.Entered, region, controller));
+            }
+        }
+
+        for (var i = 0; i < current.Count; i++)
+        {
+            _pendingEvents.Add(new GroundRegionEvent(GroundRegionEventKind.Inside, current[i], controller));
+        }
+
+        previous.Clear();
+        for (var i = 0; i < current.Count; i++)
+        {
+            previous.Add(current[i]);
+        }
     }
 
     private static bool IsOnSegment(Vector2 a, Vector2 b, Vector2 p)
