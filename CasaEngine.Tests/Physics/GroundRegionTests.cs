@@ -1,3 +1,5 @@
+using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Scene.Regions;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -273,5 +275,108 @@ public sealed class GroundRegionTests
         }
 
         Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void DrawDebug_DrawsOneLinePerEdge_InAColorThatTellsActive()
+    {
+        var system = new GroundRegionSystem();
+        Add(system, 1, Square);
+        Add(system, 2, LShape, active: false);
+        var drawer = new RecordingDrawer();
+
+        system.DrawDebug(drawer);
+
+        //  Four edges for the square, six for the L, each polygon closed.
+        Assert.Equal(4 + 6, drawer.Lines.Count);
+        var square = drawer.Lines.Take(4).ToList();
+        var l = drawer.Lines.Skip(4).ToList();
+        Assert.All(square, line => Assert.Equal(square[0].Color, line.Color));
+        Assert.All(l, line => Assert.Equal(l[0].Color, line.Color));
+        Assert.NotEqual(square[0].Color, l[0].Color);
+        //  The edges follow the vertices, the last one going back to the first.
+        Assert.Equal((Square[3], Square[0]), (square[0].From, square[0].To));
+        Assert.Equal((Square[0], Square[1]), (square[1].From, square[1].To));
+        Assert.Equal((Square[2], Square[3]), (square[3].From, square[3].To));
+
+        //  Activating the second region gives it the color of the first.
+        system.SetActive(2, true);
+        drawer.Lines.Clear();
+        system.DrawDebug(drawer);
+        Assert.Equal(drawer.Lines[0].Color, drawer.Lines[4].Color);
+    }
+
+    [Fact]
+    public void DrawDebug_IsCalledByThePhysicsDebugView_WhateverTheCollisionField()
+    {
+        var world = new World();
+        Add(world.GroundRegions, 1, Square);
+        var drawer = new RecordingDrawer();
+
+        //  No collision field at all: the regions are drawn.
+        PhysicsDebugViewRendererComponent.DrawCollisionField(world, drawer);
+        Assert.Equal(4, drawer.Lines.Count);
+
+        //  A field of triangles: the regions are drawn after the field, four more lines than the field alone.
+        var bare = new World { CollisionField = new TriangleMeshCollisionField(OneTriangle()) };
+        drawer.Lines.Clear();
+        PhysicsDebugViewRendererComponent.DrawCollisionField(bare, drawer);
+        int fieldLines = drawer.Lines.Count;
+        drawer.Lines.Clear();
+        world.CollisionField = new TriangleMeshCollisionField(OneTriangle());
+        PhysicsDebugViewRendererComponent.DrawCollisionField(world, drawer);
+        Assert.Equal(fieldLines + 4, drawer.Lines.Count);
+    }
+
+    [Fact]
+    public void DrawDebug_DoesNotAllocate()
+    {
+        var system = new GroundRegionSystem();
+        Add(system, 1, LShape);
+        Add(system, 2, Square, active: false);
+        var drawer = new RecordingDrawer();
+        drawer.Lines.Capacity = 64;
+        system.DrawDebug(drawer);
+        drawer.Lines.Clear();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var drawn = 0;
+        for (var i = 0; i < 100; i++)
+        {
+            drawer.Lines.Clear();
+            system.DrawDebug(drawer);
+            drawn += drawer.Lines.Count;
+        }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(1000, drawn);
+    }
+
+    private static CollisionTriangleMesh OneTriangle()
+    {
+        var vertices = new List<Vector3> { new(0f, 0f, 0f), new(1f, 0f, 0f), new(0f, 1f, 0f) };
+        var triangles = new[] { new CollisionMeshTriangle(0, 1, 2) };
+        return new CollisionTriangleMesh(vertices, CollisionTriangleMeshNeighbours.Compute(vertices, triangles, Vector3.UnitZ), Vector3.UnitZ);
+    }
+
+    private sealed class RecordingDrawer : IPhysicsDebugDrawer
+    {
+        public List<(Vector3 From, Vector3 To, Color Color)> Lines { get; } = [];
+
+        public PhysicsDebugDrawModes DebugMode { get; set; }
+
+        public void Draw3dText(ref Vector3 location, string textString)
+        {
+        }
+
+        public void DrawContactPoint(ref Vector3 pointOnB, ref Vector3 normalOnB, float distance, int lifeTime, Color color)
+        {
+        }
+
+        public void DrawLine(ref Vector3 from, ref Vector3 to, Color color) => Lines.Add((from, to, color));
+
+        public void ReportErrorWarning(string warningString)
+        {
+        }
     }
 }

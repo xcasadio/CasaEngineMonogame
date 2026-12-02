@@ -1,3 +1,4 @@
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 
@@ -13,6 +14,9 @@ public sealed class GroundRegionSystem
 {
     /// <summary>Distance, in the plane of a region, under which a point counts as on an edge of the polygon.</summary>
     private const float BorderTolerance = 1e-5f;
+
+    private static readonly Color ActiveColor = new(255, 220, 0);
+    private static readonly Color InactiveColor = new(110, 110, 110);
 
     private readonly List<GroundRegion> _regions = [];
     private readonly List<GroundRegionEvent> _pendingEvents = new(16);
@@ -271,6 +275,27 @@ public sealed class GroundRegionSystem
         for (var i = 0; i < current.Count; i++)
         {
             previous.Add(current[i]);
+        }
+    }
+
+    /// <summary>
+    /// Draws the outline of every region with <paramref name="drawer"/>, one line per edge, closing the polygon: yellow when
+    /// active, grey when inactive. Whatever the collision field of the world. No allocation.
+    /// </summary>
+    public void DrawDebug(IPhysicsDebugDrawer drawer)
+    {
+        for (var i = 0; i < _regions.Count; i++)
+        {
+            var region = _regions[i];
+            var color = region.Active ? ActiveColor : InactiveColor;
+            var count = region.VertexCount;
+            var from = region.Vertex(count - 1);
+            for (var j = 0; j < count; j++)
+            {
+                var to = region.Vertex(j);
+                drawer.DrawLine(ref from, ref to, color);
+                from = to;
+            }
         }
     }
 
