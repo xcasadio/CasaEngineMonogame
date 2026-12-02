@@ -151,6 +151,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 | O1 | Le prérequis de P4 (`chantier/editor-preview-resolution`) n'est pas fini au 2026-12-02 ; les phases 1 et 2 n'en dépendent pas. | T3.1 |
 | O2 | L'aperçu du prérequis dimensionne son conteneur en `ceil(W/k)` alors que P2 arrondit vers le bas comme au jeu : garder l'arrondi du jeu pour la fenêtre, à vérifier contre le code du prérequis une fois fusionné. | T3.2 |
 | O3 | Dans un projet `IntegerFit` ou `BufferedIntegerFit` avec `ScaleUI`, la vue d'un écran data-driven est l'image de conception × k : `fill_view` n'y donne pas d'espace en plus (constaté en T2.2). Le gain existe pour une vue qui n'est pas réduite à l'image : un projet sans `ScaleUI`, une UI de fenêtre (ADR-0070) qui appelle `ComputeFill`, et l'aperçu de l'éditeur (T3.2). À dire dans l'ADR. | T2.2, T4.1 |
+| O4 | Vérification neuve des phases 1 et 2 le 2026-12-02 : CONFIRMED (builds à 0 erreur, 9523/9523, essai sans GPU de `edges.uiscreen` à plusieurs tailles). Trois avis P4 reportés : (a) après un changement de bornes, les éléments ne bougent qu'à la mise à jour suivante du bureau (une image), comme déjà sur le chemin de l'échelle de conception, alors que le commentaire d'`ApplyFill` dit « dans la même image » ; (b) `edges` manque à `ProjectScreenAssetTests.ThePixelSampleScreens_PassTheChecksOfADataDrivenScreen` ; (c) le commentaire de `UIScreenAsset.FillView` cite l'aperçu de l'éditeur, qui ne le lit pas avant T3.2. À traiter en T3.2 ou T4.1. | T3.2, T4.1 |
 
 ## Hors périmètre
 
