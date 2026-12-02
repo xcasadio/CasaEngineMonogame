@@ -97,7 +97,8 @@ See also [character-controller-features.md](character-controller-features.md).
 
 `TriangleCollisionFieldDemo` (Physics theme of `CasaEngine.Demos`): floor, ramp (group 1) and platform; arrows move
 the pawn, `TriangleField.ToggleRamp` (R / X) switches the ramp off and on.
-`CASAENGINE_TRIANGLE_FIELD_DEMO_AUTOWALK=1` walks the pawn up the ramp without input.
+`CASAENGINE_TRIANGLE_FIELD_DEMO_AUTOWALK=1` walks the pawn without input: across a ground region, toward two interactive solids (it asks who is in front of it with each orientation), then up the ramp.
+The demo also shows the ground regions and the interaction target by facing, which work on this field ([ground-regions.md](ground-regions.md)): two regions drawn in yellow, the pawn raises their enter, inside and exit events, and `TriangleField.Interact` (E / Y) names the solid in front of it. The log lines are `[GroundRegion] ...` and `[Interaction] ...`.
 
 ## Editor preview
 

@@ -126,7 +126,7 @@ Livrer, sans rien de propre à un jeu :
 
 ## Phase 3 — Démo et documentation
 
-### ⏳ T3.1 — Démo et pages
+### ✅ T3.1 — Démo et pages
 
 - Objectif : montrer les deux fonctions dans `TriangleCollisionFieldDemo` et les documenter.
 - Fichiers : `CasaEngine.Demos/Demos/TriangleCollisionFieldDemo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping` (action d'interaction) ; `docs/engine/ground-regions.md` (nouveau, en-tête Status / Verified against / Summary / Code) ; `docs/engine/triangle-collision-field.md`, `docs/engine/walk-mesh.md` (la recherche de cible n'exige plus de walk mesh avec la nouvelle surcharge) ; index des docs.
@@ -136,6 +136,7 @@ Livrer, sans rien de propre à un jeu :
   3. Pages et index ; `bash Tools/check-docs.sh --strict`.
 - Validation : build ; tests ; contrôle des docs ; démo lancée avec `CASAENGINE_TRIANGLE_FIELD_DEMO_AUTOWALK` : le journal contient, dans l'ordre, `[GroundRegion] Entered <id>`, `[GroundRegion] Inside <id>`, `[GroundRegion] Exited <id>`, puis deux lignes `[Interaction]` aux noms des deux solides différents. Une capture d'écran montre les régions dessinées. ✅ seulement si ces lignes sont observées ; sinon 🧪, avec à faire par l'auteur : entrer, rester, sortir d'une région et lire le texte d'état ; regarder vers chacun des solides et appuyer sur l'action.
 - Commit : `docs(scene): document ground regions and the facing-based interaction search`
+- Validation faite (2026-12-02) : `dotnet build` des deux solutions, 0 erreur ; `dotnet test CasaEngine.Tests` 9447 réussis, 0 échec ; `bash Tools/check-docs.sh --strict` 0 violation. Démo lancée en avant-plan (`CASAENGINE_START_DEMO="Triangle collision field demo"`, `CASAENGINE_TRIANGLE_FIELD_DEMO_AUTOWALK=1`, `CasaEngine.Demos.exe` du dossier `bin/Debug/net9.0-windows`, arrêtée par `timeout 30`) : le journal `log.txt` contient, dans l'ordre, `[GroundRegion] Entered 1`, `[GroundRegion] Inside 1`, `[GroundRegion] Exited 1`, `[Interaction] Signpost`, `[Interaction] Chest`, puis la montée de la rampe et `[GroundRegion] Entered 2`, `Inside 2`, `Exited 2`. Capture d'écran de la fenêtre (hors dépôt) : le rectangle jaune de la première région et les deux blocs interactifs sont visibles, le texte d'état affiche « Last events: Exited 2 Inside 2 Entered 2 » et « Last target: Chest ». Restent à faire par l'auteur : jouer au clavier ou à la manette (entrer, rester, sortir d'une région, lire le texte d'état ; regarder vers chacun des solides et appuyer sur `TriangleField.Interact`, E / Y), que l'agent n'a pas pressés. Choix de l'agent : action `TriangleField.Interact` sur E et Y de la manette ; régions de 1,5 sur 3 sur le sol (x de -2 à -0,5) et sur la plateforme (x de 4 à 5,5) ; solides `Signpost` en (-0,3 ; 0,5 ; 2) et `Chest` en (-0,3 ; 0,5 ; -2) ; le parcours automatique fait une pause de 0,6 s après la sortie de la première région, interroge vers +Z puis vers -Z, puis monte la rampe comme avant.
 
 ---
 
