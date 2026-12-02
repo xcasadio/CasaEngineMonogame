@@ -110,7 +110,7 @@ Livrer, sans rien de propre à un jeu :
 
 ## Phase 2 — Cible d'interaction avec une orientation donnée
 
-### ⏳ T2.1 — Surcharge de `TryFindInteractionTarget`
+### ✅ T2.1 — Surcharge de `TryFindInteractionTarget`
 
 - Objectif : D5, ADR 0287.
 - Fichiers : `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs` ; `CasaEngine.Tests/Physics/SolidInteractionTests.cs` ; `docs/decisions/0287-*.md`, `docs/decisions/README.md`.
@@ -120,6 +120,7 @@ Livrer, sans rien de propre à un jeu :
   3. Tests : les 18 existants inchangés ; monde à champ de triangles, monde sans champ, axe haut Y et Z, orientation non horizontale, orientation nulle, arguments invalides, aucune allocation.
 - Validation : build ; tests ; contrôle des docs.
 - Commit : `feat(physics): find an interaction target from a given facing`
+- Validation faite (2026-12-02) : `dotnet build CasaEngine.MonoGame.sln` 0 erreur ; `dotnet test CasaEngine.Tests` 9446 réussis et 1 échec, le test instable connu `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, réussi relancé seul ; `SolidInteractionTests` : les tests existants sont inchangés (33 cas réussis, fichier modifié par ajout seulement) et 19 cas nouveaux réussis (monde sans champ, champ de triangles, axes haut Y et Z, borne de l'écart vertical, orientation non horizontale, orientation nulle ou parallèle à l'axe haut, cône et égalité, rayon, arguments invalides, équivalence avec la surcharge walk mesh, aucune allocation) ; `bash Tools/check-docs.sh --strict` 0 violation. Choix où le plan se tait : une orientation non finie lève `ArgumentOutOfRangeException` (comme `up`) ; une orientation est « nulle » quand sa projection normalisée a un carré de longueur sous 1e-12. Consigné dans l'ADR 0287.
 
 ---
 
