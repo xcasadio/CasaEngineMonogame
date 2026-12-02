@@ -51,6 +51,7 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 | [field-movement-obstacles-tasks.md](field-movement-obstacles-tasks.md) | Obstacles dynamiques dans l'étage champ du contrôleur de personnage : sonde optionnelle installée sur `World`, contact exact par la bisection d'ADR-0045, … | à trancher |
 | [gameplay-mode-implementation-plan.md](gameplay-mode-implementation-plan.md) | GameplayMode | actif |
 | [gltf-import-migration-tasks.md](gltf-import-migration-tasks.md) | Migration import glTF (SharpGLTF/AssimpNetter) | actif |
+| [ground-regions-and-interaction-facing-tasks.md](ground-regions-and-interaction-facing-tasks.md) | Régions polygonales du sol (`World.GroundRegions`, événements d'entrée, de présence et de sortie, tracé de débogage) et cible d'interaction avec une orientation donnée, sans walk mesh | actif |
 | [lighting-ambient-shadow-tasks.md](lighting-ambient-shadow-tasks.md) | Lumière ambiante et ombres (chantier RacingGame S2) : ambiant multiplié une seule fois par la couleur de surface (D7), source d'ambiant plate avec cube de … | à trancher |
 | [low-latency-audio-output-tasks.md](low-latency-audio-output-tasks.md) | Sortie audio à faible latence : `alsoft.ini` livré à côté des exécutables (tampon du périphérique de 60 à 22 ms), mix lu par le tampon à rappel d'OpenAL Soft … | actif |
 | [mgui-message-boxes-tasks.md](mgui-message-boxes-tasks.md) | Les 13 boîtes de message natives de l'éditeur deviennent des boîtes MGUI : contrôle `MGMessageBox` dans MGUI (surcouche modale du bureau), cause « fenêtre … | actif |
