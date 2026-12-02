@@ -1,8 +1,8 @@
-# ADR-0164: A walk mesh is a triangulated collision field installed by a component
+# ADR-0249: A walk mesh is a triangulated collision field installed by a component
 
 - **Status**: Proposed
 - **Date**: 2026-11-30
-- **Source**: this chantier: `ai-agent/tasks/walk-mesh-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30; proposals P1 to P4, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0006 (collision volumes versus fields) and ADR-0163 (the model of a catalogued asset and of the component that resolves it).
+- **Source**: this chantier: `docs/tasks/walk-mesh-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30; proposals P1 to P4, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0006 (collision volumes versus fields) and ADR-0163 (the model of a catalogued asset and of the component that resolves it). Numbered ADR-0164 on the branch where it was written; renumbered ADR-0249 when merged into a line where 0164 was taken.
 
 ## Context
 
@@ -18,7 +18,7 @@
 - **`WalkMeshCollisionField : ICollisionField`** (P2) answers with the plane of the triangle that holds the point horizontally. Only the triangles whose plane is at the height of the point or below it, within `maxDropDistance`, count (the contract of the interface); the nearest plane wins, then the smallest triangle id. A search grid of triangle boxes, built once, keeps the sampling O(1) on average and allocation-free. `GroundSample` gains an additive `TriangleId` (-1 when the ground is not a walk mesh) and the tag is `walkmesh:<id>`. The two horizontal axes follow the up axis in the cyclic order X, Y, Z, so that a counter-clockwise triangle stays counter-clockwise in the horizontal plane.
 - **The state that follows a walker lives outside the contract** (P3). `WalkMeshLocator`, reached by `WalkMeshCollisionField.Locator`, holds the entry locks and walks from a triangle, from neighbour to neighbour, to a target point: a point on an edge is inside; the walk leaves a triangle by the edge the segment crosses first; an edge without neighbour, or whose neighbour has its entry locked, is a wall, and the result gives the triangle where the walk stopped and the side of the wall (+1 when the dot product of the edge, in the order of its vertices, and the displacement is at least 0, -1 otherwise). The field stays stateless (ADR-0006).
 - **A `WalkMeshComponent` installs the mesh in a world** (P4). It has one serialized property, `walk_mesh` (the name or the id of the asset, resolved when the entity joins a world). It builds the field, sets it as `World.CollisionField` and loads the segments and points of the asset into the new `World.SegmentTriggers`, each segment with its own `active`. When the entity leaves the world, or the world is cleared, it removes what it installed and only that: the field only if it is still the world's field, each segment and point only if it is still the object it loaded. A world has one field: if one is already set, by code or by another walk mesh component, or if an id of the asset is already used by a segment or a point of the world, the component fails with a message that names it, the world logs it, the entity is not added and nothing is replaced.
-- **`World.SegmentTriggers`** (`SegmentTriggerSystem`) holds the segments and the points of the world: those of a walk mesh and those a game adds with `Add`, `Move`, `SetActive`, `SetNoSlide` and `Remove`. Segments are kept ordered by increasing id. It is not serialized; `World.Clear` empties it and `World.ClearEntities` leaves it. This record only holds the data; the events that walking characters raise on the segments are the matter of ADR-0167.
+- **`World.SegmentTriggers`** (`SegmentTriggerSystem`) holds the segments and the points of the world: those of a walk mesh and those a game adds with `Add`, `Move`, `SetActive`, `SetNoSlide` and `Remove`. Segments are kept ordered by increasing id. It is not serialized; `World.Clear` empties it and `World.ClearEntities` leaves it. This record only holds the data; the events that walking characters raise on the segments are the matter of ADR-0252.
 - **Debug draw.** The debug view of the physics draws the walk mesh of the world and its segments: the edges shared by two triangles (once), the walls, a star on the triangles whose entry is locked, the segments (active, active without sliding, inactive).
 - **Floats** (D1). Everything is single-precision. The tolerance is measured by the game against its own reference; the tests of the engine fix the values to 1e-4.
 
@@ -26,6 +26,6 @@
 
 - A game can walk on a triangulated surface with the same field contract as a height grid, and read the triangle and the plane under a point from `GroundSample`.
 - The one-field rule is kept; a game that wants both a grid and a walk mesh in the same world cannot, and gets a clear error rather than a silent replacement.
-- The locator is a separate object because the contract of a field has no state; the controller mode of ADR-0165 and the segments of ADR-0167 build on it.
+- The locator is a separate object because the contract of a field has no state; the controller mode of ADR-0250 and the segments of ADR-0252 build on it.
 - The asset has no editor: the editor shows a read-only preview. Path finding on the mesh is not provided.
 - The shape of the asset is public once a game writes files: a change of a field needs a migration note (AGENTS.md section 9.7). The status stays Proposed until the author has tried it (D5).

@@ -69,6 +69,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [collision-2d-3d-architecture.md](collision-2d-3d-architecture.md) — Partial. One 3D physics simulation (bepuphysics2 behind `IPhysicsWorld`) serves 2D, 2.5D and 3D games; dimensionality is a world policy (`SimulationSpacePolicy`). Covers fixtures, collision profiles, animated fixtures, collision …
 - [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) — Design only. Proposals of the collision architecture that the code does not contain: world presets, an `ISimulationSpacePolicy` interface with a matrix render transform, disc and hull lowering of 2D shapes, a Convex2D optimisation …
+- [walk-mesh.md](walk-mesh.md) — Implemented. The `.walkmesh` asset, `WalkMeshComponent` and the walk mesh collision field, the walk mesh mode of the character controller (slope, heading deflection, fixed step), solid cylinders and the interaction target, trigger segments, jump and ladder moves (ADR-0249 to ADR-0253).
 
 ## Gameplay and scripting
 

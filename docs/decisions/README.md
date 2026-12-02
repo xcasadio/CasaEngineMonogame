@@ -262,6 +262,11 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0246](0246-backfill-xaml-runtime-bridge.md) | XAML runtime bridge for MGUI screens, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0247](0247-backfill-yarn-extension-points.md) | YarnDialogueRunner generic extension points, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0248](0248-the-screen-overlay-can-draw-a-picture.md) | The screen overlay can draw a picture | Accepted | 2026-11-28 |
+| [ADR-0249](0249-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md) | A walk mesh is a triangulated collision field installed by a component | Proposed | 2026-11-30 |
+| [ADR-0250](0250-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md) | A character controller walks a walk mesh at the fixed step of the world | Proposed | 2026-11-30 |
+| [ADR-0251](0251-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md) | Solid cylinders block characters on a walk mesh and tell who to talk to | Proposed | 2026-11-30 |
+| [ADR-0252](0252-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md) | Trigger segments raise touch, cross and facing events for walking characters | Proposed | 2026-11-30 |
+| [ADR-0253](0253-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) | A character hands its position to a jump or a ladder move | Proposed | 2026-11-30 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

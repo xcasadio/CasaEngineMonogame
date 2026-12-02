@@ -9,7 +9,7 @@ using GameWorld = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// Installs a <see cref="WalkMeshAsset"/> in its world (ADR-0164): when the entity enters the world, the component builds a
+/// Installs a <see cref="WalkMeshAsset"/> in its world (ADR-0249): when the entity enters the world, the component builds a
 /// <see cref="WalkMeshCollisionField"/> from the asset and sets it as <see cref="GameWorld.CollisionField"/>, and it loads the
 /// segments and the points of the asset into <see cref="GameWorld.SegmentTriggers"/>, each segment with its own <c>active</c> flag.
 /// When the entity leaves the world, and when the world is cleared, the component removes what it installed, and only that:
