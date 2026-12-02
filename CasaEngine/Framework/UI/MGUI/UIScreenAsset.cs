@@ -29,6 +29,13 @@ public sealed class UIScreenAsset : ObjectBase
     public bool IsModal { get; set; }
 
     /// <summary>
+    /// True when the root window of a screen built from this envelope takes the whole view, measured in design pixels,
+    /// instead of keeping the size its XAML declares, so that its elements can be anchored to the view's edges (ADR-0175).
+    /// Read by <see cref="DataDrivenScreen"/> and by the editor preview.
+    /// </summary>
+    public bool FillView { get; set; }
+
+    /// <summary>
     /// Name of the XAML element a screen built from this envelope alone gives the keyboard focus to (ADR-0078).
     /// Empty leaves the focus to MGUI, except that the first usable button takes it from another screen holding it.
     /// </summary>
@@ -114,6 +121,19 @@ public sealed class UIScreenAsset : ObjectBase
             else
             {
                 CommandFormatErrors.Add($"'is_modal' must be a boolean, but is a {isModal.Type}.");
+            }
+        }
+
+        FillView = false;
+        if (element["fill_view"] is { } fillView)
+        {
+            if (fillView.Type == JTokenType.Boolean)
+            {
+                FillView = fillView.GetBoolean();
+            }
+            else
+            {
+                CommandFormatErrors.Add($"'fill_view' must be a boolean, but is a {fillView.Type}.");
             }
         }
 
