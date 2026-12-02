@@ -1,6 +1,6 @@
 # ADR-0186: A lens flare component drawn after the tone curve
 
-- **Status**: Proposed
+- **Status**: Proposed; occlusion amended by ADR-0187
 - **Date**: 2026-12-01
 - **Source**: this chantier: `ai-agent/tasks/lens-flare-tasks.md` (decisions D1 to D4, proposal P1, task L1), which takes over
   task T3 of `ai-agent/tasks/render-fidelity-tasks.md`; the author's answers of 2026-11-30 (registration through

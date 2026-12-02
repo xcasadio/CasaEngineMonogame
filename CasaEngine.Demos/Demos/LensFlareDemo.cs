@@ -14,7 +14,8 @@ namespace CasaEngine.Demos.Demos;
 /// camera, so its position is a direction from the camera of the view, and four elements on the soft round sprite of the
 /// demo content, from the sun to the opposite side of the centre of the view. The camera sweeps slowly from side to side
 /// so the flare crosses the view; once the camera is moved with the mouse the sweep stops and the flare follows the
-/// orbit.
+/// orbit. The flare is occluded (ADR-0187): a block stands in front of the sun, and the flare fades out while the sweep
+/// holds the sun behind it.
 /// <para/>
 /// Types to look at: <see cref="LensFlareComponent"/> (the settings of the flare), <see cref="LensFlareElement"/> (one
 /// sprite on the line from the source to the centre) and <c>LensFlareRendererComponent</c>, which draws them after the
@@ -31,6 +32,11 @@ public sealed class LensFlareDemo : Demo
     private static readonly Vector3 CameraPosition = new(0.0f, 2.0f, 8.0f);
     private static readonly Vector3 CameraTarget = new(0.0f, 1.0f, 0.0f);
 
+    // The block that hides the sun: its size, and its distance from the first camera position along the direction of the sun.
+    // Close to the camera, so that the sweep moves the camera enough, against the block, to bring the sun out from behind it.
+    private static readonly Vector3 BlockSize = new(2.5f, 2.5f, 0.5f);
+    private const float BlockDistance = 10.0f;
+
     // The sweep: the yaw of the orbit swings by this angle on each side, over this period.
     private const float SweepAmplitude = 0.35f;
     private const float SweepPeriodSeconds = 10.0f;
@@ -45,11 +51,12 @@ public sealed class LensFlareDemo : Demo
 
     public override string Description =>
         "A sun drawn as a lens flare: additive sprites on the line from the sun to the centre of the view, placed from " +
-        "the camera, without occlusion.";
+        "the camera, hidden by the geometry of the scene through an occlusion query.";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "The camera sweeps from side to side: the flare elements slide along the line through the centre of the view.",
+        "A block hangs in front of the sun: when the sweep brings the sun behind it, the flare fades out, and back in once the sun is clear.",
         "Orbit with the mouse to stop the sweep; turn away from the sun and the flare is gone.",
     };
 
@@ -60,6 +67,7 @@ public sealed class LensFlareDemo : Demo
         var world = game.GameManager.CurrentWorld;
 
         AddGround(game);
+        AddBlock(game);
         world.AddEntity(new Entity { Name = "Sun", RootComponent = CreateSunFlare() });
     }
 
@@ -110,6 +118,7 @@ public sealed class LensFlareDemo : Demo
             CameraRelative = true,
             LocalPosition = SunOffset,
             EdgeFadeStart = 1.0f / 1.75f,
+            Occlusion = true,
         };
 
         flare.Elements.Add(Element(position: 1.0f, scale: 0.9f, new Color(255, 244, 214, 255), fades: false));
@@ -146,6 +155,26 @@ public sealed class LensFlareDemo : Demo
             SpecularColor = Vector3.Zero,
         };
         meshComponent.LocalPosition = new Vector3(0.0f, -0.1f, 0.0f);
+        game.GameManager.CurrentWorld.AddEntity(entity);
+    }
+
+    private static void AddBlock(CasaEngineGame game)
+    {
+        // An opaque lit box, so it writes depth: the occlusion query of the flare counts the pixels of the sun's test square
+        // that it leaves visible. It stands on the line from the camera of the first framing to the sun; as the camera
+        // sweeps, the sun goes behind it, then out from behind it.
+        var entity = new Entity { Name = "lens flare demo block" };
+        var meshComponent = new StaticModelComponent();
+        entity.RootComponent = meshComponent;
+        meshComponent.StaticModel = StaticModel.CreateFromPrimitive(new BoxPrimitive(BlockSize.X, BlockSize.Y, BlockSize.Z));
+        meshComponent.StaticModel.Meshes[0].Initialize(game.GraphicsDevice);
+        meshComponent.StaticModel.Meshes[0].Material = new LitDiffuseMaterial
+        {
+            DiffuseColor = new Color(190, 120, 70),
+            AmbientColor = new Vector3(0.35f, 0.3f, 0.25f),
+            SpecularColor = Vector3.Zero,
+        };
+        meshComponent.LocalPosition = CameraPosition + Vector3.Normalize(SunOffset) * BlockDistance;
         game.GameManager.CurrentWorld.AddEntity(entity);
     }
 }
