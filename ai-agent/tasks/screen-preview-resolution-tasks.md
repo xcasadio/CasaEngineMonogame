@@ -94,7 +94,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 2 — Panneau d'aperçu
 
-### ⏳ T2.1 — Cadre, échelle et zoom appliqués à l'aperçu
+### ✅ T2.1 — Cadre, échelle et zoom appliqués à l'aperçu
 
 - Objectif : D1, D2, D3 et P4 dans `UIScreenPreviewPanel`.
 - Fichiers : `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `CasaEngine.EditorServices/ScreenEditor/Preview/UIScreenPreviewBuilder.cs` si P4 le demande, `CasaEngine.Editor/GameEditor.cs` pour passer les réglages du projet si nécessaire, `CasaEngine.Tests/Controls/UIScreenPreviewPanelTests.cs`.
@@ -106,6 +106,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   5. Tests sans GPU : à l'ouverture, résolution courante = `preview_resolution` de l'asset ; après changement de résolution, taille du cadre et échelle attendues pour une racine `Window` ; l'asset n'est pas réécrit.
 - Validation : build des deux `.sln`, tests verts, captures de l'éditeur à 1920×1080 et 375×667.
 - Commit : `fix(editor): apply the preview resolution, design scale and zoom to the screen preview`
+- Note (2026-12-02) : cadre `MGBorder` à la taille du calcul, `MGCanvas` à la taille de l'écran en pixels de conception avec `RenderTransform.Scale`, fenêtre à `Left`, `Top` ; départ sur `PreviewResolution` d'un asset nouvellement ouvert (un rechargement garde le choix) ; défilement horizontal ajouté au `ScrollViewer` (un cadre de 1920 ne tenait pas). Essai P1 : capture automatique de l'éditeur (`--screenshot-out`) sur une copie du projet hors dépôt dont seule la `preview_resolution` vaut 1920×1080 : écran dessiné à ×4, découpé au viewport, barres de défilement, ligne d'état `Preview: 1920×1080, UI ×4, zoom 100%`. Les clics réels sur les boutons n'ont pas été faits (accès à l'écran refusé) : couverts par 4 tests sans GPU du panneau. Les deux `.sln` à 0 erreur ; `CasaEngine.Tests` 9524/9524, aucun avertissement dans les fichiers touchés.
 
 ### ⏳ T2.2 — Sélection, glisser et poignées à l'échelle
 

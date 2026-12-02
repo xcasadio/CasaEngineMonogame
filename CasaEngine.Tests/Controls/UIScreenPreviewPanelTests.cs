@@ -124,6 +124,137 @@ public class UIScreenPreviewPanelTests
         }
     }
 
+    // ── ADR-0174: resolution, design scale and zoom of the preview ──────────
+
+    private const string FixedWindowXaml = """
+<?xml version="1.0" encoding="utf-8"?>
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="368" Height="240" WindowStyle="None">
+  <TextBlock Name="Label" Text="Hello" />
+</Window>
+""";
+
+    private static (UIScreenPreviewPanel Panel, string AssetPath, string TempDirectory) LoadFixedWindowScreen(
+        int previewWidth, int previewHeight, CasaEngine.Framework.Configuration.Project.VirtualResolutionSettings virtualResolution)
+    {
+        string tempDirectory = CreateTempDirectory();
+        string assetPath = Path.Combine(tempDirectory, "FixedScreen.uiscreen");
+        string xamlPath = Path.Combine(tempDirectory, "FixedScreen.xaml");
+        File.WriteAllText(xamlPath, FixedWindowXaml);
+        File.WriteAllText(assetPath, $$"""
+{
+  "id": "{{Guid.NewGuid()}}",
+  "name": "FixedScreen",
+  "source_xaml_file": {{System.Text.Json.JsonSerializer.Serialize(xamlPath)}},
+  "theme_name": "",
+  "preview_resolution": { "x": {{previewWidth}}, "y": {{previewHeight}} },
+  "resource_files": []
+}
+""");
+
+        var asset = new UIScreenAsset
+        {
+            Name = "FixedScreen",
+            FileName = "FixedScreen.uiscreen",
+            SourceXamlFile = xamlPath,
+            PreviewResolution = new Microsoft.Xna.Framework.Point(previewWidth, previewHeight),
+        };
+
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 400, 300);
+        desktop.Windows.Add(window);
+
+        var panel = new UIScreenPreviewPanel(window) { VirtualResolutionSource = () => virtualResolution };
+        panel.LoadAsset(asset, assetPath);
+        return (panel, assetPath, tempDirectory);
+    }
+
+    private static CasaEngine.Framework.Configuration.Project.VirtualResolutionSettings ScaleUIDesign()
+        => new() { Width = 364, Height = 240, ScaleUI = true };
+
+    [Fact]
+    public void LoadAsset_StartsAtTheAssetPreviewResolution()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, ScaleUIDesign());
+        try
+        {
+            Assert.NotNull(panel.CurrentDocument);
+            Assert.Equal(new Microsoft.Xna.Framework.Point(368, 240), panel.PreviewResolution);
+            Assert.Equal(1, panel.Layout.DesignScale);
+            Assert.Equal(368, panel.Layout.FrameWidth);
+            Assert.Equal(240, panel.Layout.FrameHeight);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SetPreviewResolution_WindowRoot_AppliesTheDesignScaleWithoutRebuildingOrWritingTheAsset()
+    {
+        var (panel, assetPath, tempDirectory) = LoadFixedWindowScreen(368, 240, ScaleUIDesign());
+        try
+        {
+            var documentBefore = panel.CurrentDocument;
+            var assetBytesBefore = File.ReadAllBytes(assetPath);
+
+            panel.SetPreviewResolutionForTests(1920, 1080);
+
+            Assert.Equal(new Microsoft.Xna.Framework.Point(1920, 1080), panel.PreviewResolution);
+            Assert.Equal(4, panel.Layout.DesignScale);
+            Assert.Equal(1920, panel.Layout.FrameWidth);
+            Assert.Equal(1080, panel.Layout.FrameHeight);
+            Assert.Equal(480, panel.Layout.ScreenWidth);
+            Assert.Same(documentBefore, panel.CurrentDocument);
+            Assert.Equal(assetBytesBefore, File.ReadAllBytes(assetPath));
+
+            panel.SetPreviewResolutionForTests(375, 667);
+
+            Assert.Equal(1, panel.Layout.DesignScale);
+            Assert.Equal(375, panel.Layout.FrameWidth);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SetPreviewResolution_WithoutScaleUI_KeepsScaleOne()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            panel.SetPreviewResolutionForTests(1920, 1080);
+
+            Assert.Equal(1, panel.Layout.DesignScale);
+            Assert.Equal(1920, panel.Layout.FrameWidth);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SetZoom_ScalesTheFrameAndTheDrawnScreen()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(1920, 1080, ScaleUIDesign());
+        try
+        {
+            panel.SetZoomForTests(0.5f);
+
+            Assert.Equal(960, panel.Layout.FrameWidth);
+            Assert.Equal(540, panel.Layout.FrameHeight);
+            Assert.Equal(2f, panel.Layout.DrawScale);
+            Assert.Equal(new Microsoft.Xna.Framework.Point(1920, 1080), panel.PreviewResolution);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     private static string CreateTempDirectory()
     {
         string directory = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N"));
