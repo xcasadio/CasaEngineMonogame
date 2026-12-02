@@ -85,6 +85,9 @@ public static class AssetPreviewClassifier
                 return File.Exists(fullPath) ? AssetPreviewKind.Model : AssetPreviewKind.None;
             case Constants.FileNameExtensions.WalkMesh:
                 return File.Exists(fullPath) ? AssetPreviewKind.WalkMesh : AssetPreviewKind.None;
+            case ".collisionmesh":
+                // Constants.FileNameExtensions.CollisionMesh, lowered as every extension here.
+                return File.Exists(fullPath) ? AssetPreviewKind.CollisionMesh : AssetPreviewKind.None;
         }
 
         return TryReadHead(fullPath, out byte[] head, out int count)

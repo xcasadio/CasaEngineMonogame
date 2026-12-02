@@ -99,6 +99,10 @@ See also [character-controller-features.md](character-controller-features.md).
 the pawn, `TriangleField.ToggleRamp` (R / X) switches the ramp off and on.
 `CASAENGINE_TRIANGLE_FIELD_DEMO_AUTOWALK=1` walks the pawn up the ramp without input.
 
+## Editor preview
+
+Opening a `.collisionMesh` file in the editor shows the read-only preview of a walk mesh ([walk-mesh.md](walk-mesh.md#editor-preview)): information lines (up vector, vertex and triangle counts with the number of triangles that carry a mask, group count, wall edges, bounds) and the top-down picture of `WalkMeshPreviewRasterizer.Render(CollisionTriangleMesh, int)`. The picture is seen from the side the up vector points to: with a negative up vector the two horizontal axes are swapped to keep the handedness, and the heights are measured along the up vector. Masks are not drawn: the engine gives them no meaning of its own. A file the format refuses opens with its error in the lines and the status line.
+
 ## Limits
 
 - One surface per horizontal point: no bridge over a floor in version 1.

@@ -24,6 +24,9 @@ public enum AssetPreviewKind
     /// <summary>A walk mesh asset (<c>.walkmesh</c>), shown seen from above: triangles, walls, segments and points.</summary>
     WalkMesh,
 
+    /// <summary>A collision triangle mesh (<c>.collisionMesh</c>), shown seen from above like a walk mesh: triangles, walls, masks.</summary>
+    CollisionMesh,
+
     /// <summary>Any other file whose first bytes decode as UTF-8 without NUL bytes.</summary>
     Text,
 

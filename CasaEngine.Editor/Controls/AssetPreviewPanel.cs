@@ -259,6 +259,7 @@ internal sealed class AssetPreviewPanel : IDisposable
             case AssetPreviewKind.Model:
                 return BuildModelPreview();
             case AssetPreviewKind.WalkMesh:
+            case AssetPreviewKind.CollisionMesh:
                 return BuildWalkMeshPreview();
             case AssetPreviewKind.Text:
                 return BuildTextPreview();

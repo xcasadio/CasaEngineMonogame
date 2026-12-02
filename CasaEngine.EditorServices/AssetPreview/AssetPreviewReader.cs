@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Scene.WalkMeshes;
 
 namespace CasaEngine.EditorServices.AssetPreview;
@@ -102,6 +103,9 @@ public static class AssetPreviewReader
                     break;
                 case AssetPreviewKind.WalkMesh:
                     ReadWalkMesh(info);
+                    break;
+                case AssetPreviewKind.CollisionMesh:
+                    ReadCollisionMesh(info);
                     break;
                 case AssetPreviewKind.Text:
                     ReadText(info);
@@ -663,6 +667,62 @@ public static class AssetPreviewReader
         info.AddLine("Bounds max", FormatVector(max));
 
         info.WalkMeshImage = WalkMeshPreviewRasterizer.Render(asset, WalkMeshImageSide);
+    }
+
+    private static void ReadCollisionMesh(AssetPreviewInfo info)
+    {
+        CollisionTriangleMesh mesh;
+        try
+        {
+            mesh = CollisionTriangleMeshFormat.Load(info.FullPath);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or EndOfStreamException or IOException)
+        {
+            // The format errors name the file and the field.
+            SetProblem(info, exception.Message);
+            return;
+        }
+
+        int walls = 0;
+        int masked = 0;
+        var groups = new SortedSet<int>();
+        for (int i = 0; i < mesh.TriangleCount; i++)
+        {
+            ref readonly CollisionMeshTriangle triangle = ref mesh.GetTriangle(i);
+            for (int edge = 0; edge < 3; edge++)
+            {
+                if (triangle.GetNeighbour(edge) < 0)
+                {
+                    walls++;
+                }
+            }
+
+            if (triangle.Mask != 0)
+            {
+                masked++;
+            }
+
+            groups.Add(triangle.Group);
+        }
+
+        Microsoft.Xna.Framework.Vector3 min = mesh.GetVertex(0);
+        Microsoft.Xna.Framework.Vector3 max = min;
+        for (int i = 1; i < mesh.VertexCount; i++)
+        {
+            min = Microsoft.Xna.Framework.Vector3.Min(min, mesh.GetVertex(i));
+            max = Microsoft.Xna.Framework.Vector3.Max(max, mesh.GetVertex(i));
+        }
+
+        info.AddLine("Up", FormatVector(mesh.Up));
+        info.AddLine("Vertices", mesh.VertexCount.ToString(CultureInfo.InvariantCulture));
+        info.AddLine("Triangles", mesh.TriangleCount.ToString(CultureInfo.InvariantCulture)
+            + " (" + masked.ToString(CultureInfo.InvariantCulture) + " with a mask)");
+        info.AddLine("Groups", groups.Count.ToString(CultureInfo.InvariantCulture));
+        info.AddLine("Wall edges", walls.ToString(CultureInfo.InvariantCulture));
+        info.AddLine("Bounds min", FormatVector(min));
+        info.AddLine("Bounds max", FormatVector(max));
+
+        info.WalkMeshImage = WalkMeshPreviewRasterizer.Render(mesh, WalkMeshImageSide);
     }
 
     private static string FormatVector(Microsoft.Xna.Framework.Vector3 value)
