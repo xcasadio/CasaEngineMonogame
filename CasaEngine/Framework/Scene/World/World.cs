@@ -17,6 +17,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scripting;
 using CasaEngine.Framework.Scripting.Coroutines;
 using CasaEngine.Framework.Scene.CharacterMotion;
+using CasaEngine.Framework.Scene.Regions;
 using CasaEngine.Framework.Scene.Solids;
 using CasaEngine.Framework.Scene.Transform;
 using CasaEngine.Framework.Scene.WalkMeshes;
@@ -122,6 +123,12 @@ public sealed class World : ObjectBase
     /// component loaded, which that component removes when it leaves the world.
     /// </summary>
     public SegmentTriggerSystem SegmentTriggers { get; } = new();
+
+    /// <summary>
+    /// The polygonal ground regions of this world, added by the game at run time (ADR-0285); they work with any collision field, or
+    /// none. It is NOT serialized. <see cref="Clear"/> empties it; <see cref="ClearEntities"/> leaves it.
+    /// </summary>
+    public GroundRegionSystem GroundRegions { get; } = new();
 
     /// <summary>
     /// The solid cylinders of this world (<see cref="SolidCylinderComponent"/>), which a character controller in walk mesh mode
@@ -339,6 +346,7 @@ public sealed class World : ObjectBase
         CollisionField = null;
         MovementObstacleProbe = null;
         SegmentTriggers.Clear();
+        GroundRegions.Clear();
         DisposePhysicsWorldContext();
         ReleasePlayerStartupSettings();
     }
