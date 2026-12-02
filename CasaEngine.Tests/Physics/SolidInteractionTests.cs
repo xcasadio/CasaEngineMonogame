@@ -326,6 +326,264 @@ public sealed class SolidInteractionTests
     }
 
     [Fact]
+    public void Facing_FindsTheTargetAheadOfTheGivenDirection_InAWorldWithNoField()
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        var east = AddSolidAt(world, "East", new Vector3(3f, 0f, 0f));
+        var north = AddSolidAt(world, "North", new Vector3(0f, 3f, 0f));
+
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 5f, 30f * Degrees, 1f, out var ahead));
+        Assert.Same(east, ahead);
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitY, Vector3.UnitZ, 5f, 30f * Degrees, 1f, out var other));
+        Assert.Same(north, other);
+        Assert.False(world.Solids.TryFindInteractionTarget(speaker, -Vector3.UnitX, Vector3.UnitZ, 5f, 30f * Degrees, 1f, out var none));
+        Assert.Null(none);
+    }
+
+    [Fact]
+    public void Facing_WorksInAWorldWithAFieldOfTriangles()
+    {
+        var world = new World { CollisionField = new TriangleMeshCollisionField(TriangleMesh()) };
+        var speaker = CreateEntity(world, "Speaker");
+        var east = AddSolidAt(world, "East", new Vector3(3f, 0f, 0f));
+        var north = AddSolidAt(world, "North", new Vector3(0f, 3f, 0f));
+
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 5f, 30f * Degrees, 1f, out var a));
+        Assert.Same(east, a);
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitY, Vector3.UnitZ, 5f, 30f * Degrees, 1f, out var b));
+        Assert.Same(north, b);
+    }
+
+    [Fact]
+    public void Facing_UpAxisY_UsesTheXZPlane_AndTheVerticalGapAlongY()
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        var east = AddSolidAt(world, "East", new Vector3(3f, 0f, 0f));
+        var south = AddSolidAt(world, "South", new Vector3(0f, 0f, 3f));
+        var high = AddSolidAt(world, "High", new Vector3(-3f, 5f, 0f));
+
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitZ, Vector3.UnitY, 5f, 30f * Degrees, 1f, out var a));
+        Assert.Same(south, a);
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitY, 5f, 30f * Degrees, 1f, out var b));
+        Assert.Same(east, b);
+        //  High is 5 above: out of a gap of 1, in a gap of 5 (bound included), whatever its place in the XZ plane.
+        Assert.False(world.Solids.TryFindInteractionTarget(speaker, -Vector3.UnitX, Vector3.UnitY, 5f, 30f * Degrees, 1f, out _));
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, -Vector3.UnitX, Vector3.UnitY, 5f, 30f * Degrees, 5f, out var c));
+        Assert.Same(high, c);
+    }
+
+    [Fact]
+    public void Facing_UpAxisZ_TheVerticalGapBoundIsIncluded()
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        speaker.RootComponent!.Position = new Vector3(0f, 0f, 2f);
+        var target = AddSolidAt(world, "Target", new Vector3(3f, 0f, 4f));
+
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 5f, 30f * Degrees, 2f, out var found));
+        Assert.Same(target, found);
+        Assert.False(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 5f, 30f * Degrees, 1.99f, out _));
+    }
+
+    [Fact]
+    public void Facing_ANonHorizontalFacingIsProjected_AndTheUpAxisIsNormalized()
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        var east = AddSolidAt(world, "East", new Vector3(3f, 0f, 0f));
+
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, new Vector3(2f, 0f, 9f), new Vector3(0f, 0f, 10f), 5f, 10f * Degrees, 1f, out var a));
+        Assert.Same(east, a);
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, new Vector3(0.001f, 0f, -1f) + Vector3.UnitX, Vector3.UnitZ, 5f, 10f * Degrees, 1f, out var b));
+        Assert.Same(east, b);
+    }
+
+    [Theory]
+    [InlineData(0f, 0f, 0f)]
+    [InlineData(0f, 0f, 1f)]
+    [InlineData(0f, 0f, -4f)]
+    public void Facing_WithNoHorizontalDirection_FindsNothing(float x, float y, float z)
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        AddSolidAt(world, "Near", new Vector3(1f, 0f, 0f));
+
+        Assert.False(world.Solids.TryFindInteractionTarget(speaker, new Vector3(x, y, z), Vector3.UnitZ, 5f, MathF.PI, 1f, out var target));
+        Assert.Null(target);
+    }
+
+    [Fact]
+    public void Facing_TheConeIsAroundTheFacing_ClosestInAngleWins_TiesGoToTheRegistryOrder()
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        AddSolidAtAngle(world, "Wide", 20f * Degrees, 2f);
+        var narrow = AddSolidAtAngle(world, "Narrow", -8f * Degrees, 3f);
+        AddSolidAtAngle(world, "Outside", 35f * Degrees, 1f);
+
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 5f, 30f * Degrees, 1f, out var found));
+        Assert.Same(narrow, found);
+
+        //  Two at the same angle (on either side of the facing): the first added.
+        var tied = new World();
+        var tiedSpeaker = CreateEntity(tied, "Speaker");
+        var first = AddSolidAtAngle(tied, "First", 10f * Degrees, 2f);
+        AddSolidAtAngle(tied, "Second", -10f * Degrees, 2f);
+        Assert.True(tied.Solids.TryFindInteractionTarget(tiedSpeaker, Vector3.UnitX, Vector3.UnitZ, 5f, 30f * Degrees, 1f, out var tie));
+        Assert.Same(first, tie);
+    }
+
+    [Fact]
+    public void Facing_ACandidateOnTheEntityCountsAsStraightAhead_AndTheEntityItselfIsExcluded()
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        speaker.AddComponent(new SolidCylinderComponent { Radius = 0.5f, HalfHeight = 1f, IsInteractive = true });
+        world.Solids.Add(speaker.GetComponent<SolidCylinderComponent>()!);
+        var stacked = AddSolidAt(world, "Stacked", Vector3.Zero);
+
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 1f, 1f * Degrees, 1f, out var found));
+        Assert.Same(stacked, found);
+    }
+
+    [Fact]
+    public void Facing_NonInteractiveSolidsAreIgnored()
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        AddSolidAt(world, "Plain", new Vector3(2f, 0f, 0f), interactive: false);
+
+        Assert.False(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 5f, 30f * Degrees, 1f, out _));
+    }
+
+    [Theory]
+    [InlineData(2.9f, true)]
+    [InlineData(3.0f, false)]
+    [InlineData(3.1f, false)]
+    public void Facing_ReachIsTheRangePlusTheRadius_BoundExcluded_WithNoComponentTheRadiusIsZero(float distance, bool found)
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        AddSolidAt(world, "Target", new Vector3(distance, 0f, 0f));
+
+        Assert.Equal(found, world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 3f, 30f * Degrees, 1f, out _));
+    }
+
+    [Theory]
+    [InlineData(2.9f, true)]
+    [InlineData(3.1f, false)]
+    public void Facing_TheRadiusIsTheOneOfTheSolidOfTheEntity_ElseTheOneOfItsController(float distance, bool found)
+    {
+        //  Solid radius 2, range 1: reach 3.
+        var withSolid = new World();
+        var solidSpeaker = CreateEntity(withSolid, "Speaker");
+        solidSpeaker.AddComponent(new SolidCylinderComponent { Radius = 2f });
+        AddSolidAt(withSolid, "Target", new Vector3(distance, 0f, 0f));
+        Assert.Equal(found, withSolid.Solids.TryFindInteractionTarget(solidSpeaker, Vector3.UnitX, Vector3.UnitZ, 1f, 30f * Degrees, 1f, out _));
+
+        //  Controller radius 2 and no solid: the same reach. (Radius 2 needs a height of 4.)
+        var withController = new World();
+        var controllerSpeaker = CreateEntity(withController, "Speaker");
+        var controller = new CharacterControllerComponent();
+        controller.Settings.Radius = 2f;
+        controller.Settings.Height = 4f;
+        controllerSpeaker.AddComponent(controller);
+        AddSolidAt(withController, "Target", new Vector3(distance, 0f, 0f));
+        Assert.Equal(found, withController.Solids.TryFindInteractionTarget(controllerSpeaker, Vector3.UnitX, Vector3.UnitZ, 1f, 30f * Degrees, 1f, out _));
+    }
+
+    [Fact]
+    public void Facing_AnEntityWithoutARootFindsNothing_AndInvalidArgumentsAreRefused()
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        AddSolidAt(world, "Target", new Vector3(1f, 0f, 0f));
+        var solids = world.Solids;
+
+        Assert.False(solids.TryFindInteractionTarget(new Entity { Name = "Rootless" }, Vector3.UnitX, Vector3.UnitZ, 5f, 1f, 1f, out _));
+        Assert.Throws<ArgumentNullException>(() => solids.TryFindInteractionTarget(null!, Vector3.UnitX, Vector3.UnitZ, 5f, 1f, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.Zero, 5f, 1f, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => solids.TryFindInteractionTarget(speaker, Vector3.UnitX, new Vector3(0f, float.NaN, 1f), 5f, 1f, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => solids.TryFindInteractionTarget(speaker, Vector3.UnitX, new Vector3(0f, 0f, float.PositiveInfinity), 5f, 1f, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => solids.TryFindInteractionTarget(speaker, new Vector3(float.NaN, 0f, 0f), Vector3.UnitZ, 5f, 1f, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, -1f, 1f, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, float.NaN, 1f, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 5f, 3.2f, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 5f, -0.1f, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 5f, 1f, -1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 5f, 1f, float.PositiveInfinity, out _));
+    }
+
+    [Fact]
+    public void Facing_OnAWalkMeshGivesTheResultOfTheHeadingOverload_ForTheSameDirection()
+    {
+        var rig = CreateRig();
+        AddTarget(rig, "Wide", 20f * Degrees, 1.5f);
+        AddTarget(rig, "Narrow", 10f * Degrees, 2.5f);
+        AddTarget(rig, "Outside the cone", -35f * Degrees, 1f);
+        var heading = rig.Controller.CurrentHeading;
+        //  On this Z-up mesh a heading h points to (cos h, -sin h).
+        var facing = new Vector3(MathF.Cos(heading), -MathF.Sin(heading), 0f);
+
+        Assert.True(rig.World.Solids.TryFindInteractionTarget(rig.Pawn, 3f, 30f * Degrees, 1f, out var byHeading));
+        Assert.True(rig.World.Solids.TryFindInteractionTarget(rig.Pawn, facing, Vector3.UnitZ, 3f, 30f * Degrees, 1f, out var byFacing));
+        Assert.Same(byHeading, byFacing);
+
+        //  A direction of its own: toward the "Outside the cone" solid, the other overload finds nothing there.
+        var other = new Vector3(MathF.Cos(heading - 35f * Degrees), -MathF.Sin(heading - 35f * Degrees), 0f);
+        Assert.True(rig.World.Solids.TryFindInteractionTarget(rig.Pawn, other, Vector3.UnitZ, 3f, 5f * Degrees, 1f, out var elsewhere));
+        Assert.Equal("Outside the cone", elsewhere.Name);
+    }
+
+    [Fact]
+    public void Facing_DoesNotAllocate()
+    {
+        var world = new World();
+        var speaker = CreateEntity(world, "Speaker");
+        for (var i = 0; i < 20; i++)
+        {
+            AddSolidAtAngle(world, "Target" + i, (i - 10) * 3f * Degrees, 1f + i * 0.1f);
+        }
+
+        Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 3f, 30f * Degrees, 1f, out _));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var found = 0;
+        for (var i = 0; i < 1000; i++)
+        {
+            if (world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 3f, 30f * Degrees, 1f, out _))
+            {
+                found++;
+            }
+        }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(1000, found);
+    }
+
+    private static Entity AddSolidAt(World world, string name, Vector3 position, bool interactive = true)
+    {
+        var entity = CreateEntity(world, name);
+        var solid = new SolidCylinderComponent { Radius = 0.5f, HalfHeight = 1f, IsInteractive = interactive };
+        entity.AddComponent(solid);
+        entity.RootComponent!.Position = position;
+        world.Solids.Add(solid);
+        return entity;
+    }
+
+    /// <summary>A solid at <paramref name="distance"/> from the origin, <paramref name="angle"/> radians from +X toward +Y (counter-clockwise seen from +Z).</summary>
+    private static Entity AddSolidAtAngle(World world, string name, float angle, float distance)
+        => AddSolidAt(world, name, new Vector3(distance * MathF.Cos(angle), distance * MathF.Sin(angle), 0f));
+
+    private static CollisionTriangleMesh TriangleMesh()
+    {
+        var vertices = new List<Vector3> { new(-10f, -10f, 0f), new(10f, -10f, 0f), new(10f, 10f, 0f), new(-10f, 10f, 0f) };
+        var triangles = new[] { new CollisionMeshTriangle(0, 1, 2), new CollisionMeshTriangle(0, 2, 3) };
+        return new CollisionTriangleMesh(vertices, CollisionTriangleMeshNeighbours.Compute(vertices, triangles, Vector3.UnitZ), Vector3.UnitZ);
+    }
+
+    [Fact]
     public void IsInteractive_IsFalseByDefault_AndSurvivesJsonAndClone()
     {
         Assert.False(new SolidCylinderComponent().IsInteractive);

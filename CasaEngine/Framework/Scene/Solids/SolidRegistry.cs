@@ -25,6 +25,9 @@ public sealed class SolidRegistry
 {
     private const int DebugSegments = 24;
 
+    //  Under this squared length (of a unit facing once projected on the horizontal plane) the facing has no horizontal direction.
+    private const float MinHorizontalFacingSquared = 1e-12f;
+
     private static readonly Color SolidColor = new(255, 160, 0);
     private static readonly Color NonSolidColor = new(110, 110, 110);
     private static readonly Color InteractiveColor = new(200, 100, 255);
@@ -135,6 +138,8 @@ public sealed class SolidRegistry
     /// <para/>
     /// The heading is <see cref="CharacterControllerComponent.CurrentHeading"/>, and the axes and the sense of the heading (that of the
     /// winding) are those of the walk mesh of the world: with no character controller on the entity, no root, or no walk mesh in its world, nothing is found. No allocation.
+    /// To search in a world that has no walk mesh, or with an orientation of your own, use
+    /// <see cref="TryFindInteractionTarget(Entity, Vector3, Vector3, float, float, float, out Entity)"/>.
     /// </summary>
     /// <param name="entity">The entity that looks for a target.</param>
     /// <param name="range">Reach, in world units, beyond the radius of the entity. Zero or more.</param>
@@ -146,20 +151,7 @@ public sealed class SolidRegistry
     public bool TryFindInteractionTarget(Entity entity, float range, float coneHalfAngle, float maxVerticalGap, out Entity target)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        if (!(range >= 0f) || float.IsInfinity(range))
-        {
-            throw new ArgumentOutOfRangeException(nameof(range), range, "The range must be finite and not negative.");
-        }
-
-        if (!(coneHalfAngle >= 0f) || coneHalfAngle > MathF.PI)
-        {
-            throw new ArgumentOutOfRangeException(nameof(coneHalfAngle), coneHalfAngle, "The half angle of the cone must be between 0 and pi.");
-        }
-
-        if (!(maxVerticalGap >= 0f) || float.IsInfinity(maxVerticalGap))
-        {
-            throw new ArgumentOutOfRangeException(nameof(maxVerticalGap), maxVerticalGap, "The vertical gap must be finite and not negative.");
-        }
+        ValidateSearch(range, coneHalfAngle, maxVerticalGap);
 
         target = null;
         var controller = entity.GetComponent<CharacterControllerComponent>();
@@ -168,20 +160,89 @@ public sealed class SolidRegistry
             return false;
         }
 
-        var upAxis = walkMesh.UpAxis;
-        var axisA = walkMesh.HorizontalAxisA;
-        var axisB = walkMesh.HorizontalAxisB;
-        var origin = entity.RootComponent.Position;
-        var originA = Get(origin, axisA);
-        var originB = Get(origin, axisB);
-        var originUp = Get(origin, upAxis);
+        walkMesh.GetHeadingDirection(controller.CurrentHeading, out var facingA, out var facingB);
         var entityRadius = entity.GetComponent<SolidCylinderComponent>()?.Radius ?? controller.Settings.Radius;
+        return FindInteractionTarget(
+            entity, UnitAxis(walkMesh.HorizontalAxisA), UnitAxis(walkMesh.HorizontalAxisB), UnitAxis(walkMesh.UpAxis), facingA, facingB,
+            entityRadius, range, coneHalfAngle, maxVerticalGap, out target);
+    }
+
+    /// <summary>
+    /// Finds the entity <paramref name="entity"/> can talk to, like
+    /// <see cref="TryFindInteractionTarget(Entity, float, float, float, out Entity)"/> but with the orientation and the up axis
+    /// given by the caller, so that it works in any world: no collision field and no character controller are needed, and the
+    /// entity needs only a root. Among the solids with <see cref="SolidCylinderComponent.IsInteractive"/> (whether or not they are
+    /// solid, the entity itself excluded), the one whose centre is the closest in angle to <paramref name="facing"/>, which is
+    /// projected on the horizontal plane (the plane perpendicular to <paramref name="up"/>). A candidate must be inside the cone
+    /// of half angle <paramref name="coneHalfAngle"/> around that direction; at a horizontal distance under
+    /// <paramref name="range"/> plus the radius of the entity (the radius of its <see cref="SolidCylinderComponent"/>, else the
+    /// <see cref="CharacterControllerSettings.Radius"/> of its controller, else 0); and at most <paramref name="maxVerticalGap"/>
+    /// above or below the entity along <paramref name="up"/> (bound included). A candidate exactly on the entity has no direction
+    /// and counts as straight ahead. Two candidates at the same angle: the first in registry order. No allocation.
+    /// </summary>
+    /// <param name="entity">The entity that looks for a target; its root gives the position.</param>
+    /// <param name="facing">Direction the entity looks toward, in world coordinates. It is projected on the horizontal plane and
+    /// normalized; when nothing is left (the vector is zero, or parallel to <paramref name="up"/>), nothing is found.</param>
+    /// <param name="up">Up axis of the world of the caller, finite and not zero; it is normalized.</param>
+    /// <param name="range">Reach, in world units, beyond the radius of the entity. Zero or more.</param>
+    /// <param name="coneHalfAngle">Half angle of the cone, in radians, from 0 to pi.</param>
+    /// <param name="maxVerticalGap">Largest distance along the up axis between the roots of the entity and of the target. Zero or more.</param>
+    /// <param name="target">The entity found, else null.</param>
+    /// <returns>Whether a target was found.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">A parameter is out of the range given above, or not finite (<paramref name="facing"/> too).</exception>
+    public bool TryFindInteractionTarget(
+        Entity entity, Vector3 facing, Vector3 up, float range, float coneHalfAngle, float maxVerticalGap, out Entity target)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ValidateSearch(range, coneHalfAngle, maxVerticalGap);
+        if (!IsFinite(facing))
+        {
+            throw new ArgumentOutOfRangeException(nameof(facing), facing, "The facing direction must be finite.");
+        }
+
+        if (!IsFinite(up) || up.LengthSquared() == 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(up), up, "The up axis must be finite and not zero.");
+        }
+
+        target = null;
+        if (entity.RootComponent == null || facing.LengthSquared() == 0f)
+        {
+            return false;
+        }
+
+        up.Normalize();
+        facing.Normalize();
+        var horizontal = facing - up * Vector3.Dot(facing, up);
+        var horizontalLengthSquared = horizontal.LengthSquared();
+        if (!(horizontalLengthSquared > MinHorizontalFacingSquared))
+        {
+            return false;
+        }
+
+        //  The frame of the search: axis A along the facing, axis B across it, so that the facing is (1, 0) in that frame.
+        var axisA = horizontal / MathF.Sqrt(horizontalLengthSquared);
+        var axisB = Vector3.Cross(up, axisA);
+        var entityRadius = entity.GetComponent<SolidCylinderComponent>()?.Radius
+            ?? entity.GetComponent<CharacterControllerComponent>()?.Settings.Radius ?? 0f;
+        return FindInteractionTarget(
+            entity, axisA, axisB, up, 1f, 0f, entityRadius, range, coneHalfAngle, maxVerticalGap, out target);
+    }
+
+    //  The common search: (axisA, axisB, up) are unit vectors, the facing is (facingA, facingB) in the plane of the first two.
+    private bool FindInteractionTarget(
+        Entity entity, Vector3 axisA, Vector3 axisB, Vector3 up, float facingA, float facingB, float entityRadius,
+        float range, float coneHalfAngle, float maxVerticalGap, out Entity target)
+    {
+        var origin = entity.RootComponent.Position;
+        var originA = Vector3.Dot(origin, axisA);
+        var originB = Vector3.Dot(origin, axisB);
+        var originUp = Vector3.Dot(origin, up);
         var reach = range + entityRadius;
         var reachSquared = reach * reach;
         var minCosine = MathF.Cos(coneHalfAngle);
-        var heading = controller.CurrentHeading;
-        walkMesh.GetHeadingDirection(heading, out var facingA, out var facingB);
 
+        target = null;
         var bestCosine = float.NegativeInfinity;
         for (var i = 0; i < _solids.Count; i++)
         {
@@ -193,13 +254,13 @@ public sealed class SolidRegistry
             }
 
             var center = owner.RootComponent.Position;
-            if (MathF.Abs(Get(center, upAxis) - originUp) > maxVerticalGap)
+            if (MathF.Abs(Vector3.Dot(center, up) - originUp) > maxVerticalGap)
             {
                 continue;
             }
 
-            var da = Get(center, axisA) - originA;
-            var db = Get(center, axisB) - originB;
+            var da = Vector3.Dot(center, axisA) - originA;
+            var db = Vector3.Dot(center, axisB) - originB;
             var distanceSquared = da * da + db * db;
             if (distanceSquared >= reachSquared)
             {
@@ -218,6 +279,33 @@ public sealed class SolidRegistry
 
         return target != null;
     }
+
+    private static void ValidateSearch(float range, float coneHalfAngle, float maxVerticalGap)
+    {
+        if (!(range >= 0f) || float.IsInfinity(range))
+        {
+            throw new ArgumentOutOfRangeException(nameof(range), range, "The range must be finite and not negative.");
+        }
+
+        if (!(coneHalfAngle >= 0f) || coneHalfAngle > MathF.PI)
+        {
+            throw new ArgumentOutOfRangeException(nameof(coneHalfAngle), coneHalfAngle, "The half angle of the cone must be between 0 and pi.");
+        }
+
+        if (!(maxVerticalGap >= 0f) || float.IsInfinity(maxVerticalGap))
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxVerticalGap), maxVerticalGap, "The vertical gap must be finite and not negative.");
+        }
+    }
+
+    private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+
+    private static Vector3 UnitAxis(int axis) => axis switch
+    {
+        0 => Vector3.UnitX,
+        1 => Vector3.UnitY,
+        _ => Vector3.UnitZ,
+    };
 
     /// <summary>
     /// Draws every solid with <paramref name="drawer"/>: the circle at the bottom and at the top of its vertical window and four
