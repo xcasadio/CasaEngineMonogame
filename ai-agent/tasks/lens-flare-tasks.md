@@ -208,12 +208,15 @@ Base : **`66f47ef97`** (« fix(video): stop a video sprite's sound when the comp
 - Commit : `docs(rendering): record the occlusion of the lens flare and show it in the demo`
 - **Note de validation (2026-12-02)** : ADR-0187 `Proposed` (décision, protocole des requêtes, les trois écarts de M1, limites : `Reach` non géré, états d'une vue qui n'est plus rendue gardés, latence) et sa ligne d'index ; ADR-0186 : seule la ligne de statut change (« Proposed; occlusion amended by ADR-0187 », aussi dans l'index) ; `docs/engine/lens-flare-component.md` (réglages, section « Occlusion », clés, limites ; plus de « no occlusion » sans condition) et sa ligne dans `docs/README.md` ; `LensFlareDemo` : occlusion activée et un bloc opaque de 2,5 × 2,5 × 0,5 sur le rayon de la caméra au soleil. `docs/engine/demos-main-menu.md` inchangé (il ne cite que le titre). Relecture indépendante : cinq constats P3 (formulations de l'ADR et de la page), tous corrigés. Builds 0 erreur. Démo sous le verrou (`artifacts/lens-flare/m2/`), dans les deux pipelines : à 5000 ms le bloc cache le soleil, aucun élément du flare ; à 6500 ms le soleil dépasse du bloc, flare entier ; vues identiques entre `LinearHdr` et `Legacy` au même instant. Cycle des démos : PASS, 153 étapes, 0 échec, mêmes deux avertissements qu'en L2.
 
-### ⏳ M3 — Vérification indépendante
+### ✅ M3 — Vérification indépendante
 
 - Prérequis : M2 ✅.
 - Objectif : `verifier` frais, effort au moins `medium`, sur l'affirmation exacte : occlusion désactivée → comportement et images inchangés ; activée → visibilité mesurée par requête, fondu ; sérialisation additive ; pas d'allocation par image ; états GPU rendus ; builds et tests. Constats dispositionnés (`FIX`/`DEFER`/`REJECT`).
 - Validation : CONFIRMED.
 - Commit : `docs(ai-agent): record the verification of the lens flare occlusion`
+- **Note de validation (2026-12-02)** : `verifier` frais (effort `high`) sur `31233c266..7ec14efdc` : **CONFIRMED**, aucun constat P0 à P2. Contrôlés : occlusion désactivée sans changement (aucun accès au périphérique, clés absentes au défaut) ; accroche et protocole de P5 (requête en cours jamais relancée, profondeur bornée à 1,0, premier résultat sans fondu, carré hors de la vue sans requête, libérations) ; sérialisation ; chemins chauds ; `RenderPipeline.cs`, shaders et contenu inchangés ; ADR-0187, page et démo conformes au code. Builds 0 erreur ; `dotnet test` sous le verrou : 9843, 0 échec au second passage (le premier : un échec de `OpenAlCallbackDeviceLossTests`, seuil de temps de 8,61 ms dans l'audio, hors du diff ; `artifacts/lens-flare/m3/`).
+  - Remarques, dispositionnées : **A1** (P4) test audio sensible au temps : **DEFER**, hors chantier. **A2** (P4) l'effet `DebugPrimitiveColor` est chargé au démarrage même sans occlusion (une allocation au chargement, pas par image ; `Line3dRendererComponent` le charge déjà) : **DEFER**, noté. **A3** (P4) `Load` accepte une taille dans ]0 ; 0,001[ et l'accesseur la relève : **REJECT**, documenté. **A4** (P4) états d'une vue qui n'est plus rendue gardés : **DEFER**, limite écrite dans l'ADR-0187. Rappel de L1 : la remise des états de `DrawRegistered` n'est toujours pas dans un `finally` (A2 de L3, hors diff).
+  - Rien de poussé ; branche recopiée dans le dépôt du moteur du checkout principal. Suite : G7 du plan du jeu (pointeur sur la tête de M3).
 
 ---
 
