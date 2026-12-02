@@ -371,6 +371,102 @@ public class UIScreenPreviewPanelTests
         }
     }
 
+    // ADR-0175: a screen that fills the view is previewed as the game shows it in a window of the preview resolution.
+    private static BoxScreen LoadFillViewScreen(bool fillView, int previewWidth, int previewHeight)
+    {
+        string tempDirectory = CreateTempDirectory();
+        string assetPath = Path.Combine(tempDirectory, "FillScreen.uiscreen");
+        string xamlPath = Path.Combine(tempDirectory, "FillScreen.xaml");
+        File.WriteAllText(xamlPath, """
+<?xml version="1.0" encoding="utf-8"?>
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="7" Top="5" Width="100" Height="60" WindowStyle="None" Padding="0" BorderThickness="0" MaxWidth="100">
+  <Canvas>
+    <Border Name="Box" Width="40" Height="20" CanvasRight="0" CanvasBottom="0" BorderThickness="0" />
+  </Canvas>
+</Window>
+""");
+        File.WriteAllText(assetPath, "{}");
+        var asset = new UIScreenAsset
+        {
+            Name = "FillScreen",
+            FileName = "FillScreen.uiscreen",
+            SourceXamlFile = xamlPath,
+            PreviewResolution = new Microsoft.Xna.Framework.Point(previewWidth, previewHeight),
+            FillView = fillView,
+        };
+
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(3000, 2000);
+        var window = new MGWindow(desktop, 0, 0, 3000, 2000);
+        desktop.Windows.Add(window);
+        var design = new CasaEngine.Framework.Configuration.Project.VirtualResolutionSettings { Width = 320, Height = 180, ScaleUI = true };
+        var panel = new UIScreenPreviewPanel(window) { VirtualResolutionSource = () => design };
+        window.SetContent(panel.CreateContent());
+        panel.LoadAsset(asset, assetPath);
+        var screen = new BoxScreen(panel, desktop, runtime, panel.CurrentDocument!.Root!.Children[0].Children[0].Id, tempDirectory);
+        Settle(screen);
+        return screen;
+    }
+
+    [Theory]
+    [InlineData(960, 540, 3, 320, 180)]
+    [InlineData(1280, 720, 4, 320, 180)]
+    [InlineData(1000, 600, 3, 333, 200)]
+    [InlineData(375, 667, 1, 375, 667)]
+    public void FillView_TheRootWindowTakesTheViewOfThePreviewResolution_AndAnAnchoredBoxSitsInItsCorner(
+        int previewWidth, int previewHeight, int scale, int designWidth, int designHeight)
+    {
+        var screen = LoadFillViewScreen(true, previewWidth, previewHeight);
+        try
+        {
+            var window = screen.Panel.ShownPreviewWindowForTests;
+            Assert.Equal(scale, screen.Panel.Layout.DesignScale);
+            Assert.Equal(designWidth, window.WindowWidth);
+            Assert.Equal(designHeight, window.WindowHeight);
+            Assert.Equal(
+                new Microsoft.Xna.Framework.Point((designWidth - 40) * scale, (designHeight - 20) * scale),
+                BoxOffsetFromPivot(screen));
+        }
+        finally
+        {
+            Directory.Delete(screen.TempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FillView_FollowsAChangeOfPreviewResolution()
+    {
+        var screen = LoadFillViewScreen(true, 960, 540);
+        try
+        {
+            screen.Panel.SetPreviewResolutionForTests(1000, 600);
+            Settle(screen);
+
+            var window = screen.Panel.ShownPreviewWindowForTests;
+            Assert.Equal(new Microsoft.Xna.Framework.Point(333, 200), new Microsoft.Xna.Framework.Point(window.WindowWidth, window.WindowHeight));
+            Assert.Equal(new Microsoft.Xna.Framework.Point(293 * 3, 180 * 3), BoxOffsetFromPivot(screen));
+        }
+        finally
+        {
+            Directory.Delete(screen.TempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WithoutFillView_TheRootWindowKeepsItsXamlSize()
+    {
+        var screen = LoadFillViewScreen(false, 1280, 720);
+        try
+        {
+            var window = screen.Panel.ShownPreviewWindowForTests;
+            Assert.Equal(100, window.WindowWidth);
+            Assert.Equal(60, window.WindowHeight);
+        }
+        finally
+        {
+            Directory.Delete(screen.TempDirectory, recursive: true);
+        }
+    }
+
     private static string CreateTempDirectory()
     {
         string directory = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N"));

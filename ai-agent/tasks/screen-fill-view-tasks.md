@@ -126,13 +126,14 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Commit : aucun (rebase), note dans ce fichier au commit de T3.2.
 - Note (2026-12-02) : ⚠️ Blocked. `chantier/editor-preview-resolution` a son code fait (`9e438c92`, T2.2 et T3.1 de son plan en 🧪, en attente du regard de l'auteur) et n'est pas fusionné : `main` = `32760651`. Reprendre après sa recette et sa fusion locale sur décision de l'auteur.
 
-### ⏳ T3.2 — L'aperçu d'un écran qui remplit la vue
+### 🧪 T3.2 — L'aperçu d'un écran qui remplit la vue
 
 - Objectif : P4, D3.
 - Fichiers : `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `CasaEngine.EditorServices/ScreenEditor/Preview/UIScreenPreviewBuilder.cs` et `UIScreenPreviewLayout.cs` selon l'état du prérequis, tests associés.
 - Étapes : avec `fill_view`, la fenêtre racine de l'aperçu prend la taille et la place de P2 sur la résolution d'aperçu ; tests sans GPU de la taille de la fenêtre construite ; essai dans l'éditeur sur l'écran du sample.
 - Validation : build, tests, captures de l'éditeur à `1920×1080` et `375×667`.
 - Commit : `feat(screen-editor): preview a screen that fills the view`
+- Note (2026-12-02, mode AUTO, absence de l'auteur) : fait sur la branche **empilée** `chantier/screen-fill-view-preview` = `chantier/screen-fill-view` rebasée sur la tête du prérequis (`9e438c92`), sans fusion dans `main` ; `chantier/screen-fill-view` reste sur `main`. Avec `fill_view`, la fenêtre racine de l'aperçu est posée au coin du conteneur, ses bornes de taille effacées, et prend la taille de `ComputeFill` sur la résolution d'aperçu à l'échelle de la mise en page, `WindowWidth` et `PreferredWidth` (une fenêtre imbriquée est mise en page à sa taille préférée). 6 cas de tests dans `UIScreenPreviewPanelTests` (quatre résolutions, changement de résolution, fenêtre sans `fill_view` inchangée). Les deux `.sln` à 0 erreur ; `CasaEngine.Tests` 9562/9563, le seul échec, `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_…`, sans lien, passe 3 fois sur 3 seul. 🧪 : captures de l'éditeur à 1920×1080 et 375×667 non prises (pas de capture de l'éditeur en l'absence de l'auteur), et dépend de la recette du prérequis. O2 réglé : la fenêtre prend l'arrondi du jeu (vers le bas), le conteneur garde celui du prérequis (vers le haut). O4 (c) réglé : l'aperçu lit maintenant `FillView`.
 
 ## Phase 4 — Clôture
 

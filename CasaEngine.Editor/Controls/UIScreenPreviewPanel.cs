@@ -11,6 +11,7 @@ using CasaEngine.EditorServices.ScreenEditor.Session;
 using CasaEngine.EditorServices.ScreenEditor.Xaml;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.FillBrushes;
@@ -42,6 +43,7 @@ public sealed class UIScreenPreviewPanel
     private UIScreenSelectionService _selectionService;
     private UIScreenDocument _currentDocument;
     private UIScreenAsset _currentAsset;
+    private MGWindow _shownPreviewWindow;
     private readonly object _reloadSync = new();
     private string _loadedAssetFilePath;
     private string _loadedSourceXamlPath;
@@ -522,12 +524,29 @@ public sealed class UIScreenPreviewPanel
     private static bool IsWindowRoot(UIScreenDocument document)
         => string.Equals(document.Root?.ControlType, "Window", StringComparison.Ordinal);
 
-    /// <summary>Places the built preview window in the screen canvas, at its own Left and Top, as the game places it.</summary>
+    /// <summary>
+    /// Places the built preview window in the screen canvas, at its own Left and Top, as the game places it. A screen that
+    /// fills the view (ADR-0175) is placed at the canvas corner instead, and sized by <see cref="ApplyFillToPreviewWindow"/>.
+    /// </summary>
     private void ShowPreviewWindow(MGWindow previewWindow)
     {
         previewWindow.IsHitTestVisible = false;
+        _shownPreviewWindow = previewWindow;
         _screenCanvas!.TryRemoveAll();
-        _screenCanvas.TryAddChild(previewWindow, previewWindow.Left, previewWindow.Top);
+        if (IsFillViewPreview(previewWindow))
+        {
+            // As DataDrivenScreen does: MGUI clamps the window size to these bounds, declared or default.
+            previewWindow.MinWidth = null;
+            previewWindow.MinHeight = null;
+            previewWindow.MaxWidth = null;
+            previewWindow.MaxHeight = null;
+            _screenCanvas.TryAddChild(previewWindow, 0, 0);
+        }
+        else
+        {
+            _screenCanvas.TryAddChild(previewWindow, previewWindow.Left, previewWindow.Top);
+        }
+
         if (!ReferenceEquals(_previewSurface!.Content, _screenFrame))
         {
             _previewSurface.SetContent(_screenFrame);
@@ -548,7 +567,36 @@ public sealed class UIScreenPreviewPanel
         _screenCanvas!.PreferredWidth = _layout.ScreenWidth;
         _screenCanvas.PreferredHeight = _layout.ScreenHeight;
         _screenCanvas.RenderTransform.Scale = new Vector2(_layout.DrawScale);
+        ApplyFillToPreviewWindow();
     }
+
+    /// <summary>True when the shown window is the root of a screen whose envelope sets <c>fill_view</c> (ADR-0175).</summary>
+    private bool IsFillViewPreview(MGWindow previewWindow)
+        => previewWindow != null && _currentAsset is { FillView: true } && _currentDocument != null && IsWindowRoot(_currentDocument);
+
+    /// <summary>
+    /// A screen that fills the view takes, in design pixels, the size the game gives it in a window of the preview resolution:
+    /// <see cref="VirtualResolutionLayout.ComputeFill"/> at the design scale of the layout, floored as at runtime. The canvas,
+    /// rounded up, holds it whole.
+    /// </summary>
+    private void ApplyFillToPreviewWindow()
+    {
+        if (!IsFillViewPreview(_shownPreviewWindow))
+        {
+            return;
+        }
+
+        // Nested in the canvas, the window is laid out at its preferred size, which its XAML Width and Height set: both
+        // that and the window size are written.
+        var fill = VirtualResolutionLayout.ComputeFill(_previewWidth, _previewHeight, _layout.DesignScale);
+        _shownPreviewWindow.WindowWidth = fill.DesignSize.X;
+        _shownPreviewWindow.WindowHeight = fill.DesignSize.Y;
+        _shownPreviewWindow.PreferredWidth = fill.DesignSize.X;
+        _shownPreviewWindow.PreferredHeight = fill.DesignSize.Y;
+    }
+
+    /// <summary>The root window of the screen shown in the preview, for the tests.</summary>
+    internal MGWindow ShownPreviewWindowForTests => _shownPreviewWindow;
 
     private string PreviewLayoutText()
         => $"Preview: {_previewWidth}×{_previewHeight}, UI ×{_layout.DesignScale}, zoom {_zoomFactor * 100:F0}%";
