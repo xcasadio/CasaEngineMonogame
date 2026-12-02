@@ -53,6 +53,8 @@ public sealed class GroundRegion
 
     internal Vector2 ProjectedVertex(int index) => _projected[index];
 
+    internal Vector3 Vertex(int index) => _vertices[index];
+
     internal Vector2 Project(in Vector3 point) => new(Vector3.Dot(point, AxisU), Vector3.Dot(point, AxisV));
 
     /// <summary>Two unit vectors, perpendicular to each other and to <paramref name="up"/>.</summary>

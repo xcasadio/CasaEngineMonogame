@@ -98,12 +98,13 @@ Livrer, sans rien de propre à un jeu :
 - Commit : `feat(scene): raise enter, inside and exit events for ground regions`
 - Validation faite (2026-12-02) : `dotnet build` des deux solutions, 0 erreur ; `dotnet test CasaEngine.Tests` 9425 réussis, 0 échec ; 16 tests dans `GroundRegionEventTests` (champ de triangles, walk mesh et monde sans champ, les quatre remises à zéro, retrait, désactivation, gestionnaire, aucune allocation) et 1 test d'aller-retour de l'éditeur ; `bash Tools/check-docs.sh --strict` 0 violation. Choix où le plan se tait : un contrôleur dont l'entité n'a pas de racine est laissé tel quel ; la position de la racine est évaluée même si le contrôleur n'a fait aucun pas (désactivé, par exemple) ; la région retirée puis ajoutée de nouveau est une région neuve, placée en dernier (sortie puis entrée). Consigné dans l'ADR 0255.
 
-### ⏳ T1.3 — Tracé de débogage
+### ✅ T1.3 — Tracé de débogage
 
 - Objectif : dessiner les régions (couleur distincte, active ou non) à côté de `SegmentTriggers.DrawDebug`, quel que soit le champ.
 - Fichiers : `GroundRegionSystem.cs`, `PhysicsDebugViewRendererComponent.cs` ; test de couleur sur le modèle des solides.
 - Validation : build ; tests.
 - Commit : `feat(debug): draw ground regions in the physics debug view`
+- Validation faite (2026-12-02) : `dotnet build` des deux solutions, 0 erreur ; `dotnet test CasaEngine.Tests` 9446 réussis et 1 échec, le test instable connu `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, réussi relancé seul ; 3 tests de tracé dans `GroundRegionTests` (une ligne par arête, polygone fermé, jaune actif et gris inactif, tracé par `DrawWalkMesh` sans champ et avec un champ de triangles, aucune allocation). Pas de page modifiée : le contrôle des docs est fait en T2.1 et T3.1.
 
 ---
 

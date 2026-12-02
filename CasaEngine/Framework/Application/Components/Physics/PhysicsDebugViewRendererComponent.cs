@@ -74,8 +74,8 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
 
     /// <summary>
     /// Draws the walk mesh of the collision field of <paramref name="world"/>, when it has one, the solid cylinders of the world
-    /// (only when it has a walk mesh, the only field that uses them) and the trigger segments of the world; does nothing when
-    /// the world is null.
+    /// (only when it has a walk mesh, the only field that uses them), the trigger segments of the world and its ground regions
+    /// (whatever its collision field); does nothing when the world is null.
     /// </summary>
     internal static void DrawWalkMesh(GameWorld world, IPhysicsDebugDrawer drawer)
     {
@@ -91,6 +91,7 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
         }
 
         world.SegmentTriggers.DrawDebug(drawer);
+        world.GroundRegions.DrawDebug(drawer);
     }
 
     public bool TryGetLastRenderedPhysicsWorldName(ViewId viewId, out string worldName)
