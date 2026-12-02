@@ -5,6 +5,8 @@ Les décisions D1 → D6 ci-dessous ont été arbitrées avec l'auteur le 2026-1
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
+**Phase M (ajoutée le 2026-12-02)** : occlusion du flare par une requête d'occlusion GPU, sur la réponse de l'auteur au point O3 du plan du jeu (« Occlusion moteur ») et à ses quatre questions du 2026-12-02 (décisions D7 à D10). Pour la phase M, D7 remplace le « sans occlusion » de D1 et le hors-périmètre « occlusion par la profondeur » de l'objectif ; le hors-périmètre « tout changement de `DefaultViewPipeline.cs` » ne vaut que pour la phase L (P4 ci-dessous).
+
 ## Objectif
 
 Le moteur sait dessiner un lens flare : un `LensFlareComponent` (liste d'éléments en données, source fixe ou relative à la caméra) que dessine un `LensFlareRendererComponent` en sprites additifs, après la courbe de tons et avant l'interface, sans occlusion. Le composant s'inscrit auprès du rendu par la paire `OnEnable` / `OnDisable` du contrat. Sérialisation, tests, ADR, page de doc et démo.
@@ -36,6 +38,11 @@ Base : **`66f47ef97`** (« fix(video): stop a video sprite's sound when the comp
 | D4 | **ADR du contrat citées `Proposed`** (réponse de l'auteur du 2026-11-30 : « S'appuyer dessus, Proposed ») : l'ADR de T3 cite ADR-0180 et ADR-0182 pour le point d'inscription, sans règle propre. |
 | D5 | **Mode AUTO** après approbation de ce plan (réponse de l'auteur du 2026-11-30), arrêt sur tout ⚠️. |
 | D6 | **Rien n'est poussé**, `main` n'est pas avancé : fusion et push reviennent à l'auteur. |
+| D7 | **Occlusion par requête d'occlusion GPU** (réponse de l'auteur du 2026-12-02 : « Requête d'occlusion GPU ») : à la fin de la phase de scène, un carré testé contre la profondeur au point de la source ; nombre de pixels visibles lu une ou deux images plus tard, sans attente. Pas de pré-passe de profondeur. |
+| D8 | **Fondu réglable** de la visibilité, indépendant de la cadence (réponse du 2026-12-02 : « Fondu réglable »). |
+| D9 | **Occlusion désactivée par défaut** (réponse du 2026-12-02 : « Non, à activer ») : ajout pur ; mondes, démo existante et tests existants inchangés tant qu'un flare ne l'active pas. |
+| D10 | Côté jeu, la coupure en tunnel (`RaceSunTunnelComponent`) est retirée au profit de l'occlusion (réponse du 2026-12-02 : « Le retirer ») : plan du jeu, tranche G8. |
+| D11 | **Pas de branche pour le profil `Reach`** (l'auteur, 2026-12-02 : « ne gère pas le profil Reach ; le moteur de jeu est toujours en HiDef ») : le rendu crée ses requêtes sans tester le profil ; un périphérique `Reach` lèverait à la première requête d'un flare dont l'occlusion est activée (limite écrite dans l'ADR). |
 
 ## Points à valider par l'auteur
 
@@ -43,12 +50,18 @@ Base : **`66f47ef97`** (« fix(video): stop a video sprite's sound when the comp
 |---|---|
 | P1 | **Identifiant de texture d'un élément = asset `Texture`** (fichier `.texture`, comme `ParticleRendererComponent`, `ScrollingLayerComponent`, `Sprite`), pas l'image brute. Le rendu dessine toujours en `SamplerState.LinearClamp` (l'échantillonneur par défaut du `SpriteBatch` de l'original) : l'échantillonneur porté par l'asset n'est pas utilisé, ce que l'ADR écrit. Le jeu crée sept assets `Texture.<élément>` (tranche G3 de son plan). |
 | P2 | **Démo** `LensFlareDemo` dans `CasaEngine.Demos` (déjà P7 du plan de fidélité), lancée une fois par la session principale sous le verrou, avec capture. |
+| P3 | **Membres ajoutés à `LensFlareComponent`** : `Occlusion` (booléen, défaut `false`, D9) ; `OcclusionSize` (côté du carré de test en fraction de la taille de référence `(int)(Size × largeur de la vue)`, défaut 0,2 : le `ScreenFlareSize / 5` de l'appel d'occlusion mis en commentaire par l'original, `RacingGameOriginal/Core/Graphics/LensFlare.cs:292-295`) ; `OcclusionFadeSpeed` (taux par seconde d'une approche exponentielle `v += (cible − v) × (1 − e^(−taux × dt))`, défaut 6,3, soit environ 10 % de l'écart par image à 60 images/s comme le lissage de l'original `LensFlare.cs:296` ; 0 = instantané). Clés `occlusion`, `occlusion_size`, `occlusion_fade_speed`, écrites seulement hors de leur défaut ; taille ≤ 0, taux < 0 ou valeur non finie : `InvalidDataException`. `Clone` copie les réglages, pas l'état de mesure. |
+| P4 | **Point d'accroche** : une interface nouvelle `ISceneDepthQueryRenderer` (`CasaEngine/Framework/Rendering/`), une méthode appelée avec la trame et la vue ; `DefaultViewPipeline.FlushRenderers` l'appelle, à la place du vidage, pour un rendu qu'il saute comme `IPostTonemapRenderer` (pipeline `LinearHdr`, `DefaultViewPipeline.cs:116`) ; en `Legacy`, le `Flush` du rendu du flare lance ses requêtes avant de dessiner. Dans les deux cas : à la place du rendu du flare dans la liste (après les rendus 3D et la passe transparente, `DefaultViewPipeline.cs:152-155`), la profondeur de la scène encore liée : cible HDR (`RenderPipeline.cs:971-992`, `Depth24Stencil8`) ; en `Legacy`, cible de scène (`:1347-1365`, `Depth24Stencil8`) ou, sans elle, tampon arrière (`Depth24`, `CasaEngineGame.cs:194`) ou surface de la vue ; jamais de multi-échantillonnage. La ligne `if (skipPostTonemapRenderers && renderer is IPostTonemapRenderer)` reste telle quelle (`ColorPipelineRendererTests.cs:56` la lit). |
+| P5 | **Requête** : par couple (composant inscrit, vue), deux `OcclusionQuery` en alternance et un état (visibilité mesurée, visibilité lissée, aire) créés à la première mesure et gardés ; carré du côté de P3 centré sur le point source (`LensFlareLayout.TryComputeSourcePoint`), coupé au viewport ; dessiné sans écriture de couleur (`ColorWriteChannels.None`) ni de profondeur, test `LessEqual`, à la **profondeur normalisée de la source bornée à 1,0 au plus** : une source au-delà du plan lointain (le soleil) donne exactement 1,0, sur le bord lointain sans être coupée, et ne passe que là où la profondeur est restée celle de l'effacement (1,0, `RenderPipeline.cs:500-502`, `:507-509`, `:522`, `:535`) ; si le test GPU de M1 montre ce carré coupé : ⚠️, question ; `BasicEffect` de MonoGame, sommets dans un tableau gardé (pas de shader nouveau). Visibilité mesurée = `PixelCount / aire coupée`, bornée à [0, 1], lue seulement quand `IsComplete` (jamais d'attente). **Réutilisation** : une requête n'est commencée que libre (jamais commencée, ou son résultat déjà lu) ; si les deux requêtes d'un couple sont encore en cours, aucune requête n'est lancée pour ce couple à cette image et la dernière visibilité est gardée (une requête en cours n'est jamais relancée). États libérés au retrait du composant et dans `Dispose` ; ceux d'une vue qui n'est plus rendue restent jusque-là (limite écrite dans l'ADR). Premier résultat pris sans fondu ; avant lui, rien n'est dessiné. Source derrière la caméra : rien n'est dessiné (inchangé). Carré entièrement hors de la vue : pas de requête, dernière visibilité gardée. Le facteur multiplie l'intensité passée à `LensFlareLayout.Compute`, donc tous les éléments linéairement (l'original n'a jamais exécuté son occlusion : pas de comportement à reproduire). Fondu avancé dans `Update` du rendu. Aucun test du profil (D11). |
+| P6 | **Tests GPU des requêtes** : le périphérique de test partagé est en `Reach` (commentaire `CasaEngine.Tests/Rendering/SceneDepthPrepassGpuTests.cs:2341` ; `HeadlessGame`, `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs:35-42`, ne fixe pas de profil), et MonoGame 3.8.5.1 refuse les requêtes d'occlusion en `Reach` (message « The Reach profile does not support occlusion queries. » de `MonoGame.Framework.dll`). M1 passe `HeadlessGame` en `HiDef`, le profil du moteur (D11, `CasaEngineGame.cs:195`) : si la suite entière garde le même résultat (mêmes comptes, 0 échec), il le garde et le note ; sinon ⚠️ et question, sans contournement. |
+| P7 | **Démo** : `LensFlareDemo` active l'occlusion et gagne un bloc qui passe devant le soleil pendant le balayage de la caméra ; capturée dans les deux pipelines sous le verrou, soleil visible puis caché. |
 
 ## Règles d'exécution pour l'agent
 
 - **Clone de travail** : le clone du sous-module `CasaEngine` du worktree du jeu `.claude/worktrees/rgce-render-fidelity-bffbce` (aujourd'hui sur `chantier/render-fidelity` `1dc1d3ca0`, sous-modules `MGUI` et `NvgSharp` initialisés). La branche de l'audit y est récupérée par la commande de L0, étape 1.
 - **Branche dédiée `chantier/lens-flare`**, créée depuis `66f47ef97` (D3) dans ce clone. Elle y est extraite (HEAD symbolique `refs/heads/chantier/lens-flare`) avant chaque tâche de ce plan, contrôlé au début de chaque tâche à partir de L1 : `git -C CasaEngine symbolic-ref HEAD` = `refs/heads/chantier/lens-flare`, sinon ⚠️. Le jeu ne la change pas : ses tranches ne lancent pas `git submodule update` et ne font que lire le commit extrait (G0, G1, G2 de son plan). Ne jamais committer sur `main`. Branche recopiée dans le dépôt du moteur du checkout principal par `git fetch` après chaque commit.
 - **Ordre, jeu compris** (le même que celui du plan du jeu) : L0 ; G0, G1 (jeu) ; L1 ; L2 ; L3 ; puis G2 à G6 (jeu). Chaque tâche porte ses prérequis.
+- **Ordre de la phase M** (le même que celui du plan du jeu) : M0 ; M1 ; M2 ; M3 ; puis G7, G8, G5, G6 (jeu). Retour arrière de la phase M : `git revert` de M3, M2 puis M1, dans cet ordre, builds et tests à N1 ; ADR-0187 avec une ligne « not applied ».
 - **Retour arrière** : rien n'est poussé. Avant le commit de L2, une tâche réfutée se défait par `git revert` de son commit. Après L2, un retour arrière de L1 défait **L3, L2 puis L1, dans cet ordre** (`git revert` de chacun ; L2 contient la démo qui utilise le composant), puis `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` à 0 erreur et `dotnet test` sous le verrou à N0 ; l'ADR-0186 reçoit une ligne « not applied » ; les tâches repassent en ⚠️ avec leur note. État de départ à restaurer si le chantier est abandonné : `git -C CasaEngine switch chantier/render-fidelity` (`1dc1d3ca0`) ; la branche locale `chantier/lens-flare` n'est supprimée que sur demande de l'auteur.
 - **Parité réfutée** : si G2 du jeu (le jeu sur la tête de cette branche, sans composant de flare) n'est pas identique à G1, L1 repasse en ⚠️, le chantier s'arrête, et l'auteur choisit entre une tâche de correction relue avant exécution et le retour arrière (L3, L2, L1, règle « Retour arrière »).
 - **Une seule tâche à la fois.** `⏳` → `🚧` avant de commencer ; à la fin, validation, icône `✅`, `🧪` ou `⚠️`, courte note sous la tâche, **un commit dédié** qui inclut la mise à jour de ce fichier.
@@ -162,8 +175,44 @@ Base : **`66f47ef97`** (« fix(video): stop a video sprite's sound when the comp
 
 ---
 
+## Phase M — Occlusion du flare
+
+### ✅ M0 — Plan et référence des tests
+
+- Prérequis : approbation de la phase M et des tranches G7 et G8 du plan du jeu par l'auteur.
+- Étapes : 1. `git -C CasaEngine symbolic-ref HEAD` = `refs/heads/chantier/lens-flare`, tête `e750a9c74`, arbre propre ; 2. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` sous le verrou : compte N1 (attendu 9763, celui de L1) ; 3. ce plan, l'index `ai-agent/README.md`.
+- Validation : N1 relevé, 0 échec.
+- Commit : `docs(ai-agent): plan the occlusion of the lens flare`
+- **Note de validation (2026-12-02)** : plan approuvé par l'auteur le 2026-12-02 (« oui en AUTO »), avec D11 (pas de branche `Reach`) ; relu READY après une révision (requête en cours jamais relancée, profondeur du carré bornée à 1,0, tests du soleil au-delà du plan lointain). `chantier/lens-flare` extraite, tête `e750a9c74`, arbre propre. `dotnet test` sous le verrou : **N1 = 9763**, 0 échec (`artifacts/lens-flare/m0/test.log`).
+
+### ⏳ M1 — Occlusion par requête d'occlusion GPU
+
+- Prérequis : M0 ✅.
+- Objectif : un `LensFlareComponent` dont `Occlusion` est vrai s'efface quand sa source est cachée par la géométrie de la scène (D7, D8, P3 à P5) ; un flare sans occlusion est dessiné exactement comme avant (D9).
+- Fichiers : `CasaEngine/Framework/Scene/Entities/Components/LensFlareComponent.cs` (membres, `Load`, `Clone`) ; `CasaEngine/Framework/Rendering/ISceneDepthQueryRenderer.cs` (nouveau) ; `CasaEngine/Framework/Rendering/DefaultViewPipeline.cs` (accroche de P4, rien d'autre) ; `CasaEngine/Framework/Application/Components/LensFlareRendererComponent.cs` (requêtes, états, fondu dans `Update`, facteur, libération dans le retrait et `Dispose`) ; `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` (trois clés) ; tests : `LensFlareComponentTests` (membres, défauts, clone, chargement et refus, aller-retour de sérialisation, clés absentes au défaut), `LensFlareOcclusionTests` nouveau (logique pure : visibilité depuis un compte et une aire, aire coupée au viewport, pas du fondu, premier résultat, carré hors de la vue), `LensFlareRendererGpuTests` (selon P6 : carré libre → 1 ; carré couvert par un quad dessiné avec profondeur → 0 ; à moitié couvert → 0,5 à un pixel de bord près ; géométrie juste avant le plan lointain → couvre ; sans occlusion, image identique à celle d'avant M1 ; états GPU rendus ; pipelines `Legacy` et `LinearHdr`) ; un test de `DefaultViewPipeline` : l'accroche est appelée une fois par vue en `LinearHdr`, et pas le vidage ; `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs` (`HeadlessGame` en `HiDef`, P6). Tests ajoutés en plus : (a) `LensFlareOcclusionTests`, par un point d'injection interne des requêtes : un résultat qui arrive trois images ou plus en retard ; aucune requête en cours n'est relancée et la visibilité finit par être prise ; (b) `LensFlareRendererGpuTests` : **soleil relatif à la caméra au-delà du plan lointain, profondeur effacée, rien devant → visibilité 1 et flare dessiné**, dans le flux `Legacy` (`Flush`) et dans le flux `LinearHdr` (accroche puis `FlushPostTonemap`), à côté du cas « géométrie juste avant le plan lointain → couvre ». Le montage de `LensFlareRendererGpuTests` (cibles `DepthFormat.None`, une `RenderView` neuve à chaque rendu) est repris : cible avec `Depth24Stencil8`, vue gardée d'une image à l'autre.
+- Contraintes : aucune allocation, LINQ ou closure par image (états et requêtes créés à la première mesure d'un couple, liste gardée) ; état du périphérique (mélange, profondeur, rastérisation, tampons) rendu dans un `finally` ; aucun shader ni contenu nouveau ; aucun changement de `RenderPipeline.cs` ; sérialisation additive.
+- Validation : `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` 0 erreur ; `dotnet test` sous le verrou 0 échec, compte N1 plus les tests ajoutés ; tests existants du flare inchangés.
+- Arrêts : P6 non tenu ; requête impossible à placer sans toucher `RenderPipeline.cs` ; écart d'image d'un flare sans occlusion ; carré d'un soleil au-delà du plan lointain coupé (P5) ; un test existant qui échoue sans explication.
+- Commit : `feat(rendering): occlude the lens flare with an occlusion query`
+
+### ⏳ M2 — ADR, page de doc, démo
+
+- Prérequis : M1 ✅.
+- Fichiers : `docs/decisions/0187-the-lens-flare-is-occluded-by-an-occlusion-query.md` (`Proposed`, skill `adr` ; ADR-0186 garde son texte, son statut devient « Proposed; occlusion amended by ADR-0187 ») et la ligne d'index ; `docs/engine/lens-flare-component.md` (réglages, dessin, forme sauvée, limites) ; `CasaEngine.Demos/Demos/LensFlareDemo.cs` (P7) ; `docs/engine/demos-main-menu.md` si la description change.
+- Validation : builds 0 erreur ; démo lancée sous le verrou dans les deux pipelines, captures soleil visible et soleil caché ; cycle des démos sans avertissement nouveau.
+- Commit : `docs(rendering): record the occlusion of the lens flare and show it in the demo`
+
+### ⏳ M3 — Vérification indépendante
+
+- Prérequis : M2 ✅.
+- Objectif : `verifier` frais, effort au moins `medium`, sur l'affirmation exacte : occlusion désactivée → comportement et images inchangés ; activée → visibilité mesurée par requête, fondu ; sérialisation additive ; pas d'allocation par image ; états GPU rendus ; builds et tests. Constats dispositionnés (`FIX`/`DEFER`/`REJECT`).
+- Validation : CONFIRMED.
+- Commit : `docs(ai-agent): record the verification of the lens flare occlusion`
+
+---
+
 ## Points ouverts
 
 | Réf | Point | Tâche |
 |---|---|---|
-| O1 | Fusion de `chantier/lens-flare` (et de `chantier/component-lifecycle` qu'elle contient) dans `main`, push : à l'auteur (D6). ADR-0173 à 0186 `Proposed` à valider par l'auteur. | L3 |
+| O1 | Fusion de `chantier/lens-flare` (et de `chantier/component-lifecycle` qu'elle contient) dans `main`, push : à l'auteur (D6). ADR-0173 à 0187 `Proposed` à valider par l'auteur. | L3, M3 |
