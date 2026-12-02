@@ -53,11 +53,12 @@ Celles de `docs/plan-template.md`. Branche `feature/screen-gradient-overlay`, da
 - Commit : `feat(screen-effects): let the screen overlay draw a picture`.
 - Résultat : le code et les tests écrits le 2026-11-28 n'avaient pas été commités ; le worktree a été supprimé le 2026-12-01. Ils sont reconstitués le 2026-12-02 à l'identique depuis le journal de la session de l'agent, puis la documentation et l'ADR, non écrites alors, sont ajoutées. Ordre vertical de l'image déduit du code du rendu de sprites, pas encore vu à l'écran (T2).
 
-### ⏳ T2 — Démo
+### ✅ T2 — Démo
 
 - Fichiers : `CasaEngine.Demos/Demos/TileMapDemo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`.
 - Validation : build, `dotnet test` (tests de configuration des démos), lancement de la démo.
 - Commit : `docs(demos): show a gradient screen overlay picture in the tile map demo`.
+- Résultat : action `TileMap.GradientOverlay` (touche 3, bouton B) ; la démo crée une image 64×64 de gris `(x + 3y) × 255 / 252`, la pose au-dessus de l'interface en soustraction blanche, et la retire au second appui. Variable d'automatisation `CASAENGINE_TILEMAP_GRADIENT_OVERLAY=1`. Capture 1024×768 comparée à la même capture sans image (fond 100, 149, 237) : soustraction du bleu de 63 en haut à droite, 106 à gauche à y = 430, 170 à droite à y = 430, 191 en bas à gauche, égale au dégradé attendu à ±1 ; la rangée du haut de l'image est en haut de l'écran, la fenêtre d'aide est assombrie.
 
 ---
 

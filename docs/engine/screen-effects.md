@@ -102,6 +102,7 @@ screenEffects.ClearOverlayPicture();
 - The source is drawn like any sprite of the sprite renderer: the top row of the source at the top of the covered area (`SpriteRendererComponent`, `_vertexTopLeft` at (-0.5, 0.5) takes `sourceInTexture.Top`).
 - Without a picture nothing changes: the scale given to the renderer is the covered size divided by the source size, and the white pixel's source is 1×1.
 - Cutscene data and the editor's cutscene preview do not set or draw a picture.
+- Demo: key 3 of the tile map demo (`TileMapDemo`, action `TileMap.GradientOverlay`) subtracts a tilted grey gradient from the whole screen, above the UI.
 
 ### 2.1 Alpha channel (`A`, byte)
 
