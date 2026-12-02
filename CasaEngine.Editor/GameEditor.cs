@@ -11557,10 +11557,10 @@ public partial class GameEditor : Game, IObservableUpdate
         var node = document.FindNode(nodeId);
         if (node == null) return;
 
-        // Use rendered bounds as baseline when no explicit size is set
-        var renderedBounds = _activeScreenPreviewPanel!.GetElementBounds(nodeId);
-        int baseW = renderedBounds?.Width ?? 100;
-        int baseH = renderedBounds?.Height ?? 30;
+        // Use the laid-out size, in screen design pixels (ADR-0174), as baseline when no explicit size is set
+        var designSize = _activeScreenPreviewPanel!.GetElementDesignSize(nodeId);
+        int baseW = designSize?.X ?? 100;
+        int baseH = designSize?.Y ?? 30;
 
         if (node.Properties.TryGetValue("Width", out var wv) && int.TryParse(wv.SerializedValue, out var parsedW))
             baseW = parsedW;

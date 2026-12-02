@@ -255,6 +255,69 @@ public class UIScreenPreviewPanelTests
         }
     }
 
+    [Fact]
+    public void GetElementBounds_FollowsTheDrawScale_AndDesignSizeStaysUnscaled()
+    {
+        string tempDirectory = CreateTempDirectory();
+        try
+        {
+            string assetPath = Path.Combine(tempDirectory, "FixedScreen.uiscreen");
+            string xamlPath = Path.Combine(tempDirectory, "FixedScreen.xaml");
+            File.WriteAllText(xamlPath, """
+<?xml version="1.0" encoding="utf-8"?>
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="368" Height="240" WindowStyle="None" Padding="0">
+  <Border Name="Box" Width="40" Height="20" Margin="10,6,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+</Window>
+""");
+            File.WriteAllText(assetPath, "{}");
+            var asset = new UIScreenAsset
+            {
+                Name = "FixedScreen",
+                FileName = "FixedScreen.uiscreen",
+                SourceXamlFile = xamlPath,
+                PreviewResolution = new Microsoft.Xna.Framework.Point(368, 240),
+            };
+
+            var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(3000, 2000);
+            var window = new MGWindow(desktop, 0, 0, 3000, 2000);
+            desktop.Windows.Add(window);
+            var panel = new UIScreenPreviewPanel(window) { VirtualResolutionSource = ScaleUIDesign };
+            window.SetContent(panel.CreateContent());
+            panel.LoadAsset(asset, assetPath);
+
+            var boxId = panel.CurrentDocument!.Root!.Children[0].Id;
+
+            HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 16);
+            HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 32);
+            var boundsAtOne = panel.GetElementBounds(boxId);
+            Assert.NotNull(boundsAtOne);
+            Assert.Equal(40, boundsAtOne!.Value.Width);
+            Assert.Equal(20, boundsAtOne.Value.Height);
+
+            panel.SetPreviewResolutionForTests(1920, 1080);
+            HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 48);
+            HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 64);
+
+            var boundsAtFour = panel.GetElementBounds(boxId);
+            Assert.NotNull(boundsAtFour);
+            Assert.Equal(160, boundsAtFour!.Value.Width);
+            Assert.Equal(80, boundsAtFour.Value.Height);
+            // The frame does not move, so the box's distance to the screen's top-left corner is scaled by 4 as well:
+            // with that corner at P, boundsAtFour.X - P == 4 * (boundsAtOne.X - P), that is P == (4 * X1 - X4) / 3.
+            int pivotX = (4 * boundsAtOne.Value.X - boundsAtFour.Value.X) / 3;
+            int pivotY = (4 * boundsAtOne.Value.Y - boundsAtFour.Value.Y) / 3;
+            Assert.Equal(4 * (boundsAtOne.Value.X - pivotX), boundsAtFour.Value.X - pivotX);
+            Assert.Equal(4 * (boundsAtOne.Value.Y - pivotY), boundsAtFour.Value.Y - pivotY);
+            Assert.InRange(boundsAtOne.Value.X - pivotX, 10, 20);
+            Assert.InRange(boundsAtOne.Value.Y - pivotY, 6, 16);
+            Assert.Equal(new Microsoft.Xna.Framework.Point(40, 20), panel.GetElementDesignSize(boxId));
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     private static string CreateTempDirectory()
     {
         string directory = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N"));

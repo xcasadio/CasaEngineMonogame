@@ -108,7 +108,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Commit : `fix(editor): apply the preview resolution, design scale and zoom to the screen preview`
 - Note (2026-12-02) : cadre `MGBorder` à la taille du calcul, `MGCanvas` à la taille de l'écran en pixels de conception avec `RenderTransform.Scale`, fenêtre à `Left`, `Top` ; départ sur `PreviewResolution` d'un asset nouvellement ouvert (un rechargement garde le choix) ; défilement horizontal ajouté au `ScrollViewer` (un cadre de 1920 ne tenait pas). Essai P1 : capture automatique de l'éditeur (`--screenshot-out`) sur une copie du projet hors dépôt dont seule la `preview_resolution` vaut 1920×1080 : écran dessiné à ×4, découpé au viewport, barres de défilement, ligne d'état `Preview: 1920×1080, UI ×4, zoom 100%`. Les clics réels sur les boutons n'ont pas été faits (accès à l'écran refusé) : couverts par 4 tests sans GPU du panneau. Les deux `.sln` à 0 erreur ; `CasaEngine.Tests` 9524/9524, aucun avertissement dans les fichiers touchés.
 
-### ⏳ T2.2 — Sélection, glisser et poignées à l'échelle
+### 🧪 T2.2 — Sélection, glisser et poignées à l'échelle
 
 - Objectif : D4 et P3.
 - Fichiers : `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, tests associés si une partie se teste sans GPU.
@@ -117,6 +117,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   2. Déplacement et redimensionnement à la souris convertis en pixels de conception ; seuil de glisser et taille des poignées gardés en pixels d'écran ; grille et aimantation à l'échelle.
 - Validation : build, tests, smoke manuel de la validation globale (sélection, glisser, poignée) à ×1, ×4 et zoom 200 %.
 - Commit : `fix(editor): keep screen preview picking and dragging right at any scale`
+- Note (2026-12-02) : `GetElementBounds` et le picking passent `LayoutBounds` moins l'`Origin` de défilement par `UIScreenPreviewLayout.ToScreen` autour du coin du canevas, coupés à la partie visible du cadre ; `GetElementDesignSize` (taille en pixels de conception) remplace les bornes dessinées comme base du redimensionnement dans `GameEditor` ; glisser et redimensionner envoient des écarts divisés par l'échelle (un écart nul n'envoie rien) ; grille de 32 px de conception à l'échelle depuis le coin de l'écran ; coordonnées affichées en pixels de conception. Test sans GPU : une bordure 40×20 a des bornes dessinées 40×20 à ×1 et 160×80 à ×4, à 4 fois sa distance au coin. Les deux `.sln` à 0 erreur ; `CasaEngine.Tests` 9525/9525. 🧪 : clic, cadre de sélection, glisser et poignées à ×1, ×4 et zoom 200 % non faits dans l'éditeur lancé (accès à l'écran refusé à l'agent), restent au regard de l'auteur (T3.1).
 
 ## Phase 3 — Clôture
 

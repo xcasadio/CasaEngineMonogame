@@ -341,18 +341,37 @@ public sealed class UIScreenPreviewPanel
     }
 
     /// <summary>
-    /// Returns the screen-space <see cref="Microsoft.Xna.Framework.Rectangle"/> of
-    /// the element mapped to <paramref name="nodeId"/>, or null if not found or not visible.
-    /// Uses <see cref="MGElement.ActualLayoutBounds"/> which is clipped to the visible viewport
-    /// and accounts for the scroll offset — Width/Height will be 0 when fully scrolled out.
+    /// Returns the screen-space <see cref="Microsoft.Xna.Framework.Rectangle"/> where the element mapped to
+    /// <paramref name="nodeId"/> is drawn, or null if not found or not visible. The element is laid out without the
+    /// preview scale, so its bounds go through the scale of the screen canvas (ADR-0174), then are clipped to the
+    /// visible part of the frame — null when fully scrolled out.
     /// </summary>
     public Rectangle? GetElementBounds(DocumentNodeId nodeId)
+        => _nodeMap.TryGetValue(nodeId, out var element) ? GetDrawnBounds(element) : null;
+
+    /// <summary>The size of the element mapped to <paramref name="nodeId"/> in screen design pixels (the unit of the
+    /// document), or null if not found.</summary>
+    public Point? GetElementDesignSize(DocumentNodeId nodeId)
+        => _nodeMap.TryGetValue(nodeId, out var element) ? element.LayoutBounds.Size : null;
+
+    private Rectangle? GetDrawnBounds(MGElement element)
     {
-        if (!_nodeMap.TryGetValue(nodeId, out var element))
+        var layoutBounds = element.LayoutBounds;
+        if (layoutBounds.Width <= 0 || layoutBounds.Height <= 0 || _screenCanvas == null || _screenFrame == null)
+        {
             return null;
-        var b = element.ActualLayoutBounds;
-        return b.Width > 0 && b.Height > 0 ? b : null;
+        }
+
+        // Unscaled screen space is the layout space minus the scroll origin (MGElement.GetTransform).
+        var origin = element.Origin;
+        var unscaled = new Rectangle(layoutBounds.X - origin.X, layoutBounds.Y - origin.Y, layoutBounds.Width, layoutBounds.Height);
+        var drawn = _layout.ToScreen(unscaled, ScreenPivot);
+        var visible = Rectangle.Intersect(drawn, _screenFrame.ActualLayoutBounds);
+        return visible.Width > 0 && visible.Height > 0 ? visible : null;
     }
+
+    /// <summary>The top-left corner of the screen canvas in unscaled screen space: the pivot of its scale.</summary>
+    private Point ScreenPivot => _screenCanvas.LayoutBounds.Location - _screenCanvas.Origin;
 
     /// <summary>Fired when the user clicks a control in the preview. Contains the best-fit <see cref="DocumentNodeId"/>, or null if no match.</summary>
     public event Action<DocumentNodeId?> NodePicked;
@@ -558,12 +577,15 @@ public sealed class UIScreenPreviewPanel
             return;
         }
 
+        // Screen design pixels from the screen's top-left corner (ADR-0174), over the visible frame.
         var pos = e.CurrentPosition;
-        var surface = PreviewSurfaceBounds;
-        if (surface.HasValue && surface.Value.Contains(pos))
+        var frame = _screenFrame?.ActualLayoutBounds ?? Rectangle.Empty;
+        if (_screenCanvas != null && frame.Contains(pos))
         {
-            var relative = pos - new Point(surface.Value.X, surface.Value.Y);
-            _coordinateText.SetText($"x:{relative.X}  y:{relative.Y}", MGTextInvalidationMode.ReflowLocal);
+            var pivot = ScreenPivot;
+            int x = (int)MathF.Floor((pos.X - pivot.X) / _layout.DrawScale);
+            int y = (int)MathF.Floor((pos.Y - pivot.Y) / _layout.DrawScale);
+            _coordinateText.SetText($"x:{x}  y:{y}", MGTextInvalidationMode.ReflowLocal);
         }
         else
         {
@@ -950,10 +972,8 @@ public sealed class UIScreenPreviewPanel
 
         foreach (var (nodeId, element) in _nodeMap)
         {
-            // ActualLayoutBounds est en coordonnées écran et tient compte du scroll /
-            // clipping du ScrollViewer. Width=0 / Height=0 = hors du viewport.
-            var bounds = element.ActualLayoutBounds;
-            if (bounds.Width <= 0 || bounds.Height <= 0 || !bounds.Contains(click))
+            // Drawn bounds: scaled like the screen canvas (ADR-0174), scrolled, clipped to the visible frame.
+            if (GetDrawnBounds(element) is not { } bounds || !bounds.Contains(click))
             {
                 continue;
             }
@@ -1067,13 +1087,21 @@ public sealed class UIScreenPreviewPanel
             return; // ignore noise
         }
 
+        // The mouse moves in editor pixels; the document is in screen design pixels (ADR-0174).
+        int designDeltaX = _layout.ToDesignDelta(delta.X);
+        int designDeltaY = _layout.ToDesignDelta(delta.Y);
+        if (designDeltaX == 0 && designDeltaY == 0)
+        {
+            return;
+        }
+
         if (_resizeAnchor.HasValue)
         {
-            NodeResizeRequested?.Invoke(nodeId, _resizeAnchor.Value, delta.X, delta.Y);
+            NodeResizeRequested?.Invoke(nodeId, _resizeAnchor.Value, designDeltaX, designDeltaY);
         }
         else
         {
-            NodeMoveRequested?.Invoke(nodeId, delta.X, delta.Y);
+            NodeMoveRequested?.Invoke(nodeId, designDeltaX, designDeltaY);
         }
     }
 
@@ -1094,17 +1122,24 @@ public sealed class UIScreenPreviewPanel
 
     private void DrawGridOverlay(ElementDrawArgs da)
     {
-        var clip = PreviewSurfaceBounds;
-        if (clip == null) return;
+        // The grid is the snap grid: 32 screen design pixels from the screen's top-left corner, drawn at the preview
+        // scale (ADR-0174), over the visible part of the frame.
+        if (_screenFrame == null || _screenCanvas == null) return;
+        var r = _screenFrame.ActualLayoutBounds;
+        if (r.Width <= 0 || r.Height <= 0) return;
 
-        var r = clip.Value;
         const int gridStep = 32;
+        float step = gridStep * _layout.DrawScale;
+        if (step < 2f) return;
         var gridColor = new Color(255, 255, 255, 30);
+        var pivot = ScreenPivot;
 
-        for (int x = r.Left; x <= r.Right; x += gridStep)
-            da.DT.FillRectangle(Vector2.Zero, new RectangleF(x, r.Top, 1, r.Height), gridColor);
-        for (int y = r.Top; y <= r.Bottom; y += gridStep)
-            da.DT.FillRectangle(Vector2.Zero, new RectangleF(r.Left, y, r.Width, 1), gridColor);
+        float firstX = pivot.X + MathF.Ceiling((r.Left - pivot.X) / step) * step;
+        float firstY = pivot.Y + MathF.Ceiling((r.Top - pivot.Y) / step) * step;
+        for (float x = firstX; x <= r.Right; x += step)
+            da.DT.FillRectangle(Vector2.Zero, new RectangleF(MathF.Floor(x), r.Top, 1, r.Height), gridColor);
+        for (float y = firstY; y <= r.Bottom; y += step)
+            da.DT.FillRectangle(Vector2.Zero, new RectangleF(r.Left, MathF.Floor(y), r.Width, 1), gridColor);
     }
 
     private void DrawSelectionHighlights(ElementDrawArgs da)
