@@ -84,4 +84,23 @@ public class CharacterControllerComponentSerializationTests
         Assert.Equal(CharacterFieldMoveMode.TriangleMover, loadedSettings.FieldMoveMode);
         Assert.Equal(CharacterControlMode.AI, loadedComponent.ControlMode);
     }
+
+    [Fact]
+    public void SaveEntity_ThenLoad_RoundTripsTheRegionEventsSetting()
+    {
+        var entity = new Entity { RootComponent = new TransformComponent() };
+        var component = new CharacterControllerComponent();
+        component.Settings.RaisesRegionEvents = true;
+        entity.AddComponent(component);
+
+        var node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(entity, node);
+
+        var loaded = new Entity();
+        loaded.Load(node);
+
+        var loadedComponent = Assert.Single(loaded.Components.OfType<CharacterControllerComponent>());
+        Assert.True(loadedComponent.Settings.RaisesRegionEvents);
+        Assert.Contains("raises_region_events", node.ToString());
+    }
 }

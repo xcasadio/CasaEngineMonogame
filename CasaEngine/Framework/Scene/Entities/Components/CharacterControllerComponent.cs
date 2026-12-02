@@ -640,6 +640,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _externalVerticalDisplacement = 0f;
         _fieldTriangle = -1;
         CurrentHeading = stateSnapshot.CurrentHeading;
+        //  The region memberships are not part of the snapshot: they are rebuilt, with an entry, at the next evaluation.
+        GroundRegionMemberships.Clear();
         AcquireWalkMeshTriangleAfterPlacement(stateSnapshot.CurrentTriangleId);
     }
 

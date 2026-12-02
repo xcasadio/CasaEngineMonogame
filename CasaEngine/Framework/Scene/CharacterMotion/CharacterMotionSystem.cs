@@ -259,6 +259,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         ApplyCommands();
         UpdateControllers(elapsedTime);
         _world.SegmentTriggers.Evaluate(_controllers);
+        _world.GroundRegions.Evaluate(_controllers);
         UpdateAnimationBridges(elapsedTime);
         RemoveCompletedMoveToRequests();
 
@@ -281,6 +282,11 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         _fixedStepAccumulator = 0f;
 
         _registeredEntities.Clear();
+        for (int index = 0; index < _controllers.Count; index++)
+        {
+            _controllers[index].GroundRegionMemberships.Clear();
+        }
+
         _controllers.Clear();
         _navigationAgents.Clear();
         _steeringAgents.Clear();
@@ -517,6 +523,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         {
             case CharacterControllerComponent controller:
                 _controllers.Remove(controller);
+                controller.GroundRegionMemberships.Clear();
                 break;
             case NavigationAgentComponent navigationAgent:
                 _navigationAgents.Remove(navigationAgent);

@@ -85,7 +85,7 @@ Livrer, sans rien de propre à un jeu :
 - Commit : `feat(scene): add ground regions with a first-containing query`
 - Validation faite (2026-12-02) : `dotnet build CasaEngine.MonoGame.sln` 0 erreur ; `dotnet test CasaEngine.Tests` 9407 réussis, 1 échec (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, test instable connu, réussi relancé seul) ; `GroundRegionTests` 21 tests ; `bash Tools/check-docs.sh --strict` 0 violation. Écart : `CasaEngine.Tests` ne compilait pas sur `main` (appel ambigu `Render(null!, 100)` dans `WalkMeshPreviewTests.cs`) ; correction d'une ligne dans un commit séparé, `36f5e04c`, nécessaire pour lancer les tests. L'axe haut est normalisé par `Add` (tout vecteur fini non nul est accepté, comme pour D5) ; le bord compte comme dedans à 1e-5 près dans le plan de la région.
 
-### ⏳ T1.2 — Événements Entrée, Présence, Sortie
+### ✅ T1.2 — Événements Entrée, Présence, Sortie
 
 - Objectif : D4.
 - Fichiers : `CasaEngine/Framework/Scene/Regions/GroundRegionEvent.cs` (nouveau), `GroundRegionSystem.cs` ; `CharacterControllerSettings.cs`, `CharacterControllerComponent*.cs` (appartenances par contrôleur, remises à zéro selon D4) ; `CharacterMotionSystem.cs` ; `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` ; tests ; `docs/decisions/0255-*.md` (événements, ordre, sorties, remises à zéro, clé `raises_region_events`), `docs/decisions/README.md`.
@@ -96,6 +96,7 @@ Livrer, sans rien de propre à un jeu :
   4. Tests : ordre des genres, présence à chaque pas, sortie au retrait et à la désactivation, contrôleur sans réglage ignoré, monde à champ de triangles, monde sans champ, gestionnaire qui modifie les régions (effet au pas suivant), aller-retour JSON du réglage, aucune allocation en régime établi ; un test par remise à zéro : clone dans une région (le clone lève `Entered` puis `Inside` à son premier pas, l'original seulement `Inside`), restauration dans la même région (aucune sortie, une entrée), réglage passé à faux dans une région (aucun événement, puis `Entered` quand il repasse à vrai), contrôleur désinscrit puis réinscrit (aucune sortie, une entrée).
 - Validation : build des deux solutions ; tests ; contrôle des docs.
 - Commit : `feat(scene): raise enter, inside and exit events for ground regions`
+- Validation faite (2026-12-02) : `dotnet build` des deux solutions, 0 erreur ; `dotnet test CasaEngine.Tests` 9425 réussis, 0 échec ; 16 tests dans `GroundRegionEventTests` (champ de triangles, walk mesh et monde sans champ, les quatre remises à zéro, retrait, désactivation, gestionnaire, aucune allocation) et 1 test d'aller-retour de l'éditeur ; `bash Tools/check-docs.sh --strict` 0 violation. Choix où le plan se tait : un contrôleur dont l'entité n'a pas de racine est laissé tel quel ; la position de la racine est évaluée même si le contrôleur n'a fait aucun pas (désactivé, par exemple) ; la région retirée puis ajoutée de nouveau est une région neuve, placée en dernier (sortie puis entrée). Consigné dans l'ADR 0255.
 
 ### ⏳ T1.3 — Tracé de débogage
 

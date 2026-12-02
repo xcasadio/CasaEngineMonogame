@@ -268,6 +268,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0252](0252-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md) | Trigger segments raise touch, cross and facing events for walking characters | Proposed | 2026-11-30 |
 | [ADR-0253](0253-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) | A character hands its position to a jump or a ladder move | Proposed | 2026-11-30 |
 | [ADR-0254](0254-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md) | Ground regions are polygons a game adds to the world at run time | Proposed | 2026-12-02 |
+| [ADR-0255](0255-ground-regions-raise-enter-inside-and-exit-events-for-characters.md) | Ground regions raise enter, inside and exit events for characters | Proposed | 2026-12-02 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

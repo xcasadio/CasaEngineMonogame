@@ -65,6 +65,7 @@ public sealed class CharacterControllerSettings
         InputHeadingOffset = other.InputHeadingOffset;
         RaisesPushOnContact = other.RaisesPushOnContact;
         RaisesSegmentEvents = other.RaisesSegmentEvents;
+        RaisesRegionEvents = other.RaisesRegionEvents;
     }
 
     public float Radius { get; set; } = 0.35f;
@@ -177,6 +178,13 @@ public sealed class CharacterControllerSettings
     public bool RaisesSegmentEvents { get; set; }
 
     /// <summary>
+    /// When true, the ground regions of the world (<see cref="Scene.World.World.GroundRegions"/>) are evaluated against the
+    /// position of the root of this character after each step and raise their enter, inside and exit events for it, whatever the
+    /// collision field of the world. Default false.
+    /// </summary>
+    public bool RaisesRegionEvents { get; set; }
+
+    /// <summary>
     /// Channels the character sweeps against: what its own collision profile blocks.
     /// Resolved once per profile name, never looked up again while the name does not change.
     /// </summary>
@@ -235,6 +243,7 @@ public sealed class CharacterControllerSettings
         InputHeadingOffset = ReadSingle(element, "input_heading_offset", InputHeadingOffset);
         RaisesPushOnContact = ReadBoolean(element, "raises_push_on_contact", RaisesPushOnContact);
         RaisesSegmentEvents = ReadBoolean(element, "raises_segment_events", RaisesSegmentEvents);
+        RaisesRegionEvents = ReadBoolean(element, "raises_region_events", RaisesRegionEvents);
 
         Validate();
     }
