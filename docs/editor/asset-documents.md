@@ -1,8 +1,13 @@
 # Asset documents without a dedicated editor
 
+> **Status:** Implemented
+> **Verified against:** `6d3557a9`
+> **Summary:** The read-only preview tab for media and unknown files, the `.texture` and `.staticModel` documents, the offline world writer, and the automation options that edit them.
+> **Code:** `CasaEngine.EditorServices/AssetPreview`, `AssetPreviewPanel`, `TextureAssetDocumentPanel`, `StaticModelAssetDocumentPanel`, `EditorWorldWriter`
+
 Decisions: see [ADR-0120](../decisions/0120-preview-and-edit-documents-for-assets-without-one.md).
 
-Opening an asset (double-click in the content browser, or `--open-asset <relative path>` in the automation) goes through the routes of `GameEditor`. Three documents cover the files that had no editor.
+Opening an asset (double-click in the content browser, or `--open-asset <relative path>` in the automation) goes through the routes of `GameEditor`. Three documents cover the files that have no dedicated editor.
 
 ## Read-only preview
 
@@ -69,6 +74,6 @@ A tool that builds entities in code, without a running game, writes a `.world` f
 
 ## Limits
 
-- An engine asset format without a document (`.model`, `.skeleton`, `.environment`, `.gameMode`, `.gameplayMode`, `.tileset`, `.buttonsMapping`, `.dialogue`, `.shader`) does not open; the automation reports it with exit code 1.
+- An engine asset format without a document (`.model`, `.skeleton`, `.retargetProfile`, `.environment`, `.gameMode`, `.gameplayMode`, `.tileset`, `.buttonsMapping`, `.dialogue`, `.shader`) does not open; the automation reports it with exit code 1.
 - A dock layout saved with one of these tabs restores it as "Panel unavailable".
 - The 3D preview uses a fixed three-quarter camera that frames the model's bounds.

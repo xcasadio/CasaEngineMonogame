@@ -2,7 +2,7 @@
 
 - **Status**: Accepted (agent arbitrations P24 to P31 to be confirmed by the author)
 - **Date**: 2026-10-06
-- **Source**: `ai-agent/tasks/audio-modern-tasks.md`, slice S5a (tasks T8.1-T8.7, arbitrations P24-P31), implementing
+- **Source**: `docs/tasks/audio-modern-tasks.md`, slice S5a (tasks T8.1-T8.7, arbitrations P24-P31), implementing
   the author's decisions D5, D6, D7 and D14 recorded in ADR-0061. Supersedes in part ADR-0002 ("no random variations
   in V1").
 

@@ -1,8 +1,13 @@
 # Data-driven screens
 
+> **Status:** Implemented
+> **Verified against:** `4b947e4c`
+> **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, plays videos and chains timed screens from a startup cutscene.
+> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
+
 A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081 and ADR-0082. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens and a marker on the focused button.
 
-A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL now opens that screen, and one that names no screen stops the game when the first world loads.
+A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
 ## Opening the first screen
 
@@ -16,7 +21,7 @@ The engine opens it once, after the first `WorldLoaded`, on the active view. In 
 
 ## The envelope
 
-A `.uiscreen` gains nine optional fields. A field left out keeps its default and is not written back.
+A `.uiscreen` has nine optional fields besides its XAML source. A field left out keeps its default and is not written back.
 
 ```json
 {
@@ -96,6 +101,7 @@ While a list waits:
 
 - no command runs: a second confirm, a Cancel and a focus move are dropped;
 - the keyboard and the gamepad run nothing and move no focus, for as long as the waiting screen is at the top, so a focus that exists stays where it is. With nothing focused, a key or a button still gives the focus, as outside a wait, and the marker of that element shows, because MGUI's input mode and auto-focus do not stop. Measured with a key on a headless desktop, with and without a mapping: the first key gives the focus to the first button, and the next ones move nothing;
+  > **Unverified:** that headless-desktop measurement was not repeated and no test of `CasaEngine.Tests/UI` was found for it; `DataDrivenScreenTests.DuringAWait_AMappedProjectIgnoresItsKeys_AndTheFocusStays` and `DuringAWait_MGUIsOwnPathStops_AndTheFocusStays` cover the focus that already exists.
 - a key or a button held through the wait fires nothing when the wait ends, until it is released, with one exception listed in [Limits](#limits) for a change of world;
 - a screen that closes drops the rest of its list, a change of world from code included.
 
@@ -106,11 +112,17 @@ A fade started when the world starts, by `on_open_command` on the first screen f
 - Under a fixed step the second frame shows the first step, and a fade of N steps reaches `to` on frame N + 1: 51 steps of 5 draw 255, 250, then 5 by 5 down to 0 on frame 52.
 - Under a variable step, the default, the next two frames get only the gap since the last one was presented, so the first visible step is small and comes later. Over four runs in the Launcher those gaps read 0.2 to 3 ms, and a fade of 0.85 seconds drew 255, 254, 254, then 250 or 251.
 
+  > **Unverified:** the four Launcher runs (gaps of 0.2 to 3 ms, the values drawn) are measurements made outside the repository and were not repeated; the fixed-step counts above are the arithmetic of `ScreenEffectService.Update`, not a measurement.
+
 A screen opened by `open_screen` is not at the start of a world, so its fade counts like one started from the UI: a popup with the fade above drew 250 on the frame it opened, then 5 by 5 down to 0 on frame 51 counted from that one, under a fixed step. Its window is first drawn on the second of those frames, at 245, see [Limits](#limits).
+
+> **Unverified:** the 250 and 245 values and the frame counts of this popup were measured in the Launcher under a fixed step and were not repeated.
 
 Nothing of what the world took to start is replayed. Under a fixed step, MonoGame would otherwise run 30 Updates before the first frame and 26 before the second, so a fade of 51 steps would show on one frame at 110, then at 0. A late frame later on is not protected, see [screen-effects.md](screen-effects.md), section 5.2.
 
 A world used with a fade above the UI declares an entity with a `Camera2dComponent`, like `Projects/PixelUiSample/TitleWorld.world`: the veil is only placed for that camera. A world with no camera gets a 3D one. The sample without its camera was still fully covered at 960x540, but that is one measure and nothing guarantees it (ADR-0033).
+
+> **Unverified:** the 960x540 measurement of the sample without its camera was made outside the repository and was not repeated.
 
 A step of exactly so much per frame is described in [screen-effects.md](screen-effects.md), section 5.2.
 
@@ -126,6 +138,8 @@ An `Image` takes a `BlendType` (MGUI's ADR-0024). `Subtractive` takes the color 
 ```
 
 `Subtractive` ignores the alpha of the texture: every texel with a color subtracts, whatever its alpha. So an image that mixes opaque and subtractive texels is two sprites stacked as above, each with the other's texels transparent black. In `Projects/PixelUiSample`, a shade of 112 on a background of (208, 176, 128) gives (96, 64, 16) exactly, under a window scaled by 3.
+
+> **Unverified:** that pixel result is a Launcher measurement, not covered by a test and not repeated. That a `Subtractive` image saturates at 0 and keeps the destination alpha is MGUI's behaviour (MGUI ADR-0024) and lives in the submodule.
 
 With a `BlendType` other than `AlphaBlend`, a `Brightness` above 1 draws as at 1.
 
@@ -162,6 +176,8 @@ A screen names its fonts in `fonts`, by catalogue name or id, and a text element
 The screen takes its holds before its XAML loads and gives them back when it closes, through the game's `UIFontRegistry` (ADR-0036). Catalogue the `.fnt` with the type `fnt`, and its page PNG next to it: a `.fnt` names its pages relative to itself. Give the PNG a catalogue name of its own: the catalogue keeps one asset per name, the last it reads, so a PNG named like its `.fnt` hides the font, and the error then names the PNG. A bitmap font keeps its own size, so `FontSize` has no effect on it.
 
 Things measured on `Projects/PixelUiSample`, in the Launcher:
+
+> **Unverified:** the three observations below come from Launcher runs made when the feature was written and were not repeated here.
 
 - A `TextBlock` has a default padding of 1 design pixel, which moves the text by `k` pixels. Set `Padding="0"` to place text exactly.
 - The `lineHeight` of the `.fnt` is the height of a line, and a glyph with no `yoffset` starts at the top of it.
@@ -300,7 +316,7 @@ At run time:
 - `OpenScreen` fails the play when the project has no such screen, when no active view hosts a UI, or when the world has no game. `ChangeWorld` fails the play when the project has no such world, or when the world has no game. The reason is logged once as an error, the director's state becomes `Failed`, and `Ended` is raised.
 - `ChangeWorld` requests the world with `GameManager.SetWorldToLoad` and completes at once. The world changes at the next `UpdateWorld`. If the cutscene still plays then, clearing the old world stops it and `Ended` is raised with `Stopped`. It has no guard for the editor's simulation.
 - `FadeScreenFrames` completes at once when the game has no screen effect service.
-- With `wipe_edge`, `FadeScreenFrames` is a wipe ([ADR-0172](../decisions/0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md)): the overlay covers only a band of the view that touches that edge, `wipe_from` of the view at frame 0 and `wipe_to` on the last frame, interpolated by k/N like the colour. A band of 0 draws nothing. For instance `"wipe_edge": "Left", "wipe_from": 0, "wipe_to": 1` with an opaque black covers the view from the left over N frames, and `"wipe_from": 1, "wipe_to": 0` uncovers it towards the left. Without `wipe_edge` the overlay covers the whole view, as before. The next `FadeScreen`, `FadeScreenFrames` without a wipe or `fade_screen` covers the whole view again.
+- With `wipe_edge`, `FadeScreenFrames` is a wipe ([ADR-0172](../decisions/0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md)): the overlay covers only a band of the view that touches that edge, `wipe_from` of the view at frame 0 and `wipe_to` on the last frame, interpolated by k/N like the colour. A band of 0 draws nothing. For instance `"wipe_edge": "Left", "wipe_from": 0, "wipe_to": 1` with an opaque black covers the view from the left over N frames, and `"wipe_from": 1, "wipe_to": 0` uncovers it towards the left. Without `wipe_edge` the overlay covers the whole view. The next `FadeScreen`, `FadeScreenFrames` without a wipe or `fade_screen` covers the whole view again.
 
 ### Timing
 
@@ -320,7 +336,7 @@ A screen opened by `OpenScreen` is pushed during `UpdateWorld`, after the UI vie
 `CutsceneDirector.Ended` is an `EventHandler<CutsceneEndedEventArgs>`. The arguments carry `State` and `Asset`. It is raised at most once per started play, after the state is set, so `GetDebugSnapshot().State` already equals `State`. Two started plays raise none: a `Play` started by a handler during `World.Clear` (below), and a play whose root coroutine was stopped by an action exception and that a `Play` replaces (see "Known limits"). The states:
 
 - `Completed` when the play runs to its end.
-- `Failed` when an action reported a failure (`OpenScreen`, `ChangeWorld`, `NavigateTo`), once the play has unwound to its end. Unwinding can wait: a `Parallel` keeps waiting for the branch it is blocked on until that branch finishes by itself. Every branch the failed play still runs is then stopped, and `Failed` is raised. A failed play that is stopped or replaced before it unwound raises `Failed` from `Stop`.
+- `Failed` when an action reported a failure (for instance `OpenScreen`, `ChangeWorld`, `PlayVideo`, `MoveTo` on a missing entity or after its timeout, `NavigateTo`, the sprite actions, an endless `Repeat` lap with no frame passing: each goes through `FailPlay` or `MarkRuntimeFailure` in `CutsceneActionCoroutineFactory`), once the play has unwound to its end. Unwinding can wait: a `Parallel` keeps waiting for the branch it is blocked on until that branch finishes by itself. Every branch the failed play still runs is then stopped, and `Failed` is raised. A failed play that is stopped or replaced before it unwound raises `Failed` from `Stop`.
 - `Stopped` when `Stop` stops a play in progress. That includes `World.Clear`, through `RuntimeSystems.Clear`, and a `Play` that replaces a play in progress.
 
 A `Play` of an invalid asset starts nothing and raises nothing, and a `Stop` after the end raises nothing.
@@ -334,7 +350,7 @@ A handler may call `Play`:
 
 ### Known limits
 
-- An exception thrown by an action, for example `MoveTo` on a missing entity or a timeout, is caught by the coroutine manager, which stops the coroutine and logs it. When it comes from the root coroutine, including a `Sequence`, whose actions run inside it, the director stays `Playing` and `Ended` is not raised until a `Stop` or a world clear, which raise `Stopped`. A `Play` that replaces it raises nothing for it. When it comes from a branch of a `Parallel`, only that branch is stopped: the play goes on and can end `Completed`, with `Ended(Completed)`. This predates the actions above and is unchanged.
+- An exception thrown by an action (a failure the action reports itself, such as `MoveTo` on a missing entity or after its timeout, does not throw: it ends `Failed`, see above) is caught by the coroutine manager, which stops the coroutine and logs it. When it comes from the root coroutine, including a `Sequence`, whose actions run inside it, the director stays `Playing` and `Ended` is not raised until a `Stop` or a world clear, which raise `Stopped`. A `Play` that replaces it raises nothing for it. When it comes from a branch of a `Parallel`, only that branch is stopped: the play goes on and can end `Completed`, with `Ended(Completed)`.
 - An `OpenScreen` whose screen cannot be built (an invalid envelope or XAML, see [Errors](#errors)) throws inside the action, so it falls under the limit above, not under `Failed`.
 - The screens' `fade_screen` stays in seconds, and the `FadeScreen` action in seconds is unchanged.
 - No action sets a sprite, waits for a key or loops. `PlayVideo` plays a video (see [Video element and PlayVideo](#video-element-and-playvideo)).
@@ -361,8 +377,8 @@ A screen can play a video stored in a `.mdecvideo` container (asset type `mdecvi
 
 - Each `Video` element gets its own player, which decodes into a texture of the clip's size. The container is described in [video.md](video.md).
 - A source the project cannot resolve (unknown name, an asset of another type, a file that cannot be opened) shows nothing and plays nothing; one warning per name is logged.
-- A collapsed `Video` does not advance. A `Video` that is collapsed, or that has no visible area (zero size, or fully clipped by its parent or the view), and that is not skippable therefore never ends: a `PlayVideo` on its screen keeps waiting. Nothing times the wait out.
-- The videos of a screen are disposed with it: when the screen is hidden or disposed, and when it fails to load, including when a later element of the XAML fails after a `Video` was built (with the engine's own `CasaUIAssetProvider`; another kind of provider keeps those videos until it is released itself). Each player's texture and open file are released then, so a looping `PlayVideo` does not accumulate them.
+- A `Video` advances in its own `Update`, so a collapsed one does not advance (`MGVideo.UpdateSelf`, test `ACollapsedVideo_DoesNotAdvance_AndResumesWhenVisibleAgain` in MGUI). `MGElement.Update` also returns early for an element whose visible bounds, once clipped by its parent and the view, are zero in both width and height. A `Video` in either state that is not skippable therefore never ends: a `PlayVideo` on its screen keeps waiting. Nothing times the wait out (`WaitForVideosInstruction` only tests `IsAnyVideoPlaying`).
+- The videos of a screen are disposed with it: when the screen is hidden (when a command of the screen closed it, after that command ends) or disposed, and when it fails to load, including when a later element of the XAML fails after a `Video` was built (with the engine's own `CasaUIAssetProvider`; another kind of provider keeps those videos until it is released itself). Each player's texture and open file are released then, so a looping `PlayVideo` does not accumulate them.
 - A `Video` that names a command `ui_commands` does not declare is refused when the screen opens, like a button (see [Errors](#errors)).
 
 ### Skipping a video
@@ -432,37 +448,54 @@ A project's mapping stops the game at one of two moments. While the game initial
 - Without a mapping, a button held through a `change_world` counts as a new press on the next world: the world builds a new `UIRoot`, whose input tracker starts from nothing. Reaching this needs a screen opened on a later world, by code or by the `OpenScreen` action of its startup cutscene. A mapping ignores a held input at its creation.
 - No action removes a fade. Its overlay outlives `change_world` and stays on the last value, so a list that fades out ends on a world that stays hidden. `Projects/PixelUiSample` goes to a black world for that reason. `layer` also stays on the service.
 - A `BelowUI` fade started by the `on_open_command` of a first screen stacks two quads on frame 1: in that layer `ScreenEffectComponent` submits one per `Update`, frame 1 has two, and the sprite queue only empties when it is drawn. Measured in the Launcher on both kinds of step, two runs each: 2 quads on frame 1, then 1. Both carry `from`, so from reading the code a value that does not saturate is applied twice on that frame. `AboveUI` draws one.
+  > **Unverified:** the 2 quads on frame 1, then 1, are a measurement made in the Launcher (two runs per kind of step), not reproduced here; no test counts the quads. The code does show the cause: `ScreenEffectComponent.Update` submits one quad per call while the layer is `BelowUI`.
 - A `play_sound` in the `on_open_command` of a first screen starts before the window is shown: the command runs in the Update MonoGame runs before its loop, and the loop is what shows the window. The discard of ADR-0082 holds the game clock, not the audio. In the Launcher, two runs, the action ran 389 and 404 ms before frame 1 was presented. When the sound is heard has not been measured.
+  > **Unverified:** the 389 and 404 ms are Launcher measurements (two runs), not reproduced; when the sound is heard has not been measured at all.
 - A project that suppresses or overrides drawing while a world starts leaves its time frozen: the discard only moves on when a frame is presented, and until the first one is, every `Update` runs at time zero. Measured in the Launcher with `Game.SuppressDraw` on the first 300 Updates: all of them read 0 and the fade stayed at `from`, MGUI's clock moved, and time ran again from the first frame presented. An override of `BeginDraw` that returns false leaves `Game.DoDraw` the same way, which comes from reading its IL and has not been run.
+  > **Unverified:** the Launcher measurement with `Game.SuppressDraw` (300 Updates all at time zero) was not repeated; the `BeginDraw` case comes from reading MonoGame's IL, outside this repository, and was never run.
 - The mouse is not blocked during a wait: hover goes on, and a click can move the focus. Commands stay refused.
 - A focused control that reads keys itself, such as a text box, still sees them during a wait: only navigation stops. This comes from reading the code and has not been run.
+  > **Unverified:** from reading the code, never run; no test covers a text box during a wait (the gate is `UINavigationInput.IsSuspended`, which only stops the mapping's own reading).
 - During a wait, a screen pushed by code on top of the waiting one gets the keyboard and the gamepad at once, with or without a mapping. The waiting screen is no longer protected meanwhile, and its commands stay refused.
 - A modal screen pushed that way freezes the waiting one: its list goes on only once that screen has closed, however long ago the fade ended. Pushing one needs code, so this is proved on a real `ScreenStack` in a test, not in the Launcher.
 - A wait has not been tried with a real gamepad: both paths are proved on injected states.
+  > **Unverified:** the absence of a run on a real gamepad cannot be settled from the repository. The injected-state tests do exist: `UINavigationInputTests.Suspended_TheGamepadReachesNothing_Either` and `DataDrivenScreenTests.AModalPushedOverAWait_HasTheKeyboardAndTheGamepad_AndTheListResumesWhenItCloses`.
 - Without a mapping, the first `Desktop.Update` of a first screen is not paused by a `wait_fade` of its `on_open_command`: MGUI's own path is paused at the end of a frame, and that screen opened before any. A mapping has no such frame. No effect came of it on a headless desktop: on that frame a key gave no focus, moved nothing and ran nothing, the same as with a mapping. No element has had an `Update` yet, so none can take the focus. The key still sets the input mode, so from reading the code the focus arrives on the next frame with no other key. That has not been run.
+  > **Unverified:** the headless-desktop observation (a key on that frame gave no focus, moved nothing, ran nothing) was made outside the test suite and is not covered by a test; the next-frame focus was never run.
 - The focus is given once. When a screen on top closes, MGUI chooses it: in the sample it returned to the button that opened the popup.
+  > **Unverified:** the observation that the focus returned to the button that opened the popup, in the sample, was not repeated. `DataDrivenScreenTests.AClosedScreen_GivesTheKeyboardBackToTheScreenBelow` covers the keyboard, not which element MGUI picks.
 - Without `default_focus`, the first key both gives the focus and acts. A confirm runs the first button on that frame, and a direction gives the focus to the first element and moves it on to the next one, so a first button that quits or changes world can run on a key pressed to see the focus. Declare `default_focus`. Measured with a key on a headless desktop, with and without a mapping.
+  > **Unverified:** the confirm case is covered by `XamlCommandFocusTests.TheFirstEnter_WithNothingFocusedOrHovered_AutoFocusesTheFirstButton_AndRunsItsCommand`; the direction case (focus on the first element, then on to the next) and the run without a mapping are a headless-desktop measurement with no test.
 - A screen with no button and no `default_focus` never takes the focus from another screen: only buttons are candidates for it, and MGUI gives none to a window opened while another one holds it. The focus stays on the screen below, frozen or not, the keys go on moving it there, and they do not reach the controls of this screen. Declare `default_focus`. Measured on a headless desktop with a `TextBox`, on a modal screen and on one that is not.
+  > **Unverified:** the `TextBox` measurement on a headless desktop (modal or not) was not repeated. `DataDrivenScreenTests.AScreenWithoutADefaultFocus_SkipsAButtonThatCannotTakeIt` and `AScreenWithoutADefaultFocus_TakesNothing_WhenNoOtherScreenHoldsTheFocus` cover the neighbouring cases only.
 - A click on a screen under another one is dropped, even when that screen is not modal. It still raises the window, which can hide a non-modal screen above it. It also moves the keyboard focus, and only the mouse can then reach the screen on top.
+  > **Unverified:** the dropped click is covered by `DataDrivenScreenTests.AClick_OffTheTopOfTheStack_IsDropped_EvenWhenTheScreenBecomesTopAgain`; that the click still raises the window and moves the keyboard focus is an observation with no test here.
 - Under a modal screen, the markers of the frozen screen do not follow a focus that reaches it: only `Update` writes a marker, and a frozen screen gets none. A click on the frozen screen brings the focus there, and a modal screen with nothing to focus leaves it there. Measured on a headless desktop: after the click the focus was on the second button and the first marker still showed. The markers catch up when the modal screen closes.
 - Under a modal screen, the keyboard still acts on a control of the frozen screen that holds the focus and is not a button: navigation goes to the focused element, whatever the stack says. Measured on a headless desktop, with a `ComboBox` under a modal screen with nothing to focus: Up changed its selection and Enter opened its list. No command runs.
+  > **Unverified:** the `ComboBox` measurement (Up changed its selection, Enter opened its list) was made on a headless desktop and has no test.
 - Closing a window with MGUI's close button does not close its screen. Set `IsCloseButtonVisible="False"` on the window: `CanCloseWindow="False"` alone leaves the button shown.
 - A window's exit effect does not show: the window is removed at once.
 - A window opened by `open_screen` is first drawn on the next frame: the action runs after that frame's `Desktop.Update`, a window with no layout draws nothing, and the next `Desktop.Update` lays it out. A fade of its `on_open_command` already draws on the frame of the action. Measured in the Launcher on both kinds of step, on frames with one `Update`. A second `Update` before that frame's `Draw` would lay the window out first, which comes from reading the code and has not been run.
+  > **Unverified:** Launcher measurements on both kinds of step (ADR-0082) were not repeated; the second-`Update` case comes from reading the code and was never run.
 - `open_screen` and `close_screen` in one list, in either order, leave one frame with neither window: the closing window is gone and the new one is not drawn yet. With no other screen on the stack, that frame holds the world and any overlay. Windows of screens below it still draw, read in the code and not run. The new screen also gets no `Update` on it: the closing screen leaves the stack, the new one falls to an index the loop of `ScreenStack.Update` has passed, and its first `Update` comes on the next frame. Its `on_open_command` has started at load all the same, so a fade that starts opaque covers that frame: with a `Subtractive` fade from 255, no pixel of it was above 8 on any channel. Measured in the Launcher: the windows and the fade values on both kinds of step, the pixels under a fixed step (ADR-0082). A `close_screen` from a screen that is not at the top shifts the stack the same way: the screen just above it skips one frame, measured on a real `ScreenStack` with screens that count their Updates.
+  > **Unverified:** the windows, fade values and pixels (no channel above 8) are Launcher measurements not repeated, and the `ScreenStack` measurement of a `close_screen` from a screen not at the top has no test found by name; the cases with windows of screens below come from reading the code and were never run.
 - A screen with a button takes the keyboard from the game. Unless a control is hovered, MGUI's auto-focus gives the focus to its first navigable control at the first key press, or at once if the last input was a key, and `PlayerInput` then stops reading the keyboard. These screens are menus: do not use one with a button as a HUD over a playable world.
 - A keyboard press is ignored while the game window is inactive.
 - Gamepad input has not been tested on a real gamepad. Repeat was proved on injected states, and on a held key in the Launcher.
+  > **Unverified:** the absence of a run on a real gamepad cannot be settled from the repository; repeat on injected states is covered by `UINavigationInputTests.AHeldDirection_RepeatsAfterTheDelay_ThenAtTheInterval`, the held key in the Launcher is a manual run.
 - `focus_wrap` joins the first and the last element. It covers one row or one column, not a grid.
 - `focus_wrap` takes the list once, at the first frame the focus is in the window. An element shown or enabled later is not in it, and an end disabled later stops wrapping there.
 - Without `default_focus`, the first key gives the focus, so that key does not wrap yet.
 - A `ListBox` does not wrap: the control clamps its own index, and `focus_wrap` only joins elements.
 - A move that comes from nothing runs no `move_command`: without `default_focus`, the first key is silent.
 - Without a mapping, `move_command` is lost on a frame where the mouse also moves: the mouse wins the input mode, so the focus moves in pointer mode, where the command does not run. A mapping sets the mode with each action and keeps the command. Both measured on a headless desktop.
+  > **Unverified:** the two measurements on a headless desktop (mouse and key on one frame) were not repeated; `DataDrivenScreenTests.AMoveCommand_DoesNotRun_ForAFocusTheMouseGave` covers only the pointer-mode half.
 - The Apps key, and gamepad buttons the mapping does not name, do nothing under a mapping. X and the shoulders are examples.
 - Under a mapping, Ctrl+Tab does not exist, and a focused control that reads a key itself sees the key as well.
 - Without a mapping, a held A repeats Submit, so a held button can run a command again, except across a wait. That is MGUI's reading, and a mapping is what changes it. It is proved on injected states, not on a real gamepad.
+  > **Unverified:** this is MGUI's own reading, taken from its behaviour and said to be proved on injected states; no test of this repository was found for it.
 - The threshold of a stick direction such as `LeftThumbstickUp` comes from MonoGame's `GamePadState.IsButtonDown`, and has not been read.
+  > **Unverified:** `GamePadState.IsButtonDown` belongs to MonoGame, outside this repository; it was not read.
 - Nothing edits a `.buttonsMapping` for now: it is written by hand.
 - A mistyped `FontFamily` falls back to the default font without a message: MGUI does not report it, and the layout moves with the wider font. Telling it apart needs a change in MGUI.
 - A screen follows the design resolution of the loaded world: a world may declare its own (ADR-0087), otherwise the project's applies. In a buffered mode the screen draws at scale 1 into the world's target, which is then shown in the window; `Projects/BufferedResolutionSample` shows it.
@@ -470,4 +503,6 @@ A project's mapping stops the game at one of two moments. While the game initial
 - In a window smaller than the design resolution, `k` is 1 and the view shows the center of the image, while a screen draws from the view's top-left corner, so the right and the bottom of the screen are cut.
 - A window moved by a drag goes back to `Left * k`, `Top * k` at the next change of size.
 - Tooltips, context menus and windows nested in a XAML window have not been tried under this scale.
+  > **Unverified:** never tried under this scale, and no test covers them.
 - The screen editor's preview takes no hold on `fonts`, so, from reading the code, a bitmap family would show the default font there. This has not been run.
+  > **Unverified:** no `UIFontRegistry` or `fonts` handling exists in `CasaEngine.EditorServices/ScreenEditor` or `CasaEngine.Editor` (the code shows the missing hold); what the preview then displays was never run.

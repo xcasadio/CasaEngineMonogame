@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-28
-- **Source**: this chantier: `ai-agent/tasks/translucent-sprites-tasks.md` (decisions D1 to D4), branch `chantier/translucent-sprites`, executed on the autonomy the author gave on 2026-11-27. Follows ADR-0131 and ADR-0151.
+- **Source**: this chantier: `docs/tasks/translucent-sprites-tasks.md` (decisions D1 to D4), branch `chantier/translucent-sprites`, executed on the autonomy the author gave on 2026-11-27. Follows ADR-0131 and ADR-0151.
 
 ## Context
 

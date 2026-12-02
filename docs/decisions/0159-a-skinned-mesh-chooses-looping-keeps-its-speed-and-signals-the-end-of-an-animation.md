@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-23
-- **Source**: this chantier: `ai-agent/tasks/skinned-vertex-colour-step-animation-tasks.md` (arbitrations P8, P9 and P10, tasks T2.4 and T2.5)
+- **Source**: this chantier: `docs/tasks/skinned-vertex-colour-step-animation-tasks.md` (arbitrations P8, P9 and P10, tasks T2.4 and T2.5)
 
 ## Context
 

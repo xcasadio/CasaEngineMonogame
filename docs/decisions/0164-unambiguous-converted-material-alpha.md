@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-26
-- **Source**: this chantier: `ai-agent/tasks/skinned-pbr-transparency-tasks.md` on `feature/skinned-pbr`, decisions D10 and D11; author choices in the discussion. Delivery: [integration plan](../../ai-agent/tasks/archive/iris-fix-integration-tasks.md).
+- **Source**: this chantier: `docs/tasks/skinned-pbr-transparency-tasks.md` on `feature/skinned-pbr`, decisions D10 and D11; author choices in the discussion. Delivery: [integration plan](../tasks/archive/iris-fix-integration-tasks.md).
 
 ## Context
 

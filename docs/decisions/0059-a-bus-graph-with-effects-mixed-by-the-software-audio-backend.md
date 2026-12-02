@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-10-06 (decided by the agent in AUTO mode after the author's "fini tout", within the approved
   program envelope; to be confirmed by the author on return)
-- **Source**: this chantier: `ai-agent/tasks/audio-modern-tasks.md`, slice S4 (tasks T5.1-T5.6, decisions P14 and
+- **Source**: this chantier: `docs/tasks/audio-modern-tasks.md`, slice S4 (tasks T5.1-T5.6, decisions P14 and
   P18-P21, open questions O20 and O22). Builds on ADR-0055 (engine-owned software mixer) and ADR-0056 (optional backend
   capabilities); ADR-0001's bus model (named buses, effective gain folded into each voice) stays the model of backends
   without the new capability.

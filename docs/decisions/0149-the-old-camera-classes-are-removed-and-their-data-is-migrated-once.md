@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-19
-- **Source**: this chantier: `ai-agent/tasks/simple-cameras-and-behaviours-tasks.md`, slice 3, decisions D14 and D15, answers of the author on 2026-11-19; ADR-0008 for the compatibility posture
+- **Source**: this chantier: `docs/tasks/simple-cameras-and-behaviours-tasks.md`, slice 3, decisions D14 and D15, answers of the author on 2026-11-19; ADR-0008 for the compatibility posture
 
 ## Context
 

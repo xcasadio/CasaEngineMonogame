@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-26
-- **Source**: this chantier: `ai-agent/tasks/triangle-collision-field-tasks.md` (task T1.2; decisions D3 and D11)
+- **Source**: this chantier: `docs/tasks/triangle-collision-field-tasks.md` (task T1.2; decisions D3 and D11)
 
 ## Context
 

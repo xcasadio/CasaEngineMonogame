@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-06 (plan E19.g G2b-2 read until READY, closing review, approved by the author on 2026-10-06; work in the engine authorized by the author on 2026-10-03)
-- **Source**: this chantier: `ai-agent/tasks/e19g2b2-corner-track-tasks.md` (tasks G2b2-1 to G2b2-3). Parent repository:
+- **Source**: this chantier: `docs/tasks/e19g2b2-corner-track-tasks.md` (tasks G2b2-1 to G2b2-3). Parent repository:
   `docs/plan-e19-opcodes.md`, step E19.g G2b-2 (rules G2b2-R1 to R4). Builds on ADR-0068 (`DrawPsxQuad`); replaces no ADR.
 
 ## Context

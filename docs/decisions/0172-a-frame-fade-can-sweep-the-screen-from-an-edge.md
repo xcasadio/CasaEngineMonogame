@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-27
-- **Source**: this chantier: `ai-agent/tasks/sprite-color-scale-and-screen-wipe-tasks.md` (decisions D3 and D4), branch `chantier/sprite-color-scale-and-screen-wipe`, executed on the autonomy the author gave on 2026-11-27. Extends ADR-0088.
+- **Source**: this chantier: `docs/tasks/sprite-color-scale-and-screen-wipe-tasks.md` (decisions D3 and D4), branch `chantier/sprite-color-scale-and-screen-wipe`, executed on the autonomy the author gave on 2026-11-27. Extends ADR-0088.
 
 ## Context
 

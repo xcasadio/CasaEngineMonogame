@@ -1,6 +1,11 @@
 # Entity component life cycle
 
-**Status: implemented** (chantier `ai-agent/tasks/component-lifecycle-tasks.md`, tranche 2, tasks B1 to B7). Decisions:
+> **Status:** Implemented
+> **Verified against:** `66f47ef97`
+> **Summary:** The life cycle contract of an entity's components: entry into a world, activation and visibility, begin and end of play, exit, destruction, and what the editor does around play.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine.EditorServices/PlayMode/EditorWorldSleepService.cs`
+
+**Status: implemented** (chantier `docs/tasks/archive/component-lifecycle-tasks.md`, tranche 2, tasks B1 to B7). Decisions:
 [ADR-0255](../decisions/0255-the-component-life-cycle-contract.md) (the contract),
 [ADR-0256](../decisions/0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md)
 (inactive and invisible),
@@ -10,7 +15,7 @@
 [ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md) (a view keeps an active camera). The first tranche
 ([ADR-0248](../decisions/0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) to
 [ADR-0254](../decisions/0254-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md))
-made every exit detach and every entry once-only. Audit: `ai-agent/audits/analysis-component-lifecycle.md`.
+made every exit detach and every entry once-only. Audit: `docs/audits/analysis-component-lifecycle.md`.
 
 ## 1. Summary
 

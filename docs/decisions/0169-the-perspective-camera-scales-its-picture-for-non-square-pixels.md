@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-27
-- **Source**: this chantier: `ai-agent/tasks/unlit-models-and-projection-tasks.md` (task T1.1; decisions D2 and D3)
+- **Source**: this chantier: `docs/tasks/unlit-models-and-projection-tasks.md` (task T1.1; decisions D2 and D3)
 
 ## Context
 

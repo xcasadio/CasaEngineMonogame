@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-03 (plan E19.m2 read until READY on 2026-10-03; work in the engine authorized by the author on 2026-10-03)
-- **Source**: this chantier: `ai-agent/tasks/e19m2-cellular-binary-tasks.md` (rules M2-R1 to M2-R3). Parent repository:
+- **Source**: this chantier: `docs/tasks/e19m2-cellular-binary-tasks.md` (rules M2-R1 to M2-R3). Parent repository:
   `docs/plan-e19-opcodes.md`, step E19.m2 and decision D-E19-66 (the original binary `ALUN_CD.EXE`, France, decides). Replaces
   the choice of the random stream made by decision D7 of `docs/plan-e9d-mode-cellulaire.md` of the parent repository; replaces no ADR.
 

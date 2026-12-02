@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-26
-- **Source**: this chantier: `ai-agent/tasks/video-audio-and-voice-lifetime-tasks.md` (phase 2, task T2.1; decided points O7, O8 and O9)
+- **Source**: this chantier: `docs/tasks/video-audio-and-voice-lifetime-tasks.md` (phase 2, task T2.1; decided points O7, O8 and O9)
 
 ## Context
 

@@ -1,11 +1,18 @@
 # CasaEngine extensible MonoGame backend
 
+> **Status:** Partial
+> **Verified against:** `20aedb99`
+> **Summary:** The layering of the CasaEngine-owned MonoGame UI backend: runtime, draw transaction, swappable shape renderer (optional Apos.Shapes), clip executors, explicit surface targets, asset adapters and the editor vector overlay stage.
+> **Code:** `CasaEngine/Framework/UI/Backend/MonoGame/`, `CasaEngine.AposShapes/`, `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs`
+
+Not built: [casaengine-mgui-backend-extensibility-design-notes.md](casaengine-mgui-backend-extensibility-design-notes.md).
+
 ## Target layering
 
 The extensible UI backend keeps a single concrete MonoGame backend owned by CasaEngine and splits responsibilities into explicit layers:
 
 1. Runtime orchestration
-   - `CasaDesktopRuntime` owns host integration, view registration, per-frame input refresh, and the backend composition root.
+   - `CasaDesktopRuntime` owns host integration, per-frame input refresh and the backend composition root. `RegisterView` only checks its argument: the runtime keeps no list of views.
 2. Draw orchestration
    - `CasaDrawTransaction` coordinates draw settings, batching context switches, clip requests, and render-target transitions.
 3. Primitive rendering
@@ -25,7 +32,7 @@ The extensible UI backend keeps a single concrete MonoGame backend owned by Casa
 7. Editor vector overlay canvas
    - The dedicated `IEditorVectorCanvas` / `IVectorCanvasSession` contract was removed; no vector-canvas abstraction isolates editor overlays from MGUI today.
    - `OverlayViewPipeline` still exposes a dedicated vector overlay stage that runs before MGUI composition.
-   - `NvgSharp` survives only as a `CasaEngine.Editor` package reference; no `.cs` file calls into it.
+   - `NvgSharp` survives only as project references of `CasaEngine.Editor` (`NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`); no `.cs` file calls into it.
 
 ## Boundary rules
 
@@ -36,7 +43,7 @@ The extensible UI backend keeps a single concrete MonoGame backend owned by Casa
 
 ## Upstream legacy backend split
 
-- The legacy upstream `MainRenderer` implementation now lives in a dedicated `MGUI.MonoGame.LegacyRenderer` project.
+- The legacy upstream `MainRenderer` implementation lives in the dedicated `MGUI/MGUI.MonoGame.LegacyRenderer` project.
 - `MGUI.MonoGame.Integration` keeps only the MonoGame contracts and shared text/image infrastructure needed by `MGUI.Core`, `MGUI.FontStashSharp`, and CasaEngine.
 - This keeps the main CasaEngine runtime free of a direct `Apos.Shapes` dependency, so the editor path does not inherit the `MonoGame.Extended` version required by the optional Apos backend.
 
@@ -64,11 +71,9 @@ This removes semantic ambiguity from CasaEngine code while preserving the curren
 - `UIOverlayDemo`: nominal desktop UI rendering and clipping.
 - `WorldSpaceUIDemo`: offscreen surface routing through `CasaRenderSurfaceAdapter`.
 - CasaEngine editor shell: viewport overlays, gizmos, and MGUI composition order.
-- Editor vector overlay sample: validates the dedicated vector canvas path through the viewport focus overlay pilot.
 
 ## Acceptance checkpoints
 
 - Primitive rendering can be swapped without modifying `MGUI.Core`.
-- Editor vector overlays can be added without abusing `IUIDrawContext`.
 - Backbuffer and render-target surfaces are explicit in CasaEngine code.
 - GPU state restoration remains owned by backend services and overlay implementations.

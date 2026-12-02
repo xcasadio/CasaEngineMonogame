@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-05 (decisions D1-D4 taken with the author on 2026-10-05; plan and proposals P1-P8 approved on 2026-10-05)
-- **Source**: this chantier: `ai-agent/tasks/audio-modern-tasks.md` (decisions D1-D4, proposals P1-P8, program envelope
+- **Source**: this chantier: `docs/tasks/audio-modern-tasks.md` (decisions D1-D4, proposals P1-P8, program envelope
   S1-S6 and X1-X5), branch `chantier/audio-modern`. Supersedes in part ADR-0001 (the MonoGame/OpenAL implementation
   of `IAudioBackend` as the only backend); ADR-0001's buses, streaming API and `IAudioBackend` boundary, and ADR-0039's
   software stereo voices, are kept.

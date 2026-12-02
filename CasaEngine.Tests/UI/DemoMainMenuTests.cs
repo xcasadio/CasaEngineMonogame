@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// How the demos main screen (`ai-agent/tasks/demos-main-menu-tasks.md`, decision D3) is driven, on the real
+/// How the demos main screen (`docs/tasks/demos-main-menu-tasks.md`, decision D3) is driven, on the real
 /// `main-menu.xaml` and a headless desktop, with the tree built the way <c>MainMenuScreen</c> builds it: the arrows move
 /// the selection of the focused tree and the sheet follows <see cref="MGTreeView.SelectionChanged"/>; a double click on a
 /// demo reaches the demo's own double-click handler; the Launch and Quit buttons run their commands; Enter and Escape on

@@ -1,0 +1,93 @@
+# Audits et analyses (`docs/audits/`)
+
+
+Les audits sont en lecture seule. Ceux marqués « historique » décrivent un état du dépôt qui n'existe plus (backend BulletSharp et `ThirdParties/`, projets `CasaEngine.WithEditor.csproj`, `Editor/Editor.csproj`, `CasaEngine.EditorUI`) : les consulter pour le raisonnement, pas pour l'état courant.
+
+## Cycle de vie des composants
+
+- [analysis-component-lifecycle.md](analysis-component-lifecycle.md) — audit du cycle de vie des composants d'entité (entrée dans un monde, activation, visibilité, sortie, destruction) à `origin/main` `abcb2942b`, le 2026-11-23 : le cycle tel qu'il est, la matrice chemin par chemin de ce que reçoit chaque sorte de composant, 53 défauts classés par gravité (12 graves, 20 moyens, 21 faibles) avec un cas chacun, et ce que garantissent Unity, Unreal et Godot (sources citées). Né de la tâche T3 (lens flare) de [render-fidelity-tasks.md](tasks/render-fidelity-tasks.md), qui l'attend.
+
+## Manques du moteur et de MGUI
+
+- [mgui-gaps-from-xaml-screens.md](mgui-gaps-from-xaml-screens.md) — ce que MGUI et le moteur ne savaient pas faire, relevé en convertissant les écrans en XAML. Ouvert le 2026-09-20. Règle de l'auteur : pas de contournement silencieux, un manque se consigne. **Les trois manques sont corrigés dans MGUI le 2026-09-20** (G1 l'étiquette de valeur d'un curseur, G3 la taille de départ surchargeable, G2 le placement par rapport au bureau), et les contournements ont disparu du moteur. **Quatre au total** : G4 corrige aussi la garde de plage du DTO `Slider`, qui lisait `MaxHeight` au lieu de `Maximum` — faute latente, masquée par le constructeur, mesurée avant d'être affirmée. 
+
+## Agents IA et décisions
+
+- [analysis-ai-agent-files.md](analysis-ai-agent-files.md) — audit des fichiers de guidage des agents IA (`AGENTS.md`, `CLAUDE.md`, `.github`, plans, docs) : 128 constats confirmés par réfutation croisée (2026-09-06).
+- [analysis-decisions-inventory.md](analysis-decisions-inventory.md) — inventaire des décisions d'architecture existantes ayant servi au rétro-remplissage des ADR de [`docs/decisions/`](../decisions/README.md) (2026-09-06).
+
+## Architecture
+
+- [CasaEngine_architecture_audit_report.md](CasaEngine_architecture_audit_report.md) — audit d'architecture globale (hébergement d'un runtime UI type MGUI/XAML). Historique.
+- [CasaEngine_folder_hierarchy_audit_report.md](CasaEngine_folder_hierarchy_audit_report.md) — audit de la hiérarchie de dossiers `Core`/`Engine`/`Framework`.
+- [CasaEngine_folder_hierarchy_namespace_compatibility.md](CasaEngine_folder_hierarchy_namespace_compatibility.md) — compatibilité namespaces vs dossiers.
+- [CasaEngine_layering_project_split_evaluation.md](CasaEngine_layering_project_split_evaluation.md) — évaluation d'un découpage en projets.
+- [structure-analyze-tasks.md](structure-analyze-tasks.md) — analyse détaillée structure & architecture (constats ⚠️ encore exploitables). Historique pour l'état des projets et du backend physique.
+- [editor-runtime-separation-audit-report.md](editor-runtime-separation-audit-report.md) — audit de la séparation éditeur/runtime. Historique (projets `EditorUI`/`WithEditor` disparus).
+- [runtime-editor-separation-reliquats-audit.md](runtime-editor-separation-reliquats-audit.md) — reliquats de séparation runtime/éditeur (dernière passe).
+- [analysis-possession-gameplay-framework.md](analysis-possession-gameplay-framework.md) — état de la possession (Pawn/Controller/PlayerController) et comparaison Unreal/Unity/Godot.
+- [analysis-bepuphysics2-migration.md](analysis-bepuphysics2-migration.md) — migration du backend physique BulletSharp → bepuphysics2 2.5.0-beta.29 : surface consommée, correspondance concept par concept, risques sémantiques, plan en 6 tranches. Historique pour l'état d'avant migration (décisions reprises dans ADR-0008 et ADR-0009).
+
+## Éditeur
+
+- [analysis-play-in-editor.md](analysis-play-in-editor.md) — analyse du mode Play dans l'éditeur (jouer une copie du monde, hôte d'assemblies collectible), source du plan play-in-editor et de l'ADR-0018.
+
+## Audio
+
+- [analysis-audio-system.md](analysis-audio-system.md) — analyse du système audio et décisions D1 → D13 (bus, streaming, asset `.sound`, éditeur), reprises dans ADR-0001 et ADR-0002.
+
+## Rendu et materials
+
+- [material-shader-class-audit.md](material-shader-class-audit.md) — classification des types material/shader (actif, transition, dead code).
+- [analysis-graphic-pipeline.md](analysis-graphic-pipeline.md) — analyse du pipeline graphique.
+
+## Animation et 2D
+
+- [animation-example-analysis-report.md](animation-example-analysis-report.md) — analyse DigitalRune / GameAnimationProgramming.
+- [animation2d-editor-surface-notes.md](animation2d-editor-surface-notes.md) — surface éditeur Animation2D vérifiée.
+- [analysis_tilemaps_casaengine.md](analysis_tilemaps_casaengine.md) — analyse de la gestion des TileMaps (source du plan de modernisation).
+- [analysis-tilemap-render-spaces.md](analysis-tilemap-render-spaces.md) — espaces de rendu des TileMaps (2D pixel-perfect vs monde 3D) : caméra ortho, pixel-perfect, RT→quad, viewport 2D éditeur.
+
+## Démos et assets
+
+- [analysis-example-project.md](analysis-example-project.md) — qualité des démos (`CasaEngine.Demos`, `Projects`).
+- [analysis-LoadDirectly.md](analysis-LoadDirectly.md) — chargement d'assets dans les démos (`LoadDirectly`).
+
+## Validations et checklists
+
+- [editor-input-routing-validation.md](editor-input-routing-validation.md) — validation du routage input éditeur.
+- [ui-screen-editor-perf-assessment.md](ui-screen-editor-perf-assessment.md) — perf de la preview du screen editor.
+- [editor-final-smoke-checklist.md](editor-final-smoke-checklist.md) — checklist finale de smoke tests éditeur.
+- [editor-history-smoke.md](editor-history-smoke.md) — checklist smoke undo/redo.
+
+## Restructuration des documents (2026-11-30)
+
+- [docs-restructure-baseline.md](docs-restructure-baseline.md) — mesure de départ du contrôle `Tools/check-docs.sh`.
+- [docs-restructure-plan-triage.md](docs-restructure-plan-triage.md) — classement des plans de `docs/tasks/` et copie mot pour mot de leurs restes à faire.
+
+## Sous-dossiers
+
+- [editor-remote-control-2-baseline/README.md](editor-remote-control-2-baseline/README.md) — sorties de référence des smokes d'automation du pilotage de l'éditeur.
+- [docs-restructure-decision-coverage-01.md](docs-restructure-decision-coverage-01.md) — décisions et restes relevés avant réduction des plans terminés, lot 01.
+- [docs-restructure-decision-coverage-02.md](docs-restructure-decision-coverage-02.md) — décisions et restes relevés avant réduction des plans terminés, lot 02.
+- [docs-restructure-decision-coverage-03.md](docs-restructure-decision-coverage-03.md) — décisions et restes relevés avant réduction des plans terminés, lot 03.
+- [docs-restructure-decision-coverage-04.md](docs-restructure-decision-coverage-04.md) — décisions et restes relevés avant réduction des plans terminés, lot 04.
+- [docs-restructure-decision-coverage-05.md](docs-restructure-decision-coverage-05.md) — décisions et restes relevés avant réduction des plans terminés, lot 05.
+- [docs-restructure-decision-coverage-06.md](docs-restructure-decision-coverage-06.md) — décisions et restes relevés avant réduction des plans terminés, lot 06.
+- [docs-restructure-decision-coverage-07.md](docs-restructure-decision-coverage-07.md) — décisions et restes relevés avant réduction des plans terminés, lot 07.
+- [docs-restructure-decision-coverage-08.md](docs-restructure-decision-coverage-08.md) — décisions et restes relevés avant réduction des plans terminés, lot 08.
+- [docs-restructure-decision-coverage-09.md](docs-restructure-decision-coverage-09.md) — décisions et restes relevés avant réduction des plans terminés, lot 09.
+- [docs-restructure-decision-coverage-10.md](docs-restructure-decision-coverage-10.md) — décisions et restes relevés avant réduction des plans terminés, lot 10.
+- [docs-restructure-verification-t4-1.md](docs-restructure-verification-t4-1.md) — documentation checked against the code, animation (T4.1).
+- [docs-restructure-verification-t4-2.md](docs-restructure-verification-t4-2.md) — documentation checked against the code, rendering (T4.2).
+- [docs-restructure-verification-t4-3.md](docs-restructure-verification-t4-3.md) — documentation checked against the code, rendering-2d (T4.3).
+- [docs-restructure-verification-t4-4.md](docs-restructure-verification-t4-4.md) — documentation checked against the code, tilemaps-particles-video (T4.4).
+- [docs-restructure-verification-t4-5.md](docs-restructure-verification-t4-5.md) — documentation checked against the code, physics (T4.5).
+- [docs-restructure-verification-t4-6.md](docs-restructure-verification-t4-6.md) — documentation checked against the code, gameplay (T4.6).
+- [docs-restructure-verification-t4-7.md](docs-restructure-verification-t4-7.md) — documentation checked against the code, audio (T4.7).
+- [docs-restructure-verification-t4-8.md](docs-restructure-verification-t4-8.md) — documentation checked against the code, resources-ui (T4.8).
+- [docs-restructure-verification-t4-9.md](docs-restructure-verification-t4-9.md) — documentation checked against the code, editor (T4.9).
+- [docs-restructure-verification-t4-10.md](docs-restructure-verification-t4-10.md) — documentation checked against the code, editor-timeline (T4.10).
+- [docs-restructure-verification-t4-11.md](docs-restructure-verification-t4-11.md) — documentation checked against the code, ui-screen-editor (T4.11).
+- [docs-restructure-verification-t4-12.md](docs-restructure-verification-t4-12.md) — documentation checked against the code, documents changed or added by the merge of `origin/main` (T6.1).
+- [docs-restructure-unverified.md](docs-restructure-unverified.md) — passages des documents du moteur et de l'éditeur que le code ne tranche pas (point ouvert O3).

@@ -1,5 +1,10 @@
 # Animation Foot Lock
 
+> **Status:** Implemented
+> **Verified against:** `c164e603`
+> **Summary:** `FootLockController` pins a stance foot's ankle to the world through two-bone IK, and `SkinnedMeshComponent.AttachFootLock` drives it. Covers usage, settings, controller API and limits.
+> **Code:** `CasaEngine/Framework/Animations/FootLockController.cs`, `FootLockSettings`, `FootLockFoot`, `SkinnedMeshComponent.AttachFootLock`
+
 `FootLockController` pins a foot's ankle to the world position it had when its ground contact
 started, through the existing two-bone IK solver, with blend-in/out. It targets in-place-authored
 locomotion clips played on a moving entity, where the stance foot would otherwise slide.
@@ -47,9 +52,10 @@ measured at ~0, vertical target frozen at the pinned height). Attached, the comp
 
 ## Settings
 
-- `BlendInSeconds` / `BlendOutSeconds`: weight ramps on contact rising/falling edges.
-- `MaxLockDistance` (entity world units): drift of the animated ankle from the pin beyond which the
+- `BlendInSeconds` / `BlendOutSeconds`: weight ramps on contact rising/falling edges (defaults 0.08 s and 0.12 s).
+- `MaxLockDistance` (entity world units, default 60): drift of the animated ankle from the pin beyond which the
   lock blends out.
+- `PoleOffset` (model units, default 50): distance the IK pole is pushed away from the knee along the bend direction.
 - `LockVertical`: `false` (default) pins X/Z only, Y follows the animation. `FootLockFootState.SlideDistance`
   (and the `MaxLockDistance` release) measure the drift on the enforced axes only, so a foot bobbing
   vertically during a stance is neither slide nor a release. `IsReleasing` flags the blend-out.

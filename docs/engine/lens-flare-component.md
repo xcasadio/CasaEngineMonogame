@@ -1,5 +1,10 @@
 # Lens flare component
 
+> **Status:** Implemented
+> **Verified against:** `adb077ad9`
+> **Summary:** A lens flare of sprites drawn after the tone curve and before the interface, its layout, its registration through `OnEnable`/`OnDisable`, its optional occlusion by GPU occlusion queries with a fade, its serialization and its demo.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Components/LensFlareComponent.cs`, `CasaEngine/Framework/Application/Components/LensFlareRendererComponent.cs`, `CasaEngine/Framework/Rendering/LensFlareOcclusion.cs`, `CasaEngine.Demos/Demos/LensFlareDemo.cs`
+
 Decisions: see [ADR-0261](../decisions/0261-a-lens-flare-component-drawn-after-the-tone-curve.md) and, for the occlusion,
 [ADR-0262](../decisions/0262-the-lens-flare-is-occluded-by-an-occlusion-query.md).
 

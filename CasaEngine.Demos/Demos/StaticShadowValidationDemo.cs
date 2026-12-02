@@ -26,7 +26,7 @@ namespace CasaEngine.Demos.Demos;
 /// (<c>CastShadows</c> and <c>ReceiveShadows</c> per mesh). A shadow appears only when all three agree.
 /// <para>With <c>CASAENGINE_SHADOW_DEMO_VALIDATION=1</c> the scene
 /// switches to a measurement configuration used to check the lighting maths pixel by pixel (see
-/// <c>ai-agent/tasks/lighting-ambient-shadow-tasks.md</c>): world ambient (0.5, 0.5, 0.5) at intensity 1, the fill light
+/// <c>docs/tasks/lighting-ambient-shadow-tasks.md</c>): world ambient (0.5, 0.5, 0.5) at intensity 1, the fill light
 /// off, the grounds replaced by a textured receiver (a solid 128/255 texture generated in memory, white diffuse colour,
 /// material ambient 1, no specular), and a reflective sphere with a material ambient of 0 that uses the scene reflection
 /// cube. <c>CASAENGINE_SHADOW_DEMO_REFLECTION_CUBE=1</c> (in that configuration) binds a solid (0.2, 0.6, 1.0) cube

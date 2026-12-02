@@ -1,8 +1,13 @@
 # Demos: what to check by eye
 
+> **Status:** Implemented
+> **Verified against:** `20aedb99`
+> **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
+> **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
+
 Notes for the demos whose result is judged by looking at them. Each demo's controls and the things to look at are also
 on its sheet, on the main screen of `CasaEngine.Demos` and in the in-demo help panel (F1): see
-[demos-main-menu.md](demos-main-menu.md). These notes replace the `.md` files that used to sit beside the demos.
+[demos-main-menu.md](demos-main-menu.md).
 
 Start a demo directly with `CASAENGINE_START_DEMO=<title>`, from `CasaEngine.Demos/`.
 
@@ -11,7 +16,7 @@ Start a demo directly with `CASAENGINE_START_DEMO=<title>`, from `CasaEngine.Dem
 The red cube leaves the blue marker and reaches the yellow one, driven by the asset
 `Content/Cutscenes/move_to_direct.cutscene`.
 
-- Space restarts the cutscene from the start, S stops it, R puts the actor back on the start marker.
+- Space restarts the cutscene from the start, S stops it, R puts the actor back on the start marker and restarts the cutscene (action `Cutscene.Reset`).
 - Check: the cube visibly moves; a manual stop leaves no stale state; the control mode is restored; a restart works.
 
 ## Cutscene NavigateTo demo

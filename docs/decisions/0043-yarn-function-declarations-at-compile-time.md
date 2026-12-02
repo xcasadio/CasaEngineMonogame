@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-27
-- **Source**: this chantier: `ai-agent/tasks/yarn-extension-points-tasks.md`, task T1.3 (revised after
+- **Source**: this chantier: `docs/tasks/archive/yarn-extension-points-tasks.md`, task T1.3 (revised after
   open point O4), branch `chantier/yarn-extension-points`. Complements ADR-0042.
 
 ## Context
