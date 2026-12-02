@@ -79,7 +79,29 @@ effects.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, frames: 30, SpriteBlendMode.
 - `SetOverlay`, `StartFade` and the `StartFadeFrames` overload without an edge set the coverage back to 1. `Clear` leaves it, like the colour; the next overlay sets it.
 - `GetCoveredArea(width, height, out x, out y, out w, out h)` gives the covered rectangle of a view in pixels, x to the right and y down from the top-left corner: its extent along the swept axis is `Coverage` times the view size, rounded to the nearest pixel. It returns false when that rectangle is empty, and nothing is drawn. `ScreenEffectComponent.SubmitOverlay` and the overlay of the cutscene preview in the editor both draw that rectangle.
 - Cutscene data reaches it through the keys `wipe_edge`, `wipe_from` and `wipe_to` of `FadeScreenFrames` (see [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene)).
-- A band in the middle of the view, a diagonal wipe and a wipe through a mask are not supported; the ramp in seconds (`StartFade`) has no wipe.
+- A band in the middle of the view, a diagonal wipe and a wipe through a fixed mask are not supported; the ramp in seconds (`StartFade`) has no wipe. A picture (§2.0.1) is stretched over the band, it moves with it.
+
+### 2.0.1 Picture (`SetOverlayPicture`)
+
+[ADR-0248](../decisions/0248-the-screen-overlay-can-draw-a-picture.md). The overlay can draw a picture supplied by the game's code instead of the white pixel, for instance a gradient it computes on every update.
+
+```csharp
+var screenEffects = game.ScreenEffectComponent;
+
+// Draw the 64x32 top-left part of `gradient` over the covered area, multiplied by the overlay colour.
+screenEffects.SetOverlayPicture(gradient, new Rectangle(0, 0, 64, 32));
+screenEffects.Service.SetOverlay(r: 255, g: 255, b: 255, SpriteBlendMode.Subtractive);
+
+// Back to the plain colour overlay.
+screenEffects.ClearOverlayPicture();
+```
+
+- `SetOverlayPicture(picture, source)` stretches `source` of `picture` over the covered area (`GetCoveredArea`, §2.0), multiplied by the colour of the service, with its blend, its layer and `ignoresDepth`. A null picture throws `ArgumentNullException`, a source whose width or height is 0 or less throws `ArgumentOutOfRangeException`. `OverlayPicture` (null by default) and `OverlayPictureSource` read the setting.
+- It is set on `ScreenEffectComponent`, not on the service, which keeps no MonoGame type. `SetOverlay`, `StartFade`, `StartFadeFrames` and `Clear` leave it; `ClearOverlayPicture()` removes it.
+- The component does not own the picture and never disposes it; the game may change its pixels between frames.
+- The source is drawn like any sprite of the sprite renderer: the top row of the source at the top of the covered area (`SpriteRendererComponent`, `_vertexTopLeft` at (-0.5, 0.5) takes `sourceInTexture.Top`).
+- Without a picture nothing changes: the scale given to the renderer is the covered size divided by the source size, and the white pixel's source is 1×1.
+- Cutscene data and the editor's cutscene preview do not set or draw a picture.
 
 ### 2.1 Alpha channel (`A`, byte)
 
@@ -248,6 +270,7 @@ Limits:
   > **Unverified:** "no panel for UI screen actions" rests on ADR-0078; the only editor-side `fade_screen` code found is the asset serializer `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`.
 - **Camera that is not 2d.** Above the UI, the overlay of a view without a `Camera2dComponent` (a perspective camera, for instance) is drawn through its own orthographic frame and covers the whole view. Below the UI it is still drawn through the frame of the view, and covers only a part of the screen under a perspective camera.
 - **Une seule couche** : le service ne gère qu'un overlay, plein écran ou en bande ancrée à un bord (volet, §2.0), pas une pile d'effets.
+- **No picture in data.** A picture (§2.0.1) is set only by code: no cutscene or UI action sets one, and the editor's cutscene preview draws the plain colour.
 - **Aucune caméra autre que `ViewManager.ActiveView` n'est consultée.** Un jeu avec plusieurs vues
   actives simultanément ne recevrait qu'une seule position caméra pour l'overlay.
 - Toute la fidélité PSX (16.16, échange de canaux, division tronquante, verrous de persistance,
