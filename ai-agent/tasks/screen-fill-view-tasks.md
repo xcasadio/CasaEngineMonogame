@@ -119,11 +119,12 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 3 — Éditeur
 
-### ⏳ T3.1 — Prérequis : aperçu à la résolution choisie
+### ⚠️ T3.1 — Prérequis : aperçu à la résolution choisie
 
 - Objectif : P4. Attendre que `chantier/editor-preview-resolution` soit recetté et fusionné en local dans `main` sur décision de l'auteur, puis rebaser cette branche sur `main` et relancer build et tests.
 - Fait quand : la branche contient ADR-0174 et `UIScreenPreviewLayout` ; build et tests verts. Sinon ⚠️ Blocked avec l'état du prérequis.
 - Commit : aucun (rebase), note dans ce fichier au commit de T3.2.
+- Note (2026-12-02) : ⚠️ Blocked. `chantier/editor-preview-resolution` a son code fait (`9e438c92`, T2.2 et T3.1 de son plan en 🧪, en attente du regard de l'auteur) et n'est pas fusionné : `main` = `32760651`. Reprendre après sa recette et sa fusion locale sur décision de l'auteur.
 
 ### ⏳ T3.2 — L'aperçu d'un écran qui remplit la vue
 
