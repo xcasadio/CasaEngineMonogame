@@ -193,6 +193,6 @@ public sealed class WalkMeshPreviewTests : IDisposable
         WalkMeshAsset asset = WalkMeshAsset.Parse(Square, "field.walkmesh");
 
         Assert.Throws<ArgumentOutOfRangeException>(() => WalkMeshPreviewRasterizer.Render(asset, WalkMeshPreviewRasterizer.MinSide - 1));
-        Assert.Throws<ArgumentNullException>(() => WalkMeshPreviewRasterizer.Render(null!, 100));
+        Assert.Throws<ArgumentNullException>(() => WalkMeshPreviewRasterizer.Render((WalkMeshAsset)null!, 100));
     }
 }
