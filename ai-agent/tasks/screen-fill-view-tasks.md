@@ -99,13 +99,14 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 2 — Jeu
 
-### ⏳ T2.1 — `DataDrivenScreen` remplit la vue
+### ✅ T2.1 — `DataDrivenScreen` remplit la vue
 
 - Objectif : P3.
 - Fichiers : `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/UIScreenActionContext.cs` si le champ doit y passer, `CasaEngine.Tests/UI/DataDrivenScreenTests.cs`.
 - Étapes : appliquer P2 au chargement et à chaque changement des bornes ; refus de P3 ; tests sans GPU : taille et place de la fenêtre à deux tailles de vue, suivi d'un changement de bornes, élément `CanvasRight="0" CanvasBottom="0"` à sa place attendue, écran sans `fill_view` inchangé, refus (racine non `Window`, placement par alignement) ; `MaxWidth="100"` déclaré sur la `Window` racine : sans effet, la fenêtre a la taille de P2 ; `fill_view` sans résolution de conception : la fenêtre égale les bornes de la vue ; vue de plus de 2000 × 4000 pixels de conception à `k = 1` (au-delà des bornes par défaut de MGUI) : la fenêtre a bien la taille de P2.
 - Validation : build, tests verts.
 - Commit : `feat(ui): let a data-driven screen fill the view at the design scale`
+- Note (2026-12-02) : `DataDrivenScreen.PrepareFill` et `ApplyFill` : place et taille de `ComputeFill`, au facteur de la résolution de conception ou 1 sans elle ; les quatre bornes de taille de la fenêtre sont effacées ; alignement refusé. 14 cas de tests (tailles, suivi des bornes, sans résolution de conception, vue de 5000 × 3000, `MaxWidth` déclaré sans effet, refus, élément ancré en bas à droite à trois tailles, fenêtre sans `fill_view` inchangée). Validation : voir T1.1.
 
 ### ⏳ T2.2 — Sample
 
