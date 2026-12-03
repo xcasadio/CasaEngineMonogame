@@ -82,13 +82,14 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Commit : `feat(screen-editor): hold the bitmap fonts a previewed screen declares`
 - Note (2026-12-03) : O1 réglé : le runtime de l'éditeur est initialisé au démarrage (`GameEditor.cs:1266`, `InitializeHost`, qui crée `UIFonts`, `CasaEngineGame.cs:450`), donc avant toute ouverture d'écran : P2 tient tel quel. `UIScreenPreviewFonts` : tient avant de rendre, une erreur par police, rien ne casse ; 6 tests. Validation commune à T1.1 et T1.2 : les deux `.sln` à 0 erreur, `CasaEngine.Tests` 9572/9572.
 
-### ⏳ T1.2 — L'aperçu utilise ces polices
+### 🧪 T1.2 — L'aperçu utilise ces polices
 
 - Objectif : D1, P2, P3, P4.
 - Fichiers : `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Tests/Controls/UIScreenPreviewPanelTests.cs`.
 - Étapes : le panneau tient les polices avant de construire l'aperçu, les rend au changement et à la fermeture ; `GameEditor` attache son moteur de texte au registre et le passe au panneau ; ligne d'état en cas d'échec ; tests sans GPU : un texte d'une famille déclarée a la largeur de la police bitmap, une police absente laisse un aperçu et une erreur.
 - Validation : build, tests, éditeur sur `Projects/PixelUiSample` (captures).
 - Commit : `fix(editor): draw a previewed screen with the bitmap fonts it declares`
+- Note (2026-12-03) : le panneau tient les polices de l'asset avant de construire l'aperçu (`LoadAsset`), les rend à la fermeture (`GameEditor`, fermeture d'un panneau d'écran) ; `GameEditor` attache une fois son moteur de texte au registre du runtime. 3 tests sans GPU (tenue, changement d'écran et fermeture, police absente dans la ligne d'état). Capture de l'éditeur en automatisation (`--open-asset`, `--screenshot-out`) sur un projet de jeu : les textes sont dans les polices bitmap déclarées, sans chevauchement, sans erreur dans la ligne d'état. 🧪 : regard de l'auteur ; la largeur du texte n'a pas de test sans GPU (une police bitmap demande une texture).
 
 ## Phase 2 — Clôture
 

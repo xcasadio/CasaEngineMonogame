@@ -467,6 +467,124 @@ public class UIScreenPreviewPanelTests
         }
     }
 
+    // ADR-0176: the preview holds the bitmap fonts a screen declares, as the game does.
+    private sealed class FontLedger
+    {
+        public readonly List<string> Events = new();
+        public readonly Dictionary<string, int> Holders = new();
+
+        public CasaEngine.EditorServices.ScreenEditor.Preview.UIScreenPreviewFonts NewFonts()
+            => new(name => name == "missing" ? throw new InvalidOperationException($"No bitmap font asset '{name}' is registered in this project.") : NameToId(name), Acquire);
+
+        private static Guid NameToId(string name) => new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(name)));
+
+        private IDisposable Acquire(Guid id)
+        {
+            string key = id.ToString();
+            Holders[key] = Holders.GetValueOrDefault(key) + 1;
+            Events.Add("hold");
+            return new Release(() => { Holders[key]--; Events.Add("release"); });
+        }
+
+        public int HoldersOf(string name) => Holders.GetValueOrDefault(NameToId(name).ToString());
+
+        private sealed class Release(Action onRelease) : IDisposable
+        {
+            private Action _onRelease = onRelease;
+
+            public void Dispose()
+            {
+                _onRelease?.Invoke();
+                _onRelease = null;
+            }
+        }
+    }
+
+    private static (UIScreenPreviewPanel Panel, string TempDirectory) LoadScreenWithFonts(FontLedger ledger, params string[][] fontsPerLoad)
+    {
+        string tempDirectory = CreateTempDirectory();
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 400, 300);
+        desktop.Windows.Add(window);
+        var panel = new UIScreenPreviewPanel(window) { VirtualResolutionSource = () => null, PreviewFonts = ledger.NewFonts() };
+
+        for (int i = 0; i < fontsPerLoad.Length; i++)
+        {
+            string assetPath = Path.Combine(tempDirectory, $"FontScreen{i}.uiscreen");
+            string xamlPath = Path.Combine(tempDirectory, $"FontScreen{i}.xaml");
+            File.WriteAllText(xamlPath, FixedWindowXaml);
+            File.WriteAllText(assetPath, "{}");
+            var asset = new UIScreenAsset
+            {
+                Name = $"FontScreen{i}",
+                FileName = $"FontScreen{i}.uiscreen",
+                SourceXamlFile = xamlPath,
+                PreviewResolution = new Microsoft.Xna.Framework.Point(320, 180),
+            };
+            asset.Fonts.AddRange(fontsPerLoad[i]);
+            panel.LoadAsset(asset, assetPath);
+        }
+
+        return (panel, tempDirectory);
+    }
+
+    [Fact]
+    public void LoadAsset_HoldsTheFontsTheScreenDeclares()
+    {
+        var ledger = new FontLedger();
+        var (panel, tempDirectory) = LoadScreenWithFonts(ledger, new[] { "pixel-a", "pixel-b" });
+        try
+        {
+            Assert.Equal(1, ledger.HoldersOf("pixel-a"));
+            Assert.Equal(1, ledger.HoldersOf("pixel-b"));
+            Assert.NotNull(panel.CurrentDocument);
+            Assert.DoesNotContain("Fonts:", panel.StatusTextForTests);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_OfAnotherScreen_GivesTheFormerFontsBack_AndClosingGivesTheRestBack()
+    {
+        var ledger = new FontLedger();
+        var (panel, tempDirectory) = LoadScreenWithFonts(ledger, new[] { "pixel-a", "pixel-b" }, new[] { "pixel-b" });
+        try
+        {
+            Assert.Equal(0, ledger.HoldersOf("pixel-a"));
+            Assert.Equal(1, ledger.HoldersOf("pixel-b"));
+
+            panel.ReleaseFonts();
+
+            Assert.Equal(0, ledger.HoldersOf("pixel-b"));
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AFontThatCannotBeHeld_IsOnTheStatusLine_AndThePreviewIsStillBuilt()
+    {
+        var ledger = new FontLedger();
+        var (panel, tempDirectory) = LoadScreenWithFonts(ledger, new[] { "missing", "pixel-a" });
+        try
+        {
+            Assert.NotNull(panel.CurrentDocument);
+            Assert.NotNull(panel.ShownPreviewWindowForTests);
+            Assert.Contains("Fonts:", panel.StatusTextForTests);
+            Assert.Contains("missing", panel.StatusTextForTests);
+            Assert.Equal(1, ledger.HoldersOf("pixel-a"));
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     private static string CreateTempDirectory()
     {
         string directory = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N"));

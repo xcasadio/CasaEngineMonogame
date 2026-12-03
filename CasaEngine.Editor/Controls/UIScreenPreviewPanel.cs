@@ -90,6 +90,37 @@ public sealed class UIScreenPreviewPanel
     /// Defaults to the editor's project settings.</summary>
     internal Func<VirtualResolutionSettings> VirtualResolutionSource { get; set; } = () => GameSettings.ProjectSettings.VirtualResolution;
 
+    /// <summary>
+    /// Holds the bitmap fonts of the shown screen's <c>fonts</c> field, on a registry the preview's text engine is attached to
+    /// (ADR-0176). Null previews without them, in the editor's own font.
+    /// </summary>
+    internal UIScreenPreviewFonts PreviewFonts { get; set; }
+
+    /// <summary>Gives back the fonts the shown screen holds; called when the panel is closed.</summary>
+    internal void ReleaseFonts() => PreviewFonts?.Release();
+
+    /// <summary>
+    /// Holds the fonts <paramref name="asset"/> declares before its preview is built, and gives back those of the previous
+    /// screen. Returns what could not be held, as one line for the status, or null.
+    /// </summary>
+    private string HoldFontsOf(UIScreenAsset asset)
+    {
+        if (PreviewFonts == null)
+        {
+            return null;
+        }
+
+        var errors = PreviewFonts.Hold(asset.Fonts);
+        if (errors.Count == 0)
+        {
+            return null;
+        }
+
+        string message = string.Join(" ", errors);
+        Logs.WriteWarning($"UIScreen preview fonts: {message}");
+        return message;
+    }
+
     /// <summary>The current geometry of the preview (ADR-0174).</summary>
     internal UIScreenPreviewLayout Layout => _layout;
 
@@ -598,6 +629,9 @@ public sealed class UIScreenPreviewPanel
     /// <summary>The root window of the screen shown in the preview, for the tests.</summary>
     internal MGWindow ShownPreviewWindowForTests => _shownPreviewWindow;
 
+    /// <summary>The status line, for the tests.</summary>
+    internal string StatusTextForTests => _statusText?.Text;
+
     private string PreviewLayoutText()
         => $"Preview: {_previewWidth}×{_previewHeight}, UI ×{_layout.DesignScale}, zoom {_zoomFactor * 100:F0}%";
 
@@ -716,10 +750,17 @@ public sealed class UIScreenPreviewPanel
             _currentDocument = document;
             DocumentLoaded?.Invoke(document);
 
+            string fontError = HoldFontsOf(asset);
             var (previewWindow, nodeMap, designTimeDataError) = BuildPreviewWithMapping(document);
             _nodeMap = nodeMap;
             ShowPreviewWindow(previewWindow);
-            ReportDesignTimeDataOutcome($"Loaded {EscapeMarkup(Path.GetFileName(sourceXamlPath))}. {PreviewLayoutText()}", designTimeDataError);
+            string loaded = $"Loaded {EscapeMarkup(Path.GetFileName(sourceXamlPath))}. {PreviewLayoutText()}";
+            if (fontError != null)
+            {
+                loaded += $" Fonts: {EscapeMarkup(fontError)}";
+            }
+
+            ReportDesignTimeDataOutcome(loaded, designTimeDataError);
         }
         catch (Exception ex)
         {
