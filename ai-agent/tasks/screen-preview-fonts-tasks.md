@@ -93,11 +93,12 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 2 — Clôture
 
-### ⏳ T2.1 — ADR, validation globale, vérification et regard de l'auteur
+### 🧪 T2.1 — ADR, validation globale, vérification et regard de l'auteur
 
 - Fichiers : `docs/decisions/<n>-…md`, `docs/decisions/README.md`, ce plan, `ai-agent/README.md`.
 - Validation : la validation globale ; vérificateur neuf ; `🧪` jusqu'au regard de l'auteur.
 - Commit : `docs(screen-editor): record the bitmap fonts of the screen preview`
+- Note (2026-12-03) : ADR-0176 `Proposed`. Vérificateur neuf : CONFIRMED (les deux `.sln` à 0 erreur, 9572/9572, tenues équilibrées au rechargement, au changement d'écran et à la fermeture, moteur de texte attaché = celui qui dessine l'aperçu, aucun nom interdit). Avis P3 reporté (O3). 🧪 : regard de l'auteur dans l'éditeur.
 
 ---
 
@@ -107,6 +108,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 |---|---|---|
 | O1 | Moment où le runtime de l'éditeur et son registre de polices sont prêts, et gestionnaire d'assets qui charge les `.fnt` du projet. | T1.1 |
 | O2 | La pile `chantier/editor-preview-resolution` → `chantier/screen-fill-view-preview` → ce chantier se fusionne dans cet ordre ; une recette qui change un étage oblige à rebaser les suivants. | Toutes |
+| O3 | Avis P3 du vérificateur : après un rechargement depuis le disque, `ReloadFromDisk` réécrit la ligne d'état (`UIScreenPreviewPanel.cs:830`, ligne d'avant ce chantier) et efface la mention « Fonts: » ; l'échec reste dans le journal. Reporté. | — |
 
 ## Hors périmètre
 
