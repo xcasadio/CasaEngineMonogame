@@ -5,7 +5,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 
 ## Cycle de vie des composants
 
-- [analysis-component-lifecycle.md](analysis-component-lifecycle.md) — audit du cycle de vie des composants d'entité (entrée dans un monde, activation, visibilité, sortie, destruction) à `origin/main` `abcb2942b`, le 2026-11-23 : le cycle tel qu'il est, la matrice chemin par chemin de ce que reçoit chaque sorte de composant, 53 défauts classés par gravité (12 graves, 20 moyens, 21 faibles) avec un cas chacun, et ce que garantissent Unity, Unreal et Godot (sources citées). Né de la tâche T3 (lens flare) de [render-fidelity-tasks.md](tasks/render-fidelity-tasks.md), qui l'attend.
+- [analysis-component-lifecycle.md](analysis-component-lifecycle.md) — audit du cycle de vie des composants d'entité (entrée dans un monde, activation, visibilité, sortie, destruction) à `origin/main` `abcb2942b`, le 2026-11-23 : le cycle tel qu'il est, la matrice chemin par chemin de ce que reçoit chaque sorte de composant, 53 défauts classés par gravité (12 graves, 20 moyens, 21 faibles) avec un cas chacun, et ce que garantissent Unity, Unreal et Godot (sources citées). Né de la tâche T3 (lens flare) de [render-fidelity-tasks.md](../tasks/render-fidelity-tasks.md), qui l'attend.
 
 ## Manques du moteur et de MGUI
 
