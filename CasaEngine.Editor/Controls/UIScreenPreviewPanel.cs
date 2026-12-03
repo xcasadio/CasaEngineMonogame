@@ -9,6 +9,8 @@ using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 using CasaEngine.EditorServices.ScreenEditor.Preview;
 using CasaEngine.EditorServices.ScreenEditor.Session;
 using CasaEngine.EditorServices.ScreenEditor.Xaml;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.FillBrushes;
@@ -73,6 +75,24 @@ public sealed class UIScreenPreviewPanel
     private const float ZoomStep = 0.25f;
     private const float ZoomMin = 0.25f;
     private const float ZoomMax = 4f;
+
+    // ── frame and design scale (ADR-0174) ────────────────────────────────
+    // The frame has the chosen window size times the zoom; the screen canvas inside it has the window size in
+    // screen design pixels and a render transform of scale DesignScale * Zoom, so the screen is drawn as the game
+    // draws it in a window of that size (ADR-0079).
+    private MGCanvas _screenFrame;
+    private MGCanvas _screenCanvas;
+    private UIScreenPreviewLayout _layout = UIScreenPreviewLayout.Compute(1280, 720, 1f, null);
+
+    /// <summary>The project's virtual resolution, read each time the preview layout is computed; null for none.
+    /// Defaults to the editor's project settings.</summary>
+    internal Func<VirtualResolutionSettings> VirtualResolutionSource { get; set; } = () => GameSettings.ProjectSettings.VirtualResolution;
+
+    /// <summary>The current geometry of the preview (ADR-0174).</summary>
+    internal UIScreenPreviewLayout Layout => _layout;
+
+    /// <summary>The simulated window size of the preview.</summary>
+    internal Point PreviewResolution => new(_previewWidth, _previewHeight);
 
     private static readonly (string Label, int W, int H)[] ResolutionPresets =
     {
@@ -230,7 +250,26 @@ public sealed class UIScreenPreviewPanel
         _previewSurface.MouseHandler.MovedInside += OnPreviewMouseMoved;
         _previewSurface.OnEndingDraw += OnPreviewSurfaceEndingDraw;
 
-        var previewScrollViewer = new MGScrollViewer(_window);
+        _screenCanvas = new MGCanvas(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            ClipToBounds = true,
+        };
+        // The frame is a canvas too: a canvas lays its children out at their full size, so the screen canvas keeps its
+        // size in design pixels when the frame is smaller than it (draw scale below 1). A single-content host would
+        // clamp it to the frame, and only part of the screen would be drawn.
+        _screenFrame = new MGCanvas(_window)
+        {
+            Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            ClipToBounds = true,
+        };
+        _screenFrame.TryAddChild(_screenCanvas, 0, 0);
+
+        // Both axes scroll: a frame of 1920 pixels wide does not fit the panel (ADR-0174).
+        var previewScrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
         previewScrollViewer.SetContent(_previewSurface);
 
         _root = new MGDockPanel(_window);
@@ -304,18 +343,43 @@ public sealed class UIScreenPreviewPanel
     }
 
     /// <summary>
-    /// Returns the screen-space <see cref="Microsoft.Xna.Framework.Rectangle"/> of
-    /// the element mapped to <paramref name="nodeId"/>, or null if not found or not visible.
-    /// Uses <see cref="MGElement.ActualLayoutBounds"/> which is clipped to the visible viewport
-    /// and accounts for the scroll offset — Width/Height will be 0 when fully scrolled out.
+    /// Returns the screen-space <see cref="Microsoft.Xna.Framework.Rectangle"/> where the element mapped to
+    /// <paramref name="nodeId"/> is drawn, or null if not found or not visible. The element is laid out without the
+    /// preview scale, so its bounds go through the scale of the screen canvas (ADR-0174), then are clipped to the
+    /// visible part of the frame — null when fully scrolled out.
     /// </summary>
     public Rectangle? GetElementBounds(DocumentNodeId nodeId)
+        => _nodeMap.TryGetValue(nodeId, out var element) ? GetDrawnBounds(element) : null;
+
+    /// <summary>The size of the element mapped to <paramref name="nodeId"/> in screen design pixels (the unit of the
+    /// document), or null if not found.</summary>
+    public Point? GetElementDesignSize(DocumentNodeId nodeId)
+        => _nodeMap.TryGetValue(nodeId, out var element) ? element.LayoutBounds.Size : null;
+
+    private Rectangle? GetDrawnBounds(MGElement element)
     {
-        if (!_nodeMap.TryGetValue(nodeId, out var element))
+        var layoutBounds = element.LayoutBounds;
+        if (layoutBounds.Width <= 0 || layoutBounds.Height <= 0 || _screenCanvas == null || _screenFrame == null)
+        {
             return null;
-        var b = element.ActualLayoutBounds;
-        return b.Width > 0 && b.Height > 0 ? b : null;
+        }
+
+        // Unscaled screen space is the layout space minus the scroll origin (MGElement.GetTransform).
+        var origin = element.Origin;
+        var unscaled = new Rectangle(layoutBounds.X - origin.X, layoutBounds.Y - origin.Y, layoutBounds.Width, layoutBounds.Height);
+        var drawn = _layout.ToScreen(unscaled, ScreenPivot);
+        var visible = Rectangle.Intersect(drawn, _screenFrame.ActualLayoutBounds);
+        return visible.Width > 0 && visible.Height > 0 ? visible : null;
     }
+
+    /// <summary>The top-left corner of the screen canvas in unscaled screen space: the pivot of its scale.</summary>
+    private Point ScreenPivot => _screenCanvas.LayoutBounds.Location - _screenCanvas.Origin;
+
+    /// <summary>Test hook: the pivot of the screen scale.</summary>
+    internal Point ScreenPivotForTests => ScreenPivot;
+
+    /// <summary>Test hook: the laid-out bounds of the screen canvas, before its scale.</summary>
+    internal Rectangle ScreenCanvasLayoutBoundsForTests => _screenCanvas?.LayoutBounds ?? Rectangle.Empty;
 
     /// <summary>Fired when the user clicks a control in the preview. Contains the best-fit <see cref="DocumentNodeId"/>, or null if no match.</summary>
     public event Action<DocumentNodeId?> NodePicked;
@@ -367,10 +431,9 @@ public sealed class UIScreenPreviewPanel
 
         try
         {
-            var (previewWindow, nodeMap, designTimeDataError) = BuildPreviewWithMapping(_currentDocument, _previewWidth, _previewHeight);
+            var (previewWindow, nodeMap, designTimeDataError) = BuildPreviewWithMapping(_currentDocument);
             _nodeMap = nodeMap;
-            previewWindow.IsHitTestVisible = false;
-            _previewSurface!.SetContent(previewWindow);
+            ShowPreviewWindow(previewWindow);
             UIDesignModeContext.EnterDesignTime();
             ReportDesignTimeDataOutcome("Preview refreshed.", designTimeDataError);
         }
@@ -387,8 +450,13 @@ public sealed class UIScreenPreviewPanel
     /// loaded and bound (ADR-0038), when an asset is currently loaded.
     /// </summary>
     private (MGWindow Window, IReadOnlyDictionary<DocumentNodeId, MGElement> NodeMap, string DesignTimeDataError) BuildPreviewWithMapping(
-        UIScreenDocument document, int width, int height)
+        UIScreenDocument document)
     {
+        // The layout is computed first: a root that is not a Window is wrapped at the window size in screen design pixels.
+        RecomputeLayout();
+        int width = _layout.ScreenWidth;
+        int height = _layout.ScreenHeight;
+
         if (_currentAsset == null || string.IsNullOrWhiteSpace(_loadedAssetFilePath))
         {
             var (window, map) = _previewBuilder.BuildWithMapping(_window.GetDesktop(), document, width, height);
@@ -421,18 +489,75 @@ public sealed class UIScreenPreviewPanel
     private void SetZoom(float factor)
     {
         _zoomFactor = Math.Clamp(factor, ZoomMin, ZoomMax);
+        ApplyPreviewLayout();
+    }
 
-        if (_previewSurface != null)
+    // ─────────────────────────────────────────────────────────────────────
+    //  Frame and design scale (ADR-0174)
+    // ─────────────────────────────────────────────────────────────────────
+
+    private void RecomputeLayout()
+        => _layout = UIScreenPreviewLayout.Compute(_previewWidth, _previewHeight, _zoomFactor, VirtualResolutionSource?.Invoke());
+
+    /// <summary>Applies the current resolution and zoom: rebuilds the screen only when a wrapped root (not a Window) gets
+    /// another size, otherwise resizes the frame and rescales the drawn screen. Reports the result on the status line.</summary>
+    private void ApplyPreviewLayout()
+    {
+        var previous = _layout;
+        RecomputeLayout();
+
+        bool wrapperSizeChanged = previous.ScreenWidth != _layout.ScreenWidth || previous.ScreenHeight != _layout.ScreenHeight;
+        if (_currentDocument != null && wrapperSizeChanged && !IsWindowRoot(_currentDocument))
         {
-            var scaledW = (int)(_previewWidth  * _zoomFactor);
-            var scaledH = (int)(_previewHeight * _zoomFactor);
-            _previewSurface.PreferredWidth  = scaledW;
-            _previewSurface.PreferredHeight = scaledH;
+            RefreshPreviewOnly();
+        }
+        else
+        {
+            ApplyLayoutToFrame();
         }
 
+        ReportPreviewLayout();
+    }
+
+    private static bool IsWindowRoot(UIScreenDocument document)
+        => string.Equals(document.Root?.ControlType, "Window", StringComparison.Ordinal);
+
+    /// <summary>Places the built preview window in the screen canvas, at its own Left and Top, as the game places it.</summary>
+    private void ShowPreviewWindow(MGWindow previewWindow)
+    {
+        previewWindow.IsHitTestVisible = false;
+        _screenCanvas!.TryRemoveAll();
+        _screenCanvas.TryAddChild(previewWindow, previewWindow.Left, previewWindow.Top);
+        if (!ReferenceEquals(_previewSurface!.Content, _screenFrame))
+        {
+            _previewSurface.SetContent(_screenFrame);
+        }
+
+        ApplyLayoutToFrame();
+    }
+
+    private void ApplyLayoutToFrame()
+    {
+        if (_screenFrame == null)
+        {
+            return;
+        }
+
+        _screenFrame.PreferredWidth = _layout.FrameWidth;
+        _screenFrame.PreferredHeight = _layout.FrameHeight;
+        _screenCanvas!.PreferredWidth = _layout.ScreenWidth;
+        _screenCanvas.PreferredHeight = _layout.ScreenHeight;
+        _screenCanvas.RenderTransform.Scale = new Vector2(_layout.DrawScale);
+    }
+
+    private string PreviewLayoutText()
+        => $"Preview: {_previewWidth}×{_previewHeight}, UI ×{_layout.DesignScale}, zoom {_zoomFactor * 100:F0}%";
+
+    private void ReportPreviewLayout()
+    {
         if (_statusText != null)
         {
-            _statusText.Text = $"Zoom: {_zoomFactor * 100:F0}%";
+            _statusText.Text = PreviewLayoutText();
         }
     }
 
@@ -460,12 +585,15 @@ public sealed class UIScreenPreviewPanel
             return;
         }
 
+        // Screen design pixels from the screen's top-left corner (ADR-0174), over the visible frame.
         var pos = e.CurrentPosition;
-        var surface = PreviewSurfaceBounds;
-        if (surface.HasValue && surface.Value.Contains(pos))
+        var frame = _screenFrame?.ActualLayoutBounds ?? Rectangle.Empty;
+        if (_screenCanvas != null && frame.Contains(pos))
         {
-            var relative = pos - new Point(surface.Value.X, surface.Value.Y);
-            _coordinateText.SetText($"x:{relative.X}  y:{relative.Y}", MGTextInvalidationMode.ReflowLocal);
+            var pivot = ScreenPivot;
+            int x = (int)MathF.Floor((pos.X - pivot.X) / _layout.DrawScale);
+            int y = (int)MathF.Floor((pos.Y - pivot.Y) / _layout.DrawScale);
+            _coordinateText.SetText($"x:{x}  y:{y}", MGTextInvalidationMode.ReflowLocal);
         }
         else
         {
@@ -489,11 +617,10 @@ public sealed class UIScreenPreviewPanel
 
         try
         {
-            var (previewWindow, nodeMap, designTimeDataError) = BuildPreviewWithMapping(document, _previewWidth, _previewHeight);
+            var (previewWindow, nodeMap, designTimeDataError) = BuildPreviewWithMapping(document);
             _nodeMap = nodeMap;
             _currentDocument = document;
-            previewWindow.IsHitTestVisible = false;
-            _previewSurface!.SetContent(previewWindow);
+            ShowPreviewWindow(previewWindow);
             UIDesignModeContext.EnterDesignTime();
             ReportDesignTimeDataOutcome("Preview rebuilt.", designTimeDataError);
             DocumentLoaded?.Invoke(document);
@@ -520,6 +647,16 @@ public sealed class UIScreenPreviewPanel
         try
         {
             var sourceXamlPath = ResolveSourceXamlPath(asset, assetFilePath);
+
+            // A newly opened asset starts at its own preview resolution (ADR-0174); a reload of the same asset keeps the
+            // resolution the user chose. The asset is never written from here.
+            bool isNewAsset = !string.Equals(_loadedAssetFilePath, assetFilePath, StringComparison.OrdinalIgnoreCase);
+            if (isNewAsset && asset.PreviewResolution.X > 0 && asset.PreviewResolution.Y > 0)
+            {
+                _previewWidth = asset.PreviewResolution.X;
+                _previewHeight = asset.PreviewResolution.Y;
+            }
+
             ConfigureWatchers(assetFilePath, sourceXamlPath);
             _loadedAssetFilePath = assetFilePath;
             _loadedSourceXamlPath = sourceXamlPath;
@@ -531,12 +668,10 @@ public sealed class UIScreenPreviewPanel
             _currentDocument = document;
             DocumentLoaded?.Invoke(document);
 
-            var (previewWindow, nodeMap, designTimeDataError) = BuildPreviewWithMapping(document, _previewWidth, _previewHeight);
+            var (previewWindow, nodeMap, designTimeDataError) = BuildPreviewWithMapping(document);
             _nodeMap = nodeMap;
-            previewWindow.IsHitTestVisible = false;
-
-            _previewSurface!.SetContent(previewWindow);
-            ReportDesignTimeDataOutcome($"Loaded {EscapeMarkup(Path.GetFileName(sourceXamlPath))}", designTimeDataError);
+            ShowPreviewWindow(previewWindow);
+            ReportDesignTimeDataOutcome($"Loaded {EscapeMarkup(Path.GetFileName(sourceXamlPath))}. {PreviewLayoutText()}", designTimeDataError);
         }
         catch (Exception ex)
         {
@@ -798,12 +933,14 @@ public sealed class UIScreenPreviewPanel
         if (_previewWidth == width && _previewHeight == height) return;
         _previewWidth = width;
         _previewHeight = height;
-        if (_currentDocument != null)
-        {
-            LoadDocumentDirectly(_currentDocument);
-            _statusText!.Text = $"Preview: {width}×{height}";
-        }
+        ApplyPreviewLayout();
     }
+
+    /// <summary>Test hook for the resolution buttons.</summary>
+    internal void SetPreviewResolutionForTests(int width, int height) => SetPreviewResolution(width, height);
+
+    /// <summary>Test hook for the zoom buttons.</summary>
+    internal void SetZoomForTests(float factor) => SetZoom(factor);
 
     // ─────────────────────────────────────────────────────────────────────
     //  Preview picking
@@ -843,10 +980,8 @@ public sealed class UIScreenPreviewPanel
 
         foreach (var (nodeId, element) in _nodeMap)
         {
-            // ActualLayoutBounds est en coordonnées écran et tient compte du scroll /
-            // clipping du ScrollViewer. Width=0 / Height=0 = hors du viewport.
-            var bounds = element.ActualLayoutBounds;
-            if (bounds.Width <= 0 || bounds.Height <= 0 || !bounds.Contains(click))
+            // Drawn bounds: scaled like the screen canvas (ADR-0174), scrolled, clipped to the visible frame.
+            if (GetDrawnBounds(element) is not { } bounds || !bounds.Contains(click))
             {
                 continue;
             }
@@ -960,13 +1095,21 @@ public sealed class UIScreenPreviewPanel
             return; // ignore noise
         }
 
+        // The mouse moves in editor pixels; the document is in screen design pixels (ADR-0174).
+        int designDeltaX = _layout.ToDesignDelta(delta.X);
+        int designDeltaY = _layout.ToDesignDelta(delta.Y);
+        if (designDeltaX == 0 && designDeltaY == 0)
+        {
+            return;
+        }
+
         if (_resizeAnchor.HasValue)
         {
-            NodeResizeRequested?.Invoke(nodeId, _resizeAnchor.Value, delta.X, delta.Y);
+            NodeResizeRequested?.Invoke(nodeId, _resizeAnchor.Value, designDeltaX, designDeltaY);
         }
         else
         {
-            NodeMoveRequested?.Invoke(nodeId, delta.X, delta.Y);
+            NodeMoveRequested?.Invoke(nodeId, designDeltaX, designDeltaY);
         }
     }
 
@@ -987,17 +1130,24 @@ public sealed class UIScreenPreviewPanel
 
     private void DrawGridOverlay(ElementDrawArgs da)
     {
-        var clip = PreviewSurfaceBounds;
-        if (clip == null) return;
+        // The grid is the snap grid: 32 screen design pixels from the screen's top-left corner, drawn at the preview
+        // scale (ADR-0174), over the visible part of the frame.
+        if (_screenFrame == null || _screenCanvas == null) return;
+        var r = _screenFrame.ActualLayoutBounds;
+        if (r.Width <= 0 || r.Height <= 0) return;
 
-        var r = clip.Value;
         const int gridStep = 32;
+        float step = gridStep * _layout.DrawScale;
+        if (step < 2f) return;
         var gridColor = new Color(255, 255, 255, 30);
+        var pivot = ScreenPivot;
 
-        for (int x = r.Left; x <= r.Right; x += gridStep)
-            da.DT.FillRectangle(Vector2.Zero, new RectangleF(x, r.Top, 1, r.Height), gridColor);
-        for (int y = r.Top; y <= r.Bottom; y += gridStep)
-            da.DT.FillRectangle(Vector2.Zero, new RectangleF(r.Left, y, r.Width, 1), gridColor);
+        float firstX = pivot.X + MathF.Ceiling((r.Left - pivot.X) / step) * step;
+        float firstY = pivot.Y + MathF.Ceiling((r.Top - pivot.Y) / step) * step;
+        for (float x = firstX; x <= r.Right; x += step)
+            da.DT.FillRectangle(Vector2.Zero, new RectangleF(MathF.Floor(x), r.Top, 1, r.Height), gridColor);
+        for (float y = firstY; y <= r.Bottom; y += step)
+            da.DT.FillRectangle(Vector2.Zero, new RectangleF(r.Left, MathF.Floor(y), r.Width, 1), gridColor);
     }
 
     private void DrawSelectionHighlights(ElementDrawArgs da)
