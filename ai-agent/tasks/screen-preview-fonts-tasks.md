@@ -82,7 +82,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Commit : `feat(screen-editor): hold the bitmap fonts a previewed screen declares`
 - Note (2026-12-03) : O1 réglé : le runtime de l'éditeur est initialisé au démarrage (`GameEditor.cs:1266`, `InitializeHost`, qui crée `UIFonts`, `CasaEngineGame.cs:450`), donc avant toute ouverture d'écran : P2 tient tel quel. `UIScreenPreviewFonts` : tient avant de rendre, une erreur par police, rien ne casse ; 6 tests. Validation commune à T1.1 et T1.2 : les deux `.sln` à 0 erreur, `CasaEngine.Tests` 9572/9572.
 
-### 🧪 T1.2 — L'aperçu utilise ces polices
+### ✅ T1.2 — L'aperçu utilise ces polices
 
 - Objectif : D1, P2, P3, P4.
 - Fichiers : `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Tests/Controls/UIScreenPreviewPanelTests.cs`.
@@ -93,11 +93,12 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 2 — Clôture
 
-### 🧪 T2.1 — ADR, validation globale, vérification et regard de l'auteur
+### ✅ T2.1 — ADR, validation globale, vérification et regard de l'auteur
 
 - Fichiers : `docs/decisions/<n>-…md`, `docs/decisions/README.md`, ce plan, `ai-agent/README.md`.
 - Validation : la validation globale ; vérificateur neuf ; `🧪` jusqu'au regard de l'auteur.
 - Commit : `docs(screen-editor): record the bitmap fonts of the screen preview`
+- Note (2026-12-03) : recette de l'auteur acceptée dans l'éditeur (« recette ok fussione ») ; ADR-0176 passe `Accepted`.
 - Note (2026-12-03) : ADR-0176 `Proposed`. Vérificateur neuf : CONFIRMED (les deux `.sln` à 0 erreur, 9572/9572, tenues équilibrées au rechargement, au changement d'écran et à la fermeture, moteur de texte attaché = celui qui dessine l'aperçu, aucun nom interdit). Avis P3 reporté (O3). 🧪 : regard de l'auteur dans l'éditeur.
 
 ---

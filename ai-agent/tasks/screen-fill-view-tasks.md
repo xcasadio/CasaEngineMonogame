@@ -108,7 +108,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Commit : `feat(ui): let a data-driven screen fill the view at the design scale`
 - Note (2026-12-02) : `DataDrivenScreen.PrepareFill` et `ApplyFill` : place et taille de `ComputeFill`, au facteur de la résolution de conception ou 1 sans elle ; les quatre bornes de taille de la fenêtre sont effacées ; alignement refusé. 14 cas de tests (tailles, suivi des bornes, sans résolution de conception, vue de 5000 × 3000, `MaxWidth` déclaré sans effet, refus, élément ancré en bas à droite à trois tailles, fenêtre sans `fill_view` inchangée). Validation : voir T1.1.
 
-### 🧪 T2.2 — Sample
+### ✅ T2.2 — Sample
 
 - Objectif : P5, au Launcher.
 - Fichiers : `Projects/PixelUiSample/Screens/*`, `Projects/PixelUiSample/README.md`.
@@ -119,14 +119,14 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 3 — Éditeur
 
-### ⚠️ T3.1 — Prérequis : aperçu à la résolution choisie
+### ✅ T3.1 — Prérequis : aperçu à la résolution choisie
 
 - Objectif : P4. Attendre que `chantier/editor-preview-resolution` soit recetté et fusionné en local dans `main` sur décision de l'auteur, puis rebaser cette branche sur `main` et relancer build et tests.
 - Fait quand : la branche contient ADR-0174 et `UIScreenPreviewLayout` ; build et tests verts. Sinon ⚠️ Blocked avec l'état du prérequis.
 - Commit : aucun (rebase), note dans ce fichier au commit de T3.2.
 - Note (2026-12-02) : ⚠️ Blocked. `chantier/editor-preview-resolution` a son code fait (`9e438c92`, T2.2 et T3.1 de son plan en 🧪, en attente du regard de l'auteur) et n'est pas fusionné : `main` = `32760651`. Reprendre après sa recette et sa fusion locale sur décision de l'auteur.
 
-### 🧪 T3.2 — L'aperçu d'un écran qui remplit la vue
+### ✅ T3.2 — L'aperçu d'un écran qui remplit la vue
 
 - Objectif : P4, D3.
 - Fichiers : `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `CasaEngine.EditorServices/ScreenEditor/Preview/UIScreenPreviewBuilder.cs` et `UIScreenPreviewLayout.cs` selon l'état du prérequis, tests associés.
@@ -137,11 +137,12 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 4 — Clôture
 
-### ⏳ T4.1 — ADR, validation globale, vérification et regard de l'auteur
+### ✅ T4.1 — ADR, validation globale, vérification et regard de l'auteur
 
 - Fichiers : `docs/decisions/<n>-…md`, `docs/decisions/README.md`, ce plan, `ai-agent/README.md`.
 - Validation : la validation globale, vérificateur neuf CONFIRMED ; `🧪` jusqu'au regard de l'auteur.
 - Commit : `docs(ui): record the screen that fills the view`
+- Note (2026-12-03) : ADR-0175 écrite, `Accepted`. Recette de l'auteur acceptée dans l'éditeur le 2026-12-03 (« recette ok fussione »), avec les deux chantiers voisins. T3.1 : le prérequis `chantier/editor-preview-resolution` a été fusionné dans `main` par sa session (`4a7eb43e`, `3be4dea6`). Validation globale : les deux `.sln` à 0 erreur, `CasaEngine.Tests` 9572/9572 sur la pile ; vérificateurs neufs CONFIRMED sur les phases 1 et 2 et sur le chantier des polices posé au-dessus ; T3.2 n'a pas eu de vérificateur à lui seul. Avis P4 de O4 (a) et (b) reportés ; (c) réglé en T3.2.
 
 ---
 
