@@ -9,6 +9,9 @@
       <Button Name="btnTwo">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="TWO" />
       </Button>
+      <Button Name="btnEdges" CommandName="Edges">
+        <TextBlock FontFamily="pixel-block" Foreground="White" Text="EDGES" />
+      </Button>
       <Button Name="btnBack" CommandName="Back">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="BACK" />
       </Button>

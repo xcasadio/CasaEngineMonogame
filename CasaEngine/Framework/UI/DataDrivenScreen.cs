@@ -732,6 +732,12 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// </summary>
     private void PrepareDesignScale(MGWindow window)
     {
+        if (Asset.FillView)
+        {
+            PrepareFill(window);
+            return;
+        }
+
         if (_context.DesignResolution == null)
         {
             return;
@@ -747,6 +753,45 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
+    /// A screen that fills the view (ADR-0175) sizes its window itself, with or without a design resolution. MGUI clamps
+    /// <see cref="MGWindow.WindowWidth"/> and <see cref="MGWindow.WindowHeight"/> to the element's size bounds, which a
+    /// window gets by default and which cannot be told from bounds its XAML declared: all four are cleared, whatever
+    /// their origin, so that the window always takes the size of the view.
+    /// </summary>
+    private void PrepareFill(MGWindow window)
+    {
+        if (window.HasScreenPlacement)
+        {
+            throw InvalidEnvelope("A window that fills the view ('fill_view') cannot be placed by alignment: its place is the view.");
+        }
+
+        window.MinWidth = null;
+        window.MinHeight = null;
+        window.MaxWidth = null;
+        window.MaxHeight = null;
+        ApplyFill(window.Desktop.ValidScreenBounds);
+    }
+
+    /// <summary>
+    /// The window takes the whole view in design pixels at the whole factor of the design resolution, 1 without one
+    /// (<see cref="VirtualResolutionLayout.ComputeFill"/>). The position and the size are written before the scale, as in
+    /// <see cref="ApplyDesignScale"/>, then validated so that the elements move in the same frame.
+    /// </summary>
+    private void ApplyFill(Rectangle bounds)
+    {
+        int scale = _context.DesignResolution is { } design
+            ? VirtualResolutionLayout.Compute(bounds.Width, bounds.Height, design.X, design.Y).Scale
+            : 1;
+        var fill = VirtualResolutionLayout.ComputeFill(bounds.Width, bounds.Height, scale);
+        Window.Left = bounds.X + fill.Origin.X;
+        Window.Top = bounds.Y + fill.Origin.Y;
+        Window.WindowWidth = fill.DesignSize.X;
+        Window.WindowHeight = fill.DesignSize.Y;
+        Window.Scale = scale;
+        Window.ValidateWindowSizeAndPosition();
+    }
+
+    /// <summary>
     /// <see cref="MGWindow.Scale"/> scales from the window's top-left corner and leaves that corner in screen pixels,
     /// so the position is scaled here. It is written first, because <see cref="MGWindow.Scale"/> builds its transforms
     /// from it. Writing it does not move the elements, and the bounds change after the desktop's update: without the
@@ -754,6 +799,12 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// </summary>
     private void ApplyDesignScale(Rectangle bounds)
     {
+        if (Asset.FillView)
+        {
+            ApplyFill(bounds);
+            return;
+        }
+
         if (_context.DesignResolution is not { } design)
         {
             return;

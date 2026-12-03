@@ -11,6 +11,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.AssetPreview;
 using CasaEngine.EditorServices.History;
+using CasaEngine.EditorServices.ScreenEditor.Preview;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
@@ -135,6 +136,7 @@ public partial class GameEditor : Game, IObservableUpdate
     // ── MGUI core ──────────────────────────────────────────────────────
     private MGDesktop _desktop;
     private FontStashSharpTextEngine _fontStashSharpEngine;
+    private bool _isTextEngineAttachedToUIFonts;
 
     /// <summary>Every question and message of the editor, as MGUI message boxes shown one at a time (ADR-0041).</summary>
     private EditorMessageBoxes _messageBoxes;
@@ -3289,6 +3291,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (TryGetUIScreenPreviewPanel(panelId, out var previewPanel))
         {
+            previewPanel.ReleaseFonts();
             _screenPreviewPanels.Remove(panelId);
             _screenPreviewPanelTitles.Remove(panelId);
             _screenCommandStacks.Remove(panelId);
@@ -3836,6 +3839,27 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             _cutsceneTimelinePanel?.SetEditorPanel(null);
         }
+    }
+
+    /// <summary>
+    /// The fonts of a screen preview are held on the editor runtime's registry, like a running game's (ADR-0176); the editor
+    /// desktop's text engine, which draws the preview, is attached to that registry once, so the held families resolve there.
+    /// Null without a runtime: the preview then keeps the editor's font.
+    /// </summary>
+    private UIScreenPreviewFonts CreateScreenPreviewFonts()
+    {
+        if (_editorRuntime?.UIFonts is not { } registry)
+        {
+            return null;
+        }
+
+        if (!_isTextEngineAttachedToUIFonts && _fontStashSharpEngine != null)
+        {
+            registry.Attach(_fontStashSharpEngine);
+            _isTextEngineAttachedToUIFonts = true;
+        }
+
+        return new UIScreenPreviewFonts(registry);
     }
 
     private bool TryGetUIScreenPreviewPanel(string panelId, out UIScreenPreviewPanel previewPanel)
@@ -5170,6 +5194,7 @@ public partial class GameEditor : Game, IObservableUpdate
         if (!_screenPreviewPanels.TryGetValue(panelId, out var previewPanel))
         {
             previewPanel = new UIScreenPreviewPanel(_mainWindow);
+            previewPanel.PreviewFonts = CreateScreenPreviewFonts();
             previewPanel.SetSelectionService(_screenSelection);
             previewPanel.DocumentLoaded += _ =>
             {

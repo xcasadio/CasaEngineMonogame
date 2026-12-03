@@ -31,6 +31,12 @@
       "asset_type": "uiscreen"
     },
     {
+      "id": "3ca7f315-8f89-4611-94df-f6a5e5c03c3f",
+      "name": "Edges",
+      "file_name": "Screens\\edges.uiscreen",
+      "asset_type": "uiscreen"
+    },
+    {
       "id": "2ef68f1e-04c1-4bf6-b01e-173b7702bb09",
       "name": "pixel-block",
       "file_name": "Fonts\\pixel-block.fnt",

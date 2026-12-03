@@ -23,7 +23,8 @@ dotnet run --project CasaEngine.Launcher -- Projects/PixelUiSample/PixelUiSample
 - `PixelUiSample.json`: `VirtualResolution` declares 320x180, and `ScaleUI` makes the screens follow it. `DebugWidth` and `DebugHeight` set the first window size. `UIInputMapping` names the mapping.
 - `ui-input.buttonsMapping`: the UI actions, each with a key and a gamepad button, and the repeat in milliseconds.
 - `Screens/title.uiscreen`: `fonts` holds the font for the screen's lifetime, `focus_wrap` joins the ends, `move_command` plays a sound when the focus moves.
-- `Screens/options.uiscreen`: a modal screen with `focus_wrap` on a row and a `cancel_command`.
+- `Screens/options.uiscreen`: a modal screen with `focus_wrap` on a row and a `cancel_command`. Its `EDGES` button opens the next screen.
+- `Screens/edges.uiscreen`, field `fill_view` (ADR-0175): the screen's window takes the whole view in design pixels, whatever size its XAML declares, and `Screens/edges.xaml` anchors a label to each corner with `CanvasRight` and `CanvasBottom`. Here the view is the integer-fit image, always 320x180 design pixels, so the window keeps that size; a view that is not letterboxed (a project without `ScaleUI`, a window-level UI) gives the window the extra room, and the labels stay in the corners.
 - `Audio/cursor_move.sound`: `exclusion_group` stops the previous move sound, so a held direction never stacks it.
 - `Screens/title.xaml`: everything is in design pixels, including `Left` and `Top`. A text element names the font in its `FontFamily`, and a button holds a `TextBlock` to carry it.
 - `Screens/title.uiscreen`, command `FadeOut`: `fade_screen`, `wait_fade`, `change_world`.

@@ -2101,6 +2101,139 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.True(Assert.Single(screen.GetWindows()).HasScreenPlacement);
     }
 
+    // ADR-0175: a screen that fills the view takes the whole view in design pixels, its XAML size and place ignored.
+    [Theory]
+    [InlineData(960, 540, 3, 0, 0, 320, 180)]
+    [InlineData(1280, 720, 4, 0, 0, 320, 180)]
+    [InlineData(1000, 600, 3, 0, 0, 333, 200)]
+    [InlineData(1280, 540, 3, 1, 0, 426, 180)]
+    public void FillView_TakesTheViewInDesignPixels_AtTheIntegerFactor(
+        int width, int height, int factor, int left, int top, int designWidth, int designHeight)
+    {
+        UseWindowAttributes("""Left="5" Top="7" Width="100" Height="60" """);
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(width, height);
+
+        var screen = BuildOn(desktop, runtime, new UIScreenAsset { FillView = true }, Scaled(), PlayCommand(("quit", null)));
+
+        var window = Assert.Single(screen.GetWindows());
+        Assert.Equal(factor, window.Scale);
+        Assert.Equal(left, window.Left);
+        Assert.Equal(top, window.Top);
+        Assert.Equal(designWidth, window.WindowWidth);
+        Assert.Equal(designHeight, window.WindowHeight);
+    }
+
+    [Fact]
+    public void FillView_FollowsAChangeOfBounds()
+    {
+        UseWindowAttributes("""Left="5" Top="7" Width="100" Height="60" """);
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(960, 540);
+        var screen = BuildOn(desktop, runtime, new UIScreenAsset { FillView = true }, Scaled(), PlayCommand(("quit", null)));
+        var window = Assert.Single(screen.GetWindows());
+
+        screen.NotifyScreenBounds(new Rectangle(0, 0, 1000, 600));
+
+        Assert.Equal(3f, window.Scale);
+        Assert.Equal(new Point(333, 200), new Point(window.WindowWidth, window.WindowHeight));
+
+        screen.NotifyScreenBounds(new Rectangle(0, 0, 1280, 720));
+
+        Assert.Equal(4f, window.Scale);
+        Assert.Equal(new Point(0, 0), new Point(window.Left, window.Top));
+        Assert.Equal(new Point(320, 180), new Point(window.WindowWidth, window.WindowHeight));
+    }
+
+    [Fact]
+    public void FillView_WithoutADesignResolution_TakesTheViewBoundsAtScaleOne()
+    {
+        UseWindowAttributes("""Left="5" Top="7" Width="100" Height="60" Scale="2" """);
+
+        var screen = Build(new UIScreenAsset { FillView = true }, PlayCommand(("quit", null)));
+
+        var window = Assert.Single(screen.GetWindows());
+        Assert.Equal(1f, window.Scale);
+        Assert.Equal(new Point(0, 0), new Point(window.Left, window.Top));
+        Assert.Equal(new Point(1024, 768), new Point(window.WindowWidth, window.WindowHeight));
+    }
+
+    // MGUI gives a window size bounds by default (at most 4000 x 2000); a view larger than them is still filled.
+    [Fact]
+    public void FillView_IsNotClampedByTheDefaultSizeBoundsOfAWindow()
+    {
+        UseWindowAttributes("""Left="0" Top="0" Width="100" Height="60" """);
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(5000, 3000);
+
+        var screen = BuildOn(desktop, runtime, new UIScreenAsset { FillView = true }, _context, PlayCommand(("quit", null)));
+
+        var window = Assert.Single(screen.GetWindows());
+        Assert.Equal(new Point(5000, 3000), new Point(window.WindowWidth, window.WindowHeight));
+    }
+
+    [Fact]
+    public void FillView_IgnoresSizeBoundsDeclaredInTheXaml()
+    {
+        UseWindowAttributes("""Left="0" Top="0" Width="100" Height="60" MaxWidth="100" MaxHeight="60" """);
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(960, 540);
+
+        var screen = BuildOn(desktop, runtime, new UIScreenAsset { FillView = true }, Scaled(), PlayCommand(("quit", null)));
+
+        var window = Assert.Single(screen.GetWindows());
+        Assert.Equal(new Point(320, 180), new Point(window.WindowWidth, window.WindowHeight));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FillView_RefusesAWindowPlacedByAlignment(bool withDesignResolution)
+    {
+        UseWindowAttributes("""Width="100" Height="60" ScreenHorizontalAlignment="Center" """);
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(960, 540);
+
+        var error = Assert.Throws<InvalidOperationException>(() => BuildOn(
+            desktop, runtime, new UIScreenAsset { FillView = true }, withDesignResolution ? Scaled() : _context, PlayCommand(("quit", null))));
+
+        Assert.Contains(_envelopePath, error.Message);
+        Assert.Contains("fill_view", error.Message);
+    }
+
+    [Theory]
+    [InlineData(960, 540)]
+    [InlineData(1280, 540)]
+    [InlineData(1000, 600)]
+    public void FillView_AnElementAnchoredToTheBottomRight_SitsInTheCornerOfTheView(int width, int height)
+    {
+        File.WriteAllText(Path.Combine(_root, "menu.xaml"), """
+            <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
+                    Left="0" Top="0" Width="100" Height="60" WindowStyle="None" BorderThickness="0" Padding="0">
+              <Canvas>
+                <Border Name="corner" CanvasRight="0" CanvasBottom="0" Width="40" Height="20" BorderThickness="0" />
+              </Canvas>
+            </Window>
+            """);
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(width, height);
+        var screen = BuildOn(desktop, runtime, new UIScreenAsset { FillView = true }, Scaled());
+        Settle(screen);
+
+        var window = Assert.Single(screen.GetWindows());
+        Assert.True(window.TryGetElementByName("corner", out MGBorder corner));
+        // Laid out in design pixels from the window's corner, which the scale leaves in place.
+        Assert.Equal(
+            new Rectangle(window.Left + window.WindowWidth - 40, window.Top + window.WindowHeight - 20, 40, 20),
+            corner.LayoutBounds);
+    }
+
+    [Fact]
+    public void WithoutFillView_TheWindowKeepsItsXamlSize_UnderADesignResolution()
+    {
+        UseWindowAttributes("""Left="5" Top="7" Width="100" Height="60" """);
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(960, 540);
+
+        var screen = BuildOn(desktop, runtime, new UIScreenAsset(), Scaled(), PlayCommand(("quit", null)));
+
+        var window = Assert.Single(screen.GetWindows());
+        Assert.Equal(new Point(100, 60), new Point(window.WindowWidth, window.WindowHeight));
+    }
+
     [Fact]
     public void TheFonts_AreHeldInOrder_AndGivenBackWhenTheScreenIsHidden()
     {
