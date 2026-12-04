@@ -942,7 +942,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.Equal(actions, CutsceneActionTree.CountActions(rig.Session.Asset.RootAction!));
         Assert.False(EditorHistoryService.Current.CanUndo);
 
-        // ADR-0177 (P11): the panel listens to the delete request, which removes the action, in one entry of the history.
+        // ADR-0280 (P11): the panel listens to the delete request, which removes the action, in one entry of the history.
         var removed = rig.A;
         Assert.True(rig.Timeline.TryDeleteSelectedItem());
         Assert.DoesNotContain(removed, Flatten(rig.Session.Asset.RootAction!));
@@ -1206,7 +1206,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.Contains("  - Last drop: <none>; refusal: <none>", text);
     }
 
-    // ---- Resizing a bar (ADR-0177, P1 to P5) --------------------------------------------------------------------------
+    // ---- Resizing a bar (ADR-0280, P1 to P5) --------------------------------------------------------------------------
 
     private DragRig OpenTree(JObject root)
     {
@@ -1480,7 +1480,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.Contains("  - Last resize: 1.500 s; refusal: Cutscene edits are disabled during a play session.", builder.ToString());
     }
 
-    // ---- Snapping to the other items and to the playhead (ADR-0177, P6 to P8) -----------------------------------------------
+    // ---- Snapping to the other items and to the playhead (ADR-0280, P6 to P8) -----------------------------------------------
 
     private const float HalfFrameSeconds = 1f / 120f;
 
@@ -1574,7 +1574,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.True(EditorHistoryService.Current.CanUndo);
     }
 
-    // ---- The keyboard (ADR-0177, P10 to P14): the keys go through the MGUI desktop of the harness, like the keys of the editor. ----
+    // ---- The keyboard (ADR-0280, P10 to P14): the keys go through the MGUI desktop of the harness, like the keys of the editor. ----
 
     private static Point ClickAt(DragRig rig, TimelineItem item, float timeSeconds)
     {

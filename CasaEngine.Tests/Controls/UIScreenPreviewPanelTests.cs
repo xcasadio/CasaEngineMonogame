@@ -124,7 +124,7 @@ public class UIScreenPreviewPanelTests
         }
     }
 
-    // ── ADR-0174: resolution, design scale and zoom of the preview ──────────
+    // ── ADR-0277: resolution, design scale and zoom of the preview ──────────
 
     private const string FixedWindowXaml = """
 <?xml version="1.0" encoding="utf-8"?>
@@ -371,7 +371,7 @@ public class UIScreenPreviewPanelTests
         }
     }
 
-    // ADR-0175: a screen that fills the view is previewed as the game shows it in a window of the preview resolution.
+    // ADR-0278: a screen that fills the view is previewed as the game shows it in a window of the preview resolution.
     private static BoxScreen LoadFillViewScreen(bool fillView, int previewWidth, int previewHeight)
     {
         string tempDirectory = CreateTempDirectory();
@@ -467,7 +467,7 @@ public class UIScreenPreviewPanelTests
         }
     }
 
-    // ADR-0176: the preview holds the bitmap fonts a screen declares, as the game does.
+    // ADR-0279: the preview holds the bitmap fonts a screen declares, as the game does.
     private sealed class FontLedger
     {
         public readonly List<string> Events = new();

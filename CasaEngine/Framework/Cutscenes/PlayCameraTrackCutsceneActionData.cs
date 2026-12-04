@@ -2,7 +2,7 @@ namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
 /// Starts the camera track of a named entity's CameraTrackComponent from its first picture and waits until the track has
-/// ended (ADR-0163). The entity must carry a CameraTrackComponent. When the sequence stops before the end, the track is
+/// ended (ADR-0266). The entity must carry a CameraTrackComponent. When the sequence stops before the end, the track is
 /// stopped and the camera keeps the pose it has.
 /// </summary>
 public sealed class PlayCameraTrackCutsceneActionData : CutsceneActionData

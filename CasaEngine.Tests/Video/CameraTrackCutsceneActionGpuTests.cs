@@ -10,7 +10,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Video;
 
 /// <summary>
-/// The PlayCameraTrack and StartCameraTrack cutscene actions (ADR-0163) over a real world video and a real camera track:
+/// The PlayCameraTrack and StartCameraTrack cutscene actions (ADR-0266) over a real world video and a real camera track:
 /// the first picture shown has the pose of its key in both orders of a Parallel, PlayCameraTrack waits for the end of the
 /// track and stops it when its play stops, StartCameraTrack returns at once and leaves the track running, and a later play of
 /// the track takes it over. A frame of the game runs the coroutines, then the film, then the camera, as the game does. The

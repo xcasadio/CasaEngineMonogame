@@ -399,7 +399,7 @@ public class Entity : ObjectBase
     /// they live in the physical world, not in render space.
     /// <para/>
     /// An entity component that has a place in render space, a walk mesh for instance (<see cref="IEntityExtentSource"/>), adds
-    /// its extent (ADR-0171). When nothing of the entity draws (<see cref="SceneComponent.DrawsContent"/>), the bounds are that
+    /// its extent (ADR-0274). When nothing of the entity draws (<see cref="SceneComponent.DrawsContent"/>), the bounds are that
     /// extent alone: the small box of a root that marks a place is not counted, since it would stretch the bounds to a point
     /// where the entity has nothing. An entity with no extent keeps the small box of its components, each centered on its own
     /// position, and an entity with no component at all has an empty box at the origin.

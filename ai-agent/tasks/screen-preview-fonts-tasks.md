@@ -23,7 +23,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - **Dans l'éditeur.** Aucun code de `CasaEngine.Editor` ni de `CasaEngine.EditorServices` ne lit `UIScreenAsset.Fonts`, sauf la sérialisation (`EditorAssetJsonSerializer.cs:622-624`). Le bureau de l'éditeur a son propre moteur de texte, `_fontStashSharpEngine`, avec une seule famille, `JetBrainsMono`, police par défaut (`CasaEngine.Editor/GameEditor.cs:417-444`) ; l'aperçu est construit sur ce bureau (`UIScreenPreviewPanel.BuildPreviewWithMapping`, `_window.GetDesktop()`). Un texte dont la famille est inconnue y est donc dessiné dans une autre police que celle du jeu : la famille de repli exacte n'est pas lue ici (limite déjà notée en O3 de `ai-agent/tasks/pixel-ui-screens-tasks.md`).
 - L'éditeur a un runtime de jeu, `HostedEditorGameAdapter : CasaEngineGame` (`CasaEngine.Editor/Runtime/HostedEditorGameAdapter.cs:7`, créé à `GameEditor.cs:1241`), qui a un `UIFonts` (`CasaEngineGame.cs:450`). À quel moment il est prêt par rapport à l'ouverture d'un écran : à vérifier en T1.1.
 - `CasaEngine` ouvre ses `internal` à `CasaEngine.EditorServices` et `CasaEngine.Tests` (`CasaEngine/InternalsVisibleTo.*.cs`), pas à `CasaEngine.Editor`.
-- Dernier ADR sur la pile : 0174 (prérequis) ; 0175 est réservé par `chantier/screen-fill-view`.
+- Dernier ADR sur la pile : 0174 (prérequis) ; 0175 est réservé (Numéros d'avant la renumérotation du 2026-12-04 : 0174, 0175 et 0176 sont devenues 0277, 0278 et 0279.) par `chantier/screen-fill-view`.
 
 ## Décisions verrouillées
 
@@ -38,7 +38,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 | P1 | Un type de `CasaEngine.EditorServices/ScreenEditor/Preview/`, par exemple `UIScreenPreviewFonts`, prend les tenues des polices d'un asset (nom ou id résolu comme `GameManager.FindFontAsset`, type `fnt` vérifié) sur un `UIFontRegistry`, les rend au changement d'asset, au rechargement et à la fermeture du panneau, et dit lesquelles ont échoué. |
 | P2 | Le registre utilisé est celui du runtime de l'éditeur (`HostedEditorGameAdapter.UIFonts`) ; le moteur de texte du bureau de l'éditeur lui est attaché une fois (`Attach`), pour que les familles tenues y soient résolues. Si T1.1 montre que ce registre n'est pas utilisable à ce moment (projet non chargé, autre gestionnaire d'assets), un registre propre au panneau sur le gestionnaire d'assets du projet, et ⚠️ question à l'auteur si aucun des deux ne convient. |
 | P3 | Une police introuvable ou illisible ne fait pas échouer l'aperçu : elle est écrite dans la ligne d'état, comme une erreur des données de conception, et le texte garde la police de repli. |
-| P4 | Les familles tenues sont posées sur le moteur de texte global de l'éditeur : une famille du projet qui porterait le nom d'une famille de l'éditeur (`JetBrainsMono`) la remplacerait. Accepté et écrit dans l'ADR (nouvel ADR, numéro pris au commit après relecture de `main` et des chantiers en cours ; 0176 au 2026-12-03). |
+| P4 | Les familles tenues sont posées sur le moteur de texte global de l'éditeur : une famille du projet qui porterait le nom d'une famille de l'éditeur (`JetBrainsMono`) la remplacerait. Accepté et écrit dans l'ADR (nouvel ADR, numéro pris au commit après relecture de `main` et des chantiers en cours ; 0176 au 2026-12-03). (Numéros d'avant la renumérotation du 2026-12-04 : ajouter 103.) |
 
 ## Règles d'exécution pour l'agent
 
@@ -98,8 +98,8 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Fichiers : `docs/decisions/<n>-…md`, `docs/decisions/README.md`, ce plan, `ai-agent/README.md`.
 - Validation : la validation globale ; vérificateur neuf ; `🧪` jusqu'au regard de l'auteur.
 - Commit : `docs(screen-editor): record the bitmap fonts of the screen preview`
-- Note (2026-12-03) : recette de l'auteur acceptée dans l'éditeur (« recette ok fussione ») ; ADR-0176 passe `Accepted`.
-- Note (2026-12-03) : ADR-0176 `Proposed`. Vérificateur neuf : CONFIRMED (les deux `.sln` à 0 erreur, 9572/9572, tenues équilibrées au rechargement, au changement d'écran et à la fermeture, moteur de texte attaché = celui qui dessine l'aperçu, aucun nom interdit). Avis P3 reporté (O3). 🧪 : regard de l'auteur dans l'éditeur.
+- Note (2026-12-03) : recette de l'auteur acceptée dans l'éditeur (« recette ok fussione ») ; ADR-0279 passe `Accepted`.
+- Note (2026-12-03) : ADR-0279 `Proposed`. Vérificateur neuf : CONFIRMED (les deux `.sln` à 0 erreur, 9572/9572, tenues équilibrées au rechargement, au changement d'écran et à la fermeture, moteur de texte attaché = celui qui dessine l'aperçu, aucun nom interdit). Avis P3 reporté (O3). 🧪 : regard de l'auteur dans l'éditeur.
 
 ---
 

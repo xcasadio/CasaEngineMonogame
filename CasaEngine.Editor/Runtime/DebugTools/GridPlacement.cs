@@ -3,7 +3,7 @@
 namespace CasaEngine.Framework.Application.Components.DebugTools
 {
     /// <summary>
-    /// Where and at which scale the unit lines of the 3d grid are drawn (ADR-0172): the spacing between two lines and
+    /// Where and at which scale the unit lines of the 3d grid are drawn (ADR-0275): the spacing between two lines and
     /// the origin of the grid in the world.
     /// </summary>
     public readonly struct GridPlacement

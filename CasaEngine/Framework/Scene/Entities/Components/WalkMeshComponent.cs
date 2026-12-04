@@ -12,7 +12,7 @@ using GameWorld = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// Installs a <see cref="WalkMeshAsset"/> in its world (ADR-0164): when the entity enters the world, the component builds a
+/// Installs a <see cref="WalkMeshAsset"/> in its world (ADR-0267): when the entity enters the world, the component builds a
 /// <see cref="WalkMeshCollisionField"/> from the asset and sets it as <see cref="GameWorld.CollisionField"/>, and it loads the
 /// segments and the points of the asset into <see cref="GameWorld.SegmentTriggers"/>, each segment with its own <c>active</c> flag.
 /// When the entity leaves the world, and when the world is cleared, the component removes what it installed, and only that:
@@ -51,7 +51,7 @@ public class WalkMeshComponent : EntityComponent, IDisposable, IEntityExtentSour
     public WalkMeshAsset Asset => _asset;
 
     /// <summary>
-    /// The box of the vertices of the walk mesh in render space (ADR-0171), computed once when the component is installed: false
+    /// The box of the vertices of the walk mesh in render space (ADR-0274), computed once when the component is installed: false
     /// when it is not installed. The entity counts it in its bounds, so the editor frames and picks the walk mesh where it is.
     /// </summary>
     public bool TryGetRenderExtent(out BoundingBox extent)

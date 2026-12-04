@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.Video;
 
 /// <summary>
-/// The camera track component (ADR-0163) without a graphics device: the track that counts its own time, the depth range, the
+/// The camera track component (ADR-0266) without a graphics device: the track that counts its own time, the depth range, the
 /// data, the failures reported once with their context, the release of the asset hold. The component that follows a video is
 /// tested in <see cref="CameraTrackComponentGpuTests"/>. Runs in <see cref="ProjectEnvironmentCollection"/>: the asset
 /// catalogue and the log seam are global state.

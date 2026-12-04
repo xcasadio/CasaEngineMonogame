@@ -34,13 +34,13 @@ Without the right button these keys do not move the camera. In the editor, lette
 
 ## Fly speed and the pivot distance
 
-In the editor the fly follows the distance to the pivot, as the wheel step and the pan do (ADR-0172): the camera moves by `fly speed × (distance / 10)` units per second. At the starting distance (10) the speed is the fly speed itself, at 3000 it is 300 times larger, at 1 it is ten times smaller. After F on a large object the fly is therefore at the right scale at once. The wheel with the right button still adjusts the fly speed, on top of the factor. The preference `camera_3d.fly_speed_follows_distance` switches the factor off (a fixed speed in units per second, as before); see [editor-preferences.md](editor-preferences.md).
+In the editor the fly follows the distance to the pivot, as the wheel step and the pan do (ADR-0275): the camera moves by `fly speed × (distance / 10)` units per second. At the starting distance (10) the speed is the fly speed itself, at 3000 it is 300 times larger, at 1 it is ten times smaller. After F on a large object the fly is therefore at the right scale at once. The wheel with the right button still adjusts the fly speed, on top of the factor. The preference `camera_3d.fly_speed_follows_distance` switches the factor off (a fixed speed in units per second, as before); see [editor-preferences.md](editor-preferences.md).
 
 In code, `ViewportCameraNavigation.FlySpeedReferenceDistance` is the distance at which `FlySpeed` applies as is. It is 0 by default, which keeps the fixed speed: the demos and `ScriptArcBallCamera` do not use the factor. A negative or NaN value is refused. The editor sets it to 10, or to 0 when the preference is off.
 
 ## Grid
 
-The 3D grid of the main view and of the previews scales and follows the camera (ADR-0172):
+The 3D grid of the main view and of the previews scales and follows the camera (ADR-0275):
 
 | Distance to the pivot | Grid spacing |
 | --- | --- |
@@ -73,6 +73,6 @@ The 2D camera and the front-2D view keep their own navigation (see [editor-2d-vi
 - The gizmo handle under the cursor is the one hovered at the previous frame.
 - A Z/C field-of-view change is lost when the viewport is resized: the camera recomputes its field of view from the aspect ratio. Play mode does not save it.
 - In the demos, the camera script reads and writes the `OrbitCameraComponent` of the camera entity each frame, so a demo can set the initial camera on that component (`DemoCameraFraming.Frame`). See [camera-behaviour-components.md](../engine/camera-behaviour-components.md).
-- The camera follows the up axis of the world's space policy (Y, or Z for `identity_3d_z_up`), and the grid with it: see [world-viewport-hidden-entities-and-up-axis.md](world-viewport-hidden-entities-and-up-axis.md) (ADR-0170).
-- The cameras of the world are marked by an icon, the selected one shows its frustum and a preview, and the view can look through it and move it: see [world-viewport-cameras.md](world-viewport-cameras.md) (ADR-0173).
+- The camera follows the up axis of the world's space policy (Y, or Z for `identity_3d_z_up`), and the grid with it: see [world-viewport-hidden-entities-and-up-axis.md](world-viewport-hidden-entities-and-up-axis.md) (ADR-0273).
+- The cameras of the world are marked by an icon, the selected one shows its frustum and a preview, and the view can look through it and move it: see [world-viewport-cameras.md](world-viewport-cameras.md) (ADR-0276).
 - Not implemented: marquee selection, Space and Q of Unreal, vertex snapping, moving the pivot with the middle button. In the editor, sensitivities, fly speed and Y inversion are user preferences: see [editor-preferences.md](editor-preferences.md).

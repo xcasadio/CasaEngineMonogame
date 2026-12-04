@@ -471,7 +471,7 @@ public sealed class CutscenePreviewTransportTests
         Assert.Equal(expected, CutscenePreviewTransport.GetStatus(isPlaying, mode, state, endedByWorldChange));
     }
 
-    // ---- the playback speed (ADR-0177, P15, P16) ----
+    // ---- the playback speed (ADR-0280, P15, P16) ----
 
     [Fact]
     public void TheSpeed_IsNormalByDefault_AndOnlyTheFourSpeedsAreAccepted()

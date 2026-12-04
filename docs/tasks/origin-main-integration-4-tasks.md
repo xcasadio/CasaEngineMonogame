@@ -142,9 +142,9 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 - Étapes : 1. comparer les références à P2 ; 2. `git worktree add` ; 3. copier le plan ; 4. contrôle des noms sur ce fichier avec le motif de P12.
 - Validation : `git rev-parse HEAD` = `14585452` avant le commit ; contrôle des noms : 0 résultat ; build non exigé (doc seule).
 - Commit : `docs(tasks): plan the fourth integration of origin/main`
-- Note de validation (2026-12-04) : `origin/main` = `c0af9dbe`, `origin/chantier/local-line` = `14585452` (P2 tenu) ; worktree `D:\developmentepo\CasaEngineMonogame-integrate-4`, sous-modules `MGUI` `466b7c7a` et `NvgSharp` `9c0da031` ; `HEAD` = `14585452` avant le commit ; contrôle des noms sur ce fichier : 0 résultat.
+- Note de validation (2026-12-04) : `origin/main` = `c0af9dbe`, `origin/chantier/local-line` = `14585452` (P2 tenu) ; worktree `D:/development/repo/CasaEngineMonogame-integrate-4`, sous-modules `MGUI` `466b7c7a` et `NvgSharp` `9c0da031` ; `HEAD` = `14585452` avant le commit ; contrôle des noms sur ce fichier : 0 résultat.
 
-### ⏳ T0.2 — Renuméroter les ADR locales
+### ✅ T0.2 — Renuméroter les ADR locales
 
 - Objectif : 0160 à 0177 deviennent 0263 à 0280 (P4).
 - Fichiers : les 18 ADR, `docs/decisions/README.md`, toute mention dans le code, les tests, les plans et la doc.
@@ -152,6 +152,7 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 - Classes acceptées pour une ligne qui garde un ancien numéro après le changement : (a) la ligne `- Renumbered from ADR-01nn …` de chaque ADR ; (b) le suffixe `(numbered ADR-01nn until …)` de l'index et le paragraphe « Renumbering of … » ; (c) une phrase qui raconte l'histoire de la numérotation (P4) ; (d) une ligne de ce plan, qui cite aussi des ADR d'`origin/main` sous les mêmes numéros et **n'est pas modifiée** ; (e) un nombre qui n'est pas un numéro d'ADR (taille, compteur, identifiant), cité avec son fichier. Toute autre ligne est renumérotée.
 - Validation : la note liste chaque ligne des deux relevés, avant et après, chacune dans une seule classe ; aucune ligne de ce plan n'est modifiée ; build des deux solutions et tests : 9600 sur 9600, comme avant.
 - Commit : `docs(decisions): renumber the local ADRs 0160-0177 to 0263-0280 after those of origin/main`
+- Note de validation (2026-12-04) : 18 fichiers renommés (0160 → 0263, …, 0177 → 0280), ligne `Renumbered from` dans chacun, suffixe `(numbered ADR-01nn until 2026-12-04)` sur les 18 lignes de l'index, paragraphe « Renumbering of 2026-12-04 ». 115 fichiers réécrits (code, tests, plans, doc). Relevé avant : 313 lignes (motif ADR) et 336 (numéros nus) ; après : 49 et 76, toutes classées : (a) les 18 lignes `Renumbered from` ; (b) les 18 suffixes de l'index et le paragraphe ; (c) 17 phrases d'histoire de la numérotation dans les plans locaux (« dernier ADR », « prochain libre », « réservée »), chacune suivie de sa précision « Numéros d'avant la renumérotation du 2026-12-04 » ; (d) les lignes de ce plan, non modifiées ; (e) des nombres qui ne sont pas des numéros d'ADR : `-0.0175` et `-0,0175` (`docs/decisions/0156-…md:11`, `docs/engine/demos-check-notes.md:145`, `ai-agent/tasks/render-fidelity-tasks.md:384`, `:404`, `:432`), et deux fichiers binaires `.glb` des démos. Trois chemins abrégés (`docs/decisions/0169-…md` et suivants) et une ancre (`…-adr-0163`) ont été corrigés à la main. Build des deux solutions : 0 erreur. Tests : 9808 sur 9808. Le projet de tests ne compilait pas sur la ligne locale (`EditorCameraPilotTests.cs:896`, `WorldViewportPanel` sans son espace de noms, depuis `f3e2f58b`) : corrigé par un commit à part, `fix(tests): import the editor controls namespace in the camera pilot tests`. Le chiffre 9600 de l'état vérifié datait d'avant les dernières fusions locales ; le bon chiffre de la ligne locale est 9808.
 
 ### ⏳ T0.3 — Déplacer les plans locaux vers `docs/tasks/`
 

@@ -232,14 +232,14 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>
-    /// False for a component that draws nothing: its box only marks its place (ADR-0171), a light or a camera for instance.
+    /// False for a component that draws nothing: its box only marks its place (ADR-0274), a light or a camera for instance.
     /// True by default, so a component that does not say otherwise is counted as content.
     /// </summary>
     internal virtual bool DrawsContent => true;
 
     /// <summary>
     /// True when this component, or a descendant outside physics, draws something (<see cref="DrawsContent"/>): what the bounds
-    /// of an entity take in account when a walk mesh gives them an extent (ADR-0171).
+    /// of an entity take in account when a walk mesh gives them an extent (ADR-0274).
     /// </summary>
     internal bool HasDrawnContent()
     {

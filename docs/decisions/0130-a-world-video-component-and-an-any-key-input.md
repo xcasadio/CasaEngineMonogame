@@ -1,6 +1,6 @@
 # ADR-0130: A world video component plays under sprites, and an input entry can react to any key
 
-- **Status**: Accepted (the sound it defers is played under ADR-0161)
+- **Status**: Accepted (the sound it defers is played under ADR-0264)
 - **Date**: 2026-11-09
 - **Source**: this chantier: `ai-agent/tasks/world-video-and-any-key-tasks.md` (decisions D1 to D8, settled with the author on 2026-11-09, and choices C1 to C9, locked by the approval of the plan on 2026-11-09), branch `chantier/world-video-and-any-key`. Follows ADR-0034, ADR-0080, ADR-0128 and ADR-0129.
 - Renumbered from ADR-0091 on 2026-11-19 when origin/main was merged (its ADR-0091 is another decision)

@@ -9,7 +9,7 @@ using CasaEngine.EditorServices.Cutscenes;
 namespace CasaEngine.Editor.Controls.Cutscenes;
 
 /// <summary>
-/// The edit policy of the cutscene timeline (ADR-0141, ADR-0177): an item that can be dragged in time moves along the frames of
+/// The edit policy of the cutscene timeline (ADR-0141, ADR-0280): an item that can be dragged in time moves along the frames of
 /// the preview (1/60 s) and never below the time where the delay of its At would be 0; the right edge of a bar that declares a
 /// duration is resized along the frames, at least one frame after its start; nothing else can be edited, so there is no insertion.
 /// While a drag goes on the edge that moves also snaps to the start and the end of the other items and to the playhead, within
@@ -23,7 +23,7 @@ internal sealed class CutsceneTimelineEditPolicy : ITimelineEditPolicy
     /// <summary>How far, in pixels at the current zoom, a dragged edge is from a candidate to snap to it.</summary>
     internal const float SnapThresholdPixels = 8f;
 
-    // The panel that gives the candidates, the playhead and the zoom of the snapping (ADR-0177, P6 and P8). Without it, or while the
+    // The panel that gives the candidates, the playhead and the zoom of the snapping (ADR-0280, P6 and P8). Without it, or while the
     // zoom is unknown, the policy only aligns on the frames. The list is reused between calls: the mouse-move path allocates nothing.
     private readonly List<double> _candidates = [];
 

@@ -19,7 +19,7 @@ public enum SolidRadiusRule
 /// The solid cylinders of a world (<see cref="World.World.Solids"/>), in the order they entered it. A
 /// <see cref="SolidCylinderComponent"/> adds itself when its entity enters the world and removes itself when it leaves;
 /// <c>World.Clear</c> and <c>World.ClearEntities</c> empty it. It is consulted only by a character controller in walk mesh
-/// mode (ADR-0166). It is not serialized.
+/// mode (ADR-0269). It is not serialized.
 /// </summary>
 public sealed class SolidRegistry
 {

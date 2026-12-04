@@ -78,7 +78,7 @@ public sealed class UIScreenPreviewPanel
     private const float ZoomMin = 0.25f;
     private const float ZoomMax = 4f;
 
-    // ── frame and design scale (ADR-0174) ────────────────────────────────
+    // ── frame and design scale (ADR-0277) ────────────────────────────────
     // The frame has the chosen window size times the zoom; the screen canvas inside it has the window size in
     // screen design pixels and a render transform of scale DesignScale * Zoom, so the screen is drawn as the game
     // draws it in a window of that size (ADR-0079).
@@ -92,7 +92,7 @@ public sealed class UIScreenPreviewPanel
 
     /// <summary>
     /// Holds the bitmap fonts of the shown screen's <c>fonts</c> field, on a registry the preview's text engine is attached to
-    /// (ADR-0176). Null previews without them, in the editor's own font.
+    /// (ADR-0279). Null previews without them, in the editor's own font.
     /// </summary>
     internal UIScreenPreviewFonts PreviewFonts { get; set; }
 
@@ -121,7 +121,7 @@ public sealed class UIScreenPreviewPanel
         return message;
     }
 
-    /// <summary>The current geometry of the preview (ADR-0174).</summary>
+    /// <summary>The current geometry of the preview (ADR-0277).</summary>
     internal UIScreenPreviewLayout Layout => _layout;
 
     /// <summary>The simulated window size of the preview.</summary>
@@ -301,7 +301,7 @@ public sealed class UIScreenPreviewPanel
         };
         _screenFrame.TryAddChild(_screenCanvas, 0, 0);
 
-        // Both axes scroll: a frame of 1920 pixels wide does not fit the panel (ADR-0174).
+        // Both axes scroll: a frame of 1920 pixels wide does not fit the panel (ADR-0277).
         var previewScrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
         previewScrollViewer.SetContent(_previewSurface);
 
@@ -378,7 +378,7 @@ public sealed class UIScreenPreviewPanel
     /// <summary>
     /// Returns the screen-space <see cref="Microsoft.Xna.Framework.Rectangle"/> where the element mapped to
     /// <paramref name="nodeId"/> is drawn, or null if not found or not visible. The element is laid out without the
-    /// preview scale, so its bounds go through the scale of the screen canvas (ADR-0174), then are clipped to the
+    /// preview scale, so its bounds go through the scale of the screen canvas (ADR-0277), then are clipped to the
     /// visible part of the frame — null when fully scrolled out.
     /// </summary>
     public Rectangle? GetElementBounds(DocumentNodeId nodeId)
@@ -526,7 +526,7 @@ public sealed class UIScreenPreviewPanel
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    //  Frame and design scale (ADR-0174)
+    //  Frame and design scale (ADR-0277)
     // ─────────────────────────────────────────────────────────────────────
 
     private void RecomputeLayout()
@@ -557,7 +557,7 @@ public sealed class UIScreenPreviewPanel
 
     /// <summary>
     /// Places the built preview window in the screen canvas, at its own Left and Top, as the game places it. A screen that
-    /// fills the view (ADR-0175) is placed at the canvas corner instead, and sized by <see cref="ApplyFillToPreviewWindow"/>.
+    /// fills the view (ADR-0278) is placed at the canvas corner instead, and sized by <see cref="ApplyFillToPreviewWindow"/>.
     /// </summary>
     private void ShowPreviewWindow(MGWindow previewWindow)
     {
@@ -601,7 +601,7 @@ public sealed class UIScreenPreviewPanel
         ApplyFillToPreviewWindow();
     }
 
-    /// <summary>True when the shown window is the root of a screen whose envelope sets <c>fill_view</c> (ADR-0175).</summary>
+    /// <summary>True when the shown window is the root of a screen whose envelope sets <c>fill_view</c> (ADR-0278).</summary>
     private bool IsFillViewPreview(MGWindow previewWindow)
         => previewWindow != null && _currentAsset is { FillView: true } && _currentDocument != null && IsWindowRoot(_currentDocument);
 
@@ -667,7 +667,7 @@ public sealed class UIScreenPreviewPanel
             return;
         }
 
-        // Screen design pixels from the screen's top-left corner (ADR-0174), over the visible frame.
+        // Screen design pixels from the screen's top-left corner (ADR-0277), over the visible frame.
         var pos = e.CurrentPosition;
         var frame = _screenFrame?.ActualLayoutBounds ?? Rectangle.Empty;
         if (_screenCanvas != null && frame.Contains(pos))
@@ -730,7 +730,7 @@ public sealed class UIScreenPreviewPanel
         {
             var sourceXamlPath = ResolveSourceXamlPath(asset, assetFilePath);
 
-            // A newly opened asset starts at its own preview resolution (ADR-0174); a reload of the same asset keeps the
+            // A newly opened asset starts at its own preview resolution (ADR-0277); a reload of the same asset keeps the
             // resolution the user chose. The asset is never written from here.
             bool isNewAsset = !string.Equals(_loadedAssetFilePath, assetFilePath, StringComparison.OrdinalIgnoreCase);
             if (isNewAsset && asset.PreviewResolution.X > 0 && asset.PreviewResolution.Y > 0)
@@ -1069,7 +1069,7 @@ public sealed class UIScreenPreviewPanel
 
         foreach (var (nodeId, element) in _nodeMap)
         {
-            // Drawn bounds: scaled like the screen canvas (ADR-0174), scrolled, clipped to the visible frame.
+            // Drawn bounds: scaled like the screen canvas (ADR-0277), scrolled, clipped to the visible frame.
             if (GetDrawnBounds(element) is not { } bounds || !bounds.Contains(click))
             {
                 continue;
@@ -1184,7 +1184,7 @@ public sealed class UIScreenPreviewPanel
             return; // ignore noise
         }
 
-        // The mouse moves in editor pixels; the document is in screen design pixels (ADR-0174).
+        // The mouse moves in editor pixels; the document is in screen design pixels (ADR-0277).
         int designDeltaX = _layout.ToDesignDelta(delta.X);
         int designDeltaY = _layout.ToDesignDelta(delta.Y);
         if (designDeltaX == 0 && designDeltaY == 0)
@@ -1220,7 +1220,7 @@ public sealed class UIScreenPreviewPanel
     private void DrawGridOverlay(ElementDrawArgs da)
     {
         // The grid is the snap grid: 32 screen design pixels from the screen's top-left corner, drawn at the preview
-        // scale (ADR-0174), over the visible part of the frame.
+        // scale (ADR-0277), over the visible part of the frame.
         if (_screenFrame == null || _screenCanvas == null) return;
         var r = _screenFrame.ActualLayoutBounds;
         if (r.Width <= 0 || r.Height <= 0) return;

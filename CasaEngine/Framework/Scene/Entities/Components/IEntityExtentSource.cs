@@ -4,7 +4,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
 /// An entity component, with no transform of its own, that has a place in the render space of its world
-/// (ADR-0171): a walk mesh, for instance. <see cref="Entity.GetBoundingBox"/> counts the extent in the bounds of the entity.
+/// (ADR-0274): a walk mesh, for instance. <see cref="Entity.GetBoundingBox"/> counts the extent in the bounds of the entity.
 /// </summary>
 public interface IEntityExtentSource
 {

@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.Runtime;
 
 /// <summary>
-/// The up axis the world viewport follows (ADR-0170): the one of the render space of the space policy of the world, so
+/// The up axis the world viewport follows (ADR-0273): the one of the render space of the space policy of the world, so
 /// that a world whose simulation space is Z-up and is rendered as it is shows upright. Y for every other case.
 /// </summary>
 internal static class ViewportUpAxisResolver

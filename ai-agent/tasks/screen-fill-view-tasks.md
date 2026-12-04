@@ -17,12 +17,12 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## État vérifié du dépôt (2026-12-02)
 
-- Branche `chantier/screen-fill-view` créée depuis `main` `32760651`, dans le worktree `D:/development/repo/CasaEngineMonogame-screen-fill`. Arbre propre. Dernier ADR sur `main` : 0172 ; 0173 est pris sur `chantier/editor-camera-gizmo`, 0174 sur `chantier/editor-preview-resolution`.
+- Branche `chantier/screen-fill-view` créée depuis `main` `32760651`, dans le worktree `D:/development/repo/CasaEngineMonogame-screen-fill`. Arbre propre. Dernier ADR sur `main` : 0172 ; 0173 est pris sur `chantier/editor-camera-gizmo`, 0174 sur `chantier/editor-preview-resolution`. (Numéros d'avant la renumérotation du 2026-12-04 : ajouter 103.)
 - **Échelle d'un écran au jeu (ADR-0079).** `DataDrivenScreen.ApplyDesignScale` (`CasaEngine/Framework/UI/DataDrivenScreen.cs:755-767`) : `k = VirtualResolutionLayout.Compute(vue, conception).Scale`, `Window.Left = Left*k`, `Window.Top = Top*k`, `Window.Scale = k` ; la taille de la `Window` reste celle du XAML. Appelé au chargement (`PrepareDesignScale`, `:733-747`) et à chaque changement des bornes (`OnScreenBoundsChanged`, `:180`). Une fenêtre placée par alignement est refusée (`:740-743`).
 - La résolution de conception n'existe que si `VirtualResolution.ScaleUI` est vrai (`GameManager.DesignResolutionOf`, `CasaEngine/Framework/Application/GameManager.cs:351-352`).
 - **Ancres de MGUI.** Un enfant d'un `Canvas` avec `CanvasRight`/`CanvasBottom` et sans `CanvasLeft`/`CanvasTop` est placé à `origine + taille disponible − taille de l'enfant − marge` (`MGUI/MGUI.Core/UI/Containers/MGCanvasLayoutEngine.cs:88-101`) ; une valeur `CanvasLeft`/`CanvasTop` l'emporte. `MGWindow.WindowWidth` et `WindowHeight` sont publics et modifiables (`MGUI/MGUI.Core/UI/MGWindow.cs:133`, `:152`).
 - **Champs du `.uiscreen`.** `UIScreenAsset.Load` lit les champs optionnels avec contrôle de type dans `CommandFormatErrors`, par exemple `is_modal` (booléen, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs:101-110`) et `fonts` (`:208-227`) ; `EditorAssetJsonSerializer` les réécrit (`CasaEngine.EditorServices/EditorAssetJsonSerializer.cs:565-567`, `:619`). Tests : `CasaEngine.Tests/UI/UIScreenAssetSerializationTests.cs`, `CasaEngine.Tests/ScreenEditor/UIScreenXamlLosslessRoundTripTests.cs`, `CasaEngine.Tests/UI/DataDrivenScreenTests.cs`.
-- **Aperçu de l'éditeur.** Le chantier `chantier/editor-preview-resolution` (plan `ai-agent/tasks/screen-preview-resolution-tasks.md` de sa branche, ADR-0174 `Proposed`) fait montrer l'écran à la résolution choisie et à l'échelle `k` : un type pur `UIScreenPreviewLayout` (fait, T1.1, commit `7e99bf20`), la fenêtre d'aperçu posée dans un conteneur de la taille de l'écran en pixels de conception (`ceil(W/k) × ceil(H/k)`) avec une `RenderTransform` d'échelle `k × zoom` (T2.1 à T2.2 non faits au 2026-12-02). Il garde la taille de la `Window` racine du XAML : un écran qui remplit la vue n'y serait pas montré rempli. C'est ce que ce plan ajoute, **sur** ce chantier (P4).
+- **Aperçu de l'éditeur.** Le chantier `chantier/editor-preview-resolution` (plan `ai-agent/tasks/screen-preview-resolution-tasks.md` de sa branche, ADR-0277 `Proposed`) fait montrer l'écran à la résolution choisie et à l'échelle `k` : un type pur `UIScreenPreviewLayout` (fait, T1.1, commit `7e99bf20`), la fenêtre d'aperçu posée dans un conteneur de la taille de l'écran en pixels de conception (`ceil(W/k) × ceil(H/k)`) avec une `RenderTransform` d'échelle `k × zoom` (T2.1 à T2.2 non faits au 2026-12-02). Il garde la taille de la `Window` racine du XAML : un écran qui remplit la vue n'y serait pas montré rempli. C'est ce que ce plan ajoute, **sur** ce chantier (P4).
 - Sample : `Projects/PixelUiSample` (`VirtualResolution` 320×180 `IntegerFit`, `ScaleUI`), écrans `title` et `options` en `Window` de taille fixe.
 
 ## Décisions verrouillées
@@ -86,7 +86,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Étapes : lecture avec contrôle de type ; écriture seulement quand vrai ; tests : absent → faux, vrai lu, type faux → erreur dans `CommandFormatErrors`, aller-retour sans perte, fichier sans le champ réécrit à l'identique.
 - Validation : build des deux `.sln`, tests verts.
 - Commit : `feat(ui): add the fill_view field of a screen asset`
-- Note (2026-12-02) : `UIScreenAsset.FillView`, lu avec contrôle de type, réécrit seulement quand vrai ; 6 tests dans `UIScreenAssetSerializationTests`. ADR réservée : 0175 (0173 et 0174 pris sur d'autres branches), à revérifier en T4.1. Validation commune à T1.1, T1.2 et T2.1 (code écrit ensemble, committé par tâche) : les deux `.sln` à 0 erreur, `CasaEngine.Tests` 9523/9523, dont 30 nouveaux.
+- Note (2026-12-02) : `UIScreenAsset.FillView`, lu avec contrôle de type, réécrit seulement quand vrai ; 6 tests dans `UIScreenAssetSerializationTests`. ADR réservée : 0175 (0173 et 0174 pris sur d'autres branches), à revérifier en T4.1. Validation commune à T1.1, T1.2 et T2.1 (code écrit ensemble, committé par tâche) : les deux `.sln` à 0 erreur, `CasaEngine.Tests` 9523/9523, dont 30 nouveaux. (Numéros d'avant la renumérotation du 2026-12-04 : ajouter 103.)
 
 ### ✅ T1.2 — Calcul pur de la place d'un écran qui remplit la vue
 
@@ -122,7 +122,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 ### ✅ T3.1 — Prérequis : aperçu à la résolution choisie
 
 - Objectif : P4. Attendre que `chantier/editor-preview-resolution` soit recetté et fusionné en local dans `main` sur décision de l'auteur, puis rebaser cette branche sur `main` et relancer build et tests.
-- Fait quand : la branche contient ADR-0174 et `UIScreenPreviewLayout` ; build et tests verts. Sinon ⚠️ Blocked avec l'état du prérequis.
+- Fait quand : la branche contient ADR-0277 et `UIScreenPreviewLayout` ; build et tests verts. Sinon ⚠️ Blocked avec l'état du prérequis.
 - Commit : aucun (rebase), note dans ce fichier au commit de T3.2.
 - Note (2026-12-02) : ⚠️ Blocked. `chantier/editor-preview-resolution` a son code fait (`9e438c92`, T2.2 et T3.1 de son plan en 🧪, en attente du regard de l'auteur) et n'est pas fusionné : `main` = `32760651`. Reprendre après sa recette et sa fusion locale sur décision de l'auteur.
 
@@ -142,7 +142,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Fichiers : `docs/decisions/<n>-…md`, `docs/decisions/README.md`, ce plan, `ai-agent/README.md`.
 - Validation : la validation globale, vérificateur neuf CONFIRMED ; `🧪` jusqu'au regard de l'auteur.
 - Commit : `docs(ui): record the screen that fills the view`
-- Note (2026-12-03) : ADR-0175 écrite, `Accepted`. Recette de l'auteur acceptée dans l'éditeur le 2026-12-03 (« recette ok fussione »), avec les deux chantiers voisins. T3.1 : le prérequis `chantier/editor-preview-resolution` a été fusionné dans `main` par sa session (`4a7eb43e`, `3be4dea6`). Validation globale : les deux `.sln` à 0 erreur, `CasaEngine.Tests` 9572/9572 sur la pile ; vérificateurs neufs CONFIRMED sur les phases 1 et 2 et sur le chantier des polices posé au-dessus ; T3.2 n'a pas eu de vérificateur à lui seul. Avis P4 de O4 (a) et (b) reportés ; (c) réglé en T3.2.
+- Note (2026-12-03) : ADR-0278 écrite, `Accepted`. Recette de l'auteur acceptée dans l'éditeur le 2026-12-03 (« recette ok fussione »), avec les deux chantiers voisins. T3.1 : le prérequis `chantier/editor-preview-resolution` a été fusionné dans `main` par sa session (`4a7eb43e`, `3be4dea6`). Validation globale : les deux `.sln` à 0 erreur, `CasaEngine.Tests` 9572/9572 sur la pile ; vérificateurs neufs CONFIRMED sur les phases 1 et 2 et sur le chantier des polices posé au-dessus ; T3.2 n'a pas eu de vérificateur à lui seul. Avis P4 de O4 (a) et (b) reportés ; (c) réglé en T3.2.
 
 ---
 

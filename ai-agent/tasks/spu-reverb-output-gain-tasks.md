@@ -111,9 +111,9 @@ touche ni la formule de la réverbe, ni les coefficients du FIR, ni le reste du 
 - Validation : liens relus ; build inchangé.
 - Commit : `docs(audio): record the gain of the SPU reverb output resampling`
 - Note (2026-11-30) :
-  - **ADR-0160**, « The reverb output resampling has a gain of two », est écrit et indexé. Le numéro est libre sur toutes les branches locales.
+  - **ADR-0160**, « The reverb output resampling has a gain of two », est écrit et indexé. Le numéro est libre sur toutes les branches locales. (Numéro d'avant la renumérotation du 2026-12-04 : ADR-0160 est devenue ADR-0263.)
   - **Les renvois.** ADR-0058 reçoit son renvoi dans son statut et dans l'index ; son texte n'est pas réécrit.
-  - **`docs/engine/psx-spu.md`.** La conséquence « about half as loud » est retirée, et le gain ne figure plus parmi les points ouverts de psx-spx. La ligne « Decisions: see ADR-0160 » est ajoutée.
+  - **`docs/engine/psx-spu.md`.** La conséquence « about half as loud » est retirée, et le gain ne figure plus parmi les points ouverts de psx-spx. La ligne « Decisions: see ADR-0263 » est ajoutée.
   - **Vérification D-23.** Aucun nom de jeu ni de projet n'apparaît dans les fichiers du chantier : `rg -i` sur le motif large, aucun résultat.
 
 ---

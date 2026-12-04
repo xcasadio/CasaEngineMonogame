@@ -5,7 +5,7 @@ using GameWorld = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// A solid cylinder (ADR-0166): the body a character on a walk mesh cannot walk through. It is a circle on the horizontal
+/// A solid cylinder (ADR-0269): the body a character on a walk mesh cannot walk through. It is a circle on the horizontal
 /// plane of the walk mesh, <see cref="Radius"/> wide, with a vertical window of <see cref="HalfHeight"/> above and below the
 /// root of the entity. When the entity enters the world the component registers in <see cref="GameWorld.Solids"/>; it leaves the
 /// registry when the entity leaves the world or the world is cleared.

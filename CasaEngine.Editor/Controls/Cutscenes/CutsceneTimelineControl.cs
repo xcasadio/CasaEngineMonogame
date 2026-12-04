@@ -8,7 +8,7 @@ using Microsoft.Xna.Framework.Input;
 
 namespace CasaEngine.Editor.Controls.Cutscenes;
 
-/// <summary>What a key of the cutscene timeline asked the document to do (ADR-0177, P12 and P14).</summary>
+/// <summary>What a key of the cutscene timeline asked the document to do (ADR-0280, P12 and P14).</summary>
 internal enum CutsceneTimelineKeyAction
 {
     PlayPause,
@@ -27,7 +27,7 @@ internal enum CutsceneTimelineKeyAction
 internal sealed record CutsceneTimelineKeyRequest(CutsceneTimelineKeyAction Action, double? TargetSeconds, bool Accepted, string? Refusal);
 
 /// <summary>
-/// The generic timeline control, with the keys of the cutscene timeline (ADR-0177, P13). The left and right arrows reach an element
+/// The generic timeline control, with the keys of the cutscene timeline (ADR-0280, P13). The left and right arrows reach an element
 /// as navigation actions that MGUI takes before any key event: this control treats them itself, as the world viewport does, so
 /// that the focus stays on the timeline and does not go to a neighbour. The space bar, Home and End reach it as key events, after
 /// the shortcuts of the generic control. Both ways end in one method of the panel, which says whether the key is taken.

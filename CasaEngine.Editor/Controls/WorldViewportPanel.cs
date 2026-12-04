@@ -253,7 +253,7 @@ public class WorldViewportPanel : IDisposable
     private MGBorder _playModeBorder;
     private readonly EditorViewportCameraController _cameraController = new();
 
-    // The up axis resolved for the world the view edits (ADR-0170), kept with what it was resolved from: the world and the
+    // The up axis resolved for the world the view edits (ADR-0273), kept with what it was resolved from: the world and the
     // name of its space policy. It is resolved again only when one of them changes, never per frame.
     private World _upAxisWorld;
     private string _upAxisPolicyName;
@@ -2320,7 +2320,7 @@ public class WorldViewportPanel : IDisposable
     }
 
     /// <summary>
-    /// Gives the camera controller the up axis of the world the view shows (ADR-0170): the render-space axis of its space
+    /// Gives the camera controller the up axis of the world the view shows (ADR-0273): the render-space axis of its space
     /// policy, resolved when the world or the name of its policy changes. A substituted preview world keeps Y.
     /// </summary>
     private void SynchronizeUpAxis(World world)

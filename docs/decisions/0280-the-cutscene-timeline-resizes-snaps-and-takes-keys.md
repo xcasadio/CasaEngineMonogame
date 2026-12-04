@@ -1,8 +1,9 @@
-# ADR-0177: The cutscene timeline resizes bars, snaps to its neighbours and takes keys, and the preview gets a speed
+# ADR-0280: The cutscene timeline resizes bars, snaps to its neighbours and takes keys, and the preview gets a speed
 
 - **Status**: Proposed
 - **Date**: 2026-11-21
 - **Source**: this chantier: `ai-agent/tasks/cutscene-editor-timeline-comfort-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-21, and choices P1 to P21, taken by the agent and to be confirmed by the author at the acceptance), branch `chantier/cutscene-timeline-comfort`. Builds on ADR-0137, ADR-0138 and ADR-0141, and replaces, for the duration of an action, the sentence of ADR-0141 "No resize of bars" without rewriting that record.
+- Renumbered from ADR-0177 on 2026-12-04 when origin/main was merged (its ADR-0177 is another decision)
 
 ## Context
 

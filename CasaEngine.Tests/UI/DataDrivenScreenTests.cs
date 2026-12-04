@@ -2101,7 +2101,7 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.True(Assert.Single(screen.GetWindows()).HasScreenPlacement);
     }
 
-    // ADR-0175: a screen that fills the view takes the whole view in design pixels, its XAML size and place ignored.
+    // ADR-0278: a screen that fills the view takes the whole view in design pixels, its XAML size and place ignored.
     [Theory]
     [InlineData(960, 540, 3, 0, 0, 320, 180)]
     [InlineData(1280, 720, 4, 0, 0, 320, 180)]

@@ -1,6 +1,6 @@
 # VideoCameraTrackSample
 
-A project with no gameplay DLL that plays a synthetic MDEC clip as the background of the 3D view while a camera track poses the camera on the clock of that clip, from data alone (ADR-0162, ADR-0163). `CameraTrackWorld.world` starts `Cutscenes/play.cutscene` through its `startup_cutscene_asset_id` key. The project's `FirstScreenName` is empty: there is no screen.
+A project with no gameplay DLL that plays a synthetic MDEC clip as the background of the 3D view while a camera track poses the camera on the clock of that clip, from data alone (ADR-0265, ADR-0266). `CameraTrackWorld.world` starts `Cutscenes/play.cutscene` through its `startup_cutscene_asset_id` key. The project's `FirstScreenName` is empty: there is no screen.
 
 ## Objective
 

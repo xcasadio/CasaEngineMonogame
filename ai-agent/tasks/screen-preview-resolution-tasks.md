@@ -17,7 +17,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## État vérifié du dépôt (2026-12-02)
 
-- Branche `chantier/editor-preview-resolution` créée depuis `main` `32760651`, dans un worktree séparé. Arbre propre. `MGUI` `2fca26fe`. Dernier ADR sur `main` : 0172.
+- Branche `chantier/editor-preview-resolution` créée depuis `main` `32760651`, dans un worktree séparé. Arbre propre. `MGUI` `2fca26fe`. Dernier ADR sur `main` : 0172. (Numéros d'avant la renumérotation du 2026-12-04 : ajouter 103.)
 - **Cause du bug.** `UIScreenPreviewBuilder.CreatePreviewMarkup` rend tel quel un document dont la racine est une `Window` (`CasaEngine.EditorServices/ScreenEditor/Preview/UIScreenPreviewBuilder.cs:118-121`) : la largeur et la hauteur reçues ne servent qu'à envelopper une racine qui n'est pas une `Window` (`:123`, `:250-268`). Un écran à racine `Window` de taille fixe (par exemple 368×240) est donc reconstruit à l'identique quel que soit le bouton. Et `SetPreviewResolution` (`CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs:796-806`) ne redimensionne pas le cadre de l'aperçu : seul `SetZoom` touche `_previewSurface.PreferredWidth/Height` (`:421-431`). Rien de visible ne change, seule la ligne d'état écrit `Preview: W×H`.
 - `SetZoom` change la taille du cadre (`W*zoom`, `H*zoom`) sans changer la taille de l'écran dessiné (`UIScreenPreviewPanel.cs:421-437`) : même défaut pour le zoom.
 - L'aperçu démarre toujours à 1280×720 (`UIScreenPreviewPanel.cs:68-69`) ; `UIScreenAsset.PreviewResolution` est lu du `.uiscreen` (`preview_resolution`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs:14`, `:83`) et réécrit par `EditorAssetJsonSerializer` (`:566-567`), mais l'aperçu ne le lit pas.
@@ -90,7 +90,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   4. ADR (P5).
 - Validation : build des deux `.sln`, tests verts.
 - Commit : `feat(screen-editor): compute the screen preview frame and design scale`
-- Note (2026-12-02) : `UIScreenPreviewLayout` et 27 tests ; ADR-0174 (0173 est pris sur `chantier/editor-camera-gizmo`). Les deux `.sln` à 0 erreur, aucun avertissement dans les fichiers ajoutés ; `CasaEngine.Tests` 9520/9520.
+- Note (2026-12-02) : `UIScreenPreviewLayout` et 27 tests ; ADR-0277 (0173 est pris sur `chantier/editor-camera-gizmo`). Les deux `.sln` à 0 erreur, aucun avertissement dans les fichiers ajoutés ; `CasaEngine.Tests` 9520/9520. (Numéros d'avant la renumérotation du 2026-12-04 : ajouter 103.)
 
 ## Phase 2 — Panneau d'aperçu
 

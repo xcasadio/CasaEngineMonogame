@@ -5,7 +5,7 @@ using CasaEngine.EditorServices.Cutscenes;
 namespace CasaEngine.Editor;
 
 /// <summary>
-/// The <c>resize</c> and <c>speed</c> operations of the <c>--cutscene-edit-ops</c> automation option (ADR-0177, P17). They do
+/// The <c>resize</c> and <c>speed</c> operations of the <c>--cutscene-edit-ops</c> automation option (ADR-0280, P17). They do
 /// what the timeline and the transport row do, without any mouse or keyboard input. <c>GameEditor</c> calls them from its
 /// dispatch of the operations, and the tests call them directly. Each returns <c>done</c> or <c>refused: why</c>.
 /// </summary>

@@ -60,7 +60,7 @@ public readonly struct CameraTrackKey
 }
 
 /// <summary>
-/// A <c>.cameratrack</c> asset (ADR-0163): one camera pose per key frame of a video, sampled by frame index.
+/// A <c>.cameratrack</c> asset (ADR-0266): one camera pose per key frame of a video, sampled by frame index.
 /// <para/>
 /// JSON: <c>frame_rate</c> {<c>numerator</c>, <c>denominator</c>}, <c>interpolation</c> (<c>step</c>, the default, or
 /// <c>linear</c>), and <c>keys</c>, each with <c>frame</c> (integer from 0, strictly increasing), <c>position</c> [x, y, z],

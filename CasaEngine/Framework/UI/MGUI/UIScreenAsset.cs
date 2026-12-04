@@ -30,7 +30,7 @@ public sealed class UIScreenAsset : ObjectBase
 
     /// <summary>
     /// True when the root window of a screen built from this envelope takes the whole view, measured in design pixels,
-    /// instead of keeping the size its XAML declares, so that its elements can be anchored to the view's edges (ADR-0175).
+    /// instead of keeping the size its XAML declares, so that its elements can be anchored to the view's edges (ADR-0278).
     /// Read by <see cref="DataDrivenScreen"/> and by the editor preview.
     /// </summary>
     public bool FillView { get; set; }

@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// The solid cylinder component and the registry of a world (P9, ADR-0166): registration when the entity enters the world,
+/// The solid cylinder component and the registry of a world (P9, ADR-0269): registration when the entity enters the world,
 /// removal when it leaves or when the world is cleared, validation, data, debug draw.
 /// </summary>
 public sealed class SolidCylinderComponentTests

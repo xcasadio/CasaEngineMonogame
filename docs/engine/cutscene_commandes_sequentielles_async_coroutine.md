@@ -227,9 +227,9 @@ Example, the sprite actions of one lap:
 - **Measured frames** (`CasaEngine.Tests`, same film and steps as `PlayVideoSprite` above). Started in game frame 1, the film of 3 pictures ends, and the entity is hidden, in game frame 3: the entity is visible during 2 game frames.
 - **Limits.** No action stops or hides a film started this way from another cut-scene. Editing the action in the editor is not done: the read-only inspector shows it.
 
-## PlayCameraTrack and StartCameraTrack (ADR-0163)
+## PlayCameraTrack and StartCameraTrack (ADR-0266)
 
-`PlayCameraTrack` and `StartCameraTrack` play the camera track of a world entity: a `CameraTrackComponent` that poses the camera from a `.cameratrack` asset, on the clock of a video of the world. The decision is [ADR-0163](../decisions/0163-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md); the component, the asset and their JSON are in [camera-behaviour-components.md](camera-behaviour-components.md#cameratrackcomponent). Together with a video drawn as the background of the 3D view ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)), they make a film played behind a 3D scene with the camera following its pictures.
+`PlayCameraTrack` and `StartCameraTrack` play the camera track of a world entity: a `CameraTrackComponent` that poses the camera from a `.cameratrack` asset, on the clock of a video of the world. The decision is [ADR-0266](../decisions/0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md); the component, the asset and their JSON are in [camera-behaviour-components.md](camera-behaviour-components.md#cameratrackcomponent). Together with a video drawn as the background of the 3D view ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)), they make a film played behind a 3D scene with the camera following its pictures.
 
 | Action | Field | Required | Meaning |
 |---|---|---|---|

@@ -12,7 +12,7 @@ namespace CasaEngine.Tests.Video;
 
 /// <summary>
 /// Guards the data of Projects/VideoCameraTrackSample, a project with no gameplay DLL whose startup cutscene plays a video as
-/// the background of the 3D view while a camera track poses the camera on the clock of that video (ADR-0162, ADR-0163).
+/// the background of the 3D view while a camera track poses the camera on the clock of that video (ADR-0265, ADR-0266).
 /// Running it in the Launcher proves the drawing; this proves the data hangs together: the committed clip, track and texture
 /// are what the generators produce, the track looks at the scene on every picture of the clip, the cutscene validates, and
 /// every reference resolves in the catalogue of the sample.

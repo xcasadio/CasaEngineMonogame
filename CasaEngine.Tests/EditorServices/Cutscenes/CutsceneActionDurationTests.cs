@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
-/// <summary>The declared duration of a cutscene action and the command that resizes it (ADR-0177, P1 to P3).</summary>
+/// <summary>The declared duration of a cutscene action and the command that resizes it (ADR-0280, P1 to P3).</summary>
 public sealed class CutsceneActionDurationTests
 {
     private readonly EditorHistoryStack history = new();

@@ -1,12 +1,13 @@
-# ADR-0170: The editor viewport follows the up axis of the world's space policy
+# ADR-0273: The editor viewport follows the up axis of the world's space policy
 
 - **Status**: Proposed
 - **Date**: 2026-12-01
-- **Source**: this chantier: `ai-agent/tasks/editor-hidden-entities-up-axis-tasks.md` (decisions D2 and D3, settled with the author on 2026-12-01; proposals P6 and P7, approved by the author on 2026-12-01), branch `chantier/editor-hidden-entities-up-axis`, based on `chantier/walk-mesh`. Follows ADR-0089 (the viewport camera navigation) and ADR-0165 (the `identity_3d_z_up` space policy).
+- **Source**: this chantier: `ai-agent/tasks/editor-hidden-entities-up-axis-tasks.md` (decisions D2 and D3, settled with the author on 2026-12-01; proposals P6 and P7, approved by the author on 2026-12-01), branch `chantier/editor-hidden-entities-up-axis`, based on `chantier/walk-mesh`. Follows ADR-0089 (the viewport camera navigation) and ADR-0268 (the `identity_3d_z_up` space policy).
+- Renumbered from ADR-0170 on 2026-12-04 when origin/main was merged (its ADR-0170 is another decision)
 
 ## Context
 
-- A world names its space policy in `space_policy` (`World.SpacePolicyName`); `SimulationSpacePolicy.CreateByName` resolves it. `Up` is `Vector3.Up` for the base policy, and `Vector3.UnitZ` for `TopDownElevation` and for `identity_3d_z_up` (ADR-0165). `Identity3dZUp` renders the poses as they are; `TopDownElevation` folds the elevation toward +Y when it renders.
+- A world names its space policy in `space_policy` (`World.SpacePolicyName`); `SimulationSpacePolicy.CreateByName` resolves it. `Up` is `Vector3.Up` for the base policy, and `Vector3.UnitZ` for `TopDownElevation` and for `identity_3d_z_up` (ADR-0268). `Identity3dZUp` renders the poses as they are; `TopDownElevation` folds the elevation toward +Y when it renders.
 - The camera navigation shared by the editor and the demos (`ViewportCameraNavigation`, ADR-0089) and `OrbitCameraComponent` are written for a Y-up world: the pitch is applied on Y, the right vector stays in the XZ plane, the "up in the world" keys move along `Vector3.Up`. The 3D grid of the editor lies in the XZ plane. `CasaEngine.Editor` never reads the space policy.
 - A Z-up world rendered as it is therefore opens lying on its side in the editor, with a grid that crosses it. The game camera does not have the problem: its view is the inverse of its transform (ADR-0147). The gizmo handles already work on the world axes, with no notion of up.
 

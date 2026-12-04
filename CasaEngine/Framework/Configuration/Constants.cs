@@ -39,7 +39,7 @@ public static class Constants
         public const string AudioMixer = ".audioMixer";
         /// <summary>A video container of MDEC frames. See ADR-0128.</summary>
         public const string MdecVideo = ".mdecvideo";
-        /// <summary>A track of camera poses, one per frame of a video. See ADR-0163.</summary>
+        /// <summary>A track of camera poses, one per frame of a video. See ADR-0266.</summary>
         public const string CameraTrack = ".cameratrack";
         /// <summary>A walking surface of triangles joined by their edges.</summary>
         public const string WalkMesh = ".walkmesh";

@@ -1,8 +1,9 @@
-# ADR-0161: A video plays the sound of its container and follows its clock
+# ADR-0264: A video plays the sound of its container and follows its clock
 
 - **Status**: Accepted
 - **Date**: 2026-11-30
 - **Source**: this chantier: `ai-agent/tasks/video-sound-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30, and proposals P1 to P9, approved by the author on 2026-11-30), branch `chantier/video-sound`. Completes ADR-0128, ADR-0130 and ADR-0132, which deferred the sound. Follows ADR-0055 and ADR-0056 (software mixer and optional backend capabilities) and MGUI's ADR-0039 (the host owns the sound of a video); MGUI's ADR-0040 records the accessor this decision needs.
+- Renumbered from ADR-0161 on 2026-12-04 when origin/main was merged (its ADR-0161 is another decision)
 
 ## Context
 
@@ -16,7 +17,7 @@
 
 ## Decision
 
-- **D5: the engine plays the audio section of the container.** The work is based on `main` after the reverb gain fix of ADR-0160 (D1).
+- **D5: the engine plays the audio section of the container.** The work is based on `main` after the reverb gain fix of ADR-0263 (D1).
 - **D2: the caller chooses the bus**, and Music when it does not. A null or empty name means Music.
 - **D3: the volume during the video belongs to the game that shows it.** The engine offers a volume and a fade on the sound of a video, generic; the game decides when to use them.
 - **D4: when the sound cannot be the clock, the picture keeps the frame rate.** The sound still plays when it can, unsynchronised. This covers a container without audio section, no audio service or device, a voice the service refuses, a WAV that is invalid or not 16-bit PCM, and a backend without a position (MonoGame). Only the software backend gives the exact synchronisation.

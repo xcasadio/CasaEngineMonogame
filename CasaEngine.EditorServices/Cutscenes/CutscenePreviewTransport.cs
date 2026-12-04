@@ -17,7 +17,7 @@ public sealed class CutscenePreviewTransport
     /// <summary>The default time that <see cref="Advance"/> spends on the steps of a seek, in milliseconds.</summary>
     public const double DefaultBudgetMilliseconds = 8.0;
 
-    /// <summary>The playback speed of a normal play (ADR-0177).</summary>
+    /// <summary>The playback speed of a normal play (ADR-0280).</summary>
     public const float NormalSpeed = 1f;
 
     /// <summary>The playback speeds the transport accepts, slowest first: x0.25, x0.5, x1 and x2.</summary>

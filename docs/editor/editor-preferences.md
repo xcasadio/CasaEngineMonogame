@@ -1,6 +1,6 @@
 # Editor preferences
 
-`Windows > Editor Preferences` edits the per-user mouse and camera preferences of the editor's viewports. Decision: [ADR-0091](../decisions/0091-editor-user-preferences-file.md); the fly speed and grid keys: [ADR-0172](../decisions/0172-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md); the camera preview key: [ADR-0173](../decisions/0173-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md). The controls themselves are described in [viewport-camera-controls.md](viewport-camera-controls.md).
+`Windows > Editor Preferences` edits the per-user mouse and camera preferences of the editor's viewports. Decision: [ADR-0091](../decisions/0091-editor-user-preferences-file.md); the fly speed and grid keys: [ADR-0275](../decisions/0275-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md); the camera preview key: [ADR-0276](../decisions/0276-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md). The controls themselves are described in [viewport-camera-controls.md](viewport-camera-controls.md).
 
 ## Panel
 
@@ -47,16 +47,16 @@
 | `camera_3d.wheel_step_ratio` | Wheel step, fraction of the pivot distance. | 0.1 | 0.01 – 0.5 |
 | `camera_3d.fly_speed` | Fly speed (right button + keys), units per second. Saved when right button + wheel changes it. | 10 | 0.1 – 1000 |
 | `camera_3d.fly_speed_wheel_factor` | Fly speed factor per wheel notch with the right button held. | 1.25 | 1.05 – 3 |
-| `camera_3d.fly_speed_follows_distance` | The fly speed is multiplied by the pivot distance divided by 10, so the fly keeps its scale in a world with large units (ADR-0172). False: a fixed speed in units per second. A check box of the panel. | true | — |
+| `camera_3d.fly_speed_follows_distance` | The fly speed is multiplied by the pivot distance divided by 10, so the fly keeps its scale in a world with large units (ADR-0275). False: a fixed speed in units per second. A check box of the panel. | true | — |
 | `camera_3d.field_of_view_rate_degrees` | Z / C field-of-view change, degrees per second. | 45 | 5 – 180 |
 | `camera_3d.drag_threshold_pixels` | Pointer travel that turns a left press into a camera drag. | 4 | 1 – 20 |
 | `camera_3d.invert_y` | Inverts look and Alt orbit. | false | — |
 | `camera_2d.pan_speed` | 2D pan multiplier (1 = the world follows the cursor). | 1 | 0.1 – 10 |
 | `camera_2d.zoom_steps_per_notch` | 2D zoom steps per wheel notch. | 1 | 1 – 5 |
 | `camera_2d.invert_y` | Inverts the vertical 2D pan. | false | — |
-| `viewport.show_hidden_entities` | The "Hidden entities" toolbar button of the world viewport: draws, marks and picks the entities whose `is_visible` is false (ADR-0169). Set by the button, not by the panel. | true | — |
-| `viewport.show_grid` | The "Grid" toolbar button of the main view: shows or hides the grid (3D and 2D) (ADR-0172). The asset previews always draw their grid. Set by the button, not by the panel. | true | — |
-| `viewport.show_camera_preview` | The "Camera preview" toolbar button of the main view: shows in a corner what the selected perspective camera sees (ADR-0173, see [world-viewport-cameras.md](world-viewport-cameras.md)). Set by the button, not by the panel. | true | — |
+| `viewport.show_hidden_entities` | The "Hidden entities" toolbar button of the world viewport: draws, marks and picks the entities whose `is_visible` is false (ADR-0272). Set by the button, not by the panel. | true | — |
+| `viewport.show_grid` | The "Grid" toolbar button of the main view: shows or hides the grid (3D and 2D) (ADR-0275). The asset previews always draw their grid. Set by the button, not by the panel. | true | — |
+| `viewport.show_camera_preview` | The "Camera preview" toolbar button of the main view: shows in a corner what the selected perspective camera sees (ADR-0276, see [world-viewport-cameras.md](world-viewport-cameras.md)). Set by the button, not by the panel. | true | — |
 
 - A missing key takes its default.
 - A value out of its bounds is clamped; a value of the wrong type takes its default. Both are reported once as a warning naming the key.

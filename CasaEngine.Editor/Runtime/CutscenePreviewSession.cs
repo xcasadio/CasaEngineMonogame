@@ -154,7 +154,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// <summary>How the preview world advances. It only counts while <see cref="IsPlaying"/> is true.</summary>
     public CutscenePreviewTransportMode TransportMode => _transport.Mode;
 
-    /// <summary>The playback speed of the transport (ADR-0177): <see cref="CutscenePreviewTransport.NormalSpeed"/> until it is set.</summary>
+    /// <summary>The playback speed of the transport (ADR-0280): <see cref="CutscenePreviewTransport.NormalSpeed"/> until it is set.</summary>
     public float Speed => _transport.Speed;
 
     /// <summary>The play time that the last <see cref="Seek"/> aimed at, in seconds.</summary>
@@ -272,7 +272,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     }
 
     /// <summary>
-    /// Sets the playback speed (ADR-0177). A value that is not in <see cref="CutscenePreviewTransport.SupportedSpeeds"/> is
+    /// Sets the playback speed (ADR-0280). A value that is not in <see cref="CutscenePreviewTransport.SupportedSpeeds"/> is
     /// refused and changes nothing. The sound is lent to the editor only at the normal speed: when the speed leaves it during
     /// a play, what the preview made heard stops and the editor mixer is put back, as a pause does.
     /// </summary>

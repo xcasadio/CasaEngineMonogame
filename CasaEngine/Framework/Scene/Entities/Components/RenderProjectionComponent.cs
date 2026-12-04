@@ -50,7 +50,7 @@ public class RenderProjectionComponent : SceneComponent, IEntityPolicyDefaultsPr
     [DefaultValue(false)]
     public bool SnapToPixel { get; set; }
 
-    /// <summary>Draws nothing: its box only marks its place (ADR-0171).</summary>
+    /// <summary>Draws nothing: its box only marks its place (ADR-0274).</summary>
     internal override bool DrawsContent => false;
 
     public override RenderProjectionComponent Clone()

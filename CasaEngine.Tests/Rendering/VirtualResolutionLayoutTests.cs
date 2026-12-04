@@ -130,7 +130,7 @@ public class VirtualResolutionLayoutTests
             () => VirtualResolutionLayout.Compute(640, 480, virtualWidth, virtualHeight));
     }
 
-    // ADR-0175: a screen that fills the view, in design pixels at the whole factor k.
+    // ADR-0278: a screen that fills the view, in design pixels at the whole factor k.
     [Theory]
     [InlineData(960, 540, 3, 0, 0, 320, 180)]   // an exact multiple: no remainder
     [InlineData(1280, 540, 3, 1, 0, 426, 180)]  // 1280 = 426 * 3 + 2: one column on each side

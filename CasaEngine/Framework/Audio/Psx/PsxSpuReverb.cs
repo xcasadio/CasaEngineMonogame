@@ -110,7 +110,7 @@ internal sealed class PsxSpuReverb
     // rounding for the resampling; read as a plain FIR on the 44100 Hz stream (decimation on input, zero stuffing on
     // output), arithmetic shift. The page gives no gain either. The input divides by 8000h: the taps sum to about 8000h,
     // unity gain. The output divides by 4000h: one frame in two of its history is a zero, so a filter of unity gain
-    // would halve the signal, and upsampling by two needs a gain of two (ADR-0160).
+    // would halve the signal, and upsampling by two needs a gain of two (ADR-0263).
     private int Fir(int[] history, int shift)
     {
         var fir = _fir;

@@ -15,7 +15,7 @@ public enum CutsceneDurationUnit
 }
 
 /// <summary>
-/// The declared duration of a cutscene action (ADR-0177): which property of which action type holds it and in which unit,
+/// The declared duration of a cutscene action (ADR-0280): which property of which action type holds it and in which unit,
 /// and the undoable command that resizes it from the timeline. Only the eight types that declare a duration have one:
 /// Wait, WaitFrames, FadeScreen, FadeScreenFrames, FadeMusic, TintSprite, PlayMusic and StopMusic.
 /// </summary>

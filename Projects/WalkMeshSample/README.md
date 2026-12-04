@@ -1,6 +1,6 @@
 # WalkMeshSample
 
-A walk mesh of two levels, a character you drive with the keyboard and two characters a script drives, on the engine's walk mesh features (ADR-0164 to ADR-0168, `docs/engine/walk-mesh.md`). The engine does all the walking: the surface, the steps, the walls, the solids, the segment events and the moves. The only code of the sample is `Projects/CasaEngine.WalkMeshSample`, a small gameplay DLL whose script gives the intentions (no data-only sample can read the keyboard).
+A walk mesh of two levels, a character you drive with the keyboard and two characters a script drives, on the engine's walk mesh features (ADR-0267 to ADR-0271, `docs/engine/walk-mesh.md`). The engine does all the walking: the surface, the steps, the walls, the solids, the segment events and the moves. The only code of the sample is `Projects/CasaEngine.WalkMeshSample`, a small gameplay DLL whose script gives the intentions (no data-only sample can read the keyboard).
 
 ## Objective
 

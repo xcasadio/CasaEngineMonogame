@@ -453,7 +453,7 @@ ouvre le fichier, lit l'en-tête et remplit la première file de façon synchron
 fait plus que transmettre les buffers prêts à la voix. Les faux backends des tests gardent la
 lecture en ligne. En mode travailleur, `GetPosition` donne la position du dernier buffer transmis.
 
-**Played position of a streaming voice (ADR-0161).**
+**Played position of a streaming voice (ADR-0264).**
 `IAudioStreamPositionBackend` is an optional backend capability, detected by a type test like the other ones (ADR-0056); `IAudioBackend` is unchanged.
 Its `TryGetPlayedFrames(voice, out long frames)` gives the source frames a streaming voice has pulled from its queue since it was created, at the rate of the stream, whatever the pitch and the output rate.
 
@@ -472,7 +472,7 @@ if (service.TryGetPlayedFrames(voice, out var frames))
 - **Wrap.** The count is carried by 32 bits and wraps after 2^32 frames, about 24.8 hours at 48 kHz.
 - **A stopped voice.** The position does not require the mixer to still hold the voice: a stopped stream that is still held reports its last count. A released handle gives false.
 
-**Playing a reader (ADR-0161).** `MusicPlayer.Play(SoundAsset, ...)` opens a whole file by asset id. For a sound that is not an asset, for example a WAV stored inside another file, the caller opens a `WavStreamReader` and gives it to `MusicPlayer.Play(WavStreamReader reader, string busName, object owner, bool start)`:
+**Playing a reader (ADR-0264).** `MusicPlayer.Play(SoundAsset, ...)` opens a whole file by asset id. For a sound that is not an asset, for example a WAV stored inside another file, the caller opens a `WavStreamReader` and gives it to `MusicPlayer.Play(WavStreamReader reader, string busName, object owner, bool start)`:
 
 ```csharp
 var window = new WindowedReadStream(fileStream, offset, length);   // [offset, offset + length) of the file
@@ -766,7 +766,7 @@ L'éditeur et le jeu partagent le même processus et le même périphérique. La
   les commandes du jeu sont vidées, les voix avancent et finissent, la sortie reste disponible.
   Pas de réouverture. Ce thread se réveille au rythme de la minuterie Windows (environ 15,6 ms) :
   un appel du jeu qui trouverait l'anneau de commandes plein attendrait jusqu'à ce délai.
-- **Played position of a streaming voice** (ADR-0161, section 5): the software backend only; the MonoGame backend has none. The count leads the audible position by about two frames of the stream and ignores the output latency, and it wraps after 2^32 frames. A device that stops consuming freezes it.
+- **Played position of a streaming voice** (ADR-0264, section 5): the software backend only; the MonoGame backend has none. The count leads the audible position by about two frames of the stream and ignores the output latency, and it wraps after 2^32 frames. A device that stops consuming freezes it.
 - **Pas de persistance des volumes utilisateur.** Les réglages de bus ne sont pas sauvegardés.
 - **La sortie vers la carte son n'est pas couverte par les tests automatiques.** Le mixeur logiciel
   l'est, à l'échantillon près, hors ligne ; la sortie OpenAL passe par le mode stress de la démo.

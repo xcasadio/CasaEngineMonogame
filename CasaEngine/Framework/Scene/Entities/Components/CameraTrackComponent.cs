@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
 /// A camera behaviour (ADR-0148) that poses the perspective camera of its entity from a <see cref="CameraTrackAsset"/>
-/// (ADR-0163): one pose per key frame, read on the frame of a video of the world, so the camera and the picture never drift
+/// (ADR-0266): one pose per key frame, read on the frame of a video of the world, so the camera and the picture never drift
 /// apart. While it plays it owns the pose: the local position and orientation of the camera component, its
 /// <see cref="PerspectiveCameraComponent.FieldOfView"/> and, when the track gives one, its depth range. The camera is
 /// expected to have no parent. Without a depth range in the track the camera keeps the one it has.

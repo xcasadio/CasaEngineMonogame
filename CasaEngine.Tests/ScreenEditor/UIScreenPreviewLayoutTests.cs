@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.ScreenEditor;
 
-/// <summary>ADR-0174: the frame and the design scale of the screen preview.</summary>
+/// <summary>ADR-0277: the frame and the design scale of the screen preview.</summary>
 public class UIScreenPreviewLayoutTests
 {
     private static VirtualResolutionSettings Design(int width, int height, bool scaleUI = true)

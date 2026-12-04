@@ -22,13 +22,13 @@ namespace CasaEngine.Editor.Controls;
 /// The timeline of the active cutscene document (ADR-0137): a projection of its action tree on rows and times,
 /// a playhead that follows the preview, and a selection shared with the outliner. The tree stays the model: the projection is
 /// read-only, except that an item the placement rule allows (ADR-0141, P5) can be dragged in time, which writes the tree through
-/// the document, and the right edge of the bar of an action that declares a duration (ADR-0177) can be dragged to change that
+/// the document, and the right edge of the bar of an action that declares a duration (ADR-0280) can be dragged to change that
 /// duration. The model is rebuilt when the document changes or a new duration is measured, never per frame; per frame only
 /// the playhead moves. A right click on an item opens the structure menu shared with the outliner (P8, P12); the empty space
 /// of a row offers "Add here" at the time of the cursor when the selection gives a Parallel to receive the action (ADR-0141),
 /// and the track headers have no menu. A dragged bar keeps the place where it was grabbed while it follows the cursor.
 /// The timeline takes the keyboard focus when it is clicked: the delete key removes the selected action, and the space bar, Home, End
-/// and the arrows drive the preview transport, with Alt and an arrow moving the selected clip by one frame (ADR-0177).
+/// and the arrows drive the preview transport, with Alt and an arrow moving the selected clip by one frame (ADR-0280).
 /// </summary>
 internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 {
@@ -108,7 +108,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     /// <summary>The message that refused the last resize of an item, or null when it was done or none was resized.</summary>
     public string? LastResizeRefusal => _lastResizeRefusal;
 
-    /// <summary>The last request made from the keyboard while the timeline has the focus (ADR-0177, P12), or null when none was made.</summary>
+    /// <summary>The last request made from the keyboard while the timeline has the focus (ADR-0280, P12), or null when none was made.</summary>
     internal CutsceneTimelineKeyRequest? LastKeyRequest => _lastKeyRequest;
 
     /// <summary>The message that refused the last deletion asked with the delete key, or null when it was done or none was asked.</summary>
@@ -147,7 +147,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         };
         _root.TryAddChild(_emptyText, Dock.Top);
 
-        // ADR-0177 (P10, P13): the timeline takes the keyboard focus on a click, and its subclass hands the keys of the transport to this panel.
+        // ADR-0280 (P10, P13): the timeline takes the keyboard focus on a click, and its subclass hands the keys of the transport to this panel.
         _timeline = new CutsceneTimelineControl(_window, CompactTrackRowHeight, HandleTimelineKey)
         {
             ItemRenderer = new CutsceneTimelineItemRenderer(),
@@ -511,7 +511,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     }
 
     /// <summary>
-    /// Applies a key of the timeline (ADR-0177, P12 and P14): the space bar plays or pauses, Home goes to 0, End goes to the end of
+    /// Applies a key of the timeline (ADR-0280, P12 and P14): the space bar plays or pauses, Home goes to 0, End goes to the end of
     /// the timeline, the right and left arrows step one frame forward and back, and Alt with an arrow moves the selected clip by one
     /// frame. One press, one request; the request is kept in <see cref="LastKeyRequest"/>. Returns true for every key of this list,
     /// whether the document accepts the request or not, so that the timeline keeps the focus; false for any other key.
@@ -684,7 +684,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
     /// <summary>
     /// Fills <paramref name="candidates"/> with the times the dragged edge of <paramref name="item"/> may snap to, and gives the
-    /// snapping threshold in seconds at the current zoom (ADR-0177, P6): the start and the end of the other items, and the playhead
+    /// snapping threshold in seconds at the current zoom (ADR-0280, P6): the start and the end of the other items, and the playhead
     /// when it is at rest (<see cref="IsPlayheadSnapTarget"/>). False, with nothing filled, when there is no cutscene or the zoom
     /// is not known.
     /// </summary>
@@ -877,7 +877,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
                 ? (float)CutscenePlacement.LowestInstant(rule.Kind == CutscenePlacementKind.ChangeAt ? rule.At!.Seconds : 0d, source.StartSeconds)
                 : 0f;
 
-            // ADR-0177: every primary item is editable (the delete key and the resize reach it); CanMove and CanResizeEnd say alone
+            // ADR-0280: every primary item is editable (the delete key and the resize reach it); CanMove and CanResizeEnd say alone
             // what is dragged and what is resized. Only the bar of an action that declares a duration is resized, by its right edge.
             bool canResize = source.Role == CutsceneTimelineItemRole.Action
                 && source.Shape == CutsceneTimelineItemShape.Bar

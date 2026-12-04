@@ -5,7 +5,7 @@ namespace CasaEngine.EditorServices.ScreenEditor.Preview;
 
 /// <summary>
 /// The bitmap fonts a previewed screen declares in its <c>fonts</c> field, held while it is shown, as the game holds them for
-/// a data-driven screen (ADR-0079, ADR-0176). Each name or id is resolved as the game resolves it
+/// a data-driven screen (ADR-0079, ADR-0279). Each name or id is resolved as the game resolves it
 /// (<see cref="GameManager.FindFontAsset"/>: catalogued, of type <c>fnt</c>) and held on a font registry, whose families then
 /// reach every text engine attached to it. A font that cannot be found or loaded does not stop the others: it is reported.
 /// </summary>

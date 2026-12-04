@@ -13,7 +13,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// looks at the target.
 /// <para/>
 /// The angles are taken around <see cref="UpAxis"/>: with <see cref="ViewportUpAxis.Z"/> the horizon is the XY plane. The
-/// up axis is not serialized, the editor viewport sets it from the space policy of its world (ADR-0170).
+/// up axis is not serialized, the editor viewport sets it from the space policy of its world (ADR-0273).
 /// <para/>
 /// It writes at each change of one of its values, when its entity is initialised and when it joins a world, never per
 /// frame. It owns the pose: a pose written directly on the camera is overwritten at its next write.

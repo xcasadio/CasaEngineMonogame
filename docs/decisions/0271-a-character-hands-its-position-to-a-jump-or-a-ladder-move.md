@@ -1,13 +1,14 @@
-# ADR-0168: A character hands its position to a jump or a ladder move
+# ADR-0271: A character hands its position to a jump or a ladder move
 
 - **Status**: Proposed
 - **Date**: 2026-11-30
-- **Source**: this chantier: `ai-agent/tasks/walk-mesh-tasks.md` (decision D2, settled with the author on 2026-11-30; proposal P11, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0165 (the walk mesh mode and the fixed step) and ADR-0167 (the segment events).
+- **Source**: this chantier: `ai-agent/tasks/walk-mesh-tasks.md` (decision D2, settled with the author on 2026-11-30; proposal P11, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0268 (the walk mesh mode and the fixed step) and ADR-0270 (the segment events).
+- Renumbered from ADR-0168 on 2026-12-04 when origin/main was merged (its ADR-0168 is another decision)
 
 ## Context
 
-- On a walk mesh the controller moves a character by its own rules: gravity is off, the foot rests on the plane under the center, walls and obstacles deflect the heading (ADR-0165). A jump to a point and a climb along a ladder do not follow these rules: the character leaves the plane, ignores walls, and moves along a line that the game defines.
-- Both must advance at the fixed step of the world (ADR-0165, D4), end on a known triangle, and leave the game free to read where the character is at each step.
+- On a walk mesh the controller moves a character by its own rules: gravity is off, the foot rests on the plane under the center, walls and obstacles deflect the heading (ADR-0268). A jump to a point and a climb along a ladder do not follow these rules: the character leaves the plane, ignores walls, and moves along a line that the game defines.
+- Both must advance at the fixed step of the world (ADR-0268, D4), end on a known triangle, and leave the game free to read where the character is at each step.
 
 ## Decision
 
@@ -16,7 +17,7 @@
 - **Closed hierarchy.** `CharacterExternalMove` has an internal constructor and internal members: `JumpMove` and `LadderMove` are the moves of the engine; a game that wants another displacement uses `Teleport` or its own `Update`.
 - **`JumpMove(start, target, arrivalTriangleId, stepCount, height)`.** At step `k` of `N` the position is `start + (target - start) * k / N`, plus `4 * height * t * (1 - t)` along the up axis of the walk mesh with `t = k / N`. At step `N` the position is exactly `target` and the current triangle is `arrivalTriangleId`; before that the triangle does not change (the walk mesh is not consulted along the arc, so no wall stops a jump). `StepsDone` and `IsCompleted` are readable.
 - **`LadderMove(from, fromTriangleId, to, toTriangleId, intentAxis, speed)`.** The character starts from the projection of its position on the segment. At each step the parameter along the segment moves by `intent * speed * dt / length`, where the intent is the second component of the move intent for `LadderIntentAxis.ForwardBackward` (positive forward) or the first one for `LeftRight`, positive toward `to`; no intent, no motion. When the intent pushes the parameter to an end (and only then: standing at an end without intent keeps the move active) the position becomes exactly that end, the current triangle the triangle of that end, and the move is completed (`ReachedEnd` says which). In between the triangle does not change. The move reads the intent whatever its source (`MoveIntentSource`).
-- **No segment events during a move.** The step data the segment system reads (ADR-0167) is not set by an external move, so its controller is left alone while the move lasts.
+- **No segment events during a move.** The step data the segment system reads (ADR-0270) is not set by an external move, so its controller is left alone while the move lasts.
 
 ## Consequences
 

@@ -103,7 +103,7 @@ tests recompute the psx-spx formulas with synthetic tables, so a misreading woul
 consequence: with the default tables the tone of the reverb is approximate (formula FIR). Its output resampling has a
 gain of two, the factor zero stuffing needs; a test independent of the model checks it.
 
-Decisions: see ADR-0160.
+Decisions: see ADR-0263.
 
 ## Demo and tests
 

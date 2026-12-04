@@ -55,7 +55,7 @@ Makes the camera follow an entity in the XY plane. The targeted 2d camera it rep
 
 ## CameraTrackComponent
 
-Poses the camera from a keyed track, on the clock of a video of the world (ADR-0163). Used by a cut-scene that shows a video behind a 3D scene ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)): the camera of the scene moves with the pictures of the video.
+Poses the camera from a keyed track, on the clock of a video of the world (ADR-0266). Used by a cut-scene that shows a video behind a 3D scene ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)): the camera of the scene moves with the pictures of the video.
 
 - `track`: the name or id of a `cameratrack` asset in the catalogue. Resolved when the entity joins a world; a missing or wrong asset fails the initialisation with an `InvalidDataException` naming the component, the field and the value.
 - `clock` (optional): the name of an entity whose root component is a `VideoSpriteComponent`. Looked up by each `Play()`, not at initialisation, so a video declared after the camera is found. Without a clock the track counts its own time, scaled like the time of a video, at the frame rate of the track.
@@ -97,11 +97,11 @@ JSON, asset type `cameratrack`. One pose per key frame; `frame` is the zero-base
 
 ### Cut-scene actions
 
-`PlayCameraTrack` and `StartCameraTrack` (field `entity`, the entity that holds the component) play the track from a cut-scene; see [the cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#playcameratrack-and-startcameratrack-adr-0163).
+`PlayCameraTrack` and `StartCameraTrack` (field `entity`, the entity that holds the component) play the track from a cut-scene; see [the cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#playcameratrack-and-startcameratrack-adr-0266).
 
 ### Editor preview
 
-The cut-scene preview of the editor replays by fixed steps of 1/60 s without sound (ADR-0138), so the clock of the video there is its frame rate, not its sound (ADR-0161 D4), and the track follows that clock. The preview draws with the front 2D camera of the editor, not with the camera of the world, so the pose of the track is not seen there.
+The cut-scene preview of the editor replays by fixed steps of 1/60 s without sound (ADR-0138), so the clock of the video there is its frame rate, not its sound (ADR-0264 D4), and the track follows that clock. The preview draws with the front 2D camera of the editor, not with the camera of the world, so the pose of the track is not seen there.
 
 ## Aim
 

@@ -753,7 +753,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// A screen that fills the view (ADR-0175) sizes its window itself, with or without a design resolution. MGUI clamps
+    /// A screen that fills the view (ADR-0278) sizes its window itself, with or without a design resolution. MGUI clamps
     /// <see cref="MGWindow.WindowWidth"/> and <see cref="MGWindow.WindowHeight"/> to the element's size bounds, which a
     /// window gets by default and which cannot be told from bounds its XAML declared: all four are cleared, whatever
     /// their origin, so that the window always takes the size of the view.

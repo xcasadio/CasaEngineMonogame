@@ -1,8 +1,9 @@
-# ADR-0174: The screen preview shows a screen at the chosen window size and design scale
+# ADR-0277: The screen preview shows a screen at the chosen window size and design scale
 
 - **Status**: Proposed
 - **Date**: 2026-12-02
 - **Source**: this chantier: `ai-agent/tasks/screen-preview-resolution-tasks.md` (decisions D1 to D4, settled with the author on 2026-12-02; proposals P1 to P5, approved by the author on 2026-12-02), branch `chantier/editor-preview-resolution`. Follows ADR-0079 (screens drawn at a whole scale of a design resolution) and ADR-0048 (the integer-fit layout of a virtual resolution).
+- Renumbered from ADR-0174 on 2026-12-04 when origin/main was merged (its ADR-0174 is another decision)
 
 ## Context
 

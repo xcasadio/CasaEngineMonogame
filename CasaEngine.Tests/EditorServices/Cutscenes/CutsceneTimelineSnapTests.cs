@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
-/// <summary>The snapping of a dragged edge of the cutscene timeline to its neighbours (ADR-0177, P6 to P8).</summary>
+/// <summary>The snapping of a dragged edge of the cutscene timeline to its neighbours (ADR-0280, P6 to P8).</summary>
 public sealed class CutsceneTimelineSnapTests
 {
     private const double Fps = 60.0;

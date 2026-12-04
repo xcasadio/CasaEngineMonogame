@@ -63,7 +63,7 @@ internal sealed class CutsceneTimelineItemInfo
     /// <summary>For an item that can be dragged: the lowest time it can be dragged to, where the delay of its At would be 0 (P6).</summary>
     public float LowestInstantSeconds { get; }
 
-    /// <summary>Whether the right edge of the bar can be dragged to change the declared duration of the action (ADR-0177): a handle is drawn on it.</summary>
+    /// <summary>Whether the right edge of the bar can be dragged to change the declared duration of the action (ADR-0280): a handle is drawn on it.</summary>
     public bool CanResize { get; }
 
     public float LabelWidth { get; set; } = -1f;
@@ -215,7 +215,7 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
         float textRight = right;
         if (info.CanResize && width >= MinimumResizableWidth)
         {
-            // The handle of the right edge (ADR-0177): the same lighter strip as the left edge of a bar that can be dragged.
+            // The handle of the right edge (ADR-0280): the same lighter strip as the left edge of a bar that can be dragged.
             drawArgs.Context.FillRectangle(origin, new RectangleF(right - GripWidth, top, GripWidth, height), GetGripColor(baseColor) * opacity);
             textRight = right - GripWidth;
         }

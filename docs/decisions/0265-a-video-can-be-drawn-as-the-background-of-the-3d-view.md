@@ -1,8 +1,9 @@
-# ADR-0162: A video can be drawn as the background of the 3D view
+# ADR-0265: A video can be drawn as the background of the 3D view
 
 - **Status**: Proposed
 - **Date**: 2026-11-30
 - **Source**: this chantier: `ai-agent/tasks/video-background-camera-track-tasks.md` (decision D1 and D3, settled with the author on 2026-11-30; proposals P1, P2 and P10, approved by the author on 2026-11-30), branch `chantier/video-background-camera-track`. Follows ADR-0130 and ADR-0132 (the world video component and its actions), ADR-0128 (the video element) and ADR-0106 (the linear colour path).
+- Renumbered from ADR-0162 on 2026-12-04 when origin/main was merged (its ADR-0162 is another decision)
 
 ## Context
 
@@ -21,7 +22,7 @@
   - A view shows the background of its own world only: two views of one world both show it, a view of another world (the editor previews) shows none.
   - `PlayVideoSprite` and `StartVideoSprite` work unchanged.
 - **The background wins over the sky of the environment** (P10). For a view that received a background, the mesh renderer does not draw the sky (`RenderContext.SkipSky`, read by the sky pass). The environment lighting is unchanged. The default `LegacyClearColor` mode is not concerned.
-- **The film reports its picture** (the base of ADR-0163). `VideoSpriteComponent.CurrentFrameIndex` becomes public and read-only, and a `FrameChanged(int)` event is raised in `Update` when the picture changes and in `Play` once the film is back on its first picture.
+- **The film reports its picture** (the base of ADR-0266). `VideoSpriteComponent.CurrentFrameIndex` becomes public and read-only, and a `FrameChanged(int)` event is raised in `Update` when the picture changes and in `Play` once the film is back on its first picture.
 - **Additive.** A world without `placement` behaves as before. The change to public types is new members only.
 
 ## Consequences
@@ -30,5 +31,5 @@
 - Limits, by decision: one background per view (the first visible one registered; a second film does not replace it); no depth is written, so the picture is never in front of anything and cannot be occluded; the position, scale and z of the entity play no part in `view_background`; the sky of the environment is not drawn under a background.
 - The hidden state of the entity is the on/off switch of the background, as for a sprite film: an entity hidden at load shows no background until an action shows it.
 - Risk: the background list is walked once per view in `World.Draw`, with no allocation; many `view_background` films in one world cost a visibility test each per view.
-- Deferred: several backgrounds per view, a background that writes depth, a background from something other than a film, and a camera that follows the picture (ADR-0163).
-- ADR-0162 stays `Proposed` until the author has validated it after trying it (D3).
+- Deferred: several backgrounds per view, a background that writes depth, a background from something other than a film, and a camera that follows the picture (ADR-0266).
+- ADR-0265 stays `Proposed` until the author has validated it after trying it (D3).

@@ -8,7 +8,7 @@ using Xunit;
 namespace CasaEngine.Tests.Video;
 
 /// <summary>
-/// The camera track component (ADR-0163) clocked by a real world video: the pose follows the picture of the film in the update
+/// The camera track component (ADR-0266) clocked by a real world video: the pose follows the picture of the film in the update
 /// that changes it, whatever the order of the entities and of the plays, the end of the track is the end of the film, the clock
 /// is looked up by <c>Play</c>, and the frames allocate nothing. The asset catalogue is global state: these tests share the
 /// single-threaded GPU collection. The film has 3 pictures at 10 pictures per second.

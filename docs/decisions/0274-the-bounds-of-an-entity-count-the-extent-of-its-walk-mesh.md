@@ -1,13 +1,14 @@
-# ADR-0171: The bounds of an entity count the extent of its walk mesh
+# ADR-0274: The bounds of an entity count the extent of its walk mesh
 
 - **Status**: Proposed
 - **Date**: 2026-12-01
 - **Source**: this chantier: `ai-agent/tasks/editor-hidden-entities-up-axis-tasks.md`, task T1.4, asked by the author on 2026-12-01 after looking at a world in the editor (the bounds of an entity whose only content is a walk mesh "are wrong", and the small box of an entity with no content must be centered on the position of the element). Completes ADR-0152 without rewriting it.
+- Renumbered from ADR-0171 on 2026-12-04 when origin/main was merged (its ADR-0171 is another decision)
 
 ## Context
 
 - `Entity.GetBoundingBox` is the one box of an entity: the world index stores it to find the entities of a frustum, `World.QueryEntities` returns by it, and the editor reads it to frame a selection (key F, double click in the hierarchy) and to pick by a click. ADR-0152 (`Accepted`) fixed what it counts: the root component and the entity components that are scene components, extended by their descendants outside physics.
-- `WalkMeshComponent` is an `EntityComponent`, not a scene component (ADR-0164): it has no transform and it builds its field from the asset alone, so in the simulation space of the world, not under the transform of its entity. It counted for nothing in the box.
+- `WalkMeshComponent` is an `EntityComponent`, not a scene component (ADR-0267): it has no transform and it builds its field from the asset alone, so in the simulation space of the world, not under the transform of its entity. It counted for nothing in the box.
 - An entity whose only content is a walk mesh, with a `TransformComponent` as its root, therefore had the small box of the root (a cube of 1, centered on the root, usually at the origin) as bounds. The frame and the click aimed at that cube while the walk mesh was somewhere else.
 - The small box that a scene component returns by default is centered on the world position of the component (`SceneComponent.GetBoundingBox`: -0.5 to 0.5, transformed by the world matrix); the camera's is -1 to 1, centered on the camera. An entity with no root and a scene component among its entity components, a light for instance, started from `new BoundingBox()` at the origin and extended it by the box of the component: the box of that entity went from the origin to the light, instead of being centered on the light.
 

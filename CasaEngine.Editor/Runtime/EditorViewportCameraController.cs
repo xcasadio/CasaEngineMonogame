@@ -61,7 +61,7 @@ internal sealed class EditorViewportCameraController
     public Vector3 Target { get; private set; } = Vector3.Zero;
 
     /// <summary>
-    /// World axis that points up for the view (ADR-0170). The navigation state and the orbit receive this same axis, so
+    /// World axis that points up for the view (ADR-0273). The navigation state and the orbit receive this same axis, so
     /// the yaw and the pitch keep the same meaning for the gestures and for the pose of the camera.
     /// </summary>
     public ViewportUpAxis UpAxis { get; set; } = ViewportUpAxis.Y;
@@ -79,7 +79,7 @@ internal sealed class EditorViewportCameraController
     /// <summary>Current fly speed; right button + wheel changes it.</summary>
     public float FlySpeed => _navigation.FlySpeed;
 
-    /// <summary>Pivot distance at which the fly speed applies as is; 0 when the fly speed does not follow the distance (ADR-0172).</summary>
+    /// <summary>Pivot distance at which the fly speed applies as is; 0 when the fly speed does not follow the distance (ADR-0275).</summary>
     public float FlySpeedReferenceDistance => _navigation.FlySpeedReferenceDistance;
 
     /// <summary>Applies the user's 3D camera preferences (ADR-0091).</summary>

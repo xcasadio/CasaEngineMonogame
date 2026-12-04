@@ -67,7 +67,7 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
 
         /// <summary>
         /// Draws the grid for a specific view at the given <paramref name="placement"/>: the unit lines are scaled to the
-        /// spacing and moved to the origin of the placement (ADR-0172), with no new vertex array.
+        /// spacing and moved to the origin of the placement (ADR-0275), with no new vertex array.
         /// </summary>
         public void DrawForView(GraphicsDevice gd, in RenderFrame frame, ViewportUpAxis upAxis, in GridPlacement placement)
         {

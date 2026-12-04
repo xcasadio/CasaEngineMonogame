@@ -11,7 +11,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// The PlayCameraTrack and StartCameraTrack cutscene actions (ADR-0163) without a graphics device: JSON, validation, editor
+/// The PlayCameraTrack and StartCameraTrack cutscene actions (ADR-0266) without a graphics device: JSON, validation, editor
 /// services and the failures of a play. Their run over a real film and track is in CameraTrackCutsceneActionGpuTests.
 /// </summary>
 public sealed class CameraTrackCutsceneActionTests

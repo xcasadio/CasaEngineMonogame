@@ -3844,7 +3844,7 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>
-    /// The fonts of a screen preview are held on the editor runtime's registry, like a running game's (ADR-0176); the editor
+    /// The fonts of a screen preview are held on the editor runtime's registry, like a running game's (ADR-0279); the editor
     /// desktop's text engine, which draws the preview, is attached to that registry once, so the held families resolve there.
     /// Null without a runtime: the preview then keeps the editor's font.
     /// </summary>
@@ -11590,7 +11590,7 @@ public partial class GameEditor : Game, IObservableUpdate
         var node = document.FindNode(nodeId);
         if (node == null) return;
 
-        // Use the laid-out size, in screen design pixels (ADR-0174), as baseline when no explicit size is set
+        // Use the laid-out size, in screen design pixels (ADR-0277), as baseline when no explicit size is set
         var designSize = _activeScreenPreviewPanel!.GetElementDesignSize(nodeId);
         int baseW = designSize?.X ?? 100;
         int baseH = designSize?.Y ?? 30;

@@ -1,13 +1,14 @@
-# ADR-0166: Solid cylinders block characters on a walk mesh and tell who to talk to
+# ADR-0269: Solid cylinders block characters on a walk mesh and tell who to talk to
 
 - **Status**: Proposed
 - **Date**: 2026-11-30
-- **Source**: this chantier: `ai-agent/tasks/walk-mesh-tasks.md` (decisions D2 and D3, settled with the author on 2026-11-30; proposal P9, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Refines ADR-0047 D1. Follows ADR-0164 (the walk mesh field) and ADR-0165 (the controller mode and its deflection).
+- **Source**: this chantier: `ai-agent/tasks/walk-mesh-tasks.md` (decisions D2 and D3, settled with the author on 2026-11-30; proposal P9, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Refines ADR-0047 D1. Follows ADR-0267 (the walk mesh field) and ADR-0268 (the controller mode and its deflection).
+- Renumbered from ADR-0166 on 2026-12-04 when origin/main was merged (its ADR-0166 is another decision)
 
 ## Context
 
-- ADR-0047 D1 made the blocking between entities an extension point of the controller, `World.MovementObstacleProbe`, and shipped no obstacle registry: the rule belongs to the game. A game that confides the walking of its characters to the engine on a walk mesh (ADR-0165) still needs bodies that block each other, an event when one pushes another, and a way to know whom a character faces and may talk to; writing that again in each game duplicates the same geometry.
-- The deflection of ADR-0165 tests three probes per pass, each at its own position, so an obstacle test must be done at the position of each probe and not at the candidate position of the step.
+- ADR-0047 D1 made the blocking between entities an extension point of the controller, `World.MovementObstacleProbe`, and shipped no obstacle registry: the rule belongs to the game. A game that confides the walking of its characters to the engine on a walk mesh (ADR-0268) still needs bodies that block each other, an event when one pushes another, and a way to know whom a character faces and may talk to; writing that again in each game duplicates the same geometry.
+- The deflection of ADR-0268 tests three probes per pass, each at its own position, so an obstacle test must be done at the position of each probe and not at the candidate position of the step.
 - The contact report of the controller (`CharacterControllerContactReport`) says only how a step was shortened per axis; it does not list which entities were touched in walk mesh mode.
 
 ## Decision
@@ -19,7 +20,7 @@
 - **A contact report.** `CharacterControllerContactReport.WalkMeshObstacles` lists the entities touched during the step (every probe of every pass, the probe of the game first and then the registry for one probe), in the order of the first contact, without duplicate; an obstacle found by the probe of the game is listed too; an obstacle of the front probe is not counted when the front is a wall. The list is empty outside walk mesh mode. It is kept and filled again by the next step: a caller reads it by index and copies what must outlive the step. A copy of a controller does not share it.
 - **`Pushed`.** `SolidCylinderComponent.Pushed` (`Action<SolidCylinderComponent, Entity>`: the solid and the entity of the controller) is raised at the end of the update of the controller, after the move was tried, once per step, on the `SolidCylinderComponent` of each entity of `WalkMeshObstacles` that has one, in that order, and only if the controller has `CharacterControllerSettings.RaisesPushOnContact` (false by default; `raises_push_on_contact`). It is never raised from a probe, since a probe may be called several times per contact (ADR-0047).
 - **Who to talk to.** `SolidRegistry.TryFindInteractionTarget(entity, range, coneHalfAngle, maxVerticalGap, out target)` returns, among the solids with `IsInteractive` (solid or not, the entity itself excluded), the entity whose root is the closest in angle to the heading of `entity` (`CharacterControllerComponent.CurrentHeading`). A candidate must be: inside the cone of half angle `coneHalfAngle` (0 to pi, bound included) around the heading, measured on the horizontal plane of the walk mesh; at a horizontal distance strictly under `range + rA` (`rA` as above, the radius of the character); and at most `maxVerticalGap` away on the up axis (bound included). A candidate exactly on the character has no direction and counts as straight ahead; at equal angle the first in the registry wins. The query needs a character controller on the entity and a walk mesh in its world: without them nothing is found. A negative or non-finite argument is a programming error (`ArgumentOutOfRangeException`). It has no allocation.
-- **`MoveTo` toward an entity** adds the radius of the `SolidCylinderComponent` of the followed entity, solid or not, to the arrival radius (`ArrivalRadius` greater than 0, ADR-0165); a `MoveTo` to a point does not.
+- **`MoveTo` toward an entity** adds the radius of the `SolidCylinderComponent` of the followed entity, solid or not, to the arrival radius (`ArrivalRadius` greater than 0, ADR-0268); a `MoveTo` to a point does not.
 - **Debug draw.** `SolidRegistry.DrawDebug(drawer, upAxis)` draws two circles (the bottom and the top of the vertical window) and four lines per solid, in orange; violet when `IsInteractive`; grey when `IsSolid` is false and it is not interactive. The physics debug view calls it when the field of the world is a walk mesh. The cone of a query is not drawn: its parameters belong to the caller.
 
 ## Consequences

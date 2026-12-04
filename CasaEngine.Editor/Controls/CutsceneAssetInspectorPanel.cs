@@ -640,7 +640,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
-    /// Resizes an action from the timeline (ADR-0177): writes its declared duration, aligned on 1/60 s and at least one frame,
+    /// Resizes an action from the timeline (ADR-0280): writes its declared duration, aligned on 1/60 s and at least one frame,
     /// in seconds or in frames according to its type, as one entry of the history; the action is selected afterwards. Returns a
     /// message when the resize is refused (no asset, a play session of the editor, an action that is not in the cutscene, an
     /// action without a declared duration, a duration that is not a number or that is already the one of the action, see
@@ -1333,7 +1333,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
-    /// The playback speed of the document (ADR-0177): x1 when the document is opened, not remembered. It is kept by the
+    /// The playback speed of the document (ADR-0280): x1 when the document is opened, not remembered. It is kept by the
     /// document, so it can be set with no preview, and it is given to the preview session when there is one.
     /// </summary>
     public float PreviewSpeed => _previewSpeed;

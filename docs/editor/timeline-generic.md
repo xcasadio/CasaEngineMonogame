@@ -63,7 +63,7 @@ Une cinquième option de construction, `keepGrabOffset` (propriété `KeepGrabOf
 
 ### Update - the moving edge and the grabbable right edge (2026-11-21)
 
-Two additions, with no effect on the Animation2D timeline (ADR-0177).
+Two additions, with no effect on the Animation2D timeline (ADR-0280).
 
 - **Moving edge in the snap context.** `TimelineSnapContext` gains an optional `Edge` field (`TimelineSnapEdge`, `Start` by default). During a drag the control passes `End` to `EditPolicy.SnapTime` while the right edge of an item is resized, and `Start` for a move and for a resize of the left edge. An edit policy that ignores the field behaves as before.
 - **Right edge of a bar, precise hit test.** `HitTestTrackPrecise` first returns the resize by the end (`ResizeEnd`) of the bar that has `CanResizeEnd` and whose end lies within one handle width (5 px) of the point, ahead of the body of a neighbouring bar and ahead of a marker; the nearest end wins, the first in the list on a tie. The rule only applies to bars at least two handle widths (10 px) wide: a narrower bar has no resize zone at its end, neither by this rule nor by the one that runs after the bar is chosen, and returns its body across its whole width. Without `CanResizeEnd` the result is the one of before; the default hit test (`HitTestTrack`) does not change.

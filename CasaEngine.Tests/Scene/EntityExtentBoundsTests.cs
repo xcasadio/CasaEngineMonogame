@@ -12,7 +12,7 @@ namespace CasaEngine.Tests.Scene;
 
 /// <summary>
 /// The bounds of an entity count the extent of its walk mesh, in render space, and an entity that draws nothing takes that
-/// extent alone (ADR-0171). An entity with nothing of the kind keeps a small box centered on its own position. Runs in
+/// extent alone (ADR-0274). An entity with nothing of the kind keeps a small box centered on its own position. Runs in
 /// <see cref="ProjectEnvironmentCollection"/>: the asset catalogue is global state.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

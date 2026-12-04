@@ -13,7 +13,7 @@ public enum CutsceneSnapEdge
 }
 
 /// <summary>
-/// Snapping a dragged edge of the cutscene timeline to its neighbours (ADR-0177, P6 to P8): the choice of the time, and the
+/// Snapping a dragged edge of the cutscene timeline to its neighbours (ADR-0280, P6 to P8): the choice of the time, and the
 /// list of the times it may snap to. Both are meant for the mouse-move path of a drag: they allocate nothing when the
 /// caller reuses its list, and use no LINQ and no closure.
 /// </summary>

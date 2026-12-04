@@ -151,7 +151,7 @@ public static class VirtualResolutionLayout
     }
 
     /// <summary>
-    /// Where a screen that fills the view goes at the whole factor <paramref name="scale"/> (ADR-0175): its size in design
+    /// Where a screen that fills the view goes at the whole factor <paramref name="scale"/> (ADR-0278): its size in design
     /// pixels is <c>floor(view width / k) by floor(view height / k)</c>, and the at most <c>k - 1</c> view pixels left
     /// over on each axis are shared on both sides, the offsets floored as in <see cref="Compute"/>.
     /// </summary>

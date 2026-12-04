@@ -4,7 +4,7 @@ using Xunit;
 namespace CasaEngine.Tests.ScreenEditor;
 
 /// <summary>
-/// The bitmap fonts a previewed screen declares are held as the game holds them (ADR-0176): resolved by name, held while
+/// The bitmap fonts a previewed screen declares are held as the game holds them (ADR-0279): resolved by name, held while
 /// shown, given back when another screen is shown, and a font that fails is reported without stopping the others.
 /// </summary>
 public class UIScreenPreviewFontsTests

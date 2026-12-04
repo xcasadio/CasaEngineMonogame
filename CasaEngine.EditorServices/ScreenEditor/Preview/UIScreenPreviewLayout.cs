@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.EditorServices.ScreenEditor.Preview;
 
 /// <summary>
-/// Geometry of the screen preview of the editor (ADR-0174): a frame of the chosen window size times the zoom, and the screen
+/// Geometry of the screen preview of the editor (ADR-0277): a frame of the chosen window size times the zoom, and the screen
 /// drawn in it as the game draws it in a window of that size, at the whole design scale of ADR-0079 when the project declares a
 /// design resolution. Pure: no device, no state.
 /// </summary>

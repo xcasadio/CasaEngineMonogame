@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// The walk mesh component (ADR-0164) and the segment triggers of a world: installation in the world, removal when the entity
+/// The walk mesh component (ADR-0267) and the segment triggers of a world: installation in the world, removal when the entity
 /// leaves or the world is cleared, the refusals that replace nothing, the debug draw. Runs in
 /// <see cref="ProjectEnvironmentCollection"/>: the asset catalogue is global state.
 /// </summary>
