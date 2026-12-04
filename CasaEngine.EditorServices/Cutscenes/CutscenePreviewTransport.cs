@@ -17,6 +17,12 @@ public sealed class CutscenePreviewTransport
     /// <summary>The default time that <see cref="Advance"/> spends on the steps of a seek, in milliseconds.</summary>
     public const double DefaultBudgetMilliseconds = 8.0;
 
+    /// <summary>The playback speed of a normal play (ADR-0177).</summary>
+    public const float NormalSpeed = 1f;
+
+    /// <summary>The playback speeds the transport accepts, slowest first: x0.25, x0.5, x1 and x2.</summary>
+    public static IReadOnlyList<float> SupportedSpeeds { get; } = [0.25f, 0.5f, NormalSpeed, 2f];
+
     // A seek stops when the play time is less than half a step away from the target, so that the accumulation of the
     // float steps does not cost one step too many or too few.
     private const double Tolerance = StepSeconds / 2.0;
@@ -53,6 +59,35 @@ public sealed class CutscenePreviewTransport
 
     /// <summary>The frame steps requested by <see cref="StepFrames"/> and not done yet.</summary>
     public int PendingFrameSteps => _pendingFrameSteps;
+
+    /// <summary>
+    /// The playback speed: one of <see cref="SupportedSpeeds"/>, <see cref="NormalSpeed"/> by default. It applies to every
+    /// step of <see cref="CutscenePreviewTransportMode.Running"/>, whether a play runs or the world only lives; a seek and
+    /// a frame step use fixed steps and do not read it. <see cref="Start"/>, <see cref="Pause"/>, <see cref="Resume"/> and
+    /// <see cref="Seek"/> do not change it.
+    /// </summary>
+    public float Speed { get; private set; } = NormalSpeed;
+
+    /// <summary>
+    /// True when a step done now is a step of a normal play: the transport is running and the speed is x1. The preview
+    /// lends the sound to the editor only for such a step. A step of a pause, a seek or a slower or faster play is not one.
+    /// </summary>
+    public bool IsNormalPlayStep => Mode == CutscenePreviewTransportMode.Running && Speed == NormalSpeed;
+
+    /// <summary>Sets the playback speed. A value that is not in <see cref="SupportedSpeeds"/> is refused and changes nothing.</summary>
+    public bool TrySetSpeed(float speed)
+    {
+        for (int index = 0; index < SupportedSpeeds.Count; index++)
+        {
+            if (SupportedSpeeds[index] == speed)
+            {
+                Speed = speed;
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Starts a play: the world advances with the editor frames.</summary>
     public void Start()
@@ -101,7 +136,10 @@ public sealed class CutscenePreviewTransport
     /// <summary>
     /// Advances the preview world for one editor frame and returns the number of steps done. Pause and seek exist only
     /// while a play runs: when no play runs, the transport goes back to Running and forgets the pending frame steps
-    /// (ADR-0139). Running: one step of <paramref name="frameSeconds"/>. Paused: the requested frame steps, then nothing.
+    /// (ADR-0139). Running: at x1 one step of <paramref name="frameSeconds"/>; at x0.5 and x0.25 one step of
+    /// <paramref name="frameSeconds"/> times the speed; at x2 two steps of <paramref name="frameSeconds"/>, the second one
+    /// even when the play ended on the first, since the world goes on living (two steps keep the world physics from losing
+    /// time, which one double step would). Paused: the requested frame steps, then nothing.
     /// Seeking: fixed steps while the play runs, is before the target and the budget allows, with at least one step; then
     /// Paused.
     /// </summary>
@@ -118,8 +156,7 @@ public sealed class CutscenePreviewTransport
         switch (Mode)
         {
             case CutscenePreviewTransportMode.Running:
-                stepper.Step(frameSeconds);
-                return 1;
+                return AdvanceRunning(stepper, frameSeconds);
 
             case CutscenePreviewTransportMode.Paused:
                 return AdvanceFrameSteps(stepper);
@@ -159,6 +196,30 @@ public sealed class CutscenePreviewTransport
         }
 
         return CutscenePreviewStatus.Stopped;
+    }
+
+    /// <summary>
+    /// True when the playhead stays where it is from one editor frame to the next: no play runs, or the play is paused.
+    /// While a play runs or seeks the playhead moves, so it is no target for a snap.
+    /// </summary>
+    /// <param name="isPlaying">True while a play exists, paused or not.</param>
+    /// <param name="mode">The mode of the transport.</param>
+    public static bool IsPlayheadAtRest(bool isPlaying, CutscenePreviewTransportMode mode)
+    {
+        return !isPlaying || mode == CutscenePreviewTransportMode.Paused;
+    }
+
+    private int AdvanceRunning(ICutscenePreviewStepper stepper, float frameSeconds)
+    {
+        if (Speed > NormalSpeed)
+        {
+            stepper.Step(frameSeconds);
+            stepper.Step(frameSeconds);
+            return 2;
+        }
+
+        stepper.Step(Speed == NormalSpeed ? frameSeconds : frameSeconds * Speed);
+        return 1;
     }
 
     private int AdvanceFrameSteps(ICutscenePreviewStepper stepper)

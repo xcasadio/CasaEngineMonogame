@@ -154,6 +154,9 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// <summary>How the preview world advances. It only counts while <see cref="IsPlaying"/> is true.</summary>
     public CutscenePreviewTransportMode TransportMode => _transport.Mode;
 
+    /// <summary>The playback speed of the transport (ADR-0177): <see cref="CutscenePreviewTransport.NormalSpeed"/> until it is set.</summary>
+    public float Speed => _transport.Speed;
+
     /// <summary>The play time that the last <see cref="Seek"/> aimed at, in seconds.</summary>
     public double SeekTargetSeconds => _transport.TargetSeconds;
 
@@ -266,6 +269,27 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             _transport.Pause();
             RestoreEditorAudio();
         }
+    }
+
+    /// <summary>
+    /// Sets the playback speed (ADR-0177). A value that is not in <see cref="CutscenePreviewTransport.SupportedSpeeds"/> is
+    /// refused and changes nothing. The sound is lent to the editor only at the normal speed: when the speed leaves it during
+    /// a play, what the preview made heard stops and the editor mixer is put back, as a pause does.
+    /// </summary>
+    public bool TrySetSpeed(float speed)
+    {
+        float previous = _transport.Speed;
+        if (!_transport.TrySetSpeed(speed))
+        {
+            return false;
+        }
+
+        if (previous == CutscenePreviewTransport.NormalSpeed && speed != CutscenePreviewTransport.NormalSpeed && IsPlaying)
+        {
+            RestoreEditorAudio();
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -538,9 +562,10 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
         _clampNextStep = false;
 
-        // Only a step that the transport makes while it runs may be heard: a seek, a frame step and the zero-duration
-        // update of the first instant (done outside this method) would play every sound of their path at once.
-        _host.IsNormalPlayStep = _transport.Mode == CutscenePreviewTransportMode.Running;
+        // Only a step that the transport makes while it runs at the normal speed may be heard: a seek, a frame step, a slower
+        // or faster play and the zero-duration update of the first instant (done outside this method) would play every sound
+        // of their path at once or out of the time of the preview.
+        _host.IsNormalPlayStep = _transport.IsNormalPlayStep;
         _transport.Advance(this, frameSeconds);
         _host.IsNormalPlayStep = false;
     }

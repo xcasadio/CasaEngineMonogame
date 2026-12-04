@@ -190,6 +190,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0174](0174-the-screen-preview-shows-a-screen-at-the-chosen-window-size-and-design-scale.md) | The screen preview shows a screen at the chosen window size and design scale | Proposed | 2026-12-02 |
 | [ADR-0175](0175-a-screen-may-fill-the-view-in-design-pixels.md) | A screen may fill the view in design pixels | Accepted | 2026-12-02 |
 | [ADR-0176](0176-the-screen-preview-holds-the-bitmap-fonts-a-screen-declares.md) | The screen preview holds the bitmap fonts a screen declares | Accepted | 2026-12-03 |
+| [ADR-0177](0177-the-cutscene-timeline-resizes-snaps-and-takes-keys.md) | The cutscene timeline resizes bars, snaps to its neighbours and takes keys, and the preview gets a speed | Proposed (numbered ADR-0151 on its branch until 2026-12-04) | 2026-11-21 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

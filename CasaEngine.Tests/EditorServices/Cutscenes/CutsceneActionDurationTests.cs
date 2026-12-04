@@ -1,0 +1,215 @@
+using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.History;
+using CasaEngine.Framework.Cutscenes;
+using Xunit;
+
+namespace CasaEngine.Tests.EditorServices.Cutscenes;
+
+/// <summary>The declared duration of a cutscene action and the command that resizes it (ADR-0177, P1 to P3).</summary>
+public sealed class CutsceneActionDurationTests
+{
+    private readonly EditorHistoryStack history = new();
+
+    private static CutsceneEditSession Session(params CutsceneActionData[] actions)
+    {
+        var root = new SequenceCutsceneActionData();
+        root.Actions.AddRange(actions);
+        return new CutsceneEditSession(new CutsceneAsset { RootAction = root });
+    }
+
+    public static TheoryData<string, string, CutsceneDurationUnit> DeclaredDurations => new()
+    {
+        { CutsceneActionTypes.Wait, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.WaitFrames, "frames", CutsceneDurationUnit.Frames },
+        { CutsceneActionTypes.FadeScreen, "duration_seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.FadeScreenFrames, "frames", CutsceneDurationUnit.Frames },
+        { CutsceneActionTypes.FadeMusic, "duration_seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.TintSprite, "duration", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.PlayMusic, "fade_in_seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.StopMusic, "fade_out_seconds", CutsceneDurationUnit.Seconds },
+    };
+
+    [Theory]
+    [MemberData(nameof(DeclaredDurations))]
+    public void EachOfTheEightTypesWithADeclaredDuration_GivesItsPropertyAndItsUnit(string type, string key, CutsceneDurationUnit unit)
+    {
+        var action = CutsceneActionCatalog.Create(type);
+
+        Assert.True(CutsceneActionDuration.TryGetProperty(action, out var property, out var actualUnit));
+        Assert.Equal(key, property.Key);
+        Assert.Equal(unit, actualUnit);
+        Assert.Same(CutsceneActionPropertyEditor.FindProperty(action, key), property);
+        Assert.True(CutsceneActionDuration.HasDeclaredDuration(action));
+    }
+
+    [Theory]
+    [InlineData(CutsceneActionTypes.MoveSprite)]
+    [InlineData(CutsceneActionTypes.MoveTo)]
+    [InlineData(CutsceneActionTypes.NavigateTo)]
+    [InlineData(CutsceneActionTypes.PlayVideo)]
+    [InlineData(CutsceneActionTypes.PlayVideoSprite)]
+    [InlineData(CutsceneActionTypes.ExitOnInput)]
+    [InlineData(CutsceneActionTypes.Repeat)]
+    [InlineData(CutsceneActionTypes.At)]
+    [InlineData(CutsceneActionTypes.Sequence)]
+    [InlineData(CutsceneActionTypes.Parallel)]
+    [InlineData(CutsceneActionTypes.PlaySound)]
+    [InlineData(CutsceneActionTypes.ShowSprite)]
+    public void ATypeWithoutADeclaredDuration_HasNoDurationProperty_AndIsRefused(string type)
+    {
+        var action = CutsceneActionCatalog.Create(type);
+        var session = Session(action);
+
+        Assert.False(CutsceneActionDuration.TryGetProperty(action, out _, out _));
+        Assert.False(CutsceneActionDuration.HasDeclaredDuration(action));
+
+        var command = CutsceneActionDuration.TryCreateResize(session, action, 1, out string error);
+        Assert.Null(command);
+        Assert.NotEqual(string.Empty, error);
+    }
+
+    [Fact]
+    public void AnUnknownAction_HasNoDeclaredDuration()
+    {
+        var action = new UnknownCutsceneActionData(CutsceneActionTypes.Wait);
+
+        Assert.False(CutsceneActionDuration.TryGetProperty(action, out _, out _));
+    }
+
+    [Fact]
+    public void ResizingAWaitToHalfASecond_WritesHalfASecond_InOneHistoryEntry_AndUndoPutsTheOldValueBack()
+    {
+        var wait = new WaitCutsceneActionData { Seconds = 2 };
+        var session = Session(wait);
+
+        var command = CutsceneActionDuration.TryCreateResize(session, wait, 0.5, out string error);
+
+        Assert.Equal(string.Empty, error);
+        Assert.NotNull(command);
+        Assert.Equal("Resize Wait to 0.5 s", command.Description);
+        history.Execute(command);
+        Assert.Equal(0.5f, wait.Seconds);
+
+        history.Undo();
+        Assert.Equal(2f, wait.Seconds);
+        Assert.False(history.CanUndo);
+
+        history.Redo();
+        Assert.Equal(0.5f, wait.Seconds);
+    }
+
+    [Fact]
+    public void ResizingAWaitFramesTo0Point26Seconds_Writes16Frames()
+    {
+        var waitFrames = new WaitFramesCutsceneActionData { Frames = 30 };
+        var session = Session(waitFrames);
+
+        var command = CutsceneActionDuration.TryCreateResize(session, waitFrames, 0.26, out string error);
+
+        Assert.Equal(string.Empty, error);
+        Assert.NotNull(command);
+        history.Execute(command);
+        Assert.Equal(16, waitFrames.Frames);
+
+        history.Undo();
+        Assert.Equal(30, waitFrames.Frames);
+    }
+
+    [Fact]
+    public void ResizingAFadeScreenFramesWithNoFramesYet_WritesTheFrames()
+    {
+        var fade = new FadeScreenFramesCutsceneActionData();
+        var session = Session(fade);
+
+        var command = CutsceneActionDuration.TryCreateResize(session, fade, 1, out string error);
+
+        Assert.Equal(string.Empty, error);
+        history.Execute(command!);
+        Assert.Equal(60, fade.Frames);
+
+        history.Undo();
+        Assert.Null(fade.Frames);
+    }
+
+    [Fact]
+    public void ResizingATintSpriteWithNoDuration_WritesTheDuration_AndUndoRestoresNull()
+    {
+        var tint = new TintSpriteCutsceneActionData();
+        var session = Session(tint);
+
+        var command = CutsceneActionDuration.TryCreateResize(session, tint, 0.25, out string error);
+
+        Assert.Equal(string.Empty, error);
+        history.Execute(command!);
+        Assert.Equal(0.25f, tint.Duration);
+
+        history.Undo();
+        Assert.Null(tint.Duration);
+    }
+
+    [Theory]
+    [InlineData(0.001)]
+    [InlineData(0.0)]
+    [InlineData(-3.0)]
+    public void ARequestBelowOneFrame_WritesOneFrame(double requested)
+    {
+        var wait = new WaitCutsceneActionData { Seconds = 2 };
+        var waitFrames = new WaitFramesCutsceneActionData { Frames = 30 };
+        var session = Session(wait, waitFrames);
+
+        history.Execute(CutsceneActionDuration.TryCreateResize(session, wait, requested, out _)!);
+        history.Execute(CutsceneActionDuration.TryCreateResize(session, waitFrames, requested, out _)!);
+
+        Assert.Equal((float)(1.0 / 60.0), wait.Seconds);
+        Assert.Equal(1, waitFrames.Frames);
+    }
+
+    [Fact]
+    public void ADurationThatIsUnchangedAfterAlignment_IsRefusedWithoutACommand()
+    {
+        var wait = new WaitCutsceneActionData { Seconds = 0.5f };
+        var waitFrames = new WaitFramesCutsceneActionData { Frames = 16 };
+        var session = Session(wait, waitFrames);
+
+        Assert.Null(CutsceneActionDuration.TryCreateResize(session, wait, 0.5 + 0.001, out string waitError));
+        Assert.NotEqual(string.Empty, waitError);
+        Assert.Null(CutsceneActionDuration.TryCreateResize(session, waitFrames, 0.26, out string framesError));
+        Assert.NotEqual(string.Empty, framesError);
+        Assert.False(history.CanUndo);
+        Assert.Equal(0.5f, wait.Seconds);
+        Assert.Equal(16, waitFrames.Frames);
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void ADurationThatIsNotANumber_IsRefused(double requested)
+    {
+        var wait = new WaitCutsceneActionData { Seconds = 2 };
+        var session = Session(wait);
+
+        Assert.Null(CutsceneActionDuration.TryCreateResize(session, wait, requested, out string error));
+        Assert.NotEqual(string.Empty, error);
+        Assert.Equal(2f, wait.Seconds);
+    }
+
+    [Fact]
+    public void AnActionThatIsNotInTheCutscene_IsRefused()
+    {
+        var inside = new WaitCutsceneActionData { Seconds = 2 };
+        var outside = new WaitCutsceneActionData { Seconds = 2 };
+        var session = Session(inside);
+
+        Assert.Null(CutsceneActionDuration.TryCreateResize(session, outside, 1, out string error));
+        Assert.NotEqual(string.Empty, error);
+    }
+
+    [Fact]
+    public void AnAlignedHugeRequest_DoesNotOverflowTheFrames()
+    {
+        Assert.Equal(int.MaxValue, CutsceneActionDuration.AlignToFrames(1e300));
+        Assert.Equal(1, CutsceneActionDuration.AlignToFrames(0));
+        Assert.Equal(16, CutsceneActionDuration.AlignToFrames(0.26));
+    }
+}

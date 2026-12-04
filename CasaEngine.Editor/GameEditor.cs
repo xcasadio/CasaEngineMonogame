@@ -9344,6 +9344,12 @@ public partial class GameEditor : Game, IObservableUpdate
                 return DescribeAutomationRefusal(document.AddActionAt(operation.Argument, addSeconds));
             }
 
+            case "resize":
+                return CutsceneTimelineAutomationOperations.Resize(document, operation);
+
+            case "speed":
+                return CutsceneTimelineAutomationOperations.SetSpeed(document, operation);
+
             default:
                 return "refused: unknown or malformed operation";
         }

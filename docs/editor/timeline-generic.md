@@ -61,6 +61,13 @@
 
 Une cinquième option de construction, `keepGrabOffset` (propriété `KeepGrabOffsetEnabled`, fausse par défaut), change le glisser de déplacement d'un élément. Par défaut, le début de l'élément va sous le curseur dès le premier mouvement : une barre saisie par son milieu saute de la moitié de sa longueur. Avec l'option, le contrôle retient, au début du glisser, l'écart entre l'instant du point d'appui et le début de l'élément, borné entre 0 et la durée de l'élément, et donne au magnétisme l'instant du curseur moins cet écart (pas moins de 0). Un élément instantané a une durée nulle : son comportement ne change pas. Les étirements ne changent pas non plus. Le panneau Cutscene Timeline active l'option ; la timeline Animation2D ne l'active pas.
 
+### Update - the moving edge and the grabbable right edge (2026-11-21)
+
+Two additions, with no effect on the Animation2D timeline (ADR-0177).
+
+- **Moving edge in the snap context.** `TimelineSnapContext` gains an optional `Edge` field (`TimelineSnapEdge`, `Start` by default). During a drag the control passes `End` to `EditPolicy.SnapTime` while the right edge of an item is resized, and `Start` for a move and for a resize of the left edge. An edit policy that ignores the field behaves as before.
+- **Right edge of a bar, precise hit test.** `HitTestTrackPrecise` first returns the resize by the end (`ResizeEnd`) of the bar that has `CanResizeEnd` and whose end lies within one handle width (5 px) of the point, ahead of the body of a neighbouring bar and ahead of a marker; the nearest end wins, the first in the list on a tie. The rule only applies to bars at least two handle widths (10 px) wide: a narrower bar has no resize zone at its end, neither by this rule nor by the one that runs after the bar is chosen, and returns its body across its whole width. Without `CanResizeEnd` the result is the one of before; the default hit test (`HitTestTrack`) does not change.
+
 Premier consommateur de ces options : le panneau Cutscene Timeline, en lecture seule et sans `Adapter` (voir [cutscene-editor.md](cutscene-editor.md), ADR-0137). Il remplace `ItemRenderer` par `CutsceneTimelineItemRenderer`.
 
 ---
@@ -1089,6 +1096,7 @@ public sealed class TimelineSnapContext
     public TimelineTrack? Track { get; init; }
     public TimelineItem? Item { get; init; }
     public TimelineSnapSettings SnapSettings { get; init; }
+    public TimelineSnapEdge Edge { get; init; } // Start by default; End while the right edge is resized
 }
 ```
 

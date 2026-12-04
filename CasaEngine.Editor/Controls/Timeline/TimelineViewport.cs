@@ -2,6 +2,7 @@
 
 using System;
 using System.Globalization;
+using CasaEngine.Editor.Controls.Timeline.Editing;
 using CasaEngine.Editor.Styling;
 using Microsoft.Xna.Framework;
 using MonoGame.Extended;
@@ -433,7 +434,10 @@ internal sealed class TimelineViewport : MGElement
             rawTime = Math.Max(0f, rawTime - _dragGrabOffset);
         }
 
-        float cursorTime = _owner.SnapTime(rawTime, _draggedItem);
+        float cursorTime = _owner.SnapTime(
+            rawTime,
+            _draggedItem,
+            _dragMode == DragMode.ResizeEnd ? TimelineSnapEdge.End : TimelineSnapEdge.Start);
 
         switch (_dragMode)
         {
