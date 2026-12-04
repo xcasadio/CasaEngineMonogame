@@ -48,19 +48,19 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(entity);
 
-        // Attaching reactivates the entity, which shows it; keep an entity that starts hidden hidden (ADR-0129).
-        bool wasVisible = entity.IsVisible;
+        // The entity keeps its own flags on this first entry; redo gives back the ones it had when undo removed it (ADR-0252).
+        var placement = new EntityWorldPlacement(entity, parent);
         Execute(
             context,
             "Add Entity",
             () =>
             {
-                EditorWorldEditingService.AttachEntity(world, entity, parent, wasVisible);
+                placement.Enter(world);
                 select?.Invoke(entity);
             },
             () =>
             {
-                EditorWorldEditingService.DetachEntity(world, entity);
+                placement.Leave(world);
                 select?.Invoke(selectionAfterUndo);
             });
     }
@@ -70,18 +70,18 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(duplicate);
 
-        bool wasVisible = duplicate.IsVisible;
+        var placement = new EntityWorldPlacement(duplicate, parent);
         Execute(
             context,
             "Duplicate Entity",
             () =>
             {
-                EditorWorldEditingService.AttachEntity(world, duplicate, parent, wasVisible);
+                placement.Enter(world);
                 select?.Invoke(duplicate);
             },
             () =>
             {
-                EditorWorldEditingService.DetachEntity(world, duplicate);
+                placement.Leave(world);
                 select?.Invoke(selectionAfterUndo);
             });
     }
@@ -92,20 +92,18 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(entity);
 
         Entity parent = entity.Parent;
-
-        // Detaching hides the entity and attaching it again shows it: read the flag before the first detach.
-        bool wasVisible = entity.IsVisible;
+        var placement = new EntityWorldPlacement(entity, parent);
         Execute(
             context,
             "Delete Entity",
             () =>
             {
-                EditorWorldEditingService.DetachEntity(world, entity);
+                placement.Leave(world);
                 select?.Invoke(parent);
             },
             () =>
             {
-                EditorWorldEditingService.AttachEntity(world, entity, parent, wasVisible);
+                placement.Enter(world);
                 select?.Invoke(entity);
             });
     }
@@ -219,14 +217,10 @@ internal static class EditorWorldOperations
             return;
         }
 
-        // The detach and attach primitives destroy then reactivate the entity, as Delete and its Undo do; keep the
-        // entity's own enabled and visible state across the move.
-        bool enabled = entity.IsEnabled;
-        bool visible = entity.IsVisible;
-        EditorWorldEditingService.DetachEntity(world, entity);
-        EditorWorldEditingService.AttachEntity(world, entity, parent);
-        entity.IsEnabled = enabled;
-        entity.IsVisible = visible;
+        // Leaving destroys the entity; its enabled and visible flags come back after it has entered under its new
+        // parent (ADR-0252), so the move keeps the entity's own state.
+        var flags = EditorWorldEditingService.LeaveWorld(world, entity);
+        EditorWorldEditingService.EnterWorld(world, entity, parent, flags);
     }
 
     /// <summary>
@@ -511,11 +505,8 @@ internal static class EditorWorldOperations
                 break;
         }
 
-        component.Initialize();
-        if (entity.World != null)
-        {
-            component.InitializeWithWorld(entity.World);
-        }
+        // No Initialize or InitializeWithWorld here: the three placements above enter the component themselves when
+        // the entity is initialized and in a world, once (ADR-0250).
     }
 
     private static void Detach(Entity entity, EntityComponent component, ComponentPlacement placement, SceneComponent parent)

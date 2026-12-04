@@ -66,6 +66,7 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// <summary>Draws a world video placed as the background of the view; the first renderer flushed.</summary>
     public ViewBackgroundRendererComponent ViewBackgroundRendererComponent { get; private set; }
     public ParticleRendererComponent ParticleRendererComponent { get; private set; }
+    public LensFlareRendererComponent LensFlareRendererComponent { get; private set; }
     public Line3dRendererComponent Line3dRendererComponent { get; private set; }
     public StaticMeshRendererComponent MeshRendererComponent { get; private set; }
     public SkinnedMeshRendererComponent SkinnedMeshRendererComponent { get; private set; }
@@ -434,6 +435,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         Renderer2DComponent = new Renderer2DComponent(this) { SpriteBatch = SpriteBatch };
         SpriteRendererComponent = new SpriteRendererComponent(this);
         ParticleRendererComponent = new ParticleRendererComponent(this);
+        LensFlareRendererComponent = new LensFlareRendererComponent(this);
         InputComponent = new InputComponent(this);
         ViewBackgroundRendererComponent = new ViewBackgroundRendererComponent(this);
         MeshRendererComponent = new StaticMeshRendererComponent(this) { ViewBackgroundRenderer = ViewBackgroundRendererComponent };
@@ -460,9 +462,15 @@ public class CasaEngineGame : Game, IObservableUpdate
             SpriteRendererComponent,
             ParticleRendererComponent,
             Line3dRendererComponent,
+            // After the tone curve and before the interface (ADR-0261): the flares are drawn before Renderer2DComponent.
+            LensFlareRendererComponent,
             Renderer2DComponent,
         }, SpriteBatch!);
-        _renderPipeline.BeforeViewRender = view => PhysicsDebugViewRendererComponent.RenderForView(view);
+        _renderPipeline.BeforeViewRender = view =>
+        {
+            PhysicsDebugViewRendererComponent.RenderForView(view);
+            LensFlareRendererComponent.BeginView(view);
+        };
         _renderPipeline.Retention = FrozenFrameComponent.Retention;
 
         // Initialize the shared RT pool so RenderTargetSurface can return obsolete
@@ -843,6 +851,29 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// </summary>
     protected virtual void AfterRenderPipeline(GameTime gameTime)
     {
+    }
+
+    /// <summary>
+    /// Clears the current world when the game closes (ADR-0253), once and before anything it uses is released.
+    /// MonoGame 3.8.5.1 closes in this order: <c>OnExiting</c> (which a handler can cancel), <c>UnloadContent</c>, then, when
+    /// the caller disposes the game, <see cref="Dispose(bool)"/> - game components (audio, physics, renderers), the content
+    /// manager, the graphics device. This runs after the exit is confirmed and before any of that, so <c>OnEndPlay</c> and
+    /// <c>Detach</c> still find their services. A hosted editor game never goes through here: the editor calls
+    /// <c>Initialize</c>, <c>Update</c> and <c>Draw</c> on it and never closes it: the editor clears its worlds itself when it closes (<c>EditorWorldSleepService.CloseWorlds</c>, ADR-0259).
+    /// A failure is logged and does not stop the close: the services are still released.
+    /// </summary>
+    protected override void UnloadContent()
+    {
+        try
+        {
+            GameManager?.CurrentWorld?.Clear();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
+
+        base.UnloadContent();
     }
 
     /// <summary>Releases what the render pipeline generated (image-based-lighting textures, BRDF table) before the device goes away.</summary>

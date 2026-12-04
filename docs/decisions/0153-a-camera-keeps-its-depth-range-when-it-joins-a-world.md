@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-22
-- **Source**: `ai-agent/tasks/camera-depth-range-tasks.md`, decisions D1 to D6, answer of the author on 2026-11-22
+- **Source**: `docs/tasks/camera-depth-range-tasks.md`, decisions D1 to D6, answer of the author on 2026-11-22
 
 ## Context
 

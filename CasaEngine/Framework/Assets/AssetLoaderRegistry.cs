@@ -1,3 +1,4 @@
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Fonts;
@@ -64,5 +65,6 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(MdecVideoAsset), new MdecVideoAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(CameraTrackAsset), new CameraTrackAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(WalkMeshAsset), new WalkMeshAssetLoader());
+        assetContentManager.RegisterAssetLoader(typeof(CollisionTriangleMesh), new CollisionTriangleMeshLoader());
     }
 }

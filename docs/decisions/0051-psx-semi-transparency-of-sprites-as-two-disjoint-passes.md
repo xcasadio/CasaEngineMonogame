@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-03 (plan E19.g G2a read until READY on 2026-10-03; work in the engine authorized by the author on 2026-10-03)
-- **Source**: this chantier: `ai-agent/tasks/e19g2a-psx-semi-tasks.md` (rules G2a-R1 to G2a-R3). Parent repository:
+- **Source**: this chantier: `docs/tasks/e19g2a-psx-semi-tasks.md` (rules G2a-R1 to G2a-R3). Parent repository:
   `docs/plan-e19-opcodes.md`, step E19.g G2a and decision D-E19-52 (the author: per-texel semi-transparency also applies to entity
   sprites). Replaces no ADR.
 

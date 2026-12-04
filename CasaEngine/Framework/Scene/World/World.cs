@@ -33,6 +33,10 @@ public sealed class World : ObjectBase
     private readonly List<WorldUIComponent> _worldUiComponents = [];
     private readonly List<TileMapSurfaceComponent> _tileMapSurfaces = [];
     private readonly HashSet<Entity> _observedEntities = [];
+
+    // Child entities destroyed since the last update (ADR-0248): the next update removes them from their parent.
+    // Kept and cleared, so the update allocates nothing for it.
+    private readonly List<Entity> _destroyedChildEntities = [];
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
 
     private readonly List<Entity> _entitiesVisible = new(1000);
@@ -128,6 +132,13 @@ public sealed class World : ObjectBase
 
     public GameplayProxy GameplayProxy { get; private set; }
 
+    /// <summary>
+    /// True from <see cref="BeginPlay"/> (when the execution policy runs it) until <see cref="Clear"/>: an entity that becomes
+    /// active in this world then begins play at its activation, and ends it when it exits (ADR-0258). False for a world
+    /// that never began, such as an editor preview.
+    /// </summary>
+    internal bool HasBegunPlay { get; private set; }
+
     //state loaded for the proxy, applied when the proxy is created; kept afterwards so
     //a world saved before its content is loaded does not lose it
     internal JObject GameplayProxyState => _gameplayProxyState;
@@ -173,6 +184,80 @@ public sealed class World : ObjectBase
     public event EventHandler<Entity> EntityAdded;
     public event EventHandler<Entity> EntityRemoved;
 
+    // ADR-0260: nested count of the clearings in progress (Clear, ClearEntities). Entities that leave while it is above
+    // zero are leaving for good: their cameras must not make a view look for another camera.
+    private int _clearDepth;
+
+    /// <summary>True while <see cref="Clear"/> or <see cref="ClearEntities"/> runs: every entity is being thrown away.</summary>
+    internal bool IsBeingCleared => _clearDepth > 0;
+
+    /// <summary>
+    /// True when the active state of this world's cameras changes for a reason that is not a camera going away for
+    /// the game: the world is being cleared or it is asleep. <c>GameManager</c> does not rebind a view then (ADR-0260).
+    /// </summary>
+    internal bool SuspendsViewRebinding => IsBeingCleared || IsAsleep;
+
+    /// <summary>
+    /// True while the world sleeps (ADR-0259): no entity of it is active, so no component is updated, drawn or registered
+    /// anywhere, and the world keeps its entities, their flags, their resources and its proxy. The editor puts the edit
+    /// world to sleep while the play copy runs. Set by <see cref="Sleep"/> and <see cref="Wake"/> only.
+    /// </summary>
+    internal bool IsAsleep { get; private set; }
+
+    /// <summary>
+    /// Puts the world to sleep (ADR-0259): every active entity stops being active, which raises <c>OnDisable</c> on its
+    /// active components, the children before their parent, as a disabled entity does. Nothing is detached, no flag of an
+    /// entity or of a component changes, and it is not an end of play (<c>OnEndPlay</c> is not sent, and <c>HasBegunPlay</c>
+    /// stays). An entity that enters or is enabled while the world sleeps stays inactive. Does nothing when the world is
+    /// already asleep. A callback that throws is logged and the others are called.
+    /// </summary>
+    internal void Sleep()
+    {
+        if (IsAsleep)
+        {
+            return;
+        }
+
+        IsAsleep = true;
+        RefreshEntitiesState();
+    }
+
+    /// <summary>
+    /// Wakes the world (ADR-0259): every entity is evaluated again by the rule of ADR-0255, so an entity that is entered and
+    /// enabled in its hierarchy becomes active and raises <c>OnEnable</c> on its components, the parent before its children,
+    /// and one that was disabled while the world slept gets nothing. Does nothing when the world is not asleep.
+    /// A callback that throws is logged and the others are called.
+    /// </summary>
+    internal void Wake()
+    {
+        if (!IsAsleep)
+        {
+            return;
+        }
+
+        IsAsleep = false;
+        RefreshEntitiesState();
+    }
+
+    // The queued entities (not entered yet) are out of the pass: they are inactive, and their entry evaluates them. Index
+    // loop: a callback may add or remove an entity, which does not change this pass.
+    private void RefreshEntitiesState()
+    {
+        for (var index = 0; index < _entities.Count; index++)
+        {
+            _entities[index].RefreshState(tolerateFailures: true);
+        }
+    }
+
+    /// <summary>
+    /// Raised by <see cref="CameraComponent"/> when it stops being active, in <c>OnDisable</c>. <c>GameManager</c> listens to
+    /// it for its current world (ADR-0260).
+    /// </summary>
+    internal event Action<CameraComponent> CameraDeactivated;
+
+    internal void NotifyCameraDeactivated(CameraComponent camera)
+        => CameraDeactivated?.Invoke(camera);
+
 
     public World()
         : this(null)
@@ -189,11 +274,45 @@ public sealed class World : ObjectBase
 
     public void Clear()
     {
-        // Mirror BeginPlay: notify scripts before destroying anything.
-        GameplayProxy?.OnEndPlay(this);
+        _clearDepth++;
+        try
+        {
+            ClearCore();
+        }
+        finally
+        {
+            _clearDepth--;
+        }
+    }
 
-        foreach (var entity in _entities)
-            entity.GameplayProxy?.OnEndPlay(this);
+    private void ClearCore()
+    {
+        // Mirror BeginPlay: notify scripts before destroying anything (ADR-0258). The proxy of the world first, once per
+        // proxy and even if the game never began (the mark lives on the proxy, which LoadContent recreates); then the
+        // entities that have begun, which ClearEntities would also end, but later, once the systems are cleared. An exit
+        // does not fail because of a callback: an exception is logged and the clear goes on.
+        var worldProxy = GameplayProxy;
+        if (worldProxy != null && !worldProxy.EndPlaySent)
+        {
+            worldProxy.EndPlaySent = true;
+
+            try
+            {
+                worldProxy.OnEndPlay(this);
+            }
+            catch (Exception exception)
+            {
+                Logs.WriteException(exception);
+            }
+        }
+
+        // Index loop: a callback may add or remove an entity; the entities queued by one are never entered.
+        for (var index = 0; index < _entities.Count; index++)
+        {
+            _entities[index].EndPlayTree();
+        }
+
+        HasBegunPlay = false;
 
         GameplayModeRunner.Stop();
         RuntimeSystems.Clear();
@@ -283,8 +402,10 @@ public sealed class World : ObjectBase
     /// <summary>
     /// Releases what an entity's components own, for an entity this world is throwing away: every entity when
     /// the world is cleared (<see cref="ClearEntities"/>, whose callers tear the world down or reload the world
-    /// asset over itself), and an entity removed during play once it was <c>Destroy</c>ed (the removal in
-    /// <see cref="Update(FrameTime)"/>).
+    /// asset over itself), an entity removed during play once it was <c>Destroy</c>ed (the removal in
+    /// <see cref="Update(FrameTime)"/>), and, since ADR-0248, every other way an entity leaves the world:
+    /// <see cref="RemoveEntityImmediate"/> (the editor's delete) and the removal of a child entity from an
+    /// entity of the world (<see cref="OnEntityChildRemoved"/>, which a destroyed child reaches at the next update).
     ///
     /// The whole tree is detached (ADR-0037): the root component, which is kept apart from the entity's
     /// component list and whose <c>Detach</c> cascades to the scene components under it; the other
@@ -303,43 +424,81 @@ public sealed class World : ObjectBase
     /// emitters all override <c>Detach</c> for their own resources too, so this covers the family rather
     /// than one symptom.
     ///
+    /// Since ADR-0255 every exit gives <c>OnDisable</c> to the active components first (<see cref="Entity.BeginLeaving"/>,
+    /// children before parents), then calls this: <c>OnDisable</c> always precedes <c>Detach</c>.
+    ///
     /// Ordering: this runs while the physics world and the runtime systems are still alive
     /// (<see cref="Clear"/> disposes them after <see cref="ClearEntities"/>), which is what
     /// <c>TileMapComponent.Detach</c> needs to remove its collision objects.
     /// </summary>
-    private static void DetachComponentsOfDiscardedEntity(Entity entity)
+    private static void DetachComponentsOfDiscardedEntity(Entity entity, bool tolerateFailures = false)
     {
-        DetachIfAttached(entity.RootComponent);
+        DetachIfAttached(entity.RootComponent, tolerateFailures);
 
         // Snapshot: Detach may mutate the entity's own component collection.
         var components = entity.AttachedComponents.ToArray();
         for (var index = 0; index < components.Length; index++)
         {
-            DetachIfAttached(components[index]);
+            DetachIfAttached(components[index], tolerateFailures);
         }
 
         var children = entity.ChildList.ToArray();
         for (var index = 0; index < children.Length; index++)
         {
-            DetachComponentsOfDiscardedEntity(children[index]);
+            DetachComponentsOfDiscardedEntity(children[index], tolerateFailures);
         }
     }
 
-    private static void DetachIfAttached(EntityComponent component)
+    // tolerateFailures: the rollback of a failed entry (ADR-0251) already has an exception to report; a Detach that
+    // throws on a half-entered component is logged so the other components are still detached and the first
+    // exception is the one that goes up.
+    private static void DetachIfAttached(EntityComponent component, bool tolerateFailures)
     {
-        if (component?.Owner != null)
+        if (component?.Owner == null)
+        {
+            return;
+        }
+
+        if (!tolerateFailures)
         {
             component.Detach();
+            return;
+        }
+
+        try
+        {
+            component.Detach();
+        }
+        catch (Exception e)
+        {
+            Logs.WriteException(e);
         }
     }
 
     public void ClearEntities(bool clearReferences = false)
     {
+        _clearDepth++;
+        try
+        {
+            ClearEntitiesCore(clearReferences);
+        }
+        finally
+        {
+            _clearDepth--;
+        }
+    }
+
+    private void ClearEntitiesCore(bool clearReferences)
+    {
         foreach (var entity in _entities)
         {
+            // The exit comes first (ADR-0255): Destroy disables the entity, which gives OnDisable to its active
+            // components, children first; the phase becomes leaving; then the world lets the entity go and its
+            // components are detached.
+            entity.Destroy();
+            entity.BeginLeaving();
             MessageBus.UnregisterEntity(entity);
             UnsubscribeEntityTree(entity);
-            entity.Destroy();
             DetachComponentsOfDiscardedEntity(entity);
             ReleaseListing(entity);
         }
@@ -353,6 +512,7 @@ public sealed class World : ObjectBase
         _baseObjectsToAdd.Clear();
         Solids.Clear();
         _viewBackgrounds.Clear();
+        _destroyedChildEntities.Clear();
         SpatialServices.WorldIndex.Clear();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
@@ -594,12 +754,42 @@ public sealed class World : ObjectBase
 
         StartGameplayModeAsset();
 
-        GameplayProxy?.OnBeginPlay(this);
+        // From here an entity that becomes active begins play at its activation: entities added later, children, entities
+        // that were disabled now (ADR-0258).
+        HasBegunPlay = true;
 
-        foreach (var entity in _entities)
+        // A callback that throws does not stop the others: every active entity begins, then the first exception goes up
+        // and the startup cutscene is not started.
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo failure = null;
+
+        if (GameplayProxy != null)
         {
-            entity.GameplayProxy?.OnBeginPlay(this);
+            GameplayProxy.EndPlaySent = false;
+
+            try
+            {
+                GameplayProxy.OnBeginPlay(this);
+            }
+            catch (Exception exception)
+            {
+                failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+            }
         }
+
+        // Index loop: a callback may add an entity; one that enters during the loop has begun at its activation.
+        for (var index = 0; index < _entities.Count; index++)
+        {
+            try
+            {
+                _entities[index].BeginPlayActiveTree();
+            }
+            catch (Exception exception)
+            {
+                EntityComponent.KeepFirstFailure(ref failure, exception);
+            }
+        }
+
+        failure?.Throw();
 
         StartStartupCutscene();
     }
@@ -692,7 +882,9 @@ public sealed class World : ObjectBase
                 diagnosticsBuilder.Record(entity, runtimePolicies);
                 invalidateOnDemandViews |= runtimePolicies.RequiresOnDemandViewInvalidation;
 
-                if (runtimePolicies.ShouldUpdateThisFrame)
+                // ADR-0256: an inactive entity (disabled, not entered, leaving, world asleep) is not updated; it is not counted
+                // as updated, and a conditional update request waits for it to be active again.
+                if (runtimePolicies.ShouldUpdateThisFrame && entity.IsActiveInWorld)
                 {
                     entity.Update(elapsedTime);
                     entity.Policies.ClearConditionalUpdateRequest();
@@ -709,6 +901,8 @@ public sealed class World : ObjectBase
 
         foreach (var entity in toRemove)
         {
+            // Destroy has already disabled the entity, so its components got OnDisable; the phase is leaving from here.
+            entity.BeginLeaving();
             entity.StopAllOwnedCoroutines();
             MessageBus.UnregisterEntity(entity);
             UnsubscribeEntityTree(entity);
@@ -719,6 +913,8 @@ public sealed class World : ObjectBase
             // ADR-0037: a destroyed entity gives back what its components hold, as it would at world teardown.
             DetachComponentsOfDiscardedEntity(entity);
         }
+
+        RemoveDestroyedChildEntities();
 
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
@@ -949,10 +1145,14 @@ public sealed class World : ObjectBase
         var entitiesToAdd = new List<Entity>(_baseObjectsToAdd);
         _baseObjectsToAdd.Clear();
 
-        foreach (var entity in entitiesToAdd)
+        for (var index = 0; index < entitiesToAdd.Count; index++)
         {
+            var entity = entitiesToAdd[index];
+            var addNotificationStarted = false;
+
             try
             {
+                entity.AttachDetachedComponents();
                 entity.Initialize();
                 entity.InitializeWithWorld(this);
                 MessageBus.RegisterEntity(entity);
@@ -960,26 +1160,77 @@ public sealed class World : ObjectBase
                 _entities.Add(entity);
                 SubscribeEntityTree(entity);
                 Logs.WriteDebug($"Entity added : {entity.Name} {entity.Id}");
+                addNotificationStarted = true;
                 NotifyEntityAddedRecursive(entity);
+
+                // The end of the entry: the entity is entered, and active when enabled (OnEnable, parent first).
+                entity.CompleteEntry();
             }
             catch (ScriptTypeResolutionException e)
             {
                 // An inline entity knows no file of its own: the world completes the message, then the failure
                 // goes up (ADR-0075, D7).
                 e.CompleteFileName(FileName);
+                RollBackFailedEntry(entity, addNotificationStarted);
+
+                // ADR-0251: the entities after the failing one were not tried; they stay queued, ahead of what was
+                // queued meanwhile, and enter at the next drain. The ones before it stay entered.
+                var queuePosition = 0;
+                for (var next = index + 1; next < entitiesToAdd.Count; next++)
+                {
+                    _baseObjectsToAdd.Insert(queuePosition++, entitiesToAdd[next]);
+                }
+
                 throw;
             }
             catch (Exception e) when (e is not ScriptTypeResolutionException)
             {
                 Logs.WriteException(e);
 
-                //An entity that failed before entering the list has left the queue all the same.
-                if (!_entities.Contains(entity))
-                {
-                    ReleaseListing(entity);
-                }
+                // ADR-0251: the entity that failed has left the queue and the world is as it was for it.
+                RollBackFailedEntry(entity, addNotificationStarted);
             }
         }
+    }
+
+    /// <summary>
+    /// ADR-0251: puts the world back as it was for an entity whose entry failed, whatever step threw (the entry of an
+    /// entity is several steps, and a failure leaves any prefix of them done). Every step is safe for an entity that
+    /// never reached it: out of the bus, the subscriptions, the spatial index and the list, the listing released, the
+    /// coroutines stopped, and the whole tree detached, so a component that acquired something before the throw is
+    /// told. When the <c>EntityAdded</c> notification had started (<paramref name="addNotificationStarted"/>: a handler
+    /// threw, so the handlers before it saw the entity and the ones after it may not have), <c>EntityRemoved</c> is
+    /// raised for the tree, before the detach and in the order of the removal in <see cref="Update(FrameTime)"/>, so
+    /// the systems that registered the entity let it go; they tolerate a removal of an entity they did not see.
+    /// A handler that throws on that removal is logged. When the notification never started, nothing is raised.
+    /// The same objects can come back later: <see cref="Entity.AttachDetachedComponents"/> attaches them again.
+    /// </summary>
+    private void RollBackFailedEntry(Entity entity, bool addNotificationStarted)
+    {
+        // The components that received OnEnable get OnDisable, children first, and no other (ADR-0255): the exit begins
+        // the rollback, as in every path out of a world. A callback that throws is logged, so the first exception goes up.
+        entity.BeginLeaving();
+
+        MessageBus.UnregisterEntity(entity);
+        UnsubscribeEntityTree(entity);
+        SpatialServices.WorldIndex.Remove(entity);
+        _entities.Remove(entity);
+        ReleaseListing(entity);
+        entity.StopAllOwnedCoroutines();
+
+        if (addNotificationStarted)
+        {
+            try
+            {
+                NotifyEntityRemovedRecursive(entity);
+            }
+            catch (Exception e)
+            {
+                Logs.WriteException(e);
+            }
+        }
+
+        DetachComponentsOfDiscardedEntity(entity, tolerateFailures: true);
     }
 
     private void AddInSpacePartitioning(Entity actor)
@@ -1254,14 +1505,30 @@ public sealed class World : ObjectBase
     {
         ThrowIfChildEntity(entity);
         _entityReferences.Add(entityReference);
-        entity.Initialize();
-        _entities.Add(entity);
-        entity.ListingWorld = this;
-        entity.InitializeWithWorld(this);
-        MessageBus.RegisterEntity(entity);
-        AddInSpacePartitioning(entity);
-        SubscribeEntityTree(entity);
-        NotifyEntityAddedRecursive(entity);
+        var addNotificationStarted = false;
+
+        try
+        {
+            entity.AttachDetachedComponents();
+            entity.Initialize();
+            _entities.Add(entity);
+            entity.ListingWorld = this;
+            entity.InitializeWithWorld(this);
+            MessageBus.RegisterEntity(entity);
+            AddInSpacePartitioning(entity);
+            SubscribeEntityTree(entity);
+            addNotificationStarted = true;
+            NotifyEntityAddedRecursive(entity);
+            entity.CompleteEntry();
+        }
+        catch (Exception)
+        {
+            // ADR-0251: the editor's entry leaves the world as it was (no entity reference, not listed, no bus
+            // endpoint), and the exception goes up, so the failed command never reaches the history.
+            RollBackFailedEntry(entity, addNotificationStarted);
+            _entityReferences.Remove(entityReference);
+            throw;
+        }
     }
 
     internal void RemoveEntityImmediate(Entity entity)
@@ -1282,13 +1549,55 @@ public sealed class World : ObjectBase
             _entityReferences.Remove(entityReference);
         }
 
+        // The exit comes first (ADR-0255): Destroy disables the entity, which gives OnDisable to its active components,
+        // children first, and the phase becomes leaving.
+        entity.Destroy();
+        entity.BeginLeaving();
+
         MessageBus.UnregisterEntity(entity);
         UnsubscribeEntityTree(entity);
         _entities.Remove(entity);
         ReleaseListing(entity);
         SpatialServices.WorldIndex.Remove(entity);
-        entity.Destroy();
         NotifyEntityRemovedRecursive(entity);
+
+        // ADR-0248: the editor's delete gives back what the components hold, as the removal in Update does.
+        DetachComponentsOfDiscardedEntity(entity);
+    }
+
+    /// <summary>
+    /// Called by <see cref="Entity.Destroy"/> on a child entity: noted here, removed from its parent (and so
+    /// detached) at the next <see cref="Update(FrameTime)"/>. An entity this world does not observe is not noted.
+    /// </summary>
+    internal void OnChildEntityDestroyed(Entity child)
+    {
+        if (_observedEntities.Contains(child))
+        {
+            _destroyedChildEntities.Add(child);
+        }
+    }
+
+    /// <summary>
+    /// Removes the child entities destroyed since the last update from their parent, which detaches them
+    /// (<see cref="OnEntityChildRemoved"/>). An entry is skipped when the entity is no longer under a parent
+    /// (already removed, for instance by the editor's delete), is no longer destroyed (re-activated by an undo),
+    /// or is no longer observed by this world (an ancestor left it): it is never detached twice.
+    /// </summary>
+    private void RemoveDestroyedChildEntities()
+    {
+        // Index loop: a Detach run by a removal may destroy another child, which appends to the list.
+        for (var index = 0; index < _destroyedChildEntities.Count; index++)
+        {
+            var child = _destroyedChildEntities[index];
+            var parent = child.Parent;
+
+            if (parent != null && child.ToBeRemoved && _observedEntities.Contains(child))
+            {
+                parent.RemoveChild(child);
+            }
+        }
+
+        _destroyedChildEntities.Clear();
     }
 
     private void SubscribeEntityTree(Entity entity)
@@ -1325,16 +1634,41 @@ public sealed class World : ObjectBase
 
     private void OnEntityChildAdded(object sender, Entity child)
     {
-        child.Initialize();
-        child.InitializeWithWorld(this);
-        SubscribeEntityTree(child);
-        NotifyEntityAddedRecursive(child);
+        var addNotificationStarted = false;
+
+        try
+        {
+            child.AttachDetachedComponents();
+            child.Initialize();
+            child.InitializeWithWorld(this);
+            SubscribeEntityTree(child);
+            MessageBus.RegisterEntity(child);
+            addNotificationStarted = true;
+            NotifyEntityAddedRecursive(child);
+            child.CompleteEntry();
+        }
+        catch (Exception)
+        {
+            // ADR-0251: the child's entry leaves the world as it was, and the exception goes up to the caller of
+            // AddChild. The child is taken out of its parent without ChildRemoved: the rollback already did its work.
+            RollBackFailedEntry(child, addNotificationStarted);
+            ((Entity)sender).UndoAddChild(child);
+            throw;
+        }
     }
 
     private void OnEntityChildRemoved(object sender, Entity child)
     {
+        // The exit begins here (ADR-0255): the child and its children leave, and their active components get OnDisable.
+        child.BeginLeaving();
+
         UnsubscribeEntityTree(child);
+        MessageBus.UnregisterEntity(child);
+        child.StopAllOwnedCoroutines();
         NotifyEntityRemovedRecursive(child);
+
+        // ADR-0248: a child that leaves an entity of the world leaves the world.
+        DetachComponentsOfDiscardedEntity(child);
     }
 
     private void NotifyEntityAddedRecursive(Entity entity)

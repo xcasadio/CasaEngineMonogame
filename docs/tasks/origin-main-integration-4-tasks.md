@@ -204,7 +204,7 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 
 ## Phase 1 — Fusion
 
-### ⏳ T1.1 — Fusionner `origin/main`
+### ✅ T1.1 — Fusionner `origin/main`
 
 - Objectif : `git merge c0af9dbe`, chaque conflit relevé en T0.4 résolu selon sa classe.
 - Classes :
@@ -217,6 +217,8 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
   7. `MGUI` sur `466b7c7a`.
 - Validation : chaque conflit de la note de T0.4 a sa ligne de résolution ; plus aucun marqueur (`git diff --check`, `git grep -n "^<<<<<<<"`) ; `ai-agent/README.md` absent de l'arbre ; ses lignes locales et celle de ce plan présentes dans `docs/tasks/README.md` ; comptage P11 par fichier noté. Build non exigé.
 - Commit : `merge: integrate origin/main c0af9dbe into the local line`
+- Fait le 2026-12-04. Les 32 conflits sont résolus selon leur classe. Classe 1 : `docs/README.md` d'`origin/main` ; les trois documents locaux (`walk-mesh.md`, `world-viewport-hidden-entities-and-up-axis.md`, `world-viewport-cameras.md`) sont inscrits dans `docs/engine/README.md` et `docs/editor/README.md` ; `cutscene-editor.md` et `timeline-generic.md` gardent le texte d'`origin/main` avec les ajouts locaux réinsérés (la liste « prévu » passe dans `cutscene-editor-design-notes.md`) ; `video.md` et `audio-system.md` gardent **les deux** sections du son (ADR-0162 et ADR-0264) jusqu'à T2.1, qui les réunit ; la section locale 9.6 de `video.md` devient 9.7. Classe 2 : 12 lignes locales et celle de ce plan portées dans `docs/tasks/README.md`, colonne « État » lue sur les icônes de chaque plan ; la ligne du plan `skinned-vertex-colour-step-animation-tasks.md` est celle d'`origin/main`. Classe 3 : côté d'`origin/main`, sauf `VideoSpriteComponent.cs`, où les ajouts locaux qui ne touchent pas au constructeur du lecteur (fond de la vue, pause du son) restent. Classe 4 : union ; `Teleport(Vector3)` appelle la version locale et remet aussi `_fieldTriangle`. Classe 5 : P5. Classe 6 : union ; `Entity.Draw(float, bool)` garde la règle d'activité d'`origin/main` et ne saute un sujet invisible que sans `drawHidden` ; `CutsceneSaveTests` compte 20 cutscenes (`git ls-files '*.cutscene'`) ; le test des erreurs de format passe à quinze classes. `MGUI` reste sur `466b7c7a`.
+- Comptage P11 : `git grep -ohE '\[\w*(Fact|Theory)' -- CasaEngine.Tests | wc -l` = 7946 = 7146 + 7155 − 6355. Build non lancé (non exigé).
 
 ## Phase 2 — Rendre l'arbre compilable
 

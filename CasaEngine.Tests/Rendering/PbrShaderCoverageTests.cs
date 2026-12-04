@@ -501,7 +501,7 @@ public class PbrShaderCoverageTests
         // irradiance x diffuse albedo (the irradiance cube holds E / pi: no further division), modulated by EnvironmentAmbientColor;
         // UseFlatAmbientSource keeps the flat diffuse colour and only the specular part comes from the atlas.
         Assert.Contains("float3 diffuseAmbient = AmbientColor; if (UseFlatAmbientSource < 0.5f) {", ambient);
-        Assert.Contains("SAMPLE_CUBEMAP(IrradianceCubeTexture, surface.Normal).rgb) * EnvironmentAmbientColor;", ambient);
+        Assert.Contains("SAMPLE_CUBEMAP(IrradianceCubeTexture, IrradianceSampleDirection(surface.Normal)).rgb) * EnvironmentAmbientColor;", ambient);
         Assert.Contains("result.Diffuse = diffuseAmbient * occlusion * surface.DiffuseAlbedo;", ambient);
 
         // prefiltered(R, roughness) x (F0 * A + B), modulated by EnvironmentSpecularIntensity and by the occlusion.
@@ -615,7 +615,7 @@ public class PbrShaderCoverageTests
         Assert.Contains("return ColorPipelineIsLinear > 0.5f ? linearLight : pow(max(linearLight, 0.0f), IblLegacyEncodeExponent);", toView);
         Assert.Contains("static const float IblLegacyEncodeExponent = 1.0f / 2.2f;", source);
         string ambient = Normalize(ExtractFunctionBody(source, "PbrAmbient ComputePbrAmbient("));
-        Assert.Contains("IblToViewSpace(SAMPLE_CUBEMAP(IrradianceCubeTexture, surface.Normal).rgb)", ambient);
+        Assert.Contains("IblToViewSpace(SAMPLE_CUBEMAP(IrradianceCubeTexture, IrradianceSampleDirection(surface.Normal)).rgb)", ambient);
         Assert.Contains("IblToViewSpace(SampleIblPrefiltered(reflectionVector, surface.PerceptualRoughness, 0.0f))", ambient);
         // The only decodings left in the ambient are those of the unprefiltered cubes of the local probes (slots t4 and t5).
         Assert.Equal(2, CountOccurrences(ambient, "DecodeColor("));

@@ -66,6 +66,8 @@ public static class CutsceneActionPropertyEditor
         ArgumentNullException.ThrowIfNull(action);
         return action switch
         {
+            PlaySoundCutsceneActionData playSound => playSound.FormatErrors,
+            PlayMusicCutsceneActionData playMusic => playMusic.FormatErrors,
             WaitFramesCutsceneActionData waitFrames => waitFrames.FormatErrors,
             FadeScreenFramesCutsceneActionData fadeScreenFrames => fadeScreenFrames.FormatErrors,
             ShowSpriteCutsceneActionData showSprite => showSprite.FormatErrors,
@@ -118,12 +120,14 @@ public static class CutsceneActionPropertyEditor
                 Identifier<PlaySoundCutsceneActionData>("sound_asset_id", a => a.SoundAssetId, (a, v) => a.SoundAssetId = v).Means(CutsceneActionPropertySemantic.Sound),
                 Number<PlaySoundCutsceneActionData>("volume", a => a.Volume, (a, v) => a.Volume = v).Within(0, 1),
                 Text<PlaySoundCutsceneActionData>("bus_name", a => a.BusName, (a, v) => a.BusName = v),
+                Choice<PlaySoundCutsceneActionData, CutsceneAudioLifetime>("lifetime", a => a.Lifetime, (a, v) => a.Lifetime = v),
             ],
             [CutsceneActionTypes.PlayMusic] =
             [
                 Identifier<PlayMusicCutsceneActionData>("sound_asset_id", a => a.SoundAssetId, (a, v) => a.SoundAssetId = v).Means(CutsceneActionPropertySemantic.Sound),
                 Number<PlayMusicCutsceneActionData>("fade_in_seconds", a => a.FadeInSeconds, (a, v) => a.FadeInSeconds = v).Within(0),
                 Flag<PlayMusicCutsceneActionData>("crossfade", a => a.Crossfade, (a, v) => a.Crossfade = v),
+                Choice<PlayMusicCutsceneActionData, CutsceneAudioLifetime>("lifetime", a => a.Lifetime, (a, v) => a.Lifetime = v),
             ],
             [CutsceneActionTypes.StopMusic] =
             [
@@ -153,6 +157,9 @@ public static class CutsceneActionPropertyEditor
                 NullableInteger<FadeScreenFramesCutsceneActionData>("frames", a => a.Frames, (a, v) => a.Frames = v).Within(0),
                 NullableChoice<FadeScreenFramesCutsceneActionData, ScreenEffectLayer>("layer", a => a.Layer, (a, v) => a.Layer = v),
                 NullableChoice<FadeScreenFramesCutsceneActionData, SpriteBlendMode>("blend_mode", a => a.BlendMode, (a, v) => a.BlendMode = v),
+                NullableChoice<FadeScreenFramesCutsceneActionData, ScreenWipeEdge>("wipe_edge", a => a.WipeEdge, (a, v) => a.WipeEdge = v),
+                NullableNumber<FadeScreenFramesCutsceneActionData>("wipe_from", a => a.WipeFrom, (a, v) => a.WipeFrom = v).Within(0, 1),
+                NullableNumber<FadeScreenFramesCutsceneActionData>("wipe_to", a => a.WipeTo, (a, v) => a.WipeTo = v).Within(0, 1),
             ],
             [CutsceneActionTypes.OpenScreen] =
             [

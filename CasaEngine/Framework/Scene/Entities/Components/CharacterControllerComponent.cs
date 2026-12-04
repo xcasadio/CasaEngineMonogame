@@ -17,6 +17,9 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     private const int ContactBisectionIterations = 24;
     private const int ContactRecheckStepBacks = 4;
 
+    // ADR-0168: a change of a horizontal amount by the triangle field beyond this counts as curtailed.
+    private const float TriangleFieldCurtailTolerance = 1e-5f;
+
     private CharacterControllerSettings _settings = new();
 
     private float MinMoveDistanceSquared => _settings.MinMoveDistance * _settings.MinMoveDistance;
@@ -43,6 +46,10 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     private Vector3 _sweepShapeBoxSize;
     private float _sweepShapeRadius;
     private float _sweepShapeCylinderHeight;
+
+    // ADR-0168: triangle returned by the last ITriangleFieldMover query, and the field it belongs to.
+    private int _fieldTriangle = -1;
+    private ITriangleFieldMover _fieldTriangleOwner;
 
     public CharacterControllerComponent()
     {
@@ -179,6 +186,19 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     public override CharacterControllerComponent Clone()
     {
         return new CharacterControllerComponent(this);
+    }
+
+    // The motion system drives a controller only while it is active (ADR-0256, ADR-0257).
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        Owner?.World?.CharacterMotion.Register(this);
+    }
+
+    protected override void OnDisable()
+    {
+        Owner?.World?.CharacterMotion.Unregister(this);
+        base.OnDisable();
     }
 
     public override void Detach()
@@ -633,12 +653,20 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _externalVerticalDisplacement = 0f;
         CurrentHeading = stateSnapshot.CurrentHeading;
         AcquireWalkMeshTriangleAfterPlacement(stateSnapshot.CurrentTriangleId);
+        _fieldTriangle = -1;
     }
 
     public void Teleport(Vector3 position)
     {
         Teleport(position, -1);
+        _fieldTriangle = -1;
     }
+
+    /// <summary>
+    /// Triangle the controller stood on after its last move on a triangle field in
+    /// <see cref="CharacterFieldMoveMode.TriangleMover"/> mode; -1 when unknown (ADR-0168).
+    /// </summary>
+    public int FieldTriangle => _fieldTriangle;
 
     public void SetControlMode(CharacterControlMode mode)
     {
@@ -1187,6 +1215,14 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         var footUpCoordinate = Vector3.Dot(rootComponent.Position, up) + footUpOffset;
         var rootPosition = rootComponent.Position;
 
+        // ADR-0168: in TriangleMover mode, the probe is still asked axis by axis, then the field
+        // moves the circle once; the per-corner field test is skipped.
+        var mover = ResolveTriangleMover(field, up);
+        if (mover != null)
+        {
+            field = null;
+        }
+
         var h1Amount = Vector3.Dot(requestedDisplacement, h1);
         var h2Amount = Vector3.Dot(requestedDisplacement, h2);
         var otherComponent = requestedDisplacement - h1 * h1Amount - h2 * h2Amount;
@@ -1222,7 +1258,83 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             }
         }
 
+        if (mover != null)
+        {
+            MoveOnTriangleField(mover, footprint.FootHorizontalCenter + up * footUpCoordinate, h1, h2, ref h1Amount, ref h2Amount, ref h1Curtailed, ref h2Curtailed);
+        }
+
         return h1 * h1Amount + h2 * h2Amount + otherComponent;
+    }
+
+    /// <summary>
+    /// The field to move on in <see cref="CharacterFieldMoveMode.TriangleMover"/> mode (ADR-0168):
+    /// the world's field when the mode is set, the field offers <see cref="ITriangleFieldMover"/>, and
+    /// its up axis is the controller's; <c>null</c> otherwise (footprint mode). Forgets the cached
+    /// triangle when the field changes.
+    /// </summary>
+    private ITriangleFieldMover ResolveTriangleMover(ICollisionField field, Vector3 up)
+    {
+        var mover = _settings.FieldMoveMode == CharacterFieldMoveMode.TriangleMover
+            && field is ITriangleFieldMover candidate
+            && candidate.Up == up
+                ? candidate
+                : null;
+
+        if (!ReferenceEquals(mover, _fieldTriangleOwner))
+        {
+            _fieldTriangleOwner = mover;
+            _fieldTriangle = -1;
+        }
+
+        return mover;
+    }
+
+    /// <summary>
+    /// ADR-0168: moves the circle of the controller radius from <paramref name="start"/> (foot centre)
+    /// by the horizontal amounts, and replaces them with what the field allows. An axis is curtailed
+    /// when the field changed its amount; off the field, both axes are curtailed to zero, as the
+    /// footprint mode blocks a move without ground.
+    /// </summary>
+    private void MoveOnTriangleField(
+        ITriangleFieldMover mover,
+        Vector3 start,
+        Vector3 h1,
+        Vector3 h2,
+        ref float h1Amount,
+        ref float h2Amount,
+        ref bool h1Curtailed,
+        ref bool h2Curtailed)
+    {
+        var request = new TriangleFieldMoveRequest(
+            start,
+            start + h1 * h1Amount + h2 * h2Amount,
+            _fieldTriangle,
+            _settings.Radius,
+            (byte)_settings.WalkabilityMask);
+        var result = mover.Move(request);
+        _fieldTriangle = result.TriangleIndex;
+
+        switch (result.Status)
+        {
+            case TriangleFieldMoveStatus.Still:
+            case TriangleFieldMoveStatus.Moved:
+                return;
+
+            case TriangleFieldMoveStatus.NotOnField:
+                h1Curtailed |= h1Amount != 0f;
+                h2Curtailed |= h2Amount != 0f;
+                h1Amount = 0f;
+                h2Amount = 0f;
+                return;
+        }
+
+        var moved = result.Position - start;
+        var movedH1 = Vector3.Dot(moved, h1);
+        var movedH2 = Vector3.Dot(moved, h2);
+        h1Curtailed |= MathF.Abs(movedH1 - h1Amount) > TriangleFieldCurtailTolerance;
+        h2Curtailed |= MathF.Abs(movedH2 - h2Amount) > TriangleFieldCurtailTolerance;
+        h1Amount = movedH1;
+        h2Amount = movedH2;
     }
 
     /// <summary>
@@ -1553,7 +1665,24 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         var origin = footUpBeforeStep + Math.Max(_settings.StepHeight, verticalDelta);
         var maxDropDistance = (origin - footUpAfterStep) + _settings.GroundSnapDistance;
 
-        if (!TryProbeFieldMaxGroundHeight(field, footprint, origin, up, h1, h2, maxDropDistance, out var groundHeight, out var groundSurfaceTag))
+        bool found;
+        float groundHeight;
+        string groundSurfaceTag;
+
+        if (ResolveTriangleMover(field, up) != null)
+        {
+            // ADR-0168: one sample under the centre of the circle.
+            var centre = footprint.FootHorizontalCenter + up * origin;
+            found = field.TrySampleGround(centre, maxDropDistance, _settings.WalkabilityMask, out var sample);
+            groundHeight = sample.GroundHeight;
+            groundSurfaceTag = sample.SurfaceTag;
+        }
+        else
+        {
+            found = TryProbeFieldMaxGroundHeight(field, footprint, origin, up, h1, h2, maxDropDistance, out groundHeight, out groundSurfaceTag);
+        }
+
+        if (!found)
         {
             return false;
         }

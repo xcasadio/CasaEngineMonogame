@@ -1,6 +1,12 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Tests.Application;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Audio.Spatial;
 using Microsoft.Xna.Framework;
@@ -97,18 +103,21 @@ public class AudioListenerComponentTests
         Assert.Equal(new NumericsVector3(21f, 0f, 0f), AudioScenePose.GetWorldPosition(withParent));
     }
 
-    // ---- registration (f) ---------------------------------------------------
+    // ---- registration (f), ADR-0257: OnEnable registers, OnDisable removes ----------------------------------
 
     [Fact]
-    public void AttachedAndBound_RegistersItsPoseAtOnce()
+    public void ABoundListenerThatHasNotEntered_IsNotRegistered_AndEnteringAWorldRegistersItsPose()
     {
         using var rig = new SpatialRig(SpatialBackendKind.Fallback);
         var listener = new AudioListenerComponent { LocalPosition = new Vector3(0f, 0f, -2f) };
         var entity = new Entity { RootComponent = listener };
 
-        Assert.False(rig.Service.HasListener);
-
         listener.BindServiceForTests(rig.Service);
+
+        Assert.False(rig.Service.HasListener);
+        Assert.False(listener.IsRegistered);
+
+        Enter(entity);
 
         Assert.True(rig.Service.HasListener);
         Assert.True(listener.IsRegistered);
@@ -117,22 +126,26 @@ public class AudioListenerComponentTests
         var voice = rig.PlayAt(rig.CreateAsset(), Ahead4);
         rig.Tick(2);
         rig.Verify(voice, 0.5f, 0f);
-        GC.KeepAlive(entity);
     }
 
     [Fact]
-    public void ThePoseOfAListenerBoundBeforeBeingAttached_IsRegisteredWhenTheWorldIsEntered()
+    public void InitializeWithWorldAlone_DoesNotRegister_TheActivationOfTheEntityDoes()
     {
         using var rig = new SpatialRig(SpatialBackendKind.Fallback);
         var listener = new AudioListenerComponent();
         listener.BindServiceForTests(rig.Service);
-
-        Assert.False(rig.Service.HasListener);
-
         var entity = new Entity { RootComponent = listener };
+
+        // The component is initialized with a world, which resolves the service, but it is not active: nothing registers.
         entity.InitializeWithWorld(new World());
 
+        Assert.False(rig.Service.HasListener);
+        Assert.False(listener.IsActiveInWorld);
+
+        Enter(entity);
+
         Assert.True(rig.Service.HasListener);
+        Assert.True(listener.IsActiveInWorld);
     }
 
     [Fact]
@@ -142,6 +155,7 @@ public class AudioListenerComponentTests
         var listener = new AudioListenerComponent { LocalPosition = new Vector3(0f, 0f, 0f) };
         var entity = new Entity { RootComponent = listener };
         listener.BindServiceForTests(rig.Service);
+        Enter(entity);
 
         var voice = rig.PlayAt(rig.CreateAsset(), Ahead4);
         rig.Tick(2);
@@ -149,13 +163,13 @@ public class AudioListenerComponentTests
 
         // A sentinel pose written behind the back of the component: a still listener must not overwrite it.
         rig.Service.SetListener(listener, AudioListenerPose.Create(new NumericsVector3(0f, 0f, -2f), new NumericsVector3(0f, 0f, -1f), NumericsVector3.UnitY));
-        entity.Update(0.01f);
+        listener.Update(0.01f);
         rig.Tick(2);
         rig.Verify(voice, 0.5f, 0f);
 
         // Once it moves, the pose of the component replaces the sentinel.
         listener.LocalPosition = new Vector3(0f, 0f, -3f);
-        entity.Update(0.01f);
+        listener.Update(0.01f);
         rig.Tick(2);
         rig.Verify(voice, 1f, 0f);
     }
@@ -169,6 +183,7 @@ public class AudioListenerComponentTests
         root.AddChildComponent(listener);
         var entity = new Entity { RootComponent = root };
         listener.BindServiceForTests(rig.Service);
+        Enter(entity);
 
         // Turned by -90 degrees around Y, the listener looks along +X and its right is +Z: a sound at +X is dead ahead.
         var voice = rig.PlayAt(rig.CreateAsset(), new NumericsVector3(2f, 0f, 0f));
@@ -178,11 +193,26 @@ public class AudioListenerComponentTests
         rig.Service.SetVoicePosition(voice, new NumericsVector3(0f, 0f, 2f));
         rig.Tick(2);
         rig.Verify(voice, 0.5f, 1f);
-        GC.KeepAlive(entity);
     }
 
     [Fact]
     public void Detach_RemovesTheListener()
+    {
+        using var rig = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener };
+        listener.BindServiceForTests(rig.Service);
+        Enter(entity);
+        Assert.True(rig.Service.HasListener);
+
+        entity.RootComponent = null;
+
+        Assert.False(rig.Service.HasListener);
+        Assert.False(listener.IsRegistered);
+    }
+
+    [Fact]
+    public void ADetachedComponentThatWasNeverActive_RemovesNothingAndThrowsNothing()
     {
         using var rig = new SpatialRig(SpatialBackendKind.Fallback);
         var listener = new AudioListenerComponent();
@@ -202,18 +232,23 @@ public class AudioListenerComponentTests
         var listener = new AudioListenerComponent();
         var entity = new Entity { RootComponent = listener };
         listener.BindServiceForTests(rig.Service);
+        Enter(entity);
+        Assert.True(rig.Service.HasListener);
 
         entity.IsEnabled = false;
 
         Assert.False(rig.Service.HasListener);
+        Assert.False(listener.IsRegistered);
 
-        // Entity.IsEnabled does not gate Entity.Update: a disabled listener must not come back from there.
-        entity.Update(0.01f);
+        // The engine does not update a disabled entity (ADR-0256), and a component updated by hand does not come back
+        // either: a listener that is not active registers nothing.
+        listener.Update(0.01f);
         Assert.False(rig.Service.HasListener);
 
         entity.IsEnabled = true;
 
         Assert.True(rig.Service.HasListener);
+        Assert.True(listener.IsRegistered);
     }
 
     [Fact]
@@ -225,6 +260,7 @@ public class AudioListenerComponentTests
         var childEntity = new Entity { RootComponent = listener };
         parentEntity.AddChild(childEntity);
         listener.BindServiceForTests(rig.Service);
+        Enter(parentEntity);
 
         Assert.True(rig.Service.HasListener);
 
@@ -238,6 +274,174 @@ public class AudioListenerComponentTests
     }
 
     [Fact]
+    public void DisablingAGrandparentEntity_RemovesTheListener_AndTheChildEntityOwnFlagIsLeftAlone()
+    {
+        using var rig = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var grandparent = new Entity();
+        var parent = new Entity();
+        var child = new Entity { RootComponent = listener };
+        parent.AddChild(child);
+        grandparent.AddChild(parent);
+        listener.BindServiceForTests(rig.Service);
+        Enter(grandparent);
+        Assert.True(rig.Service.HasListener);
+
+        grandparent.IsEnabled = false;
+
+        Assert.False(rig.Service.HasListener);
+        Assert.True(child.IsEnabled);
+
+        grandparent.IsEnabled = true;
+
+        Assert.True(rig.Service.HasListener);
+    }
+
+    [Fact]
+    public void AnEntityDisabledBeforeItEnters_RegistersNothing_UntilItIsEnabled()
+    {
+        using var rig = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener, IsEnabled = false };
+        listener.BindServiceForTests(rig.Service);
+
+        Enter(entity);
+
+        Assert.False(rig.Service.HasListener);
+        Assert.False(listener.IsRegistered);
+
+        entity.IsEnabled = true;
+
+        Assert.True(rig.Service.HasListener);
+    }
+
+    [Fact]
+    public void EnableAndDisableCycles_KeepASingleRegistration()
+    {
+        using var rig = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener };
+        listener.BindServiceForTests(rig.Service);
+        Enter(entity);
+
+        for (var cycle = 0; cycle < 3; cycle++)
+        {
+            entity.IsEnabled = false;
+            Assert.False(rig.Service.HasListener);
+            entity.IsEnabled = true;
+            Assert.True(rig.Service.HasListener);
+        }
+
+        // A single registration: one removal empties the service.
+        listener.Detach();
+
+        Assert.False(rig.Service.HasListener);
+    }
+
+    public enum ListenerExit
+    {
+        RemoveEntityImmediate,
+        RemoveEntityThenUpdate,
+        ClearEntities,
+        RemoveChildEntity,
+        DestroyChildEntityThenUpdate,
+        RemoveComponent,
+        RootReplaced,
+        RemoveChildComponent,
+    }
+
+    [Theory]
+    [InlineData(ListenerExit.RemoveEntityImmediate)]
+    [InlineData(ListenerExit.RemoveEntityThenUpdate)]
+    [InlineData(ListenerExit.ClearEntities)]
+    [InlineData(ListenerExit.RemoveChildEntity)]
+    [InlineData(ListenerExit.DestroyChildEntityThenUpdate)]
+    [InlineData(ListenerExit.RemoveComponent)]
+    [InlineData(ListenerExit.RootReplaced)]
+    [InlineData(ListenerExit.RemoveChildComponent)]
+    public void EveryExitPath_RemovesTheListener_ThroughOnDisable(ListenerExit exit)
+    {
+        using var rig = new SpatialRig(SpatialBackendKind.Fallback);
+        var world = EntityLeavesWorldDetachTests.CreateWorld();
+        var listener = new AudioListenerComponent();
+        listener.BindServiceForTests(rig.Service);
+        Action leave;
+
+        switch (exit)
+        {
+            case ListenerExit.RemoveChildEntity:
+            case ListenerExit.DestroyChildEntityThenUpdate:
+            {
+                var parent = new Entity { Name = "Parent", RootComponent = new LightComponent() };
+                Enter(parent, world);
+                var child = new Entity { Name = "Ears", RootComponent = listener };
+                parent.AddChild(child);
+                leave = exit == ListenerExit.RemoveChildEntity
+                    ? () => parent.RemoveChild(child)
+                    : () =>
+                    {
+                        child.Destroy();
+                        world.Update(1f / 60f);
+                    };
+                break;
+            }
+
+            case ListenerExit.RemoveComponent:
+            {
+                var entity = new Entity { Name = "Ears", RootComponent = new LightComponent() };
+                entity.AddComponent(listener);
+                Enter(entity, world);
+                leave = () => entity.RemoveComponent(listener);
+                break;
+            }
+
+            case ListenerExit.RootReplaced:
+            {
+                var entity = new Entity { Name = "Ears", RootComponent = listener };
+                Enter(entity, world);
+                leave = () => entity.RootComponent = new LightComponent();
+                break;
+            }
+
+            case ListenerExit.RemoveChildComponent:
+            {
+                var root = new TransformComponent();
+                root.AddChildComponent(listener);
+                var entity = new Entity { Name = "Ears", RootComponent = root };
+                Enter(entity, world);
+                leave = () => root.RemoveChildComponent(listener);
+                break;
+            }
+
+            default:
+            {
+                var entity = new Entity { Name = "Ears", RootComponent = listener };
+                Enter(entity, world);
+                leave = exit switch
+                {
+                    ListenerExit.RemoveEntityImmediate => () => EditorWorldEditingService.RemoveEntity(world, entity),
+                    ListenerExit.RemoveEntityThenUpdate => () =>
+                    {
+                        world.RemoveEntity(entity);
+                        world.Update(1f / 60f);
+                    },
+                    _ => () => world.ClearEntities(),
+                };
+                break;
+            }
+        }
+
+        Assert.True(rig.Service.HasListener);
+        Assert.True(listener.IsActiveInWorld);
+
+        leave();
+
+        Assert.False(rig.Service.HasListener);
+        Assert.False(listener.IsRegistered);
+        Assert.False(listener.IsActiveInWorld);
+    }
+
+    [Fact]
     public void TwoListeners_TheLastRegisteredWins_AndTheRemovalOfItReactivatesThePrevious()
     {
         using var rig = new SpatialRig(SpatialBackendKind.Fallback);
@@ -247,6 +451,9 @@ public class AudioListenerComponentTests
         var secondEntity = new Entity { RootComponent = second };
         first.BindServiceForTests(rig.Service);
         second.BindServiceForTests(rig.Service);
+        var world = EntityLeavesWorldDetachTests.CreateWorld();
+        Enter(firstEntity, world);
+        Enter(secondEntity, world);
 
         var voice = rig.PlayAt(rig.CreateAsset(), Ahead4);
         rig.Tick(2);
@@ -262,12 +469,12 @@ public class AudioListenerComponentTests
     public void AnEmitterInitializedBeforeAnyListener_IsSpatializedFromTheFirstUpdateAfterTheListenerRegisters()
     {
         using var rig = new SpatialRig(SpatialBackendKind.Fallback);
-        var world = new World();
+        var world = EntityLeavesWorldDetachTests.CreateWorld();
 
         var emitter = new SoundEmitterComponent { PlayOnStart = true, LocalPosition = new Vector3(0f, 0f, -4f) };
         emitter.BindServicesForTests(rig.Service, rig.CreateAsset());
         var emitterEntity = new Entity { RootComponent = emitter };
-        emitterEntity.InitializeWithWorld(world);
+        Enter(emitterEntity, world);
 
         Assert.True(emitter.IsPlaying);
         var voice = emitter.VoiceForTests;
@@ -277,9 +484,9 @@ public class AudioListenerComponentTests
         rig.Verify(voice, 1f, float.NaN);
 
         var listener = new AudioListenerComponent();
-        var listenerEntity = new Entity { RootComponent = listener };
-        listenerEntity.InitializeWithWorld(world);
         listener.BindServiceForTests(rig.Service);
+        var listenerEntity = new Entity { RootComponent = listener };
+        Enter(listenerEntity, world);
 
         rig.Tick(2);
         rig.Verify(voice, 0.25f, 0f);
@@ -298,6 +505,131 @@ public class AudioListenerComponentTests
 
         Assert.True(resolved.ShouldUpdateThisFrame);
         Assert.Equal(TickPolicy.EveryFrame, withListener.GetEffectivePolicySet().TickPolicy);
+    }
+
+    // ---- re-entry (ADR-0250, audit L33; ADR-0257) --------------------------------------------------------------
+
+    [Fact]
+    public void ReEntryWithAnotherService_LeavesTheListenerInTheNewServiceOnly()
+    {
+        using var first = new SpatialRig(SpatialBackendKind.Fallback);
+        using var second = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener };
+
+        Enter(entity, CreateEnterableWorldWithService(first.Service));
+
+        Assert.True(first.Service.HasListener);
+        Assert.False(second.Service.HasListener);
+
+        // A game that calls InitializeWithWorld again on a live component (RacingGame): the component is still active and
+        // no OnEnable comes, so it takes its place in the service it resolves now, and leaves the old one.
+        entity.InitializeWithWorld(CreateWorldWithService(second.Service));
+
+        Assert.False(first.Service.HasListener);
+        Assert.True(second.Service.HasListener);
+        Assert.True(listener.IsRegistered);
+
+        listener.Detach();
+
+        Assert.False(second.Service.HasListener);
+    }
+
+    [Fact]
+    public void LeavingThenEnteringAWorldWithAnotherService_LeavesTheListenerInTheNewServiceOnly()
+    {
+        using var first = new SpatialRig(SpatialBackendKind.Fallback);
+        using var second = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener };
+        var firstWorld = CreateEnterableWorldWithService(first.Service);
+        Enter(entity, firstWorld);
+
+        EditorWorldEditingService.RemoveEntity(firstWorld, entity);
+
+        Assert.False(first.Service.HasListener);
+        Assert.False(listener.IsRegistered);
+
+        // The removal destroyed the entity (disabled, hidden, to be removed): it comes back as the editor gives it back.
+        entity.ReActivate();
+        Enter(entity, CreateEnterableWorldWithService(second.Service));
+
+        Assert.False(first.Service.HasListener);
+        Assert.True(second.Service.HasListener);
+        Assert.True(listener.IsRegistered);
+    }
+
+    [Fact]
+    public void ReEntryWithTheSameService_KeepsASingleRegistration()
+    {
+        using var rig = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener };
+        var world = CreateEnterableWorldWithService(rig.Service);
+        Enter(entity, world);
+
+        entity.InitializeWithWorld(world);
+
+        Assert.True(rig.Service.HasListener);
+        Assert.True(listener.IsRegistered);
+
+        // A single registration: one removal empties the service.
+        listener.Detach();
+
+        Assert.False(rig.Service.HasListener);
+    }
+
+    [Fact]
+    public void ReEntryInAWorldWithoutAService_RemovesTheListenerFromThePreviousOne()
+    {
+        using var rig = new SpatialRig(SpatialBackendKind.Fallback);
+        var listener = new AudioListenerComponent();
+        var entity = new Entity { RootComponent = listener };
+        Enter(entity, CreateEnterableWorldWithService(rig.Service));
+        Assert.True(rig.Service.HasListener);
+
+        entity.InitializeWithWorld(new World());
+
+        Assert.False(rig.Service.HasListener);
+        Assert.False(listener.IsRegistered);
+    }
+
+    /// <summary>Enters <paramref name="entity"/> in a world through the immediate path of the editor (it becomes active, so its components get OnEnable).</summary>
+    private static World Enter(Entity entity, World world = null)
+    {
+        world ??= EntityLeavesWorldDetachTests.CreateWorld();
+        EditorWorldEditingService.AddEntityReference(world, new EntityReference { AssetId = Guid.Empty, Entity = entity });
+        return world;
+    }
+
+    /// <summary>A world a game of the tests can enter an entity in (<see cref="EntityLeavesWorldDetachTests.CreateWorld"/>) that also holds an audio service.</summary>
+    private static World CreateEnterableWorldWithService(AudioService service)
+    {
+        var world = EntityLeavesWorldDetachTests.CreateWorld();
+        var audioSystem = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
+        SetBackingField(audioSystem, nameof(AudioSystemComponent.Service), service);
+        SetBackingField(world.Game, nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
+        return world;
+    }
+
+    private static World CreateWorldWithService(AudioService service)
+    {
+        var audioSystem = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
+        SetBackingField(audioSystem, nameof(AudioSystemComponent.Service), service);
+
+        var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+        SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
+
+        var world = new World();
+        SetBackingField(world, nameof(World.Game), game);
+        return world;
+    }
+
+    private static void SetBackingField(object instance, string propertyName, object value)
+    {
+        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(field);
+        field.SetValue(instance, value);
     }
 
     // ---- bounding box (g) -----------------------------------------------------

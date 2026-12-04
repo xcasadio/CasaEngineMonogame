@@ -1,5 +1,10 @@
 # PlayStation SPU (software)
 
+> **Status:** Implemented
+> **Verified against:** `c88976c1`
+> **Summary:** A software PlayStation sound processing unit (24 voices, ADPCM, ADSR, reverb) driven by register writes from the game thread and mixed by the software audio backend. The document covers what it emulates, its tables, usage, threading bounds and known accuracy limits.
+> **Code:** `CasaEngine/Framework/Audio/Psx/` (`PsxSpu`, `PsxSpuPort`, `PsxSpuHardwareTables`, `IPsxSpuHost`), `AudioService.TryCreatePsxSpu`
+
 A software PlayStation sound processing unit in the engine (`CasaEngine.Framework.Audio.Psx`, ADR-0058). A game
 drives it with register writes from the game thread, as a PlayStation sound driver would, and hears it mixed with the
 rest of the engine audio by the software backend (ADR-0055). It is written from the psx-spx description of the SPU
@@ -86,19 +91,27 @@ if (audioService.TryCreatePsxSpu(tables, AudioBusNames.Music, out var spu))
 ## Accuracy
 
 The ADPCM decoder, the start of a voice, the Gaussian rounding and the ADSR follow the captures and ENVX tables of
-`nugget/tests/spu` (MIT): with a Gaussian table supplied, all 27 comparable captures and all 39 tables match, compared
-outside this repository (ADR-0084). The captures fix these limits:
+`nugget/tests/spu` (MIT; ADR-0084). The engine ships no capture, and its tests use synthetic blocks.
+
+> **Unverified:** "with a Gaussian table supplied, all 27 comparable captures and all 39 tables match, compared outside
+> this repository". The comparison runs outside the repository (ADR-0084), so the figures cannot be checked here.
+
+The captures fix these limits:
 
 - The decoder history stays at zero at key on, which the start of `adpcm_edge_predictor_1` to `_4` contradicts.
 - Shifts 13 to 15 are measured on the nibbles -8 and 7 only.
 - `flag_end_mute` goes silent 8 frames earlier than the engine.
+
+  > **Unverified:** the direction of the 8-frame gap. ADR-0084 says only that a voice muted by an end flag stops 8
+  > frames after `flag_end_mute`, and one capture shows it; the code sets the release phase and ENDX when the block is reached (`PsxSpu.cs`).
+
 - Key on decodes a block, so ENDX and the repeat address move earlier. No capture fixes that moment.
 
 The hardware origin of the captures rests on their comments. The default cubic interpolation is not what they show,
 and the voice volume sweeps and the reverb have no capture.
 
 The other points psx-spx leaves open (noise generator start, reverb resampling layout, and others) stay marked
-`AMBIGUOUS (psx-spx)` in the code and listed in open question O19 of `ai-agent/tasks/audio-modern-tasks.md`. For them, the
+`AMBIGUOUS (psx-spx)` in the code and listed in open question O19 of `docs/tasks/audio-modern-tasks.md`. For them, the
 tests recompute the psx-spx formulas with synthetic tables, so a misreading would be reproduced by them. Known
 consequence: with the default tables the tone of the reverb is approximate (formula FIR). Its output resampling has a
 gain of two, the factor zero stuffing needs; a test independent of the model checks it.

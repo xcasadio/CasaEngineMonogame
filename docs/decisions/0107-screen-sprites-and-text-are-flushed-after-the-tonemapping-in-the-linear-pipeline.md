@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-15
-- **Source**: this chantier: `ai-agent/tasks/pbr-rendering-tasks.md` (arbitration P5, task T1.6)
+- **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (arbitration P5, task T1.6)
 - Renumbered from ADR-0098 on 2026-11-15 when origin/main was merged (the renumbered lighting decisions are ADR-0098 to ADR-0102 today)
 
 ## Context

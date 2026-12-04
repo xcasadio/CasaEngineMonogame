@@ -43,6 +43,8 @@ public static class Constants
         public const string CameraTrack = ".cameratrack";
         /// <summary>A walking surface of triangles joined by their edges.</summary>
         public const string WalkMesh = ".walkmesh";
+        /// <summary>A collision triangle mesh, binary. See ADR-0166.</summary>
+        public const string CollisionMesh = ".collisionMesh";
 
         //project
         public const string Project = ".json";

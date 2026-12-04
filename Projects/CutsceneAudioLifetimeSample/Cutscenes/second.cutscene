@@ -1,0 +1,28 @@
+{
+  "id": "9c08fea9-338a-440e-b965-766279dfd156",
+  "name": "Second",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      {
+        "type": "Wait",
+        "seconds": 5
+      },
+      {
+        "type": "StopMusic",
+        "fade_out_seconds": 1
+      },
+      {
+        "type": "Wait",
+        "seconds": 2
+      },
+      {
+        "type": "ChangeWorld",
+        "target": "FirstWorld.world"
+      }
+    ]
+  }
+}

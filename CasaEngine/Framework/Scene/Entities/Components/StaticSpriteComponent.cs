@@ -49,10 +49,11 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     private float _tintDuration;
     private float _tintElapsed;
     private IPhysicsWorld _physicsWorldContext;
+    private float _colorScale = 1f;
 
     public PhysicsType PhysicsType { get; }
 
-    public HashSet<Collision> Collisions { get; }
+    public HashSet<Collision> Collisions { get; } = new();
 
     /// <summary>Tint passed to the renderer. White (no tint) by default.</summary>
     public Color Color { get; set; } = Color.White;
@@ -68,6 +69,33 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// over it. 0 by default, which keeps the plain draw calls. No effect on a sprite sorted by a sort key.
     /// </summary>
     public int DrawOrder { get; set; }
+
+    /// <summary>
+    /// A sprite that blends over what lies behind it (ADR-0170): it is drawn after the sprites that are not, the farthest
+    /// first, and tests depth without writing it. False by default. No effect on a sprite sorted by a sort key.
+    /// </summary>
+    public bool Translucent { get; set; }
+
+    /// <summary>
+    /// Factor of the red, green and blue channels of <see cref="Color"/> on the texture (ADR-0171), from
+    /// <see cref="SpriteRendererComponent.MinColorScale"/> to <see cref="SpriteRendererComponent.MaxColorScale"/>. 1 by
+    /// default; above 1 the sprite is brighter than its texture, saturating in the render target.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is NaN or outside 0..2.</exception>
+    public float ColorScale
+    {
+        get => _colorScale;
+        set
+        {
+            if (!SpriteRendererComponent.IsValidColorScale(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The colour scale must be a number from 0 to 2.");
+            }
+
+            _colorScale = value;
+        }
+    }
+
     public SpriteEffects SpriteEffect { get; set; }
 
     /// <summary>Name of the sprite read from the data, until the sprite itself is resolved in <see cref="InitializeWithWorld"/>.</summary>
@@ -92,6 +120,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Color = other.Color;
         BlendMode = other.BlendMode;
         DrawOrder = other.DrawOrder;
+        Translucent = other.Translucent;
+        _colorScale = other._colorScale;
     }
 
     protected override void InitializePrivate()
@@ -103,12 +133,17 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     {
         base.InitializeWithWorld(world);
 
+        // ADR-0250: a repeated entry gives back the collisions of the previous one, in the physics world that holds them,
+        // before taking the physics world of this entry.
+        RemoveCollisions();
+
         _spriteRendererComponent = Owner.World.Game.GetGameComponent<SpriteRendererComponent>();
     _depthSortable2DComponent = Owner.GetComponent<DepthSortable2DComponent>();
         _physicsWorldContext = Owner.World.PhysicsWorld;
 
         if (_sprite != null)
         {
+            AddCollisions();
             return;
         }
 
@@ -128,7 +163,11 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     public override void Detach()
     {
+        // ADR-0250: the bodies leave the simulation (and give back their shape) while the physics world is still known:
+        // a body left behind would make the contact dispatch read a component without owner (audit L39).
+        RemoveCollisions();
         ReleaseSpriteAssetHandles();
+        _physicsWorldContext = null;
         base.Detach();
     }
 
@@ -324,25 +363,23 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);
-            _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, in sortKey, BlendMode, scissorRectangle, drawDebug: true);
+            _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle, drawDebug: true);
             return;
         }
 
-        _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, BlendMode, DrawOrder, scissorRectangle, drawDebug: true);
+        _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle, drawDebug: true);
     }
 
-    public override void OnEnabledValueChange()
+    protected override void OnEnable()
     {
-        base.OnEnabledValueChange();
+        base.OnEnable();
+        AddCollisions();
+    }
 
-        if (Owner.IsEnabled)
-        {
-            AddCollisions();
-        }
-        else
-        {
-            RemoveCollisions();
-        }
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        RemoveCollisions();
     }
 
     public override void Load(JObject element)
@@ -357,6 +394,34 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Color = element.ContainsKey("color") ? ReadColor(element["color"]) : Color.White;
         BlendMode = element.ContainsKey("blend_mode") ? ReadBlendMode(element["blend_mode"]) : SpriteBlendMode.Opaque;
         DrawOrder = element.ContainsKey("draw_order") ? ReadDrawOrder(element["draw_order"]) : 0;
+        Translucent = element.ContainsKey("translucent") && ReadTranslucent(element["translucent"]);
+        ColorScale = element.ContainsKey("color_scale") ? ReadColorScale(element["color_scale"]) : 1f;
+    }
+
+    private static float ReadColorScale(JToken token)
+    {
+        if (token.Type is JTokenType.Integer or JTokenType.Float)
+        {
+            var value = token.Value<double>();
+            if (value >= SpriteRendererComponent.MinColorScale && value <= SpriteRendererComponent.MaxColorScale)
+            {
+                return (float)value;
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(StaticSpriteComponent)}: invalid 'color_scale' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON number from 0 to 2.");
+    }
+
+    private static bool ReadTranslucent(JToken token)
+    {
+        if (token.Type == JTokenType.Boolean)
+        {
+            return token.Value<bool>();
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(StaticSpriteComponent)}: invalid 'translucent' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON boolean.");
     }
 
     private static int ReadDrawOrder(JToken token)
@@ -428,6 +493,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         var assetInfo = AssetCatalog.Get(spriteDataName);
         if (assetInfo == null)
         {
+            RemoveCollisions();
             ReleaseSpriteAssetHandles();
             _spriteData = null;
             throw new InvalidDataException($"{nameof(StaticSpriteComponent)}: sprite '{spriteDataName}' is not in the asset catalog.");
@@ -495,17 +561,25 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             _sprite = Sprite.Create(spriteData, assetContentManager);
         }
 
-        if (Owner?.IsEnabled != false)
-        {
-            AddCollisions();
-        }
+        AddCollisions();
 
         IsBoundingBoxDirty = true;
         return true;
     }
 
+    /// <summary>
+    /// Builds the collision bodies of the sprite data and inserts them in the physics world. Does nothing without sprite
+    /// data or physics world (before the entry, after a <see cref="Detach"/>), while the component is not active in its world
+    /// (ADR-0257: <see cref="OnEnable"/> builds them, <see cref="OnDisable"/> removes them), or when the bodies already exist
+    /// (ADR-0250: never a second set).
+    /// </summary>
     private void AddCollisions()
     {
+        if (_spriteData == null || _physicsWorldContext == null || _collisionObjects.Count > 0 || !IsActiveInWorld)
+        {
+            return;
+        }
+
         foreach (var collisionShape in _spriteData.CollisionShapes)
         {
             var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, LocalScale, WorldMatrixNoScale, _physicsWorldContext, this);
@@ -519,13 +593,26 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
+    /// <summary>
+    /// Removes every collision body from the simulation, clears the collision data of this component, disposes the bodies
+    /// (which gives back their shape to the cache) and empties the list.
+    /// </summary>
     public void RemoveCollisions()
     {
-        foreach (var (_, collisionObject) in _collisionObjects)
+        if (_collisionObjects.Count == 0)
         {
-            _physicsWorldContext.RemoveCollisionObject(collisionObject);
-            _physicsWorldContext.ClearCollisionDataFrom(this);
+            return;
         }
+
+        for (int i = 0; i < _collisionObjects.Count; i++)
+        {
+            var collisionObject = _collisionObjects[i].Item2;
+            _physicsWorldContext?.RemoveCollisionObject(collisionObject);
+            collisionObject.Dispose();
+        }
+
+        _collisionObjects.Clear();
+        _physicsWorldContext?.ClearCollisionDataFrom(this);
     }
 
     public void TryLoadSpriteData(string spriteDataName)

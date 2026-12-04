@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Threading;
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 
 namespace CasaEngine.Framework.Scripting.Coroutines;
 
@@ -141,6 +143,13 @@ public sealed class CoroutineManager : ICoroutineManager
                 continue;
             }
 
+            // ADR-0256: the coroutines of an inactive entity or component wait, they are neither advanced nor stopped (only
+            // leaving the world stops them). Their instructions do not run, so a wait does not count down meanwhile.
+            if (IsOwnerInactive(instance.Owner))
+            {
+                continue;
+            }
+
             try
             {
                 UpdateCoroutine(instance, context);
@@ -160,6 +169,21 @@ public sealed class CoroutineManager : ICoroutineManager
         }
 
         RemoveCompletedAndStoppedCoroutines();
+    }
+
+    /// <summary>
+    /// True when the owner is an entity or an entity component that is not active in its world (ADR-0255: not entered, leaving,
+    /// disabled in the hierarchy, or in a world that sleeps). Any other owner (null, a director, the world) is never suspended.
+    /// Two type tests and a boolean read, no allocation.
+    /// </summary>
+    private static bool IsOwnerInactive(object owner)
+    {
+        return owner switch
+        {
+            EntityComponent component => !component.IsActiveInWorld,
+            Entity entity => !entity.IsActiveInWorld,
+            _ => false
+        };
     }
 
     private void AddPendingCoroutines()
@@ -437,7 +461,8 @@ public sealed class CoroutineManager : ICoroutineManager
             return CoroutineDebugStates.Completed;
         }
 
-        if (instance.CurrentInstruction != null || instance.WaitingHandle.IsValid || instance.ResumeFrameIndex >= 0)
+        if (instance.CurrentInstruction != null || instance.WaitingHandle.IsValid || instance.ResumeFrameIndex >= 0
+            || IsOwnerInactive(instance.Owner))
         {
             return CoroutineDebugStates.Waiting;
         }

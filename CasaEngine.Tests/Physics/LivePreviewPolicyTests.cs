@@ -101,7 +101,7 @@ public class LivePreviewPolicyTests
         entity.RootComponent = root;
         root.LocalTransform.Position = position;
         root.AddChildComponent(collision);
-        collision.InitializeWithWorld(world);
+        ManualEntityEntry.Enter(entity, world);
         return root;
     }
 

@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-15
-- **Source**: this chantier: `ai-agent/tasks/pbr-rendering-tasks.md` (arbitration P12, task T9.1; completed by task T9.2)
+- **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (arbitration P12, task T9.1; completed by task T9.2)
 
 ## Context
 

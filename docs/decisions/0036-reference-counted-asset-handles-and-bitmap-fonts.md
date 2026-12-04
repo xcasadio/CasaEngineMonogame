@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; its compatibility clause (pinning by `Load<T>` and `AddAsset`) is superseded by [ADR-0037](0037-counted-handles-replace-load-and-categories.md)
 - **Date**: 2026-09-21
-- **Source**: this chantier: `ai-agent/tasks/asset-handles-tasks.md`, branch `chantier/asset-handles`. Decided
+- **Source**: this chantier: `docs/tasks/archive/asset-handles-tasks.md`, branch `chantier/asset-handles`. Decided
   with the author on 2026-09-21, after the Alundra port's E13.d in-game check found that the inventory texts
   lost their bitmap font after a map change.
 
@@ -103,7 +103,7 @@ independent reviewer.
 - Assets loaded through the existing `Load<T>` stay pinned, so this record changes nothing for existing
   callers. Moving them to handles, where freeing matters, is follow-up work, together with per-map scopes.
 - A text element can only use a bitmap family that is held when its window is built. MGUI ignores an unknown
-  `FontFamily` silently; this gap is recorded in `ai-agent/audits/mgui-gaps-from-xaml-screens.md`, not
+  `FontFamily` silently; this gap is recorded in `docs/audits/mgui-gaps-from-xaml-screens.md`, not
   worked around.
 - The asset manager stays single-threaded, as today.
 - MGUI gains one additive API. The author's MGUI checkout was on `develop` at `fbd6280` while this repository

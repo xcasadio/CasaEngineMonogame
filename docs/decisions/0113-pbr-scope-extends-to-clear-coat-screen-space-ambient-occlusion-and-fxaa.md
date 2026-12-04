@@ -2,11 +2,11 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-15
-- **Source**: this chantier: `ai-agent/tasks/pbr-clearcoat-ssao-fxaa-tasks.md` (decisions D1 to D3, arbitrations P1 and P2), from the author's request of 2026-11-15
+- **Source**: this chantier: `docs/tasks/pbr-clearcoat-ssao-fxaa-tasks.md` (decisions D1 to D3, arbitrations P1 and P2), from the author's request of 2026-11-15
 
 ## Context
 
-ADR-0103 listed "transmission, refraction, clear coat and the other glTF material extensions" as out of scope of the PBR work, and the executed plan `ai-agent/tasks/pbr-rendering-tasks.md` did not add an anti-aliasing pass or an ambient occlusion pass. A car-paint material needs a varnish layer, and the `LinearHdr` image chain has no edge smoothing (no multisampling, `CasaEngineGame.cs:191`) and no contact darkening. The author chose FXAA over TAA and MSAA, and a clear coat on a dielectric for car paint.
+ADR-0103 listed "transmission, refraction, clear coat and the other glTF material extensions" as out of scope of the PBR work, and the executed plan `docs/tasks/pbr-rendering-tasks.md` did not add an anti-aliasing pass or an ambient occlusion pass. A car-paint material needs a varnish layer, and the `LinearHdr` image chain has no edge smoothing (no multisampling, `CasaEngineGame.cs:191`) and no contact darkening. The author chose FXAA over TAA and MSAA, and a clear coat on a dielectric for car paint.
 
 ## Decision
 

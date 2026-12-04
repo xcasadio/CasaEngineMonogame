@@ -1,0 +1,10 @@
+{
+  "id": "8b99a047-e7c5-4afe-a4a7-64daf454213d",
+  "name": "drone",
+  "audio_file_asset_id": "01b6ede5-e059-4ed4-87aa-199063004f3e",
+  "volume": 0.4,
+  "pitch": 0.0,
+  "is_looped": true,
+  "bus_name": "Sfx",
+  "is_streaming": false
+}

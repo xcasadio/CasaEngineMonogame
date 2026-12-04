@@ -13,9 +13,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     private const float CompletionEpsilon = 0.0001f;
     private const int DefaultMaxStepsPerFrame = 4;
 
-    private readonly GameWorld _world;
     private float _fixedStepAccumulator;
-    private readonly HashSet<Entity> _registeredEntities = [];
     private readonly List<CharacterControllerComponent> _controllers = [];
     private readonly List<NavigationAgentComponent> _navigationAgents = [];
     private readonly List<SteeringAgentComponent> _steeringAgents = [];
@@ -30,10 +28,9 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
 
     public CharacterMotionSystem(GameWorld world)
     {
-        _world = world ?? throw new ArgumentNullException(nameof(world));
-        _world.EntityAdded += OnEntityAdded;
-        _world.EntityRemoved += OnEntityRemoved;
-        _world.EntitiesClear += OnEntitiesClear;
+        // The system listens to nothing: the components it drives register in OnEnable and withdraw in OnDisable
+        // (ADR-0257), so it drives exactly the active ones (ADR-0256).
+        ArgumentNullException.ThrowIfNull(world);
     }
 
     /// <summary>
@@ -129,8 +126,6 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         var request = new CharacterMoveToRequest(this, owner, entity, controller, target.RootComponent.Position, target, options);
         _moveToRequests.Add(request);
         request.Begin();
-        RegisterEntity(entity);
-        RegisterComponent(controller);
         return request;
     }
 
@@ -174,8 +169,6 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
 
     public void Update(FrameTime frameTime)
     {
-        RefreshEntityRegistrations();
-
         float elapsedTime = frameTime.DeltaTime;
         if (elapsedTime <= 0f)
         {
@@ -272,15 +265,8 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             _moveToRequests[index].Cancel();
         }
 
-        foreach (Entity entity in _registeredEntities)
-        {
-            entity.ComponentAdded -= OnEntityComponentAdded;
-            entity.ComponentRemoved -= OnEntityComponentRemoved;
-        }
-
         _fixedStepAccumulator = 0f;
 
-        _registeredEntities.Clear();
         _controllers.Clear();
         _navigationAgents.Clear();
         _steeringAgents.Clear();
@@ -417,64 +403,23 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         }
     }
 
-    private void RefreshEntityRegistrations()
+    /// <summary>
+    /// Registers a driven component, called by the component in its <c>OnEnable</c> (ADR-0257): the system drives only
+    /// what is registered, that is the active components. Idempotent.
+    /// </summary>
+    internal void Register(EntityComponent component)
     {
-        for (int index = 0; index < _world.Entities.Count; index++)
-        {
-            RegisterEntity(_world.Entities[index]);
-        }
+        RegisterComponent(component);
     }
 
-    private void RegisterEntity(Entity entity)
+    /// <summary>
+    /// Withdraws a driven component, called by the component in its <c>OnDisable</c>. Idempotent, and a no-op once the
+    /// system was cleared: <c>World.Clear</c> clears the runtime systems before the entities leave, so the components
+    /// withdraw from an empty system.
+    /// </summary>
+    internal void Unregister(EntityComponent component)
     {
-        if (!_registeredEntities.Add(entity))
-        {
-            return;
-        }
-
-        entity.ComponentAdded += OnEntityComponentAdded;
-        entity.ComponentRemoved += OnEntityComponentRemoved;
-
-        if (entity.RootComponent != null)
-        {
-            RegisterComponent(entity.RootComponent);
-        }
-
-        foreach (EntityComponent component in entity.Components)
-        {
-            RegisterComponent(component);
-        }
-
-        foreach (Entity child in entity.Children)
-        {
-            RegisterEntity(child);
-        }
-    }
-
-    private void UnregisterEntity(Entity entity)
-    {
-        if (!_registeredEntities.Remove(entity))
-        {
-            return;
-        }
-
-        entity.ComponentAdded -= OnEntityComponentAdded;
-        entity.ComponentRemoved -= OnEntityComponentRemoved;
-
-        if (entity.RootComponent != null)
-        {
-            UnregisterComponent(entity.RootComponent);
-        }
-
-        foreach (EntityComponent component in entity.Components)
-        {
-            UnregisterComponent(component);
-        }
-
-        foreach (Entity child in entity.Children)
-        {
-            UnregisterEntity(child);
-        }
+        UnregisterComponent(component);
     }
 
     private void RegisterComponent(EntityComponent component)
@@ -543,31 +488,6 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
                 _animationBridges.Remove(animationBridge);
                 break;
         }
-    }
-
-    private void OnEntityAdded(object sender, Entity entity)
-    {
-        RegisterEntity(entity);
-    }
-
-    private void OnEntityRemoved(object sender, Entity entity)
-    {
-        UnregisterEntity(entity);
-    }
-
-    private void OnEntitiesClear(object sender, EventArgs e)
-    {
-        Clear();
-    }
-
-    private void OnEntityComponentAdded(object sender, EntityComponent component)
-    {
-        RegisterComponent(component);
-    }
-
-    private void OnEntityComponentRemoved(object sender, EntityComponent component)
-    {
-        UnregisterComponent(component);
     }
 
     private static void AddUnique<T>(List<T> components, T component)
@@ -665,6 +585,13 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
                     Complete(reachedDestination: false, timedOut: true);
                     return false;
                 }
+            }
+
+            // A request is not driven while its controller is inactive (disabled entity or parent, ADR-0256): it waits,
+            // its timeout still counts, and it ends by itself when the controller leaves the world (no owner above).
+            if (!_controller.IsActiveInWorld)
+            {
+                return false;
             }
 
             if (_followedEntity != null)

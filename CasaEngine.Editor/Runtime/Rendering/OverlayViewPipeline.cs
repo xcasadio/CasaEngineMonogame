@@ -112,10 +112,7 @@ public class OverlayViewPipeline : IViewRenderPipeline
             view.World.Draw(in frame);
         }
 
-        foreach (var renderer in renderers)
-        {
-            renderer.Flush(in frame, view.RenderStats);
-        }
+        DefaultViewPipeline.FlushRenderers(graphicsDevice, view, in frame, renderers);
     }
 
     /// <summary>

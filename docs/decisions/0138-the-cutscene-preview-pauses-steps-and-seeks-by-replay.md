@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-18
-- **Source**: this chantier: `ai-agent/tasks/cutscene-editor-transport-tasks.md` (decisions D1 to D5, settled with the author, and choices P1 to P15, approved with the plan and open to correction at its acceptance), branch `chantier/cutscene-property-editing`. Refines ADR-0135 and ADR-0137; replaces one point of each (see P7 and P10).
+- **Source**: this chantier: `docs/tasks/archive/cutscene-editor-transport-tasks.md` (decisions D1 to D5, settled with the author, and choices P1 to P15, approved with the plan and open to correction at its acceptance), branch `chantier/cutscene-property-editing`. Refines ADR-0135 and ADR-0137; replaces one point of each (see P7 and P10).
 - Renumbered from ADR-0099 on 2026-11-19 when origin/main was merged (its ADR-0099 is another decision)
 
 ## Context

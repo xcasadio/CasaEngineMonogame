@@ -1,5 +1,10 @@
 # Viewport camera controls
 
+> **Status:** Implemented
+> **Verified against:** `6d3557a9`
+> **Summary:** Mouse and keyboard controls of the editor 3D world viewport and of the demos' arc-ball camera, which share `ViewportCameraNavigation` and follow Unreal's perspective viewport.
+> **Code:** `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `EditorViewportCameraController`, `EditorViewportGizmoInput`
+
 The perspective view of the editor's world viewport and the default camera of `CasaEngine.Demos` (`ScriptArcBallCamera`) share the controls of Unreal Engine's perspective viewport ([Viewport Controls, UE 5.9](https://dev.epicgames.com/documentation/unreal-engine/viewport-controls-in-unreal-engine)). Both run the same code, `ViewportCameraNavigation` (`CasaEngine/Framework/Scene/Cameras`). Decision: [ADR-0089](../decisions/0089-viewport-camera-navigation-follows-unreal.md). The values below are the defaults; the editor lets each user change them ([editor-preferences.md](editor-preferences.md)).
 
 ## Mouse

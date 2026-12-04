@@ -127,7 +127,7 @@ public class DemoScreenXamlTests
     [Fact]
     public void TheMainMenu_DeclaresWhatItsScreenLooksUp()
     {
-        // MainMenuScreen finds these by name (ai-agent/tasks/demos-main-menu-tasks.md, decision D3), and the screen fills
+        // MainMenuScreen finds these by name (docs/tasks/demos-main-menu-tasks.md, decision D3), and the screen fills
         // the view of the menu world; a rename in the markup must break here rather than in the demo.
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop(1024, 768);
 

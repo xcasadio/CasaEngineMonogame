@@ -69,8 +69,6 @@ public sealed class TransparentPass : RenderPass
         ShaderBindCache shaderCache,
         RenderShaderSelector shaderSelector)
     {
-        var stats = context.Stats;
-
         // The sort key already encodes reversed distance (farthest first) for transparent
         // items, so ascending iteration draws back-to-front as required by alpha blending.
         // Since the list is sorted by key, all transparent/overlay items form a contiguous
@@ -80,26 +78,34 @@ public sealed class TransparentPass : RenderPass
         for (int i = startIndex; i < items.Count; i++)
         {
             var item = items[i];
-
-            // Everything at/after the lower bound is transparent/overlay by construction,
-            // no per-item queue filter needed.
-            if ((item.Features & ShaderFeature.Instanced) != 0)
-            {
-                continue;
-            }
-
-            if (item.Mesh.VertexBuffer is null || item.Mesh.IndexBuffer is null)
-            {
-                continue;
-            }
-
-            if (stats is not null)
-            {
-                stats.TransparentItems++;
-            }
-
-            DrawItem(in item, in context, stateCache, shaderCache, shaderSelector, stats);
+            DrawTransparentItem(in item, in context, stateCache, shaderCache, shaderSelector);
         }
+    }
+
+    internal static void DrawTransparentItem(
+        in RenderItem item,
+        in RenderContext context,
+        RenderStateCache stateCache,
+        ShaderBindCache shaderCache,
+        RenderShaderSelector shaderSelector)
+    {
+        if ((item.Features & ShaderFeature.Instanced) != 0)
+        {
+            return;
+        }
+
+        if (item.Mesh.VertexBuffer is null || item.Mesh.IndexBuffer is null)
+        {
+            return;
+        }
+
+        var stats = context.Stats;
+        if (stats is not null)
+        {
+            stats.TransparentItems++;
+        }
+
+        DrawItem(in item, in context, stateCache, shaderCache, shaderSelector, stats);
     }
 
     /// <summary>

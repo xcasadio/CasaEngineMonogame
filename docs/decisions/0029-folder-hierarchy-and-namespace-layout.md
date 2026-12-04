@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-06 (backfill)
-- **Source**: `ai-agent/audits/CasaEngine_folder_hierarchy_namespace_compatibility.md:1-53`
+- **Source**: `docs/audits/CasaEngine_folder_hierarchy_namespace_compatibility.md:1-53`
 
 ## Context
 

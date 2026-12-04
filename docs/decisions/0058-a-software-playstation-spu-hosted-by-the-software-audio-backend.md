@@ -3,7 +3,7 @@
 - **Status**: Accepted (hardware tables policy superseded in part by ADR-0061 and ADR-0062: the engine ships the ADPCM coefficients and a formula-computed reverb FIR). Amended by ADR-0084 (published captures decide the decoder, the start of a voice and the ADSR) and by ADR-0263 (the reverb output resampling has a gain of two)
 - **Date**: 2026-10-06 (decided by the agent in AUTO mode after the author's "fini tout", within the approved
   program envelope; to be confirmed by the author on return)
-- **Source**: this chantier: `ai-agent/tasks/audio-modern-tasks.md`, slice X1 (tasks T4.1-T4.5, decisions P9 and
+- **Source**: this chantier: `docs/tasks/audio-modern-tasks.md`, slice X1 (tasks T4.1-T4.5, decisions P9 and
   P17, open questions O12 and O19). Builds on ADR-0055 (engine-owned software mixer) and ADR-0056 (optional backend
   capabilities).
 

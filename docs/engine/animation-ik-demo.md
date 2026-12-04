@@ -1,24 +1,29 @@
 # Animation IK Demo
 
-`AnimationIkDemo` is the dedicated runtime showcase for the new two-bone IK solver.
+> **Status:** Implemented
+> **Verified against:** `c164e603`
+> **Summary:** `AnimationIkDemo`, the showcase of the two-bone IK solver on the `kid_idle` skinned character, with a debug view of the chain, target and pole.
+> **Code:** `CasaEngine.Demos/Demos/AnimationIkDemo.cs`, `SkinnedMeshComponent.SetTwoBoneIkConstraint`, `IkSolverTwoBone`
+
+`AnimationIkDemo` (title `Animation IK demo`, theme `Animation`) is the runtime showcase for the two-bone IK solver.
 
 What it demonstrates:
-- real skinned character content driven by the modern animation runtime
-- automatic selection of a valid two-bone chain from the loaded skeleton
+- a real skinned character driven by the animation runtime
+- automatic selection of a two-bone chain from the loaded skeleton (`ResolveBestChain`)
 - runtime IK target driving with live weight changes
-- debug visualization of the chain, target, and pole vector
+- debug visualization of the chain, target and pole vector
 
-Controls:
-- `Space`: toggle automatic target orbit
-- `I`: enable or disable IK
-- `V`: toggle the skeleton/pose debug overlay
-- `Left/Right/Up/Down`: move the target when orbit is disabled
-- `PageUp/PageDown`: move the target vertically when orbit is disabled
-- `O` / `P`: decrease or increase IK weight
-- `Backspace`: reset the target from the current pose
-- `R`: reset actor transform and target
+Controls (input actions of `CasaEngine.Demos/Content/demos-input.buttonsMapping`, default keys):
+- `Space` (`Ik.Orbit`): toggle the automatic target orbit
+- `I` (`Ik.Toggle`): enable or disable the IK
+- `V` (`Ik.Skeleton`): toggle the skeleton/pose debug overlay
+- `Left/Right/Up/Down` (`Move.*`): move the target when the orbit is disabled
+- `PageUp/PageDown` (`Ik.TargetUp`, `Ik.TargetDown`): move the target vertically when the orbit is disabled
+- `O` / `P` (`Ik.WeightDown`, `Ik.WeightUp`): decrease or increase the IK weight
+- `Backspace` (`Ik.TargetToPose`): put the target back on the current pose
+- `R` (`Ik.Reset`): reset the actor transform and the target
 
 Implementation notes:
-- the demo uses `SkinnedMeshComponent.SetTwoBoneIkConstraint(...)`
-- constraints are applied during `RiggedModel` pose post-processing, after animation evaluation and before the final skinned pose is pushed to nodes
-- the current sample uses `Content\\SkinnedMesh\\kid_idle.model` so the IK solver is demonstrated on real content without procedural placeholder geometry
+- The demo calls `SkinnedMeshComponent.SetTwoBoneIkConstraint(...)`.
+- The constraints are solved in `SkinnedMeshComponent.OnAnimationRuntimePosePostProcessing`, the handler of the `SkinnedMeshAnimationRuntime.PosePostProcessing` event: after the animation is evaluated into the local and model poses, and before the skinning palette is updated.
+- The sample loads `SkinnedMesh\kid_idle.model`, so the solver is shown on real content.

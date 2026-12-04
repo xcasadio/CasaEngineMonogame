@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-05 (plan E19.g G2c read until READY on 2026-10-05; work in the engine authorized by the author on 2026-10-03)
-- **Source**: this chantier: `ai-agent/tasks/e19g2c-backdrop-stp-tasks.md` (rule G2c-R2). Parent repository:
+- **Source**: this chantier: `docs/tasks/e19g2c-backdrop-stp-tasks.md` (rule G2c-R2). Parent repository:
   `docs/plan-e19-opcodes.md`, step E19.g G2c and decision D-E19-68 (the author's rule "the binary decides": the backdrops render the
   per-texel semi-transparency like the original). Extends ADR-0051 (the same two disjoint passes, for the sprites of entities); replaces
   no ADR.

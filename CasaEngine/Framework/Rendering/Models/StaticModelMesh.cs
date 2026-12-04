@@ -16,6 +16,7 @@ public class StaticModelMesh
     private VertexPositionNormalTexture[] _vertices = Array.Empty<VertexPositionNormalTexture>();
     private VertexPositionNormalTextureTangent[] _tangentVertices = Array.Empty<VertexPositionNormalTextureTangent>();
     private uint[] _indices = Array.Empty<uint>();
+    private Dictionary<SubMesh, SubMeshCenter> _subMeshCenters;
 
     public string Name { get; set; } = string.Empty;
 
@@ -85,6 +86,7 @@ public class StaticModelMesh
         _vertices = vertices;
         _tangentVertices = Array.Empty<VertexPositionNormalTextureTangent>();
         _indices = indices;
+        _subMeshCenters?.Clear();
         UpdateBounds(vertices);
     }
 
@@ -96,6 +98,7 @@ public class StaticModelMesh
         _tangentVertices = vertices;
         _vertices = ConvertVertices(vertices);
         _indices = indices;
+        _subMeshCenters?.Clear();
         UpdateBounds(_vertices);
     }
 
@@ -172,8 +175,69 @@ public class StaticModelMesh
         _vertices = element.GetElements("vertices", o => o.GetVertexPositionNormalTexture()).ToArray();
         _tangentVertices = LoadTangentVertices(element, _vertices, Name);
         _indices = element.GetElements("indices", o => o.GetUInt32()).ToArray();
+        _subMeshCenters?.Clear();
         UpdateBounds(_vertices);
     }
+
+    internal Vector3 GetDrawCenter(SubMesh subMesh)
+    {
+        if (subMesh is null || subMesh.PrimitiveCount == 0)
+        {
+            return (Min + Max) * 0.5f;
+        }
+
+        if (_subMeshCenters is not null
+            && _subMeshCenters.TryGetValue(subMesh, out var cached)
+            && cached.IndexStart == subMesh.IndexStart
+            && cached.PrimitiveCount == subMesh.PrimitiveCount
+            && cached.VertexOffset == subMesh.VertexOffset
+            && cached.PrimitiveType == PrimitiveType)
+        {
+            return cached.Center;
+        }
+
+        long indexCount = PrimitiveType switch
+        {
+            PrimitiveType.TriangleList => (long)subMesh.PrimitiveCount * 3,
+            PrimitiveType.TriangleStrip => (long)subMesh.PrimitiveCount + 2,
+            PrimitiveType.LineList => (long)subMesh.PrimitiveCount * 2,
+            PrimitiveType.LineStrip => (long)subMesh.PrimitiveCount + 1,
+            _ => throw new InvalidOperationException($"Static mesh '{Name}' uses unsupported primitive type {PrimitiveType}."),
+        };
+        long end = (long)subMesh.IndexStart + indexCount;
+        if (subMesh.PrimitiveCount < 0 || subMesh.IndexStart < 0 || end > _indices.Length)
+        {
+            throw new InvalidOperationException($"Static mesh '{Name}' has an invalid sub-mesh index range.");
+        }
+
+        Vector3 min = new(float.PositiveInfinity);
+        Vector3 max = new(float.NegativeInfinity);
+        for (int i = subMesh.IndexStart; i < end; i++)
+        {
+            long vertexIndex = (long)_indices[i] + subMesh.VertexOffset;
+            if (vertexIndex < 0 || vertexIndex >= _vertices.Length)
+            {
+                throw new InvalidOperationException($"Static mesh '{Name}' has a sub-mesh index outside its vertex buffer.");
+            }
+
+            var position = _vertices[(int)vertexIndex].Position;
+            min = Vector3.Min(min, position);
+            max = Vector3.Max(max, position);
+        }
+
+        Vector3 center = (min + max) * 0.5f;
+        _subMeshCenters ??= new Dictionary<SubMesh, SubMeshCenter>();
+        _subMeshCenters[subMesh] = new SubMeshCenter(
+            subMesh.IndexStart, subMesh.PrimitiveCount, subMesh.VertexOffset, PrimitiveType, center);
+        return center;
+    }
+
+    private readonly record struct SubMeshCenter(
+        int IndexStart,
+        int PrimitiveCount,
+        int VertexOffset,
+        PrimitiveType PrimitiveType,
+        Vector3 Center);
 
     // The optional "tangents" array (ADR-0123): one entry per vertex, in the order of "vertices". Absent, the mesh has
     // no tangents. With another number of entries the data is wrong: it is reported and the mesh loads without tangents.

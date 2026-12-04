@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-08
-- **Source**: this chantier: `ai-agent/tasks/demos-main-menu-tasks.md` (decisions D1 to D8, taken with the author on
+- **Source**: this chantier: `docs/tasks/demos-main-menu-tasks.md` (decisions D1 to D8, taken with the author on
   2026-10-08), branch `chantier/demos-main-menu` from `main` (`07e354d0`).
 
 ## Context

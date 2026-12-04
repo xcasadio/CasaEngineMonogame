@@ -1,8 +1,12 @@
 # Audio profiler panel
 
+> **Status:** Implemented
+> **Verified against:** `6d3557a9`
+> **Summary:** A read-only "Audio" tool panel showing the audio backend statistics and one level meter per mixing bus, while editing and in play-in-editor.
+> **Code:** `CasaEngine.Editor/Controls/AudioProfilerPanel.cs`, `AudioMeterControl.cs`, `AudioProfilerModel.cs`
+
 A read-only "Audio" tool panel that shows the audio backend's statistics and one level meter per mixing bus, while
 editing and in play-in-editor. Decision: [ADR-0060](../decisions/0060-lock-free-bus-metering-and-a-read-only-audio-profiler-panel.md).
-Code: `CasaEngine.Editor/Controls/AudioProfilerPanel.cs`, `AudioMeterControl.cs`, `AudioProfilerModel.cs`.
 
 ## Opening it
 
@@ -31,11 +35,10 @@ The panel changes nothing in the mix: it does not edit volumes, mutes or effects
   between two reads, ADR-0060); reading allocates nothing.
 - Peak hold lasts 1.5 s, then the marker falls at 20 dB/s; the bars rise at once and fall at 20 dB/s. These are panel
   choices, not a metering standard.
-- Texts are rebuilt at most four times per second, and only when a displayed value changes by at least 0.1 dB.
+- Texts are rebuilt at most four times per second, and only when a displayed value changed.
 
 ## Limits
 
 - Meters exist only under the software backend.
 - The SPU line says whether the backend can host an SPU, not the state of a running one.
-- An editable mixer panel, solo, a mixer asset and waveforms are not part of this panel (open question O24 of the
-  audio plan).
+- Editing the mixer (faders, mute, solo, the `.audioMixer` asset) is not part of this panel: see [audio-mixer-panel.md](audio-mixer-panel.md).

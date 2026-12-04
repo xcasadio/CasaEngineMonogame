@@ -1,5 +1,10 @@
 # Editor preferences
 
+> **Status:** Implemented
+> **Verified against:** `6d3557a9`
+> **Summary:** The per-user mouse and camera preferences of the editor viewports: the `Windows > Editor Preferences` panel and the `%APPDATA%/CasaEngine/editor.preferences.json` file with its keys, defaults and bounds.
+> **Code:** `CasaEngine.Editor/Runtime/EditorPreferences.cs`, `EditorPreferencesSerializer`, `EditorPreferencesStore`, `EditorPreferencesPanel`
+
 `Windows > Editor Preferences` edits the per-user mouse and camera preferences of the editor's viewports. Decision: [ADR-0091](../decisions/0091-editor-user-preferences-file.md); the fly speed and grid keys: [ADR-0275](../decisions/0275-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md); the camera preview key: [ADR-0276](../decisions/0276-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md). The controls themselves are described in [viewport-camera-controls.md](viewport-camera-controls.md).
 
 ## Panel
@@ -60,6 +65,7 @@
 
 - A missing key takes its default.
 - A value out of its bounds is clamped; a value of the wrong type takes its default. Both are reported once as a warning naming the key.
+- A `version` other than 1 is reported as a warning: the known keys are read, the others are ignored.
 - A file that is not valid Json loads the defaults with a warning, and is left as it is until a preference changes.
 - The file is written once, a second after the last change, and when the editor closes. Typing a value does not write the file at each keystroke.
 

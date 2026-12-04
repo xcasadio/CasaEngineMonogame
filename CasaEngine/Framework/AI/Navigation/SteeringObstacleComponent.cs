@@ -17,6 +17,19 @@ public sealed class SteeringObstacleComponent : EntityComponent, ISteeringObstac
 
     public float Radius { get; set; }
 
+    // The index registers this provider only while it is active (ADR-0257).
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        UniformGridSteeringSpatialIndex.Of(Owner)?.RegisterProvider(Owner, this);
+    }
+
+    protected override void OnDisable()
+    {
+        UniformGridSteeringSpatialIndex.Of(Owner)?.UnregisterProvider(this);
+        base.OnDisable();
+    }
+
     Vector2 ISteeringObstacleProvider.SteeringObstaclePosition => new(Owner?.RootComponent?.Position.X ?? 0.0f, Owner?.RootComponent?.Position.Y ?? 0.0f);
 
     float ISteeringObstacleProvider.SteeringObstacleRadius => Radius;

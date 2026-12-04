@@ -35,6 +35,19 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
         ResolveDriver();
     }
 
+    // The motion system drives this component only while it is active (ADR-0256, ADR-0257).
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        Owner?.World?.CharacterMotion.Register(this);
+    }
+
+    protected override void OnDisable()
+    {
+        Owner?.World?.CharacterMotion.Unregister(this);
+        base.OnDisable();
+    }
+
     public override void InitializeWithWorld(Scene.World.World world)
     {
         base.InitializeWithWorld(world);

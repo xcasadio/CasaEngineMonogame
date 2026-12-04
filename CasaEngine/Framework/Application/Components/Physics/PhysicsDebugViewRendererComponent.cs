@@ -46,6 +46,7 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
         _physicsDebugRenderer.DrawDebugWorld(physicsWorld);
         DrawMovementObstacleProbe(view.World, _physicsDebugRenderer);
         DrawWalkMesh(view.World, _physicsDebugRenderer);
+        DrawCollisionField(view.World, _physicsDebugRenderer);
         _lastPhysicsWorldNamesByViewId[view.Id] = view.World.Name;
         _lastPhysicsObjectCountsByViewId[view.Id] = physicsWorld.CollisionObjectCount;
     }
@@ -78,6 +79,15 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
         }
 
         world.SegmentTriggers.DrawDebug(drawer);
+    /// Draws the <see cref="TriangleMeshCollisionField"/> installed on <paramref name="world"/>; does nothing when
+    /// the world is null or its field is of another kind.
+    /// </summary>
+    internal static void DrawCollisionField(GameWorld world, IPhysicsDebugDrawer drawer)
+    {
+        if (world?.CollisionField is TriangleMeshCollisionField field)
+        {
+            field.DrawDebug(drawer);
+        }
     }
 
     public bool TryGetLastRenderedPhysicsWorldName(ViewId viewId, out string worldName)

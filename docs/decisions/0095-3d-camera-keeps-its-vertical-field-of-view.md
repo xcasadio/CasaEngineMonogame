@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-15
-- **Source**: this chantier: `ai-agent/tasks/demos-camera-help-keyboard-tasks.md`, decisions D1 and D8, approved by the author on 2026-11-15
+- **Source**: this chantier: `docs/tasks/demos-camera-help-keyboard-tasks.md`, decisions D1 and D8, approved by the author on 2026-11-15
 
 ## Context
 

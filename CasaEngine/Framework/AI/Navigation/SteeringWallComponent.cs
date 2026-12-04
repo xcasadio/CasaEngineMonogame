@@ -46,6 +46,19 @@ public sealed class SteeringWallComponent : EntityComponent, ISteeringWallProvid
 
     float ISteeringWallProvider.SteeringWallThickness => Thickness;
 
+    // The index registers this provider only while it is active (ADR-0257).
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        UniformGridSteeringSpatialIndex.Of(Owner)?.RegisterProvider(Owner, this);
+    }
+
+    protected override void OnDisable()
+    {
+        UniformGridSteeringSpatialIndex.Of(Owner)?.UnregisterProvider(this);
+        base.OnDisable();
+    }
+
     public override EntityComponent Clone()
     {
         return new SteeringWallComponent(this);

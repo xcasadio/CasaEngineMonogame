@@ -1,5 +1,10 @@
 # Oriented sprites
 
+> **Status:** Implemented
+> **Verified against:** `bf5aa3c2`
+> **Summary:** A `StaticSpriteComponent` is drawn with its full world transform (position, orientation, scale, parents included), so a sprite can be turned or attached to a camera; the document covers usage, visibility and limits.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SceneComponent.ExpandByDrawableDescendants`, `Projects/OrientedSpriteSample`
+
 A `StaticSpriteComponent` is drawn with the world transform of its component: position, orientation and scale, parents included (ADR-0151). A turned sprite is seen turned, and a sprite follows what it is attached to.
 
 ## What a sprite follows
@@ -7,8 +12,6 @@ A `StaticSpriteComponent` is drawn with the world transform of its component: po
 - Its own transform: `coordinates` (or `local_transform`) in the data, `LocalPosition`, `LocalOrientation` and `LocalScale` in code.
 - The component it is a child of (`children_component` in the data, `AddChildComponent` in code), then the root component of the parent entity of its entity.
 - The quad of the sprite is sized by its source rectangle and placed by its origin, in the local xy plane, facing the local +z.
-
-For a sprite with no rotation, alone or under parents that carry a position only, nothing changed: the corners of the quad are the ones of before.
 
 ## Attaching a picture to a camera
 
@@ -51,7 +54,7 @@ The scale is data: the engine offers no help for it, and it does not follow a fi
 
 ## Visibility
 
-The world draws an entity when its bounds meet the frustum. The bounds of an entity count its child components, and the bounds of a camera stand on the camera (ADR-0152): a picture attached to a camera is drawn wherever the camera stands. A child that is a physics component, and what hangs under it, do not count; what hangs under a root that is itself a physics component does.
+The world draws an entity when its bounds meet the frustum. The bounds of an entity count its drawable child components, and the bounds of a camera stand on the camera (ADR-0152): a picture attached to a camera is drawn wherever the camera stands. A child that is a physics component, and what hangs under it, do not count; what hangs under a root that is itself a physics component does.
 
 ## Limits
 
@@ -59,7 +62,7 @@ The world draws an entity when its bounds meet the frustum. The bounds of an ent
 - **A sprite carried by a dynamic body follows the rotation of that body**, since the body writes the orientation of its parent. In a planar simulation space the body only turns about z, and the sprite turns in its own plane; elsewhere a body that tips over turns its sprite in 3d, which can end up seen from behind. A zero in `angular_factor` locks the matching axis of the body.
 - **Blended sprites are sorted by the z of the world.** Under a turned camera, two blended sprites attached to the camera can be sorted the wrong way round. Opaque sprites and cut-outs do not depend on the sort.
 - `AnimatedSpriteComponent` and `VideoSpriteComponent` are not oriented: they still ignore the orientation of their component.
-- The sort key of a `DepthSortable2DComponent` is still computed from the summed position of the sprite.
+- The sort key of a `DepthSortable2DComponent` is computed from the summed position of the sprite.
 - The debug shapes of a sprite (border, origin, collisions) are flat: they take the place and the size the transform gives, not its rotation.
 
 ## Sample and tests

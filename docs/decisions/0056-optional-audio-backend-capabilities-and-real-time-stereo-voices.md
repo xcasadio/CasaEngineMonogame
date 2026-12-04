@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-10-05 (decided by the agent in AUTO mode after the author's "fini tout", within the approved
   program envelope; to be confirmed by the author on return)
-- **Source**: this chantier: `ai-agent/tasks/audio-modern-tasks.md`, slice S2 (tasks T2.1-T2.5 and T2.7, decisions
+- **Source**: this chantier: `docs/tasks/audio-modern-tasks.md`, slice S2 (tasks T2.1-T2.5 and T2.7, decisions
   P9-P14, verifier advisories O6-O8). Builds on ADR-0055. Supersedes in part ADR-0039 (software stereo voices): its
   game-thread streaming path stays the path of backends without the new capability.
 

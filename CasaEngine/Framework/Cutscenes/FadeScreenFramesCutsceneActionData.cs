@@ -30,6 +30,18 @@ public sealed class FadeScreenFramesCutsceneActionData : CutsceneActionData
     public SpriteBlendMode? BlendMode { get; set; }
 
     /// <summary>
+    /// The edge a wipe is anchored to. Null when the file has no <c>wipe_edge</c>: the overlay then covers the
+    /// whole view, as before this key existed.
+    /// </summary>
+    public ScreenWipeEdge? WipeEdge { get; set; }
+
+    /// <summary>The part of the view the wipe covers at frame 0, from 0 to 1. Required with <see cref="WipeEdge"/>.</summary>
+    public float? WipeFrom { get; set; }
+
+    /// <summary>The part of the view the wipe covers on its last frame, from 0 to 1. Required with <see cref="WipeEdge"/>.</summary>
+    public float? WipeTo { get; set; }
+
+    /// <summary>
     /// What the loader found malformed, by JSON key: a field left out stays null and is not listed here.
     /// The validator reports these.
     /// </summary>

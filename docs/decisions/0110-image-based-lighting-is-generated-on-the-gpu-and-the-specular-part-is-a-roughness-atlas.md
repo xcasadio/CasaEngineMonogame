@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-15
-- **Source**: this chantier: `ai-agent/tasks/pbr-rendering-tasks.md` (arbitration P9, tasks T6.1 steps 1b and 5, T6.2, T6.3 and T7.1)
+- **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (arbitration P9, tasks T6.1 steps 1b and 5, T6.2, T6.3 and T7.1)
 
 ## Context
 
@@ -41,7 +41,7 @@ Verified on the code and on the device (task T6.1):
   - **Scope of the probes in `LitPbr`.** The probes act only when the global IBL is available (`HasIbl` at 1): the split-sum table that scales the specular term is bound with it, and a world that has probes but no environment cube keeps the flat ambient. Local probes refine a global environment; they do not replace it.
   - **The blend leaves the resolved-environment cache.** The resolved environment is cached per view without looking at the camera position nor at `World.ReflectionProbes.Version`, which was harmless while the probes were only sampled without prefiltering by a camera that rarely moved but is wrong for a blend that depends on the camera. When the world holds at least one probe, `EnvironmentResolver.Resolve` recomputes the probe blend on every call (the selection works on a stack buffer, nothing is allocated) and writes it over the cached value; a world without probe returns the cached value as before. Whether a probe atlas exists is not part of the cached value either: the binder asks `IblCache` at every binding, like for the global cubes.
   - **Cube supplied at run time.** `ReflectionProbe.SpecularCubemap` (a `TextureCube`, not serialized, null by default) is used before `SpecularCubemapAssetId` and `EnvironmentAssetId`, like `WorldEnvironmentSettings.SpecularEnvironmentCubemap` for the global environment. The resolver reads it from the probe collection by probe id, because the resolved-probe struct lives in a `stackalloc` buffer and cannot hold a reference; `ResolvedReflectionProbe` is unchanged.
-  - **Measured (task T7.1, `Colour pipeline demo` with `CASAENGINE_COLOR_DEMO_PROBES=1`).** See the validation note of the task in `ai-agent/tasks/pbr-rendering-tasks.md`.
+  - **Measured (task T7.1, `Colour pipeline demo` with `CASAENGINE_COLOR_DEMO_PROBES=1`).** See the validation note of the task in `docs/tasks/pbr-rendering-tasks.md`.
 
 ## Consequences
 

@@ -2,7 +2,7 @@ namespace CasaEngine.Framework.Rendering.Depth;
 
 /// <summary>
 /// Folds a <see cref="RenderPass2D"/> into a scalar Z offset for tile map layers that stay in the
-/// static chunked draw path (see D1 of <c>ai-agent/tasks/tilemap-depth-settings-tasks.md</c>).
+/// static chunked draw path (see D1 of <c>docs/tasks/archive/tilemap-depth-settings-tasks.md</c>).
 ///
 /// <see cref="DeriveDepthOffset"/> is pure and monotonic in <see cref="RenderPass2D"/>'s declared
 /// order: exactly 0 for <see cref="RenderPass2D.YSortedWorld"/>, negative before it, positive after,

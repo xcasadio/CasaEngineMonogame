@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-08
-- **Source**: `docs/engine/collision-2d-3d-architecture.md:12-17`, `:665`; `ai-agent/audits/analysis-bepuphysics2-migration.md:113-116`
+- **Source**: `docs/engine/collision-2d-3d-architecture.md:12-17`, `:665`; `docs/audits/analysis-bepuphysics2-migration.md:113-116`
 
 ## Context
 
@@ -23,14 +23,14 @@ No project uses CasaEngine outside the demos, the editor, the tests and the Alun
   two invariants (repository compiles, demos/tests pass at every phase). The same document notes
   that per-fixture attribution and per-body filtering are explicitly called out as "backend
   implementation details" in the architecture doc, and that Bepu lifts them
-  (source: `ai-agent/audits/analysis-bepuphysics2-migration.md:113-116`).
+  (source: `docs/audits/analysis-bepuphysics2-migration.md:113-116`).
 
 ## Consequences
 
 - Six assets under `Projects/` serialize `physics_definition` with the Bullet-era fields:
   `SampleProject/Entities/Box.entity`, `SampleProject/DefaultWorld.world`,
   `RPGDemo/Entities/{weapon_rock,character_octopus,character_link}.entity`,
-  `RPGDemo/DefaultWorld.world` (source: `ai-agent/audits/analysis-bepuphysics2-migration.md:106-110`).
+  `RPGDemo/DefaultWorld.world` (source: `docs/audits/analysis-bepuphysics2-migration.md:106-110`).
   Per the replace-not-duplicate posture, no compatibility shim is kept for them.
 - Implementation status verified in code: `rg -i bulletsharp` over `*.cs`/`*.csproj` returns no
   result; `CasaEngine/Engine/Physics/PhysicsDefinition.cs` no longer declares the Bullet-specific

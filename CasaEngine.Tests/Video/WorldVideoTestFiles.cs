@@ -24,9 +24,11 @@ internal static class WorldVideoTestFiles
         return MdecTestEncoder.Encode(1 + index % 3, index % 4 + 1, blocks);
     }
 
-    /// <summary>Writes a 16 x 16 video of flat-colour frames and returns its path, with the given audio section if any.
-    /// The caller deletes it.</summary>
-    public static string Write(int frameCount, uint rateNumerator, uint rateDenominator, int corruptFrame = -1, byte[]? audio = null)
+    /// <summary>
+    /// Writes a 16 x 16 video of flat-colour frames, with <paramref name="audio"/> (a WAV file) as its audio section when
+    /// given, and returns its path. The caller deletes it.
+    /// </summary>
+    public static string Write(int frameCount, uint rateNumerator, uint rateDenominator, int corruptFrame = -1, byte[] audio = null)
     {
         var frames = new List<byte[]>();
         for (var i = 0; i < frameCount; i++)

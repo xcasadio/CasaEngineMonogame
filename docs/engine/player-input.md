@@ -1,10 +1,13 @@
 # PlayerInput dans CasaEngine
 
-Façade d'input par joueur qui filtre les lectures gameplay derrière trois gates au lieu de lire directement les managers globaux. Note du 2026-08-19.
+> **Status:** Implemented
+> **Verified against:** `7bb760f7`
+> **Summary:** `PlayerInput` is the per-player input facade that gates gameplay reads of keyboard, mouse, gamepad and input mappings behind input enabling, per-view routing and UI capture.
+> **Code:** `CasaEngine/Framework/Input/PlayerInput.cs`, `PlayerController.Input`, `World.CreateLocalPlayerController`
 
 ## Vue d'ensemble
 
-Avant cette façade, le gameplay lisait directement `KeyboardManager`, `MouseManager`, `GamePadManager` ou `InputMappingManager`. Cela contournait deux mécanismes existants : le routage par vue (`InputRouter`, utile en multi-viewport/éditeur) et l'arbitrage UI-first de MGUI (une UI qui capture le clavier ou la souris doit passer avant le gameplay). Le gate `PlayerController.IsInputEnable` existait déjà mais n'était pas toujours respecté par les lectures directes.
+Le gameplay ne doit pas lire directement `KeyboardManager`, `MouseManager`, `GamePadManager` ou `InputMappingManager` : cela contournerait le routage par vue (`InputRouter`, utile en multi-viewport/éditeur) et l'arbitrage UI-first de MGUI (une UI qui capture le clavier ou la souris passe avant le gameplay).
 
 [`PlayerInput`](../../CasaEngine/Framework/Input/PlayerInput.cs) est une façade `sealed` par joueur qui applique systématiquement trois gates avant de renvoyer une valeur :
 
@@ -16,7 +19,7 @@ Le gamepad est associé à `PlayerController.PlayerIndex` (dérivé de `LocalPla
 
 ## Câblage
 
-`World.InitializePlayerControllers()` crée la façade automatiquement :
+`World.CreateLocalPlayerController` (appelé par `World.InitializePlayerControllers()`) crée la façade automatiquement :
 
 ```csharp
 playerController.Input = new PlayerInput(playerController, Game.InputComponent);
@@ -25,7 +28,7 @@ playerController.Input = new PlayerInput(playerController, Game.InputComponent);
 ... mais seulement quand un `Game`/`InputComponent` existe. `PlayerController.Input` peut donc être `null` :
 
 - en contexte headless ou preview éditeur (pas de `InputComponent`) ;
-- pour un `PlayerController` créé manuellement en dehors de `InitializePlayerControllers()`.
+- pour un `PlayerController` créé manuellement en dehors de `CreateLocalPlayerController`.
 
 Dans ces cas, le code appelant doit construire la façade lui-même avec le constructeur public :
 
@@ -67,16 +70,10 @@ if (playerInput != null && playerInput.IsInputEnabled)
 ## Limitations
 
 - **Mapping mixte clavier+gamepad (V1)** : `GetButtonState(name)` ne renvoie un état neutre que si le clavier est indisponible **et** qu'aucun gamepad n'est connecté pour ce joueur. Un mapping mixte peut donc encore lire son côté gamepad alors que le clavier est capturé par l'UI.
-- **Contrôleurs créés manuellement** : un `PlayerController` instancié en dehors de `World.InitializePlayerControllers()` n'a pas de `Input` câblé automatiquement ; l'appelant doit construire `PlayerInput` lui-même.
+- **Contrôleurs créés manuellement** : un `PlayerController` instancié en dehors de `World.CreateLocalPlayerController` n'a pas de `Input` câblé automatiquement ; l'appelant doit construire `PlayerInput` lui-même.
 
 ## Tests
 
 Voir [`CasaEngine.Tests/Input/PlayerInputTests.cs`](../../CasaEngine.Tests/Input/PlayerInputTests.cs) (7 tests couvrant les trois gates).
 
-## Prochaines étapes
-
-- ~~Unifier `Pawn.InputEnabled` avec `PlayerController.IsInputEnable` en un seul gate.~~ Fait : `Pawn.InputEnabled` a été supprimé, `PlayerController.IsInputEnable` est l'unique gate.
-- ~~Ajouter une API `Possess`/`UnPossess` reliant `PlayerController` ↔ `Entity` et pilotant `CharacterControllerComponent.SetControlMode`.~~ Fait, voir [gameplay-possession.md](gameplay-possession.md).
-- ~~Câbler le multi-joueur local de bout en bout (plusieurs `LocalPlayer`/`PlayerStart`).~~ Fait côté spawn/contrôleurs, voir [gameplay-possession.md](gameplay-possession.md) ; restent le join/leave à chaud et l'appairage des devices.
-
-Origine : [ai-agent/audits/analysis-possession-gameplay-framework.md](../../ai-agent/audits/analysis-possession-gameplay-framework.md), point 3 des recommandations.
+Origine : [docs/audits/analysis-possession-gameplay-framework.md](../audits/analysis-possession-gameplay-framework.md), point 3 des recommandations. Possession et multi-joueur local : [gameplay-possession.md](gameplay-possession.md).

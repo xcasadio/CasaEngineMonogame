@@ -1,622 +1,103 @@
-# Architecture du contrôle Timeline V1
+# Architecture du contrôle Timeline
+
+> **Status:** Partial
+> **Verified against:** `400d3b82`
+> **Summary:** How `TimelineControl` is built: its sub-controls and grid layout, view state and time/screen transform, ruler ticks, item drawing, hit testing, selection, scroll and zoom; ideas not built are in the design notes.
+> **Code:** `CasaEngine.Editor/Controls/Timeline/` (`TimelineControl`, `TimelineRuler`, `TimelineViewport`, `TimelineTrackHeaderPanel`, `TimelineViewTransform`)
+
+Les idées non construites (boutons d'en-tête, mute/lock/visibility, guides de drag, `ViewChanged`, zoom vertical, sélection multiple) sont dans [timeline_control_architecture-design-notes.md](timeline_control_architecture-design-notes.md). Le modèle (pistes, items, `Kind`), les abstractions branchées (adapter, policy, renderer, playback) et les options de construction sont dans [timeline-generic.md](timeline-generic.md).
 
 ## Objectif
 
-Le contrôle `TimelineControl` permet d'afficher, de naviguer et de scrubber une timeline basée sur le temps, exprimé en secondes, pour gérer des événements ponctuels dans une animation.
+`TimelineControl` affiche, fait naviguer et fait scrubber une timeline basée sur le temps en secondes. Il ne contient aucune logique d'inspection : l'élément sélectionné est exposé par des événements et la surface d'inspection, extérieure au contrôle, s'y connecte (dans l'éditeur Animation2D, `Animation2dAssetInspectorPanel` via `Animation2dTimelineControl`).
 
-Ce document décrit une architecture cible de refactor pour la V1. Le but n'est pas d'introduire un second contrôle parallèle, mais de faire évoluer le contrôle timeline actuel vers une structure plus nette et plus extensible.
+## Découpage
 
-La V1 cible volontairement un périmètre simple :
-
-- une seule track ;
-- des événements ponctuels ;
-- une règle temporelle affichant les secondes ;
-- un zoom horizontal ;
-- un scroll horizontal ;
-- un playhead ;
-- le scrub temporel ;
-- la sélection d'un événement ;
-- l'affichage des propriétés de l'événement sélectionné dans une surface d'inspection extérieure au contrôle.
-
-Le contrôle doit être conçu de manière suffisamment propre pour évoluer ensuite vers plusieurs tracks, des événements avec durée, du drag and drop, du snap, un curseur de lecture et une intégration plus avancée avec l'éditeur d'animation.
-
-## Vue générale
-
-La timeline peut être représentée visuellement par une grille avec une colonne de track et une zone temporelle.
-
-```text
-+----------------+-------------------------------------------+
-| Tracks         | Règle temporelle                          |
-+----------------+-------------------------------------------+
-| Track 01       |   *       *          *        *            |
-+----------------+-------------------------------------------+
-|                | Scroll horizontal                         |
-+----------------+-------------------------------------------+
-```
-
-Même si la V1 ne contient qu'une seule track, il est préférable de garder une structure qui prépare naturellement l'évolution vers plusieurs tracks. Cette préparation concerne surtout le layout et le découpage visuel. Le modèle V1, lui, reste une liste directe d'événements.
-
-## Découpage recommandé
-
-Le contrôle principal doit être composé de plusieurs sous-contrôles spécialisés.
+`TimelineControl` est un `MGGrid` qui compose des sous-contrôles spécialisés et partage entre eux le modèle, l'état de vue et le transform :
 
 ```text
 TimelineControl
- ├─ CornerHeader
+ ├─ CornerHeader               (TimelineCornerHeader)
  ├─ TimelineRuler
- ├─ TrackHeaderPanel
+ ├─ TrackHeaderPanel           (TimelineTrackHeaderPanel)
  ├─ TimelineViewport
- └─ HorizontalScrollBar
+ └─ HorizontalScrollBar        (TimelineHorizontalScrollBar, un MGSlider)
 ```
 
-### `TimelineControl`
+| Classe | Rôle |
+|---|---|
+| `TimelineControl` | Contrôle racine : porte `Model`, `ViewState`, `ViewTransform`, la sélection, les événements publics, les consommateurs (`Adapter`, `EditPolicy`, `ItemRenderer`, `PlaybackController`, `SnapSettings`) ; synchronise règle, viewport et barre de défilement ; routage clavier (voir `timeline-generic.md`). |
+| `TimelineCornerHeader` | Case en haut à gauche : un texte (`Tracks` par défaut ; propriété `CornerHeaderText`). |
+| `TimelineRuler` | Dessine les graduations majeures et mineures, les labels, la tête de lecture ; clic (et, avec l'option, glisser) pour déplacer la tête de lecture ; zoom à la molette. |
+| `TimelineTrackHeaderPanel` | Une rangée par piste : libellé, sélection, renommage en ligne (événement `TrackLabelEdited`). Sans piste, une rangée affiche le texte `TrackHeaderText`. |
+| `TimelineViewport` | Dessine le fond, les rangées, la grille temporelle, la tête de lecture et les items ; hit-test ; sélection au clic ; glisser des items ; infobulle de l'item survolé ; zoom à la molette. |
+| `TimelineViewState` (`internal`) | Zoom (`PixelsPerSecond`), défilement (`ScrollX`), `SelectedItemId`, `SelectedTrackId`. Aucune donnée métier. |
+| `TimelineViewTransform` | Conversions temps/pixels, partagées par la règle, le viewport, le dessin et le hit-test. |
+| `TimelineTickCalculator` | Choix du pas des graduations et format des labels. |
+| `TimelineHitTest` | Hit-tests purs sur la liste d'items d'une piste. |
 
-`TimelineControl` est le contrôle racine.
+Le viewport dessine lui-même ses items : il n'y a pas de contrôle enfant par item.
 
-Il possède :
+## Layout
 
-- le modèle de données de la timeline ;
-- l'état visuel de la timeline ;
-- les sous-contrôles ;
-- les événements publics comme `SelectedEventChanged` ;
-- la coordination entre ruler, viewport et scrollbar.
-
-Il ne doit pas dessiner directement tous les éléments. Son rôle est principalement de composer les autres contrôles et de partager le modèle et l'état de vue.
-
-### `CornerHeader`
-
-Zone située en haut à gauche.
-
-Elle peut simplement afficher le texte `Tracks`.
+`TimelineControl` a une colonne et deux rangées : la grille interne puis la barre de défilement horizontale.
 
 ```text
-+---------+
-| Tracks  |
-+---------+
+TimelineControl (MGGrid : 1 colonne, 2 rangées)
+ ├─ rangée 0 : grille interne
+ │    colonne 0 : largeur en pixels = max(120, largeur voulue par les libellés des pistes)
+ │    colonne 1 : zone du temps (poids 1)
+ │    (0,0) CornerHeader   (0,1) TimelineRuler
+ │    (1,0) TrackHeaderPanel   (1,1) TimelineViewport
+ └─ rangée 1 : HorizontalScrollBar (hauteur 0, puis 16 px quand le défilement existe)
 ```
 
-Cette zone est simple en V1, mais elle pourra plus tard accueillir des boutons globaux comme :
+- La barre de défilement est un `MGSlider` placé dans la rangée 1 du contrôle, sur toute sa largeur (pas seulement sous la zone du temps) ; elle n'est visible que si le contenu dépasse la zone du temps (`maxScrollX > 0`). Son déplacement met à jour `ViewState.ScrollX`.
+- Le layout et les marges (`TimeAreaPaddingLeft` 8, `TimeAreaPaddingRight` 12, `ViewportVerticalPadding` 6, rangée de piste 34 px par défaut) sont dans `TimelineControlMetrics`.
+- Avec l'option de défilement vertical, les en-têtes et le viewport sont placés dans un `MGScrollViewer` vertical sous la règle (voir `timeline-generic.md`).
+- La colonne des pistes ne défile pas horizontalement : seul le viewport (et la règle) suivent `ScrollX`.
 
-- ajouter une track ;
-- masquer toutes les tracks ;
-- verrouiller toutes les tracks ;
-- ouvrir un menu de configuration.
+## État de vue et transform
 
-### `TimelineRuler`
+`TimelineViewState` : `PixelsPerSecond` (96 au départ), `ScrollX`, `SelectedItemId`, `SelectedTrackId`. Le modèle (`TimelineModel`) ne contient ni zoom, ni défilement, ni sélection. La sélection est stockée par identifiant, pas par référence au contrôle visuel.
 
-`TimelineRuler` affiche la règle temporelle en haut de la timeline.
+`TimelineViewTransform` (public) : `PixelsPerSecond`, `ScrollX`, `TimeToContentX`, `ContentXToTime`, `TimeToViewportX` (= temps × pixels/s − `ScrollX`), `ViewportXToTime`, `GetContentWidth`, `GetScrollXForAnchor`, `GetMaxScrollX`, `ClampScrollX`. Le contrôle recopie son `ViewState` dans `ViewTransform` (`SyncTransformFromViewState`) ; la règle et le viewport utilisent la même instance `ViewTransform`, ce qui garantit l'alignement des labels, de la grille, des items et du hit-test.
 
-Son rôle :
+## Fin de timeline et défilement horizontal
 
-- dessiner les graduations majeures ;
-- dessiner les graduations mineures ;
-- afficher les labels de temps : `0s`, `1s`, `2s`, etc. ;
-- respecter le zoom horizontal ;
-- respecter le scroll horizontal.
+`GetTimelineEndSeconds()` est le plus grand parmi : le temps courant, `Model.DurationSeconds`, le `StartTime` de chaque item, et le temps visible à droite de la zone du temps ; 1 s s'il est nul. La largeur du contenu est ce temps fois `PixelsPerSecond` ; le défilement maximal est la largeur du contenu moins la largeur visible, et `ScrollX` est borné entre 0 et ce maximum (`ClampScrollX`).
 
-Le ruler ne doit pas posséder sa propre logique de conversion temps/position. Il doit utiliser le même `TimelineViewTransform` que le viewport.
+## Zoom
 
-### `TrackHeaderPanel`
+Le zoom change `PixelsPerSecond`, borné par `MinimumPixelsPerSecond` (48) et `MaximumPixelsPerSecond` (288), propriétés modifiables par le consommateur (l'éditeur Animation2D les règle à 0,5 et 5 fois 96). La molette (au-dessus de la zone du temps du viewport et au-dessus de la règle) multiplie par 1,12 par cran de 120 ; le zoom est centré sur la position de la souris : le temps sous la souris est conservé (`GetScrollXForAnchor`) puis `ScrollX` est borné. `PixelsPerSecondChanged` signale le changement.
 
-`TrackHeaderPanel` affiche la colonne de gauche contenant le nom de la track.
+## Règle temporelle
 
-En V1 :
+- Pas majeur : le premier candidat de `0,1 / 0,25 / 0,5 / 1 / 2 / 5 / 10 / 15 / 30 / 60` secondes dont l'espacement en pixels atteint 64 (`MajorTickTargetPixels`) ; 60 s si aucun ne convient. Pas mineur : un cinquième du pas majeur, au moins 0,02 s.
+- Les graduations sont tracées jusqu'à la fin de timeline ; les labels n'ont que les graduations majeures et ne portent pas d'unité (le temps en secondes avec au plus deux décimales, ou, si `Model.TimeUnit` vaut `Frames`, le numéro d'image arrondi à partir de `Model.FrameRate`).
+- La grille verticale du viewport suit les mêmes pas (majeures plus marquées).
 
-```text
-Track 01
-```
+## Dessin des items
 
-Plus tard, ce contrôle pourra afficher :
+`TimelineViewport.DrawItems` parcourt `Model.Items`, ignore les items sans piste ou hors de la zone visible, calcule les bornes (largeur nulle pour un item instantané, du début à la fin pour `Duration` et `Range`) et délègue le dessin à `ItemRenderer` (voir `timeline-generic.md`). Le renderer par défaut dessine un losange de demi-taille 7 px (`ItemHalfSize`) pour un item instantané. L'état visuel passé au renderer indique sélectionné, survolé, glissé. Pendant un glisser, la position dessinée est celle du glisser en cours, pas celle du modèle. Les rangées de pistes sont des fonds alternés, la piste sélectionnée est teintée ; la tête de lecture est un trait vertical.
 
-- le nom de chaque track ;
-- l'icône du type de track ;
-- un bouton mute ;
-- un bouton lock ;
-- un bouton visibility ;
-- un menu contextuel.
+## Hit-test et sélection
 
-Même avec une seule track, il est préférable de garder ce contrôle séparé pour éviter de tout mélanger dans le viewport.
+- Hit-test : `TimelineHitTest.HitTestTrack` (ou `HitTestTrackPrecise` avec l'option) sur la piste sous le curseur. Un item instantané est touché dans un rayon de 14 px (`ItemHitRadius`) autour de son temps (distance au centre de la rangée), pas dans un carré fixe ; un item `Duration` ou `Range` est touché sur sa barre élargie de 5 px de chaque côté (`ResizeHandleWidth`) et dans la rangée (2 px de marge verticale). Le premier item `Duration` ou `Range` touché l'emporte ; à défaut, l'item instantané le plus proche (voir `timeline-generic.md` pour le mode précis).
+- Au relâchement du bouton gauche dans la zone du temps (hors glisser), le viewport sélectionne la piste sous le curseur et l'item touché ; sans item touché, il déplace aussi la tête de lecture à l'instant du clic (`TimeScrubbed` ou `Adapter.OnCurrentTimeChanged`, sans notification de sélection d'item).
+- API de sélection : `SetSelectedItemId(id, notify)`, `SetSelectedTrackId(id, notify)`, événements `SelectedItemChanged(TimelineItem?)` et `SelectedTrackChanged(TimelineTrack?)`. Sélectionner un item sélectionne aussi sa piste. Il n'y a qu'un item et qu'une piste sélectionnés. Pas de propriété publique `SelectedEvent` : l'identifiant est dans `ViewState`.
+- Un survol met à jour l'item survolé et son infobulle (`TimelineItem.ToolTipText`).
 
-### `TimelineViewport`
+## Intégration avec une surface d'inspection
 
-`TimelineViewport` est la zone principale d'affichage et d'interaction.
+Le contrôle expose `SelectedItemChanged` et `SelectedTrackChanged` ; le parent connecte sa propre logique d'inspection. Dans l'éditeur Animation2D, `Animation2dTimelineControl` traduit ces événements en index (`ItemSelected`, `TrackSelected`) pour `Animation2dAssetInspectorPanel`, qui édite les propriétés.
 
-Il dessine :
+## Performance
 
-- le fond de la timeline ;
-- les lignes verticales de grille temporelle ;
-- la ligne horizontale de la track ;
-- les événements ponctuels ;
-- le playhead ;
-- l'état sélectionné d'un événement ;
-- plus tard, les guides de drag.
+Le dessin est concentré dans `TimelineRuler` et `TimelineViewport` : pas de contrôle enfant par item, items hors zone ignorés, conversions temps/pixels centralisées dans `TimelineViewTransform`, graduations limitées à la zone visible.
 
-C'est aussi lui qui gère le hit testing des événements.
+> **Unverified:** l'absence d'allocation par frame dans le dessin et la gestion des survols n'a pas été auditée. Constat lu : `TimelineViewport.DrawItems` crée un `TimelineRenderContext` à chaque dessin et résout la police à chaque dessin.
 
-Il est préférable que le viewport dessine lui-même ses éléments plutôt que de créer un contrôle enfant pour chaque événement. Cela réduit les allocations, simplifie le clipping et prépare mieux les cas où la timeline contiendra beaucoup d'events.
+## Tests
 
-## Layout MGUI conseillé
-
-La structure peut être un `Grid` avec deux colonnes et trois lignes.
-
-```text
-Columns:
-  120px   colonne des tracks
-  *       zone timeline
-
-Rows:
-  24px    ruler
-  *       contenu timeline
-  16px    scrollbar horizontale
-```
-
-Représentation :
-
-```text
-+----------------+-------------------------------------------+
-| CornerHeader   | TimelineRuler                             |
-+----------------+-------------------------------------------+
-| TrackHeader    | TimelineViewport                          |
-+----------------+-------------------------------------------+
-|                | HorizontalScrollBar                       |
-+----------------+-------------------------------------------+
-```
-
-La scrollbar horizontale doit agir uniquement sur la colonne de droite, c'est-à-dire la zone temporelle. La colonne des tracks ne doit pas scroller horizontalement.
-
-## Modèle de données
-
-Le modèle de données doit représenter la timeline indépendamment de l'interface.
-
-```csharp
-public sealed class TimelineModel
-{
-    public float DurationSeconds { get; set; } = 10f;
-
-    public List<TimelineEvent> Events { get; } = new();
-}
-```
-
-Un événement ponctuel peut être représenté ainsi :
-
-```csharp
-public sealed class TimelineEvent
-{
-    public Guid Id { get; set; } = Guid.NewGuid();
-
-    public float TimeSeconds { get; set; }
-
-    public string EventType { get; set; } = string.Empty;
-}
-```
-
-Le modèle V1 reste volontairement minimal :
-
-- `TimelineModel` expose `DurationSeconds` et `Events` ;
-- `TimelineEvent` expose `Id`, `TimeSeconds` et `EventType` ;
-- la V1 n'introduit pas de `TimelineTrack` explicite ;
-- la V1 n'introduit pas de payload générique `Data`.
-
-Le support multi-track est une préoccupation de V2. En V1, la colonne de track et les sous-contrôles séparés préparent cette évolution sans l'imposer au modèle.
-
-## État de vue
-
-Le modèle ne doit pas contenir les informations de zoom, scroll ou sélection. Ces informations appartiennent à l'état de vue.
-
-```csharp
-public sealed class TimelineViewState
-{
-    public float PixelsPerSecond { get; set; } = 100f;
-
-    public float ScrollX { get; set; }
-
-    public Guid? SelectedEventId { get; set; }
-}
-```
-
-`PixelsPerSecond` représente le niveau de zoom.
-
-Exemple :
-
-- `50 px/s` : timeline éloignée ;
-- `100 px/s` : zoom moyen ;
-- `300 px/s` : zoom proche.
-
-`ScrollX` représente le décalage horizontal en pixels.
-
-La sélection est stockée avec l'identifiant de l'événement sélectionné, pas avec une référence directe au contrôle visuel.
-
-## Transformation temps / écran
-
-Le point le plus important de l'architecture est la conversion entre le temps et les coordonnées écran.
-
-Il faut centraliser cette logique dans une classe dédiée.
-
-```csharp
-public sealed class TimelineViewTransform
-{
-    public float PixelsPerSecond { get; set; }
-
-    public float ScrollX { get; set; }
-
-    public float TimeToX(float timeSeconds)
-    {
-        return timeSeconds * PixelsPerSecond - ScrollX;
-    }
-
-    public float XToTime(float x)
-    {
-        return (x + ScrollX) / PixelsPerSecond;
-    }
-}
-```
-
-`TimelineRuler` et `TimelineViewport` doivent utiliser exactement le même transform.
-
-Cela garantit que :
-
-- les labels de la ruler sont alignés avec les events ;
-- les lignes de grille sont alignées avec les graduations ;
-- le hit testing correspond à ce qui est dessiné ;
-- le zoom et le scroll restent cohérents.
-
-## Dessin de la règle temporelle
-
-Le ruler doit adapter ses graduations au zoom.
-
-Exemple :
-
-```text
-Zoom éloigné : 0s, 5s, 10s, 15s
-Zoom moyen   : 0s, 1s, 2s, 3s
-Zoom proche  : 0.0s, 0.1s, 0.2s, 0.3s
-```
-
-Une fonction simple peut suffire pour la V1.
-
-```csharp
-private float GetMajorTickStep(float pixelsPerSecond)
-{
-    if (pixelsPerSecond < 20f)
-        return 5f;
-
-    if (pixelsPerSecond < 60f)
-        return 1f;
-
-    if (pixelsPerSecond < 150f)
-        return 0.5f;
-
-    return 0.1f;
-}
-```
-
-Le ruler peut aussi dessiner des graduations mineures entre deux graduations majeures.
-
-## Dessin des événements ponctuels
-
-Un événement ponctuel n'a pas de durée. Il doit donc être affiché avec une largeur visuelle constante.
-
-Formes possibles :
-
-- losange ;
-- petit rectangle ;
-- marqueur vertical ;
-- icône.
-
-Pour une V1, le losange ou le petit rectangle est le plus simple.
-
-Exemple :
-
-```csharp
-float x = transform.TimeToX(timelineEvent.TimeSeconds);
-float y = trackCenterY;
-
-var eventBounds = new RectangleF(
-    x - 5f,
-    y - 5f,
-    10f,
-    10f);
-```
-
-Même si l'événement est ponctuel, sa zone cliquable doit être plus grande que son point exact.
-
-Exemple :
-
-```csharp
-var hitBounds = new RectangleF(
-    x - 8f,
-    y - 8f,
-    16f,
-    16f);
-```
-
-Cela rend la sélection plus confortable.
-
-## Hit testing et sélection
-
-Le hit testing doit être fait dans `TimelineViewport`.
-
-Pseudo-code :
-
-```csharp
-private TimelineEvent? HitTestEvent(Vector2 localMousePosition)
-{
-    for (int i = Model.Events.Count - 1; i >= 0; i--)
-    {
-        TimelineEvent timelineEvent = Model.Events[i];
-
-        float x = _transform.TimeToX(timelineEvent.TimeSeconds);
-        float y = _trackCenterY;
-
-        var hitBounds = new RectangleF(x - 8f, y - 8f, 16f, 16f);
-
-        if (hitBounds.Contains(localMousePosition.X, localMousePosition.Y))
-            return timelineEvent;
-    }
-
-    return null;
-}
-```
-
-Il est préférable de parcourir les événements en ordre inverse si les derniers events sont dessinés au-dessus des précédents.
-
-Lorsqu'un événement est sélectionné :
-
-```csharp
-ViewState.SelectedEventId = selectedEvent.Id;
-SelectedEventChanged?.Invoke(this, selectedEvent);
-```
-
-Si aucun événement n'est touché :
-
-```csharp
-ViewState.SelectedEventId = null;
-SelectedEventChanged?.Invoke(this, null);
-```
-
-## Intégration avec la surface d'inspection
-
-Le `TimelineControl` ne doit pas connaître les détails internes de la surface d'inspection.
-
-Il doit seulement exposer :
-
-```csharp
-public TimelineEvent? SelectedEvent { get; }
-
-public event EventHandler<TimelineEvent?>? SelectedEventChanged;
-```
-
-L'éditeur ou l'écran parent connecte ensuite la timeline à sa propre logique d'inspection.
-
-```csharp
-timelineControl.SelectedEventChanged += (_, selectedEvent) =>
-{
-    // La vue parente met à jour sa propre surface d'inspection.
-};
-```
-
-Cette architecture permet de garder le contrôle timeline indépendant.
-
-Le contrôle timeline :
-
-- affiche la timeline ;
-- gère le zoom ;
-- gère le scroll ;
-- gère la sélection.
-
-La surface d'inspection externe :
-
-- inspecte l'objet sélectionné ;
-- affiche ses propriétés ;
-- permet l'édition des propriétés ;
-- notifie éventuellement les changements.
-
-La timeline ne doit pas contenir de logique spécifique à l'affichage des propriétés.
-
-## Scroll horizontal
-
-La largeur totale du contenu dépend de la durée et du zoom.
-
-```csharp
-float contentWidth = Model.DurationSeconds * ViewState.PixelsPerSecond;
-```
-
-Le scroll maximal dépend de la largeur visible.
-
-```csharp
-float maxScrollX = MathF.Max(0f, contentWidth - viewportWidth);
-```
-
-Lorsqu'on modifie le scroll :
-
-```csharp
-ViewState.ScrollX = Math.Clamp(newScrollX, 0f, maxScrollX);
-```
-
-La scrollbar horizontale doit mettre à jour `ViewState.ScrollX`, puis invalider le layout ou le rendu du ruler et du viewport.
-
-## Zoom horizontal
-
-Le zoom doit modifier `PixelsPerSecond`.
-
-Il est préférable de centrer le zoom sur la position de la souris.
-
-```csharp
-float mouseX = localMousePosition.X;
-
-float timeUnderMouseBeforeZoom =
-    (mouseX + ViewState.ScrollX) / ViewState.PixelsPerSecond;
-
-ViewState.PixelsPerSecond *= zoomFactor;
-ViewState.PixelsPerSecond = Math.Clamp(ViewState.PixelsPerSecond, 20f, 1000f);
-
-ViewState.ScrollX =
-    timeUnderMouseBeforeZoom * ViewState.PixelsPerSecond - mouseX;
-```
-
-Ensuite, il faut borner le scroll.
-
-```csharp
-ViewState.ScrollX = Math.Clamp(ViewState.ScrollX, 0f, maxScrollX);
-```
-
-Ce comportement est beaucoup plus naturel qu'un zoom centré sur le début de la timeline.
-
-## Overlay ou canvas transparent
-
-L'idée d'utiliser un overlay ou un canvas transparent est bonne, mais il vaut mieux éviter un overlay global posé au-dessus de tout le contrôle.
-
-La meilleure approche pour la V1 est :
-
-```text
-TimelineViewport
- ├─ dessine le fond
- ├─ dessine la grille temporelle
- ├─ dessine les events
- ├─ dessine la sélection
- └─ dessine les overlays internes
-```
-
-Autrement dit, le viewport agit comme un canvas spécialisé.
-
-Il peut dessiner les éléments d'overlay suivants :
-
-- sélection d'un event ;
-- hover d'un event ;
-- ligne verticale sous la souris ;
-- playhead ;
-- guides de drag.
-
-Il vaut mieux éviter un overlay global séparé, car cela complique :
-
-- le clipping ;
-- le calcul des coordonnées locales ;
-- le scroll horizontal ;
-- la synchronisation avec le ruler ;
-- le hit testing ;
-- les interactions futures.
-
-## Responsabilités par classe
-
-### `TimelineControl`
-
-Responsabilités :
-
-- contient le `TimelineModel` ;
-- contient le `TimelineViewState` ;
-- crée et dispose les sous-contrôles ;
-- synchronise ruler, viewport et scrollbar ;
-- expose l'événement `SelectedEventChanged` ;
-- expose l'événement `ViewChanged` si nécessaire.
-
-### `TimelineRuler`
-
-Responsabilités :
-
-- dessine les graduations ;
-- dessine les labels de temps ;
-- respecte le zoom ;
-- respecte le scroll ;
-- utilise `TimelineViewTransform`.
-
-### `TimelineViewport`
-
-Responsabilités :
-
-- dessine le fond ;
-- dessine la grille temporelle ;
-- dessine la track ;
-- dessine les events ;
-- dessine la sélection ;
-- gère le clic souris ;
-- effectue le hit testing ;
-- notifie la sélection au `TimelineControl`.
-
-### `TrackHeaderPanel`
-
-Responsabilités :
-
-- affiche le nom de la track ;
-- garde l'alignement vertical avec le viewport ;
-- prépare le support futur de plusieurs tracks.
-
-### `TimelineViewState`
-
-Responsabilités :
-
-- stocke le zoom ;
-- stocke le scroll ;
-- stocke l'event sélectionné ;
-- ne contient aucune donnée métier de l'animation.
-
-### `TimelineViewTransform`
-
-Responsabilités :
-
-- convertir un temps en coordonnée X ;
-- convertir une coordonnée X en temps ;
-- garantir la cohérence entre ruler, viewport, dessin et hit testing.
-
-## Gestion de la performance
-
-Même pour une V1 simple, il faut éviter que le contrôle devienne coûteux.
-
-Recommandations :
-
-- ne pas créer un contrôle enfant par event ;
-- dessiner les events directement dans `TimelineViewport` ;
-- ne pas allouer de listes temporaires à chaque frame ;
-- éviter LINQ dans les méthodes de dessin ;
-- ne dessiner que les events visibles ;
-- centraliser les conversions temps/écran ;
-- utiliser des dirty flags si le layout devient plus complexe.
-
-Pour savoir si un event est visible :
-
-```csharp
-float x = transform.TimeToX(timelineEvent.TimeSeconds);
-
-if (x < -eventVisualSize || x > viewportWidth + eventVisualSize)
-    continue;
-```
-
-## Évolution vers la V2
-
-Cette architecture prépare les évolutions suivantes :
-
-- plusieurs tracks ;
-- events avec durée ;
-- drag and drop des events ;
-- redimensionnement des events avec durée ;
-- snap temporel ;
-- preview de l'animation ;
-- markers ;
-- zoom vertical ;
-- sélection multiple ;
-- copier/coller ;
-- undo/redo ;
-- tracks typées : audio, hitbox, particle, gameplay.
-
-Le point important est que la V1 ne doit pas être codée comme un contrôle jetable. Elle doit être simple, mais déjà structurée comme un vrai contrôle d'éditeur.
-
-## Recommandation finale
-
-Pour la V1, l'architecture conseillée est :
-
-```text
-TimelineControl
- ├─ Grid
- │   ├─ CornerHeader        row 0, column 0
- │   ├─ TimelineRuler       row 0, column 1
- │   ├─ TrackHeaderPanel    row 1, column 0
- │   ├─ TimelineViewport    row 1, column 1
- │   └─ HorizontalScrollBar row 2, column 1
-```
-
-Le dessin de la timeline doit être concentré dans `TimelineRuler` et `TimelineViewport`.
-
-Le modèle V1 reste `TimelineModel.DurationSeconds + Events`, complété par `TimelineViewState` et `TimelineViewTransform`.
-
-La surface d'inspection reste extérieure au contrôle timeline. Elle se connecte simplement à l'événement `SelectedEventChanged`.
-
-Cette séparation garde le contrôle timeline réutilisable, performant et extensible.
+`CasaEngine.Tests/Editor/` : `TimelineViewTransformTests`, `TimelineEditingTests` (hit-test, format du temps), `TimelinePreciseHitTestTests`, `TimelineVerticalScrollTests`, `TimelineRulerDragTests`, `TimelineGrabOffsetTests`, `TimelinePlayheadFollowTests`, `TimelineTimeTextWidthTests`.
