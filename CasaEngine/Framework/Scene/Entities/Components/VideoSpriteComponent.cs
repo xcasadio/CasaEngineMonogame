@@ -223,7 +223,9 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         {
             var graphicsDevice = assetContentManager.GraphicsDevice
                 ?? throw new InvalidOperationException("the asset content manager has no graphics device.");
-            player = new MdecVideoPlayer(graphicsDevice, handle.Asset, audio: audio);
+            // The world owns the voice of the sound, as it does the voices of its sound emitters. No audio service (a game
+            // without audio) leaves the film silent.
+            player = new MdecVideoPlayer(graphicsDevice, handle.Asset, audio: audio, soundBus: SoundBus, soundOwner: Owner.World);
         }
         catch (Exception exception)
         {
@@ -282,11 +284,12 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     }
 
     /// <summary>
-    /// Stops the film where it is. The current picture stays drawn, and the entity is no longer hidden at the end. A film
-    /// that a disable stopped is not started again by the next enable after this call.
+    /// Stops the film where it is, and its sound for good. The current picture stays drawn, and the entity is no longer hidden
+    /// at the end. A film that a disable stopped is not started again by the next enable after this call.
     /// </summary>
     public void Stop()
     {
+        _player?.StopSound();
         _isPlaying = false;
         _hideWhenEnded = false;
         _isSoundPausedByTime = false;

@@ -79,6 +79,9 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
         }
 
         world.SegmentTriggers.DrawDebug(drawer);
+    }
+
+    /// <summary>
     /// Draws the <see cref="TriangleMeshCollisionField"/> installed on <paramref name="world"/>; does nothing when
     /// the world is null or its field is of another kind.
     /// </summary>

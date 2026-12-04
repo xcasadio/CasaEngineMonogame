@@ -141,9 +141,9 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0125](0125-the-static-mesh-draw-order-is-fully-deterministic.md) | The static mesh draw order is fully deterministic | Accepted | 2026-11-17 |
 | [ADR-0126](0126-a-lit-pbr-material-can-ask-for-its-emissive-to-receive-the-shadow.md) | A lit-pbr material can ask for its emissive to receive the shadow | Accepted | 2026-11-17 |
 | [ADR-0127](0127-the-tap-count-of-the-shadow-filter-is-a-setting.md) | The tap count of the shadow filter is a setting | Accepted | 2026-11-18 |
-| [ADR-0128](0128-the-engine-plays-mdec-videos-through-a-video-element.md) | The engine plays MDEC videos through a Video element (numbered ADR-0089 until 2026-11-19) | Accepted, amended by ADR-0162 and ADR-0264 | 2026-11-08 |
+| [ADR-0128](0128-the-engine-plays-mdec-videos-through-a-video-element.md) | The engine plays MDEC videos through a Video element (numbered ADR-0089 until 2026-11-19) | Accepted, amended by ADR-0281 | 2026-11-08 |
 | [ADR-0129](0129-cutscene-actions-drive-named-sprite-entities-over-time.md) | Cutscene actions drive named sprite entities over time (numbered ADR-0090 until 2026-11-19) | Accepted | 2026-11-09 |
-| [ADR-0130](0130-a-world-video-component-and-an-any-key-input.md) | A world video component plays under sprites, and an input entry can react to any key (numbered ADR-0091 until 2026-11-19) | Accepted (the sound it defers is played under ADR-0264) | 2026-11-09 |
+| [ADR-0130](0130-a-world-video-component-and-an-any-key-input.md) | A world video component plays under sprites, and an input entry can react to any key (numbered ADR-0091 until 2026-11-19) | Accepted (the sound it defers is played under ADR-0281) | 2026-11-09 |
 | [ADR-0131](0131-sprites-of-equal-depth-follow-a-draw-order.md) | Sprites of equal depth follow a draw order, then their submission (numbered ADR-0092 until 2026-11-19) | Accepted | 2026-11-10 |
 | [ADR-0132](0132-a-world-video-can-run-to-its-end-after-its-cutscene.md) | A world video can run to its end after the cutscene that started it (numbered ADR-0093 until 2026-11-19) | Accepted (the sound it defers is played under ADR-0264) | 2026-11-12 |
 | [ADR-0133](0133-the-openal-output-pulls-the-mix-with-a-small-device-buffer.md) | The OpenAL output lets OpenAL Soft pull the mix, with a small device buffer (numbered ADR-0094 until 2026-11-19) | Accepted | 2026-11-17 |
@@ -175,7 +175,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0159](0159-a-skinned-mesh-chooses-looping-keeps-its-speed-and-signals-the-end-of-an-animation.md) | A skinned mesh component chooses looping, keeps its playback speed and signals the end of an animation | Proposed | 2026-11-23 |
 | [ADR-0160](0160-skinned-pbr-materials-and-shared-transparency.md) | Skinned PBR materials and shared transparency (PBR extensions retained on `feature/skinned-pbr`) | Proposed | 2026-11-25 |
 | [ADR-0161](0161-a-cutscene-sound-or-music-can-outlive-its-world.md) | A cutscene sound or music action can outlive its world | Proposed | 2026-11-26 |
-| [ADR-0162](0162-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md) | A video plays its WAV audio section and paces its frames on the played position of its voice | Accepted | 2026-11-26 |
+| [ADR-0162](0162-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md) | A video plays its WAV audio section and paces its frames on the played position of its voice | Superseded by ADR-0281 | 2026-11-26 |
 | [ADR-0163](0163-global-transparency-across-renderer-boundaries.md) | Global transparency across renderer boundaries | Proposed | 2026-11-26 |
 | [ADR-0164](0164-unambiguous-converted-material-alpha.md) | Unambiguous converted material alpha | Proposed | 2026-11-26 |
 | [ADR-0165](0165-a-triangle-mesh-collision-field-is-an-analytic-field-with-neighbours.md) | A triangle mesh collision field is an analytic field with neighbours and a stateful move query | Accepted | 2026-11-26 |
@@ -277,7 +277,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0261](0261-a-lens-flare-component-drawn-after-the-tone-curve.md) | A lens flare component drawn after the tone curve (numbered ADR-0186 until 2026-12-02) | Proposed; occlusion amended by ADR-0262 | 2026-12-01 |
 | [ADR-0262](0262-the-lens-flare-is-occluded-by-an-occlusion-query.md) | The lens flare is occluded by an occlusion query (numbered ADR-0187 until 2026-12-02) | Proposed | 2026-12-02 |
 | [ADR-0263](0263-the-reverb-output-resampling-has-a-gain-of-two.md) | The reverb output resampling has a gain of two (numbered ADR-0160 until 2026-12-04) | Accepted | 2026-11-30 |
-| [ADR-0264](0264-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md) | A video plays the sound of its container and follows its clock (numbered ADR-0161 until 2026-12-04) | Accepted | 2026-11-30 |
+| [ADR-0264](0264-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md) | A video plays the sound of its container and follows its clock (numbered ADR-0161 until 2026-12-04) | Superseded by ADR-0281 | 2026-11-30 |
 | [ADR-0265](0265-a-video-can-be-drawn-as-the-background-of-the-3d-view.md) | A video can be drawn as the background of the 3D view (numbered ADR-0162 until 2026-12-04) | Proposed | 2026-11-30 |
 | [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed | 2026-11-30 |
 | [ADR-0267](0267-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md) | A walk mesh is a triangulated collision field installed by a component (numbered ADR-0164 until 2026-12-04) | Proposed | 2026-11-30 |
@@ -294,6 +294,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0278](0278-a-screen-may-fill-the-view-in-design-pixels.md) | A screen may fill the view in design pixels (numbered ADR-0175 until 2026-12-04) | Accepted | 2026-12-02 |
 | [ADR-0279](0279-the-screen-preview-holds-the-bitmap-fonts-a-screen-declares.md) | The screen preview holds the bitmap fonts a screen declares (numbered ADR-0176 until 2026-12-04) | Accepted | 2026-12-03 |
 | [ADR-0280](0280-the-cutscene-timeline-resizes-snaps-and-takes-keys.md) | The cutscene timeline resizes bars, snaps to its neighbours and takes keys, and the preview gets a speed (numbered ADR-0177 until 2026-12-04) | Proposed (numbered ADR-0151 on its branch until 2026-12-04) | 2026-11-21 |
+| [ADR-0281](0281-one-video-player-plays-the-sound-of-its-container.md) | One video player plays the sound of its container, on a chosen bus, under the controls of its host | Accepted | 2026-12-04 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

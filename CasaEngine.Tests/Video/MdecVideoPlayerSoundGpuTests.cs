@@ -66,7 +66,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
 
     private static MdecVideoPlayer NewPlayer(
         string path, AudioService service, string bus = null, object owner = null)
-        => new(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path), service, bus, owner);
+        => new(GpuDeviceHost.Instance.GraphicsDevice, MdecVideoAsset.Load(path), null, service, bus, owner);
 
     private static AudioService NewService(out FakeAudioBackend backend, int voiceCapacity = 8)
     {
@@ -729,7 +729,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
             GpuDeviceHost.Instance.Invoke(() =>
             {
                 var service = NewService(out var backend);
-                using var player = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, asset, service);
+                using var player = new MdecVideoPlayer(GpuDeviceHost.Instance.GraphicsDevice, asset, audio: service);
                 var voice = Voice(backend);
 
                 Step(player);

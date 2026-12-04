@@ -605,14 +605,16 @@ public class MdecVideoPlayerTests : IDisposable
         return path;
     }
 
+    // The backend reports no exact position, so the player counts the whole buffers played (ADR-0281); the exact count is
+    // covered by MdecVideoPlayerSoundGpuTests.
     private static AudioService CreateAudio(out FakeAudioBackend backend)
     {
-        backend = new FakeAudioBackend();
+        backend = new FakeAudioBackend { ReportsPlayedFrames = false };
         return new AudioService(backend);
     }
 
     [GpuFact]
-    public void Audio_StartsWithTheFirstFrame_AndQueuesAboutASecondOfTrack()
+    public void Audio_IsQueuedByTheConstructor_AndStartsWithTheFirstAdvance()
     {
         var path = WriteVideoWithAudio(30, 10, 3 * AudioRate);
         var audio = CreateAudio(out var backend);
@@ -625,7 +627,13 @@ public class MdecVideoPlayerTests : IDisposable
             Assert.Equal(AudioRate, backend.GetSampleRate(player.AudioVoice));
             Assert.Equal(1, backend.GetChannelCount(player.AudioVoice));
             Assert.Equal(50L * FramesPerBuffer * 2, backend.GetSubmittedBytes(player.AudioVoice));
+            // Created and queued by the constructor, started by the first Advance of positive time (ADR-0281).
+            Assert.NotEqual(AudioVoiceState.Playing, backend.GetState(player.AudioVoice));
+
+            player.Advance(TimeSpan.FromTicks(1));
+
             Assert.Equal(AudioVoiceState.Playing, backend.GetState(player.AudioVoice));
+            Assert.Equal(0, player.CurrentFrameIndex);
         });
     }
 

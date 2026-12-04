@@ -1,6 +1,6 @@
 # ADR-0162: A video plays its WAV audio section and paces its frames on the played position of its voice
 
-- **Status**: Accepted
+- **Status**: Superseded by ADR-0281 (one video player for both lines, 2026-12-04)
 - **Date**: 2026-11-26
 - **Source**: this chantier: `docs/tasks/video-audio-and-voice-lifetime-tasks.md` (decisions D5 and D7, points O1 to O5, task T0.2), branch `chantier/video-audio-and-voice-lifetime-video`. Amends ADR-0128 (its "No sound in this decision" bullet); relies on ADR-0056 for the way optional audio behaviour is added, without adding a capability.
 

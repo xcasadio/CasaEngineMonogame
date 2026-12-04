@@ -25,12 +25,16 @@ namespace CasaEngine.Framework.Video;
 /// ends when the elapsed time covers every frame; the last frame stays displayed. A frame that cannot be read or
 /// decoded ends the video and is logged once.
 /// <para/>
-/// Audio (ADR-0162): when the asset has an audio section and an <see cref="AudioService"/> that streams is given, the
-/// player owns one streaming voice on the <see cref="AudioBusNames.Sfx"/> bus, started with the first frame and fed in
-/// short buffers by <see cref="Advance"/>. While that voice plays, the displayed frame follows the played position of
-/// the voice, not the summed time. Without audio, without a streaming backend, once the track is fully played or when the
-/// voice is gone, the summed time is used again, continuing from the last audio time. A track longer than the video is
-/// cut: the voice stops with the video, on <see cref="Restart"/>, on a read failure and on <see cref="Dispose"/>.
+/// Sound (ADR-0281): when the asset has an audio section and an <see cref="AudioService"/> that streams is given, the
+/// player owns one streaming voice on the bus given (<see cref="AudioBusNames.Music"/> by default), created and queued by
+/// the constructor and by <see cref="Restart"/>, and started by the first <see cref="Advance"/> of positive time, so a host
+/// that does not advance the player yet is silent. <see cref="Advance"/> keeps it fed in short buffers. While that voice
+/// plays, the displayed frame follows the played position of the voice, not the summed time: the exact count of the
+/// backend when it has one (<see cref="AudioService.TryGetPlayedFrames"/>), else the count of whole buffers played
+/// (<see cref="AudioService.GetStreamPlayedFrames"/>). Pausing the sound therefore pauses the picture. Once the track is
+/// fully played, when the voice is gone or stopped, and without audio, the summed time is used again, continuing from the
+/// last audio time. A track longer than the video is cut: the voice stops with the video, on <see cref="Restart"/>, on a
+/// read failure and on <see cref="Dispose"/>.
 /// </summary>
 public sealed class MdecVideoPlayer : IUIVideo
 {
@@ -44,6 +48,8 @@ public sealed class MdecVideoPlayer : IUIVideo
     private readonly int _macroblockCount;
     private readonly Action<MdecVideoPlayer> _disposed;
     private readonly AudioService _audio;
+    private readonly string _soundBus;
+    private readonly object _soundOwner;
 
     // About 20 ms per buffer, and about one second queued ahead: far under the 256 buffers a voice keeps positions for.
     private const int AudioBufferDivisor = 50;
@@ -63,12 +69,28 @@ public sealed class MdecVideoPlayer : IUIVideo
     private long _audioSubmittedFrames;
     private bool _audioExhausted;
     private AudioVoiceHandle _audioVoice;
+    private bool _audioStartPending;
+    private bool _audioFailed;
+    private bool _hasSound;
+    private bool _soundPaused;
+    private float _soundVolume = AudioVoiceParameters.MaxVolume;
 
     /// <param name="graphicsDevice">Device that owns the texture.</param>
     /// <param name="asset">The loaded container; its file is opened here and kept open until <see cref="Dispose"/>.</param>
     /// <param name="disposed">Optional notification, called once when this player is disposed.</param>
     /// <param name="audio">Optional audio service that plays the audio section of the asset. Null: the video is silent.</param>
-    public MdecVideoPlayer(GraphicsDevice graphicsDevice, MdecVideoAsset asset, Action<MdecVideoPlayer> disposed = null, AudioService audio = null)
+    /// <param name="soundBus">The bus of the sound; null or empty for <see cref="AudioBusNames.Music"/>.</param>
+    /// <param name="soundOwner">
+    /// The owner of the voice, whose voices <see cref="AudioService.StopVoicesOwnedBy"/> stops (a host passes itself, so that
+    /// releasing it stops the sound). Null: the player itself.
+    /// </param>
+    public MdecVideoPlayer(
+        GraphicsDevice graphicsDevice,
+        MdecVideoAsset asset,
+        Action<MdecVideoPlayer> disposed = null,
+        AudioService audio = null,
+        string soundBus = null,
+        object soundOwner = null)
     {
         ArgumentNullException.ThrowIfNull(graphicsDevice);
         ArgumentNullException.ThrowIfNull(asset);
@@ -76,6 +98,8 @@ public sealed class MdecVideoPlayer : IUIVideo
         _asset = asset;
         _disposed = disposed;
         _audio = audio;
+        _soundBus = string.IsNullOrEmpty(soundBus) ? AudioBusNames.Music : soundBus;
+        _soundOwner = soundOwner ?? this;
         _macroblockCount = MdecFrameDecoder.MacroblockCount(asset.Width, asset.Height);
         // The smallest tick count that covers every frame: ceil(frameCount * denominator * ticksPerSecond / numerator).
         var totalTicksTimesRate = (Int128)asset.FrameCount * asset.FrameRateDenominator * TimeSpan.TicksPerSecond;
@@ -95,7 +119,7 @@ public sealed class MdecVideoPlayer : IUIVideo
             ShowFrame(0);
             if (!IsEnded)
             {
-                StartAudio();
+                CreateAudio();
             }
         }
         catch
@@ -133,16 +157,89 @@ public sealed class MdecVideoPlayer : IUIVideo
     /// <summary>Number of frames decoded since construction (a late frame that was skipped is not counted).</summary>
     public int DecodedFrameCount { get; private set; }
 
-    /// <summary>True while the player owns a playing audio voice that paces the frames.</summary>
+    /// <summary>True while the player owns an audio voice that paces the frames (created, started or not).</summary>
     public bool IsPlayingAudio => _audioVoice.IsValid;
 
+    /// <summary>
+    /// True when the container has a sound this player could set up: it stays true when the sound ended or was stopped, and
+    /// is false for a player without audio service, a container without audio, a backend that does not stream, a track
+    /// that cannot be opened, or a voice the service refused.
+    /// </summary>
+    public bool HasSound => _hasSound;
+
+    /// <summary>
+    /// True while the picture follows the frames the sound has played: the voice is alive. False after the sound ended or
+    /// was stopped, where the picture follows the time given to <see cref="Advance"/>.
+    /// </summary>
+    public bool IsSoundClock => _audioVoice.IsValid && _audio.IsAlive(_audioVoice);
+
     internal AudioVoiceHandle AudioVoice => _audioVoice;
+
+    /// <summary>
+    /// The volume of the sound, before the bus gain, between <see cref="AudioVoiceParameters.MinVolume"/> and
+    /// <see cref="AudioVoiceParameters.MaxVolume"/>. It follows a fade in progress, and a value set while there is no voice
+    /// applies to the sound of a <see cref="Restart"/>. Not a game rule: the game that shows the video decides what it should be.
+    /// </summary>
+    public float SoundVolume
+    {
+        get => IsSoundClock ? _audio.GetVoiceVolume(_audioVoice) : _soundVolume;
+        set
+        {
+            _soundVolume = Math.Clamp(value, AudioVoiceParameters.MinVolume, AudioVoiceParameters.MaxVolume);
+            if (_audioVoice.IsValid)
+            {
+                _audio.FadeVoice(_audioVoice, _soundVolume, 0f);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ramps the volume of the sound to <paramref name="targetVolume"/> over <paramref name="seconds"/>, with the fade of
+    /// the audio service. The target is kept for the sound of a <see cref="Restart"/>.
+    /// </summary>
+    public void FadeSoundVolume(float targetVolume, float seconds)
+    {
+        _soundVolume = Math.Clamp(targetVolume, AudioVoiceParameters.MinVolume, AudioVoiceParameters.MaxVolume);
+        if (_audioVoice.IsValid)
+        {
+            _audio.FadeVoice(_audioVoice, _soundVolume, seconds);
+        }
+    }
+
+    /// <summary>
+    /// Pauses the sound. While the sound is the clock (<see cref="IsSoundClock"/>), the picture stops with it. A sound not
+    /// started yet stays unstarted until <see cref="ResumeSound"/>.
+    /// </summary>
+    public void PauseSound()
+    {
+        _soundPaused = true;
+        if (_audioVoice.IsValid && !_audioStartPending)
+        {
+            _audio.Pause(_audioVoice);
+        }
+    }
+
+    /// <summary>Resumes a sound paused by <see cref="PauseSound"/>.</summary>
+    public void ResumeSound()
+    {
+        _soundPaused = false;
+        if (_audioVoice.IsValid && !_audioStartPending)
+        {
+            _audio.Resume(_audioVoice);
+        }
+    }
 
     public void Advance(TimeSpan elapsed)
     {
         if (_isDisposed || IsEnded || elapsed.Ticks <= 0)
         {
             return;
+        }
+
+        if (_audioStartPending && !_soundPaused && _audioVoice.IsValid)
+        {
+            _audioStartPending = false;
+            _audio.StartVoice(_audioVoice);
         }
 
         if (!_audioVoice.IsValid || !PaceOnAudio())
@@ -189,19 +286,21 @@ public sealed class MdecVideoPlayer : IUIVideo
         }
 
         StopAudio();
+        _soundPaused = false;
         _elapsedTicks = 0;
         IsEnded = false;
         ShowFrame(0);
         if (!IsEnded)
         {
-            StartAudio();
+            CreateAudio();
         }
     }
 
-    // Opens the track on first use, then plays it from its start. Any failure leaves the video silent, on its own clock.
-    private void StartAudio()
+    // Opens the track on first use, then creates a voice for it from its start, queued and not started: the next Advance of
+    // positive time starts it. Any failure leaves the video silent, on its own clock.
+    private void CreateAudio()
     {
-        if (_audio == null || !_asset.HasAudio)
+        if (_audio == null || !_asset.HasAudio || _audioFailed)
         {
             return;
         }
@@ -224,25 +323,33 @@ public sealed class MdecVideoPlayer : IUIVideo
         {
             _audioReader?.Dispose();
             _audioReader = null;
+            _audioFailed = true;
             Logs.WriteError($"MDEC video '{_asset.FileName}': the audio section cannot be opened, the video plays without sound: {exception.Message}");
             return;
         }
 
-        var voice = _audio.PlayStream(_asset.AudioSampleRate, _asset.AudioChannelCount, AudioBusNames.Sfx, AudioVoiceParameters.Default, this);
+        var voice = _audio.PlayStream(
+            _asset.AudioSampleRate,
+            _asset.AudioChannelCount,
+            _soundBus,
+            AudioVoiceParameters.Default.WithVolume(_soundVolume),
+            _soundOwner);
         if (!voice.IsValid)
         {
             return;
         }
 
         _audioVoice = voice;
+        _hasSound = true;
         _audioSubmittedFrames = 0;
         _audioExhausted = false;
+        _audioStartPending = true;
         FeedAudio();
-        _audio.StartVoice(voice);
     }
 
     private void StopAudio()
     {
+        _audioStartPending = false;
         if (!_audioVoice.IsValid)
         {
             return;
@@ -289,11 +396,13 @@ public sealed class MdecVideoPlayer : IUIVideo
         if (!_audio.IsAlive(_audioVoice))
         {
             _audioVoice = AudioVoiceHandle.None;
+            _audioStartPending = false;
             return false;
         }
 
         FeedAudio();
-        var played = _audio.GetStreamPlayedFrames(_audioVoice);
+        // The exact count of the backend when it has one, else the whole buffers it no longer reports pending.
+        var played = _audio.TryGetPlayedFrames(_audioVoice, out var exact) ? exact : _audio.GetStreamPlayedFrames(_audioVoice);
         var audioTicks = played * TimeSpan.TicksPerSecond / _asset.AudioSampleRate;
         if (audioTicks > _elapsedTicks)
         {

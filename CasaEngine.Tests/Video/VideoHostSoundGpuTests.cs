@@ -114,9 +114,9 @@ public sealed class VideoHostSoundGpuTests : IDisposable
 
     // ---- CasaUIAssetProvider ----
 
-    private static CasaUIAssetProvider NewProvider(AssetContentManager manager, Func<AudioService>? resolver)
+    private static CasaUIAssetProvider NewProvider(AssetContentManager manager, AudioService? service)
         => new(new ContentManager(NullServiceProvider.Instance),
-            new FontManager(new ContentManager(NullServiceProvider.Instance), "Arial"), manager, resolver);
+            new FontManager(new ContentManager(NullServiceProvider.Instance), "Arial"), manager, service);
 
     private static AssetContentManager NewManager(string path)
     {
@@ -139,7 +139,7 @@ public sealed class VideoHostSoundGpuTests : IDisposable
         GpuDeviceHost.Instance.Invoke(() =>
         {
             var service = NewService(out var backend);
-            using var provider = NewProvider(NewManager(path), () => service);
+            using var provider = NewProvider(NewManager(path), service);
 
             Assert.True(provider.TryCreateVideo(VideoName, out var video));
 
@@ -159,36 +159,7 @@ public sealed class VideoHostSoundGpuTests : IDisposable
     }
 
     [GpuFact]
-    public void TryCreateVideo_ResolvesTheServiceAtEachCreation_NotWhenTheProviderIsBuilt()
-    {
-        var path = NewVideo();
-        GpuDeviceHost.Instance.Invoke(() =>
-        {
-            AudioService service = null!;
-            var calls = 0;
-            using var provider = NewProvider(NewManager(path), () =>
-            {
-                calls++;
-                return service;
-            });
-            Assert.Equal(0, calls);
-
-            // No service yet: silent, and no error.
-            Assert.True(provider.TryCreateVideo(VideoName, out var early));
-            Assert.Equal(1, calls);
-            Assert.False(((MdecVideoPlayer)early).HasSound);
-
-            // The service exists later: the next video has its sound.
-            service = NewService(out var backend);
-            Assert.True(provider.TryCreateVideo(VideoName, out var late));
-            Assert.Equal(2, calls);
-            Assert.True(((MdecVideoPlayer)late).HasSound);
-            Assert.Single(LiveVoices(backend));
-        });
-    }
-
-    [GpuFact]
-    public void TryCreateVideo_WithoutAResolver_IsSilent_WithoutError()
+    public void TryCreateVideo_WithoutAService_IsSilent_WithoutError()
     {
         var path = NewVideo();
         GpuDeviceHost.Instance.Invoke(() =>
@@ -211,7 +182,7 @@ public sealed class VideoHostSoundGpuTests : IDisposable
         GpuDeviceHost.Instance.Invoke(() =>
         {
             var service = NewService(out var backend);
-            using var provider = NewProvider(NewManager(path), () => service);
+            using var provider = NewProvider(NewManager(path), service);
 
             Assert.True(provider.TryCreateVideo(VideoName, out var video));
 
@@ -221,7 +192,7 @@ public sealed class VideoHostSoundGpuTests : IDisposable
     }
 
     [GpuFact]
-    public void TheBackendOptions_GiveTheResolverToTheDefaultProvider()
+    public void TheBackendOptions_GiveTheServiceToTheDefaultProvider()
     {
         var path = NewVideo();
         GpuDeviceHost.Instance.Invoke(() =>
@@ -232,7 +203,7 @@ public sealed class VideoHostSoundGpuTests : IDisposable
             var runtime = CasaMonoGameBackendBootstrap.Create(host, options: new CasaMonoGameBackendOptions
             {
                 AssetContentManager = manager,
-                AudioServiceResolver = () => service,
+                AudioService = service,
             }).Runtime;
             var provider = Assert.IsType<CasaUIAssetProvider>(runtime.AssetProvider);
 
@@ -281,7 +252,7 @@ public sealed class VideoHostSoundGpuTests : IDisposable
 
     private DataDrivenScreen BuildScreen(AudioService service, string videoMarkup, out CasaUIAssetProvider provider)
     {
-        provider = NewProvider(NewManager(NewVideo()), () => service);
+        provider = NewProvider(NewManager(NewVideo()), service);
         var inner = HeadlessUiTestHarness.NewDesktop().Runtime.AssetProvider;
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop(1024, 768, new ScreenProvider(inner, provider));
 

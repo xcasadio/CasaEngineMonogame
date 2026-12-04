@@ -222,11 +222,15 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 
 ## Phase 2 — Rendre l'arbre compilable
 
-### ⏳ T2.1 — Son des vidéos selon D2
+### ✅ T2.1 — Son des vidéos selon D2
 
 - Objectif : D2 appliqué sur la base que T1.1 a laissée ; un seul jeu de constructeurs de `MdecVideoPlayer` ; hôtes MGUI (P6) et composant alignés ; `CurrentFrameIndex`, `FrameChanged`, `HasPlayer` gardés (P10) ; ADR de synthèse si D2 = (a), qui remplace ADR-0162 et ADR-0264 (ex-0161 locale) ; `docs/engine/video.md` et `audio-system.md` à jour.
 - Validation : `dotnet build CasaEngine/CasaEngine.csproj` sans erreur dans les fichiers vidéo, audio et UI (les erreurs restantes ne sont que dans les fichiers du sol et du mouvement que T2.2 et T2.3 traitent, listées dans la note) ; tests non exigés ici, ils le sont en T2.3.
 - Commit : `feat(video): one video sound player from both lines`
+- Fait le 2026-12-04. ADR-0281 remplace ADR-0162 et ADR-0264 (statut `Superseded by ADR-0281`), amende ADR-0128 et ADR-0130. Un seul constructeur : `MdecVideoPlayer(device, asset, disposed = null, audio = null, soundBus = null, soundOwner = null)`, bus `Music` par défaut, propriétaire le lecteur par défaut, le monde pour `VideoSpriteComponent`, le fournisseur pour `CasaUIAssetProvider`. Choix de l'agent, écrit dans l'ADR : la voix est créée et remplie par le constructeur mais démarrée au premier `Advance` de temps positif, comme dans la ligne locale, parce qu'avec le démarrage dans le constructeur d'`origin/main` un film du monde créé au chargement sonnait avant `Play()`. Horloge : compte exact du backend quand il existe (`TryGetPlayedFrames`), sinon buffers entiers (`GetStreamPlayedFrames`). `VideoSpriteComponent.Stop()` coupe le son. `WindowedReadStream` et l'entrée lecteur de `MusicPlayer` restent comme API audio, la vidéo ne s'en sert plus.
+- Tests : `MdecVideoPlayerTests` d'`origin/main` passent sur un faux backend sans position exacte (`ReportsPlayedFrames = false`) et le premier vérifie le départ au premier `Advance` ; `MdecVideoPlayerSoundGpuTests` et `VideoHostSoundGpuTests` passent au constructeur unique et à l'option `AudioService`. Supprimé (P11) : `VideoHostSoundGpuTests.TryCreateVideo_ResolvesTheServiceAtEachCreation_NotWhenTheProviderIsBuilt`, qui testait le résolveur écarté par P6. Les tests ne compilent qu'après T2.3.
+- Build `dotnet build CasaEngine/CasaEngine.csproj` : 2 erreurs, toutes dans `CharacterMotionSystem.cs` (`RegisterEntity`, `_world`), laissées à T2.3. Une accolade perdue par la fusion dans `PhysicsDebugViewRendererComponent.cs` est remise ici.
+
 
 ### ⏳ T2.2 — Champ au sol fusionné : format version 2, étages, segments (D1.1, D1.2)
 
