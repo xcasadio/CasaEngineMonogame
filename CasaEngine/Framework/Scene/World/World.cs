@@ -125,8 +125,8 @@ public sealed class World : ObjectBase
 
     /// <summary>
     /// The solid cylinders of this world (<see cref="SolidCylinderComponent"/>), which a character controller in walk mesh mode
-    /// cannot walk through (ADR-0269). Each component adds itself when its entity enters the world and removes itself when it
-    /// leaves; <see cref="Clear"/> and <see cref="ClearEntities"/> empty it. It is NOT serialized.
+    /// cannot walk through (ADR-0269). Each component adds itself in OnEnable and removes itself in OnDisable (ADR-0257), so a
+    /// disabled entity or a sleeping edit world has none; <see cref="Clear"/> and <see cref="ClearEntities"/> empty it. It is NOT serialized.
     /// </summary>
     public SolidRegistry Solids { get; } = new();
 

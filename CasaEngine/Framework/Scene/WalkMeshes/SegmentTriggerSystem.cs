@@ -48,7 +48,7 @@ public sealed class SegmentTrigger
 /// edits; the segments are kept ordered by increasing id, the order every evaluation follows. It also raises the events of the
 /// segments for the walking characters (<see cref="EventRaised"/>, see <see cref="Evaluate"/>).
 /// Like <see cref="Scene.World.World.CollisionField"/> it is not serialized: <c>World.Clear</c> empties it,
-/// <c>World.ClearEntities</c> leaves it, and the component that loaded an item removes it when it leaves the world.
+/// <c>World.ClearEntities</c> leaves it, and the component that loaded an item removes it in its OnDisable (ADR-0257).
 /// </summary>
 public sealed class SegmentTriggerSystem
 {

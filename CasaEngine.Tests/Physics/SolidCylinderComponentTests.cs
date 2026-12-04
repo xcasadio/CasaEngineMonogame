@@ -168,6 +168,22 @@ public sealed class SolidCylinderComponentTests
     }
 
     [Fact]
+    public void ASolidRefusedOnAnEnteredEntity_StaysOutOfTheRegistry_WhenItsEntityIsEnabledAgain()
+    {
+        var world = new World();
+        var entity = AddSolidEntity(world, "Host");
+        var bad = new SolidCylinderComponent { Radius = -1f, HalfHeight = 1f };
+
+        Assert.Throws<InvalidOperationException>(() => entity.AddComponent(bad));
+
+        entity.IsEnabled = false;
+        entity.IsEnabled = true;
+
+        Assert.Equal(1, world.Solids.Count);
+        Assert.NotSame(bad, world.Solids[0]);
+    }
+
+    [Fact]
     public void ZeroRadiusAndHalfHeight_AreAccepted()
     {
         var world = new World();

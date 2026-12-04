@@ -73,7 +73,7 @@ public class SolidCylinderComponent : EntityComponent, IDisposable
     {
         base.InitializeWithWorld(world);
 
-        if (!(Radius >= 0f) || float.IsInfinity(Radius) || !(HalfHeight >= 0f) || float.IsInfinity(HalfHeight))
+        if (!HasValidShape())
         {
             throw new InvalidOperationException(
                 $"{nameof(SolidCylinderComponent)} '{Name}' of entity '{Owner?.Name}': 'radius' ({Radius}) and 'half_height' ({HalfHeight}) must be finite and not negative.");
@@ -92,11 +92,17 @@ public class SolidCylinderComponent : EntityComponent, IDisposable
     {
         base.OnEnable();
 
+        // A solid whose shape failed the check of InitializeWithWorld stays out of the registry when it is enabled again.
         var world = Owner?.World;
-        if (world != null)
+        if (world != null && HasValidShape())
         {
             Register(world);
         }
+    }
+
+    private bool HasValidShape()
+    {
+        return Radius >= 0f && !float.IsInfinity(Radius) && HalfHeight >= 0f && !float.IsInfinity(HalfHeight);
     }
 
     protected override void OnDisable()
