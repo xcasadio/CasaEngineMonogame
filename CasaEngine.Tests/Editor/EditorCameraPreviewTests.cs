@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// The preview of the selected camera in a corner of the main world viewport (ai-agent/tasks/editor-camera-gizmo-tasks.md,
+/// The preview of the selected camera in a corner of the main world viewport (docs/tasks/editor-camera-gizmo-tasks.md,
 /// P4): the size, the display rule, the camera it shows, the routing of the pointer and the preference.
 /// </summary>
 public class EditorCameraPreviewTests

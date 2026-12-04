@@ -8,7 +8,7 @@ namespace CasaEngine.Editor.Runtime.Overlays;
 
 /// <summary>
 /// Draws the camera icon of each camera of the world at a constant size on screen, without depth test
-/// (ai-agent/tasks/editor-camera-gizmo-tasks.md, P1). Same rules as <see cref="EditorLightBillboardOverlayRenderer"/>.
+/// (docs/tasks/editor-camera-gizmo-tasks.md, P1). Same rules as <see cref="EditorLightBillboardOverlayRenderer"/>.
 /// </summary>
 public sealed class EditorCameraBillboardOverlayRenderer : IDisposable
 {

@@ -30,7 +30,7 @@ transparent : la vue 3D se voit au travers. Elles doivent avoir un fond plein et
 
 ## Règles d'exécution pour l'agent
 
-Celles de `ai-agent/plan-template.md` : une tâche à la fois, un commit par tâche, `git add` fichier par fichier, ne
+Celles de `docs/plan-template.md` : une tâche à la fois, un commit par tâche, `git add` fichier par fichier, ne
 jamais pousser.
 
 ## Légende des statuts
@@ -51,7 +51,7 @@ jamais pousser.
 
 - Objectif : D1, puis mise à jour du pointeur MGUI du moteur.
 - Fichiers : `MGUI/MGUI.Core/UI/MGMessageBox.cs`, `MGUI/MGUI.Tests/MessageBox/MGMessageBoxTests.cs` (commit MGUI) ;
-  `MGUI` (pointeur), ce plan, `ai-agent/README.md` (commit moteur).
+  `MGUI` (pointeur), ce plan, `docs/README.md` (commit moteur).
 - Validation (2026-12-01) : nouveau test `TheBox_IsFilledWithTheThemeWindowBackground_SoTheDesktopDoesNotShowThrough`
   (thème par défaut et thème `Dark`), en échec sans le correctif (2/2) ; `MGUI.Tests` 5305/5305 ;
   `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` sans erreur ; `CasaEngine.Tests` 9493/9493.

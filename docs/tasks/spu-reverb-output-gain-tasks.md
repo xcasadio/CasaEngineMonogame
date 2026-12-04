@@ -26,7 +26,7 @@ touche ni la formule de la réverbe, ni les coefficients du FIR, ni le reste du 
 - **Ce qui est déjà écrit.**
   - Le commentaire de `PsxSpuReverb.cs:104-107` dit « no gain compensation ».
   - ADR-0058 (`docs/decisions/0058-a-software-playstation-spu-hosted-by-the-software-audio-backend.md:48-49`) et `docs/engine/psx-spu.md:100-105` disent : « may come out about half as loud as on the console (output FIR gain not compensated) ».
-  - Le point O19 et D26 d'`ai-agent/tasks/audio-modern-tasks.md:170` disent que les lectures ambiguës se jugent par une écoute comparée à un enregistrement de la console.
+  - Le point O19 et D26 d'`docs/tasks/audio-modern-tasks.md:170` disent que les lectures ambiguës se jugent par une écoute comparée à un enregistrement de la console.
 - **Références lues.**
   - **psx-spx**, « SPU Reverb Buffer Resampling » (https://psx-spx.consoledev.net/soundprocessingunitspu/), donne les taps mais aucun gain pour la sortie.
   - **L'émulateur pcsx-redux**, dans la branche du fork de l'auteur `xcasadio/spu-wav-capture`, `src/spu/reverb.cc:77-85` et `:105-115` :

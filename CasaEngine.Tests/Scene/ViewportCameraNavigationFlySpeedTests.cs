@@ -5,7 +5,7 @@ using Xunit;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// Pins the fly speed tied to the pivot distance (ai-agent/tasks/editor-camera-scale-tasks.md, P1): 0 keeps the
+/// Pins the fly speed tied to the pivot distance (docs/tasks/editor-camera-scale-tasks.md, P1): 0 keeps the
 /// fixed speed to the bit, a positive reference distance scales the fly, the wheel keeps its fine adjustment.
 /// </summary>
 public class ViewportCameraNavigationFlySpeedTests

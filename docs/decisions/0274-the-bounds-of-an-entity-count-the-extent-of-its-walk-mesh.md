@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-01
-- **Source**: this chantier: `ai-agent/tasks/editor-hidden-entities-up-axis-tasks.md`, task T1.4, asked by the author on 2026-12-01 after looking at a world in the editor (the bounds of an entity whose only content is a walk mesh "are wrong", and the small box of an entity with no content must be centered on the position of the element). Completes ADR-0152 without rewriting it.
+- **Source**: this chantier: `docs/tasks/editor-hidden-entities-up-axis-tasks.md`, task T1.4, asked by the author on 2026-12-01 after looking at a world in the editor (the bounds of an entity whose only content is a walk mesh "are wrong", and the small box of an entity with no content must be centered on the position of the element). Completes ADR-0152 without rewriting it.
 - Renumbered from ADR-0171 on 2026-12-04 when origin/main was merged (its ADR-0171 is another decision)
 
 ## Context

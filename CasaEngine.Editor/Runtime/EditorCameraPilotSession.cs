@@ -39,7 +39,7 @@ internal readonly record struct EditorCameraPilotEligibility(PerspectiveCameraCo
 }
 
 /// <summary>
-/// The "look through" session of the world viewport (ai-agent/tasks/editor-camera-gizmo-tasks.md, P5 and P6): the view
+/// The "look through" session of the world viewport (docs/tasks/editor-camera-gizmo-tasks.md, P5 and P6): the view
 /// renders through a perspective camera of the world, and the navigation of the view moves that camera. Free of any GPU
 /// object: the panel only wires it to the view, the surface, the image and the toolbar.
 /// <para/>

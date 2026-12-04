@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// Pins the viewport navigation and the orbit around an up axis (ai-agent/tasks/editor-hidden-entities-up-axis-tasks.md,
+/// Pins the viewport navigation and the orbit around an up axis (docs/tasks/editor-hidden-entities-up-axis-tasks.md,
 /// P6): the Y up behaviour is unchanged to the bit, the Z up basis is the Y up one turned a quarter of a turn about X.
 /// </summary>
 public class ViewportCameraNavigationUpAxisTests

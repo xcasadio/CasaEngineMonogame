@@ -106,7 +106,7 @@ Branche courante du sous-module : `chantier/walk-mesh` à `9c9c5a76` ; `main` à
 ### ✅ T0.1 — Branche et plan
 
 - Objectif : branche créée depuis la base choisie (O1), plan indexé.
-- Fichiers : `ai-agent/tasks/editor-hidden-entities-up-axis-tasks.md`, `ai-agent/README.md`.
+- Fichiers : `docs/tasks/editor-hidden-entities-up-axis-tasks.md`, `docs/README.md`.
 - Étapes :
   1. Créer `chantier/editor-hidden-entities-up-axis` depuis la base de O1.
   2. Vérifier que les faits de « État vérifié » tiennent à cette base (fichiers et lignes cités). Un écart qui touche une décision (P1 à P8) arrête la tâche en ⚠️ Blocked ; un simple décalage de ligne est noté ici.
@@ -207,7 +207,7 @@ Ajoutée le 2026-12-01 à la demande de l'auteur, après son regard dans l'édit
 ### ✅ T3.1 — ADR, documentation, vérification
 
 - Objectif : P8, docs, vérification indépendante.
-- Fichiers : `docs/decisions/0272-…md`, `docs/decisions/0273-…md`, `docs/decisions/README.md`, `docs/editor/` (page de la World Viewport ou nouvelle page indexée dans `docs/README.md`), ce plan, `ai-agent/README.md`.
+- Fichiers : `docs/decisions/0272-…md`, `docs/decisions/0273-…md`, `docs/decisions/README.md`, `docs/editor/` (page de la World Viewport ou nouvelle page indexée dans `docs/README.md`), ce plan, `docs/README.md`.
 - Étapes :
   1. ADR-0272 et ADR-0273 `Proposed`, liées à ADR-0018, ADR-0089, ADR-0129 et ADR-0268.
   2. Documentation courte : bouton, marque, case, axe haut, limites.

@@ -6,7 +6,7 @@ using CasaEngine.Framework.Scene.World;
 namespace CasaEngine.Editor.Runtime.Overlays;
 
 /// <summary>
-/// Collects the cameras of the world (perspective and 2D) the editor marks with an icon (ai-agent/tasks/editor-camera-gizmo-tasks.md,
+/// Collects the cameras of the world (perspective and 2D) the editor marks with an icon (docs/tasks/editor-camera-gizmo-tasks.md,
 /// P1). Same filters and same walk as <see cref="EditorLightOverlayCollector"/>: an entity that is removed, disabled or
 /// hidden is skipped with what it carries. Reuses its list: nothing is allocated once the list has grown to the number of
 /// cameras of the world.

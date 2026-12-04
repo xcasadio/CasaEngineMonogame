@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor;
 
-/// <summary>The frustum of the selected camera in the editor viewport (ai-agent/tasks/editor-camera-gizmo-tasks.md, P3).</summary>
+/// <summary>The frustum of the selected camera in the editor viewport (docs/tasks/editor-camera-gizmo-tasks.md, P3).</summary>
 public class EditorCameraFrustumTests
 {
     private const float Tolerance = 1e-4f;

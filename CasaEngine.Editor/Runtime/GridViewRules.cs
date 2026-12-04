@@ -1,6 +1,6 @@
 namespace CasaEngine.Editor.Runtime;
 
-/// <summary>When the world viewport draws its grid (ai-agent/tasks/editor-camera-scale-tasks.md, P5 and P7).</summary>
+/// <summary>When the world viewport draws its grid (docs/tasks/editor-camera-scale-tasks.md, P5 and P7).</summary>
 internal static class GridViewRules
 {
     /// <summary>

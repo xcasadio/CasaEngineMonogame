@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-01
-- **Source**: this chantier: `ai-agent/tasks/editor-hidden-entities-up-axis-tasks.md` (decisions D1 and D3, settled with the author on 2026-12-01; proposals P1 to P5, approved by the author on 2026-12-01), branch `chantier/editor-hidden-entities-up-axis`. Follows ADR-0129 (which introduced `is_visible`), ADR-0018 (the Play works on a copy), ADR-0091 (editor preferences) and ADR-0130 (a video component hides its own entity).
+- **Source**: this chantier: `docs/tasks/editor-hidden-entities-up-axis-tasks.md` (decisions D1 and D3, settled with the author on 2026-12-01; proposals P1 to P5, approved by the author on 2026-12-01), branch `chantier/editor-hidden-entities-up-axis`. Follows ADR-0129 (which introduced `is_visible`), ADR-0018 (the Play works on a copy), ADR-0091 (editor preferences) and ADR-0130 (a video component hides its own entity).
 - Renumbered from ADR-0169 on 2026-12-04 when origin/main was merged (its ADR-0169 is another decision)
 
 ## Context

@@ -104,7 +104,7 @@ Sous-module sur `main` à `32760651` (contient le walk mesh, les entités caché
 
 ### ✅ T0.1 — Branche et plan
 
-- Objectif : branche créée depuis `main`, plan indexé dans `ai-agent/README.md`.
+- Objectif : branche créée depuis `main`, plan indexé dans `docs/README.md`.
 - Étapes : créer la branche ; relire les faits de « État vérifié » ; un écart qui touche P1 à P8 arrête en ⚠️.
 - Validation : `git log --oneline -1` à `32760651` avant la branche ; faits relus.
 - Note de validation (2026-12-01) : `git log --oneline -1` valait `32760651` avant `git switch -c chantier/editor-camera-gizmo`. Faits relus dans le code, sans écart touchant P1 à P8 : dossier `CasaEngine.Editor/Runtime/Overlays/` (collecteur, item, renderers billboard et fil de fer des lumières présents), `EditorIcons.Camera` (`EditorIcons.cs:77`, `:155`), `EnsureEditorOverlays` / `RenderEditorVectorOverlay` / `RenderEditorUiOverlay` / `BindPlayWorldCamera` / `ActiveCamera` dans `WorldViewportPanel.cs`, `PerspectiveCameraComponent` (`FieldOfView`, `PictureOffset`), `CameraComponent` (`ViewMatrix`, `NearPlane`, `FarPlane`, défauts 1 et 1000), dernier ADR 0172. Les numéros de ligne cités n'ont pas été tous revérifiés : chaque tâche relit les fichiers qu'elle touche avant de coder. (Numéros d'avant la renumérotation du 2026-12-04 : ajouter 103.)

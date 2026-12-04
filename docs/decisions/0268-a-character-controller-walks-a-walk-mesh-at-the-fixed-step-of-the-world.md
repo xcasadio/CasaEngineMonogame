@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-30
-- **Source**: this chantier: `ai-agent/tasks/walk-mesh-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30; proposals P5 to P8, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0267 (the walk mesh field and its locator), ADR-0025 (the character controller), ADR-0045 (bisection against a field) and ADR-0047 (the movement obstacle probe).
+- **Source**: this chantier: `docs/tasks/walk-mesh-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30; proposals P5 to P8, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0267 (the walk mesh field and its locator), ADR-0025 (the character controller), ADR-0045 (bisection against a field) and ADR-0047 (the movement obstacle probe).
 - Renumbered from ADR-0165 on 2026-12-04 when origin/main was merged (its ADR-0165 is another decision)
 
 ## Context

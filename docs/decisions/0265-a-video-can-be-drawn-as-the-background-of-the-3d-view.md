@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-30
-- **Source**: this chantier: `ai-agent/tasks/video-background-camera-track-tasks.md` (decision D1 and D3, settled with the author on 2026-11-30; proposals P1, P2 and P10, approved by the author on 2026-11-30), branch `chantier/video-background-camera-track`. Follows ADR-0130 and ADR-0132 (the world video component and its actions), ADR-0128 (the video element) and ADR-0106 (the linear colour path).
+- **Source**: this chantier: `docs/tasks/video-background-camera-track-tasks.md` (decision D1 and D3, settled with the author on 2026-11-30; proposals P1, P2 and P10, approved by the author on 2026-11-30), branch `chantier/video-background-camera-track`. Follows ADR-0130 and ADR-0132 (the world video component and its actions), ADR-0128 (the video element) and ADR-0106 (the linear colour path).
 - Renumbered from ADR-0162 on 2026-12-04 when origin/main was merged (its ADR-0162 is another decision)
 
 ## Context

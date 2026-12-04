@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-30
-- **Source**: this chantier: `ai-agent/tasks/walk-mesh-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30; proposals P1 to P4, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0006 (collision volumes versus fields) and ADR-0266 (the model of a catalogued asset and of the component that resolves it).
+- **Source**: this chantier: `docs/tasks/walk-mesh-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30; proposals P1 to P4, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0006 (collision volumes versus fields) and ADR-0266 (the model of a catalogued asset and of the component that resolves it).
 - Renumbered from ADR-0164 on 2026-12-04 when origin/main was merged (its ADR-0164 is another decision)
 
 ## Context

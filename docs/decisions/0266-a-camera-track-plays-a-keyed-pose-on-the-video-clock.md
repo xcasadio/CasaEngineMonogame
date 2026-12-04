@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-30
-- **Source**: this chantier: `ai-agent/tasks/video-background-camera-track-tasks.md` (decisions D2 and D3, settled with the author on 2026-11-30; proposals P3 to P7, approved by the author on 2026-11-30), branch `chantier/video-background-camera-track`. Follows ADR-0148 (camera behaviours are components), ADR-0264 (the clock of a video follows its sound), ADR-0265 (a video as the background of the 3D view), ADR-0130 and ADR-0132 (the world video and its actions). Specifies ADR-0141 P2 for this case.
+- **Source**: this chantier: `docs/tasks/video-background-camera-track-tasks.md` (decisions D2 and D3, settled with the author on 2026-11-30; proposals P3 to P7, approved by the author on 2026-11-30), branch `chantier/video-background-camera-track`. Follows ADR-0148 (camera behaviours are components), ADR-0264 (the clock of a video follows its sound), ADR-0265 (a video as the background of the 3D view), ADR-0130 and ADR-0132 (the world video and its actions). Specifies ADR-0141 P2 for this case.
 - Renumbered from ADR-0163 on 2026-12-04 when origin/main was merged (its ADR-0163 is another decision)
 
 ## Context

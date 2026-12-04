@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-01
-- **Source**: this chantier: `ai-agent/tasks/editor-camera-gizmo-tasks.md` (decisions D1 to D3, settled with the author on 2026-12-01; proposals P1 to P8, approved by the author on 2026-12-01), branch `chantier/editor-camera-gizmo`, based on `main` `32760651`. Follows ADR-0018 (the Play works on a copy of the world), ADR-0089 (the viewport camera navigation), ADR-0121 (the editor cameras have an infinite far plane), ADR-0148 and ADR-0273 (the orbit camera and the up axis of the viewport), ADR-0153 (the depth range of a camera) and ADR-0275 (the fly speed and the grid at the scale of the camera).
+- **Source**: this chantier: `docs/tasks/editor-camera-gizmo-tasks.md` (decisions D1 to D3, settled with the author on 2026-12-01; proposals P1 to P8, approved by the author on 2026-12-01), branch `chantier/editor-camera-gizmo`, based on `main` `32760651`. Follows ADR-0018 (the Play works on a copy of the world), ADR-0089 (the viewport camera navigation), ADR-0121 (the editor cameras have an infinite far plane), ADR-0148 and ADR-0273 (the orbit camera and the up axis of the viewport), ADR-0153 (the depth range of a camera) and ADR-0275 (the fly speed and the grid at the scale of the camera).
 - Renumbered from ADR-0173 on 2026-12-04 when origin/main was merged (its ADR-0173 is another decision)
 
 ## Context

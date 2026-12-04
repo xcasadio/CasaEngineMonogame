@@ -1,6 +1,6 @@
 namespace CasaEngine.Editor.Runtime.Overlays;
 
-/// <summary>When the viewport marks the cameras of the world (ai-agent/tasks/editor-camera-gizmo-tasks.md, P1).</summary>
+/// <summary>When the viewport marks the cameras of the world (docs/tasks/editor-camera-gizmo-tasks.md, P1).</summary>
 public static class EditorCameraOverlayRules
 {
     /// <summary>

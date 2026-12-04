@@ -5,7 +5,7 @@ namespace CasaEngine.Tests.Editor;
 
 /// <summary>
 /// The "Grid" button of the main world viewport and its <c>viewport.show_grid</c> preference
-/// (ai-agent/tasks/editor-camera-scale-tasks.md, P5 and P7): the main view hides its grid on request, the previews
+/// (docs/tasks/editor-camera-scale-tasks.md, P5 and P7): the main view hides its grid on request, the previews
 /// always draw theirs.
 /// </summary>
 public sealed class GridVisibilityTests

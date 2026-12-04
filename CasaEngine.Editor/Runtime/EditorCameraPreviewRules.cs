@@ -8,7 +8,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Editor.Runtime;
 
 /// <summary>
-/// The preview of the selected camera in a corner of the main world viewport (ai-agent/tasks/editor-camera-gizmo-tasks.md,
+/// The preview of the selected camera in a corner of the main world viewport (docs/tasks/editor-camera-gizmo-tasks.md,
 /// P4): which camera it shows, when it is shown and how large it is. Pure rules, free of any GPU object.
 /// </summary>
 internal static class EditorCameraPreviewRules

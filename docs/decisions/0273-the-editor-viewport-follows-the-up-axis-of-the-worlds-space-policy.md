@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-01
-- **Source**: this chantier: `ai-agent/tasks/editor-hidden-entities-up-axis-tasks.md` (decisions D2 and D3, settled with the author on 2026-12-01; proposals P6 and P7, approved by the author on 2026-12-01), branch `chantier/editor-hidden-entities-up-axis`, based on `chantier/walk-mesh`. Follows ADR-0089 (the viewport camera navigation) and ADR-0268 (the `identity_3d_z_up` space policy).
+- **Source**: this chantier: `docs/tasks/editor-hidden-entities-up-axis-tasks.md` (decisions D2 and D3, settled with the author on 2026-12-01; proposals P6 and P7, approved by the author on 2026-12-01), branch `chantier/editor-hidden-entities-up-axis`, based on `chantier/walk-mesh`. Follows ADR-0089 (the viewport camera navigation) and ADR-0268 (the `identity_3d_z_up` space policy).
 - Renumbered from ADR-0170 on 2026-12-04 when origin/main was merged (its ADR-0170 is another decision)
 
 ## Context

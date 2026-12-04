@@ -86,7 +86,7 @@ Branche courante du sous-module : `chantier/editor-hidden-entities-up-axis` à `
 ### ✅ T0.1 — Branche et plan
 
 - Objectif : branche créée depuis la base de O1, plan indexé.
-- Fichiers : ce plan, `ai-agent/README.md`.
+- Fichiers : ce plan, `docs/README.md`.
 - Étapes : créer la branche ; relire les faits de « État vérifié » à la base ; un écart qui touche P1 à P7 arrête en ⚠️.
 - Validation : `git log --oneline -1` sur la base attendue ; faits relus.
 - Note de validation (2026-12-01) : branche `chantier/editor-camera-scale` créée depuis `f637a6f0`. Faits relus à la base : les valeurs et propriétés de `ViewportCameraNavigation` (`PanSensitivity`, `WheelStepRatio`, `MinWheelStep`, `FlySpeed`, bornes, molette `:272`, pas de molette `:276`, `Fly` `:632`), les constantes de `EditorViewportCameraController` (`:40-43`, préférences `:82-83`), les plages de `EditorPreferences.cs:106-107`, la clé `show_hidden_entities`, `RenderEditorGrid` (`:2238`, `:2255`), `ShowGizmoToolbar` (`:352`), `EditorIcons.Grid3x3`, `GridComponent.Size = 50`, et le dernier ADR 0171 concordent avec le plan. Aucun écart touchant P1 à P7. Aucun code touché, pas de build. (Numéros d'avant la renumérotation du 2026-12-04 : ajouter 103.)
@@ -137,7 +137,7 @@ Branche courante du sous-module : `chantier/editor-hidden-entities-up-axis` à `
 ### ✅ T3.1 — ADR, documentation, vérification
 
 - Objectif : P6, docs, vérification indépendante.
-- Fichiers : `docs/decisions/0275-…md`, index, `docs/editor/viewport-camera-controls.md`, `docs/editor/editor-preferences.md`, ce plan, `ai-agent/README.md`.
+- Fichiers : `docs/decisions/0275-…md`, index, `docs/editor/viewport-camera-controls.md`, `docs/editor/editor-preferences.md`, ce plan, `docs/README.md`.
 - Étapes : ADR-0275 `Proposed` ; docs (vol lié à la distance, grille, bouton, préférences) ; contrôle de nommage par commit ; vérificateur neuf sur la branche.
 - Validation : validation globale ; verdict du vérificateur.
 - Note de validation (2026-12-01) : ADR-0275 `Proposed` écrit d'après `docs/decisions/template.md` et ajouté à l'index ; docs mises à jour : `viewport-camera-controls.md` (vol lié à la distance, grille, bouton), `editor-preferences.md` (clés `camera_3d.fly_speed_follows_distance` et `viewport.show_grid`, exemple Json), et une phrase de `world-viewport-hidden-entities-and-up-axis.md` qui disait la grille fixée à Z = 0 (renvoi vers la nouvelle section). Contrôle de nommage fait commit par commit sur les lignes ajoutées depuis `f637a6f0` (5 commits) et sur l'arbre de travail, avec un motif large non recopié : aucun nom de jeu tiers ni de projet client (seuls deux mots génériques, dans la règle de nommage du plan et dans une phrase de l'ADR, sont ressortis). Builds des deux solutions : 0 erreur (aucun code touché dans cette tâche, donc aucun avertissement nouveau) ; `dotnet test` : 9493 verts, 0 échec. Vérification indépendante : CONFIRMED le 2026-12-01 (vérificateur neuf sur la branche entière : builds 0 erreur, 9493 tests verts, calculs de P3, P4 et P7 refaits, samples code 0, nommage propre, aucun finding P0 à P2). Reste le regard de l'auteur dans l'éditeur.

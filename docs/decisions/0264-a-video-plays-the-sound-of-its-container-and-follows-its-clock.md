@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-30
-- **Source**: this chantier: `ai-agent/tasks/video-sound-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30, and proposals P1 to P9, approved by the author on 2026-11-30), branch `chantier/video-sound`. Completes ADR-0128, ADR-0130 and ADR-0132, which deferred the sound. Follows ADR-0055 and ADR-0056 (software mixer and optional backend capabilities) and MGUI's ADR-0039 (the host owns the sound of a video); MGUI's ADR-0040 records the accessor this decision needs.
+- **Source**: this chantier: `docs/tasks/video-sound-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30, and proposals P1 to P9, approved by the author on 2026-11-30), branch `chantier/video-sound`. Completes ADR-0128, ADR-0130 and ADR-0132, which deferred the sound. Follows ADR-0055 and ADR-0056 (software mixer and optional backend capabilities) and MGUI's ADR-0039 (the host owns the sound of a video); MGUI's ADR-0040 records the accessor this decision needs.
 - Renumbered from ADR-0161 on 2026-12-04 when origin/main was merged (its ADR-0161 is another decision)
 
 ## Context

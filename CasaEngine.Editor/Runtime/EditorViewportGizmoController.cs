@@ -125,7 +125,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private bool _isSuspended;
 
     /// <summary>
-    /// True while the view looks through a camera of the world (ai-agent/tasks/editor-camera-gizmo-tasks.md, P6 h): the
+    /// True while the view looks through a camera of the world (docs/tasks/editor-camera-gizmo-tasks.md, P6 h): the
     /// gizmo is not drawn and picks nothing, a manipulation in progress is dropped. The caller does not run
     /// <see cref="Update"/> meanwhile.
     /// </summary>
@@ -429,7 +429,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
     }
 
     /// <summary>
-    /// Gives the camera and light icons a click can touch (ai-agent/tasks/editor-camera-gizmo-tasks.md, P2): the lists the
+    /// Gives the camera and light icons a click can touch (docs/tasks/editor-camera-gizmo-tasks.md, P2): the lists the
     /// overlay collectors filled for the last drawn frame, or null for a kind of icon the view does not draw. The lists
     /// are kept, not copied.
     /// </summary>

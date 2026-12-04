@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-03
-- **Source**: this chantier: `ai-agent/tasks/screen-preview-fonts-tasks.md` (decision D1 of the author, 2026-12-03; proposals P1 to P4, approved with the plan), branch `chantier/screen-preview-fonts`. Follows ADR-0079 (a data-driven screen holds the bitmap fonts of its `fonts` field) and ADR-0277 (the screen preview at the chosen window size).
+- **Source**: this chantier: `docs/tasks/screen-preview-fonts-tasks.md` (decision D1 of the author, 2026-12-03; proposals P1 to P4, approved with the plan), branch `chantier/screen-preview-fonts`. Follows ADR-0079 (a data-driven screen holds the bitmap fonts of its `fonts` field) and ADR-0277 (the screen preview at the chosen window size).
 - Renumbered from ADR-0176 on 2026-12-04 when origin/main was merged (its ADR-0176 is another decision)
 
 ## Context

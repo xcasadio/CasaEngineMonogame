@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor;
 
-/// <summary>Click on the camera and light icons of the editor viewport (ai-agent/tasks/editor-camera-gizmo-tasks.md, P2).</summary>
+/// <summary>Click on the camera and light icons of the editor viewport (docs/tasks/editor-camera-gizmo-tasks.md, P2).</summary>
 public class EditorOverlayIconPickerTests
 {
     private static readonly Viewport ViewportOf800x600 = new(0, 0, 800, 600);

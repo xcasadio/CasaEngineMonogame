@@ -8,7 +8,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// The editor preference that lets the fly speed follow the pivot distance (ai-agent/tasks/editor-camera-scale-tasks.md,
+/// The editor preference that lets the fly speed follow the pivot distance (docs/tasks/editor-camera-scale-tasks.md,
 /// P2): on by default, tolerant reading, round trip, and the reference distance the controller gives the navigation.
 /// </summary>
 public sealed class FlySpeedFollowsDistancePreferenceTests

@@ -20,7 +20,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// Looking through the selected camera of the world viewport (ai-agent/tasks/editor-camera-gizmo-tasks.md, P5 and P6): the
+/// Looking through the selected camera of the world viewport (docs/tasks/editor-camera-gizmo-tasks.md, P5 and P6): the
 /// eligibility, the fit of the surface, and the session that runs the navigation, the writes and the history. Everything but
 /// the render through the camera, the bands and the button, which need a graphics device.
 /// </summary>

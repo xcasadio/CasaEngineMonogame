@@ -136,7 +136,7 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
 
 - Objectif : ADR-0265 en `Proposed`, et la doc de la vidéo du monde à jour.
 - Fichiers : `docs/decisions/0265-a-video-can-be-drawn-as-the-background-of-the-3d-view.md`, `docs/decisions/README.md`, `docs/engine/video.md`.
-- Étapes : skill `adr` ; source « this chantier: ai-agent/tasks/video-background-camera-track-tasks.md » ; décision, limites (un fond par vue, pas de profondeur, le ciel d'environnement n'est pas dessiné sous un fond vidéo, P10), conséquences.
+- Étapes : skill `adr` ; source « this chantier: docs/tasks/video-background-camera-track-tasks.md » ; décision, limites (un fond par vue, pas de profondeur, le ciel d'environnement n'est pas dessiné sous un fond vidéo, P10), conséquences.
 - Validation : lien de l'index ouvert ; aucun nom de jeu (contrôle de nommage O2).
 - Commit : `docs(adr): record that a video can be the background of the 3D view`
 
@@ -226,7 +226,7 @@ Lecture du code au commit `6086be07` (`git -C . log --oneline -1 main`), `main` 
 ### ✅ T4.2 — Validation globale
 
 - Objectif : la validation globale, puis un vérificateur neuf.
-- Étapes : builds, tests, samples `VideoSpriteSample` et `VideoSample`, contrôle de nommage commit par commit, ligne du tableau de `ai-agent/README.md` mise à jour.
+- Étapes : builds, tests, samples `VideoSpriteSample` et `VideoSample`, contrôle de nommage commit par commit, ligne du tableau de `docs/README.md` mise à jour.
 - Validation : celle de la section « Validation globale ».
 - Commit : `docs(tasks): close the video background and camera track plan`
 

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor;
 
-/// <summary>The icon of the cameras of the world in the editor viewport (ai-agent/tasks/editor-camera-gizmo-tasks.md, P1).</summary>
+/// <summary>The icon of the cameras of the world in the editor viewport (docs/tasks/editor-camera-gizmo-tasks.md, P1).</summary>
 public class CameraOverlayTests
 {
     private static readonly string RepoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));

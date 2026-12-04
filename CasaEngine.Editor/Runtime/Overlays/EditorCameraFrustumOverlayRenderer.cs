@@ -10,7 +10,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Editor.Runtime.Overlays;
 
 /// <summary>
-/// Draws the frustum of the selected perspective camera as wireframe lines (ai-agent/tasks/editor-camera-gizmo-tasks.md, P3).
+/// Draws the frustum of the selected perspective camera as wireframe lines (docs/tasks/editor-camera-gizmo-tasks.md, P3).
 /// Fixed vertex buffer, no depth test, same effect as the light wireframes; nothing is allocated per frame. The 2D camera
 /// has no frustum: it keeps only its icon.
 /// </summary>

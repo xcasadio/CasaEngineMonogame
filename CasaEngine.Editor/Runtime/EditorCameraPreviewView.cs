@@ -8,7 +8,7 @@ namespace CasaEngine.Editor.Runtime;
 
 /// <summary>
 /// The second render view of the main world viewport: it renders the edited world from the selected camera, into the
-/// corner preview (ai-agent/tasks/editor-camera-gizmo-tasks.md, P4). It uses the default runtime pipeline, so it shows what
+/// corner preview (docs/tasks/editor-camera-gizmo-tasks.md, P4). It uses the default runtime pipeline, so it shows what
 /// the game shows: no grid, no overlay, no hidden entity. It never receives the pointer and never resizes the camera it
 /// shows. Free of any GPU object: the surface is given.
 /// </summary>

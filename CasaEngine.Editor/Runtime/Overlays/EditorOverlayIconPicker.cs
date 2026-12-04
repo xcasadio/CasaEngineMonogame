@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Editor.Runtime.Overlays;
 
 /// <summary>
-/// Tells which camera or light icon a click on the viewport touches (ai-agent/tasks/editor-camera-gizmo-tasks.md, P2).
+/// Tells which camera or light icon a click on the viewport touches (docs/tasks/editor-camera-gizmo-tasks.md, P2).
 /// Pure maths, no graphics object: the icon is hit when the pointer is closer than <see cref="HitRadiusPixels"/> to
 /// its projected center, under the visibility rules of the renderers that draw it (in front of the camera, center
 /// inside the viewport). Nothing is allocated.

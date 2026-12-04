@@ -19,7 +19,7 @@ public enum EditorCameraFrustumShape
 
 /// <summary>
 /// The corners of the frustum of a perspective camera, for the wireframe the editor draws when the camera is selected
-/// (ai-agent/tasks/editor-camera-gizmo-tasks.md, P3). Pure: it reads the camera and modifies nothing on it.
+/// (docs/tasks/editor-camera-gizmo-tasks.md, P3). Pure: it reads the camera and modifies nothing on it.
 /// </summary>
 public static class EditorCameraFrustum
 {

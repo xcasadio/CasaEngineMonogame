@@ -7,7 +7,7 @@ namespace CasaEngine.Tests.Editor;
 
 /// <summary>
 /// The 3d grid of the editor viewport scales with the camera distance and follows the pivot
-/// (ai-agent/tasks/editor-camera-scale-tasks.md, P3, P4 and P7): the spacing, the origin, the placement of a view and
+/// (docs/tasks/editor-camera-scale-tasks.md, P3, P4 and P7): the spacing, the origin, the placement of a view and
 /// the world matrix that draws the unit lines with them.
 /// </summary>
 public sealed class GridPlacementTests

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-30
-- **Source**: this chantier: `ai-agent/tasks/spu-reverb-output-gain-tasks.md` (decision D1, arbitrations P1 to P5, task T1.1). Amends ADR-0058.
+- **Source**: this chantier: `docs/tasks/spu-reverb-output-gain-tasks.md` (decision D1, arbitrations P1 to P5, task T1.1). Amends ADR-0058.
 - Renumbered from ADR-0160 on 2026-12-04 when origin/main was merged (its ADR-0160 is another decision)
 
 ## Context
@@ -30,7 +30,7 @@
   - the formula and the saturations;
   - the absence of allocation in `Process`.
   - With the default table, the two output phases now give 0.99988 and 1.00012.
-- **Deviation from D26.** D26 of `ai-agent/tasks/audio-modern-tasks.md` judges ambiguous readings by listening against a console recording. This factor is not a reading: it follows from the zero stuffing. The change is made without a recording, and listening stays with the author (P5).
+- **Deviation from D26.** D26 of `docs/tasks/audio-modern-tasks.md` judges ambiguous readings by listening against a console recording. This factor is not a reading: it follows from the zero stuffing. The change is made without a recording, and listening stays with the author (P5).
 
 ## Consequences
 

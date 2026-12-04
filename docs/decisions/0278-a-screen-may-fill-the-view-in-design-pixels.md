@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-02
-- **Source**: this chantier: `ai-agent/tasks/screen-fill-view-tasks.md` (decisions D1 to D4 of the author, 2026-12-02; proposals P1 to P5, approved with the plan; author's check accepted on 2026-12-03), branch `chantier/screen-fill-view`. Follows ADR-0048 (integer fit of a virtual resolution), ADR-0079 (data-driven screens follow the design resolution) and ADR-0277 (the screen preview at the chosen window size).
+- **Source**: this chantier: `docs/tasks/screen-fill-view-tasks.md` (decisions D1 to D4 of the author, 2026-12-02; proposals P1 to P5, approved with the plan; author's check accepted on 2026-12-03), branch `chantier/screen-fill-view`. Follows ADR-0048 (integer fit of a virtual resolution), ADR-0079 (data-driven screens follow the design resolution) and ADR-0277 (the screen preview at the chosen window size).
 - Renumbered from ADR-0175 on 2026-12-04 when origin/main was merged (its ADR-0175 is another decision)
 
 ## Context
