@@ -2,30 +2,30 @@ using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
-using CasaEngine.Framework.Scene.WalkMeshes;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
+using CasaEngine.Tests.Physics;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// The bounds of an entity count the extent of its walk mesh, in render space, and an entity that draws nothing takes that
+/// The bounds of an entity count the extent of its collision mesh, in render space, and an entity that draws nothing takes that
 /// extent alone (ADR-0274). An entity with nothing of the kind keeps a small box centered on its own position. Runs in
 /// <see cref="ProjectEnvironmentCollection"/>: the asset catalogue is global state.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class EntityExtentBoundsTests
 {
-    private const string MeshName = "extent-walk-mesh";
+    private const string MeshName = "extent-collision-mesh";
 
     private static readonly Guid MeshId = Guid.Parse("d7000000-0000-4000-8000-000000000171");
 
     //  Two triangles far from the origin: x from 100 to 104, y from 200 to 206, z from 5 to 9.
-    private const string MeshJson =
-        "{\"up_axis\":\"z\",\"vertices\":[[100,200,5],[104,200,5],[104,206,5],[100,206,9]]," +
-        "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10},{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}";
+    private static CollisionTriangleMesh BuildMesh() => TriangleMeshTestData.BuildZUp(
+        [new(100, 200, 5), new(104, 200, 5), new(104, 206, 5), new(100, 206, 9)],
+        TriangleMeshTestData.SquareTriangles);
 
     private static readonly Vector3 ExtentMin = new(100f, 200f, 5f);
     private static readonly Vector3 ExtentMax = new(104f, 206f, 9f);
@@ -35,9 +35,9 @@ public sealed class EntityExtentBoundsTests
         public Rig(string policyName = SimulationSpacePolicyNames.Identity3dZUp)
         {
             AssetCatalog.ClearInternal();
-            AssetCatalog.AddInternal(new AssetInfo(MeshId) { Name = MeshName, FileName = "extent.walkmesh", AssetType = "walkmesh" });
+            AssetCatalog.AddInternal(new AssetInfo(MeshId) { Name = MeshName, FileName = "extent.collisionMesh", AssetType = "collisionmesh" });
             Harness = new WorldVideoHarness(null);
-            Harness.Manager.RegisterAssetLoader(typeof(WalkMeshAsset), new MeshLoader());
+            Harness.Manager.RegisterAssetLoader(typeof(CollisionTriangleMesh), new MeshLoader());
             World.SpacePolicyName = policyName;
         }
 
@@ -47,12 +47,12 @@ public sealed class EntityExtentBoundsTests
 
         public void Dispose() => AssetCatalog.ClearInternal();
 
-        public Entity Add(SceneComponent root, bool withWalkMesh = true)
+        public Entity Add(SceneComponent root, bool withCollisionMesh = true)
         {
             var entity = new Entity { Name = "Entity", RootComponent = root };
-            if (withWalkMesh)
+            if (withCollisionMesh)
             {
-                entity.AddComponent(new WalkMeshComponent { WalkMesh = MeshName });
+                entity.AddComponent(new CollisionMeshComponent { CollisionMesh = MeshName });
             }
 
             World.AddEntityReferenceImmediate(new EntityReference { Entity = entity }, entity);
@@ -61,7 +61,7 @@ public sealed class EntityExtentBoundsTests
 
         private sealed class MeshLoader : IAssetLoader
         {
-            public object LoadAsset(string fileName, AssetContentManager assetContentManager) => WalkMeshAsset.Parse(MeshJson, fileName);
+            public object LoadAsset(string fileName, AssetContentManager assetContentManager) => BuildMesh();
 
             public bool IsFileSupported(string fileName) => true;
         }
@@ -78,7 +78,7 @@ public sealed class EntityExtentBoundsTests
     [Theory]
     [InlineData(SimulationSpacePolicyNames.Identity3dZUp)]
     [InlineData(SimulationSpacePolicyNames.Identity3d)]
-    public void AWalkMesh_GivesItsEntityTheBoxOfItsVertices_WhenTheRenderSpaceIsTheSimulationSpace(string policyName)
+    public void ACollisionMesh_GivesItsEntityTheBoxOfItsVertices_WhenTheRenderSpaceIsTheSimulationSpace(string policyName)
     {
         using var rig = new Rig(policyName);
 
@@ -88,7 +88,7 @@ public sealed class EntityExtentBoundsTests
     }
 
     [Fact]
-    public void AWalkMesh_GoesThroughTheRenderPositionOfTheSpacePolicy()
+    public void ACollisionMesh_GoesThroughTheRenderPositionOfTheSpacePolicy()
     {
         using var rig = new Rig(SimulationSpacePolicyNames.TopDownElevation);
 
@@ -102,11 +102,11 @@ public sealed class EntityExtentBoundsTests
     public void TheExtent_IsKeptByTheComponent_AndIsAbsentWhenItIsNotInstalled()
     {
         using var rig = new Rig();
-        var component = new WalkMeshComponent { WalkMesh = MeshName };
+        var component = new CollisionMeshComponent { CollisionMesh = MeshName };
 
         Assert.False(component.TryGetRenderExtent(out _));
 
-        var entity = rig.Add(new TransformComponent(), withWalkMesh: false);
+        var entity = rig.Add(new TransformComponent(), withCollisionMesh: false);
         entity.AddComponent(component);
         component.InitializeWithWorld(rig.World);
 
@@ -182,29 +182,29 @@ public sealed class EntityExtentBoundsTests
     // ---- Removal, dirty mark, index ----
 
     [Fact]
-    public void RemovingTheWalkMesh_GivesBackTheCubeOfTheRoot()
+    public void RemovingTheCollisionMesh_GivesBackTheCubeOfTheRoot()
     {
         using var rig = new Rig();
         var root = new TransformComponent { LocalPosition = new Vector3(10f, 20f, 30f) };
         var entity = rig.Add(root);
         entity.ClearBoundingBoxDirty();
 
-        entity.GetComponent<WalkMeshComponent>()!.Dispose();
+        entity.GetComponent<CollisionMeshComponent>()!.Dispose();
 
         Assert.True(root.IsBoundingBoxDirty);
         AssertBox(new Vector3(9.5f, 19.5f, 29.5f), new Vector3(10.5f, 20.5f, 30.5f), entity.GetBoundingBox());
     }
 
     [Fact]
-    public void InstallingTheWalkMesh_MarksTheRootToBeComputedAgain()
+    public void InstallingTheCollisionMesh_MarksTheRootToBeComputedAgain()
     {
         using var rig = new Rig();
         var root = new TransformComponent();
-        var entity = rig.Add(root, withWalkMesh: false);
+        var entity = rig.Add(root, withCollisionMesh: false);
         entity.ClearBoundingBoxDirty();
         Assert.False(root.IsBoundingBoxDirty);
 
-        var component = new WalkMeshComponent { WalkMesh = MeshName };
+        var component = new CollisionMeshComponent { CollisionMesh = MeshName };
         entity.AddComponent(component);
         component.InitializeWithWorld(rig.World);
 
@@ -212,7 +212,7 @@ public sealed class EntityExtentBoundsTests
     }
 
     [Fact]
-    public void TheSpatialIndex_FindsTheEntityWhereItsWalkMeshIs()
+    public void TheSpatialIndex_FindsTheEntityWhereItsCollisionMeshIs()
     {
         using var rig = new Rig();
         var entity = rig.Add(new TransformComponent());
@@ -226,7 +226,7 @@ public sealed class EntityExtentBoundsTests
         Assert.DoesNotContain(entity, found);
     }
 
-    // ---- Entities with no walk mesh: a small box centered on the position of the element ----
+    // ---- Entities with no collision mesh: a small box centered on the position of the element ----
 
     [Fact]
     public void ALight_HasACubeOfOneCenteredOnItsPosition()
@@ -271,7 +271,7 @@ public sealed class EntityExtentBoundsTests
     // ---- Cost ----
 
     [Fact]
-    public void TheBounds_AllocateNothing_OnceTheWalkMeshIsInstalled()
+    public void TheBounds_AllocateNothing_OnceTheCollisionMeshIsInstalled()
     {
         using var rig = new Rig();
         var entity = rig.Add(new TransformComponent());

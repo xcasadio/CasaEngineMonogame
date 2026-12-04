@@ -45,7 +45,6 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
 
         _physicsDebugRenderer.DrawDebugWorld(physicsWorld);
         DrawMovementObstacleProbe(view.World, _physicsDebugRenderer);
-        DrawWalkMesh(view.World, _physicsDebugRenderer);
         DrawCollisionField(view.World, _physicsDebugRenderer);
         _lastPhysicsWorldNamesByViewId[view.Id] = view.World.Name;
         _lastPhysicsObjectCountsByViewId[view.Id] = physicsWorld.CollisionObjectCount;
@@ -61,36 +60,24 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
     }
 
     /// <summary>
-    /// Draws the walk mesh of the collision field of <paramref name="world"/>, when it has one, the solid cylinders of the world
-    /// (only when it has a walk mesh, the only field that uses them) and the trigger segments of the world; does nothing when
-    /// the world is null.
+    /// Draws the <see cref="TriangleMeshCollisionField"/> installed on <paramref name="world"/>, when it has one (its edges, its
+    /// inactive and locked triangles and its recent moves), the solid cylinders of the world (only with that field, the only one
+    /// that uses them) and the trigger segments of the world; does nothing when the world is null.
     /// </summary>
-    internal static void DrawWalkMesh(GameWorld world, IPhysicsDebugDrawer drawer)
+    internal static void DrawCollisionField(GameWorld world, IPhysicsDebugDrawer drawer)
     {
         if (world == null)
         {
             return;
         }
 
-        if (world.CollisionField is WalkMeshCollisionField walkMesh)
+        if (world.CollisionField is TriangleMeshCollisionField field)
         {
-            walkMesh.DrawDebug(drawer);
-            world.Solids.DrawDebug(drawer, walkMesh.UpAxis);
+            field.DrawDebug(drawer);
+            world.Solids.DrawDebug(drawer, field.UpAxis);
         }
 
         world.SegmentTriggers.DrawDebug(drawer);
-    }
-
-    /// <summary>
-    /// Draws the <see cref="TriangleMeshCollisionField"/> installed on <paramref name="world"/>; does nothing when
-    /// the world is null or its field is of another kind.
-    /// </summary>
-    internal static void DrawCollisionField(GameWorld world, IPhysicsDebugDrawer drawer)
-    {
-        if (world?.CollisionField is TriangleMeshCollisionField field)
-        {
-            field.DrawDebug(drawer);
-        }
     }
 
     public bool TryGetLastRenderedPhysicsWorldName(ViewId viewId, out string worldName)

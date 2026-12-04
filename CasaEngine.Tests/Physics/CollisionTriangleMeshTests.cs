@@ -147,8 +147,9 @@ public class CollisionTriangleMeshTests
     }
 
     [Fact]
-    public void Overlapping_triangles_are_rejected()
+    public void Floors_may_be_stacked_above_one_another()
     {
+        //  Two triangles that overlap horizontally, one 3 units above the other: accepted since ADR-0282.
         var vertices = new[]
         {
             new Vector3(0f, 0f, 0f), new Vector3(2f, 0f, 0f), new Vector3(0f, 0f, 2f),
@@ -156,8 +157,116 @@ public class CollisionTriangleMeshTests
         };
         var triangles = new[] { new CollisionMeshTriangle(0, 1, 2), new CollisionMeshTriangle(3, 4, 5) };
 
-        var error = Assert.Throws<ArgumentException>(() => new CollisionTriangleMesh(vertices, triangles));
-        Assert.Contains("overlap", error.Message);
+        var mesh = new CollisionTriangleMesh(vertices, triangles);
+
+        Assert.Equal(2, mesh.TriangleCount);
+        //  Under the upper floor, the nearest floor at or below the position is the lower one; above it, the upper one.
+        Assert.Equal(0, mesh.FindGround(0.7f, 0.7f, 2.9f, 10f));
+        Assert.Equal(1, mesh.FindGround(0.7f, 0.7f, 3.5f, 10f));
+        //  Beyond the allowed drop there is no floor; below every floor neither.
+        Assert.Equal(-1, mesh.FindGround(0.7f, 0.7f, 2.9f, 1f));
+        Assert.Equal(-1, mesh.FindGround(0.7f, 0.7f, -1f, 10f));
+        //  A point that only the lower floor holds.
+        Assert.Equal(0, mesh.FindGround(0.1f, 0.1f, 5f, 10f));
+    }
+
+    [Fact]
+    public void Coincident_floors_tie_and_the_lowest_index_wins()
+    {
+        var vertices = new[]
+        {
+            new Vector3(0f, 0f, 0f), new Vector3(2f, 0f, 0f), new Vector3(0f, 0f, 2f),
+            new Vector3(0f, 0f, 0f), new Vector3(2f, 0f, 0f), new Vector3(0f, 0f, 2f),
+        };
+        var triangles = new[] { new CollisionMeshTriangle(0, 1, 2), new CollisionMeshTriangle(3, 4, 5) };
+
+        var mesh = new CollisionTriangleMesh(vertices, triangles);
+
+        Assert.Equal(0, mesh.FindGround(0.5f, 0.5f, 1f, 10f));
+    }
+
+    [Fact]
+    public void The_flags_of_a_triangle_are_kept_by_the_neighbour_computation()
+    {
+        var vertices = new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 0f, 1f), new Vector3(1f, 0f, 1f) };
+        var triangles = new[]
+        {
+            new CollisionMeshTriangle(0, 1, 2, flags: 7u),
+            new CollisionMeshTriangle(1, 3, 2, flags: 0x80000000u),
+        };
+
+        var mesh = new CollisionTriangleMesh(vertices, CollisionTriangleMeshNeighbours.Compute(vertices, triangles));
+
+        Assert.Equal(7u, mesh.GetTriangle(0).Flags);
+        Assert.Equal(0x80000000u, mesh.GetTriangle(1).Flags);
+        Assert.Equal(1, mesh.GetTriangle(0).GetNeighbour(1));
+    }
+
+    [Fact]
+    public void Segments_and_points_are_kept_in_order_with_their_defaults()
+    {
+        var vertices = new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 0f, 1f) };
+        var triangles = new[] { new CollisionMeshTriangle(0, 1, 2) };
+        var segments = new[]
+        {
+            new CollisionMeshSegment(9, Vector3.Zero, Vector3.UnitX),
+            new CollisionMeshSegment(2, Vector3.Zero, Vector3.UnitZ, "door", false, true, new Dictionary<string, string> { ["to"] = "north" }),
+        };
+        var points = new[] { new CollisionMeshPoint(4, Vector3.One, "spawn") };
+
+        var mesh = new CollisionTriangleMesh(vertices, triangles, segments: segments, points: points);
+
+        Assert.Equal(2, mesh.Segments.Length);
+        Assert.Equal(9, mesh.Segments[0].Id);
+        Assert.Equal(string.Empty, mesh.Segments[0].Kind);
+        Assert.True(mesh.Segments[0].Active);
+        Assert.False(mesh.Segments[0].NoSlide);
+        Assert.Empty(mesh.Segments[0].Properties);
+        Assert.Equal("door", mesh.Segments[1].Kind);
+        Assert.False(mesh.Segments[1].Active);
+        Assert.True(mesh.Segments[1].NoSlide);
+        Assert.Equal("north", mesh.Segments[1].Properties["to"]);
+        Assert.Single(mesh.Points.ToArray());
+        Assert.Equal("spawn", mesh.Points[0].Kind);
+        Assert.Empty(CreateSquare().Segments.ToArray());
+        Assert.Empty(CreateSquare().Points.ToArray());
+    }
+
+    [Fact]
+    public void Invalid_segments_and_points_are_rejected()
+    {
+        var vertices = new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 0f, 1f) };
+        var triangles = new[] { new CollisionMeshTriangle(0, 1, 2) };
+
+        CollisionTriangleMesh Build(CollisionMeshSegment[] segments = null, CollisionMeshPoint[] points = null)
+            => new(vertices, triangles, segments: segments, points: points);
+
+        Assert.Contains("negative id", Assert.Throws<ArgumentException>(
+            () => Build([new CollisionMeshSegment(-1, Vector3.Zero, Vector3.UnitX)])).Message);
+        Assert.Contains("repeats the id", Assert.Throws<ArgumentException>(
+            () => Build([new CollisionMeshSegment(1, Vector3.Zero, Vector3.UnitX), new CollisionMeshSegment(1, Vector3.Zero, Vector3.UnitZ)])).Message);
+        Assert.Contains("length of zero", Assert.Throws<ArgumentException>(
+            () => Build([new CollisionMeshSegment(1, Vector3.One, Vector3.One)])).Message);
+        Assert.Contains("not finite", Assert.Throws<ArgumentException>(
+            () => Build([new CollisionMeshSegment(1, Vector3.Zero, new Vector3(float.NaN, 0f, 0f))])).Message);
+        Assert.Contains("negative id", Assert.Throws<ArgumentException>(
+            () => Build(points: [new CollisionMeshPoint(-3, Vector3.Zero)])).Message);
+        Assert.Contains("repeats the id", Assert.Throws<ArgumentException>(
+            () => Build(points: [new CollisionMeshPoint(3, Vector3.Zero), new CollisionMeshPoint(3, Vector3.One)])).Message);
+        //  A segment and a point may share an id: the two id spaces are separate.
+        Build([new CollisionMeshSegment(3, Vector3.Zero, Vector3.UnitX)], [new CollisionMeshPoint(3, Vector3.Zero)]);
+    }
+
+    [Fact]
+    public void A_vertical_triangle_or_one_that_is_its_own_neighbour_is_rejected()
+    {
+        var vertical = new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 1f, 0f) };
+        var error = Assert.Throws<ArgumentException>(() => new CollisionTriangleMesh(vertical, new[] { new CollisionMeshTriangle(0, 1, 2) }));
+        Assert.Contains("degenerate", error.Message);
+
+        var flat = new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 0f, 1f) };
+        var own = Assert.Throws<ArgumentException>(() => new CollisionTriangleMesh(flat, new[] { new CollisionMeshTriangle(0, 1, 2, 0) }));
+        Assert.Contains("its own neighbour", own.Message);
     }
 
     [Fact]

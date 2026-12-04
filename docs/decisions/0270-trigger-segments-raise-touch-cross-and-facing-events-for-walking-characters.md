@@ -4,6 +4,7 @@
 - **Date**: 2026-11-30
 - **Source**: this chantier: `docs/tasks/walk-mesh-tasks.md` (decision D2, settled with the author on 2026-11-30; proposal P10, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0267 (`World.SegmentTriggers` holds the segments), ADR-0268 (the fixed step and the controller mode) and ADR-0269 (the contact report).
 - Renumbered from ADR-0167 on 2026-12-04 when origin/main was merged (its ADR-0167 is another decision)
+- Amended by ADR-0282 on 2026-12-04: "walk mesh" below means the `.collisionMesh` field; its segments and points are `CollisionMeshSegment` and `CollisionMeshPoint`, loaded by `CollisionMeshComponent`. The decision is unchanged.
 
 ## Context
 

@@ -88,9 +88,9 @@
         "components": [
           {
             "id": "00000000-0000-0000-0000-000000000000",
-            "name": "WalkMeshComponent",
-            "type": "WalkMeshComponent",
-            "walk_mesh": "field-walk-mesh"
+            "name": "CollisionMeshComponent",
+            "type": "CollisionMeshComponent",
+            "collision_mesh": "field-collision-mesh"
           }
         ],
         "script_class_name": null,

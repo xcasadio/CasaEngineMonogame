@@ -1,9 +1,10 @@
 # ADR-0267: A walk mesh is a triangulated collision field installed by a component
 
-- **Status**: Proposed
+- **Status**: Superseded by ADR-0282
 - **Date**: 2026-11-30
 - **Source**: this chantier: `docs/tasks/walk-mesh-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30; proposals P1 to P4, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0006 (collision volumes versus fields) and ADR-0266 (the model of a catalogued asset and of the component that resolves it).
 - Renumbered from ADR-0164 on 2026-12-04 when origin/main was merged (its ADR-0164 is another decision)
+- Superseded by ADR-0282 on 2026-12-04: the walk mesh is now the `.collisionMesh` asset (binary, version 2) and `TriangleMeshCollisionField`, installed by `CollisionMeshComponent`; the `.walkmesh` JSON asset, `WalkMeshCollisionField`, `WalkMeshLocator` and `WalkMeshComponent` no longer exist. What is written below describes the removed line.
 
 ## Context
 

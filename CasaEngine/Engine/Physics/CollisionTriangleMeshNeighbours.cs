@@ -10,7 +10,8 @@ namespace CasaEngine.Engine.Physics;
 /// Two triangles become neighbours across an edge when the end points of their edges coincide
 /// horizontally within the tolerance (whatever the vertex indices) and their heights at both end
 /// points differ by at most <c>maxHeightDifference</c>. An edge with more than two such triangles is
-/// an error: a collision mesh has one surface per horizontal point.
+/// an error: the neighbour across an edge would be ambiguous. Edges at different heights over the same horizontal
+/// line (stacked floors, ADR-0282) are not neighbours.
 /// </remarks>
 public static class CollisionTriangleMeshNeighbours
 {
@@ -78,7 +79,7 @@ public static class CollisionTriangleMeshNeighbours
                     if (neighbours[slots[i]] != CollisionMeshTriangle.NoNeighbour || neighbours[slots[j]] != CollisionMeshTriangle.NoNeighbour)
                     {
                         throw new ArgumentException(
-                            $"An edge is shared by more than two triangles (triangles {SlotTriangles(slots)}): a collision mesh has one surface per horizontal point.",
+                            $"An edge is shared by more than two triangles (triangles {SlotTriangles(slots)}): the neighbour across it would be ambiguous.",
                             nameof(triangles));
                     }
 

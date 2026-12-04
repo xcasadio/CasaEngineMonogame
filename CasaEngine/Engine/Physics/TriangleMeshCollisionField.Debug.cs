@@ -13,6 +13,7 @@ public sealed partial class TriangleMeshCollisionField
     public static readonly Color BlockingEdgeColor = Color.Red;
     public static readonly Color InactiveTriangleColor = Color.Gray;
     public static readonly Color RecentMoveColor = Color.Yellow;
+    public static readonly Color LockedEntryColor = new(240, 220, 40);
 
     private readonly RecentMove[] _recentMoves = new RecentMove[RecentMoveCapacity];
     private int _recentMoveCount;
@@ -45,7 +46,8 @@ public sealed partial class TriangleMeshCollisionField
     /// <summary>
     /// Draws every edge once, green when both sides can be entered without an actor mask and red
     /// otherwise (border, too steep, inactive or masked); crosses the inactive triangles in grey; and,
-    /// in yellow, the triangle and the radius of the last <see cref="RecentMoveCapacity"/> moves.
+    /// in yellow, the triangle and the radius of the last <see cref="RecentMoveCapacity"/> moves. A triangle whose entry is
+    /// locked (<see cref="TriangleMeshLocator.SetEntryLocked"/>) gets a star from its centre to its corners, in a darker yellow.
     /// </summary>
     public void DrawDebug(IPhysicsDebugDrawer drawer)
     {
@@ -71,14 +73,26 @@ public sealed partial class TriangleMeshCollisionField
                 drawer.DrawLine(ref from, ref to, enterable ? EnterableEdgeColor : BlockingEdgeColor);
             }
 
-            if (!IsTriangleEnabled(t))
+            var inactive = !IsTriangleEnabled(t);
+            var locked = Locator.IsEntryLocked(t);
+
+            if (inactive || locked)
             {
                 var centre = Centre(t);
 
                 for (var k = 0; k < 3; k++)
                 {
                     var corner = Mesh.GetVertex(triangle.GetVertex(k));
-                    drawer.DrawLine(ref centre, ref corner, InactiveTriangleColor);
+
+                    if (inactive)
+                    {
+                        drawer.DrawLine(ref centre, ref corner, InactiveTriangleColor);
+                    }
+
+                    if (locked)
+                    {
+                        drawer.DrawLine(ref centre, ref corner, LockedEntryColor);
+                    }
                 }
             }
         }

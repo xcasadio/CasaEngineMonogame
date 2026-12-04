@@ -4,8 +4,8 @@ namespace CasaEngine.Engine.Physics;
 
 /// <summary>
 /// Immutable, validated mesh of triangles laid over a horizontal plane, with the neighbour across
-/// each edge. It is the shared data of a triangle mesh collision field: several fields
-/// may use the same mesh, each with its own mutable state.
+/// each edge, and the trigger segments and named points a game attaches to it. It is the shared data of a
+/// triangle mesh collision field: several fields may use the same mesh, each with its own mutable state.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -16,9 +16,13 @@ namespace CasaEngine.Engine.Physics;
 /// <para>
 /// Building rejects, with an <see cref="ArgumentException"/> naming the triangle: an index out of
 /// range, a triangle whose horizontal projection is degenerate (thinner than <see cref="Tolerance"/>),
-/// a neighbour that does not list the triangle back or does not share the edge horizontally, and two
-/// triangles whose horizontal interiors overlap (one surface per horizontal point, ADR-0165).
-/// Both windings are accepted.
+/// a neighbour that does not list the triangle back or does not share the edge horizontally, a segment or a
+/// point with a negative or repeated identifier, and a segment whose two ends are the same point. Both windings
+/// are accepted. Triangles may overlap horizontally: the floors of a mesh may be stacked (ADR-0282), the ground
+/// under a point is then the nearest triangle below it.
+/// </para>
+/// <para>
+/// The identifier of a triangle is its index.
 /// </para>
 /// </remarks>
 public sealed class CollisionTriangleMesh
@@ -28,6 +32,9 @@ public sealed class CollisionTriangleMesh
 
     private readonly Vector3[] _vertices;
     private readonly CollisionMeshTriangle[] _triangles;
+    private readonly CollisionMeshSegment[] _segments;
+    private readonly CollisionMeshPoint[] _points;
+    private double _signedAreaSum;
     private readonly int _upAxis;
     private readonly int _axisA;
     private readonly int _axisB;
@@ -55,15 +62,22 @@ public sealed class CollisionTriangleMesh
     internal readonly float[] EdgeNormalB;
     internal readonly float[] EdgeOffset;
 
+    // Per triangle: +1 when its horizontal projection is counter-clockwise in the (a, b) plane, -1 when clockwise.
+    internal readonly float[] Orientation;
+
     /// <param name="vertices">Vertex positions, in world space.</param>
     /// <param name="triangles">Triangles; at least one.</param>
     /// <param name="up">Up axis, exactly one of ±UnitX, ±UnitY or ±UnitZ; null means <see cref="Vector3.Up"/>.</param>
     /// <param name="tolerance">Absolute tolerance used by the validation, in world units; strictly positive.</param>
+    /// <param name="segments">Trigger segments, or null for none.</param>
+    /// <param name="points">Named points, or null for none.</param>
     public CollisionTriangleMesh(
         IReadOnlyList<Vector3> vertices,
         IReadOnlyList<CollisionMeshTriangle> triangles,
         Vector3? up = null,
-        float tolerance = DefaultTolerance)
+        float tolerance = DefaultTolerance,
+        IReadOnlyList<CollisionMeshSegment> segments = null,
+        IReadOnlyList<CollisionMeshPoint> points = null)
     {
         ArgumentNullException.ThrowIfNull(vertices);
         ArgumentNullException.ThrowIfNull(triangles);
@@ -133,6 +147,7 @@ public sealed class CollisionTriangleMesh
         EdgeNormalA = new float[triangleCount * 3];
         EdgeNormalB = new float[triangleCount * 3];
         EdgeOffset = new float[triangleCount * 3];
+        Orientation = new float[triangleCount];
 
         var boundsMin = new Vector2(float.MaxValue);
         var boundsMax = new Vector2(float.MinValue);
@@ -152,7 +167,8 @@ public sealed class CollisionTriangleMesh
             ValidateNeighbours(t);
         }
 
-        ValidateNoOverlap();
+        _segments = CopySegments(segments);
+        _points = CopyPoints(points);
         Grid = new CollisionTriangleMeshGrid(this);
     }
 
@@ -166,6 +182,12 @@ public sealed class CollisionTriangleMesh
 
     public int TriangleCount => _triangles.Length;
 
+    /// <summary>The trigger segments of the mesh, in the order given; none when absent.</summary>
+    public ReadOnlySpan<CollisionMeshSegment> Segments => _segments;
+
+    /// <summary>The named points of the mesh, in the order given; none when absent.</summary>
+    public ReadOnlySpan<CollisionMeshPoint> Points => _points;
+
     /// <summary>Number of groups: the highest group index of a triangle plus one.</summary>
     public int GroupCount { get; }
 
@@ -177,6 +199,12 @@ public sealed class CollisionTriangleMesh
 
     internal int UpAxis => _upAxis;
 
+    /// <summary>
+    /// Sum of the signed horizontal areas of the triangles, in the (a, b) plane: positive when most of the surface is
+    /// counter-clockwise there, negative when clockwise. Used to give a mesh its walk heading sense (ADR-0282).
+    /// </summary>
+    internal double SignedAreaSum => _signedAreaSum;
+
     internal CollisionTriangleMeshGrid Grid { get; }
 
     /// <summary>
@@ -186,6 +214,44 @@ public sealed class CollisionTriangleMesh
     /// </summary>
     public int FindTriangle(in Vector3 worldPosition)
         => FindTriangle(Component(worldPosition, _axisA), Component(worldPosition, _axisB));
+
+    /// <summary>
+    /// The ground under the horizontal point (<paramref name="a"/>, <paramref name="b"/>) for a position at
+    /// <paramref name="height"/> along <see cref="Up"/> (ADR-0282): among the triangles that hold the point, the one whose plane
+    /// is the nearest at or below the position within <see cref="Tolerance"/> and at most <paramref name="maxDropDistance"/>
+    /// below it; on a tie the lowest index. -1 when there is none. Allocation-free.
+    /// </summary>
+    internal int FindGround(float a, float b, float height, float maxDropDistance)
+    {
+        var best = -1;
+        var bestDelta = 0f;
+
+        foreach (var t in Grid.GetCell(a, b))
+        {
+            if (a < MinA[t] - Tolerance || a > MaxA[t] + Tolerance
+                || b < MinB[t] - Tolerance || b > MaxB[t] + Tolerance
+                || !ContainsHorizontal(t, a, b, Tolerance))
+            {
+                continue;
+            }
+
+            var delta = height - GetHeight(t, a, b);
+
+            if (delta < -Tolerance || delta > maxDropDistance)
+            {
+                continue;
+            }
+
+            // Cells list their triangles in increasing order: a strict comparison keeps the lowest index on a tie.
+            if (best < 0 || delta < bestDelta)
+            {
+                best = t;
+                bestDelta = delta;
+            }
+        }
+
+        return best;
+    }
 
     internal int FindTriangle(float a, float b)
     {
@@ -358,6 +424,8 @@ public sealed class CollisionTriangleMesh
         var dh2 = VertexHeight[i2] - VertexHeight[i0];
         var doubleArea = da1 * db2 - da2 * db1;
         var orientation = doubleArea >= 0f ? 1f : -1f;
+        Orientation[t] = orientation;
+        _signedAreaSum += doubleArea;
 
         for (var k = 0; k < 3; k++)
         {
@@ -450,75 +518,80 @@ public sealed class CollisionTriangleMesh
     private bool SameHorizontal(int v, int w)
         => MathF.Abs(VertexA[v] - VertexA[w]) <= Tolerance && MathF.Abs(VertexB[v] - VertexB[w]) <= Tolerance;
 
-    private void ValidateNoOverlap()
+    private static CollisionMeshSegment[] CopySegments(IReadOnlyList<CollisionMeshSegment> segments)
     {
-        var count = _triangles.Length;
-        var order = new int[count];
-        var keys = new float[count];
-
-        for (var t = 0; t < count; t++)
+        if (segments == null || segments.Count == 0)
         {
-            order[t] = t;
-            keys[t] = MinA[t];
+            return [];
         }
 
-        Array.Sort(keys, order);
+        var copy = new CollisionMeshSegment[segments.Count];
+        var ids = new HashSet<int>();
 
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < copy.Length; i++)
         {
-            var t = order[i];
+            var segment = segments[i] ?? throw new ArgumentException($"Segment {i} of a collision mesh is null.", nameof(segments));
 
-            for (var j = i + 1; j < count; j++)
+            if (segment.Id < 0)
             {
-                var u = order[j];
-
-                if (MinA[u] >= MaxA[t] - Tolerance)
-                {
-                    break;
-                }
-
-                if (MinB[u] >= MaxB[t] - Tolerance || MinB[t] >= MaxB[u] - Tolerance)
-                {
-                    continue;
-                }
-
-                if (!IsSeparated(t, u) && !IsSeparated(u, t))
-                {
-                    var low = Math.Min(t, u);
-                    var high = Math.Max(t, u);
-                    throw new ArgumentException($"Triangles {low} and {high} of a collision mesh overlap horizontally: a collision mesh has one surface per horizontal point.", "triangles");
-                }
+                throw new ArgumentException($"Segment {i} of a collision mesh has a negative id {segment.Id}.", nameof(segments));
             }
+
+            if (!ids.Add(segment.Id))
+            {
+                throw new ArgumentException($"Segment {i} of a collision mesh repeats the id {segment.Id}.", nameof(segments));
+            }
+
+            if (!IsFinite(segment.Start) || !IsFinite(segment.End))
+            {
+                throw new ArgumentException($"Segment {i} of a collision mesh has an end that is not finite.", nameof(segments));
+            }
+
+            if (segment.Start == segment.End)
+            {
+                throw new ArgumentException($"Segment {i} of a collision mesh has a length of zero.", nameof(segments));
+            }
+
+            copy[i] = segment;
         }
+
+        return copy;
     }
 
-    /// <summary>Whether an edge line of <paramref name="t"/> leaves every vertex of <paramref name="u"/> outside, within the tolerance.</summary>
-    private bool IsSeparated(int t, int u)
+    private static CollisionMeshPoint[] CopyPoints(IReadOnlyList<CollisionMeshPoint> points)
     {
-        ref readonly var other = ref _triangles[u];
-
-        for (var k = 0; k < 3; k++)
+        if (points == null || points.Count == 0)
         {
-            var slot = t * 3 + k;
-            var separated = true;
-
-            for (var c = 0; c < 3; c++)
-            {
-                var v = other.GetVertex(c);
-
-                if (EdgeDistance(slot, VertexA[v], VertexB[v]) > Tolerance)
-                {
-                    separated = false;
-                    break;
-                }
-            }
-
-            if (separated)
-            {
-                return true;
-            }
+            return [];
         }
 
-        return false;
+        var copy = new CollisionMeshPoint[points.Count];
+        var ids = new HashSet<int>();
+
+        for (var i = 0; i < copy.Length; i++)
+        {
+            var point = points[i] ?? throw new ArgumentException($"Point {i} of a collision mesh is null.", nameof(points));
+
+            if (point.Id < 0)
+            {
+                throw new ArgumentException($"Point {i} of a collision mesh has a negative id {point.Id}.", nameof(points));
+            }
+
+            if (!ids.Add(point.Id))
+            {
+                throw new ArgumentException($"Point {i} of a collision mesh repeats the id {point.Id}.", nameof(points));
+            }
+
+            if (!IsFinite(point.Position))
+            {
+                throw new ArgumentException($"Point {i} of a collision mesh has a position that is not finite.", nameof(points));
+            }
+
+            copy[i] = point;
+        }
+
+        return copy;
     }
+
+    private static bool IsFinite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
 }

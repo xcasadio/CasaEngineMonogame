@@ -1,8 +1,9 @@
 # ADR-0165: A triangle mesh collision field is an analytic field with neighbours and a stateful move query
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0282
 - **Date**: 2026-11-26
 - **Source**: this chantier: `docs/tasks/triangle-collision-field-tasks.md` (task T0.2; decisions D1, D2, D4, D6, D8 and D9)
+- Amended by ADR-0282 on 2026-12-04: a mesh may hold floors one above the other; the ground under a point is the triangle with the smallest drop within the allowed fall (the lowest index on a tie); the field also carries the entry locks and the heading API of the walking mode.
 
 ## Context
 

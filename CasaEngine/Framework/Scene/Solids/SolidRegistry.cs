@@ -163,14 +163,14 @@ public sealed class SolidRegistry
 
         target = null;
         var controller = entity.GetComponent<CharacterControllerComponent>();
-        if (controller == null || entity.RootComponent == null || entity.World?.CollisionField is not WalkMeshCollisionField walkMesh)
+        if (controller == null || entity.RootComponent == null || entity.World?.CollisionField is not TriangleMeshCollisionField walkMesh)
         {
             return false;
         }
 
         var upAxis = walkMesh.UpAxis;
-        var axisA = walkMesh.HorizontalAxisA;
-        var axisB = walkMesh.HorizontalAxisB;
+        var axisA = walkMesh.HeadingAxisA;
+        var axisB = walkMesh.HeadingAxisB;
         var origin = entity.RootComponent.Position;
         var originA = Get(origin, axisA);
         var originB = Get(origin, axisB);

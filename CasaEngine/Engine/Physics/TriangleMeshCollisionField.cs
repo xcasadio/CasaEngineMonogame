@@ -3,17 +3,20 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Engine.Physics;
 
 /// <summary>
-/// <see cref="ICollisionField"/> over a <see cref="CollisionTriangleMesh"/> (ADR-0165). The mesh is
+/// <see cref="ICollisionField"/> over a <see cref="CollisionTriangleMesh"/> (ADR-0165, ADR-0282). The mesh is
 /// shared and immutable; the field holds the per-world state.
 /// </summary>
 /// <remarks>
-/// Sampling finds the triangle under the position (lowest index on a shared edge or vertex), and
-/// reports the height of its plane, its normal and its surface tag. With delta = height of the
-/// position along <see cref="Up"/> - ground height, ground is reported when
-/// -<see cref="CollisionTriangleMesh.Tolerance"/> &lt;= delta &lt;= maxDropDistance. The ground is
+/// Sampling looks, among the triangles that hold the position horizontally, for the ones whose plane is below it: with
+/// delta = height of the position along <see cref="Up"/> - ground height, a triangle qualifies when
+/// -<see cref="CollisionTriangleMesh.Tolerance"/> &lt;= delta &lt;= maxDropDistance. The ground is the qualifying triangle
+/// with the smallest delta, the lowest index on a tie (floors may be stacked, ADR-0282), and the sample reports the height
+/// of its plane, its normal, its surface tag and its index as <see cref="GroundSample.TriangleId"/>. The ground is
 /// reported whatever its state; <see cref="GroundSample.IsWalkable"/> is false when the triangle is
 /// steeper than <see cref="MaxWalkableSlope"/>, when it or its group is inactive, and, for the mask
 /// overload, when the triangle is blocked by the mask. Not thread-safe.
+/// <para>The field also serves the walk of a character that follows its heading, see <see cref="Locator"/> and
+/// <see cref="GetHeadingDirection"/>.</para>
 /// </remarks>
 public sealed partial class TriangleMeshCollisionField : ICollisionField
 {
@@ -34,8 +37,52 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         _triangleInactive = new bool[mesh.TriangleCount];
         _groupInactive = new bool[mesh.GroupCount];
         _masks = new byte[mesh.TriangleCount];
+        Locator = new TriangleMeshLocator(this);
+
+        // The heading of a walk grows clockwise seen from the up direction for a mesh whose triangles are counter-clockwise
+        // in the heading plane. The heading plane takes the axes that follow the up axis in the cycle X, Y, Z; the horizontal
+        // axes of the mesh differ from them for an up axis Y (Z then X against X then Z), which mirrors the sign.
+        var area = Mesh.UpAxis == 1 ? -mesh.SignedAreaSum : mesh.SignedAreaSum;
+        HeadingSign = area >= 0.0 ? 1f : -1f;
         ResetState();
     }
+
+    /// <summary>The follower of a walk over this field, and the entry locks of its triangles (ADR-0282).</summary>
+    public TriangleMeshLocator Locator { get; }
+
+    /// <summary>Index (0 = X, 1 = Y, 2 = Z) of the axis of <see cref="Up"/>.</summary>
+    public int UpAxis => Mesh.UpAxis;
+
+    /// <summary>
+    /// Index of the first axis of the heading plane: the one after <see cref="UpAxis"/> in the cycle X, Y, Z. A walk heading is
+    /// an angle, in radians, whose zero is this axis.
+    /// </summary>
+    public int HeadingAxisA => (Mesh.UpAxis + 1) % 3;
+
+    /// <summary>Index of the second axis of the heading plane.</summary>
+    public int HeadingAxisB => (Mesh.UpAxis + 2) % 3;
+
+    /// <summary>
+    /// Sense of a walk heading (see <see cref="GetHeadingDirection"/>): +1 when most of the surface of the mesh is
+    /// counter-clockwise in the heading plane, so that a heading grows clockwise seen from the up direction, and -1 when it
+    /// is clockwise, so that a heading grows counter-clockwise. A clockwise mesh is the mirror image of a counter-clockwise
+    /// one, so the behaviour of a walker on it is the exact mirror image too (ADR-0282).
+    /// </summary>
+    public float HeadingSign { get; }
+
+    /// <summary>
+    /// Components, along <see cref="HeadingAxisA"/> and <see cref="HeadingAxisB"/>, of the unit direction of the walk heading
+    /// <paramref name="heading"/> (radians, zero along the first axis): <c>a = cos h</c>, <c>b = -sin h</c> when
+    /// <see cref="HeadingSign"/> is +1 and <c>b = sin h</c> when it is -1.
+    /// </summary>
+    public void GetHeadingDirection(float heading, out float a, out float b)
+    {
+        a = MathF.Cos(heading);
+        b = -HeadingSign * MathF.Sin(heading);
+    }
+
+    /// <summary>The walk heading, in radians, of the horizontal direction (<paramref name="a"/>, <paramref name="b"/>); the inverse of <see cref="GetHeadingDirection"/>.</summary>
+    public float GetHeadingOfDirection(float a, float b) => MathF.Atan2(-HeadingSign * b, a);
 
     /// <summary>
     /// Mask of the triangle masks that may block: a crossing is blocked when
@@ -132,11 +179,15 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         _masks[triangle] = mask;
     }
 
-    /// <summary>Puts every triangle and group back to active, every mask back to the one of the mesh, and the filter back to 0xFF.</summary>
+    /// <summary>
+    /// Puts every triangle and group back to active, every mask back to the one of the mesh, the filter back to 0xFF, and
+    /// unlocks the entry of every triangle.
+    /// </summary>
     public void ResetState()
     {
         Array.Clear(_triangleInactive);
         Array.Clear(_groupInactive);
+        Locator.ClearEntryLocks();
 
         for (var i = 0; i < _masks.Length; i++)
         {
@@ -146,9 +197,9 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         MaskFilter = 0xFF;
     }
 
-    /// <summary>Copies the dynamic state of the field (activation, masks, filter); it is never serialized with the world (ADR-0167).</summary>
+    /// <summary>Copies the dynamic state of the field (activation, masks, filter, entry locks); it is never serialized with the world (ADR-0167).</summary>
     public TriangleMeshCollisionFieldState CaptureState()
-        => new(Mesh, (bool[])_triangleInactive.Clone(), (bool[])_groupInactive.Clone(), (byte[])_masks.Clone(), MaskFilter);
+        => new(Mesh, (bool[])_triangleInactive.Clone(), (bool[])_groupInactive.Clone(), (byte[])_masks.Clone(), MaskFilter, Locator.CopyEntryLocks());
 
     /// <summary>Restores a state captured from a field over the same mesh.</summary>
     public void RestoreState(TriangleMeshCollisionFieldState state)
@@ -161,6 +212,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         }
 
         state.CopyTo(_triangleInactive, _groupInactive, _masks);
+        Locator.SetEntryLocks(state.EntryLocks);
         MaskFilter = state.MaskFilter;
     }
 
@@ -185,26 +237,19 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         sample = default;
         var a = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisA);
         var b = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisB);
-        var triangle = Mesh.FindTriangle(a, b);
+        var triangle = Mesh.FindGround(a, b, Mesh.HeightOf(worldPosition), maxDropDistance);
 
         if (triangle < 0)
         {
             return false;
         }
 
-        var groundHeight = Mesh.GetHeight(triangle, a, b);
-        var delta = Mesh.HeightOf(worldPosition) - groundHeight;
-
-        if (delta < -Mesh.Tolerance || delta > maxDropDistance)
-        {
-            return false;
-        }
-
         sample = new GroundSample(
-            groundHeight,
+            Mesh.GetHeight(triangle, a, b),
             Mesh.GetNormal(triangle),
             IsWalkableTriangle(triangle, actorMask),
-            Mesh.GetTriangle(triangle).SurfaceTag);
+            Mesh.GetTriangle(triangle).SurfaceTag,
+            triangle);
         return true;
     }
 }

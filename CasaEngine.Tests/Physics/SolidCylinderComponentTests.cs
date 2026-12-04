@@ -177,21 +177,19 @@ public sealed class SolidCylinderComponentTests
     }
 
     [Fact]
-    public void DrawDebug_IsCalledByThePhysicsDebugView_ForAWalkMeshWorld()
+    public void DrawDebug_IsCalledByThePhysicsDebugView_ForATriangleFieldWorld()
     {
         var world = new World();
         AddSolidEntity(world, "Solid");
         var drawer = new RecordingDrawer();
 
-        //  Without a walk mesh the registry is inert, and nothing is drawn for it.
-        PhysicsDebugViewRendererComponent.DrawWalkMesh(world, drawer);
+        //  Without a triangle field the registry is inert, and nothing is drawn for it.
+        PhysicsDebugViewRendererComponent.DrawCollisionField(world, drawer);
         Assert.Empty(drawer.Lines);
 
-        world.CollisionField = new CasaEngine.Engine.Physics.WalkMeshCollisionField(
-            CasaEngine.Framework.Scene.WalkMeshes.WalkMeshAsset.Parse(
-                "{\"up_axis\":\"z\",\"vertices\":[[0,0,0],[1,0,0],[1,1,0]],\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,-1],\"id\":1}]}",
-                "meshes/one.walkmesh"));
-        PhysicsDebugViewRendererComponent.DrawWalkMesh(world, drawer);
+        world.CollisionField = new CasaEngine.Engine.Physics.TriangleMeshCollisionField(
+            TriangleMeshTestData.BuildZUp([new(0, 0, 0), new(1, 0, 0), new(1, 1, 0)], [[0, 1, 2, -1, -1, -1]]));
+        PhysicsDebugViewRendererComponent.DrawCollisionField(world, drawer);
 
         Assert.True(drawer.Lines.Count >= 2 * 24 + 4 + 3);
     }

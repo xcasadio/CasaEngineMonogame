@@ -10,14 +10,17 @@ public sealed class TriangleMeshCollisionFieldState
     private readonly bool[] _groupInactive;
     private readonly byte[] _masks;
 
-    internal TriangleMeshCollisionFieldState(CollisionTriangleMesh mesh, bool[] triangleInactive, bool[] groupInactive, byte[] masks, byte maskFilter)
+    internal TriangleMeshCollisionFieldState(CollisionTriangleMesh mesh, bool[] triangleInactive, bool[] groupInactive, byte[] masks, byte maskFilter, bool[] entryLocks)
     {
         Mesh = mesh;
         _triangleInactive = triangleInactive;
         _groupInactive = groupInactive;
         _masks = masks;
         MaskFilter = maskFilter;
+        EntryLocks = entryLocks;
     }
+
+    internal bool[] EntryLocks { get; }
 
     /// <summary>Mesh of the field the state was captured from.</summary>
     public CollisionTriangleMesh Mesh { get; }
@@ -29,6 +32,9 @@ public sealed class TriangleMeshCollisionFieldState
     public bool IsGroupActive(int group) => !_groupInactive[group];
 
     public byte GetTriangleMask(int triangle) => _masks[triangle];
+
+    /// <summary>Whether the entry of a triangle was locked (<see cref="TriangleMeshLocator.SetEntryLocked"/>).</summary>
+    public bool IsEntryLocked(int triangle) => EntryLocks[triangle];
 
     internal void CopyTo(bool[] triangleInactive, bool[] groupInactive, byte[] masks)
     {

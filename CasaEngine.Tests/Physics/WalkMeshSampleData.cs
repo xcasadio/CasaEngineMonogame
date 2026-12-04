@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using CasaEngine.EditorServices.Physics;
+using CasaEngine.Engine.Physics;
 using CasaEngine.Tests.Cutscenes;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
@@ -8,7 +10,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// The generator of the data of Projects/WalkMeshSample (plan T6.2): a Z-up walk mesh of two levels joined by a ramp, with a pit,
+/// The generator of the data of Projects/WalkMeshSample (plan T6.2): a Z-up collision mesh of two levels joined by a ramp, with a pit,
 /// a balcony above the lower level, a gate that can be locked and a handful of segments and points; the world that places the
 /// camera and the characters on it; the small textures, materials and the catalogue. Everything is written with fixed
 /// formats, so the bytes are the same on every machine: <see cref="WalkMeshSampleDataTests"/> compares each file with the
@@ -29,13 +31,10 @@ internal static class WalkMeshSampleData
 {
     // The walk mesh.
 
-    public const string WalkMeshName = "field-walk-mesh";
+    public const string CollisionMeshName = "field-collision-mesh";
 
     /// <summary>The triangles of the gate carry this flag; the sample script locks their entry.</summary>
-    public const int GateFlag = 1;
-
-    /// <summary>The id of the first triangle: the id of the triangle at index i is <c>FirstTriangleId + i</c>.</summary>
-    public const int FirstTriangleId = 100;
+    public const uint GateFlag = 1;
 
     public const double BalconyHeight = 3.0;
 
@@ -105,7 +104,7 @@ internal static class WalkMeshSampleData
 
     public static readonly Guid WorldId = Id(1);
     public static readonly Guid BoxModelId = Guid.Parse("d44ad788-099a-44bd-ac40-12a5078b838c");
-    public static readonly Guid WalkMeshId = Id(2);
+    public static readonly Guid CollisionMeshId = Id(2);
 
     public static Guid ImageId(int color) => Id(10 + color * 3);
 
@@ -144,11 +143,14 @@ internal static class WalkMeshSampleData
         return cells;
     }
 
-    /// <summary>The whole <c>.walkmesh</c> file: LF line ends, UTF-8 with no byte order mark.</summary>
-    public static byte[] BuildWalkMesh()
+    /// <summary>
+    /// The whole <c>.collisionMesh</c> file (version 2), written by <see cref="CollisionTriangleMeshWriter"/> from a
+    /// <see cref="CollisionTriangleMesh"/> built here: Z up, the triangles counter-clockwise seen from above.
+    /// </summary>
+    public static byte[] BuildCollisionMesh()
     {
         var vertexIndexes = new Dictionary<(int, int, bool), int>();
-        var vertices = new List<(double X, double Y, double Z)>();
+        var vertices = new List<Vector3>();
         int Vertex(int column, int row, bool balcony)
         {
             if (!vertexIndexes.TryGetValue((column, row, balcony), out var index))
@@ -156,7 +158,7 @@ internal static class WalkMeshSampleData
                 index = vertices.Count;
                 vertexIndexes.Add((column, row, balcony), index);
                 var x = GridX[column];
-                vertices.Add((x, GridY[row], balcony ? BalconyHeight : FloorHeight(x)));
+                vertices.Add(new Vector3((float)x, (float)GridY[row], (float)(balcony ? BalconyHeight : FloorHeight(x))));
             }
 
             return index;
@@ -184,44 +186,39 @@ internal static class WalkMeshSampleData
             edgeOwners[(v2, v0)] = index;
         }
 
-        int Neighbor(int a, int b) => edgeOwners.TryGetValue((b, a), out var owner) ? owner : -1;
+        int Neighbor(int a, int b) => edgeOwners.TryGetValue((b, a), out var owner) ? owner : CollisionMeshTriangle.NoNeighbour;
 
-        var text = new StringBuilder();
-        text.Append("{\n  \"up_axis\": \"z\",\n  \"winding\": \"ccw\",\n  \"vertices\": [\n");
-        for (var index = 0; index < vertices.Count; index++)
+        var meshTriangles = new List<CollisionMeshTriangle>();
+        foreach (var (v0, v1, v2, gate) in triangles)
         {
-            var (x, y, z) = vertices[index];
-            text.Append(CultureInfo.InvariantCulture, $"    [{N(x)}, {N(y)}, {N(z)}]{(index < vertices.Count - 1 ? "," : string.Empty)}\n");
+            meshTriangles.Add(new CollisionMeshTriangle(
+                v0, v1, v2, Neighbor(v0, v1), Neighbor(v1, v2), Neighbor(v2, v0), flags: gate ? GateFlag : 0u));
         }
 
-        text.Append("  ],\n  \"triangles\": [\n");
-        for (var index = 0; index < triangles.Count; index++)
+        var segments = new List<CollisionMeshSegment>();
+        foreach (var segment in Segments)
         {
-            var (v0, v1, v2, gate) = triangles[index];
-            text.Append(CultureInfo.InvariantCulture,
-                $"    {{ \"indices\": [{v0}, {v1}, {v2}], \"neighbors\": [{Neighbor(v0, v1)}, {Neighbor(v1, v2)}, {Neighbor(v2, v0)}], \"id\": {FirstTriangleId + index}{(gate ? $", \"flags\": {GateFlag}" : string.Empty)} }}{(index < triangles.Count - 1 ? "," : string.Empty)}\n");
+            segments.Add(new CollisionMeshSegment(
+                segment.Id, ToVector(segment.Start), ToVector(segment.End), segment.Kind, true, segment.NoSlide,
+                new Dictionary<string, string> { [segment.Property] = segment.Value }));
         }
 
-        text.Append("  ],\n  \"segments\": [\n");
-        for (var index = 0; index < Segments.Length; index++)
-        {
-            var segment = Segments[index];
-            text.Append(CultureInfo.InvariantCulture,
-                $"    {{ \"id\": {segment.Id}, \"start\": {Point(segment.Start)}, \"end\": {Point(segment.End)}, \"kind\": \"{segment.Kind}\"{(segment.NoSlide ? ", \"no_slide\": true" : string.Empty)}, \"properties\": {{ \"{segment.Property}\": \"{segment.Value}\" }} }}{(index < Segments.Length - 1 ? "," : string.Empty)}\n");
-        }
-
-        text.Append("  ],\n  \"points\": [\n");
+        var points = new List<CollisionMeshPoint>();
         for (var index = 0; index < Waypoints.Length; index++)
         {
-            text.Append(CultureInfo.InvariantCulture,
-                $"    {{ \"id\": {FirstWaypointPointId + index}, \"position\": {Point(Waypoints[index])}, \"kind\": \"waypoint\" }},\n");
+            points.Add(new CollisionMeshPoint(FirstWaypointPointId + index, ToVector(Waypoints[index]), "waypoint"));
         }
 
-        text.Append(CultureInfo.InvariantCulture, $"    {{ \"id\": {LadderBottomPointId}, \"position\": {Point(LadderBottom)}, \"kind\": \"ladder-bottom\" }},\n");
-        text.Append(CultureInfo.InvariantCulture, $"    {{ \"id\": {LadderTopPointId}, \"position\": {Point(LadderTop)}, \"kind\": \"ladder-top\" }}\n");
-        text.Append("  ]\n}\n");
-        return new UTF8Encoding(false).GetBytes(text.ToString());
+        points.Add(new CollisionMeshPoint(LadderBottomPointId, ToVector(LadderBottom), "ladder-bottom"));
+        points.Add(new CollisionMeshPoint(LadderTopPointId, ToVector(LadderTop), "ladder-top"));
+
+        var mesh = new CollisionTriangleMesh(vertices, meshTriangles, Vector3.UnitZ, segments: segments, points: points);
+        using var stream = new MemoryStream();
+        CollisionTriangleMeshWriter.Write(mesh, stream);
+        return stream.ToArray();
     }
+
+    private static Vector3 ToVector((double X, double Y, double Z) value) => new((float)value.X, (float)value.Y, (float)value.Z);
 
     // The world.
 
@@ -345,13 +342,13 @@ internal static class WalkMeshSampleData
         camera["picture_offset"] = new JObject { ["x"] = 0, ["y"] = 0 };
 
         var field = Component("TransformComponent", Coordinates((0, 0, 0), (1, 1, 1), Quaternion.Identity));
-        var walkMesh = Component("WalkMeshComponent");
-        walkMesh["walk_mesh"] = WalkMeshName;
+        var collisionMesh = Component("CollisionMeshComponent");
+        collisionMesh["collision_mesh"] = CollisionMeshName;
 
         var references = new JArray
         {
             EntityReference(0, "camera", camera),
-            EntityReference(1, "field", field, walkMesh),
+            EntityReference(1, "field", field, collisionMesh),
             EntityReference(2, "player", BoxRoot(PlayerStart, (0.6, 0.6, 0.8), 0), Controller(4.0, true, true), Solid(CharacterRadius, 0.5, false)),
             EntityReference(3, "follower", BoxRoot(FollowerStart, (0.6, 0.6, 0.8), 2), Controller(3.0, false, false), Solid(0.35, 0.5, true)),
             EntityReference(4, "patrol", BoxRoot(PatrolStart, (0.6, 0.6, 0.8), 1), Controller(2.5, false, true), Solid(0.35, 0.5, true)),
@@ -439,7 +436,7 @@ internal static class WalkMeshSampleData
         var infos = new JArray
         {
             Info(WorldId, "WalkMeshWorld", WorldFile, "world"),
-            Info(WalkMeshId, WalkMeshName, "Meshes\\field.walkmesh", "walkmesh"),
+            Info(CollisionMeshId, CollisionMeshName, "Meshes\\field.collisionMesh", "collisionmesh"),
             Info(BoxModelId, "box-model", "Models\\box.staticModel", "staticmodel"),
         };
         for (var color = 0; color < Colors.Length; color++)
@@ -482,7 +479,7 @@ internal static class WalkMeshSampleData
             [ProjectFile] = BuildProject(),
             ["AssetInfos.json"] = BuildAssetInfos(),
             [WorldFile] = BuildWorld(),
-            ["Meshes/field.walkmesh"] = BuildWalkMesh(),
+            ["Meshes/field.collisionMesh"] = BuildCollisionMesh(),
         };
         for (var color = 0; color < Colors.Length; color++)
         {
@@ -504,8 +501,4 @@ internal static class WalkMeshSampleData
     };
 
     private static byte[] Utf8(string text) => new UTF8Encoding(false).GetBytes(text.Replace("\r\n", "\n"));
-
-    private static string N(double value) => R(value).ToString("0.0####", CultureInfo.InvariantCulture);
-
-    private static string Point((double X, double Y, double Z) point) => string.Create(CultureInfo.InvariantCulture, $"[{N(point.X)}, {N(point.Y)}, {N(point.Z)}]");
 }

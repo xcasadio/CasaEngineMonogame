@@ -2,7 +2,8 @@ namespace CasaEngine.Engine.Physics;
 
 /// <summary>
 /// One triangle of a <see cref="CollisionTriangleMesh"/>: three vertex indices, the neighbour across
-/// each edge, a group, a mask and an optional surface tag.
+/// each edge, a group, a mask, an optional surface tag and free flags. The identifier of a triangle is its
+/// index in the mesh.
 /// </summary>
 /// <remarks>
 /// Edge k joins vertex k and vertex (k + 1) % 3; neighbour k is the triangle on the other side of
@@ -22,7 +23,8 @@ public readonly struct CollisionMeshTriangle
         int neighbour2 = NoNeighbour,
         int group = 0,
         byte mask = 0,
-        string surfaceTag = null)
+        string surfaceTag = null,
+        uint flags = 0)
     {
         Vertex0 = vertex0;
         Vertex1 = vertex1;
@@ -33,6 +35,7 @@ public readonly struct CollisionMeshTriangle
         Group = group;
         Mask = mask;
         SurfaceTag = surfaceTag;
+        Flags = flags;
     }
 
     public int Vertex0 { get; }
@@ -59,6 +62,9 @@ public readonly struct CollisionMeshTriangle
     /// <summary>Free surface identifier, or null.</summary>
     public string SurfaceTag { get; }
 
+    /// <summary>Free flags given by the asset, 0 when absent (version 1 files have none). The engine gives them no meaning.</summary>
+    public uint Flags { get; }
+
     /// <summary>Vertex index <paramref name="corner"/> (0, 1 or 2).</summary>
     public int GetVertex(int corner) => corner switch
     {
@@ -79,5 +85,5 @@ public readonly struct CollisionMeshTriangle
 
     /// <summary>Copy of this triangle with other neighbours.</summary>
     public CollisionMeshTriangle WithNeighbours(int neighbour0, int neighbour1, int neighbour2)
-        => new(Vertex0, Vertex1, Vertex2, neighbour0, neighbour1, neighbour2, Group, Mask, SurfaceTag);
+        => new(Vertex0, Vertex1, Vertex2, neighbour0, neighbour1, neighbour2, Group, Mask, SurfaceTag, Flags);
 }

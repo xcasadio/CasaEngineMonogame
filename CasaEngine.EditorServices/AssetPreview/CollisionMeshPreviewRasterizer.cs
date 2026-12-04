@@ -1,13 +1,13 @@
-using CasaEngine.Framework.Scene.WalkMeshes;
+using CasaEngine.Engine.Physics;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.EditorServices.AssetPreview;
 
-/// <summary>A top-down picture of a walk mesh: row-major RGBA bytes, the first row at the top.</summary>
+/// <summary>A top-down picture of a collision mesh: row-major RGBA bytes, the first row at the top.</summary>
 /// <param name="Width">Width in pixels.</param>
 /// <param name="Height">Height in pixels.</param>
 /// <param name="Rgba">Four bytes per pixel, <c>Width * Height * 4</c> bytes.</param>
-public sealed record WalkMeshPreviewImage(int Width, int Height, byte[] Rgba)
+public sealed record CollisionMeshPreviewImage(int Width, int Height, byte[] Rgba)
 {
     /// <summary>Reads the colour of the pixel (<paramref name="x"/>, <paramref name="y"/>), as R, G, B, A.</summary>
     public (byte R, byte G, byte B, byte A) GetPixel(int x, int y)
@@ -18,13 +18,13 @@ public sealed record WalkMeshPreviewImage(int Width, int Height, byte[] Rgba)
 }
 
 /// <summary>
-/// Draws a <see cref="WalkMeshAsset"/> seen from above for the read-only preview. The two horizontal axes are the ones that
+/// Draws a <see cref="CollisionTriangleMesh"/> seen from above for the read-only preview. The two horizontal axes are the ones that
 /// follow the up axis in the cycle X, Y, Z (the first goes to the right, the second goes up), so the picture keeps the
 /// handedness of the mesh. Triangles are filled from the lowest to the highest, with a colour that follows their height, so
 /// stacked floors show the upper one. Shared edges are green, wall edges red, segments cyan (active), magenta (active and
 /// without slide) or gray (inactive), points yellow: the colours of the debug draw. Pure: no graphics device.
 /// </summary>
-public static class WalkMeshPreviewRasterizer
+public static class CollisionMeshPreviewRasterizer
 {
     /// <summary>Empty border around the mesh, in pixels.</summary>
     public const int Margin = 8;
@@ -43,35 +43,31 @@ public static class WalkMeshPreviewRasterizer
     private static readonly Color HighFill = new(150, 190, 215, 255);
 
     /// <summary>
-    /// Draws <paramref name="asset"/>. The longest side of the mesh gets <paramref name="maxSide"/> minus the two margins
+    /// Draws <paramref name="mesh"/>. The longest side of the mesh gets <paramref name="maxSide"/> minus the two margins
     /// pixels; the other side is proportional.
     /// </summary>
-    public static WalkMeshPreviewImage Render(WalkMeshAsset asset, int maxSide)
+    public static CollisionMeshPreviewImage Render(CollisionTriangleMesh mesh, int maxSide)
     {
-        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(mesh);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxSide, MinSide);
 
-        int upAxis = asset.UpAxis switch
-        {
-            WalkMeshUpAxis.X => 0,
-            WalkMeshUpAxis.Y => 1,
-            _ => 2,
-        };
+        int upAxis = CollisionTriangleMeshFormat.CodeFromUp(mesh.Up) / 2;
         int axisA = (upAxis + 1) % 3;
         int axisB = (upAxis + 2) % 3;
 
-        ReadOnlySpan<Vector3> vertices = asset.Vertices;
-        ReadOnlySpan<WalkMeshTriangle> triangles = asset.Triangles;
-        ReadOnlySpan<WalkMeshSegment> segments = asset.Segments;
-        ReadOnlySpan<WalkMeshPoint> points = asset.Points;
+        int vertexCount = mesh.VertexCount;
+        int triangleCount = mesh.TriangleCount;
+        ReadOnlySpan<CollisionMeshSegment> segments = mesh.Segments;
+        ReadOnlySpan<CollisionMeshPoint> points = mesh.Points;
 
         float minA = float.MaxValue, maxA = float.MinValue, minB = float.MaxValue, maxB = float.MinValue;
         float minUp = float.MaxValue, maxUp = float.MinValue;
-        for (int i = 0; i < vertices.Length; i++)
+        for (int i = 0; i < vertexCount; i++)
         {
-            float a = Component(vertices[i], axisA);
-            float b = Component(vertices[i], axisB);
-            float up = Component(vertices[i], upAxis);
+            Vector3 vertex = mesh.GetVertex(i);
+            float a = Component(vertex, axisA);
+            float b = Component(vertex, axisB);
+            float up = Component(vertex, upAxis);
             minA = Math.Min(minA, a);
             maxA = Math.Max(maxA, a);
             minB = Math.Min(minB, b);
@@ -111,14 +107,15 @@ public static class WalkMeshPreviewRasterizer
             height - Margin - ((Component(world, axisB) - minB) * scale));
 
         // Fill from the lowest triangle to the highest; ties keep the asset order.
-        var order = new int[triangles.Length];
-        var keys = new float[triangles.Length];
-        for (int i = 0; i < triangles.Length; i++)
+        var order = new int[triangleCount];
+        var keys = new float[triangleCount];
+        for (int i = 0; i < triangleCount; i++)
         {
             order[i] = i;
-            keys[i] = (Component(vertices[triangles[i].Vertex0], upAxis)
-                       + Component(vertices[triangles[i].Vertex1], upAxis)
-                       + Component(vertices[triangles[i].Vertex2], upAxis)) / 3.0f;
+            ref readonly CollisionMeshTriangle source = ref mesh.GetTriangle(i);
+            keys[i] = (Component(mesh.GetVertex(source.Vertex0), upAxis)
+                       + Component(mesh.GetVertex(source.Vertex1), upAxis)
+                       + Component(mesh.GetVertex(source.Vertex2), upAxis)) / 3.0f;
         }
 
         Array.Sort(order, (left, right) =>
@@ -132,18 +129,18 @@ public static class WalkMeshPreviewRasterizer
             int index = order[n];
             float t = upRange > 0.0f ? (keys[index] - minUp) / upRange : 0.5f;
             Color fill = Color.Lerp(LowFill, HighFill, Math.Clamp(t, 0.0f, 1.0f));
-            WalkMeshTriangle triangle = triangles[index];
+            ref readonly CollisionMeshTriangle triangle = ref mesh.GetTriangle(index);
             canvas.FillTriangle(
-                ToPixel(vertices[triangle.Vertex0]), ToPixel(vertices[triangle.Vertex1]), ToPixel(vertices[triangle.Vertex2]), fill);
+                ToPixel(mesh.GetVertex(triangle.Vertex0)), ToPixel(mesh.GetVertex(triangle.Vertex1)), ToPixel(mesh.GetVertex(triangle.Vertex2)), fill);
         }
 
         // Shared edges once (from the lower triangle index), then the walls on top.
-        for (int i = 0; i < triangles.Length; i++)
+        for (int i = 0; i < triangleCount; i++)
         {
-            WalkMeshTriangle triangle = triangles[i];
+            ref readonly CollisionMeshTriangle triangle = ref mesh.GetTriangle(i);
             for (int edge = 0; edge < 3; edge++)
             {
-                int neighbor = triangle.GetNeighbor(edge);
+                int neighbor = triangle.GetNeighbour(edge);
                 if (neighbor < i)
                 {
                     // A wall (-1) is drawn below, and a shared edge is drawn once, from the lower triangle index.
@@ -151,26 +148,26 @@ public static class WalkMeshPreviewRasterizer
                 }
 
                 canvas.DrawLine(
-                    ToPixel(vertices[triangle.GetVertex(edge)]), ToPixel(vertices[triangle.GetVertex((edge + 1) % 3)]), SharedEdge);
+                    ToPixel(mesh.GetVertex(triangle.GetVertex(edge))), ToPixel(mesh.GetVertex(triangle.GetVertex((edge + 1) % 3))), SharedEdge);
             }
         }
 
-        for (int i = 0; i < triangles.Length; i++)
+        for (int i = 0; i < triangleCount; i++)
         {
-            WalkMeshTriangle triangle = triangles[i];
+            ref readonly CollisionMeshTriangle triangle = ref mesh.GetTriangle(i);
             for (int edge = 0; edge < 3; edge++)
             {
-                if (triangle.GetNeighbor(edge) < 0)
+                if (triangle.GetNeighbour(edge) < 0)
                 {
                     canvas.DrawLine(
-                        ToPixel(vertices[triangle.GetVertex(edge)]), ToPixel(vertices[triangle.GetVertex((edge + 1) % 3)]), WallEdge);
+                        ToPixel(mesh.GetVertex(triangle.GetVertex(edge))), ToPixel(mesh.GetVertex(triangle.GetVertex((edge + 1) % 3))), WallEdge);
                 }
             }
         }
 
         for (int i = 0; i < segments.Length; i++)
         {
-            WalkMeshSegment segment = segments[i];
+            CollisionMeshSegment segment = segments[i];
             Color color = !segment.Active ? InactiveSegment : segment.NoSlide ? NoSlideSegment : ActiveSegment;
             canvas.DrawLine(ToPixel(segment.Start), ToPixel(segment.End), color);
         }
@@ -180,7 +177,7 @@ public static class WalkMeshPreviewRasterizer
             canvas.FillSquare(ToPixel(points[i].Position), 2, PointColor);
         }
 
-        return new WalkMeshPreviewImage(width, height, rgba);
+        return new CollisionMeshPreviewImage(width, height, rgba);
     }
 
     private static float Component(in Vector3 v, int axis) => axis switch

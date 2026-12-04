@@ -1,8 +1,9 @@
 # ADR-0166: A collision triangle mesh is a versioned binary asset shared by the fields that use it
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0282
 - **Date**: 2026-11-26
 - **Source**: this chantier: `docs/tasks/triangle-collision-field-tasks.md` (task T1.2; decisions D3 and D11)
+- Amended by ADR-0282 on 2026-12-04: version 2 adds a u32 of flags per triangle and a section of segments and points; version 1, described below, stays readable, and a version outside 1 to 2 is refused.
 
 ## Context
 

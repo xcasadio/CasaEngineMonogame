@@ -87,6 +87,74 @@ public class CollisionTriangleMeshGridTests
         Assert.Equal(0, CollisionTriangleMeshTests.CreateSquare().FindTriangle(new Vector3(0.5f, 0f, 0.5f)));
     }
 
+    /// <summary>Two copies of <see cref="CreateJitteredGrid"/> one above the other (the second 5 units higher), not connected.</summary>
+    private static CollisionTriangleMesh CreateStackedGrids(int size, int seed)
+    {
+        var lower = CreateJitteredGrid(size, seed);
+        var vertices = new List<Vector3>();
+        var triangles = new List<CollisionMeshTriangle>();
+
+        for (var layer = 0; layer < 2; layer++)
+        {
+            var vertexOffset = vertices.Count;
+            var triangleOffset = triangles.Count;
+
+            for (var v = 0; v < lower.VertexCount; v++)
+            {
+                vertices.Add(lower.GetVertex(v) + new Vector3(0f, layer * 5f, 0f));
+            }
+
+            for (var t = 0; t < lower.TriangleCount; t++)
+            {
+                ref readonly var source = ref lower.GetTriangle(t);
+                triangles.Add(new CollisionMeshTriangle(
+                    source.Vertex0 + vertexOffset,
+                    source.Vertex1 + vertexOffset,
+                    source.Vertex2 + vertexOffset,
+                    source.Neighbour0 < 0 ? -1 : source.Neighbour0 + triangleOffset,
+                    source.Neighbour1 < 0 ? -1 : source.Neighbour1 + triangleOffset,
+                    source.Neighbour2 < 0 ? -1 : source.Neighbour2 + triangleOffset,
+                    source.Group));
+            }
+        }
+
+        return new CollisionTriangleMesh(vertices, triangles);
+    }
+
+    [Fact]
+    public void The_index_keeps_every_triangle_of_a_cell_and_finds_the_nearest_floor_below_like_a_full_scan()
+    {
+        var mesh = CreateStackedGrids(8, seed: 21);
+        var random = new Random(5);
+
+        for (var i = 0; i < 4000; i++)
+        {
+            var a = (float)(random.NextDouble() * 10.0 - 1.0);
+            var b = (float)(random.NextDouble() * 10.0 - 1.0);
+            var height = (float)(random.NextDouble() * 12.0 - 2.0);
+            var maxDrop = (float)(random.NextDouble() * 6.0);
+
+            var expected = -1;
+            var expectedDelta = 0f;
+            for (var t = 0; t < mesh.TriangleCount; t++)
+            {
+                if (!mesh.ContainsHorizontal(t, a, b, mesh.Tolerance))
+                {
+                    continue;
+                }
+
+                var delta = height - mesh.GetHeight(t, new Vector3(a, 0f, b));
+                if (delta >= -mesh.Tolerance && delta <= maxDrop && (expected < 0 || delta < expectedDelta))
+                {
+                    expected = t;
+                    expectedDelta = delta;
+                }
+            }
+
+            Assert.Equal(expected, mesh.FindGround(a, b, height, maxDrop));
+        }
+    }
+
     [Fact]
     public void A_point_outside_the_mesh_finds_nothing()
     {

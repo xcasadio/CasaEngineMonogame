@@ -1,52 +1,47 @@
 # Walk mesh
 
-A walk mesh is a walking surface made of triangles joined by their edges. An edge with no neighbour is a wall. The engine reads it as a collision field (ADR-0006) and follows a walker from triangle to triangle. Decisions: [ADR-0267](../decisions/0267-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md). This page covers the asset, the field, the locator, the component, the debug draw, the controller mode, the fixed step and `MoveTo` ([ADR-0268](../decisions/0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md)); the solids, the segment events and the jump and ladder moves are added by the later records of the same plan.
+A walk mesh is the walking surface of a world: a `.collisionMesh` asset (triangles joined by their edges, where an edge with no neighbour is a wall), read as one collision field, the `TriangleMeshCollisionField` ([triangle-collision-field.md](triangle-collision-field.md), ADR-0006, ADR-0165). Since [ADR-0282](../decisions/0282-one-triangle-field-with-a-version-2-format-and-stacked-floors.md) the former `.walkmesh` JSON asset and its own field no longer exist: the one field also follows a walker from triangle to triangle (the locator), carries the segments and points of the asset and installs itself through a component. The file keeps the name "walk mesh" for what is built on that field: the heading walking mode of the character controller ([ADR-0268](../decisions/0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md)), the solids, the segment events, the jump and ladder moves and the sample. This page covers the data the walk adds to the field, the locator, the component, the debug draw, the controller mode, the fixed step and `MoveTo`.
 
-## The `.walkmesh` asset
+## The `.collisionMesh` asset
 
-JSON, asset type `walkmesh` (inferred from the extension). `WalkMeshAsset.Load(path)` or `WalkMeshAsset.Parse(json, name)`.
+Binary, asset type `collisionmesh` (inferred from the extension), version 2 of the format described on `CollisionTriangleMeshFormat` and in ADR-0282; version 1 files still load. `CollisionTriangleMeshFormat.Load(path)` reads it, `CollisionTriangleMeshWriter.Save(mesh, path)` (`CasaEngine.EditorServices/Physics`) writes it; a mesh is built in code with `new CollisionTriangleMesh(vertices, triangles, up, tolerance, segments, points)` or from an OBJ file.
 
-```json
+```csharp
+var vertices = new[] { new Vector3(0, 0, 0), new Vector3(2, 0, 0), new Vector3(2, 2, 0), new Vector3(0, 2, 0) };
+var triangles = new[]
 {
-  "up_axis": "z",
-  "winding": "ccw",
-  "vertices": [[0, 0, 0], [2, 0, 0], [2, 2, 0], [0, 2, 0]],
-  "triangles": [
-    { "indices": [0, 1, 2], "neighbors": [-1, -1, 1], "id": 10 },
-    { "indices": [0, 2, 3], "neighbors": [0, -1, -1], "id": 11, "flags": 4 }
-  ],
-  "segments": [
-    { "id": 5, "start": [0, 1, 0], "end": [2, 1, 0], "kind": "door", "active": false, "no_slide": true, "properties": { "to": "north" } }
-  ],
-  "points": [
-    { "id": 9, "position": [1, 1, 0], "kind": "spawn" }
-  ]
-}
+    new CollisionMeshTriangle(0, 1, 2, -1, -1, 1, flags: 0u),
+    new CollisionMeshTriangle(0, 2, 3, 0, -1, -1, flags: 4u),
+};
+var segments = new[] { new CollisionMeshSegment(5, new Vector3(0, 1, 0), new Vector3(2, 1, 0), "door", active: false, noSlide: true, properties: new Dictionary<string, string> { ["to"] = "north" }) };
+var points = new[] { new CollisionMeshPoint(9, new Vector3(1, 1, 0), "spawn") };
+var mesh = new CollisionTriangleMesh(vertices, triangles, Vector3.UnitZ, segments: segments, points: points);
+CollisionTriangleMeshWriter.Save(mesh, "field.collisionMesh");
 ```
 
-- `up_axis` is required. `winding` is `ccw` (the default) or `cw`: the vertex order of every triangle seen from the positive side of the up axis in a right-handed frame. A triangle that does not follow it is refused.
-- A triangle has three different `indices`, three `neighbors` (the triangle **index** across the edges v0-v1, v1-v2 and v2-v0; -1 is a wall), an `id` (integer from 0, unique; the API speaks in ids) and optional `flags` (the engine gives them no meaning).
-- Neighbours must be reciprocal across the same edge, in the opposite direction. Degenerate and vertical triangles are refused.
-- `segments` and `points` are data for the game, with no collision effect. A segment has two different ends; `active` is true and `no_slide` false when absent.
-- An invalid asset throws an `InvalidDataException` that names the asset, the triangle, segment or point index and the field.
+- The up axis is one of +-X, +-Y, +-Z. A triangle has three vertices, three neighbours (the triangle **index** across the edges v0-v1, v1-v2 and v2-v0; -1 is a wall), a group, a mask, a surface tag and `Flags` (the engine gives them no meaning). The identifier of a triangle is its index.
+- The winding is not declared any more: the mesh gives the winding of its triangles. `TriangleMeshCollisionField.HeadingSign` is +1 when most of the surface is counter-clockwise in the heading plane and -1 when it is clockwise (see the controller mode).
+- Neighbours must be reciprocal across the same edge, in the opposite direction. Degenerate and vertical triangles are refused. Floors may be stacked: two triangles may overlap horizontally.
+- `segments` and `points` are data for the game, with no collision effect: a segment has two different ends, an id (at least 0, unique), a kind, `Active` (true by default), `NoSlide` (false by default) and properties; a point has an id, a position, a kind and properties.
+- An invalid file throws an `InvalidDataException` that names the file and the field; an invalid mesh built in code throws an `ArgumentException`.
 
 ## The field
 
-`WalkMeshCollisionField(asset)` implements `ICollisionField`. `TrySampleGround` gives the height and normal of the plane of the triangle under the point, `IsWalkable` true, the tag `walkmesh:<id>` and `GroundSample.TriangleId` (-1 for a ground that is not a walk mesh). Only planes at the height of the point or below it, within `maxDropDistance`, count; the nearest wins, then the smallest id: two floors stacked above one another give the floor right under the point. The sampling is O(1) on average and allocation-free. The two horizontal axes are the ones that follow the up axis in the cycle X, Y, Z.
+`TriangleMeshCollisionField(mesh)` implements `ICollisionField`. `TrySampleGround` gives the height and normal of the plane of the triangle under the point, its tag and `GroundSample.TriangleId` (its index, -1 for a ground that is not a triangle field); `IsWalkable` is false for a triangle that is too steep, inactive, or blocked by a mask. Only planes at the height of the point or below it (within the mesh tolerance), within `maxDropDistance`, count; the nearest wins, then the lowest index: two floors stacked above one another give the floor right under the point. The sampling is O(1) on average and allocation-free. The heading axes are the ones that follow the up axis in the cycle X, Y, Z (`HeadingAxisA`, `HeadingAxisB`).
 
 ## The locator
 
-`field.Locator` (`WalkMeshLocator`) holds what a stateless field cannot:
+`field.Locator` (`TriangleMeshLocator`) holds what a stateless field cannot, for the heading mode of the controller:
 
-- `TryWalk(fromTriangleId, from, to, out WalkResult)` walks from a triangle to a target point, crossing from neighbour to neighbour. It returns the triangle reached and the height of its plane, or the wall edge that stopped the walk, the triangle where it stopped and the side of the wall: +1 when the dot product of the wall edge (in the order of its vertices) and the displacement is at least 0, -1 otherwise (a wall exactly perpendicular gives +1). A point on an edge is inside.
-- `SetEntryLocked(triangleId, locked)`: entering a locked triangle from a neighbour is a wall; leaving it is not.
+- `TryWalk(fromTriangle, from, to, out WalkResult)` walks from a triangle to a target point, crossing from neighbour to neighbour. It returns the triangle reached and the height of its plane, or the wall edge that stopped the walk, the triangle where it stopped and the side of the wall: +1 when the dot product of the wall edge (in the order of its vertices) and the displacement is at least 0, -1 otherwise (a wall exactly perpendicular gives +1). A point on an edge is inside.
+- `SetEntryLocked(triangle, locked)`: entering a locked triangle from a neighbour is a wall; leaving it is not. The entry lock is read by this walk only; the activation, the groups and the masks of the field are read by the glide of the field and by the walkable flag of a ground sample. `ResetState`, `CaptureState` and `RestoreState` include the locks.
 
 ## The component
 
-`WalkMeshComponent` has one serialized property, `walk_mesh` (name or id of the catalogued asset).
+`CollisionMeshComponent` has one serialized property, `collision_mesh` (name or id of the catalogued asset).
 
 ```json
-{ "type": "WalkMeshComponent", "walk_mesh": "field-walk-mesh" }
+{ "type": "CollisionMeshComponent", "collision_mesh": "field-collision-mesh" }
 ```
 
 When its entity joins a world it sets the field as `World.CollisionField` and loads the segments and points into `World.SegmentTriggers`. When the entity leaves, or the world is cleared, it removes only what it installed. A world has one field: if one is already set, or an id of the asset is already used by a segment or a point of the world, the component fails with a message that names it and replaces nothing (the world logs the error and does not add the entity).
@@ -57,11 +52,11 @@ The component also gives its entity an extent (`IEntityExtentSource`, [ADR-0274]
 
 ## The controller mode
 
-A `CharacterControllerComponent` walks the mesh when `World.CollisionField` is a walk mesh ([ADR-0268](../decisions/0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md)). Outside this case it is unchanged (grid fields, bisection, obstacle probe).
+A `CharacterControllerComponent` walks the mesh when `World.CollisionField` is a `TriangleMeshCollisionField` ([ADR-0268](../decisions/0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md)). Outside this case it is unchanged (grid fields, bisection, obstacle probe).
 
 - **Foot.** No gravity, no footprint-corner follow: the root rests on the plane of the triangle under the centre, plus `GroundOffset`. The up axis and the two horizontal axes are those of the mesh. `CurrentTriangleId` and `CurrentHeading` are public and part of the state snapshot.
 - **Triangle.** `Teleport(position, triangleId)` gives the triangle; without it (and at the first update, and after `RestoreStateSnapshot`) the controller takes the one under it. An unknown id throws an `ArgumentException`.
-- **Heading.** An angle in radians, zero on the first horizontal axis, whose sense follows the winding of the mesh: clockwise seen from +up on a `ccw` mesh (direction = a cos h - b sin h), counter-clockwise on a `cw` one (direction = a cos h + b sin h). A `cw` mesh behaves as the exact mirror image of the same `ccw` mesh, with headings of equal value; use `WalkMeshCollisionField.GetHeadingDirection` and `GetHeadingOfDirection` to convert between a heading and a direction. `InputHeadingOffset` is added to the heading, so it turns in the same sense. Without a move intent there is no step. With `OrientToHeading` the controller writes the orientation of the entity.
+- **Heading.** An angle in radians, zero on the first horizontal axis, whose sense follows the winding of the mesh (`HeadingSign`): clockwise seen from +up on a counter-clockwise mesh (direction = a cos h - b sin h), counter-clockwise on a clockwise one (direction = a cos h + b sin h). A clockwise mesh behaves as the exact mirror image of the same counter-clockwise mesh, with headings of equal value; use `TriangleMeshCollisionField.GetHeadingDirection` and `GetHeadingOfDirection` to convert between a heading and a direction. `InputHeadingOffset` is added to the heading, so it turns in the same sense. Without a move intent there is no step. With `OrientToHeading` the controller writes the orientation of the entity.
 - **Slope** (`SlopeMode`): `None`, `Uniform` (length times `|n_up| / |n|`) or `PerAxis` (each horizontal component times `|n_up| / sqrt(n_k^2 + n_up^2)`).
 - **Deflection.** Three probes (heading plus and minus `ProbeAngle`, and straight ahead) at the radius of the character look for walls (locator) and obstacles (`World.MovementObstacleProbe`, called with the position of each probe). A wall or an obstacle turns the heading by `DeflectStep`, up to `MaxPasses` passes, then the step is refused; `ObstacleContactStops` refuses on any obstacle, `FrontWallDeflects` turns on a wall or obstacle straight ahead. The deflection lasts one step: the next one starts again from the intent. Rules and defaults (45 degrees, 11.25 degrees, 16 passes): ADR-0268. Angles are stored in radians.
 - **Input offset.** `InputHeadingOffset` (radians) turns the heading of an intent that comes from the player (`SetMoveIntent(intent, MoveIntentSource.Player)`, `ApplyInputSnapshot`); the other sources are not turned.
@@ -130,14 +125,15 @@ The physics debug view draws the edges shared by two triangles (green, once), th
 
 ## Editor preview
 
-Opening a `.walkmesh` file in the editor shows a read-only preview (the asset preview of ADR-0120, with its own kind): the information lines (up axis, winding, vertex, triangle, wall edge, segment and point counts, bounds) and a top-down picture of the mesh. The first horizontal axis goes to the right and the second goes up. Triangles are filled from the lowest to the highest, lighter when higher, so stacked floors show the upper one; shared edges are green, walls red, segments cyan (magenta without sliding, grey inactive) and points yellow, like the debug draw. A file that is not a valid walk mesh opens with the loader error (asset name, triangle, field) in the lines and the status line. The picture comes from `WalkMeshPreviewRasterizer` (`CasaEngine.EditorServices/AssetPreview`), a pure function tested without a window. Nothing is written to the file: a walk mesh is generated by tools, not authored in the editor.
+Opening a `.collisionMesh` file in the editor shows a read-only preview (the asset preview of ADR-0120, with its own kind): the information lines (up axis, vertex, triangle, group and flagged-triangle, wall edge, segment and point counts, bounds) and a top-down picture of the mesh. The first horizontal axis goes to the right and the second goes up. Triangles are filled from the lowest to the highest, lighter when higher, so stacked floors show the upper one; shared edges are green, walls red, segments cyan (magenta without sliding, grey inactive) and points yellow, like the debug draw. A file that is not a valid collision mesh opens with the loader error (file, field) in the lines and the status line. The picture comes from `CollisionMeshPreviewRasterizer` (`CasaEngine.EditorServices/AssetPreview`), a pure function tested without a window. Nothing is written to the file: a collision mesh is generated by tools, not authored in the editor.
 
 ## Sample
 
-`Projects/WalkMeshSample` (README in the folder) puts the pieces together: a generated Z-up walk mesh of two levels joined by a ramp, with a pit, a balcony over the lower level and a lockable gate; a character driven by the keyboard, two scripted characters (`MoveTo` a point, `MoveTo` an entity), solids, segments, a jump and a ladder. Its only code is the small gameplay DLL `Projects/CasaEngine.WalkMeshSample`; the data is written by `CasaEngine.Tests/Physics/WalkMeshSampleData.cs` and checked by `WalkMeshSampleDataTests`.
+`Projects/WalkMeshSample` (README in the folder) puts the pieces together: a generated Z-up collision mesh (version 2) of two levels joined by a ramp, with a pit, a balcony over the lower level and a lockable gate; a character driven by the keyboard, two scripted characters (`MoveTo` a point, `MoveTo` an entity), solids, segments, a jump and a ladder. Its only code is the small gameplay DLL `Projects/CasaEngine.WalkMeshSample`; the data is written by `CasaEngine.Tests/Physics/WalkMeshSampleData.cs` and checked by `WalkMeshSampleDataTests`.
 
 ## Limits
 
 - Single precision everywhere; a game measures its tolerance against its own reference.
 - One collision field per world.
-- No path finding on the mesh; no editing of a walk mesh in the editor.
+- No path finding on the mesh; no editing of a collision mesh in the editor.
+- Triangles that overlap at the same height are accepted and not reported; the lowest index wins.

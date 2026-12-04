@@ -44,7 +44,7 @@ public sealed class SegmentTrigger
 
 /// <summary>
 /// The trigger segments and named points of a world (<see cref="Scene.World.World.SegmentTriggers"/>): the segments and points
-/// of a loaded walk mesh (<c>WalkMeshComponent</c>) and the ones a game adds at run time. This holds the data and its
+/// of a loaded collision mesh (<c>CollisionMeshComponent</c>) and the ones a game adds at run time. This holds the data and its
 /// edits; the segments are kept ordered by increasing id, the order every evaluation follows. It also raises the events of the
 /// segments for the walking characters (<see cref="EventRaised"/>, see <see cref="Evaluate"/>).
 /// Like <see cref="Scene.World.World.CollisionField"/> it is not serialized: <c>World.Clear</c> empties it,
@@ -57,7 +57,7 @@ public sealed class SegmentTriggerSystem
     private static readonly Color InactiveColor = new(90, 90, 90);
 
     private readonly List<SegmentTrigger> _segments = [];
-    private readonly List<WalkMeshPoint> _points = [];
+    private readonly List<CollisionMeshPoint> _points = [];
     private readonly List<SegmentEvent> _pendingEvents = new(16);
     private float _facingHalfAngle = MathF.PI / 2f;
 
@@ -92,7 +92,7 @@ public sealed class SegmentTriggerSystem
     public IReadOnlyList<SegmentTrigger> Segments => _segments;
 
     /// <summary>The points, by increasing id.</summary>
-    public IReadOnlyList<WalkMeshPoint> Points => _points;
+    public IReadOnlyList<CollisionMeshPoint> Points => _points;
 
     public bool ContainsSegment(int id) => FindSegment(id) >= 0;
 
@@ -105,15 +105,15 @@ public sealed class SegmentTriggerSystem
         return index >= 0;
     }
 
-    public bool TryGetPoint(int id, out WalkMeshPoint point)
+    public bool TryGetPoint(int id, out CollisionMeshPoint point)
     {
         var index = FindPoint(id);
         point = index >= 0 ? _points[index] : null;
         return index >= 0;
     }
 
-    /// <summary>Adds a segment of a walk mesh asset, with its own <c>active</c> and <c>no_slide</c>.</summary>
-    public SegmentTrigger Add(WalkMeshSegment segment)
+    /// <summary>Adds a segment of a collision mesh, with its own <c>active</c> and <c>no_slide</c>.</summary>
+    public SegmentTrigger Add(CollisionMeshSegment segment)
     {
         ArgumentNullException.ThrowIfNull(segment);
         return Add(segment.Id, segment.Start, segment.End, segment.Kind, segment.Active, segment.NoSlide, segment.Properties);
@@ -180,9 +180,9 @@ public sealed class SegmentTriggerSystem
         return true;
     }
 
-    /// <summary>Adds a named point of a walk mesh asset.</summary>
+    /// <summary>Adds a named point of a collision mesh.</summary>
     /// <exception cref="ArgumentException">The id is already used by a point.</exception>
-    public void AddPoint(WalkMeshPoint point)
+    public void AddPoint(CollisionMeshPoint point)
     {
         ArgumentNullException.ThrowIfNull(point);
         var index = FindPoint(point.Id);
@@ -227,7 +227,7 @@ public sealed class SegmentTriggerSystem
     /// point the step tried to reach, even a step that was refused. A point on the line counts as the positive side of
     /// <c>cross(end - start, point - start)</c>, so that a crossing is reported once whether or not the character stops
     /// exactly on the line. <see cref="SegmentEventKind.Facing"/> means the angle between the heading of the character
-    /// (<see cref="CharacterControllerComponent.CurrentHeading"/>, in the sense of the winding of the walk mesh) and the vector from the position to the foot of the
+    /// (<see cref="CharacterControllerComponent.CurrentHeading"/>, in the sense of the heading of the field) and the vector from the position to the foot of the
     /// perpendicular is at most <see cref="FacingHalfAngle"/>; a position on the segment faces it. A touched segment that has
     /// <see cref="SegmentTrigger.NoSlide"/> limits the next step of the character to two deflection passes. A character that ran
     /// no step (disabled, no triangle) is left alone, its touches kept.
@@ -258,7 +258,7 @@ public sealed class SegmentTriggerSystem
         _pendingEvents.Clear();
     }
 
-    private void EvaluateController(CharacterControllerComponent controller, Vector3 axisA, Vector3 axisB, WalkMeshCollisionField walkMesh)
+    private void EvaluateController(CharacterControllerComponent controller, Vector3 axisA, Vector3 axisB, TriangleMeshCollisionField walkMesh)
     {
         var start = controller.SegmentStepStart;
         var candidate = controller.SegmentStepCandidate;

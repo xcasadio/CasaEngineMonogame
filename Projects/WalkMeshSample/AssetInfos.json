@@ -8,9 +8,9 @@
     },
     {
       "id": "7a1f0002-5c3e-4b6d-9a20-0000000f7f00",
-      "name": "field-walk-mesh",
-      "file_name": "Meshes\\field.walkmesh",
-      "asset_type": "walkmesh"
+      "name": "field-collision-mesh",
+      "file_name": "Meshes\\field.collisionMesh",
+      "asset_type": "collisionmesh"
     },
     {
       "id": "d44ad788-099a-44bd-ac40-12a5078b838c",

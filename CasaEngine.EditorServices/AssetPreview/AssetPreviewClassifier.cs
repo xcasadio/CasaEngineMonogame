@@ -6,7 +6,7 @@ namespace CasaEngine.EditorServices.AssetPreview;
 /// <summary>
 /// Decides how a file is previewed (plan P6). Known media extensions map to a kind; every other extension is Text or
 /// Binary by content. An engine asset format (<see cref="Constants.FileNameExtensions"/>) is never previewed: it stays
-/// unopened until it gets its own document. The walk mesh is the one engine format whose own document is a read-only
+/// unopened until it gets its own document. The collision mesh is the one engine format whose own document is a read-only
 /// preview (it is not authored in the editor), so it is not in that list and has its own kind.
 /// </summary>
 public static class AssetPreviewClassifier
@@ -83,8 +83,8 @@ public static class AssetPreviewClassifier
             case ".gltf":
             case ".glb":
                 return File.Exists(fullPath) ? AssetPreviewKind.Model : AssetPreviewKind.None;
-            case Constants.FileNameExtensions.WalkMesh:
-                return File.Exists(fullPath) ? AssetPreviewKind.WalkMesh : AssetPreviewKind.None;
+            case ".collisionmesh":
+                return File.Exists(fullPath) ? AssetPreviewKind.CollisionMesh : AssetPreviewKind.None;
         }
 
         return TryReadHead(fullPath, out byte[] head, out int count)

@@ -13,35 +13,40 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// The walk mesh component (ADR-0267) and the segment triggers of a world: installation in the world, removal when the entity
-/// leaves or the world is cleared, the refusals that replace nothing, the debug draw. Runs in
+/// The collision mesh component (ADR-0267, ADR-0282) and the segment triggers of a world: installation in the world, removal when
+/// the entity leaves or the world is cleared, the refusals that replace nothing, the debug draw. Runs in
 /// <see cref="ProjectEnvironmentCollection"/>: the asset catalogue is global state.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public sealed class WalkMeshComponentTests
+public sealed class CollisionMeshComponentTests
 {
-    private const string MeshName = "unit-walk-mesh";
+    private const string MeshName = "unit-collision-mesh";
 
     private static readonly Guid MeshId = Guid.Parse("d7000000-0000-4000-8000-000000000001");
 
-    //  Square of side 2 split along its diagonal (two triangles, ids 10 and 11). Segment 5 is active, segment 3 is inactive
+    //  Square of side 2 split along its diagonal (two triangles, indices 0 and 1). Segment 5 is active, segment 3 is inactive
     //  and does not slide, point 9 is a named position.
-    private const string MeshJson =
-        "{\"up_axis\":\"z\",\"vertices\":[[0,0,0],[2,0,0],[2,2,0],[0,2,0]]," +
-        "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10},{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]," +
-        "\"segments\":[" +
-        "{\"id\":5,\"start\":[0,1,0],\"end\":[2,1,0],\"kind\":\"door\"}," +
-        "{\"id\":3,\"start\":[1,0,0],\"end\":[1,2,0],\"active\":false,\"no_slide\":true,\"properties\":{\"to\":\"north\"}}]," +
-        "\"points\":[{\"id\":9,\"position\":[1,1,0],\"kind\":\"spawn\"}]}";
+    private static CollisionTriangleMesh BuildMesh() => TriangleMeshTestData.Build(
+        Vector3.UnitZ,
+        [new(0, 0, 0), new(2, 0, 0), new(2, 2, 0), new(0, 2, 0)],
+        TriangleMeshTestData.SquareTriangles,
+        segments:
+        [
+            new CollisionMeshSegment(5, new Vector3(0, 1, 0), new Vector3(2, 1, 0), "door"),
+            new CollisionMeshSegment(
+                3, new Vector3(1, 0, 0), new Vector3(1, 2, 0), string.Empty, false, true,
+                new Dictionary<string, string> { ["to"] = "north" }),
+        ],
+        points: [new CollisionMeshPoint(9, new Vector3(1, 1, 0), "spawn")]);
 
     private sealed class Rig : IDisposable
     {
-        public Rig(string meshJson = MeshJson)
+        public Rig()
         {
             AssetCatalog.ClearInternal();
-            AssetCatalog.AddInternal(new AssetInfo(MeshId) { Name = MeshName, FileName = "unit.walkmesh", AssetType = "walkmesh" });
+            AssetCatalog.AddInternal(new AssetInfo(MeshId) { Name = MeshName, FileName = "unit.collisionMesh", AssetType = "collisionmesh" });
             Harness = new WorldVideoHarness(null);
-            Harness.Manager.RegisterAssetLoader(typeof(WalkMeshAsset), new MeshLoader(meshJson));
+            Harness.Manager.RegisterAssetLoader(typeof(CollisionTriangleMesh), new MeshLoader());
         }
 
         public WorldVideoHarness Harness { get; }
@@ -50,21 +55,17 @@ public sealed class WalkMeshComponentTests
 
         public void Dispose() => AssetCatalog.ClearInternal();
 
-        public Entity AddMesh(string name = "Mesh", string walkMesh = MeshName)
+        public Entity AddMesh(string name = "Mesh", string collisionMesh = MeshName)
         {
             var entity = new Entity { Name = name };
-            entity.AddComponent(new WalkMeshComponent { WalkMesh = walkMesh });
+            entity.AddComponent(new CollisionMeshComponent { CollisionMesh = collisionMesh });
             World.AddEntityReferenceImmediate(new EntityReference { Entity = entity }, entity);
             return entity;
         }
 
         private sealed class MeshLoader : IAssetLoader
         {
-            private readonly string _json;
-
-            public MeshLoader(string json) => _json = json;
-
-            public object LoadAsset(string fileName, AssetContentManager assetContentManager) => WalkMeshAsset.Parse(_json, fileName);
+            public object LoadAsset(string fileName, AssetContentManager assetContentManager) => BuildMesh();
 
             public bool IsFileSupported(string fileName) => true;
         }
@@ -109,12 +110,12 @@ public sealed class WalkMeshComponentTests
 
         var entity = rig.AddMesh();
 
-        var component = entity.GetComponent<WalkMeshComponent>()!;
-        var field = Assert.IsType<WalkMeshCollisionField>(rig.World.CollisionField);
+        var component = entity.GetComponent<CollisionMeshComponent>()!;
+        var field = Assert.IsType<TriangleMeshCollisionField>(rig.World.CollisionField);
         Assert.Same(field, component.Field);
-        Assert.NotNull(component.Asset);
+        Assert.NotNull(component.Mesh);
         Assert.True(field.TrySampleGround(new Vector3(1.5f, 0.5f, 1f), 10f, out var sample));
-        Assert.Equal(10, sample.TriangleId);
+        Assert.Equal(0, sample.TriangleId);
 
         var segments = rig.World.SegmentTriggers.Segments;
         Assert.Equal(2, segments.Count);
@@ -149,7 +150,7 @@ public sealed class WalkMeshComponentTests
     {
         using var rig = new Rig();
         var entity = rig.AddMesh();
-        var component = entity.GetComponent<WalkMeshComponent>()!;
+        var component = entity.GetComponent<CollisionMeshComponent>()!;
 
         component.Detach();
 
@@ -158,7 +159,7 @@ public sealed class WalkMeshComponentTests
         Assert.Empty(rig.World.SegmentTriggers.Segments);
 
         rig.AddMesh("Again");
-        Assert.IsType<WalkMeshCollisionField>(rig.World.CollisionField);
+        Assert.IsType<TriangleMeshCollisionField>(rig.World.CollisionField);
         Assert.Equal(2, rig.World.SegmentTriggers.Segments.Count);
     }
 
@@ -167,7 +168,7 @@ public sealed class WalkMeshComponentTests
     {
         using var rig = new Rig();
         var entity = rig.AddMesh();
-        var component = entity.GetComponent<WalkMeshComponent>()!;
+        var component = entity.GetComponent<CollisionMeshComponent>()!;
         var first = component.Field;
 
         component.InitializeWithWorld(rig.World);
@@ -182,7 +183,7 @@ public sealed class WalkMeshComponentTests
     {
         var world = new World();
         world.SegmentTriggers.Add(40, Vector3.Zero, Vector3.UnitX);
-        world.SegmentTriggers.AddPoint(new WalkMeshPoint(1, Vector3.Zero, string.Empty, new Dictionary<string, string>()));
+        world.SegmentTriggers.AddPoint(new CollisionMeshPoint(1, Vector3.Zero));
 
         world.ClearEntities();
         Assert.Single(world.SegmentTriggers.Segments);
@@ -209,7 +210,7 @@ public sealed class WalkMeshComponentTests
         Assert.Same(field, rig.World.CollisionField);
         Assert.Equal(2, rig.World.SegmentTriggers.Segments.Count);
 
-        first.GetComponent<WalkMeshComponent>()!.Detach();
+        first.GetComponent<CollisionMeshComponent>()!.Detach();
         Assert.Null(rig.World.CollisionField);
     }
 
@@ -220,7 +221,7 @@ public sealed class WalkMeshComponentTests
         var codeField = new CodeField();
         rig.World.CollisionField = codeField;
         var entity = new Entity { Name = "Mesh" };
-        var component = new WalkMeshComponent { WalkMesh = MeshName };
+        var component = new CollisionMeshComponent { CollisionMesh = MeshName };
         entity.AddComponent(component);
 
         var exception = Assert.Throws<InvalidOperationException>(
@@ -263,8 +264,8 @@ public sealed class WalkMeshComponentTests
 
         Assert.Contains("Lost", unknown.Message);
         Assert.Contains("nowhere", unknown.Message);
-        Assert.Contains("not a walk mesh", wrongType.Message);
-        Assert.Contains("no walk mesh is named", unnamed.Message);
+        Assert.Contains("not a collision mesh", wrongType.Message);
+        Assert.Contains("no collision mesh is named", unnamed.Message);
         Assert.Null(rig.World.CollisionField);
     }
 
@@ -286,58 +287,60 @@ public sealed class WalkMeshComponentTests
     // ---- Data ----
 
     [Fact]
-    public void SaveThenLoad_RoundTripsTheWalkMesh_AndCloneKeepsIt()
+    public void SaveThenLoad_RoundTripsTheCollisionMesh_AndCloneKeepsIt()
     {
         var entity = new Entity { Name = "Mesh" };
-        entity.AddComponent(new WalkMeshComponent { WalkMesh = "field-walk-mesh" });
+        entity.AddComponent(new CollisionMeshComponent { CollisionMesh = "field-collision-mesh" });
         var node = new JObject();
         CasaEngine.EditorServices.EditorEntityJsonSerializer.SaveEntity(entity, node);
 
         var loaded = new Entity();
         loaded.Load(node);
 
-        var component = Assert.IsType<WalkMeshComponent>(loaded.GetComponent<WalkMeshComponent>());
-        Assert.Equal("field-walk-mesh", component.WalkMesh);
+        Assert.Equal("CollisionMeshComponent", node["components"]![0]!["type"]!.Value<string>());
+        Assert.Equal("field-collision-mesh", node["components"]![0]!["collision_mesh"]!.Value<string>());
+        var component = Assert.IsType<CollisionMeshComponent>(loaded.GetComponent<CollisionMeshComponent>());
+        Assert.Equal("field-collision-mesh", component.CollisionMesh);
         var clone = component.Clone();
-        Assert.Equal("field-walk-mesh", clone.WalkMesh);
+        Assert.Equal("field-collision-mesh", clone.CollisionMesh);
         Assert.NotSame(component, clone);
     }
 
     // ---- Debug draw ----
 
     [Fact]
-    public void DrawWalkMesh_DrawsTheEdgesOnceTheWallsTheLocksAndTheSegments()
+    public void DrawCollisionField_DrawsTheEdgesOnceTheWallsTheLocksAndTheSegments()
     {
         using var rig = new Rig();
         rig.AddMesh();
-        var field = (WalkMeshCollisionField)rig.World.CollisionField;
+        var field = (TriangleMeshCollisionField)rig.World.CollisionField;
         var drawer = new RecordingDrawer();
 
-        PhysicsDebugViewRendererComponent.DrawWalkMesh(rig.World, drawer);
+        PhysicsDebugViewRendererComponent.DrawCollisionField(rig.World, drawer);
 
         //  The diagonal once, four walls, two segments.
         Assert.Equal(1 + 4 + 2, drawer.Lines.Count);
-        Assert.Equal(1, drawer.Lines.Count(line => line.Color == new Color(60, 170, 60)));
-        Assert.Equal(4, drawer.Lines.Count(line => line.Color == new Color(230, 50, 50)));
+        Assert.Equal(1, drawer.Lines.Count(line => line.Color == TriangleMeshCollisionField.EnterableEdgeColor));
+        Assert.Equal(4, drawer.Lines.Count(line => line.Color == TriangleMeshCollisionField.BlockingEdgeColor));
 
-        field.Locator.SetEntryLocked(11, true);
+        field.Locator.SetEntryLocked(1, true);
         drawer.Lines.Clear();
-        PhysicsDebugViewRendererComponent.DrawWalkMesh(rig.World, drawer);
+        PhysicsDebugViewRendererComponent.DrawCollisionField(rig.World, drawer);
 
         Assert.Equal(1 + 4 + 2 + 3, drawer.Lines.Count);
-        Assert.Equal(3, drawer.Lines.Count(line => line.Color == new Color(240, 220, 40)));
+        Assert.Equal(3, drawer.Lines.Count(line => line.Color == TriangleMeshCollisionField.LockedEntryColor));
     }
 
     [Fact]
-    public void DrawWalkMesh_DoesNothingWithoutAWorld_AndDrawsOnlyTheSegmentsWithoutAWalkMesh()
+    public void DrawCollisionField_DoesNothingWithoutAWorld_AndDrawsOnlyTheSegmentsWithoutATriangleField()
     {
         var drawer = new RecordingDrawer();
-        PhysicsDebugViewRendererComponent.DrawWalkMesh(null, drawer);
+        PhysicsDebugViewRendererComponent.DrawCollisionField(null, drawer);
         Assert.Empty(drawer.Lines);
 
         var world = new World();
         world.SegmentTriggers.Add(1, Vector3.Zero, Vector3.UnitX);
-        PhysicsDebugViewRendererComponent.DrawWalkMesh(world, drawer);
+        PhysicsDebugViewRendererComponent.DrawCollisionField(world, drawer);
         Assert.Single(drawer.Lines);
     }
 
