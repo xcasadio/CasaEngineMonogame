@@ -69,6 +69,13 @@ internal sealed class EditorViewportCameraController
     /// <summary>True while a mouse gesture of the navigation (or a gizmo press it waits on) is in progress.</summary>
     public bool IsGestureActive => _navigation.IsGestureActive;
 
+    /// <summary>
+    /// True while the view looks through a camera of the world (<see cref="EditorCameraPilotSession"/>): a wheel notch
+    /// without the right button, the focus key, the field of view keys and <see cref="Focus"/> change nothing, so that only
+    /// the mouse gestures of the navigation move the piloted camera. The wheel with the right button still sets the fly speed.
+    /// </summary>
+    public bool IsFramingLocked { get; set; }
+
     /// <summary>Current fly speed; right button + wheel changes it.</summary>
     public float FlySpeed => _navigation.FlySpeed;
 
@@ -165,6 +172,11 @@ internal sealed class EditorViewportCameraController
 
     public void Focus(Vector3 target, float? distance = null)
     {
+        if (IsFramingLocked)
+        {
+            return;
+        }
+
         Target = target;
 
         if (distance.HasValue)
@@ -246,6 +258,10 @@ internal sealed class EditorViewportCameraController
             {
                 activateView(false);
                 wheelNotches = EditorViewport2dCameraController.WheelDeltaToSteps(inputContext.VerticalWheelDelta);
+                if (IsFramingLocked && (buttons & ViewportMouseButtons.Right) == 0)
+                {
+                    wheelNotches = 0f;
+                }
             }
         }
 
@@ -256,7 +272,7 @@ internal sealed class EditorViewportCameraController
             // is held they neither fly the camera nor frame the selection.
             bool controlHeld = keyboardState.IsKeyDown(Keys.LeftControl) || keyboardState.IsKeyDown(Keys.RightControl);
             keys = ViewportCameraNavigation.ReadKeys(keyboardState, _previousKeyboardState, !controlHeld);
-            if (!isKeyboardFocused)
+            if (!isKeyboardFocused || IsFramingLocked)
             {
                 keys &= ~ViewportNavigationKeys.FocusPressed;
             }
@@ -290,7 +306,7 @@ internal sealed class EditorViewportCameraController
             ApplyTo(orbit);
         }
 
-        if (result.FieldOfViewDelta != 0f)
+        if (result.FieldOfViewDelta != 0f && !IsFramingLocked)
         {
             camera.FieldOfView += result.FieldOfViewDelta;
         }
