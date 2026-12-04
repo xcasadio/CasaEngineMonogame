@@ -58,7 +58,7 @@ public sealed class TimelineModel
 | `CanResizeStart`, `CanResizeEnd` (faux) | Redimensionnement permis à gauche / à droite |
 | `Source` | Objet métier associé (la timeline cutscene y met un `CutsceneTimelineItemInfo`) |
 
-Le drag de redimensionnement est câblé dans le contrôle, mais aucun consommateur n'active `CanResizeStart` ou `CanResizeEnd` (seul un test le fait). Les événements Animation2D sont des `Instant` de durée nulle.
+Le drag de redimensionnement est câblé dans le contrôle. La timeline cutscene active `CanResizeEnd` sur les actions dont la durée se redimensionne (`CutsceneTimelinePanel`, ADR-0280) ; aucun consommateur n'active `CanResizeStart`. Les événements Animation2D sont des `Instant` de durée nulle.
 
 Types annexes publics : `TimelineTimeUnit`, `TimelineViewTransform` (`PixelsPerSecond`, `ScrollX`, conversions temps/pixels, ancrage du zoom), `TimelineHitTestResult` avec `TimelineHitTestArea` (`None`, `TrackHeader`, `TrackBody`, `ItemBody`, `ResizeStart`, `ResizeEnd`, `Ruler`, `Playhead`). `TimelineViewState` (zoom, défilement, sélection) est `internal`. Les hit-tests (`TimelineHitTest.HitTestTrack`, `HitTestTrackPrecise`) ne renvoient que `None`, `TrackBody`, `ItemBody`, `ResizeStart` et `ResizeEnd`.
 
