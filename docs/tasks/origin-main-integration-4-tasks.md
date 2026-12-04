@@ -162,12 +162,45 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 - Commit : `docs(tasks): move the local plans to docs/tasks like origin/main`
 - Note de validation (2026-12-04) : 12 plans déplacés par `git mv` ; 67 chemins `ai-agent/…` réécrits dans les lignes ajoutées par la ligne locale (vers `docs/tasks/<plan>` pour un plan déplacé, vers le chemin d'`origin/main` sinon, `docs/tasks/archive/` compris) ; aucun chemin sans cible. La commande de validation ne rend plus que des lignes de ce plan (classe a). Aucun lien relatif `../` dans les plans déplacés. Build des deux solutions et du projet de tests : 0 erreur.
 
-### ⏳ T0.4 — Mesurer de nouveau les conflits
+### ✅ T0.4 — Mesurer de nouveau les conflits
 
 - Objectif : la carte des conflits de T1.1, mesurée sur la tête laissée par T0.3.
 - Étapes : 1. `git merge-tree --write-tree --name-only HEAD c0af9dbe` ; 2. chaque conflit reçoit une classe de T1.1 dans la note ; 3. vérifier qu'il ne reste aucun conflit d'emplacement pour les 12 plans déplacés et qu'aucun conflit rename/rename n'apparaît ; 4. `git ls-tree` de l'arbre d'essai : seuls les 18 numéros attendus changent de rang, aucun numéro d'ADR en double.
 - Validation : la note liste chaque conflit, un par ligne, avec sa classe ; aucun conflit sans classe (sinon ⚠️ Blocked) ; aucun numéro d'ADR en double dans l'arbre d'essai.
 - Commit : `docs(tasks): map the conflicts of the fourth integration`
+- Note de validation (2026-12-04) : `git merge-tree --write-tree --name-only HEAD c0af9dbe` sur `39595b58` : 32 lignes `CONFLICT`, 31 de contenu et 1 modify/delete ; plus aucun conflit d'emplacement, aucun conflit rename/rename ; dans l'arbre d'essai, aucun numéro d'ADR en double. Chaque conflit a sa classe de T1.1 :
+  - `CasaEngine.Editor/Controls/WorldViewportPanel.cs` : classe 5
+  - `CasaEngine.Editor/Runtime/EditorWorldOperations.cs` : classe 5
+  - `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` : classe 5
+  - `CasaEngine.EditorServices/EditorWorldEditingService.cs` : classe 5
+  - `CasaEngine.Tests/EditorServices/Cutscenes/CutsceneActionPropertyEditorTests.cs` : classe 6
+  - `CasaEngine.Tests/EditorServices/Cutscenes/CutsceneSaveTests.cs` : classe 6
+  - `CasaEngine.Tests/Video/WorldVideoTestFiles.cs` : classe 3
+  - `CasaEngine/Framework/Application/Components/Physics/PhysicsDebugViewRendererComponent.cs` : classe 6
+  - `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs` : classe 6
+  - `CasaEngine/Framework/Configuration/Constants.cs` : classe 6
+  - `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs` : classe 4
+  - `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.cs` : classe 4
+  - `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerSettings.cs` : classe 4
+  - `CasaEngine/Framework/Scene/Entities/Components/VideoSpriteComponent.cs` : classe 3
+  - `CasaEngine/Framework/Scene/Entities/Entity.cs` : classe 6
+  - `CasaEngine/Framework/Scene/World/World.cs` : classe 6
+  - `CasaEngine/Framework/UI/Backend/MonoGame/Assets/CasaUIAssetProvider.cs` : classe 3
+  - `CasaEngine/Framework/UI/Backend/MonoGame/CasaMonoGameBackendOptions.cs` : classe 3
+  - `CasaEngine/Framework/UI/Backend/MonoGame/CasaRuntimeBackendServices.cs` : classe 3
+  - `CasaEngine/Framework/UI/UIRoot.cs` : classe 3
+  - `CasaEngine/Framework/Video/MdecVideoPlayer.cs` : classe 3
+  - `ai-agent/README.md` : classe 2 (modify/delete)
+  - `docs/README.md` : classe 1
+  - `docs/decisions/0128-the-engine-plays-mdec-videos-through-a-video-element.md` : classe 1
+  - `docs/decisions/README.md` : classe 1
+  - `docs/editor/cutscene-editor.md` : classe 1
+  - `docs/editor/editor-preferences.md` : classe 1
+  - `docs/editor/timeline-generic.md` : classe 1
+  - `docs/engine/audio-system.md` : classe 1
+  - `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` : classe 1
+  - `docs/engine/psx-spu.md` : classe 1
+  - `docs/engine/video.md` : classe 1
 
 ## Phase 1 — Fusion
 
