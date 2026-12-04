@@ -298,11 +298,15 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 
 ## Phase 4 — Clôture
 
-### ⏳ T4.1 — Validation globale et vérificateur neuf
+### ✅ T4.1 — Validation globale et vérificateur neuf
 
 - Objectif : validation globale complète ; samples lancés ; vérificateur neuf contre l'énoncé de l'objectif, les décisions D1 à D3 et le diff `c0af9dbe..HEAD` ; verdict noté ici.
 - Validation : build et tests complets verts ; comptage P11 expliqué ; `Tools/check-docs.sh` passe ; verdict CONFIRMED.
 - Commit : `docs(tasks): record the validation of the fourth integration`
+- Fait le 2026-12-04. Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur. `dotnet test` complet (sans `--no-build`) à `9cf58bea` : `Réussi! - échec : 0, réussite : 10855`. Comptage P11 : 7956 (7946 à la fusion ; −1 en T2.1, −13 en T2.2, +6 en T2.3, +9 en T3.1, +1 avec `15af0c4e`, +4 en T3.2, +3 en T3.3, +1 avec `063a558b`). `bash Tools/check-docs.sh --strict` : 0 violation, après l'en-tête donné aux trois documents de cette branche (`2aea286a`).
+- Samples lancés 15 s chacun par le Launcher, sans exception : le sample du champ au sol en `HeadingDeflect` et, sur une copie hors dépôt, en `TriangleMover` ; `VideoCameraTrackSample` ; `VideoAudioSample` ; `CutsceneAudioLifetimeSample`. Rien n'a joué le clavier : marche, saut, échelle et son audible ne sont pas exercés.
+- Vérificateurs neufs contre l'objectif, D1 à D3 et le diff `c0af9dbe..HEAD` à `2aea286a` : trois CONFIRMED (rien de perdu des deux lignes ; comportement selon ADR-0281 à 0283 et le cycle de vie ; hygiène de publication, sérialisation additive). Leurs remarques non bloquantes sont corrigées : `063a558b` (`Teleport(position, triangle)` oublie l'étage de la glisse ; test rouge sans la correction), `9cf58bea` (statut d'ADR-0132 sur ADR-0281, `timeline-generic.md` sur `CanResizeEnd`, nom du test supprimé manquant en T2.2). Un vérificateur neuf sur `2aea286a..9cf58bea` : CONFIRMED.
+- Restes non bloquants : O5 (tests de zéro allocation, et une fois `OpenAlCallbackDeviceLossTests…do_not_wait…`, limite de temps réel) échouent par intermittence en exécution parallèle et passent seuls ; le chemin local du worktree figure dans ce plan, comme d'autres chemins locaux déjà présents dans le dépôt ; désactiver puis réactiver l'entité du champ reconstruit le champ et les segments depuis l'asset (les modifications de segments faites au jeu sont perdues) ; la marque orange des entités cachées de l'éditeur couvre aussi les entités désactivées.
 
 ### ⏳ T4.2 — Fin selon D3
 
