@@ -97,6 +97,7 @@ public partial class CharacterControllerComponent
         rootComponent.Position = position;
         Stop();
         _lastCollisionHit = default;
+        _fieldTriangle = -1;
         AcquireWalkMeshTriangleAfterPlacement(triangleId);
     }
 

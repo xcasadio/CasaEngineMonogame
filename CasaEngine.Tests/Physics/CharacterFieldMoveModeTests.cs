@@ -128,6 +128,23 @@ public sealed class CharacterFieldMoveModeTests
     }
 
     [Fact]
+    public void Glide_TeleportedWithATriangleIndex_ToTheFloorBelow_ForgetsTheFloorItStoodOn()
+    {
+        var pawn = CreatePawn(TriangleMeshTestData.StackedFloors(), CharacterFieldMoveMode.TriangleMover, new Vector3(1.0f, 0.5f, 3f), radius: 0.35f);
+        pawn.Controller.Move(new Vector3(0.4f, 0f, 0f));
+        pawn.Controller.Update(Tick);
+        Assert.Equal(2, pawn.Controller.FieldTriangle);
+
+        pawn.Controller.Teleport(new Vector3(1.0f, 0.5f, 0f), -1);
+
+        Assert.Equal(-1, pawn.Controller.FieldTriangle);
+        pawn.Controller.Move(new Vector3(0.4f, 0f, 0f));
+        pawn.Controller.Update(Tick);
+        Assert.Equal(0, pawn.Controller.FieldTriangle);
+        Assert.Equal(0f, pawn.Entity.RootComponent!.Position.Z, 1e-3f);
+    }
+
+    [Fact]
     public void HeadingDeflect_OnStackedFloors_StandsOnTheFloorUnderTheCharacter_AndNeverChangesFloorWithoutASharedEdge()
     {
         var upper = CreatePawn(TriangleMeshTestData.StackedFloors(), CharacterFieldMoveMode.HeadingDeflect, new Vector3(1.5f, 1.0f, 3.2f), radius: 0.35f);

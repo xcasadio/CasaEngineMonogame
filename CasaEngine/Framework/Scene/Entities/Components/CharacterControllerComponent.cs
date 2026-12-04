@@ -660,7 +660,6 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     public void Teleport(Vector3 position)
     {
         Teleport(position, -1);
-        _fieldTriangle = -1;
     }
 
     /// <summary>
