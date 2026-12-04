@@ -1,6 +1,9 @@
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.ScreenEffects;
+using Microsoft.Xna.Framework;
 using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
@@ -211,5 +214,90 @@ public sealed class CutsceneActionDurationTests
         Assert.Equal(int.MaxValue, CutsceneActionDuration.AlignToFrames(1e300));
         Assert.Equal(1, CutsceneActionDuration.AlignToFrames(0));
         Assert.Equal(16, CutsceneActionDuration.AlignToFrames(0.26));
+    }
+
+    [Fact]
+    public void ResizingAFadeScreenFramesWithAWipeEdge_WritesOnlyTheFrames_AndKeepsTheEdgeAndTheOtherFields()
+    {
+        var fade = new FadeScreenFramesCutsceneActionData
+        {
+            From = Color.Black,
+            To = Color.Transparent,
+            Frames = 45,
+            Layer = ScreenEffectLayer.AboveUI,
+            BlendMode = SpriteBlendMode.AlphaBlend,
+            WipeEdge = ScreenWipeEdge.Right,
+            WipeFrom = 0.25f,
+            WipeTo = 0.75f,
+        };
+        var session = Session(fade);
+
+        var command = CutsceneActionDuration.TryCreateResize(session, fade, 0.5, out string error);
+        Assert.NotNull(command);
+        Assert.Equal(string.Empty, error);
+        history.Execute(command);
+
+        Assert.Equal(30, fade.Frames);
+        Assert.Equal(ScreenWipeEdge.Right, fade.WipeEdge);
+        Assert.Equal(0.25f, fade.WipeFrom);
+        Assert.Equal(0.75f, fade.WipeTo);
+        Assert.Equal(Color.Black, fade.From);
+        Assert.Equal(Color.Transparent, fade.To);
+        Assert.Equal(ScreenEffectLayer.AboveUI, fade.Layer);
+        Assert.Equal(SpriteBlendMode.AlphaBlend, fade.BlendMode);
+
+        var longer = CutsceneActionDuration.TryCreateResize(session, fade, 2, out _);
+        history.Execute(longer);
+
+        Assert.Equal(120, fade.Frames);
+        Assert.Equal(ScreenWipeEdge.Right, fade.WipeEdge);
+        Assert.Equal(0.25f, fade.WipeFrom);
+        Assert.Equal(0.75f, fade.WipeTo);
+
+        history.Undo();
+        history.Undo();
+
+        Assert.Equal(45, fade.Frames);
+        Assert.Equal(ScreenWipeEdge.Right, fade.WipeEdge);
+    }
+
+    [Fact]
+    public void ResizingAPlayMusicWithAGameLifetime_WritesOnlyTheFadeIn_AndKeepsTheLifetimeAndTheOtherFields()
+    {
+        var soundId = Guid.NewGuid();
+        var music = new PlayMusicCutsceneActionData
+        {
+            SoundAssetId = soundId,
+            FadeInSeconds = 1,
+            Crossfade = false,
+            Lifetime = CutsceneAudioLifetime.Game,
+        };
+        var session = Session(music);
+
+        var command = CutsceneActionDuration.TryCreateResize(session, music, 2.5, out string error);
+        Assert.NotNull(command);
+        Assert.Equal(string.Empty, error);
+        history.Execute(command);
+
+        Assert.Equal(2.5f, music.FadeInSeconds);
+        Assert.Equal(CutsceneAudioLifetime.Game, music.Lifetime);
+        Assert.Equal(soundId, music.SoundAssetId);
+        Assert.False(music.Crossfade);
+
+        history.Undo();
+
+        Assert.Equal(1f, music.FadeInSeconds);
+        Assert.Equal(CutsceneAudioLifetime.Game, music.Lifetime);
+    }
+
+    [Fact]
+    public void APlaySoundWithAGameLifetime_HasNoDeclaredDuration_SoTheResizeCannotTouchItsLifetime()
+    {
+        var sound = new PlaySoundCutsceneActionData { Lifetime = CutsceneAudioLifetime.Game };
+        var session = Session(sound);
+
+        Assert.Null(CutsceneActionDuration.TryCreateResize(session, sound, 2, out string error));
+        Assert.NotEqual(string.Empty, error);
+        Assert.Equal(CutsceneAudioLifetime.Game, sound.Lifetime);
     }
 }

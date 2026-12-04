@@ -285,11 +285,15 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 - Comptage P11 : 7951 contre 7947 après T3.1 : +2 (`DrawHiddenEntitiesTests`), +1 (Theory du tronc), +1 (`HiddenEntityEditingTests`), aucun test supprimé.
 - Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` complet (sans `--no-build`) : `Échoué! - échec : 1, réussite : 10849, ignorée(s) : 0, total : 10850` ; l'échec est `SolidCylinderComponentTests.DrawDebug_DoesNotAllocate` (zéro allocation, famille de O5), qui passe seul (3 exécutions sur 3). Un plein run précédent, avant l'ajout du test `HiddenEntityEditingTests`, donnait 10849 sur 10849.
 
-### ⏳ T3.3 — Timeline et nouvelles actions de cutscene
+### ✅ T3.3 — Timeline et nouvelles actions de cutscene
 
 - Objectif : O3 tranché. Lire `CutsceneActionDuration.cs` contre les champs ajoutés par `origin/main` (`FadeScreenFrames` et son bord de balayage, `CutsceneAudioLifetime` de `PlaySound` et `PlayMusic`) ; corriger si le redimensionnement les perd.
 - Validation : build ; tests complets ; un test qui redimensionne une action `FadeScreenFrames` avec bord de balayage et une action `PlayMusic` avec durée de vie, et vérifie que ces champs sont gardés.
 - Commit : `test(cutscene): resize fades with an edge and audio with a lifetime on the timeline`
+- Fait le 2026-12-04. O3 clos, aucun code modifié. Lecture : `CutsceneActionDuration.TryCreateResize` n'écrit qu'une propriété par commande (`SetCutsceneActionPropertyCommand` : `frames` pour `FadeScreenFrames`, `fade_in_seconds` pour `PlayMusic`), jamais l'action entière. `WipeEdge`, `WipeFrom`, `WipeTo`, `Lifetime` et les autres champs ne sont donc ni perdus, ni remis à zéro, ni écrits par erreur. `PlaySound` n'a pas de durée déclarée : le redimensionnement le refuse, son `Lifetime` n'est pas touché. Le panneau de la timeline passe par ce seul chemin.
+- Tests ajoutés (3, dans `CutsceneActionDurationTests`) : `ResizingAFadeScreenFramesWithAWipeEdge_WritesOnlyTheFrames_AndKeepsTheEdgeAndTheOtherFields` (durée demandée respectée, 45 à 30 puis 120 images ; bord, plage et autres champs gardés ; deux annulations rendent 45), `ResizingAPlayMusicWithAGameLifetime_WritesOnlyTheFadeIn_AndKeepsTheLifetimeAndTheOtherFields`, `APlaySoundWithAGameLifetime_HasNoDeclaredDuration_SoTheResizeCannotTouchItsLifetime`. Choix : pas de test rouge sur l'ancien code, puisqu'il n'y a pas de défaut ; ce sont des tests de non-régression.
+- Comptage P11 : 7954 contre 7951 après T3.2 : +3 (les trois ci-dessus), aucun supprimé.
+- Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` complet (sans `--no-build`) : `Réussi! - échec : 0, réussite : 10853, ignorée(s) : 0, total : 10853`.
 
 ## Phase 4 — Clôture
 
@@ -313,7 +317,7 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
 | O2 | Le verrou d'entrée par triangle du mode local et l'activation par triangle d'`origin/main` ont des sens proches ; P19 les garde tous deux. Si leur rencontre donne un cas indécidable : ⚠️ Blocked. | T2.3 |
-| O3 | L'effet du redimensionnement de la timeline locale sur les nouveaux champs de cutscene d'`origin/main`. | T3.3 |
+| O3 | **Clos par T3.3** : le redimensionnement n'écrit qu'une propriété (`frames`, `fade_in_seconds`), les nouveaux champs sont gardés, aucun correctif. | T3.3 |
 | O4 | Le nombre de tests d'`origin/main` à l'exécution n'est pas relevé ; le comptage P11 par attributs en tient lieu. | T1.1, T2.2 |
 | O5 | Les tests de zéro allocation mesurés par `GC.GetAllocatedBytesForCurrentThread` échouent par intermittence (une allocation isolée dans la fenêtre), avant comme après la fusion ; cause non établie (ni la compilation par paliers ni un GC d'arrière-plan : `AllocationWindow.Start()` n'y change rien). À traiter dans une tâche à part. | T2.3 |
 
