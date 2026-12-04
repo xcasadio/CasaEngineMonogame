@@ -103,7 +103,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
             using var player = NewPlayer(path, service);
 
             Assert.True(player.HasSound);
-            Assert.Equal(1, service.Music.ActiveTrackCount);
+            Assert.Equal(1, service.ActiveVoiceCount);
             var voice = Voice(backend);
             Assert.Equal(AudioVoiceState.Stopped, backend.GetState(voice));
 
@@ -198,14 +198,14 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
             Step(player);
             Assert.False(player.IsEnded);
             Assert.Equal(5, player.CurrentFrameIndex);
-            Assert.Equal(1, service.Music.ActiveTrackCount);
+            Assert.Equal(1, service.ActiveVoiceCount);
 
             backend.AdvancePlayedFrames(voice, 1);
             Step(player);
 
             Assert.True(player.IsEnded);
             Assert.Equal(5, player.CurrentFrameIndex);
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
             Assert.Equal(AudioVoiceState.Stopped, backend.GetState(voice));
             Assert.False(player.IsSoundClock);
             Assert.True(player.HasSound);
@@ -224,15 +224,16 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
             var voice = Voice(backend);
 
             Step(player);
-            backend.AdvancePlayedFrames(voice, 2 * FramesPerImage);
+            backend.AdvancePlayedFrames(voice, 2 * FramesPerImage - 1);
             Step(player);
-            Assert.Equal(2, player.CurrentFrameIndex);
+            Assert.Equal(1, player.CurrentFrameIndex);
             Assert.True(player.IsSoundClock);
 
-            // The sound is over: the player drops the track at its next update.
-            backend.ConsumeBuffers(voice, 100);
-            service.Update(0f);
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            // The sound is fully played: the player stops the voice at once and the clock is the time of Advance again.
+            backend.AdvancePlayedFrames(voice, 1);
+            Step(player);
+            Assert.Equal(2, player.CurrentFrameIndex);
+            Assert.Equal(0, service.ActiveVoiceCount);
             Assert.False(player.IsSoundClock);
 
             // 0.2 s are behind: 0.1 s more is 0.3 s, then 0.3 s more is 0.6 s, the end.
@@ -277,13 +278,14 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
             output.Pump(48000 / 10 * 2);
             Step(player);
             Assert.True(player.IsEnded);
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
         });
     }
 
     [GpuFact]
-    public void WithABackendThatHasNoPosition_TheSoundPlaysAndThePictureKeepsTheTimeOfAdvance()
+    public void WithABackendThatHasNoPosition_ThePictureFollowsTheWholeBuffersPlayed_NotTheTimeOfAdvance()
     {
+        // A buffer is 1/50 s of the sound, 441 frames (ADR-0281): without an exact count, the picture moves by whole buffers.
         var path = WriteVideo(6, Wav(SoundRate));
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -295,18 +297,21 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
             Advance(player, 0.25);
 
             Assert.True(player.HasSound);
-            Assert.False(player.IsSoundClock);
+            Assert.True(player.IsSoundClock);
             Assert.Equal(AudioVoiceState.Playing, backend.GetState(voice));
+            Assert.Equal(0, player.CurrentFrameIndex);
+
+            // 11 buffers are 4851 frames, 0.22 s: image 2.
+            backend.ConsumeBuffers(voice, 11);
+            Step(player);
             Assert.Equal(2, player.CurrentFrameIndex);
 
-            Advance(player, 0.1);
-            Assert.Equal(3, player.CurrentFrameIndex);
-
-            // The end of the picture still stops the sound.
+            // The end of the sound hands the clock back to the time of Advance, and the end of the picture stops the sound.
+            backend.ConsumeBuffers(voice, 100);
             Advance(player, 1);
             Assert.True(player.IsEnded);
             Assert.Equal(AudioVoiceState.Stopped, backend.GetState(voice));
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
         });
     }
 
@@ -369,65 +374,29 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
         Assert.Empty(warnings);
     }
 
+    // The audio section is read at load (ADR-0281, docs/engine/video.md section 1.5): a section the engine cannot play fails the
+    // load with a message that names the file, so a player never starts on it.
     [GpuFact]
-    public void AnAudioSectionThatIsNotAWav_LoadsAndPlaysSilent_WithOneWarning()
+    public void AnAudioSectionThatIsNotAWav_FailsTheLoad_NamingTheFileAndTheSection()
     {
         var path = WriteVideo(6, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 });
-        var warnings = new List<string>();
-        Logs.AddLogger(new CapturingLogger(null, warnings));
-        try
-        {
-            GpuDeviceHost.Instance.Invoke(() =>
-            {
-                var service = NewService(out var backend);
-                using var player = NewPlayer(path, service);
 
-                Assert.False(player.HasSound);
-                Assert.Equal(0, backend.StreamingVoiceCount);
-                Advance(player, 0.25);
-                Assert.Equal(2, player.CurrentFrameIndex);
+        var error = Assert.Throws<InvalidDataException>(() => MdecVideoAsset.Load(path));
 
-                player.Restart();
-                Assert.Equal(0, backend.StreamingVoiceCount);
-                Advance(player, 0.35);
-                Assert.Equal(3, player.CurrentFrameIndex);
-            });
-        }
-        finally
-        {
-            Logs.Close();
-        }
-
-        Assert.Single(warnings);
-        Assert.Contains(path, warnings[0]);
+        Assert.Contains(path, error.Message);
+        Assert.Contains("audio section", error.Message);
     }
 
     [GpuFact]
-    public void AWavThatIsNot16BitPcm_PlaysSilent_WithOneWarning()
+    public void AWavThatIsNot16BitPcm_FailsTheLoad_NamingTheFileAndTheSection()
     {
         var wav = WavBuilder.Create(WavBuilder.IeeeFloatFormatTag, SoundRate, 1, 32, new byte[400]);
         var path = WriteVideo(6, wav);
-        var warnings = new List<string>();
-        Logs.AddLogger(new CapturingLogger(null, warnings));
-        try
-        {
-            GpuDeviceHost.Instance.Invoke(() =>
-            {
-                var service = NewService(out var backend);
-                using var player = NewPlayer(path, service);
 
-                Assert.False(player.HasSound);
-                Assert.Equal(0, backend.StreamingVoiceCount);
-                Advance(player, 0.25);
-                Assert.Equal(2, player.CurrentFrameIndex);
-            });
-        }
-        finally
-        {
-            Logs.Close();
-        }
+        var error = Assert.Throws<InvalidDataException>(() => MdecVideoAsset.Load(path));
 
-        Assert.Single(warnings);
+        Assert.Contains(path, error.Message);
+        Assert.Contains("audio section", error.Message);
     }
 
     [GpuFact]
@@ -441,7 +410,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
 
             Assert.False(player.HasSound);
             Assert.False(player.IsSoundClock);
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
 
             Advance(player, 0.25);
             Assert.Equal(2, player.CurrentFrameIndex);
@@ -511,7 +480,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
             Assert.False(player.IsEnded);
             Assert.True(player.HasSound);
             Assert.Equal(AudioVoiceState.Stopped, backend.GetState(first));
-            Assert.Equal(1, service.Music.ActiveTrackCount);
+            Assert.Equal(1, service.ActiveVoiceCount);
             Assert.Equal(2, backend.StreamingVoiceCount);
 
             var second = Voice(backend);
@@ -540,11 +509,11 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
             backend.AdvancePlayedFrames(Voice(backend), FramesPerImage * 3);
             Step(player);
             Assert.True(player.IsEnded);
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
 
             player.Restart();
             Assert.False(player.IsEnded);
-            Assert.Equal(1, service.Music.ActiveTrackCount);
+            Assert.Equal(1, service.ActiveVoiceCount);
 
             Step(player);
             Assert.True(player.IsSoundClock);
@@ -570,7 +539,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
             player.Dispose();
 
             Assert.Equal(AudioVoiceState.Stopped, backend.GetState(voice));
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
 
             // Both handles on the file are closed.
             File.Delete(path);
@@ -578,7 +547,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
 
             player.Restart();
             Step(player);
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
         });
     }
 
@@ -700,7 +669,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
             player.StopSound();
 
             Assert.Equal(AudioVoiceState.Stopped, backend.GetState(voice));
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
             Assert.False(player.IsSoundClock);
             Assert.True(player.HasSound);
 
@@ -738,7 +707,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
 
                 Assert.True(player.IsEnded);
                 Assert.Equal(AudioVoiceState.Stopped, backend.GetState(voice));
-                Assert.Equal(0, service.Music.ActiveTrackCount);
+                Assert.Equal(0, service.ActiveVoiceCount);
             });
         }
         finally

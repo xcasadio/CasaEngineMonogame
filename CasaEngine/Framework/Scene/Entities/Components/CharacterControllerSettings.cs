@@ -122,56 +122,56 @@ public sealed class CharacterControllerSettings
     /// </summary>
     public float MinMoveDistance { get; set; } = 0.001f;
 
-    /// <summary>How the controller moves against the collision field of its world (ADR-0168). Serialized as <c>field_move_mode</c>.</summary>
+    /// <summary>How the controller moves against the collision field of its world (ADR-0168, ADR-0283). Serialized as <c>field_move_mode</c>.</summary>
     public CharacterFieldMoveMode FieldMoveMode { get; set; } = CharacterFieldMoveMode.Footprint;
 
     /// <summary>
-    /// Walk mesh mode only: distance, along the up axis, between the plane under the character's center and the root of its
+    /// Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): distance, along the up axis, between the plane under the character's center and the root of its
     /// entity. Default 0: the root rests on the plane.
     /// </summary>
     public float GroundOffset { get; set; }
 
-    /// <summary>Walk mesh mode only: how the slope of the current triangle shortens a step. Default <see cref="WalkMeshSlopeMode.None"/>.</summary>
+    /// <summary>Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): how the slope of the current triangle shortens a step. Default <see cref="WalkMeshSlopeMode.None"/>.</summary>
     public WalkMeshSlopeMode SlopeMode { get; set; } = WalkMeshSlopeMode.None;
 
     /// <summary>
-    /// Walk mesh mode only: angle, in radians, between the heading and each of the left and right wall probes. Default 45 degrees.
+    /// Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): angle, in radians, between the heading and each of the left and right wall probes. Default 45 degrees.
     /// </summary>
     public float ProbeAngle { get; set; } = MathF.PI / 4f;
 
-    /// <summary>Walk mesh mode only: angle, in radians, the heading turns by at each deflection pass. Default 11.25 degrees.</summary>
+    /// <summary>Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): angle, in radians, the heading turns by at each deflection pass. Default 11.25 degrees.</summary>
     public float DeflectStep { get; set; } = MathF.PI / 16f;
 
-    /// <summary>Walk mesh mode only: number of deflection passes tried before a step is refused. Default 16.</summary>
+    /// <summary>Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): number of deflection passes tried before a step is refused. Default 16.</summary>
     public int MaxPasses { get; set; } = 16;
 
-    /// <summary>Walk mesh mode only: when true, a step that touches an obstacle is refused instead of deflected. Default false.</summary>
+    /// <summary>Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): when true, a step that touches an obstacle is refused instead of deflected. Default false.</summary>
     public bool ObstacleContactStops { get; set; }
 
-    /// <summary>Walk mesh mode only: when true, a wall or an obstacle straight ahead turns the heading. Default true.</summary>
+    /// <summary>Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): when true, a wall or an obstacle straight ahead turns the heading. Default true.</summary>
     public bool FrontWallDeflects { get; set; } = true;
 
     /// <summary>
-    /// Walk mesh mode only: when true, the controller writes the entity orientation from the heading (a clockwise rotation of the
+    /// Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): when true, the controller writes the entity orientation from the heading (a clockwise rotation of the
     /// heading angle around the up axis, the first horizontal axis being heading 0). Default false.
     /// </summary>
     public bool OrientToHeading { get; set; }
 
     /// <summary>
-    /// Walk mesh mode only: angle, in radians, added to the heading drawn from a move intent that comes from the player
+    /// Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): angle, in radians, added to the heading drawn from a move intent that comes from the player
     /// (<see cref="MoveIntentSource.Player"/>), for example to line the input up with a camera. An intent from any other source is
     /// not turned. Default 0.
     /// </summary>
     public float InputHeadingOffset { get; set; }
 
     /// <summary>
-    /// Walk mesh mode only: when true, the controller raises <see cref="SolidCylinderComponent.Pushed"/> on every solid it touched
+    /// Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): when true, the controller raises <see cref="SolidCylinderComponent.Pushed"/> on every solid it touched
     /// during a step, once per step, after the move was tried. Default false.
     /// </summary>
     public bool RaisesPushOnContact { get; set; }
 
     /// <summary>
-    /// Walk mesh mode only: when true, the trigger segments of the world (<see cref="Scene.World.World.SegmentTriggers"/>) are
+    /// Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): when true, the trigger segments of the world (<see cref="Scene.World.World.SegmentTriggers"/>) are
     /// evaluated against this character after each step and raise their events for it. Default false.
     /// </summary>
     public bool RaisesSegmentEvents { get; set; }

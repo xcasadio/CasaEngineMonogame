@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 using CasaEngine.Core.Time;
 using CasaEngine.Engine.Physics;
@@ -13,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// The sense of a walk heading follows the winding of the walk mesh: it grows clockwise seen from +up on a counter-clockwise
+/// The sense of a walk heading follows the winding of the mesh: it grows clockwise seen from +up on a counter-clockwise
 /// mesh and counter-clockwise on a clockwise one, so that a clockwise mesh is the exact mirror image of a counter-clockwise one.
 /// The meshes are Z-up rectangles (a = X, b = Y). The move intent (x, y) is the world direction (x, -y), whatever the mesh, so the
 /// intent (cos t, sin t) walks toward the world direction at the angle t south of east. The characters have a radius of 1 and a
@@ -26,37 +25,27 @@ public sealed class CharacterControllerWalkMeshWindingTests
     private const float Deflect = MathF.PI / 16f;
     private const float Degrees = MathF.PI / 180f;
 
-    //  Rectangle [minX, maxX] x [minY, maxY] of two triangles (ids 10 and 11) with the declared winding, the vertices listed in the
-    //  order that gives that winding.
-    private static WalkMeshCollisionField Rectangle(bool clockwise, float minX, float minY, float maxX, float maxY)
+    //  Rectangle [minX, maxX] x [minY, maxY] of two triangles (indices 0 and 1) with the given winding, the vertices listed in the
+    //  order that gives that winding (the winding of a mesh is the one of its vertices, ADR-0282).
+    private static TriangleMeshCollisionField Rectangle(bool clockwise, float minX, float minY, float maxX, float maxY)
     {
-        string F(float v) => v.ToString(CultureInfo.InvariantCulture);
-        var vertices = clockwise
-            ? $"[{F(minX)},{F(minY)},0],[{F(minX)},{F(maxY)},0],[{F(maxX)},{F(maxY)},0],[{F(maxX)},{F(minY)},0]"
-            : $"[{F(minX)},{F(minY)},0],[{F(maxX)},{F(minY)},0],[{F(maxX)},{F(maxY)},0],[{F(minX)},{F(maxY)},0]";
-        var json =
-            $"{{\"up_axis\":\"z\",\"winding\":\"{(clockwise ? "cw" : "ccw")}\",\"vertices\":[{vertices}]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10}," +
-            "{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}";
-        return new WalkMeshCollisionField(WalkMeshAsset.Parse(json, "meshes/rectangle.walkmesh"));
+        Vector3[] vertices = clockwise
+            ? [new(minX, minY, 0f), new(minX, maxY, 0f), new(maxX, maxY, 0f), new(maxX, minY, 0f)]
+            : [new(minX, minY, 0f), new(maxX, minY, 0f), new(maxX, maxY, 0f), new(minX, maxY, 0f)];
+        return new TriangleMeshCollisionField(TriangleMeshTestData.BuildZUp(vertices, TriangleMeshTestData.SquareTriangles));
     }
 
     //  The counter-clockwise rectangle, or its mirror image: y negated, the indices of the vertices and of the triangles kept, which
     //  makes the mesh clockwise.
-    private static WalkMeshCollisionField MirrorableRectangle(bool mirrored, float minX, float minY, float maxX, float maxY)
+    private static TriangleMeshCollisionField MirrorableRectangle(bool mirrored, float minX, float minY, float maxX, float maxY)
     {
-        string F(float v) => v.ToString(CultureInfo.InvariantCulture);
         float Y(float y) => mirrored ? -y : y;
-        var json =
-            $"{{\"up_axis\":\"z\",\"winding\":\"{(mirrored ? "cw" : "ccw")}\",\"vertices\":[" +
-            $"[{F(minX)},{F(Y(minY))},0],[{F(maxX)},{F(Y(minY))},0],[{F(maxX)},{F(Y(maxY))},0],[{F(minX)},{F(Y(maxY))},0]]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10}," +
-            "{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}";
-        return new WalkMeshCollisionField(WalkMeshAsset.Parse(json, "meshes/mirrorable.walkmesh"));
+        Vector3[] vertices = [new(minX, Y(minY), 0f), new(maxX, Y(minY), 0f), new(maxX, Y(maxY), 0f), new(minX, Y(maxY), 0f)];
+        return new TriangleMeshCollisionField(TriangleMeshTestData.BuildZUp(vertices, TriangleMeshTestData.SquareTriangles));
     }
 
     private static Rig CreateRig(
-        WalkMeshCollisionField field, Vector3 position, Action<CharacterControllerSettings> configure = null, IMovementObstacleProbe probe = null)
+        TriangleMeshCollisionField field, Vector3 position, Action<CharacterControllerSettings> configure = null, IMovementObstacleProbe probe = null)
     {
         var world = new World { CollisionField = field, MovementObstacleProbe = probe };
         var entity = new Entity { RootComponent = new TestSceneComponent() };
@@ -70,6 +59,7 @@ public sealed class CharacterControllerWalkMeshWindingTests
         settings.Acceleration = float.PositiveInfinity;
         settings.ProbeAngle = MathF.PI / 2f;
         settings.DeflectStep = Deflect;
+        settings.FieldMoveMode = CharacterFieldMoveMode.HeadingDeflect;
         configure?.Invoke(settings);
         entity.AddComponent(controller);
         entity.RootComponent!.Position = position;
@@ -265,10 +255,11 @@ public sealed class CharacterControllerWalkMeshWindingTests
             controller.Settings.Deceleration = float.PositiveInfinity;
             controller.Settings.Gravity = 0f;
             controller.Settings.RaisesSegmentEvents = true;
+            controller.Settings.FieldMoveMode = CharacterFieldMoveMode.HeadingDeflect;
             entity.AddComponent(controller);
             world.AddEntity(entity);
             world.Update(FrameTime.FromElapsedTime(0f));
-            controller.Teleport(new Vector3(5f, 5f, 0f), 10);
+            controller.Teleport(new Vector3(5f, 5f, 0f), 0);
             controller.SetMoveIntent(Intent(30f * Degrees));
 
             var log = new List<string>();

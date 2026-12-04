@@ -8,23 +8,24 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// Walk mesh mode of the character controller: active while <see cref="Scene.World.World.CollisionField"/> is a
-/// <see cref="WalkMeshCollisionField"/>.
+/// Heading mode of the character controller (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>, ADR-0268, ADR-0283): active
+/// while <see cref="CharacterControllerSettings.FieldMoveMode"/> is <c>HeadingDeflect</c> and
+/// <see cref="Scene.World.World.CollisionField"/> is a <see cref="TriangleMeshCollisionField"/>.
 /// </summary>
 /// <remarks>
 /// <para>In this mode the controller does not apply gravity, does not snap to the ground by footprint corners and does not
 /// bisect against the field: the foot rests on the plane of the triangle under the center of the character (plus
-/// <see cref="CharacterControllerSettings.GroundOffset"/>), and a step is resolved by <see cref="WalkMeshLocator"/>.
-/// The up axis and the two horizontal axes (a, b) are those of the walk mesh. A heading is an angle, in radians,
-/// whose zero is the first horizontal axis <c>a</c> (<see cref="WalkMeshCollisionField.HorizontalAxisA"/>) and whose sense
-/// <b>follows the winding</b> declared by the walk mesh (<see cref="WalkMeshCollisionField.HeadingSign"/>): it grows clockwise
+/// <see cref="CharacterControllerSettings.GroundOffset"/>), and a step is resolved by <see cref="TriangleMeshLocator"/>.
+/// The up axis and the two axes of the heading plane (a, b) are those of the field. A heading is an angle, in radians,
+/// whose zero is the first heading axis <c>a</c> (<see cref="TriangleMeshCollisionField.HeadingAxisA"/>) and whose sense
+/// <b>follows the winding</b> of the mesh (<see cref="TriangleMeshCollisionField.HeadingSign"/>): it grows clockwise
 /// seen from +up on a counter-clockwise mesh, direction(h) = a cos h - b sin h, and counter-clockwise on a clockwise mesh,
 /// direction(h) = a cos h + b sin h. A clockwise mesh is the mirror image of a counter-clockwise one, so a walker on it behaves
 /// as the exact mirror image of the same walker on the counter-clockwise mesh, ties included, with headings of equal value.
 /// With this sense the correction of a wall straight ahead (see below), which turns by the side of the wall edge in the
 /// stored vertex order, makes the heading follow the wall on both windings. Every conversion between a heading and a
-/// direction goes through <see cref="WalkMeshCollisionField.GetHeadingDirection"/> and
-/// <see cref="WalkMeshCollisionField.GetHeadingOfDirection"/>.</para>
+/// direction goes through <see cref="TriangleMeshCollisionField.GetHeadingDirection"/> and
+/// <see cref="TriangleMeshCollisionField.GetHeadingOfDirection"/>.</para>
 /// <para>Each step: the heading is the one of the current move intent; the step is the speed (the intent length times
 /// <see cref="CharacterControllerSettings.MaxHorizontalSpeed"/>, reached at <see cref="CharacterControllerSettings.Acceleration"/>)
 /// times the elapsed time, shortened by the slope; then up to <see cref="CharacterControllerSettings.MaxPasses"/> deflection
@@ -47,7 +48,7 @@ public partial class CharacterControllerComponent
     //  Deflection passes left after a touched no-slide segment, for the next step.
     private const int NoSlideMaxPasses = 2;
 
-    private WalkMeshCollisionField _walkMeshField;
+    private TriangleMeshCollisionField _walkMeshField;
     private int _currentTriangleId = GroundSample.NoTriangle;
     private int _requestedTriangleId = GroundSample.NoTriangle;
     private readonly List<Entity> _walkMeshObstacles = new(8);
@@ -65,31 +66,32 @@ public partial class CharacterControllerComponent
     private CharacterExternalMove _externalMove;
 
     /// <summary>
-    /// Id of the walk mesh triangle the character stands on, or <see cref="GroundSample.NoTriangle"/> (-1) when there is none
-    /// yet: no walk mesh in the world, or no triangle under the character.
+    /// Index of the triangle of the field the character stands on in the heading mode, or <see cref="GroundSample.NoTriangle"/> (-1)
+    /// when there is none: another mode, no triangle field in the world, or no triangle under the character yet.
     /// </summary>
     public int CurrentTriangleId => _currentTriangleId;
 
     /// <summary>
-    /// Heading of the last step, in radians, from the first horizontal axis, in the sense of the winding of the walk mesh (see the remarks of this partial class), after deflection. Not reset by a step
+    /// Heading of the last step, in radians, from the first heading axis, in the sense of the winding of the mesh (see the remarks of this partial class), after deflection. Not reset by a step
     /// refused or without intent.
     /// </summary>
     public float CurrentHeading { get; private set; }
 
     /// <summary>
-    /// Places the character at <paramref name="position"/> on the walk mesh triangle <paramref name="triangleId"/> (the
-    /// root is put on the plane of that triangle), and clears the motion state like <see cref="Teleport(Vector3)"/>.
-    /// With no walk mesh in the world yet, the id is kept until the first update that finds one; an id that mesh does not
-    /// know is then ignored and the triangle is looked up under the character.
+    /// Places the character at <paramref name="position"/> on the triangle <paramref name="triangleId"/> (an index of the mesh;
+    /// in the heading mode the root is put on the plane of that triangle), and clears the motion state like
+    /// <see cref="Teleport(Vector3)"/>. With no triangle field in the world yet, or in another mode, the index is kept until the
+    /// first update of the heading mode that finds a field; an index that mesh does not know is then ignored and the triangle is
+    /// looked up under the character.
     /// </summary>
-    /// <exception cref="ArgumentException">A walk mesh is installed and has no triangle with this id.</exception>
+    /// <exception cref="ArgumentException">A triangle field is installed and has no triangle with this index.</exception>
     public void Teleport(Vector3 position, int triangleId)
     {
         var rootComponent = ResolveRootComponent();
-        var walkMesh = Owner.World?.CollisionField as WalkMeshCollisionField;
-        if (triangleId >= 0 && walkMesh != null && !walkMesh.TryGetTriangleIndex(triangleId, out _))
+        var field = Owner.World?.CollisionField as TriangleMeshCollisionField;
+        if (triangleId >= 0 && field != null && triangleId >= field.Mesh.TriangleCount)
         {
-            throw new ArgumentException($"Walk mesh '{walkMesh.Asset.Name}' has no triangle with id {triangleId}.", nameof(triangleId));
+            throw new ArgumentException($"The triangle field has no triangle with index {triangleId} ({field.Mesh.TriangleCount} triangles).", nameof(triangleId));
         }
 
         rootComponent.Position = position;
@@ -97,6 +99,13 @@ public partial class CharacterControllerComponent
         _lastCollisionHit = default;
         AcquireWalkMeshTriangleAfterPlacement(triangleId);
     }
+
+    /// <summary>
+    /// The field of the world when this controller is in the heading mode (<see cref="CharacterFieldMoveMode.HeadingDeflect"/> and a
+    /// <see cref="TriangleMeshCollisionField"/> in the world), otherwise null: the controller then runs the footprint path (ADR-0283).
+    /// </summary>
+    private TriangleMeshCollisionField ResolveHeadingField()
+        => _settings.FieldMoveMode == CharacterFieldMoveMode.HeadingDeflect ? Owner?.World?.CollisionField as TriangleMeshCollisionField : null;
 
     /// <summary>The external move that drives the character (see <see cref="BeginExternalMove"/>), or null when the controller walks by itself.</summary>
     public CharacterExternalMove ExternalMove => _externalMove;
@@ -111,14 +120,16 @@ public partial class CharacterControllerComponent
     /// <see cref="CaptureStateSnapshot"/>; <see cref="RestoreStateSnapshot"/> and <see cref="Teleport(Vector3, int)"/> cancel it.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="move"/> is null.</exception>
-    /// <exception cref="InvalidOperationException">The world has no walk mesh, the character has no root, a move is already active, or <paramref name="move"/> was already used.</exception>
-    /// <exception cref="ArgumentException">The move names a triangle the walk mesh does not know.</exception>
+    /// <exception cref="InvalidOperationException">The controller is not in the heading mode with a triangle field in the world, the character has no root, a move is already active, or <paramref name="move"/> was already used.</exception>
+    /// <exception cref="ArgumentException">The move names a triangle the field does not know.</exception>
     public void BeginExternalMove(CharacterExternalMove move)
     {
         ArgumentNullException.ThrowIfNull(move);
-        if (Owner?.World?.CollisionField is not WalkMeshCollisionField walkMesh || Owner.RootComponent == null)
+        var walkMesh = ResolveHeadingField();
+        if (walkMesh == null || Owner.RootComponent == null)
         {
-            throw new InvalidOperationException("An external move needs a character with a root component in a world that has a walk mesh.");
+            throw new InvalidOperationException(
+                $"An external move needs a character with a root component, the field move mode {nameof(CharacterFieldMoveMode.HeadingDeflect)} and a triangle field in its world.");
         }
 
         if (_externalMove != null)
@@ -152,13 +163,14 @@ public partial class CharacterControllerComponent
         _externalMove = null;
         _currentTriangleId = GroundSample.NoTriangle;
         _requestedTriangleId = requestedTriangleId;
-        if (Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh && Owner.RootComponent != null)
+        var walkMesh = ResolveHeadingField();
+        if (walkMesh != null && Owner.RootComponent != null)
         {
             AcquireWalkMeshTriangle(Owner.RootComponent, walkMesh);
         }
     }
 
-    /// <summary>True when the last update ran a step on a walk mesh, so that <see cref="SegmentStepStart"/> and <see cref="SegmentStepCandidate"/> are set.</summary>
+    /// <summary>True when the last update ran a step in the heading mode, so that <see cref="SegmentStepStart"/> and <see cref="SegmentStepCandidate"/> are set.</summary>
     internal bool SegmentStepValid => _segmentStepValid;
 
     /// <summary>Position of the root before the last step.</summary>
@@ -180,16 +192,17 @@ public partial class CharacterControllerComponent
     internal void LimitNextStepPasses() => _limitNextStepPasses = true;
 
     /// <summary>
-    /// The two horizontal axes of the walk mesh of the world, as <see cref="WalkMeshCollisionField.HorizontalAxisA"/> and
-    /// <see cref="WalkMeshCollisionField.HorizontalAxisB"/>, the frame in which <see cref="CurrentHeading"/> is expressed, and the
-    /// walk mesh that gives the sense of the heading. False when the world has no walk mesh.
+    /// The two axes of the heading plane of the field of the world, as <see cref="TriangleMeshCollisionField.HeadingAxisA"/> and
+    /// <see cref="TriangleMeshCollisionField.HeadingAxisB"/>, the frame in which <see cref="CurrentHeading"/> is expressed, and the
+    /// field that gives the sense of the heading. False when this controller is not in the heading mode.
     /// </summary>
-    internal bool TryGetWalkMeshAxes(out Vector3 axisA, out Vector3 axisB, out WalkMeshCollisionField walkMeshField)
+    internal bool TryGetWalkMeshAxes(out Vector3 axisA, out Vector3 axisB, out TriangleMeshCollisionField walkMeshField)
     {
-        if (Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh)
+        var walkMesh = ResolveHeadingField();
+        if (walkMesh != null)
         {
-            axisA = AxisVector(walkMesh.HorizontalAxisA);
-            axisB = AxisVector(walkMesh.HorizontalAxisB);
+            axisA = AxisVector(walkMesh.HeadingAxisA);
+            axisB = AxisVector(walkMesh.HeadingAxisB);
             walkMeshField = walkMesh;
             return true;
         }
@@ -202,20 +215,20 @@ public partial class CharacterControllerComponent
 
     /// <summary>
     /// Up axis and the two horizontal axes (in the X, Y, Z order, as the intent maps onto them) a motion driver must use to
-    /// turn a world displacement into a move intent: those of the walk mesh when the world has one, else those of the
-    /// simulation space policy.
+    /// turn a world displacement into a move intent: those of the field when the controller is in the heading mode, else those
+    /// of the simulation space policy.
     /// </summary>
     internal void GetMotionAxes(out Vector3 up, out Vector3 horizontal1, out Vector3 horizontal2)
     {
-        up = Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh ? AxisVector(walkMesh.UpAxis) : ResolveUp();
+        up = ResolveHeadingField() is { } walkMesh ? walkMesh.Up : ResolveUp();
         (horizontal1, horizontal2) = ResolveHorizontalAxes(up);
     }
 
-    /// <summary>Whether the world of this character has a walk mesh, that is whether the controller is in walk mesh mode.</summary>
-    internal bool IsOnWalkMeshWorld => Owner?.World?.CollisionField is WalkMeshCollisionField;
+    /// <summary>Whether the controller is in the heading mode: <see cref="CharacterFieldMoveMode.HeadingDeflect"/> with a triangle field in its world.</summary>
+    internal bool IsOnWalkMeshWorld => ResolveHeadingField() != null;
 
     /// <summary>
-    /// Moves the character to <paramref name="target"/> (its up coordinate is ignored) by walking the walk mesh from the
+    /// Moves the character to <paramref name="target"/> (its up coordinate is ignored) by walking the triangle field from the
     /// current triangle: the current triangle becomes the triangle of arrival and the root is put on its plane (plus
     /// <see cref="CharacterControllerSettings.GroundOffset"/>). Refused, with nothing changed, when there is no current
     /// triangle or when the walk reaches a wall or a locked triangle.
@@ -223,15 +236,16 @@ public partial class CharacterControllerComponent
     internal bool TryJumpOnWalkMesh(Vector3 target)
     {
         var rootComponent = Owner?.RootComponent;
+        var walkMesh = ResolveHeadingField();
         if (rootComponent == null
-            || Owner.World?.CollisionField is not WalkMeshCollisionField walkMesh
+            || walkMesh == null
             || !ReferenceEquals(_walkMeshField, walkMesh)
             || _currentTriangleId < 0)
         {
             return false;
         }
 
-        var up = AxisVector(walkMesh.UpAxis);
+        var up = walkMesh.Up;
         var start = rootComponent.Position;
         var destination = target + up * (Vector3.Dot(start, up) - Vector3.Dot(target, up));
         if (!walkMesh.Locator.TryWalk(_currentTriangleId, start, destination, out var arrival))
@@ -244,14 +258,14 @@ public partial class CharacterControllerComponent
         return true;
     }
 
-    private bool AcquireWalkMeshTriangle(SceneComponent rootComponent, WalkMeshCollisionField walkMesh)
+    private bool AcquireWalkMeshTriangle(SceneComponent rootComponent, TriangleMeshCollisionField walkMesh)
     {
         _walkMeshField = walkMesh;
         _currentTriangleId = GroundSample.NoTriangle;
 
-        var up = AxisVector(walkMesh.UpAxis);
+        var up = walkMesh.Up;
         var position = rootComponent.Position;
-        if (_requestedTriangleId >= 0 && walkMesh.TryGetTriangleIndex(_requestedTriangleId, out _))
+        if (_requestedTriangleId >= 0 && _requestedTriangleId < walkMesh.Mesh.TriangleCount)
         {
             _currentTriangleId = _requestedTriangleId;
         }
@@ -275,9 +289,9 @@ public partial class CharacterControllerComponent
     }
 
     /// <summary>Puts the root at <paramref name="position"/> with its up coordinate on the plane of the current triangle.</summary>
-    private void PlaceOnPlane(SceneComponent rootComponent, WalkMeshCollisionField walkMesh, Vector3 up, Vector3 position)
+    private void PlaceOnPlane(SceneComponent rootComponent, TriangleMeshCollisionField walkMesh, Vector3 up, Vector3 position)
     {
-        var height = walkMesh.GetPlaneHeight(_currentTriangleId, position) + _settings.GroundOffset;
+        var height = walkMesh.Mesh.GetHeight(_currentTriangleId, position) + _settings.GroundOffset;
         var placed = position + up * (height - Vector3.Dot(position, up));
         if (placed != rootComponent.Position)
         {
@@ -285,7 +299,7 @@ public partial class CharacterControllerComponent
         }
     }
 
-    private void UpdateOnWalkMesh(SceneComponent rootComponent, WalkMeshCollisionField walkMesh, float elapsedTime)
+    private void UpdateOnWalkMesh(SceneComponent rootComponent, TriangleMeshCollisionField walkMesh, float elapsedTime)
     {
         _settings.Validate();
         _lastCollisionHit = default;
@@ -316,9 +330,9 @@ public partial class CharacterControllerComponent
             return;
         }
 
-        var up = AxisVector(walkMesh.UpAxis);
-        var axisA = AxisVector(walkMesh.HorizontalAxisA);
-        var axisB = AxisVector(walkMesh.HorizontalAxisB);
+        var up = walkMesh.Up;
+        var axisA = AxisVector(walkMesh.HeadingAxisA);
+        var axisB = AxisVector(walkMesh.HeadingAxisB);
         var start = rootComponent.Position;
         _segmentStepValid = true;
         _segmentStepStart = start;
@@ -382,9 +396,9 @@ public partial class CharacterControllerComponent
 
         Velocity = actual / elapsedTime;
         MovementState = CharacterMovementState.Grounded;
-        var normal = walkMesh.GetTriangleNormal(_currentTriangleId);
+        var normal = walkMesh.Mesh.GetNormal(_currentTriangleId);
         var slopeAngle = MathHelper.ToDegrees(MathF.Acos(MathHelper.Clamp(Vector3.Dot(normal, up), -1f, 1f)));
-        SetGroundInfo(new CharacterControllerGroundInfo(true, normal, null, slopeAngle), walkMesh.GetSurfaceTag(_currentTriangleId));
+        SetGroundInfo(new CharacterControllerGroundInfo(true, normal, null, slopeAngle), walkMesh.Mesh.GetTriangle(_currentTriangleId).SurfaceTag);
 
         if (_settings.RaisesPushOnContact)
         {
@@ -393,7 +407,7 @@ public partial class CharacterControllerComponent
     }
 
     /// <summary>One step of the active external move: it writes the position and the triangle, nothing else of the walk applies.</summary>
-    private void UpdateExternalMove(SceneComponent rootComponent, WalkMeshCollisionField walkMesh, float elapsedTime)
+    private void UpdateExternalMove(SceneComponent rootComponent, TriangleMeshCollisionField walkMesh, float elapsedTime)
     {
         var start = rootComponent.Position;
         var move = _externalMove;
@@ -403,7 +417,7 @@ public partial class CharacterControllerComponent
             _externalMove = null;
         }
 
-        var up = AxisVector(walkMesh.UpAxis);
+        var up = walkMesh.Up;
         var actual = rootComponent.Position - start;
         var (h1, h2) = ResolveHorizontalAxes(up);
         var actualH1 = Vector3.Dot(actual, h1);
@@ -431,7 +445,7 @@ public partial class CharacterControllerComponent
     /// the step is refused (the position does not change). <paramref name="requested"/> is the displacement of the first pass.
     /// </summary>
     private bool TryWalkStep(
-        WalkMeshCollisionField walkMesh,
+        TriangleMeshCollisionField walkMesh,
         Vector3 up,
         Vector3 axisA,
         Vector3 axisB,
@@ -450,7 +464,7 @@ public partial class CharacterControllerComponent
 
         var locator = walkMesh.Locator;
         var gameProbe = Owner.World.MovementObstacleProbe;
-        var normal = walkMesh.GetTriangleNormal(_currentTriangleId);
+        var normal = walkMesh.Mesh.GetNormal(_currentTriangleId);
         var normalUp = Vector3.Dot(normal, up);
         var normalA = Vector3.Dot(normal, axisA);
         var normalB = Vector3.Dot(normal, axisB);
@@ -566,7 +580,7 @@ public partial class CharacterControllerComponent
     /// (<paramref name="isFrontProbe"/>) and it is on a wall: a front obstacle counts only if the front is not a wall.
     /// </summary>
     private void ProbeAt(
-        WalkMeshLocator locator,
+        TriangleMeshLocator locator,
         IMovementObstacleProbe gameProbe,
         SolidRegistry solids,
         float moverRadius,

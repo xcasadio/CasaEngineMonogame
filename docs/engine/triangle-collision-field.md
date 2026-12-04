@@ -76,7 +76,7 @@ active and, for the mask overload, `triangle mask & MaskFilter & actor mask` is 
 - `ResetState()` restores the initial state. `CaptureState()` returns an immutable snapshot; `RestoreState` applies it
   to a field of the same mesh (same instance, otherwise `ArgumentException`).
 
-## Character controller (ADR-0168)
+## Character controller (ADR-0168, ADR-0283)
 
 Setting `CharacterControllerSettings.FieldMoveMode` (JSON key `field_move_mode`):
 
@@ -86,6 +86,12 @@ Setting `CharacterControllerSettings.FieldMoveMode` (JSON key `field_move_mode`)
   horizontal move is cancelled. `Teleport`, `RestoreStateSnapshot` and a change of field forget the triangle. When the
   field does not implement `ITriangleFieldMover` or does not share the world's up axis, the controller falls back to
   `Footprint`.
+- `HeadingDeflect`: the walking mode of the heading, the deflection and the fixed step, which keeps its own triangle
+  (`CurrentTriangleId`) and reads the entry locks of the locator; described in [walk-mesh.md](walk-mesh.md). With no
+  `TriangleMeshCollisionField` in the world the controller falls back to `Footprint`.
+
+The three modes walk the same mesh: against a wall straight ahead the glide stops one radius inside it, the heading mode
+turns its heading until the step is free (`CharacterFieldMoveModeTests`).
 
 See also [character-controller-features.md](character-controller-features.md).
 

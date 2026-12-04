@@ -299,6 +299,7 @@ internal static class WalkMeshSampleData
             ["acceleration"] = 1000.0,
             ["deceleration"] = 1000.0,
             ["gravity"] = 0.0,
+            ["field_move_mode"] = "HeadingDeflect",
             ["ground_offset"] = GroundOffset,
             ["slope_mode"] = "PerAxis",
             ["orient_to_heading"] = true,

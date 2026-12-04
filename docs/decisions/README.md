@@ -181,7 +181,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0165](0165-a-triangle-mesh-collision-field-is-an-analytic-field-with-neighbours.md) | A triangle mesh collision field is an analytic field with neighbours and a stateful move query | Accepted, amended by ADR-0282 | 2026-11-26 |
 | [ADR-0166](0166-a-collision-triangle-mesh-is-a-versioned-binary-asset.md) | A collision triangle mesh is a versioned binary asset shared by the fields that use it | Accepted, amended by ADR-0282 | 2026-11-26 |
 | [ADR-0167](0167-the-state-of-a-triangle-field-lives-in-the-field.md) | The dynamic state of a triangle field lives in the field, is filtered by actor mask, and is restored by snapshot | Accepted | 2026-11-26 |
-| [ADR-0168](0168-a-character-controller-moves-on-a-triangle-field-as-a-circle.md) | A character controller moves on a triangle field as a circle through the stateful mover query | Accepted | 2026-11-26 |
+| [ADR-0168](0168-a-character-controller-moves-on-a-triangle-field-as-a-circle.md) | A character controller moves on a triangle field as a circle through the stateful mover query | Accepted, amended by ADR-0283 | 2026-11-26 |
 | [ADR-0169](0169-the-perspective-camera-scales-its-picture-for-non-square-pixels.md) | The perspective camera scales its picture about the camera axis for pixels that are not square | Accepted | 2026-11-27 |
 | [ADR-0170](0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md) | Translucent sprites are drawn after the others, farthest first, without writing depth | Accepted | 2026-11-28 |
 | [ADR-0171](0171-a-static-sprite-scales-its-colour-up-to-twice.md) | A static sprite scales its colour up to twice | Accepted | 2026-11-27 |
@@ -281,10 +281,10 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0265](0265-a-video-can-be-drawn-as-the-background-of-the-3d-view.md) | A video can be drawn as the background of the 3D view (numbered ADR-0162 until 2026-12-04) | Proposed | 2026-11-30 |
 | [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed | 2026-11-30 |
 | [ADR-0267](0267-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md) | A walk mesh is a triangulated collision field installed by a component (numbered ADR-0164 until 2026-12-04) | Superseded by ADR-0282 | 2026-11-30 |
-| [ADR-0268](0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md) | A character controller walks a walk mesh at the fixed step of the world (numbered ADR-0165 until 2026-12-04) | Proposed | 2026-11-30 |
+| [ADR-0268](0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md) | A character controller walks a walk mesh at the fixed step of the world (numbered ADR-0165 until 2026-12-04) | Superseded in part by ADR-0283 | 2026-11-30 |
 | [ADR-0269](0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md) | Solid cylinders block characters on a walk mesh and tell who to talk to (numbered ADR-0166 until 2026-12-04) | Proposed, amended by ADR-0282 | 2026-11-30 |
 | [ADR-0270](0270-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md) | Trigger segments raise touch, cross and facing events for walking characters (numbered ADR-0167 until 2026-12-04) | Proposed, amended by ADR-0282 | 2026-11-30 |
-| [ADR-0271](0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) | A character hands its position to a jump or a ladder move (numbered ADR-0168 until 2026-12-04) | Proposed | 2026-11-30 |
+| [ADR-0271](0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) | A character hands its position to a jump or a ladder move (numbered ADR-0168 until 2026-12-04) | Proposed, amended by ADR-0283 | 2026-11-30 |
 | [ADR-0272](0272-the-editor-viewport-draws-hidden-entities-without-changing-them.md) | The editor viewport draws hidden entities without changing them (numbered ADR-0169 until 2026-12-04) | Proposed | 2026-12-01 |
 | [ADR-0273](0273-the-editor-viewport-follows-the-up-axis-of-the-worlds-space-policy.md) | The editor viewport follows the up axis of the world's space policy (numbered ADR-0170 until 2026-12-04) | Proposed | 2026-12-01 |
 | [ADR-0274](0274-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md) | The bounds of an entity count the extent of its walk mesh (numbered ADR-0171 until 2026-12-04) | Proposed, amended by ADR-0282 | 2026-12-01 |
@@ -296,6 +296,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0280](0280-the-cutscene-timeline-resizes-snaps-and-takes-keys.md) | The cutscene timeline resizes bars, snaps to its neighbours and takes keys, and the preview gets a speed (numbered ADR-0177 until 2026-12-04) | Proposed (numbered ADR-0151 on its branch until 2026-12-04) | 2026-11-21 |
 | [ADR-0281](0281-one-video-player-plays-the-sound-of-its-container.md) | One video player plays the sound of its container, on a chosen bus, under the controls of its host | Accepted | 2026-12-04 |
 | [ADR-0282](0282-one-triangle-field-with-a-version-2-format-and-stacked-floors.md) | One triangle field with a version 2 format, stacked floors and segments | Accepted | 2026-12-04 |
+| [ADR-0283](0283-a-character-controller-picks-footprint-glide-or-heading-moves-by-a-setting.md) | A character controller picks footprint, glide or heading moves by a setting | Accepted | 2026-12-04 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

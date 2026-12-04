@@ -33,9 +33,9 @@ public enum LadderEnd
 public sealed class LadderMove : CharacterExternalMove
 {
     /// <param name="from">First end, the start of the parameter (0).</param>
-    /// <param name="fromTriangleId">Id of the walk mesh triangle at <paramref name="from"/>.</param>
+    /// <param name="fromTriangleId">Index of the triangle of the field at <paramref name="from"/>.</param>
     /// <param name="to">Second end, the end of the parameter (1).</param>
-    /// <param name="toTriangleId">Id of the walk mesh triangle at <paramref name="to"/>.</param>
+    /// <param name="toTriangleId">Index of the triangle of the field at <paramref name="to"/>.</param>
     /// <param name="intentAxis">Component of the move intent that climbs.</param>
     /// <param name="speed">Climbing speed at full intent, in units per second, above 0.</param>
     public LadderMove(Vector3 from, int fromTriangleId, Vector3 to, int toTriangleId, LadderIntentAxis intentAxis, float speed)
@@ -82,7 +82,7 @@ public sealed class LadderMove : CharacterExternalMove
     /// <summary>The end reached when the move is completed, <see cref="LadderEnd.None"/> before.</summary>
     public LadderEnd ReachedEnd { get; private set; }
 
-    private protected override void Begin(CharacterControllerComponent controller, WalkMeshCollisionField walkMesh, Vector3 position)
+    private protected override void Begin(CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh, Vector3 position)
     {
         RequireTriangle(walkMesh, FromTriangleId, "first end of the ladder");
         RequireTriangle(walkMesh, ToTriangleId, "second end of the ladder");
@@ -90,7 +90,7 @@ public sealed class LadderMove : CharacterExternalMove
         Parameter = MathHelper.Clamp(Vector3.Dot(position - From, axis) / (Length * Length), 0f, 1f);
     }
 
-    internal override void Step(CharacterControllerComponent controller, WalkMeshCollisionField walkMesh, float elapsedTime)
+    internal override void Step(CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh, float elapsedTime)
     {
         var intent = controller.MoveIntent;
         var signed = IntentAxis == LadderIntentAxis.ForwardBackward ? intent.Y : intent.X;

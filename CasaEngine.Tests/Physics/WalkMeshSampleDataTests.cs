@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.Physics;
 /// <summary>
 /// Guards the data of Projects/WalkMeshSample, whose script is the only code of the sample (a small gameplay DLL that reads the
 /// keyboard and drives the characters through the engine): the committed files are what <see cref="WalkMeshSampleData"/> writes,
-/// the walk mesh has the shape the README describes, and the moves the script asks for (the walk up the ramp, the jump over the
+/// the mesh has the shape the README describes, and the moves the script asks for (the walk up the ramp, the jump over the
 /// pit, the ladder, the gate) work on that data, driven through the same engine calls.
 /// </summary>
 public sealed class WalkMeshSampleDataTests
@@ -30,8 +30,10 @@ public sealed class WalkMeshSampleDataTests
         foreach (var (path, expected) in WalkMeshSampleData.Files())
         {
             var committed = File.ReadAllBytes(Path.Combine(ProjectPath(), path));
-            // A checkout with automatic line ending conversion turns the line feeds into carriage return and line feed pairs.
-            var actual = path.EndsWith(".png", StringComparison.Ordinal) ? committed : committed.Where(value => value != 13).ToArray();
+            // A checkout with automatic line ending conversion turns the line feeds of the text files into carriage return and line
+            // feed pairs; the binary files (the pictures and the collision mesh) are compared as they are.
+            var binary = path.EndsWith(".png", StringComparison.Ordinal) || path.EndsWith(".collisionMesh", StringComparison.Ordinal);
+            var actual = binary ? committed : committed.Where(value => value != 13).ToArray();
 
             Assert.True(expected.AsSpan().SequenceEqual(actual), $"{path} differs from WalkMeshSampleData.");
         }
@@ -97,7 +99,7 @@ public sealed class WalkMeshSampleDataTests
 
         Assert.Equal(WalkMeshSampleData.WorldFile, (string?)world["name"] + ".world");
         Assert.Contains(catalog, info => (string?)info["file_name"] == WalkMeshSampleData.WorldFile && (string?)info["asset_type"] == "world");
-        Assert.Contains(catalog, info => (string?)info["name"] == WalkMeshSampleData.WalkMeshName && (string?)info["asset_type"] == "walkmesh");
+        Assert.Contains(catalog, info => (string?)info["name"] == WalkMeshSampleData.CollisionMeshName && (string?)info["asset_type"] == "collisionmesh");
         Assert.Equal("identity_3d_z_up", (string?)world["space_policy"]);
         Assert.Equal(WalkMeshSampleData.ScriptClassName, (string?)world["script_class_name"]);
 
@@ -122,11 +124,12 @@ public sealed class WalkMeshSampleDataTests
         var nodes = EntityNodes();
 
         Assert.Equal(WalkMeshSampleData.EntityNames.Order(), nodes.Keys.Order());
-        Assert.Equal(WalkMeshSampleData.WalkMeshName, (string?)nodes["field"]["components"]![0]!["walk_mesh"]);
+        Assert.Equal(WalkMeshSampleData.CollisionMeshName, (string?)nodes["field"]["components"]![0]!["collision_mesh"]);
 
         foreach (var name in new[] { "player", "follower", "patrol" })
         {
             var controller = Assert.IsType<CharacterControllerComponent>(LoadComponent(nodes[name], "CharacterControllerComponent"));
+            Assert.Equal(CharacterFieldMoveMode.HeadingDeflect, controller.Settings.FieldMoveMode);
             Assert.Equal((float)WalkMeshSampleData.GroundOffset, controller.Settings.GroundOffset);
             Assert.Equal(WalkMeshSlopeMode.PerAxis, controller.Settings.SlopeMode);
             Assert.True(controller.Settings.OrientToHeading);
@@ -156,19 +159,19 @@ public sealed class WalkMeshSampleDataTests
         Assert.Equal(0f, Vector3.Dot(up, forward), 1e-3f);
     }
 
-    // ---- The walk mesh ----
+    // ---- The collision mesh ----
 
     [Fact]
-    public void TheWalkMesh_LoadsWithTheShapeOfTheReadme()
+    public void TheCollisionMesh_LoadsWithTheShapeOfTheReadme()
     {
-        var asset = LoadAsset();
-        var field = new WalkMeshCollisionField(asset);
+        var mesh = LoadMesh();
+        var field = new TriangleMeshCollisionField(mesh);
 
-        Assert.Equal(WalkMeshUpAxis.Z, asset.UpAxis);
-        Assert.Equal(WalkMeshWinding.Ccw, asset.Winding);
-        Assert.Equal(WalkMeshSampleData.Cells().Count * 2, asset.Triangles.Length);
-        Assert.Equal(3, asset.Segments.Length);
-        Assert.Equal(WalkMeshSampleData.Waypoints.Length + 2, asset.Points.Length);
+        Assert.Equal(Vector3.UnitZ, mesh.Up);
+        Assert.Equal(1f, field.HeadingSign);
+        Assert.Equal(WalkMeshSampleData.Cells().Count * 2, mesh.TriangleCount);
+        Assert.Equal(3, mesh.Segments.Length);
+        Assert.Equal(WalkMeshSampleData.Waypoints.Length + 2, mesh.Points.Length);
 
         // The lower level, the middle of the ramp, the plateau and the balcony.
         AssertGround(field, new Vector3(-6f, -3f, 5f), 0f);
@@ -185,14 +188,14 @@ public sealed class WalkMeshSampleDataTests
     [Fact]
     public void TheGateTriangles_AreTheOnesEastOfTheGateSegment()
     {
-        var asset = LoadAsset();
-        var gate = asset.Segments.ToArray().Single(segment => segment.Kind == "gate");
-        var vertices = asset.Vertices;
+        var mesh = LoadMesh();
+        var gate = mesh.Segments.ToArray().Single(segment => segment.Kind == "gate");
 
         var flagged = 0;
-        foreach (var triangle in asset.Triangles)
+        for (var index = 0; index < mesh.TriangleCount; index++)
         {
-            var minX = Math.Min(vertices[triangle.Vertex0].X, Math.Min(vertices[triangle.Vertex1].X, vertices[triangle.Vertex2].X));
+            ref readonly var triangle = ref mesh.GetTriangle(index);
+            var minX = Math.Min(mesh.GetVertex(triangle.Vertex0).X, Math.Min(mesh.GetVertex(triangle.Vertex1).X, mesh.GetVertex(triangle.Vertex2).X));
             var isGate = (triangle.Flags & WalkMeshSampleData.GateFlag) != 0;
             Assert.Equal(minX >= gate.Start.X - Tolerance, isGate);
             flagged += isGate ? 1 : 0;
@@ -204,16 +207,17 @@ public sealed class WalkMeshSampleDataTests
     [Fact]
     public void ThePoints_LieOnTheSurface()
     {
-        var field = new WalkMeshCollisionField(LoadAsset());
+        var mesh = LoadMesh();
+        var field = new TriangleMeshCollisionField(mesh);
 
-        foreach (var point in LoadAsset().Points)
+        foreach (var point in mesh.Points)
         {
             Assert.True(field.TrySampleGround(point.Position + new Vector3(0f, 0f, 0.5f), 1f, out var sample), $"point {point.Id}");
             Assert.Equal(point.Position.Z, sample.GroundHeight, Tolerance);
         }
 
-        var bottom = Sample(field, LoadAsset().Points.ToArray().Single(point => point.Kind == "ladder-bottom").Position);
-        var top = Sample(field, LoadAsset().Points.ToArray().Single(point => point.Kind == "ladder-top").Position);
+        var bottom = Sample(field, mesh.Points.ToArray().Single(point => point.Kind == "ladder-bottom").Position);
+        var top = Sample(field, mesh.Points.ToArray().Single(point => point.Kind == "ladder-top").Position);
         Assert.NotEqual(bottom.TriangleId, top.TriangleId);
     }
 
@@ -266,7 +270,7 @@ public sealed class WalkMeshSampleDataTests
         rig.SetGateLocked(false);
         (_, arrived, var triangle) = rig.Go(rig.Patrol, new Vector3(9f, 0f, 0f));
         Assert.True(arrived);
-        Assert.NotEqual(0, rig.Asset.Triangles.ToArray().Single(candidate => candidate.Id == triangle).Flags & WalkMeshSampleData.GateFlag);
+        Assert.NotEqual(0u, rig.Mesh.GetTriangle(triangle).Flags & WalkMeshSampleData.GateFlag);
     }
 
     [Fact]
@@ -293,8 +297,8 @@ public sealed class WalkMeshSampleDataTests
     public void TheLadder_ClimbsFromTheLowerLevelToTheBalconyAndBack()
     {
         var rig = CreateRig();
-        var bottomPoint = rig.Asset.Points.ToArray().Single(point => point.Kind == "ladder-bottom").Position;
-        var topPoint = rig.Asset.Points.ToArray().Single(point => point.Kind == "ladder-top").Position;
+        var bottomPoint = rig.Mesh.Points.ToArray().Single(point => point.Kind == "ladder-bottom").Position;
+        var topPoint = rig.Mesh.Points.ToArray().Single(point => point.Kind == "ladder-top").Position;
         var offset = new Vector3(0f, 0f, (float)WalkMeshSampleData.GroundOffset);
         rig.Go(rig.Player, new Vector3(bottomPoint.X, bottomPoint.Y, 0f));
         var controller = rig.Player.GetComponent<CharacterControllerComponent>()!;
@@ -323,7 +327,7 @@ public sealed class WalkMeshSampleDataTests
     {
         var rig = CreateRig();
         rig.SetGateLocked(true);
-        foreach (var segment in rig.Asset.Segments)
+        foreach (var segment in rig.Mesh.Segments.ToArray())
         {
             rig.World.SegmentTriggers.Add(segment);
         }
@@ -348,10 +352,10 @@ public sealed class WalkMeshSampleDataTests
 
     private sealed class Rig
     {
-        public Rig(World world, WalkMeshAsset asset, WalkMeshCollisionField field, Entity player, Entity follower, Entity patrol)
+        public Rig(World world, CollisionTriangleMesh mesh, TriangleMeshCollisionField field, Entity player, Entity follower, Entity patrol)
         {
             World = world;
-            Asset = asset;
+            Mesh = mesh;
             Field = field;
             Player = player;
             Follower = follower;
@@ -360,9 +364,9 @@ public sealed class WalkMeshSampleDataTests
 
         public World World { get; }
 
-        public WalkMeshAsset Asset { get; }
+        public CollisionTriangleMesh Mesh { get; }
 
-        public WalkMeshCollisionField Field { get; }
+        public TriangleMeshCollisionField Field { get; }
 
         public Entity Player { get; }
 
@@ -402,17 +406,20 @@ public sealed class WalkMeshSampleDataTests
 
         public void SetGateLocked(bool locked)
         {
-            foreach (var triangle in Asset.Triangles.ToArray().Where(candidate => (candidate.Flags & WalkMeshSampleData.GateFlag) != 0))
+            for (var index = 0; index < Mesh.TriangleCount; index++)
             {
-                Field.Locator.SetEntryLocked(triangle.Id, locked);
+                if ((Mesh.GetTriangle(index).Flags & WalkMeshSampleData.GateFlag) != 0)
+                {
+                    Field.Locator.SetEntryLocked(index, locked);
+                }
             }
         }
     }
 
     private static Rig CreateRig()
     {
-        var asset = LoadAsset();
-        var field = new WalkMeshCollisionField(asset);
+        var mesh = LoadMesh();
+        var field = new TriangleMeshCollisionField(mesh);
         var world = new World { CollisionField = field, CharacterMotionFixedTimeStep = (float)WalkMeshSampleData.FixedStep };
         var nodes = EntityNodes();
 
@@ -441,7 +448,7 @@ public sealed class WalkMeshSampleDataTests
         world.AddEntity(pillar);
 
         world.Update(FrameTime.FromElapsedTime(0f));
-        return new Rig(world, asset, field, player, follower, patrol);
+        return new Rig(world, mesh, field, player, follower, patrol);
     }
 
     private static EntityComponent LoadComponent(JToken entityNode, string type)
@@ -450,19 +457,19 @@ public sealed class WalkMeshSampleDataTests
         return ElementFactory.LoadComponent<EntityComponent>(node);
     }
 
-    private static void AssertGround(WalkMeshCollisionField field, Vector3 point, float height)
+    private static void AssertGround(TriangleMeshCollisionField field, Vector3 point, float height)
     {
         Assert.True(field.TrySampleGround(point, 10f, out var sample), $"no ground at {point}");
         Assert.Equal(height, sample.GroundHeight, Tolerance);
     }
 
-    private static GroundSample Sample(WalkMeshCollisionField field, Vector3 floorPoint)
+    private static GroundSample Sample(TriangleMeshCollisionField field, Vector3 floorPoint)
     {
         Assert.True(field.TrySampleGround(floorPoint + new Vector3(0f, 0f, 0.5f), 1f, out var sample));
         return sample;
     }
 
-    private static WalkMeshAsset LoadAsset() => WalkMeshAsset.Load(Path.Combine(ProjectPath(), "Meshes", "field.walkmesh"));
+    private static CollisionTriangleMesh LoadMesh() => CollisionTriangleMeshFormat.Load(Path.Combine(ProjectPath(), "Meshes", "field.collisionMesh"));
 
     private static JObject LoadWorld() => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), WalkMeshSampleData.WorldFile)));
 

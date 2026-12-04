@@ -242,9 +242,10 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             return;
         }
 
-        if (Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh)
+        var headingField = ResolveHeadingField();
+        if (headingField != null)
         {
-            UpdateOnWalkMesh(rootComponent, walkMesh, elapsedTime);
+            UpdateOnWalkMesh(rootComponent, headingField, elapsedTime);
             return;
         }
 

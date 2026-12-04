@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Physics;
@@ -24,33 +23,16 @@ public sealed class CharacterControllerWalkMeshTests
     private const float Step = 0.5f;
     private const float Deflect = MathF.PI / 16f;
 
-    //  Rectangle [minX, maxX] x [minY, maxY] split into two counter-clockwise triangles (ids 10 and 11), on the plane
+    //  Rectangle [minX, maxX] x [minY, maxY] split into two counter-clockwise triangles (indices 0 and 1), on the plane
     //  z = slopeX * x. Its boundary is made of walls.
-    private static WalkMeshCollisionField Rectangle(float minX, float minY, float maxX, float maxY, float slopeX = 0f)
-    {
-        string F(float v) => v.ToString(CultureInfo.InvariantCulture);
-        var json =
-            "{\"up_axis\":\"z\",\"vertices\":[" +
-            $"[{F(minX)},{F(minY)},{F(slopeX * minX)}],[{F(maxX)},{F(minY)},{F(slopeX * maxX)}]," +
-            $"[{F(maxX)},{F(maxY)},{F(slopeX * maxX)}],[{F(minX)},{F(maxY)},{F(slopeX * minX)}]]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10}," +
-            "{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}";
-        return new WalkMeshCollisionField(WalkMeshAsset.Parse(json, "meshes/rectangle.walkmesh"));
-    }
+    private static TriangleMeshCollisionField Rectangle(float minX, float minY, float maxX, float maxY, float slopeX = 0f)
+        => new(TriangleMeshTestData.RectangleZUp(minX, minY, maxX, maxY, slopeX));
 
-    //  Two squares of two triangles each, one at z = 0 (ids 20, 21) and one at z = 3 (ids 30, 31), not connected.
-    private static WalkMeshCollisionField StackedFloors()
-        => new(WalkMeshAsset.Parse(
-            "{\"up_axis\":\"z\",\"vertices\":[[0,0,0],[2,0,0],[2,2,0],[0,2,0],[0,0,3],[2,0,3],[2,2,3],[0,2,3]]," +
-            "\"triangles\":[" +
-            "{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":20}," +
-            "{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":21}," +
-            "{\"indices\":[4,5,6],\"neighbors\":[-1,-1,3],\"id\":30}," +
-            "{\"indices\":[4,6,7],\"neighbors\":[2,-1,-1],\"id\":31}]}",
-            "meshes/stacked.walkmesh"));
+    //  Two squares of two triangles each, one at z = 0 (indices 0, 1) and one at z = 3 (indices 2, 3), not connected.
+    private static TriangleMeshCollisionField StackedFloors() => new(TriangleMeshTestData.StackedFloors());
 
     private static Rig CreateRig(
-        WalkMeshCollisionField field, Vector3 position, Action<CharacterControllerSettings> configure = null, IMovementObstacleProbe probe = null)
+        TriangleMeshCollisionField field, Vector3 position, Action<CharacterControllerSettings> configure = null, IMovementObstacleProbe probe = null)
     {
         var world = new CasaEngine.Framework.Scene.World.World { CollisionField = field, MovementObstacleProbe = probe };
         var entity = new Entity { RootComponent = new TestSceneComponent() };
@@ -64,6 +46,7 @@ public sealed class CharacterControllerWalkMeshTests
         settings.Acceleration = float.PositiveInfinity;
         settings.ProbeAngle = MathF.PI / 2f;
         settings.DeflectStep = Deflect;
+        settings.FieldMoveMode = CharacterFieldMoveMode.HeadingDeflect;
         configure?.Invoke(settings);
         entity.AddComponent(controller);
         entity.RootComponent!.Position = position;
@@ -371,14 +354,20 @@ public sealed class CharacterControllerWalkMeshTests
     [Fact]
     public void Slope_None_LeavesTheStepAlone_AndTheFootFollowsThePlane()
     {
-        var rig = CreateRig(Rectangle(0f, 0f, 20f, 20f, 0.5f), new Vector3(10f, 10f, 5.5f), s => s.GroundOffset = 0.5f);
+        //  The two triangles carry a surface tag: the contact reports the one of the triangle under the character, (11, 10) being in triangle 0.
+        var mesh = new CollisionTriangleMesh(
+            [new(0f, 0f, 0f), new(20f, 0f, 10f), new(20f, 20f, 10f), new(0f, 20f, 0f)],
+            [new CollisionMeshTriangle(0, 1, 2, -1, -1, 1, surfaceTag: "stone"), new CollisionMeshTriangle(0, 2, 3, 0, -1, -1, surfaceTag: "mud")],
+            Vector3.UnitZ);
+        var rig = CreateRig(new TriangleMeshCollisionField(mesh), new Vector3(10f, 10f, 5.5f), s => s.GroundOffset = 0.5f);
         rig.Controller.SetMoveIntent(Intent(0f));
 
         rig.Controller.Update(Step);
 
         AssertPosition(rig, 11f, 10f, 6f);
         Assert.True(rig.Controller.IsGrounded);
-        Assert.Equal("walkmesh:" + rig.Controller.CurrentTriangleId, rig.Controller.LastContact.GroundSurfaceTag);
+        Assert.Equal(0, rig.Controller.CurrentTriangleId);
+        Assert.Equal("stone", rig.Controller.LastContact.GroundSurfaceTag);
     }
 
     // Steps, triangles and state
@@ -391,7 +380,7 @@ public sealed class CharacterControllerWalkMeshTests
 
         rig.Controller.Update(Step);
 
-        Assert.Equal(21, rig.Controller.CurrentTriangleId);
+        Assert.Equal(1, rig.Controller.CurrentTriangleId);
         AssertPosition(rig, 0.5f, 1f, 0f);
     }
 
@@ -437,33 +426,33 @@ public sealed class CharacterControllerWalkMeshTests
         var rig = CreateRig(StackedFloors(), new Vector3(1.5f, 0.5f, 0f), s => s.Radius = 0.35f);
 
         rig.Controller.Teleport(new Vector3(1.5f, 0.5f, 3.5f));
-        Assert.Equal(30, rig.Controller.CurrentTriangleId);
+        Assert.Equal(2, rig.Controller.CurrentTriangleId);
         AssertPosition(rig, 1.5f, 0.5f, 3f);
 
         rig.Controller.Teleport(new Vector3(1.5f, 0.5f, 2.9f));
-        Assert.Equal(20, rig.Controller.CurrentTriangleId);
+        Assert.Equal(0, rig.Controller.CurrentTriangleId);
         AssertPosition(rig, 1.5f, 0.5f, 0f);
 
         //  The triangle given wins over the floor under the point, and the root is put on its plane.
-        rig.Controller.Teleport(new Vector3(1.5f, 0.5f, 0.1f), 30);
-        Assert.Equal(30, rig.Controller.CurrentTriangleId);
+        rig.Controller.Teleport(new Vector3(1.5f, 0.5f, 0.1f), 2);
+        Assert.Equal(2, rig.Controller.CurrentTriangleId);
         AssertPosition(rig, 1.5f, 0.5f, 3f);
 
         Assert.Throws<ArgumentException>(() => rig.Controller.Teleport(new Vector3(1.5f, 0.5f, 0f), 999));
-        Assert.Equal(30, rig.Controller.CurrentTriangleId);
+        Assert.Equal(2, rig.Controller.CurrentTriangleId);
     }
 
     [Fact]
     public void Teleport_BeforeTheWalkMeshIsInstalled_KeepsTheTriangleForTheFirstUpdate()
     {
         var rig = CreateRig(null, new Vector3(1.5f, 0.5f, 0f), s => s.Radius = 0.35f);
-        rig.Controller.Teleport(new Vector3(1.5f, 0.5f, 0f), 30);
+        rig.Controller.Teleport(new Vector3(1.5f, 0.5f, 0f), 2);
         Assert.Equal(-1, rig.Controller.CurrentTriangleId);
 
         rig.World.CollisionField = StackedFloors();
         rig.Controller.Update(Step);
 
-        Assert.Equal(30, rig.Controller.CurrentTriangleId);
+        Assert.Equal(2, rig.Controller.CurrentTriangleId);
         AssertPosition(rig, 1.5f, 0.5f, 3f);
     }
 
@@ -475,7 +464,7 @@ public sealed class CharacterControllerWalkMeshTests
 
         rig.Controller.Update(Step);
 
-        Assert.Equal(31, rig.Controller.CurrentTriangleId);
+        Assert.Equal(3, rig.Controller.CurrentTriangleId);
         AssertPosition(rig, 0.5f, 1.5f, 3f);
         Assert.Equal(CharacterMovementState.Grounded, rig.Controller.MovementState);
     }
@@ -486,20 +475,20 @@ public sealed class CharacterControllerWalkMeshTests
         var rig = CreateRig(StackedFloors(), new Vector3(1.5f, 1f, 3f), s => s.Radius = 0.35f);
         rig.Controller.SetMoveIntent(Intent(MathF.PI));
         rig.Controller.Update(Step);
-        Assert.Equal(31, rig.Controller.CurrentTriangleId);
+        Assert.Equal(3, rig.Controller.CurrentTriangleId);
         var snapshot = rig.Controller.CaptureStateSnapshot();
-        Assert.Equal(31, snapshot.CurrentTriangleId);
+        Assert.Equal(3, snapshot.CurrentTriangleId);
 
         var reloaded = CharacterControllerStateSnapshot.Load(snapshot.Save());
-        Assert.Equal(31, reloaded.CurrentTriangleId);
+        Assert.Equal(3, reloaded.CurrentTriangleId);
         Assert.Equal(snapshot.CurrentHeading, reloaded.CurrentHeading);
 
-        rig.Controller.Teleport(new Vector3(1.5f, 0.5f, 0f), 20);
-        Assert.Equal(20, rig.Controller.CurrentTriangleId);
+        rig.Controller.Teleport(new Vector3(1.5f, 0.5f, 0f), 0);
+        Assert.Equal(0, rig.Controller.CurrentTriangleId);
 
         rig.Controller.RestoreStateSnapshot(reloaded);
 
-        Assert.Equal(31, rig.Controller.CurrentTriangleId);
+        Assert.Equal(3, rig.Controller.CurrentTriangleId);
         Assert.Equal(snapshot.CurrentHeading, rig.Controller.CurrentHeading);
         AssertPosition(rig, 0.5f, 1f, 3f);
     }
@@ -512,7 +501,7 @@ public sealed class CharacterControllerWalkMeshTests
         var snapshot = rig.Controller.CaptureStateSnapshot() with { Position = new Vector3(1.5f, 0.5f, 3f), CurrentTriangleId = -1 };
 
         rig.Controller.RestoreStateSnapshot(snapshot);
-        Assert.Equal(30, rig.Controller.CurrentTriangleId);
+        Assert.Equal(2, rig.Controller.CurrentTriangleId);
 
         var json = snapshot.Save();
         json.Remove("current_triangle_id");

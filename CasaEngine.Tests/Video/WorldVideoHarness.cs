@@ -137,19 +137,6 @@ internal sealed class WorldVideoHarness
     }
 
     /// <summary>
-    /// Gives the game an audio system over <paramref name="service"/>, built without its constructor (which would open the
-    /// configured backend), so a video component created afterwards hands the service to its player.
-    /// </summary>
-    public void UseAudio(CasaEngine.Framework.Audio.AudioService service)
-    {
-        var system = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
-        typeof(AudioSystemComponent).GetField("<Service>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(system, service);
-        typeof(CasaEngineGame).GetField("<AudioSystemComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(Game, system);
-    }
-
-    /// <summary>
     /// Initializes the entity in the world and ends its entry, as the world does when it adds an entity: the entity is then
     /// active, so it is updated and drawn (ADR-0256; an entity that never completed its entry is neither).
     /// </summary>

@@ -1,9 +1,10 @@
 # ADR-0268: A character controller walks a walk mesh at the fixed step of the world
 
-- **Status**: Proposed
+- **Status**: Superseded in part by ADR-0283
 - **Date**: 2026-11-30
 - **Source**: this chantier: `docs/tasks/walk-mesh-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-30; proposals P5 to P8, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0267 (the walk mesh field and its locator), ADR-0025 (the character controller), ADR-0045 (bisection against a field) and ADR-0047 (the movement obstacle probe).
 - Renumbered from ADR-0165 on 2026-12-04 when origin/main was merged (its ADR-0165 is another decision)
+- Superseded in part by ADR-0283 on 2026-12-04: the heading and deflection mode described below is kept, but it is now the `HeadingDeflect` value of `CharacterControllerSettings.FieldMoveMode`, chosen by that setting, and no longer switched on by the type of the field of the world ("a `WalkMeshCollisionField`" below reads `TriangleMeshCollisionField`, ADR-0282; a triangle id reads a triangle index). A controller whose mode is another one does not apply the rules below.
 
 ## Context
 

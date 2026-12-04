@@ -330,7 +330,7 @@ public sealed class VideoHostSoundGpuTests : IDisposable
 
             // The screen is not released yet: the sound is already gone.
             Assert.Equal(0, CountVoices(backend, AudioVoiceState.Playing));
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
             Assert.Equal(1, screen.VideoCount);
 
             screen.Dispose();
@@ -368,7 +368,7 @@ public sealed class VideoHostSoundGpuTests : IDisposable
             screen.Dispose();
 
             Assert.Empty(LiveVoices(backend));
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
         });
     }
 
@@ -406,14 +406,14 @@ public sealed class VideoHostSoundGpuTests : IDisposable
 
             component.Play();
             Assert.Equal(0, CountVoices(backend, AudioVoiceState.Playing));
-            Assert.Equal(1, service.Music.ActiveTrackCount);
+            Assert.Equal(1, service.ActiveVoiceCount);
 
             component.Update(0.1f);
             Assert.Equal(1, CountVoices(backend, AudioVoiceState.Playing));
 
             component.Stop();
             Assert.Equal(0, CountVoices(backend, AudioVoiceState.Playing));
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
 
             // The picture stays, and a later Play starts the sound again from the start.
             component.Play();
@@ -526,7 +526,7 @@ public sealed class VideoHostSoundGpuTests : IDisposable
             component.Dispose();
 
             Assert.Empty(LiveVoices(backend));
-            Assert.Equal(0, service.Music.ActiveTrackCount);
+            Assert.Equal(0, service.ActiveVoiceCount);
         });
     }
 

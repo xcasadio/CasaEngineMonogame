@@ -13,6 +13,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     private const float CompletionEpsilon = 0.0001f;
     private const int DefaultMaxStepsPerFrame = 4;
 
+    private readonly GameWorld _world;
     private float _fixedStepAccumulator;
     private readonly List<CharacterControllerComponent> _controllers = [];
     private readonly List<NavigationAgentComponent> _navigationAgents = [];
@@ -29,8 +30,10 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     public CharacterMotionSystem(GameWorld world)
     {
         // The system listens to nothing: the components it drives register in OnEnable and withdraw in OnDisable
-        // (ADR-0257), so it drives exactly the active ones (ADR-0256).
+        // (ADR-0257), so it drives exactly the active ones (ADR-0256). It keeps the world for the evaluation of the trigger
+        // segments, after the controllers.
         ArgumentNullException.ThrowIfNull(world);
+        _world = world;
     }
 
     /// <summary>
@@ -95,8 +98,6 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         var request = new CharacterMoveToRequest(this, owner, entity, controller, destination, null, options);
         _moveToRequests.Add(request);
         request.Begin();
-        RegisterEntity(entity);
-        RegisterComponent(controller);
         return request;
     }
 
@@ -605,8 +606,8 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
                 Destination = _followedEntity.RootComponent.Position;
             }
 
-            // The intent maps (x, y) onto (h1, -h2): the horizontal axes are those the controller moves on (the walk mesh
-            // ones in walk mesh mode, else those of the simulation space policy), so that this is (X, -Z) in a Y-up world.
+            // The intent maps (x, y) onto (h1, -h2): the horizontal axes are those the controller moves on (those of the field
+            // ones in the heading mode, else those of the simulation space policy), so that this is (X, -Z) in a Y-up world.
             _controller.GetMotionAxes(out _, out Vector3 horizontal1, out Vector3 horizontal2);
             Vector3 position = _entity.RootComponent!.Position;
             Vector3 toDestination = Destination - position;

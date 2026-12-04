@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
@@ -29,20 +28,12 @@ public sealed class CharacterControllerSolidTests
     private const float Step = 0.5f;
     private const float Deflect = MathF.PI / 16f;
 
-    private static WalkMeshCollisionField Rectangle(float minX, float minY, float maxX, float maxY)
-    {
-        string F(float v) => v.ToString(CultureInfo.InvariantCulture);
-        var json =
-            "{\"up_axis\":\"z\",\"vertices\":[" +
-            $"[{F(minX)},{F(minY)},0],[{F(maxX)},{F(minY)},0],[{F(maxX)},{F(maxY)},0],[{F(minX)},{F(maxY)},0]]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10}," +
-            "{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}";
-        return new WalkMeshCollisionField(WalkMeshAsset.Parse(json, "meshes/rectangle.walkmesh"));
-    }
+    private static TriangleMeshCollisionField Rectangle(float minX, float minY, float maxX, float maxY)
+        => new(TriangleMeshTestData.RectangleZUp(minX, minY, maxX, maxY));
 
     private static Rig CreateRig(
         Vector3 position, Action<CharacterControllerSettings> configure = null, IMovementObstacleProbe probe = null,
-        WalkMeshCollisionField field = null)
+        TriangleMeshCollisionField field = null)
     {
         var world = new World { CollisionField = field ?? Rectangle(0f, 0f, 20f, 10f), MovementObstacleProbe = probe };
         var entity = new Entity { Name = "Mover", RootComponent = new TestSceneComponent() };
@@ -56,6 +47,7 @@ public sealed class CharacterControllerSolidTests
         settings.Acceleration = float.PositiveInfinity;
         settings.ProbeAngle = MathF.PI / 2f;
         settings.DeflectStep = Deflect;
+        settings.FieldMoveMode = CharacterFieldMoveMode.HeadingDeflect;
         configure?.Invoke(settings);
         entity.AddComponent(controller);
         entity.RootComponent!.Position = position;

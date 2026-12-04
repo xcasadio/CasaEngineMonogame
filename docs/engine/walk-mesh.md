@@ -50,19 +50,31 @@ The component also gives its entity an extent (`IEntityExtentSource`, [ADR-0274]
 
 `World.SegmentTriggers` (`SegmentTriggerSystem`) holds the segments (ordered by id) and the points; a game adds its own with `Add`, `Move`, `SetActive`, `SetNoSlide` and `Remove`. It is not serialized: `World.Clear` empties it, `World.ClearEntities` leaves it.
 
-## The controller mode
+## The controller modes
 
-A `CharacterControllerComponent` walks the mesh when `World.CollisionField` is a `TriangleMeshCollisionField` ([ADR-0268](../decisions/0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md)). Outside this case it is unchanged (grid fields, bisection, obstacle probe).
+`CharacterControllerSettings.FieldMoveMode` (JSON `field_move_mode`) picks how a `CharacterControllerComponent` moves against `World.CollisionField` ([ADR-0283](../decisions/0283-a-character-controller-picks-footprint-glide-or-heading-moves-by-a-setting.md)):
 
-- **Foot.** No gravity, no footprint-corner follow: the root rests on the plane of the triangle under the centre, plus `GroundOffset`. The up axis and the two horizontal axes are those of the mesh. `CurrentTriangleId` and `CurrentHeading` are public and part of the state snapshot.
-- **Triangle.** `Teleport(position, triangleId)` gives the triangle; without it (and at the first update, and after `RestoreStateSnapshot`) the controller takes the one under it. An unknown id throws an `ArgumentException`.
+| Mode | What it does |
+|---|---|
+| `Footprint` (default) | The four corners of the footprint sample the field, axis by axis (ADR-0045). |
+| `TriangleMover` | The glide: a circle slides along the walls through the move query of the triangle field; gravity, jump and dash apply ([triangle-collision-field.md](triangle-collision-field.md)). |
+| `HeadingDeflect` | The heading mode described below. Needs a `TriangleMeshCollisionField` in the world; without one the controller runs the `Footprint` path. |
+
+The same asset serves the three. The sections below that name "the heading mode" (the deflection, the segment events, the solids, the jump and the ladder) apply to a controller in `HeadingDeflect` mode only: a controller in another mode raises no segment event, is not blocked by a solid, and `BeginExternalMove` refuses it with an `InvalidOperationException`. The data (segments, points, solids) stay in the world whatever the mode.
+
+## The heading mode
+
+A `CharacterControllerComponent` whose `FieldMoveMode` is `HeadingDeflect` walks the mesh when `World.CollisionField` is a `TriangleMeshCollisionField` ([ADR-0268](../decisions/0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md), in part superseded by ADR-0283: the mode is chosen by the setting, no longer by the type of the field). Grid fields, the bisection and the obstacle probe are unchanged in the other modes.
+
+- **Foot.** No gravity, no footprint-corner follow: the root rests on the plane of the triangle under the centre, plus `GroundOffset`. The up axis and the two horizontal axes are those of the mesh. `CurrentTriangleId` (-1 in the other modes) and `CurrentHeading` are public and part of the state snapshot.
+- **Triangle.** `Teleport(position, triangleIndex)` gives the triangle (an index of the mesh); without it (and at the first update, and after `RestoreStateSnapshot`) the controller takes the floor under it: with floors one above the other, the nearest one at or below the root. An index outside the mesh throws an `ArgumentException` when a triangle field is installed.
 - **Heading.** An angle in radians, zero on the first horizontal axis, whose sense follows the winding of the mesh (`HeadingSign`): clockwise seen from +up on a counter-clockwise mesh (direction = a cos h - b sin h), counter-clockwise on a clockwise one (direction = a cos h + b sin h). A clockwise mesh behaves as the exact mirror image of the same counter-clockwise mesh, with headings of equal value; use `TriangleMeshCollisionField.GetHeadingDirection` and `GetHeadingOfDirection` to convert between a heading and a direction. `InputHeadingOffset` is added to the heading, so it turns in the same sense. Without a move intent there is no step. With `OrientToHeading` the controller writes the orientation of the entity.
 - **Slope** (`SlopeMode`): `None`, `Uniform` (length times `|n_up| / |n|`) or `PerAxis` (each horizontal component times `|n_up| / sqrt(n_k^2 + n_up^2)`).
 - **Deflection.** Three probes (heading plus and minus `ProbeAngle`, and straight ahead) at the radius of the character look for walls (locator) and obstacles (`World.MovementObstacleProbe`, called with the position of each probe). A wall or an obstacle turns the heading by `DeflectStep`, up to `MaxPasses` passes, then the step is refused; `ObstacleContactStops` refuses on any obstacle, `FrontWallDeflects` turns on a wall or obstacle straight ahead. The deflection lasts one step: the next one starts again from the intent. Rules and defaults (45 degrees, 11.25 degrees, 16 passes): ADR-0268. Angles are stored in radians.
 - **Input offset.** `InputHeadingOffset` (radians) turns the heading of an intent that comes from the player (`SetMoveIntent(intent, MoveIntentSource.Player)`, `ApplyInputSnapshot`); the other sources are not turned.
 
 ```csharp
-controller.Teleport(new Vector3(1f, 1f, 0f), triangleId: 10);
+controller.Teleport(new Vector3(1f, 1f, 0f), triangleId: 0);
 controller.SetMoveIntent(new Vector2(0f, 1f), MoveIntentSource.Player);
 ```
 
@@ -74,15 +86,15 @@ controller.SetMoveIntent(new Vector2(0f, 1f), MoveIntentSource.Player);
 
 ## `MoveTo`
 
-`MoveTo(entity, target, options, owner)` goes to a point; `MoveTo(entity, targetEntity, options, owner)` (on `CharacterMotionSystem`) follows an entity whose position is read at each step, and ends without arrival if the target loses its root. `CharacterMoveToOptions.ArrivalRadius` (greater than 0) replaces `StoppingDistance`. `JumpToTargetWithinStep` (walk mesh mode) ends the move by walking the mesh straight to the target when it is under one step away; the triangle of arrival is set, and the jump is refused if a wall is met. `Cancel` ends a request without arrival. There is no path finding.
+`MoveTo(entity, target, options, owner)` goes to a point; `MoveTo(entity, targetEntity, options, owner)` (on `CharacterMotionSystem`) follows an entity whose position is read at each step, and ends without arrival if the target loses its root. `CharacterMoveToOptions.ArrivalRadius` (greater than 0) replaces `StoppingDistance`. `JumpToTargetWithinStep` (heading mode) ends the move by walking the mesh straight to the target when it is under one step away; the triangle of arrival is set, and the jump is refused if a wall is met. `Cancel` ends a request without arrival. There is no path finding.
 
 ## Solids and who to talk to
 
 `SolidCylinderComponent` ([ADR-0269](../decisions/0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md)) is a circle on the horizontal plane of the mesh, `radius` wide, with a vertical window of `half_height` around the root of the entity. Its entity joins `World.Solids` when it enters the world and leaves it when it leaves. JSON: `radius`, `half_height`, `is_solid`, `is_interactive`.
 
-- **Blocking.** Only a controller in walk mesh mode consults the registry, at the position of each probe of the deflection, after the obstacle probe of the game. A grid field or a world without a field ignores it. The reach is the mean of the two radii (`World.Solids.RadiusRule`, or their sum); the radius of the moving character is the one of its own solid, else `CharacterControllerSettings.Radius`.
+- **Blocking.** Only a controller in the heading mode consults the registry, at the position of each probe of the deflection, after the obstacle probe of the game. The other modes, a grid field and a world without a field ignore it. The reach is the mean of the two radii (`World.Solids.RadiusRule`, or their sum); the radius of the moving character is the one of its own solid, else `CharacterControllerSettings.Radius`.
 - **Contact report.** `LastContact.WalkMeshObstacles` lists the entities touched during the step, in the order of the first contact. With `RaisesPushOnContact`, `SolidCylinderComponent.Pushed(solid, pusher)` is raised once per step on each of them after the move.
-- **Who to talk to.** `World.Solids.TryFindInteractionTarget(entity, range, coneHalfAngle, maxVerticalGap, out target)` returns the entity with `is_interactive` whose root is the closest in angle to the heading of the character, inside the cone, closer than `range` plus the radius of the character, and within the vertical gap. It needs a controller on the entity and a walk mesh in its world.
+- **Who to talk to.** `World.Solids.TryFindInteractionTarget(entity, range, coneHalfAngle, maxVerticalGap, out target)` returns the entity with `is_interactive` whose root is the closest in angle to the heading of the character, inside the cone, closer than `range` plus the radius of the character, and within the vertical gap. It needs a controller on the entity and a triangle field in its world; the heading it reads is `CurrentHeading`, which the heading mode writes.
 
 ```csharp
 if (world.Solids.TryFindInteractionTarget(player, range: 1.5f, coneHalfAngle: MathF.PI / 4f, maxVerticalGap: 1f, out var target))
@@ -93,7 +105,7 @@ if (world.Solids.TryFindInteractionTarget(player, range: 1.5f, coneHalfAngle: Ma
 
 ## Segment events
 
-A controller with `raises_segment_events` (`CharacterControllerSettings.RaisesSegmentEvents`, false by default) is evaluated against the active segments of `World.SegmentTriggers` once per step, right after the controllers moved ([ADR-0270](../decisions/0270-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md)). The contact is measured from the position **before** the step, within `Settings.Radius` of the segment, and a crossing is a change of side of the line of the segment between that position and the last point the step tried to reach, even when the step was refused.
+A controller in the heading mode with `raises_segment_events` (`CharacterControllerSettings.RaisesSegmentEvents`, false by default) is evaluated against the active segments of `World.SegmentTriggers` once per step, right after the controllers moved ([ADR-0270](../decisions/0270-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md)). The contact is measured from the position **before** the step, within `Settings.Radius` of the segment, and a crossing is a change of side of the line of the segment between that position and the last point the step tried to reach, even when the step was refused.
 
 ```csharp
 world.SegmentTriggers.EventRaised += e =>
@@ -106,15 +118,15 @@ Events of one segment come in the order `Crossed`, `TouchBegin`, `TouchEnd`, `To
 
 ## Jump and ladder
 
-`controller.BeginExternalMove(move)` hands the position of a character to a move until it is completed or `CancelExternalMove()` is called ([ADR-0271](../decisions/0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md)). It advances once per step of the controller (the fixed step of the world): no gravity, no ground look-up, no wall, obstacle or deflection, no segment event; the move writes the position and the current triangle.
+`controller.BeginExternalMove(move)` (heading mode only) hands the position of a character to a move until it is completed or `CancelExternalMove()` is called ([ADR-0271](../decisions/0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md)). It advances once per step of the controller (the fixed step of the world): no gravity, no ground look-up, no wall, obstacle or deflection, no segment event; the move writes the position and the current triangle.
 
 ```csharp
-//  Jump in 12 steps, 1.5 units above the straight line at the middle, landing on triangle 42.
+//  Jump in 12 steps, 1.5 units above the straight line at the middle, landing on triangle 42 (an index).
 var jump = new JumpMove(root.Position, target, arrivalTriangleId: 42, stepCount: 12, height: 1.5f);
 controller.BeginExternalMove(jump);
 
 //  Climb: forward/backward intent moves along the segment, an end sets its triangle and completes the move.
-controller.BeginExternalMove(new LadderMove(bottom, 10, top, 11, LadderIntentAxis.ForwardBackward, speed: 2f));
+controller.BeginExternalMove(new LadderMove(bottom, 0, top, 1, LadderIntentAxis.ForwardBackward, speed: 2f));
 ```
 
 At the last step of a jump the position is exactly the target and the triangle the one given. A ladder starts from the projection of the character on the segment, advances by `intent * speed * dt`, stands still without intent and, when the intent takes it to an end, puts the character exactly on that end and on its triangle (`ReachedEnd`). `Teleport` and `RestoreStateSnapshot` cancel a move.

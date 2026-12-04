@@ -48,9 +48,18 @@ internal static class TriangleMeshTestData
     public static CollisionTriangleMesh SlopedSquare()
         => BuildZUp([new(0, 0, 0), new(2, 0, 1), new(2, 2, 1), new(0, 2, 0)], SquareTriangles);
 
-    /// <summary>A rectangle on the plane z = 0 (Z up), from (minX, minY) to (maxX, maxY), two triangles like <see cref="SquareTriangles"/>.</summary>
-    public static CollisionTriangleMesh RectangleZUp(float minX, float minY, float maxX, float maxY)
-        => BuildZUp([new(minX, minY, 0), new(maxX, minY, 0), new(maxX, maxY, 0), new(minX, maxY, 0)], SquareTriangles);
+    /// <summary>
+    /// A rectangle on the plane z = <paramref name="slopeX"/> * x (Z up), from (minX, minY) to (maxX, maxY), two triangles like
+    /// <see cref="SquareTriangles"/>, counter-clockwise seen from +Z. Its boundary is made of walls.
+    /// </summary>
+    public static CollisionTriangleMesh RectangleZUp(float minX, float minY, float maxX, float maxY, float slopeX = 0f)
+        => BuildZUp(
+            [new(minX, minY, slopeX * minX), new(maxX, minY, slopeX * maxX), new(maxX, maxY, slopeX * maxX), new(minX, maxY, slopeX * minX)],
+            SquareTriangles);
+
+    /// <summary>The same rectangle, clockwise seen from +Z (<see cref="SquareTrianglesClockwise"/>).</summary>
+    public static CollisionTriangleMesh RectangleZUpClockwise(float minX, float minY, float maxX, float maxY)
+        => BuildZUp([new(minX, minY, 0), new(maxX, minY, 0), new(maxX, maxY, 0), new(minX, maxY, 0)], SquareTrianglesClockwise);
 
     /// <summary>
     /// A rectangle of side <paramref name="size"/> on the plane y = 0 (Y up): the horizontal axes of the mesh are X then Z, and the

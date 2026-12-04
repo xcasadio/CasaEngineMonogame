@@ -359,7 +359,9 @@ public sealed class TriangleMeshCollisionFieldWalkTests
             }
         }
 
+        //  The slope of the surface is 66 degrees, steeper than the default walkable slope: only the ground it reports is asked for here.
         var field = Field(BuildZUp(vertices.ToArray(), triangles.ToArray()));
+        field.MaxWalkableSlope = 90f;
 
         //  Cell (13, 6), lower triangle (x > y inside the cell).
         AssertSample(field, new Vector3(13.7f, 6.2f, 100f), 200f, 13.7f + 2 * 6.2f, (6 * cells + 13) * 2);
