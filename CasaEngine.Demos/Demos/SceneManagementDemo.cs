@@ -61,6 +61,7 @@ public class SceneManagementDemo : Demo
                 entity.RootComponent = staticMeshComponent;
                 entity.RootComponent.Position = new Vector3(transF * i, transF * j, 10.0f);
                 staticMeshComponent.StaticModel = boxModel;
+                MakeMovable(entity);
 
                 _entities.Add(entity);
                 world.AddEntity(entity);
@@ -78,6 +79,7 @@ public class SceneManagementDemo : Demo
                 entity.RootComponent = staticMeshComponent;
                 entity.RootComponent.Position = new Vector3(transF * i, transF * j, 10.0f);
                 staticMeshComponent.StaticModel = boxModel;
+                MakeMovable(entity);
 
                 _rotatingEntities.Add(entity);
                 world.AddEntity(entity);
@@ -87,6 +89,17 @@ public class SceneManagementDemo : Demo
         // Makes the world draw the debug view of its spatial index after the entities. The same index is what the world
         // queries with the camera frustum to decide which entities to draw.
         world.DisplaySpacePartitioning = true;
+    }
+
+    // An entity whose root is a StaticModelComponent gets the static policies by default: the world never moves it in
+    // its spatial index, so the frustum culling would keep testing the cube at its start position. The cubes of this
+    // demo move every frame, so they declare dynamic policies explicitly.
+    private static void MakeMovable(Entity entity)
+    {
+        entity.Policies.PolicySourceMode = EntityPolicySourceMode.Explicit;
+        entity.Policies.Mobility = Mobility.Movable;
+        entity.Policies.TickPolicy = TickPolicy.EveryFrame;
+        entity.Policies.SpatialPolicy = SpatialPolicy.DynamicIndex;
     }
 
     // Writing Position each frame is the point of the demo: the world has to keep its spatial index in step with
