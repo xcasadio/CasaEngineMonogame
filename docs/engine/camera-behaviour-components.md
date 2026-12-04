@@ -67,6 +67,7 @@ Poses the camera from a keyed track, on the clock of a video of the world (ADR-0
 - `Play()`, `Stop()`, `IsPlaying`, `IsEnded`, `HasPose`. `Play()` poses the camera at once for the picture the clock shows, then each change of picture of the video poses it again, in the update that changes it, with no delay. The track ends when the video ends. At the end the camera keeps the pose of the last key. Before the first key of the track there is no pose (`HasPose` is false) and the camera keeps its own.
 - **It owns the pose** while it plays: the local position and orientation of the camera, its `FieldOfView` and, when the track gives `near_plane` and `far_plane`, its `NearPlane` and `FarPlane`. Without them the camera keeps its depth range. The camera is expected to have no parent.
 - A clock that cannot be found, or an entity with no perspective camera, is logged once by `Play()` with its context; the track does not play and `IsEnded` is true. Nothing is logged by the frames.
+- **Life cycle (ADR-0257).** When the component becomes inactive (`OnDisable`: the entity or a parent is disabled, the entity leaves the world, the edit world sleeps) the track stops where it is, as `Stop()` does: it leaves the clock, `IsPlaying` is false and the camera keeps its pose. It does not start again when the component becomes active: `Play()` starts it. The asset hold lives from `InitializeWithWorld` to `Detach`.
 
 ```json
 "components": [

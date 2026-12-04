@@ -189,6 +189,17 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
     }
 
+    /// <summary>
+    /// The track stops where it is when the component becomes inactive (the entity or a parent is disabled, the entity leaves the
+    /// world, the world sleeps; ADR-0257): it leaves the clock, <see cref="IsPlaying"/> is false and a cutscene action that waits
+    /// for it ends. It does not start again by itself.
+    /// </summary>
+    protected override void OnDisable()
+    {
+        Stop();
+        base.OnDisable();
+    }
+
     public override void Detach()
     {
         ReleaseTrack();

@@ -12,18 +12,19 @@ using GameWorld = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// Installs a <see cref="CollisionTriangleMesh"/> in its world (ADR-0267, ADR-0282): when the entity enters the world, the
-/// component builds a <see cref="TriangleMeshCollisionField"/> from the mesh and sets it as <see cref="GameWorld.CollisionField"/>,
+/// Installs a <see cref="CollisionTriangleMesh"/> in its world (ADR-0267, ADR-0282, ADR-0257): when the component becomes active
+/// (<see cref="EntityComponent.OnEnable"/>), it builds a <see cref="TriangleMeshCollisionField"/> from the mesh and sets it as <see cref="GameWorld.CollisionField"/>,
 /// and it loads the segments and the points of the mesh into <see cref="GameWorld.SegmentTriggers"/>, each segment with its own
-/// <c>active</c> flag. When the entity leaves the world, and when the world is cleared, the component removes what it installed,
+/// <c>active</c> flag. When the component becomes inactive (<see cref="EntityComponent.OnDisable"/>: the entity or a parent is
+/// disabled, the entity leaves the world, the world sleeps), and when the world is cleared, it removes what it installed,
 /// and only that: the field only if it is still the world's field, each segment and point only if it is still the one it loaded.
 /// <para/>
 /// A world has one collision field. If the world already has one, set by code or by another collision mesh component, or if a
-/// segment or point id of the mesh is already used in the world, the component reports it with its context (the world logs it
-/// and does not add the entity) and replaces nothing.
+/// segment or point id of the mesh is already used in the world, the component reports it with its context from
+/// <see cref="EntityComponent.OnEnable"/> (the entry of the entity fails and is rolled back) and replaces nothing.
 /// <para/>
 /// JSON: <c>collision_mesh</c>, the name or the id of a catalogued <c>collisionmesh</c> asset, resolved by
-/// <see cref="InitializeWithWorld"/>. The debug view of the physics draws the triangles, the walls, the locked triangles and
+/// <see cref="InitializeWithWorld"/>, which keeps the mesh until <see cref="Detach"/>. The debug view of the physics draws the triangles, the walls, the locked triangles and
 /// the segments.
 /// </summary>
 [DisplayName("Collision Mesh")]
@@ -47,12 +48,14 @@ public class CollisionMeshComponent : EntityComponent, IDisposable, IEntityExten
     /// <summary>The field this component installed in its world, or null when it is not installed.</summary>
     public TriangleMeshCollisionField Field => _field;
 
-    /// <summary>The loaded mesh, or null when the component is not initialized in a world.</summary>
+    /// <summary>The loaded mesh, or null when the component is not initialized in a world (it stays loaded while the component is inactive).</summary>
     public CollisionTriangleMesh Mesh => _mesh;
 
     /// <summary>
-    /// The box of the vertices of the collision mesh in render space (ADR-0274), computed once when the component is installed: false
-    /// when it is not installed. The entity counts it in its bounds, so the editor frames and picks the mesh where it is.
+    /// The box of the vertices of the collision mesh in render space (ADR-0274), computed once by <see cref="InitializeWithWorld"/> and
+    /// kept until <see cref="Detach"/>, whether the component is active or not (it is the extent of the data, not a registration):
+    /// false when the component is not initialized in a world. The entity counts it in its bounds, so the editor frames and picks the
+    /// mesh where it is, and the spatial index of the world, which reads the bounds before the entity is active, finds it there.
     /// </summary>
     public bool TryGetRenderExtent(out BoundingBox extent)
     {
@@ -75,13 +78,22 @@ public class CollisionMeshComponent : EntityComponent, IDisposable, IEntityExten
     }
 
     /// <exception cref="InvalidDataException">The asset is not named, not catalogued, not a collision mesh, or cannot be loaded.</exception>
-    /// <exception cref="InvalidOperationException">The world already has a collision field, or uses an id of the mesh.</exception>
+    /// <exception cref="InvalidOperationException">The component is active and the world already has a collision field, or uses an id of the mesh.</exception>
     public override void InitializeWithWorld(GameWorld world)
     {
         base.InitializeWithWorld(world);
 
         Release();
         AcquireAsset(world.Game.AssetContentManager);
+        ComputeRenderExtent(world);
+        Owner?.RootComponent?.MarkBoundingBoxDirty();
+
+        // A component that is already active when a game initializes it again gets no OnEnable: it takes its place again here.
+        if (!IsActiveInWorld)
+        {
+            return;
+        }
+
         try
         {
             Install(world);
@@ -91,6 +103,26 @@ public class CollisionMeshComponent : EntityComponent, IDisposable, IEntityExten
             Release();
             throw;
         }
+    }
+
+    /// <exception cref="InvalidOperationException">The world already has a collision field, or uses an id of the mesh.</exception>
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+
+        var world = Owner?.World;
+        if (world == null || _mesh == null)
+        {
+            return;
+        }
+
+        Install(world);
+    }
+
+    protected override void OnDisable()
+    {
+        Uninstall();
+        base.OnDisable();
     }
 
     public override void Detach()
@@ -149,9 +181,6 @@ public class CollisionMeshComponent : EntityComponent, IDisposable, IEntityExten
             _points[i] = points[i];
             segmentTriggers.AddPoint(points[i]);
         }
-
-        ComputeRenderExtent(world);
-        Owner?.RootComponent?.MarkBoundingBoxDirty();
     }
 
     /// <summary>
@@ -216,18 +245,10 @@ public class CollisionMeshComponent : EntityComponent, IDisposable, IEntityExten
             }
         }
 
-        var hadExtent = _hasRenderExtent;
         _world = null;
         _field = null;
         _segments = [];
         _points = [];
-        _renderExtent = default;
-        _hasRenderExtent = false;
-
-        if (hadExtent)
-        {
-            Owner?.RootComponent?.MarkBoundingBoxDirty();
-        }
     }
 
     /// <summary>
@@ -279,6 +300,15 @@ public class CollisionMeshComponent : EntityComponent, IDisposable, IEntityExten
     private void Release()
     {
         Uninstall();
+
+        var hadExtent = _hasRenderExtent;
+        _renderExtent = default;
+        _hasRenderExtent = false;
+        if (hadExtent)
+        {
+            Owner?.RootComponent?.MarkBoundingBoxDirty();
+        }
+
         _mesh = null;
         _assetHandle?.Dispose();
         _assetHandle = null;

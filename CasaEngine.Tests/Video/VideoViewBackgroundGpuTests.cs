@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering;
@@ -342,6 +343,42 @@ public sealed class VideoViewBackgroundGpuTests : IDisposable
             rig.World.ClearEntities(true);
             AssertClose(ClearColor, PixelAt(RenderView(rig.World, renderers, 32, 32), 32, 16, 16), "world cleared", 0);
             Assert.NotNull(cleared);
+        });
+    }
+
+    [GpuFact]
+    public void ADisabledEntity_ASleepingWorld_AndAHiddenParent_DrawNoBackground_AndTheBackgroundComesBackWithTheActivity()
+    {
+        var path = NewVideo();
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var rig = new Rig(path);
+            var renderers = new IViewFlushableRenderer[] { rig.Background };
+
+            var entity = rig.AddBackground();
+            var film = rig.FirstPicture(entity);
+            AssertClose(film, PixelAt(RenderView(rig.World, renderers, 32, 32), 32, 16, 16), "active");
+
+            entity.IsEnabled = false;
+            AssertClose(ClearColor, PixelAt(RenderView(rig.World, renderers, 32, 32), 32, 16, 16), "disabled", 0);
+            entity.IsEnabled = true;
+            AssertClose(film, PixelAt(RenderView(rig.World, renderers, 32, 32), 32, 16, 16), "enabled again");
+
+            EditorWorldSleepService.Sleep(rig.World);
+            AssertClose(ClearColor, PixelAt(RenderView(rig.World, renderers, 32, 32), 32, 16, 16), "world asleep", 0);
+            EditorWorldSleepService.Wake(rig.World);
+            AssertClose(film, PixelAt(RenderView(rig.World, renderers, 32, 32), 32, 16, 16), "world awake");
+
+            // Visibility is the one the entity inherits (ADR-0256): a hidden parent hides the background of its child.
+            var parent = new Entity { Name = "Parent", RootComponent = new TransformComponent() };
+            rig.World.AddEntityReferenceImmediate(new EntityReference { Entity = parent }, parent);
+            var child = new Entity { Name = "ChildFilm", RootComponent = new VideoSpriteComponent { VideoName = VideoName, Placement = VideoPlacement.ViewBackground } };
+            parent.AddChild(child);
+            child.IsVisible = true;
+            entity.IsEnabled = false;
+            AssertClose(film, PixelAt(RenderView(rig.World, renderers, 32, 32), 32, 16, 16), "child of a visible parent");
+            parent.IsVisible = false;
+            AssertClose(ClearColor, PixelAt(RenderView(rig.World, renderers, 32, 32), 32, 16, 16), "child of a hidden parent", 0);
         });
     }
 

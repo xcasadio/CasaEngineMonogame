@@ -5,6 +5,7 @@
 - **Source**: this chantier: `docs/tasks/editor-hidden-entities-up-axis-tasks.md`, task T1.4, asked by the author on 2026-12-01 after looking at a world in the editor (the bounds of an entity whose only content is a walk mesh "are wrong", and the small box of an entity with no content must be centered on the position of the element). Completes ADR-0152 without rewriting it.
 - Renumbered from ADR-0171 on 2026-12-04 when origin/main was merged (its ADR-0171 is another decision)
 - Amended by ADR-0282 on 2026-12-04: the entity extent comes from `CollisionMeshComponent` (the box of the vertices of its `.collisionMesh`); the decision is unchanged.
+- Amended by ADR-0257 on 2026-12-04 (the life cycle of components): `CollisionMeshComponent` computes the extent in `InitializeWithWorld`, before the entity is indexed, and keeps it until `Detach`, whether the component is active or not; the field, the segments and the points are installed in `OnEnable` and removed in `OnDisable`. The decision is unchanged.
 
 ## Context
 

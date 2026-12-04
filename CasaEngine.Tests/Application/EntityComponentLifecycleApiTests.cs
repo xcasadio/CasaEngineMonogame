@@ -111,7 +111,9 @@ public class EntityComponentLifecycleApiTests
     // the static and animated sprites and the tile map. G3 (rendering and media): the particle system, the video sprite and the
     // camera base, for OnDisable only (so the 2D and perspective cameras, which inherit it); the lens flare
     // (ADR-0261) joins it. G4 (motion and steering): the nine components
-    // driven by the character motion system and the steering obstacle and wall. OnVisibilityChanged is overridden by no engine component.
+    // driven by the character motion system and the steering obstacle and wall. The components that came with the local line
+    // follow the same rule (the collision mesh and the solid cylinder, which register in OnEnable; the camera track, which stops in
+    // OnDisable only). OnVisibilityChanged is overridden by no engine component.
 
     private static readonly string[] AudioGroup =
     [
@@ -125,6 +127,8 @@ public class EntityComponentLifecycleApiTests
         "CasaEngine.Framework.Scene.Entities.Components.StaticSpriteComponent",
         "CasaEngine.Framework.Scene.Entities.Components.AnimatedSpriteComponent",
         "CasaEngine.Framework.Scene.Entities.Components.TileMapComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.CollisionMeshComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.SolidCylinderComponent",
     ];
 
     private static readonly string[] RenderingAndMediaGroup =
@@ -133,6 +137,7 @@ public class EntityComponentLifecycleApiTests
         "CasaEngine.Framework.Scene.Entities.Components.VideoSpriteComponent",
         "CasaEngine.Framework.Scene.Entities.Components.CameraComponent",
         "CasaEngine.Framework.Scene.Entities.Components.LensFlareComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.CameraTrackComponent",
     ];
 
     private static readonly string[] MotionAndSteeringGroup =
@@ -154,7 +159,7 @@ public class EntityComponentLifecycleApiTests
 
     public static TheoryData<string, Type[], string[]> OverridesOfTheEngine => new()
     {
-        { "OnEnable", [], MigratedGroups.Where(n => !n.EndsWith(".CameraComponent")).ToArray() },
+        { "OnEnable", [], MigratedGroups.Where(n => !n.EndsWith(".CameraComponent") && !n.EndsWith(".CameraTrackComponent")).ToArray() },
         { "OnDisable", [], MigratedGroups },
         { "OnVisibilityChanged", [typeof(bool)], [] },
     };

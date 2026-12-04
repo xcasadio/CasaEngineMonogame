@@ -7,8 +7,9 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <summary>
 /// A solid cylinder (ADR-0269): the body a character on a walk mesh cannot walk through. It is a circle on the horizontal
 /// plane of the walk mesh, <see cref="Radius"/> wide, with a vertical window of <see cref="HalfHeight"/> above and below the
-/// root of the entity. When the entity enters the world the component registers in <see cref="GameWorld.Solids"/>; it leaves the
-/// registry when the entity leaves the world or the world is cleared.
+/// root of the entity. When the component becomes active (<see cref="EntityComponent.OnEnable"/>) it registers in
+/// <see cref="GameWorld.Solids"/>; it leaves the registry when it becomes inactive (<see cref="EntityComponent.OnDisable"/>: the
+/// entity or a parent is disabled, the entity leaves the world, the world sleeps) or the world is cleared (ADR-0257).
 /// <para/>
 /// The registry is consulted only by a <see cref="CharacterControllerComponent"/> in walk mesh mode, after the obstacle probe of
 /// the game (<see cref="GameWorld.MovementObstacleProbe"/>); a world without a walk mesh, or with a height grid field,
@@ -79,8 +80,29 @@ public class SolidCylinderComponent : EntityComponent, IDisposable
         }
 
         Unregister();
-        world.Solids.Add(this);
-        _world = world;
+
+        // A component that is already active when a game initializes it again gets no OnEnable: it takes its place again here.
+        if (IsActiveInWorld)
+        {
+            Register(world);
+        }
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+
+        var world = Owner?.World;
+        if (world != null)
+        {
+            Register(world);
+        }
+    }
+
+    protected override void OnDisable()
+    {
+        Unregister();
+        base.OnDisable();
     }
 
     public override void Detach()
@@ -98,6 +120,13 @@ public class SolidCylinderComponent : EntityComponent, IDisposable
     internal void RaisePushed(Entity pusher)
     {
         Pushed?.Invoke(this, pusher);
+    }
+
+    private void Register(GameWorld world)
+    {
+        Unregister();
+        world.Solids.Add(this);
+        _world = world;
     }
 
     private void Unregister()

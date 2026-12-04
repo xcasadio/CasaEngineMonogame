@@ -1,4 +1,5 @@
 using CasaEngine.Core.Time;
+using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Scene.Entities;
@@ -79,6 +80,54 @@ public sealed class SolidCylinderComponentTests
         AddSolidEntity(world, "C");
         Assert.Equal(1, world.Solids.Count);
         world.Clear();
+        Assert.Equal(0, world.Solids.Count);
+    }
+
+    [Fact]
+    public void ADisabledEntity_LeavesTheRegistry_AndAReenabledOneEntersItAgain()
+    {
+        var world = new World();
+        var entity = AddSolidEntity(world, "Solid");
+        var solid = entity.GetComponent<SolidCylinderComponent>()!;
+
+        entity.IsEnabled = false;
+
+        Assert.Equal(0, world.Solids.Count);
+
+        entity.IsEnabled = true;
+
+        Assert.Equal(1, world.Solids.Count);
+        Assert.Same(solid, world.Solids[0]);
+    }
+
+    [Fact]
+    public void ASleepingEditWorld_HasNoSolidInItsRegistry_AndWakingGivesThemBack()
+    {
+        var world = new World();
+        AddSolidEntity(world, "First");
+        AddSolidEntity(world, "Second");
+
+        EditorWorldSleepService.Sleep(world);
+
+        Assert.Equal(0, world.Solids.Count);
+
+        EditorWorldSleepService.Wake(world);
+
+        Assert.Equal(2, world.Solids.Count);
+    }
+
+    [Fact]
+    public void ADisabledParent_TakesTheSolidOfItsChildOutOfTheRegistry()
+    {
+        var world = new World();
+        var parent = AddSolidEntity(world, "Parent");
+        var child = new Entity { Name = "Child", RootComponent = new TestSceneComponent() };
+        child.AddComponent(new SolidCylinderComponent());
+        parent.AddChild(child);
+        Assert.Equal(2, world.Solids.Count);
+
+        parent.IsEnabled = false;
+
         Assert.Equal(0, world.Solids.Count);
     }
 

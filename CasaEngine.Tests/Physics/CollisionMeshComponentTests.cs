@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
@@ -192,6 +193,62 @@ public sealed class CollisionMeshComponentTests
 
         Assert.Empty(world.SegmentTriggers.Segments);
         Assert.Empty(world.SegmentTriggers.Points);
+    }
+
+    // ---- Life cycle (ADR-0257) ----
+
+    [Fact]
+    public void ADisabledEntity_NoLongerHasItsFieldSegmentsAndPoints_AndAReenabledOneHasThemAgain()
+    {
+        using var rig = new Rig();
+        var entity = rig.AddMesh();
+        var component = entity.GetComponent<CollisionMeshComponent>()!;
+
+        entity.IsEnabled = false;
+
+        Assert.Null(rig.World.CollisionField);
+        Assert.Null(component.Field);
+        Assert.Empty(rig.World.SegmentTriggers.Segments);
+        Assert.Empty(rig.World.SegmentTriggers.Points);
+        Assert.NotNull(component.Mesh);
+
+        entity.IsEnabled = true;
+
+        Assert.Same(component.Field, rig.World.CollisionField);
+        Assert.NotNull(component.Field);
+        Assert.Equal(2, rig.World.SegmentTriggers.Segments.Count);
+        Assert.Single(rig.World.SegmentTriggers.Points);
+    }
+
+    [Fact]
+    public void ASleepingEditWorld_NoLongerHasTheInstallation_AndWakingGivesItBack()
+    {
+        using var rig = new Rig();
+        rig.AddMesh();
+
+        EditorWorldSleepService.Sleep(rig.World);
+
+        Assert.Null(rig.World.CollisionField);
+        Assert.Empty(rig.World.SegmentTriggers.Segments);
+        Assert.Empty(rig.World.SegmentTriggers.Points);
+
+        EditorWorldSleepService.Wake(rig.World);
+
+        Assert.IsType<TriangleMeshCollisionField>(rig.World.CollisionField);
+        Assert.Equal(2, rig.World.SegmentTriggers.Segments.Count);
+        Assert.Single(rig.World.SegmentTriggers.Points);
+    }
+
+    [Fact]
+    public void ADisabledEntity_KeepsItsExtent_SoTheEditorStillFramesIt()
+    {
+        using var rig = new Rig();
+        var entity = rig.AddMesh();
+        var component = entity.GetComponent<CollisionMeshComponent>()!;
+
+        entity.IsEnabled = false;
+
+        Assert.True(component.TryGetRenderExtent(out _));
     }
 
     // ---- Refusals ----

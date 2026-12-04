@@ -108,7 +108,6 @@ public sealed class EntityExtentBoundsTests
 
         var entity = rig.Add(new TransformComponent(), withCollisionMesh: false);
         entity.AddComponent(component);
-        component.InitializeWithWorld(rig.World);
 
         Assert.True(component.TryGetRenderExtent(out var extent));
         AssertBox(ExtentMin, ExtentMax, extent);
@@ -206,7 +205,6 @@ public sealed class EntityExtentBoundsTests
 
         var component = new CollisionMeshComponent { CollisionMesh = MeshName };
         entity.AddComponent(component);
-        component.InitializeWithWorld(rig.World);
 
         Assert.True(root.IsBoundingBoxDirty);
     }

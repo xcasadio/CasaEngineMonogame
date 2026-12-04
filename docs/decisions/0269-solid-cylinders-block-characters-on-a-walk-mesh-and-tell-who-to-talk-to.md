@@ -5,6 +5,7 @@
 - **Source**: this chantier: `docs/tasks/walk-mesh-tasks.md` (decisions D2 and D3, settled with the author on 2026-11-30; proposal P9, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Refines ADR-0047 D1. Follows ADR-0267 (the walk mesh field) and ADR-0268 (the controller mode and its deflection).
 - Renumbered from ADR-0166 on 2026-12-04 when origin/main was merged (its ADR-0166 is another decision)
 - Amended by ADR-0282 on 2026-12-04: "walk mesh" below means the `.collisionMesh` field (`TriangleMeshCollisionField`); the solids read it through its public API. The decision is unchanged.
+- Amended by ADR-0257 on 2026-12-04 (the life cycle of components): the solid joins `World.Solids` in `OnEnable` and leaves it in `OnDisable`, not at entry and exit of the entity. The decision is unchanged.
 
 ## Context
 

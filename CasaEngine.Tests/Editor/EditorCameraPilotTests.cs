@@ -11,6 +11,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Physics;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -80,7 +81,7 @@ public sealed class EditorCameraPilotTests : IDisposable
 
             CameraEntity = new Entity { Name = "Gameplay camera", RootComponent = new PerspectiveCameraComponent() };
             Camera = (PerspectiveCameraComponent)CameraEntity.RootComponent;
-            CameraEntity.InitializeWithWorld(World);
+            ManualEntityEntry.Enter(CameraEntity, World);
             Camera.OnScreenResized(1280, 720);
             Camera.LocalPosition = new Vector3(0.0f, 0.0f, 10.0f);
 
@@ -217,7 +218,7 @@ public sealed class EditorCameraPilotTests : IDisposable
     {
         var scene = new PilotScene(this);
         var parent = new Entity { Name = "parent", RootComponent = new PlainSceneComponent() };
-        parent.InitializeWithWorld(scene.World);
+        ManualEntityEntry.Enter(parent, scene.World);
         parent.AddChild(scene.CameraEntity);
 
         EditorCameraPilotEligibility eligibility = EditorCameraPilotSession.Evaluate(scene.CameraEntity, null, scene.World, true);
@@ -245,7 +246,7 @@ public sealed class EditorCameraPilotTests : IDisposable
     {
         var scene = new PilotScene(this);
         var entity2d = new Entity { Name = "2d", RootComponent = new Camera2dComponent() };
-        entity2d.InitializeWithWorld(scene.World);
+        ManualEntityEntry.Enter(entity2d, scene.World);
 
         EditorCameraPilotEligibility byEntity = EditorCameraPilotSession.Evaluate(entity2d, null, scene.World, true);
         EditorCameraPilotEligibility byComponent = EditorCameraPilotSession.Evaluate(entity2d, entity2d.RootComponent, scene.World, true);
@@ -260,7 +261,7 @@ public sealed class EditorCameraPilotTests : IDisposable
     {
         var scene = new PilotScene(this);
         var plain = new Entity { Name = "plain", RootComponent = new PlainSceneComponent() };
-        plain.InitializeWithWorld(scene.World);
+        ManualEntityEntry.Enter(plain, scene.World);
 
         EditorCameraPilotEligibility nothing = EditorCameraPilotSession.Evaluate(null, null, scene.World, true);
         EditorCameraPilotEligibility noCamera = EditorCameraPilotSession.Evaluate(plain, null, scene.World, true);
@@ -289,7 +290,7 @@ public sealed class EditorCameraPilotTests : IDisposable
         var holder = new Entity { Name = "holder", RootComponent = new PlainSceneComponent() };
         var child = new PerspectiveCameraComponent();
         holder.RootComponent.AddChildComponent(child);
-        holder.InitializeWithWorld(scene.World);
+        ManualEntityEntry.Enter(holder, scene.World);
         Assert.Equal(EditorCameraPilotBlock.NotRoot, EditorCameraPilotSession.Evaluate(holder, null, scene.World, true).Block);
 
         // A disabled entity.
@@ -779,7 +780,7 @@ public sealed class EditorCameraPilotTests : IDisposable
             if (addParent)
             {
                 var parent = new Entity { Name = "parent", RootComponent = new PlainSceneComponent() };
-                parent.InitializeWithWorld(scene.World);
+                ManualEntityEntry.Enter(parent, scene.World);
                 parent.AddChild(scene.CameraEntity);
             }
             else
@@ -831,7 +832,7 @@ public sealed class EditorCameraPilotTests : IDisposable
     {
         var scene = new PilotScene(this);
         var other = new Entity { Name = "other", RootComponent = new PerspectiveCameraComponent() };
-        other.InitializeWithWorld(scene.World);
+        ManualEntityEntry.Enter(other, scene.World);
         Assert.True(scene.Begin());
 
         // The session has no selection to follow: it is asked again each frame about the camera it captured.
@@ -933,7 +934,7 @@ public sealed class EditorCameraPilotTests : IDisposable
     {
         var scene = new PilotScene(this);
         var other = new Entity { Name = "other", RootComponent = new PerspectiveCameraComponent() };
-        other.InitializeWithWorld(scene.World);
+        ManualEntityEntry.Enter(other, scene.World);
         scene.World.Entities.Add(scene.CameraEntity);
         scene.World.Entities.Add(other);
         var collector = new EditorCameraOverlayCollector();

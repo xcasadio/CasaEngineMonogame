@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -27,6 +28,54 @@ public sealed class CameraTrackComponentTests
         public void WriteInfo(string msg) { }
         public void WriteWarning(string msg) { }
         public void WriteError(string msg) => Errors.Add(msg);
+    }
+
+    // ---- Life cycle (ADR-0257) ----
+
+    [Fact]
+    public void ADisabledEntity_StopsThePlayingTrack_AndItDoesNotStartAgainWhenEnabled()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        track.Play();
+        entity.Update(0.11f);
+        Assert.Equal(new Vector3(20f, 0f, 0f), camera.LocalPosition);
+
+        entity.IsEnabled = false;
+
+        Assert.False(track.IsPlaying);
+        Assert.False(track.IsEnded);
+        Assert.Equal(new Vector3(20f, 0f, 0f), camera.LocalPosition);
+
+        entity.IsEnabled = true;
+        entity.Update(0.2f);
+
+        Assert.False(track.IsPlaying);
+        Assert.Equal(new Vector3(20f, 0f, 0f), camera.LocalPosition);
+
+        track.Play();
+        Assert.True(track.IsPlaying);
+        Assert.Equal(new Vector3(10f, 0f, 0f), camera.LocalPosition);
+    }
+
+    [Fact]
+    public void ASleepingEditWorld_StopsThePlayingTrack()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var entity = rig.AddCamera(null);
+        var track = CameraTrackTestRig.Track(entity);
+        track.Play();
+        Assert.True(track.IsPlaying);
+
+        EditorWorldSleepService.Sleep(rig.World);
+
+        Assert.False(track.IsPlaying);
+
+        EditorWorldSleepService.Wake(rig.World);
+
+        Assert.False(track.IsPlaying);
     }
 
     // ---- Own time ----

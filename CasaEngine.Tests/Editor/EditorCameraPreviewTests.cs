@@ -5,6 +5,7 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Physics;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
@@ -101,7 +102,7 @@ public class EditorCameraPreviewTests
             World = CreateWorld(1280, 720);
             CameraEntity = new Entity { Name = "Gameplay camera", RootComponent = new PerspectiveCameraComponent() };
             Camera = (PerspectiveCameraComponent)CameraEntity.RootComponent;
-            CameraEntity.InitializeWithWorld(World);
+            ManualEntityEntry.Enter(CameraEntity, World);
             Camera.OnScreenResized(1280, 720);
 
             var editorCamera = new PerspectiveCameraComponent();
@@ -222,12 +223,12 @@ public class EditorCameraPreviewTests
         var onChild = new Entity { Name = "child", RootComponent = new PlainSceneComponent() };
         var childCamera = new PerspectiveCameraComponent();
         onChild.RootComponent.AddChildComponent(childCamera);
-        onChild.InitializeWithWorld(world);
+        ManualEntityEntry.Enter(onChild, world);
 
         var onEntity = new Entity { Name = "entity", RootComponent = new PlainSceneComponent() };
         var entityCamera = new PerspectiveCameraComponent();
         onEntity.AddComponent(entityCamera);
-        onEntity.InitializeWithWorld(world);
+        ManualEntityEntry.Enter(onEntity, world);
 
         Assert.Same(childCamera, EditorCameraPreviewRules.FindSelectedPerspectiveCamera(onChild, null, world));
         Assert.Same(entityCamera, EditorCameraPreviewRules.FindSelectedPerspectiveCamera(onEntity, null, world));
@@ -238,9 +239,9 @@ public class EditorCameraPreviewTests
     {
         var scene = new Scene();
         var plain = new Entity { Name = "plain", RootComponent = new PlainSceneComponent() };
-        plain.InitializeWithWorld(scene.World);
+        ManualEntityEntry.Enter(plain, scene.World);
         var camera2d = new Entity { Name = "2d", RootComponent = new Camera2dComponent() };
-        camera2d.InitializeWithWorld(scene.World);
+        ManualEntityEntry.Enter(camera2d, scene.World);
 
         Assert.Null(EditorCameraPreviewRules.FindSelectedPerspectiveCamera(null, null, scene.World));
         Assert.Null(EditorCameraPreviewRules.FindSelectedPerspectiveCamera(plain, null, scene.World));

@@ -76,8 +76,8 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// <summary>
     /// Where the film is drawn, read when <see cref="InitializeWithWorld"/> runs. <see cref="VideoPlacement.Sprite"/> (the default)
     /// draws a sprite of the world. <see cref="VideoPlacement.ViewBackground"/> draws nothing here: the component registers itself
-    /// in its world, which submits the current picture to the view background renderer at the start of the draw of every view, so
-    /// the film stays on screen wherever the camera looks, even paused, as long as the entity is visible. It is drawn before the
+    /// in its world while it is active (<see cref="EntityComponent.OnEnable"/> to <see cref="EntityComponent.OnDisable"/>), and the world submits the current picture to the view background renderer at the start of the draw of every view, so
+    /// the film stays on screen wherever the camera looks, even paused, as long as the entity is visible in the hierarchy. It is drawn before the
     /// meshes, fitted without distortion to the viewport; the position, scale and z of the entity play no part. A world draws one
     /// background per view: the first visible one registered. Meshes are drawn over it, and the sky of the environment is not drawn.
     /// </summary>
@@ -157,20 +157,40 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         CreatePlayer(Owner.World.Game.AssetContentManager, Owner.World.Game.AudioSystemComponent?.Service);
         IsBoundingBoxDirty = true;
 
-        if (Placement == VideoPlacement.ViewBackground)
+        // A component that is already active when a game initializes it again gets no OnEnable: it registers again here.
+        if (IsActiveInWorld)
         {
-            _backgroundWorld = Owner.World;
-            _backgroundWorld.RegisterViewBackground(this);
+            RegisterBackground();
         }
     }
 
+    // ADR-0257: a view background is registered with its world while the component is active, and only then.
+    private void RegisterBackground()
+    {
+        if (Placement != VideoPlacement.ViewBackground || _player == null || Owner?.World == null)
+        {
+            return;
+        }
+
+        _backgroundWorld?.UnregisterViewBackground(this);
+        _backgroundWorld = Owner.World;
+        _backgroundWorld.RegisterViewBackground(this);
+    }
+
+    private void UnregisterBackground()
+    {
+        _backgroundWorld?.UnregisterViewBackground(this);
+        _backgroundWorld = null;
+    }
+
     /// <summary>
-    /// Submits the current picture to <paramref name="renderer"/> when this film is a view background whose entity is visible.
+    /// Submits the current picture to <paramref name="renderer"/> when this film is a view background whose entity is visible in
+    /// the hierarchy (ADR-0256: itself and its parents).
     /// Called by the world at the start of the draw of each view. Returns whether it submitted.
     /// </summary>
     internal bool TrySubmitBackground(ViewBackgroundRendererComponent renderer)
     {
-        if (Owner is not { IsVisible: true })
+        if (Owner is not { IsVisibleInHierarchy: true })
         {
             return false;
         }
@@ -301,6 +321,8 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     {
         base.OnEnable();
 
+        RegisterBackground();
+
         if (!_resumeOnEnable)
         {
             return;
@@ -324,6 +346,8 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     protected override void OnDisable()
     {
         base.OnDisable();
+
+        UnregisterBackground();
 
         // ADR-0257: the film stops where it is; whether it comes back is decided by what it was doing now. A cutscene action
         // that waits for the film (PlayVideoSprite) sees it stop and ends like it does at the end of the film.
@@ -542,8 +566,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
     private void ReleaseVideo()
     {
-        _backgroundWorld?.UnregisterViewBackground(this);
-        _backgroundWorld = null;
+        UnregisterBackground();
         _notifiedFrame = -1;
         _isPlaying = false;
         _isSoundPausedByTime = false;
