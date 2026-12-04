@@ -1,5 +1,10 @@
 # Walk mesh
 
+> **Status:** Implemented
+> **Verified against:** `15af0c4e`
+> **Summary:** The walk mesh built on the triangle collision field: locator, component, debug draw, heading walking mode, fixed step and MoveTo.
+> **Code:** see the decisions cited below
+
 A walk mesh is the walking surface of a world: a `.collisionMesh` asset (triangles joined by their edges, where an edge with no neighbour is a wall), read as one collision field, the `TriangleMeshCollisionField` ([triangle-collision-field.md](triangle-collision-field.md), ADR-0006, ADR-0165). Since [ADR-0282](../decisions/0282-one-triangle-field-with-a-version-2-format-and-stacked-floors.md) the former `.walkmesh` JSON asset and its own field no longer exist: the one field also follows a walker from triangle to triangle (the locator), carries the segments and points of the asset and installs itself through a component. The file keeps the name "walk mesh" for what is built on that field: the heading walking mode of the character controller ([ADR-0268](../decisions/0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md)), the solids, the segment events, the jump and ladder moves and the sample. This page covers the data the walk adds to the field, the locator, the component, the debug draw, the controller mode, the fixed step and `MoveTo`.
 
 ## The `.collisionMesh` asset

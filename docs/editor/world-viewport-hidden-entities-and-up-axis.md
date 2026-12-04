@@ -1,5 +1,10 @@
 # World viewport: hidden entities and the up axis
 
+> **Status:** Implemented
+> **Verified against:** `15af0c4e`
+> **Summary:** How the editor World Viewport draws hidden entities without changing them and follows the up axis of the world's space policy.
+> **Code:** see the decisions cited below
+
 Two behaviours of the "World Viewport" of the editor when it edits a world. Decisions: [ADR-0272](../decisions/0272-the-editor-viewport-draws-hidden-entities-without-changing-them.md) (hidden entities) and [ADR-0273](../decisions/0273-the-editor-viewport-follows-the-up-axis-of-the-worlds-space-policy.md) (up axis).
 
 ## Hidden entities

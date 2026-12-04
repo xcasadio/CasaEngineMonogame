@@ -1,5 +1,10 @@
 # World viewport: the cameras of the world
 
+> **Status:** Implemented
+> **Verified against:** `15af0c4e`
+> **Summary:** How the editor World Viewport shows, selects, previews and pilots the cameras of the world being edited.
+> **Code:** see the decision cited below
+
 How the "World Viewport" of the editor shows the cameras of the world being edited. Decision: [ADR-0276](../decisions/0276-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md). All of it works in edit mode only, in the main view (the one with the toolbar); none of it changes the world, except the gestures of the pilot, which can be undone.
 
 ## Icon
