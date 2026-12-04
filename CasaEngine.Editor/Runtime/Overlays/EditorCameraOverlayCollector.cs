@@ -46,7 +46,7 @@ public sealed class EditorCameraOverlayCollector
 
     private void CollectEntity(Entity entity, Entity selectedEntity, EntityComponent selectedComponent)
     {
-        if (entity.ToBeRemoved || !entity.IsEnabled || !entity.IsVisible)
+        if (entity.ToBeRemoved || !entity.IsEnabledInHierarchy || !entity.IsVisibleInHierarchy)
         {
             return;
         }

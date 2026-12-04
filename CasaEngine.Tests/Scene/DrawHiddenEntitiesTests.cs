@@ -6,6 +6,7 @@ using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Physics;
 using Microsoft.Xna.Framework;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -15,6 +16,8 @@ namespace CasaEngine.Tests.Scene;
 /// <summary>
 /// An entity whose <see cref="Entity.IsVisible"/> is false is not drawn, with its subtree, unless the caller asks for the
 /// hidden entities: the view of an editor does, the game never does. Asking never changes <see cref="Entity.IsVisible"/>.
+/// An entity that is not active in a world (never entered, or disabled in the hierarchy) is never drawn, even on request
+/// (ADR-0256).
 /// </summary>
 public sealed class DrawHiddenEntitiesTests
 {
@@ -23,9 +26,35 @@ public sealed class DrawHiddenEntitiesTests
     // ---- Entity.Draw ----
 
     [Fact]
+    public void ADisabledEntity_IsNeverDrawn_EvenWhenTheCallerAsksForHiddenEntities()
+    {
+        using var harness = new EntityHarness();
+        var (entity, root) = CreateEntity(isVisible: false);
+        harness.Enter(entity);
+        entity.IsEnabled = false;
+
+        entity.Draw(0f);
+        entity.Draw(0f, true);
+
+        Assert.Equal(0, root.DrawCount);
+    }
+
+    [Fact]
+    public void AnEntityThatIsNotInAWorld_IsNeverDrawn_EvenWhenTheCallerAsksForHiddenEntities()
+    {
+        var (entity, root) = CreateEntity(isVisible: true);
+
+        entity.Draw(0f, true);
+
+        Assert.Equal(0, root.DrawCount);
+    }
+
+    [Fact]
     public void AHiddenEntity_IsNotDrawn_ByDefault()
     {
+        using var harness = new EntityHarness();
         var (entity, root) = CreateEntity(isVisible: false);
+        harness.Enter(entity);
 
         entity.Draw(0f);
 
@@ -35,7 +64,9 @@ public sealed class DrawHiddenEntitiesTests
     [Fact]
     public void AHiddenEntity_IsNotDrawn_WhenTheCallerDoesNotAskForHiddenEntities()
     {
+        using var harness = new EntityHarness();
         var (entity, root) = CreateEntity(isVisible: false);
+        harness.Enter(entity);
 
         entity.Draw(0f, false);
 
@@ -45,7 +76,9 @@ public sealed class DrawHiddenEntitiesTests
     [Fact]
     public void AHiddenEntity_IsDrawn_WhenTheCallerAsksForHiddenEntities()
     {
+        using var harness = new EntityHarness();
         var (entity, root) = CreateEntity(isVisible: false);
+        harness.Enter(entity);
 
         entity.Draw(0f, true);
 
@@ -55,7 +88,9 @@ public sealed class DrawHiddenEntitiesTests
     [Fact]
     public void AVisibleEntity_IsDrawn_EitherWay()
     {
+        using var harness = new EntityHarness();
         var (entity, root) = CreateEntity(isVisible: true);
+        harness.Enter(entity);
 
         entity.Draw(0f);
         entity.Draw(0f, false);
@@ -67,8 +102,11 @@ public sealed class DrawHiddenEntitiesTests
     [Fact]
     public void IsVisible_IsLeftAsItWas_AfterADrawThatAsksForHiddenEntities()
     {
+        using var harness = new EntityHarness();
         var (hidden, _) = CreateEntity(isVisible: false);
         var (visible, _) = CreateEntity(isVisible: true);
+        harness.Enter(hidden);
+        harness.Enter(visible);
 
         hidden.Draw(0f, true);
         visible.Draw(0f, true);
@@ -80,9 +118,11 @@ public sealed class DrawHiddenEntitiesTests
     [Fact]
     public void TheChildOfAHiddenParent_FollowsTheParent()
     {
+        using var harness = new EntityHarness();
         var (parent, parentRoot) = CreateEntity(isVisible: false);
         var (child, childRoot) = CreateEntity(isVisible: true);
         parent.AddChild(child);
+        harness.Enter(parent);
 
         parent.Draw(0f);
 
@@ -100,9 +140,11 @@ public sealed class DrawHiddenEntitiesTests
     [Fact]
     public void AHiddenChildOfAVisibleParent_IsDrawnOnlyWhenTheCallerAsksForHiddenEntities()
     {
+        using var harness = new EntityHarness();
         var (parent, parentRoot) = CreateEntity(isVisible: true);
         var (child, childRoot) = CreateEntity(isVisible: false);
         parent.AddChild(child);
+        harness.Enter(parent);
 
         parent.Draw(0f);
 
@@ -207,6 +249,22 @@ public sealed class DrawHiddenEntitiesTests
         var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         Assert.NotNull(property);
         property!.SetValue(target, value);
+    }
+
+    //  A world to enter entities in, the way the engine does: only an entity active in a world is drawn.
+    private sealed class EntityHarness : IDisposable
+    {
+        private readonly PhysicsWorld _physicsWorld = new(false, new TopDownElevationSimulationSpacePolicy());
+        private readonly World _world;
+
+        public EntityHarness()
+        {
+            _world = CreateWorld(_physicsWorld);
+        }
+
+        public void Enter(Entity entity) => ManualEntityEntry.Enter(entity, _world);
+
+        public void Dispose() => _physicsWorld.Dispose();
     }
 
     private sealed class CountingComponent : SceneComponent

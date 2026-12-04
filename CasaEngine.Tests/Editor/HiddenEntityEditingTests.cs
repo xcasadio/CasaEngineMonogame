@@ -87,6 +87,19 @@ public sealed class HiddenEntityEditingTests : IDisposable
     }
 
     [Fact]
+    public void DeleteEntity_OfADisabledEntity_UndoPutsItBackDisabled()
+    {
+        var entity = new Entity { Name = "Disabled", IsEnabled = false };
+        EditorWorldOperations.AddEntity(Context, _world, entity, null, null);
+
+        EditorWorldOperations.DeleteEntity(Context, _world, entity);
+        History.Undo();
+
+        Assert.Contains(entity, _world.Entities);
+        Assert.False(entity.IsEnabled);
+    }
+
+    [Fact]
     public void DeleteEntity_OfAVisibleEntity_StaysVisibleThroughUndo()
     {
         var entity = new Entity { Name = "Visible" };

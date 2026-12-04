@@ -8,7 +8,7 @@ An entity whose `is_visible` is `false` (the start state of the game, ADR-0129) 
 
 | What | Behaviour |
 | --- | --- |
-| Drawing | The view asks the world to draw its hidden entities (`World.Draw(in frame, true)`). Nothing is changed: `is_visible` is read, never written. |
+| Drawing | The view asks the world to draw its hidden entities (`World.Draw(in frame, true)`). Nothing is changed: `is_visible` is read, never written. An entity is drawn when it is active in the world and either visible in the hierarchy (`IsVisibleInHierarchy`) or the view asks for the hidden ones; a disabled entity is never drawn, even on request. |
 | Mark | An orange wireframe box around the bounds of every hidden entity drawn, including an entity under a hidden parent (a hidden entity hides its subtree). In the hierarchy the name is dimmed. |
 | Button | "Hidden entities" in the toolbar of the view (eye icon), on by default. Off: hidden entities are neither drawn nor picked by a click in the view; the hierarchy still selects them. |
 | Preference | The button is kept in `editor.preferences.json` as `viewport.show_hidden_entities` (default `true`), see [editor-preferences.md](editor-preferences.md). |
@@ -24,7 +24,7 @@ An entity whose `is_visible` is `false` (the start state of the game, ADR-0129) 
 ### Limits
 
 - The mark is a box on the bounds of the entity, not a tint of its renderers.
-- A disabled entity (`IsEnabled` false) comes back enabled after the undo of its deletion; this is not fixed here.
+- The editor reads the inherited flags of the entity (`IsEnabledInHierarchy`, `IsVisibleInHierarchy`), as the game does: the camera overlays and the camera pilot ignore a camera under a hidden or disabled parent, and the hierarchy greys a name by `IsVisibleInHierarchy`. The undo of a deletion puts an entity back with its `IsEnabled` and `IsVisible` (the own flags of the entity, kept through `LeaveWorld` and `EnterWorld`).
 - The "Visible in game" row also appears in the inspector of the entity asset editor.
 
 ## Up axis

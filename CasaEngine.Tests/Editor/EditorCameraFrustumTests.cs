@@ -138,6 +138,35 @@ public class EditorCameraFrustumTests
         }
     }
 
+    [Theory]
+    [InlineData(1.0f, 0.5f, 0.0f, 0.0f)]
+    [InlineData(2.0f, 1.0f, 0.0f, 0.0f)]
+    [InlineData(1.25f, 0.8f, 0.1f, -0.2f)]
+    public void Frustum_WithAnInfiniteFarPlaneAndAStretchedPicture_KeepsTheNearPlaneOfAFiniteCamera(
+        float scaleX, float scaleY, float offsetX, float offsetY)
+    {
+        PerspectiveCameraComponent finite = CreateCamera(MathHelper.PiOver2, 160, 90, 2.0f, 50.0f);
+        finite.PictureScale = new Vector2(scaleX, scaleY);
+        finite.PictureOffset = new Vector2(offsetX, offsetY);
+        PerspectiveCameraComponent infinite = CreateCamera(MathHelper.PiOver2, 160, 90, 2.0f, 50.0f);
+        infinite.PictureScale = new Vector2(scaleX, scaleY);
+        infinite.PictureOffset = new Vector2(offsetX, offsetY);
+        infinite.FarPlane = float.PositiveInfinity;
+        var finiteCorners = new Vector3[EditorCameraFrustum.CornerCount];
+        var infiniteCorners = new Vector3[EditorCameraFrustum.CornerCount];
+
+        Assert.Equal(EditorCameraFrustumShape.Full, EditorCameraFrustum.Compute(finite, finiteCorners));
+        Assert.Equal(EditorCameraFrustumShape.OpenEnded, EditorCameraFrustum.Compute(infinite, infiniteCorners));
+
+        //  The near projection of the open-ended shape is the projection of the camera itself at the same near plane.
+        for (int index = 0; index < 4; index++)
+        {
+            AssertNear(finiteCorners[index].X, infiniteCorners[index].X);
+            AssertNear(finiteCorners[index].Y, infiniteCorners[index].Y);
+            AssertNear(finiteCorners[index].Z, infiniteCorners[index].Z);
+        }
+    }
+
     [Fact]
     public void Frustum_OfACameraWithAnEmptyViewport_TakesAnAspectRatioOfOne()
     {

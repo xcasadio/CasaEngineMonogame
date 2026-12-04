@@ -115,17 +115,20 @@ public static class EditorCameraFrustum
 
     // Same construction as PerspectiveCameraComponent.ComputeProjectionMatrix, with an explicit aspect ratio and a far
     // plane twice the near one.
+    // The picture offset and the picture scale apply as there.
     private static Matrix CreateNearProjection(PerspectiveCameraComponent camera, float aspect, float near)
     {
         float far = near * 2.0f;
         Vector2 offset = camera.PictureOffset;
-        if (offset == Vector2.Zero)
+        Vector2 scale = camera.PictureScale;
+        if (offset == Vector2.Zero && scale == Vector2.One)
         {
             return Matrix.CreatePerspectiveFieldOfView(camera.FieldOfView, aspect, near, far);
         }
 
-        float halfHeight = near * MathF.Tan(camera.FieldOfView * 0.5f);
-        float halfWidth = halfHeight * aspect;
+        float tan = near * MathF.Tan(camera.FieldOfView * 0.5f);
+        float halfHeight = tan / scale.Y;
+        float halfWidth = tan * aspect / scale.X;
         float centreX = -offset.X * 2.0f * halfWidth;
         float centreY = offset.Y * 2.0f * halfHeight;
         return Matrix.CreatePerspectiveOffCenter(

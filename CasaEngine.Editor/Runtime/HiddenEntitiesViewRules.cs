@@ -22,19 +22,12 @@ internal static class HiddenEntitiesViewRules
     }
 
     /// <summary>
-    /// True when the game would not draw <paramref name="entity"/>: its own <see cref="Entity.IsVisible"/>, or the one
-    /// of one of its ancestors, is false (a hidden entity hides its whole subtree).
+    /// True when the game would not draw <paramref name="entity"/>: it is not visible in the hierarchy
+    /// (<see cref="Entity.IsVisibleInHierarchy"/>: its own <see cref="Entity.IsVisible"/>, or the one of one of its
+    /// ancestors, is false; a hidden entity hides its whole subtree).
     /// </summary>
     public static bool IsHiddenInGame(Entity entity)
     {
-        for (Entity current = entity; current != null; current = current.Parent)
-        {
-            if (!current.IsVisible)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return !entity.IsVisibleInHierarchy;
     }
 }

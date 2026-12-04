@@ -169,7 +169,7 @@ internal sealed class EditorCameraPilotSession
             return EditorCameraPilotBlock.HasOrbit;
         }
 
-        if (!owner.IsEnabled)
+        if (!owner.IsEnabledInHierarchy)
         {
             return EditorCameraPilotBlock.Disabled;
         }
