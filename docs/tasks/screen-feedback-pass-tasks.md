@@ -134,7 +134,7 @@ Ce que le moteur ne livre pas : un effet de jeu particulier. La démo de preuve 
 - Objectif : `docs/engine/screen-feedback-pass.md` (en-tête `Status`, `Verified against`, `Summary`, `Code` ; usage côté jeu avec un exemple d'effet, entrées standard, cadence, limites), cité dans `docs/engine/README.md` ; ADR-0284 passe en `Accepted` si l'auteur le valide.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(engine): document the screen feedback pass`
-- Note de validation (2026-12-05) : `docs/engine/screen-feedback-pass.md` écrit (interface, entrées standard, cadence, éligibilité, image figée, exemple, preuve, limites), cité dans `docs/engine/README.md` ; la démo est ajoutée à la ligne « Engine validation » de `docs/engine/demos-main-menu.md`. ADR-0284 reste `Proposed` : elle passe en `Accepted` quand l'auteur la valide. `bash Tools/check-docs.sh --strict` : 0 violation.
+- Note de validation (2026-12-05) : `docs/engine/screen-feedback-pass.md` écrit (interface, entrées standard, cadence, éligibilité, image figée, exemple, preuve, limites), cité dans `docs/engine/README.md` ; la démo est ajoutée à la ligne « Engine validation » de `docs/engine/demos-main-menu.md`. ADR-0284 passe en `Accepted` le 2026-12-05, validée par l'auteur avec la fusion dans `main`. `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ---
 
