@@ -57,7 +57,7 @@ The themes and their demos are a learning path, in this order (ADR-0090). The re
 | 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |
 | UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo |
 | Audio | Audio demo |
-| Engine validation | Static shadow validation demo, ViewManager v2 Sandbox, Frozen frame demo, Colour pipeline demo, PBR material demo: scenes that check the engine rather than teach a feature. |
+| Engine validation | Static shadow validation demo, ViewManager v2 Sandbox, Frozen frame demo, Colour pipeline demo, PBR material demo, Screen feedback demo: scenes that check the engine rather than teach a feature. |
 
 ## A world made in the editor
 
