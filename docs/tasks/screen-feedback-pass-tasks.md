@@ -88,7 +88,7 @@ Ce que le moteur ne livre pas : un effet de jeu particulier. La démo de preuve 
 - Commit : `docs(adr): add a full-screen pass with history driven by the game`
 - Note de validation (2026-12-05) : ADR-0284 écrite (`Proposed`), indexée ; décisions D1 à D3 et P1 à P6 approuvées par l'auteur le 2026-12-05 ; O2 tranché : l'image comprend l'interface et le voile (P2). `bash Tools/check-docs.sh --strict` : 0 violation.
 
-### ⏳ T1.2 — Service et décisions pures
+### ✅ T1.2 — Service et décisions pures
 
 - Objectif : `ScreenFeedbackService` et `ScreenFeedbackOptions` (P1), le drapeau de pas (P5), l'entrée du planificateur qui force la cible de scène (P2), et une fonction pure qui décide, par tour, « appliquer l'effet », « afficher la dernière sortie » ou « rien » (inactif, vue non cible, taille changée → historique vide).
 - Fichiers : `CasaEngine/Framework/Rendering/ScreenFeedback/*.cs` (nouveaux), `CasaEngine/Framework/Rendering/FrozenFrames/FrameCaptureInputs.cs` et `FrameCapturePlanner.cs` (nouvelle entrée), le composant hôte, tests dans `CasaEngine.Tests/`.
@@ -100,6 +100,7 @@ Ce que le moteur ne livre pas : un effet de jeu particulier. La démo de preuve 
   - retenue active et passe active : la décision demande la recopie de la sortie dans la cible retenue (P2) ;
   - les 16 combinaisons de `WithoutRetention_TheOldRuleHolds` (`FrameCapturePlannerTests.cs:25-55`) et les autres tests du planificateur restent verts sans passe active.
 - Commit : `feat(rendering): add the screen feedback service and its per-frame decision`
+- Note de validation (2026-12-05) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur, aucun avertissement dans les fichiers touchés. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 10884 réussis, 0 échec (un premier passage a donné 2 échecs dans `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate` et `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, tests d'allocation de la physique sans rapport avec ce travail, intermittents : un relancé seul passe ou échoue d'un passage à l'autre ; le passage complet suivant est vert). Nouveaux tests : `ScreenFeedbackServiceTests` (20) et 9 cas (5 méthodes) dans `FrameCapturePlannerTests` (les 16 combinaisons de `WithoutRetention_TheOldRuleHolds` et les autres tests du planificateur restent verts, `FrameCaptureInputs` et `FrameCapturePlan` gagnent un champ à valeur par défaut). Écarts et précisions : (1) `ScreenFeedbackOptions` n'a aucun réglage (le plan n'en nomme aucun) ; (2) l'avertissement « vue non éligible » ne se donne que pour la vue cible, jamais pour une autre vue, qui n'est pas concernée par la passe ; (3) le côté lu par le pipeline est `ScreenFeedbackPass` (interne, vue cible), tenu par `ScreenFeedbackComponent` ; le branchement dans `RenderPipeline` est fait en T1.3.
 
 ### ⏳ T1.3 — La passe dans le pipeline
 

@@ -21,6 +21,15 @@ internal static class FrameCapturePlanner
             && inputs.SurfaceIsBackBuffer
             && !inputs.ViewRectangleIsEmpty;
 
+        // The screen feedback pass (ADR-0284) needs the scene target, under the same conditions as the retention:
+        // anywhere else, forcing it would clear a view that keeps its colour or take a path no surface ever took.
+        var feedback = inputs.ScreenFeedbackActive
+            && inputs.IsTargetView
+            && inputs.ClearColorBuffer
+            && inputs.InitialTargetIsBackBuffer
+            && inputs.SurfaceIsBackBuffer
+            && !inputs.ViewRectangleIsEmpty;
+
         var copy = false;
         var unavailable = false;
         if (inputs.CaptureRequested && inputs.IsTargetView)
@@ -35,6 +44,6 @@ internal static class FrameCapturePlanner
             }
         }
 
-        return new FrameCapturePlan(oldRule || retain, copy, unavailable, retain);
+        return new FrameCapturePlan(oldRule || retain || feedback, copy, unavailable, retain, feedback);
     }
 }

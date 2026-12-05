@@ -144,4 +144,79 @@ public class FrameCapturePlannerTests
         Assert.False(plan.CopyRetainedFrameToCapture);
         Assert.False(plan.CaptureUnavailable);
     }
+
+    // ---- Screen feedback pass (ADR-0284) ----
+
+    [Fact]
+    public void ScreenFeedback_ForcesTheSceneTarget_OnlyOnTheEligibleTargetView()
+    {
+        var inputs = Eligible() with { RetentionEnabled = false, ScreenFeedbackActive = true };
+
+        var plan = FrameCapturePlanner.Plan(in inputs);
+
+        Assert.True(plan.UseSceneRt);
+        Assert.True(plan.ScreenFeedbackEligible);
+        Assert.False(plan.RetainThisFrame);
+    }
+
+    [Fact]
+    public void ScreenFeedback_Inactive_ForcesNothing()
+    {
+        var inputs = Eligible() with { RetentionEnabled = false, ScreenFeedbackActive = false };
+
+        var plan = FrameCapturePlanner.Plan(in inputs);
+
+        Assert.False(plan.UseSceneRt);
+        Assert.False(plan.ScreenFeedbackEligible);
+    }
+
+    [Theory]
+    [InlineData("not the target view")]
+    [InlineData("no colour clear")]
+    [InlineData("initial target is not the back buffer")]
+    [InlineData("surface is a render target")]
+    [InlineData("empty rectangle")]
+    public void ScreenFeedback_ForcesNothing_WhenAnEligibilityConditionFails(string cause)
+    {
+        var inputs = Eligible() with { RetentionEnabled = false, ScreenFeedbackActive = true };
+        inputs = cause switch
+        {
+            "not the target view" => inputs with { IsTargetView = false },
+            "no colour clear" => inputs with { ClearColorBuffer = false },
+            "initial target is not the back buffer" => inputs with { InitialTargetIsBackBuffer = false },
+            "surface is a render target" => inputs with { SurfaceIsBackBuffer = false },
+            _ => inputs with { ViewRectangleIsEmpty = true },
+        };
+
+        var plan = FrameCapturePlanner.Plan(in inputs);
+
+        Assert.False(plan.UseSceneRt);
+        Assert.False(plan.ScreenFeedbackEligible);
+    }
+
+    [Fact]
+    public void ScreenFeedback_WithTheRetention_StillRetainsTheFrame()
+    {
+        var inputs = Eligible() with { ScreenFeedbackActive = true };
+
+        var plan = FrameCapturePlanner.Plan(in inputs);
+
+        Assert.True(plan.UseSceneRt);
+        Assert.True(plan.RetainThisFrame);
+        Assert.True(plan.ScreenFeedbackEligible);
+    }
+
+    [Fact]
+    public void ScreenFeedback_DoesNotChangeTheCaptureDecision()
+    {
+        var withoutFeedback = Eligible() with { CaptureRequested = true };
+        var withFeedback = withoutFeedback with { ScreenFeedbackActive = true };
+
+        var before = FrameCapturePlanner.Plan(in withoutFeedback);
+        var after = FrameCapturePlanner.Plan(in withFeedback);
+
+        Assert.Equal(before.CopyRetainedFrameToCapture, after.CopyRetainedFrameToCapture);
+        Assert.Equal(before.CaptureUnavailable, after.CaptureUnavailable);
+        Assert.Equal(before.RetainThisFrame, after.RetainThisFrame);
+    }
 }

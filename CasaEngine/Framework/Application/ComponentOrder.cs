@@ -49,7 +49,11 @@ public enum ComponentUpdateOrder
 
     // Same reasoning as EffectQuads - FrozenFrameComponent only follows the service the DLL pushes to from GameManager.UpdateWorld
     // (registration, retention flag, target view); it queues nothing in the sprite pass. Appended last to keep existing enum values stable.
-    FrozenFrames
+    FrozenFrames,
+
+    // Same reasoning as FrozenFrames - ScreenFeedbackComponent only points the pass at the active view; the pass runs in the render pipeline.
+    // Appended last to keep existing enum values stable.
+    ScreenFeedback
 }
 
 public enum ComponentDrawOrder
