@@ -139,12 +139,13 @@ Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q
 - Commit : `test(editor): prove the glTF preview matches the runtime render`
 - Note (2026-12-05) : `CasaEngine.Tests/Editor/GltfModelPreviewRuntimeParityGpuTests.cs`. Côté jeu : une entité dont le `SkinnedMeshComponent` nomme le `.model` (catalogue → `SkinnedMesh.Initialize` → `Acquire<RiggedModel>` → `ModelLoader`) ; côté aperçu : `GltfModelPreview.Load` et `CreateComponent`. Les deux passent par `SkinnedMeshComponent.Draw` et le vrai `Flush` du `SkinnedMeshRendererComponent`, même caméra, même cible 64 × 64, ambiante (1, 1, 1). Égalité exacte des pixels ; le pixel de gauche porte la couleur de sommet (R ≫ G, B), celui de droite le texel bleu de l'image intégrée. Contre-essai : avec un `LitDiffuseMaterial` gris (205, 205, 212) posé par l'aperçu, le test échoue (« Collections differ ») ; code restauré ensuite. Vert sur la machine de l'auteur (GPU présent, test non ignoré).
 
-### ⏳ T1.4 — Documentation
+### ✅ T1.4 — Documentation
 
 - Objectif : la doc décrit le nouveau comportement.
 - Fichiers : `docs/editor/asset-documents.md` (section de l'aperçu), `docs/decisions/0286-…` (code et tests réels), ADR-0120 inchangée (les ADR acceptées ne se réécrivent pas ; ADR-0286 l'amende).
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(editor): describe the glTF preview through the runtime loader`
+- Note (2026-12-05) : section « glTF model preview » de `docs/editor/asset-documents.md`, ligne « Model » du tableau, en-tête ; ADR-0286 : code et tests réels, statut `Proposed` jusqu'à T2.1. `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ## Phase 2 — Recette
 

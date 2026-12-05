@@ -1,11 +1,11 @@
 # Asset documents without a dedicated editor
 
 > **Status:** Implemented
-> **Verified against:** `6d3557a9`
+> **Verified against:** `6d3557a9`; the glTF model preview against `chantier/glb-preview-runtime` (ADR-0286)
 > **Summary:** The read-only preview tab for media and unknown files, the `.texture` and `.staticModel` documents, the offline world writer, and the automation options that edit them.
-> **Code:** `CasaEngine.EditorServices/AssetPreview`, `AssetPreviewPanel`, `TextureAssetDocumentPanel`, `StaticModelAssetDocumentPanel`, `EditorWorldWriter`
+> **Code:** `CasaEngine.EditorServices/AssetPreview`, `AssetPreviewPanel`, `GltfModelPreview`, `TextureAssetDocumentPanel`, `StaticModelAssetDocumentPanel`, `EditorWorldWriter`
 
-Decisions: see [ADR-0120](../decisions/0120-preview-and-edit-documents-for-assets-without-one.md).
+Decisions: see [ADR-0120](../decisions/0120-preview-and-edit-documents-for-assets-without-one.md), and [ADR-0286](../decisions/0286-the-gltf-preview-draws-the-model-the-runtime-loads.md) for the glTF model preview.
 
 Opening an asset (double-click in the content browser, or `--open-asset <relative path>` in the automation) goes through the routes of `GameEditor`. Three documents cover the files that have no dedicated editor.
 
@@ -19,13 +19,25 @@ Any file whose extension has no document and is not an engine asset format (`Con
 | Cube map | `dds` | size, mip count, FourCC, the six faces |
 | Audio | `wav`, `ogg` | format, rate, channels, bits, duration; Play and Stop on the editor bus (the file must be catalogued) |
 | Bitmap font | `fnt` | face, size, line height, pages, character count, a sample text drawn with the font, the page images |
-| Model | `gltf`, `glb` | mesh, material, image and node counts; the model in 3D, in neutral gray |
+| Model | `gltf`, `glb` | mesh, material, image and node counts; the model in 3D as the runtime draws it (see below) |
 | Text | any other UTF-8 file without NUL byte in its first 8 KiB | encoding, line count, the first 400 lines |
 | Binary | any other file | size; a grayscale view when the size is a square number of bytes (a height map) |
 
 - The parts without UI are in `CasaEngine.EditorServices/AssetPreview`: `AssetPreviewClassifier` (kind of a file), `AssetPreviewReader` (headers), `AssetPreviewGrayscale` (square byte maps).
 - The UI is `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, with `ModelPreviewViewport` for the 3D view.
 - The tab owns what it loads (textures, model, font, audio voice) and releases it when it closes.
+
+### glTF model preview
+
+The 3D view of a `.gltf` or `.glb` shows the model as a game draws it (ADR-0286):
+
+- `GltfModelPreview.Load` reads the file with `ModelLoader`, the loader the asset manager registers for `RiggedModel`, with the editor's asset content manager. The vertex colours (`COLOR_0`), the embedded and external images (PNG or JPEG), the skeleton and the animations are read as in a game.
+- `GltfModelPreview.CreateComponent` wraps the model in a `SkinnedMesh` (`SetRiggedModel`, no handle taken) drawn by a `SkinnedMeshComponent`, with no material set by the preview: the default rendering of the skinned renderer applies, as for an entity on a `.model` that names the file without a material.
+- The model is shown in its bind pose; no animation is played. The view keeps the neutral lighting of the previews.
+- A file the runtime loader refuses (for example a required extension it does not support, or an image that is neither PNG nor JPEG) shows "The runtime cannot load this model (see the logs)." and draws nothing; there is no fallback.
+- The tab owns the `RiggedModel` and disposes it when it closes, after the view.
+- The `.staticModel` document below still reads its own asset, and the editor import into a `.staticModel` still uses `GltfStaticModelReader`, which ignores vertex colours and embedded images.
+- Tests: `CasaEngine.Tests/Editor/GltfModelPreviewTests.cs` (the model read, the component, a refused file) and `GltfModelPreviewRuntimeParityGpuTests.cs` (the preview draws the same pixels as a game entity on a `.model` of the same file).
 
 ## `.texture`
 
