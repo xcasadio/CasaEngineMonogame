@@ -2,7 +2,7 @@
 
 Plan d'exécution du chantier « l'aperçu en lecture seule d'un `.glb` ou d'un `.gltf` dans l'éditeur rend le modèle comme le runtime le charge ». Proposition d'ADR : [ADR-0286](../decisions/0286-the-gltf-preview-draws-the-model-the-runtime-loads.md) (`Proposed`).
 
-**Aucune décision n'est encore arbitrée avec l'auteur** : les décisions D1 → D4 ci-dessous sont les recommandations de l'agent, à confirmer par les réponses aux questions Q1 → Q5 (section « Points ouverts »). Aucun code avant l'approbation de ce plan.
+Les décisions D1 → D4 ci-dessous ont été arbitrées avec l'auteur le 2026-12-05 (« Prendre les recommandations », réponse aux questions Q1 → Q5) : **ce plan les applique, il ne les rediscute pas**. Plan approuvé le 2026-12-05 ; l'exécution attend que l'auteur dise de la lancer.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -52,7 +52,7 @@ B règle un autre problème (un `.staticModel` importé perd aussi ses couleurs 
 
 ## Décisions verrouillées
 
-Proposées par l'agent, **à confirmer** (Q1 → Q5).
+Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q1 → Q5.
 
 | Réf | Décision |
 |---|---|
@@ -157,11 +157,11 @@ Proposées par l'agent, **à confirmer** (Q1 → Q5).
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| Q1 | Option A (aperçu par le chemin du runtime), B (un seul lecteur, le statique en sous-ensemble) ou C (A puis B en chantier séparé) ? Recommandation : A, B consigné comme suite possible. | tout le plan |
-| Q2 | Animation dans l'aperçu : pose de liaison (recommandé), première image du premier clip, ou lecture d'un clip avec un choix (hors de ce plan) ? | T1.2 |
-| Q3 | « Mêmes couleurs qu'au runtime » mesuré à éclairage égal, avec l'éclairage neutre de l'aperçu (recommandé), ou faut-il un aperçu avec les lumières d'un monde ? | T1.3 |
-| Q4 | Fichier que le lecteur du runtime refuse (extension requise non prise en charge, image ni PNG ni JPEG) : message d'erreur sans rendu, comme le runtime (recommandé), ou repli sur l'ancien rendu gris ? | T1.2 |
-| Q5 | ADR-0286 amende la conséquence « A raw glTF shows in neutral gray » d'ADR-0120 : d'accord ? Le numéro 0286 est le suivant de `main` au 2026-12-05 ; à revérifier avant la fusion si d'autres chantiers en ajoutent. | T0.1 |
+| Q1 | Option A (aperçu par le chemin du runtime), B (un seul lecteur, le statique en sous-ensemble) ou C (A puis B en chantier séparé) ? Recommandation : A, B consigné comme suite possible. **Réponse du 2026-12-05 : A ; B reste une suite possible, hors de ce plan (D1).** | tout le plan |
+| Q2 | Animation dans l'aperçu : pose de liaison (recommandé), première image du premier clip, ou lecture d'un clip avec un choix (hors de ce plan) ? **Réponse du 2026-12-05 : pose de liaison (D2).** | T1.2 |
+| Q3 | « Mêmes couleurs qu'au runtime » mesuré à éclairage égal, avec l'éclairage neutre de l'aperçu (recommandé), ou faut-il un aperçu avec les lumières d'un monde ? **Réponse du 2026-12-05 : éclairage neutre de l'aperçu, mesure à éclairage égal (D3).** | T1.3 |
+| Q4 | Fichier que le lecteur du runtime refuse (extension requise non prise en charge, image ni PNG ni JPEG) : message d'erreur sans rendu, comme le runtime (recommandé), ou repli sur l'ancien rendu gris ? **Réponse du 2026-12-05 : message d'erreur sans rendu (D4).** | T1.2 |
+| Q5 | ADR-0286 amende la conséquence « A raw glTF shows in neutral gray » d'ADR-0120 : d'accord ? Le numéro 0286 est le suivant de `main` au 2026-12-05 ; à revérifier avant la fusion si d'autres chantiers en ajoutent. **Réponse du 2026-12-05 : d'accord ; ADR-0286 reste `Proposed` jusqu'à la recette T2.1.** | T0.1 |
 
 ## Hors périmètre
 

@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-05
-- **Source**: this chantier: `docs/tasks/gltf-preview-runtime-path-tasks.md` (decisions D1 to D4, questions Q1 to Q5, not yet answered)
+- **Source**: this chantier: `docs/tasks/gltf-preview-runtime-path-tasks.md` (decisions D1 to D4; the author took the recommended answers to questions Q1 to Q5 on 2026-12-05)
 
 ## Context
 
@@ -19,7 +19,7 @@ Unity, Unreal and Godot each import a source file once into an engine asset (one
 
 ## Decision
 
-Proposed, to be confirmed by the author:
+Taken by the author on 2026-12-05; the record stays `Proposed` until the acceptance of the chantier (task T2.1):
 
 - **The read-only preview of a `.gltf` or `.glb` loads the model with the runtime loader** (`ModelLoader`, with the editor's asset content manager) and draws it with a `SkinnedMeshComponent`, with no material set by the preview: the default rendering of the runtime applies.
 - **The model is shown in its bind pose**; the preview plays no animation.
