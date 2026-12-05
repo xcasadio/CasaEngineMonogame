@@ -5,7 +5,8 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Application.Components;
 
 /// <summary>
-/// Holds the <see cref="ScreenFeedbackService"/> the game drives and points the pass at the active view (ADR-0284).
+/// Holds the <see cref="ScreenFeedbackService"/> the game drives, points the pass at the active view and gives its
+/// history targets back once the game stopped it (ADR-0284).
 /// </summary>
 /// <remarks>
 /// The pass itself runs inside <see cref="RenderPipeline"/>, at the end of the rendering of the target view. The
@@ -37,6 +38,26 @@ public class ScreenFeedbackComponent : GameComponent
     {
         Pass.TargetView = _game?.GameManager?.ViewManager?.ActiveView;
 
+        if (!Service.IsActive)
+        {
+            Pass.ReleaseTargets();
+        }
+
         base.Update(gameTime);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        try
+        {
+            if (disposing)
+            {
+                Pass.Dispose();
+            }
+        }
+        finally
+        {
+            base.Dispose(disposing);
+        }
     }
 }

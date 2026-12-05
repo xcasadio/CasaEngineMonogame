@@ -474,6 +474,7 @@ public class CasaEngineGame : Game, IObservableUpdate
             LensFlareRendererComponent.BeginView(view);
         };
         _renderPipeline.Retention = FrozenFrameComponent.Retention;
+        _renderPipeline.ScreenFeedback = ScreenFeedbackComponent.Pass;
 
         // Initialize the shared RT pool so RenderTargetSurface can return obsolete
         // targets to the pool instead of disposing them immediately.

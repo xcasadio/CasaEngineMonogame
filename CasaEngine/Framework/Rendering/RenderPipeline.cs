@@ -4,6 +4,7 @@ using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.FrozenFrames;
 using CasaEngine.Framework.Rendering.PostProcess;
+using CasaEngine.Framework.Rendering.ScreenFeedback;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -143,6 +144,12 @@ public sealed class RenderPipeline : IDisposable
     /// Null (the editor, tests): the pipeline is exactly the one without it.
     /// </summary>
     internal FrameRetention Retention { get; set; }
+
+    /// <summary>
+    /// The screen feedback pass (ADR-0284): a full-screen effect of the game drawn at the end of the rendering of the target
+    /// view. Null (the editor, tests), or while the game has not started the pass: the pipeline is exactly the one without it.
+    /// </summary>
+    internal ScreenFeedbackPass ScreenFeedback { get; set; }
 
     /// <summary>
     /// Optional debug overlay drawn on views that have <see cref="RenderView.ShowDebugOverlay"/> = true.
@@ -398,6 +405,7 @@ public sealed class RenderPipeline : IDisposable
             // texture), so that path is unaffected.
             var shadowSettings = (view.EnvironmentOverride ?? view.World.EnvironmentSettings).Shadows;
             var retention = Retention;
+            var screenFeedback = ScreenFeedback;
             var viewRectangle = view.Surface.ViewportRect;
             var plan = FrameCapturePlanner.Plan(new FrameCaptureInputs(
                 ShadowsEnabled: shadowSettings.Enabled,
@@ -408,8 +416,20 @@ public sealed class RenderPipeline : IDisposable
                 RetentionEnabled: retention is { Enabled: true },
                 IsTargetView: retention != null && ReferenceEquals(view, retention.TargetView),
                 CaptureRequested: retention != null && retention.Service.CaptureRequested,
-                RetainedFrameValid: retention != null && retention.IsRetainedFrameValid(viewRectangle.Width, viewRectangle.Height)));
+                RetainedFrameValid: retention != null && retention.IsRetainedFrameValid(viewRectangle.Width, viewRectangle.Height),
+                ScreenFeedbackActive: screenFeedback is { Service.IsActive: true }));
             bool useSceneRt = plan.UseSceneRt;
+
+            // The screen feedback pass decides here, like the capture, because it needs the scene target bound before the view
+            // is drawn. Without the pass active the decision is "nothing" and no further line below does anything.
+            var feedbackIsTarget = screenFeedback != null && ReferenceEquals(view, screenFeedback.TargetView);
+            var feedbackDecision = feedbackIsTarget
+                ? screenFeedback.Service.Decide(true, plan.ScreenFeedbackEligible, plan.RetainThisFrame, viewRectangle.Width, viewRectangle.Height)
+                : default;
+            if (feedbackDecision.WarnIneligible)
+            {
+                Logs.WriteWarning("[ScreenFeedback] The screen feedback pass is active but the target view cannot take it (it needs a colour clear, the back buffer as surface and as initial target, and a non-empty rectangle): the live image is shown.");
+            }
 
             // The colour pipeline is read ahead, like the shadow settings, because it decides how the view's target is
             // bound. Legacy (the default) never takes the HDR path: every line below behaves as before it existed.
@@ -563,6 +583,21 @@ public sealed class RenderPipeline : IDisposable
             }
             view.RenderStats.RenderedThisFrame = true;
             view.RenderStats.TotalCpuMilliseconds += GetElapsedMilliseconds(pipelineStartTimestamp);
+
+            // The screen feedback pass (ADR-0284) works on the image of the view once the interface, the overlays and the veil are
+            // in it, and writes its output back into the target the view was drawn into: the copy to the back buffer below, and
+            // the retention, stay as they were. The decision is not "nothing" only for an eligible view, which is drawn through
+            // the scene target (or the retained target, the same expression as the copy below).
+            if (feedbackDecision.Action != ScreenFeedbackAction.None)
+            {
+                var feedbackTarget = plan.RetainThisFrame ? retention.RetainedTarget : _sceneRt;
+                screenFeedback.Run(_graphicsDevice, _spriteBatch, RenderTargetPool.Shared, in feedbackDecision, feedbackTarget,
+                    viewRectangle.Width, viewRectangle.Height);
+            }
+            else if (feedbackIsTarget && screenFeedback.HoldsTargets)
+            {
+                screenFeedback.ReleaseTargetsIfResized(viewRectangle.Width, viewRectangle.Height);
+            }
 
             if (useSceneRt)
             {
