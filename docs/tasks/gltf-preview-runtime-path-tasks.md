@@ -1,6 +1,6 @@
 # Plan agent IA — Aperçu d'un glTF par le chemin du runtime
 
-Plan d'exécution du chantier « l'aperçu en lecture seule d'un `.glb` ou d'un `.gltf` dans l'éditeur rend le modèle comme le runtime le charge ». Proposition d'ADR : [ADR-0286](../decisions/0286-the-gltf-preview-draws-the-model-the-runtime-loads.md) (`Proposed`).
+Plan d'exécution du chantier « l'aperçu en lecture seule d'un `.glb` ou d'un `.gltf` dans l'éditeur rend le modèle comme le runtime le charge ». ADR : [ADR-0286](../decisions/0286-the-gltf-preview-draws-the-model-the-runtime-loads.md) (`Accepted` le 2026-12-05).
 
 Les décisions D1 → D4 ci-dessous ont été arbitrées avec l'auteur le 2026-12-05 (« Prendre les recommandations », réponse aux questions Q1 → Q5) : **ce plan les applique, il ne les rediscute pas**. Plan approuvé le 2026-12-05 ; l'exécution attend que l'auteur dise de la lancer.
 
@@ -149,12 +149,13 @@ Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q
 
 ## Phase 2 — Recette
 
-### 🧪 T2.1 — Recette de l'auteur dans l'éditeur
+### ✅ T2.1 — Recette de l'auteur dans l'éditeur
 
 - Objectif : smoke manuel de la « Validation globale », sur la fixture copiée dans un projet d'essai et sur un `.glb` de l'auteur.
 - Validation : regard de l'auteur. La tâche reste 🧪 jusque-là ; ADR-0286 passe en `Accepted` sur sa décision.
 - Commit : `docs(tasks): record the glTF preview acceptance`
 - Note (2026-12-05) : vérification indépendante (rôle `verifier`) sur `4b01b534` : **CONFIRMED**, aucun constat P0 à P2. Constats P4 reportés : l'aperçu vivant dans l'éditeur n'a pas été regardé (c'est cette recette) ; le test de parité ne restaure pas les états du device partagé (aucun échec observé) ; `ModelPreviewViewport.Model` et `SkinnedModel` ne s'effacent pas l'un l'autre quand un même viewport change de type de modèle (aucun appelant ne le fait). Reste : le regard de l'auteur dans l'éditeur, puis le passage d'ADR-0286 en `Accepted`.
+- Recette (2026-12-05) : captures par l'automatisation de l'éditeur (`--open-asset`, `--screenshot-out`) sur le projet de l'auteur, éditeur de `main` contre éditeur de cette branche : un personnage `.glb` (couleurs de sommet, image intégrée, squelette) passe du gris à ses couleurs ; un décor `.glb` à cinq images passe du gris à ses textures. Réponse de l'auteur : « Oui ». ADR-0286 passe en `Accepted`. Constats hors périmètre, identiques avant et après : le personnage apparaît à l'envers (l'aperçu ne tourne pas le modèle) ; le décor est sombre, son extension `KHR_materials_unlit` n'étant pas lue par le lecteur du runtime.
 
 ---
 

@@ -1,6 +1,6 @@
 # ADR-0286: The glTF preview draws the model the runtime loads
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-05
 - **Source**: this chantier: `docs/tasks/gltf-preview-runtime-path-tasks.md` (decisions D1 to D4; the author took the recommended answers to questions Q1 to Q5 on 2026-12-05)
 
@@ -19,7 +19,7 @@ Unity, Unreal and Godot each import a source file once into an engine asset (one
 
 ## Decision
 
-Taken by the author on 2026-12-05; the record stays `Proposed` until the acceptance of the chantier (task T2.1):
+Taken by the author on 2026-12-05 and accepted on the same day after the author's acceptance of the preview in the editor (task T2.1):
 
 - **The read-only preview of a `.gltf` or `.glb` loads the model with the runtime loader** (`ModelLoader`, with the editor's asset content manager) and draws it with a `SkinnedMeshComponent`, with no material set by the preview: the default rendering of the runtime applies.
 - **The model is shown in its bind pose**; the preview plays no animation.
