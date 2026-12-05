@@ -22,10 +22,10 @@ using MonoGame.Extended;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// A 3D view of one <see cref="StaticModel"/> on neutral preview lighting, rendered into a render target and shown in an
-/// <see cref="MGImage"/>. Reusable by any document that shows a static model: <see cref="ShowModel"/> displays a given model
-/// (an in-memory one is enough), <see cref="Clear"/> empties the view and <see cref="Dispose"/> releases the view, the
-/// render target and the preview world.
+/// A 3D view of one model on neutral preview lighting, rendered into a render target and shown in an <see cref="MGImage"/>.
+/// Reusable by any document that shows a model: <see cref="ShowModel"/> displays a <see cref="StaticModel"/> (an in-memory one
+/// is enough), <see cref="ShowSkinnedModel"/> a <see cref="RiggedModel"/> through the runtime component (ADR-0286),
+/// <see cref="Clear"/> empties the view and <see cref="Dispose"/> releases the view, the render target and the preview world.
 /// </summary>
 /// <remarks>
 /// The viewport does not own the model: the caller releases the model's own resources. The model is scaled and centred so
@@ -94,7 +94,8 @@ internal sealed class ModelPreviewViewport : IDisposable
     private MguiPreviewViewHost _renderViewHost;
     private Texture2D _boundTexture;
     private Entity _modelEntity;
-    private StaticModelComponent _modelComponent;
+    private PrimitiveComponent _modelComponent;
+    private string _modelName;
     private Entity _cameraEntity;
     private PerspectiveCameraComponent _camera;
     private int _rtWidth = 320;
@@ -119,8 +120,11 @@ internal sealed class ModelPreviewViewport : IDisposable
         });
     }
 
-    /// <summary>The model currently shown, or null.</summary>
+    /// <summary>The static model currently shown, or null.</summary>
     public StaticModel Model { get; private set; }
+
+    /// <summary>The rigged model currently shown, or null.</summary>
+    public RiggedModel SkinnedModel { get; private set; }
 
     /// <summary>Builds the MGUI content (a bordered image fed by the render target). Returns the same element on later calls.</summary>
     public MGElement CreateContent()
@@ -184,10 +188,32 @@ internal sealed class ModelPreviewViewport : IDisposable
         Model = model;
         AssignNeutralMaterials(model);
 
-        _modelComponent = new StaticModelComponent
+        AddModelEntity(new StaticModelComponent
         {
             StaticModel = model,
-        };
+        }, model.Name);
+    }
+
+    /// <summary>
+    /// Shows <paramref name="model"/> as a game draws it (ADR-0286): a <see cref="SkinnedMeshComponent"/> built by
+    /// <see cref="GltfModelPreview.CreateComponent"/>, in its bind pose, with no material set by the preview. Replaces the previous
+    /// model, scales and centres it to the framed extent and invalidates the view. The model is not disposed by this viewport.
+    /// </summary>
+    public void ShowSkinnedModel(RiggedModel model, string name)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        EnsureRenderViewCreated();
+        RemoveModelEntity();
+        SkinnedModel = model;
+        AddModelEntity(GltfModelPreview.CreateComponent(model), name);
+    }
+
+    private void AddModelEntity(PrimitiveComponent component, string name)
+    {
+        _modelComponent = component;
+        _modelName = name;
         _modelEntity = new Entity
         {
             Name = "ModelPreviewEntity",
@@ -207,6 +233,7 @@ internal sealed class ModelPreviewViewport : IDisposable
     {
         RemoveModelEntity();
         Model = null;
+        SkinnedModel = null;
         _renderView?.Invalidate();
     }
 
@@ -256,6 +283,7 @@ internal sealed class ModelPreviewViewport : IDisposable
         _cameraEntity = null;
         _boundTexture = null;
         Model = null;
+        SkinnedModel = null;
     }
 
     /// <summary>
@@ -296,6 +324,7 @@ internal sealed class ModelPreviewViewport : IDisposable
         _previewWorldDriver.RefreshNow();
         _modelEntity = null;
         _modelComponent = null;
+        _modelName = null;
     }
 
     private void FrameModel()
@@ -305,7 +334,7 @@ internal sealed class ModelPreviewViewport : IDisposable
         float largestSide = Math.Max(size.X, Math.Max(size.Y, size.Z));
         if (!float.IsFinite(largestSide) || largestSide <= 1e-6f)
         {
-            Logs.WriteWarning($"Model preview: '{Model?.Name}' has no usable bounding box, it is shown as is.");
+            Logs.WriteWarning($"Model preview: '{_modelName}' has no usable bounding box, it is shown as is.");
             return;
         }
 

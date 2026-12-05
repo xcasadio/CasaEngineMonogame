@@ -65,7 +65,7 @@ internal sealed class AssetPreviewPanel : IDisposable
     private MGDockPanel _root;
     private MGTextBlock _statusText;
     private ModelPreviewViewport _modelViewport;
-    private StaticModel _model;
+    private RiggedModel _model;
     private BitmapFont _sampleFont;
     private string _sampleFontFamily;
     private AudioVoiceHandle _previewVoice = AudioVoiceHandle.None;
@@ -607,9 +607,10 @@ internal sealed class AssetPreviewPanel : IDisposable
             return null;
         }
 
+        // ADR-0286: the file is read and drawn as the runtime does; a file the runtime loader refuses shows nothing.
         try
         {
-            _model = new GltfStaticModelReader().Read(_info.FullPath);
+            _model = GltfModelPreview.Load(_info.FullPath, _editorRuntime.AssetContentManager);
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or ArgumentException)
         {
@@ -618,16 +619,22 @@ internal sealed class AssetPreviewPanel : IDisposable
             return null;
         }
 
-        if (_model.Meshes.Count == 0)
+        if (_model == null)
         {
-            SetStatus("The model has no mesh to show, or it could not be read (see the logs).");
-            _model = null;
+            SetStatus("The runtime cannot load this model (see the logs).");
+            return null;
+        }
+
+        if (_model.Meshes == null || _model.Meshes.Length == 0)
+        {
+            SetStatus("The model has no mesh to show.");
+            ReleaseModel();
             return null;
         }
 
         _modelViewport = new ModelPreviewViewport(_window, _graphicsDevice, _editorRuntime, minHeight: 320);
         MGElement content = _modelViewport.CreateContent();
-        _modelViewport.ShowModel(_model);
+        _modelViewport.ShowSkinnedModel(_model, Path.GetFileNameWithoutExtension(_info.FullPath));
         return content;
     }
 
@@ -638,12 +645,7 @@ internal sealed class AssetPreviewPanel : IDisposable
             return;
         }
 
-        foreach (StaticModelMesh mesh in _model.Meshes)
-        {
-            mesh.VertexBuffer?.Dispose();
-            mesh.IndexBuffer?.Dispose();
-        }
-
+        // The preview owns the model: the SkinnedMesh of the view takes no handle on it (ADR-0286).
         _model.Dispose();
         _model = null;
     }

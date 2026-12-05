@@ -104,7 +104,7 @@ Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q
 
 ## Phase 1 — Aperçu par le chemin du runtime
 
-### ⏳ T1.1 — Fixture et tests du modèle montré
+### ✅ T1.1 — Fixture et tests du modèle montré
 
 - Objectif : un `.glb` de test écrit en dossier temporaire par SharpGLTF, avec un nœud de squelette et un `skin`, un maillage avec `COLOR_0` non blanc, une image PNG intégrée sur la couleur de base ; et des tests qui échouent tant que l'aperçu passe par le lecteur statique.
 - Fichiers : `CasaEngine.Tests/Editor/GltfPreviewModelTests.cs` (nom à confirmer contre l'organisation des tests existants), éventuellement une aide de fixture partagée si `GltfRiggedModelReaderTests` en a déjà une réutilisable.
@@ -113,8 +113,9 @@ Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q
   2. Tester la fonction de chargement de l'aperçu (introduite en T1.2) : le modèle rendu est un `RiggedModel`, ses maillages ont `HasVertexColors`, une texture de couleur de base, un squelette ; ses sommets égalent ceux que rend `ModelLoader.LoadAsset` sur le même fichier.
 - Validation : les tests compilent et échouent pour la bonne raison avant T1.2 (noté), passent après.
 - Commit : regroupé avec T1.2 si les tests ne compilent pas sans l'API qu'elle introduit (noté dans la tâche).
+- Note (2026-12-05) : regroupé avec T1.2, les tests appellent `GltfModelPreview`, qu'elle introduit ; ils n'ont donc pas pu échouer avant elle. Fixture : `CasaEngine.Tests/Editor/GltfPreviewFixture.cs` (SharpGLTF Toolkit) ; le côté jeu (dossier de projet, `.glb` et `.model` au catalogue, chargeurs du moteur, monde) : `GltfPreviewRuntimeScope.cs` ; tests : `GltfModelPreviewTests.cs`. Fait appris : le lecteur animé refuse un nœud sans nom (`SkeletonDefinition`, « Joint at index N has no name ») ; `SceneBuilder` laisse des nœuds sans nom, la fixture les nomme.
 
-### ⏳ T1.2 — L'aperçu charge par `ModelLoader` et dessine par `SkinnedMeshComponent`
+### ✅ T1.2 — L'aperçu charge par `ModelLoader` et dessine par `SkinnedMeshComponent`
 
 - Objectif : D1, D2, D4.
 - Fichiers : `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/ModelPreviewViewport.cs`.
@@ -125,6 +126,7 @@ Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q
   4. `ReleaseModel` libère le `RiggedModel` (le `SkinnedMesh` ne le possède pas, `SkinnedMesh.cs:84-87`) à la fermeture de l'onglet, avant ou après le retrait de l'entité selon l'ordre qu'exige le code lu (noté).
 - Validation : build des deux solutions ; tests de T1.1 verts ; `CasaEngine.Tests` entier vert.
 - Commit : `feat(editor): preview glTF files through the runtime model loader`
+- Note (2026-12-05) : nouvel utilitaire `CasaEngine.Editor/Controls/GltfModelPreview.cs` (`Load`, `CreateComponent`) ; `ModelPreviewViewport.ShowSkinnedModel` ; le champ du composant cadré devient un `PrimitiveComponent`. Étape 3 : aucune animation ne démarre seule (`SkinnedMeshAnimationRuntime` calcule la pose de liaison à sa construction et ne joue rien). Étape 4 : `Dispose` du panneau libère la vue (le monde d'aperçu détache l'entité) puis le `RiggedModel`. Aucun fichier de `CasaEngine/` touché. Validation : `dotnet build CasaEngine.Editor.MonoGame.sln` et `CasaEngine.MonoGame.sln` 0 erreur ; `CasaEngine.Tests` 10 913 / 10 915, les 2 échecs (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `VideoSpriteComponentGpuTests.InitializeWithWorld_WhenTheFirstPictureCannotBeDecoded_…`) passent seuls deux fois de suite, hors du périmètre.
 
 ### ⏳ T1.3 — Test GPU : l'aperçu égale le runtime
 
