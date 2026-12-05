@@ -85,11 +85,12 @@ La passe d'ADR-0284 s'applique aussi à une vue cible dont la surface est une ci
 
 ## Phase 2 : preuve et documentation
 
-### ⏳ T2.1 Démo
+### ✅ T2.1 Démo
 - Objectif : la « Screen feedback demo » gagne un cas de vue tamponnée (une variable d'environnement le choisit), prédit exactement comme les autres, la lecture se faisant dans la cible de la surface de la vue.
 - Fichiers : `CasaEngine.Demos/Demos/ScreenFeedbackDemo.cs` (et ce dont il a besoin dans la démo seulement).
 - Validation : démo PASS en `Legacy` et en HDR, dans les deux cas de vue ; empreintes de référence sans passe inchangées.
 - Commit : `test(demos): prove the screen feedback pass on a buffered view`.
+- Note de validation : démo PASS (`result=PASS`) en `Legacy` et `LinearHdr`, vue `BackBuffer` (empreintes de référence sans passe inchangées : Legacy 73C9A5DB…2642D0, HDR F089B538…E4345B7) et vue `Buffered` (`CASAENGINE_DEMO_VIEW=Buffered`, lecture dans la cible de la surface à 320 × 240 ; empreintes sans passe Legacy AE782704…89E04D0, HDR DE3F8254…EA4AF) ; la rétention et la capture ne s'appliquent pas à la vue tamponnée, leurs tours et contrôles sont omis dans ce cas.
 
 ### ⏳ T2.2 Documentation
 - Objectif : `docs/engine/screen-feedback-pass.md` (éligibilité, cible, limites, preuve) cite ADR-0285.

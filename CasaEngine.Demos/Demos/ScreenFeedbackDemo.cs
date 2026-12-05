@@ -41,6 +41,13 @@ namespace CasaEngine.Demos.Demos;
 /// shown), 22 releases the frozen frame (the live scene), 23 starts again and steps, 24 stops, 25 turns the retention off,
 /// 26 reads the last fingerprint.
 /// </para>
+/// <para>
+/// ADR-0285: with <c>CASAENGINE_DEMO_VIEW=Buffered</c> the view is a buffered virtual resolution view (<c>BufferedFit</c>),
+/// drawn into the render target of its surface at 320 x 240 and shown by its presenter, which upscales it linearly. The
+/// readings are then taken in process in that render target (the presented back buffer is not the image the pass worked on)
+/// and the same predictions hold at the virtual size. The frozen frame never retains such a view, so the turns that turn the
+/// retention on, request a capture and release the frame do nothing there, and the checks that depend on them are not made.
+/// </para>
 /// </remarks>
 public class ScreenFeedbackDemo : Demo
 {
@@ -67,6 +74,7 @@ public class ScreenFeedbackDemo : Demo
     };
 
     private CasaEngineGame _game;
+    private bool _buffered;
     private VirtualResolutionSettings _previousVirtualResolution;
     private DisplaySettings _previousDisplay;
     private Texture2D _pixel;
@@ -98,6 +106,7 @@ public class ScreenFeedbackDemo : Demo
     {
         _game = game;
         var world = game.GameManager.CurrentWorld;
+        _buffered = string.Equals(Environment.GetEnvironmentVariable("CASAENGINE_DEMO_VIEW"), "Buffered", StringComparison.OrdinalIgnoreCase);
 
         // The demos have no virtual resolution; this one plays in a world that has one. Put back in Clean.
         _previousVirtualResolution = game.RuntimeContext.ProjectSettings.VirtualResolution;
@@ -105,6 +114,7 @@ public class ScreenFeedbackDemo : Demo
         {
             Width = VirtualWidth,
             Height = VirtualHeight,
+            Mode = _buffered ? VirtualResolutionMode.BufferedFit : new VirtualResolutionSettings().Mode,
         };
 
         // 640 x 480 is k = 2 of the virtual resolution: the view covers the whole window. Put back in Clean.
@@ -180,7 +190,7 @@ public class ScreenFeedbackDemo : Demo
         switch (_turn)
         {
             case 10:
-                frozen.RetainLastFrame = true;
+                frozen.RetainLastFrame = !_buffered;
                 break;
             case 12:
                 feedback.Start(_effect);
@@ -193,8 +203,12 @@ public class ScreenFeedbackDemo : Demo
                 break;
             case 20:
                 // The capture is of the tour before, which showed the output of the last step.
-                frozen.RequestCapture();
-                frozen.ShowBase();
+                if (!_buffered)
+                {
+                    frozen.RequestCapture();
+                    frozen.ShowBase();
+                }
+
                 break;
             case 21:
                 feedback.Stop();
@@ -223,13 +237,28 @@ public class ScreenFeedbackDemo : Demo
         }
 
         var device = game.GraphicsDevice;
-        var width = device.PresentationParameters.BackBufferWidth;
-        var height = device.PresentationParameters.BackBufferHeight;
-        var data = new byte[width * height * 4];
-        device.GetBackBufferData(data);
-
         var view = game.GameManager.ViewManager.ActiveView;
         var rect = view?.Surface.ViewportRect ?? Rectangle.Empty;
+
+        // A buffered view is read in the render target of its surface: the back buffer shows it upscaled.
+        int width;
+        int height;
+        byte[] data;
+        if (_buffered && view?.Surface.RenderTarget is { } target)
+        {
+            width = target.Width;
+            height = target.Height;
+            data = new byte[width * height * 4];
+            target.GetData(data);
+        }
+        else
+        {
+            width = device.PresentationParameters.BackBufferWidth;
+            height = device.PresentationParameters.BackBufferHeight;
+            data = new byte[width * height * 4];
+            device.GetBackBufferData(data);
+        }
+
         _readings[_turn] = new Reading(_turn, width, height, rect, data, Convert.ToHexString(SHA256.HashData(data)));
 
         if (_turn == LastReadingTurn)
@@ -288,7 +317,7 @@ public class ScreenFeedbackDemo : Demo
         }
 
         var mode = game.GameManager.CurrentWorld.EnvironmentSettings.ColorPipeline.Mode;
-        Line($"demo={Title} pipeline={mode} window={WindowWidth}x{WindowHeight} virtual={VirtualWidth}x{VirtualHeight} geometryMargin=1/64 texel, ties compared at +-1, everything else octet for octet");
+        Line($"demo={Title} view={(_buffered ? "Buffered" : "BackBuffer")} pipeline={mode} window={WindowWidth}x{WindowHeight} virtual={VirtualWidth}x{VirtualHeight} geometryMargin=1/64 texel, ties compared at +-1, everything else octet for octet");
         for (var turn = FirstReadingTurn; turn <= LastReadingTurn; turn++)
         {
             var r = _readings[turn];
@@ -301,14 +330,17 @@ public class ScreenFeedbackDemo : Demo
         Line($"fingerprintA (no pass, retention off, turn 9)={fingerprintA}");
         Line($"fingerprintB (no pass, retention on, turn 11)={fingerprintB}");
 
-        // G0: the view covers the back buffer, so the coordinates of the effect are the coordinates of the back buffer.
+        // G0: the view covers the image read, so the coordinates of the effect are the coordinates of the reading: the whole
+        // back buffer, or the whole render target of the surface of a buffered view (at the virtual size).
+        var expectedWidth = _buffered ? VirtualWidth : WindowWidth;
+        var expectedHeight = _buffered ? VirtualHeight : WindowHeight;
         var whole = true;
         foreach (var r in _readings.Values)
         {
-            whole &= r.View == new Rectangle(0, 0, r.Width, r.Height) && r.Width == WindowWidth && r.Height == WindowHeight;
+            whole &= r.View == new Rectangle(0, 0, r.Width, r.Height) && r.Width == expectedWidth && r.Height == expectedHeight;
         }
 
-        Check("G0", whole, $"the view covers the whole {WindowWidth}x{WindowHeight} back buffer at every reading");
+        Check("G0", whole, $"the view covers the whole {expectedWidth}x{expectedHeight} {(_buffered ? "render target of its surface" : "back buffer")} at every reading");
 
         // Without the pass the image is the live image, with the retention on or off.
         Check("L1", fingerprintA == fingerprintB, "the live image is the same with the retention off (turn 9) and on (turn 11)");
@@ -320,7 +352,7 @@ public class ScreenFeedbackDemo : Demo
         // P6: the same scene without any pass call, built at the base commit of the work (a throwaway worktree), gave this
         // fingerprint; the harness passes it in the variable to compare with.
         var reference = Environment.GetEnvironmentVariable("CASAENGINE_SCREEN_FEEDBACK_REFERENCE_HASH");
-        if (!string.IsNullOrWhiteSpace(reference))
+        if (!_buffered && !string.IsNullOrWhiteSpace(reference))
         {
             Check("P6", string.Equals(reference.Trim(), fingerprintA, StringComparison.OrdinalIgnoreCase) && fingerprintA == fingerprintB,
                 $"the scene without the pass has the fingerprint {reference.Trim()} of the build without the pass, retention off and on");
@@ -344,8 +376,16 @@ public class ScreenFeedbackDemo : Demo
         CheckSame(Check, "H5", "turn 20 (held, capture requested and shown) equals turn 19", _readings[20], _readings[19]);
 
         // The frozen-frame capture made during the pass is the image shown at the tour before the request.
-        CheckSame(Check, "C1", "turn 21 (pass stopped, frozen image shown) equals turn 19, the image the pass displayed", _readings[21], _readings[19]);
-        Check("C2", _readings[21].Hash != fingerprintB, "turn 21 is not the live image (the capture holds the pass output, not the scene)");
+        if (_buffered)
+        {
+            // No frozen frame on a view drawn into its own target (ADR-0285): stopping the pass gives the live image back.
+            Check("C3", _readings[21].Hash == fingerprintB, "turn 21 (pass stopped, no frozen frame on a buffered view) is the live image");
+        }
+        else
+        {
+            CheckSame(Check, "C1", "turn 21 (pass stopped, frozen image shown) equals turn 19, the image the pass displayed", _readings[21], _readings[19]);
+            Check("C2", _readings[21].Hash != fingerprintB, "turn 21 is not the live image (the capture holds the pass output, not the scene)");
+        }
 
         // A new start begins again from an empty history.
         CheckSame(Check, "R1", "turn 23 (new Start and step) equals turn 12 (step 1 again, empty history)", _readings[23], _readings[12]);
