@@ -982,3 +982,10 @@
 #begin TileSets/swordman_walk_up.anim2d
 /copy:TileSets/swordman_walk_up.anim2d
 
+#begin Shaders/ScreenFeedbackProof.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/processorParam:Defines=
+/build:Shaders/ScreenFeedbackProof.fx
+

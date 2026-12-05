@@ -212,6 +212,7 @@ public class DemosGame : CasaEngineGame
         // Registered last on purpose: it moves no index that CASAENGINE_START_DEMO or a script may use.
         AddDemo(new ColorPipelineDemo(), ThemeEngineValidation);
         AddDemo(new PbrMaterialDemo(), ThemeEngineValidation);
+        AddDemo(new ScreenFeedbackDemo(), ThemeEngineValidation);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)
