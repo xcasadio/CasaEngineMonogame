@@ -1,6 +1,6 @@
 # ADR-0285: The full-screen pass also runs on a view drawn into its own target
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-05
 - **Source**: this chantier: `docs/tasks/screen-feedback-render-target-view-tasks.md` (decision D2, proposals P1 to P5, approved by the author on 2026-12-05)
 

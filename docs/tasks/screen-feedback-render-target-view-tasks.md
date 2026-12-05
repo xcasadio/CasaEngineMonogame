@@ -100,9 +100,10 @@ La passe d'ADR-0284 s'applique aussi à une vue cible dont la surface est une ci
 
 ## Phase 3 : fusion
 
-### ⏳ T3.1 Fusion locale
+### ✅ T3.1 Fusion locale
 - Objectif : après une vérification indépendante CONFIRMED, ADR-0285 passe en `Accepted` (commit sur la branche), puis `main` avance rapidement sur la branche. Pas de push.
 - Commit : `docs(adr): accept the full-screen pass on a view drawn into its own target`.
+- Note de validation : vérification indépendante CONFIRMED (builds 0 erreur, suite complète verte hors tests instables connus repassés, démo PASS dans les quatre cas, empreintes du back buffer inchangées) ; ADR-0285 `Accepted` ; `main` avance rapidement, pas de push.
 
 ## Points ouverts
 
