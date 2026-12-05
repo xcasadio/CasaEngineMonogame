@@ -92,10 +92,11 @@ La passe d'ADR-0284 s'applique aussi à une vue cible dont la surface est une ci
 - Commit : `test(demos): prove the screen feedback pass on a buffered view`.
 - Note de validation : démo PASS (`result=PASS`) en `Legacy` et `LinearHdr`, vue `BackBuffer` (empreintes de référence sans passe inchangées : Legacy 73C9A5DB…2642D0, HDR F089B538…E4345B7) et vue `Buffered` (`CASAENGINE_DEMO_VIEW=Buffered`, lecture dans la cible de la surface à 320 × 240 ; empreintes sans passe Legacy AE782704…89E04D0, HDR DE3F8254…EA4AF) ; la rétention et la capture ne s'appliquent pas à la vue tamponnée, leurs tours et contrôles sont omis dans ce cas.
 
-### ⏳ T2.2 Documentation
+### ✅ T2.2 Documentation
 - Objectif : `docs/engine/screen-feedback-pass.md` (éligibilité, cible, limites, preuve) cite ADR-0285.
 - Validation : `bash Tools/check-docs.sh --strict`, 0 violation.
 - Commit : `docs(engine): document the screen feedback pass on a view drawn into its own target`.
+- Note de validation : `docs/engine/screen-feedback-pass.md` cite ADR-0285 (éligibilité, cible, limites, preuve) ; `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ## Phase 3 : fusion
 

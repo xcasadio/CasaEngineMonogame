@@ -1,8 +1,8 @@
-# Screen feedback pass (ADR-0284)
+# Screen feedback pass (ADR-0284, ADR-0285)
 
 > **Status:** Implemented
-> **Verified against:** `0f541351`
-> **Summary:** `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game at the end of the rendering of the active view, after the interface and the veil. The effect reads the image of the view and its own previous output (a ping-pong history), and the game decides when the effect advances. This document covers the interface, the standard inputs, the cadence, eligibility, the frozen frame and the limits.
+> **Verified against:** `46f9f297`
+> **Summary:** `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game at the end of the rendering of the active view, after the interface and the veil. The effect reads the image of the view and its own previous output (a ping-pong history), and the game decides when the effect advances. The pass also runs on a view drawn into the render target of its own surface, such as a buffered virtual resolution view (ADR-0285). This document covers the interface, the standard inputs, the cadence, eligibility, the target of the pass, the frozen frame and the limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenFeedback/` (`ScreenFeedbackService`, `ScreenFeedbackOptions`, `ScreenFeedbackPlanner`, `ScreenFeedbackPass`), `CasaEngine/Framework/Application/Components/ScreenFeedbackComponent.cs`, `FrameCapturePlanner`, `RenderPipeline.Render`
 
 This is the engine's equivalent of a post-process material with a history buffer: transitions, trails and distortions written as a shader. **Engine = mechanism, game = effect and policy.** The engine draws the effect it is given, binds the standard inputs and keeps the history. It knows nothing of what the effect does. Without an active pass, the render path is the one from before (the demo checks it against a fingerprint of the base commit).
@@ -45,11 +45,13 @@ The effect is drawn as a pixel shader through `SpriteBatch`, with the image of t
 ## Eligibility and output
 
 - **Target view.** The pass runs on the active view only.
-- **Conditions.** That view must clear its colour, be drawn into the back buffer (as surface and as initial target) and have a non-empty rectangle. These are the conditions of the frozen frame retention.
-- **Ineligible view.** If the active view does not meet them, the pass does nothing, the live image is shown, and one warning is logged per `Start`.
-- **Scene target.** While the pass is active, the eligible view is drawn through the scene target.
-- **Copy back.** On every tour, after the pass, the last output is copied back into the target the view was drawn into: the scene target, or the retained target of the frozen frame. The copy to the back buffer is the one from before.
-- **Frozen frame.** The frozen frame of ADR-0086 can run at the same time. A capture taken during the pass is the image that was shown.
+- **Conditions.** The view must clear its colour and have a non-empty rectangle, and meet one of two cases:
+  - **Back buffer** (ADR-0284): drawn into the back buffer, as surface and as initial target. These are the conditions of the frozen frame retention.
+  - **Own target** (ADR-0285): the surface is not the back buffer and has a render target (a `RenderTargetSurface`, as a buffered virtual resolution view has). The initial target does not matter.
+- **Ineligible view.** If the active view meets neither case, the pass does nothing, the live image is shown, and one warning per `Start` names both cases.
+- **Target of the pass.** In the back buffer case the eligible view is drawn through the scene target while the pass is active. In the own target case nothing is forced: the pass reads and rewrites the render target of the surface, at its size (the virtual size for a buffered view, so the history has that size), after the interface and before the presenter, which then shows the output (and upscales it for a buffered view).
+- **Copy back.** On every tour, after the pass, the last output is copied back into the target the view was drawn into: the scene target, the retained target of the frozen frame, or the render target of the surface. The copy to the back buffer, and the presenter, are the ones from before.
+- **Frozen frame.** The frozen frame of ADR-0086 can run at the same time in the back buffer case; a capture taken during the pass is the image that was shown. A view drawn into its own target is never retained.
 
 ## Example
 
@@ -80,6 +82,7 @@ The "Screen feedback demo" (`CasaEngine.Demos/Demos/ScreenFeedbackDemo.cs`, proo
   - `Stop`;
   - a restart;
   - the back buffer without the pass, against a fingerprint of the base commit (`CASAENGINE_SCREEN_FEEDBACK_REFERENCE_HASH`).
+- **Buffered view.** With `CASAENGINE_DEMO_VIEW=Buffered` the demo plays in a `BufferedFit` view at 320 x 240 and predicts the same steps from the render target of the surface, read in process (the presented back buffer is an upscaled image). The turns and checks of the frozen frame are left out there, since such a view is never retained.
 - **Unit and GPU tests.** `ScreenFeedbackServiceTests`, `FrameCapturePlannerTests`, `ScreenFeedbackPassGpuTests`, `ScreenFeedbackPipelineGpuTests`.
 
 ## Limits
@@ -88,3 +91,4 @@ The "Screen feedback demo" (`CasaEngine.Demos/Demos/ScreenFeedbackDemo.cs`, proo
 - While active, the pass costs one full-screen draw on a step tour and one full-screen copy on every tour.
 - The history targets are `Color` targets at the size of the view, taken from `RenderTargetPool`. A change of size starts again from an empty history.
 - The image the effect reads includes the interface and the veil of the view.
+- The pass runs at the size of the view's target: for a buffered view it is the virtual size, not the window size.
