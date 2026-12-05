@@ -425,11 +425,11 @@ public sealed class RenderPipeline : IDisposable
             // is drawn. Without the pass active the decision is "nothing" and no further line below does anything.
             var feedbackIsTarget = screenFeedback != null && ReferenceEquals(view, screenFeedback.TargetView);
             var feedbackDecision = feedbackIsTarget
-                ? screenFeedback.Service.Decide(true, plan.ScreenFeedbackEligible && !plan.ScreenFeedbackOnSurface, plan.RetainThisFrame, viewRectangle.Width, viewRectangle.Height)
+                ? screenFeedback.Service.Decide(true, plan.ScreenFeedbackEligible, plan.RetainThisFrame, viewRectangle.Width, viewRectangle.Height)
                 : default;
             if (feedbackDecision.WarnIneligible)
             {
-                Logs.WriteWarning("[ScreenFeedback] The screen feedback pass is active but the target view cannot take it (it needs a colour clear, the back buffer as surface and as initial target, and a non-empty rectangle): the live image is shown.");
+                Logs.WriteWarning("[ScreenFeedback] The screen feedback pass is active but the target view cannot take it (it needs a colour clear and a non-empty rectangle, and either the back buffer as surface and as initial target, or a surface that is not the back buffer and has a render target): the live image is shown.");
             }
 
             // The colour pipeline is read ahead, like the shadow settings, because it decides how the view's target is
@@ -588,10 +588,13 @@ public sealed class RenderPipeline : IDisposable
             // The screen feedback pass (ADR-0284) works on the image of the view once the interface, the overlays and the veil are
             // in it, and writes its output back into the target the view was drawn into: the copy to the back buffer below, and
             // the retention, stay as they were. The decision is not "nothing" only for an eligible view, which is drawn through
-            // the scene target (or the retained target, the same expression as the copy below).
+            // the scene target (or the retained target, the same expression as the copy below), or for a view drawn into the render
+            // target of its own surface (ADR-0285), the target of that surface, which the presenter shows afterwards.
             if (feedbackDecision.Action != ScreenFeedbackAction.None)
             {
-                var feedbackTarget = plan.RetainThisFrame ? retention.RetainedTarget : _sceneRt;
+                var feedbackTarget = plan.ScreenFeedbackOnSurface
+                    ? view.Surface.RenderTarget
+                    : plan.RetainThisFrame ? retention.RetainedTarget : _sceneRt;
                 screenFeedback.Run(_graphicsDevice, _spriteBatch, RenderTargetPool.Shared, in feedbackDecision, feedbackTarget,
                     viewRectangle.Width, viewRectangle.Height);
             }

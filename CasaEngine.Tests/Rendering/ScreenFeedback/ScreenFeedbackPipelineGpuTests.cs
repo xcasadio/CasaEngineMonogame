@@ -122,6 +122,124 @@ technique Feedback { pass P0 { PixelShader = compile PS_MODEL PS_Feedback(); } }
         });
     }
 
+    // ---- ADR-0285: a view drawn into the render target of its own surface (a buffered virtual resolution view) ----
+
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OnARenderTargetView_TheEffectAdvancesOnlyOnAStep_AndTheSurfaceTargetHoldsTheOutput(bool hdr)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scope = new PipelineScope(retention: false, hdr, surfaceSize: new Point(320, 240));
+            var liveFirst = scope.LiveColor(First);
+            var liveSecond = scope.LiveColor(Second);
+            var liveLime = scope.LiveColor(Color.Lime);
+            Assert.NotEqual(liveFirst, liveSecond);
+
+            scope.Service.Start(scope.Effect);
+
+            // Before any step the live image is shown, and the pass holds nothing.
+            scope.View.ClearColor = First;
+            scope.Render();
+            AssertAll(liveFirst, scope.ReadView(), 1);
+            Assert.False(scope.Pass.HoldsTargets);
+
+            // First step: no history, the output is the image of the view.
+            scope.Service.Step();
+            scope.Render();
+            AssertAll(liveFirst, scope.ReadView(), 1);
+
+            // The history is at the size of the surface, not of the back buffer.
+            Assert.NotNull(scope.Pass.Output);
+            Assert.Equal(320, scope.Pass.Output.Width);
+            Assert.Equal(240, scope.Pass.Output.Height);
+
+            // Second step: the average of the output and the new image of the view.
+            scope.View.ClearColor = Second;
+            scope.Service.Step();
+            scope.Render();
+            var average = Average(liveFirst, liveSecond);
+            AssertAll(average, scope.ReadView(), 2);
+
+            // A tour without a step: the view is drawn in another colour, the last output is shown.
+            scope.View.ClearColor = Color.Lime;
+            scope.Render();
+            AssertAll(average, scope.ReadView(), 2);
+            Assert.NotEqual(liveLime, average);
+
+            // Stop: the live image is back at the next tour, and the history targets are given back.
+            scope.Service.Stop();
+            scope.Render();
+            AssertAll(liveLime, scope.ReadView(), 1);
+            scope.Component.Release();
+            Assert.False(scope.Pass.HoldsTargets);
+        });
+    }
+
+    [GpuFact]
+    public void OnARenderTargetView_ASizeChangeStartsAgainFromAnInvalidHistory()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scope = new PipelineScope(retention: false, hdr: false, surfaceSize: new Point(320, 240));
+            scope.Service.Start(scope.Effect);
+            scope.View.ClearColor = First;
+            scope.Service.Step();
+            scope.Render();
+            scope.View.ClearColor = Second;
+            scope.Service.Step();
+            scope.Render();
+
+            scope.ResizeSurface(160, 120);
+            scope.View.ClearColor = Color.Lime;
+            scope.Service.Step();
+            scope.Render();
+
+            // A new history of the new size: the output is the image of the view, not an average with the old output.
+            Assert.Equal(160, scope.Pass.Output.Width);
+            AssertAll(Color.Lime, scope.ReadView(), 1);
+        });
+    }
+
+    [GpuFact]
+    public void OnARenderTargetView_WithoutAPass_TheTargetIsTheLiveImage()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scope = new PipelineScope(retention: false, hdr: false, surfaceSize: new Point(320, 240));
+            scope.View.ClearColor = First;
+            scope.Render();
+            AssertAll(First, scope.ReadView(), 0);
+
+            scope.View.ClearColor = Second;
+            scope.Render();
+            AssertAll(Second, scope.ReadView(), 0);
+            Assert.False(scope.Pass.HoldsTargets);
+        });
+    }
+
+    [GpuFact]
+    public void OnARenderTargetView_AViewThatKeepsItsColour_IsNotTakenByThePass()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scope = new PipelineScope(retention: false, hdr: false, surfaceSize: new Point(320, 240));
+            scope.View.ClearColor = First;
+            scope.Render();
+            scope.View.ClearColorBuffer = false;
+            scope.View.ClearColor = Second;
+            scope.Service.Start(scope.Effect);
+            scope.Service.Step();
+
+            scope.Render();
+
+            Assert.False(scope.Pass.HoldsTargets);
+            Assert.True(scope.Service.StepPending);
+            AssertAll(First, scope.ReadView(), 0);
+        });
+    }
+
     [GpuFact]
     public void AViewThatKeepsItsColour_IsNotTakenByThePass_AndWarnsNothingBlocking()
     {
@@ -181,7 +299,9 @@ technique Feedback { pass P0 { PixelShader = compile PS_MODEL PS_Feedback(); } }
         private readonly FrameRetention _retention;
         private readonly RenderPipeline _pipeline;
 
-        public PipelineScope(bool retention, bool hdr)
+        private readonly RenderTargetSurface _surface;
+
+        public PipelineScope(bool retention, bool hdr, Point? surfaceSize = null)
         {
             _device = GpuDeviceHost.Instance.GraphicsDevice;
             _previousShared = RenderTargetPool.Shared;
@@ -205,7 +325,13 @@ technique Feedback { pass P0 { PixelShader = compile PS_MODEL PS_Feedback(); } }
             }
 
             var camera = new Camera2dComponent();
-            View = new RenderView(world, camera, new BackBufferSurface(new Rectangle(0, 0, width, height)))
+            if (surfaceSize is { } size)
+            {
+                _surface = new RenderTargetSurface(_device, size.X, size.Y);
+            }
+
+            IRenderSurface surface = _surface != null ? _surface : new BackBufferSurface(new Rectangle(0, 0, width, height));
+            View = new RenderView(world, camera, surface)
             {
                 Pipeline = new NothingPipeline(),
             };
@@ -238,7 +364,26 @@ technique Feedback { pass P0 { PixelShader = compile PS_MODEL PS_Feedback(); } }
         {
             View.ClearColor = clearColor;
             Render();
-            return ReadBackBuffer()[0];
+            return ReadView()[0];
+        }
+
+        /// <summary>The image of the view: the target of its surface for a view drawn into its own target, else the back buffer.</summary>
+        public Color[] ReadView()
+        {
+            if (_surface == null)
+            {
+                return ReadBackBuffer();
+            }
+
+            var target = _surface.RenderTarget;
+            var pixels = new Color[target.Width * target.Height];
+            target.GetData(pixels);
+            return pixels;
+        }
+
+        public void ResizeSurface(int width, int height)
+        {
+            _surface.EnsureSize(width, height);
         }
 
         public Color[] ReadBackBuffer()
@@ -261,6 +406,7 @@ technique Feedback { pass P0 { PixelShader = compile PS_MODEL PS_Feedback(); } }
         {
             Pass.Dispose();
             Effect.Dispose();
+            _surface?.Dispose();
             _retention.Dispose();
             _pipeline.Dispose();
             _spriteBatch.Dispose();

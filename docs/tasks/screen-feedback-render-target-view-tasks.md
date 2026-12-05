@@ -76,11 +76,12 @@ La passe d'ADR-0284 s'applique aussi à une vue cible dont la surface est une ci
 - Commit : `feat(rendering): decide the screen feedback pass for a view drawn into its own target`.
 - Note de validation : `FrameCapturePlannerTests` : 46 réussis (dont 5 nouveaux cas du second cas) ; build `CasaEngine.MonoGame.sln` : 0 erreur. Garde temporaire dans `RenderPipeline` (la passe ne s'exécute pas encore sur la surface), retirée en T1.3.
 
-### ⏳ T1.3 Pipeline
+### ✅ T1.3 Pipeline
 - Objectif : la passe s'exécute sur `view.Surface.RenderTarget` dans le second cas, en `Legacy` et en HDR, avant le présentateur ; avertissement mis à jour (P4).
 - Fichiers : `RenderPipeline.cs`, tests GPU `ScreenFeedbackPipelineGpuTests`.
 - Validation : tests GPU : une vue sur `RenderTargetSurface` de 320 × 240 avec la passe active a, dans sa cible, la sortie de l'effet ; un tour sans pas garde la sortie ; `Stop` rend l'image vivante ; historique à la taille de la surface ; sans passe, la cible est identique au chemin d'avant.
 - Commit : `feat(rendering): run the screen feedback pass on a view drawn into its own target`.
+- Note de validation : tests GPU `ScreenFeedbackPipelineGpuTests` sur une `RenderTargetSurface` 320 × 240, en `Legacy` et en HDR : sortie de l'effet dans la cible, tour sans pas, `Stop`, historique à la taille de la surface, changement de taille, sans passe identique ; cas du back buffer inchangés ; builds des deux solutions : 0 erreur ; suite complète 10909 réussis, 2 échecs intermittents (un test OpenAL de perte de périphérique, un test physique sans allocation) réussis au second passage.
 
 ## Phase 2 : preuve et documentation
 
