@@ -16,6 +16,10 @@ How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex
 
 The loader retains glTF material properties, but the default renderer currently uses their alpha coverage and double-sided flag only; it does not yet shade with the imported PBR factors and textures. A script can set `SkinnedMeshComponent.Material` or `PbrMaterial` as before. Transparency, override rules and sorting limits are described in [pbr-rendering.md](pbr-rendering.md#transparency).
 
+## Node names
+
+Every node of a glTF file becomes a joint of the skeleton, and joints are found by name (animation tracks, retarget profiles, foot locks). glTF does not require a name, so `GltfRiggedModelReader` names a node that has none (absent, empty or white space) `node-<index>`, its index in the `nodes` array of the file, with `_<n>` appended (smallest `n` from 1) when a name of the file or an earlier generated name holds it. Named nodes keep their name; two nodes with the same name are still refused. One information line per file gives the count of named nodes. A generated name follows the order of the nodes in the file: name in the authoring tool every node an animation asset or a profile refers to. Decision: ADR-0287.
+
 ## Step interpolation
 
 An animation track carries an `AnimationInterpolationMode` per channel (translation, rotation, scale): `Linear` (default) or `Step`. A step track holds the value of a key until the next key, and takes a key's value at its exact instant; in a loop, the last key is held until the end of the period (see [animation-clip-loop-period.md](animation-clip-loop-period.md)), then the first key comes back.

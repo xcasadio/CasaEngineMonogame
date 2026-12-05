@@ -300,7 +300,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0284](0284-a-game-effect-runs-as-a-full-screen-pass-with-a-history.md) | A game effect runs as a full-screen pass with a history | Accepted | 2026-12-05 |
 | [ADR-0285](0285-the-full-screen-pass-also-runs-on-a-view-drawn-into-its-own-target.md) | The full-screen pass also runs on a view drawn into its own target | Accepted | 2026-12-05 |
 | [ADR-0286](0286-the-gltf-preview-draws-the-model-the-runtime-loads.md) | The glTF preview draws the model the runtime loads | Accepted | 2026-12-05 |
-| [ADR-0287](0287-the-gltf-reader-names-the-nodes-that-have-no-name.md) | The glTF reader names the nodes that have no name | Proposed | 2026-12-05 |
+| [ADR-0287](0287-the-gltf-reader-names-the-nodes-that-have-no-name.md) | The glTF reader names the nodes that have no name | Accepted | 2026-12-05 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

@@ -74,12 +74,13 @@ Un fichier `.gltf` ou `.glb` dont un nœud n'a pas de nom se charge par `GltfRig
 - Commit : `feat(gltf): name the nodes that have no name when reading a model`
 - Note (2026-12-05) : `GltfRiggedModelReader.NameNodes` calcule les noms avant l'arbre ; la ligne d'information porte le chemin du fichier. Test `LoadAsset_NamesTheNodesThatHaveNoName_AndBindsTheirAnimationChannels` ; contre-essai : avec l'ancienne ligne (`gltfNode.Name ?? string.Empty`), il échoue sur « Joint at index 0 has no name. ». `dotnet build CasaEngine.Editor.MonoGame.sln` et `CasaEngine.MonoGame.sln` : 0 erreur ; `CasaEngine.Tests` : 10 912 / 10 912.
 
-### ⏳ T1.2 — Documentation et ADR acceptée
+### ✅ T1.2 — Documentation et ADR acceptée
 
 - Objectif : la règle écrite là où on lit le comportement du lecteur ; ADR-0287 `Accepted` après la vérification indépendante.
 - Fichiers : `docs/engine/skinned-mesh-animation.md`, l'ADR et son index, ce plan, l'index des plans.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(gltf): record how unnamed glTF nodes are named`
+- Note (2026-12-05) : section « Node names » de `docs/engine/skinned-mesh-animation.md`. Vérificateur indépendant : CONFIRMED (39/39 tests du lecteur rejoués ; sondes : nom généré face à un vrai nom placé plus loin, racine synthétique, nœud hors de la scène, chaîne de suffixes, nom vide, doublon de vrais noms toujours refusé, import de l'éditeur cohérent). Avertissements P4, reportés : le compte de la ligne d'information inclut les nœuds sans nom hors de la scène, absents du modèle ; un vrai nom porté par un nœud hors de la scène peut faire suffixer un nom généré (conforme à D2). Changement de comportement attendu : à l'import de l'éditeur, un fichier animé à nœuds sans nom, qui retombait en modèle statique après l'exception, s'importe désormais en modèle animé.
 
 ## Points ouverts
 

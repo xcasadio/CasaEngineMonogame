@@ -1,6 +1,6 @@
 # ADR-0287: The glTF reader names the nodes that have no name
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-05
 - **Source**: this chantier: [gltf-unnamed-nodes-tasks.md](../tasks/gltf-unnamed-nodes-tasks.md)
 
