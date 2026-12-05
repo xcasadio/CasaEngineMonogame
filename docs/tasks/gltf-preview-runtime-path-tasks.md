@@ -149,11 +149,12 @@ Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q
 
 ## Phase 2 — Recette
 
-### ⏳ T2.1 — Recette de l'auteur dans l'éditeur
+### 🧪 T2.1 — Recette de l'auteur dans l'éditeur
 
 - Objectif : smoke manuel de la « Validation globale », sur la fixture copiée dans un projet d'essai et sur un `.glb` de l'auteur.
 - Validation : regard de l'auteur. La tâche reste 🧪 jusque-là ; ADR-0286 passe en `Accepted` sur sa décision.
 - Commit : `docs(tasks): record the glTF preview acceptance`
+- Note (2026-12-05) : vérification indépendante (rôle `verifier`) sur `4b01b534` : **CONFIRMED**, aucun constat P0 à P2. Constats P4 reportés : l'aperçu vivant dans l'éditeur n'a pas été regardé (c'est cette recette) ; le test de parité ne restaure pas les états du device partagé (aucun échec observé) ; `ModelPreviewViewport.Model` et `SkinnedModel` ne s'effacent pas l'un l'autre quand un même viewport change de type de modèle (aucun appelant ne le fait). Reste : le regard de l'auteur dans l'éditeur, puis le passage d'ADR-0286 en `Accepted`.
 
 ---
 
