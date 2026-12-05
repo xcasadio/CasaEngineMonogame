@@ -10,6 +10,7 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 
 | Plan | Sujet | État |
 |---|---|---|
+| [screen-feedback-render-target-view-tasks.md](screen-feedback-render-target-view-tasks.md) | Passe plein écran sur une vue dessinée dans sa propre cible (vue à résolution virtuelle tamponnée) : second cas d'éligibilité, passe sur la cible de la surface, démo à prédiction exacte (ADR-0285 `Proposed` ; P1 à P5 couverts par la demande de l'auteur du 2026-12-05) | actif |
 | [screen-feedback-pass-tasks.md](screen-feedback-pass-tasks.md) | Passe plein écran avec historique : le jeu fournit un effet (asset `.mgfxc`) qui lit l'image finale de la vue et sa sortie précédente en ping-pong, appliqué après l'interface aux tours où le jeu avance l'effet ; démo à prédiction exacte (P1 à P6 validés ; tâches T1.1 à T2.2 ✅, vérification CONFIRMED ; ADR-0284 `Accepted`, fusionné dans `main` le 2026-12-05) | suites O4 |
 | [cutscene-editor-timeline-comfort-tasks.md](cutscene-editor-timeline-comfort-tasks.md) | Éditeur de cutscenes visuel, tranche J : confort de la timeline (redimensionner une barre par son bord droit, aimantation aux voisins et à la tête de lecture, focus clavier avec Suppr, touches du transport et déplacement d'une image, vitesse de lecture) (ADR-0280, `Proposed`) | actif |
 | [editor-camera-gizmo-tasks.md](editor-camera-gizmo-tasks.md) | Vue de l'éditeur : icône des caméras du monde (et clic sur les icônes), frustum de la caméra sélectionnée, aperçu en incrustation, « voir à travers » avec pilotage annulable | actif |
