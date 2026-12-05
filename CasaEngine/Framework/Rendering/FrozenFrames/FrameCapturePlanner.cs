@@ -30,6 +30,16 @@ internal static class FrameCapturePlanner
             && inputs.SurfaceIsBackBuffer
             && !inputs.ViewRectangleIsEmpty;
 
+        // The second case (ADR-0285): a view drawn into the render target of its own surface (a buffered virtual resolution view)
+        // takes the pass on that target. The initial target does not matter, the view sets its own, and the scene target is not
+        // forced. The retention never applies here, it needs the back buffer.
+        var onSurface = inputs.ScreenFeedbackActive
+            && inputs.IsTargetView
+            && inputs.ClearColorBuffer
+            && !inputs.SurfaceIsBackBuffer
+            && inputs.SurfaceHasRenderTarget
+            && !inputs.ViewRectangleIsEmpty;
+
         var copy = false;
         var unavailable = false;
         if (inputs.CaptureRequested && inputs.IsTargetView)
@@ -44,6 +54,6 @@ internal static class FrameCapturePlanner
             }
         }
 
-        return new FrameCapturePlan(oldRule || retain || feedback, copy, unavailable, retain, feedback);
+        return new FrameCapturePlan(oldRule || retain || feedback, copy, unavailable, retain, feedback || onSurface, onSurface);
     }
 }

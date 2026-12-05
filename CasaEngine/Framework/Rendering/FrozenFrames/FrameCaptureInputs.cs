@@ -11,6 +11,7 @@ namespace CasaEngine.Framework.Rendering.FrozenFrames;
 /// <param name="CaptureRequested">A capture request waits.</param>
 /// <param name="RetainedFrameValid">A retained frame of the size of the view exists and is not lost.</param>
 /// <param name="ScreenFeedbackActive">The screen feedback pass is active (ADR-0284). It is drawn through the scene target under the conditions of the retention.</param>
+/// <param name="SurfaceHasRenderTarget">The surface of the view is not the back buffer and has a non-null render target (ADR-0285).</param>
 internal readonly record struct FrameCaptureInputs(
     bool ShadowsEnabled,
     bool ClearColorBuffer,
@@ -21,4 +22,5 @@ internal readonly record struct FrameCaptureInputs(
     bool IsTargetView,
     bool CaptureRequested,
     bool RetainedFrameValid,
-    bool ScreenFeedbackActive = false);
+    bool ScreenFeedbackActive = false,
+    bool SurfaceHasRenderTarget = false);

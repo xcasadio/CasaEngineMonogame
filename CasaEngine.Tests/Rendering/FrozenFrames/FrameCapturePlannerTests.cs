@@ -219,4 +219,76 @@ public class FrameCapturePlannerTests
         Assert.Equal(before.CaptureUnavailable, after.CaptureUnavailable);
         Assert.Equal(before.RetainThisFrame, after.RetainThisFrame);
     }
+
+    // ---- Screen feedback pass on a view drawn into its own target (ADR-0285) ----
+
+    /// <summary>A target view drawn into the render target of its own surface, as a buffered virtual resolution view is.</summary>
+    private static FrameCaptureInputs OnSurface() => Eligible() with
+    {
+        RetentionEnabled = false,
+        ScreenFeedbackActive = true,
+        SurfaceIsBackBuffer = false,
+        SurfaceHasRenderTarget = true,
+    };
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ScreenFeedbackOnSurface_IsEligible_WithoutForcingTheSceneTarget_WhateverTheInitialTarget(bool initialIsBackBuffer)
+    {
+        var inputs = OnSurface() with { InitialTargetIsBackBuffer = initialIsBackBuffer };
+
+        var plan = FrameCapturePlanner.Plan(in inputs);
+
+        Assert.True(plan.ScreenFeedbackEligible);
+        Assert.True(plan.ScreenFeedbackOnSurface);
+        Assert.False(plan.UseSceneRt);
+        Assert.False(plan.RetainThisFrame);
+    }
+
+    [Fact]
+    public void ScreenFeedbackOnSurface_IsNotEligible_WhenInactive()
+    {
+        var inputs = OnSurface() with { ScreenFeedbackActive = false };
+
+        var plan = FrameCapturePlanner.Plan(in inputs);
+
+        Assert.False(plan.ScreenFeedbackEligible);
+        Assert.False(plan.ScreenFeedbackOnSurface);
+    }
+
+    [Theory]
+    [InlineData("not the target view")]
+    [InlineData("no colour clear")]
+    [InlineData("no render target")]
+    [InlineData("empty rectangle")]
+    public void ScreenFeedbackOnSurface_IsNotEligible_WhenAConditionFails(string cause)
+    {
+        var inputs = OnSurface();
+        inputs = cause switch
+        {
+            "not the target view" => inputs with { IsTargetView = false },
+            "no colour clear" => inputs with { ClearColorBuffer = false },
+            "no render target" => inputs with { SurfaceHasRenderTarget = false },
+            _ => inputs with { ViewRectangleIsEmpty = true },
+        };
+
+        var plan = FrameCapturePlanner.Plan(in inputs);
+
+        Assert.False(plan.ScreenFeedbackOnSurface);
+        Assert.False(plan.UseSceneRt);
+        Assert.False(plan.RetainThisFrame);
+    }
+
+    [Fact]
+    public void ScreenFeedbackOnSurface_DoesNotChangeTheBackBufferCase()
+    {
+        var inputs = Eligible() with { RetentionEnabled = false, ScreenFeedbackActive = true };
+
+        var plan = FrameCapturePlanner.Plan(in inputs);
+
+        Assert.True(plan.ScreenFeedbackEligible);
+        Assert.False(plan.ScreenFeedbackOnSurface);
+        Assert.True(plan.UseSceneRt);
+    }
 }

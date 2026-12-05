@@ -417,14 +417,15 @@ public sealed class RenderPipeline : IDisposable
                 IsTargetView: retention != null && ReferenceEquals(view, retention.TargetView),
                 CaptureRequested: retention != null && retention.Service.CaptureRequested,
                 RetainedFrameValid: retention != null && retention.IsRetainedFrameValid(viewRectangle.Width, viewRectangle.Height),
-                ScreenFeedbackActive: screenFeedback is { Service.IsActive: true }));
+                ScreenFeedbackActive: screenFeedback is { Service.IsActive: true },
+                SurfaceHasRenderTarget: !view.Surface.IsBackBuffer && view.Surface.RenderTarget != null));
             bool useSceneRt = plan.UseSceneRt;
 
             // The screen feedback pass decides here, like the capture, because it needs the scene target bound before the view
             // is drawn. Without the pass active the decision is "nothing" and no further line below does anything.
             var feedbackIsTarget = screenFeedback != null && ReferenceEquals(view, screenFeedback.TargetView);
             var feedbackDecision = feedbackIsTarget
-                ? screenFeedback.Service.Decide(true, plan.ScreenFeedbackEligible, plan.RetainThisFrame, viewRectangle.Width, viewRectangle.Height)
+                ? screenFeedback.Service.Decide(true, plan.ScreenFeedbackEligible && !plan.ScreenFeedbackOnSurface, plan.RetainThisFrame, viewRectangle.Width, viewRectangle.Height)
                 : default;
             if (feedbackDecision.WarnIneligible)
             {

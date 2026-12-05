@@ -69,11 +69,12 @@ La passe d'ADR-0284 s'applique aussi à une vue cible dont la surface est une ci
 - Commit : `docs(adr): let the full-screen pass run on a view drawn into its own target`.
 - Note de validation : ADR-0285 (`Proposed`) écrite, index des ADR et index des plans à jour ; `bash Tools/check-docs.sh --strict` : 0 violation.
 
-### ⏳ T1.2 Décision pure
+### ✅ T1.2 Décision pure
 - Objectif : `FrameCaptureInputs` reçoit l'information « la surface a une cible de rendu » ; `FrameCapturePlan` dit si la passe s'applique sur la surface (second cas), sans forcer la cible de scène ; `ScreenFeedbackEligible` vaut vrai dans l'un ou l'autre cas.
 - Fichiers : `CasaEngine/Framework/Rendering/FrozenFrames/FrameCaptureInputs.cs`, `FrameCapturePlan.cs`, `FrameCapturePlanner.cs`, `RenderPipeline.cs` (construction des entrées seulement), tests `FrameCapturePlannerTests`.
 - Validation : tests du second cas (éligible, et chaque condition manquante), tests existants inchangés.
 - Commit : `feat(rendering): decide the screen feedback pass for a view drawn into its own target`.
+- Note de validation : `FrameCapturePlannerTests` : 46 réussis (dont 5 nouveaux cas du second cas) ; build `CasaEngine.MonoGame.sln` : 0 erreur. Garde temporaire dans `RenderPipeline` (la passe ne s'exécute pas encore sur la surface), retirée en T1.3.
 
 ### ⏳ T1.3 Pipeline
 - Objectif : la passe s'exécute sur `view.Surface.RenderTarget` dans le second cas, en `Legacy` et en HDR, avant le présentateur ; avertissement mis à jour (P4).
