@@ -297,6 +297,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0281](0281-one-video-player-plays-the-sound-of-its-container.md) | One video player plays the sound of its container, on a chosen bus, under the controls of its host | Accepted | 2026-12-04 |
 | [ADR-0282](0282-one-triangle-field-with-a-version-2-format-and-stacked-floors.md) | One triangle field with a version 2 format, stacked floors and segments | Accepted | 2026-12-04 |
 | [ADR-0283](0283-a-character-controller-picks-footprint-glide-or-heading-moves-by-a-setting.md) | A character controller picks footprint, glide or heading moves by a setting | Accepted | 2026-12-04 |
+| [ADR-0284](0284-a-game-effect-runs-as-a-full-screen-pass-with-a-history.md) | A game effect runs as a full-screen pass with a history | Proposed | 2026-12-05 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
