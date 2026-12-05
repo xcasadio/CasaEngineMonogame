@@ -62,7 +62,7 @@ Un fichier `.gltf` ou `.glb` dont un nœud n'a pas de nom se charge par `GltfRig
 
 ## Phase 1 — Lecteur
 
-### ⏳ T1.1 — Le lecteur nomme les nœuds sans nom
+### ✅ T1.1 — Le lecteur nomme les nœuds sans nom
 
 - Objectif : D1 → D4.
 - Fichiers : `CasaEngine/Framework/Assets/Animations/GltfRiggedModelReader.cs`, `CasaEngine.Tests/Animation/GltfRiggedModelReaderTests.cs`.
@@ -72,6 +72,7 @@ Un fichier `.gltf` ou `.glb` dont un nœud n'a pas de nom se charge par `GltfRig
   3. Tests : un fichier avec un nœud sans nom, un nœud au nom vide d'espaces, un nœud dont le vrai nom est le nom qu'on aurait généré pour un autre, et un canal d'animation sur un nœud sans nom. Le modèle se charge ; les noms valent D1 et D2 ; les vrais noms sont inchangés ; le clip a une piste sur l'articulation au nom généré.
 - Validation : build des deux solutions ; tests du lecteur verts ; `CasaEngine.Tests` entier.
 - Commit : `feat(gltf): name the nodes that have no name when reading a model`
+- Note (2026-12-05) : `GltfRiggedModelReader.NameNodes` calcule les noms avant l'arbre ; la ligne d'information porte le chemin du fichier. Test `LoadAsset_NamesTheNodesThatHaveNoName_AndBindsTheirAnimationChannels` ; contre-essai : avec l'ancienne ligne (`gltfNode.Name ?? string.Empty`), il échoue sur « Joint at index 0 has no name. ». `dotnet build CasaEngine.Editor.MonoGame.sln` et `CasaEngine.MonoGame.sln` : 0 erreur ; `CasaEngine.Tests` : 10 912 / 10 912.
 
 ### ⏳ T1.2 — Documentation et ADR acceptée
 

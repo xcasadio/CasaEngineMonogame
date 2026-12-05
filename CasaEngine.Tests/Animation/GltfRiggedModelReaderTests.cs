@@ -1199,6 +1199,41 @@ public class GltfRiggedModelReaderTests
     }
 
     [Fact]
+    public void LoadAsset_NamesTheNodesThatHaveNoName_AndBindsTheirAnimationChannels()
+    {
+        string modelPath = CreateUnnamedNodesGltfProbe();
+
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+
+            // ADR-0287: node 0 has no name, node 1 is named "node-2", node 2 has no name and node 3 a name of spaces.
+            Assert.NotNull(model);
+            Assert.Equal(
+                new[] { "node-0", "node-2", "node-2_1", "node-3" },
+                model.FlatListToAllNodes.Select(node => node.Name).ToArray());
+
+            var skeleton = model.SkeletonDefinition;
+            Assert.NotNull(skeleton);
+            Assert.True(skeleton.TryGetJointIndex("node-2", out int namedJoint));
+            Assert.True(skeleton.TryGetJointIndex("node-2_1", out int unnamedJoint));
+            Assert.NotEqual(namedJoint, unnamedJoint);
+
+            // The channel targets node 2 by index: its track is on the joint with the generated name, and on no other joint.
+            var clip = Assert.Single(model.AnimationClips);
+            for (var jointIndex = 0; jointIndex < clip.Skeleton.Count; jointIndex++)
+            {
+                bool hasTranslation = clip.TryGetJointTrack(jointIndex, out var track) && track?.TranslationTrack != null;
+                Assert.Equal(jointIndex == unnamedJoint, hasTranslation);
+            }
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
     public void LoadAsset_LinearChannel_GivesALinearTrackOnTheClip()
     {
         string modelPath = CreateRigidPartsSkinGltfProbe();
@@ -1563,6 +1598,75 @@ public class GltfRiggedModelReaderTests
         """;
 
         string gltfPath = Path.Combine(directory, "rigid_parts.gltf");
+        File.WriteAllText(gltfPath, json);
+        return gltfPath;
+    }
+
+    /// <summary>
+    /// ADR-0287: a triangle on node 0, which has no name, with three children: node 1 named "node-2" (the name node 2 would
+    /// get), node 2 with no name and node 3 named with spaces only. The animation "MoveUnnamed" moves node 2 with a STEP
+    /// translation channel.
+    /// </summary>
+    private static string CreateUnnamedNodesGltfProbe()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+
+        byte[] positionBytes = FloatBytes(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f);
+        byte[] indexBytes = [0, 0, 1, 0, 2, 0];
+        byte[] timeBytes = FloatBytes(0f, 1f);
+        byte[] valueBytes = FloatBytes(0f, 0f, 0f, 1f, 0f, 0f);
+
+        var buffer = new MemoryStream();
+        int positionOffset = AppendToBuffer(buffer, positionBytes);
+        int indexOffset = AppendToBuffer(buffer, indexBytes);
+        int timeOffset = AppendToBuffer(buffer, timeBytes);
+        int valueOffset = AppendToBuffer(buffer, valueBytes);
+        string encodedBuffer = Convert.ToBase64String(buffer.ToArray());
+
+        string json = $$"""
+        {
+          "asset": { "version": "2.0" },
+          "scene": 0,
+          "scenes": [ { "nodes": [ 0 ] } ],
+          "nodes": [
+            { "mesh": 0, "children": [ 1, 2, 3 ] },
+            { "name": "node-2" },
+            { },
+            { "name": "   " }
+          ],
+          "meshes": [
+            { "primitives": [ { "attributes": { "POSITION": 0 }, "indices": 1 } ] }
+          ],
+          "animations": [
+            {
+              "name": "MoveUnnamed",
+              "channels": [ { "sampler": 0, "target": { "node": 2, "path": "translation" } } ],
+              "samplers": [ { "input": 2, "output": 3, "interpolation": "STEP" } ]
+            }
+          ],
+          "buffers": [
+            { "uri": "data:application/octet-stream;base64,{{encodedBuffer}}", "byteLength": {{buffer.Length}} }
+          ],
+          "bufferViews": [
+            { "buffer": 0, "byteOffset": {{positionOffset}}, "byteLength": {{positionBytes.Length}}, "target": 34962 },
+            { "buffer": 0, "byteOffset": {{indexOffset}}, "byteLength": {{indexBytes.Length}}, "target": 34963 },
+            { "buffer": 0, "byteOffset": {{timeOffset}}, "byteLength": {{timeBytes.Length}} },
+            { "buffer": 0, "byteOffset": {{valueOffset}}, "byteLength": {{valueBytes.Length}} }
+          ],
+          "accessors": [
+            {
+              "bufferView": 0, "byteOffset": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+              "max": [ 1.0, 1.0, 0.0 ], "min": [ 0.0, 0.0, 0.0 ]
+            },
+            { "bufferView": 1, "byteOffset": 0, "componentType": 5123, "count": 3, "type": "SCALAR", "max": [ 2 ], "min": [ 0 ] },
+            { "bufferView": 2, "byteOffset": 0, "componentType": 5126, "count": 2, "type": "SCALAR", "max": [ 1.0 ], "min": [ 0.0 ] },
+            { "bufferView": 3, "byteOffset": 0, "componentType": 5126, "count": 2, "type": "VEC3" }
+          ]
+        }
+        """;
+
+        string gltfPath = Path.Combine(directory, "unnamed_nodes.gltf");
         File.WriteAllText(gltfPath, json);
         return gltfPath;
     }

@@ -40,6 +40,7 @@ public sealed class GltfRiggedModelReader
     private readonly Effect _effectToUse;
     private const int DefaultAnimatedFramesPerSecondLod = 24;
     private const float AddedLoopingDuration = 0.5f;
+    private const string SyntheticRootName = "__GltfRoot__";
 
     public GltfRiggedModelReader(AssetContentManager content = null, Effect defaultEffect = null)
     {
@@ -97,7 +98,7 @@ public sealed class GltfRiggedModelReader
         bool loaded = false;
         try
         {
-            if (!PopulateModel(model, root, materials))
+            if (!PopulateModel(model, root, materials, filePath))
             {
                 return null;
             }
@@ -114,7 +115,7 @@ public sealed class GltfRiggedModelReader
         }
     }
 
-    private bool PopulateModel(RiggedModel model, GltfModelRoot root, GltfRiggedMaterialReader materials)
+    private bool PopulateModel(RiggedModel model, GltfModelRoot root, GltfRiggedMaterialReader materials, string filePath)
     {
         // Collect every skin joint and its inverse-bind matrix (first occurrence wins).
         var inverseBindByJoint = new Dictionary<GltfNode, Matrix>();
@@ -133,6 +134,7 @@ public sealed class GltfRiggedModelReader
         // Bone palette index 0 is a dummy, exactly like the Assimp loader.
         CreateDummyFlatListNodeZero(model);
 
+        var nodeNames = NameNodes(root, filePath);
         var nodeMap = new Dictionary<GltfNode, RiggedModel.RiggedModelNode>();
         var meshNodes = new List<(GltfNode GltfNode, RiggedModel.RiggedModelNode ModelNode)>();
 
@@ -145,14 +147,14 @@ public sealed class GltfRiggedModelReader
             // "RootNode"); adding a synthetic wrapper would duplicate that node's name.
             var rootNode = new RiggedModel.RiggedModelNode { IsTheRootNode = true };
             model.RootNodeOfTree = rootNode;
-            BuildNodeRecursive(model, rootNode, topLevelNodes[0], inverseBindByJoint, nodeMap, meshNodes);
+            BuildNodeRecursive(model, rootNode, topLevelNodes[0], inverseBindByJoint, nodeNames, nodeMap, meshNodes);
         }
         else
         {
             // Multiple top-level nodes: wrap them under a synthetic, uniquely-named root.
             var rootNode = new RiggedModel.RiggedModelNode
             {
-                Name = "__GltfRoot__",
+                Name = SyntheticRootName,
                 IsTheRootNode = true,
             };
             model.RootNodeOfTree = rootNode;
@@ -163,7 +165,7 @@ public sealed class GltfRiggedModelReader
             {
                 var childNode = new RiggedModel.RiggedModelNode { Parent = rootNode };
                 rootNode.Children.Add(childNode);
-                BuildNodeRecursive(model, childNode, gltfNode, inverseBindByJoint, nodeMap, meshNodes);
+                BuildNodeRecursive(model, childNode, gltfNode, inverseBindByJoint, nodeNames, nodeMap, meshNodes);
             }
         }
 
@@ -184,6 +186,52 @@ public sealed class GltfRiggedModelReader
         return true;
     }
 
+    /// <summary>
+    /// The name of every node of the file (ADR-0287). The skeleton finds its joints by name and refuses an empty or duplicated
+    /// one, but glTF does not require a node to have a name: a node with no name (absent, empty or white space) is named
+    /// <c>node-&lt;index&gt;</c>, its index in the file, with <c>_&lt;n&gt;</c> appended when a name of the file or an earlier
+    /// generated name already holds it. Named nodes keep their name.
+    /// </summary>
+    private static Dictionary<GltfNode, string> NameNodes(GltfModelRoot root, string filePath)
+    {
+        var names = new Dictionary<GltfNode, string>(root.LogicalNodes.Count);
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in root.LogicalNodes)
+        {
+            if (!string.IsNullOrWhiteSpace(node.Name))
+            {
+                names[node] = node.Name;
+                taken.Add(node.Name);
+            }
+        }
+
+        int unnamedCount = 0;
+        foreach (var node in root.LogicalNodes)
+        {
+            if (names.ContainsKey(node))
+            {
+                continue;
+            }
+
+            string baseName = "node-" + node.LogicalIndex.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string name = baseName;
+            for (int suffix = 1; !taken.Add(name); suffix++)
+            {
+                name = baseName + "_" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            names[node] = name;
+            unnamedCount++;
+        }
+
+        if (unnamedCount > 0)
+        {
+            Logs.WriteInfo($"glTF model \"{filePath}\" has {unnamedCount} node(s) with no name; named them node-<index> (ADR-0287).");
+        }
+
+        return names;
+    }
+
     private static void CreateDummyFlatListNodeZero(RiggedModel model)
     {
         var dummy = new RiggedModel.RiggedModelNode
@@ -200,10 +248,11 @@ public sealed class GltfRiggedModelReader
         RiggedModel.RiggedModelNode modelNode,
         GltfNode gltfNode,
         IReadOnlyDictionary<GltfNode, Matrix> inverseBindByJoint,
+        IReadOnlyDictionary<GltfNode, string> nodeNames,
         Dictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap,
         List<(GltfNode, RiggedModel.RiggedModelNode)> meshNodes)
     {
-        modelNode.Name = gltfNode.Name ?? string.Empty;
+        modelNode.Name = nodeNames[gltfNode];
 
         var localMatrix = ToXna(gltfNode.LocalMatrix);
         modelNode.BindLocalTransformMg = localMatrix;
@@ -240,7 +289,7 @@ public sealed class GltfRiggedModelReader
             }
 
             modelNode.Children.Add(childNode);
-            BuildNodeRecursive(model, childNode, childGltfNode, inverseBindByJoint, nodeMap, meshNodes);
+            BuildNodeRecursive(model, childNode, childGltfNode, inverseBindByJoint, nodeNames, nodeMap, meshNodes);
         }
     }
 
