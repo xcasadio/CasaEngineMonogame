@@ -92,7 +92,7 @@ Un matériau d'un modèle glTF à squelette (`GltfRiggedModelReader`, `SkinnedMe
 
 ## Phase 2 — Démo
 
-### 🧪 T2.1 — Démo des modes de mélange des maillages
+### ✅ T2.1 — Démo des modes de mélange des maillages
 
 - Objectif : une démo minimale visible (règle des samples, `AGENTS.md` §6).
 - Fichiers : un monde ou une scène de démonstration dans un sample existant qui charge des glTF, ou un nouveau sample minimal si aucun ne convient ; le `.glb` de démo généré par du code de test ou écrit à la main (formes simples, aucune donnée tierce).
@@ -101,7 +101,7 @@ Un matériau d'un modèle glTF à squelette (`GltfRiggedModelReader`, `SkinnedMe
   2. Une capture de la démo montre les valeurs attendues au centre de chaque disque.
 - Validation : la démo se lance ; capture jointe à la note de validation ; 🧪 jusqu'à ce que l'auteur la voie.
 - Commit : `feat(samples): show additive and subtractive mesh materials`
-- Validation (2026-12-06) : démo « Mesh blend modes » (`CasaEngine.Demos/Demos/MeshBlendModesDemo.cs`), enregistrée en dernier dans `DemosGame.cs` (aucun index existant ne bouge) sous le thème Rendering. Contenu : `Content/SkinnedMesh/blend_discs.gltf` (plan opaque gris, disque rouge soustractif, disque bleu additif, alpha 0,5, `COLOR_0`, buffer en base64, écrit par un script jetable non versionné) et `blend_discs.model`, entrées dans `AssetInfos.json` et `Content.mgcb` ; ambiante blanche seule. Lancée par l'agent (`CASAENGINE_START_DEMO=Mesh blend modes`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`), capture 1024 × 768 hors dépôt : plan (128, 128, 128), centre du disque soustractif (0, 128, 128), centre du disque additif (128, 128, 255), valeurs attendues exactes. Tests `MeshBlendModesDemoDataTests` (2) : catalogue et copie du contenu, modes, alpha et couleurs lus par le lecteur. Docs : `docs/engine/demos-check-notes.md` (section de la démo), `demos-main-menu.md`, `pbr-rendering.md` (section Transparency). Build des deux solutions : 0 erreur ; suite : 10 930 / 10 931, l'échec (`Sampling_allocates_nothing`) passe seul, même instabilité qu'en T0.1 ; `Tools/check-docs.sh --strict` : 0 violation. 🧪 jusqu'à ce que l'auteur voie la démo.
+- Validation (2026-12-06) : démo « Mesh blend modes » (`CasaEngine.Demos/Demos/MeshBlendModesDemo.cs`), enregistrée en dernier dans `DemosGame.cs` (aucun index existant ne bouge) sous le thème Rendering. Contenu : `Content/SkinnedMesh/blend_discs.gltf` (plan opaque gris, disque rouge soustractif, disque bleu additif, alpha 0,5, `COLOR_0`, buffer en base64, écrit par un script jetable non versionné) et `blend_discs.model`, entrées dans `AssetInfos.json` et `Content.mgcb` ; ambiante blanche seule. Lancée par l'agent (`CASAENGINE_START_DEMO=Mesh blend modes`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`), capture 1024 × 768 hors dépôt : plan (128, 128, 128), centre du disque soustractif (0, 128, 128), centre du disque additif (128, 128, 255), valeurs attendues exactes. Tests `MeshBlendModesDemoDataTests` (2) : catalogue et copie du contenu, modes, alpha et couleurs lus par le lecteur. Docs : `docs/engine/demos-check-notes.md` (section de la démo), `demos-main-menu.md`, `pbr-rendering.md` (section Transparency). Build des deux solutions : 0 erreur ; suite : 10 930 / 10 931, l'échec (`Sampling_allocates_nothing`) passe seul, même instabilité qu'en T0.1 ; `Tools/check-docs.sh --strict` : 0 violation. 🧪 jusqu'à ce que l'auteur voie la démo. Clos le 2026-12-06 : l'auteur demande la fusion (« Fusionnes et continue les taches »).
 
 ---
 
