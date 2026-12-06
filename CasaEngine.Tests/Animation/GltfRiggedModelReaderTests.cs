@@ -228,6 +228,73 @@ public class GltfRiggedModelReaderTests
         }
     }
 
+    [Theory]
+    [InlineData("\"extras\": { \"blend_mode\": \"additive\" },", RiggedMaterialBlendMode.Additive)]
+    [InlineData("\"extras\": { \"blend_mode\": \"subtractive\" },", RiggedMaterialBlendMode.Subtractive)]
+    [InlineData("\"extras\": { \"blend_mode\": \"alpha\" },", RiggedMaterialBlendMode.Alpha)]
+    [InlineData("\"extras\": { \"other\": 1 },", RiggedMaterialBlendMode.Alpha)]
+    [InlineData("", RiggedMaterialBlendMode.Alpha)]
+    public void LoadAsset_ReadsTheBlendModeOfABlendMaterial(string extras, RiggedMaterialBlendMode expected)
+    {
+        string modelPath = CreateBlendModeGltfProbe("BLEND", extras);
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+            Assert.NotNull(model);
+            var material = model.Meshes[0].ImportedMaterial;
+            Assert.Equal(RiggedMaterialAlphaMode.Blend, material.AlphaMode);
+            Assert.Equal(expected, material.BlendMode);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_DefaultsTheBlendModeToAlpha()
+    {
+        string modelPath = CreatePbrMaterialGltfProbe();
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+            for (int i = 0; i < model.Meshes.Length; i++)
+            {
+                Assert.Equal(RiggedMaterialBlendMode.Alpha, model.Meshes[i].ImportedMaterial.BlendMode);
+            }
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Theory]
+    [InlineData("BLEND", "\"extras\": { \"blend_mode\": \"multiply\" },", "multiply")]
+    [InlineData("BLEND", "\"extras\": { \"blend_mode\": 2 },", "blend_mode")]
+    [InlineData("OPAQUE", "\"extras\": { \"blend_mode\": \"subtractive\" },", "BLEND")]
+    [InlineData("MASK", "\"extras\": { \"blend_mode\": \"additive\" },", "BLEND")]
+    [InlineData("OPAQUE", "\"extras\": { \"blend_mode\": \"alpha\" },", "BLEND")]
+    public void LoadAsset_RejectsAnInvalidBlendMode(string alphaMode, string extras, string expectedText)
+    {
+        string modelPath = CreateBlendModeGltfProbe(alphaMode, extras);
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.Null(new GltfRiggedModelReader().LoadAsset(modelPath));
+            string error = Assert.Single(logger.Errors);
+            Assert.Contains(modelPath, error);
+            Assert.Contains("BlendProbe", error);
+            Assert.Contains(expectedText, error);
+        }
+        finally
+        {
+            Logs.Close();
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
     [Fact]
     public void LoadAsset_RetainsTextureCoordinatesSamplersAndSpecularChannelsWithoutADevice()
     {
@@ -1739,6 +1806,41 @@ public class GltfRiggedModelReaderTests
               "bufferView": 1, "byteOffset": 0, "componentType": 5123, "count": 3, "type": "SCALAR",
               "max": [ 2 ], "min": [ 0 ]
             }
+          ]
+        }
+        """;
+
+        File.WriteAllText(gltfPath, json);
+        return gltfPath;
+    }
+
+    private static string CreateBlendModeGltfProbe(string alphaMode, string extras)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+
+        string encodedBuffer = Convert.ToBase64String(CreateTriangleBuffer());
+        string gltfPath = Path.Combine(directory, "blend_mode.gltf");
+
+        string json = $$"""
+        {
+          "asset": { "version": "2.0" },
+          "scene": 0,
+          "scenes": [ { "nodes": [ 0 ] } ],
+          "nodes": [ { "mesh": 0, "name": "MeshNode" } ],
+          "meshes": [ { "primitives": [ { "attributes": { "POSITION": 0 }, "indices": 1, "material": 0 } ] } ],
+          "materials": [ { {{extras}} "name": "BlendProbe", "alphaMode": "{{alphaMode}}" } ],
+          "buffers": [ { "uri": "data:application/octet-stream;base64,{{encodedBuffer}}", "byteLength": 42 } ],
+          "bufferViews": [
+            { "buffer": 0, "byteOffset": 0, "byteLength": 36, "target": 34962 },
+            { "buffer": 0, "byteOffset": 36, "byteLength": 6, "target": 34963 }
+          ],
+          "accessors": [
+            {
+              "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+              "max": [ 1.0, 1.0, 0.0 ], "min": [ 0.0, 0.0, 0.0 ]
+            },
+            { "bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR", "max": [ 2 ], "min": [ 0 ] }
           ]
         }
         """;

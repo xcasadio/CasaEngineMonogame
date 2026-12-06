@@ -62,7 +62,7 @@ Un matériau d'un modèle glTF à squelette (`GltfRiggedModelReader`, `SkinnedMe
 
 ## Phase 0 — Format
 
-### ⏳ T0.1 — ADR et lecture du mode de mélange
+### ✅ T0.1 — ADR et lecture du mode de mélange
 
 - Objectif : le lecteur glTF à squelette lit `extras.blend_mode` d'un matériau et le porte dans `RiggedModelMaterial`.
 - Fichiers : `docs/decisions/0288-a-rigged-material-declares-additive-or-subtractive-blending.md` (nouveau, `Status: Accepted` avec l'approbation de ce plan) et l'index `docs/decisions/README.md` ; `CasaEngine/Framework/Rendering/Models/RiggedModelMaterial.cs` (nouvel enum `RiggedMaterialBlendMode` : `Alpha`, `Additive`, `Subtractive`, et le champ du matériau, `Alpha` par défaut) ; `CasaEngine/Framework/Assets/Animations/GltfRiggedMaterialReader.cs` ; `CasaEngine.Tests/Animation/GltfRiggedModelReaderTests.cs`.
@@ -72,6 +72,7 @@ Un matériau d'un modèle glTF à squelette (`GltfRiggedModelReader`, `SkinnedMe
   3. Tests : chaque valeur lue ; absence de clé = `Alpha` ; valeur inconnue et matériau non `BLEND` refusés.
 - Validation : build et tests verts.
 - Commit : `feat(gltf): read the blend mode of rigged model materials`
+- Validation (2026-12-06) : `dotnet build` des deux solutions, 0 erreur, aucun avertissement dans les fichiers touchés ; `GltfRiggedModelReaderTests` 50/50 (dont 11 nouveaux cas : chaque valeur, absence de clé, clé étrangère, matériaux par défaut, valeur inconnue, valeur non texte, clé sur `OPAQUE` et `MASK`). Suite complète : 10 924 à 10 926 sur 10 927 selon le passage ; les échecs (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `EvaluatingTheSegments_AllocatesNothing`, `ASuspendedHistory_RefusesTheEntry_…`) changent d'un passage à l'autre, ne touchent pas le code modifié et passent seuls (88/88) : instabilité de la suite parallèle, préexistante à ce chantier.
 
 ## Phase 1 — Rendu
 

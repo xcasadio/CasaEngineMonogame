@@ -11,6 +11,21 @@ public enum RiggedMaterialAlphaMode
     Blend,
 }
 
+/// <summary>
+/// How a <see cref="RiggedMaterialAlphaMode.Blend"/> material combines with the target (ADR-0288).
+/// The source colour is the shader output premultiplied by its alpha; the alpha of the target is kept
+/// by <see cref="Additive"/> and <see cref="Subtractive"/>.
+/// </summary>
+public enum RiggedMaterialBlendMode
+{
+    /// <summary>Usual alpha blending of a glTF <c>BLEND</c> material.</summary>
+    Alpha,
+    /// <summary><c>dst + rgb * a</c>.</summary>
+    Additive,
+    /// <summary><c>dst - rgb * a</c>, bounded at 0.</summary>
+    Subtractive,
+}
+
 public enum RiggedTextureMinFilter
 {
     Unspecified,
@@ -224,6 +239,8 @@ public sealed class RiggedModelMaterial
     public Vector3 SpecularColorFactor { get; internal set; } = Vector3.One;
     public RiggedMaterialAlphaMode AlphaMode { get; internal set; }
     public float AlphaCutoff { get; internal set; } = 0.5f;
+    /// <summary>Blending of a <see cref="RiggedMaterialAlphaMode.Blend"/> material, read from <c>extras.blend_mode</c>.</summary>
+    public RiggedMaterialBlendMode BlendMode { get; internal set; }
     public bool DoubleSided { get; internal set; }
 
     public RiggedMaterialTexture BaseColorTexture { get; internal set; }

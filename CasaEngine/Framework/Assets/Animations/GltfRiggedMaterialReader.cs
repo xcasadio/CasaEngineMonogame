@@ -3,6 +3,7 @@ using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using SharpGLTF.Schema2;
+using System.Text.Json.Nodes;
 using GltfMaterial = SharpGLTF.Schema2.Material;
 using GltfModelRoot = SharpGLTF.Schema2.ModelRoot;
 
@@ -10,6 +11,8 @@ namespace CasaEngine.Framework.Assets.Animations;
 
 internal sealed class GltfRiggedMaterialReader
 {
+    private const string BlendModeKey = "blend_mode";
+
     private readonly string _modelPath;
     private readonly GraphicsDevice _device;
     private readonly RiggedModel _model;
@@ -82,6 +85,13 @@ internal sealed class GltfRiggedMaterialReader
                 Logs.WriteError($"Rigged model '{_modelPath}', material '{Describe(source)}': unsupported alpha mode '{source.Alpha}'.");
                 return false;
         }
+
+        if (!TryReadBlendMode(source, material.AlphaMode, out var blendMode))
+        {
+            return false;
+        }
+
+        material.BlendMode = blendMode;
 
         bool valid = true;
         material.AlphaCutoff = Bound(source.AlphaCutoff, 0.0f, float.MaxValue, source, "alphaCutoff", ref valid);
@@ -181,6 +191,40 @@ internal sealed class GltfRiggedMaterialReader
         material.SpecularTexture = specularTexture;
         material.SpecularColorTexture = specularColorTexture;
         _materials.Add(source, material);
+        return true;
+    }
+
+    private bool TryReadBlendMode(GltfMaterial source, RiggedMaterialAlphaMode alphaMode, out RiggedMaterialBlendMode blendMode)
+    {
+        blendMode = RiggedMaterialBlendMode.Alpha;
+        if (source.Extras is not JsonObject extras || !extras.TryGetPropertyValue(BlendModeKey, out JsonNode node))
+        {
+            return true;
+        }
+
+        string value = node is JsonValue jsonValue && jsonValue.TryGetValue(out string text) ? text : null;
+        switch (value)
+        {
+            case "alpha":
+                blendMode = RiggedMaterialBlendMode.Alpha;
+                break;
+            case "additive":
+                blendMode = RiggedMaterialBlendMode.Additive;
+                break;
+            case "subtractive":
+                blendMode = RiggedMaterialBlendMode.Subtractive;
+                break;
+            default:
+                Logs.WriteError($"Rigged model '{_modelPath}', material '{Describe(source)}': extras.{BlendModeKey} '{node?.ToJsonString()}' is not \"alpha\", \"additive\" or \"subtractive\".");
+                return false;
+        }
+
+        if (alphaMode != RiggedMaterialAlphaMode.Blend)
+        {
+            Logs.WriteError($"Rigged model '{_modelPath}', material '{Describe(source)}': extras.{BlendModeKey} requires alphaMode BLEND, but the alpha mode is {alphaMode}.");
+            return false;
+        }
+
         return true;
     }
 
