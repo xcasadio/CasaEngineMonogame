@@ -76,7 +76,7 @@ Un matériau d'un modèle glTF à squelette (`GltfRiggedModelReader`, `SkinnedMe
 
 ## Phase 1 — Rendu
 
-### ⏳ T1.1 — États de mélange additif et soustractif des maillages
+### ✅ T1.1 — États de mélange additif et soustractif des maillages
 
 - Objectif : un maillage `Blend` dont le matériau est `Additive` ou `Subtractive` est dessiné avec l'état correspondant, dans la file transparente.
 - Fichiers : `CasaEngine/Framework/Rendering/Models/SkinnedMaterialCoverage.cs`, `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` (choix de `blendOverride`, `:690-703`), `CasaEngine/Framework/Rendering/Models/RiggedModel.cs` (`DrawImmediateMesh`, `:568-600`), éventuellement un fichier d'états partagés avec les sprites s'il évite une duplication sans toucher à l'API publique des sprites ; tests GPU dans `CasaEngine.Tests/Rendering/`.
@@ -88,6 +88,7 @@ Un matériau d'un modèle glTF à squelette (`GltfRiggedModelReader`, `SkinnedMe
   5. Tests GPU, sur chacun des deux chemins (file transparente du renderer, `DrawTransparent` / `DrawRiggedMesh` ; dessin immédiat de `RiggedModel`) : sur un fond uni de couleur connue, un maillage soustractif puis un additif, de couleur connue et d'alpha strictement entre 0 et 1, donnent par canal `fond − rgb · a` borné à 0 et `fond + rgb · a` borné à 1, à une tolérance d'un pas de quantification ; l'alpha de la cible est inchangé. L'éclairage est fixé pour que la couleur de sortie du shader soit connue (`skinEffect.fx:463-477`), dans le même espace de couleur que les tests GPU existants. Un maillage `Alpha` garde son résultat d'avant.
 - Validation : build et tests verts ; le test GPU de parité aperçu / runtime (`GltfModelPreviewRuntimeParityGpuTests`) reste vert.
 - Commit : `feat(rendering): draw additive and subtractive rigged meshes`
+- Validation (2026-12-06) : `SkinnedMaterialCoverage` porte le mode du matériau source `BLEND` et donne `SourceBlendState` (états additif et soustractif en cache statique, alpha `Add` `Zero`/`One`) ; le renderer et `RiggedModel.DrawImmediateMesh` l'appliquent ; prémultiplication du renderer : `coverage.IsSourceBlend || ReferenceEquals(blendOverride, BlendState.AlphaBlend)`, identique à l'ancienne règle pour tout cas existant. Pas de fichier d'états partagé avec les sprites : leurs états sont privés à `SpriteRendererComponent`, les partager aurait touché ce composant. Tests GPU `SkinnedMeshBlendModeGpuTests` (2 tests, cible 8 bits, fond (204, 38, 128, 64), couleur prémultipliée (0,4 ; 0,2 ; 0,1)) : renderer (liste propre et file de la vue par `DrawTransparent`, deux modes de skinning, matériaux diffus et PBR) et dessin immédiat (deux modes) ; bornes à 1 et à 0 atteintes, alpha de la cible égal à l'octet, cas `Alpha` égal à l'ancien résultat, états du device rendus ; une mutation (soustractif → état additif) les fait échouer. `SceneDepthPrepassGpuTests`, `GltfModelPreviewRuntimeParityGpuTests` et le lecteur restent verts. Build des deux solutions : 0 erreur, aucun avertissement nouveau. Suite complète : 10 928 / 10 929, l'échec (`OpenAlCallbackDeviceLossTests…`) passe seul : instabilité déjà notée en T0.1. Vérificateur indépendant : CONFIRMED ; ses deux remarques P4 (cible HDR flottante non bornée, états statiques liés au premier device, comme les sprites) sont notées dans l'ADR-0288.
 
 ## Phase 2 — Démo
 

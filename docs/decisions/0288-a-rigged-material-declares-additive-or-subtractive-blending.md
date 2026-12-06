@@ -24,3 +24,5 @@ Sprites already draw additive and subtractive blending (`SpriteBlendMode.Additiv
 - Static models (`GltfStaticModelReader`) are not covered; the same key could be read there later.
 - Per-component material overrides keep their current blending.
 - Multiplicative or quarter (`dst + src / 4`) modes are not offered.
+- The bounds at 0 and 1 are those of the blender on an 8-bit target. On a floating-point scene target (HDR), additive can exceed 1 and subtractive can go below 0 before tonemapping, as for the additive and subtractive sprites.
+- The cached blend states are static, as those of the sprites: they bind to the first graphics device that uses them.

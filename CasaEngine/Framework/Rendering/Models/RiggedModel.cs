@@ -578,7 +578,7 @@ public class RiggedModel : IAssetable
         {
             if (!coverage.IsLegacy)
             {
-                gd.BlendState = coverage.IsBlend ? BlendState.AlphaBlend : BlendState.Opaque;
+                gd.BlendState = coverage.IsBlend ? coverage.SourceBlendState : BlendState.Opaque;
                 gd.DepthStencilState = coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
             }
 

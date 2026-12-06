@@ -2,6 +2,7 @@ using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using XnaBlend = Microsoft.Xna.Framework.Graphics.Blend;
 
 namespace CasaEngine.Framework.Rendering.Models;
 
@@ -12,28 +13,68 @@ internal readonly struct SkinnedMaterialCoverage
     private const float Mask = 2.0f;
     private const float Blend = 3.0f;
 
+    // Cached once (ADR-0288): the colour channel adds or reverse-subtracts the premultiplied source with
+    // One/One, the alpha channel uses Add/Zero/One so the alpha of the target is kept.
+    private static readonly BlendState AdditiveBlendState = new()
+    {
+        Name = "SkinnedMesh.Additive",
+        ColorBlendFunction = BlendFunction.Add,
+        ColorSourceBlend = XnaBlend.One,
+        ColorDestinationBlend = XnaBlend.One,
+        AlphaBlendFunction = BlendFunction.Add,
+        AlphaSourceBlend = XnaBlend.Zero,
+        AlphaDestinationBlend = XnaBlend.One,
+    };
+
+    // ReverseSubtract computes dst - src; BlendFunction.Subtract would compute src - dst.
+    private static readonly BlendState SubtractiveBlendState = new()
+    {
+        Name = "SkinnedMesh.Subtractive",
+        ColorBlendFunction = BlendFunction.ReverseSubtract,
+        ColorSourceBlend = XnaBlend.One,
+        ColorDestinationBlend = XnaBlend.One,
+        AlphaBlendFunction = BlendFunction.Add,
+        AlphaSourceBlend = XnaBlend.Zero,
+        AlphaDestinationBlend = XnaBlend.One,
+    };
+
     private readonly Vector4 _source;
     private readonly Vector4 _override;
     private readonly Texture2D _sourceTexture;
     private readonly Texture2D _legacySourceTexture;
     private readonly Texture2D _straightSourceTexture;
+    private readonly RiggedMaterialBlendMode _sourceBlendMode;
 
     public bool IsBlend => _source.X == Blend || _override.X == Blend;
     public bool IsSourceBlend => _source.X == Blend;
     public bool IsLegacy => _source.X == Legacy;
+
+    /// <summary>
+    /// The blend state of a source <c>BLEND</c> material: <see cref="BlendState.AlphaBlend"/>, or the cached
+    /// additive or subtractive state its <see cref="RiggedModelMaterial.BlendMode"/> declares. All three expect
+    /// a premultiplied shader output.
+    /// </summary>
+    public BlendState SourceBlendState => _sourceBlendMode switch
+    {
+        RiggedMaterialBlendMode.Additive => AdditiveBlendState,
+        RiggedMaterialBlendMode.Subtractive => SubtractiveBlendState,
+        _ => BlendState.AlphaBlend,
+    };
 
     private SkinnedMaterialCoverage(
         Vector4 source,
         Vector4 materialOverride,
         Texture2D sourceTexture,
         Texture2D legacySourceTexture,
-        Texture2D straightSourceTexture)
+        Texture2D straightSourceTexture,
+        RiggedMaterialBlendMode sourceBlendMode)
     {
         _source = source;
         _override = materialOverride;
         _sourceTexture = sourceTexture;
         _legacySourceTexture = legacySourceTexture;
         _straightSourceTexture = straightSourceTexture;
+        _sourceBlendMode = sourceBlendMode;
     }
 
     public Texture2D ResolveColorTexture(Texture2D texture)
@@ -68,7 +109,7 @@ internal readonly struct SkinnedMaterialCoverage
         var imported = mesh.ImportedMaterial;
         if (imported is null && mesh.AlphaCutoff < 0.0f && overrideMode == 0.0f)
         {
-            return new SkinnedMaterialCoverage(Vector4.Zero, Vector4.Zero, null, null, null);
+            return new SkinnedMaterialCoverage(Vector4.Zero, Vector4.Zero, null, null, null, RiggedMaterialBlendMode.Alpha);
         }
 
         float sourceMode = imported is null
@@ -97,7 +138,8 @@ internal readonly struct SkinnedMaterialCoverage
             new Vector4(overrideMode, overrideFactor, materialOverride?.AlphaCutoff ?? 0.5f, sharesTexture ? 1.0f : 0.0f),
             source,
             sourceTexture?.LegacyTexture,
-            sourceTexture?.Texture);
+            sourceTexture?.Texture,
+            sourceMode == Blend ? imported.BlendMode : RiggedMaterialBlendMode.Alpha);
     }
 
     public void Bind(ShaderWrapper shader, Texture2D fallback, RenderStats stats)

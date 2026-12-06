@@ -695,7 +695,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                     && !ReferenceEquals(material.BlendState, BlendState.Opaque)
                     && !ReferenceEquals(material.BlendState, BlendState.NonPremultiplied)
                     ? material.BlendState
-                    : BlendState.AlphaBlend
+                    : coverage.SourceBlendState
                 : BlendState.Opaque;
             texture = coverage.ResolveColorTexture(texture);
         }
@@ -774,8 +774,10 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
             coverage.Bind(resolvedShader.Shader, _whiteTexture, context.Stats);
             resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedDoubleSided, mesh.IsDoubleSided ? 1.0f : 0.0f);
-            resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedPremultiplyOutput,
-                ReferenceEquals(blendOverride, BlendState.AlphaBlend) ? 1.0f : 0.0f);
+            // A source BLEND material always premultiplies (alpha, additive or subtractive, ADR-0288); a transparent
+            // override keeps its former rule: only the AlphaBlend instance itself expects a premultiplied output.
+            bool premultiply = coverage.IsSourceBlend || ReferenceEquals(blendOverride, BlendState.AlphaBlend);
+            resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedPremultiplyOutput, premultiply ? 1.0f : 0.0f);
         }
 
         resolvedShader.Shader.SetParameter(ShaderParameterNames.ReceiveShadows, receiveShadows ? 1.0f : 0.0f);
