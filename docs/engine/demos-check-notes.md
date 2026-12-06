@@ -92,6 +92,21 @@ which the demo loops, and `Poses`, step (ADR-0158), which it plays once.
 
 Start it with `CASAENGINE_START_DEMO=Rigid-part character`.
 
+## Mesh blend modes demo
+
+A grey plane and two discs in front of it (`MeshBlendModesDemo.cs`, ADR-0288), registered last and shown in the Rendering
+theme. The model is `Content/SkinnedMesh/blend_discs.gltf`, a small glTF with its buffer embedded (base64), and its asset
+`blend_discs.model`; both are listed in `AssetInfos.json` and `Content.mgcb`. The plane is opaque, its `COLOR_0` the
+linear value of a display grey of 0.5. The left disc is red, the right one blue; both are `alphaMode: BLEND` with a
+base colour alpha of 0.5, and their materials declare `"extras": { "blend_mode": "subtractive" }` and `"additive"`. A
+white ambient light alone shades the scene, so each surface shows its vertex colour.
+
+- Check: the plane is (128, 128, 128); the centre of the subtractive disc is (0, 128, 128) (half a red taken away); the
+  centre of the additive disc is (128, 128, 255) (half a blue added). A capture of 2026-12-06 read exactly these values.
+
+Start it with `CASAENGINE_START_DEMO=Mesh blend modes`; add `CASAENGINE_CAPTURE_SCREENSHOT_PATH` to capture a frame and
+exit.
+
 ## PBR material demo
 
 The reference scene of the `lit-pbr` material (`PbrMaterialDemo.cs`, ADR-0109 to ADR-0112), in the `LinearHdr` colour

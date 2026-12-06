@@ -91,6 +91,8 @@ An imported skinned `BLEND` applies alpha-over to the complete lit result, inclu
 
 Particles, sprites and other renderers are outside the shared sequence. Their flush calls keep their relative order; a renderer placed between mesh renderers runs before the shared transparent sequence, drawn after the last mesh renderer (ADR-0163). Calling either renderer's `Flush` directly retains local ordering. `RiggedModel.Draw` also sorts locally with the built-in shader but cannot interleave with other draw calls; custom effects without coverage parameters retain their historical path. Alpha coverage uses UV 0 and the existing per-mesh or material sampler, not imported per-channel UV and sampler settings.
 
+An imported skinned `BLEND` material may declare `"extras": { "blend_mode": "additive" }` or `"subtractive"` (ADR-0288, `RiggedModelMaterial.BlendMode`). It stays in the transparent sequence with depth read, and its premultiplied output `rgb * a` is added to the target or subtracted from it (`ReverseSubtract`), on the renderer and on `RiggedModel.Draw`; the alpha of the target is kept. The value `"alpha"`, or no key, keeps alpha-over; another value, or the key on a material that is not `BLEND`, makes the model fail to load. On an 8-bit target the result is bounded at 0 and 1; on a floating-point scene target it is not, before tonemapping. Static models and per-component overrides do not read the key. Demo: Mesh blend modes.
+
 ## Image-based lighting
 
 The PBR ambient comes from the environment cube of the world (ADR-0110). Its convolved textures are generated once per source:

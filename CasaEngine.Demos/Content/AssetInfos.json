@@ -1141,6 +1141,14 @@
       "file_name": "SkinnedMesh\\rigid_character.model"
     },
     {
+      "id": "97f4f8cc-82d7-4f79-912b-a2d76f8b8c71",
+      "file_name": "SkinnedMesh\\blend_discs.gltf"
+    },
+    {
+      "id": "7dda5860-a4cc-4631-bb7d-b85bc26213ee",
+      "file_name": "SkinnedMesh\\blend_discs.model"
+    },
+    {
       "id": "7093fe82-182d-4e9a-b725-e54508ca1bb8",
       "file_name": "Cutscenes\\move_to_direct.cutscene"
     },
