@@ -10,6 +10,7 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 
 | Plan | Sujet | État |
 |---|---|---|
+| [window-feedback-pass-tasks.md](window-feedback-pass-tasks.md) | Passe plein écran sur toute la fenêtre, bandes comprises : portée `Window` de `ScreenFeedbackOptions` pour une vue montrée par `VirtualResolutionPresenter`, entrée `PresentedRect`, démo (ADR-0290) | actif |
 | [mesh-material-blend-modes-tasks.md](mesh-material-blend-modes-tasks.md) | Modes de mélange additif et soustractif des matériaux des modèles glTF à squelette : déclaration par `extras.blend_mode` (ADR-0288), états de mélange dans la file transparente, démo (T0.1 à T2.1 ✅, T1.1 CONFIRMED ; ADR-0288 `Accepted` ; fusionné dans `main` le 2026-12-06) | terminé |
 | [gltf-preview-runtime-path-tasks.md](gltf-preview-runtime-path-tasks.md) | Aperçu d'un `.gltf`/`.glb` dans l'éditeur par le chargeur du runtime (`ModelLoader`, `SkinnedMeshComponent`) : couleurs de sommet, images intégrées et squelette comme en jeu ; test GPU aperçu = runtime (ADR-0286 `Accepted` ; T0.1 à T2.1 ✅ le 2026-12-05, recette de l'auteur faite ; fusionné dans `main` le 2026-12-05) | terminé |
 | [gltf-unnamed-nodes-tasks.md](gltf-unnamed-nodes-tasks.md) | Nœuds glTF sans nom : le lecteur du runtime les nomme `node-<index>` à la lecture (suffixe `_<n>` en cas de conflit) au lieu de refuser le fichier (tâches T0.1 à T1.2 ✅, vérification CONFIRMED ; ADR-0287 `Accepted` ; fusionné dans `main` le 2026-12-05) | terminé |
