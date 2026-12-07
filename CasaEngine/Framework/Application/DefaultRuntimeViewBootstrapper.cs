@@ -22,6 +22,27 @@ public sealed class DefaultRuntimeViewBootstrapper : IRuntimeViewBootstrapper
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(viewManager);
 
+        BootstrapViews(
+            world, viewManager, game.ScreenSizeWidth, game.ScreenSizeHeight, game.ActiveVirtualResolution, game.GraphicsDevice);
+    }
+
+    /// <summary>
+    /// <see cref="BootstrapViews(CasaEngineGame, Scene.World.World, ViewManager)"/> with what it reads from the game given
+    /// as parameters: the window size and the virtual resolution in force. Used by the tests, and by the resume of a world
+    /// (ADR-0289), which are not given a running game. Nothing is built when <paramref name="viewManager"/> already has a view.
+    /// </summary>
+    /// <param name="graphicsDevice">Needed only by a buffered virtual resolution mode, which creates a render target.</param>
+    internal void BootstrapViews(
+        Scene.World.World world,
+        ViewManager viewManager,
+        int windowWidth,
+        int windowHeight,
+        VirtualResolutionSettings virtualResolution,
+        GraphicsDevice graphicsDevice = null)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(viewManager);
+
         if (viewManager.Views.Count > 0)
         {
             return;
@@ -35,8 +56,7 @@ public sealed class DefaultRuntimeViewBootstrapper : IRuntimeViewBootstrapper
             camera = world.CreateDefaultCamera();
         }
 
-        CreateDefaultView(
-            world, viewManager, camera, game.ScreenSizeWidth, game.ScreenSizeHeight, game.ActiveVirtualResolution, game.GraphicsDevice);
+        CreateDefaultView(world, viewManager, camera, windowWidth, windowHeight, virtualResolution, graphicsDevice);
     }
 
     /// <summary>

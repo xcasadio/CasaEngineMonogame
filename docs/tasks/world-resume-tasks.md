@@ -77,7 +77,7 @@ Le chantier ne livre ni pile de mondes, ni sérialisation de l'état d'un monde,
 
 ## Phase 1 — Runtime
 
-### ⏳ T1.1 — Sommeil public et reprise d'un monde
+### ✅ T1.1 — Sommeil public et reprise d'un monde
 
 - Objectif : D2, D3, D6 et D7 dans le runtime, et D4 prouvé.
 - Fichiers : `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Application/GameManager.cs` ; `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs` (O4) ; `CasaEngineGame.cs` seulement si la reprise a besoin d'un accès à la résolution virtuelle ; `CasaEngine.Tests/` (tests nouveaux) ; `AssetContentManager` seulement si le test de D4 échoue.
@@ -98,6 +98,7 @@ Le chantier ne livre ni pile de mondes, ni sérialisation de l'état d'un monde,
      - D4 : un monde endormi gardé par l'appelant garde ses assets après un changement de monde (`CollectUnreferenced`) ; sinon, correction minimale et le test la prouve.
 - Validation : builds des deux solutions, tests ; l'éditeur (Play puis Stop) fonctionne comme avant (`RestoreWorld` inchangé).
 - Commit : `feat(world): let a world sleep while another plays, then resume it`
+- Note de validation (2026-12-07) : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun avertissement dans les fichiers touchés ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 10 956 réussis, 0 échec (dont 25 nouveaux, `GameManagerResumeWorldTests`) ; contre-épreuve par mutation (redimensionnement déplacé après le bootstrap) : 2 tests rouges. `RestoreWorld` : une ligne ajoutée (oubli de la reprise en attente), le reste inchangé ; les tests de l'éditeur (`EditorPlaySessionControllerTests`, `GameManagerRestoreWorldTests`) passent ; le Play et le Stop n'ont pas été lancés dans l'éditeur (pas d'interface). D4 prouvé sans correction de `CollectUnreferenced`. O2 écrit dans l'ADR. O1 reste à confirmer par la démo (T2.1). Écarts : le public `BootstrapViews` lit la taille de la fenêtre, la résolution et le périphérique du jeu avant le test « une vue existe déjà » (délégation à la surcharge `internal`) ; un manager sans jeu qui atteint une reprise en attente lève une `InvalidOperationException` explicite (sert aussi au test de la collecte) ; `GameManager.PendingWorldToResume` (`internal`) ajouté pour les tests.
 
 ## Phase 2 — Démo et documentation
 

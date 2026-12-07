@@ -30,6 +30,10 @@ public class GameManager
     private Scene.World.World _currentWorld;
     private string _worldToLoad;
     private bool _isNewWorld;
+
+    // ADR-0289: the world a game gave back with ResumeWorld, waiting for the next UpdateWorld. At most one of this field, a
+    // world name and a new world is pending: the last request wins.
+    private Scene.World.World _worldToResume;
     private bool _firstScreenOpened;
     private float _scaledTotalTime;
     private float _timeScale = 1f;
@@ -133,6 +137,13 @@ public class GameManager
             // ADR-0037 (P7): visible proof, at Info level, that unreferenced assets are actually freed
             // across a world change.
             Logs.WriteInfo($"World change: {freedAssetCount} unreferenced asset(s) freed.");
+        }
+
+        if (_worldToResume != null)
+        {
+            var worldToResume = _worldToResume;
+            _worldToResume = null;
+            ResumePendingWorld(worldToResume);
         }
 
         if (!string.IsNullOrEmpty(_worldToLoad))
@@ -380,6 +391,9 @@ public class GameManager
     /// <summary>The world name waiting for the next <see cref="UpdateWorld"/>, or null.</summary>
     internal string PendingWorldToLoad => _worldToLoad;
 
+    /// <summary>The world waiting to be resumed by the next <see cref="UpdateWorld"/> (ADR-0289), or null.</summary>
+    internal Scene.World.World PendingWorldToResume => _worldToResume;
+
     /// <summary>
     /// Starts the discard of what the new world took to start. Under external view management the editor runs the loop:
     /// this game is never run, so it has no catch-up to stop and no frame that would end the discard.
@@ -532,8 +546,24 @@ public class GameManager
         _game.AudioSystemComponent?.Service?.PlaySound(sound);
     }
 
+    /// <summary>
+    /// Asks for the world loaded from the file <paramref name="worldNameToLoad"/>; it loads in the next
+    /// <see cref="UpdateWorld"/>, and the current world is cleared first. A request made after
+    /// <see cref="ResumeWorld"/> cancels the resume (the last request wins; the world to resume stays its caller's).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The current world is asleep (<see cref="Scene.World.World.Sleep"/>):
+    /// the manager would clear it and it could no longer be resumed (ADR-0289). Install the other world with
+    /// <see cref="SetWorldToLoad(Scene.World.World)"/> instead.</exception>
     public void SetWorldToLoad(string worldNameToLoad)
     {
+        if (_currentWorld is { IsAsleep: true })
+        {
+            throw new InvalidOperationException(
+                $"The current world '{_currentWorld.Name}' is asleep and would be cleared by a world loaded by name. "
+                + "Load the other world yourself and install it with SetWorldToLoad(World), then give the sleeping world back with ResumeWorld.");
+        }
+
+        _worldToResume = null;
         _worldToLoad = worldNameToLoad;
     }
 
@@ -541,12 +571,110 @@ public class GameManager
     /// Makes <paramref name="world"/> the current world; it loads in the next <see cref="UpdateWorld"/>. The world it replaces
     /// is not cleared: the caller keeps ownership of it and clears it (<see cref="Scene.World.World.Clear"/>) when it no longer
     /// needs it (ADR-0253). Only a world loaded by name (<see cref="SetWorldToLoad(string)"/>) is cleared by the manager when it
-    /// is replaced. The engine clears the current world once, when the game closes.
+    /// is replaced. The engine clears the current world once, when the game closes. A request made after
+    /// <see cref="ResumeWorld"/> cancels the resume (the last request wins).
     /// </summary>
     public void SetWorldToLoad(Scene.World.World world)
     {
+        _worldToResume = null;
         SetCurrentWorld(world);
         _isNewWorld = true;
+    }
+
+    /// <summary>
+    /// Gives back a world that was loaded, played and put to sleep (<see cref="Scene.World.World.Sleep"/>) while another
+    /// world played, and makes it the current world again (ADR-0289). Like <see cref="SetWorldToLoad(Scene.World.World)"/>
+    /// the call is deferred: it only notes the world, so the current world does not change during the call and it can be made
+    /// from the update of the current world or from a screen action. It cancels a pending load (a world given to
+    /// <see cref="SetWorldToLoad(Scene.World.World)"/> and not yet loaded is neither loaded nor cleared: its caller keeps it),
+    /// and a later <see cref="SetWorldToLoad(string)"/>, <see cref="SetWorldToLoad(Scene.World.World)"/> or
+    /// <see cref="RestoreWorld"/> cancels the resume: the last request wins.
+    /// <para/>
+    /// In the next <see cref="UpdateWorld"/>, as for any world change, the assets nobody holds are freed first (ADR-0036; the
+    /// assets a sleeping world holds are held). Then the world becomes the current world, its virtual resolution is put back,
+    /// it wakes if it sleeps, it is told the current window size, the views of the replaced world are removed and the
+    /// views of the runtime view bootstrapper are built for it (unless the editor manages the views), the view assignments of
+    /// the players are synchronised, <see cref="WorldChanged"/> then <see cref="WorldResumed"/> are raised. There is no
+    /// <c>LoadContent</c>, no <c>BeginPlay</c>, no <see cref="WorldLoaded"/> and no first screen: the world is as it was
+    /// left. The view is the one the bootstrapper builds for the world, not the camera the view had before the sleep.
+    /// <para/>
+    /// Ownership: the supported sequence is <c>A.Sleep()</c>, <c>SetWorldToLoad(B)</c> with a world B loaded by the caller
+    /// (not by name), then <c>ResumeWorld(A)</c>; the caller clears B (<see cref="Scene.World.World.Clear"/>) after
+    /// <see cref="WorldResumed"/>. The manager never clears the world it replaces (ADR-0253), including a world loaded by
+    /// name: read it from <see cref="CurrentWorld"/> before the resume and clear it afterwards. The caller keeps A while B
+    /// plays, and clears A itself if it abandons it or if the game closes while B plays (the engine clears only the current
+    /// world).
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="world"/> is null.</exception>
+    public void ResumeWorld(Scene.World.World world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+
+        _worldToLoad = null;
+        _isNewWorld = false;
+        _worldToResume = world;
+    }
+
+    private void ResumePendingWorld(Scene.World.World world)
+    {
+        if (_game == null)
+        {
+            throw new InvalidOperationException($"Resuming world '{world.Name}' needs a running game, and this manager has none.");
+        }
+
+        ApplyWorldResume(
+            world,
+            _game.ExecutionPolicy,
+            _game.UseWorldVirtualResolution,
+            _game.ScreenSizeWidth,
+            _game.ScreenSizeHeight,
+            BootstrapViewsOfTheGame,
+            SyncPlayerViewAssignments);
+    }
+
+    private void BootstrapViewsOfTheGame(Scene.World.World world, ViewManager viewManager)
+        => _game.RuntimeViewBootstrapper?.BootstrapViews(_game, world, viewManager);
+
+    /// <summary>
+    /// The steps of <see cref="ResumeWorld"/> that run in <see cref="UpdateWorld"/> once the assets are collected (ADR-0289).
+    /// What a test cannot build, because <c>_game</c> is null there, is a parameter, as for <see cref="OpenFirstScreen"/>.
+    /// </summary>
+    /// <param name="world">The world to resume.</param>
+    /// <param name="policy">The running policy: under external view management the editor owns the views, so they are
+    /// neither cleared nor rebuilt.</param>
+    /// <param name="useWorldVirtualResolution">Puts the virtual resolution of the world in force (ADR-0087).</param>
+    /// <param name="screenWidth">The window width now: it may have changed while the world slept.</param>
+    /// <param name="screenHeight">The window height now.</param>
+    /// <param name="bootstrapViews">Builds the views of the world once the manager has none.</param>
+    /// <param name="syncPlayerViewAssignments">Assigns the views to the players of the world.</param>
+    internal void ApplyWorldResume(
+        Scene.World.World world,
+        GameplayExecutionPolicy policy,
+        Action<Scene.World.World> useWorldVirtualResolution,
+        int screenWidth,
+        int screenHeight,
+        Action<Scene.World.World, ViewManager> bootstrapViews,
+        Action syncPlayerViewAssignments)
+    {
+        SetCurrentWorld(world);
+        useWorldVirtualResolution(world);
+
+        // Before the views: a bootstrapper that looks for an active camera must find the cameras of the world active.
+        world.Wake();
+
+        // Before the views too: a camera takes the window size on a resize, and the framing of a virtual resolution, done by
+        // the bootstrapper, must come last (CasaEngineGame.OnScreenResized does the same).
+        world.OnScreenResized(screenWidth, screenHeight);
+
+        if (!policy.UseExternalViewManagement)
+        {
+            ViewManager.Clear();
+            bootstrapViews(world, ViewManager);
+        }
+
+        syncPlayerViewAssignments();
+        OnWorldChange();
+        WorldResumed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -562,17 +690,25 @@ public class GameManager
 
         _worldToLoad = null;
         _isNewWorld = false;
+        _worldToResume = null;
         SetCurrentWorld(world);
         OnWorldChange();
     }
 
-    internal bool HasPendingWorldLoad => _isNewWorld || !string.IsNullOrEmpty(_worldToLoad);
+    internal bool HasPendingWorldLoad => _isNewWorld || !string.IsNullOrEmpty(_worldToLoad) || _worldToResume != null;
 
     /// <summary>
     /// Fired (on all configurations) when a world finishes loading and its views are ready.
     /// Subscribe to push UI screens that depend on a live hosted UI runtime.
     /// </summary>
     public event EventHandler WorldLoaded;
+
+    /// <summary>
+    /// Fired at the end of a <see cref="ResumeWorld"/>, once the resumed world is the current world, awake, with the views
+    /// the bootstrapper built for it. The views of the replaced world are gone: a game that had opened UI screens on them
+    /// opens them again here, and clears the world that was replaced (ADR-0289).
+    /// </summary>
+    public event EventHandler WorldResumed;
 
     public void SyncPlayerViewAssignments()
     {
@@ -581,7 +717,8 @@ public class GameManager
             return;
         }
 
-        var inputRouter = _game.InputComponent.InputRouter;
+        // No game, or a game without input yet (tests, a resume with no running game): there is nothing to assign.
+        var inputRouter = _game?.InputComponent?.InputRouter;
         if (inputRouter == null)
         {
             return;

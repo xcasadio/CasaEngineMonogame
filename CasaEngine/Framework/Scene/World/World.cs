@@ -200,9 +200,10 @@ public sealed class World : ObjectBase
     /// <summary>
     /// True while the world sleeps (ADR-0259): no entity of it is active, so no component is updated, drawn or registered
     /// anywhere, and the world keeps its entities, their flags, their resources and its proxy. The editor puts the edit
-    /// world to sleep while the play copy runs. Set by <see cref="Sleep"/> and <see cref="Wake"/> only.
+    /// world to sleep while the play copy runs, and a game can keep a world asleep while another one plays
+    /// (ADR-0289, <see cref="Application.GameManager.ResumeWorld"/>). Set by <see cref="Sleep"/> and <see cref="Wake"/> only.
     /// </summary>
-    internal bool IsAsleep { get; private set; }
+    public bool IsAsleep { get; private set; }
 
     /// <summary>
     /// Puts the world to sleep (ADR-0259): every active entity stops being active, which raises <c>OnDisable</c> on its
@@ -210,8 +211,15 @@ public sealed class World : ObjectBase
     /// entity or of a component changes, and it is not an end of play (<c>OnEndPlay</c> is not sent, and <c>HasBegunPlay</c>
     /// stays). An entity that enters or is enabled while the world sleeps stays inactive. Does nothing when the world is
     /// already asleep. A callback that throws is logged and the others are called.
+    /// <para/>
+    /// To leave a world and come back to it (ADR-0289): put it to sleep, install the other world with
+    /// <see cref="Application.GameManager.SetWorldToLoad(World)"/> (a world loaded by the caller, not by name:
+    /// <see cref="Application.GameManager.SetWorldToLoad(string)"/> throws while the current world sleeps), then give the
+    /// sleeping world back with <see cref="Application.GameManager.ResumeWorld"/>, which wakes it. The caller owns the sleeping
+    /// world meanwhile: the engine clears only the current world, so a caller that abandons it, or whose game closes while
+    /// the other world plays, calls <see cref="Clear"/> on it itself.
     /// </summary>
-    internal void Sleep()
+    public void Sleep()
     {
         if (IsAsleep)
         {
@@ -226,9 +234,10 @@ public sealed class World : ObjectBase
     /// Wakes the world (ADR-0259): every entity is evaluated again by the rule of ADR-0255, so an entity that is entered and
     /// enabled in its hierarchy becomes active and raises <c>OnEnable</c> on its components, the parent before its children,
     /// and one that was disabled while the world slept gets nothing. Does nothing when the world is not asleep.
-    /// A callback that throws is logged and the others are called.
+    /// A callback that throws is logged and the others are called. <see cref="Application.GameManager.ResumeWorld"/> wakes
+    /// the world it resumes.
     /// </summary>
-    internal void Wake()
+    public void Wake()
     {
         if (!IsAsleep)
         {
