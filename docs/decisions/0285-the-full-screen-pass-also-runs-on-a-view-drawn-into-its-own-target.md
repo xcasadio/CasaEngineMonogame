@@ -3,6 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-12-05
 - **Source**: this chantier: `docs/tasks/screen-feedback-render-target-view-tasks.md` (decision D2, proposals P1 to P5, approved by the author on 2026-12-05)
+- **See also**: ADR-0290 (the pass may cover the whole window, bands included)
 
 ## Context
 

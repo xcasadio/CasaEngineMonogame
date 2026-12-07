@@ -58,12 +58,13 @@ Hors périmètre : un effet sur plusieurs vues à la fois ; un effet sur une vue
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR-0290
+### ✅ T0.1 — ADR-0290
 
 - Objectif : D1 à D5 enregistrés (`Proposed` jusqu'à la fusion), index de `docs/decisions/README.md`, renvoi depuis ADR-0284 et ADR-0285 par une ligne « See also » si leur format le permet (sans réécrire leur décision).
 - Fichiers : `docs/decisions/0290-the-full-screen-pass-may-cover-the-whole-window.md`, `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(adr): the full-screen pass may cover the whole window`
+- Validation faite (2026-12-07) : ADR-0290 écrit (Proposed), index mis à jour, ligne « See also » ajoutée à ADR-0284 et ADR-0285 ; contrôles de `Tools/check-docs.sh --strict` : 0 violation (voir la note sur la lenteur du script dans le rapport de T2.1).
 
 ## Phase 1 — Runtime
 
