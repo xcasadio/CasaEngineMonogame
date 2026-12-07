@@ -66,13 +66,14 @@ Le chantier ne livre ni pile de mondes, ni sérialisation de l'état d'un monde,
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR-0289
+### ✅ T0.1 — ADR-0289
 
 - Objectif : l'ADR `docs/decisions/0289-a-world-can-sleep-while-another-plays-and-resume.md` (titre exact à choisir, en anglais), statut `Proposed`, qui enregistre D2, D3 (mode différé), D4, D6 (propriété de A et B dans les trois cas : reprise, abandon de A, fermeture pendant B) et D7 (vue du bootstrapper) avec leur contexte (ADR-0036, ADR-0253, ADR-0259) ; ligne dans `docs/decisions/README.md`.
 - Fichiers : `docs/decisions/0289-*.md`, `docs/decisions/README.md`.
 - Étapes : 1. écrire l'ADR d'après le modèle ; 2. l'indexer ; 3. `bash Tools/check-docs.sh --strict`.
 - Validation : le contrôle des docs passe.
 - Commit : `docs(adr): a world can sleep while another plays, then resume`
+- Note de validation (2026-12-07) : ADR-0289 écrite (statut `Proposed`) et indexée dans `docs/decisions/README.md` ; `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ## Phase 1 — Runtime
 
