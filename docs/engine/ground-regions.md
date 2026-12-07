@@ -1,11 +1,11 @@
 # Ground regions and the interaction target by facing
 
 > **Status:** Implemented
-> **Verified against:** `ea8c18db` (code of ADR-0285 to ADR-0287; the demo is of the commit that adds this page)
+> **Verified against:** `941f146a` (code of ADR-0285 to ADR-0287 replayed on the single triangle field of ADR-0282 and ADR-0283)
 > **Summary:** `World.GroundRegions`: polygons of the ground added at run time, the "first region that contains this point" query, enter, inside and exit events for characters, the debug draw, and the `SolidRegistry.TryFindInteractionTarget` overload that takes its facing and up axis from the caller.
 > **Code:** `CasaEngine/Framework/Scene/Regions/`, `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.Regions.cs`, `CharacterControllerSettings.cs`, `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`
 
-A world can hold polygonal regions of its ground and tell when a character enters, stays in or leaves them, whatever its collision field (a walk mesh, a field of triangles, or none). A second function finds the interactive solid in front of an entity from an orientation the caller gives, which a world without a walk mesh needs. Neither function reads any input: the game turns a button into a query. Decisions: [ADR-0285](../decisions/0285-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md) (the regions), [ADR-0286](../decisions/0286-ground-regions-raise-enter-inside-and-exit-events-for-characters.md) (the events), [ADR-0287](../decisions/0287-the-interaction-target-search-can-take-its-facing-and-up-axis-from-the-caller.md) (the target search).
+A world can hold polygonal regions of its ground and tell when a character enters, stays in or leaves them, whatever its collision field (a field of triangles or none). A second function finds the interactive solid in front of an entity from an orientation the caller gives, which a world without a field of triangles, or a controller that does not write its heading, needs. Neither function reads any input: the game turns a button into a query. Decisions: [ADR-0285](../decisions/0285-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md) (the regions), [ADR-0286](../decisions/0286-ground-regions-raise-enter-inside-and-exit-events-for-characters.md) (the events), [ADR-0287](../decisions/0287-the-interaction-target-search-can-take-its-facing-and-up-axis-from-the-caller.md) (the target search).
 
 ## Regions
 
@@ -43,7 +43,7 @@ A controller with `CharacterControllerSettings.RaisesRegionEvents` (JSON `raises
 - The events of a step are all computed before the first is raised: a handler may add, remove or activate regions, and the change applies from the next step.
 - The memberships of a controller are emptied without any event when it is cloned (the clone starts empty), when `RestoreStateSnapshot` is called, when the setting is found false at a step, and when the controller leaves the motion system (including `CharacterMotionSystem.Clear`). The next step then raises an `Entered` for a region the position is in.
 - A controller that ran no step (disabled, for example) is still evaluated on its root; a controller whose entity has no root is left alone.
-- The events follow the step of the motion system, once per rendered frame unless the world has a fixed step ([ADR-0250](../decisions/0250-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md)). A game that runs its logic at another rate asks `TryFindFirstContaining` on its own cadence.
+- The events follow the step of the motion system, once per rendered frame unless the world has a fixed step ([ADR-0268](../decisions/0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md)). A game that runs its logic at another rate asks `TryFindFirstContaining` on its own cadence.
 
 ## Debug draw
 
@@ -51,7 +51,7 @@ A controller with `CharacterControllerSettings.RaisesRegionEvents` (JSON `raises
 
 ## Interaction target by facing
 
-`World.Solids.TryFindInteractionTarget(entity, facing, up, range, coneHalfAngle, maxVerticalGap, out target)` has the rules of the walk mesh overload (see [walk-mesh.md](walk-mesh.md#solids-and-who-to-talk-to)): the candidates are the solids with `is_interactive`, the one closest in angle to the facing wins inside the cone, the horizontal distance must be under `range` plus the radius of the entity, the vertical gap along `up` at most `maxVerticalGap`, a tie goes to the first in registry order. What differs:
+`World.Solids.TryFindInteractionTarget(entity, facing, up, range, coneHalfAngle, maxVerticalGap, out target)` has the rules of the controller overload (see [walk-mesh.md](walk-mesh.md#solids-and-who-to-talk-to)): the candidates are the solids with `is_interactive`, the one closest in angle to the facing wins inside the cone, the horizontal distance must be under `range` plus the radius of the entity, the vertical gap along `up` at most `maxVerticalGap`, a tie goes to the first in registry order. What differs:
 
 - the orientation is a direction in world coordinates, projected on the horizontal plane (perpendicular to `up`) and normalized; with nothing left (zero, or parallel to `up`) nothing is found. `up` is normalized; a non-finite `facing` or `up`, or a zero `up`, throws `ArgumentOutOfRangeException`;
 - no collision field and no character controller are needed, only a root; the radius of the entity is that of its `SolidCylinderComponent`, else of its controller, else 0.
@@ -64,7 +64,7 @@ if (world.Solids.TryFindInteractionTarget(player, facing, Vector3.Up, range: 1.5
 }
 ```
 
-In a world with a field of triangles the controller does not orient the root: the game writes the orientation (the demo turns the root toward the last move intent). The solids are not drawn by the debug view and do not block characters there: that is a walk mesh feature.
+Outside the heading mode of the controller (`HeadingDeflect`, ADR-0283), the controller does not write its heading: the game writes the orientation (the demo turns the root toward the last move intent).
 
 ## Demo
 
@@ -72,7 +72,7 @@ In a world with a field of triangles the controller does not orient the root: th
 
 ## Limits
 
-- Segment triggers are still a walk mesh feature, and solids still do not block characters on a field of triangles.
+- Segment events and the blocking by solids apply only in the heading mode of the controller (`HeadingDeflect`, ADR-0283); the regions apply in every mode.
 - No asset format and no editor for regions: they are added by code.
 - The position is sampled once per step: a character that crosses a thin region between two steps raises nothing.
 - A character costs one pass over all the regions per step: meant for the few dozens of regions of a field.
