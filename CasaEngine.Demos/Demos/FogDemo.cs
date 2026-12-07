@@ -15,9 +15,9 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// The distance fog of the world environment (ADR-0288): a ground and six columns of objects that recede in depth, one column per
-/// kind of lit surface (a lit diffuse sphere, an opaque PBR sphere, an alpha-tested PBR sphere whose base colour texture has an alpha below 1, a
-/// transparent PBR sphere and two skinned characters, one drawn by the PBR skinning technique). The fog is a block of the world
+/// The distance fog of the world environment (ADR-0288): a ground and seven columns of objects that recede in depth, one column per
+/// kind of surface (a lit diffuse sphere, an opaque PBR sphere, an alpha-tested PBR sphere whose base colour texture has an alpha below 1, a
+/// transparent PBR sphere, an unlit sphere and two skinned characters, one drawn by the PBR skinning technique). The fog is a block of the world
 /// environment, <c>world.EnvironmentSettings.Fog</c>; the M key goes through its four modes.
 /// <para>
 /// Harness variables (optional): <c>CASAENGINE_FOG_DEMO_MODE</c> (<c>off</c>, <c>linear</c>, <c>exponential</c>,
@@ -30,9 +30,9 @@ public sealed class FogDemo : Demo
     private const string HeightVariable = "CASAENGINE_FOG_DEMO_HEIGHT";
     private const string ModeAction = "Fog.Mode";
 
-    private const int Columns = 6;
+    private const int Columns = 7;
     private const int Rows = 4;
-    private const float ColumnSpacing = 3.6f;
+    private const float ColumnSpacing = 3.2f;
     private const float RowSpacing = 14.0f;
     private const float SphereRadius = 1.4f;
     private const float SkinnedScale = 0.045f;
@@ -49,7 +49,7 @@ public sealed class FogDemo : Demo
 
     public override string Description =>
         "A distance fog set on the world environment. The same fog reaches a lit diffuse surface, an opaque and a " +
-        "transparent PBR surface and a skinned character, near to far.";
+        "transparent PBR surface, an unlit surface and a skinned character, near to far.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -194,6 +194,7 @@ public sealed class FogDemo : Demo
             AlphaCutoff = 0.25f,
             BlendState = BlendState.Opaque,
         };
+        var unlit = new UnlitTextureMaterial { Name = "FogUnlit", Tint = new Color(230, 90, 80) };
         var glass = new LitPbrMaterial
         {
             Name = "FogGlass",
@@ -215,12 +216,13 @@ public sealed class FogDemo : Demo
             AddSphere(world, graphicsDevice, "Fog pbr " + row, new Vector3(ColumnX(1), SphereRadius, z), pbr);
             AddSphere(world, graphicsDevice, "Fog pbr alpha " + row, new Vector3(ColumnX(2), SphereRadius, z), pbrAlpha);
             AddSphere(world, graphicsDevice, "Fog glass " + row, new Vector3(ColumnX(3), SphereRadius, z), glass);
-            AddSkinned(world, skinnedMesh, "Fog skinned " + row, new Vector3(ColumnX(4), 0.0f, z), pbrMaterial: null);
+            AddSphere(world, graphicsDevice, "Fog unlit " + row, new Vector3(ColumnX(4), SphereRadius, z), unlit);
+            AddSkinned(world, skinnedMesh, "Fog skinned " + row, new Vector3(ColumnX(5), 0.0f, z), pbrMaterial: null);
             AddSkinned(
                 world,
                 skinnedMesh,
                 "Fog skinned pbr " + row,
-                new Vector3(ColumnX(5), 0.0f, z),
+                new Vector3(ColumnX(6), 0.0f, z),
                 new LitPbrMaterial { Name = "FogSkinnedPbr", BaseColor = Color.White, Metallic = 0.0f, Roughness = 0.5f });
         }
     }

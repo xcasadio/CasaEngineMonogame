@@ -230,12 +230,20 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - **Limites constatées.** La couleur du brouillard n'a pas été regardée à l'écran en pipeline `LinearHdr` (le décodage est couvert par le test de liaison) ; l'éditeur, le ciel et `UnlitTexture` relèvent de T1.3 à T1.5.
 - Commit : `feat(rendering): apply fog in lit, PBR and skinned shaders`
 
-### ⏳ T1.3 — Brouillard dans le shader non éclairé
+### ✅ T1.3 — Brouillard dans le shader non éclairé
 
 - Objectif : `UnlitTexture` reçoit le brouillard.
 - Fichiers : `CasaEngine/Content/Shaders/UnlitTexture.fx` (déclaration de `EyePosition` et des constantes du brouillard, position monde en sortie du VS), `UnlitTextureMaterial.cs` si une liaison manque, `FogDemo.cs` (un modèle non éclairé), `docs/engine/effect-file-inventory.md`, tests.
 - Étapes : ajouter `UnlitTexture` au test de liaison par shader de T1.2.
 - Validation : comme T1.2.
+- Note de validation (2026-12-08) :
+  - **Livré.** `UnlitTexture.fx` déclare `EyePosition` et les quatre constantes du brouillard (variables globales, avant `#include "Fog.fxh"`, car cet effet n'utilise pas les macros de `cbuffer`), le VS écrit la position monde (`PositionWS : TEXCOORD1`, calculée avec `World`) et les deux pixel shaders (`PS_Textured`, `PS_Colored`) appellent `ApplyFog(color.rgb, input.PositionWS, 1.0f)` après le test alpha. `UnlitTextureMaterial.cs` n'est pas modifié : `World` y est déjà posé, et `EyePosition` ainsi que les constantes du brouillard arrivent par `ShaderBindCache.BindGlobals` (le chemin `RenderPass.DrawItem` l'appelle pour tout shader).
+  - **Démo.** `FogDemo` : septième colonne, une sphère non éclairée (`UnlitTextureMaterial`, teinte rouge) ; espacement des colonnes ramené de 3,6 à 3,2 m pour que la dernière reste dans le cadre. Inventaire des shaders mis à jour (`UnlitTexture.fx`, `Fog.fxh`, `Verified against`).
+  - **Compilation réelle** (commande de T0.1) : `UnlitTexture` compile pour `DesktopGL` et `Windows`, 0 erreur, 0 avertissement. Taille du `.xnb` OpenGL : 7 171 → 18 521 octets (le shader reste très petit ; la taille vient du code de `Fog.fxh`). O4 ne se pose pas.
+  - **Tests.** `FogShaderCoverageTests` : un test de texte pour `UnlitTexture` (déclarations avant l'include, position monde, `ApplyFog` après le test alpha dans les deux pixel shaders) ; `UnlitTexture` ajouté aux deux tests de liaison par shader sur effet compilé (`FogShaderBindingGpuTests`), qui vérifient aussi que `EyePosition` existe sur les quatre effets. `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet test` : 10 975 réussis, 0 échec, 0 ignoré. `bash Tools/check-docs.sh --strict --only <fichiers modifiés>` : 0 violation (le contrôle complet dure près de 8 minutes sur cette machine).
+  - **Vérification à l'écran** (captures de la démo « Fog », regardées une à une) : sans brouillard la sphère non éclairée est rouge uni ; en `Linear`, `Exponential`, `ExponentialSquared` et linéaire avec hauteur, les rangées lointaines se fondent dans la couleur du fond comme les autres colonnes (la sphère proche reste rouge, la plus lointaine devient presque invisible).
+  - **Non-régression, brouillard désactivé** (cinq démos par défaut, comparées à la référence de T0.1) : `Lens flare demo`, `Material system demo` et `Static model demo` identiques au pixel près (0 pixel différent) ; `Skinned mesh demo` (animée, 0,05 % de pixels) et `Environment showcase` (caméra différente d'un lancement à l'autre) regardées : rendu normal. Aucun avertissement ni erreur, code de sortie 0.
+  - **Couverture du non éclairé.** La `Material system demo` dessine un cube de verre `UnlitTextureMaterial` (`MaterialDemo.cs:264-267`) : son image est identique au pixel près à la référence avec le brouillard désactivé, ce qui vérifie `UnlitTexture` sans brouillard à l'écran en plus de la sphère de la démo « Fog » en mode `Off`.
 - Commit : `feat(rendering): apply fog in the unlit shader`
 
 ### ⏳ T1.4 — Horizon du ciel (optionnel, selon O1)

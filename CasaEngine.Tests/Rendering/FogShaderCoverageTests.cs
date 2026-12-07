@@ -56,6 +56,42 @@ public class FogShaderCoverageTests
     }
 
     [Fact]
+    public void UnlitTexture_DeclaresTheFogConstantsBeforeIncludingTheFogFileAndFogsBothTechniques()
+    {
+        // UnlitTexture declares plain globals (no constant buffer macros): the constants and EyePosition come before the include.
+        string source = LoadShaderSource("UnlitTexture.fx");
+
+        foreach (string declaration in new[]
+        {
+            @"^float3\s+EyePosition;",
+            @"^float\s+FogMode;",
+            @"^float3\s+FogColor;",
+            @"^float4\s+FogDistanceParameters;",
+            @"^float4\s+FogHeightParameters;",
+        })
+        {
+            Assert.Equal(1, Regex.Matches(source, declaration, RegexOptions.Multiline).Count);
+            Assert.True(Regex.Match(source, declaration, RegexOptions.Multiline).Index < source.IndexOf("#include \"Fog.fxh\"", StringComparison.Ordinal));
+        }
+
+        Assert.Equal(1, CountOccurrences(source, "#include \"Fog.fxh\""));
+        Assert.Contains("float3 PositionWS : TEXCOORD1;", source);
+        Assert.Contains("output.PositionWS = mul(float4(input.Position, 1.0f), World).xyz;", source);
+        Assert.Equal(2, CountOccurrences(source, "ApplyFog("));
+
+        foreach (string pixelShader in new[] { "PS_Textured", "PS_Colored" })
+        {
+            string body = ExtractFunctionBody(source, "float4 " + pixelShader + "(");
+            Assert.Equal(1, CountOccurrences(body, "ApplyFog("));
+            Assert.Contains("color.rgb = ApplyFog(color.rgb, input.PositionWS, 1.0f);", body);
+
+            // After the alpha test (a clipped pixel needs no fog) and just before the return.
+            Assert.True(body.IndexOf("ApplyAlphaTest(", StringComparison.Ordinal) < body.IndexOf("ApplyFog(", StringComparison.Ordinal));
+            Assert.True(body.IndexOf("ApplyFog(", StringComparison.Ordinal) < body.LastIndexOf("return color;", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
     public void FogInclude_IsAnEarlyReturnWhenOffAndReadsOnlyTheDeclaredConstants()
     {
         string source = LoadShaderSource("Fog.fxh");
@@ -214,6 +250,7 @@ public class FogShaderBindingGpuTests
     [InlineData(BuiltInShaderCatalog.LitForwardContentName)]
     [InlineData(BuiltInShaderCatalog.LitPbrContentName)]
     [InlineData(BuiltInShaderCatalog.SkinEffectContentName)]
+    [InlineData(BuiltInShaderCatalog.UnlitTextureContentName)]
     public void EnvironmentBinding_WritesTheFogConstantsOfTheResolvedEnvironment(string contentName)
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -221,6 +258,7 @@ public class FogShaderBindingGpuTests
             var effect = GpuDeviceHost.Instance.Game.Content.Load<Effect>(contentName);
             var shader = new ShaderWrapper(effect);
 
+            Assert.NotNull(effect.Parameters[ShaderParameterNames.EyePosition]);
             Assert.NotNull(effect.Parameters[ShaderParameterNames.FogMode]);
             Assert.NotNull(effect.Parameters[ShaderParameterNames.FogColor]);
             Assert.NotNull(effect.Parameters[ShaderParameterNames.FogDistanceParameters]);
@@ -258,6 +296,7 @@ public class FogShaderBindingGpuTests
     [InlineData(BuiltInShaderCatalog.LitForwardContentName)]
     [InlineData(BuiltInShaderCatalog.LitPbrContentName)]
     [InlineData(BuiltInShaderCatalog.SkinEffectContentName)]
+    [InlineData(BuiltInShaderCatalog.UnlitTextureContentName)]
     public void EnvironmentBinding_DecodesTheFogColourWhenTheViewIsLinear(string contentName)
     {
         GpuDeviceHost.Instance.Invoke(() =>

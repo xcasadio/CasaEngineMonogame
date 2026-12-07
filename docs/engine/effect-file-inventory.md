@@ -1,7 +1,7 @@
 # Effect File Inventory
 
 > **Status:** Implemented
-> **Verified against:** `af551a8b`
+> **Verified against:** `98f47f54`
 > **Summary:** Inventory of the `.fx` effects and `.fxh` includes of `CasaEngine/Content/Shaders`: type, consumers, role, techniques and refactor risk of each.
 > **Code:** `CasaEngine/Content/Shaders/`, `CasaEngine/Content/Content.mgcb`, `BuiltInShaderCatalog`
 
@@ -17,7 +17,7 @@ This inventory distinguishes material-facing shaders from debug and utility shad
 | `SkyCubemap.fx` | utility/sky | `StaticMeshRendererComponent` through `SkyCubemapRenderer` | environment cubemap sky; technique `SkyCubemap`; parameters `InverseViewProjection`, `EyePosition`, `ColorPipelineIsLinear`, `EnvironmentCubeIsLinear` | low |
 | `LegacySkyCube.fx` | utility/sky | none found in the C# code (built by `Content.mgcb`, read by the text test `ColorPipelineShaderCoverageTests`) | sky cube with `SkyTintColor` and `SkyCubeScale`; technique `SkyCube` | low |
 | `PsxQuad.fx` | utility/2D | `SpriteRendererComponent` (`PsxQuadContentName`, `DrawPsxQuad`) | free PSX quad drawn at screen resolution (ADR-0068); technique `Simple`; shares the pixel logic of `SpriteBatch.fx` | low |
-| `UnlitTexture.fx` | material-facing | `StaticMeshRendererComponent` | unlit material effect for textured or colored draws | medium |
+| `UnlitTexture.fx` | material-facing | `StaticMeshRendererComponent` | unlit material effect for textured or colored draws; both techniques end with the world fog (`Fog.fxh`, ADR-0288), from a world position output by the vertex shader and `EyePosition` | medium |
 | `skinEffect.fx` | material-facing | `SkinnedMeshRendererComponent` | skinned mesh effect (vertex colour `COLOR0` multiplied into the base colour, ADR-0157) with its own techniques and lighting bindings: Blinn-Phong `RiggedModelDraw` and `RiggedModelDrawDualQuaternion`, PBR `RiggedModelDrawPbr` and `RiggedModelDrawPbrDualQuaternion` (ADR-0111: direct lights, received shadows, flat ambient, emissive; no IBL, no normal map), the shadow-depth, scene-depth (`RiggedModelSceneDepth`, `RiggedModelSceneDepthDualQuaternion`, ADR-0116), normal and debug techniques; the two colour pixel shaders (`RiggedModelDraw*`, `RiggedModelDrawPbr*`) apply the world fog (`Fog.fxh`, ADR-0288) before the optional premultiplication, the normal and debug techniques do not | high |
 | `SpriteBatch.fx` | utility/2D | `SpriteRendererComponent` | sprite batching and textured quad rendering | medium |
 | `Tonemap.fx` | utility/post-process | `RenderPipeline` (ADR-0105) | pixel-only effect that tonemaps the HDR scene target into the view destination, drawn through `SpriteBatch`; techniques `Tonemap_Reinhard` and `Tonemap_AcesApprox`, parameter `Exposure` | low |
@@ -38,7 +38,7 @@ This inventory distinguishes material-facing shaders from debug and utility shad
 | `Structures.fxh` | `LitForward.fx`, `LitPbr.fx` | shared vertex/pixel structs used by the lit static effect | medium |
 | `Lighting.fxh` | `LitForward.fx`, `LitPbr.fx`, `skinEffect.fx` | shared forward-lighting helpers and directional-light evaluation | high |
 | `ColorPipeline.fxh` | `LitForward.fx`, `LitPbr.fx`, `UnlitTexture.fx`, `skinEffect.fx`, `SkyCubemap.fx`, `LegacySkyCube.fx`, `TexturedPrimitive.fx`, `SpriteBatch.fx`, `PsxQuad.fx`, `DebugPrimitiveColor.fx` | `DecodeColor` / `DecodeColor4`: display-to-linear decoding of the linear colour pipeline, a select on `ColorPipelineIsLinear` that returns the input untouched when 0 (ADR-0106, ADR-0107); see `color-pipeline.md` | medium |
-| `Fog.fxh` | `LitForward.fx`, `LitPbr.fx`, `skinEffect.fx` | `ApplyFog(color, positionWS, fogColorScale)`: per-pixel distance fog of the world environment (ADR-0288), blending toward `FogColor` by a linear, exponential or exponential-squared factor of the distance to `EyePosition`, with an optional height attenuation; an early return on `FogMode` so a world without fog keeps the image bit for bit. The including effect declares `FogMode`, `FogColor`, `FogDistanceParameters` and `FogHeightParameters` (bound by `EnvironmentShaderBinder.BindFog`) and `EyePosition` before the include | medium |
+| `Fog.fxh` | `LitForward.fx`, `LitPbr.fx`, `skinEffect.fx`, `UnlitTexture.fx` | `ApplyFog(color, positionWS, fogColorScale)`: per-pixel distance fog of the world environment (ADR-0288), blending toward `FogColor` by a linear, exponential or exponential-squared factor of the distance to `EyePosition`, with an optional height attenuation; an early return on `FogMode` so a world without fog keeps the image bit for bit. The including effect declares `FogMode`, `FogColor`, `FogDistanceParameters` and `FogHeightParameters` (bound by `EnvironmentShaderBinder.BindFog`) and `EyePosition` before the include (`UnlitTexture.fx` as plain globals, the others in their constant buffer) | medium |
 | `Pbr.fxh` | `LitPbr.fx`, `skinEffect.fx` | GGX BRDF (distribution, height-correlated Smith visibility, Schlick Fresnel, Lambert diffuse) and `EvaluatePbrLights`: walks the directional, point and spot lights of `Lighting.fxh` with the same attenuation formulas and slot lists restated (pinned by `PbrShaderCoverageTests`), both lobes lit by the diffuse colour of the light, diffuse and specular returned apart | medium |
 
 ## Consumer notes

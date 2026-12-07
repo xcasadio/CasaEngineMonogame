@@ -5,6 +5,7 @@
 //   - Transforms vertices using WorldViewProj
 //   - Samples an BasColor texture (optional)
 //   - Multiplies by TintColor (RGBA) and Alpha
+//   - Blends toward the world fog colour (Fog.fxh, ADR-0288)
 //
 // Techniques:
 //   Unlit_Textured  — with texture sampling
@@ -26,7 +27,15 @@ float    ColorPipelineIsLinear = 0.0f;
 
 DECLARE_TEXTURE(Texture, 0);
 
+// The fog reads the eye position (written by ShaderBindCache.BindGlobals) and its own constants (EnvironmentShaderBinder.BindFog).
+float3   EyePosition;
+float    FogMode;
+float3   FogColor;
+float4   FogDistanceParameters;
+float4   FogHeightParameters;
+
 #include "ColorPipeline.fxh"
+#include "Fog.fxh"
 
 // --- VS ---
 
@@ -41,6 +50,7 @@ struct VS_OUTPUT
 {
     float4 Position : SV_POSITION;
     float2 TexCoord : TEXCOORD0;
+    float3 PositionWS : TEXCOORD1;
 };
 
 void ApplyAlphaTest(float alpha)
@@ -56,6 +66,7 @@ VS_OUTPUT VS_Main(VS_INPUT input)
     VS_OUTPUT output;
     output.Position = mul(float4(input.Position, 1.0f), WorldViewProj);
     output.TexCoord = input.TexCoord;
+    output.PositionWS = mul(float4(input.Position, 1.0f), World).xyz;
     return output;
 }
 
@@ -67,6 +78,7 @@ float4 PS_Textured(VS_OUTPUT input) : SV_TARGET
     float4 color = DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * TintColor);
     color.a *= Alpha;
     ApplyAlphaTest(color.a);
+    color.rgb = ApplyFog(color.rgb, input.PositionWS, 1.0f);
     return color;
 }
 
@@ -74,6 +86,7 @@ float4 PS_Colored(VS_OUTPUT input) : SV_TARGET
 {
     float4 color = float4(DecodeColor(TintColor.rgb), TintColor.a * Alpha);
     ApplyAlphaTest(color.a);
+    color.rgb = ApplyFog(color.rgb, input.PositionWS, 1.0f);
     return color;
 }
 
