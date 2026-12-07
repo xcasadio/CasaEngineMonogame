@@ -2,11 +2,11 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-02
-- **Source**: this chantier: `docs/tasks/ground-regions-and-interaction-facing-tasks.md` (decisions D1, D2, D3 and D7, taken by the agent under the author's autonomous-mode approval of 2026-12-02), branch `chantier/field-regions-interaction`. Follows ADR-0249 and ADR-0252 (`World.SegmentTriggers`, the model of a world-owned, run-time, non-serialized registry).
+- **Source**: this chantier: `docs/tasks/ground-regions-and-interaction-facing-tasks.md` (decisions D1, D2, D3 and D7, taken by the agent under the author's autonomous-mode approval of 2026-12-02), branch `chantier/field-regions-interaction`. Follows ADR-0267 and ADR-0270 (`World.SegmentTriggers`, the model of a world-owned, run-time, non-serialized registry).
 
 ## Context
 
-- A world whose ground is a field of triangles (`TriangleMeshCollisionField`, ADR-0165 to ADR-0168) has no way to say that a place of the ground is special, nor to ask whether a character stands in such a place. The trigger segments (ADR-0252) exist only for a walk mesh.
+- A world whose ground is a field of triangles (`TriangleMeshCollisionField`, ADR-0165 to ADR-0168) has no way to say that a place of the ground is special, nor to ask whether a character stands in such a place. The trigger segments (ADR-0270) exist only for a walk mesh.
 - Nothing in the engine is a region, a zone or a point-in-polygon test (checked in `CasaEngine/*.cs`; the audio loop regions and the layout zone are unrelated).
 - What a region means (a door, a talk spot, a battle trigger) belongs to the game; the engine reads no input.
 

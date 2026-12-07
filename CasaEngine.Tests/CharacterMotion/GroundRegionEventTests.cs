@@ -1,10 +1,8 @@
-using System.Globalization;
 using CasaEngine.Core.Time;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Regions;
-using CasaEngine.Framework.Scene.WalkMeshes;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;

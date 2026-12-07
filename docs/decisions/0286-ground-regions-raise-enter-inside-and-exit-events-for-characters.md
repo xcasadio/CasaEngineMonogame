@@ -2,11 +2,11 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-02
-- **Source**: this chantier: `docs/tasks/ground-regions-and-interaction-facing-tasks.md` (decision D4, taken by the agent under the author's autonomous-mode approval of 2026-12-02), branch `chantier/field-regions-interaction`. Follows ADR-0285 (the regions) and ADR-0252 (the model of the evaluation and of the events).
+- **Source**: this chantier: `docs/tasks/ground-regions-and-interaction-facing-tasks.md` (decision D4, taken by the agent under the author's autonomous-mode approval of 2026-12-02), branch `chantier/field-regions-interaction`. Follows ADR-0285 (the regions) and ADR-0270 (the model of the evaluation and of the events).
 
 ## Context
 
-- A game needs to know, for each character, when it enters a ground region, when it is in it, and when it leaves it, at a precise moment of the step: the characters have just moved, the scripts have not yet run. The trigger segments of ADR-0252 do that for a walk mesh only; the regions of ADR-0285 must work with a field of triangles or with no field.
+- A game needs to know, for each character, when it enters a ground region, when it is in it, and when it leaves it, at a precise moment of the step: the characters have just moved, the scripts have not yet run. The trigger segments of ADR-0270 do that for a walk mesh only; the regions of ADR-0285 must work with a field of triangles or with no field.
 - Regions can be removed or made inactive while a character is in them, a character can be cloned or restored from a snapshot, and its controller can leave the motion system: the membership state kept per character must have defined rules in each case.
 
 ## Decision
@@ -25,7 +25,7 @@
 ## Consequences
 
 - A game gets enter, stay and exit of its regions from one event, for any world; what a region means stays with the game, and an action button is answered with `TryFindFirstContaining` (ADR-0285), the engine reading no input.
-- The events follow `RunStep`, which runs once per rendered frame unless the world chooses a fixed step (ADR-0250): a game that runs its logic at another rate asks the query on its own cadence (open point O1 of the plan).
+- The events follow `RunStep`, which runs once per rendered frame unless the world chooses a fixed step (ADR-0268): a game that runs its logic at another rate asks the query on its own cadence (open point O1 of the plan).
 - A controller that is disabled, or has no triangle, is still evaluated on the position of its root: the position is what counts, not whether a step ran. This differs from the segments, which need a step on a walk mesh.
 - A teleport raises `Exited` and `Entered` like a walk does, with no way to tell them apart; the game that must distinguish them uses its own cause.
 - A character that moves from one region to another between two evaluations raises exits and entries but nothing for the line between: the position is sampled once per step.

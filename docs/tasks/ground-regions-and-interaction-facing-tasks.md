@@ -16,7 +16,7 @@ Livrer, sans rien de propre à un jeu :
 
 ## État vérifié du dépôt (2026-12-02)
 
-- Branche `chantier/field-regions-interaction` depuis `main` = `736c1641` (worktree hors dépôt). Le pointeur du projet consommateur est le même commit.
+- Branche `chantier/field-regions-interaction` depuis le `main` local d'avant l'intégration à `origin/main` (worktree hors dépôt). Le pointeur du projet consommateur est le même commit.
 - Aucune notion de région, de zone ou de point dans un polygone dans `CasaEngine/*.cs` (recherche de `Region`, `Area`, `Zone`, `OnTriggerEnter`, `IsTrigger` : seules des régions de boucle audio et une zone de layout, sans rapport).
 - `SegmentTriggerSystem` (`CasaEngine/Framework/Scene/WalkMeshes/SegmentTriggerSystem.cs`) : registre propre au monde, non sérialisé, événement C# `EventRaised` de structures `SegmentEvent`, événements collectés puis levés (`:235-259`), évalué dans `CharacterMotionSystem.RunStep` juste après `UpdateControllers` (`CharacterMotionSystem.cs:260-261`), réservé aux contrôleurs qui ont `RaisesSegmentEvents` et un walk mesh (`TryGetWalkMeshAxes`, `CharacterControllerComponent.WalkMesh.cs:189`). Vidé par `World.Clear` (`World.cs:221`).
 - `SolidRegistry.TryFindInteractionTarget(Entity, float range, float coneHalfAngle, float maxVerticalGap, out Entity)` (`CasaEngine/Framework/Scene/Solids/SolidRegistry.cs:146-219`) rend `false` si le champ n'est pas un `WalkMeshCollisionField` (`:165-169`) ; il prend l'orientation dans `CharacterControllerComponent.CurrentHeading` et `WalkMeshCollisionField.GetHeadingDirection`. Score : cosinus de l'angle, égalité départagée par l'ordre du registre, portée stricte, écart vertical borne comprise, sans allocation. 18 tests dans `CasaEngine.Tests/Physics/SolidInteractionTests.cs`.
@@ -83,7 +83,7 @@ Livrer, sans rien de propre à un jeu :
   5. ADR 0285 (régions par API, polygone simple projeté, bord compris, ordre d'ajout).
 - Validation : build ; tests ; `bash Tools/check-docs.sh --strict` 0 violation.
 - Commit : `feat(scene): add ground regions with a first-containing query`
-- Validation faite (2026-12-02) : `dotnet build CasaEngine.MonoGame.sln` 0 erreur ; `dotnet test CasaEngine.Tests` 9407 réussis, 1 échec (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, test instable connu, réussi relancé seul) ; `GroundRegionTests` 21 tests ; `bash Tools/check-docs.sh --strict` 0 violation. Écart : `CasaEngine.Tests` ne compilait pas sur `main` (appel ambigu `Render(null!, 100)` dans `WalkMeshPreviewTests.cs`) ; correction d'une ligne dans un commit séparé, `36f5e04c`, nécessaire pour lancer les tests. L'axe haut est normalisé par `Add` (tout vecteur fini non nul est accepté, comme pour D5) ; le bord compte comme dedans à 1e-5 près dans le plan de la région.
+- Validation faite (2026-12-02) : `dotnet build CasaEngine.MonoGame.sln` 0 erreur ; `dotnet test CasaEngine.Tests` 9407 réussis, 1 échec (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, test instable connu, réussi relancé seul) ; `GroundRegionTests` 21 tests ; `bash Tools/check-docs.sh --strict` 0 violation. Écart : `CasaEngine.Tests` ne compilait pas sur `main` (appel ambigu `Render(null!, 100)` dans `WalkMeshPreviewTests.cs`) ; correction d'une ligne dans un commit séparé (non rejoué : l'amont n'a plus cet appel), nécessaire pour lancer les tests. L'axe haut est normalisé par `Add` (tout vecteur fini non nul est accepté, comme pour D5) ; le bord compte comme dedans à 1e-5 près dans le plan de la région.
 
 ### ✅ T1.2 — Événements Entrée, Présence, Sortie
 

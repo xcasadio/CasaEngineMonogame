@@ -2,11 +2,11 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-02
-- **Source**: this chantier: `docs/tasks/ground-regions-and-interaction-facing-tasks.md` (decision D5, taken by the agent under the author's autonomous-mode approval of 2026-12-02), branch `chantier/field-regions-interaction`. Follows ADR-0251 (`SolidRegistry.TryFindInteractionTarget`).
+- **Source**: this chantier: `docs/tasks/ground-regions-and-interaction-facing-tasks.md` (decision D5, taken by the agent under the author's autonomous-mode approval of 2026-12-02), branch `chantier/field-regions-interaction`. Follows ADR-0269 (`SolidRegistry.TryFindInteractionTarget`).
 
 ## Context
 
-- `SolidRegistry.TryFindInteractionTarget(entity, range, coneHalfAngle, maxVerticalGap, out target)` (ADR-0251) returns false unless the world has a walk mesh and the entity a character controller: it reads the heading in `CharacterControllerComponent.CurrentHeading`, the axes and the sense of the heading in the walk mesh.
+- `SolidRegistry.TryFindInteractionTarget(entity, range, coneHalfAngle, maxVerticalGap, out target)` (ADR-0269) returns false unless the world has a walk mesh and the entity a character controller: it reads the heading in `CharacterControllerComponent.CurrentHeading`, the axes and the sense of the heading in the walk mesh.
 - In a world whose ground is a field of triangles, or has no field, the controller does not write `CurrentHeading` and the game orients the root of its characters itself. The same search (interactive solids, cone, reach, vertical window) is needed there, with an orientation the game knows.
 
 ## Decision
