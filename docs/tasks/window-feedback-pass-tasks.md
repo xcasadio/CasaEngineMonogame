@@ -68,7 +68,7 @@ Hors périmètre : un effet sur plusieurs vues à la fois ; un effet sur une vue
 
 ## Phase 1 — Runtime
 
-### ⏳ T1.1 — Portée « fenêtre » de la passe plein écran
+### ✅ T1.1 — Portée « fenêtre » de la passe plein écran
 
 - Objectif : D1 à D5 dans le runtime.
 - Fichiers : `CasaEngine/Framework/Rendering/ScreenFeedback/ScreenFeedbackOptions.cs`, `ScreenFeedbackScope.cs` (nouveau), `ScreenFeedbackService.cs`, `ScreenFeedbackPlanner.cs` et `ScreenFeedbackInputs.cs` si la décision doit porter la portée, `ScreenFeedbackPass.cs` (entrée `PresentedRect`, cible à la taille de la fenêtre), `CasaEngine/Framework/Rendering/RenderPipeline.cs` (étape 8), `VirtualResolutionPresenter.cs` seulement si `Present` doit dessiner dans la cible liée sans changer son comportement actuel (`IViewPresenter`, `TexturePresenter`, `BackBufferPresenter` ne changent pas) ; `CasaEngine.Tests/Rendering/ScreenFeedback/` (tests nouveaux).
@@ -86,6 +86,7 @@ Hors périmètre : un effet sur plusieurs vues à la fois ; un effet sur une vue
      - après `Stop`, le tampon redevient celui du présentateur seul (bandes noires).
 - Validation : builds des deux solutions, tests.
 - Commit : `feat(rendering): let the full-screen pass cover the whole window`
+- Validation faite (2026-12-07) : builds des deux solutions, 0 erreur, aucun avertissement nouveau ; `dotnet test CasaEngine.Tests` : 10946 réussis, 0 échec, 0 ignoré. Tests nouveaux : 5 dans `ScreenFeedbackServiceTests.cs` (portée par défaut `View`, gardée de `Start` à `Stop`, nouvelle portée au redémarrage, taille de fenêtre changée donne un historique invalide) et 11 GPU dans `ScreenFeedbackWindowGpuTests.cs` (bandes noires en portée `View`, couleur constante sur tous les pixels du tampon 256 × 192 en portée `Window` avec `PresentedRect` = (32, 0, 192, 192), valeurs de `PresentedRect` et `ViewSize` lues dans la couleur, historique à la taille de la fenêtre et seconde image qui lit la première, retour des bandes noires après `Stop`, présentateur seul avant le premier pas, image identique à la portée `View` avec `TexturePresenter`, `BackBufferPresenter` et sans présentateur). Écart au plan : le changement réel de taille du tampon n'est pas testé sur GPU (le tampon du banc est fixe) ; D4 est prouvé sans GPU par `Decide` appelé avec deux tailles, et le test du pipeline prouve que l'historique est à 256 × 192 et non 100 × 100.
 
 ## Phase 2 — Démo et documentation
 

@@ -19,6 +19,11 @@ namespace CasaEngine.Framework.Rendering.ScreenFeedback;
 /// buffer, non-empty rectangle). On another view it does nothing; on a target view that cannot take it, it does nothing
 /// and one warning is logged per <see cref="Start"/>.
 /// </para>
+/// <para>
+/// With <see cref="ScreenFeedbackScope.Window"/> in the options, a target view drawn into its own target and shown by a
+/// <see cref="VirtualResolutionPresenter"/> gets the effect over the whole window, bands included (ADR-0290). On any
+/// other view the scope is ignored and the pass works as in <see cref="ScreenFeedbackScope.View"/>.
+/// </para>
 /// </remarks>
 public sealed class ScreenFeedbackService
 {
@@ -39,6 +44,12 @@ public sealed class ScreenFeedbackService
 
     /// <summary>The options of the current start.</summary>
     public ScreenFeedbackOptions Options => _options;
+
+    /// <summary>
+    /// The scope of the effect in progress, kept from <see cref="Start"/> to <see cref="Stop"/>
+    /// (<see cref="ScreenFeedbackScope.View"/> when the pass is not active).
+    /// </summary>
+    public ScreenFeedbackScope Scope => _options.Scope;
 
     /// <summary>Number of starts; monotone.</summary>
     public long StartCount => _startCount;
