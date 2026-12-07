@@ -143,7 +143,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 
 ## Phase 0 — Socle
 
-### ⏳ T0.1 — Établir la base de build et la chaîne de shaders
+### ✅ T0.1 — Établir la base de build et la chaîne de shaders
 
 - Objectif : partir d'un état mesuré. Savoir quel profil est réellement compilé et exécuté (OpenGL `vs_3_0`/`ps_3_0`, SM5, ou les deux selon la chaîne), et connaître le budget d'instructions et de constantes de `LitForward`, `LitPbr` et `skinEffect`.
 - Sources : `CasaEngine/Content/Content.mgcb`, `CasaEngine.Shaders/Content/Content.mgcb`, `CasaEngine/CasaEngine.csproj`, `CasaEngine/Content/Shaders/Macros.fxh`, `CasaEngine.Shaders/ShaderCompiler.cs`, `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs`, `CasaEngine.Tests/Rendering/SceneDepthTargetGpuTests.cs`, sortie de build.
@@ -153,6 +153,20 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   3. Définir la commande de compilation d'un `.fx` utilisée par les tâches suivantes, sur le modèle de `SceneDepthTargetGpuTests`, et noter la taille ou le nombre d'instructions des trois shaders.
   4. Noter le constat dans la note de validation de cette tâche, ici même, avec ses preuves. Aucun document de `docs/engine/` n'est créé à ce stade.
 - Validation : constat écrit avec ses preuves. Si la chaîne ne peut pas être établie : ⚠️ et question dans les Points ouverts.
+- Note de validation (2026-12-07) :
+  - **Prérequis du worktree.** Les sous-modules `MGUI` (`466b7c7a`) et `NvgSharp` (`9c0da031`) doivent être initialisés (`git submodule update --init`), sinon les deux solutions échouent (MSB3202).
+  - **Builds.** `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+  - **Tests.** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 10 915 réussis, 2 échecs préexistants, sans rapport avec ce chantier : `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate` et `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, deux tests d'allocation.
+  - **Profil réellement compilé et exécuté.** La cible MSBuild `MonoGame.Content.Builder.Task` appelle `dotnet mgcb … /platform:DesktopGL`, ce qui remplace le `/platform:Windows` de `CasaEngine/Content/Content.mgcb:6` (journal de build). Les effets chargés par `Content.Load<Effect>` (`StaticMeshRendererComponent.cs:128-130`, `SkinnedMeshRendererComponent.cs:109`) sont donc compilés en OpenGL, soit la branche `vs_3_0`/`ps_3_0` de `Macros.fxh`. Les `.xnb` sont dans `CasaEngine/Content/bin/DesktopGL/Content/Shaders/`. Le rechargement à chaud de l'éditeur compile en `TargetPlatform.Windows`, donc en DirectX_11 (`vs_5_0`/`ps_5_0`).
+  - **Commande de compilation d'un effet**, à lancer depuis `CasaEngine/Content` sous PowerShell, pour `<P>` = `DesktopGL` puis `Windows`. Les deux profils compilent sur cette machine (essai sur `SceneDepth.fx`).
+
+    ```powershell
+    dotnet mgcb /quiet /platform:<P> /outputDir:<tmp>\<P> /intermediateDir:<tmp>\obj<P> /importer:EffectImporter /processor:EffectProcessor /build:Shaders/<Name>.fx
+    ```
+
+    Sous Git Bash, les arguments `/x:` sont convertis en chemins : utiliser PowerShell.
+  - **Budget de référence (taille des `.xnb` OpenGL, techniques comprises)** : `LitForward` 1 627 889 octets, `LitPbr` 2 067 323, `skinEffect` 563 855, `UnlitTexture` 7 171, `SceneDepth` 4 771, `ShadowDepth` 5 757, `SkyCubemap` 4 953. `mgfxc` ne publie pas de compte d'instructions ; un dépassement des limites `ps_3_0` se manifeste comme une erreur de compilation de la chaîne OpenGL, qui reste le critère.
+  - **Vérification à l'écran sans intervention.** `CASAENGINE_START_DEMO="<titre>"`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH=<png>` et `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS` lancent une démo, enregistrent une capture et ferment le jeu (`DemosGame.cs:229`, `1135-1152`). Les cinq démos de non-régression se lancent et se ferment avec le code 0, sans avertissement. Seule `Lens flare demo` est identique au pixel près d'un lancement à l'autre ; les autres sont animées, donc la comparaison est visuelle.
 - Commit : `docs(rendering): record the shader build profile and budget baseline`
 
 ---
