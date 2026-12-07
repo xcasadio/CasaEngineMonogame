@@ -173,7 +173,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 
 ## Phase 1 — Brouillard moderne
 
-### ⏳ T1.1 — Données du brouillard et résolution par vue
+### ✅ T1.1 — Données du brouillard et résolution par vue
 
 - Objectif : le bloc `fog` de D5, chargé, enregistré, cloné et résolu par vue, sans aucun effet visuel pour l'instant.
 - Fichiers (sous `CasaEngine/Framework/Rendering/Environment/`) : `FogSettings.cs` (nouveau), `WorldEnvironmentSettings.cs`, `ResolvedEnvironmentSettings.cs` (champs, `EffectiveFogColor`, valeurs neutres dans `CreateLegacy`), `EnvironmentResolver.cs` ; `docs/decisions/<n>-fog-settings-are-a-world-environment-block.md`, `docs/decisions/0236-backfill-skeletal-animation-blending-port.md` (statut seulement), `docs/decisions/README.md` ; tests.
@@ -187,6 +187,12 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - tests de résolution : surcharge de vue, invalidation après `MarkDirty`, et « charger un monde avec brouillard, résoudre, charger un monde sans bloc `fog` dans le même objet : le brouillard résolu est `Off` » ;
   - un monde existant est enregistré à l'identique ;
   - build, tests et `check-docs.sh --strict` verts.
+- Note de validation (2026-12-07) :
+  - **Livré.** `FogMode.cs` et `FogSettings.cs` (nouveaux, sous `CasaEngine/Framework/Rendering/Environment/` ; l'énumération a son propre fichier, comme `ColorPipelineMode`), bloc `Fog` de `WorldEnvironmentSettings` (`Load`, `Save` omis par défaut avec retrait d'une clé périmée, `Clone`, `CopyFrom`, `ResetToDefaults`), champs `Fog*` et `EffectiveFogColor` dans `ResolvedEnvironmentSettings` (valeurs neutres dans `CreateLegacy`), copie dans `EnvironmentResolver.Resolve`. `ResetToDefaults` (donc `Load`) et `CopyFrom` incrémentent maintenant `_version` quel que soit le contenu.
+  - **ADR-0288** (`Proposed`) : numéro vérifié au moment de l'écriture (la dernière était 0287). ADR-0236 : statut et ligne d'index passés à « Proposed (E14 superseded by ADR-0288) ».
+  - **Choix locaux, consignés dans l'ADR** (D5 ne les fixait pas) : couleur écrite en objet `{x, y, z}` comme `ambient_color`, composantes bornées à [0, 1] ; valeurs par défaut hors mode : couleur (0,5 ; 0,5 ; 0,5), `start` 10, `end` 100, `density` 0,01, `height` 0, `height_falloff` 0,1, `max_opacity` 1 ; valeur non finie ramenée à la valeur par défaut du champ, valeur négative ramenée à 0 ; aucune contrainte entre `start` et `end` dans les données (le shader de T1.2 devra gérer `end <= start`).
+  - **Tests.** `CasaEngine.Tests/Rendering/FogSettingsTests.cs` (32 tests) : valeurs par défaut, normalisation, omission par défaut, retrait d'une clé périmée, aller-retour, un seul champ qui diffère, clés insensibles à la casse, clés absentes du bloc, valeurs invalides, `Clone`/`CopyFrom` dans les deux sens, incrément de version, surcharge de vue, `MarkDirty`, « charger un monde avec brouillard, résoudre, charger un monde sans bloc `fog` dans le même objet : `Off` », `ResetToDefaults` et `CopyFrom` aussi, `EffectiveFogColor`, `CreateLegacy`, monde existant enregistré à l'identique (`JToken.DeepEquals` après un aller-retour).
+  - **Validation.** `dotnet build CasaEngine.MonoGame.sln` : 0 erreur (l'éditeur n'est pas touché ; sa solution n'a pas été reconstruite). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 10 949 réussis, 0 échec (les deux tests d'allocation préexistants ont passé cette fois). `bash Tools/check-docs.sh --strict` : 0 violation. Aucun shader touché, donc ni compilation d'effet ni capture : aucun effet visuel à cette étape.
 - Commit : `feat(rendering): add world fog settings and their per-view resolution`
 
 ### ⏳ T1.2 — Brouillard dans les shaders éclairés, PBR et skinnés, et démo minimale

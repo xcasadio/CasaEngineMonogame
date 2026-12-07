@@ -49,6 +49,12 @@ public sealed class WorldEnvironmentSettings
     public ColorPipelineSettings ColorPipeline { get; } = new();
 
     /// <summary>
+    /// Fog of the world (<see cref="FogMode.Off"/> by default). Serialized as <c>fog</c>, omitted while every field has
+    /// its default value (ADR-0288).
+    /// </summary>
+    public FogSettings Fog { get; } = new();
+
+    /// <summary>
     /// Where the ambient term comes from. <see cref="AmbientSource.Auto"/> (default) keeps the historical behaviour;
     /// <see cref="AmbientSource.Flat"/> uses the flat ambient colour even when a reflection cube is bound.
     /// Serialized as <c>ambient_source</c>, omitted when <see cref="AmbientSource.Auto"/>.
@@ -79,6 +85,9 @@ public sealed class WorldEnvironmentSettings
 
     public void ResetToDefaults()
     {
+        // The resolved-environment cache is reused while the version is unchanged and the source is clean, and this method
+        // leaves the source clean: bump the version so a view resolved before the reset resolves again (ADR-0288).
+        _version++;
         Type = EnvironmentType.None;
         BackgroundMode = EnvironmentBackgroundMode.LegacyClearColor;
         BackgroundColor = Color.CornflowerBlue;
@@ -97,6 +106,7 @@ public sealed class WorldEnvironmentSettings
         SpecularIntensity = 1.0f;
         Shadows.ResetToDefaults();
         ColorPipeline.ResetToDefaults();
+        Fog.ResetToDefaults();
         IsDirty = false;
     }
 
@@ -104,6 +114,7 @@ public sealed class WorldEnvironmentSettings
     {
         ArgumentNullException.ThrowIfNull(element);
 
+        // ResetToDefaults bumps the version, so a load always invalidates the resolved-environment cache (ADR-0288).
         ResetToDefaults();
 
         if (element.TryGetValue("type", StringComparison.OrdinalIgnoreCase, out var typeNode))
@@ -185,6 +196,11 @@ public sealed class WorldEnvironmentSettings
         {
             ColorPipeline.Load(colorPipelineNode as JObject);
         }
+
+        if (element.TryGetValue("fog", StringComparison.OrdinalIgnoreCase, out var fogNode))
+        {
+            Fog.Load(fogNode as JObject);
+        }
     }
 
     public void Save(JObject element)
@@ -228,6 +244,17 @@ public sealed class WorldEnvironmentSettings
         {
             element.Remove("color_pipeline");
         }
+
+        if (!Fog.IsDefault)
+        {
+            var fogNode = new JObject();
+            Fog.Save(fogNode);
+            element["fog"] = fogNode;
+        }
+        else
+        {
+            element.Remove("fog");
+        }
     }
 
     public void MarkDirty()
@@ -265,6 +292,7 @@ public sealed class WorldEnvironmentSettings
 
         clone.Shadows.CopyFrom(Shadows);
         clone.ColorPipeline.CopyFrom(ColorPipeline);
+        clone.Fog.CopyFrom(Fog);
         return clone;
     }
 
@@ -290,14 +318,11 @@ public sealed class WorldEnvironmentSettings
         AmbientSource = other.AmbientSource;
         Shadows.CopyFrom(other.Shadows);
         ColorPipeline.CopyFrom(other.ColorPipeline);
-        if (other.IsDirty)
-        {
-            MarkDirty();
-        }
-        else
-        {
-            MarkClean();
-        }
+        Fog.CopyFrom(other.Fog);
+
+        // Whatever the content of the source, a copy is a change the resolved-environment cache has not seen (ADR-0288).
+        _version++;
+        IsDirty = other.IsDirty;
     }
 
     private static JObject SaveColor(Color value)

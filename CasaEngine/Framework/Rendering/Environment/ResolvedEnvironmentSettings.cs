@@ -87,6 +87,27 @@ public readonly struct ResolvedEnvironmentSettings
     /// <summary>Colour offset added to the display image after the tonemapping (ADR-0156). Zero (neutral) in <see cref="CreateLegacy"/>.</summary>
     public Vector3 ColorOffset { get; init; }
 
+    /// <summary>Fog mode of the view (ADR-0288). <see cref="Environment.FogMode.Off"/> in <see cref="CreateLegacy"/>.</summary>
+    public FogMode FogMode { get; init; }
+
+    /// <summary>Fog colour as a display colour. Use <see cref="EffectiveFogColor"/> for the colour to blend with.</summary>
+    public Vector3 FogColor { get; init; }
+
+    public float FogStart { get; init; }
+
+    public float FogEnd { get; init; }
+
+    public float FogDensity { get; init; }
+
+    public bool FogHeightFalloffEnabled { get; init; }
+
+    public float FogHeight { get; init; }
+
+    public float FogHeightFalloff { get; init; }
+
+    /// <summary>Upper bound of the fog amount, in [0, 1]. 1 (the default value of the setting) in <see cref="CreateLegacy"/>.</summary>
+    public float FogMaxOpacity { get; init; }
+
     /// <summary>
     /// True when this view is drawn through the HDR scene target in this frame (ADR-0106), so its display colours must be
     /// decoded to linear light. It is not the resolved mode: a view in <see cref="Environment.ColorPipelineMode.LinearHdr"/>
@@ -119,6 +140,14 @@ public readonly struct ResolvedEnvironmentSettings
         ? ColorSpace.Decode(AmbientColor) * AmbientIntensity
         : AmbientColor * AmbientIntensity;
 
+    /// <summary>
+    /// The fog colour to blend with. When <see cref="LinearColorActive"/> the display colour is decoded to linear light
+    /// first, like <see cref="EffectiveAmbientColor"/>.
+    /// </summary>
+    public Vector3 EffectiveFogColor => LinearColorActive
+        ? ColorSpace.Decode(FogColor)
+        : FogColor;
+
     /// <summary>True when the ambient term must be the flat ambient colour even if an environment cube is bound.</summary>
     public bool UsesFlatAmbient => AmbientSource == AmbientSource.Flat;
 
@@ -142,6 +171,14 @@ public readonly struct ResolvedEnvironmentSettings
             Brightness = ColorPipelineSettings.DefaultBrightness,
             Contrast = ColorPipelineSettings.DefaultContrast,
             ColorOffset = Vector3.Zero,
+            FogMode = FogMode.Off,
+            FogColor = FogSettings.DefaultColor,
+            FogStart = FogSettings.DefaultStart,
+            FogEnd = FogSettings.DefaultEnd,
+            FogDensity = FogSettings.DefaultDensity,
+            FogHeight = FogSettings.DefaultHeight,
+            FogHeightFalloff = FogSettings.DefaultHeightFalloff,
+            FogMaxOpacity = FogSettings.DefaultMaxOpacity,
             UsesLegacyClearColor = true,
             UsesLegacyLighting = true,
         };

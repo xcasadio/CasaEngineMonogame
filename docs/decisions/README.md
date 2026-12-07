@@ -249,7 +249,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0234](0234-backfill-screen-effect-above-ui.md) | Screen effect drawn above the UI, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0235](0235-backfill-shader-files.md) | Shader files analysis and cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0236](0236-backfill-skeletal-animation-blending-port.md) | Skeletal animation blending demo port, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0236](0236-backfill-skeletal-animation-blending-port.md) | Skeletal animation blending demo port, decisions of the plan (backfill) | Proposed (E14 superseded by ADR-0288) | 2026-11-30 (backfill) |
 | [ADR-0237](0237-backfill-sound-exclusion-groups.md) | Sound exclusion groups, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0238](0238-backfill-sprite-viewer-and-thumbnails.md) | Sprite viewer and engine-rendered thumbnails, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0239](0239-backfill-staticmodel-component-material-overrides.md) | StaticModelComponent per-slot material overrides, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
@@ -301,6 +301,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0285](0285-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md) | Ground regions are polygons a game adds to the world at run time | Proposed | 2026-12-02 |
 | [ADR-0286](0286-ground-regions-raise-enter-inside-and-exit-events-for-characters.md) | Ground regions raise enter, inside and exit events for characters | Proposed | 2026-12-02 |
 | [ADR-0287](0287-the-interaction-target-search-can-take-its-facing-and-up-axis-from-the-caller.md) | The interaction target search can take its facing and up axis from the caller | Proposed | 2026-12-02 |
+| [ADR-0288](0288-fog-settings-are-a-world-environment-block.md) | Fog settings are a world environment block resolved per view | Proposed | 2026-12-07 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
