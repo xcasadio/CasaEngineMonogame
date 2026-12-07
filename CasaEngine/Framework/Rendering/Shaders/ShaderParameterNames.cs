@@ -96,6 +96,16 @@ public static class ShaderParameterNames
     /// <summary>1 when the environment cube already holds linear light (a cube built from a .hdr panorama).</summary>
     public const string EnvironmentCubeIsLinear = "EnvironmentCubeIsLinear";
 
+    // --- Fog (ADR-0288): declared by the lit shaders (Fog.fxh), bound by EnvironmentShaderBinder ---
+    /// <summary>Fog mode as a float: 0 = off, 1 = linear, 2 = exponential, 3 = exponential squared.</summary>
+    public const string FogMode = "FogMode";
+    /// <summary>Fog colour, in the colour space of the output (decoded to linear light when the view draws through the HDR target).</summary>
+    public const string FogColor = "FogColor";
+    /// <summary>x = start, y = end, z = density, w = maximum opacity.</summary>
+    public const string FogDistanceParameters = "FogDistanceParameters";
+    /// <summary>x = 1 when the height attenuation is on, y = height, z = falloff rate.</summary>
+    public const string FogHeightParameters = "FogHeightParameters";
+
     // --- Lighting ---
     public const string AmbientColor = "AmbientColor";
     public const string ActiveDirectionalLightCount = "ActiveDirectionalLightCount";

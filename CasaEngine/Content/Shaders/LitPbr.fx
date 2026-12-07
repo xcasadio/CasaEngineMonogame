@@ -235,6 +235,10 @@ BEGIN_CONSTANTS
     float ShadowFilterTaps _ps(c107) _cb(c97.y);
     float ShadowLinearDepthNear _ps(c107) _cb(c97.z);
     float ShadowLinearDepthScale _ps(c107) _cb(c97.w);
+    float FogMode;
+    float3 FogColor;
+    float4 FogDistanceParameters;
+    float4 FogHeightParameters;
 
     float4x4 World _vs(c34) _cb(c33);
     float3x3 WorldInverseTranspose _vs(c38) _cb(c37);
@@ -248,6 +252,7 @@ END_CONSTANTS
 
 
 #include "ColorPipeline.fxh"
+#include "Fog.fxh"
 
 #define HAS_ENVIRONMENT_BINDINGS 1
 #define HAS_FORWARD_SHADOW_BINDINGS 1
@@ -608,6 +613,10 @@ float4 ShadePbr(float2 texCoord, float3 positionWS, float3 worldNormal, float3 g
 
         color += materialAmbient;
     }
+
+    // The fog (ADR-0288), last: the colour is premultiplied by diffuseOpacity on its diffuse terms, so the fog colour is too. With
+    // FogMode = 0 the colour is returned untouched.
+    color = ApplyFog(color, positionWS, diffuseOpacity);
 
     return float4(color, baseColor.a);
 }

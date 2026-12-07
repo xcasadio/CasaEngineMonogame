@@ -152,6 +152,10 @@ BEGIN_CONSTANTS
     float ShadowFilterTaps _ps(c107) _cb(c97.y);
     float ShadowLinearDepthNear _ps(c107) _cb(c97.z);
     float ShadowLinearDepthScale _ps(c107) _cb(c97.w);
+    float FogMode;
+    float3 FogColor;
+    float4 FogDistanceParameters;
+    float4 FogHeightParameters;
 
     float4x4 World _vs(c34) _cb(c33);
     float3x3 WorldInverseTranspose _vs(c38) _cb(c37);
@@ -165,6 +169,7 @@ END_CONSTANTS
 
 
 #include "ColorPipeline.fxh"
+#include "Fog.fxh"
 
 #define HAS_ENVIRONMENT_BINDINGS 1
 #define HAS_FORWARD_SHADOW_BINDINGS 1
@@ -551,6 +556,8 @@ float4 PSBasicPixelLighting(VSOutputPixelLighting pin) : SV_Target0
     float4 color = ShadePixelLighting(pin, shadowFactor);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), shadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
@@ -587,6 +594,8 @@ float4 PSBasicPixelLightingTx(VSOutputPixelLightingTx pin) : SV_Target0
     float4 color = ShadePixelLightingTx(pin, shadowFactor);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), shadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
@@ -612,6 +621,8 @@ float4 PSBasicPixelLightingOneLight(VSOutputPixelLighting pin) : SV_Target0
     AddSpecular(color, lightResult.Specular);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
@@ -636,6 +647,8 @@ float4 PSBasicPixelLightingTxOneLight(VSOutputPixelLightingTx pin) : SV_Target0
 
     AddSpecular(color, lightResult.Specular);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
+
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
 
     return color;
 }
@@ -688,6 +701,8 @@ float4 PSBasicPixelLightingTxNorm(VSOutputPixelLightingTxTan pin) : SV_Target0
     AddSpecular(color, lightResult.Specular);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
@@ -701,6 +716,8 @@ float4 PSBasicPixelLightingReflection(VSOutputPixelLighting pin) : SV_Target0
     float3 worldNormal = normalize(pin.NormalWS);
     color.rgb = ApplyReflectionContributionWithShadowTint(color.rgb, MaterialEmissiveColor(), ComputeReflectionContribution(eyeVector, worldNormal), shadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
@@ -713,6 +730,8 @@ float4 PSBasicPixelLightingTxReflection(VSOutputPixelLightingTx pin) : SV_Target
     float3 eyeVector = normalize(EyePosition - pin.PositionWS.xyz);
     float3 worldNormal = normalize(pin.NormalWS);
     color.rgb = ApplyReflectionContributionWithShadowTint(color.rgb, MaterialEmissiveColor(), ComputeReflectionContribution(eyeVector, worldNormal), shadowFactor);
+
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
 
     return color;
 }
@@ -743,6 +762,8 @@ float4 PSBasicPixelLightingTxNormReflection(VSOutputPixelLightingTxTan pin) : SV
     ApplyAlphaTest(color.a);
     AddSpecular(color, lightResult.Specular);
     color.rgb = ApplyReflectionContributionWithShadowTint(color.rgb, MaterialEmissiveColor(), ComputeReflectionContribution(eyeVector, worldNormal), lightResult.ShadowFactor);
+
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
 
     return color;
 }

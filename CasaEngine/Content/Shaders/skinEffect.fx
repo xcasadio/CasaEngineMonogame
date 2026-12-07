@@ -156,6 +156,10 @@ BEGIN_CONSTANTS
     float ShadowFilterTaps _ps(c107) _cb(c97.y);
     float ShadowLinearDepthNear _ps(c107) _cb(c97.z);
     float ShadowLinearDepthScale _ps(c107) _cb(c97.w);
+    float FogMode;
+    float3 FogColor;
+    float4 FogDistanceParameters;
+    float4 FogHeightParameters;
 
     // Material constants of the PBR techniques (RiggedModelDrawPbr*), written by LitPbrMaterial.Bind. The Blinn-Phong
     // techniques never read them. No slot is pinned: the compiler places them. The base colour is a display colour.
@@ -187,6 +191,7 @@ END_CONSTANTS
 
 #define HAS_FORWARD_SHADOW_BINDINGS 1
 #include "ColorPipeline.fxh"
+#include "Fog.fxh"
 #include "Lighting.fxh"
 #include "Pbr.fxh"
 
@@ -475,6 +480,8 @@ float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input, SKINNED_FRONT_FACE)
         color.rgb += lightResult.Specular;
     }
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
+    // The fog (ADR-0288) blends before the premultiplication, so a premultiplied output carries the fog scaled by the coverage.
+    color.rgb = ApplyFog(color.rgb, input.Position3D, 1.0f);
     if (SkinnedPremultiplyOutput > 0.5f)
     {
         color.rgb *= color.a;
@@ -554,6 +561,8 @@ float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input, SKINNED_FRONT_FA
 
     float3 color = lightResult.Diffuse + lightResult.Specular + ambient * surface.DiffuseAlbedo + emissive;
     color = ApplyShadowTint(color, emissive, lightResult.ShadowFactor);
+    // The fog (ADR-0288) blends before the premultiplication, so a premultiplied output carries the fog scaled by the coverage.
+    color = ApplyFog(color, input.Position3D, 1.0f);
     if (SkinnedPremultiplyOutput > 0.5f)
     {
         color *= coverage;
