@@ -2269,6 +2269,90 @@
         "mouse_button": "LeftButton",
         "input_device": "GamePad"
       }
+    },
+    {
+      "id": "7b0d1c3e-4a52-4f0e-9a6d-2d8f5e1a9c01",
+      "name": "Fog.Height",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "H",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "NoDevice"
+      }
+    },
+    {
+      "id": "c3f4a8d2-61b7-4b0c-8e35-9a7d2f6b1e02",
+      "name": "Fog.NextField",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "F",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "Y",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "e9a21d57-0c84-4c3b-b6f1-5d3a8c7e4f03",
+      "name": "Fog.Increase",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "PageUp",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "Add",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      }
+    },
+    {
+      "id": "4d6e8b90-f2a1-4e7c-93d5-1b0c6a8e5f04",
+      "name": "Fog.Decrease",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "PageDown",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "Subtract",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      }
     }
   ]
 }

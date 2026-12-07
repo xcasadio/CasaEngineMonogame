@@ -246,14 +246,16 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - **Couverture du non éclairé.** La `Material system demo` dessine un cube de verre `UnlitTextureMaterial` (`MaterialDemo.cs:264-267`) : son image est identique au pixel près à la référence avec le brouillard désactivé, ce qui vérifie `UnlitTexture` sans brouillard à l'écran en plus de la sphère de la démo « Fog » en mode `Off`.
 - Commit : `feat(rendering): apply fog in the unlit shader`
 
-### ⏳ T1.4 — Horizon du ciel (optionnel, selon O1)
+### ⚠️ T1.4 — Horizon du ciel (optionnel, selon O1)
+
+- **Bloquée : attend la réponse de l'auteur à O1** (le ciel reçoit-il le brouillard près de l'horizon, ou reste-t-il intact ?). Rien n'est implémenté.
 
 - Objectif : si l'auteur le retient, le ciel cubemap est mélangé à la couleur du brouillard près de l'horizon, selon l'élévation de la direction de vue, avec un réglage `sky_blend` (0 par défaut).
 - Fichiers : `CasaEngine/Content/Shaders/SkyCubemap.fx`, `SkyCubemapRenderer.cs`, `FogSettings.cs`, `FogDemo.cs`, `docs/engine/effect-file-inventory.md`, tests.
 - Validation : build, tests, vérification à l'écran ; le ciel est inchangé quand `sky_blend` vaut 0.
 - Commit : `feat(rendering): blend the sky toward the fog colour at the horizon`
 
-### ⏳ T1.5 — Éditeur, démo complète et documentation du brouillard
+### 🧪 T1.5 — Éditeur, démo complète et documentation du brouillard
 
 - Objectif : régler le brouillard dans l'éditeur, compléter la démo, documenter.
 - Fichiers :
@@ -263,6 +265,13 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - `docs/engine/fog.md` (nouveau, statut `Implemented`), `docs/engine/README.md` (section rendu), `docs/engine/environment-system-v1.md`.
 - Étapes : refaire la vérification à l'écran de T1.2 → T1.4 restées en 🧪, et mettre à jour leur statut dans le même commit.
 - Validation : build des deux solutions ; démo lancée, avec les quatre modes et la hauteur vus à l'écran ; dans l'éditeur, modifier, annuler et enregistrer, puis vérifier le JSON ; `check-docs.sh --strict` vert.
+- Note de validation (2026-12-08) :
+  - **Livré.** Éditeur : section « Fog » de `EntityDetailsPanel.BuildWorldPropertyEditors` (mode, couleur, début, fin, densité, atténuation en hauteur, hauteur, atténuation, opacité maximale), chaque champ passant par `ApplyWorldEnvironmentChange` (historique, annuler/rétablir, `MarkDirty`), placée entre la grille de l'environnement et celle des ombres. Démo « Fog » : tous les champs se règlent en direct (`M` mode, `H` hauteur, `F` champ suivant, `Page Haut`/`Page Bas` ou pavé numérique `+`/`-` pour changer le champ choisi, la couleur parcourt quatre teintes et le fond la suit), quatre nouvelles actions `Fog.*` dans `demos-input.buttonsMapping`, texte des valeurs courantes dans le coin, surcharges `Controls`, `Highlights`, `DocumentationPath`. Documentation : `docs/engine/fog.md` (nouveau, `Implemented`), lignes ajoutées à `docs/engine/README.md` et `docs/engine/environment-system-v1.md`. La ligne de la démo dans `docs/engine/demos-main-menu.md` citait déjà « Fog » et n'a pas changé.
+  - **Statut des tâches précédentes.** T1.2 et T1.3 étaient déjà ✅, aucune n'était restée en 🧪 : rien à rejouer. T1.4 est bloquée sur O1 (pas de ciel à vérifier).
+  - **Build et tests.** `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur. `dotnet test` : 10 975 réussis, 0 échec (dont `DemoInputConfigurationTests`, qui relie les actions du code au fichier d'entrées). `bash Tools/check-docs.sh --strict --only` sur les quatre documents touchés : 0 violation.
+  - **Démo à l'écran** (captures de la démo « Fog », regardées une à une) : `Off` (aucun brouillard), `Linear`, `Exponential`, `ExponentialSquared` et `Linear` avec atténuation en hauteur : les rangées lointaines se fondent dans la couleur du fond selon le mode, le texte du coin donne le mode, la case d'atténuation et les sept valeurs. Les touches de réglage en direct n'ont pas été pressées dans une session interactive (les captures partent des variables de banc) : le chemin `AdjustField` n'est vérifié que par la compilation et la lecture.
+  - **Non-régression** (cinq démos par défaut, comparées à la référence de T0.1) : `Lens flare demo`, `Material system demo` et `Static model demo` identiques au pixel près ; `Skinned mesh demo` (animée, 0,37 % de pixels) et `Environment showcase` (caméra différente d'un lancement à l'autre) regardées : rendu normal. Aucun avertissement ni erreur, code de sortie 0.
+  - **Manque (raison du statut 🧪).** La vérification dans l'éditeur (modifier un champ de brouillard, annuler, enregistrer, lire le JSON `fog`) n'a pas été faite : l'éditeur est une application native qui ne peut pas être pilotée depuis cette session (pas d'accès GUI), et la commande distante `property.set` n'atteint pas les réglages du monde. Le code compile et la sérialisation est couverte par `FogSettingsTests`, mais l'affichage de la section, l'historique et l'enregistrement restent à contrôler à la main : sélectionner la racine du monde, changer le mode et la couleur, Ctrl+Z, enregistrer, vérifier le bloc `fog` du `.world`.
 - Commit : `feat(editor): edit world fog and complete the fog demo`
 
 ---

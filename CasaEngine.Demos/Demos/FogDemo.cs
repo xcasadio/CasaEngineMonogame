@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Materials.Runtime;
@@ -18,7 +20,8 @@ namespace CasaEngine.Demos.Demos;
 /// The distance fog of the world environment (ADR-0288): a ground and seven columns of objects that recede in depth, one column per
 /// kind of surface (a lit diffuse sphere, an opaque PBR sphere, an alpha-tested PBR sphere whose base colour texture has an alpha below 1, a
 /// transparent PBR sphere, an unlit sphere and two skinned characters, one drawn by the PBR skinning technique). The fog is a block of the world
-/// environment, <c>world.EnvironmentSettings.Fog</c>; the M key goes through its four modes.
+/// environment, <c>world.EnvironmentSettings.Fog</c>. Every field of that block is tuned live: one key goes through the modes, one toggles the
+/// height attenuation, one picks the field to change and two raise or lower it; the text in the corner shows the current values.
 /// <para>
 /// Harness variables (optional): <c>CASAENGINE_FOG_DEMO_MODE</c> (<c>off</c>, <c>linear</c>, <c>exponential</c>,
 /// <c>exponentialsquared</c>) picks the mode the demo starts in; <c>CASAENGINE_FOG_DEMO_HEIGHT=1</c> turns the height attenuation on.
@@ -29,6 +32,10 @@ public sealed class FogDemo : Demo
     private const string ModeVariable = "CASAENGINE_FOG_DEMO_MODE";
     private const string HeightVariable = "CASAENGINE_FOG_DEMO_HEIGHT";
     private const string ModeAction = "Fog.Mode";
+    private const string HeightAction = "Fog.Height";
+    private const string NextFieldAction = "Fog.NextField";
+    private const string IncreaseAction = "Fog.Increase";
+    private const string DecreaseAction = "Fog.Decrease";
 
     private const int Columns = 7;
     private const int Rows = 4;
@@ -38,12 +45,36 @@ public sealed class FogDemo : Demo
     private const float SkinnedScale = 0.045f;
 
     private static readonly Color FogDisplayColor = new(158, 173, 194);
+
+    // The fog colours the colour field goes through (display colours). The background follows the fog colour, so the far rows vanish into it.
+    private static readonly Color[] ColorPresets =
+    {
+        FogDisplayColor,
+        new(214, 190, 160),
+        new(150, 190, 160),
+        new(235, 235, 240),
+    };
+
+    private static readonly string[] FieldNames =
+    {
+        "Start", "End", "Density", "Height", "Height falloff", "Max opacity", "Colour",
+    };
     private static readonly Vector3 CameraPosition = new(0.0f, 5.0f, 22.0f);
     private static readonly Vector3 CameraTarget = new(0.0f, 2.0f, -30.0f);
 
     private CasaEngineGame? _game;
     private FogMode _mode = FogMode.Linear;
     private bool _heightFalloff;
+    private int _field;
+    private int _colorPreset;
+    private readonly StringBuilder _hudBuilder = new();
+
+    // The labels of the keys the input configuration binds (ADR-0096), read once when the demo starts.
+    private string _modeKey = string.Empty;
+    private string _heightKey = string.Empty;
+    private string _fieldKey = string.Empty;
+    private string _increaseKey = string.Empty;
+    private string _decreaseKey = string.Empty;
 
     public override string Title => "Fog";
 
@@ -54,17 +85,28 @@ public sealed class FogDemo : Demo
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
         DemoControl.ForActions("go through the fog modes: off, linear, exponential, exponential squared", ModeAction),
+        DemoControl.ForActions("turn the height attenuation on or off", HeightAction),
+        DemoControl.ForActions("pick the field to change: start, end, density, height, height falloff, max opacity, colour", NextFieldAction),
+        DemoControl.ForActions("raise or lower the picked field (the colour field goes through four colours)", IncreaseAction, DecreaseAction),
     };
+
+    public override string DocumentationPath => "docs/engine/fog.md";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "Each column keeps one kind of surface; the far rows fade into the fog colour in every column.",
         "The two blue spheres of the PBR columns, one with an opaque base colour and one whose alpha-tested base colour texture has an alpha below 1, receive the same fog.",
+        "Every field of the fog block can be changed live; the values read in the corner of the screen.",
     };
 
     public override void Initialize(CasaEngineGame game)
     {
         _game = game;
+        _modeKey = KeyOf(game, ModeAction);
+        _heightKey = KeyOf(game, HeightAction);
+        _fieldKey = KeyOf(game, NextFieldAction);
+        _increaseKey = KeyOf(game, IncreaseAction);
+        _decreaseKey = KeyOf(game, DecreaseAction);
         _mode = ParseMode(Environment.GetEnvironmentVariable(ModeVariable));
         _heightFalloff = Environment.GetEnvironmentVariable(HeightVariable) == "1";
 
@@ -106,10 +148,115 @@ public sealed class FogDemo : Demo
             return;
         }
 
+        bool changed = false;
         if (DemoInput.WasPressed(_game, ModeAction))
         {
             _mode = _mode == FogMode.ExponentialSquared ? FogMode.Off : _mode + 1;
-            ApplyFog(_game.GameManager.CurrentWorld.EnvironmentSettings);
+            changed = true;
+        }
+
+        if (DemoInput.WasPressed(_game, HeightAction))
+        {
+            _heightFalloff = !_heightFalloff;
+            changed = true;
+        }
+
+        if (DemoInput.WasPressed(_game, NextFieldAction))
+        {
+            _field = (_field + 1) % FieldNames.Length;
+        }
+
+        if (DemoInput.WasPressed(_game, IncreaseAction))
+        {
+            AdjustField(+1);
+            changed = true;
+        }
+
+        if (DemoInput.WasPressed(_game, DecreaseAction))
+        {
+            AdjustField(-1);
+            changed = true;
+        }
+
+        if (changed)
+        {
+            // The fields the keys do not touch are already in the settings; only the mode and the height switch come from this demo.
+            FogSettings fog = _game.GameManager.CurrentWorld.EnvironmentSettings.Fog;
+            fog.Mode = _mode;
+            fog.HeightFalloffEnabled = _heightFalloff;
+            _game.GameManager.CurrentWorld.EnvironmentSettings.MarkDirty();
+        }
+    }
+
+    public override void PostDraw(CasaEngineGame game, GameTime gameTime)
+    {
+        var spriteBatch = game.Renderer2DComponent?.SpriteBatch;
+        if (spriteBatch == null || _game == null)
+        {
+            return;
+        }
+
+        FogSettings fog = game.GameManager.CurrentWorld.EnvironmentSettings.Fog;
+        CultureInfo culture = CultureInfo.InvariantCulture;
+        _hudBuilder.Clear();
+        _hudBuilder.AppendLine("=== Fog ===");
+        _hudBuilder.AppendLine($"[{_modeKey}] Mode: {fog.Mode}");
+        _hudBuilder.AppendLine($"[{_heightKey}] Height attenuation: {(fog.HeightFalloffEnabled ? "On" : "Off")}");
+        _hudBuilder.AppendLine($"[{_fieldKey}] Field: {FieldNames[_field]}   [{_decreaseKey}]/[{_increaseKey}] Change");
+        for (int i = 0; i < FieldNames.Length; i++)
+        {
+            string value = i switch
+            {
+                0 => fog.Start.ToString("F1", culture),
+                1 => fog.End.ToString("F1", culture),
+                2 => fog.Density.ToString("F3", culture),
+                3 => fog.Height.ToString("F1", culture),
+                4 => fog.HeightFalloff.ToString("F2", culture),
+                5 => fog.MaxOpacity.ToString("F2", culture),
+                _ => $"({(int)MathF.Round(fog.Color.X * 255.0f)}, {(int)MathF.Round(fog.Color.Y * 255.0f)}, {(int)MathF.Round(fog.Color.Z * 255.0f)})",
+            };
+            _hudBuilder.AppendLine($"{(i == _field ? ">" : " ")} {FieldNames[i]}: {value}");
+        }
+
+        var font = game.FontSystem.GetFont(14);
+        spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+        font.DrawText(spriteBatch, _hudBuilder.ToString(), new Vector2(10f, 10f), Color.Black);
+        spriteBatch.End();
+    }
+
+    private static string KeyOf(CasaEngineGame game, string action) => DemoBindingText.KeyLabel(DemoInput.Describe(game, action).Key);
+
+    // direction is +1 or -1. The settings normalise what they are given (non-negative values, opacity in [0, 1]).
+    private void AdjustField(int direction)
+    {
+        WorldEnvironmentSettings settings = _game!.GameManager.CurrentWorld.EnvironmentSettings;
+        FogSettings fog = settings.Fog;
+        switch (_field)
+        {
+            case 0:
+                fog.Start += direction * 2.0f;
+                break;
+            case 1:
+                fog.End += direction * 2.0f;
+                break;
+            case 2:
+                fog.Density += direction * 0.005f;
+                break;
+            case 3:
+                fog.Height += direction * 0.5f;
+                break;
+            case 4:
+                fog.HeightFalloff += direction * 0.05f;
+                break;
+            case 5:
+                fog.MaxOpacity += direction * 0.05f;
+                break;
+            default:
+                _colorPreset = (_colorPreset + direction + ColorPresets.Length) % ColorPresets.Length;
+                Color preset = ColorPresets[_colorPreset];
+                fog.Color = new Vector3(preset.R, preset.G, preset.B) / 255.0f;
+                settings.BackgroundColor = preset;
+                break;
         }
     }
 

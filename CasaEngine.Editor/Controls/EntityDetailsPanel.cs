@@ -900,6 +900,121 @@ public sealed class EntityDetailsPanel
 
         _detailsContent.TryAddChild(grid);
 
+        _detailsContent.TryAddChild(new MGTextBlock(_window, "[b]Fog[/b]")
+        {
+            WrapText = false,
+        });
+        _detailsContent.TryAddChild(new MGTextBlock(_window, "Distance fog applied per pixel by the lit, PBR, skinned and unlit shaders. Colour is a display colour; start and end are in world units (Linear), density drives the exponential modes, and the height attenuation thins the fog above the given height. Max opacity bounds the fog amount.")
+        {
+            WrapText = true,
+        });
+
+        var fogGrid = CreatePropertyGrid();
+        rowIndex = 0;
+
+        var fogModeCombo = CreateStringCombo(Enum.GetNames<FogMode>(), settings.Fog.Mode.ToString(), value =>
+        {
+            ApplyWorldEnvironmentChange(
+                "Change Fog Mode",
+                static s => s.Fog.Mode,
+                static (s, mode) => s.Fog.Mode = mode,
+                Enum.Parse<FogMode>(value));
+        });
+        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Mode", fogModeCombo);
+
+        var fogColorEditor = new Vector3ColorEditor(_window, settings.Fog.Color);
+        fogColorEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
+            "Change Fog Color",
+            static s => s.Fog.Color,
+            static (s, color) => s.Fog.Color = color,
+            value);
+        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Color", fogColorEditor);
+
+        var fogStartEditor = new NumericField(_window, min: 0.0f, step: 1.0f)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Value = settings.Fog.Start,
+        };
+        fogStartEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
+            "Change Fog Start",
+            static s => s.Fog.Start,
+            static (s, v) => s.Fog.Start = v,
+            value);
+        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Start", fogStartEditor);
+
+        var fogEndEditor = new NumericField(_window, min: 0.0f, step: 1.0f)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Value = settings.Fog.End,
+        };
+        fogEndEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
+            "Change Fog End",
+            static s => s.Fog.End,
+            static (s, v) => s.Fog.End = v,
+            value);
+        rowIndex = AddPropertyRow(fogGrid, rowIndex, "End", fogEndEditor);
+
+        var fogDensityEditor = new NumericField(_window, min: 0.0f, step: 0.005f)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Value = settings.Fog.Density,
+        };
+        fogDensityEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
+            "Change Fog Density",
+            static s => s.Fog.Density,
+            static (s, v) => s.Fog.Density = v,
+            value);
+        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Density", fogDensityEditor);
+
+        var fogHeightFalloffEnabledCheckBox = new MGCheckBox(_window)
+        {
+            IsChecked = settings.Fog.HeightFalloffEnabled,
+        };
+        fogHeightFalloffEnabledCheckBox.OnCheckStateChanged += (_, e) => ApplyWorldEnvironmentChange(
+            "Toggle Fog Height Attenuation",
+            static s => s.Fog.HeightFalloffEnabled,
+            static (s, enabled) => s.Fog.HeightFalloffEnabled = enabled,
+            e.NewValue ?? false);
+        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Height Attenuation", fogHeightFalloffEnabledCheckBox);
+
+        var fogHeightEditor = new NumericField(_window, step: 0.5f)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Value = settings.Fog.Height,
+        };
+        fogHeightEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
+            "Change Fog Height",
+            static s => s.Fog.Height,
+            static (s, v) => s.Fog.Height = v,
+            value);
+        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Height", fogHeightEditor);
+
+        var fogHeightFalloffEditor = new NumericField(_window, min: 0.0f, step: 0.05f)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Value = settings.Fog.HeightFalloff,
+        };
+        fogHeightFalloffEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
+            "Change Fog Height Falloff",
+            static s => s.Fog.HeightFalloff,
+            static (s, v) => s.Fog.HeightFalloff = v,
+            value);
+        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Height Falloff", fogHeightFalloffEditor);
+
+        var fogMaxOpacityEditor = new NumericField(_window, min: 0.0f, max: 1.0f, step: 0.05f)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Value = settings.Fog.MaxOpacity,
+        };
+        fogMaxOpacityEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
+            "Change Fog Max Opacity",
+            static s => s.Fog.MaxOpacity,
+            static (s, v) => s.Fog.MaxOpacity = v,
+            value);
+        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Max Opacity", fogMaxOpacityEditor);
+
+        _detailsContent.TryAddChild(fogGrid);
+
         _detailsContent.TryAddChild(new MGTextBlock(_window, "[b]Directional Shadows (V1)[/b]")
         {
             WrapText = false,
