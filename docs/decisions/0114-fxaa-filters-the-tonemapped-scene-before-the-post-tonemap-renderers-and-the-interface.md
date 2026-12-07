@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-15
-- **Source**: this chantier: `ai-agent/tasks/pbr-clearcoat-ssao-fxaa-tasks.md` (decision D1, arbitrations P1 and P3, tasks T1.1 and T1.2)
+- **Source**: this chantier: `docs/tasks/pbr-clearcoat-ssao-fxaa-tasks.md` (decision D1, arbitrations P1 and P3, tasks T1.1 and T1.2)
 
 ## Context
 

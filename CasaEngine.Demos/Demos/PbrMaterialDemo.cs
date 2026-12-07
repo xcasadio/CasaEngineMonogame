@@ -723,7 +723,7 @@ public sealed class PbrMaterialDemo : Demo
                 BaseColor = Color.White,
                 Metallic = 0.0f,
                 Roughness = 0.5f,
-                BlendState = BlendState.NonPremultiplied,
+                BlendState = BlendState.Opaque,
                 DepthStencilState = DepthStencilState.Default,
                 RasterizerState = RasterizerState.CullCounterClockwise,
                 SamplerState = SamplerState.AnisotropicClamp,

@@ -22,6 +22,12 @@
       ]
     },
     {
+      "name": "Edges",
+      "actions": [
+        { "type": "open_screen", "target": "Edges" }
+      ]
+    },
+    {
       "name": "Move",
       "actions": [
         { "type": "play_sound", "target": "cursor_move" }

@@ -6,7 +6,8 @@
 //
 //   Irradiance      writes one face of the irradiance cube: the CPU sets the basis of the face (FaceForward, FaceRight, FaceUp,
 //                   the same direction convention as PanoramaEnvironmentGenerator.GetDirectionForFace) and the direction is
-//                   normalize(FaceForward + x FaceRight + y FaceUp) with x = 2 u - 1 and y = 1 - 2 v. Cosine-weighted average
+//                   normalize(FaceForward + x FaceRight + y FaceUp), with the face coordinates expanded so the outer texel
+//                   centres lie on the face edges. Cosine-weighted average
 //                   of the incoming radiance around the direction (fixed grid of 16 x 32 samples, normalised by the sum of the
 //                   weights, so a uniform cube gives back its own colour: the result is E / pi, meant to be multiplied by the
 //                   diffuse albedo without a further 1 / pi).
@@ -75,8 +76,10 @@ VS_OUTPUT VS_Main(VS_INPUT input)
 
 float3 FaceDirection(float2 texCoord)
 {
-    float u = texCoord.x * 2.0f - 1.0f;
-    float v = 1.0f - texCoord.y * 2.0f;
+    // Keep the 32x32 face size in sync with IblCubeGenerator and LitPbr.fx.
+    const float scale = 32.0f / 31.0f;
+    float u = (texCoord.x * 2.0f - 1.0f) * scale;
+    float v = (1.0f - texCoord.y * 2.0f) * scale;
     return normalize(FaceForward + u * FaceRight + v * FaceUp);
 }
 

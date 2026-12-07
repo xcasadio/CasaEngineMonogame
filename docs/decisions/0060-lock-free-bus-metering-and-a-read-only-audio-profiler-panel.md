@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-10-06 (decided by the agent in AUTO mode after the author's "fini tout", within the approved
   program envelope; to be confirmed by the author on return)
-- **Source**: this chantier: `ai-agent/tasks/audio-modern-tasks.md`, slice S6a (tasks T6.1-T6.3, decisions P22 and
+- **Source**: this chantier: `docs/tasks/audio-modern-tasks.md`, slice S6a (tasks T6.1-T6.3, decisions P22 and
   P23, open question O24). Builds on ADR-0055 (software mixer) and ADR-0059 (bus graph on the audio thread).
 
 ## Context

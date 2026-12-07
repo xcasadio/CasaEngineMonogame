@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-17
-- **Source**: this chantier: `ai-agent/tasks/low-latency-audio-output-tasks.md` (decision D1 given by the author on 2026-11-17, points P1 to P9 approved with the plan on 2026-11-17), branch `chantier/low-latency-audio-output`. Replaces, for the OpenAL output, the 40 ms lead of ADR-0055.
+- **Source**: this chantier: `docs/tasks/low-latency-audio-output-tasks.md` (decision D1 given by the author on 2026-11-17, points P1 to P9 approved with the plan on 2026-11-17), branch `chantier/low-latency-audio-output`. Replaces, for the OpenAL output, the 40 ms lead of ADR-0055.
 - Renumbered from ADR-0094 on 2026-11-19 when origin/main was merged (its ADR-0094 is another decision)
 
 ## Context
@@ -16,7 +16,7 @@
   - `AL_SOFT_callback_buffer` lets the mixing thread ask the application for samples when it needs them (`include/AL/alext.h:583-591`, `core/voice.cpp:916-945`);
   - on a device loss, the WASAPI thread leaves its mixing loop (`wasapi.cpp:1306-1312`, `1358-1364`): no callback arrives any more.
 - Off-repository probes on the author's PC, through the same library, at 48 kHz: 60 ms of device latency by default; 22 ms with an `alsoft.ini` beside the executable (`period_size = 480`, `periods = 2`; requests of 240 × 2 and 128 × 2 give the same 22 ms); with a callback buffer, about 480 frames per call every 10 ms, and a longest interval of 15.5 ms over 30 s under garbage collector stress.
-- The engine does not enable `AllowUnsafeBlocks`, and the native bindings of this subsystem are written without `unsafe` code (`ai-agent/tasks/audio-modern-tasks.md:900-916`).
+- The engine does not enable `AllowUnsafeBlocks`, and the native bindings of this subsystem are written without `unsafe` code (`docs/tasks/audio-modern-tasks.md:900-916`).
 
 ## Decision
 

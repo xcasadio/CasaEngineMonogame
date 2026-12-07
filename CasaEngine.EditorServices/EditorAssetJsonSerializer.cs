@@ -578,6 +578,11 @@ internal static class EditorAssetJsonSerializer
             node.Add("is_modal", true);
         }
 
+        if (uiScreenAsset.FillView)
+        {
+            node.Add("fill_view", true);
+        }
+
         if (!string.IsNullOrWhiteSpace(uiScreenAsset.DefaultFocus))
         {
             node.Add("default_focus", uiScreenAsset.DefaultFocus);

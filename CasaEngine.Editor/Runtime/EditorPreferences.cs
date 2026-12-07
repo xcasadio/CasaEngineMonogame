@@ -10,6 +10,10 @@ internal sealed record Camera3dPreferences
     public float WheelStepRatio { get; init; } = 0.1f;
     public float FlySpeed { get; init; } = 10f;
     public float FlySpeedWheelFactor { get; init; } = 1.25f;
+
+    /// <summary>The fly speed grows with the distance to the pivot, from the speed set here at the start distance of the view (ADR-0275).</summary>
+    public bool FlySpeedFollowsDistance { get; init; } = true;
+
     public float FieldOfViewRateDegrees { get; init; } = 45f;
     public float DragThresholdPixels { get; init; } = 4f;
     public bool InvertY { get; init; }
@@ -23,6 +27,19 @@ internal sealed record Camera2dPreferences
     public bool InvertY { get; init; }
 }
 
+/// <summary>Display preferences of the world viewport.</summary>
+internal sealed record ViewportPreferences
+{
+    /// <summary>Draws, marks and picks the entities whose <c>is_visible</c> is false, in the world viewport of the edited world.</summary>
+    public bool ShowHiddenEntities { get; init; } = true;
+
+    /// <summary>Draws the grid of the main world viewport (the toolbar "Grid" button). The asset previews always draw theirs.</summary>
+    public bool ShowGrid { get; init; } = true;
+
+    /// <summary>Shows, in a corner of the main world viewport, what the selected camera sees (the toolbar "Camera preview" button).</summary>
+    public bool ShowCameraPreview { get; init; } = true;
+}
+
 /// <summary>Per-user editor preferences, saved in <c>%APPDATA%/CasaEngine/editor.preferences.json</c> (ADR-0091).</summary>
 internal sealed record EditorPreferences
 {
@@ -32,12 +49,14 @@ internal sealed record EditorPreferences
 
     public Camera3dPreferences Camera3d { get; init; } = new();
     public Camera2dPreferences Camera2d { get; init; } = new();
+    public ViewportPreferences Viewport { get; init; } = new();
 
     /// <summary>Returns a copy with every value inside its bounds; <paramref name="warn"/> receives one message per clamped value.</summary>
     public EditorPreferences Clamp(Action<string> warn = null)
     {
         Camera3dPreferences c3 = Camera3d ?? new Camera3dPreferences();
         Camera2dPreferences c2 = Camera2d ?? new Camera2dPreferences();
+        ViewportPreferences viewport = Viewport ?? new ViewportPreferences();
 
         return new EditorPreferences
         {
@@ -56,6 +75,7 @@ internal sealed record EditorPreferences
                 PanSpeed = EditorPreferenceBounds.PanSpeed2d.Clamp(c2.PanSpeed, warn),
                 ZoomStepsPerNotch = (int)EditorPreferenceBounds.ZoomStepsPerNotch2d.Clamp(c2.ZoomStepsPerNotch, warn),
             },
+            Viewport = viewport,
         };
     }
 }

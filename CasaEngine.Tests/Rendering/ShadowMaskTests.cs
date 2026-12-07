@@ -22,6 +22,22 @@ public class ShadowMaskTests
     }
 
     [Fact]
+    public void ShadowPass_ReadsTheMaskThroughTheMaterialSampler_LikeTheSceneDepthPass()
+    {
+        string root = FindRepositoryRoot();
+        string shadow = File.ReadAllText(Path.Combine(root, "CasaEngine", "Framework", "Rendering", "Draw", "ShadowPass.cs"));
+        string sceneDepth = File.ReadAllText(Path.Combine(root, "CasaEngine", "Framework", "Rendering", "Draw", "SceneDepthPass.cs"));
+        const string materialSampler = "device.SamplerStates[0] = item.CompiledMaterial?.SamplerState";
+
+        // Without it, sampler 0 keeps whatever the previous draw left there, and the shadow of a mask depends on that history.
+        Assert.Contains(materialSampler, sceneDepth, StringComparison.Ordinal);
+        Assert.Contains(materialSampler, shadow, StringComparison.Ordinal);
+        Assert.True(
+            shadow.IndexOf(materialSampler, StringComparison.Ordinal) < shadow.IndexOf("device.DrawIndexedPrimitives(", StringComparison.Ordinal),
+            "The material sampler must be set before the shadow caster is drawn.");
+    }
+
+    [Fact]
     public void MaterialsWithoutTexture_ProvideNoMask_InEveryQueue()
     {
         foreach (RenderQueue queue in new[] { RenderQueue.Opaque, RenderQueue.AlphaTest, RenderQueue.Transparent })

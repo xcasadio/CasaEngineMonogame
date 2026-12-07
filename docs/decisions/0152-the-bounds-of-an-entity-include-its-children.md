@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-21
-- **Source**: `ai-agent/tasks/oriented-sprites-tasks.md`, decision D7, answer of the author on 2026-11-21; found by the independent review of that plan
+- **Source**: `docs/tasks/archive/oriented-sprites-tasks.md`, decision D7, answer of the author on 2026-11-21; found by the independent review of that plan
 
 ## Context
 

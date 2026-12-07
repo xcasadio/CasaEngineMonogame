@@ -1,5 +1,10 @@
 # Espaces de rendu 2D / 3D
 
+> **Status:** Implemented
+> **Verified against:** `bf5aa3c2`
+> **Summary:** How 2D data (tilemaps, sprites) reaches the screen: screen-space UI, orthographic `Camera2dComponent`, rotated 3D tilemaps, render-to-texture surfaces, pixel-perfect checks and virtual resolutions.
+> **Code:** `Camera2dComponent`, `TileMapComponent`, `TileMapSurfaceComponent`, `PixelPerfectDiagnostics`, `VirtualResolutionLayout`, `VirtualResolutionPresenter`
+
 Ce document décrit comment une donnée 2D (tilemap, sprite) arrive à l'écran dans CasaEngine, et
 quel mode choisir selon le rendu voulu.
 
@@ -41,22 +46,26 @@ Mode nominal d'un jeu 2D. La vue utilise `Camera2dComponent`
 ([Camera2dComponent.cs](../../CasaEngine/Framework/Scene/Entities/Components/Camera2dComponent.cs)) :
 les unités monde sont des pixels, +Y vers le haut, la caméra regarde le long de −Z.
 
+La caméra est posée par la transformation de son composant (ADR-0150) : sa vue est l'inverse de
+`WorldMatrixNoScale`, parents compris. Un composant créé par code part à `LocalPosition = (0, 0, DefaultDistance)`
+(`DefaultDistance` = 500) ; `CentreOn(point)` écrit la position locale `(point.X, point.Y, point.Z + 500)` (c'est une
+position monde seulement sans parent) et ne change pas l'orientation. Une rotation fait tourner l'image.
+
 Propriétés :
 
-- `Target` — point du monde au centre de la vue ;
 - `Zoom` — facteur de grossissement, clampé à `MinimumZoom` (`0.0001`). Le volume orthographique
   vaut `viewport / Zoom` ;
-- `PixelSnap` — arrondit la caméra sur la grille texel (pas `1 / Zoom`) **au calcul de la view
-  matrix uniquement**. `Target` stocké n'est jamais modifié.
+- `PixelSnap` — arrondit X et Y de la caméra sur la grille texel (pas `1 / Zoom`) **au calcul de la view
+  matrix uniquement**. La transformation du composant n'est jamais modifiée.
 
 Projection : `Matrix.CreateOrthographic(viewport.Width / Zoom, viewport.Height / Zoom,
 viewport.MinDepth, viewport.MaxDepth)`, recalculée au resize. Avec les valeurs par défaut de
-`CameraComponent.InitializeWithWorld` (near `1`, far `1000`) et la distance caméra interne fixe de
-500, la fenêtre de profondeur utile est **`[Target.Z − 500, Target.Z + 499]`**. Les `zOffset` de
+`CameraComponent.InitializeWithWorld` (near `1`, far `1000`) et une caméra posée par `CentreOn` (500 devant le point),
+la fenêtre de profondeur utile est **`[Z du point − 500, Z du point + 499]`**. Les `zOffset` de
 layers d'une map en pixels y tiennent largement ; du contenu hors de cette plage est clippé.
 
-À `Zoom = 1`, un point du plan `Z = Target.Z` se projette au même pixel qu'avec l'ancienne astuce
-perspective (caméra reculée à `z = (hauteur de vue / 2) / tan(FOV / 2)`) — mais **sans déformation
+À `Zoom = 1`, un point du plan situé à `DefaultDistance` devant la caméra se projette au même pixel qu'avec une caméra
+perspective (reculée à `z = (hauteur de vue / 2) / tan(FOV / 2)`) — mais **sans déformation
 perspective** sur les layers placés à un autre Z, ce qui est l'intérêt décisif du mode.
 
 ```csharp
@@ -90,10 +99,14 @@ selon `IsAxisAlignedWorldMatrix(WorldMatrixWithScale)` (6 comparaisons sur les t
 
 Les deux chemins ne l'appliquent pas dans le même espace :
 
-| Chemin | Application du `zOffset` |
+| Chemin | Application du Z de layer |
 | --- | --- |
-| axis-aligned | `worldZ = position.Z + layer.zOffset` — **Z monde, non scalé** |
-| rotation | `Matrix.CreateTranslation(0, 0, layer.zOffset) * worldMatrix` — **espace local, donc scalé** |
+| axis-aligned | `worldZ = position.Z + layerZ` — **Z monde, non scalé** |
+| rotation | `Matrix.CreateTranslation(0, 0, layerZ) * worldMatrix` — **espace local, donc scalé** |
+
+`layerZ` vaut `zOffset`, auquel s'ajoute le décalage de la passe de rendu (`RenderPassDepthOffset.DeriveDepthOffset`) pour
+un layer qui porte des métadonnées de profondeur, reste en chunks statiques et n'est pas trié dynamiquement
+(`TileMapComponent.GetLayerRenderZOffset`).
 
 Même asset, séparation de layers différente selon le chemin. À `LocalScale = 0.05` (cas de
 `TileMap3dDemo`), un `zOffset` de 1 ne sépare plus les layers que de 0.05 unité monde : risque de
@@ -101,7 +114,8 @@ z-fighting. Contourner en augmentant les `zOffset` de l'asset ou l'échelle du c
 
 ### Tri des tiles dynamiques
 
-`SpriteRendererComponent` trie les sprites dynamiques par `WorldMatrix.Translation.Z` monde, ce qui
+`SpriteRendererComponent` trie les sprites dynamiques par clé de tri explicite quand ils en portent une, sinon par
+`WorldMatrix.Translation.Z` monde (puis `DrawOrder`, ADR-0131), ce qui
 n'est **pas corrélé à la profondeur caméra dès que la map est tournée** (une map au sol a tous ses
 quads à Z monde quasi constant). Sans conséquence en opaque — le depth buffer tranche — mais des
 artefacts d'ordre sont possibles sur des tiles réellement alpha-blended. Le chemin statique (batches
@@ -232,7 +246,7 @@ Pour qu'un texel de tileset couvre exactement un pixel écran :
 - `RenderPipeline` appelle `WarnOnce(view)` : un avertissement est loggé **une seule fois par vue**
   (flag `RenderView.PixelPerfectWarningLogged`), jamais par frame.
 - `DebugOverlay` ajoute une ligne `PixelPerfect: OK` / `PixelPerfect: degraded (raison)` quand la
-  caméra de la vue est une `Camera2dComponent`. Les chaînes sont précomposées (aucune allocation).
+  caméra de la vue est une `Camera2dComponent`. Les chaînes de cette ligne sont des constantes précomposées (`PixelPerfectDiagnostics.DescribeOverlayLine`).
 
 > Note : le diagnostic ne s'applique qu'aux caméras avec `PixelSnap` actif. Une `Camera2dComponent`
 > avec `PixelSnap = false` affiche donc `PixelPerfect: OK` dans l'overlay — la ligne signale « le
@@ -324,35 +338,22 @@ vérifié ; modes Fill et Stretch et couleur des bandes toujours reportés. Deci
 
 ---
 
-## `Camera3dIn2dAxisComponent` — supprimée
+## Migration d'un monde portant `Camera3dIn2dAxisComponent`
 
-Cette classe plaçait une caméra **perspective** à la distance qui rend le plan cible à l'échelle 1:1
-(`z = (Game.ScreenSizeHeight * 0.5f) / tan(FieldOfView * 0.5f)`). Elle a été **retirée du moteur** au
-profit de `Camera2dComponent`, qui rend le même cadrage sans ses fragilités :
-
-- son FOV était recalculé à chaque resize (`PiOver4 * 1.7777 / AspectRatio`), donc la distance caméra
-  changeait avec la fenêtre ;
-- cette distance dépendait de `Game.ScreenSizeHeight`, la **taille écran globale** et non celle de la
-  vue : une vue à viewport partiel n'était pas cadrée correctement ;
-- la projection restait perspective : seul le plan cible était à l'échelle 1:1, tout layer à un autre
-  Z était mis à l'échelle et translaté ;
-- ni zoom ni snap texel, donc aucun contrat pixel-perfect possible.
-
-Si un monde sérialisé porte encore `"type": "Camera3dIn2dAxisComponent"`, il faut le migrer à la main
-— `ElementFactory` résout les composants par nom de type et échouerait au chargement. Remplacer le
-`type` et le `name` par `Camera2dComponent`, retirer `fieldOfView`, ajouter les champs que lit
-`Camera2dComponent.Load`, et écrire la position de la caméra dans `coordinates` : le point à centrer,
-reculé de 500 en z (ADR-0150).
+`Camera3dIn2dAxisComponent` n'existe plus dans le moteur ; `Camera2dComponent` la remplace (ADR-0011). Un monde
+sérialisé qui porte encore `"type": "Camera3dIn2dAxisComponent"` échoue au chargement : `ElementFactory` résout les
+composants par nom de type et lève `Unknown type`. Il faut le migrer à la main : remplacer le `type` et le `name` par
+`Camera2dComponent`, retirer `fieldOfView`, ajouter les clés que lit `Camera2dComponent.Load`, et écrire la position de la
+caméra dans `coordinates` : le point à centrer, reculé de 500 en z (ADR-0150).
 
 ```json
 "zoom": 1.0,
 "pixel_snap": false
 ```
 
-**Depuis l'ADR-0150**, `Camera2dComponent` est posée par la transformation de son composant et ne lit
-plus de clé `target`. Un monde qui la porte encore s'ouvre, signale la clé au journal, et montre ce que
-donne sa transformation enregistrée. Pour le migrer : écrire (cible.x, cible.y, cible.z + 500) dans
-`coordinates.position` de la caméra, puis retirer `target`.
+`Camera2dComponent.Load` ne lit plus de clé `target` (ADR-0150). Un monde qui la porte encore s'ouvre, la clé est signalée
+au journal (`Logs.WriteError`), et la caméra prend sa transformation enregistrée. Pour le migrer : écrire
+(cible.x, cible.y, cible.z + 500) dans `coordinates.position` de la caméra, puis retirer `target`.
 
 Le cadrage X/Y est équivalent à `Zoom = 1` ; seule la fenêtre de profondeur change (voir mode 2).
 
@@ -371,6 +372,8 @@ particules et clip d'animation) n'ont pas de plan lointain : `EditorCameraFactor
   `ViewDistance`) : la projection et l'enregistrement. `ViewDistance` vaut `+∞`, et l'enregistrement d'une
   caméra de scène à lointain infini n'est pas pris en charge ; les caméras de l'éditeur ne sont jamais
   enregistrées.
+
+  > **Unverified:** the sentence on camera registration (what "enregistrement" refers to) could not be matched to a code path; `CameraComponent.IsValidDepthRange` accepts an infinite far plane and `CameraComponent.Load` reads `viewport`, but no writer was found in the camera class.
 - **Culling** : le frustum de `RenderFrame.ViewProjection` a un plan lointain indéfini (NaN), mais ses cinq autres
   plans cullent comme avant. Ses coins lointains ne sont pas finis : la plage de tuiles d'une tilemap alignée
   (`TileMapComponent.TryGetFrustumSlabBounds`) garde alors toute la plage.

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-19
-- **Source**: this chantier: `ai-agent/tasks/editor-unsaved-documents-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-19, and choices P1 to P14, approved with the plan and open to correction at its acceptance), branch `chantier/cutscene-property-editing`. The author, after testing the cutscene editor on 2026-11-19: the question must be asked for every opened and edited document, as a general behaviour of every open view.
+- **Source**: this chantier: `docs/tasks/editor-unsaved-documents-tasks.md` (decisions D1 to D5, settled with the author on 2026-11-19, and choices P1 to P14, approved with the plan and open to correction at its acceptance), branch `chantier/cutscene-property-editing`. The author, after testing the cutscene editor on 2026-11-19: the question must be asked for every opened and edited document, as a general behaviour of every open view.
 - Renumbered from ADR-0104 on 2026-11-19 when origin/main was merged (its ADR-0104 is another decision)
 
 ## Context

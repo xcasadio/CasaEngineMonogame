@@ -9,7 +9,7 @@ using Xunit.Abstractions;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The facts the scene depth pre-pass and the SSAO of the plan (ai-agent/tasks/pbr-clearcoat-ssao-fxaa-tasks.md, T3.1) rest on, measured
+/// The facts the scene depth pre-pass and the SSAO of the plan (docs/tasks/pbr-clearcoat-ssao-fxaa-tasks.md, T3.1) rest on, measured
 /// on a real device with a throwaway shader compiled for the OpenGL profile: a floating-point target is created, cleared to a large
 /// value, written with the view depth (the clip-space w of a perspective projection, in world units), read back by the CPU and by a
 /// <c>tex2D</c> in a pixel shader, and it keeps its colour and its depth buffer when the device binds another target and comes back.

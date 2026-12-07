@@ -82,12 +82,40 @@ public sealed class GltfRiggedModelReader
             return null;
         }
 
+        if (!GltfRiggedMaterialReader.ValidateExtensions(root, filePath))
+        {
+            return null;
+        }
+
         var model = new RiggedModel();
         if (_effectToUse != null)
         {
             model.Effect = _effectToUse;
         }
 
+        var materials = new GltfRiggedMaterialReader(filePath, content?.GraphicsDevice, model, root);
+        bool loaded = false;
+        try
+        {
+            if (!PopulateModel(model, root, materials))
+            {
+                return null;
+            }
+
+            loaded = true;
+            return model;
+        }
+        finally
+        {
+            if (!loaded)
+            {
+                model.Dispose();
+            }
+        }
+    }
+
+    private bool PopulateModel(RiggedModel model, GltfModelRoot root, GltfRiggedMaterialReader materials)
+    {
         // Collect every skin joint and its inverse-bind matrix (first occurrence wins).
         var inverseBindByJoint = new Dictionary<GltfNode, Matrix>();
         foreach (var skin in root.LogicalSkins)
@@ -143,14 +171,17 @@ public sealed class GltfRiggedModelReader
         var meshList = new List<RiggedModel.RiggedModelMesh>();
         foreach (var (gltfNode, modelNode) in meshNodes)
         {
-            BuildMeshesForNode(gltfNode, modelNode, nodeMap, meshList, content);
+            if (!BuildMeshesForNode(gltfNode, modelNode, nodeMap, meshList, materials))
+            {
+                return false;
+            }
         }
         model.Meshes = meshList.ToArray();
 
         BuildOriginalAnimations(model, root, nodeMap);
 
         model.InitializeRuntimeAnimation();
-        return model;
+        return true;
     }
 
     private static void CreateDummyFlatListNodeZero(RiggedModel model)
@@ -228,23 +259,30 @@ public sealed class GltfRiggedModelReader
     //  Geometry + skinning
     // ------------------------------------------------------------------
 
-    private void BuildMeshesForNode(
+    private bool BuildMeshesForNode(
         GltfNode gltfNode,
         RiggedModel.RiggedModelNode modelNode,
         IReadOnlyDictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap,
         List<RiggedModel.RiggedModelMesh> meshList,
-        AssetContentManager content)
+        GltfRiggedMaterialReader materials)
     {
         int[] jointPalette = BuildJointPalette(gltfNode.Skin, nodeMap);
 
         foreach (var primitive in gltfNode.Mesh.Primitives)
         {
-            var mesh = BuildMesh(gltfNode.Mesh.Name, primitive, jointPalette, content);
+            var mesh = BuildMesh(gltfNode.Mesh.Name, primitive, jointPalette, materials);
+            if (mesh == null)
+            {
+                return false;
+            }
+
             mesh.NodeRefContainingAnimatedTransform = modelNode;
             mesh.MeshInitialTransformFromNodeMg = modelNode.LocalTransformMg;
             mesh.MeshCombinedFinalTransformMg = Matrix.Identity;
             meshList.Add(mesh);
         }
+
+        return true;
     }
 
     private static int[] BuildJointPalette(GltfSkin skin, IReadOnlyDictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap)
@@ -266,13 +304,24 @@ public sealed class GltfRiggedModelReader
         return palette;
     }
 
-    private RiggedModel.RiggedModelMesh BuildMesh(string gltfMeshName, GltfPrimitive primitive, int[] jointPalette, AssetContentManager content)
+    private RiggedModel.RiggedModelMesh BuildMesh(string gltfMeshName, GltfPrimitive primitive, int[] jointPalette, GltfRiggedMaterialReader materials)
     {
+        if (!materials.TryRead(primitive.Material, out var importedMaterial))
+        {
+            return null;
+        }
+
         var mesh = new RiggedModel.RiggedModelMesh
         {
             NameOfMesh = gltfMeshName ?? string.Empty,
             MaterialIndex = primitive.Material?.LogicalIndex ?? -1,
+            ImportedMaterial = importedMaterial,
+            Texture = importedMaterial.BaseColorTexture?.LegacyTexture,
         };
+        if (mesh.Texture != null)
+        {
+            mesh.TextureName = string.IsNullOrWhiteSpace(importedMaterial.Name) ? mesh.NameOfMesh : importedMaterial.Name;
+        }
 
         var positions = primitive.GetVertexAccessor("POSITION")?.AsVector3Array();
         int vertexCount = positions?.Count ?? 0;
@@ -341,7 +390,6 @@ public sealed class GltfRiggedModelReader
         mesh.Indices = indexList.ToArray();
 
         ApplyMaterialFlags(mesh, primitive.Material);
-        LoadBaseColorTexture(mesh, primitive.Material, content);
         return mesh;
     }
 
@@ -392,8 +440,10 @@ public sealed class GltfRiggedModelReader
             return;
         }
 
-        mesh.IsDoubleSided = material.DoubleSided;
-        mesh.AlphaCutoff = material.Alpha == SharpGLTF.Schema2.AlphaMode.MASK ? material.AlphaCutoff : -1f;
+        mesh.IsDoubleSided = mesh.ImportedMaterial.DoubleSided;
+        mesh.AlphaCutoff = mesh.ImportedMaterial.AlphaMode == RiggedMaterialAlphaMode.Mask
+            ? mesh.ImportedMaterial.AlphaCutoff
+            : -1f;
 
         var sampler = material.FindChannel("BaseColor")?.Texture?.Sampler;
         mesh.UseNearestFiltering = IsNearestFilter(sampler);
@@ -467,32 +517,6 @@ public sealed class GltfRiggedModelReader
         mesh.Min = min;
         mesh.Max = max;
         mesh.Centroid = vertices.Length > 0 ? centroid / vertices.Length : Vector3.Zero;
-    }
-
-    private void LoadBaseColorTexture(RiggedModel.RiggedModelMesh mesh, GltfMaterial material, AssetContentManager content)
-    {
-        var graphicsDevice = content?.GraphicsDevice;
-        if (graphicsDevice == null || material == null)
-        {
-            return;
-        }
-
-        var image = material.FindChannel("BaseColor")?.Texture?.PrimaryImage;
-        if (image == null || image.Content.IsEmpty)
-        {
-            return;
-        }
-
-        try
-        {
-            using var stream = new MemoryStream(image.Content.Content.ToArray());
-            mesh.Texture = Texture2D.FromStream(graphicsDevice, stream);
-            mesh.TextureName = string.IsNullOrWhiteSpace(material.Name) ? mesh.NameOfMesh : material.Name;
-        }
-        catch (Exception ex)
-        {
-            Logs.WriteException(ex);
-        }
     }
 
     // ------------------------------------------------------------------

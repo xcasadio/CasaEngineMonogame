@@ -51,7 +51,7 @@ public class ColorPipelineRendererTests
 
         // RenderView (the whole view) always flushes everything; RenderScene skips them only when the view really draws
         // through the HDR target, so the legacy order and states are untouched.
-        Assert.Contains("RenderSceneCore(view, in frame, renderers, skipPostTonemapRenderers: false);", source);
+        Assert.Contains("RenderSceneCore(graphicsDevice, view, in frame, renderers, skipPostTonemapRenderers: false);", source);
         Assert.Contains("skipPostTonemapRenderers: frame.Environment.LinearColorActive);", source);
         Assert.Contains("if (skipPostTonemapRenderers && renderer is IPostTonemapRenderer)", source);
     }

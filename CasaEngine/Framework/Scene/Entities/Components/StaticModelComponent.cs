@@ -62,9 +62,17 @@ public class StaticModelComponent : PrimitiveComponent
 
     public override StaticModelComponent Clone() => new(this);
 
-    /// <summary>Gives back the hold on <see cref="StaticModel"/>, if one was taken by <see cref="InitializeWithWorld"/> (ADR-0037).</summary>
+    /// <summary>
+    /// Gives back the hold on <see cref="StaticModel"/>, if one was taken by <see cref="InitializeWithWorld"/> (ADR-0037),
+    /// and forgets that model, so that a re-entry acquires it again. A model set by code is kept.
+    /// </summary>
     public override void Detach()
     {
+        if (_staticModelHandle is { IsDisposed: false } && ReferenceEquals(StaticModel, _staticModelHandle.Asset))
+        {
+            StaticModel = null;
+        }
+
         ReleaseStaticModelHandle();
         base.Detach();
     }
@@ -265,8 +273,20 @@ public class StaticModelComponent : PrimitiveComponent
             sub.PropertyOverridesBySlotIndex = resolvedOverrides?.PropertyOverridesBySlotIndex;
         }
 
-        parent.AddChildComponent(sub);
+        // Entered here, once, with the world this call runs for: the model enters from its own InitializeWithWorld, so
+        // the owner may not be the one that gives the world (ADR-0250).
+        parent.AddChildComponentWithoutEntry(sub);
+        sub.Initialize();
         sub.InitializeWithWorld(world);
+
+        // Under a parent that is already active (a live model entered again by a game or the editor) the generated
+        // component is active at once, as one added through AddChildComponent is. Otherwise its parent is not active
+        // yet (the model is being attached, or the entity is entering): the activation of the parent, or the
+        // end-of-entry pass, raises OnEnable, the parent first.
+        if (parent.IsActiveInWorld)
+        {
+            sub.Owner?.ActivateEnteredComponent(sub);
+        }
 
         foreach (var child in node.Children)
         {

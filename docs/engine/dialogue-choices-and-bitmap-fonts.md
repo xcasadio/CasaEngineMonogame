@@ -1,9 +1,13 @@
-# Dialogue : choix et police bitmap — E12.a (moteur)
+# Dialogue : choix et police bitmap (moteur)
 
-Mécanisme générique ajouté au pipeline de dialogue existant (`DialogueService` / `IDialoguePresenter` /
+> **Status:** Implemented
+> **Verified against:** `7bb760f7`
+> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, and replacement of the dialogue box markup by a project asset.
+> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
+
+Mécanisme générique du pipeline de dialogue (`DialogueService` / `IDialoguePresenter` /
 `DialogueScreen`, cf. [yarn_spinner_integration.md](yarn_spinner_integration.md) pour le contexte
-architectural d'origine — cette page documente l'état réel du code, plus avancé que la feuille de
-route Yarn sur ces deux points précis). Décision de conception : **le moteur ne porte aucune
+architectural). Décision de conception : **le moteur ne porte aucune
 sémantique Alundra** (pas de masque de fermeture, pas de `Result`, pas de codes de contrôle `\` —
 tout cela reste côté DLL). Le moteur expose uniquement le **mécanisme** : un état de choix générique
 et un chemin d'enregistrement de police bitmap.
@@ -12,7 +16,7 @@ et un chemin d'enregistrement de police bitmap.
 
 ## 1. État de choix sur `DialogueService` / `IDialoguePresenter`
 
-`DialogueRuntimeState` a un troisième membre :
+`DialogueRuntimeState` a trois membres :
 
 ```text
 Closed            aucun dialogue ouvert
@@ -23,7 +27,7 @@ AwaitingChoice     dialogue ouvert, une liste de choix affichée, en attente de 
 `IsOpen` vaut `true` pour `Open` **et** `AwaitingChoice` — la boîte de dialogue reste ouverte
 pendant qu'un choix est affiché.
 
-`IDialoguePresenter` gagne :
+`IDialoguePresenter` expose :
 
 ```csharp
 IReadOnlyList<string> Choices { get; }   // vide hors AwaitingChoice
@@ -43,7 +47,7 @@ sélection.
 ```text
 ShowLine(...)              → Open
 ShowChoices(["Oui","Non"]) → AwaitingChoice, Choices = ["Oui","Non"]
-SelectChoice(1)            → ChoiceSelected(SelectedIndex=1, Labels=["Oui","Non"]), puis Open, Choices vide
+SelectChoice(1)            → Open, Choices vide, puis ChoiceSelected(SelectedIndex=1, Labels=["Oui","Non"])
 Close()                    → Closed, Choices vide
 ```
 
@@ -65,7 +69,7 @@ empilés dans un `MGStackPanel` dédié (masqué — `Visibility.Collapsed` — 
 MGUI (`UIFocusNavigationService` : Haut/Bas/manette naviguent entre les boutons focusables par
 position, comme n'importe quel autre écran MGUI) ; valider (`Submit`, clavier Entrée/Espace ou
 bouton A manette) déclenche le clic du bouton focalisé, qui appelle `presenter.SelectChoice(index)`
-avec l'index capturé à la construction du bouton. Aucun `MGListBox` n'a été introduit : la
+avec l'index capturé à la construction du bouton. Aucun `MGListBox` n'est utilisé : la
 sélection ET la validation d'un `MGListBox` sont couplées à la navigation (déplacer le focus
 sélectionne déjà l'item), ce qui aurait rendu ambigu le moment où « sélection = validation » côté
 `SelectChoice` ; des boutons indépendants gardent Submit comme seul déclencheur explicite.
@@ -81,8 +85,8 @@ dialogueService.ShowChoices(new[] { "Oui", "Non" });
 
 ## 2. Enregistrement d'une police bitmap (BMFont)
 
-`FontStashSharpTextEngine` (MGUI.FontStashSharp) ne consommait jusqu'ici que des polices TTF via
-`FontSystem` (rasterisation à la taille demandée). Une nouvelle méthode enregistre une police à
+`FontStashSharpTextEngine` (MGUI.FontStashSharp) consomme des polices TTF via
+`FontSystem` (rasterisation à la taille demandée) et, par `AddStaticFont`, une police à
 taille fixe :
 
 ```csharp
@@ -105,7 +109,7 @@ StaticSpriteFont font3 = StaticSpriteFont.FromBMFont(fntFileContents, pageName =
 engine.AddStaticFont("font3", CustomFontStyles.Normal, font3);
 ```
 
-> **Depuis l'ADR-0036** : un jeu n'enregistre plus sa police bitmap sur un moteur de texte, qui est
+> **ADR-0036** : un jeu n'enregistre plus sa police bitmap sur un moteur de texte, qui est
 > reconstruit à chaque monde. Il la tient par `CasaEngineGame.UIFonts.Acquire(idDuFnt)`, et le registre la
 > donne à chaque moteur de texte. Voir [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md).
 

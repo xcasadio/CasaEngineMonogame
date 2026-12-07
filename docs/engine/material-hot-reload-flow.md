@@ -1,13 +1,18 @@
 # Material Hot Reload Flow
 
-This note maps the current end-to-end hot reload path for material authoring changes.
+> **Status:** Implemented
+> **Verified against:** `5dce7cc7`
+> **Summary:** End-to-end path of a saved `.material` from the editor save event to the refreshed runtime views, the isolated preview path, and the separate shader source (`.fx` / `.fxh`) hot reload.
+> **Code:** `CasaEngine.Editor/GameEditor.cs`, `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`
+
+Current end-to-end hot reload path for material authoring changes.
 
 ## Runtime hot reload path
 
 1. A `.material` file is saved through `EditorAssetWriterService`.
 2. `EditorAssetWriterService.AssetSaved` publishes `EditorAssetSavedEventArgs` with relative path, full path, asset id, and save source.
-3. `CasaEngine.Editor.GameEditor.OnEditorAssetSaved(...)` filters the event to `.material` files only.
-4. The editor tries to recover the saved `MaterialAsset` instance directly when the save originated from `MaterialInspectorPanel`.
+3. `CasaEngine.Editor.GameEditor.OnEditorAssetSaved(...)` routes sprite, particle and audio mixer saves to their own handlers and ignores every other extension except `.material`.
+4. The editor tries to recover the saved `MaterialAsset` instance directly when the save source is `EditorAssetSaveSource.MaterialInspectorPanel` (the panel is `MaterialAssetInspectorPanel`).
 5. Matching material inspector panels are refreshed from disk when the save did not originate from that panel itself.
 6. `GameEditor` resolves the material asset id and forwards the reload request to `_editorRuntime.ReloadMaterialAsset(...)`.
 7. `CasaEngineGame.ReloadMaterialAsset(...)` refreshes the dependency graph through `MaterialDependencyIndex` and collects all affected material ids.
@@ -16,7 +21,7 @@ This note maps the current end-to-end hot reload path for material authoring cha
 10. Every loaded `StaticModelComponent` is asked to `RefreshResolvedMaterialsDetailed(...)` for the affected material set.
 11. `StaticModelComponent` and `StaticModel` recompute resolved slot materials and property-block overrides only where needed.
 12. All render views are invalidated through `InvalidateAllViews()` so the next frame redraws with the refreshed runtime materials.
-13. Metrics are emitted to logs and the editor diagnostics buffer.
+13. `MaterialHotReloadMetrics` are emitted to `Logs` (`[MaterialHotReload]`, by `CasaEngineGame`) and to the editor diagnostics buffer (`EditorDiagnosticsBuffer`, by `GameEditor`).
 
 ## Preview path in the editor
 
@@ -43,9 +48,13 @@ This note maps the current end-to-end hot reload path for material authoring cha
 - Render views must be invalidated after refresh so the new material state is visible without manual intervention.
 - The editor preview must stay isolated: it should not depend on the runtime cache invalidation path to show the newly edited values.
 
-## Current gap: shader source refresh
+## Shader source refresh
 
-- The save hook is material-specific today; it does not listen for `.fx` or `.fxh` saves.
-- `ShaderCompiler` exists as an offline compile wrapper around `mgfxc`, but there is no equivalent editor/runtime hot reload path that recompiles shader source, invalidates loaded `Effect` instances, and refreshes dependent views.
-- Result: material parameter edits have a defined hot reload path, shader source edits do not.
-- Implementation backlog for this gap: `ai-agent/tasks/shader-source-hot-reload-tasks.md`.
+Shader sources have their own path, separate from the material one:
+
+1. `EditorShaderSourceHotReloadService` (created in `GameEditor.PresentLoadedProject`, polled each editor frame through `ProcessPendingChanges()`) watches `CasaEngine/Content/Shaders` with a `FileSystemWatcher` and queues `.fx` and `.fxh` changes. It is disabled, with a diagnostics line, when `CasaEngine/Content` cannot be found from the executable folder upwards.
+2. `ShaderDependencyIndex` (`CasaEngine.Shaders`) maps a changed include to the root shaders of `BuiltInShaderCatalog.RuntimeShaders` that depend on it.
+3. Each affected root is compiled with `ShaderCompiler.Compile` (`mgfxc` wrapper, platform read from `Content.mgcb`). On a compiler error or empty bytecode, a warning is logged and the loaded effect is kept.
+4. `CasaEngineGame.ReloadBuiltInShader(contentName, byteCode)` builds an `Effect` and hands a clone to the consumer of that content name (mesh renderer, skinned mesh renderer, sprite renderer, render pipeline post-process effects, 3D line renderer), then invalidates all views if at least one consumer accepted it.
+
+Scope limit: only the shaders of `BuiltInShaderCatalog.RuntimeShaders` are watched and reloaded, and `ReloadBuiltInShader` has consumers only for the content names listed in its `switch`. `TexturedPrimitive.fx`, `DebugSolidColor.fx`, `LegacySkyCube.fx` and `PsxQuad.fx` are not in that list. Plan of this feature: `docs/tasks/shader-source-hot-reload-tasks.md`.

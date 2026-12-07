@@ -7,7 +7,7 @@ using MGUI.Core.UI;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// The demos main screen (<c>ai-agent/tasks/demos-main-menu-tasks.md</c>, decision D3): the themes and their demos in a
+/// The demos main screen (<c>docs/tasks/demos-main-menu-tasks.md</c>, decision D3): the themes and their demos in a
 /// tree on the left, the sheet of the selected demo on the right (title, theme, description, controls, what to look at,
 /// documentation page: ADR-0090), and the Launch and Quit
 /// buttons. It lives in the view of the menu world and is rebuilt every time the player comes back to it (decision D1).

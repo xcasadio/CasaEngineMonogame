@@ -13,7 +13,8 @@ namespace CasaEngine.Editor.Runtime.Overlays;
 /// <see cref="ScreenEffectService"/>; it never changes it.
 /// </summary>
 /// <remarks>
-/// The veil is one white pixel stretched over the whole current viewport of the device, in screen coordinates: the preview
+/// The veil is one white pixel stretched over the part of the current viewport of the device the effect covers (all of it but
+/// during a wipe), in screen coordinates: the preview
 /// camera is not a 2D camera, so the formula of the game does not apply. The blend states below are copies of the private
 /// ones of <c>SpriteRendererComponent</c> (a test compares them field by field). Every device state the draw changes is
 /// restored.
@@ -100,7 +101,7 @@ public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
 
         // The size comes from the viewport bound at this moment: with shadows on, the bound target is an intermediate one.
         var viewport = graphicsDevice.Viewport;
-        if (viewport.Width <= 0 || viewport.Height <= 0)
+        if (!_effect.GetCoveredArea(viewport.Width, viewport.Height, out var x, out var y, out var width, out var height))
         {
             return;
         }
@@ -120,7 +121,7 @@ public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
             SamplerState.PointClamp,
             DepthStencilState.None,
             RasterizerState.CullNone);
-        _spriteBatch.Draw(_pixel, new Rectangle(0, 0, viewport.Width, viewport.Height), new Color(_effect.R, _effect.G, _effect.B, _effect.A));
+        _spriteBatch.Draw(_pixel, new Rectangle(x, y, width, height), new Color(_effect.R, _effect.G, _effect.B, _effect.A));
         _spriteBatch.End();
 
         DrawCount++;

@@ -1,5 +1,10 @@
 # Component persistence
 
+> **Status:** Implemented
+> **Verified against:** `20aedb99`
+> **Summary:** How a component's data is loaded from a `.world` or `.entity` file, how `[SerializedProperty]` marks the properties of a game component, and how unresolved component types are kept.
+> **Code:** `ElementFactory.Load` / `LoadComponent`, `SerializedProperties`, `UnresolvedComponent`, `EditorEntityJsonSerializer`
+
 How a component's data reaches a `.world` or `.entity` file and comes back.
 
 ## Loading
@@ -43,7 +48,7 @@ public class RaceTrackRoadComponent : EntityComponent
 - A missing key keeps the property's default: adding a property needs no migration of existing files.
 - An unreadable value (wrong type, unknown enum name) is logged with the type, the key and the component, and the property keeps its value.
 - `Clone()` must copy the marked properties (`SerializedProperties.Copy`), otherwise entity templates and editor duplicates lose them.
-- The component needs a public parameterless constructor and a type name unique among the loaded assemblies, since `ElementFactory` resolves types by simple name.
+- The component needs a public parameterless constructor and a type name unique among the loaded assemblies, since `ElementFactory` resolves types by simple name, compared case-insensitively (`ElementFactory.FindTypeByName`).
 
 Sample: `Projects/CasaEngine.RPGDemo/Components/SampleAnnotatedComponent.cs`, on the `AnnotatedComponentSample` entity of `Projects/RPGDemo/DefaultWorld.world`.
 

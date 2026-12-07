@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-14
-- **Source**: this chantier: `ai-agent/tasks/lighting-ambient-shadow-tasks.md` (task E7), approved with the RacingGame plan `ai-agent/tasks/rgce-3d-materials-base-tasks.md` (decisions D1 and D3, amendments A3 and A8)
+- **Source**: this chantier: `docs/tasks/lighting-ambient-shadow-tasks.md` (task E7), approved with the RacingGame plan `docs/tasks/rgce-3d-materials-base-tasks.md` (decisions D1 and D3, amendments A3 and A8)
 - Renumbered from ADR-0091 on 2026-11-15 when origin/main was merged (its ADR-0091 is another decision)
 
 ## Context

@@ -263,6 +263,118 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         Assert.Equal(0, (int)Field(entry, "DrawOrder"));
     }
 
+    // ---- Translucent (ADR-0170) ----
+
+    [Fact]
+    public void Static_Translucent_RoundTrips_IsCopied_AndIsWrittenOnlyWhenTrue()
+    {
+        var plain = SaveEntity(new Entity { RootComponent = new StaticSpriteComponent() });
+        var node = SaveEntity(new Entity { RootComponent = new StaticSpriteComponent { Translucent = true } });
+
+        var loaded = new Entity();
+        loaded.Load(node);
+
+        Assert.Null(plain["root_component"]!["translucent"]);
+        Assert.True((bool?)node["root_component"]!["translucent"]);
+        Assert.True(Assert.IsType<StaticSpriteComponent>(loaded.RootComponent).Translucent);
+        Assert.True(new StaticSpriteComponent { Translucent = true }.Clone().Translucent);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("\"true\"")]
+    [InlineData("null")]
+    [InlineData("[true]")]
+    public void Static_Load_OfAMalformedTranslucent_NamesTheComponentTheFieldAndTheValue(string value)
+    {
+        var node = SaveEntity(new Entity { RootComponent = new StaticSpriteComponent() });
+        node["root_component"]!["translucent"] = JToken.Parse(value);
+
+        var error = Assert.Throws<InvalidDataException>(() => new Entity().Load(node));
+
+        Assert.Contains("StaticSpriteComponent", error.Message);
+        Assert.Contains("'translucent'", error.Message);
+        Assert.Contains(JToken.Parse(value).ToString(Newtonsoft.Json.Formatting.None), error.Message);
+    }
+
+    [Fact]
+    public void Static_Translucent_QueuesATranslucentEntry()
+    {
+        var harness = new Harness();
+        var node = SpriteNode(drawOrder: 0, blendMode: "Subtractive");
+        node["root_component"]!["translucent"] = true;
+        var translucent = harness.NewSprite(node, z: 1f);
+        var plain = harness.NewSprite(SpriteNode(drawOrder: 0, blendMode: "Subtractive"), z: 1f);
+
+        harness.Submit(translucent);
+        harness.Submit(plain);
+
+        Assert.True((bool)Field(harness.Queue[0]!, "Translucent"));
+        Assert.False((bool)Field(harness.Queue[1]!, "Translucent"));
+    }
+
+    // ---- Colour scale (ADR-0171) ----
+
+    [Fact]
+    public void Static_ColorScale_RoundTrips_IsCopied_AndIsWrittenOnlyWhenNotOne()
+    {
+        var plain = SaveEntity(new Entity { RootComponent = new StaticSpriteComponent() });
+        var node = SaveEntity(new Entity { RootComponent = new StaticSpriteComponent { ColorScale = 1.125f } });
+
+        var loaded = new Entity();
+        loaded.Load(node);
+
+        Assert.Null(plain["root_component"]!["color_scale"]);
+        Assert.Equal(1.125f, (float?)node["root_component"]!["color_scale"]);
+        Assert.Equal(1.125f, Assert.IsType<StaticSpriteComponent>(loaded.RootComponent).ColorScale);
+        Assert.Equal(2f, new StaticSpriteComponent { ColorScale = 2f }.Clone().ColorScale);
+    }
+
+    [Theory]
+    [InlineData("2.5")]
+    [InlineData("-0.1")]
+    [InlineData("\"1\"")]
+    [InlineData("null")]
+    [InlineData("[1]")]
+    public void Static_Load_OfAMalformedColorScale_NamesTheComponentTheFieldAndTheValue(string value)
+    {
+        var node = SaveEntity(new Entity { RootComponent = new StaticSpriteComponent() });
+        node["root_component"]!["color_scale"] = JToken.Parse(value);
+
+        var error = Assert.Throws<InvalidDataException>(() => new Entity().Load(node));
+
+        Assert.Contains("StaticSpriteComponent", error.Message);
+        Assert.Contains("'color_scale'", error.Message);
+        Assert.Contains(JToken.Parse(value).ToString(Newtonsoft.Json.Formatting.None), error.Message);
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(-0.01f)]
+    [InlineData(2.01f)]
+    public void Static_ColorScale_OutsideZeroToTwo_Throws(float value)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StaticSpriteComponent { ColorScale = value });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Static_ColorScale_ReachesTheEntry_OnBothPaths(bool withDepthSort)
+    {
+        var harness = new Harness();
+        var node = SpriteNode(drawOrder: 0, blendMode: null, withDepthSort: withDepthSort);
+        node["root_component"]!["color_scale"] = 1.5;
+        var scaled = harness.NewSprite(node, z: 1f);
+        var plain = harness.NewSprite(SpriteNode(drawOrder: 0, blendMode: null, withDepthSort: withDepthSort), z: 1f);
+
+        harness.Submit(scaled);
+        harness.Submit(plain);
+
+        Assert.Equal(1.5f, (float)Field(harness.Queue[0]!, "ColorScale"));
+        Assert.Equal(1f, (float)Field(harness.Queue[1]!, "ColorScale"));
+    }
+
     // ---- Helpers ----
 
     private static JObject SaveEntity(Entity entity)

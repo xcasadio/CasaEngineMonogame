@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-05 (plan E19.s2 read until READY, review 2, on 2026-10-05; work in the engine authorized by the author on 2026-10-03)
-- **Source**: this chantier: `ai-agent/tasks/e19s2-ui-clip-view-space-tasks.md` (rules S2-R1 to S2-R3). Parent repository:
+- **Source**: this chantier: `docs/tasks/e19s2-ui-clip-view-space-tasks.md` (rules S2-R1 to S2-R3). Parent repository:
   `docs/plan-e19-opcodes.md`, section 1.2q.1 (E19.s2), decision D-E19-71 and open point O-E19-60: the author saw the HUD and the
   MGUI boxes cut or missing in an enlarged window. A defect of the port, fixed in the engine. Amends the UI part of ADR-0048 (the
   view rectangle of a virtual resolution); replaces no ADR.

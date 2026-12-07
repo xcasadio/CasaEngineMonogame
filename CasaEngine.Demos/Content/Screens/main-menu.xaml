@@ -4,7 +4,7 @@
         IsUserResizable="False"
         Padding="0">
 
-  <!-- The demos main screen (ai-agent/tasks/demos-main-menu-tasks.md, decision D3): the themes and their demos on the
+  <!-- The demos main screen (docs/tasks/demos-main-menu-tasks.md, decision D3): the themes and their demos on the
        left, the sheet of the selected demo on the right, the buttons and the controls hint at the bottom. It fills the
        view of the menu world. No background here: the MGUI Dark theme the screen applies supplies an opaque one. -->
 

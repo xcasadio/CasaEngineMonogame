@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-16
-- **Source**: this chantier: `ai-agent/tasks/static-model-tangents-tasks.md`, decisions D1 to D3 (slice S1d of the RacingGame plan `ai-agent/tasks/rgce-pbr-handover-tasks.md`, envelope approved by the author on 2026-11-16)
+- **Source**: this chantier: `docs/tasks/static-model-tangents-tasks.md`, decisions D1 to D3 (slice S1d of the RacingGame plan `docs/tasks/rgce-pbr-handover-tasks.md`, envelope approved by the author on 2026-11-16)
 
 ## Context
 

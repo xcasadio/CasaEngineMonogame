@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-17 (decisions D1 to D8 of 2026-10-16, D9 to D11 of 2026-10-17)
-- **Source**: this chantier: `ai-agent/tasks/script-types-full-name-tasks.md` (decisions D1 to D11, tasks T1.1 to T5.1). Parent repository: `docs/plan-restructuration-dll.md` section 0 (author decisions D-R-2 to D-R-4, D-R-9, D-R-10, D-R-11) and section 4 (slice R0). Related: ADR-0011, ADR-0018 (the editor reload of the gameplay assembly), ADR-0024 (gameplay mode), ADR-0038 (design-time view models).
+- **Source**: this chantier: `docs/tasks/script-types-full-name-tasks.md` (decisions D1 to D11, tasks T1.1 to T5.1). Parent repository: `docs/plan-restructuration-dll.md` section 0 (author decisions D-R-2 to D-R-4, D-R-9, D-R-10, D-R-11) and section 4 (slice R0). Related: ADR-0011, ADR-0018 (the editor reload of the gameplay assembly), ADR-0024 (gameplay mode), ADR-0038 (design-time view models).
 
 ## Context
 

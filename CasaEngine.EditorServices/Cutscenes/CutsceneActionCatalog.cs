@@ -20,6 +20,7 @@ public static class CutsceneActionCatalog
     public const string TimingCategory = "Timing";
     public const string MovementCategory = "Movement";
     public const string SpritesCategory = "Sprites";
+    public const string CameraCategory = "Camera";
     public const string AudioCategory = "Audio";
     public const string ScreenCategory = "Screen";
     public const string WorldAndInputCategory = "World and input";
@@ -40,6 +41,8 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.TintSprite, SpritesCategory),
         new(CutsceneActionTypes.PlayVideoSprite, SpritesCategory),
         new(CutsceneActionTypes.StartVideoSprite, SpritesCategory),
+        new(CutsceneActionTypes.PlayCameraTrack, CameraCategory),
+        new(CutsceneActionTypes.StartCameraTrack, CameraCategory),
         new(CutsceneActionTypes.PlaySound, AudioCategory),
         new(CutsceneActionTypes.PlayMusic, AudioCategory),
         new(CutsceneActionTypes.StopMusic, AudioCategory),
@@ -84,6 +87,8 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.HideSprite => new HideSpriteCutsceneActionData(),
             CutsceneActionTypes.PlayVideoSprite => new PlayVideoSpriteCutsceneActionData(),
             CutsceneActionTypes.StartVideoSprite => new StartVideoSpriteCutsceneActionData(),
+            CutsceneActionTypes.PlayCameraTrack => new PlayCameraTrackCutsceneActionData(),
+            CutsceneActionTypes.StartCameraTrack => new StartCameraTrackCutsceneActionData(),
             CutsceneActionTypes.MoveSprite => new MoveSpriteCutsceneActionData(),
             CutsceneActionTypes.TintSprite => new TintSpriteCutsceneActionData(),
             CutsceneActionTypes.Repeat => new RepeatCutsceneActionData { Count = 1 },

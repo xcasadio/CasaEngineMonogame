@@ -2,7 +2,7 @@
 
 - **Status**: Accepted (agent arbitrations P32 to P44 to be confirmed by the author)
 - **Date**: 2026-10-06
-- **Source**: `ai-agent/tasks/audio-modern-tasks.md`, slice S5b (tasks T9.1-T9.10, arbitrations P32-P44, open points
+- **Source**: `docs/tasks/audio-modern-tasks.md`, slice S5b (tasks T9.1-T9.10, arbitrations P32-P44, open points
   O29-O33), implementing the author's decisions D8 to D13 recorded in ADR-0061. Supersedes in part ADR-0001
   ("Spatialisation is 2D only: no listener, no Doppler").
 

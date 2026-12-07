@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-16
-- **Source**: this chantier: the RacingGame plan `ai-agent/tasks/rgce-pbr-race-world-tasks.md` (arbitration P1, task E1), approved by the author on 2026-11-16
+- **Source**: this chantier: the RacingGame plan `docs/tasks/rgce-pbr-race-world-tasks.md` (arbitration P1, task E1), approved by the author on 2026-11-16
 
 ## Context
 

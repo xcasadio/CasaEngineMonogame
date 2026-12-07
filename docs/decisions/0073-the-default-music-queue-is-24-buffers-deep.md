@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-08 (decision of the author, D-E19-104 of the parent repository, plan E19.L-a task T2)
-- **Source**: this chantier: `ai-agent/tasks/e19la-music-loop-start-tasks.md` (task T2). Parent repository: `docs/plan-e19-opcodes.md`
+- **Source**: this chantier: `docs/tasks/e19la-music-loop-start-tasks.md` (task T2). Parent repository: `docs/plan-e19-opcodes.md`
   section 1.2w.1 (LA-T2), margins and costs in `docs/plan-e19-loop-annexe/la-1008/` (`notes.md` section 4, `verify/verify.md` items 9, 10 and 14,
   `verify/margins.out`, `verify/seams.out`) and the stall measurement O-E19-63 (`docs/plan-e19-backlog-1006-annexe/o63/`). Follows ADR-0074,
   which left the depth of the default queue to a separate decision; replaces no ADR (ADR-0056 did not fix the number of buffers).

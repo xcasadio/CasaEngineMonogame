@@ -105,6 +105,15 @@ public sealed class ShadowPass : RenderPass
             ?? RasterizerState.CullCounterClockwise;
 
         bool usesTextureAlpha = ConfigureMaterialMask(item.Material, stats, out float alphaCutoff);
+        if (usesTextureAlpha)
+        {
+            // The mask is read through sampler 0 with the material's own sampler, as SceneDepthPass does. Left unset, the
+            // shadow of a mask would depend on whatever the previous draw left in sampler 0, and the mask texture's filtering
+            // parameters would switch at every frame between that sampler and the material's. The guard restores sampler 0.
+            device.SamplerStates[0] = item.CompiledMaterial?.SamplerState
+                ?? item.Material.SamplerState
+                ?? SamplerState.AnisotropicClamp;
+        }
 
         ShadowShader!.SelectTechnique(usesTextureAlpha ? "ShadowDepth_Textured" : "ShadowDepth_Solid");
         ShadowShader.SetParameter(ShaderParameterNames.WorldViewProj, item.World * shadowLight.LightViewProjection);

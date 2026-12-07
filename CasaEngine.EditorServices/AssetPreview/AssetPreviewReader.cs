@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using CasaEngine.Engine.Physics;
 
 namespace CasaEngine.EditorServices.AssetPreview;
 
@@ -98,6 +99,9 @@ public static class AssetPreviewReader
                     break;
                 case AssetPreviewKind.Model:
                     ReadModel(info);
+                    break;
+                case AssetPreviewKind.CollisionMesh:
+                    ReadCollisionMesh(info);
                     break;
                 case AssetPreviewKind.Text:
                     ReadText(info);
@@ -574,6 +578,94 @@ public static class AssetPreviewReader
 
         return line[valueStart..space];
     }
+
+    // ------------------------------------------------------------------ collision mesh
+
+    /// <summary>Largest side of the picture of a collision mesh.</summary>
+    public const int CollisionMeshImageSide = 512;
+
+    private static void ReadCollisionMesh(AssetPreviewInfo info)
+    {
+        CollisionTriangleMesh mesh;
+        try
+        {
+            mesh = CollisionTriangleMeshFormat.Load(info.FullPath);
+        }
+        catch (InvalidDataException exception)
+        {
+            // The format error already names the file and the field.
+            SetProblem(info, exception.Message);
+            return;
+        }
+
+        ReadOnlySpan<CollisionMeshSegment> segments = mesh.Segments;
+
+        int walls = 0;
+        int flagged = 0;
+        for (int i = 0; i < mesh.TriangleCount; i++)
+        {
+            ref readonly CollisionMeshTriangle triangle = ref mesh.GetTriangle(i);
+            for (int edge = 0; edge < 3; edge++)
+            {
+                if (triangle.GetNeighbour(edge) < 0)
+                {
+                    walls++;
+                }
+            }
+
+            if (triangle.Flags != 0)
+            {
+                flagged++;
+            }
+        }
+
+        int inactive = 0;
+        int noSlide = 0;
+        for (int i = 0; i < segments.Length; i++)
+        {
+            if (!segments[i].Active)
+            {
+                inactive++;
+            }
+
+            if (segments[i].NoSlide)
+            {
+                noSlide++;
+            }
+        }
+
+        Microsoft.Xna.Framework.Vector3 min = mesh.GetVertex(0);
+        Microsoft.Xna.Framework.Vector3 max = min;
+        for (int i = 1; i < mesh.VertexCount; i++)
+        {
+            min = Microsoft.Xna.Framework.Vector3.Min(min, mesh.GetVertex(i));
+            max = Microsoft.Xna.Framework.Vector3.Max(max, mesh.GetVertex(i));
+        }
+
+        info.AddLine("Up axis", FormatUp(mesh.Up));
+        info.AddLine("Vertices", mesh.VertexCount.ToString(CultureInfo.InvariantCulture));
+        info.AddLine("Triangles", mesh.TriangleCount.ToString(CultureInfo.InvariantCulture)
+            + " (" + mesh.GroupCount.ToString(CultureInfo.InvariantCulture) + " groups, "
+            + flagged.ToString(CultureInfo.InvariantCulture) + " with flags)");
+        info.AddLine("Wall edges", walls.ToString(CultureInfo.InvariantCulture));
+        info.AddLine("Segments", segments.Length.ToString(CultureInfo.InvariantCulture)
+            + " (" + inactive.ToString(CultureInfo.InvariantCulture) + " inactive, "
+            + noSlide.ToString(CultureInfo.InvariantCulture) + " without slide)");
+        info.AddLine("Points", mesh.Points.Length.ToString(CultureInfo.InvariantCulture));
+        info.AddLine("Bounds min", FormatVector(min));
+        info.AddLine("Bounds max", FormatVector(max));
+
+        info.CollisionMeshImage = CollisionMeshPreviewRasterizer.Render(mesh, CollisionMeshImageSide);
+    }
+
+    private static string FormatUp(Microsoft.Xna.Framework.Vector3 up)
+    {
+        byte code = CollisionTriangleMeshFormat.CodeFromUp(up);
+        return ((code & 1) == 0 ? "+" : "-") + "xyz"[code / 2];
+    }
+
+    private static string FormatVector(Microsoft.Xna.Framework.Vector3 value)
+        => string.Create(CultureInfo.InvariantCulture, $"({value.X:0.###}, {value.Y:0.###}, {value.Z:0.###})");
 
     // --------------------------------------------------------------------- model
 

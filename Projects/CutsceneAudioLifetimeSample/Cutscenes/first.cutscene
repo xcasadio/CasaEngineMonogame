@@ -1,0 +1,33 @@
+{
+  "id": "545dc4af-da3e-4b53-8b56-23ebb720af11",
+  "name": "First",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      {
+        "type": "PlayMusic",
+        "sound_asset_id": "b68df1e2-937c-4e0a-baad-0690853da92f",
+        "fade_in_seconds": 0.5,
+        "crossfade": false,
+        "lifetime": "Game"
+      },
+      {
+        "type": "PlaySound",
+        "sound_asset_id": "8b99a047-e7c5-4afe-a4a7-64daf454213d",
+        "volume": 1,
+        "bus_name": ""
+      },
+      {
+        "type": "Wait",
+        "seconds": 5
+      },
+      {
+        "type": "ChangeWorld",
+        "target": "SecondWorld.world"
+      }
+    ]
+  }
+}

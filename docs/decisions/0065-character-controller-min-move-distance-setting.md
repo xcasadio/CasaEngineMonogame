@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-06 (decision taken with the author on 2026-10-06 when the parent plan E19.h1b3 was approved)
-- **Source**: this chantier: `ai-agent/tasks/e19h1b3-min-move-distance-tasks.md`, branch `chantier/e19h1b3-min-move-distance`. Parent
+- **Source**: this chantier: `docs/tasks/e19h1b3-min-move-distance-tasks.md`, branch `chantier/e19h1b3-min-move-distance`. Parent
   repository: `docs/plan-e19-opcodes.md` (section E19.h1b3, decisions D-E19-94 and D-E19-98) and its annex `docs/plan-e19-op22-annexe/`.
   Builds on ADR-0047, which names the constant this ADR replaces.
 

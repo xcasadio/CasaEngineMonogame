@@ -1,6 +1,7 @@
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Video;
+using CasaEngine.Tests.Audio;
 using Xunit;
 using static CasaEngine.Tests.Video.MdecTestContainerWriter;
 
@@ -57,17 +58,101 @@ public class MdecVideoAssetTests
     }
 
     [Fact]
-    public void RoundTrip_WithAudio_ReadsTheAudioSectionAsBoundsOnly()
+    public void RoundTrip_WithAudio_ReadsTheFormatOfTheWavSection()
     {
-        var audio = new byte[] { 1, 2, 3, 4, 5, 6, 7 };
+        var audio = WavBuilder.CreatePcm16(sampleRate: 22050, channelCount: 2, sampleCount: 2205);
         var file = ThreeFrames(audio);
 
         var asset = Read(file);
 
         Assert.True(asset.HasAudio);
-        Assert.Equal(7u, asset.AudioLength);
+        Assert.Equal((uint)audio.Length, asset.AudioLength);
         Assert.Equal(asset.GetFrameOffset(3), asset.AudioOffset);
         Assert.Equal((uint)file.Length, asset.AudioOffset + asset.AudioLength);
+        Assert.Equal(22050, asset.AudioSampleRate);
+        Assert.Equal(2, asset.AudioChannelCount);
+        Assert.Equal(2205, asset.AudioFrameCount);
+        Assert.Equal(TimeSpan.FromSeconds(0.1), asset.AudioDuration);
+    }
+
+    [Fact]
+    public void RoundTrip_WithMonoAudioAtTheRateLimits_IsAccepted()
+    {
+        var low = Read(ThreeFrames(WavBuilder.CreatePcm16(sampleRate: 8000, channelCount: 1, sampleCount: 10)));
+        var high = Read(ThreeFrames(WavBuilder.CreatePcm16(sampleRate: 48000, channelCount: 1, sampleCount: 10)));
+
+        Assert.Equal(8000, low.AudioSampleRate);
+        Assert.Equal(1, low.AudioChannelCount);
+        Assert.Equal(48000, high.AudioSampleRate);
+    }
+
+    [Fact]
+    public void WithoutAudio_TheAudioFormatIsEmpty()
+    {
+        var asset = Read(ThreeFrames());
+
+        Assert.Equal(0, asset.AudioSampleRate);
+        Assert.Equal(0, asset.AudioChannelCount);
+        Assert.Equal(0, asset.AudioFrameCount);
+        Assert.Equal(TimeSpan.Zero, asset.AudioDuration);
+    }
+
+    [Fact]
+    public void Audio_NotAWavFile()
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Read(ThreeFrames(new byte[64])));
+
+        Assert.Contains(Name, exception.Message);
+        Assert.Contains("invalid audio section", exception.Message);
+        Assert.Contains("not a readable wav", exception.Message);
+    }
+
+    [Fact]
+    public void Audio_TruncatedHeader()
+    {
+        AssertError(ThreeFrames(WavBuilder.CreatePcm16().AsSpan(0, 20).ToArray()), "audio section");
+    }
+
+    [Fact]
+    public void Audio_Not16Bit()
+    {
+        var wav = WavBuilder.Create(WavBuilder.PcmFormatTag, 22050, 2, 8, new byte[64]);
+
+        var exception = Assert.Throws<InvalidDataException>(() => Read(ThreeFrames(wav)));
+
+        Assert.Contains("invalid audio section", exception.Message);
+        Assert.Contains("16 bit", exception.Message);
+    }
+
+    [Fact]
+    public void Audio_MoreThanTwoChannels()
+    {
+        var wav = WavBuilder.Create(WavBuilder.PcmFormatTag, 22050, 4, 16, new byte[64]);
+
+        AssertError(ThreeFrames(wav), "audio section");
+    }
+
+    [Theory]
+    [InlineData(7999)]
+    [InlineData(48001)]
+    public void Audio_SampleRateOutsideTheBackendRange(int sampleRate)
+    {
+        var exception = Assert.Throws<InvalidDataException>(
+            () => Read(ThreeFrames(WavBuilder.CreatePcm16(sampleRate: sampleRate, channelCount: 2, sampleCount: 10))));
+
+        Assert.Contains("invalid audio section", exception.Message);
+        Assert.Contains($"{sampleRate} Hz", exception.Message);
+    }
+
+    [Fact]
+    public void Audio_TheWavReadsInsideItsRange_NotTheBytesAfterIt()
+    {
+        var wav = WavBuilder.CreatePcm16(sampleCount: 10);
+        var file = ThreeFrames(wav);
+        var padded = new byte[file.Length + 16];
+        file.CopyTo(padded, 0);
+
+        Assert.Equal(10, Read(padded).AudioFrameCount);
     }
 
     [Fact]

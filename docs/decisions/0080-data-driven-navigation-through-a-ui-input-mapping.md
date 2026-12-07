@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-31
-- **Source**: this chantier: `ai-agent/tasks/data-driven-navigation-tasks.md` (decisions D1 to D9, delegated to and settled by the author on 2026-10-31, complements C1 to C8), branch `chantier/data-driven-navigation`. Amends ADR-0078.
+- **Source**: this chantier: `docs/tasks/data-driven-navigation-tasks.md` (decisions D1 to D9, delegated to and settled by the author on 2026-10-31, complements C1 to C8), branch `chantier/data-driven-navigation`. Amends ADR-0078.
 
 ## Context
 

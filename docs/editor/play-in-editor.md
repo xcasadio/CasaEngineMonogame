@@ -1,5 +1,10 @@
 # Play-in-Editor
 
+> **Status:** Implemented
+> **Verified against:** `6d3557a9`
+> **Summary:** Play / Pause / Stop of the world being edited inside the editor viewport, on a serialized copy of the world, plus the on-the-fly rebuild and reload of the gameplay scripts.
+> **Code:** `EditorPlayModeService`, `EditorPlaySessionController`, `EditorWorldPlaySnapshot`, `EditorScriptReloadCoordinator`, `ScriptAssemblyHost`
+
 Tester le niveau en cours d'édition directement dans le viewport de l'éditeur,
 comme dans les moteurs modernes : Play / Pause / Stop, gameplay réel (scripts,
 physique, controllers), et retour exact à l'état d'édition au Stop.
@@ -9,7 +14,7 @@ physique, controllers), et retour exact à l'état d'édition au Stop.
 - **Play** : bouton ▶ de la toolbar du viewport monde, ou `F5`.
 - **Stop** : décocher le bouton ▶, ou `Maj+F5`.
 - **Pause / Reprise** : bouton ⏸ de la toolbar (fige gameplay, animations et physique
-  via `GameManager.TimeScale = 0`).
+  via `GameManager.TimeScale = 0` ; les voix audio sont mises en pause explicitement, hors bus `Editor`).
 - Un liseré orange entoure le viewport pendant la session de play.
 - Cliquer dans le viewport donne le focus clavier au gameplay ; les raccourcis de
   l'éditeur (undo/redo, etc.) sont suspendus pendant le Play.
@@ -25,7 +30,7 @@ Au Play, l'éditeur **joue une copie** du monde :
 3. la caméra de la RenderView du viewport bascule sur la première `CameraComponent`
    du monde joué (ou une caméra par défaut), et le joueur 1 est routé sur la vue du
    viewport ;
-4. au Stop, le monde de play est détruit (`Clear`), la politique repasse en
+4. au Stop, les sons de jeu sont arrêtés (hors bus `Editor`), le monde de play est détruit (`Clear`), la politique repasse en
    `EditorPreview` et le monde d'édition — jamais modifié — est réinstallé
    (`GameManager.RestoreWorld`), caméra éditeur et undo intacts.
 
@@ -37,8 +42,8 @@ gérée d'un script arrête proprement la session (fail-stop) au lieu de tuer l'
 
 Deux réglages projet pilotent les scripts :
 
-- `GameplayDllName` (existant) : nom du DLL gameplay chargé à l'ouverture du projet ;
-- `GameplayCsprojName` (nouveau, optionnel) : chemin — relatif au dossier projet —
+- `GameplayDllName` : nom du DLL gameplay chargé à l'ouverture du projet ;
+- `GameplayCsprojName` (optionnel) : chemin — relatif au dossier projet —
   du csproj des scripts. S'il est renseigné, l'éditeur sait recompiler.
 
 Comportement éditeur :
@@ -57,7 +62,7 @@ Comportement éditeur :
   nouveau DLL est chargé et les proxies recréés à partir des `script_class_name`
   sérialisés (noms complets, ADR-0075 ; un nom qui ne se résout pas lève `ScriptTypeResolutionException` en session de jeu).
 
-Le runtime standalone (Launcher) garde le chargement direct (`Assembly.LoadFile`) :
+Le runtime standalone garde le chargement direct par défaut d'`AssemblyManager` (`Assembly.LoadFile`) :
 pas de rechargement en jeu final.
 
 ## Validation automatisée
@@ -72,22 +77,20 @@ CasaEngine.Editor.exe --project <projet.json> --play-smoke --capture-delay 2 ^
 ```
 
 Le rapport (`Play smoke:` dans le fichier de diagnostics) liste les PASS/FAIL et le
-chemin de l'assembly de scripts active (preuve du rechargement). Validé sur
-SampleProject et RPGDemo (rebuild, no-rebuild et échec de build).
+chemin de l'assembly de scripts active (preuve du rechargement).
 
 ## Limites connues
 
 - La copie de play suit la **sémantique de sauvegarde** : les entités issues d'assets
   (`EntityReference` avec `AssetId`) rechargent le `.entity` depuis le disque — des
   modifications d'asset non sauvegardées ne sont pas visibles en Play.
-- Les UI screens MGUI du jeu ne sont pas encore hébergés dans la vue du viewport ;
-  le rendu direct des scripts (ex. barre de vie dessinée en `Draw`) fonctionne.
+- La politique `EditorSimulation` a `UseExternalViewManagement = true` : `GameManager.OpenFirstScreen`
+  n'ouvre alors pas le `FirstScreenName` du projet pendant le Play. Le rendu direct des scripts (`Draw`) fonctionne.
 - Après un build réussi, le DLL fraîchement compilé est recopié sur le DLL canonique
-  du projet (`GameplayDllName`) — jamais verrouillé grâce à la copie shadow.
+  du projet (`GameplayDllName`), jamais verrouillé grâce à la copie shadow.
 - Pas de frame-step ni de caméra libre (« eject ») pendant le Play.
 - Le rechargement de scripts vide l'historique undo du monde.
-- `TimeScale` s'applique désormais aussi à la physique (pause cohérente) ; un jeu qui
-  utilisait `TimeScale` en s'attendant à une physique non ralentie doit être adapté.
+- `TimeScale` s'applique aussi à la physique (`PhysicsSystemComponent`).
 - Un seul monde de play à la fois (état moteur global).
 
 ## Ordre de rendu (contrainte à respecter)
@@ -97,9 +100,8 @@ viewport ne se rafraîchissent. Toute `RenderView` de l'éditeur doit donc être
 sur le monde courant *avant* `DrawHost` — c'est le rôle de
 `WorldViewportPanel.PrepareForHostDraw()`. Sans cela, une vue rend pendant une frame le
 monde précédent, qui peut déjà être détruit après un Stop (`World.Clear()` libère le
-contexte physique) : c'était la cause d'un crash `NullReferenceException` dans le rendu
-de debug physique. En défense en profondeur, ce rendu ignore désormais un monde sans
-contexte physique au lieu de faire tomber l'éditeur.
+contexte physique). En défense en profondeur, `PhysicsDebugViewRendererComponent` ignore un monde sans
+contexte physique.
 
 ## Points d'entrée dans le code
 
@@ -115,9 +117,6 @@ contexte physique au lieu de faire tomber l'éditeur.
 | Build hors-process | `CasaEngine.EditorServices/Scripting/EditorScriptBuildService.cs` |
 | Orchestration reload | `CasaEngine.EditorServices/Scripting/EditorScriptReloadCoordinator.cs` |
 
-## Suites possibles
-
-Frame-step, caméra eject, HUD dans le viewport, watcher de sources avec build
-automatique, « play from here », scaffold du csproj gameplay dans `CreateProject`.
+Suites possibles : [play-in-editor-design-notes.md](play-in-editor-design-notes.md).
 
 Decisions: see [ADR-0018](../decisions/0018-play-in-editor-session-model.md).

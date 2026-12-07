@@ -2,7 +2,7 @@
 
 - **Status**: Accepted, amended by ADR-0113 (clear coat enters the scope)
 - **Date**: 2026-11-14
-- **Source**: this chantier: `ai-agent/tasks/pbr-rendering-tasks.md` (decisions D8 to D12), from the author's answers of 2026-11-14
+- **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (decisions D8 to D12), from the author's answers of 2026-11-14
 - Renumbered from ADR-0094 on 2026-11-15 when origin/main was merged (the renumbered lighting decisions are ADR-0098 to ADR-0102 today)
 
 ## Context
@@ -16,7 +16,7 @@ ADR-0013 locked the scope of the PBR work on 2026-08-09. Its plan was never exec
 - PBR on skinned meshes is part of the PBR work. This replaces the "out of scope for V1" point of ADR-0013. Skinned PBR stays forward and is drawn in the existing skinned draw path, outside `ForwardRenderPipeline`: the "forward only, inside `ForwardRenderPipeline`" point of ADR-0013 is amended for skinned meshes only.
 - Prefiltering of local reflection probes is part of the PBR work.
 - The plan stops at the engine and is validated by an engine demo. Switching a game to PBR is a separate plan in that game's repository.
-- The 2026-08-09 plan is archived and replaced by `ai-agent/tasks/pbr-rendering-tasks.md`.
+- The 2026-08-09 plan is archived and replaced by `docs/tasks/pbr-rendering-tasks.md`.
 
 Every other point of ADR-0013 stands: PBR per material next to `lit-diffuse`, metallic-roughness, forward only, unchanged light ceilings, pixel lighting only, a per-world colour pipeline whose default is `Legacy`, existing macro and technique conventions.
 

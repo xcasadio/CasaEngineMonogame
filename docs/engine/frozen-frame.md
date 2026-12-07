@@ -1,8 +1,13 @@
-# Frozen frame (E19.TR-4a, ADR-0086)
+# Frozen frame (ADR-0086)
+
+> **Status:** Implemented
+> **Verified against:** `bf5aa3c2`
+> **Summary:** `FrozenFrameService` and `FrozenFrameComponent` keep the last composed frame of the active view and show it frozen below the screen effect veil; the document covers the interface, the capture contract, release duty, overlay order and limits.
+> **Code:** `CasaEngine/Framework/Rendering/FrozenFrames/FrozenFrameService.cs`, `CasaEngine/Framework/Application/Components/FrozenFrameComponent.cs`, `FrameRetention`, `FrameCapturePlanner`
 
 The engine keeps the last composed frame of the active view and can show it frozen, below the screen effect veil. **Engine = mechanism,
-game DLL = policy**: the engine decides nothing about when to freeze; the game asks, shows and releases. The option is off by default and the
-render path is then the one of before.
+game DLL = policy**: the engine decides nothing about when to freeze; the game asks, shows and releases. The option (`RetainLastFrame`) is off by default and
+the render path then keeps no frame.
 
 ```text
 FrozenFrameService     state only, no MonoGame type: option, request, image state, visibility
@@ -53,7 +58,7 @@ while drawing follows `IsBaseDrawable`.
 
 The state persists until `HideBase` or `Release`, across a change of world. **Forgetting `Release` freezes the screen for good**: releasing is
 the caller's duty, the engine never releases by itself. `Release` does not free the retained target (it is needed for the next capture while the option is on); the captured target is freed by the
-component's next `Update` once the service holds neither an image nor a request. The retained target is freed when the option goes off, both on `Dispose`.
+component's next `Update` once the service holds neither an image nor a request. The retained target is freed when the option goes off, and both targets on `Dispose`.
 
 ## Order of the overlays
 
@@ -71,7 +76,7 @@ the `AboveUI` layer) and the release. None of this is in the engine.
 - One view: the active view. Nothing is kept for the editor, a view with a target, or a view without colour clear (`Unavailable`).
 - Two targets of the size of the view while the option is on (4.7 MiB each at 1 280 x 960); the second exists only while an image or a request does.
 - An image captured at another size than the view (a resize in the middle) is stretched to the view, point-sampled.
-- No fill colour, slices or iris: a later change adds them to the same service without changing these members.
+- The service offers no fill colour, slices or iris: the image is drawn over the whole rectangle of the view.
 - Tests: the service, the planner, the registration and the overlay order run without a GPU (`CasaEngine.Tests/Rendering/FrozenFrames`); the
   pixels are checked by the demo "Frozen frame demo", which reads the back buffer in process and compares it with predictions computed from
   the colours it poses (`CASAENGINE_START_DEMO="Frozen frame demo"`, run from `CasaEngine.Demos/`).

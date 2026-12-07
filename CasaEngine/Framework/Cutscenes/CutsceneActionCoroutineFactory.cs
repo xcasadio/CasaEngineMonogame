@@ -143,11 +143,25 @@ internal static class CutsceneActionCoroutineFactory
                     Color fadeTo = fadeFramesAction.To.GetValueOrDefault();
                     int fadeFrames = fadeFramesAction.Frames.GetValueOrDefault();
                     fadeFramesService.Layer = fadeFramesAction.Layer.GetValueOrDefault();
-                    fadeFramesService.StartFadeFrames(
-                        fadeFrom.R, fadeFrom.G, fadeFrom.B, fadeFrom.A,
-                        fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
-                        fadeFrames,
-                        fadeFramesAction.BlendMode.GetValueOrDefault());
+                    if (fadeFramesAction.WipeEdge is { } wipeEdge)
+                    {
+                        fadeFramesService.StartFadeFrames(
+                            fadeFrom.R, fadeFrom.G, fadeFrom.B, fadeFrom.A,
+                            fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
+                            fadeFrames,
+                            fadeFramesAction.BlendMode.GetValueOrDefault(),
+                            wipeEdge,
+                            fadeFramesAction.WipeFrom.GetValueOrDefault(1f),
+                            fadeFramesAction.WipeTo.GetValueOrDefault(1f));
+                    }
+                    else
+                    {
+                        fadeFramesService.StartFadeFrames(
+                            fadeFrom.R, fadeFrom.G, fadeFrom.B, fadeFrom.A,
+                            fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
+                            fadeFrames,
+                            fadeFramesAction.BlendMode.GetValueOrDefault());
+                    }
 
                     if (fadeFrames > 0)
                     {
@@ -297,6 +311,55 @@ internal static class CutsceneActionCoroutineFactory
                     // ends; a stop, a replacement or a failure of the play leaves the film running.
                     startEntity.IsVisible = true;
                     startVideo.Play(hideWhenEnded: true);
+                    break;
+                }
+
+            case PlayCameraTrackCutsceneActionData playCameraTrackAction:
+                {
+                    if (!TryGetCameraTrackEntity(world, playCameraTrackAction.EntityName, "PlayCameraTrack", out Entity trackEntity, out CameraTrackComponent cameraTrack, out string playCameraTrackFailure))
+                    {
+                        FailPlay(owner, playCameraTrackFailure, playToken);
+                        yield break;
+                    }
+
+                    // A track that cannot start (clock or camera not found) is reported by the component and is already ended.
+                    cameraTrack.Play();
+                    int trackGeneration = cameraTrack.PlayGeneration;
+                    try
+                    {
+                        // A later play of the same track (another cutscene, or this one replaced) takes it over.
+                        while (cameraTrack.IsPlaying && cameraTrack.PlayGeneration == trackGeneration)
+                        {
+                            yield return null;
+                        }
+                    }
+                    finally
+                    {
+                        // A cleared world has already detached the component and dropped the entity, and a later play owns
+                        // the track it started: in both cases there is nothing to undo here. A stopped coroutine runs this
+                        // at the end of a later coroutine update, after a replacing play may have started.
+                        if (cameraTrack.PlayGeneration == trackGeneration
+                            && cameraTrack.IsPlaying
+                            && ReferenceEquals(FindEntityByName(world, trackEntity.Name), trackEntity))
+                        {
+                            cameraTrack.Stop();
+                        }
+                    }
+
+                    break;
+                }
+
+            case StartCameraTrackCutsceneActionData startCameraTrackAction:
+                {
+                    if (!TryGetCameraTrackEntity(world, startCameraTrackAction.EntityName, "StartCameraTrack", out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
+                    {
+                        FailPlay(owner, startCameraTrackFailure, playToken);
+                        yield break;
+                    }
+
+                    // Nothing of the cutscene stays with the track: a stop, a replacement or a failure of the play leaves it
+                    // running to its end.
+                    startTrack.Play();
                     break;
                 }
 
@@ -573,13 +636,15 @@ internal static class CutsceneActionCoroutineFactory
                 volume: asset.Volume * action.Volume,
                 busName: action.BusName);
 
-            audioService.PlaySound(asset, overrides, world);
+            audioService.PlaySound(asset, overrides, GetVoiceOwner(action.Lifetime, world));
         });
     }
 
     private static void PlayMusic(PlayMusicCutsceneActionData action, World world, CutsceneDirector owner)
+        => PlayMusic(action, world, GetAudioService(world, owner));
+
+    private static void PlayMusic(PlayMusicCutsceneActionData action, World world, AudioService audioService)
     {
-        AudioService audioService = GetAudioService(world, owner);
         if (audioService == null)
         {
             return;
@@ -593,9 +658,13 @@ internal static class CutsceneActionCoroutineFactory
                 audioService.Music.StopAll(action.FadeInSeconds);
             }
 
-            audioService.Music.Play(asset, action.FadeInSeconds, world);
+            audioService.Music.Play(asset, action.FadeInSeconds, GetVoiceOwner(action.Lifetime, world));
         });
     }
+
+    /// <summary>The world stops its voices when it is cleared; a null owner is left alone by that (ADR-0161).</summary>
+    private static object GetVoiceOwner(CutsceneAudioLifetime lifetime, World world)
+        => lifetime == CutsceneAudioLifetime.Game ? null : world;
 
     private static bool TryStartNavigateTo(NavigateToCutsceneActionData action, World world, out NavigationAgentComponent navigationAgent, out string failureReason)
     {
@@ -720,6 +789,33 @@ internal static class CutsceneActionCoroutineFactory
         if (!video.HasPlayer)
         {
             failure = $"{actionName}: the video of entity '{entityName}' is not loaded (the component was not initialized in a world).";
+            return false;
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private static bool TryGetCameraTrackEntity(World world, string entityName, string actionName, out Entity entity, out CameraTrackComponent track, out string failure)
+    {
+        track = null;
+        entity = FindEntityByName(world, entityName);
+        if (entity == null)
+        {
+            failure = $"{actionName}: entity '{entityName}' was not found in the world.";
+            return false;
+        }
+
+        track = entity.GetComponent<CameraTrackComponent>();
+        if (track == null)
+        {
+            failure = $"{actionName}: entity '{entityName}' has no CameraTrackComponent.";
+            return false;
+        }
+
+        if (!track.IsLoaded)
+        {
+            failure = $"{actionName}: the camera track of entity '{entityName}' is not loaded (the component was not initialized in a world).";
             return false;
         }
 

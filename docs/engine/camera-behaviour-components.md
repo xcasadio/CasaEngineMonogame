@@ -1,17 +1,22 @@
 # Camera behaviour components
 
+> **Status:** Implemented
+> **Verified against:** `bf5aa3c2`
+> **Summary:** `OrbitCameraComponent` and `Follow2dCameraComponent` move a camera by writing its transform; the document covers their values, data keys, navigation helpers and limits.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
+
 What moves a camera is a component placed on the entity of the camera (ADR-0148). The camera itself stays simple: a [`PerspectiveCameraComponent`](perspective-camera-component.md), posed by its transform. A behaviour component writes that transform.
 
 ## OrbitCameraComponent
 
 Makes the camera orbit a target, without roll.
 
-- `Target`, `Distance`, `Yaw`, `Pitch`: the values and conventions of the arc ball camera it replaced (removed, ADR-0149). The camera stands at `Target - Direction * Distance` with the orientation `AxisAngle(Up, -Yaw) * AxisAngle(Right, Pitch)`; `Direction` is (sin Yaw cos Pitch, sin Pitch, -cos Yaw cos Pitch).
+- `Target`, `Distance`, `Yaw`, `Pitch` (defaults: distance 5, yaw pi, pitch 0). The camera stands at `Target - Direction * Distance` with the orientation `AxisAngle(Up, -Yaw) * AxisAngle(Right, Pitch)`; `Direction` is (sin Yaw cos Pitch, sin Pitch, -cos Yaw cos Pitch).
+- A negative `Distance` is accepted: the camera then stands beyond the target along `Direction` and still looks at the target.
 - `SetCamera(position, target)` deduces the distance, the yaw and the pitch from two points. A position equal to the target only moves the target.
 - `Direction` and `Right` give the axes of the camera.
 - It writes the local transform of the camera of its entity at each write of one of its values, when its entity is initialised and when it joins a world. It does nothing per frame.
 - **It owns the pose.** A pose written directly on the camera (`SetPositionAndTarget`, the transform) is overwritten at its next write. Frame an orbited camera through `SetCamera`.
-- For the same values, the view equals the view the removed arc ball camera gave: `OrbitCameraComponentTests` checks it against the formulas of that class on 360 combinations.
 
 ```json
 "root_component": { "type": "PerspectiveCameraComponent", "...": "..." },
@@ -35,7 +40,7 @@ The saved transform of the camera is replaced by the pose of the orbit when the 
 
 ## Follow2dCameraComponent
 
-Makes the camera follow an entity in the XY plane. The targeted 2d camera it replaces (removed, ADR-0149) followed nothing; this component is specified anew.
+Makes the camera follow an entity in the XY plane.
 
 - `target_entity_name`: the name of an entity of the world. `Target` can also be set by code.
 - `dead_zone` (`x`, `y`): width and height of the zone, in world units, centred on the camera. While the target is inside, the camera does not move.
@@ -53,17 +58,68 @@ Makes the camera follow an entity in the XY plane. The targeted 2d camera it rep
 }
 ```
 
+## CameraTrackComponent
+
+Poses the camera from a keyed track, on the clock of a video of the world (ADR-0266). Used by a cut-scene that shows a video behind a 3D scene ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)): the camera of the scene moves with the pictures of the video.
+
+- `track`: the name or id of a `cameratrack` asset in the catalogue. Resolved when the entity joins a world; a missing or wrong asset fails the initialisation with an `InvalidDataException` naming the component, the field and the value.
+- `clock` (optional): the name of an entity whose root component is a `VideoSpriteComponent`. Looked up by each `Play()`, not at initialisation, so a video declared after the camera is found. Without a clock the track counts its own time, scaled like the time of a video, at the frame rate of the track.
+- `Play()`, `Stop()`, `IsPlaying`, `IsEnded`, `HasPose`. `Play()` poses the camera at once for the picture the clock shows, then each change of picture of the video poses it again, in the update that changes it, with no delay. The track ends when the video ends. At the end the camera keeps the pose of the last key. Before the first key of the track there is no pose (`HasPose` is false) and the camera keeps its own.
+- **It owns the pose** while it plays: the local position and orientation of the camera, its `FieldOfView` and, when the track gives `near_plane` and `far_plane`, its `NearPlane` and `FarPlane`. Without them the camera keeps its depth range. The camera is expected to have no parent.
+- A clock that cannot be found, or an entity with no perspective camera, is logged once by `Play()` with its context; the track does not play and `IsEnded` is true. Nothing is logged by the frames.
+- **Life cycle (ADR-0257).** When the component becomes inactive (`OnDisable`: the entity or a parent is disabled, the entity leaves the world, the edit world sleeps) the track stops where it is, as `Stop()` does: it leaves the clock, `IsPlaying` is false and the camera keeps its pose. It does not start again when the component becomes active: `Play()` starts it. The asset hold lives from `InitializeWithWorld` to `Detach`.
+
+```json
+"components": [
+  {
+    "name": "CameraTrackComponent",
+    "type": "CameraTrackComponent",
+    "track": "orbit",
+    "clock": "film"
+  }
+]
+```
+
+### The `.cameratrack` asset
+
+JSON, asset type `cameratrack`. One pose per key frame; `frame` is the zero-based index of a picture of the video (the base of `VideoSpriteComponent.CurrentFrameIndex`).
+
+```json
+{
+  "frame_rate": { "numerator": 15, "denominator": 1 },
+  "interpolation": "linear",
+  "keys": [
+    { "frame": 0, "position": [0, 2, 8], "rotation": [0, 0, 0, 1], "field_of_view": 0.8, "near_plane": 0.1, "far_plane": 100 },
+    { "frame": 30, "position": [4, 2, 6], "rotation": [0, 0.1, 0, 0.995], "field_of_view": 0.8, "near_plane": 0.1, "far_plane": 100 }
+  ]
+}
+```
+
+- `interpolation`: `step` (the default) keeps the last key at or before the frame; `linear` blends position, field of view and depth range, and the rotation along the shortest arc.
+- `rotation` is a quaternion (x, y, z, w), not zero, normalised on load; the camera looks down its local -Z axis. `field_of_view` is vertical, in radians, in the bounds of `PerspectiveCameraComponent.FieldOfView`.
+- `near_plane` and `far_plane` are optional, but all the keys or none (`near > 0`, `far > near`).
+- Keys are in strictly increasing `frame` order. After the last key the track keeps the last pose.
+- A load error is an `InvalidDataException` that names the asset, the key index and the field.
+
+### Cut-scene actions
+
+`PlayCameraTrack` and `StartCameraTrack` (field `entity`, the entity that holds the component) play the track from a cut-scene; see [the cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#playcameratrack-and-startcameratrack-adr-0266).
+
+### Editor preview
+
+The cut-scene preview of the editor replays by fixed steps of 1/60 s without sound (ADR-0138), so the clock of the video there is its frame rate, not its sound (ADR-0264 D4), and the track follows that clock. The preview draws with the front 2D camera of the editor, not with the camera of the world, so the pose of the track is not seen there.
+
 ## Aim
 
 There is no aim component. `PerspectiveCameraComponent.SetPositionAndTarget(position, target)` places a camera looking at a point; the previews of the editor, the default camera of a world and the demos that fix their camera use it.
 
 ## Limits
 
-- Both components write the local transform of the camera and expect a camera with no parent.
+- The three components write the local transform of the camera and expect a camera with no parent.
 - The follow component reads the world position of its target. It drives a `Camera2dComponent` as well as a perspective camera: both are posed by their transform (ADR-0150).
 - No repository world uses the follow component: it is proven by its tests only.
-- `ArcBallCameraComponent`, `CameraLookAtComponent` and `CameraTargeted2dComponent` are removed (ADR-0149); [perspective-camera-component.md](perspective-camera-component.md) shows how to migrate a file that names one.
+- `ArcBallCameraComponent`, `CameraLookAtComponent` and `CameraTargeted2dComponent` no longer exist (ADR-0149); [perspective-camera-component.md](perspective-camera-component.md) shows how to migrate a file that names one.
 
 ## Tests
 
-`OrbitCameraComponentTests`, `OrbitCameraPlacementTests`, `LegacyCameraEntityDataTests`, `ScriptArcBallCameraOrbitTests`, `Follow2dCameraComponentTests`, `EditorViewportCameraPoseTests`, `DemoCameraFramingTests`.
+`OrbitCameraComponentTests`, `OrbitCameraPlacementTests`, `LegacyCameraEntityDataTests`, `ScriptArcBallCameraOrbitTests`, `Follow2dCameraComponentTests`, `CameraTrackAssetTests`, `CameraTrackComponentTests`, `CameraTrackComponentGpuTests`, `EditorViewportCameraPoseTests`, `DemoCameraFramingTests`.

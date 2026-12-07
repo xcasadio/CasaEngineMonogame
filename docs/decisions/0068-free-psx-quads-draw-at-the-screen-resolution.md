@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-06 (plan E19.g G2b read until READY, closing review, approved by the author on 2026-10-06; work in the engine authorized by the author on 2026-10-03)
-- **Source**: this chantier: `ai-agent/tasks/e19g2b-free-quads-tasks.md` (tasks G2b1-1 to G2b1-3). Parent repository:
+- **Source**: this chantier: `docs/tasks/e19g2b-free-quads-tasks.md` (tasks G2b1-1 to G2b1-3). Parent repository:
   `docs/plan-e19-opcodes.md`, step E19.g G2b and O-E19-71 (the author chose the resolution of the screen, D-E19-92); prediction and
   oracle scripts in `docs/plan-e19-g2b-annexe/`. Keeps ADR-0048 (the scene is drawn straight into the enlarged screen buffer) and
   extends ADR-0051 and ADR-0053 (two entries per PSX mode); replaces no ADR.

@@ -389,6 +389,22 @@ PbrAmbient ComputePbrFlatAmbient(float3 worldNormal, float3 diffuseAlbedo, float
 }
 
 
+// Map face boundaries to the outer texel centres, avoiding wrap across each face. Keep the size in sync with IblCubeGenerator.
+float3 IrradianceSampleDirection(float3 direction)
+{
+    const float scale = 31.0f / 32.0f;
+    float3 a = abs(direction);
+    if (a.x >= a.y && a.x >= a.z)
+    {
+        return float3(direction.x, direction.y * scale, direction.z * scale);
+    }
+    if (a.y >= a.z)
+    {
+        return float3(direction.x * scale, direction.y, direction.z * scale);
+    }
+    return float3(direction.x * scale, direction.y * scale, direction.z);
+}
+
 // The ambient of the surface: with the IBL generated (HasIbl = 1) the irradiance times the diffuse albedo (the irradiance cube
 // holds E / pi, so no further division) plus the prefiltered radiance times (F0 * A + B), both times the occlusion; the diffuse
 // part is modulated by EnvironmentAmbientColor and the specular part by EnvironmentSpecularIntensity. The specular radiance is the
@@ -407,7 +423,7 @@ PbrAmbient ComputePbrAmbient(PbrSurface surface, float occlusion)
     float3 diffuseAmbient = AmbientColor;
     if (UseFlatAmbientSource < 0.5f)
     {
-        diffuseAmbient = IblToViewSpace(SAMPLE_CUBEMAP(IrradianceCubeTexture, surface.Normal).rgb) * EnvironmentAmbientColor;
+        diffuseAmbient = IblToViewSpace(SAMPLE_CUBEMAP(IrradianceCubeTexture, IrradianceSampleDirection(surface.Normal)).rgb) * EnvironmentAmbientColor;
     }
 
     float3 prefiltered = IblToViewSpace(SampleIblPrefiltered(reflectionVector, surface.PerceptualRoughness, 0.0f));

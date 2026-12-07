@@ -22,10 +22,14 @@ namespace CasaEngine.Framework.Audio;
 /// </remarks>
 public sealed class AudioService : IDisposable
 {
+    /// <summary>Buffers per streaming voice whose played position is tracked exactly (a power of two).</summary>
+    public const int StreamPositionHistoryCapacity = 256;
+
     private readonly IAudioBackend _backend;
     private readonly IAudioBusBackend _busBackend;
     private readonly IAudioMeteringBackend _meteringBackend;
     private readonly IAudioVoiceModulationBackend _modulationBackend;
+    private readonly IAudioStreamPositionBackend _streamPositionBackend;
     private readonly AudioLogThrottle _meteringLog = new();
     // Per bus of Mixer.Buses (same order): index on the backend, or -1 when it is not on it (routed to Master).
     private readonly List<int> _backendBusIndices = new();
@@ -90,6 +94,7 @@ public sealed class AudioService : IDisposable
         _busBackend = _backend as IAudioBusBackend;
         _meteringBackend = _backend as IAudioMeteringBackend;
         _modulationBackend = _backend as IAudioVoiceModulationBackend;
+        _streamPositionBackend = _backend as IAudioStreamPositionBackend;
         SyncBuses();
         SyncEffects();
         SyncSends();
@@ -806,6 +811,10 @@ public sealed class AudioService : IDisposable
         entry.Owner = owner;
         entry.InUse = true;
         entry.IsStreaming = true;
+        entry.StreamBytesPerFrame = channelCount * sizeof(short);
+        entry.SubmittedFramesHistory ??= new long[StreamPositionHistoryCapacity];
+        entry.SubmittedFrames = 0;
+        entry.SubmittedBufferCount = 0;
         WriteNeutralModulation(entry);
         ActiveVoiceCount++;
 
@@ -956,13 +965,65 @@ public sealed class AudioService : IDisposable
         if (TryGetEntry(voice, out var entry) && entry.IsStreaming)
         {
             _backend.SubmitBuffer(voice, buffer, offset, count);
+
+            if (count > 0)
+            {
+                entry.SubmittedFrames += count / entry.StreamBytesPerFrame;
+                entry.SubmittedBufferCount++;
+                entry.SubmittedFramesHistory[entry.SubmittedBufferCount & (StreamPositionHistoryCapacity - 1)] = entry.SubmittedFrames;
+            }
         }
+    }
+
+    /// <summary>
+    /// Number of sample frames (one sample per channel) of a streaming voice that the backend has played, counted from
+    /// the first buffer submitted: the total submitted by the buffers it no longer reports pending. 0 for a voice that
+    /// has not been started, that has played no whole buffer yet, that is not streaming or that does not exist.
+    /// </summary>
+    /// <remarks>
+    /// The granularity is one submitted buffer, so a feeder that wants a fine clock submits small buffers. The value never
+    /// decreases and never exceeds what was submitted, stays still while the voice is paused or starved (nothing more is
+    /// consumed), and is exact for any buffer sizes as long as fewer than <see cref="StreamPositionHistoryCapacity"/>
+    /// buffers are queued. Software backend: a buffer counts once the mixer has read its last frame, about two frames ahead
+    /// of what is audible. MonoGame backend: the buffer counts once the platform has finished playing it. A buffer the
+    /// backend dropped (it logs it) is still counted as submitted and shifts the result. Reads the backend's count only;
+    /// allocation free; game thread.
+    /// </remarks>
+    public long GetStreamPlayedFrames(AudioVoiceHandle voice)
+    {
+        if (!TryGetEntry(voice, out var entry) || !entry.IsStreaming)
+        {
+            return 0;
+        }
+
+        var pending = Math.Min(_backend.GetPendingBufferCount(voice), StreamPositionHistoryCapacity - 1);
+        var playedBuffers = entry.SubmittedBufferCount - pending;
+        return playedBuffers <= 0
+            ? 0
+            : entry.SubmittedFramesHistory[playedBuffers & (StreamPositionHistoryCapacity - 1)];
     }
 
     /// <summary>Buffers queued and not played yet. Zero means the voice is about to starve.</summary>
     public int GetPendingBufferCount(AudioVoiceHandle voice)
     {
         return TryGetEntry(voice, out _) ? _backend.GetPendingBufferCount(voice) : 0;
+    }
+
+    /// <summary>
+    /// Gets the source frames a streaming voice has played (pulled by the mixer), at the rate of the stream. Returns false
+    /// when the handle is stale or not a streaming voice, and when the backend has no position for streams
+    /// (<see cref="IAudioStreamPositionBackend"/>); <paramref name="frames"/> is 0 then. The value leads the audible
+    /// position by a couple of frames and ignores the latency of the output device. Allocation free.
+    /// </summary>
+    public bool TryGetPlayedFrames(AudioVoiceHandle voice, out long frames)
+    {
+        if (_streamPositionBackend != null && TryGetEntry(voice, out var entry) && entry.IsStreaming)
+        {
+            return _streamPositionBackend.TryGetPlayedFrames(voice, out frames);
+        }
+
+        frames = 0;
+        return false;
     }
 
     /// <summary>Starts a voice created but not started yet.</summary>
@@ -2435,6 +2496,16 @@ public sealed class AudioService : IDisposable
         public bool IsStreaming;
         public bool IsBackendStereo;
 
+        /// <summary>Streaming voices: bytes of one sample frame (channels x 2), to convert a submitted size to frames.</summary>
+        public int StreamBytesPerFrame;
+
+        /// <summary>Streaming voices: sample frames submitted, and buffers submitted, since the voice was created.</summary>
+        public long SubmittedFrames;
+        public int SubmittedBufferCount;
+
+        /// <summary>Streaming voices: cumulative frames after the n-th submitted buffer, at index n modulo the capacity. Allocated once per entry.</summary>
+        public long[] SubmittedFramesHistory;
+
         /// <summary>Steal priority, 0 for a voice that is never stolen. Only <see cref="PlayClipCore"/> sets it.</summary>
         public int Priority;
 
@@ -2520,6 +2591,9 @@ public sealed class AudioService : IDisposable
             Owner = null;
             InUse = false;
             IsStreaming = false;
+            StreamBytesPerFrame = 0;
+            SubmittedFrames = 0;
+            SubmittedBufferCount = 0;
             IsBackendStereo = false;
             Priority = 0;
             ExclusionGroup = null;

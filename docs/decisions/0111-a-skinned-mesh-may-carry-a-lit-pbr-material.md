@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-15
-- **Source**: this chantier: `ai-agent/tasks/pbr-rendering-tasks.md` (arbitration P11, tasks T8.1 and T8.2, open point O7)
+- **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (arbitration P11, tasks T8.1 and T8.2, open point O7)
 
 ## Context
 
@@ -29,4 +29,4 @@ Phase 8 of the PBR plan brings the metallic-roughness shading of `LitPbr.fx` to 
 - The shader selector and the variant library hold two more ids on the same effect; each draw of a lit-pbr skinned mesh still costs one resolver call and one selector lookup, like the Blinn-Phong draw.
 - `SkinnedMeshRendererComponent.AddMesh` has a second overload; existing callers compile unchanged and keep their binary signature.
 - The existing test that pinned "a lit-pbr material on a skinned mesh keeps the skinning shader until phase 8" is replaced by the new resolution (both modes).
-- Measured on `Skinned mesh demo` frozen (`CASAENGINE_SKINNED_DEMO_FREEZE=1`, 1024 x 768): see the validation note of task T8.2 in `ai-agent/tasks/pbr-rendering-tasks.md`.
+- Measured on `Skinned mesh demo` frozen (`CASAENGINE_SKINNED_DEMO_FREEZE=1`, 1024 x 768): see the validation note of task T8.2 in `docs/tasks/pbr-rendering-tasks.md`.

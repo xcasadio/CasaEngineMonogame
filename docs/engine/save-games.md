@@ -1,5 +1,10 @@
 # Save games
 
+> **Status:** Implemented
+> **Verified against:** `20aedb99`
+> **Summary:** The runtime `SaveGameService` that writes a game's `ISaveGameData` to named slots in a per-user folder, as JSON or binary, with defensive loading and typed results.
+> **Code:** `CasaEngine/Framework/SaveGames/SaveGameService.cs`, `ISaveGameData`, `SaveGameArchive`, `GameSettings.SaveGames`
+
 A generic runtime service that saves the player's game to named slots and loads it back
 (`CasaEngine/Framework/SaveGames`, ADR-0044). Modelled on Unreal's `USaveGame` / `SaveGameToSlot`,
 Godot's `user://` and Unity's `persistentDataPath`: the game fills a save-game object, the service writes

@@ -10,7 +10,8 @@ namespace CasaEngine.PerspectiveCameraSample;
 
 /// <summary>
 /// Scrolls the picture of the <see cref="PerspectiveCameraComponent"/> of its entity with the arrow keys, by changing
-/// <see cref="PerspectiveCameraComponent.PictureOffset"/>: the camera itself never moves. Space puts the offset back to zero.
+/// <see cref="PerspectiveCameraComponent.PictureOffset"/>: the camera itself never moves. Page Up / Page Down stretch and squash the picture
+/// vertically through <see cref="PerspectiveCameraComponent.PictureScale"/>. Space puts the offset back to zero and the scale to one.
 /// </summary>
 public class PictureOffsetKeys : GameplayProxy
 {
@@ -19,6 +20,12 @@ public class PictureOffsetKeys : GameplayProxy
 
     /// <summary>Largest offset on each axis, in fractions of the viewport.</summary>
     public const float Limit = 0.5f;
+
+    /// <summary>Change of the vertical scale per second while Page Up or Page Down is held.</summary>
+    public const float ScaleSpeed = 0.5f;
+
+    /// <summary>Smallest and largest vertical scale.</summary>
+    public const float MinScale = 0.5f, MaxScale = 2f;
 
     private PerspectiveCameraComponent _camera;
     private InputComponent _inputComponent;
@@ -46,6 +53,7 @@ public class PictureOffsetKeys : GameplayProxy
         if (keyboard.IsKeyDown(Keys.Space))
         {
             _camera.PictureOffset = Vector2.Zero;
+            _camera.PictureScale = Vector2.One;
             return;
         }
 
@@ -78,6 +86,23 @@ public class PictureOffsetKeys : GameplayProxy
         if (offset != _camera.PictureOffset)
         {
             _camera.PictureOffset = offset;
+        }
+
+        Vector2 scale = _camera.PictureScale;
+        if (keyboard.IsKeyDown(Keys.PageUp))
+        {
+            scale.Y += ScaleSpeed * elapsedTime;
+        }
+
+        if (keyboard.IsKeyDown(Keys.PageDown))
+        {
+            scale.Y -= ScaleSpeed * elapsedTime;
+        }
+
+        scale.Y = MathHelper.Clamp(scale.Y, MinScale, MaxScale);
+        if (scale != _camera.PictureScale)
+        {
+            _camera.PictureScale = scale;
         }
     }
 

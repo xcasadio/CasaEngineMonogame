@@ -82,7 +82,8 @@
             }
           },
           "children_component": [],
-          "spriteDataName": "orb"
+          "spriteDataName": "orb",
+          "color_scale": 1.5
         },
         "components": [],
         "script_class_name": null,

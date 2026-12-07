@@ -1,4 +1,5 @@
-﻿using CasaEngine.Engine.Input;
+﻿using System.Collections.Generic;
+using CasaEngine.Engine.Input;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Physics;
@@ -11,46 +12,24 @@ namespace CasaEngine.RPGDemo.Scripts;
 public class ScriptSign : GameplayProxy
 {
     private InputComponent _inputComponent;
+    private readonly List<InputMapping> _inputMappings = new();
 
     public override void InitializeWithWorld(World world)
     {
         _inputComponent = world.Game.InputComponent;
+    }
 
-        //TODO : remove do it somewhere else, only fot testing purpose
-        var button = new InputMapping();
-        button.Name = "Action";
-        button.KeyButton = new KeyButton(Keys.Enter);
-        button.AlternativeKeyButton = new KeyButton(Buttons.A);
-        button.ButtonBehavior = ButtonBehaviors.DigitalInput;
-        _inputComponent.InputMappingManager.AddInputMapping(button);
-
-        button = new InputMapping();
-        button.Name = "MoveRight";
-        button.KeyButton = new KeyButton(Keys.D);
-        button.AlternativeKeyButton = new KeyButton(Buttons.LeftThumbstickRight);
-        button.ButtonBehavior = ButtonBehaviors.DigitalInput;
-        _inputComponent.InputMappingManager.AddInputMapping(button);
-
-        button = new InputMapping();
-        button.Name = "MoveLeft";
-        button.KeyButton = new KeyButton(Keys.A);
-        button.AlternativeKeyButton = new KeyButton(Buttons.LeftThumbstickLeft);
-        button.ButtonBehavior = ButtonBehaviors.DigitalInput;
-        _inputComponent.InputMappingManager.AddInputMapping(button);
-
-        button = new InputMapping();
-        button.Name = "MoveUp";
-        button.KeyButton = new KeyButton(Keys.W);
-        button.AlternativeKeyButton = new KeyButton(Buttons.LeftThumbstickUp);
-        button.ButtonBehavior = ButtonBehaviors.DigitalInput;
-        _inputComponent.InputMappingManager.AddInputMapping(button);
-
-        button = new InputMapping();
-        button.Name = "MoveDown";
-        button.KeyButton = new KeyButton(Keys.S);
-        button.AlternativeKeyButton = new KeyButton(Buttons.LeftThumbstickDown);
-        button.ButtonBehavior = ButtonBehaviors.DigitalInput;
-        _inputComponent.InputMappingManager.AddInputMapping(button);
+    //The mappings live in the input manager of the game, which outlives the world: they are added at each begin of play
+    //and taken back at the matching end of play, so that going back to this world does not pile them up.
+    private void AddInputMapping(string name, Keys key, Buttons button)
+    {
+        var inputMapping = new InputMapping();
+        inputMapping.Name = name;
+        inputMapping.KeyButton = new KeyButton(key);
+        inputMapping.AlternativeKeyButton = new KeyButton(button);
+        inputMapping.ButtonBehavior = ButtonBehaviors.DigitalInput;
+        _inputComponent.InputMappingManager.AddInputMapping(inputMapping);
+        _inputMappings.Add(inputMapping);
     }
 
     public override void Update(float elapsedTime)
@@ -87,10 +66,22 @@ public class ScriptSign : GameplayProxy
 
     public override void OnBeginPlay(World world)
     {
+        //TODO : remove do it somewhere else, only fot testing purpose
+        AddInputMapping("Action", Keys.Enter, Buttons.A);
+        AddInputMapping("MoveRight", Keys.D, Buttons.LeftThumbstickRight);
+        AddInputMapping("MoveLeft", Keys.A, Buttons.LeftThumbstickLeft);
+        AddInputMapping("MoveUp", Keys.W, Buttons.LeftThumbstickUp);
+        AddInputMapping("MoveDown", Keys.S, Buttons.LeftThumbstickDown);
     }
 
     public override void OnEndPlay(World world)
     {
+        foreach (var inputMapping in _inputMappings)
+        {
+            _inputComponent.InputMappingManager.RemoveInputMapping(inputMapping);
+        }
+
+        _inputMappings.Clear();
     }
 
     public override IGameplayProxy Clone()

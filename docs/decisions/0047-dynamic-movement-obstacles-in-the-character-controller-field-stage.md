@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-02 (decisions D1-D4 taken with the author on 2026-10-02; plan approved on 2026-10-02, without an engine demo)
-- **Source**: this chantier: `ai-agent/tasks/field-movement-obstacles-tasks.md` (decisions D1-D4, points O1-O2), branch
+- **Source**: this chantier: `docs/tasks/field-movement-obstacles-tasks.md` (decisions D1-D4, points O1-O2), branch
   `chantier/field-movement-obstacles`. Parent repository: `docs/plan-e19-opcodes.md` (D-E19-27, D-E19-29, D-E19-36, step
   E19.d2b). Builds on ADR-0045 (a blocked field step advances to the contact) and ADR-0006 (collision volumes versus
   fields), which are not replaced.

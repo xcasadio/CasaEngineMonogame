@@ -1,6 +1,11 @@
 # Material And Shader Sources Of Truth
 
-This note freezes the current source-of-truth map for the material and shader pipeline.
+> **Status:** Implemented
+> **Verified against:** `5dce7cc7`
+> **Summary:** Map of which type is the authoritative source for each piece of material and shader information (schema, values, render state, features, shader id, textures, hot reload scope), with the overlaps that remain.
+> **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Rendering/Draw/RenderItem.cs`
+
+Source-of-truth map for the material and shader pipeline.
 
 Decisions: see [ADR-0012](../decisions/0012-materials-shaders-sources-of-truth.md).
 
@@ -18,10 +23,10 @@ Decisions: see [ADR-0012](../decisions/0012-materials-shaders-sources-of-truth.m
 | `MaterialDefinition` | Material schema: property keys, defaults, editor metadata | `MaterialCompiler`, editor registries | canonical |
 | `MaterialAsset` | Authoring asset: local values, inheritance, render-state hints | `MaterialCompiler`, editor preview, asset save/hot reload | canonical |
 | `MaterialInstanceData` | Authoring per-instance overrides without duplicating the asset | `MaterialInstancePropertyBlockMapper`, `StaticModelComponent` | canonical |
-| `CompiledMaterial` | Runtime snapshot of resolved values, textures, queue, render states, shader id/features | `MaterialCache`, tests, partial runtime inspection; since 2026-09 also the draw list: `RenderItem.CompiledMaterial` provides the effective shader id, features, cast-shadows flag and rasterizer state read by `RenderStateCache` and `ShadowPass`, resolved by `StaticMeshRendererComponent` from the `MaterialBase` | transitional |
+| `CompiledMaterial` | Runtime snapshot of resolved values, textures, queue, render states, shader id/features | `MaterialCache`, tests, partial runtime inspection, and the draw list: `RenderItem.CompiledMaterial` provides the effective shader id, features, cast-shadows flag and rasterizer state read by `RenderStateCache` and `ShadowPass`, looked up by `StaticMeshRendererComponent` in `MaterialCache` from the `MaterialBase` id (null when the material has no cached compilation, then `RenderItem` falls back to `MaterialBase`) | transitional |
 | `MaterialBase` | Runtime bindable object that pushes parameters and selects techniques | renderers, `MaterialRuntimeResolver`, static model override resolution | canonical |
 | `MaterialPropertyBlock` | Last-mile per-draw runtime overrides | `StaticMeshRendererComponent`, override mapper | canonical |
-| `MaterialDefinitionRegistry` | Built-in definition lookup by id/runtime/legacy type | `MaterialCompiler`, serializers, editor metadata | canonical |
+| `MaterialDefinitionRegistry` | Definition lookup by id or runtime material type; built-in definitions plus `Register(...)` for extra ones | `MaterialCompiler`, serializers, editor metadata | canonical |
 | `MaterialCompiler` | Compiles `MaterialAsset` into `CompiledMaterial` and `MaterialBase` | editor preview, runtime loading, caches | canonical |
 | `MaterialRenderStateResolver` | Normalizes queue/transparency/explicit GPU states | `MaterialCompiler` | canonical |
 | `MaterialCache` | Cache of compiled/runtime materials keyed by asset id | `MaterialRuntimeResolver`, hot reload invalidation | cache |
@@ -37,20 +42,20 @@ Decisions: see [ADR-0012](../decisions/0012-materials-shaders-sources-of-truth.m
 
 | Information | Authoritative source today | Notes |
 | --- | --- | --- |
-| Material schema and defaults | `MaterialDefinition` | Static registry today; not extensible yet |
+| Material schema and defaults | `MaterialDefinition` | Static registry; built-ins from `BuiltInMaterialDefinitions`, extra definitions through `MaterialDefinitionRegistry.Register(...)` (optional runtime factory and override mapper) |
 | Persisted material values | `MaterialAsset` + parent chain | Resolved in `MaterialCompiler` |
 | Persisted per-instance overrides | `MaterialInstanceData` | Safe subset mapped to `MaterialPropertyBlock` |
 | Queue / transparency / explicit GPU state | `MaterialAsset` resolved by `MaterialRenderStateResolver` | Reflected into both `CompiledMaterial` and `MaterialBase` |
 | Runtime parameter upload | `MaterialBase.Bind(...)` | Still the real draw-time source |
 | Runtime technique choice | `MaterialBase.SelectTechnique(...)` plus `ShaderVariantLibrary` | Overlapping/transitional |
 | Shader features | `RenderFeatureResolver` in practice | A compiled material starts from `CompiledMaterial.Features`, a code-built one from `ResolveMaterialFeatures`; both go through `RenderFeatureResolver.AdjustToMesh` (tangents, vertex colours) and the result is set on `RenderItem.Features`, which the passes read. `MaterialBase.GetFeatures()` overlaps |
-| Effective shader id | `EffectiveShaderResolver` in practice | `CompiledMaterial.ShaderContentName` mirrors it |
-| Resolved textures | `MaterialBase` at draw time | `CompiledMaterial.Textures` is partial for reflection |
+| Effective shader id | `EffectiveShaderResolver` in practice | `CompiledMaterial.EffectiveShader` (`EffectiveShaderReference`) holds the result of `EffectiveShaderResolver.Resolve` |
+| Resolved textures | `MaterialBase` at draw time | `CompiledMaterial.Textures` (Texture2D only) holds null for the cubemap key; the cubemap is in `CompiledMaterial.TextureBindings` (kind `TextureCube`), filled only for `LitDiffuseMaterial` |
 | Hot reload invalidation scope | `MaterialDependencyIndex` + caches | `CasaEngineGame.ReloadMaterialAsset` is the integration point |
 
 ## Current gaps
 
-- `CompiledMaterial` is useful for cache/tests, but the static draw path still relies on `MaterialBase`, resolvers, and property blocks instead of a single compiled descriptor. Status check on 2026-09-06: the draw path now carries a `CompiledMaterial` per `RenderItem` for render states, features and the effective shader, while parameter binding still goes through `MaterialBase`; the gap is narrower but not closed.
-- `MaterialBase.GetFeatures()` is transitional because the renderer currently trusts `RenderFeatureResolver`.
+- `CompiledMaterial` carries render states, features and the effective shader per `RenderItem`, but parameter binding still goes through `MaterialBase`, resolvers and property blocks instead of a single compiled descriptor.
+- `MaterialBase.GetFeatures()` is a compatibility wrapper over `RenderFeatureResolver`; asset-backed draw paths use `CompiledMaterial.Features`.
 - `ShaderVariantLibrary` and `MaterialBase.SelectTechnique(...)` overlap for technique selection.
-- Reflection state is not fully represented in `CompiledMaterial.Textures` because cubemap handling is still split from the main texture map.
+- `CompiledMaterial.Textures` does not hold the reflection cubemap (null entry); `TextureBindings` does, for `LitDiffuseMaterial` only.

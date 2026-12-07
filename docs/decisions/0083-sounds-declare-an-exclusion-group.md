@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-01
-- **Source**: this chantier: `ai-agent/tasks/sound-exclusion-groups-tasks.md` (decisions D1 and D2, points P1 to P7, approved by the author on 2026-11-01), branch `chantier/sound-exclusion-groups`.
+- **Source**: this chantier: `docs/tasks/archive/sound-exclusion-groups-tasks.md` (decisions D1 and D2, points P1 to P7, approved by the author on 2026-11-01), branch `chantier/sound-exclusion-groups`.
 
 ## Context
 

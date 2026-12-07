@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.UI;
 
@@ -43,6 +44,7 @@ public sealed class RenderView
 
     internal LightingContext Lighting { get; } = new();
     internal ResolvedEnvironmentCache EnvironmentCache { get; } = new();
+    internal ViewTransparentQueue TransparentQueue { get; } = new();
     internal int LightingCacheVersion { get; set; } = -1;
 
     // ---- Clear options ----

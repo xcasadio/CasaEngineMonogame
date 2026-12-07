@@ -1,3 +1,4 @@
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Fonts;
@@ -9,6 +10,7 @@ using CasaEngine.Framework.Assets.TileMap;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Dialogue.Assets;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Input;
@@ -60,5 +62,7 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(AudioMixerAsset), new AudioMixerAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(BitmapFont), new BitmapFontLoader());
         assetContentManager.RegisterAssetLoader(typeof(MdecVideoAsset), new MdecVideoAssetLoader());
+        assetContentManager.RegisterAssetLoader(typeof(CameraTrackAsset), new CameraTrackAssetLoader());
+        assetContentManager.RegisterAssetLoader(typeof(CollisionTriangleMesh), new CollisionTriangleMeshLoader());
     }
 }

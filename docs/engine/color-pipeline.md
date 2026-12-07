@@ -1,12 +1,17 @@
 # Colour pipeline
 
+> **Status:** Implemented
+> **Verified against:** `5dce7cc7`
+> **Summary:** The per-world colour pipeline (`Legacy` or `LinearHdr`): settings and `color_pipeline` keys, frame order with tonemapping, bloom, FXAA and SSAO, what is decoded to linear light and where, limits and cost.
+> **Code:** `CasaEngine/Framework/Rendering/Environment/ColorPipelineSettings.cs`, `CasaEngine/Framework/Rendering/RenderPipeline.cs` (`RenderHdrView`), `CasaEngine/Content/Shaders/ColorPipeline.fxh`, `Tonemap.fx`, `Bloom.fx`, `Fxaa.fx`, `Ssao.fx`
+
 How a world renders in linear light with a high dynamic range target, bloom and tonemapping (`LinearHdr`), and how it differs from the historical pipeline (`Legacy`). Decisions: see ADR-0113, ADR-0104, ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0114, ADR-0116, ADR-0156.
 
 ## Modes
 
 | Mode | What it does |
 |---|---|
-| `Legacy` (default) | Today's behaviour. Every colour is a display colour, lit and written in display space straight into the target of the view. Images are bit-identical to those of an engine without the colour pipeline. |
+| `Legacy` (default) | Every colour is a display colour, lit and written in display space straight into the target of the view; no HDR target, no tonemapping. |
 | `LinearHdr` | The scene is lit in linear light into a half-float target, tonemapped, and written to the destination of the view; the interface is drawn after, untouched. |
 
 ## Settings: the `color_pipeline` key
@@ -33,7 +38,7 @@ The settings live in `WorldEnvironmentSettings.ColorPipeline` (`ColorPipelineSet
 
 The three image colour settings are applied to the display image after the tonemapping, in the order offset, brightness, contrast, then clamped to [0, 1] (ADR-0156): `c = display + ColorOffset; c = c * Brightness; c = (c - 0.5) * Contrast + 0.5`. They are the end of the post-processing of the RacingGame original (`PostScreenGlow.fx`). With the neutral values (1, 1, zero) the shader skips them, so the image is the same.
 
-The key is an object written only when a field differs from its default, and removed otherwise, so existing worlds keep their format; within it, `brightness`, `contrast` and `color_offset` are themselves written only when they differ from their default and removed otherwise (the other keys are always written), so a world already in `LinearHdr` gains no key. Keys are read case-insensitively. A world without the key loads as `Legacy`; an older engine reading a world that has it ignores it. The editor's world details panel has a mode combo, a tonemapper combo, an exposure field, the bloom controls, an anti-aliasing combo and the four SSAO controls; it has no row for the three image colour settings, which are set in the world file or by code.
+The key is an object written only when a field differs from its default (`ColorPipelineSettings.IsDefault`), and removed otherwise; within it, `brightness`, `contrast` and `color_offset` are themselves written only when they differ from their default and removed otherwise (the other keys are always written), so a world already in `LinearHdr` gains no key. Keys are read case-insensitively. A world without the key loads as `Legacy`; an older engine reading a world that has it ignores it. The editor's world details panel has a mode combo, a tonemapper combo, an exposure field, the bloom controls, an anti-aliasing combo and the four SSAO controls; it has no row for the three image colour settings, which are set in the world file or by code.
 
 ```csharp
 var colorPipeline = world.EnvironmentSettings.ColorPipeline;
@@ -135,6 +140,7 @@ For the demos, the harness variables `CASAENGINE_DEMO_COLOR_PIPELINE`, `CASAENGI
 - **Physical atmosphere.** A cube from the physical atmosphere with a sun intensity above 1 is decoded like any display cube (ADR-0106).
 - **Material colours are decoded once per pixel, not inside each light slot.** Decoding the material diffuse and specular colours inside each of the 24 unrolled light slots of `Lighting.fxh` produced a wrong `Legacy` image on the OpenGL backend even with `ColorPipelineIsLinear` at 0. The cause was not found (open point O10). The colours are therefore computed once per pixel in static variables of `Lighting.fxh`; new shaders must do the same.
 - **Small `Legacy` cost of the select form (open point O11).** `DecodeColor` is a select, not a branch, so that the constant at 0 returns the colour bit for bit; the GPU evaluates the `pow` on both sides, so a `Legacy` pixel pays the extra `pow` calls (base colour, material diffuse, specular and emissive, ambient tint) for an identical result. Measured in the final cost task: +0.12 ms of wall time (+5 %) on the `Material system demo`, CPU unchanged; accepted, not fixed (see [pbr-rendering.md](pbr-rendering.md)).
+  > **Unverified:** the measured +0.12 ms / +5 % on the `Material system demo` is a one-off measurement on a given machine; the code does not settle it.
 - **The image colour settings are applied by the tonemap draw only (ADR-0156).** They have no effect in `Legacy` (no tonemap pass runs there), nor in a view that stays on the legacy path. The post-tonemap renderers and the interface are drawn after the tonemap draw and do not receive them. With FXAA the filter reads the adjusted image. The guard of `Tonemap.fx` is a selection, not a skipped branch, on the `OpenGL` profile.
 - **Format of the retained frozen frame.** The retained and captured frozen-frame targets stay `Color`: they receive the tonemapped image.
 - **A view with `ClearColorBuffer` false is not rendered in HDR.**
@@ -152,5 +158,7 @@ Bloom adds, for a view that enables it, ten `SpriteBatch` passes on targets of a
 FXAA adds, for a view that enables it, one pooled `Color` target of the view size (4 bytes per pixel, no depth) and one full-rectangle `SpriteBatch` draw reading at most 34 texels per pixel.
 
 The scene depth pre-pass adds, for a view that enables SSAO, one pooled `Single` target of the view size (4 bytes per pixel plus a 24-bit depth buffer) and one more draw of every opaque static and skinned mesh with a minimal shader; the occlusion adds two pooled `Single` targets of the view size (4 bytes per pixel each, no depth buffer) and four full-rectangle `SpriteBatch` draws (17 depth reads per pixel for the occlusion, 10 depth and 9 factor reads for each of the two blur passes, one read for the composite). The cost of the three features together (FXAA about 2 ms, SSAO about 5.5 ms, the clear coat row about 1.3 ms, 8 ms with everything on, against 10.6 ms for the base, on one Intel UHD) is in the Cost section of [pbr-rendering.md](pbr-rendering.md); a cost line counts only when the counters of its own log show the feature on or off as configured.
+
+> **Unverified:** the timings of the previous paragraph (FXAA, SSAO, clear coat, totals) are one-off measurements on one Intel UHD machine; the code does not settle them.
 
 Decisions: see ADR-0104, ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0113, ADR-0114, ADR-0116, ADR-0156.

@@ -19,4 +19,10 @@ public sealed class PlayMusicCutsceneActionData : CutsceneActionData
     /// in. False leaves whatever was playing untouched.
     /// </summary>
     public bool Crossfade { get; set; } = true;
+
+    /// <summary>Whether the track stops with the current world (default) or survives it.</summary>
+    public CutsceneAudioLifetime Lifetime { get; set; } = CutsceneAudioLifetime.World;
+
+    /// <summary>What the loader found malformed, by JSON key. The validator reports these.</summary>
+    public Dictionary<string, string> FormatErrors { get; } = new();
 }

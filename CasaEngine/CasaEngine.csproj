@@ -25,6 +25,7 @@
 		<PackageReference Include="NVorbis" />
 		<PackageReference Include="SharpGLTF.Core" />
 		<PackageReference Include="SharpGLTF.Toolkit" />
+		<PackageReference Include="StbImageSharp" />
 		<PackageReference Include="YarnSpinner" />
 	</ItemGroup>
 	<ItemGroup>

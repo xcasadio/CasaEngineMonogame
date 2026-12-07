@@ -1,8 +1,13 @@
-# Effets d'écran CasaEngine — V1 (fondu / teinte plein écran)
+# Effets d'écran CasaEngine — fondu / teinte plein écran
+
+> **Status:** Implemented
+> **Verified against:** `4b947e4c`
+> **Summary:** `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint, or a band anchored to an edge (wipe), with an optional fade (seconds or frames, alpha, additive/subtractive blend, below or above the UI); the document covers their use, cutscene and UI actions, and limits.
+> **Code:** `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`
 
 Une teinte plein écran, avec fondu optionnel : le mécanisme générique dont le premier consommateur
-est le fondu d'entrée d'Alundra (E10). Le patron d'architecture est celui du système audio V1 :
-service sans MonoGame + composant mince + doc + tests.
+est le fondu d'entrée d'Alundra (E10). Le patron d'architecture est celui du système audio :
+service sans MonoGame + composant mince.
 
 ---
 
@@ -59,14 +64,28 @@ supplémentaire, il ne fait que ramper entre les deux valeurs qu'on lui donne.
 
 `StartFadeFrames(…, int frames, blend)` ajoute une rampe comptée en appels d'`Update` : le pas k donne l'interpolation par k / `frames`, le pas `frames` pose la cible exacte, quel que soit le temps écoulé. `StartFade`, `SetOverlay` et `Clear` l'annulent. Elle sert l'action de cutscene `FadeScreenFrames` ; voir [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene) (ADR-0088).
 
+### 2.0 Wipe (`Coverage`, `WipeEdge`)
+
+[ADR-0172](../decisions/0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md). The overlay can cover only a band of the view that touches one edge, which makes a wipe: a reveal or an occlusion swept across the view.
+
+```csharp
+// Cover the view from the left in black over 30 updates, then keep it covered.
+effects.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, frames: 30, SpriteBlendMode.Opaque,
+    ScreenWipeEdge.Left, fromCoverage: 0f, toCoverage: 1f);
+```
+
+- `Coverage` (`float`, 0 to 1, 1 by default) is the part of the view covered; `WipeEdge` (`ScreenWipeEdge`: `Left`, `Right`, `Top`, `Bottom`) is the edge the band touches.
+- The wipe overload of `StartFadeFrames` ramps the coverage from `fromCoverage` to `toCoverage` by k / `frames`, with the colour, and sets the exact target on the last step; with `frames` at 0 or less it sets the target at once. A coverage outside 0..1 or NaN, or an undefined edge, throws `ArgumentOutOfRangeException`. `ScreenEffectService.IsValidCoverage` gives the range.
+- `SetOverlay`, `StartFade` and the `StartFadeFrames` overload without an edge set the coverage back to 1. `Clear` leaves it, like the colour; the next overlay sets it.
+- `GetCoveredArea(width, height, out x, out y, out w, out h)` gives the covered rectangle of a view in pixels, x to the right and y down from the top-left corner: its extent along the swept axis is `Coverage` times the view size, rounded to the nearest pixel. It returns false when that rectangle is empty, and nothing is drawn. `ScreenEffectComponent.SubmitOverlay` and the overlay of the cutscene preview in the editor both draw that rectangle.
+- Cutscene data reaches it through the keys `wipe_edge`, `wipe_from` and `wipe_to` of `FadeScreenFrames` (see [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene)).
+- A band in the middle of the view, a diagonal wipe and a wipe through a mask are not supported; the ramp in seconds (`StartFade`) has no wipe.
+
 ### 2.1 Alpha channel (`A`, byte)
 
-`ScreenEffectService` also carries an alpha channel, `A` (byte, default `255` — fully opaque, the
-behaviour every existing consumer already gets). Two additive overloads take it explicitly; the
-existing R/G/B-only `SetOverlay`/`StartFade` signatures are unchanged and delegate to the new ones
-with `a = 255`, so no current caller (the cutscene `FadeScreen` action in
-`CasaEngine/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine.Demos/Demos/TileMapDemo.cs`,
-and the Alundra port, which depends on `Subtractive`) sees any change in behaviour:
+`ScreenEffectService` also carries an alpha channel, `A` (byte, default `255`, fully opaque). Two overloads take it
+explicitly; the R/G/B-only `SetOverlay`/`StartFade` overloads delegate to them with `a = 255` (the cutscene `FadeScreen`
+action in `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs` uses the R/G/B-only `StartFade`):
 
 ```csharp
 effects.SetOverlay(r: 0, g: 0, b: 0, a: 128, SpriteBlendMode.AlphaBlend);
@@ -80,7 +99,7 @@ effects.StartFade(fromR: 0, fromG: 0, fromB: 0, fromA: 0,
 already leaves `Layer`/`R`/`G`/`B` untouched: it is a rendering setting the overlay carries between
 activations, not fade state.
 
-There are now two ways to fade the screen:
+There are two ways to fade the screen:
 
 - **Alpha fade** (`SpriteBlendMode.AlphaBlend`, i.e. `BlendState.NonPremultiplied`): a modern fade
   toward an arbitrary target colour, blending `lerp(scene, Color(R,G,B), A/255)`.
@@ -89,7 +108,7 @@ There are now two ways to fade the screen:
   (`CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`) over an opaque white
   1×1 pixel (`GetOrCreatePixelTexture`), so the sprite
   shader's non-premultiplied output (`texel * Color`, see `SpriteBlendMode.AlphaBlend`'s doc comment,
-  `CasaEngine/Framework/Rendering/Depth/SpriteBlendMode.cs:14-20`) is exactly `Color`, and
+  `CasaEngine/Framework/Rendering/Depth/SpriteBlendMode.cs`) is exactly `Color`, and
   `BlendState.NonPremultiplied` (`SourceAlpha`/`InverseSourceAlpha`) blends it against the
   destination with no premultiplication anywhere on this path.
 - **Additive / subtractive** (`SpriteBlendMode.Additive` / `.Subtractive`, §4): the PSX-accurate
@@ -105,13 +124,15 @@ There are now two ways to fade the screen:
 `RenderPass2D.ScreenEffects = 750`, entre `Effects` (500) et `UI` (1000) : au-dessus de toute la
 scène/des effets, sous l'UI **par défaut** (`ScreenEffectService.Layer == ScreenEffectLayer.BelowUI`,
 la valeur par défaut). Quand `Layer == ScreenEffectLayer.AboveUI`, le composant ne soumet plus le
-quad dans son `Update` mais s'enregistre comme surcouche post-interface (`IPostUIOverlay`) sur la vue
-active : `DefaultUICompositionService.Compose` la dessine après `UIView.Draw()`, en soumettant au
+quad dans son `Update` mais s'enregistre comme surcouche post-interface (`IPostUIOverlay`, ordre par défaut
+`PostUIOverlayOrder.Default`) sur la vue active, tant que `Service.Active` est vrai (désenregistré dès que la couche change, que
+l'effet s'éteint ou que la vue active change) : `DefaultUICompositionService.Compose` la dessine après `UIView.Draw()`, en soumettant au
 renderer de sprites puis en le vidant immédiatement, sans jamais laisser de file d'une image à
 l'autre (ADR-0033). Aucun pipeline de vue ni aucune passe n'est modifié par ce mode.
 
 Le composant possède le pixel 1×1 (créé paresseusement contre le `GraphicsDevice` réel ; contourné
-sans exception si aucun n'est disponible) et soumet le quad plein viewport dans son propre `Update` —
+sans exception si aucun n'est disponible) et soumet le quad plein viewport (avec `ignoresDepth: true`, ADR-0034 : le voile
+assombrit tous les pixels, quelle que soit la profondeur déjà écrite) dans son propre `Update` —
 pas dans `Draw` : `CasaEngineGame.Update` exécute `GameManager.UpdateWorld` (où la DLL pousse l'état
 de la frame au service) **avant** tous les `GameComponent.Update`, donc l'état lu ici est déjà celui
 de la frame courante.
@@ -128,28 +149,30 @@ périphérique, avec une texture explicite en test. La formule de placement est 
 du bloc teinte de `BackdropRenderer.Draw` (dépôt Alundra) : le quad est positionné à
 `cameraPosition - demi-viewport` (avec le flip Y du monde +Y-haut vers l'écran +Y-bas), ce qui annule
 la propre transformation caméra et fait toujours couvrir tout l'écran, où que soit la caméra. Le quad
-est soumis à `z = cameraPosition.Z` (et non plus une profondeur littérale `0f`) : le fondu suit ainsi
+est soumis à `z = cameraPosition.Z` : le fondu suit ainsi
 la profondeur de la caméra exactement comme la teinte des couches défilantes
 (`ScrollingLayerComponent.Submit`, `cameraTarget.Z` — voir [scrolling-layers.md](scrolling-layers.md)
 §4), ce qui reste sans effet observable tant que la caméra reste à sa distance par défaut du plan z = 0 (le cas d'Alundra)
 mais évite qu'un fondu se retrouve rejeté en profondeur derrière une couche d'arrière-plan reculée si
 la caméra s'éloignait un jour de z = 0.
 
-`Update` résout la seule source caméra retenue par le plan — `ViewManager.ActiveView.Camera` (casté
-en `Camera2dComponent`). Depuis l'ADR-0150 la caméra 2D est posée par sa transformation : le centre du quad
+`Update` résout la seule source caméra : `ViewManager.ActiveView.Camera` (casté
+en `Camera2dComponent` ; sans caméra 2D, le centre est l'origine). La caméra 2D est posée par sa transformation (ADR-0150) : le centre du quad
 est sa position monde en x et y, et sa profondeur est le z de la caméra moins `Camera2dComponent.DefaultDistance`
-(`ScreenEffectComponent.ResolveOverlayCentre`), soit les valeurs d'avant pour une caméra sans rotation. La taille de vue passée à
-`SubmitOverlay` n'est **plus** `ScreenSizeWidth/Height` en pixels par défaut (P3 hérité, plan E9.b
-D-E9b-12) : la couture pure `TryGetCameraViewSize(camera, out width, out height)` — testable sans
+(`ScreenEffectComponent.ResolveOverlayCentre`). La taille de vue passée à
+`SubmitOverlay` n'est pas `ScreenSizeWidth/Height` en pixels par défaut : la couture pure `TryGetCameraViewSize(camera, out width, out height)` — testable sans
 périphérique — calcule `(Viewport.Width / Zoom, Viewport.Height / Zoom)` en **unités monde** quand la
 caméra et son viewport sont valides (320 × 236 côté Alundra), et `Update` ne replie sur
 `ScreenSizeWidth/Height` (pixels) que si elle renvoie faux (caméra nulle, viewport vide) — l'overlay
-ne cesse jamais d'être soumis pour autant. Cette taille n'est donc **plus** en parité avec le bloc
+ne cesse jamais d'être soumis pour autant. Cette taille n'est donc pas en parité avec le bloc
 teinte plein écran des couches défilantes (voir [scrolling-layers.md](scrolling-layers.md), dont la
 configuration porte sa propre taille de vue 320×240 poussée par la DLL) : les deux mécanismes
 résolvent leur taille de vue indépendamment. Le rectangle de ciseaux est résolu par `Update` sous la
 même garde que le pixel 1×1 (`GraphicsDevice.ScissorRectangle`, ou `(0, 0, viewportWidth,
-viewportHeight)` à défaut) et passé en dernier paramètre optionnel de `SubmitOverlay`.
+viewportHeight)` à défaut) et passé en dernier paramètre optionnel de `SubmitOverlay`. Quand la surface de la vue active n'est pas le back-buffer (résolution
+virtuelle à tampon, ADR-0087), le ciseau est le `ViewportRect` de cette surface (`ResolveOverlayScissor`), car le ciseau du périphérique lu à
+l'update appartient au back-buffer. En mode `AboveUI`, `Draw(graphicsDevice, view, frame)` utilise la caméra de la vue reçue, le ciseau courant du
+périphérique, puis vide immédiatement le renderer de sprites.
 
 ---
 
@@ -170,7 +193,7 @@ appel/run — le même contrat anti-allocation que les états existants.
 
 ## 5. Cutscenes : l'action `FadeScreen`
 
-Cinquième action du système, calquée exactement sur `FadeMusic` :
+Action de cutscene (`FadeScreenCutsceneActionData`, type `FadeScreen`), calquée sur `FadeMusic` :
 
 | Action | Bloquante ? | Champs |
 |---|---|---|
@@ -182,7 +205,9 @@ fabrique de coroutines, qui appelle la commodité `StartFade` du service au prem
 `duration_seconds` avant de laisser passer la suite — la rampe elle-même est avancée par
 `ScreenEffectService.Update`, pas par la coroutine.
 
-Hors cette action de cutscene, la feature **n'a pas de surface éditeur** en V1 — choix explicite.
+Le `from` de la rampe est la couleur courante du service au moment de la création de l'instruction (`FadeScreenInstruction`) ; l'alpha est
+255 et la couche n'est pas posée. Une seconde action, `FadeScreenFrames`, est décrite au §2 (rampe comptée en images).
+Les deux figurent dans le catalogue d'actions de l'éditeur de cutscene (`CutsceneActionCatalog`, catégorie écran).
 
 ### 5.1 UI screens: the `fade_screen` action
 
@@ -218,12 +243,15 @@ Limits:
 
 ## 6. Limites connues (V1)
 
-- **No editor surface**, apart from the cutscene action `FadeScreen` (no dedicated inspector). The UI action `fade_screen` is written by hand in the JSON: the editor has no panel for actions (ADR-0078).
-- **Une seule couche** : le service ne gère qu'un overlay plein écran, pas une pile d'effets.
+- **No dedicated editor panel for the service itself**: the editor reaches it through the cutscene actions `FadeScreen` and `FadeScreenFrames` (`CutsceneActionCatalog`). The UI action `fade_screen` is written by hand in the JSON: the editor has no panel for UI screen actions (ADR-0078).
+
+  > **Unverified:** "no panel for UI screen actions" rests on ADR-0078; the only editor-side `fade_screen` code found is the asset serializer `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`.
+- **Camera that is not 2d.** Above the UI, the overlay of a view without a `Camera2dComponent` (a perspective camera, for instance) is drawn through its own orthographic frame and covers the whole view. Below the UI it is still drawn through the frame of the view, and covers only a part of the screen under a perspective camera.
+- **Une seule couche** : le service ne gère qu'un overlay, plein écran ou en bande ancrée à un bord (volet, §2.0), pas une pile d'effets.
 - **Aucune caméra autre que `ViewManager.ActiveView` n'est consultée.** Un jeu avec plusieurs vues
   actives simultanément ne recevrait qu'une seule position caméra pour l'overlay.
 - Toute la fidélité PSX (16.16, échange de canaux, division tronquante, verrous de persistance,
   cadence par tick) est un problème de la DLL consommatrice, pas de ce mécanisme moteur — câblée
-  côté jeu (chantier E10.b, hors de ce dépôt moteur).
+  côté jeu (hors de ce dépôt moteur).
 - **L'image figée** (garder la dernière image du jeu et la montrer sous le voile) est un autre mécanisme moteur,
   décrit dans [frozen-frame.md](frozen-frame.md) (ADR-0086) ; elle se dessine sous ce voile (ordre -100 contre 0).

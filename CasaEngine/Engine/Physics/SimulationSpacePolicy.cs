@@ -9,6 +9,7 @@ public static class SimulationSpacePolicyNames
     public const string Identity3d = "Identity3d";
     public const string Planar2d = "Planar2d";
     public const string TopDownElevation = "TopDownElevation";
+    public const string Identity3dZUp = "identity_3d_z_up";
 }
 
 /// <summary>
@@ -94,11 +95,14 @@ public class SimulationSpacePolicy
             case SimulationSpacePolicyNames.TopDownElevation:
                 return new TopDownElevationSimulationSpacePolicy();
 
+            case SimulationSpacePolicyNames.Identity3dZUp:
+                return new Identity3dZUpSimulationSpacePolicy();
+
             default:
                 throw new ArgumentException(
                     $"Unknown simulation space policy '{name}'. Known policies: " +
                     $"'{SimulationSpacePolicyNames.Identity3d}', '{SimulationSpacePolicyNames.Planar2d}', " +
-                    $"'{SimulationSpacePolicyNames.TopDownElevation}'.",
+                    $"'{SimulationSpacePolicyNames.TopDownElevation}', '{SimulationSpacePolicyNames.Identity3dZUp}'.",
                     nameof(name));
         }
     }
@@ -174,5 +178,31 @@ public sealed class TopDownElevationSimulationSpacePolicy : SimulationSpacePolic
             MathF.Floor(renderPosition.X),
             MathF.Ceiling(renderPosition.Y),
             renderPosition.Z);
+    }
+}
+
+/// <summary>
+/// Policy of a world simulated and rendered in the same 3d space whose vertical axis is Z: X and Y are the horizontal axes
+/// and Z is up. The render space is the simulation space, so a logical position is rendered as it is and nothing is
+/// constrained by default, like <see cref="Identity3dSimulationSpacePolicy"/> (whose default constraints constrain nothing,
+/// so there is no axis to adapt).
+/// </summary>
+public sealed class Identity3dZUpSimulationSpacePolicy : SimulationSpacePolicy
+{
+    public override string Name => SimulationSpacePolicyNames.Identity3dZUp;
+
+    /// <summary>The logical space elevates along Z; X and Y are the horizontal axes.</summary>
+    public override Vector3 Up => Vector3.UnitZ;
+
+    /// <summary>Renders where it simulates: the position is returned as it is.</summary>
+    public override Vector3 DeriveRenderPosition(Vector3 logicalPosition)
+    {
+        return logicalPosition;
+    }
+
+    /// <summary>No pixel snapping: the render position is returned as it is.</summary>
+    public override Vector3 SnapRenderPosition(Vector3 renderPosition)
+    {
+        return renderPosition;
     }
 }

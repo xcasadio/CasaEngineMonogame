@@ -542,6 +542,65 @@ public class UIScreenAssetSerializationTests
         Assert.Equal(string.Empty, asset.MoveCommand);
     }
 
+    [Fact]
+    public void AnEnvelopeWithoutFillView_LoadsFalse_AndDoesNotGainTheKeyWhenSaved()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(JObject.Parse(EnvelopeWithoutDesignTimeData));
+
+        Assert.False(asset.FillView);
+        Assert.Empty(asset.CommandFormatErrors);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+        Assert.False(document.ContainsKey("fill_view"));
+    }
+
+    [Fact]
+    public void FillView_LoadsTrue_AndRoundTrips()
+    {
+        var original = WithIdentity("""{ "fill_view": true }""");
+        var asset = new UIScreenAsset();
+        asset.Load(original);
+
+        Assert.True(asset.FillView);
+        Assert.Empty(asset.CommandFormatErrors);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+        Assert.True(JToken.DeepEquals(original["fill_view"], document["fill_view"]));
+    }
+
+    [Fact]
+    public void FillViewFalse_IsNotWrittenBack()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(WithIdentity("""{ "fill_view": false }"""));
+
+        Assert.False(asset.FillView);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+        Assert.False(document.ContainsKey("fill_view"));
+    }
+
+    [Theory]
+    [InlineData("""{ "fill_view": "yes" }""")]
+    [InlineData("""{ "fill_view": 1 }""")]
+    public void AFillViewThatIsNotABoolean_IsReported_AndLoadsFalse(string json)
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(WithIdentity(json));
+
+        Assert.False(asset.FillView);
+        Assert.Contains(asset.CommandFormatErrors, error => error.Contains("'fill_view'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LoadingAgain_ForgetsThePreviousFillView()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(WithIdentity("""{ "fill_view": true }"""));
+
+        asset.Load(JObject.Parse(EnvelopeWithoutDesignTimeData));
+
+        Assert.False(asset.FillView);
+    }
+
     private static JObject EnvelopeWith(JObject action)
     {
         var envelope = WithIdentity("{}");

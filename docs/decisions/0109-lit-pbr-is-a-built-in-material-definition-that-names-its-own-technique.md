@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-15
-- **Source**: this chantier: `ai-agent/tasks/pbr-rendering-tasks.md` (decisions D1 and D2, arbitration P8, tasks T3.1, T3.3, T4.1 and T4.2)
+- **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (decisions D1 and D2, arbitration P8, tasks T3.1, T3.3, T4.1 and T4.2)
 
 ## Context
 

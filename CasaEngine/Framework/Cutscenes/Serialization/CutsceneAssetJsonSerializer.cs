@@ -98,12 +98,22 @@ public static class CutsceneAssetJsonSerializer
                 node["sound_asset_id"] = playSoundAction.SoundAssetId.ToString();
                 node["volume"] = playSoundAction.Volume;
                 node["bus_name"] = playSoundAction.BusName;
+                if (playSoundAction.Lifetime != CutsceneAudioLifetime.World)
+                {
+                    node["lifetime"] = playSoundAction.Lifetime.ToString();
+                }
+
                 break;
 
             case PlayMusicCutsceneActionData playMusicAction:
                 node["sound_asset_id"] = playMusicAction.SoundAssetId.ToString();
                 node["fade_in_seconds"] = playMusicAction.FadeInSeconds;
                 node["crossfade"] = playMusicAction.Crossfade;
+                if (playMusicAction.Lifetime != CutsceneAudioLifetime.World)
+                {
+                    node["lifetime"] = playMusicAction.Lifetime.ToString();
+                }
+
                 break;
 
             case StopMusicCutsceneActionData stopMusicAction:
@@ -155,6 +165,21 @@ public static class CutsceneAssetJsonSerializer
                 if (fadeFramesAction.BlendMode is { } blendMode)
                 {
                     node["blend_mode"] = blendMode.ToString();
+                }
+
+                if (fadeFramesAction.WipeEdge is { } wipeEdge)
+                {
+                    node["wipe_edge"] = wipeEdge.ToString();
+                }
+
+                if (fadeFramesAction.WipeFrom is { } wipeFrom)
+                {
+                    node["wipe_from"] = wipeFrom;
+                }
+
+                if (fadeFramesAction.WipeTo is { } wipeTo)
+                {
+                    node["wipe_to"] = wipeTo;
                 }
 
                 break;
@@ -220,6 +245,22 @@ public static class CutsceneAssetJsonSerializer
                 if (startVideoSpriteAction.EntityName != null)
                 {
                     node["entity"] = startVideoSpriteAction.EntityName;
+                }
+
+                break;
+
+            case PlayCameraTrackCutsceneActionData playCameraTrackAction:
+                if (playCameraTrackAction.EntityName != null)
+                {
+                    node["entity"] = playCameraTrackAction.EntityName;
+                }
+
+                break;
+
+            case StartCameraTrackCutsceneActionData startCameraTrackAction:
+                if (startCameraTrackAction.EntityName != null)
+                {
+                    node["entity"] = startCameraTrackAction.EntityName;
                 }
 
                 break;
@@ -339,18 +380,8 @@ public static class CutsceneAssetJsonSerializer
                 StoppingDistance = node["stopping_distance"]?.GetSingle() ?? 0.1f,
                 TimeoutSeconds = node["timeout_seconds"]?.GetSingle() ?? 0f,
             },
-            CutsceneActionTypes.PlaySound => new PlaySoundCutsceneActionData
-            {
-                SoundAssetId = node["sound_asset_id"] is { } playSoundIdNode ? playSoundIdNode.GetGuid() : Guid.Empty,
-                Volume = node["volume"]?.GetSingle() ?? 1f,
-                BusName = node["bus_name"]?.GetString() ?? string.Empty,
-            },
-            CutsceneActionTypes.PlayMusic => new PlayMusicCutsceneActionData
-            {
-                SoundAssetId = node["sound_asset_id"] is { } playMusicIdNode ? playMusicIdNode.GetGuid() : Guid.Empty,
-                FadeInSeconds = node["fade_in_seconds"]?.GetSingle() ?? 0f,
-                Crossfade = node["crossfade"]?.GetBoolean() ?? true,
-            },
+            CutsceneActionTypes.PlaySound => LoadPlaySound(node),
+            CutsceneActionTypes.PlayMusic => LoadPlayMusic(node),
             CutsceneActionTypes.StopMusic => new StopMusicCutsceneActionData
             {
                 FadeOutSeconds = node["fade_out_seconds"]?.GetSingle() ?? 0f,
@@ -377,6 +408,8 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.HideSprite => LoadHideSprite(node),
             CutsceneActionTypes.PlayVideoSprite => LoadPlayVideoSprite(node),
             CutsceneActionTypes.StartVideoSprite => LoadStartVideoSprite(node),
+            CutsceneActionTypes.PlayCameraTrack => LoadPlayCameraTrack(node),
+            CutsceneActionTypes.StartCameraTrack => LoadStartCameraTrack(node),
             CutsceneActionTypes.MoveSprite => LoadMoveSprite(node),
             CutsceneActionTypes.TintSprite => LoadTintSprite(node),
             CutsceneActionTypes.Sequence => LoadSequence(node),
@@ -386,6 +419,30 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.ExitOnInput => LoadExitOnInput(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
+    }
+
+    private static PlaySoundCutsceneActionData LoadPlaySound(JObject node)
+    {
+        var action = new PlaySoundCutsceneActionData
+        {
+            SoundAssetId = node["sound_asset_id"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
+            Volume = node["volume"]?.GetSingle() ?? 1f,
+            BusName = node["bus_name"]?.GetString() ?? string.Empty,
+        };
+        action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
+        return action;
+    }
+
+    private static PlayMusicCutsceneActionData LoadPlayMusic(JObject node)
+    {
+        var action = new PlayMusicCutsceneActionData
+        {
+            SoundAssetId = node["sound_asset_id"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
+            FadeInSeconds = node["fade_in_seconds"]?.GetSingle() ?? 0f,
+            Crossfade = node["crossfade"]?.GetBoolean() ?? true,
+        };
+        action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
+        return action;
     }
 
     private static WaitFramesCutsceneActionData LoadWaitFrames(JObject node)
@@ -403,6 +460,9 @@ public static class CutsceneAssetJsonSerializer
         action.Frames = ReadFrames(node, action.FormatErrors);
         action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
         action.BlendMode = ReadEnum<SpriteBlendMode>(node, "blend_mode", action.FormatErrors);
+        action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
+        action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
+        action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
         return action;
     }
 
@@ -435,6 +495,20 @@ public static class CutsceneAssetJsonSerializer
     private static StartVideoSpriteCutsceneActionData LoadStartVideoSprite(JObject node)
     {
         var action = new StartVideoSpriteCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        return action;
+    }
+
+    private static PlayCameraTrackCutsceneActionData LoadPlayCameraTrack(JObject node)
+    {
+        var action = new PlayCameraTrackCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        return action;
+    }
+
+    private static StartCameraTrackCutsceneActionData LoadStartCameraTrack(JObject node)
+    {
+        var action = new StartCameraTrackCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         return action;
     }

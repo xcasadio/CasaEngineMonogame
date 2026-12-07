@@ -1,0 +1,46 @@
+# Editor documentation (`docs/editor/`)
+
+One line per document, grouped by theme. Each document starts with a header block (`Status`, `Verified against`, `Summary`, `Code`) and describes what the code contains; design that is not implemented lives in a sibling `<name>-design-notes.md` (ADR-0173). Decisions are in [../decisions/README.md](../decisions/README.md).
+
+## Shell, history, input, viewport, preferences, remote control, panels, Play
+
+<!-- docs-restructure: T4.9 -->
+
+- [editor-workspace-layouts.md](editor-workspace-layouts.md) — Implemented. The fixed MGUI editor shell (menu bar, status bar, dock host, one persisted layout per project) whose Hierarchy, Inspector and Toolbox panels change their content with the active document, and how a document opens in it.
+- [editor-history.md](editor-history.md) — Implemented. The global undo/redo system of the editor shell: one history stack per authoring context, grouping rules, dirty tracking, reversible content browser operations and how to plug a new panel in.
+- [editor-message-boxes.md](editor-message-boxes.md) — Implemented. Every question and message of the editor is an MGUI message box shown one at a time over the editor desktop, and every modified document asks to save before its changes are lost.
+- [editor-input-routing-architecture.md](editor-input-routing-architecture.md) — Implemented. The single input model shared by in-game views, editor viewports and MGUI: one raw snapshot per frame, routed per view by `InputRouter`, with the responsibility split between host, view manager, router, UI runtime and …
+- [editor-2d-viewport.md](editor-2d-viewport.md) — Implemented. The world viewport can switch between a 3D perspective view and an orthographic 2D view with its own camera controller, tile grid, XY-constrained gizmo and persisted view state.
+- [viewport-camera-controls.md](viewport-camera-controls.md) — Implemented. Mouse and keyboard controls of the editor 3D world viewport and of the demos' arc-ball camera, which share `ViewportCameraNavigation` and follow Unreal's perspective viewport.
+- [world-viewport-hidden-entities-and-up-axis.md](world-viewport-hidden-entities-and-up-axis.md) — Implemented. The world viewport draws, marks and selects hidden entities without changing them, with a "Hidden entities" button and a "Visible in game" box that can be undone; its camera and grid follow the up axis of the world's space policy.
+- [world-viewport-cameras.md](world-viewport-cameras.md) — Implemented. The world viewport marks the cameras of the world with an icon that selects them, draws the frustum of the selected camera, previews what it sees in a corner and pilots it with undo and redo.
+- [editor-preferences.md](editor-preferences.md) — Implemented. The per-user mouse and camera preferences of the editor viewports: the `Windows > Editor Preferences` panel and the `%APPDATA%/CasaEngine/editor.preferences.json` file with its keys, defaults and bounds.
+- [editor-remote-control.md](editor-remote-control.md) — Implemented. How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server: commands, rules, automation flags, security and limits.
+- [audio-profiler-panel.md](audio-profiler-panel.md) — Implemented. A read-only "Audio" tool panel showing the audio backend statistics and one level meter per mixing bus, while editing and in play-in-editor.
+- [audio-mixer-panel.md](audio-mixer-panel.md) — Implemented. The document panel of a `.audioMixer` asset: bus faders, mute, solo, meters, output level history, effects, sends and ducking, with undo/redo and save, applied to the live mixer.
+- [asset-documents.md](asset-documents.md) — Implemented. The read-only preview tab for media and unknown files, the `.texture` and `.staticModel` documents, the offline world writer, and the automation options that edit them.
+- [play-in-editor.md](play-in-editor.md) — Implemented. Play / Pause / Stop of the world being edited inside the editor viewport, on a serialized copy of the world, plus the on-the-fly rebuild and reload of the gameplay scripts.
+- [play-in-editor-design-notes.md](play-in-editor-design-notes.md) — Design only. Possible follow-ups of Play-in-Editor that are not built: frame-step, eject camera, HUD in the viewport, source watcher with automatic build, "play from here".
+- [gameplay-csproj-scaffolding.md](gameplay-csproj-scaffolding.md) — Partial. `CreateProject` generates a gameplay Visual Studio project (csproj, sln, starter code) that references the editor installation DLLs, wires the project settings and builds once. The NuGet migration (phase 2) is design …
+- [gameplay-csproj-scaffolding-design-notes.md](gameplay-csproj-scaffolding-design-notes.md) — Design only. Phase 2 (NuGet reference instead of the machine-local props), positioning against other engines, and open risks of the gameplay project scaffolding. None of it is built; phase 1 is in the main document.
+
+## Timeline, 2D animation, graphs, cutscenes
+
+<!-- docs-restructure: T4.10 -->
+
+- [cutscene-editor.md](cutscene-editor.md) — Implemented. The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, and a transport-driven preview in an isolated world.
+- [cutscene-editor-design-notes.md](cutscene-editor-design-notes.md) — Design only. Planned work for the cutscene editor that the code does not contain yet; the implemented editor is described in `cutscene-editor.md`.
+- [timeline_control_architecture.md](timeline_control_architecture.md) — Partial. How `TimelineControl` is built: its sub-controls and grid layout, view state and time/screen transform, ruler ticks, item drawing, hit testing, selection, scroll and zoom; ideas not built are in the design notes.
+- [timeline_control_architecture-design-notes.md](timeline_control_architecture-design-notes.md) — Design only. Ideas for the timeline control that the code does not contain: header action buttons, per-track mute, lock and visibility, a vertical hover guide and drag guides, a `ViewChanged` event, vertical zoom, multiple …
+- [timeline-generic.md](timeline-generic.md) — Partial. The generic timeline control (tracks, items with a duration and a kind, edit policy, adapter, renderer, playback hook) used by the Animation2D editor and the Cutscene Timeline panel; the unbuilt parts are in the design …
+- [timeline-generic-design-notes.md](timeline-generic-design-notes.md) — Design only. Parts of the generic timeline design that the code does not contain: richer track and edit types, per-domain adapters, playback controllers, extra snap modes, a public menu provider and the extraction to MGUI.
+- [animation2d_editor_casaengine.md](animation2d_editor_casaengine.md) — Partial. The Animation2D editor for `.anim2d` assets: composed animations (parts, property tracks, events), a preview viewport, a timeline with editing, an inspector and undo; the conceptual model and later versions are in the …
+- [animation2d_editor_casaengine-design-notes.md](animation2d_editor_casaengine-design-notes.md) — Design only. Conceptual Animation2D model and editor ideas that the code does not contain: sprite library, clips, interpolation modes, parameterised events, source metadata, a versioned open JSON format, a runtime player, a …
+- [graph_node_architecture_recommendation.md](graph_node_architecture_recommendation.md) — Partial. The generic node-graph control and document model exist in MGUI; CasaEngine has no graph editor, graph asset or graph compiler yet. This document states the existing MGUI contract and the layering rules; the plan is in …
+- [graph_node_architecture_recommendation-design-notes.md](graph_node_architecture_recommendation-design-notes.md) — Design only. Recommended, not yet built, integration of node graphs in CasaEngine: editor document, domain node library, runtime representation, dialogue graph as first slice, versions plan.
+
+## UI Screen Editor
+
+<!-- docs-restructure: T4.11 -->
+
+- [ui-screen-editor/README.md](ui-screen-editor/README.md) — index of the UI Screen Editor documents.

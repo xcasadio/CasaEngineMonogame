@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-25
-- **Source**: this chantier: `ai-agent/tasks/mgui-message-boxes-tasks.md` (decisions D1, D2, D4, D5, D6, D8, D9),
+- **Source**: this chantier: `docs/tasks/mgui-message-boxes-tasks.md` (decisions D1, D2, D4, D5, D6, D8, D9),
   branch `chantier/mgui-message-boxes`. Decided with the author on 2026-09-25, after the "Save changes to
   'DialogueScreen' before closing?" prompt showed up as a native Windows box. MGUI counterpart: MGUI ADR-0018
   (`MGUI/Docs/decisions/0018-modal-message-box-in-the-desktop-overlay.md`).

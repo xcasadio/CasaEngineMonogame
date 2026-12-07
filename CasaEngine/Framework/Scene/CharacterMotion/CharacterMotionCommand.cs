@@ -36,6 +36,6 @@ public readonly struct CharacterMotionCommand
             Controller.SetControlMode(ControlMode);
         }
 
-        Controller.SetMoveIntent(MoveIntent);
+        Controller.SetMoveIntent(MoveIntent, MoveIntentSource.Other);
     }
 }

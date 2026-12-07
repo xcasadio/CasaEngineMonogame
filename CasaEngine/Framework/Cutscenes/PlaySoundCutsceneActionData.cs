@@ -16,4 +16,10 @@ public sealed class PlaySoundCutsceneActionData : CutsceneActionData
 
     /// <summary>Empty keeps the bus declared by the asset.</summary>
     public string BusName { get; set; } = string.Empty;
+
+    /// <summary>Whether the voice stops with the current world (default) or survives it.</summary>
+    public CutsceneAudioLifetime Lifetime { get; set; } = CutsceneAudioLifetime.World;
+
+    /// <summary>What the loader found malformed, by JSON key. The validator reports these.</summary>
+    public Dictionary<string, string> FormatErrors { get; } = new();
 }

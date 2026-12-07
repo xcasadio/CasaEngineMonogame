@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-08
-- **Source**: this chantier: `ai-agent/tasks/rgce-editor-project-engine-tasks.md`, task T2 and proposal P2
+- **Source**: this chantier: `docs/tasks/archive/rgce-editor-project-engine-tasks.md`, task T2 and proposal P2
 
 ## Context
 

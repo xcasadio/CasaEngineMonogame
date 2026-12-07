@@ -15,6 +15,9 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     //dynamic object
     private Vector3 _velocity;
+    //The velocity a game gives a dynamic component before its body exists (a script initialized with the entity runs before
+    //OnEnable builds the bodies, ADR-0257): the body takes it when it is built.
+    private Vector3 _pendingDynamicVelocity;
     private float _maxSpeed;
     private float _maxForce;
     private float _maxTurnRate;
@@ -46,7 +49,12 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
                 return dynamicBody.LinearVelocity;
             }
 
-            return PhysicsType == PhysicsType.Kinetic ? _velocity : Vector3.Zero;
+            return PhysicsType switch
+            {
+                PhysicsType.Kinetic => _velocity,
+                PhysicsType.Dynamic => _pendingDynamicVelocity,
+                _ => Vector3.Zero
+            };
         }
         set
         {
@@ -60,6 +68,10 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             if (PhysicsType == PhysicsType.Kinetic)
             {
                 _velocity = value;
+            }
+            else if (PhysicsType == PhysicsType.Dynamic)
+            {
+                _pendingDynamicVelocity = value;
             }
         }
     }
@@ -90,20 +102,40 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     {
         base.InitializeWithWorld(world);
 
+        //A repeated entry first gives back what the previous one holds, from the world that holds it (ADR-0250).
+        DestroyPhysicsObject();
+        UnsubscribeTransformHandlers();
+
         PhysicsWorld = world.PhysicsWorld;
         System.Diagnostics.Debug.Assert(PhysicsWorld != null);
 
-    if (world.ExecutionPolicy.UseExternalViewManagement)
-    {
-        LocalTransform.PositionChanged += OnPositionChanged;
-        LocalTransform.OrientationChanged += OnOrientationChanged;
-        DestroyPhysicsObject();
-    }
+        if (world.ExecutionPolicy.UseExternalViewManagement)
+        {
+            LocalTransform.PositionChanged += OnPositionChanged;
+            LocalTransform.OrientationChanged += OnOrientationChanged;
+        }
 
         //The world constrains its bodies before they are built: the definition is consumed at creation.
         PhysicsWorld?.SpacePolicy?.ApplyDefaultConstraints(PhysicsDefinition);
 
+        //The bodies are OnEnable's (ADR-0257): an entity that enters, enabled or not, has none until it is active. A component that
+        //is already active when a game initializes it again has no OnEnable coming, so it takes its bodies back here.
+        if (IsActiveInWorld)
+        {
+            CreatePhysicsObject();
+        }
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
         CreatePhysicsObject();
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        DestroyPhysicsObject();
     }
 
     protected abstract BoundingBox ComputeBoundingBox();
@@ -133,7 +165,12 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     public override void Detach()
     {
+        UnsubscribeTransformHandlers();
         DestroyPhysicsObject();
+        PhysicsWorld = null;
+
+        //After the release: the base reads the owner to stop the coroutines, then clears it and detaches the children.
+        base.Detach();
     }
 
     public override void Update(float elapsedTime)
@@ -170,25 +207,6 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         }
     }
 
-    public override void OnEnabledValueChange()
-    {
-        base.OnEnabledValueChange();
-
-        if (Owner == null)
-        {
-            return;
-        }
-
-        if (Owner.IsEnabled)
-        {
-            CreatePhysicsObject();
-        }
-        else
-        {
-            DestroyPhysicsObject();
-        }
-    }
-
     public void DisablePhysics()
     {
         DestroyPhysicsObject();
@@ -196,7 +214,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     private void CreatePhysicsObject()
     {
-        if (PhysicsWorld == null || !SimulatePhysics)
+        //One set of bodies at most, and only while the component is active in its world (ADR-0257).
+        if (PhysicsWorld == null || !SimulatePhysics || !IsActiveInWorld || _bodies.Count > 0)
         {
             return;
         }
@@ -224,6 +243,13 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             var group = _fixtureGroups[i];
             _bodies.Add(CreateBody(group, ref worldMatrix));
         }
+
+        if (_pendingDynamicVelocity != Vector3.Zero && DynamicBody is { } dynamicBody)
+        {
+            dynamicBody.LinearVelocity = _pendingDynamicVelocity;
+        }
+
+        _pendingDynamicVelocity = Vector3.Zero;
     }
 
     private PhysicsBody CreateBody(FixtureGroup group, ref Matrix worldMatrix)
@@ -371,13 +397,10 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         _lock = false;
     }
 
-    ~PhysicsBaseComponent()
+    private void UnsubscribeTransformHandlers()
     {
-        if (Owner != null)
-        {
-            LocalTransform.PositionChanged -= OnPositionChanged;
-            LocalTransform.OrientationChanged -= OnOrientationChanged;
-        }
+        LocalTransform.PositionChanged -= OnPositionChanged;
+        LocalTransform.OrientationChanged -= OnOrientationChanged;
     }
 
     private void OnPositionChanged(object sender, EventArgs e)

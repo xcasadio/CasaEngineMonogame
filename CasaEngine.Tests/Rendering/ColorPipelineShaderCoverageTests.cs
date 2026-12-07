@@ -143,7 +143,7 @@ public class ColorPipelineShaderCoverageTests
         Assert.Contains("return MaterialDiffuseColor() * ambientTerm;", litForward);
 
         string skinned = LoadShaderSource("skinEffect.fx");
-        Assert.Contains("DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA) * input.Color)", skinned);
+        Assert.Contains("DecodeColor4(texel * input.Color)", skinned);
         Assert.Contains("saturate(MaterialSpecularColor())", skinned);
         Assert.Contains("return MaterialDiffuseColor() * ambientTerm;", skinned);
     }
@@ -162,7 +162,7 @@ public class ColorPipelineShaderCoverageTests
         Assert.Equal(0, CountOccurrences(source, "output.Color = float4(1, 1, 1, 1);"));
 
         // PBR: factor x texture x vertex colour, then the alpha test, then the decode.
-        int texture = source.IndexOf("baseColor *= SAMPLE_TEXTURE(Texture, input.TexureCoordinateA);", StringComparison.Ordinal);
+        int texture = source.IndexOf("baseColor *= texel;", StringComparison.Ordinal);
         int vertex = source.IndexOf("baseColor *= input.Color;", StringComparison.Ordinal);
         int alphaTest = source.IndexOf("ApplySkinnedAlphaTest(baseColor.a);", StringComparison.Ordinal);
         int decode = source.IndexOf("float3 linearBaseColor = DecodeColor(baseColor.rgb);", StringComparison.Ordinal);
@@ -171,7 +171,8 @@ public class ColorPipelineShaderCoverageTests
 
         // Blinn-Phong: the product texel x vertex colour is decoded once per pixel shader (the lit draw and the normal view), and the
         // lit draw tests its alpha (the depth pre-pass has its own test, see SceneDepthShaderCoverageTests).
-        Assert.Equal(2, CountOccurrences(source, "float4 texelColor = DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA) * input.Color);"));
+        Assert.Contains("float4 texelColor = DecodeColor4(texel * input.Color);", source);
+        Assert.Contains("float4 texelColor = DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA) * input.Color);", source);
     }
 
     [Fact]

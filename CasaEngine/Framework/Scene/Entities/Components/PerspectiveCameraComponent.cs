@@ -8,7 +8,8 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <summary>
 /// The 3d camera of the engine (ADR-0149): a perspective camera posed by the transform of its component (ADR-0147).
 /// Its view is the inverse of <see cref="SceneComponent.WorldMatrixNoScale"/>, parents included. It looks down its
-/// local -Z axis with +Y up. <see cref="PictureOffset"/> shifts the picture without moving the point of view.
+/// local -Z axis with +Y up. <see cref="PictureOffset"/> shifts the picture without moving the point of view;
+/// <see cref="PictureScale"/> stretches it, for pixels that are not square.
 /// </summary>
 [DisplayName("Perspective Camera")]
 public class PerspectiveCameraComponent : CameraComponent
@@ -19,6 +20,7 @@ public class PerspectiveCameraComponent : CameraComponent
     //  The world matrix the view was last computed from.
     private Matrix _viewWorldMatrix;
     private Vector2 _pictureOffset;
+    private Vector2 _pictureScale = Vector2.One;
     private float _fieldOfView = DefaultFieldOfView;
 
     /// <summary>
@@ -51,6 +53,29 @@ public class PerspectiveCameraComponent : CameraComponent
         }
     }
 
+    /// <summary>
+    /// Scale of the picture about the point where the camera axis is drawn, before <see cref="PictureOffset"/> (ADR-0169):
+    /// a point drawn n pixels right of and m pixels below that point is drawn n * X pixels right of and m * Y pixels below
+    /// it. (1, 1), the default, gives square pixels; a Y below 1 makes the vertical focal length that fraction of the
+    /// horizontal one. <see cref="FieldOfView"/> applies before the scale. Each component must be positive and finite.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A component is zero, negative, infinite or not a number.</exception>
+    [SerializedProperty("picture_scale")]
+    public Vector2 PictureScale
+    {
+        get => _pictureScale;
+        set
+        {
+            if (!(value.X > 0f) || !(value.Y > 0f) || !float.IsFinite(value.X) || !float.IsFinite(value.Y))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Each component of the picture scale must be positive and finite.");
+            }
+
+            _pictureScale = value;
+            _needToComputeProjectionMatrix = true;
+        }
+    }
+
     public PerspectiveCameraComponent()
     {
     }
@@ -59,6 +84,7 @@ public class PerspectiveCameraComponent : CameraComponent
     {
         _fieldOfView = other._fieldOfView;
         _pictureOffset = other._pictureOffset;
+        _pictureScale = other._pictureScale;
     }
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
@@ -91,7 +117,7 @@ public class PerspectiveCameraComponent : CameraComponent
 
     protected override void ComputeProjectionMatrix()
     {
-        if (_pictureOffset == Vector2.Zero)
+        if (_pictureOffset == Vector2.Zero && _pictureScale == Vector2.One)
         {
             _projectionMatrix = Matrix.CreatePerspectiveFieldOfView(
                 _fieldOfView,
@@ -104,10 +130,11 @@ public class PerspectiveCameraComponent : CameraComponent
         }
 
         //  The window on the near plane, moved against the offset in x (the picture goes right when the window goes left)
-        //  and with it in y (the screen y axis points down, the view y axis up).
+        //  and with it in y (the screen y axis points down, the view y axis up). The scale narrows the window about the
+        //  camera axis; the centre is measured in the narrowed window, so the offset stays in fractions of the viewport.
         float near = _viewport.MinDepth;
-        float halfHeight = near * MathF.Tan(FieldOfView * 0.5f);
-        float halfWidth = halfHeight * _viewport.AspectRatio;
+        float halfHeight = near * MathF.Tan(FieldOfView * 0.5f) / _pictureScale.Y;
+        float halfWidth = near * MathF.Tan(FieldOfView * 0.5f) * _viewport.AspectRatio / _pictureScale.X;
         float centreX = -_pictureOffset.X * 2f * halfWidth;
         float centreY = _pictureOffset.Y * 2f * halfHeight;
 

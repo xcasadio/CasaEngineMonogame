@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-06 (backfill)
-- **Source**: `docs/engine/rendering-2d-3d-spaces.md:8-11,31,47-50,53-54,80-84,133-140,180-182,225-226,240`, `ai-agent/audits/analysis-tilemap-render-spaces.md:142`
+- **Source**: `docs/engine/rendering-2d-3d-spaces.md:8-11,31,47-50,53-54,80-84,133-140,180-182,225-226,240`, `docs/audits/analysis-tilemap-render-spaces.md:142`
 
 ## Context
 
@@ -12,7 +12,7 @@ CasaEngine needed one consistent rule for how 2D tilemap data reaches the screen
 
 - A tilemap is a world-space object; its display space is decided exclusively by the view's camera (orthographic = 2D pixel-perfect, perspective = 3D object) or by an intermediate render target — never by the tilemap itself (source: `docs/engine/rendering-2d-3d-spaces.md:8-11`).
 - No space or projection logic may enter `TileMapComponent` or the TileMap assets (source: `docs/engine/rendering-2d-3d-spaces.md:10-11`).
-- Screen-space 2D (`Renderer2DComponent`, MGUI) is reserved for UI/HUD; a tilemap must never be routed through it, since it would lose culling, static chunks, per-layer depth and cohabitation with world entities (source: `docs/engine/rendering-2d-3d-spaces.md:31`; confirmed in `ai-agent/audits/analysis-tilemap-render-spaces.md:142`).
+- Screen-space 2D (`Renderer2DComponent`, MGUI) is reserved for UI/HUD; a tilemap must never be routed through it, since it would lose culling, static chunks, per-layer depth and cohabitation with world entities (source: `docs/engine/rendering-2d-3d-spaces.md:31`; confirmed in `docs/audits/analysis-tilemap-render-spaces.md:142`).
 - `Camera2dComponent.PixelSnap` rounds the camera position onto the texel grid (step `1 / Zoom`) only when computing the view matrix; the stored `Target` is never modified (source: `docs/engine/rendering-2d-3d-spaces.md:47-48`).
 - The orthographic projection is `Matrix.CreateOrthographic(viewport.Width / Zoom, viewport.Height / Zoom, viewport.MinDepth, viewport.MaxDepth)`, recomputed on resize (source: `docs/engine/rendering-2d-3d-spaces.md:50`).
 - With the default near/far (`1`/`1000`) and the fixed internal camera distance of 500, the usable depth window is `[Target.Z − 500, Target.Z + 499]` (source: `docs/engine/rendering-2d-3d-spaces.md:53-54`).

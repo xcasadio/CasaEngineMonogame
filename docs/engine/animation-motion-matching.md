@@ -1,5 +1,10 @@
 # Motion Matching Scope In CasaEngine
 
+> **Status:** Design only
+> **Verified against:** `c164e603`
+> **Summary:** Scope, prerequisites and phase-1 architecture proposed for a motion matching research layer. No motion matching code exists; the document lists the existing animation foundations it would reuse.
+> **Code:** none (foundations: `AnimationController`, `AnimationClipSampler`, `AnimationPoseBlender`, `RootMotionDelta`)
+
 ## Overview
 
 Motion matching should stay a research layer on top of the modern animation runtime. The current production path already covers clip playback, blend spaces, layered blending, root motion, advanced cross-fades, events, and IK. A motion matching prototype must reuse those foundations without turning `AnimationController` into a monolith or blocking the shipping locomotion stack.
@@ -11,7 +16,7 @@ Motion matching should stay a research layer on top of the modern animation runt
 - Runtime playback already exposes reusable transition pieces through `AnimationController`, `AnimationPoseBlender`, `BlendSpace1DNode`, `BlendSpace2DNode`, and `AnimationCrossFadeSettings`.
 - Root motion is already observed and consumed through `RootMotionDelta` and `RootMotionMode`.
 - Layering, masks, events, and two-bone IK are already available and should remain orthogonal to any motion matching query system.
-- Import-time clip preparation already exists through `RiggedModelLoader`, `EditorAssetImportService`, and `AnimationClipCompressor`.
+- Import-time clip preparation already exists through `GltfRiggedModelReader`, `EditorAssetImportService`, and `AnimationClipCompressor`.
 - Existing validation patterns already exist in `CasaEngine.Tests/Animation/AnimationControllerTests.cs` and `CasaEngine.Tests/Animation/AnimationClipSamplerTests.cs`.
 - Visual validation can reuse `CasaEngine.Demos/Demos/AnimationBlendDemo.cs` or a later dedicated demo.
 

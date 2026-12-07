@@ -11,6 +11,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.AssetPreview;
 using CasaEngine.EditorServices.History;
+using CasaEngine.EditorServices.ScreenEditor.Preview;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
@@ -135,6 +136,7 @@ public partial class GameEditor : Game, IObservableUpdate
     // ── MGUI core ──────────────────────────────────────────────────────
     private MGDesktop _desktop;
     private FontStashSharpTextEngine _fontStashSharpEngine;
+    private bool _isTextEngineAttachedToUIFonts;
 
     /// <summary>Every question and message of the editor, as MGUI message boxes shown one at a time (ADR-0041).</summary>
     private EditorMessageBoxes _messageBoxes;
@@ -542,6 +544,7 @@ public partial class GameEditor : Game, IObservableUpdate
             RestoreAutomationEditedFilesIfNeeded();
             EditorAssetWriterService.AssetSaved -= OnEditorAssetSaved;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedDetachAudioMixers;
+            CloseEditorWorlds();
             _shaderSourceHotReloadService?.Dispose();
             _projectAudioMuteSync?.Dispose();
             if (_projectAudioMixerSync != null)
@@ -586,6 +589,18 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         base.Dispose(disposing);
+    }
+
+    /// <summary>
+    /// Clears the worlds of the editor before it releases anything they use (ADR-0259): the play world if a session runs, then
+    /// the edit world, which gives <c>OnEndPlay</c> to their proxies and <c>Detach</c> to their components. Nothing to do when the
+    /// editor never created its runtime or has no world. The controller forgets its worlds, so no later stop restores them.
+    /// </summary>
+    private void CloseEditorWorlds()
+    {
+        var (editWorld, playWorld) = EditorPlaySessionController.GetWorldsToClose(_playSessionController, _editorRuntime?.GameManager);
+        EditorWorldSleepService.CloseWorlds(editWorld, playWorld);
+        _playSessionController?.ReleaseWorlds();
     }
 
     private void BuildMenuBar()
@@ -1328,6 +1343,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void OnPlaySessionStarted()
     {
+        // First: a look-through in progress records its gesture, which the suspended history would refuse.
+        _worldViewportPanel?.StopCameraPilot();
         _editorHistory.IsSuspended = true;
         _worldViewportPanel?.EnterPlayMode();
 
@@ -1563,6 +1580,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             _worldViewportPanel = new WorldViewportPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             _worldViewportPanel.ShowGizmoToolbar = true;
+            _worldViewportPanel.AllowsHiddenEntities = true;
             _worldViewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
@@ -2380,6 +2398,11 @@ public partial class GameEditor : Game, IObservableUpdate
                 GameModeEdits = _pendingGameModeEdits,
             };
             _entityDetailsPanel.SelectedComponentChanged += OnEntityDetailsSelectedComponentChanged;
+            _entityDetailsPanel.EntityVisibilityChanged += _ =>
+            {
+                _entitiesPanel?.Refresh();
+                _worldViewportPanel?.OnEntityVisibilityChanged();
+            };
         }
 
         _entityDetailsContent ??= _entityDetailsPanel.CreateContent();
@@ -3283,6 +3306,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (TryGetUIScreenPreviewPanel(panelId, out var previewPanel))
         {
+            previewPanel.ReleaseFonts();
             _screenPreviewPanels.Remove(panelId);
             _screenPreviewPanelTitles.Remove(panelId);
             _screenCommandStacks.Remove(panelId);
@@ -3830,6 +3854,27 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             _cutsceneTimelinePanel?.SetEditorPanel(null);
         }
+    }
+
+    /// <summary>
+    /// The fonts of a screen preview are held on the editor runtime's registry, like a running game's (ADR-0279); the editor
+    /// desktop's text engine, which draws the preview, is attached to that registry once, so the held families resolve there.
+    /// Null without a runtime: the preview then keeps the editor's font.
+    /// </summary>
+    private UIScreenPreviewFonts CreateScreenPreviewFonts()
+    {
+        if (_editorRuntime?.UIFonts is not { } registry)
+        {
+            return null;
+        }
+
+        if (!_isTextEngineAttachedToUIFonts && _fontStashSharpEngine != null)
+        {
+            registry.Attach(_fontStashSharpEngine);
+            _isTextEngineAttachedToUIFonts = true;
+        }
+
+        return new UIScreenPreviewFonts(registry);
     }
 
     private bool TryGetUIScreenPreviewPanel(string panelId, out UIScreenPreviewPanel previewPanel)
@@ -5164,6 +5209,7 @@ public partial class GameEditor : Game, IObservableUpdate
         if (!_screenPreviewPanels.TryGetValue(panelId, out var previewPanel))
         {
             previewPanel = new UIScreenPreviewPanel(_mainWindow);
+            previewPanel.PreviewFonts = CreateScreenPreviewFonts();
             previewPanel.SetSelectionService(_screenSelection);
             previewPanel.DocumentLoaded += _ =>
             {
@@ -9311,6 +9357,12 @@ public partial class GameEditor : Game, IObservableUpdate
                 return DescribeAutomationRefusal(document.AddActionAt(operation.Argument, addSeconds));
             }
 
+            case "resize":
+                return CutsceneTimelineAutomationOperations.Resize(document, operation);
+
+            case "speed":
+                return CutsceneTimelineAutomationOperations.SetSpeed(document, operation);
+
             default:
                 return "refused: unknown or malformed operation";
         }
@@ -11551,10 +11603,10 @@ public partial class GameEditor : Game, IObservableUpdate
         var node = document.FindNode(nodeId);
         if (node == null) return;
 
-        // Use rendered bounds as baseline when no explicit size is set
-        var renderedBounds = _activeScreenPreviewPanel!.GetElementBounds(nodeId);
-        int baseW = renderedBounds?.Width ?? 100;
-        int baseH = renderedBounds?.Height ?? 30;
+        // Use the laid-out size, in screen design pixels (ADR-0277), as baseline when no explicit size is set
+        var designSize = _activeScreenPreviewPanel!.GetElementDesignSize(nodeId);
+        int baseW = designSize?.X ?? 100;
+        int baseH = designSize?.Y ?? 30;
 
         if (node.Properties.TryGetValue("Width", out var wv) && int.TryParse(wv.SerializedValue, out var parsedW))
             baseW = parsedW;
