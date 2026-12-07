@@ -140,6 +140,12 @@ Livrer, sans rien de propre à un jeu :
 
 ---
 
+## Intégration à `origin/main` (2026-12-07)
+
+- Les commits de ce plan ont été rejoués sur `origin/main` (champ de triangles unique, ADR-0282 et ADR-0283), puis fusionnés dans `main` par un commit de fusion qui garde l'historique local.
+- Renumérotation : ADR 0254, 0255 et 0256 de ce plan deviennent ADR-0285, ADR-0286 et ADR-0287 ; les messages des commits rejoués gardent les anciens numéros. Les références plus haut aux ADR 0165 à 0168 et 0249 à 0253 renvoient à la numérotation d'avant la fusion (aujourd'hui ADR-0267 à ADR-0271, ADR-0282 et ADR-0283).
+- `WalkMeshCollisionField` n'existe plus : la surcharge historique de `TryFindInteractionTarget` lit le `TriangleMeshCollisionField` du monde (`HeadingAxisA`, `HeadingAxisB`, `GetHeadingDirection`) ; le cas « walk mesh » des tests d'événements de région est retiré, le cas « champ de triangles » le couvre ; le test du tracé de débogage appelle `DrawCollisionField` et compte les lignes du champ en plus.
+
 ## Points ouverts
 
 | Réf | Sujet | Tâche concernée |

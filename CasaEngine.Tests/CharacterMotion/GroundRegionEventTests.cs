@@ -23,7 +23,6 @@ public sealed class GroundRegionEventTests
     {
         None,
         TriangleField,
-        WalkMesh,
     }
 
     private const float Step = 0.5f;
@@ -46,17 +45,6 @@ public sealed class GroundRegionEventTests
         return new CollisionTriangleMesh(vertices, CollisionTriangleMeshNeighbours.Compute(vertices, triangles, up), up);
     }
 
-    private static WalkMeshCollisionField WalkMesh()
-    {
-        string F(float v) => v.ToString(CultureInfo.InvariantCulture);
-        var json =
-            "{\"up_axis\":\"z\",\"vertices\":[" +
-            $"[{F(-10)},{F(-10)},0],[{F(20)},{F(-10)},0],[{F(20)},{F(20)},0],[{F(-10)},{F(20)},0]]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10}," +
-            "{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}";
-        return new WalkMeshCollisionField(WalkMeshAsset.Parse(json, "meshes/square.walkmesh"));
-    }
-
     private static World CreateWorld(FieldKind kind = FieldKind.None)
     {
         var world = new World();
@@ -64,9 +52,6 @@ public sealed class GroundRegionEventTests
         {
             case FieldKind.TriangleField:
                 world.CollisionField = new TriangleMeshCollisionField(TriangleMesh());
-                break;
-            case FieldKind.WalkMesh:
-                world.CollisionField = WalkMesh();
                 break;
         }
 
@@ -112,7 +97,6 @@ public sealed class GroundRegionEventTests
     [Theory]
     [InlineData(FieldKind.None)]
     [InlineData(FieldKind.TriangleField)]
-    [InlineData(FieldKind.WalkMesh)]
     public void EnterThenStayThenExit_WhateverTheCollisionField(FieldKind kind)
     {
         var world = CreateWorld(kind);
