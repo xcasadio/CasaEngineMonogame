@@ -21,6 +21,12 @@ namespace CasaEngine.Framework.Rendering.ScreenFeedback;
 /// or when the size of the view changes). The effect writes an opaque colour; the draw is opaque, with no depth and no
 /// scissor, and the states it changes are put back.
 /// </para>
+/// <para>
+/// The pass works at the size it is given. In the <see cref="ScreenFeedbackScope.View"/> scope that is the size of the
+/// view; in the <see cref="ScreenFeedbackScope.Window"/> scope (ADR-0290) the target is the whole window as the presenter
+/// produced it, and the rectangle where the image of the view is posed in it is given to the effect as
+/// <c>PresentedRect</c>.
+/// </para>
 /// </remarks>
 internal sealed class ScreenFeedbackPass : IDisposable
 {
@@ -29,6 +35,7 @@ internal sealed class ScreenFeedbackPass : IDisposable
     internal const string HistoryValidName = "HistoryValid";
     internal const string ViewSizeName = "ViewSize";
     internal const string TexelSizeName = "TexelSize";
+    internal const string PresentedRectName = "PresentedRect";
 
     private RenderTarget2D _targetA;
     private RenderTarget2D _targetB;
@@ -45,6 +52,7 @@ internal sealed class ScreenFeedbackPass : IDisposable
     private EffectParameter _historyValidParameter;
     private EffectParameter _viewSizeParameter;
     private EffectParameter _texelSizeParameter;
+    private EffectParameter _presentedRectParameter;
 
     internal ScreenFeedbackPass(ScreenFeedbackService service)
     {
@@ -66,6 +74,8 @@ internal sealed class ScreenFeedbackPass : IDisposable
     /// <summary>
     /// Runs the decision of one tour for a view already drawn into <paramref name="viewTarget"/> (the scene target, or the
     /// retained target): applies the effect when asked, then copies the last output back into <paramref name="viewTarget"/>.
+    /// <paramref name="presentedRect"/> is the rectangle of <paramref name="viewTarget"/> where the image of the view is
+    /// (the window scope); null means the whole target.
     /// </summary>
     internal void Run(
         GraphicsDevice graphicsDevice,
@@ -74,7 +84,8 @@ internal sealed class ScreenFeedbackPass : IDisposable
         in ScreenFeedbackDecision decision,
         RenderTarget2D viewTarget,
         int width,
-        int height)
+        int height,
+        Rectangle? presentedRect = null)
     {
         if (decision.Action == ScreenFeedbackAction.None)
         {
@@ -91,7 +102,7 @@ internal sealed class ScreenFeedbackPass : IDisposable
         {
             if (decision.Action == ScreenFeedbackAction.Apply)
             {
-                ApplyEffect(graphicsDevice, spriteBatch, pool, decision.HistoryValid, viewTarget, width, height);
+                ApplyEffect(graphicsDevice, spriteBatch, pool, decision.HistoryValid, viewTarget, width, height, presentedRect);
             }
 
             CopyOutputTo(graphicsDevice, spriteBatch, viewTarget, width, height);
@@ -143,7 +154,8 @@ internal sealed class ScreenFeedbackPass : IDisposable
         bool historyValid,
         RenderTarget2D viewTarget,
         int width,
-        int height)
+        int height,
+        Rectangle? presentedRect)
     {
         var effect = Service.Effect;
         if (effect == null)
@@ -158,7 +170,7 @@ internal sealed class ScreenFeedbackPass : IDisposable
         Texture2D history = historyValid && _output != null ? _output : viewTarget;
         var next = ReferenceEquals(_output, _targetA) ? _targetB : _targetA;
 
-        BindInputs(effect, viewTarget, history, historyValid, width, height);
+        BindInputs(effect, viewTarget, history, historyValid, width, height, presentedRect);
 
         graphicsDevice.SetRenderTarget(next);
         graphicsDevice.Viewport = new Viewport(0, 0, width, height);
@@ -206,9 +218,11 @@ internal sealed class ScreenFeedbackPass : IDisposable
     /// <summary>
     /// Sets the standard inputs on the effect, each only when the effect declares it:
     /// <c>SceneTexture</c>, <c>HistoryTexture</c>, <c>HistoryValid</c> (a bool, an int or a float), <c>ViewSize</c> and
-    /// <c>TexelSize</c> (a float2 each).
+    /// <c>TexelSize</c> (a float2 each) and <c>PresentedRect</c> (a float4: x, y, width, height, in pixels of the target of
+    /// the pass; the whole target when <paramref name="presentedRect"/> is null).
     /// </summary>
-    internal void BindInputs(Effect effect, Texture2D scene, Texture2D history, bool historyValid, int width, int height)
+    internal void BindInputs(
+        Effect effect, Texture2D scene, Texture2D history, bool historyValid, int width, int height, Rectangle? presentedRect = null)
     {
         if (!ReferenceEquals(effect, _boundEffect))
         {
@@ -218,6 +232,7 @@ internal sealed class ScreenFeedbackPass : IDisposable
             _historyValidParameter = parameters[HistoryValidName];
             _viewSizeParameter = parameters[ViewSizeName];
             _texelSizeParameter = parameters[TexelSizeName];
+            _presentedRectParameter = parameters[PresentedRectName];
             _boundEffect = effect;
         }
 
@@ -225,6 +240,12 @@ internal sealed class ScreenFeedbackPass : IDisposable
         _historyTextureParameter?.SetValue(history);
         _viewSizeParameter?.SetValue(new Vector2(width, height));
         _texelSizeParameter?.SetValue(new Vector2(1.0f / width, 1.0f / height));
+
+        if (_presentedRectParameter != null)
+        {
+            var rect = presentedRect ?? new Rectangle(0, 0, width, height);
+            _presentedRectParameter.SetValue(new Vector4(rect.X, rect.Y, rect.Width, rect.Height));
+        }
 
         if (_historyValidParameter != null)
         {

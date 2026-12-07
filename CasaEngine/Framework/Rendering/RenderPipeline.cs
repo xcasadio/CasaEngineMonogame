@@ -424,7 +424,15 @@ public sealed class RenderPipeline : IDisposable
             // The screen feedback pass decides here, like the capture, because it needs the scene target bound before the view
             // is drawn. Without the pass active the decision is "nothing" and no further line below does anything.
             var feedbackIsTarget = screenFeedback != null && ReferenceEquals(view, screenFeedback.TargetView);
-            var feedbackDecision = feedbackIsTarget
+
+            // The window scope (ADR-0290) takes a view drawn into its own target and shown by a VirtualResolutionPresenter: the
+            // pass then does not run here but at step 8, on the whole window as that presenter produces it. On any other view
+            // the scope changes nothing.
+            var feedbackOnWindow = feedbackIsTarget
+                && plan.ScreenFeedbackOnSurface
+                && screenFeedback.Service.Scope == ScreenFeedbackScope.Window
+                && view.Presenter is VirtualResolutionPresenter { IsDisposed: false };
+            var feedbackDecision = feedbackIsTarget && !feedbackOnWindow
                 ? screenFeedback.Service.Decide(true, plan.ScreenFeedbackEligible, plan.RetainThisFrame, viewRectangle.Width, viewRectangle.Height)
                 : default;
             if (feedbackDecision.WarnIneligible)
@@ -598,7 +606,7 @@ public sealed class RenderPipeline : IDisposable
                 screenFeedback.Run(_graphicsDevice, _spriteBatch, RenderTargetPool.Shared, in feedbackDecision, feedbackTarget,
                     viewRectangle.Width, viewRectangle.Height);
             }
-            else if (feedbackIsTarget && screenFeedback.HoldsTargets)
+            else if (feedbackIsTarget && !feedbackOnWindow && screenFeedback.HoldsTargets)
             {
                 screenFeedback.ReleaseTargetsIfResized(viewRectangle.Width, viewRectangle.Height);
             }
@@ -669,7 +677,15 @@ public sealed class RenderPipeline : IDisposable
 
             // 8. Optional presenter (blit RT → backbuffer, expose texture to UI, etc.)
             long presenterStartTimestamp = Stopwatch.GetTimestamp();
-            view.Presenter?.Present(_graphicsDevice, view);
+            if (feedbackOnWindow)
+            {
+                PresentWithWindowFeedback(view, screenFeedback, (VirtualResolutionPresenter)view.Presenter, initialRenderTarget);
+            }
+            else
+            {
+                view.Presenter?.Present(_graphicsDevice, view);
+            }
+
             view.RenderStats.PresenterCpuMilliseconds += GetElapsedMilliseconds(presenterStartTimestamp);
             view.RenderStats.TotalCpuMilliseconds = GetElapsedMilliseconds(viewStartTimestamp);
 
@@ -695,6 +711,63 @@ public sealed class RenderPipeline : IDisposable
         _graphicsDevice.SetRenderTarget(initialRenderTarget);
         var pp = _graphicsDevice.PresentationParameters;
         _graphicsDevice.Viewport = new Viewport(0, 0, pp.BackBufferWidth, pp.BackBufferHeight);
+    }
+
+    /// <summary>
+    /// Step 8 of a view in the window scope of the screen feedback pass (ADR-0290): the presenter draws into a target of the pool
+    /// at the size of the back buffer, the pass runs on that image (the scaled picture and the bands around it), then the
+    /// result is copied to the initial target, which is what the presenter would have drawn into. The states are put back.
+    /// </summary>
+    private void PresentWithWindowFeedback(
+        RenderView view,
+        ScreenFeedbackPass screenFeedback,
+        VirtualResolutionPresenter presenter,
+        RenderTarget2D initialRenderTarget)
+    {
+        var presentation = _graphicsDevice.PresentationParameters;
+        var windowWidth = presentation.BackBufferWidth;
+        var windowHeight = presentation.BackBufferHeight;
+
+        var decision = screenFeedback.Service.Decide(true, true, false, windowWidth, windowHeight);
+        if (decision.Action == ScreenFeedbackAction.None)
+        {
+            // Nothing to show of the pass yet (before the first step): the presenter alone, as without the pass.
+            screenFeedback.ReleaseTargetsIfResized(windowWidth, windowHeight);
+            presenter.Present(_graphicsDevice, view);
+            return;
+        }
+
+        var previousViewport = _graphicsDevice.Viewport;
+        var previousBlend = _graphicsDevice.BlendState;
+        var previousDepth = _graphicsDevice.DepthStencilState;
+        var previousRasterizer = _graphicsDevice.RasterizerState;
+        var previousSampler = _graphicsDevice.SamplerStates[0];
+
+        var pool = RenderTargetPool.Shared;
+        var windowTarget = pool.Acquire(windowWidth, windowHeight, SurfaceFormat.Color, DepthFormat.None);
+        try
+        {
+            _graphicsDevice.SetRenderTarget(windowTarget);
+            presenter.Present(_graphicsDevice, view);
+            screenFeedback.Run(_graphicsDevice, _spriteBatch, pool, in decision, windowTarget, windowWidth, windowHeight, presenter.PresentedRect);
+
+            _graphicsDevice.SetRenderTarget(initialRenderTarget);
+            _graphicsDevice.Viewport = new Viewport(0, 0, windowWidth, windowHeight);
+            _spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.Opaque,
+                SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
+            _spriteBatch.Draw(windowTarget, new Rectangle(0, 0, windowWidth, windowHeight), Color.White);
+            _spriteBatch.End();
+
+            _graphicsDevice.Viewport = previousViewport;
+            _graphicsDevice.BlendState = previousBlend;
+            _graphicsDevice.DepthStencilState = previousDepth;
+            _graphicsDevice.RasterizerState = previousRasterizer;
+            _graphicsDevice.SamplerStates[0] = previousSampler;
+        }
+        finally
+        {
+            pool.Release(windowTarget);
+        }
     }
 
     // ---- Linear HDR colour pipeline (ADR-0105) ----

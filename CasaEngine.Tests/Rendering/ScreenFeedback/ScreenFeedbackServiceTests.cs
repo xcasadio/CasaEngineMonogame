@@ -288,4 +288,61 @@ public class ScreenFeedbackServiceTests
         Assert.False(Tour(service).HistoryValid);
         Assert.Equal(2, service.StartCount);
     }
+
+    // ---- ADR-0290: the scope ----
+
+    [Fact]
+    public void TheScopeIsView_ByDefault()
+    {
+        Assert.Equal(ScreenFeedbackScope.View, new ScreenFeedbackOptions().Scope);
+        Assert.Equal(ScreenFeedbackScope.View, ScreenFeedbackOptions.Default.Scope);
+        Assert.Equal(ScreenFeedbackScope.View, new ScreenFeedbackService().Scope);
+        Assert.Equal(ScreenFeedbackScope.View, Started().Scope);
+    }
+
+    [Fact]
+    public void TheScopeOfStart_IsKeptUntilStop()
+    {
+        var service = new ScreenFeedbackService();
+        service.Start(AnEffect(), new ScreenFeedbackOptions { Scope = ScreenFeedbackScope.Window });
+
+        Assert.Equal(ScreenFeedbackScope.Window, service.Scope);
+        service.Step();
+        Tour(service);
+        Assert.Equal(ScreenFeedbackScope.Window, service.Scope);
+
+        service.Stop();
+
+        Assert.Equal(ScreenFeedbackScope.View, service.Scope);
+    }
+
+    [Fact]
+    public void ARestart_TakesTheNewScope()
+    {
+        var service = new ScreenFeedbackService();
+        service.Start(AnEffect(), new ScreenFeedbackOptions { Scope = ScreenFeedbackScope.Window });
+
+        service.Start(AnEffect());
+
+        Assert.Equal(ScreenFeedbackScope.View, service.Scope);
+    }
+
+    [Fact]
+    public void AWindowResize_GivesAnInvalidHistory_AtTheSizeTheServiceIsGiven()
+    {
+        // In the window scope the pipeline gives the service the size of the window, not the size of the view.
+        var service = new ScreenFeedbackService();
+        service.Start(AnEffect(), new ScreenFeedbackOptions { Scope = ScreenFeedbackScope.Window });
+
+        service.Step();
+        Assert.False(Tour(service, width: 256, height: 192).HistoryValid);
+        service.Step();
+        Assert.True(Tour(service, width: 256, height: 192).HistoryValid);
+
+        service.Step();
+        var resized = Tour(service, width: 320, height: 200);
+
+        Assert.Equal(ScreenFeedbackAction.Apply, resized.Action);
+        Assert.False(resized.HistoryValid);
+    }
 }
