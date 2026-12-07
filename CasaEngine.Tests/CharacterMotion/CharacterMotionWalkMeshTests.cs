@@ -8,6 +8,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.WalkMeshes;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
+using CasaEngine.Tests.Physics;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -15,8 +16,8 @@ namespace CasaEngine.Tests.CharacterMotion;
 
 /// <summary>
 /// Fixed step, step hooks, motion requests and heading offset of the character motion on a walk mesh (P6, P7 and P8). The walk
-/// meshes are Z-up rectangles split along the diagonal from (minX, minY) to (maxX, maxY): triangle 10 is the one below it
-/// (y &lt;= x) and triangle 11 the one above it. A character has a speed of 2 and a step of 0.5 s unless said otherwise, so it
+/// meshes are Z-up rectangles split along the diagonal from (minX, minY) to (maxX, maxY): triangle 0 is the one below it
+/// (y &lt;= x) and triangle 1 the one above it. A character has a speed of 2 and a step of 0.5 s unless said otherwise, so it
 /// walks 1 unit per step, and its radius is 0.35.
 /// </summary>
 public sealed class CharacterMotionWalkMeshTests
@@ -24,21 +25,17 @@ public sealed class CharacterMotionWalkMeshTests
     private const float Tolerance = 1e-4f;
     private const float Step = 0.5f;
 
-    private static WalkMeshCollisionField Rectangle(float minX, float minY, float maxX, float maxY)
-    {
-        string F(float v) => v.ToString(CultureInfo.InvariantCulture);
-        var json =
-            "{\"up_axis\":\"z\",\"vertices\":[" +
-            $"[{F(minX)},{F(minY)},0],[{F(maxX)},{F(minY)},0],[{F(maxX)},{F(maxY)},0],[{F(minX)},{F(maxY)},0]]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10}," +
-            "{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}";
-        return new WalkMeshCollisionField(WalkMeshAsset.Parse(json, "meshes/rectangle.walkmesh"));
-    }
+    private static TriangleMeshCollisionField Rectangle(float minX, float minY, float maxX, float maxY)
+        => new(TriangleMeshTestData.RectangleZUp(minX, minY, maxX, maxY));
 
     private static Rig CreateWalkMeshRig(Vector3 position, int triangleId, float speed = 2f, Action<CharacterControllerSettings>? configure = null)
     {
         var world = new World { CollisionField = Rectangle(0f, 0f, 10f, 10f) };
-        var rig = CreateRig(world, speed, configure);
+        var rig = CreateRig(world, speed, s =>
+        {
+            s.FieldMoveMode = CharacterFieldMoveMode.HeadingDeflect;
+            configure?.Invoke(s);
+        });
         rig.Controller.Teleport(position, triangleId);
         return rig;
     }
@@ -83,7 +80,7 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void StepHooks_RunOncePerFixedStep_BeforeAndAfterTheMovement()
     {
-        var rig = CreateWalkMeshRig(new Vector3(5f, 5f, 0f), 10);
+        var rig = CreateWalkMeshRig(new Vector3(5f, 5f, 0f), 0);
         rig.World.CharacterMotion.FixedTimeStep = 0.1f;
         rig.Controller.SetMoveIntent(Vector2.UnitX);
         var log = new List<string>();
@@ -175,7 +172,7 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void MoveTo_ZUp_WalksToAPoint_AlongBothHorizontalAxes()
     {
-        var rig = CreateWalkMeshRig(new Vector3(5f, 5f, 0f), 10);
+        var rig = CreateWalkMeshRig(new Vector3(5f, 5f, 0f), 0);
 
         var toEast = rig.World.CharacterMotion.MoveTo(rig.Pawn, new Vector3(9f, 5f, 0f), CharacterMoveToOptions.Default);
         RunSteps(rig, 8);
@@ -196,7 +193,7 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void MoveTo_ArrivalRadius_StopsBeforeThePointWithoutAnySolid()
     {
-        var rig = CreateWalkMeshRig(new Vector3(2f, 5f, 0f), 10);
+        var rig = CreateWalkMeshRig(new Vector3(2f, 5f, 0f), 0);
 
         var handle = rig.World.CharacterMotion.MoveTo(
             rig.Pawn, new Vector3(9f, 5f, 0f), new CharacterMoveToOptions { ArrivalRadius = 3.5f, ControlMode = CharacterControlMode.Cutscene });
@@ -210,7 +207,7 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void MoveTo_FollowsAnEntityThatMoves()
     {
-        var rig = CreateWalkMeshRig(new Vector3(1f, 5f, 0f), 10);
+        var rig = CreateWalkMeshRig(new Vector3(1f, 5f, 0f), 0);
         var target = CreateTarget(rig.World, new Vector3(9f, 5f, 0f));
 
         var handle = rig.World.CharacterMotion.MoveTo(
@@ -233,7 +230,7 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void MoveTo_Followed_EndsWithoutArrivalWhenTheTargetLosesItsRoot()
     {
-        var rig = CreateWalkMeshRig(new Vector3(1f, 5f, 0f), 10);
+        var rig = CreateWalkMeshRig(new Vector3(1f, 5f, 0f), 0);
         var target = CreateTarget(rig.World, new Vector3(9f, 5f, 0f));
         var handle = rig.World.CharacterMotion.MoveTo(rig.Pawn, target, CharacterMoveToOptions.Default);
         RunSteps(rig, 1);
@@ -249,9 +246,9 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void MoveTo_FinalJump_CrossesAnEdgeAndSetsTheTriangleOfArrival()
     {
-        //  Speed 4: a step is 2 units. From (5, 4) in triangle 10 to (4, 5) in triangle 11 is 1.41 units, across the diagonal.
-        var rig = CreateWalkMeshRig(new Vector3(5f, 4f, 0f), 10, speed: 4f);
-        Assert.Equal(10, rig.Controller.CurrentTriangleId);
+        //  Speed 4: a step is 2 units. From (5, 4) in triangle 0 to (4, 5) in triangle 1 is 1.41 units, across the diagonal.
+        var rig = CreateWalkMeshRig(new Vector3(5f, 4f, 0f), 0, speed: 4f);
+        Assert.Equal(0, rig.Controller.CurrentTriangleId);
 
         var handle = rig.World.CharacterMotion.MoveTo(
             rig.Pawn,
@@ -260,7 +257,7 @@ public sealed class CharacterMotionWalkMeshTests
         RunSteps(rig, 1);
 
         Assert.True(handle.HasReachedDestination);
-        Assert.Equal(11, rig.Controller.CurrentTriangleId);
+        Assert.Equal(1, rig.Controller.CurrentTriangleId);
         Assert.Equal(4f, rig.Root.X, Tolerance);
         Assert.Equal(5f, rig.Root.Y, Tolerance);
         Assert.Equal(0f, rig.Root.Z, Tolerance);
@@ -269,7 +266,7 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void MoveTo_FinalJump_FarFromTheTarget_StepsInsteadOfJumping()
     {
-        var rig = CreateWalkMeshRig(new Vector3(2f, 2f, 0f), 10);
+        var rig = CreateWalkMeshRig(new Vector3(2f, 2f, 0f), 0);
 
         var handle = rig.World.CharacterMotion.MoveTo(
             rig.Pawn,
@@ -286,7 +283,7 @@ public sealed class CharacterMotionWalkMeshTests
     {
         //  The target is 1.5 units east of the east wall (x = 10), under one step of 2: the jump is tried, reaches the wall
         //  and is refused; the step that follows is refused too (both side probes and the front probe are outside).
-        var rig = CreateWalkMeshRig(new Vector3(9f, 4f, 0f), 10, speed: 4f);
+        var rig = CreateWalkMeshRig(new Vector3(9f, 4f, 0f), 0, speed: 4f);
 
         var handle = rig.World.CharacterMotion.MoveTo(
             rig.Pawn,
@@ -298,13 +295,13 @@ public sealed class CharacterMotionWalkMeshTests
         Assert.False(handle.HasReachedDestination);
         Assert.Equal(9f, rig.Root.X, Tolerance);
         Assert.Equal(4f, rig.Root.Y, Tolerance);
-        Assert.Equal(10, rig.Controller.CurrentTriangleId);
+        Assert.Equal(0, rig.Controller.CurrentTriangleId);
     }
 
     [Fact]
     public void MoveTo_Cancel_EndsTheRequestWithoutArrival_AndStopsTheCharacter()
     {
-        var rig = CreateWalkMeshRig(new Vector3(2f, 5f, 0f), 10);
+        var rig = CreateWalkMeshRig(new Vector3(2f, 5f, 0f), 0);
         var handle = rig.World.CharacterMotion.MoveTo(rig.Pawn, new Vector3(9f, 5f, 0f), CharacterMoveToOptions.Default);
         RunSteps(rig, 1);
         var position = rig.Root;
@@ -350,7 +347,7 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void InputHeadingOffset_TurnsAPlayerIntent_ButNotAnotherOne()
     {
-        var rig = CreateWalkMeshRig(new Vector3(5f, 5f, 0f), 10, configure: s => s.InputHeadingOffset = MathF.PI / 2f);
+        var rig = CreateWalkMeshRig(new Vector3(5f, 5f, 0f), 0, configure: s => s.InputHeadingOffset = MathF.PI / 2f);
 
         //  Heading 0 points to +X; a quarter turn clockwise seen from +Z points to -Y.
         rig.Controller.SetMoveIntent(Vector2.UnitX, MoveIntentSource.Player);
@@ -374,7 +371,7 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void InputHeadingOffset_TurnsTheIntentOfAnInputSnapshot()
     {
-        var rig = CreateWalkMeshRig(new Vector3(5f, 5f, 0f), 10, configure: s => s.InputHeadingOffset = MathF.PI);
+        var rig = CreateWalkMeshRig(new Vector3(5f, 5f, 0f), 0, configure: s => s.InputHeadingOffset = MathF.PI);
 
         rig.Controller.ApplyInputSnapshot(new CharacterControllerInputSnapshot(Vector2.UnitX, false, false, Vector2.Zero));
         rig.Controller.Update(Step);
@@ -387,7 +384,7 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void InputHeadingOffset_DoesNotKeepAMoveToFromReachingItsTarget()
     {
-        var rig = CreateWalkMeshRig(new Vector3(2f, 5f, 0f), 10, configure: s => s.InputHeadingOffset = MathF.PI / 3f);
+        var rig = CreateWalkMeshRig(new Vector3(2f, 5f, 0f), 0, configure: s => s.InputHeadingOffset = MathF.PI / 3f);
         rig.Controller.SetMoveIntent(Vector2.UnitY, MoveIntentSource.Player);
 
         var handle = rig.World.CharacterMotion.MoveTo(rig.Pawn, new Vector3(8f, 5f, 0f), CharacterMoveToOptions.Default);
@@ -401,7 +398,7 @@ public sealed class CharacterMotionWalkMeshTests
     [Fact]
     public void MoveIntentSource_IsPartOfTheStateSnapshot_AndAnOldSnapshotReadsAsAnotherSource()
     {
-        var rig = CreateWalkMeshRig(new Vector3(5f, 5f, 0f), 10);
+        var rig = CreateWalkMeshRig(new Vector3(5f, 5f, 0f), 0);
         rig.Controller.SetMoveIntent(Vector2.UnitX, MoveIntentSource.Player);
 
         var snapshot = rig.Controller.CaptureStateSnapshot();

@@ -40,7 +40,7 @@ namespace CasaEngine.Framework.Audio.Backends;
 /// backend is unavailable and every call is a silent no-op; waiting on a full ring stops at once.
 /// </para>
 /// </remarks>
-public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, IPsxSpuHost, IAudioBusBackend, IAudioMeteringBackend, IAudioVoiceModulationBackend
+public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, IPsxSpuHost, IAudioBusBackend, IAudioMeteringBackend, IAudioVoiceModulationBackend, IAudioStreamPositionBackend
 {
     public const int DefaultVoiceCapacity = 64;
 
@@ -457,6 +457,19 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         // generation only (0 until it applied the creation). It never relies on events.
         var pending = slot.SubmittedBuffers - _mixer.GetConsumedBufferCount(voice.Index, slot.Generation);
         return pending > 0 ? pending : 0;
+    }
+
+    public bool TryGetPlayedFrames(AudioVoiceHandle voice, out long frames)
+    {
+        if (!TryGetSlot(voice, out var slot) || !slot.IsStreaming)
+        {
+            frames = 0;
+            return false;
+        }
+
+        // Published by the audio thread for this generation only; 0 until it applied the creation.
+        frames = _mixer.GetPulledFrameCount(voice.Index, slot.Generation);
+        return true;
     }
 
     public void Start(AudioVoiceHandle voice)

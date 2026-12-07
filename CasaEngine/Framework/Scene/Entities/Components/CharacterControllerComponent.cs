@@ -188,6 +188,19 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         return new CharacterControllerComponent(this);
     }
 
+    // The motion system drives a controller only while it is active (ADR-0256, ADR-0257).
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        Owner?.World?.CharacterMotion.Register(this);
+    }
+
+    protected override void OnDisable()
+    {
+        Owner?.World?.CharacterMotion.Unregister(this);
+        base.OnDisable();
+    }
+
     public override void Detach()
     {
         _externalMove = null;
@@ -229,9 +242,10 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             return;
         }
 
-        if (Owner?.World?.CollisionField is WalkMeshCollisionField walkMesh)
+        var headingField = ResolveHeadingField();
+        if (headingField != null)
         {
-            UpdateOnWalkMesh(rootComponent, walkMesh, elapsedTime);
+            UpdateOnWalkMesh(rootComponent, headingField, elapsedTime);
             return;
         }
 
@@ -638,11 +652,11 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _lastActualDisplacement = stateSnapshot.LastActualDisplacement;
         _lastContact = default;
         _externalVerticalDisplacement = 0f;
-        _fieldTriangle = -1;
         CurrentHeading = stateSnapshot.CurrentHeading;
         //  The region memberships are not part of the snapshot: they are rebuilt, with an entry, at the next evaluation.
         GroundRegionMemberships.Clear();
         AcquireWalkMeshTriangleAfterPlacement(stateSnapshot.CurrentTriangleId);
+        _fieldTriangle = -1;
     }
 
     public void Teleport(Vector3 position)

@@ -67,6 +67,12 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
     public void RegisterPostShadowCallback(Action<RenderContext> callback)
         => _pipeline.PostShadowPassCallback = callback;
 
+    /// <summary>
+    /// The renderer flushed before this one that draws a picture behind the view. When it drew one in the view being flushed, the
+    /// sky of the environment is left out. Null (the default) draws the sky as usual.
+    /// </summary>
+    public ViewBackgroundRendererComponent ViewBackgroundRenderer { get; set; }
+
     public StaticMeshRendererComponent(Game game) : base(game)
     {
         _submissionOrder = RenderSubmissionOrder.ForGame(game);
@@ -306,6 +312,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             Ibl = frame.Ibl,
             SceneDepth = frame.SceneDepth,
             Stats    = stats,
+            SkipSky  = ViewBackgroundRenderer?.DrewBackground ?? false,
         };
 
         ApplyShadowSettings(frame.Shadows, _shadowResources.Settings);

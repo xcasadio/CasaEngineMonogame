@@ -23,8 +23,8 @@ namespace CasaEngine.WalkMeshSample;
 /// </summary>
 public sealed class WalkMeshSampleScript : GameplayProxy
 {
-    /// <summary>The flag of the triangles of the gate in the walk mesh asset.</summary>
-    public const int GateFlag = 1;
+    /// <summary>The flag of the triangles of the gate in the collision mesh asset.</summary>
+    public const uint GateFlag = 1;
 
     public const string PlayerName = "player";
     public const string FollowerName = "follower";
@@ -53,7 +53,7 @@ public sealed class WalkMeshSampleScript : GameplayProxy
     private const float PushedLogInterval = 1f;
 
     private World _world;
-    private WalkMeshCollisionField _field;
+    private TriangleMeshCollisionField _field;
     private bool _setUp;
     private bool _gateLocked;
     private double _time;
@@ -125,7 +125,7 @@ public sealed class WalkMeshSampleScript : GameplayProxy
 
     private bool TrySetUp()
     {
-        _field = _world.CollisionField as WalkMeshCollisionField;
+        _field = _world.CollisionField as TriangleMeshCollisionField;
         _player = FindEntity(PlayerName);
         _follower = FindEntity(FollowerName);
         _patrol = FindEntity(PatrolName);
@@ -166,7 +166,7 @@ public sealed class WalkMeshSampleScript : GameplayProxy
             }
         }
 
-        Logs.WriteInfo($"WalkMeshSample: {_field.TriangleCount} triangles, {_waypoints.Count} waypoints, gate locked. " +
+        Logs.WriteInfo($"WalkMeshSample: {_field.Mesh.TriangleCount} triangles, {_waypoints.Count} waypoints, gate locked. " +
             "Arrows or WASD walk, Space jumps four metres ahead, E climbs the ladder or talks, L locks or unlocks the gate.");
         _setUp = true;
         return true;
@@ -226,12 +226,12 @@ public sealed class WalkMeshSampleScript : GameplayProxy
     private void SetGateLocked(bool locked)
     {
         _gateLocked = locked;
-        var triangles = _field.Asset.Triangles;
-        for (var index = 0; index < triangles.Length; index++)
+        var mesh = _field.Mesh;
+        for (var index = 0; index < mesh.TriangleCount; index++)
         {
-            if ((triangles[index].Flags & GateFlag) != 0)
+            if ((mesh.GetTriangle(index).Flags & GateFlag) != 0)
             {
-                _field.Locator.SetEntryLocked(triangles[index].Id, locked);
+                _field.Locator.SetEntryLocked(index, locked);
             }
         }
 
@@ -242,8 +242,8 @@ public sealed class WalkMeshSampleScript : GameplayProxy
     {
         var root = _player.RootComponent.Position;
         var heading = _playerController.CurrentHeading;
-        var axisA = Axis(_field.HorizontalAxisA);
-        var axisB = Axis(_field.HorizontalAxisB);
+        var axisA = Axis(_field.HeadingAxisA);
+        var axisB = Axis(_field.HeadingAxisB);
         _field.GetHeadingDirection(heading, out var headingA, out var headingB);
         var target = root + (axisA * headingA + axisB * headingB) * JumpDistance;
 

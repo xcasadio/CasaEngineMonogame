@@ -71,7 +71,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
 
     /// <summary>
     /// Makes the overlay draw <paramref name="source"/> of <paramref name="picture"/>, stretched over the part of the view it
-    /// covers and multiplied by the colour of <see cref="Service"/>, with its blend and layer (ADR-0248). A picture is a
+    /// covers and multiplied by the colour of <see cref="Service"/>, with its blend and layer (ADR-0284). A picture is a
     /// rendering setting of this component, not overlay state: <see cref="ScreenEffectService.SetOverlay(byte,byte,byte,SpriteBlendMode)"/>,
     /// the ramps and <see cref="ScreenEffectService.Clear"/> keep it until <see cref="ClearOverlayPicture"/>. The caller
     /// keeps ownership of <paramref name="picture"/> and may update its pixels between frames.

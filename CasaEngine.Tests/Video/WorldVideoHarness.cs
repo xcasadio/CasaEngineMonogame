@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Video;
 using CasaEngine.Tests.UI.Backend;
@@ -65,7 +66,43 @@ internal sealed class WorldVideoHarness
 
     public CasaEngineGame Game { get; }
 
+    /// <summary>Gives the game an audio component over <paramref name="service"/>, without the device nor the project it
+    /// would otherwise need: the game of this harness is built without its constructor.</summary>
+    public void UseAudio(CasaEngine.Framework.Audio.AudioService service)
+    {
+        var component = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
+        typeof(AudioSystemComponent).GetField("<Service>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(component, service);
+        typeof(CasaEngineGame).GetField("<AudioSystemComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(Game, component);
+    }
+
     public AssetContentManager Manager { get; }
+
+    /// <summary>The view background renderer of the game, set by <see cref="UseViewBackground"/>; null before.</summary>
+    public ViewBackgroundRendererComponent ViewBackground { get; private set; }
+
+    /// <summary>
+    /// Gives the game a view background renderer that draws on the real device, as its LoadContent does for the game it is
+    /// created with: a copy of the sprite effect.
+    /// </summary>
+    public ViewBackgroundRendererComponent UseViewBackground(Game game)
+    {
+        ViewBackground = new ViewBackgroundRendererComponent(Game);
+        ViewBackground.UseEffect(game.Content.Load<Effect>(@"Shaders\SpriteBatch").Clone());
+        typeof(CasaEngineGame).GetField("<ViewBackgroundRendererComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(Game, ViewBackground);
+        return ViewBackground;
+    }
+
+    /// <summary>Another world of the same game.</summary>
+    public World NewWorld(string name)
+    {
+        var world = new World { Name = name };
+        typeof(World).GetProperty(nameof(World.Game), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .SetValue(world, Game);
+        return world;
+    }
 
     public SpriteRendererComponent Renderer { get; }
 
@@ -99,11 +136,15 @@ internal sealed class WorldVideoHarness
         type.GetField("_indexBuffer", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Renderer, indexBuffer);
     }
 
-    /// <summary>Initializes the entity in the world, as the world does when it adds an entity.</summary>
+    /// <summary>
+    /// Initializes the entity in the world and ends its entry, as the world does when it adds an entity: the entity is then
+    /// active, so it is updated and drawn (ADR-0256; an entity that never completed its entry is neither).
+    /// </summary>
     public void AddToWorld(Entity entity)
     {
         entity.Initialize();
         entity.InitializeWithWorld(World);
+        entity.CompleteEntry();
     }
 
     public static object Field(object instance, string name)

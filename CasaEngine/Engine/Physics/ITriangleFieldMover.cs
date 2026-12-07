@@ -16,7 +16,8 @@ public interface ITriangleFieldMover
     /// Index of the triangle under the horizontal coordinates of <paramref name="worldPosition"/>, or
     /// -1 when the position is off the field. <paramref name="hintTriangle"/> (or -1) is where the
     /// search starts; when it contains the position it is kept, even on an edge shared with a lower
-    /// index. Allocation-free.
+    /// index. Without a hint that holds the position, among stacked floors it is the triangle whose plane is the
+    /// nearest at or below the position (ADR-0282). Allocation-free.
     /// </summary>
     int Locate(in Vector3 worldPosition, int hintTriangle);
 

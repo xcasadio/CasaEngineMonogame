@@ -8,9 +8,9 @@ public sealed partial class TriangleMeshCollisionField : ITriangleFieldMover
     public const int MaxLocateSteps = 16;
 
     public int Locate(in Vector3 worldPosition, int hintTriangle)
-        => Locate(CollisionTriangleMesh.Component(worldPosition, Mesh.AxisA), CollisionTriangleMesh.Component(worldPosition, Mesh.AxisB), hintTriangle);
+        => Locate(CollisionTriangleMesh.Component(worldPosition, Mesh.AxisA), CollisionTriangleMesh.Component(worldPosition, Mesh.AxisB), Mesh.HeightOf(worldPosition), hintTriangle);
 
-    internal int Locate(float a, float b, int hintTriangle)
+    internal int Locate(float a, float b, float height, int hintTriangle)
     {
         if (!float.IsFinite(a) || !float.IsFinite(b))
         {
@@ -56,7 +56,10 @@ public sealed partial class TriangleMeshCollisionField : ITriangleFieldMover
             }
         }
 
-        return Mesh.FindTriangle(a, b);
+        // Without a usable hint, floors may be stacked (ADR-0282): the nearest triangle at or below the height, else, under every
+        // floor, the lowest index that holds the point.
+        var ground = Mesh.FindGround(a, b, height, float.PositiveInfinity);
+        return ground >= 0 ? ground : Mesh.FindTriangle(a, b);
     }
 
     /// <summary>Most edges a move may cross.</summary>
@@ -81,7 +84,7 @@ public sealed partial class TriangleMeshCollisionField : ITriangleFieldMover
     {
         var startA = CollisionTriangleMesh.Component(request.Start, Mesh.AxisA);
         var startB = CollisionTriangleMesh.Component(request.Start, Mesh.AxisB);
-        var triangle = Locate(startA, startB, request.StartTriangle);
+        var triangle = Locate(startA, startB, Mesh.HeightOf(request.Start), request.StartTriangle);
 
         if (triangle < 0)
         {

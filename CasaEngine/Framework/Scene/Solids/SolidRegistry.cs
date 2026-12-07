@@ -19,7 +19,7 @@ public enum SolidRadiusRule
 /// The solid cylinders of a world (<see cref="World.World.Solids"/>), in the order they entered it. A
 /// <see cref="SolidCylinderComponent"/> adds itself when its entity enters the world and removes itself when it leaves;
 /// <c>World.Clear</c> and <c>World.ClearEntities</c> empty it. It is consulted only by a character controller in walk mesh
-/// mode (ADR-0251). It is not serialized.
+/// mode (ADR-0269). It is not serialized.
 /// </summary>
 public sealed class SolidRegistry
 {
@@ -130,15 +130,15 @@ public sealed class SolidRegistry
     /// Finds the entity <paramref name="entity"/> can talk to: among the solids with
     /// <see cref="SolidCylinderComponent.IsInteractive"/> (whether or not they are solid, the entity itself excluded), the one whose
     /// centre is the closest in angle to the heading of the entity. A candidate must be inside the cone of half angle
-    /// <paramref name="coneHalfAngle"/> around that heading, on the horizontal plane of the walk mesh; at a horizontal distance
+    /// <paramref name="coneHalfAngle"/> around that heading, on the horizontal plane of the triangle collision field; at a horizontal distance
     /// under <paramref name="range"/> plus the radius of the entity (the radius of its <see cref="SolidCylinderComponent"/>, else
     /// <see cref="CharacterControllerSettings.Radius"/>); and at most <paramref name="maxVerticalGap"/> above or below the
     /// entity (bound included). A candidate exactly on the entity has no direction and counts as straight ahead. Two candidates at
     /// the same angle: the first in registry order.
     /// <para/>
     /// The heading is <see cref="CharacterControllerComponent.CurrentHeading"/>, and the axes and the sense of the heading (that of the
-    /// winding) are those of the walk mesh of the world: with no character controller on the entity, no root, or no walk mesh in its world, nothing is found. No allocation.
-    /// To search in a world that has no walk mesh, or with an orientation of your own, use
+    /// winding) are those of the <see cref="TriangleMeshCollisionField"/> of the world: with no character controller on the entity, no root, or no such field in its world, nothing is found. No allocation.
+    /// To search in a world that has no triangle collision field, or with an orientation of your own, use
     /// <see cref="TryFindInteractionTarget(Entity, Vector3, Vector3, float, float, float, out Entity)"/>.
     /// </summary>
     /// <param name="entity">The entity that looks for a target.</param>
@@ -155,7 +155,7 @@ public sealed class SolidRegistry
 
         target = null;
         var controller = entity.GetComponent<CharacterControllerComponent>();
-        if (controller == null || entity.RootComponent == null || entity.World?.CollisionField is not WalkMeshCollisionField walkMesh)
+        if (controller == null || entity.RootComponent == null || entity.World?.CollisionField is not TriangleMeshCollisionField walkMesh)
         {
             return false;
         }
@@ -163,7 +163,7 @@ public sealed class SolidRegistry
         walkMesh.GetHeadingDirection(controller.CurrentHeading, out var facingA, out var facingB);
         var entityRadius = entity.GetComponent<SolidCylinderComponent>()?.Radius ?? controller.Settings.Radius;
         return FindInteractionTarget(
-            entity, UnitAxis(walkMesh.HorizontalAxisA), UnitAxis(walkMesh.HorizontalAxisB), UnitAxis(walkMesh.UpAxis), facingA, facingB,
+            entity, UnitAxis(walkMesh.HeadingAxisA), UnitAxis(walkMesh.HeadingAxisB), UnitAxis(walkMesh.UpAxis), facingA, facingB,
             entityRadius, range, coneHalfAngle, maxVerticalGap, out target);
     }
 

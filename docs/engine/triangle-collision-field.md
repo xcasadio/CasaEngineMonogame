@@ -2,7 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `4b947e4c`
-> **Summary:** An analytic collision field made of edge-linked triangles (floors, ramps, platforms), its binary `.collisionMesh` asset, a stateful move query and the character controller mode that uses it.
+> **Summary:** An analytic collision field made of edge-linked triangles (floors, ramps, platforms, floors stacked above one another), its binary `.collisionMesh` asset (version 2: flags, segments and points), a stateful move query and the character controller modes that use it.
 > **Code:** `CasaEngine/Engine/Physics/TriangleMeshCollisionField*.cs`, `CollisionTriangleMesh*.cs`, `ITriangleFieldMover`, `CasaEngine.EditorServices/Physics/CollisionTriangleMeshWriter.cs`, `CharacterControllerComponent`
 
 A `TriangleMeshCollisionField` (`CasaEngine/Engine/Physics`) is a `World.CollisionField` made of triangles linked by
@@ -14,22 +14,27 @@ Decisions: [ADR-0165](../decisions/0165-a-triangle-mesh-collision-field-is-an-an
 (field and query), [ADR-0166](../decisions/0166-a-collision-triangle-mesh-is-a-versioned-binary-asset.md)
 (mesh and file), [ADR-0167](../decisions/0167-the-state-of-a-triangle-field-lives-in-the-field.md)
 (dynamic state), [ADR-0168](../decisions/0168-a-character-controller-moves-on-a-triangle-field-as-a-circle.md)
-(character controller).
+(character controller), [ADR-0282](../decisions/0282-one-triangle-field-with-a-version-2-format-and-stacked-floors.md)
+(version 2 of the file, stacked floors, segments and points). The walking by heading, the solids and the segment events
+are described in [walk-mesh.md](walk-mesh.md).
 
 ## Data: `CollisionTriangleMesh`
 
 - Immutable mesh, validated at construction: vertices, triangles (three vertices, three neighbours, group, 8-bit
-  mask, surface tag), up axis (±X, ±Y or ±Z, `Vector3.Up` by default) and absolute tolerance
+  mask, surface tag, a u32 of `Flags` the engine gives no meaning), optional segments and points (data for the
+  game and for the segment events, `CollisionMeshSegment` and `CollisionMeshPoint`), up axis (±X, ±Y or ±Z, `Vector3.Up` by default) and absolute tolerance
   (`DefaultTolerance` = `1e-4`, in world units).
 - Neighbour k of a triangle is the triangle across the edge from vertex k to vertex (k + 1) % 3, or -1.
   `CollisionTriangleMeshNeighbours.Compute` derives them from shared vertices.
-- One surface per horizontal point (version 1): two triangles that overlap horizontally are rejected. A point on a
-  shared edge or vertex belongs to the triangle with the lowest index.
+- Floors may be stacked (ADR-0282): two triangles may overlap horizontally, at the same height or not. The identifier
+  of a triangle is its index. A point on a shared edge or vertex belongs to the triangle with the lowest index.
 - One mesh can serve several fields: the dynamic state lives in the field.
 
 ## `.collisionMesh` file
 
-- Versioned little-endian binary format, documented on `CollisionTriangleMeshFormat` (ADR-0166).
+- Versioned little-endian binary format, documented on `CollisionTriangleMeshFormat` (ADR-0166, ADR-0282). Version 2 is
+  written; it adds the flags of the triangles, a section of segments and a section of points (kinds and properties in
+  the string table). Version 1 is still read (no flags, no segment, no point); any other version is refused.
 - Reading: `CollisionTriangleMeshFormat.Load`/`Read`; an error throws an `InvalidDataException` naming the file and the
   faulty field.
 - Asset loading: `CollisionTriangleMeshLoader`, registered by `AssetLoaderRegistry` for the `CollisionTriangleMesh` type.
@@ -47,13 +52,13 @@ it. The game restores the state with `CaptureState`/`RestoreState` (see below).
 
 ## Ground sampling
 
-`TrySampleGround` returns the height, normal and tag of the triangle under the point, whatever its state, when the point is not below the ground by more than the mesh tolerance and not higher than `maxDropDistance` above it.
+`TrySampleGround` returns the height, normal, tag and index (`GroundSample.TriangleId`) of the triangle under the point, whatever its state. A triangle qualifies when the point is not below its plane by more than the mesh tolerance and not higher than `maxDropDistance` above it; with floors stacked, the qualifying triangle with the smallest drop wins, the lowest index on a tie.
 `IsWalkable` is true when the slope is walkable (`MaxWalkableSlope`, 45° by default), the triangle and its group are
 active and, for the mask overload, `triangle mask & MaskFilter & actor mask` is 0.
 
 ## Move query: `ITriangleFieldMover`
 
-- `Locate(position, hint)`: the triangle that contains the point, starting from the given index, or -1.
+- `Locate(position, hint)`: the triangle that contains the point, starting from the given index, or -1. Without a usable hint the nearest floor at or below the height of the point is taken, else the lowest-index triangle that holds it horizontally.
 - `Move(TriangleFieldMoveRequest)`: start, target, start triangle (-1 when unknown), radius, blocking mask.
   - The point crosses edges into enterable neighbours (`CanEnter`) and slides along the other edges.
   - With a radius, the circle is pushed out of the nearby blocking edges.
@@ -71,7 +76,7 @@ active and, for the mask overload, `triangle mask & MaskFilter & actor mask` is 
 - `ResetState()` restores the initial state. `CaptureState()` returns an immutable snapshot; `RestoreState` applies it
   to a field of the same mesh (same instance, otherwise `ArgumentException`).
 
-## Character controller (ADR-0168)
+## Character controller (ADR-0168, ADR-0283)
 
 Setting `CharacterControllerSettings.FieldMoveMode` (JSON key `field_move_mode`):
 
@@ -81,6 +86,12 @@ Setting `CharacterControllerSettings.FieldMoveMode` (JSON key `field_move_mode`)
   horizontal move is cancelled. `Teleport`, `RestoreStateSnapshot` and a change of field forget the triangle. When the
   field does not implement `ITriangleFieldMover` or does not share the world's up axis, the controller falls back to
   `Footprint`.
+- `HeadingDeflect`: the walking mode of the heading, the deflection and the fixed step, which keeps its own triangle
+  (`CurrentTriangleId`) and reads the entry locks of the locator; described in [walk-mesh.md](walk-mesh.md). With no
+  `TriangleMeshCollisionField` in the world the controller falls back to `Footprint`.
+
+The three modes walk the same mesh: against a wall straight ahead the glide stops one radius inside it, the heading mode
+turns its heading until the step is free (`CharacterFieldMoveModeTests`).
 
 See also [character-controller-features.md](character-controller-features.md).
 
@@ -100,11 +111,7 @@ the pawn, `TriangleField.ToggleRamp` (R / X) switches the ramp off and on.
 `CASAENGINE_TRIANGLE_FIELD_DEMO_AUTOWALK=1` walks the pawn without input: across a ground region, toward two interactive solids (it asks who is in front of it with each orientation), then up the ramp.
 The demo also shows the ground regions and the interaction target by facing, which work on this field ([ground-regions.md](ground-regions.md)): two regions drawn in yellow, the pawn raises their enter, inside and exit events, and `TriangleField.Interact` (E / Y) names the solid in front of it. The log lines are `[GroundRegion] ...` and `[Interaction] ...`.
 
-## Editor preview
-
-Opening a `.collisionMesh` file in the editor shows the read-only preview of a walk mesh ([walk-mesh.md](walk-mesh.md#editor-preview)): information lines (up vector, vertex and triangle counts with the number of triangles that carry a mask, group count, wall edges, bounds) and the top-down picture of `WalkMeshPreviewRasterizer.Render(CollisionTriangleMesh, int)`. The picture is seen from the side the up vector points to: with a negative up vector the two horizontal axes are swapped to keep the handedness, and the heights are measured along the up vector. Masks are not drawn: the engine gives them no meaning of its own. A file the format refuses opens with its error in the lines and the status line.
-
 ## Limits
 
-- One surface per horizontal point: no bridge over a floor in version 1.
+- Overlapping triangles at the same height are accepted and not reported; the lowest index wins.
 - The move query is not thread-safe.

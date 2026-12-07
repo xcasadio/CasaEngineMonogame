@@ -1,10 +1,8 @@
-using System.Globalization;
 using CasaEngine.Core.Time;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Regions;
-using CasaEngine.Framework.Scene.WalkMeshes;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -13,7 +11,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.CharacterMotion;
 
 /// <summary>
-/// Events of the ground regions (ADR-0255) for characters, evaluated by the character motion system once per step on the
+/// Events of the ground regions (ADR-0286) for characters, evaluated by the character motion system once per step on the
 /// position of the root. The regions are squares on the XY plane (Z up): region 1 is [0, 4] x [0, 4], region 2 is [6, 10] x [0, 4]
 /// and region 3 is [0, 10] x [0, 4]. A character is moved by teleporting it, so that the step itself does not matter.
 /// </summary>
@@ -23,7 +21,6 @@ public sealed class GroundRegionEventTests
     {
         None,
         TriangleField,
-        WalkMesh,
     }
 
     private const float Step = 0.5f;
@@ -46,17 +43,6 @@ public sealed class GroundRegionEventTests
         return new CollisionTriangleMesh(vertices, CollisionTriangleMeshNeighbours.Compute(vertices, triangles, up), up);
     }
 
-    private static WalkMeshCollisionField WalkMesh()
-    {
-        string F(float v) => v.ToString(CultureInfo.InvariantCulture);
-        var json =
-            "{\"up_axis\":\"z\",\"vertices\":[" +
-            $"[{F(-10)},{F(-10)},0],[{F(20)},{F(-10)},0],[{F(20)},{F(20)},0],[{F(-10)},{F(20)},0]]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10}," +
-            "{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}";
-        return new WalkMeshCollisionField(WalkMeshAsset.Parse(json, "meshes/square.walkmesh"));
-    }
-
     private static World CreateWorld(FieldKind kind = FieldKind.None)
     {
         var world = new World();
@@ -64,9 +50,6 @@ public sealed class GroundRegionEventTests
         {
             case FieldKind.TriangleField:
                 world.CollisionField = new TriangleMeshCollisionField(TriangleMesh());
-                break;
-            case FieldKind.WalkMesh:
-                world.CollisionField = WalkMesh();
                 break;
         }
 
@@ -112,7 +95,6 @@ public sealed class GroundRegionEventTests
     [Theory]
     [InlineData(FieldKind.None)]
     [InlineData(FieldKind.TriangleField)]
-    [InlineData(FieldKind.WalkMesh)]
     public void EnterThenStayThenExit_WhateverTheCollisionField(FieldKind kind)
     {
         var world = CreateWorld(kind);

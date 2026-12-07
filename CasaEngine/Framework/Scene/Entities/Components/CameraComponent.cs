@@ -6,6 +6,11 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
+/// <summary>
+/// A camera that a <see cref="Rendering.RenderView"/> can look through. It tells its world when it stops being active
+/// (<see cref="EntityComponent.OnDisable"/>): the game manager then moves a view whose camera went away to another active
+/// camera of the world (ADR-0260).
+/// </summary>
 public abstract class CameraComponent : SceneComponent
 {
     /// <summary>The near plane of a camera that carries no depth range when it joins a world.</summary>
@@ -121,6 +126,12 @@ public abstract class CameraComponent : SceneComponent
         _needToComputeProjectionMatrix = true;
     }
 
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        Owner?.World?.NotifyCameraDeactivated(this);
+    }
+
     /// <summary>
     /// True when a camera can keep this depth range: the near plane above 0 and the far plane above the near plane.
     /// An infinite far plane is valid; a NaN is not.
@@ -149,6 +160,9 @@ public abstract class CameraComponent : SceneComponent
         _viewport.Height = height;
         _needToComputeProjectionMatrix = true;
     }
+
+    /// <summary>Draws nothing: its box only marks its place (ADR-0274).</summary>
+    internal override bool DrawsContent => false;
 
     /// <summary>A small box on the camera itself (ADR-0152): it follows the world transform of the camera.</summary>
     public override BoundingBox GetBoundingBox()

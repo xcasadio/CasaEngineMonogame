@@ -5,6 +5,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.WalkMeshes;
 using Microsoft.Xna.Framework;
+using CasaEngine.Tests.Physics;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -12,7 +13,7 @@ namespace CasaEngine.Tests.CharacterMotion;
 
 /// <summary>
 /// The arrival radius of a <c>MoveTo</c> that follows an entity grows by the radius of the solid of that entity (P7, P9).
-/// The walk mesh is a Z-up square of side 10; the follower has a speed of 2 and a step of 0.5 s, so it walks 1 unit per step.
+/// The mesh is a Z-up square of side 10; the follower has a speed of 2 and a step of 0.5 s, so it walks 1 unit per step.
 /// </summary>
 public sealed class CharacterMotionSolidTests
 {
@@ -20,21 +21,18 @@ public sealed class CharacterMotionSolidTests
 
     private static (World World, Entity Pawn) CreateRig(Vector3 position)
     {
-        var json =
-            "{\"up_axis\":\"z\",\"vertices\":[[0,0,0],[10,0,0],[10,10,0],[0,10,0]]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10}," +
-            "{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}";
-        var world = new World { CollisionField = new WalkMeshCollisionField(WalkMeshAsset.Parse(json, "meshes/square.walkmesh")) };
+        var world = new World { CollisionField = new TriangleMeshCollisionField(TriangleMeshTestData.RectangleZUp(0f, 0f, 10f, 10f)) };
         var pawn = new Entity { RootComponent = new TestSceneComponent() };
         var controller = new CharacterControllerComponent();
         controller.Settings.MaxHorizontalSpeed = 2f;
         controller.Settings.Acceleration = float.PositiveInfinity;
         controller.Settings.Deceleration = float.PositiveInfinity;
         controller.Settings.Gravity = 0f;
+        controller.Settings.FieldMoveMode = CharacterFieldMoveMode.HeadingDeflect;
         pawn.AddComponent(controller);
         world.AddEntity(pawn);
         world.Update(FrameTime.FromElapsedTime(0f));
-        controller.Teleport(position, 10);
+        controller.Teleport(position, 0);
         return (world, pawn);
     }
 

@@ -213,6 +213,8 @@ Retour arrière : `git revert` du commit de la tâche (règle « Retour arrière
 
 ### ⚠️ T3 — Composant de lens flare (détail prêt ; attend l'audit du cycle de vie des composants)
 
+> 2026-11-30 : détail remplacé par [lens-flare-tasks.md](lens-flare-tasks.md) (T3 réécrite contre le contrat du cycle de vie, sur `chantier/component-lifecycle` `66f47ef97`). Le détail ci-dessous est gardé pour l'historique.
+
 - Objectif : un composant d'entité dessine une liste d'éléments additifs le long de l'axe qui joint une source (une position relative à la caméra, comme le soleil du RacingGame d'origine) au centre de l'écran.
 - Périmètre : données par élément (texture, position sur l'axe, échelle, couleur), taille de référence, intensité, fondu vers le bord de l'écran, coupure par le jeu ; dessin après la courbe de tons et avant l'interface ; sérialisation dans un monde ; calcul des positions, tailles et opacités dans une fonction pure, testée sans GPU contre des valeurs calculées à la main depuis `LensFlare.cs` de l'original.
 - Fichiers attendus : un composant et ses données sous `Framework/`, son enregistrement et sa sérialisation, tests, ADR, page de doc.

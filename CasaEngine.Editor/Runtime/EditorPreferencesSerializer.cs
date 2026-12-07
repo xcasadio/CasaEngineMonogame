@@ -14,7 +14,12 @@ internal static class EditorPreferencesSerializer
     private const string VersionKey = "version";
     private const string Camera3dKey = "camera_3d";
     private const string Camera2dKey = "camera_2d";
+    private const string ViewportKey = "viewport";
+    private const string ShowHiddenEntitiesKey = "show_hidden_entities";
+    private const string ShowGridKey = "show_grid";
+    private const string ShowCameraPreviewKey = "show_camera_preview";
     private const string InvertYKey = "invert_y";
+    private const string FlySpeedFollowsDistanceKey = "fly_speed_follows_distance";
 
     public static string Write(EditorPreferences preferences)
     {
@@ -32,6 +37,7 @@ internal static class EditorPreferencesSerializer
                 [EditorPreferenceBounds.WheelStepRatio.Key] = c3.WheelStepRatio,
                 [EditorPreferenceBounds.FlySpeed.Key] = c3.FlySpeed,
                 [EditorPreferenceBounds.FlySpeedWheelFactor.Key] = c3.FlySpeedWheelFactor,
+                [FlySpeedFollowsDistanceKey] = c3.FlySpeedFollowsDistance,
                 [EditorPreferenceBounds.FieldOfViewRateDegrees.Key] = c3.FieldOfViewRateDegrees,
                 [EditorPreferenceBounds.DragThresholdPixels.Key] = c3.DragThresholdPixels,
                 [InvertYKey] = c3.InvertY,
@@ -41,6 +47,12 @@ internal static class EditorPreferencesSerializer
                 [EditorPreferenceBounds.PanSpeed2d.Key] = c2.PanSpeed,
                 [EditorPreferenceBounds.ZoomStepsPerNotch2d.Key] = c2.ZoomStepsPerNotch,
                 [InvertYKey] = c2.InvertY,
+            },
+            [ViewportKey] = new JObject
+            {
+                [ShowHiddenEntitiesKey] = preferences.Viewport.ShowHiddenEntities,
+                [ShowGridKey] = preferences.Viewport.ShowGrid,
+                [ShowCameraPreviewKey] = preferences.Viewport.ShowCameraPreview,
             },
         };
 
@@ -81,8 +93,10 @@ internal static class EditorPreferencesSerializer
 
         var defaults3d = new Camera3dPreferences();
         var defaults2d = new Camera2dPreferences();
+        var defaultsViewport = new ViewportPreferences();
         JObject c3 = ReadBlock(json, Camera3dKey, warn);
         JObject c2 = ReadBlock(json, Camera2dKey, warn);
+        JObject viewport = ReadBlock(json, ViewportKey, warn);
 
         var read = new EditorPreferences
         {
@@ -93,6 +107,7 @@ internal static class EditorPreferencesSerializer
                 WheelStepRatio = ReadFloat(c3, EditorPreferenceBounds.WheelStepRatio.Key, defaults3d.WheelStepRatio, warn),
                 FlySpeed = ReadFloat(c3, EditorPreferenceBounds.FlySpeed.Key, defaults3d.FlySpeed, warn),
                 FlySpeedWheelFactor = ReadFloat(c3, EditorPreferenceBounds.FlySpeedWheelFactor.Key, defaults3d.FlySpeedWheelFactor, warn),
+                FlySpeedFollowsDistance = ReadBool(c3, FlySpeedFollowsDistanceKey, defaults3d.FlySpeedFollowsDistance, warn),
                 FieldOfViewRateDegrees = ReadFloat(c3, EditorPreferenceBounds.FieldOfViewRateDegrees.Key, defaults3d.FieldOfViewRateDegrees, warn),
                 DragThresholdPixels = ReadFloat(c3, EditorPreferenceBounds.DragThresholdPixels.Key, defaults3d.DragThresholdPixels, warn),
                 InvertY = ReadBool(c3, InvertYKey, defaults3d.InvertY, warn),
@@ -102,6 +117,12 @@ internal static class EditorPreferencesSerializer
                 PanSpeed = ReadFloat(c2, EditorPreferenceBounds.PanSpeed2d.Key, defaults2d.PanSpeed, warn),
                 ZoomStepsPerNotch = (int)MathF.Round(ReadFloat(c2, EditorPreferenceBounds.ZoomStepsPerNotch2d.Key, defaults2d.ZoomStepsPerNotch, warn)),
                 InvertY = ReadBool(c2, InvertYKey, defaults2d.InvertY, warn),
+            },
+            Viewport = new ViewportPreferences
+            {
+                ShowHiddenEntities = ReadBool(viewport, ShowHiddenEntitiesKey, defaultsViewport.ShowHiddenEntities, warn),
+                ShowGrid = ReadBool(viewport, ShowGridKey, defaultsViewport.ShowGrid, warn),
+                ShowCameraPreview = ReadBool(viewport, ShowCameraPreviewKey, defaultsViewport.ShowCameraPreview, warn),
             },
         };
 

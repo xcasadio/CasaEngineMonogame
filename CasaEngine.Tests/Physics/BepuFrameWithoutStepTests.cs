@@ -249,7 +249,7 @@ public class BepuFrameWithoutStepTests
         player.RootComponent.LocalTransform.Position = new Vector3(0.5f, 0f, 0f);
         var playerCollision = CreateKineticBoxCollision();
         player.RootComponent.AddChildComponent(playerCollision);
-        playerCollision.InitializeWithWorld(world);
+        ManualEntityEntry.Enter(player, world);
         Assert.NotEmpty(playerCollision.Bodies);
 
         physicsWorld.Update(FixedTimeStep);

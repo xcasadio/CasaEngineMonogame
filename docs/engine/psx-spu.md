@@ -110,14 +110,13 @@ The captures fix these limits:
 The hardware origin of the captures rests on their comments. The default cubic interpolation is not what they show,
 and the voice volume sweeps and the reverb have no capture.
 
-The other points psx-spx leaves open (noise generator start, reverb resampling layout and gain, and others) stay marked
+The other points psx-spx leaves open (noise generator start, reverb resampling layout, and others) stay marked
 `AMBIGUOUS (psx-spx)` in the code and listed in open question O19 of `docs/tasks/audio-modern-tasks.md`. For them, the
 tests recompute the psx-spx formulas with synthetic tables, so a misreading would be reproduced by them. Known
-consequences: with the default
-tables the reverb tone is approximate (formula FIR), and the output FIR gain is not compensated (`PsxSpuReverb.cs`).
+consequence: with the default tables the tone of the reverb is approximate (formula FIR). Its output resampling has a
+gain of two, the factor zero stuffing needs; a test independent of the model checks it.
 
-> **Unverified:** the reverb "may come out about half as loud as on the console". The code confirms the missing gain
-> compensation, but no console reference in the repository gives the level.
+Decisions: see ADR-0263.
 
 ## Demo and tests
 

@@ -83,7 +83,7 @@ effects.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, frames: 30, SpriteBlendMode.
 
 ### 2.0.1 Picture (`SetOverlayPicture`)
 
-[ADR-0248](../decisions/0248-the-screen-overlay-can-draw-a-picture.md). The overlay can draw a picture supplied by the game's code instead of the white pixel, for instance a gradient it computes on every update.
+[ADR-0284](../decisions/0284-the-screen-overlay-can-draw-a-picture.md). The overlay can draw a picture supplied by the game's code instead of the white pixel, for instance a gradient it computes on every update.
 
 ```csharp
 var screenEffects = game.ScreenEffectComponent;

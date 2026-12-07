@@ -1,4 +1,3 @@
-using System.Globalization;
 using CasaEngine.Core.Time;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Scene.Entities;
@@ -6,13 +5,14 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.WalkMeshes;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
+using CasaEngine.Tests.Physics;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.CharacterMotion;
 
 /// <summary>
-/// Events of the trigger segments (P10) for characters walking a Z-up walk mesh, evaluated by the character motion system once
+/// Events of the trigger segments (P10) for characters walking a Z-up triangle field in the heading mode, evaluated by the character motion system once
 /// per step. The mesh is the rectangle [0, 20] x [0, 20] unless said otherwise (its axes are a = X and b = Y, heading 0 is +X,
 /// and the intent (cos h, sin h) gives the heading h). A character has a speed of 2 and a step of 0.5 s, so a step is 1 unit
 /// long, and its radius is 0.35 unless said otherwise.
@@ -22,16 +22,8 @@ public sealed class SegmentTriggerTests
     private const float Step = 0.5f;
     private const float Deflect = MathF.PI / 16f;
 
-    private static WalkMeshCollisionField Rectangle(float minX, float minY, float maxX, float maxY)
-    {
-        string F(float v) => v.ToString(CultureInfo.InvariantCulture);
-        var json =
-            "{\"up_axis\":\"z\",\"vertices\":[" +
-            $"[{F(minX)},{F(minY)},0],[{F(maxX)},{F(minY)},0],[{F(maxX)},{F(maxY)},0],[{F(minX)},{F(maxY)},0]]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10}," +
-            "{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}";
-        return new WalkMeshCollisionField(WalkMeshAsset.Parse(json, "meshes/rectangle.walkmesh"));
-    }
+    private static TriangleMeshCollisionField Rectangle(float minX, float minY, float maxX, float maxY)
+        => new(TriangleMeshTestData.RectangleZUp(minX, minY, maxX, maxY));
 
     private static World CreateWorld(float maxX = 20f)
     {
@@ -51,12 +43,13 @@ public sealed class SegmentTriggerTests
         settings.Deceleration = float.PositiveInfinity;
         settings.Gravity = 0f;
         settings.RaisesSegmentEvents = raisesEvents;
+        settings.FieldMoveMode = CharacterFieldMoveMode.HeadingDeflect;
         configure?.Invoke(settings);
         controller.Settings = settings;
         entity.AddComponent(controller);
         world.AddEntity(entity);
         world.Update(FrameTime.FromElapsedTime(0f));
-        controller.Teleport(position, 10);
+        controller.Teleport(position, 0);
         return controller;
     }
 

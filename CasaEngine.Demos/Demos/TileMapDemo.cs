@@ -54,7 +54,7 @@ public class TileMapDemo : Demo
     {
         "The map, its tile set and the character's animations are assets, not code.",
         "The character is a physics body: the arrow keys set its velocity, not its position.",
-        "The gradient is a picture made by the demo's code and drawn by the screen overlay (ADR-0248): dark at the bottom, untouched at the top.",
+        "The gradient is a picture made by the demo's code and drawn by the screen overlay (ADR-0284): dark at the bottom, untouched at the top.",
     };
 
     public override string DocumentationPath => "docs/engine/screen-effects.md";
@@ -289,7 +289,7 @@ public class TileMapDemo : Demo
         }
     }
 
-    // ---- Overlay picture (ADR-0248) ----
+    // ---- Overlay picture (ADR-0284) ----
 
     /// <summary>
     /// Shows or hides the gradient picture. Shown, the overlay draws <see cref="GetOrCreateGradientPicture"/> stretched

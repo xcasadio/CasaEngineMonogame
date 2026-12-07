@@ -258,9 +258,8 @@ internal sealed class AssetPreviewPanel : IDisposable
                 return BuildBitmapFontPreview();
             case AssetPreviewKind.Model:
                 return BuildModelPreview();
-            case AssetPreviewKind.WalkMesh:
             case AssetPreviewKind.CollisionMesh:
-                return BuildWalkMeshPreview();
+                return BuildCollisionMeshPreview();
             case AssetPreviewKind.Text:
                 return BuildTextPreview();
             case AssetPreviewKind.Binary:
@@ -314,11 +313,11 @@ internal sealed class AssetPreviewPanel : IDisposable
         };
     }
 
-    // --------------------------------------------------------------- walk mesh
+    // --------------------------------------------------------------- collision mesh
 
-    private MGElement BuildWalkMeshPreview()
+    private MGElement BuildCollisionMeshPreview()
     {
-        WalkMeshPreviewImage image = _info.WalkMeshImage;
+        CollisionMeshPreviewImage image = _info.CollisionMeshImage;
         if (image == null)
         {
             // The reader already put the reason in the information lines and in the status line.

@@ -53,7 +53,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     public PhysicsType PhysicsType { get; }
 
-    public HashSet<Collision> Collisions { get; }
+    public HashSet<Collision> Collisions { get; } = new();
 
     /// <summary>Tint passed to the renderer. White (no tint) by default.</summary>
     public Color Color { get; set; } = Color.White;
@@ -133,12 +133,17 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     {
         base.InitializeWithWorld(world);
 
+        // ADR-0250: a repeated entry gives back the collisions of the previous one, in the physics world that holds them,
+        // before taking the physics world of this entry.
+        RemoveCollisions();
+
         _spriteRendererComponent = Owner.World.Game.GetGameComponent<SpriteRendererComponent>();
     _depthSortable2DComponent = Owner.GetComponent<DepthSortable2DComponent>();
         _physicsWorldContext = Owner.World.PhysicsWorld;
 
         if (_sprite != null)
         {
+            AddCollisions();
             return;
         }
 
@@ -158,7 +163,11 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     public override void Detach()
     {
+        // ADR-0250: the bodies leave the simulation (and give back their shape) while the physics world is still known:
+        // a body left behind would make the contact dispatch read a component without owner (audit L39).
+        RemoveCollisions();
         ReleaseSpriteAssetHandles();
+        _physicsWorldContext = null;
         base.Detach();
     }
 
@@ -361,18 +370,16 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle, drawDebug: true);
     }
 
-    public override void OnEnabledValueChange()
+    protected override void OnEnable()
     {
-        base.OnEnabledValueChange();
+        base.OnEnable();
+        AddCollisions();
+    }
 
-        if (Owner.IsEnabled)
-        {
-            AddCollisions();
-        }
-        else
-        {
-            RemoveCollisions();
-        }
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        RemoveCollisions();
     }
 
     public override void Load(JObject element)
@@ -486,6 +493,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         var assetInfo = AssetCatalog.Get(spriteDataName);
         if (assetInfo == null)
         {
+            RemoveCollisions();
             ReleaseSpriteAssetHandles();
             _spriteData = null;
             throw new InvalidDataException($"{nameof(StaticSpriteComponent)}: sprite '{spriteDataName}' is not in the asset catalog.");
@@ -553,17 +561,25 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             _sprite = Sprite.Create(spriteData, assetContentManager);
         }
 
-        if (Owner?.IsEnabled != false)
-        {
-            AddCollisions();
-        }
+        AddCollisions();
 
         IsBoundingBoxDirty = true;
         return true;
     }
 
+    /// <summary>
+    /// Builds the collision bodies of the sprite data and inserts them in the physics world. Does nothing without sprite
+    /// data or physics world (before the entry, after a <see cref="Detach"/>), while the component is not active in its world
+    /// (ADR-0257: <see cref="OnEnable"/> builds them, <see cref="OnDisable"/> removes them), or when the bodies already exist
+    /// (ADR-0250: never a second set).
+    /// </summary>
     private void AddCollisions()
     {
+        if (_spriteData == null || _physicsWorldContext == null || _collisionObjects.Count > 0 || !IsActiveInWorld)
+        {
+            return;
+        }
+
         foreach (var collisionShape in _spriteData.CollisionShapes)
         {
             var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, LocalScale, WorldMatrixNoScale, _physicsWorldContext, this);
@@ -577,13 +593,26 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
+    /// <summary>
+    /// Removes every collision body from the simulation, clears the collision data of this component, disposes the bodies
+    /// (which gives back their shape to the cache) and empties the list.
+    /// </summary>
     public void RemoveCollisions()
     {
-        foreach (var (_, collisionObject) in _collisionObjects)
+        if (_collisionObjects.Count == 0)
         {
-            _physicsWorldContext.RemoveCollisionObject(collisionObject);
-            _physicsWorldContext.ClearCollisionDataFrom(this);
+            return;
         }
+
+        for (int i = 0; i < _collisionObjects.Count; i++)
+        {
+            var collisionObject = _collisionObjects[i].Item2;
+            _physicsWorldContext?.RemoveCollisionObject(collisionObject);
+            collisionObject.Dispose();
+        }
+
+        _collisionObjects.Clear();
+        _physicsWorldContext?.ClearCollisionDataFrom(this);
     }
 
     public void TryLoadSpriteData(string spriteDataName)

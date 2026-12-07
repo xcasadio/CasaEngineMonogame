@@ -21,22 +21,10 @@ public sealed class SolidInteractionTests
 {
     private const float Degrees = MathF.PI / 180f;
 
-    private static WalkMeshCollisionField ZUpRectangle()
-    {
-        return new WalkMeshCollisionField(WalkMeshAsset.Parse(
-            "{\"up_axis\":\"z\",\"vertices\":[[0,0,0],[40,0,0],[40,40,0],[0,40,0]]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10},{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}",
-            "meshes/z-up.walkmesh"));
-    }
+    private static TriangleMeshCollisionField ZUpRectangle() => new(TriangleMeshTestData.RectangleZUp(0f, 0f, 40f, 40f));
 
-    private static WalkMeshCollisionField YUpRectangle()
-    {
-        //  Up axis Y: a = Z, b = X. Counter-clockwise in (a, b): (0,0), (40,0), (40,40), (0,40) -> (x, z) = (0,0), (0,40), (40,40), (40,0).
-        return new WalkMeshCollisionField(WalkMeshAsset.Parse(
-            "{\"up_axis\":\"y\",\"vertices\":[[0,0,0],[0,0,40],[40,0,40],[40,0,0]]," +
-            "\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,1],\"id\":10},{\"indices\":[0,2,3],\"neighbors\":[0,-1,-1],\"id\":11}]}",
-            "meshes/y-up.walkmesh"));
-    }
+    //  Up axis Y: the axes of the heading plane are a = Z, b = X.
+    private static TriangleMeshCollisionField YUpRectangle() => new(TriangleMeshTestData.RectangleYUp(40f));
 
     private static Entity CreateEntity(World world, string name)
     {
@@ -46,7 +34,7 @@ public sealed class SolidInteractionTests
     }
 
     /// <summary>A character of radius 1 that walked one step along <paramref name="intent"/> and so faces <see cref="CharacterControllerComponent.CurrentHeading"/>.</summary>
-    private static Rig CreateRig(WalkMeshCollisionField field, Vector3 start, Vector2 intent, float? solidRadius = null)
+    private static Rig CreateRig(TriangleMeshCollisionField field, Vector3 start, Vector2 intent, float? solidRadius = null)
     {
         var world = new World { CollisionField = field };
         var entity = CreateEntity(world, "Speaker");
@@ -55,6 +43,7 @@ public sealed class SolidInteractionTests
         controller.Settings.Height = 2f;
         controller.Settings.MaxHorizontalSpeed = 2f;
         controller.Settings.Acceleration = float.PositiveInfinity;
+        controller.Settings.FieldMoveMode = CharacterFieldMoveMode.HeadingDeflect;
         entity.AddComponent(controller);
         if (solidRadius.HasValue)
         {

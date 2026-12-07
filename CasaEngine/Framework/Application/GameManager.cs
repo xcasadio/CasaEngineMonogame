@@ -8,6 +8,7 @@ using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.UI.MGUI;
 using Microsoft.Xna.Framework;
 using EventArgs = System.EventArgs;
@@ -34,6 +35,11 @@ public class GameManager
     private float _timeScale = 1f;
     private long _frameIndex;
 
+    // ADR-0260: the views whose camera stopped being active, waiting for the end of the update to look for another one.
+    // A list that keeps its capacity: a camera going inactive allocates nothing once it has grown, and a frame without
+    // one reads a count.
+    private readonly List<RenderView> _viewsToRebind = new(4);
+
     public Scene.World.World CurrentWorld
     {
         get => _currentWorld;
@@ -55,6 +61,28 @@ public class GameManager
             }
 
             _timeScale = value;
+        }
+    }
+
+    private void SetCurrentWorld(Scene.World.World world)
+    {
+        if (ReferenceEquals(_currentWorld, world))
+        {
+            return;
+        }
+
+        if (_currentWorld != null)
+        {
+            _currentWorld.CameraDeactivated -= OnCameraDeactivated;
+        }
+
+        // A change of world drops what was waiting for the old one.
+        _viewsToRebind.Clear();
+        _currentWorld = world;
+
+        if (world != null)
+        {
+            world.CameraDeactivated += OnCameraDeactivated;
         }
     }
 
@@ -127,7 +155,7 @@ public class GameManager
                 throw new InvalidOperationException($"World not found in the asset catalog: '{_worldToLoad}'");
             }
 
-            _currentWorld = _game.AssetContentManager.LoadCopy<Scene.World.World>(assetInfo.Id);
+            SetCurrentWorld(_game.AssetContentManager.LoadCopy<Scene.World.World>(assetInfo.Id));
             _worldToLoad = null;
             _isNewWorld = true;
         }
@@ -166,6 +194,84 @@ public class GameManager
 
         FrameTime frameTime = GameTimeHelper.CreateFrameTime(gameTime, TimeScale, _scaledTotalTime, _frameIndex);
         CurrentWorld?.Update(frameTime);
+
+        // ADR-0260: after the whole update, so that a cascade of disables (a parent entity, a script that switches several
+        // cameras) is over and the views only see the final state, and before the draw of the same frame.
+        RebindViewsOfInactiveCameras();
+    }
+
+    /// <summary>
+    /// ADR-0260: a camera of the current world stopped being active. It marks the views that look through it (their world is
+    /// the current world), unless the world is being cleared, closed or asleep, or the editor manages the views. Reads the
+    /// views when a camera goes inactive, never per frame.
+    /// </summary>
+    private void OnCameraDeactivated(CameraComponent camera)
+    {
+        var world = _currentWorld;
+        if (world == null
+            || world.SuspendsViewRebinding
+            || (_game?.ExecutionPolicy?.UseExternalViewManagement ?? false))
+        {
+            return;
+        }
+
+        foreach (var view in ViewManager.Views)
+        {
+            if (ReferenceEquals(view.Camera, camera) && ReferenceEquals(view.World, world) && !_viewsToRebind.Contains(view))
+            {
+                _viewsToRebind.Add(view);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Moves the views marked by <see cref="OnCameraDeactivated"/> whose camera is still inactive to the first active
+    /// camera of the current world (<see cref="ActiveCameraSearch"/>), once. A view that finds none keeps its camera and
+    /// logs one warning: a view is marked once per loss of its camera, and its camera has to be active again to be lost
+    /// again. A world that is being cleared, asleep (ADR-0259) or managed by the editor changes nothing, and no camera is
+    /// ever created here.
+    /// </summary>
+    internal void RebindViewsOfInactiveCameras()
+    {
+        if (_viewsToRebind.Count == 0)
+        {
+            return;
+        }
+
+        var world = _currentWorld;
+        var canRebind = world != null
+            && !world.SuspendsViewRebinding
+            && !(_game?.ExecutionPolicy?.UseExternalViewManagement ?? false);
+
+        for (int i = 0; i < _viewsToRebind.Count; i++)
+        {
+            var view = _viewsToRebind[i];
+            if (!canRebind
+                || !ReferenceEquals(view.World, world)
+                || !ViewManager.TryGetView(view.Id, out var registered)
+                || !ReferenceEquals(registered, view)
+                || view.Camera == null
+                || view.Camera.IsActiveInWorld)
+            {
+                continue;
+            }
+
+            var replacement = ActiveCameraSearch.FindFirstActiveCamera(world);
+            if (replacement == null)
+            {
+                Logs.WriteWarning(
+                    $"View '{view.Name}': its camera '{view.Camera.Name}' is not active and world '{world.Name}' has no active camera. The view keeps its camera.");
+                continue;
+            }
+
+            view.Camera = replacement;
+            VirtualResolutionRuntime.FitCameraToView(
+                view, replacement, _game?.ScreenSizeWidth ?? 0, _game?.ScreenSizeHeight ?? 0, ViewManager.Views.Count, _game?.ActiveVirtualResolution);
+            view.Invalidate();
+            Logs.WriteInfo($"View '{view.Name}': moved to the active camera '{replacement.Name}' of world '{world.Name}'.");
+        }
+
+        _viewsToRebind.Clear();
     }
 
     /// <summary>
@@ -431,9 +537,15 @@ public class GameManager
         _worldToLoad = worldNameToLoad;
     }
 
+    /// <summary>
+    /// Makes <paramref name="world"/> the current world; it loads in the next <see cref="UpdateWorld"/>. The world it replaces
+    /// is not cleared: the caller keeps ownership of it and clears it (<see cref="Scene.World.World.Clear"/>) when it no longer
+    /// needs it (ADR-0253). Only a world loaded by name (<see cref="SetWorldToLoad(string)"/>) is cleared by the manager when it
+    /// is replaced. The engine clears the current world once, when the game closes.
+    /// </summary>
     public void SetWorldToLoad(Scene.World.World world)
     {
-        _currentWorld = world;
+        SetCurrentWorld(world);
         _isNewWorld = true;
     }
 
@@ -441,7 +553,8 @@ public class GameManager
     /// Reinstalls an already-loaded world as the current world without running
     /// LoadContent/BeginPlay again. Used by the editor to bring the edit world back
     /// after a play-in-editor session: that world was set aside fully loaded, so the
-    /// normal load path would duplicate its entities.
+    /// normal load path would duplicate its entities. The world it replaces is not cleared: the caller keeps
+    /// ownership of it (ADR-0253).
     /// </summary>
     public void RestoreWorld(Scene.World.World world)
     {
@@ -449,7 +562,7 @@ public class GameManager
 
         _worldToLoad = null;
         _isNewWorld = false;
-        _currentWorld = world;
+        SetCurrentWorld(world);
         OnWorldChange();
     }
 

@@ -2338,8 +2338,8 @@ public class SceneDepthPrepassGpuTests
         }
     }
 
-    // The test device has the Reach profile, which has no 32-bit indices (StaticModelMesh.Initialize makes them): the buffers are
-    // built here with 16-bit indices and handed to the mesh, whose buffer properties have a private setter.
+    // The test device had the Reach profile, which has no 32-bit indices (StaticModelMesh.Initialize makes them); it is HiDef since
+    // the lens flare occlusion. The buffers are built here with 16-bit indices and handed to the mesh, whose buffer properties have a private setter.
     private static void InitializeWithShortIndices(StaticModelMesh mesh, GraphicsDevice device)
     {
         var vertices = mesh.GetVertices().ToArray();
@@ -2384,7 +2384,8 @@ public class SceneDepthPrepassGpuTests
             Indices = new[] { 0, 1, 2, 0, 2, 3 },
         };
 
-        // The test device has the Reach profile, which has no 32-bit indices: the buffers are made here with 16-bit ones, and the
+        // The test device had the Reach profile (HiDef since the lens flare occlusion), which has no 32-bit indices: the buffers are
+        // made here with 16-bit ones, and the
         // mesh keeps them (its Initialize returns early when valid buffers of the same device are there).
         var vertexBuffer = new VertexBuffer(device, VertexPositionTextureNormalTangentWeights.VertexDeclaration, mesh.Vertices.Length, BufferUsage.None);
         vertexBuffer.SetData(mesh.Vertices);

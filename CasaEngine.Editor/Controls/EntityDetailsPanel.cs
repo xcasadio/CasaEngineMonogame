@@ -67,6 +67,9 @@ public sealed class EntityDetailsPanel
 
     public event Action<EntityComponent> SelectedComponentChanged;
 
+    /// <summary>Raised after the "Visible in game" row changed an entity's <c>is_visible</c>, and after its undo and redo, so the hierarchy can dim or restore the name.</summary>
+    public event Action<Entity> EntityVisibilityChanged;
+
     public EditorHistoryContext HistoryContext
     {
         get => _historyContext;
@@ -1074,6 +1077,22 @@ public sealed class EntityDetailsPanel
 
         var grid = CreatePropertyGrid();
         int rowIndex = 0;
+
+        var visibleInGameEntity = _selectedEntity;
+        var visibleInGameCheckBox = new MGCheckBox(_window)
+        {
+            IsChecked = visibleInGameEntity.IsVisible,
+        };
+        visibleInGameCheckBox.OnCheckStateChanged += (_, e) => EditorWorldOperations.SetEntityVisibleInGame(
+            HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext,
+            visibleInGameEntity,
+            e.NewValue ?? false,
+            () =>
+            {
+                EntityVisibilityChanged?.Invoke(visibleInGameEntity);
+                RebuildPropertyEditors();
+            });
+        rowIndex = AddPropertyRow(grid, rowIndex, "Visible in game", visibleInGameCheckBox);
 
         var sourceCombo = CreateStringCombo(Enum.GetNames<EntityPolicySourceMode>(), _selectedEntity.Policies.PolicySourceMode.ToString(), value =>
         {

@@ -9,8 +9,8 @@ The implemented editor is described in [cutscene-editor.md](cutscene-editor.md).
 
 ## Next
 
-- Multiple selection; automatic scroll and expansion during a drag; keyboard moves; dragging a type from a palette.
+- Multiple selection; automatic scroll and expansion during a drag; dragging a type from a palette.
 - Picking an entity by clicking it in the preview.
 - A view of the game in the preview (camera of the world, virtual resolution); playing the cutscene an input or a world change leads to.
-- Keyboard shortcuts for the transport, a playback speed, and going back in time without a replay.
-- Editing on the timeline: resizing a bar, snapping to other items, moving a clip from a row to another, multiple selection.
+- Going back in time without a replay; transport keys that work outside the timeline; a remembered playback speed.
+- Editing on the timeline: moving a clip from a row to another, a snap guide line, resizing by the left edge, multiple selection.

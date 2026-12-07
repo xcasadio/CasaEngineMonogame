@@ -8,7 +8,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// Ground regions (ADR-0254): membership of a point in a polygon projected along an up axis, the border included, and the query
+/// Ground regions (ADR-0285): membership of a point in a polygon projected along an up axis, the border included, and the query
 /// that returns the first active region in the order of addition. The expected values are worked out by hand.
 /// </summary>
 public sealed class GroundRegionTests
@@ -314,14 +314,18 @@ public sealed class GroundRegionTests
         var drawer = new RecordingDrawer();
 
         //  No collision field at all: the regions are drawn.
-        PhysicsDebugViewRendererComponent.DrawWalkMesh(world, drawer);
+        PhysicsDebugViewRendererComponent.DrawCollisionField(world, drawer);
         Assert.Equal(4, drawer.Lines.Count);
 
-        //  A field of triangles: still drawn by this call (the field itself is drawn by DrawCollisionField).
+        //  A field of triangles: the regions are drawn after the field, four more lines than the field alone.
+        var bare = new World { CollisionField = new TriangleMeshCollisionField(OneTriangle()) };
+        drawer.Lines.Clear();
+        PhysicsDebugViewRendererComponent.DrawCollisionField(bare, drawer);
+        int fieldLines = drawer.Lines.Count;
         drawer.Lines.Clear();
         world.CollisionField = new TriangleMeshCollisionField(OneTriangle());
-        PhysicsDebugViewRendererComponent.DrawWalkMesh(world, drawer);
-        Assert.Equal(4, drawer.Lines.Count);
+        PhysicsDebugViewRendererComponent.DrawCollisionField(world, drawer);
+        Assert.Equal(fieldLines + 4, drawer.Lines.Count);
     }
 
     [Fact]

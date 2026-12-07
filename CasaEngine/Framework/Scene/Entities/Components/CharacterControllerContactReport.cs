@@ -72,11 +72,11 @@ public readonly struct CharacterControllerContactReport
     }
 
     /// <summary>
-    /// Walk mesh mode only (displacement half): the entities the character touched during the last step, without duplicates, in
+    /// Heading mode only (displacement half): the entities the character touched during the last step, without duplicates, in
     /// the order of the first contact. A touched entity is one of an obstacle of the game probe
     /// (<see cref="IMovementObstacleProbe"/>) or a solid of the registry of the world (<see cref="SolidCylinderComponent"/>), at
-    /// any probe of any deflection pass of the step; a front probe that is on a wall does not count. Empty outside walk mesh
-    /// mode and after a reset. The list is kept and refilled by the controller at its next step: read it by index, and copy what
+    /// any probe of any deflection pass of the step; a front probe that is on a wall does not count. Empty outside the heading mode (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>)
+    /// and after a reset. The list is kept and refilled by the controller at its next step: read it by index, and copy what
     /// must outlive the step.
     /// </summary>
     public IReadOnlyList<Entity> WalkMeshObstacles => _walkMeshObstacles ?? Array.Empty<Entity>();

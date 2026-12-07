@@ -1,4 +1,5 @@
 using CasaEngine.Core.Time;
+using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Scene.Entities;
@@ -12,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// The solid cylinder component and the registry of a world (P9, ADR-0251): registration when the entity enters the world,
+/// The solid cylinder component and the registry of a world (P9, ADR-0269): registration when the entity enters the world,
 /// removal when it leaves or when the world is cleared, validation, data, debug draw.
 /// </summary>
 public sealed class SolidCylinderComponentTests
@@ -83,6 +84,54 @@ public sealed class SolidCylinderComponentTests
     }
 
     [Fact]
+    public void ADisabledEntity_LeavesTheRegistry_AndAReenabledOneEntersItAgain()
+    {
+        var world = new World();
+        var entity = AddSolidEntity(world, "Solid");
+        var solid = entity.GetComponent<SolidCylinderComponent>()!;
+
+        entity.IsEnabled = false;
+
+        Assert.Equal(0, world.Solids.Count);
+
+        entity.IsEnabled = true;
+
+        Assert.Equal(1, world.Solids.Count);
+        Assert.Same(solid, world.Solids[0]);
+    }
+
+    [Fact]
+    public void ASleepingEditWorld_HasNoSolidInItsRegistry_AndWakingGivesThemBack()
+    {
+        var world = new World();
+        AddSolidEntity(world, "First");
+        AddSolidEntity(world, "Second");
+
+        EditorWorldSleepService.Sleep(world);
+
+        Assert.Equal(0, world.Solids.Count);
+
+        EditorWorldSleepService.Wake(world);
+
+        Assert.Equal(2, world.Solids.Count);
+    }
+
+    [Fact]
+    public void ADisabledParent_TakesTheSolidOfItsChildOutOfTheRegistry()
+    {
+        var world = new World();
+        var parent = AddSolidEntity(world, "Parent");
+        var child = new Entity { Name = "Child", RootComponent = new TestSceneComponent() };
+        child.AddComponent(new SolidCylinderComponent());
+        parent.AddChild(child);
+        Assert.Equal(2, world.Solids.Count);
+
+        parent.IsEnabled = false;
+
+        Assert.Equal(0, world.Solids.Count);
+    }
+
+    [Fact]
     public void Registry_AddsOnce_AndIgnoresWhatIsNotThere()
     {
         var registry = new SolidRegistry();
@@ -116,6 +165,22 @@ public sealed class SolidCylinderComponentTests
         Assert.Contains("Bad", exception.Message);
         Assert.Contains("radius", exception.Message);
         Assert.Equal(0, world.Solids.Count);
+    }
+
+    [Fact]
+    public void ASolidRefusedOnAnEnteredEntity_StaysOutOfTheRegistry_WhenItsEntityIsEnabledAgain()
+    {
+        var world = new World();
+        var entity = AddSolidEntity(world, "Host");
+        var bad = new SolidCylinderComponent { Radius = -1f, HalfHeight = 1f };
+
+        Assert.Throws<InvalidOperationException>(() => entity.AddComponent(bad));
+
+        entity.IsEnabled = false;
+        entity.IsEnabled = true;
+
+        Assert.Equal(1, world.Solids.Count);
+        Assert.NotSame(bad, world.Solids[0]);
     }
 
     [Fact]
@@ -177,21 +242,19 @@ public sealed class SolidCylinderComponentTests
     }
 
     [Fact]
-    public void DrawDebug_IsCalledByThePhysicsDebugView_ForAWalkMeshWorld()
+    public void DrawDebug_IsCalledByThePhysicsDebugView_ForATriangleFieldWorld()
     {
         var world = new World();
         AddSolidEntity(world, "Solid");
         var drawer = new RecordingDrawer();
 
-        //  Without a walk mesh the registry is inert, and nothing is drawn for it.
-        PhysicsDebugViewRendererComponent.DrawWalkMesh(world, drawer);
+        //  Without a triangle field the registry is inert, and nothing is drawn for it.
+        PhysicsDebugViewRendererComponent.DrawCollisionField(world, drawer);
         Assert.Empty(drawer.Lines);
 
-        world.CollisionField = new CasaEngine.Engine.Physics.WalkMeshCollisionField(
-            CasaEngine.Framework.Scene.WalkMeshes.WalkMeshAsset.Parse(
-                "{\"up_axis\":\"z\",\"vertices\":[[0,0,0],[1,0,0],[1,1,0]],\"triangles\":[{\"indices\":[0,1,2],\"neighbors\":[-1,-1,-1],\"id\":1}]}",
-                "meshes/one.walkmesh"));
-        PhysicsDebugViewRendererComponent.DrawWalkMesh(world, drawer);
+        world.CollisionField = new CasaEngine.Engine.Physics.TriangleMeshCollisionField(
+            TriangleMeshTestData.BuildZUp([new(0, 0, 0), new(1, 0, 0), new(1, 1, 0)], [[0, 1, 2, -1, -1, -1]]));
+        PhysicsDebugViewRendererComponent.DrawCollisionField(world, drawer);
 
         Assert.True(drawer.Lines.Count >= 2 * 24 + 4 + 3);
     }

@@ -3,8 +3,10 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Video;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -24,8 +26,22 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// time received by <see cref="Update"/> (the scaled game time) only while it plays. When it ends, the last picture
 /// stays drawn as long as the entity is visible.
 /// <para/>
+/// The playback follows the activity of the component (ADR-0257): <see cref="EntityComponent.OnDisable"/> (the entity or a
+/// parent entity is disabled, the entity leaves the world) stops the film, and <see cref="EntityComponent.OnEnable"/>
+/// starts it again from its first picture when it was playing at the moment of the <c>OnDisable</c> (with the same
+/// hide-at-the-end rule); the <c>OnDisable</c> also stops the sound of a video that has one. A film that was not playing stays stopped, and an entity that enters the world never plays by
+/// itself. The player and the asset hold are tied to the existence of the component: they are taken in
+/// <see cref="InitializeWithWorld"/> and given back in <see cref="Detach"/>.
+/// <para/>
 /// JSON: <c>video</c> (required), the name or the id of a catalogued <c>mdecvideo</c> asset; <c>color</c> (optional), an
-/// object <c>{ "r", "g", "b", "a" }</c> of integers from 0 to 255, white when absent.
+/// object <c>{ "r", "g", "b", "a" }</c> of integers from 0 to 255, white when absent; <c>sound_bus</c> (optional), the name of
+/// the audio bus that plays the sound of the container, <see cref="AudioBusNames.Music"/> when absent; <c>placement</c>
+/// (optional), <c>sprite</c> (the default) or <c>view_background</c> (see <see cref="Placement"/>).
+/// <para/>
+/// The sound of the film is played by the audio service of the game, with the world as the owner of the voice, so clearing the
+/// world stops it. It starts with the film, not with the world: <see cref="Play"/> creates it and the first update that
+/// advances the film starts it. <see cref="Stop"/> and the release of the component stop it, and an update of a zero time
+/// (the game time scaled to nothing) pauses it until the first update of a positive time.
 /// </summary>
 [DisplayName("Video Sprite")]
 public class VideoSpriteComponent : SceneComponent, IDisposable
@@ -37,8 +53,16 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     private SpriteRendererComponent _spriteRendererComponent;
     private bool _isPlaying;
     private bool _hideWhenEnded;
+    private bool _isSoundPausedByTime;
+    private string _soundBus = AudioBusNames.Music;
+    // ADR-0257: set by OnDisable when the film was playing, consumed by OnEnable; cleared by an explicit Stop() (a cutscene
+    // that gave up on the film while it was off must not see it come back) and by the release of the player.
+    private bool _resumeOnEnable;
+    private bool _resumeHidesWhenEnded;
     private int _width;
     private int _height;
+    private int _notifiedFrame = -1;
+    private CasaEngine.Framework.Scene.World.World _backgroundWorld;
 
     /// <summary>Tint passed to the renderer, as is. White (no tint) by default.</summary>
     public Color Color { get; set; } = Color.White;
@@ -49,8 +73,29 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// </summary>
     public int DrawOrder { get; set; }
 
+    /// <summary>
+    /// Where the film is drawn, read when <see cref="InitializeWithWorld"/> runs. <see cref="VideoPlacement.Sprite"/> (the default)
+    /// draws a sprite of the world. <see cref="VideoPlacement.ViewBackground"/> draws nothing here: the component registers itself
+    /// in its world while it is active (<see cref="EntityComponent.OnEnable"/> to <see cref="EntityComponent.OnDisable"/>), and the world submits the current picture to the view background renderer at the start of the draw of every view, so
+    /// the film stays on screen wherever the camera looks, even paused, as long as the entity is visible in the hierarchy. It is drawn before the
+    /// meshes, fitted without distortion to the viewport; the position, scale and z of the entity play no part. A world draws one
+    /// background per view: the first visible one registered. Meshes are drawn over it, and the sky of the environment is not drawn.
+    /// </summary>
+    public VideoPlacement Placement { get; set; } = VideoPlacement.Sprite;
+
     /// <summary>Name or id of the catalogued <c>mdecvideo</c> asset. Resolved in <see cref="InitializeWithWorld"/>.</summary>
     public string VideoName { get; set; }
+
+    /// <summary>
+    /// Name of the audio bus that plays the sound of the container (ignored by a container without sound).
+    /// <see cref="AudioBusNames.Music"/> by default; null or empty gives the default. Read when the player is created, in
+    /// <see cref="InitializeWithWorld"/>.
+    /// </summary>
+    public string SoundBus
+    {
+        get => _soundBus;
+        set => _soundBus = string.IsNullOrEmpty(value) ? AudioBusNames.Music : value;
+    }
 
     /// <summary>True between <see cref="Play"/> and the end of the film or <see cref="Stop"/>.</summary>
     public bool IsPlaying => _isPlaying;
@@ -73,8 +118,15 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// <summary>The texture the film is drawn from, null without a player.</summary>
     internal Texture2D Texture => _player?.Texture;
 
-    /// <summary>Index of the picture in the texture, -1 without a player.</summary>
-    internal int CurrentFrameIndex => _player?.CurrentFrameIndex ?? -1;
+    /// <summary>Index of the picture in the texture (0 is the first picture), -1 without a player.</summary>
+    public int CurrentFrameIndex => _player?.CurrentFrameIndex ?? -1;
+
+    /// <summary>
+    /// Raised with the new <see cref="CurrentFrameIndex"/> when the picture changes in <see cref="Update"/>, and by each
+    /// <see cref="Play()"/> once the film is back to its first picture (whatever picture it showed before), so a subscriber sees
+    /// the picture a frame is drawn with in the same update. Not raised by <see cref="Stop"/>.
+    /// </summary>
+    public event Action<int> FrameChanged;
 
     public VideoSpriteComponent()
     {
@@ -85,6 +137,8 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         VideoName = other.VideoName;
         Color = other.Color;
         DrawOrder = other.DrawOrder;
+        SoundBus = other.SoundBus;
+        Placement = other.Placement;
     }
 
     public override VideoSpriteComponent Clone()
@@ -102,6 +156,53 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         ReleaseVideo();
         CreatePlayer(Owner.World.Game.AssetContentManager, Owner.World.Game.AudioSystemComponent?.Service);
         IsBoundingBoxDirty = true;
+
+        // A component that is already active when a game initializes it again gets no OnEnable: it registers again here.
+        if (IsActiveInWorld)
+        {
+            RegisterBackground();
+        }
+    }
+
+    // ADR-0257: a view background is registered with its world while the component is active, and only then.
+    private void RegisterBackground()
+    {
+        if (Placement != VideoPlacement.ViewBackground || _player == null || Owner?.World == null)
+        {
+            return;
+        }
+
+        _backgroundWorld?.UnregisterViewBackground(this);
+        _backgroundWorld = Owner.World;
+        _backgroundWorld.RegisterViewBackground(this);
+    }
+
+    private void UnregisterBackground()
+    {
+        _backgroundWorld?.UnregisterViewBackground(this);
+        _backgroundWorld = null;
+    }
+
+    /// <summary>
+    /// Submits the current picture to <paramref name="renderer"/> when this film is a view background whose entity is visible in
+    /// the hierarchy (ADR-0256: itself and its parents).
+    /// Called by the world at the start of the draw of each view. Returns whether it submitted.
+    /// </summary>
+    internal bool TrySubmitBackground(ViewBackgroundRendererComponent renderer)
+    {
+        if (Owner is not { IsVisibleInHierarchy: true })
+        {
+            return false;
+        }
+
+        var texture = _player?.Texture;
+        if (texture == null)
+        {
+            return false;
+        }
+
+        renderer.Submit(texture, Color);
+        return true;
     }
 
     /// <summary>
@@ -142,7 +243,9 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         {
             var graphicsDevice = assetContentManager.GraphicsDevice
                 ?? throw new InvalidOperationException("the asset content manager has no graphics device.");
-            player = new MdecVideoPlayer(graphicsDevice, handle.Asset, audio: audio);
+            // The world owns the voice of the sound, as it does the voices of its sound emitters. No audio service (a game
+            // without audio) leaves the film silent.
+            player = new MdecVideoPlayer(graphicsDevice, handle.Asset, audio: audio, soundBus: SoundBus, soundOwner: Owner.World);
         }
         catch (Exception exception)
         {
@@ -191,28 +294,113 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         }
 
         _player.Restart();
+        _isSoundPausedByTime = false;
         _isPlaying = true;
         _hideWhenEnded = hideWhenEnded;
         PlayGeneration++;
+
+        _notifiedFrame = _player.CurrentFrameIndex;
+        FrameChanged?.Invoke(_notifiedFrame);
     }
 
-    /// <summary>Stops the film where it is. The current picture stays drawn, and the entity is no longer hidden at the end.</summary>
+    /// <summary>
+    /// Stops the film where it is, and its sound for good. The current picture stays drawn, and the entity is no longer hidden
+    /// at the end. A film that a disable stopped is not started again by the next enable after this call.
+    /// </summary>
     public void Stop()
     {
+        _player?.StopSound();
         _isPlaying = false;
         _hideWhenEnded = false;
+        _isSoundPausedByTime = false;
+        _resumeOnEnable = false;
+        _resumeHidesWhenEnded = false;
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+
+        RegisterBackground();
+
+        if (!_resumeOnEnable)
+        {
+            return;
+        }
+
+        var hideWhenEnded = _resumeHidesWhenEnded;
+        _resumeOnEnable = false;
+        _resumeHidesWhenEnded = false;
+        if (_player == null)
+        {
+            return;
+        }
+
+        // The film starts again from its first picture. It is the same play, not a new one: PlayGeneration does not change,
+        // so a cutscene action that still waits for the film (a disable and an enable within one frame) keeps its claim.
+        _player.Restart();
+        _isPlaying = true;
+        _hideWhenEnded = hideWhenEnded;
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+
+        UnregisterBackground();
+
+        // ADR-0257: the film stops where it is; whether it comes back is decided by what it was doing now. A cutscene action
+        // that waits for the film (PlayVideoSprite) sees it stop and ends like it does at the end of the film.
+        if (_isPlaying)
+        {
+            _resumeOnEnable = true;
+            _resumeHidesWhenEnded = _hideWhenEnded;
+            _isPlaying = false;
+            _hideWhenEnded = false;
+        }
+
+        // The film's voice (a video with an audio section) is not paced any more once Update stops advancing the player:
+        // stop it now, whether the film was playing or not, instead of letting the queued second play out. OnEnable's
+        // Restart starts it again with the picture.
+        _player?.StopSound();
     }
 
     public override void Update(float elapsedTime)
     {
         base.Update(elapsedTime);
 
-        if (!_isPlaying || _player == null || !(elapsedTime > 0.0f))
+        if (!_isPlaying || _player == null)
         {
             return;
         }
 
+        if (!(elapsedTime > 0.0f))
+        {
+            // A world paused by its time scale: the sound waits with the picture, and goes on at the first positive time.
+            if (!_isSoundPausedByTime)
+            {
+                _isSoundPausedByTime = true;
+                _player.PauseSound();
+            }
+
+            return;
+        }
+
+        if (_isSoundPausedByTime)
+        {
+            _isSoundPausedByTime = false;
+            _player.ResumeSound();
+        }
+
         _player.Advance(new TimeSpan((long)Math.Round(elapsedTime * (double)TimeSpan.TicksPerSecond)));
+
+        var frameIndex = _player.CurrentFrameIndex;
+        if (frameIndex != _notifiedFrame)
+        {
+            _notifiedFrame = frameIndex;
+            FrameChanged?.Invoke(frameIndex);
+        }
+
         if (_player.IsEnded)
         {
             _isPlaying = false;
@@ -226,7 +414,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
     public override void Draw(float elapsedTime)
     {
-        if (_player == null || _spriteRendererComponent == null)
+        if (Placement == VideoPlacement.ViewBackground || _player == null || _spriteRendererComponent == null)
         {
             return;
         }
@@ -277,6 +465,48 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         VideoName = videoToken.Value<string>();
         Color = element.ContainsKey("color") ? ReadColor(element["color"]) : Color.White;
         DrawOrder = element.ContainsKey("draw_order") ? ReadDrawOrder(element["draw_order"]) : 0;
+        SoundBus = element.ContainsKey("sound_bus") ? ReadSoundBus(element["sound_bus"]) : AudioBusNames.Music;
+        Placement = element.ContainsKey("placement") ? ReadPlacement(element["placement"]) : VideoPlacement.Sprite;
+    }
+
+    internal const string SpritePlacementName = "sprite";
+    internal const string ViewBackgroundPlacementName = "view_background";
+
+    /// <summary>The JSON name of <paramref name="placement"/>.</summary>
+    internal static string GetPlacementName(VideoPlacement placement)
+    {
+        return placement == VideoPlacement.ViewBackground ? ViewBackgroundPlacementName : SpritePlacementName;
+    }
+
+    private static VideoPlacement ReadPlacement(JToken token)
+    {
+        if (token.Type == JTokenType.String)
+        {
+            var name = token.Value<string>();
+            if (name == SpritePlacementName)
+            {
+                return VideoPlacement.Sprite;
+            }
+
+            if (name == ViewBackgroundPlacementName)
+            {
+                return VideoPlacement.ViewBackground;
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(VideoSpriteComponent)}: invalid 'placement' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected \"{SpritePlacementName}\" or \"{ViewBackgroundPlacementName}\".");
+    }
+
+    private static string ReadSoundBus(JToken token)
+    {
+        if (token.Type == JTokenType.String && !string.IsNullOrWhiteSpace(token.Value<string>()))
+        {
+            return token.Value<string>();
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(VideoSpriteComponent)}: invalid 'sound_bus' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected the name of an audio bus.");
     }
 
     private static int ReadDrawOrder(JToken token)
@@ -336,7 +566,12 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
     private void ReleaseVideo()
     {
+        UnregisterBackground();
+        _notifiedFrame = -1;
         _isPlaying = false;
+        _isSoundPausedByTime = false;
+        _resumeOnEnable = false;
+        _resumeHidesWhenEnded = false;
         _player?.Dispose();
         _player = null;
         _assetHandle?.Dispose();

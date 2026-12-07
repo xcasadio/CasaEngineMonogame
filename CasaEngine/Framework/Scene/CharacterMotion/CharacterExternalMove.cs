@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Scene.CharacterMotion;
 
 /// <summary>
-/// A displacement that writes the position of a <see cref="CharacterControllerComponent"/> on a walk mesh by itself, one
+/// A displacement that writes the position of a <see cref="CharacterControllerComponent"/> on a triangle field by itself, one
 /// step of the controller at a time, in place of the walk of the controller: a <see cref="JumpMove"/> or a
 /// <see cref="LadderMove"/>. While it is active the controller applies no gravity, does not look up the ground and does not
 /// deflect: see <see cref="CharacterControllerComponent.BeginExternalMove"/>.
@@ -26,7 +26,7 @@ public abstract class CharacterExternalMove
     /// <summary>True once the move has reached its end: the controller left the external mode and its triangle is the one of the end.</summary>
     public bool IsCompleted { get; private protected set; }
 
-    internal void StartMove(CharacterControllerComponent controller, WalkMeshCollisionField walkMesh, Vector3 position)
+    internal void StartMove(CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh, Vector3 position)
     {
         if (_started)
         {
@@ -37,17 +37,17 @@ public abstract class CharacterExternalMove
         _started = true;
     }
 
-    /// <summary>Validates the move against the walk mesh and captures what it needs from the starting position of the character.</summary>
-    private protected abstract void Begin(CharacterControllerComponent controller, WalkMeshCollisionField walkMesh, Vector3 position);
+    /// <summary>Validates the move against the triangle field and captures what it needs from the starting position of the character.</summary>
+    private protected abstract void Begin(CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh, Vector3 position);
 
     /// <summary>One step: writes the position and the triangle of the controller by <see cref="CharacterControllerComponent.SetExternalPlacement"/>.</summary>
-    internal abstract void Step(CharacterControllerComponent controller, WalkMeshCollisionField walkMesh, float elapsedTime);
+    internal abstract void Step(CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh, float elapsedTime);
 
-    private protected static void RequireTriangle(WalkMeshCollisionField walkMesh, int triangleId, string what)
+    private protected static void RequireTriangle(TriangleMeshCollisionField walkMesh, int triangleId, string what)
     {
-        if (!walkMesh.TryGetTriangleIndex(triangleId, out _))
+        if ((uint)triangleId >= (uint)walkMesh.Mesh.TriangleCount)
         {
-            throw new ArgumentException($"Walk mesh '{walkMesh.Asset.Name}' has no triangle with id {triangleId} ({what}).");
+            throw new ArgumentException($"The triangle field has no triangle with index {triangleId} ({what}; {walkMesh.Mesh.TriangleCount} triangles).");
         }
     }
 

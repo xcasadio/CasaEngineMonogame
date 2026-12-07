@@ -1,8 +1,9 @@
 # ADR-0168: A character controller moves on a triangle field as a circle through the stateful mover query
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0283
 - **Date**: 2026-11-26
 - **Source**: this chantier: `docs/tasks/triangle-collision-field-tasks.md` (task T5.1; decisions D1 and D13)
+- Amended by ADR-0283 on 2026-12-04: `CharacterFieldMoveMode` has a third value, `HeadingDeflect`, the heading and deflection mode of the walking controller; the two values of the Decision below are unchanged.
 
 ## Context
 

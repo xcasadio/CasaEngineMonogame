@@ -33,10 +33,21 @@ public enum ViewportNavigationKeys
     FocusPressed = 1 << 10,
 }
 
+/// <summary>The world axis that points up for a viewport camera: it fixes the horizon the yaw and the pitch refer to.</summary>
+public enum ViewportUpAxis
+{
+    /// <summary>+Y is up, the horizon is the XZ plane. The default.</summary>
+    Y = 0,
+
+    /// <summary>+Z is up, the horizon is the XY plane.</summary>
+    Z = 1,
+}
+
 /// <summary>
 /// Camera placement driven by <see cref="ViewportCameraNavigation"/>: the eye stands at
 /// <c>Pivot - Forward * Distance</c>, with the yaw and pitch convention of
-/// <see cref="OrbitCameraComponent"/>. The field of view is not part of it (ADR-0089).
+/// <see cref="OrbitCameraComponent"/>, taken in the basis of <see cref="UpAxis"/>. The field of view is not part of it
+/// (ADR-0089).
 /// </summary>
 public struct ViewportCameraState
 {
@@ -45,32 +56,42 @@ public struct ViewportCameraState
     public float Yaw;
     public float Pitch;
 
+    /// <summary>The world up axis of the view; <see cref="ViewportUpAxis.Y"/> unless set.</summary>
+    public ViewportUpAxis UpAxis;
+
     public ViewportCameraState(Vector3 pivot, float distance, float yaw, float pitch)
+        : this(pivot, distance, yaw, pitch, ViewportUpAxis.Y)
+    {
+    }
+
+    public ViewportCameraState(Vector3 pivot, float distance, float yaw, float pitch, ViewportUpAxis upAxis)
     {
         Pivot = pivot;
         Distance = distance;
         Yaw = yaw;
         Pitch = pitch;
+        UpAxis = upAxis;
     }
 
-    public readonly Vector3 Forward => ViewportCameraNavigation.ComputeForward(Yaw, Pitch);
+    public readonly Vector3 Forward => ViewportCameraNavigation.ComputeForward(Yaw, Pitch, UpAxis);
 
     public readonly Vector3 Eye => Pivot - Forward * Distance;
 
-    /// <summary>The state of an orbit component (ADR-0148).</summary>
+    /// <summary>The state of an orbit component (ADR-0148), up axis included.</summary>
     public static ViewportCameraState From(OrbitCameraComponent orbit)
     {
         ArgumentNullException.ThrowIfNull(orbit);
-        return new ViewportCameraState(orbit.Target, orbit.Distance, orbit.Yaw, orbit.Pitch);
+        return new ViewportCameraState(orbit.Target, orbit.Distance, orbit.Yaw, orbit.Pitch, orbit.UpAxis);
     }
 
     /// <summary>
-    /// Writes the pivot, distance, yaw and pitch to an orbit component, which poses the camera of its entity. The field
-    /// of view of that camera is left untouched.
+    /// Writes the pivot, distance, yaw, pitch and up axis to an orbit component, which poses the camera of its entity.
+    /// The field of view of that camera is left untouched.
     /// </summary>
     public readonly void ApplyTo(OrbitCameraComponent orbit)
     {
         ArgumentNullException.ThrowIfNull(orbit);
+        orbit.UpAxis = UpAxis;
         orbit.Target = Pivot;
         orbit.Distance = Distance;
         orbit.Yaw = Yaw;
@@ -172,6 +193,28 @@ public sealed class ViewportCameraNavigation
     public float MinFlySpeed { get; set; } = 0.1f;
 
     public float MaxFlySpeed { get; set; } = 1000f;
+
+    private float _flySpeedReferenceDistance;
+
+    /// <summary>
+    /// Pivot distance at which <see cref="FlySpeed"/> applies as is. When positive, the fly moves by
+    /// <c>FlySpeed * (Distance / FlySpeedReferenceDistance)</c> per second, like the wheel step and the pan are
+    /// proportional to the distance; <see cref="FlySpeed"/>, its bounds and the wheel adjustment are unchanged.
+    /// 0 (the default) keeps a fixed speed in world units per second. A negative or NaN value is refused.
+    /// </summary>
+    public float FlySpeedReferenceDistance
+    {
+        get => _flySpeedReferenceDistance;
+        set
+        {
+            if (value < 0f || float.IsNaN(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The fly speed reference distance must be zero or positive.");
+            }
+
+            _flySpeedReferenceDistance = value;
+        }
+    }
 
     /// <summary>Fly speed factor applied per wheel notch while the right button is held.</summary>
     public float FlySpeedWheelFactor { get; set; } = 1.25f;
@@ -279,10 +322,43 @@ public sealed class ViewportCameraNavigation
         return new Vector3(MathF.Sin(yaw) * cosPitch, MathF.Sin(pitch), -MathF.Cos(yaw) * cosPitch);
     }
 
+    /// <summary>
+    /// Unit view direction for a yaw and a pitch around an up axis: the <see cref="ComputeForward(float, float)"/> basis
+    /// turned a quarter of a turn about X, (x, y, z) to (x, -z, y), when the up axis is Z. At yaw 0 and pitch 0 the
+    /// direction is -Z for Y up and +Y for Z up; a growing yaw turns it to the right in both.
+    /// </summary>
+    public static Vector3 ComputeForward(float yaw, float pitch, ViewportUpAxis upAxis)
+    {
+        if (upAxis == ViewportUpAxis.Z)
+        {
+            float cosPitch = MathF.Cos(pitch);
+            return new Vector3(MathF.Sin(yaw) * cosPitch, MathF.Cos(yaw) * cosPitch, MathF.Sin(pitch));
+        }
+
+        return ComputeForward(yaw, pitch);
+    }
+
     /// <summary>Horizontal right vector for a yaw.</summary>
     public static Vector3 ComputeRight(float yaw)
     {
         return new Vector3(MathF.Cos(yaw), 0f, MathF.Sin(yaw));
+    }
+
+    /// <summary>Horizontal right vector for a yaw around an up axis (see <see cref="ComputeForward(float, float, ViewportUpAxis)"/>).</summary>
+    public static Vector3 ComputeRight(float yaw, ViewportUpAxis upAxis)
+    {
+        if (upAxis == ViewportUpAxis.Z)
+        {
+            return new Vector3(MathF.Cos(yaw), -MathF.Sin(yaw), 0f);
+        }
+
+        return ComputeRight(yaw);
+    }
+
+    /// <summary>The unit vector of an up axis in world space.</summary>
+    public static Vector3 GetUpVector(ViewportUpAxis upAxis)
+    {
+        return upAxis == ViewportUpAxis.Z ? Vector3.UnitZ : Vector3.Up;
     }
 
     /// <summary>
@@ -477,10 +553,10 @@ public sealed class ViewportCameraNavigation
 
         // Mouse up (negative dy) moves the eye forward along the horizontal view direction, then the camera
         // turns around the eye.
-        Vector3 move = ComputeForward(state.Yaw, 0f) * (-dy * PanSensitivity * state.Distance);
+        Vector3 move = ComputeForward(state.Yaw, 0f, state.UpAxis) * (-dy * PanSensitivity * state.Distance);
         Vector3 eye = state.Eye + move;
         state.Yaw = WrapYaw(state.Yaw + dx * RotationSensitivity);
-        state.Pivot = eye + ComputeForward(state.Yaw, state.Pitch) * state.Distance;
+        state.Pivot = eye + ComputeForward(state.Yaw, state.Pitch, state.UpAxis) * state.Distance;
         return true;
     }
 
@@ -494,7 +570,7 @@ public sealed class ViewportCameraNavigation
         Vector3 eye = state.Eye;
         state.Yaw = WrapYaw(state.Yaw + dx * RotationSensitivity);
         state.Pitch = Math.Clamp(state.Pitch - PitchDelta(dy), MinPitch, MaxPitch);
-        state.Pivot = eye + ComputeForward(state.Yaw, state.Pitch) * state.Distance;
+        state.Pivot = eye + ComputeForward(state.Yaw, state.Pitch, state.UpAxis) * state.Distance;
         return true;
     }
 
@@ -517,8 +593,8 @@ public sealed class ViewportCameraNavigation
             return false;
         }
 
-        Vector3 forward = ComputeForward(state.Yaw, state.Pitch);
-        Vector3 right = ComputeRight(state.Yaw);
+        Vector3 forward = ComputeForward(state.Yaw, state.Pitch, state.UpAxis);
+        Vector3 right = ComputeRight(state.Yaw, state.UpAxis);
         Vector3 up = Vector3.Cross(right, forward);
         float scale = PanSensitivity * state.Distance;
 
@@ -541,7 +617,7 @@ public sealed class ViewportCameraNavigation
         float distance = state.Distance - amount;
         if (distance < MinDistance)
         {
-            state.Pivot += ComputeForward(state.Yaw, state.Pitch) * (MinDistance - distance);
+            state.Pivot += ComputeForward(state.Yaw, state.Pitch, state.UpAxis) * (MinDistance - distance);
             distance = MinDistance;
         }
         else if (distance > MaxDistance)
@@ -561,12 +637,12 @@ public sealed class ViewportCameraNavigation
             return false;
         }
 
-        Vector3 forward = ComputeForward(state.Yaw, state.Pitch);
-        Vector3 right = ComputeRight(state.Yaw);
+        Vector3 forward = ComputeForward(state.Yaw, state.Pitch, state.UpAxis);
+        Vector3 right = ComputeRight(state.Yaw, state.UpAxis);
         Vector3 localUp = Vector3.Cross(right, forward);
         Vector3 move = forward * Axis(keys, ViewportNavigationKeys.Forward, ViewportNavigationKeys.Backward)
             + right * Axis(keys, ViewportNavigationKeys.Right, ViewportNavigationKeys.Left)
-            + Vector3.Up * Axis(keys, ViewportNavigationKeys.WorldUp, ViewportNavigationKeys.WorldDown)
+            + GetUpVector(state.UpAxis) * Axis(keys, ViewportNavigationKeys.WorldUp, ViewportNavigationKeys.WorldDown)
             + localUp * Axis(keys, ViewportNavigationKeys.LocalUp, ViewportNavigationKeys.LocalDown);
 
         if (move.LengthSquared() < 1e-8f)
@@ -575,7 +651,10 @@ public sealed class ViewportCameraNavigation
         }
 
         move.Normalize();
-        state.Pivot += move * (FlySpeed * elapsedSeconds);
+        float speed = _flySpeedReferenceDistance > 0f
+            ? FlySpeed * (state.Distance / _flySpeedReferenceDistance)
+            : FlySpeed;
+        state.Pivot += move * (speed * elapsedSeconds);
         return true;
     }
 

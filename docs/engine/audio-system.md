@@ -465,6 +465,42 @@ lecture en ligne. En mode travailleur, `GetPosition` donne la position du dernie
 
 **Position jouée d'une voix en flux (ADR-0162).** `AudioService.GetStreamPlayedFrames(voice)` donne le nombre cumulé de trames (une par canal) que le backend a fini de jouer sur une voix créée par `PlayStream`. Elle est déduite de `GetPendingBufferCount` : le service garde, par voix, un anneau (alloué une fois, `StreamPositionHistoryCapacity` = 256 entrées) du total soumis après chaque buffer, et la position est le total au rang `soumis - en attente`. Elle vaut 0 tant qu'aucun buffer n'est consommé (voix non démarrée comprise), ne recule jamais, ne dépasse jamais ce qui a été soumis, reste figée en pause ou en famine, et vaut 0 pour une voix résidente, un handle périmé ou `None`. Granularité : un buffer soumis ; sur le backend logiciel un buffer compte comme consommé environ deux trames de sortie avant d'être audible ; sur MonoGame s'ajoute la latence du backend. Moins de 256 buffers en file par voix ; un buffer abandonné par le backend (journalisé) décale le compte. Elle sert à la vidéo ([video.md §3.1](video.md)) ; `MusicPlayer.GetPosition` mesure autre chose : jusqu'où le décodeur a lu dans le fichier.
 
+**Exact played position of a streaming voice (ADR-0264, kept by ADR-0281).** The video player paces its picture on it when the backend has it, else on `GetStreamPlayedFrames` above.
+`IAudioStreamPositionBackend` is an optional backend capability, detected by a type test like the other ones (ADR-0056); `IAudioBackend` is unchanged.
+Its `TryGetPlayedFrames(voice, out long frames)` gives the source frames a streaming voice has pulled from its queue since it was created, at the rate of the stream, whatever the pitch and the output rate.
+
+```csharp
+var service = game.AudioSystemComponent.Service;
+
+if (service.TryGetPlayedFrames(voice, out var frames))
+{
+    var seconds = frames / (double)sampleRate;
+}
+```
+
+- **Who has it.** `SoftwareAudioBackend` does. `MonoGameAudioBackend` and `NullAudioBackend` do not: `AudioService.TryGetPlayedFrames` returns false, with 0, for them, and also for a stale handle and for a voice that is not a stream. `FakeAudioBackend` (tests) has it, with `ReportsPlayedFrames` to turn it off and `AdvancePlayedFrames(voice, frames)` to drive the position.
+- **How the mixer counts.** `SoftwareMixer` counts the frames pulled in `RenderStreaming` and publishes the count once per block, together with the voice generation, in one `Volatile` store, like the consumed buffers. The game thread reads it without a lock and without allocating (`GetPulledFrameCount`).
+- **What the count means.** It is 0 until the voice is started, and stays 0 (still a valid position) until the audio thread has applied the creation of the voice. It stands still in pause and on an underrun, and counts again when the voice is fed. At the rate of the output, `N` rendered frames give `N + 2` counted frames, because the 4-frame interpolation window pulls 3 frames on the first render: the count leads the audible position by about two frames of the stream, and it ignores the latency of the output device (see section 9).
+- **Wrap.** The count is carried by 32 bits and wraps after 2^32 frames, about 24.8 hours at 48 kHz.
+- **A stopped voice.** The position does not require the mixer to still hold the voice: a stopped stream that is still held reports its last count. A released handle gives false.
+
+**Playing a reader (ADR-0264).** `MusicPlayer.Play(SoundAsset, ...)` opens a whole file by asset id. For a sound that is not an asset, for example a WAV stored inside another file, the caller opens a `WavStreamReader` and gives it to `MusicPlayer.Play(WavStreamReader reader, string busName, object owner, bool start)`:
+
+```csharp
+var window = new WindowedReadStream(fileStream, offset, length);   // [offset, offset + length) of the file
+var reader = new WavStreamReader(window, ownsStream: true);
+var track = music.Play(reader, "Music", owner, start: false);
+
+music.Start(track);                          // starts a track created with start: false
+music.TryGetPlayedFrames(track, out var f);  // false: no position; true with 0 before the start
+```
+
+- **`WindowedReadStream`** is a read-only, seekable view on a range of a readable and seekable stream. Its position 0 is the start of the range and its `Length` the length of the range; a seek before 0 throws `IOException`, a position past the end is allowed and reads return 0; the inner position is restored before each read, so it does not matter where the inner stream was left; `Read(Span<byte>)` does not allocate. It disposes the inner stream with itself by default. `WavStreamReader` reads it unchanged.
+- **The track** is never looped, runs at the default voice parameters, and has every command of a track (`Stop`, `Pause`, `Resume`, `FadeVolume`). With `start: false` the voice is created and its queue filled, but it is silent and still until `Start`. `Start` does nothing for a track already started or a stale handle, and does not resume a paused track.
+- **Ownership.** The player owns the reader from the call on, and disposes it when the track ends and when no track could start (voice refused, player disposed). `Play` returns `MusicTrackHandle.None` then. The owner given is the one of the voice, so `AudioService.StopVoicesOwnedBy(owner)` stops it and the track is dropped at the next `Update`.
+- **End of a track.** A track that plays to its end is released by `MusicPlayer.Update`: the voice is stopped and the handle is stale, so `TryGetPlayedFrames` returns false. A caller that needs the position after the end keeps its last value.
+- **Not used by the video player**, which plays its sound on a streaming voice of its own (ADR-0281, [video.md](video.md#31-sound)).
+
 ---
 
 ## 5 bis. Voix stéréo logicielles
@@ -762,6 +798,7 @@ L'éditeur et le jeu partagent le même processus et le même périphérique. La
 
   > **Unverified:** la valeur « environ 15,6 ms » de cette minuterie : elle dépend de la résolution de minuterie de
   > Windows (le code ne fait qu'un `Thread.Sleep` dans `OpenAlAudioOutput`).
+- **Played position of a streaming voice** (ADR-0264, section 5): the software backend only; the MonoGame backend has none. The count leads the audible position by about two frames of the stream and ignores the output latency, and it wraps after 2^32 frames. A device that stops consuming freezes it.
 - **Pas de persistance des volumes utilisateur.** Les réglages de bus ne sont pas sauvegardés.
 - **La sortie vers la carte son n'est pas couverte par les tests automatiques.** Le mixeur logiciel
   l'est, à l'échantillon près, hors ligne ; la sortie OpenAL passe par le mode stress de la démo.

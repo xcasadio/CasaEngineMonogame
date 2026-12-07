@@ -60,11 +60,27 @@ internal sealed class EditorViewportCameraController
     public float Distance { get; private set; } = DefaultDistance;
     public Vector3 Target { get; private set; } = Vector3.Zero;
 
+    /// <summary>
+    /// World axis that points up for the view (ADR-0273). The navigation state and the orbit receive this same axis, so
+    /// the yaw and the pitch keep the same meaning for the gestures and for the pose of the camera.
+    /// </summary>
+    public ViewportUpAxis UpAxis { get; set; } = ViewportUpAxis.Y;
+
     /// <summary>True while a mouse gesture of the navigation (or a gizmo press it waits on) is in progress.</summary>
     public bool IsGestureActive => _navigation.IsGestureActive;
 
+    /// <summary>
+    /// True while the view looks through a camera of the world (<see cref="EditorCameraPilotSession"/>): a wheel notch
+    /// without the right button, the focus key, the field of view keys and <see cref="Focus"/> change nothing, so that only
+    /// the mouse gestures of the navigation move the piloted camera. The wheel with the right button still sets the fly speed.
+    /// </summary>
+    public bool IsFramingLocked { get; set; }
+
     /// <summary>Current fly speed; right button + wheel changes it.</summary>
     public float FlySpeed => _navigation.FlySpeed;
+
+    /// <summary>Pivot distance at which the fly speed applies as is; 0 when the fly speed does not follow the distance (ADR-0275).</summary>
+    public float FlySpeedReferenceDistance => _navigation.FlySpeedReferenceDistance;
 
     /// <summary>Applies the user's 3D camera preferences (ADR-0091).</summary>
     public void ApplyPreferences(Camera3dPreferences preferences)
@@ -75,6 +91,8 @@ internal sealed class EditorViewportCameraController
         _navigation.WheelStepRatio = preferences.WheelStepRatio;
         _navigation.FlySpeed = preferences.FlySpeed;
         _navigation.FlySpeedWheelFactor = preferences.FlySpeedWheelFactor;
+        // At the start distance the fly keeps the speed of the preference; farther it grows with the distance.
+        _navigation.FlySpeedReferenceDistance = preferences.FlySpeedFollowsDistance ? DefaultDistance : 0f;
         _navigation.FieldOfViewRate = MathHelper.ToRadians(preferences.FieldOfViewRateDegrees);
         _navigation.DragThresholdPixels = preferences.DragThresholdPixels;
         _navigation.InvertY = preferences.InvertY;
@@ -120,10 +138,18 @@ internal sealed class EditorViewportCameraController
 
     public void ApplyTo(OrbitCameraComponent orbit)
     {
+        // The axis first: the pose the orbit computes from the other values already uses the right basis.
+        orbit.UpAxis = UpAxis;
         orbit.Target = Target;
         orbit.Distance = Distance;
         orbit.Yaw = Yaw;
         orbit.Pitch = Pitch;
+    }
+
+    /// <summary>The state the navigation moves: the pivot, distance, yaw and pitch of the controller, with its up axis.</summary>
+    internal ViewportCameraState CreateNavigationState()
+    {
+        return new ViewportCameraState(Target, Distance, Yaw, Pitch, UpAxis);
     }
 
     public EditorViewportCameraState CaptureState()
@@ -146,6 +172,11 @@ internal sealed class EditorViewportCameraController
 
     public void Focus(Vector3 target, float? distance = null)
     {
+        if (IsFramingLocked)
+        {
+            return;
+        }
+
         Target = target;
 
         if (distance.HasValue)
@@ -227,6 +258,10 @@ internal sealed class EditorViewportCameraController
             {
                 activateView(false);
                 wheelNotches = EditorViewport2dCameraController.WheelDeltaToSteps(inputContext.VerticalWheelDelta);
+                if (IsFramingLocked && (buttons & ViewportMouseButtons.Right) == 0)
+                {
+                    wheelNotches = 0f;
+                }
             }
         }
 
@@ -237,7 +272,7 @@ internal sealed class EditorViewportCameraController
             // is held they neither fly the camera nor frame the selection.
             bool controlHeld = keyboardState.IsKeyDown(Keys.LeftControl) || keyboardState.IsKeyDown(Keys.RightControl);
             keys = ViewportCameraNavigation.ReadKeys(keyboardState, _previousKeyboardState, !controlHeld);
-            if (!isKeyboardFocused)
+            if (!isKeyboardFocused || IsFramingLocked)
             {
                 keys &= ~ViewportNavigationKeys.FocusPressed;
             }
@@ -262,7 +297,7 @@ internal sealed class EditorViewportCameraController
             _navigation.Reset();
         }
 
-        var state = new ViewportCameraState(Target, Distance, Yaw, Pitch);
+        var state = CreateNavigationState();
         ViewportNavigationResult result = _navigation.Update(ref state, input);
 
         if (result.CameraChanged)
@@ -271,7 +306,7 @@ internal sealed class EditorViewportCameraController
             ApplyTo(orbit);
         }
 
-        if (result.FieldOfViewDelta != 0f)
+        if (result.FieldOfViewDelta != 0f && !IsFramingLocked)
         {
             camera.FieldOfView += result.FieldOfViewDelta;
         }

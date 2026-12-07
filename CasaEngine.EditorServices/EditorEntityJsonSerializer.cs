@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets.Sprites;
+using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -313,6 +314,10 @@ internal static class EditorEntityJsonSerializer
                 SaveSoundEmitterComponent(soundEmitterComponent, node);
                 return;
 
+            case LensFlareComponent lensFlareComponent:
+                SaveLensFlareComponent(lensFlareComponent, node);
+                return;
+
             case SceneComponent sceneComponent:
                 SaveSceneComponent(sceneComponent, node);
                 return;
@@ -495,6 +500,16 @@ internal static class EditorEntityJsonSerializer
         {
             node.Add("draw_order", component.DrawOrder);
         }
+
+        if (component.SoundBus != AudioBusNames.Music)
+        {
+            node.Add("sound_bus", component.SoundBus);
+        }
+
+        if (component.Placement != VideoPlacement.Sprite)
+        {
+            node.Add("placement", VideoSpriteComponent.GetPlacementName(component.Placement));
+        }
     }
 
     private static void SaveTileMapComponent(TileMapComponent component, JObject node)
@@ -514,6 +529,87 @@ internal static class EditorEntityJsonSerializer
         node.Add("is_looped_override", component.IsLoopedOverride.HasValue
             ? new JValue(component.IsLoopedOverride.Value)
             : JValue.CreateNull());
+    }
+
+    /// <summary>
+    /// ADR-0261: the settings of the flare, each written only when it differs from its default, and the list of its
+    /// elements, always written; the four keys that place and paint an element are always written, its intensity and its
+    /// fade only when they differ from their default. <see cref="LensFlareComponent.Load"/> reads them back.
+    /// </summary>
+    private static void SaveLensFlareComponent(LensFlareComponent component, JObject node)
+    {
+        SaveSceneComponent(component, node);
+
+        if (component.CameraRelative)
+        {
+            node.Add("camera_relative", true);
+        }
+
+        if (component.Intensity != 1f)
+        {
+            node.Add("intensity", component.Intensity);
+        }
+
+        if (component.Size != LensFlareComponent.DefaultSize)
+        {
+            node.Add("size", component.Size);
+        }
+
+        if (component.EdgeFadeStart != 0f)
+        {
+            node.Add("edge_fade_start", component.EdgeFadeStart);
+        }
+
+        // ADR-0262: the occlusion settings, additive keys, written only when they differ from their default.
+        if (component.Occlusion)
+        {
+            node.Add("occlusion", true);
+        }
+
+        if (component.OcclusionSize != LensFlareComponent.DefaultOcclusionSize)
+        {
+            node.Add("occlusion_size", component.OcclusionSize);
+        }
+
+        if (component.OcclusionFadeSpeed != LensFlareComponent.DefaultOcclusionFadeSpeed)
+        {
+            node.Add("occlusion_fade_speed", component.OcclusionFadeSpeed);
+        }
+
+        var elementsArray = new JArray();
+        foreach (var element in component.Elements)
+        {
+            // A null entry is skipped, as the layout skips it.
+            if (element == null)
+            {
+                continue;
+            }
+
+            var elementNode = new JObject
+            {
+                { "texture_asset_id", element.TextureAssetId.ToString() },
+                { "position", element.Position },
+                { "scale", element.Scale },
+            };
+
+            var colorNode = new JObject();
+            element.Color.Save(colorNode);
+            elementNode.Add("color", colorNode);
+
+            if (element.Intensity != 1f)
+            {
+                elementNode.Add("intensity", element.Intensity);
+            }
+
+            if (!element.FadesAtScreenEdge)
+            {
+                elementNode.Add("fades_at_screen_edge", false);
+            }
+
+            elementsArray.Add(elementNode);
+        }
+
+        node.Add("elements", elementsArray);
     }
 
     private static void SaveParticleSystemComponent(ParticleSystemComponent component, JObject node)
@@ -624,7 +720,6 @@ internal static class EditorEntityJsonSerializer
         settingsNode.Add("walkability_mask", settings.WalkabilityMask);
         settingsNode.Add("max_fall_speed", settings.MaxFallSpeed);
         settingsNode.Add("min_move_distance", settings.MinMoveDistance);
-        settingsNode.Add("field_move_mode", settings.FieldMoveMode.ToString());
         settingsNode.Add("ground_offset", settings.GroundOffset);
         settingsNode.Add("slope_mode", settings.SlopeMode.ToString());
         settingsNode.Add("probe_angle", settings.ProbeAngle);
@@ -636,6 +731,7 @@ internal static class EditorEntityJsonSerializer
         settingsNode.Add("input_heading_offset", settings.InputHeadingOffset);
         settingsNode.Add("raises_push_on_contact", settings.RaisesPushOnContact);
         settingsNode.Add("raises_segment_events", settings.RaisesSegmentEvents);
+        settingsNode.Add("field_move_mode", settings.FieldMoveMode.ToString());
         settingsNode.Add("raises_region_events", settings.RaisesRegionEvents);
         node.Add("settings", settingsNode);
 

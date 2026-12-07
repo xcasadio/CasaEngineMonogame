@@ -52,6 +52,8 @@ internal sealed class EditorPreferencesPanel
             p => p.Camera3d.FlySpeed, (p, v) => p with { Camera3d = p.Camera3d with { FlySpeed = v } }));
         stack.TryAddChild(Number("Fly speed wheel factor", EditorPreferenceBounds.FlySpeedWheelFactor, 0.05f,
             p => p.Camera3d.FlySpeedWheelFactor, (p, v) => p with { Camera3d = p.Camera3d with { FlySpeedWheelFactor = v } }));
+        stack.TryAddChild(CheckBox("Fly speed follows the pivot distance",
+            p => p.Camera3d.FlySpeedFollowsDistance, (p, v) => p with { Camera3d = p.Camera3d with { FlySpeedFollowsDistance = v } }));
         stack.TryAddChild(Number("Field of view rate (deg/s)", EditorPreferenceBounds.FieldOfViewRateDegrees, 5f,
             p => p.Camera3d.FieldOfViewRateDegrees, (p, v) => p with { Camera3d = p.Camera3d with { FieldOfViewRateDegrees = v } }));
         stack.TryAddChild(Number("Click / drag threshold (px)", EditorPreferenceBounds.DragThresholdPixels, 1f,

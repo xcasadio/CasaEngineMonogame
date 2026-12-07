@@ -343,7 +343,7 @@ public class CollisionComponentTests
         root.LocalTransform.Position = position;
         root.AddChildComponent(component);
 
-        component.InitializeWithWorld(world);
+        ManualEntityEntry.Enter(entity, world);
         return root;
     }
 

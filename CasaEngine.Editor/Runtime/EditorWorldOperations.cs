@@ -48,17 +48,19 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(entity);
 
+        // The entity keeps its own flags on this first entry; redo gives back the ones it had when undo removed it (ADR-0252).
+        var placement = new EntityWorldPlacement(entity, parent);
         Execute(
             context,
             "Add Entity",
             () =>
             {
-                EditorWorldEditingService.AttachEntity(world, entity, parent);
+                placement.Enter(world);
                 select?.Invoke(entity);
             },
             () =>
             {
-                EditorWorldEditingService.DetachEntity(world, entity);
+                placement.Leave(world);
                 select?.Invoke(selectionAfterUndo);
             });
     }
@@ -68,17 +70,18 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(duplicate);
 
+        var placement = new EntityWorldPlacement(duplicate, parent);
         Execute(
             context,
             "Duplicate Entity",
             () =>
             {
-                EditorWorldEditingService.AttachEntity(world, duplicate, parent);
+                placement.Enter(world);
                 select?.Invoke(duplicate);
             },
             () =>
             {
-                EditorWorldEditingService.DetachEntity(world, duplicate);
+                placement.Leave(world);
                 select?.Invoke(selectionAfterUndo);
             });
     }
@@ -89,19 +92,51 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(entity);
 
         Entity parent = entity.Parent;
+        var placement = new EntityWorldPlacement(entity, parent);
         Execute(
             context,
             "Delete Entity",
             () =>
             {
-                EditorWorldEditingService.DetachEntity(world, entity);
+                placement.Leave(world);
                 select?.Invoke(parent);
             },
             () =>
             {
-                EditorWorldEditingService.AttachEntity(world, entity, parent);
+                placement.Enter(world);
                 select?.Invoke(entity);
             });
+    }
+
+    /// <summary>
+    /// Sets whether the game draws <paramref name="entity"/> at start (<see cref="Entity.IsVisible"/>, the <c>is_visible</c>
+    /// field, ADR-0129). One undoable entry; false, without an entry, when the value does not change. <paramref name="afterApply"/>
+    /// runs after execute, undo and redo so the views can refresh.
+    /// </summary>
+    public static bool SetEntityVisibleInGame(EditorHistoryContext context, Entity entity, bool isVisible, Action afterApply = null)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        bool previous = entity.IsVisible;
+        if (previous == isVisible)
+        {
+            return false;
+        }
+
+        Execute(
+            context,
+            "Change Entity Visibility",
+            () =>
+            {
+                entity.IsVisible = isVisible;
+                afterApply?.Invoke();
+            },
+            () =>
+            {
+                entity.IsVisible = previous;
+                afterApply?.Invoke();
+            });
+        return true;
     }
 
     /// <summary>
@@ -182,14 +217,10 @@ internal static class EditorWorldOperations
             return;
         }
 
-        // The detach and attach primitives destroy then reactivate the entity, as Delete and its Undo do; keep the
-        // entity's own enabled and visible state across the move.
-        bool enabled = entity.IsEnabled;
-        bool visible = entity.IsVisible;
-        EditorWorldEditingService.DetachEntity(world, entity);
-        EditorWorldEditingService.AttachEntity(world, entity, parent);
-        entity.IsEnabled = enabled;
-        entity.IsVisible = visible;
+        // Leaving destroys the entity; its enabled and visible flags come back after it has entered under its new
+        // parent (ADR-0252), so the move keeps the entity's own state.
+        var flags = EditorWorldEditingService.LeaveWorld(world, entity);
+        EditorWorldEditingService.EnterWorld(world, entity, parent, flags);
     }
 
     /// <summary>
@@ -474,11 +505,8 @@ internal static class EditorWorldOperations
                 break;
         }
 
-        component.Initialize();
-        if (entity.World != null)
-        {
-            component.InitializeWithWorld(entity.World);
-        }
+        // No Initialize or InitializeWithWorld here: the three placements above enter the component themselves when
+        // the entity is initialized and in a world, once (ADR-0250).
     }
 
     private static void Detach(Entity entity, EntityComponent component, ComponentPlacement placement, SceneComponent parent)
