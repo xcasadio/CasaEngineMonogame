@@ -1,0 +1,169 @@
+# Plan agent IA — Teinte animable et mode de mélange par composant des modèles à squelette
+
+Plan proposé le 2026-12-07, **à approuver par l'auteur avant tout code**. Les décisions D1 → D8 ci-dessous sont proposées avec ce plan ; le point P1 est à trancher par l'auteur avant l'exécution.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+## Objectif
+
+Un jeu peut changer, entité par entité et image par image, l'aspect d'un modèle à squelette (`SkinnedMeshComponent`) sans toucher à l'asset partagé :
+
+- **teinte animable** : la couleur finale du pixel tend vers une couleur donnée, `couleur = lerp(couleur, TintColor, TintAmount)`, avec `TintAmount` de 0 (aucun effet) à 1 (couleur pleine) ;
+- **mode de mélange par composant** : toutes les primitives du composant passent dans la file transparente en mélange alpha, additif ou soustractif (les modes d'ADR-0288), avec une opacité.
+
+C'est l'équivalent des effets de « flash » de dégâts, de gel ou de disparition des moteurs courants (paramètres de matériau par instance animés par le jeu, par exemple un `MaterialPropertyBlock` de Unity ou un paramètre d'instance de shader de Godot), obtenu ici par le shader de skinning existant. Le moteur n'imite aucun matériel : la teinte est un mélange linéaire de couleurs dans le shader.
+
+Ce que le chantier ne livre pas est dans « Hors périmètre ».
+
+## État vérifié du dépôt (2026-12-07)
+
+- `main` est à `7a6792bb` (`git rev-parse main`), le commit épinglé par le projet qui utilise ce moteur. Branche `chantier/skinned-tint-blend` créée depuis `main`.
+- **Soumission.** `SkinnedMeshComponent.Draw` appelle `SkinnedMeshRendererComponent.AddMesh` à 8 arguments (`SkinnedMeshComponent.cs:273-295`, seul site d'appel hors tests). La surcharge à 7 arguments renvoie à celle à 8 (`SkinnedMeshRendererComponent.cs:69-77`) ; celle à 8 crée une `SkinnedMeshInfo` (`:80-105`), classe interne (`:924-939`) rangée dans la liste réutilisée `_meshInfos` (`:18`).
+- **Matériau par composant.** `SkinnedMeshComponent.Material` (`LitDiffuseMaterial`) et `PbrMaterial` (`LitPbrMaterial`) sont publics, non sérialisés (`SkinnedMeshComponent.cs:78-91`). `LitDiffuseMaterial.Bind` pose `DiffuseColor` et `EmissiveColor` (`LitDiffuseMaterial.cs:124-156`) ; `DiffuseColor` multiplie l'albédo et `EmissiveColor` s'ajoute (`Lighting.fxh:17-26`, `:340-343`) : aucun des deux ne fait tendre la couleur vers une autre couleur.
+- **Teintes existantes.** `LitDiffuseMaterial.TintColor` et `TintStrength` (`LitDiffuseMaterial.cs:34-35`) ne sont lus par aucun chemin des modèles à squelette ; `TintStrength` n'est lu par aucun fichier `.cs`. `MaterialPropertyBlock` ne sert qu'aux maillages statiques (`StaticMeshRendererComponent`, `StaticModelSubMeshComponent`). `skinEffect.fx` n'a que `ShadowTintColor` (`:153`), qui est autre chose.
+- **Dessin.** `DrawRiggedMesh` (`SkinnedMeshRendererComponent.cs:632-642`) a trois sites d'appel : `Flush` sans file transparente (`:273-275`), `DrawTransparent` appelé par `ViewTransparentQueue.Draw` (`:330-332`), `DrawRiggedModel` pour les maillages non mélangés (`:587-588`). Les maillages mélangés sont mis dans `_transparentMeshes` (`:578-584`) ; `TransparentMesh` (`:916-922`) porte la `SkinnedMeshInfo`, et le mélange est recalculé au dessin (`:684`).
+- **Couverture.** `SkinnedMaterialCoverage.Resolve(mesh, diffuseOverride, pbrOverride)` (`SkinnedMaterialCoverage.cs:85-143`) est appelée à `SkinnedMeshRendererComponent.cs:443` (pré-passe de profondeur), `:578` (file transparente), `:606` (projeteurs d'ombre), `:684` (dessin), et à `RiggedModel.cs:520` et `:550` (dessin immédiat, sans surcharge). `IsBlend` = source ou surcharge en `Blend` (`:48`). `SourceBlendState` rend l'état additif ou soustractif en cache statique privé (`:16-39`), sinon `BlendState.AlphaBlend` (`:52-62`). `Bind` pose `SkinnedSourceCoverage`, `SkinnedOverrideCoverage` et `OpacityTexture` (`:145-157`).
+- **Choix du mélange.** `SkinnedMeshRendererComponent.cs:690-703` : un maillage mélangé prend l'état propre du matériau de surcharge si la source n'est pas `BLEND` et que cet état n'est ni `Opaque` ni `NonPremultiplied`, sinon `coverage.SourceBlendState` ; profondeur `DepthRead`. **Une primitive source `BLEND` ignore donc l'état de mélange de la surcharge** (ADR-0288 : les surcharges par composant gardent leur mélange). Prémultiplication : `SkinnedPremultiplyOutput` = 1 si `coverage.IsSourceBlend` ou si l'état est l'instance `BlendState.AlphaBlend` (`:776-781`) ; le dessin immédiat utilise `coverage.IsBlend` (`RiggedModel.cs:587`).
+- **Exclusions.** La pré-passe de profondeur (`:443-447`) et les projeteurs d'ombre (`:606-610`) sautent tout maillage `IsBlend`.
+- **Garde des paramètres.** `supportsCoverage` exige cinq paramètres dans le shader (`:685-689`), et `RiggedModel.cs:475-479` répète la même liste : un nouveau paramètre ajouté à cette garde couperait tout le chemin de couverture d'un shader qui ne le déclare pas.
+- **Remise à zéro.** Le `finally` de `Flush` (`:296-308`) rend les états du device et remet `SkinnedSourceCoverage`, `SkinnedDoubleSided` et `SkinnedPremultiplyOutput` ; `ClearTransparentMeshes` (`:335-342`) fait les mêmes trois remises.
+- **Shader.** `CasaEngine/Content/Shaders/skinEffect.fx`, compilé par MGCB (`CasaEngine/Content/Content.mgcb:88-92`), modèles `vs_5_0`/`ps_5_0`, ou `vs_3_0`/`ps_3_0` sous `OPENGL` (`Macros.fxh:8-15`). Constantes récentes non épinglées (`:160-169`). Shaders de pixels éclairés : `PixelShaderRiggedModelDraw` (`:454-484` ; couleur composée `:468`, spéculaire `:469-476`, `ApplyShadowTint` `:477`, prémultiplication `:478-481`) pour `RiggedModelDraw` et sa variante à quaternions doubles (`:486`, `:506`) ; `PixelShaderRiggedModelDrawPbr` (`:518-563` ; somme `:555`, `ApplyShadowTint` `:556`, prémultiplication `:557-560`) pour `RiggedModelDrawPbr` et sa variante (`:565-566`). Les autres techniques (ombre `:611-612`, profondeur `:669-670`, normales `:690`, débogage `:725`) ne sortent pas de couleur éclairée. `DecodeColor` (`ColorPipeline.fxh:18`) convertit une couleur de matériau dans l'espace du pipeline.
+- **Sérialisation.** `SkinnedMeshComponent.Load` ne lit que `skinned_mesh_id` et `skinning_mode_selection` (`:331-359`) ; l'éditeur écrit ces clés dans `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:844`. Des propriétés d'exécution sont cachées de la grille de l'éditeur par `[Browsable(false)]` ailleurs (`LightComponent.cs:60-72`).
+- **Tests et démo existants.** `CasaEngine.Tests/Rendering/SkinnedMeshBlendModeGpuTests.cs` (cible 32 × 32 `SurfaceFormat.Color`, `[GpuFact]`, tolérance d'un pas de 1/255, renderer et file de la vue, deux modes de skinning, diffus et PBR, états du device rendus) ; `SceneDepthPrepassGpuTests.TransparentOverrides_PreserveAdditiveAndPremultipliedBlendExceptForImportedBlend` (`:1121-1176`) ; `GltfModelPreviewRuntimeParityGpuTests`. Démo `CasaEngine.Demos/Demos/MeshBlendModesDemo.cs` (contenu `Content/SkinnedMesh/blend_discs.gltf`, enregistrée sous le thème Rendering dans `DemosGame.cs:221`, entrées par `DemoInput` et `demos-input.buttonsMapping`, automatisation par `CASAENGINE_START_DEMO` et `CASAENGINE_CAPTURE_SCREENSHOT_PATH`, `DemosGame.cs:237`, `:265`, `:1166`), test de données `CasaEngine.Tests/Animation/MeshBlendModesDemoDataTests.cs`.
+- **ADR.** Dernière ADR : 0290 (`docs/decisions/README.md:306`). **ADR-0291 est libre** (aucun fichier `0291*`, aucune mention dans les branches locales).
+- Changements préexistants de l'auteur dans l'arbre de travail : `Projects/PixelUiSample/.casaeditor/` et `Projects/SpriteCutsceneSample/.casaeditor/`, non suivis ; ne jamais les indexer.
+
+## Décisions proposées
+
+| Réf | Décision |
+|---|---|
+| D1 | **API publique, additive, sur `SkinnedMeshComponent`** : `Vector3 TintColor` (défaut `Vector3.One`), `float TintAmount` (défaut 0, borné à [0, 1] à l'affectation), `RiggedMaterialBlendMode? BlendModeOverride` (défaut `null`), `float Opacity` (défaut 1, borné à [0, 1]). Propriétés d'exécution, posées par le code du jeu : **non sérialisées** (ni `Load` ni `EditorEntityJsonSerializer`), cachées de la grille de l'éditeur par `[Browsable(false)]`. Aucun format d'asset ne change. |
+| D2 | **Teinte dans le shader** : deux constantes `SkinnedTintColor` (float3) et `SkinnedTintAmount` (float), non épinglées, à côté de `SkinnedPremultiplyOutput`. Préfixe `Skinned` pour ne jamais croiser `TintColor` des autres matériaux. La couleur est convertie par `DecodeColor`, comme `DiffuseColor` et `EmissiveColor`. |
+| D3 | **Place de la teinte** : dans les deux shaders de pixels éclairés, sur la couleur finale (après éclairage, émissive, spéculaire et `ApplyShadowTint`), juste avant la prémultiplication : `color.rgb = lerp(color.rgb, DecodeColor(SkinnedTintColor), SkinnedTintAmount)`. L'alpha n'est pas touché. À `SkinnedTintAmount` = 0 le résultat est identique au bit près. Les techniques d'ombre, de profondeur, de normales et de débogage ne sont pas teintées. |
+| D4 | **Mode par composant** : si `BlendModeOverride` est posé, chaque primitive du composant est mélangée (`IsBlend`), passe par la file transparente en `DepthRead`, et prend l'état d'ADR-0288 du mode demandé (`AlphaBlend`, additif ou soustractif), avec une sortie prémultipliée (`SkinnedPremultiplyOutput` = 1). L'opacité multiplie la couverture de la surcharge : pour `Additive` et `Subtractive`, elle pondère l'apport (`dst ± rgb · a · Opacity`). Le cas des primitives déjà `BLEND` dans l'asset est le point **P1**. |
+| D5 | **Cohérence des passes** : chaque appel de `Resolve` du renderer (`:443`, `:578`, `:606`, `:684`) reçoit le mode et l'opacité du composant. Un composant mis en mélange sort donc de la pré-passe de profondeur et des projeteurs d'ombre, comme tout maillage mélangé aujourd'hui (règle existante, documentée). |
+| D6 | **Transport sans allocation de plus** : les quatre valeurs voyagent dans `SkinnedMeshInfo` par une nouvelle surcharge publique d'`AddMesh` (les deux surcharges existantes gardent leur signature et passent les valeurs neutres). Les constantes de teinte sont posées à chaque dessin de maillage (valeurs neutres comprises) et remises au neutre dans le `finally` de `Flush` et dans `ClearTransparentMeshes`. Elles n'entrent **pas** dans la garde `HasParameter` (`:685-689`, `RiggedModel.cs:475-479`) : un shader qui ne les déclare pas garde son chemin de couverture. |
+| D7 | **Dessin immédiat** (`RiggedModel.Draw`, sans composant, appelé seulement par des tests) : il remet `SkinnedTintAmount` à 0 avant de dessiner et ne prend pas de mode par composant. |
+| D8 | **ADR-0291**, « Per-component tint and blend mode override for skinned meshes », écrite pendant T0.1, `Status: Proposed` jusqu'à la recette de l'auteur. Elle cite ADR-0288 et la règle retenue pour P1. |
+
+## Point à valider par l'auteur
+
+| Réf | Question | Options | Recommandation |
+|---|---|---|---|
+| P1 | Une primitive importée déjà en `BLEND` (avec son mode : alpha, additif ou soustractif, ADR-0288) garde-t-elle son mode quand `BlendModeOverride` est posé sur le composant ? | (a) **Elle garde son mode** et reçoit seulement la teinte et l'opacité ; `BlendModeOverride` ne change que les primitives `OPAQUE` et `MASK`. (b) `BlendModeOverride` remplace le mode de toutes les primitives. | **(a)**. C'est la règle déjà en vigueur pour les surcharges de matériau : une source `BLEND` ignore l'état de mélange de la surcharge (`SkinnedMeshRendererComponent.cs:690-699`, ADR-0288). Une primitive mélangée par l'auteur de l'asset (ombre soustractive, halo additif) a un mode qui fait partie de son sens : le changer produirait un résultat que ni l'asset ni le jeu n'ont voulu (une ombre soustractive dessinée en additif éclaircirait le sol). Avec (a), un jeu qui veut un autre mode pour cette primitive le déclare dans l'asset. (b) reste possible plus tard par une option additive, sans casser (a). |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/skinned-tint-blend`**, créée depuis `main` (`7a6792bb`). Si `main` diffère, s'arrêter et demander la base à l'auteur. Ne jamais committer sur `main`.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`. Le message suggéré est donné dans chaque tâche.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : toute API, tout fichier, toute règle utilisée existe dans le dépôt, vient d'une réponse de l'auteur, ou d'une doc officielle citée (URL). Sinon : passer la tâche en ⚠️ Blocked, écrire la question dans « Points ouverts », et **s'arrêter**.
+- **Build obligatoire** avant de passer une tâche en ✅ dès que du code est touché (`dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`) ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`. Si le build est impossible, la tâche reste 🧪 avec la raison écrite.
+- Si le code est écrit mais qu'une vérification visuelle ou manuelle manque, utiliser `🧪 Needs testing` et noter précisément ce qui manque.
+- **Ne jamais laisser une tâche en 🚧** à la fin d'une session.
+- **Ne jamais indexer** les modifications préexistantes de l'auteur : `git add` fichier par fichier, jamais `git add -A` ni `git add .`.
+- **Langue** : ce plan en français ; code, messages de commit, docs de `docs/` et ADR en anglais.
+- Rappel moteur : pas d'allocation, de LINQ ni de closure dans les chemins chauds (`Draw`, `Flush`, `DrawRiggedMesh`) ; restaurer tout état GPU modifié ; le runtime ne dépend pas de l'éditeur ; API additive, sans renommage.
+
+## Légende des statuts
+
+- ⏳ Todo : pas encore commencé.
+- 🚧 In progress : en cours de modification locale.
+- 🧪 Needs testing : code écrit, validation incomplète ou en attente.
+- ✅ Done : code validé, build/tests OK, commit effectué.
+- ⚠️ Blocked : bloqué par une erreur non résolue ou une décision manquante.
+
+## Validation globale
+
+- `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun avertissement nouveau dans les fichiers touchés ; `skinEffect.fx` compile pour chaque plateforme que ces builds produisent (dont le profil `OPENGL`, `ps_3_0`).
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, dont les nouveaux ; `SkinnedMeshBlendModeGpuTests`, `SceneDepthPrepassGpuTests` et `GltfModelPreviewRuntimeParityGpuTests` restent verts sans changement de leurs attentes. Un échec connu pour instable dans la suite parallèle doit passer seul (comme noté dans `mesh-material-blend-modes-tasks.md`).
+- `bash Tools/check-docs.sh --strict` : 0 violation.
+- Démo « Skinned tint and blend » : sur un fond connu, un modèle teinté par paliers, puis en mélange additif, puis caché ; les captures montrent les valeurs attendues (T2.1).
+
+---
+
+## Phase 0 — API et ADR
+
+### ⏳ T0.1 — ADR-0291, propriétés du composant et transport
+
+- Objectif : l'API de D1 existe et ses valeurs atteignent `DrawRiggedMesh`, sans effet visible encore.
+- Fichiers : `docs/decisions/0291-per-component-tint-and-blend-mode-override-for-skinned-meshes.md` (nouveau, modèle `docs/decisions/template.md`) et l'index `docs/decisions/README.md` ; `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs` ; `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` (`SkinnedMeshInfo`, nouvelle surcharge d'`AddMesh`) ; tests dans `CasaEngine.Tests/Animation/` ou `CasaEngine.Tests/Rendering/` selon le voisinage.
+- Étapes :
+  1. Écrire l'ADR-0291 : D1 à D7, la règle retenue pour P1, le renvoi à ADR-0288, les équivalents des moteurs cités dans l'Objectif ; `Status: Proposed`.
+  2. Ajouter les quatre propriétés (D1), avec bornage à [0, 1] de `TintAmount` et `Opacity`, une doc XML courte et `[Browsable(false)]`.
+  3. Ajouter quatre champs à `SkinnedMeshInfo` et une surcharge publique d'`AddMesh` qui les reçoit ; les deux surcharges existantes passent les valeurs neutres (blanc, 0, `null`, 1). `SkinnedMeshComponent.Draw` appelle la nouvelle surcharge.
+  4. Tests sans GPU : valeurs par défaut, bornage, composant non sérialisé (un `Load` d'un JSON sans les clés laisse les défauts ; l'écriture de l'éditeur n'ajoute pas de clé).
+- Validation : build des deux solutions et tests verts ; aucun test existant modifié.
+- Commit : `feat(rendering): add tint and blend mode override properties to skinned meshes`
+
+## Phase 1 — Rendu
+
+### ⏳ T1.1 — Teinte dans le shader de skinning
+
+- Objectif : `TintColor` et `TintAmount` changent la couleur rendue selon D2 et D3, sur tous les chemins du renderer.
+- Fichiers : `CasaEngine/Content/Shaders/skinEffect.fx` ; `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` (pose dans `DrawRiggedMesh`, remise dans le `finally` de `Flush` et dans `ClearTransparentMeshes`) ; `CasaEngine/Framework/Rendering/Models/RiggedModel.cs` (D7) ; noms de paramètres à l'endroit où le renderer garde déjà `SkinnedPremultiplyOutput` ; nouveau `CasaEngine.Tests/Rendering/SkinnedMeshTintGpuTests.cs`.
+- Étapes :
+  1. Déclarer `SkinnedTintColor` et `SkinnedTintAmount` près de `SkinnedPremultiplyOutput` (`skinEffect.fx:169`), sans registre épinglé.
+  2. Insérer le lerp de D3 entre `ApplyShadowTint` et la prémultiplication dans `PixelShaderRiggedModelDraw` (`:477`/`:478`) et `PixelShaderRiggedModelDrawPbr` (`:556`/`:557`).
+  3. Poser les deux constantes pour chaque maillage dans `DrawRiggedMesh` à partir de `SkinnedMeshInfo` (les trois sites d'appel passent l'info), remettre le neutre dans le `finally` de `Flush` et dans `ClearTransparentMeshes` ; ne pas toucher à la garde `HasParameter`.
+  4. `RiggedModel.Draw` remet `SkinnedTintAmount` à 0 (D7).
+  5. Tests GPU (même harnais que `SkinnedMeshBlendModeGpuTests` : cible 32 × 32, couleur de sortie connue sous ambiante seule) : pour `TintAmount` ∈ {0 ; 0,5 ; 1} et une couleur de teinte connue, le pixel central vaut `lerp(couleur, teinte, montant)` à un pas de 1/255 près ; deux modes de skinning ; matériau diffus et PBR ; renderer seul et file de la vue ; un composant teinté n'altère pas le composant suivant non teinté (remise par maillage) ; `TintAmount` = 0 donne le même octet qu'avant le chantier ; états du device rendus.
+- Validation : build des deux solutions (compilation du shader comprise) et tests verts ; tests GPU existants inchangés et verts.
+- Commit : `feat(rendering): tint skinned meshes per component`
+
+### ⏳ T1.2 — Mode de mélange et opacité par composant
+
+- Objectif : `BlendModeOverride` et `Opacity` placent le composant dans la file transparente avec l'état de D4, selon la règle tranchée en P1, et les passes restent cohérentes (D5).
+- Fichiers : `CasaEngine/Framework/Rendering/Models/SkinnedMaterialCoverage.cs` (surcharge de `Resolve` qui reçoit le mode et l'opacité ; l'existante garde sa signature) ; `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` (`:443`, `:578`, `:606`, `:684`, choix de l'état `:690-703`, prémultiplication `:776-781`) ; nouveau `CasaEngine.Tests/Rendering/SkinnedMeshBlendOverrideGpuTests.cs`.
+- Étapes :
+  1. Dans `Resolve`, quand un mode de composant est posé : mode de surcharge `Blend`, facteur de couverture de la surcharge multiplié par `Opacity`, mode de mélange = le mode demandé. Primitive source `BLEND` : règle de P1.
+  2. Le choix de l'état (`:690-703`) prend, pour un mode de composant, l'état en cache d'ADR-0288 (`AlphaBlend`, additif, soustractif) avant l'état propre d'un matériau de surcharge ; la prémultiplication vaut 1 dans ce cas. Les cas existants (sans mode de composant) gardent exactement leur résultat.
+  3. Les quatre appels de `Resolve` du renderer passent les valeurs de la `SkinnedMeshInfo`.
+  4. Tests GPU, fond uni connu, couleur et alpha connus : `Alpha`, `Additive` et `Subtractive` donnent `fond·(1 − a·o) + rgb·a·o`, `fond + rgb·a·o` borné à 1, `fond − rgb·a·o` borné à 0 (o = opacité), à un pas près, alpha de la cible conservé ; un maillage opaque de l'asset devient mélangé ; une primitive source `BLEND` suit P1 ; un composant mélangé n'écrit pas la pré-passe de profondeur et ne projette pas d'ombre ; `BlendModeOverride` = `null` donne le résultat d'avant (cas de `SceneDepthPrepassGpuTests.TransparentOverrides_…` inchangé) ; teinte et mélange combinés (teinte appliquée avant la prémultiplication) ; états du device rendus.
+- Validation : build et tests verts ; `SkinnedMeshBlendModeGpuTests`, `SceneDepthPrepassGpuTests`, `GltfModelPreviewRuntimeParityGpuTests` inchangés et verts ; vérificateur indépendant (rendu, chemin chaud) avant ✅.
+- Commit : `feat(rendering): override the blend mode of a skinned mesh per component`
+
+## Phase 2 — Démo et docs
+
+### ⏳ T2.1 — Démo « Skinned tint and blend »
+
+- Objectif : une démo minimale visible (règle des samples, `AGENTS.md` §6).
+- Fichiers : `CasaEngine.Demos/Demos/SkinnedTintBlendDemo.cs` (nouveau), enregistrée en dernier dans `CasaEngine.Demos/DemosGame.cs` sous le thème Rendering (aucun index existant ne bouge) ; réutilise `Content/SkinnedMesh/blend_discs.gltf` si son plan opaque suffit, sinon un `.gltf` minimal de formes simples écrit par du code jetable non versionné (aucune donnée tierce), avec ses entrées `AssetInfos.json` et `Content.mgcb` ; test de données sur le modèle de `MeshBlendModesDemoDataTests`.
+- Étapes :
+  1. Sur un fond de couleur connue, un modèle à squelette opaque ; une touche (liée par `demos-input.buttonsMapping`, lue par `DemoInput`) fait défiler : sans effet, teinte à 0,5, teinte à 1, mélange additif d'opacité 1 avec une teinte qui décroît image par image, modèle caché (`Entity.IsVisible`).
+  2. Une étiquette affiche l'état courant ; l'aide F1 cite la touche.
+  3. Captures par `CASAENGINE_START_DEMO` et `CASAENGINE_CAPTURE_SCREENSHOT_PATH` : valeurs attendues au centre du modèle pour chaque état.
+- Validation : la démo se lance ; captures jointes à la note de validation ; 🧪 jusqu'à ce que l'auteur la voie.
+- Commit : `feat(samples): show per-component tint and blend on a skinned mesh`
+
+### ⏳ T2.2 — Documentation du moteur
+
+- Objectif : les docs décrivent ce que le code contient.
+- Fichiers : `docs/engine/pbr-rendering.md` (sections `Transparency` et `Skinned meshes`), `docs/engine/skinned-mesh-animation.md`, `docs/engine/demos-check-notes.md` (section de la nouvelle démo), `docs/engine/demos-main-menu.md` (liste des démos) ; en-têtes `Verified against` mis à jour ; ADR-0291 relue.
+- Étapes :
+  1. Décrire l'API, la place de la teinte (D3), la règle des primitives `BLEND` (P1), les exclusions de pré-passe et d'ombre (D5), les limites (hors périmètre).
+  2. `bash Tools/check-docs.sh --strict`.
+- Validation : 0 violation de `check-docs.sh` ; liens et chemins valides.
+- Commit : `docs(rendering): document per-component tint and blend on skinned meshes`
+
+---
+
+## Points ouverts
+
+À trancher pendant l'exécution, ou à remonter en ⚠️ Blocked si la réponse manque.
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| P1 | Règle des primitives source `BLEND` sous `BlendModeOverride` (ci-dessus) : à trancher par l'auteur **avant T0.1** (l'ADR la porte). | T0.1, T1.2 |
+| O1 | Budget de constantes du profil `OPENGL` (`ps_3_0`) : les constantes de pixel ajoutées (un float3 et un float) ne sont pas mesurées. Si la compilation échoue sur ce profil, s'arrêter (⚠️) et remonter l'erreur. | T1.1 |
+| O2 | Teinte d'un modèle dessiné par `RiggedModel.Draw` (dessin immédiat sans composant) : hors périmètre par D7 ; aucun appelant hors tests aujourd'hui. | T1.1 |
+
+## Hors périmètre
+
+- Les modèles statiques (`StaticMeshRendererComponent`, `MaterialPropertyBlock`) : même besoin possible, chantier à part.
+- La sérialisation des quatre propriétés et leur édition dans l'éditeur : propriétés d'exécution seulement (D1).
+- La teinte des techniques d'ombre, de profondeur, de normales et de débogage, et une teinte par primitive ou par os.
+- Une pré-passe de profondeur ou des ombres pour un composant mélangé (règle existante des maillages mélangés, D5).
+- Les modes multiplicatifs ou au quart, comme pour ADR-0288.
+- Le dessin immédiat de `RiggedModel` : aucun mode par composant (D7).
