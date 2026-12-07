@@ -7,6 +7,8 @@ using System.Text;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.ScreenFeedback;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -48,6 +50,15 @@ namespace CasaEngine.Demos.Demos;
 /// and the same predictions hold at the virtual size. The frozen frame never retains such a view, so the turns that turn the
 /// retention on, request a capture and release the frame do nothing there, and the checks that depend on them are not made.
 /// </para>
+/// <para>
+/// ADR-0290: with <c>CASAENGINE_DEMO_VIEW=Buffered</c> and <c>CASAENGINE_DEMO_SCOPE</c> set to <c>Window</c> or <c>View</c>, the
+/// window is 800 x 480, which does not have the aspect of the virtual resolution (320 x 240 is presented at 640 x 480): the
+/// presenter leaves black bands of 80 pixels on each side. The pass starts with that scope. In the <c>Window</c> scope the
+/// effect covers the whole window, bands included, so the readings are taken in the back buffer at the window size and the
+/// same predictions hold at that size; the bands must hold the effect while it lasts and be black again before and after. In
+/// the <c>View</c> scope the readings are those of the buffered view, and the back buffer is read as well to check that the
+/// bands stay black. The scope and the rectangle where the presenter poses the image are written to the log and the report.
+/// </para>
 /// </remarks>
 public class ScreenFeedbackDemo : Demo
 {
@@ -55,6 +66,9 @@ public class ScreenFeedbackDemo : Demo
     private const int VirtualHeight = 240;
     private const int WindowWidth = 640;
     private const int WindowHeight = 480;
+
+    // ADR-0290: a window of another aspect than the virtual resolution, so that the presenter leaves bands.
+    private const int BandsWindowWidth = 800;
 
     // The constants of Shaders/ScreenFeedbackProof.fx: s = c + [A -B; B A] * (p - c) + T.
     private const double SimilarityA = 0.93;
@@ -75,6 +89,9 @@ public class ScreenFeedbackDemo : Demo
 
     private CasaEngineGame _game;
     private bool _buffered;
+    private ScreenFeedbackScope? _scope;
+    private ScreenFeedbackOptions _options = ScreenFeedbackOptions.Default;
+    private int _windowWidth = WindowWidth;
     private VirtualResolutionSettings _previousVirtualResolution;
     private DisplaySettings _previousDisplay;
     private Texture2D _pixel;
@@ -107,6 +124,23 @@ public class ScreenFeedbackDemo : Demo
         _game = game;
         var world = game.GameManager.CurrentWorld;
         _buffered = string.Equals(Environment.GetEnvironmentVariable("CASAENGINE_DEMO_VIEW"), "Buffered", StringComparison.OrdinalIgnoreCase);
+        _scope = null;
+        _options = ScreenFeedbackOptions.Default;
+        _windowWidth = WindowWidth;
+        var scopeName = Environment.GetEnvironmentVariable("CASAENGINE_DEMO_SCOPE");
+        if (!string.IsNullOrWhiteSpace(scopeName))
+        {
+            if (_buffered && Enum.TryParse<ScreenFeedbackScope>(scopeName, true, out var scope))
+            {
+                _scope = scope;
+                _options = new ScreenFeedbackOptions { Scope = scope };
+                _windowWidth = BandsWindowWidth;
+            }
+            else
+            {
+                Logs.WriteWarning($"[{Title}] CASAENGINE_DEMO_SCOPE ('{scopeName}') is ignored: it needs CASAENGINE_DEMO_VIEW=Buffered and the value Window or View.");
+            }
+        }
 
         // The demos have no virtual resolution; this one plays in a world that has one. Put back in Clean.
         _previousVirtualResolution = game.RuntimeContext.ProjectSettings.VirtualResolution;
@@ -117,10 +151,10 @@ public class ScreenFeedbackDemo : Demo
             Mode = _buffered ? VirtualResolutionMode.BufferedFit : new VirtualResolutionSettings().Mode,
         };
 
-        // 640 x 480 is k = 2 of the virtual resolution: the view covers the whole window. Put back in Clean.
+        // 640 x 480 is k = 2 of the virtual resolution: the view covers the whole window; 800 x 480 leaves bands. Put back in Clean.
         _previousDisplay = game.GetDisplaySettings();
         game.ApplyDisplaySettings(
-            new DisplaySettings(WindowWidth, WindowHeight, false, _previousDisplay.IsVSyncEnabled),
+            new DisplaySettings(_windowWidth, WindowHeight, false, _previousDisplay.IsVSyncEnabled),
             persistToProjectSettings: false);
 
         _pixel = new Texture2D(game.GraphicsDevice, 1, 1);
@@ -193,8 +227,9 @@ public class ScreenFeedbackDemo : Demo
                 frozen.RetainLastFrame = !_buffered;
                 break;
             case 12:
-                feedback.Start(_effect);
+                feedback.Start(_effect, _options);
                 feedback.Step();
+                LogScope(game);
                 break;
             case 14:
             case 15:
@@ -217,7 +252,7 @@ public class ScreenFeedbackDemo : Demo
                 frozen.Release();
                 break;
             case 23:
-                feedback.Start(_effect);
+                feedback.Start(_effect, _options);
                 feedback.Step();
                 break;
             case 24:
@@ -240,11 +275,12 @@ public class ScreenFeedbackDemo : Demo
         var view = game.GameManager.ViewManager.ActiveView;
         var rect = view?.Surface.ViewportRect ?? Rectangle.Empty;
 
-        // A buffered view is read in the render target of its surface: the back buffer shows it upscaled.
+        // A buffered view is read in the render target of its surface: the back buffer shows it upscaled. In the window scope
+        // the effect works on the whole window, so the reading is the back buffer.
         int width;
         int height;
         byte[] data;
-        if (_buffered && view?.Surface.RenderTarget is { } target)
+        if (_buffered && _scope != ScreenFeedbackScope.Window && view?.Surface.RenderTarget is { } target)
         {
             width = target.Width;
             height = target.Height;
@@ -259,7 +295,24 @@ public class ScreenFeedbackDemo : Demo
             device.GetBackBufferData(data);
         }
 
-        _readings[_turn] = new Reading(_turn, width, height, rect, data, Convert.ToHexString(SHA256.HashData(data)));
+        // With a scope chosen, the bands of the back buffer are counted: pixels outside the rectangle where the presenter poses
+        // the image that are not black.
+        var presented = (view?.Presenter as VirtualResolutionPresenter)?.PresentedRect ?? Rectangle.Empty;
+        var bandPixels = -1;
+        if (_scope != null)
+        {
+            var window = new byte[device.PresentationParameters.BackBufferWidth * device.PresentationParameters.BackBufferHeight * 4];
+            device.GetBackBufferData(window);
+            bandPixels = CountBandPixels(window, device.PresentationParameters.BackBufferWidth, device.PresentationParameters.BackBufferHeight, presented);
+            if (_scope == ScreenFeedbackScope.Window)
+            {
+                data = window;
+                width = device.PresentationParameters.BackBufferWidth;
+                height = device.PresentationParameters.BackBufferHeight;
+            }
+        }
+
+        _readings[_turn] = new Reading(_turn, width, height, rect, data, Convert.ToHexString(SHA256.HashData(data)), presented, bandPixels);
 
         if (_turn == LastReadingTurn)
         {
@@ -297,7 +350,44 @@ public class ScreenFeedbackDemo : Demo
 
     // ---- Report ---------------------------------------------------------------------------------------------------
 
-    private sealed record Reading(int Turn, int Width, int Height, Rectangle View, byte[] Data, string Hash);
+    private sealed record Reading(
+        int Turn, int Width, int Height, Rectangle View, byte[] Data, string Hash, Rectangle Presented = default, int BandPixels = -1);
+
+    private static int CountBandPixels(byte[] window, int width, int height, Rectangle presented)
+    {
+        var count = 0;
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                if (x >= presented.X && x < presented.Right)
+                {
+                    continue;
+                }
+
+                var i = (y * width + x) * 4;
+                if (window[i] != 0 || window[i + 1] != 0 || window[i + 2] != 0)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    private void LogScope(CasaEngineGame game)
+    {
+        if (_scope == null)
+        {
+            return;
+        }
+
+        var presented = (game.GameManager.ViewManager.ActiveView?.Presenter as VirtualResolutionPresenter)?.PresentedRect ?? Rectangle.Empty;
+        var device = game.GraphicsDevice.PresentationParameters;
+        Logs.WriteInfo(string.Create(CultureInfo.InvariantCulture,
+            $"[{Title}] pass started with scope={_scope} window={device.BackBufferWidth}x{device.BackBufferHeight} presentedRect=({presented.X},{presented.Y},{presented.Width},{presented.Height}) virtual={VirtualWidth}x{VirtualHeight}"));
+    }
 
     private sealed record Prediction(
         int Pixels, int Excluded, int Ties, int TiesOffFloor, int Mismatches, int MarkerSources, string First);
@@ -317,7 +407,7 @@ public class ScreenFeedbackDemo : Demo
         }
 
         var mode = game.GameManager.CurrentWorld.EnvironmentSettings.ColorPipeline.Mode;
-        Line($"demo={Title} view={(_buffered ? "Buffered" : "BackBuffer")} pipeline={mode} window={WindowWidth}x{WindowHeight} virtual={VirtualWidth}x{VirtualHeight} geometryMargin=1/64 texel, ties compared at +-1, everything else octet for octet");
+        Line($"demo={Title} view={(_buffered ? "Buffered" : "BackBuffer")} scope={(_scope?.ToString() ?? "default")} pipeline={mode} window={_windowWidth}x{WindowHeight} virtual={VirtualWidth}x{VirtualHeight} geometryMargin=1/64 texel, ties compared at +-1, everything else octet for octet");
         for (var turn = FirstReadingTurn; turn <= LastReadingTurn; turn++)
         {
             var r = _readings[turn];
@@ -332,15 +422,25 @@ public class ScreenFeedbackDemo : Demo
 
         // G0: the view covers the image read, so the coordinates of the effect are the coordinates of the reading: the whole
         // back buffer, or the whole render target of the surface of a buffered view (at the virtual size).
-        var expectedWidth = _buffered ? VirtualWidth : WindowWidth;
-        var expectedHeight = _buffered ? VirtualHeight : WindowHeight;
+        var windowScope = _scope == ScreenFeedbackScope.Window;
+        var expectedWidth = windowScope ? _windowWidth : _buffered ? VirtualWidth : WindowWidth;
+        var expectedHeight = windowScope ? WindowHeight : _buffered ? VirtualHeight : WindowHeight;
         var whole = true;
         foreach (var r in _readings.Values)
         {
-            whole &= r.View == new Rectangle(0, 0, r.Width, r.Height) && r.Width == expectedWidth && r.Height == expectedHeight;
+            var viewWidth = windowScope ? VirtualWidth : r.Width;
+            var viewHeight = windowScope ? VirtualHeight : r.Height;
+            whole &= r.View == new Rectangle(0, 0, viewWidth, viewHeight) && r.Width == expectedWidth && r.Height == expectedHeight;
         }
 
-        Check("G0", whole, $"the view covers the whole {expectedWidth}x{expectedHeight} {(_buffered ? "render target of its surface" : "back buffer")} at every reading");
+        Check("G0", whole, windowScope
+            ? $"the reading is the whole {expectedWidth}x{expectedHeight} back buffer (the window scope) at every reading, the view being {VirtualWidth}x{VirtualHeight}"
+            : $"the view covers the whole {expectedWidth}x{expectedHeight} {(_buffered ? "render target of its surface" : "back buffer")} at every reading");
+
+        if (_scope != null)
+        {
+            CheckBands(Check, Line, windowScope);
+        }
 
         // Without the pass the image is the live image, with the retention on or off.
         Check("L1", fingerprintA == fingerprintB, "the live image is the same with the retention off (turn 9) and on (turn 11)");
@@ -405,6 +505,40 @@ public class ScreenFeedbackDemo : Demo
 
             Environment.ExitCode = failures.Count == 0 ? 0 : 1;
             game.Exit();
+        }
+    }
+
+    /// <summary>ADR-0290: the bands hold the effect while it lasts in the window scope, and are black otherwise.</summary>
+    private void CheckBands(Action<string, bool, string> check, Action<string> line, bool windowScope)
+    {
+        var presented = _readings[9].Presented;
+        check("W0", presented.Width > 0 && presented.Width < _windowWidth,
+            string.Create(CultureInfo.InvariantCulture, $"the presenter leaves bands: image posed at ({presented.X},{presented.Y},{presented.Width},{presented.Height}) in a window of {_windowWidth}x{WindowHeight}"));
+
+        for (var turn = FirstReadingTurn; turn <= LastReadingTurn; turn++)
+        {
+            line(string.Create(CultureInfo.InvariantCulture, $"turn={turn} bandPixelsNotBlack={_readings[turn].BandPixels}"));
+        }
+
+        // The turns that show the effect: the steps and the held tours of the first run (12 to 20). The others show the live
+        // image (the pass is not started, or stopped).
+        var covered = true;
+        var black = true;
+        for (var turn = FirstReadingTurn; turn <= LastReadingTurn; turn++)
+        {
+            var shown = turn >= 12 && turn <= 20 || turn == 23;
+            covered &= !shown || _readings[turn].BandPixels > 0;
+            black &= (shown && windowScope) || _readings[turn].BandPixels == 0;
+        }
+
+        if (windowScope)
+        {
+            check("W1", covered, "the bands hold the effect on every tour where the pass shows its output (turns 12 to 20 and 23)");
+            check("W2", black, "the bands are black on every tour without the pass (turns 9 to 11, 21, 22, 24 to 26)");
+        }
+        else
+        {
+            check("W3", black, "in the view scope the bands stay black on every tour, the pass running or not");
         }
     }
 

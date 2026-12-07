@@ -1,9 +1,9 @@
-# Screen feedback pass (ADR-0284, ADR-0285)
+# Screen feedback pass (ADR-0284, ADR-0285, ADR-0290)
 
 > **Status:** Implemented
-> **Verified against:** `46f9f297`
-> **Summary:** `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game at the end of the rendering of the active view, after the interface and the veil. The effect reads the image of the view and its own previous output (a ping-pong history), and the game decides when the effect advances. The pass also runs on a view drawn into the render target of its own surface, such as a buffered virtual resolution view (ADR-0285). This document covers the interface, the standard inputs, the cadence, eligibility, the target of the pass, the frozen frame and the limits.
-> **Code:** `CasaEngine/Framework/Rendering/ScreenFeedback/` (`ScreenFeedbackService`, `ScreenFeedbackOptions`, `ScreenFeedbackPlanner`, `ScreenFeedbackPass`), `CasaEngine/Framework/Application/Components/ScreenFeedbackComponent.cs`, `FrameCapturePlanner`, `RenderPipeline.Render`
+> **Verified against:** `9a2f907d`
+> **Summary:** `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game at the end of the rendering of the active view, after the interface and the veil. The effect reads the image of the view and its own previous output (a ping-pong history), and the game decides when the effect advances. The pass also runs on a view drawn into the render target of its own surface, such as a buffered virtual resolution view (ADR-0285). The pass can also cover the whole window, bands included, for a view shown by a `VirtualResolutionPresenter` (ADR-0290). This document covers the interface, the scope, the standard inputs, the cadence, eligibility, the target of the pass, the frozen frame and the limits.
+> **Code:** `CasaEngine/Framework/Rendering/ScreenFeedback/` (`ScreenFeedbackService`, `ScreenFeedbackOptions`, `ScreenFeedbackScope`, `ScreenFeedbackPlanner`, `ScreenFeedbackPass`), `CasaEngine/Framework/Application/Components/ScreenFeedbackComponent.cs`, `FrameCapturePlanner`, `RenderPipeline.Render`
 
 This is the engine's equivalent of a post-process material with a history buffer: transitions, trails and distortions written as a shader. **Engine = mechanism, game = effect and policy.** The engine draws the effect it is given, binds the standard inputs and keeps the history. It knows nothing of what the effect does. Without an active pass, the render path is the one from before (the demo checks it against a fingerprint of the base commit).
 
@@ -16,9 +16,9 @@ This is the engine's equivalent of a post-process material with a history buffer
 | `Start(Effect effect, ScreenFeedbackOptions options = null)` | Turns the pass on with the game's effect. `effect` must not be null. A start while active starts again from an empty history. |
 | `Step()` | Applies the effect once, at the next render of the target view. Two calls in one tour count as one. Does nothing when inactive. |
 | `Stop()` | Turns the pass off; the live image of the view is shown at the next tour, and the history targets go back to the pool. |
-| `IsActive`, `Effect`, `Options`, `StartCount` | State. |
+| `IsActive`, `Effect`, `Options`, `Scope`, `StartCount` | State. `Scope` is the scope of the effect in progress. |
 
-`ScreenFeedbackOptions` has no setting yet (`ScreenFeedbackOptions.Default`). The parameters of the effect are set by the game on the `Effect` itself, with the usual MonoGame `EffectParameter` API.
+`ScreenFeedbackOptions` has one setting, `Scope` (see below); `ScreenFeedbackOptions.Default` is the `View` scope. The parameters of the effect are set by the game on the `Effect` itself, with the usual MonoGame `EffectParameter` API.
 
 The effect is an asset of the project: a compiled `.mgfxc` loaded as an `Effect` (`EffectLoader`). Compiling the `.fx` is the game's concern.
 
@@ -31,10 +31,29 @@ The engine sets each of these parameters if the effect declares it, and ignores 
 | `SceneTexture` | The final image of the view at this tour: scene, interface, overlays and veil. |
 | `HistoryTexture` | The output of the previous step. At the first step it is bound to the image of the view. |
 | `HistoryValid` | False at the first step and after a size change, true afterwards. It may be declared as `bool`, `int` or `float`. |
-| `ViewSize` | Width and height of the view, in pixels. |
+| `ViewSize` | Width and height of the target of the pass, in pixels: the view in the `View` scope, the window in the `Window` scope. |
 | `TexelSize` | One over `ViewSize`. |
+| `PresentedRect` | A `float4` (x, y, width, height, in pixels of the target of the pass): where the image of the view is in it. The whole target, `(0, 0, ViewSize)`, in the `View` scope; the rectangle of the presenter in the `Window` scope (ADR-0290). |
 
 The effect is drawn as a pixel shader through `SpriteBatch`, with the image of the view as texture 0, like FXAA. It writes an opaque colour: the draw is opaque, with no depth test or write and no inherited scissor, and the GPU states are restored afterwards. The effect declares its own samplers, so it chooses point or linear sampling. Any blend between history and image is computed in the shader.
+
+## Scope (ADR-0290)
+
+`ScreenFeedbackOptions.Scope` chooses the image the pass reads and rewrites:
+
+| Scope | Image |
+|---|---|
+| `View` (default) | The image of the target view, at the size of its rectangle (the virtual size for a buffered virtual resolution view). The black bands of the presenter stay black. |
+| `Window` | The whole window as a `VirtualResolutionPresenter` produces it: the scaled image and the bands around it, at the size of the back buffer. The history has that size. |
+
+In the `Window` scope the pass does not run at the end of the rendering of the view. At the presenter step, the presenter draws into a target of the pool at the size of the back buffer, the pass runs on that target, and the result is copied into the back buffer. After `Stop`, the presenter draws into the back buffer alone, so the bands are black again. Before the first step the presenter also draws alone.
+
+The `Window` scope applies only to a view that meets the own target case and is shown by a `VirtualResolutionPresenter` (the one presenter of the engine that clears the whole window and exposes the rectangle where it poses the image). On any other view (back buffer as surface, no presenter, `TexturePresenter`, `BackBufferPresenter`) it behaves as `View`. A change of size of the window during the effect starts again from an empty history. The frozen frame is not concerned: a view drawn into its own target is never retained.
+
+```csharp
+feedback.Start(transitionEffect, new ScreenFeedbackOptions { Scope = ScreenFeedbackScope.Window });
+// In the effect: PresentedRect tells where the image of the view is; the bands are outside it.
+```
 
 ## Cadence
 
@@ -83,12 +102,14 @@ The "Screen feedback demo" (`CasaEngine.Demos/Demos/ScreenFeedbackDemo.cs`, proo
   - a restart;
   - the back buffer without the pass, against a fingerprint of the base commit (`CASAENGINE_SCREEN_FEEDBACK_REFERENCE_HASH`).
 - **Buffered view.** With `CASAENGINE_DEMO_VIEW=Buffered` the demo plays in a `BufferedFit` view at 320 x 240 and predicts the same steps from the render target of the surface, read in process (the presented back buffer is an upscaled image). The turns and checks of the frozen frame are left out there, since such a view is never retained.
-- **Unit and GPU tests.** `ScreenFeedbackServiceTests`, `FrameCapturePlannerTests`, `ScreenFeedbackPassGpuTests`, `ScreenFeedbackPipelineGpuTests`.
+- **Window scope.** With `CASAENGINE_DEMO_VIEW=Buffered` and `CASAENGINE_DEMO_SCOPE=Window` (or `View`) the window is 800 x 480, so the presenter poses the 320 x 240 image at 640 x 480 and leaves bands of 80 pixels. The pass starts with that scope and the demo logs the scope and the rectangle of the presenter. In the `Window` scope the readings are the back buffer at the window size, the same predictions hold at that size, and the checks `W0` to `W2` verify that the bands hold the effect while it lasts and are black before and after; in the `View` scope the check `W3` verifies that they stay black.
+- **Unit and GPU tests.** `ScreenFeedbackServiceTests`, `FrameCapturePlannerTests`, `ScreenFeedbackPassGpuTests`, `ScreenFeedbackPipelineGpuTests`, `ScreenFeedbackWindowGpuTests`.
 
 ## Limits
 
 - One effect at a time, on one view: there is no stack of chained effects and no editor preview.
-- While active, the pass costs one full-screen draw on a step tour and one full-screen copy on every tour.
+- While active, the pass costs one full-screen draw on a step tour and one full-screen copy on every tour. In the `Window` scope it costs, in addition, one full-window draw by the presenter into an intermediate target and one full-window copy into the back buffer on every tour that shows the pass, and the history targets are at the size of the window.
 - The history targets are `Color` targets at the size of the view, taken from `RenderTargetPool`. A change of size starts again from an empty history.
 - The image the effect reads includes the interface and the veil of the view.
-- The pass runs at the size of the view's target: for a buffered view it is the virtual size, not the window size.
+- In the `View` scope the pass runs at the size of the view's target: for a buffered view it is the virtual size, not the window size. Use the `Window` scope to cover the bands.
+- The `Window` scope has no effect on a view that is not shown by a `VirtualResolutionPresenter`; there is no window-wide pass for several views.
