@@ -141,6 +141,10 @@ public class DemosGame : CasaEngineGame
         // its camera/UI setup must be finalized only after the world and views exist.
         GameManager.WorldLoaded += (_, _) => OnWorldLoaded();
 
+        // A world resumed after another one played (ADR-0289) gets new views: the screens opened on the views of the world
+        // that was replaced are gone, so the screens of the app are opened again.
+        GameManager.WorldResumed += (_, _) => OnWorldResumed();
+
         // Without a virtual resolution the engine does not lay the views out again when the player resizes the window
         // (CasaEngineGame.OnWindowClientSizeChanged): the demos do it, so the scene follows the window.
         Window.ClientSizeChanged += OnDemosWindowClientSizeChanged;
@@ -215,6 +219,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new ScreenFeedbackDemo(), ThemeEngineValidation);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new MeshBlendModesDemo(), ThemeRendering);
+        AddDemo(new WorldResumeDemo(), ThemeSceneAndViews);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)
@@ -412,6 +417,27 @@ public class DemosGame : CasaEngineGame
         RefreshDemoUI(demoCamera);
         _demoCycle?.OnWorldLoaded(GameManager, _currentDemo.Title, demoCamera, isMenu: false, mainScreen: null, _currentDemoIndex);
     }
+
+    /// <summary>
+    /// A world was resumed (ADR-0289): the engine replaced the views of the world that played, with their UI runtimes, so the
+    /// reminder and the help panel of the demo, opened on the view of the resumed world before it went to sleep, are gone.
+    /// Opens them again on the view the engine built, and logs how many screens the view held before and after.
+    /// </summary>
+    private void OnWorldResumed()
+    {
+        if (_currentDemo == null)
+        {
+            return;
+        }
+
+        int before = CountScreensOfActiveUIView();
+        RefreshDemoUI(GameManager.ViewManager.ActiveView?.Camera);
+        ApplyAutomationViewSettings();
+        Logs.WriteInfo($"[DemosGame] World resumed: the UI stack of the active view held {before} screen(s), then {CountScreensOfActiveUIView()} once the app opened its screens again.");
+    }
+
+    private int CountScreensOfActiveUIView()
+        => GameManager.ViewManager.GetActiveUIView() is UIRoot uiRoot ? uiRoot.ScreenStack.Screens.Count : 0;
 
     // ---- Demo navigation UI helpers ----
 

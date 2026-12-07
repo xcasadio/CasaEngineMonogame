@@ -1,9 +1,9 @@
 # Entity component life cycle
 
 > **Status:** Implemented
-> **Verified against:** `66f47ef97`
-> **Summary:** The life cycle contract of an entity's components: entry into a world, activation and visibility, begin and end of play, exit, destruction, and what the editor does around play.
-> **Code:** `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine.EditorServices/PlayMode/EditorWorldSleepService.cs`
+> **Verified against:** `e4ad0255`
+> **Summary:** The life cycle contract of an entity's components: entry into a world, activation and visibility, begin and end of play, exit, destruction, what the editor does around play, and how a game leaves a world and comes back to it.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine.EditorServices/PlayMode/EditorWorldSleepService.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine.Demos/Demos/WorldResumeDemo.cs`
 
 **Status: implemented** (chantier `docs/tasks/archive/component-lifecycle-tasks.md`, tranche 2, tasks B1 to B7). Decisions:
 [ADR-0255](../decisions/0255-the-component-life-cycle-contract.md) (the contract),
@@ -12,7 +12,8 @@
 [ADR-0257](../decisions/0257-components-register-in-onenable-and-ondisable.md) (registration in `OnEnable` and `OnDisable`),
 [ADR-0258](../decisions/0258-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) (begin and end of play),
 [ADR-0259](../decisions/0259-the-edit-world-sleeps-during-play.md) (the edit world sleeps),
-[ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md) (a view keeps an active camera). The first tranche
+[ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md) (a view keeps an active camera),
+[ADR-0289](../decisions/0289-a-world-can-sleep-while-another-plays-and-resume.md) (a world sleeps while another plays, then resumes). The first tranche
 ([ADR-0248](../decisions/0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) to
 [ADR-0254](../decisions/0254-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md))
 made every exit detach and every entry once-only. Audit: `docs/audits/analysis-component-lifecycle.md`.
@@ -57,9 +58,10 @@ kind. `OnDisable` always precedes `Detach`. `OnVisibilityChanged` is not raised 
   costs a boolean read. They follow the flags whatever the phase.
 - `Entity.IsActiveInWorld` and `EntityComponent.IsActiveInWorld`: the engine's verdict (entered, not leaving, world awake,
   enabled in hierarchy). Read-only for games; true inside `OnEnable`, false inside `OnDisable`.
-- **World asleep** (`World.IsAsleep`, internal): part of the definition of active. Putting a world to sleep deactivates its
+- **World asleep** (`World.IsAsleep`, public since ADR-0289): part of the definition of active. Putting a world to sleep deactivates its
   entities through the ordinary transition (`OnDisable`, no `Detach`, no flag change, no end of play); waking re-evaluates
-  each entity (one disabled meanwhile gets nothing). Editor only, see section 8.
+  each entity (one disabled meanwhile gets nothing). The editor sleeps the edit world during Play (section 8); a game
+  sleeps a world while another plays (section 11).
 
 ## 4. Orders
 
@@ -175,7 +177,8 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
   paired callbacks.
 - The edit world sleeps during Play: `EditorWorldSleepService.Sleep(World)` at the start of Play and `Wake(World)` at the
   stop, before `RestoreWorld`, so only the play world has a listener, bodies and registrations. The service lives in
-  `CasaEngine.EditorServices`; no game puts a world to sleep. Sleep and wake tolerate a callback that throws.
+  `CasaEngine.EditorServices`. Sleep and wake tolerate a callback that throws. A game can do the same with the public
+  `World.Sleep` and `GameManager.ResumeWorld` (section 11).
 - Closing the editor: `GameEditor.Dispose` chooses the worlds (`EditorPlaySessionController.GetWorldsToClose`: during Play the
   held edit world and the play world, otherwise `GameManager.CurrentWorld` as the edit world) and calls
   `EditorWorldSleepService.CloseWorlds`, which clears the play world first, then the edit world, with one information line
@@ -217,5 +220,49 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 - Shipped games are unaffected (they do not use the migrated components), but projects built in the editor feel the
   behaviour changes: voices stop with a disabled parent, disabled entities are not drawn, bodies follow activity instead of
   existence.
-- A sleeping world is an editor feature; a cleared world stays asleep if it was. The editor wakes the edit world at the end
-  of Play and clears its worlds only when it closes.
+- A cleared world stays asleep if it was. The editor wakes the edit world at the end of Play and clears its worlds only when
+  it closes; a game that keeps a world asleep owns it (section 11).
+
+## 11. A game leaves a world and comes back
+
+([ADR-0289](../decisions/0289-a-world-can-sleep-while-another-plays-and-resume.md))
+
+A game can leave a world (a map), play another one (a short scene), then come back to the first one as it left it.
+
+```csharp
+// Leave A: it sleeps, nothing of it is updated, drawn or registered, and all its state is kept.
+worldA.Sleep();
+// B is built and loaded by the game, not by name: SetWorldToLoad(string) throws while the current world sleeps.
+gameManager.SetWorldToLoad(worldB);
+// ... B plays ...
+// Come back: deferred, like SetWorldToLoad. A is the current world at the next update.
+gameManager.WorldResumed += (_, _) => worldB.Clear();   // B is no longer current: the game clears it
+gameManager.ResumeWorld(worldA);
+```
+
+- `ResumeWorld(world)` only notes the world: the current world does not change during the call, so it can be made from an
+  update or a screen action. The last request wins: a later `SetWorldToLoad` or `RestoreWorld` cancels it, and it cancels a
+  pending load.
+- At the next `UpdateWorld`, as for any world change, the unreferenced assets are freed first (the assets of a sleeping world
+  are held). Then the resumed world becomes current, takes its virtual resolution back, wakes, is told the window size, and
+  the views of the world it replaces are replaced by the views of the runtime view bootstrapper. No `LoadContent`, no
+  `BeginPlay`, no `WorldLoaded`, no first screen; `WorldChanged` then `WorldResumed` are raised, before the resumed world is
+  updated.
+- The view is the bootstrapper's, as at a load: with the default one, the camera of the first entity that has a camera, or a
+  new default camera for a world without one. The camera the view used before the sleep is not kept; a game that wants
+  another camera sets it in its bootstrapper or by a rebinding (ADR-0260).
+- Ownership: the engine clears only the current world and never the world it replaces. The game keeps A while B plays and
+  clears B after `WorldResumed`; if it abandons A, or if the game closes while B plays, it calls `A.Clear()` itself. A voice
+  owned by a sleeping world keeps playing until that `Clear`; a voice without an owner is not affected.
+- **UI screens do not survive the switch.** A screen the game opened on the view of A is on a UI runtime that
+  `ViewManager.Clear()` removes when B is installed (and again when A returns, for B's). The screens of the game are opened
+  again on `WorldLoaded` for B, and on `WorldResumed` for A: the demos app does it for its reminder and help panel
+  (`DemosGame.OnWorldResumed`). Measured in the demo: the active view holds 2 screens before B and in B, 0 right after the
+  return, 2 once the app has opened its own again.
+- Demo: the World resume demo of `CasaEngine.Demos` (Space puts world A to sleep and plays world B, R resumes A and clears B;
+  `CASAENGINE_DEMO_WORLD_RESUME=<frames>` runs the sequence alone and checks it, see `docs/engine/demos-main-menu.md`).
+  World A (320 x 240, a camera above and behind, three cubes that swing and count their frames) and world B (640 x 360, a
+  camera above, two spinning cubes) have different virtual resolutions and cameras; A comes back with its resolution, its
+  camera, its cube positions and its counter unchanged.
+- Limits: no stack of worlds, no serialisation of a world's state, no additive world (two worlds updated together). A
+  sleeping world's timers, coroutines and animations are frozen for the whole time B plays.

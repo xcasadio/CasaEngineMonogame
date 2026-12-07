@@ -1,7 +1,7 @@
 # Demos main screen
 
 > **Status:** Implemented
-> **Verified against:** `20aedb99`
+> **Verified against:** `e4ad0255`
 > **Summary:** The main screen of `CasaEngine.Demos` (themed demo tree, one fresh world per demo), how to add a demo, the demo input mapping and the environment variables that automate a run.
 > **Code:** `CasaEngine.Demos/DemosGame.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `DemoInput`, `Demo`
 
@@ -52,7 +52,7 @@ The themes and their demos are a learning path, in this order (ADR-0090). The re
 | Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
 | Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
-| Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo |
+| Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, World resume demo |
 | Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo |
 | 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |
 | UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo |
@@ -154,6 +154,12 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   `ssaoSkinnedDraws`, `ssaoPasses`), and a `[DemoConfig]` line follows it with the settings in effect at the last measured image
   (`mode`, `aa`, `ssao`, and for the PBR demo `clearCoatRow`): a cost line whose counters do not match its configuration
   (at least 1 when the feature is on, 0 when off) does not count. Meant for `Release` builds, built just before the measure.
+- `CASAENGINE_DEMO_WORLD_RESUME=<frames>` makes the World resume demo run alone: world A for `<frames>` frames (30 when the
+  value is not a number above 1), world B for as many, world A again for as many, then it writes the `[WorldResume]` lines
+  (one per moment: the virtual resolution in force, the camera of the view, the UI screens on it, the counter and the
+  positions of world A), `result=PASS` or `FAIL`, sets the exit code (0 when every check holds) and closes. Start it with
+  `CASAENGINE_START_DEMO="World resume demo"` from the `CasaEngine.Demos` folder. Without the variable the demo waits for
+  its two keys. Inside `CASAENGINE_DEMO_CYCLE` the demo plays world A only.
 - `CASAENGINE_DEMO_CYCLE=<frames>` goes from the main screen to every demo and back, twice, `<frames>` frames per world
   (default 60). It checks every world change and exits with code 0, or 1 when a check failed or an error was logged:
   - the new world is a new instance and the world left holds no entity;
