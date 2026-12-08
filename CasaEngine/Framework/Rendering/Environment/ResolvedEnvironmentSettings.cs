@@ -108,6 +108,15 @@ public readonly struct ResolvedEnvironmentSettings
     /// <summary>Upper bound of the fog amount, in [0, 1]. 1 (the default value of the setting) in <see cref="CreateLegacy"/>.</summary>
     public float FogMaxOpacity { get; init; }
 
+    /// <summary>The depth warp is requested for the view (ADR-0289). False in <see cref="CreateLegacy"/>.</summary>
+    public bool DepthWarpEnabled { get; init; }
+
+    /// <summary>World altitude that the depth warp leaves fixed.</summary>
+    public float DepthWarpPivotHeight { get; init; }
+
+    /// <summary>Flattening per unit of view depth. Use <see cref="DepthWarpView.Create"/> for the value that is applied (0 when the warp is disabled).</summary>
+    public float DepthWarpStrength { get; init; }
+
     /// <summary>
     /// True when this view is drawn through the HDR scene target in this frame (ADR-0106), so its display colours must be
     /// decoded to linear light. It is not the resolved mode: a view in <see cref="Environment.ColorPipelineMode.LinearHdr"/>
@@ -179,6 +188,9 @@ public readonly struct ResolvedEnvironmentSettings
             FogHeight = FogSettings.DefaultHeight,
             FogHeightFalloff = FogSettings.DefaultHeightFalloff,
             FogMaxOpacity = FogSettings.DefaultMaxOpacity,
+            DepthWarpEnabled = false,
+            DepthWarpPivotHeight = DepthWarpSettings.DefaultPivotHeight,
+            DepthWarpStrength = DepthWarpSettings.DefaultStrength,
             UsesLegacyClearColor = true,
             UsesLegacyLighting = true,
         };

@@ -148,6 +148,9 @@ public static class EnvironmentResolver
             FogHeight = source.Fog.Height,
             FogHeightFalloff = source.Fog.HeightFalloff,
             FogMaxOpacity = source.Fog.MaxOpacity,
+            DepthWarpEnabled = source.DepthWarp.Enabled,
+            DepthWarpPivotHeight = source.DepthWarp.PivotHeight,
+            DepthWarpStrength = source.DepthWarp.Strength,
             UsesLegacyClearColor = usesLegacyClearColor,
             UsesLegacyLighting = usesLegacyLighting,
         };

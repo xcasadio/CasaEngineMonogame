@@ -278,7 +278,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 
 ## Phase 2 — Déformation de hauteur selon la profondeur
 
-### ⏳ T2.1 — Données de la déformation et utilitaire C#
+### ✅ T2.1 — Données de la déformation et utilitaire C#
 
 - Objectif : le bloc `depth_warp` de D9 et un utilitaire C# `DepthWarp.Apply(Vector3 position, in DepthWarpView view)` qui reprend exactement la formule des shaders.
 - Fichiers : `CasaEngine/Framework/Rendering/Environment/DepthWarpSettings.cs` (nouveau), `WorldEnvironmentSettings.cs`, `ResolvedEnvironmentSettings.cs`, `EnvironmentResolver.cs`, `CasaEngine/Framework/Rendering/DepthWarp.cs` (nouveau), ADR `<n>-render-only-depth-based-height-warp.md` (`Proposed`, D4 et D8 → D9), `docs/decisions/README.md`, tests.
@@ -286,6 +286,12 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - tests de sérialisation et de résolution comme T1.1, y compris le chargement successif avec puis sans bloc ;
   - tests de l'utilitaire : k = 0 donne l'identité, profondeur ≤ 0 donne l'identité, `y = y0` est fixe, clamp à 0 au-delà de 1/k ;
   - build, tests et `check-docs.sh --strict` verts.
+- Note de validation (2026-12-08) :
+  - **Livré.** `DepthWarpSettings.cs` (nouveau, sous `CasaEngine/Framework/Rendering/Environment/`), bloc `DepthWarp` de `WorldEnvironmentSettings` (`Load`, `Save` omis par défaut avec retrait d'une clé périmée, `Clone`, `CopyFrom`, `ResetToDefaults`), champs `DepthWarpEnabled`, `DepthWarpPivotHeight` et `DepthWarpStrength` dans `ResolvedEnvironmentSettings` (valeurs neutres dans `CreateLegacy`), copie dans `EnvironmentResolver.Resolve`. `CasaEngine/Framework/Rendering/DepthWarp.cs` (nouveau) : `DepthWarpView` (œil, direction avant, hauteur du pivot, force), `DepthWarpView.Create` (force à 0 quand la déformation est désactivée) et `DepthWarp.Apply`, `DeltaY`, `Depth`, `HeightScale`, qui reprennent la formule de D8.
+  - **ADR-0289** (`Proposed`) : numéro vérifié au moment de l'écriture (la dernière était 0288, et `main` s'arrête à 0287). Elle consigne D4, D8 et D9.
+  - **Choix locaux, consignés dans l'ADR** (D9 ne les fixait pas) : valeurs par défaut `enabled` faux, `pivot_height` 0, `strength` 0,01 ; valeur non finie ramenée à la valeur par défaut du champ, `strength` négative ramenée à 0, `pivot_height` quelconque si finie ; clés `enabled`, `pivot_height`, `strength` lues sans tenir compte de la casse.
+  - **Tests.** `CasaEngine.Tests/Rendering/DepthWarpTests.cs` (35 tests) : valeurs par défaut, normalisation, omission par défaut, retrait d'une clé périmée, aller-retour, un seul champ qui diffère, clés insensibles à la casse, `Clone`/`CopyFrom`, surcharge de vue, `MarkDirty`, « charger un monde avec déformation, résoudre, charger un monde sans bloc dans le même objet : désactivée », `ResetToDefaults` et `CopyFrom` aussi, `CreateLegacy`, monde existant enregistré à l'identique ; utilitaire : k = 0 et vue neutre donnent l'identité, profondeur ≤ 0 donne l'identité, `y = y0` est fixe à toute profondeur, valeur exacte à mi-chemin, position sous le pivot, clamp à 0 à partir de 1/k, profondeur mesurée le long de la direction avant seulement.
+  - **Validation.** `dotnet build CasaEngine.MonoGame.sln` : 0 erreur (l'éditeur n'est pas touché). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 11 008 réussis, 2 échecs, ceux des deux tests d'allocation préexistants (`CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate` et `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`). `bash Tools/check-docs.sh --strict` : 0 violation. Aucun shader touché, donc ni compilation d'effet ni capture : aucun effet visuel à cette étape.
 - Commit : `feat(rendering): add render-only depth warp settings and helper`
 
 ### ⏳ T2.2 — Déformation dans les passes de couleur, et démo minimale

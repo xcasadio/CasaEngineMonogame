@@ -55,6 +55,12 @@ public sealed class WorldEnvironmentSettings
     public FogSettings Fog { get; } = new();
 
     /// <summary>
+    /// Render-only depth warp of the world (disabled by default). Serialized as <c>depth_warp</c>, omitted while every
+    /// field has its default value (ADR-0289).
+    /// </summary>
+    public DepthWarpSettings DepthWarp { get; } = new();
+
+    /// <summary>
     /// Where the ambient term comes from. <see cref="AmbientSource.Auto"/> (default) keeps the historical behaviour;
     /// <see cref="AmbientSource.Flat"/> uses the flat ambient colour even when a reflection cube is bound.
     /// Serialized as <c>ambient_source</c>, omitted when <see cref="AmbientSource.Auto"/>.
@@ -107,6 +113,7 @@ public sealed class WorldEnvironmentSettings
         Shadows.ResetToDefaults();
         ColorPipeline.ResetToDefaults();
         Fog.ResetToDefaults();
+        DepthWarp.ResetToDefaults();
         IsDirty = false;
     }
 
@@ -201,6 +208,11 @@ public sealed class WorldEnvironmentSettings
         {
             Fog.Load(fogNode as JObject);
         }
+
+        if (element.TryGetValue("depth_warp", StringComparison.OrdinalIgnoreCase, out var depthWarpNode))
+        {
+            DepthWarp.Load(depthWarpNode as JObject);
+        }
     }
 
     public void Save(JObject element)
@@ -255,6 +267,17 @@ public sealed class WorldEnvironmentSettings
         {
             element.Remove("fog");
         }
+
+        if (!DepthWarp.IsDefault)
+        {
+            var depthWarpNode = new JObject();
+            DepthWarp.Save(depthWarpNode);
+            element["depth_warp"] = depthWarpNode;
+        }
+        else
+        {
+            element.Remove("depth_warp");
+        }
     }
 
     public void MarkDirty()
@@ -293,6 +316,7 @@ public sealed class WorldEnvironmentSettings
         clone.Shadows.CopyFrom(Shadows);
         clone.ColorPipeline.CopyFrom(ColorPipeline);
         clone.Fog.CopyFrom(Fog);
+        clone.DepthWarp.CopyFrom(DepthWarp);
         return clone;
     }
 
@@ -319,6 +343,7 @@ public sealed class WorldEnvironmentSettings
         Shadows.CopyFrom(other.Shadows);
         ColorPipeline.CopyFrom(other.ColorPipeline);
         Fog.CopyFrom(other.Fog);
+        DepthWarp.CopyFrom(other.DepthWarp);
 
         // Whatever the content of the source, a copy is a change the resolved-environment cache has not seen (ADR-0288).
         _version++;
