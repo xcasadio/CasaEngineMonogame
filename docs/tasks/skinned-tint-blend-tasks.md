@@ -1,6 +1,6 @@
 # Plan agent IA — Teinte animable et mode de mélange par composant des modèles à squelette
 
-Plan proposé le 2026-12-07, **à approuver par l'auteur avant tout code**. Les décisions D1 → D8 ci-dessous sont proposées avec ce plan ; le point P1 est à trancher par l'auteur avant l'exécution.
+Plan proposé le 2026-12-07, **approuvé par l'auteur le 2026-12-08** (« Approuvé »). Les décisions D1 → D8 ci-dessous sont verrouillées. Pour le point P1, l'auteur a choisi l'option (a) : une primitive importée déjà en `BLEND` garde son mode, et `BlendModeOverride` ne change que les primitives `OPAQUE` et `MASK`.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -46,11 +46,11 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 | D7 | **Dessin immédiat** (`RiggedModel.Draw`, sans composant, appelé seulement par des tests) : il remet `SkinnedTintAmount` à 0 avant de dessiner et ne prend pas de mode par composant. |
 | D8 | **ADR-0291**, « Per-component tint and blend mode override for skinned meshes », écrite pendant T0.1, `Status: Proposed` jusqu'à la recette de l'auteur. Elle cite ADR-0288 et la règle retenue pour P1. |
 
-## Point à valider par l'auteur
+## Point validé par l'auteur
 
 | Réf | Question | Options | Recommandation |
 |---|---|---|---|
-| P1 | Une primitive importée déjà en `BLEND` (avec son mode : alpha, additif ou soustractif, ADR-0288) garde-t-elle son mode quand `BlendModeOverride` est posé sur le composant ? | (a) **Elle garde son mode** et reçoit seulement la teinte et l'opacité ; `BlendModeOverride` ne change que les primitives `OPAQUE` et `MASK`. (b) `BlendModeOverride` remplace le mode de toutes les primitives. | **(a)**. C'est la règle déjà en vigueur pour les surcharges de matériau : une source `BLEND` ignore l'état de mélange de la surcharge (`SkinnedMeshRendererComponent.cs:690-699`, ADR-0288). Une primitive mélangée par l'auteur de l'asset (ombre soustractive, halo additif) a un mode qui fait partie de son sens : le changer produirait un résultat que ni l'asset ni le jeu n'ont voulu (une ombre soustractive dessinée en additif éclaircirait le sol). Avec (a), un jeu qui veut un autre mode pour cette primitive le déclare dans l'asset. (b) reste possible plus tard par une option additive, sans casser (a). |
+| P1 | **Tranché le 2026-12-08 : option (a).** Une primitive importée déjà en `BLEND` (avec son mode : alpha, additif ou soustractif, ADR-0288) garde-t-elle son mode quand `BlendModeOverride` est posé sur le composant ? | (a) **Elle garde son mode** et reçoit seulement la teinte et l'opacité ; `BlendModeOverride` ne change que les primitives `OPAQUE` et `MASK`. (b) `BlendModeOverride` remplace le mode de toutes les primitives. | **(a)**. C'est la règle déjà en vigueur pour les surcharges de matériau : une source `BLEND` ignore l'état de mélange de la surcharge (`SkinnedMeshRendererComponent.cs:690-699`, ADR-0288). Une primitive mélangée par l'auteur de l'asset (ombre soustractive, halo additif) a un mode qui fait partie de son sens : le changer produirait un résultat que ni l'asset ni le jeu n'ont voulu (une ombre soustractive dessinée en additif éclaircirait le sol). Avec (a), un jeu qui veut un autre mode pour cette primitive le déclare dans l'asset. (b) reste possible plus tard par une option additive, sans casser (a). |
 
 ## Règles d'exécution pour l'agent
 
@@ -155,7 +155,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| P1 | Règle des primitives source `BLEND` sous `BlendModeOverride` (ci-dessus) : à trancher par l'auteur **avant T0.1** (l'ADR la porte). | T0.1, T1.2 |
+| P1 | Règle des primitives source `BLEND` sous `BlendModeOverride` : **tranché par l'auteur le 2026-12-08, option (a)** (voir « Point validé par l'auteur »). L'ADR-0291 la porte. | T0.1, T1.2 |
 | O1 | Budget de constantes du profil `OPENGL` (`ps_3_0`) : les constantes de pixel ajoutées (un float3 et un float) ne sont pas mesurées. Si la compilation échoue sur ce profil, s'arrêter (⚠️) et remonter l'erreur. | T1.1 |
 | O2 | Teinte d'un modèle dessiné par `RiggedModel.Draw` (dessin immédiat sans composant) : hors périmètre par D7 ; aucun appelant hors tests aujourd'hui. | T1.1 |
 
