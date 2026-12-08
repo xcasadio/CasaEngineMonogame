@@ -1,6 +1,6 @@
 # ADR-0291: Per-component tint and blend mode override for skinned meshes
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-08
 - **Source**: this chantier: [skinned-tint-blend-tasks.md](../tasks/skinned-tint-blend-tasks.md); the author approved the plan on 2026-12-08 and chose option (a) for P1.
 

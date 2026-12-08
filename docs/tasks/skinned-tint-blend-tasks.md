@@ -130,7 +130,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 2 — Démo et docs
 
-### 🧪 T2.1 — Démo « Skinned tint and blend »
+### ✅ T2.1 — Démo « Skinned tint and blend »
 
 - Objectif : une démo minimale visible (règle des samples, `AGENTS.md` §6).
 - Fichiers : `CasaEngine.Demos/Demos/SkinnedTintBlendDemo.cs` (nouveau), enregistrée en dernier dans `CasaEngine.Demos/DemosGame.cs` sous le thème Rendering (aucun index existant ne bouge) ; réutilise `Content/SkinnedMesh/blend_discs.gltf` si son plan opaque suffit, sinon un `.gltf` minimal de formes simples écrit par du code jetable non versionné (aucune donnée tierce), avec ses entrées `AssetInfos.json` et `Content.mgcb` ; test de données sur le modèle de `MeshBlendModesDemoDataTests`.
@@ -141,6 +141,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Validation : la démo se lance ; captures jointes à la note de validation ; 🧪 jusqu'à ce que l'auteur la voie.
 - Commit : `feat(samples): show per-component tint and blend on a skinned mesh`
 - Validation (2026-12-08) : 🧪 en attente de l'auteur. Build des deux solutions, 0 erreur ; l'asset est `blend_discs.gltf` (son plan opaque suffit : aucun `.gltf` nouveau, aucune entrée `AssetInfos.json` ni `Content.mgcb` de plus) ; touche `SkinnedTintBlend.Next` (Space, manette A) dans `demos-input.buttonsMapping`, lue par `DemoInput`, citée par l'aide F1 ; variable `CASAENGINE_SKINNED_TINT_STATE` (0 à 4) pour les captures. Tests : 2 nouveaux tests de données (`SkinnedTintBlendDemoDataTests` : le centre du modèle est le plan opaque seul, les disques sont mélangés par leur asset et s'arrêtent à 0,3 du centre ; l'action est dans la configuration) et `DemoInputConfigurationTests` verts. La démo s'est lancée et fermée seule pour chaque état (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`, délai 5 000 ms), puis `CASAENGINE_DEMO_CYCLE=30` (toutes les démos, code de sortie 0). Valeurs lues au centre de la capture 1024 × 768 (fond (20, 20, 20)) : état 0 (128, 128, 128) ; état 1 (191, 64, 64) ; état 2 (255, 0, 0) ; état 3, additif, teinte décroissante réglée à 0,25 (179, 116, 116) ; état 4, caché, (20, 20, 20) : toutes égales aux valeurs calculées. Disques (gardent leur mode, P1 (a)) : état 0 gauche (0, 128, 128) droite (128, 128, 255) ; état 1 gauche (64, 64, 64) droite (255, 64, 128) ; état 2 gauche (128, 0, 0) droite (255, 0, 0) ; état 3 gauche (51, 116, 116) droite (211, 116, 212), tous égaux aux calculs. Manque : la vue de l'auteur, et l'appui sur la touche (aucune entrée n'est envoyée aux fenêtres : les états ont été choisis par la variable d'environnement).
+- Recette de l'auteur (2026-12-08) : à la question « Après avoir vu la démo, fusionner dans main du moteur ? », l'auteur répond « Oui, fusionner ». ADR-0291 passe en `Accepted`.
 
 ### ✅ T2.2 — Documentation du moteur
 
