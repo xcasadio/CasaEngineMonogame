@@ -1,6 +1,6 @@
 # Plan agent IA — Teinte de couleur de base par composant des modèles à squelette
 
-Plan proposé le 2026-12-08, **en attente d'approbation de l'auteur**. Les décisions D1 → D9 ci-dessous ont été arbitrées avec l'auteur le 2026-12-08 : **ce plan les applique, il ne les rediscute pas**. Les points P1 et P2 sont à trancher par l'auteur avant la tâche qui les porte.
+Plan proposé le 2026-12-08, **approuvé par l'auteur le 2026-12-08** (« Approuvé »). Les décisions D1 → D9 ci-dessous sont verrouillées. Points tranchés par l'auteur le 2026-12-08 : P1 option (a), une composante non finie de `BaseTintColor` ou de `BaseTintAmount` est remplacée par 0 ; P2 option (a), la démo `SkinnedTintBlendDemo` est étendue.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
