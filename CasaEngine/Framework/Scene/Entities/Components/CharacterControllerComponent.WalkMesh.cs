@@ -289,6 +289,93 @@ public partial class CharacterControllerComponent
         return true;
     }
 
+    /// <summary>
+    /// Looks up the triangle of <paramref name="walkMesh"/> under a root at <paramref name="rootPosition"/>, the way
+    /// <see cref="AcquireWalkMeshTriangle"/> does: from just above the foot point, downward with no limit.
+    /// </summary>
+    internal bool TryFindWalkMeshTriangle(Vector3 rootPosition, TriangleMeshCollisionField walkMesh, out int triangleId)
+    {
+        var probe = rootPosition + walkMesh.Up * (AcquireProbeMargin - _settings.GroundOffset);
+        if (walkMesh.TrySampleGround(probe, float.MaxValue, out var sample))
+        {
+            triangleId = sample.TriangleId;
+            return true;
+        }
+
+        triangleId = GroundSample.NoTriangle;
+        return false;
+    }
+
+    /// <summary>
+    /// The entity was translated by <paramref name="offset"/> as part of a group shift (<c>World.ShiftEntities</c>, ADR-0290),
+    /// its root already moved. The controller keeps what it kept in world coordinates and finds its ground again at the new
+    /// place, silently: the velocity, the movement state and the control mode are kept, and neither
+    /// <see cref="GroundChanged"/>, <see cref="Landed"/> nor a ground region event is raised by the shift itself. In the heading
+    /// mode the current triangle is looked up again under the root and the ground information is rebuilt from it (a character
+    /// that finds no triangle there keeps its old information and falls at its next update, with the events of a fall); an
+    /// external move in progress is shifted with the triangles it names, and cancelled when one of them is not found. The ground
+    /// region memberships are those of the new position, so the next evaluation reports only presences.
+    /// </summary>
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        var rootComponent = Owner?.RootComponent;
+        if (rootComponent == null)
+        {
+            return;
+        }
+
+        _segmentStepStart += offset;
+        _segmentStepCandidate += offset;
+        if (_lastCollisionHit.Succeeded)
+        {
+            _lastCollisionHit.Point += offset;
+        }
+
+        if (_stepSupportHit.Succeeded)
+        {
+            _stepSupportHit.Point += offset;
+        }
+
+        _fieldTriangle = -1;
+
+        var walkMesh = ResolveHeadingField();
+        if (walkMesh != null)
+        {
+            ShiftOnWalkMesh(rootComponent, walkMesh, offset);
+        }
+
+        Owner.World?.GroundRegions.RefreshMemberships(this, rootComponent.Position);
+    }
+
+    private void ShiftOnWalkMesh(SceneComponent rootComponent, TriangleMeshCollisionField walkMesh, Vector3 offset)
+    {
+        _requestedTriangleId = GroundSample.NoTriangle;
+
+        if (_externalMove != null)
+        {
+            if (_externalMove.Shift(offset, this, walkMesh))
+            {
+                // In the air or on a ladder: the root is not on the plane of a triangle, and stays where the move put it.
+                _currentTriangleId = TryFindWalkMeshTriangle(rootComponent.Position, walkMesh, out var triangleId)
+                    ? triangleId
+                    : GroundSample.NoTriangle;
+                return;
+            }
+
+            _externalMove = null;
+        }
+
+        if (!AcquireWalkMeshTriangle(rootComponent, walkMesh) || !_groundInfo.IsGrounded)
+        {
+            return;
+        }
+
+        var normal = walkMesh.Mesh.GetNormal(_currentTriangleId);
+        var slopeAngle = MathHelper.ToDegrees(MathF.Acos(MathHelper.Clamp(Vector3.Dot(normal, walkMesh.Up), -1f, 1f)));
+        _groundInfo = new CharacterControllerGroundInfo(true, normal, null, slopeAngle);
+        _lastContact = _lastContact.WithGround(true, normal, walkMesh.Mesh.GetTriangle(_currentTriangleId).SurfaceTag, null);
+    }
+
     /// <summary>Puts the root at <paramref name="position"/> with its up coordinate on the plane of the current triangle.</summary>
     private void PlaceOnPlane(SceneComponent rootComponent, TriangleMeshCollisionField walkMesh, Vector3 up, Vector3 position)
     {

@@ -489,6 +489,7 @@ public sealed class World : ObjectBase
     {
         var group = new HashSet<Entity>(entities);
         var shifted = false;
+        HashSet<Entity> translated = null;
 
         foreach (var entity in group)
         {
@@ -502,6 +503,8 @@ public sealed class World : ObjectBase
             // translation of the root moves the whole entity, its child components and its child entities.
             entity.RootComponent.LocalPosition += offset;
             shifted = true;
+            translated ??= new HashSet<Entity>();
+            CollectWithDescendants(entity, translated);
 
             // Only the entities of the world's list are in the index; a child entity is covered by its root entity.
             if (entity.Parent == null)
@@ -511,9 +514,34 @@ public sealed class World : ObjectBase
             }
         }
 
-        if (shifted)
+        if (!shifted)
         {
-            SpatialServices.WorldIndex.ApplyPendingMoves();
+            return;
+        }
+
+        SpatialServices.WorldIndex.ApplyPendingMoves();
+
+        // Every transform is translated before any component is told: a component that looks the world up again at its new
+        // place (the character controller) reads the final positions of the whole group (ADR-0290).
+        foreach (var entity in translated)
+        {
+            entity.NotifyShifted(offset);
+        }
+
+        RuntimeSystems.CharacterMotion.ShiftMoveToRequests(translated, offset);
+    }
+
+    private static void CollectWithDescendants(Entity entity, HashSet<Entity> set)
+    {
+        if (!set.Add(entity))
+        {
+            return;
+        }
+
+        var children = entity.ChildList;
+        for (int i = 0; i < children.Count; i++)
+        {
+            CollectWithDescendants(children[i], set);
         }
     }
 

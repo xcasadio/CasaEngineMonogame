@@ -130,6 +130,23 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         return request;
     }
 
+    /// <summary>
+    /// A group of entities was translated by <paramref name="offset"/> (<c>World.ShiftEntities</c>, ADR-0290): the destination
+    /// of each request in progress of a shifted entity is translated with it, because the scenery it aims at is duplicated. A
+    /// request that follows another entity is left alone: it reads the position of its target again at each step.
+    /// </summary>
+    internal void ShiftMoveToRequests(HashSet<Entity> shiftedEntities, Vector3 offset)
+    {
+        for (int index = 0; index < _moveToRequests.Count; index++)
+        {
+            CharacterMoveToRequest request = _moveToRequests[index];
+            if (request.IsActive && shiftedEntities.Contains(request.Entity))
+            {
+                request.Shift(offset);
+            }
+        }
+    }
+
     public void Cancel(ICharacterMotionHandle handle)
     {
         if (handle is CharacterMoveToRequest request)
@@ -542,6 +559,17 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         }
 
         public object Owner { get; }
+
+        public Entity Entity => _entity;
+
+        /// <summary>Translates the fixed destination of the request; one that follows an entity reads it again at each step.</summary>
+        public void Shift(Vector3 offset)
+        {
+            if (_followedEntity == null)
+            {
+                Destination += offset;
+            }
+        }
 
         /// <summary>The point the request goes to: the one given at the start, or the last position read of the followed entity.</summary>
         public Vector3 Destination { get; private set; }

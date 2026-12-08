@@ -125,6 +125,22 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
         }
     }
 
+    // The navigation map is not shifted with the entity (ADR-0290): the path in progress was found from a position the
+    // entity left, so it is dropped and asked again from the new one, to the same destination, at the next update (or by
+    // RequestPath when AutoRequestPathOnUpdate is off).
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        if (!HasPath)
+        {
+            return;
+        }
+
+        CurrentPath = null;
+        HasPath = false;
+        ReachedDestination = false;
+        _needsPath = true;
+    }
+
     public override EntityComponent Clone()
     {
         return new NavigationAgentComponent

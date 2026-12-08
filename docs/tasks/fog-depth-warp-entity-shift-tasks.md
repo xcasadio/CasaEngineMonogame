@@ -391,7 +391,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - **Défaut préexistant relevé, non corrigé.** Un `StaticModelComponent` racine d'une entité fille n'est pas dessiné au bon endroit : `SceneComponent.WorldMatrixWithScale` multiplie par la matrice monde de la racine de l'entité parente à chaque niveau de la chaîne de composants (`SceneComponent.cs:33-50`), et le sous-maillage généré est un composant fils de la racine, donc la transformation du parent est appliquée deux fois (la boule, entité fille de la colonne en `x = -9`, sortait de l'écran vers `x = -18`, alors que `Position`, additive, rapporte `x = -9`). La démo attache donc la boule comme composant fils, et le test d'entité fille vérifie les positions, pas le dessin. À traiter hors de ce chantier.
 - Commit : `feat(scene): shift a group of entities as an origin change`
 
-### ⏳ T3.2 — Contrôleur de personnage et déplacements en cours
+### ✅ T3.2 — Contrôleur de personnage et déplacements en cours
 
 - Objectif : pendant un décalage, le contrôleur translate son état (`_groundInfo`, `_segmentStepStart`) et retrouve son triangle de sol à la nouvelle position. Les déplacements en cours suivent D11. Aucun événement `GroundChanged`, `Landed` ni de région n'est émis (O3).
 - Fichiers :
@@ -400,6 +400,27 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - les composants de `CasaEngine/Framework/AI/Navigation/` qui gardent un chemin ou une cible en coordonnées monde (à lister au début de la tâche) ;
   - tests.
 - Validation : tests sur un champ de triangles dupliqué (décalage d'une période) : même triangle relatif, aucun événement, vitesse conservée ; `MoveTo` actif qui arrive à la destination translatée ; saut en cours qui atterrit à la cible translatée avec `ArrivalTriangleId` égal au triangle de la copie ; échelle en cours sur le champ dupliqué ; déplacement annulé quand aucun triangle n'existe à la position translatée ; agent de navigation qui redemande son chemin.
+- Note de validation (2026-12-08) :
+  - **Livré.** Un composant participe à un décalage par `EntityComponent.OnEntityShifted(Vector3)` (interne, virtuelle, sans effet par défaut). `World.ApplyEntityShift` translate d'abord toutes les transformations du groupe, puis appelle `Entity.NotifyShifted` sur chaque entité translatée et sur ses entités filles (liste de composants, composant racine et composants de scène en dessous, chacun une fois), puis `CharacterMotionSystem.ShiftMoveToRequests`. T3.3 → T3.5 n'ont qu'à surcharger la méthode.
+  - **Contrôleur** (`CharacterControllerComponent.WalkMesh.cs`) :
+    - `_segmentStepStart`, `_segmentStepCandidate` et les points de `_lastCollisionHit` et `_stepSupportHit` sont translatés ; `_fieldTriangle` est remis à -1 ;
+    - `_groundInfo` ne contient aucune position (normale, pente, collisionneur) : rien à translater. En mode de cap, le triangle courant est retrouvé sous la racine par la requête de `AcquireWalkMeshTriangle`, et l'information de sol est reconstruite sans événement. Vitesse, état de mouvement et mode de contrôle sont conservés ;
+    - la requête est exposée par `TryFindWalkMeshTriangle`, reprise par les déplacements externes ;
+    - si aucun triangle n'est trouvé, l'ancienne information de sol est gardée et le personnage tombe à sa mise à jour suivante, avec les événements d'une chute.
+  - **Régions (O3, tranché par le plan : silence).** `GroundRegionSystem.RefreshMemberships` remplace les appartenances par celles de la nouvelle position, sans événement : l'évaluation suivante ne rapporte que des présences.
+  - **Déplacements en cours (D11).**
+    - `MoveTo` de `CharacterMotionSystem` : la destination fixe des demandes d'une entité translatée est translatée ; une demande qui suit une entité lit sa position à chaque pas et n'est pas modifiée ; une entité hors du groupe garde sa destination.
+    - `JumpMove` et `LadderMove` : `CharacterExternalMove.Shift` (interne) translate les positions, retrouve les triangles d'arrivée ou des extrémités à ces positions, et garde la progression. Leurs propriétés `Start`, `Target`, `ArrivalTriangleId`, `From`, `To`, `FromTriangleId`, `ToTriangleId` ont un setter privé. Si un triangle manque, le déplacement est annulé (`ExternalMove` à null, non terminé).
+    - Le triangle courant d'un déplacement en cours est retrouvé sous la nouvelle position : il reflète la position, et non le triangle laissé au départ du saut.
+  - **Composants de `AI/Navigation/`.**
+    - `NavigationAgentComponent` : le chemin en cours est abandonné (`HasPath` et `CurrentPath` remis à zéro) et redemandé à la mise à jour suivante (ou par `RequestPath` si `AutoRequestPathOnUpdate` est faux), de la nouvelle position vers la même destination, puisque le maillage de navigation n'est pas décalé. Un agent sans chemin n'est pas modifié.
+    - `CharacterControllerNavigationDriverComponent` (waypoints) et `CharacterControllerMoveToDriverComponent` (destination) : translatés quand ils sont en mouvement, comme `MoveTo` ; une cible suivie est relue à chaque pas.
+  - **Limites relevées, non traitées.**
+    - `SteeringAgentComponent` (`TargetPosition`, waypoints de `FollowPathSteeringBehaviorRuntime`) n'est pas modifié : l'état de pilotage en coordonnées monde est posé par le gameplay, et le plan ne prévoit aucune demande de nouveau chemin pour lui ; à trancher si D11 doit le couvrir ;
+    - les événements de segments déclencheurs (`SegmentTriggerSystem`) ne sont pas rendus silencieux : si le personnage touche un autre segment dans la copie, l'évaluation suivante rapporte la fin et le début de contact (O3 ne parle que des régions) ;
+    - un contrôleur qui n'a jamais été évalué par le système de régions perd son premier événement d'entrée si un décalage précède cette évaluation.
+  - **Tests.** `CasaEngine.Tests/CharacterMotion/EntityShiftCharacterTests.cs`, 16 tests sur un champ de triangles dupliqué (décalage d'une période de 20) : même triangle relatif, vitesse conservée, aucun `GroundChanged` ni `Landed`, données du dernier pas translatées ; régions silencieuses ; entité hors groupe immobile ; contrôleur d'une entité fille ; `MoveTo` qui arrive à la destination translatée, et une destination hors groupe inchangée ; saut qui atterrit à la cible translatée avec `ArrivalTriangleId` du triangle de la copie ; échelle qui continue dans la copie et finit sur ses triangles ; déplacement annulé et personnage sans triangle quand la position translatée n'est sur aucun triangle ; pilotes `MoveTo` et de navigation ; agent de navigation qui redemande son chemin (automatique, manuel, sans chemin).
+  - **Validation.** `dotnet build CasaEngine.MonoGame.sln` : 0 erreur (l'éditeur n'est pas touché, aucun shader). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 11 083 réussis, 0 échec (les deux échecs préexistants d'allocation n'ont pas échoué à cette exécution). `bash Tools/check-docs.sh --strict` : 0 violation.
 - Commit : `feat(character): keep the controller and moves in progress across an entity shift`
 
 ### ⏳ T3.3 — Physique
