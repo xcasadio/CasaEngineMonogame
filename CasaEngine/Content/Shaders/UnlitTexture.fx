@@ -6,6 +6,7 @@
 //   - Samples an BasColor texture (optional)
 //   - Multiplies by TintColor (RGBA) and Alpha
 //   - Blends toward the world fog colour (Fog.fxh, ADR-0288)
+//   - Applies the render-only depth warp to the clip position (DepthWarp.fxh, ADR-0289)
 //
 // Techniques:
 //   Unlit_Textured  — with texture sampling
@@ -34,8 +35,14 @@ float3   FogColor;
 float4   FogDistanceParameters;
 float4   FogHeightParameters;
 
+// The depth warp constants, written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+float4   WarpEyeStrength;
+float4   WarpForwardPivot;
+float4   WarpViewProjRowY;
+
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
+#include "DepthWarp.fxh"
 
 // --- VS ---
 
@@ -64,9 +71,11 @@ void ApplyAlphaTest(float alpha)
 VS_OUTPUT VS_Main(VS_INPUT input)
 {
     VS_OUTPUT output;
-    output.Position = mul(float4(input.Position, 1.0f), WorldViewProj);
+    float3 positionWS = mul(float4(input.Position, 1.0f), World).xyz;
+    float warpDeltaY = ComputeDepthWarpDeltaY(positionWS);
+    output.Position = ApplyDepthWarpToClip(mul(float4(input.Position, 1.0f), WorldViewProj), warpDeltaY);
     output.TexCoord = input.TexCoord;
-    output.PositionWS = mul(float4(input.Position, 1.0f), World).xyz;
+    output.PositionWS = positionWS + float3(0.0f, warpDeltaY, 0.0f);
     return output;
 }
 

@@ -130,6 +130,7 @@ public class LitDiffuseMaterial : MaterialBase
         var wit = Matrix.Transpose(Matrix.Invert(world));
         shader.SetParameter(ShaderParameterNames.WorldInverseTranspose, wit);
         shader.SetParameter(ShaderParameterNames.EyePosition, context.Frame.CameraPosition);
+        DepthWarpShaderBinder.Bind(shader, in context);
 
         shader.SetParameter(ShaderParameterNames.DiffuseColor, DiffuseColor.ToVector4());
         shader.SetParameter(ShaderParameterNames.AlphaCutoff, Queue == RenderQueue.AlphaTest ? AlphaCutoff : 0.0f);

@@ -140,6 +140,7 @@ public class LitPbrMaterial : MaterialBase
         shader.SetParameter(ShaderParameterNames.World, world);
         shader.SetParameter(ShaderParameterNames.WorldInverseTranspose, Matrix.Transpose(Matrix.Invert(world)));
         shader.SetParameter(ShaderParameterNames.EyePosition, context.Frame.CameraPosition);
+        DepthWarpShaderBinder.Bind(shader, in context);
 
         shader.SetParameter(ShaderParameterNames.BaseColor, BaseColor.ToVector4());
         shader.SetParameter(ShaderParameterNames.Metallic, Metallic);

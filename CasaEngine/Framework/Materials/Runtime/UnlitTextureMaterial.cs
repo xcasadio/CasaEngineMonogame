@@ -53,6 +53,7 @@ public class UnlitTextureMaterial : MaterialBase
         var worldViewProj = world * context.Frame.ViewProjection;
         shader.SetParameter(ShaderParameterNames.WorldViewProj, worldViewProj);
         shader.SetParameter(ShaderParameterNames.World, world);
+        DepthWarpShaderBinder.Bind(shader, in context);
 
         // -- Material params --
         shader.SetParameter(ShaderParameterNames.TintColor, Tint.ToVector4());

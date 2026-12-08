@@ -106,6 +106,14 @@ public static class ShaderParameterNames
     /// <summary>x = 1 when the height attenuation is on, y = height, z = falloff rate.</summary>
     public const string FogHeightParameters = "FogHeightParameters";
 
+    // --- Depth warp (ADR-0289): declared by the effects that draw geometry (DepthWarp.fxh), written at every draw by DepthWarpShaderBinder ---
+    /// <summary>xyz = eye of the camera of the view, w = warp strength (0 disables the warp).</summary>
+    public const string WarpEyeStrength = "WarpEyeStrength";
+    /// <summary>xyz = unit forward axis of the camera of the view, w = pivot height.</summary>
+    public const string WarpForwardPivot = "WarpForwardPivot";
+    /// <summary>The Y row of the view-projection matrix of the pass being drawn.</summary>
+    public const string WarpViewProjRowY = "WarpViewProjRowY";
+
     // --- Lighting ---
     public const string AmbientColor = "AmbientColor";
     public const string ActiveDirectionalLightCount = "ActiveDirectionalLightCount";

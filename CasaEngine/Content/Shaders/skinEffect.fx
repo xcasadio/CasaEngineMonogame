@@ -160,6 +160,10 @@ BEGIN_CONSTANTS
     float3 FogColor;
     float4 FogDistanceParameters;
     float4 FogHeightParameters;
+    // Depth warp (ADR-0289), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+    float4 WarpEyeStrength;
+    float4 WarpForwardPivot;
+    float4 WarpViewProjRowY;
 
     // Material constants of the PBR techniques (RiggedModelDrawPbr*), written by LitPbrMaterial.Bind. The Blinn-Phong
     // techniques never read them. No slot is pinned: the compiler places them. The base colour is a display colour.
@@ -192,6 +196,7 @@ END_CONSTANTS
 #define HAS_FORWARD_SHADOW_BINDINGS 1
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
+#include "DepthWarp.fxh"
 #include "Lighting.fxh"
 #include "Pbr.fxh"
 
@@ -449,10 +454,12 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDraw(VsInputSkinnedQuad input)
     output.TexureCoordinateA = input.TexureCoordinateA;
     // World-space position and normal for lighting
     float4 worldPos = mul(pos, World);
-    output.Position3D = worldPos.xyz;
+    // The depth warp (DepthWarp.fxh) moves the shaded world position and the clip position by the same altitude shift.
+    float warpDeltaY = ComputeDepthWarpDeltaY(worldPos.xyz);
+    output.Position3D = worldPos.xyz + float3(0.0f, warpDeltaY, 0.0f);
     output.Normal3D = normalize(mul(norm, WorldInverseTranspose));
     // Clip-space: bone-space pos * WorldViewProj (cbuffer, pre-computed on C# side)
-    output.Position = mul(pos, WorldViewProj);
+    output.Position = ApplyDepthWarpToClip(mul(pos, WorldViewProj), warpDeltaY);
     return output;
 }
 
@@ -504,9 +511,10 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDrawDualQuaternion(VsInputSkinnedQuad
     output.Color = input.Color;
     output.TexureCoordinateA = input.TexureCoordinateA;
     float4 worldPos = mul(pos, World);
-    output.Position3D = worldPos.xyz;
+    float warpDeltaY = ComputeDepthWarpDeltaY(worldPos.xyz);
+    output.Position3D = worldPos.xyz + float3(0.0f, warpDeltaY, 0.0f);
     output.Normal3D = normalize(mul(norm, WorldInverseTranspose));
-    output.Position = mul(pos, WorldViewProj);
+    output.Position = ApplyDepthWarpToClip(mul(pos, WorldViewProj), warpDeltaY);
     return output;
 }
 

@@ -76,7 +76,9 @@ public class FogShaderCoverageTests
 
         Assert.Equal(1, CountOccurrences(source, "#include \"Fog.fxh\""));
         Assert.Contains("float3 PositionWS : TEXCOORD1;", source);
-        Assert.Contains("output.PositionWS = mul(float4(input.Position, 1.0f), World).xyz;", source);
+        // The fog reads the world position the vertex shader outputs: the one the depth warp has moved (ADR-0289, no warp: the world position).
+        Assert.Contains("float3 positionWS = mul(float4(input.Position, 1.0f), World).xyz;", source);
+        Assert.Contains("output.PositionWS = positionWS + float3(0.0f, warpDeltaY, 0.0f);", source);
         Assert.Equal(2, CountOccurrences(source, "ApplyFog("));
 
         foreach (string pixelShader in new[] { "PS_Textured", "PS_Colored" })

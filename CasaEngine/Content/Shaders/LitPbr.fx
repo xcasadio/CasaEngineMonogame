@@ -239,6 +239,10 @@ BEGIN_CONSTANTS
     float3 FogColor;
     float4 FogDistanceParameters;
     float4 FogHeightParameters;
+    // Depth warp (ADR-0289), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+    float4 WarpEyeStrength;
+    float4 WarpForwardPivot;
+    float4 WarpViewProjRowY;
 
     float4x4 World _vs(c34) _cb(c33);
     float3x3 WorldInverseTranspose _vs(c38) _cb(c37);
@@ -253,6 +257,7 @@ END_CONSTANTS
 
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
+#include "DepthWarp.fxh"
 
 #define HAS_ENVIRONMENT_BINDINGS 1
 #define HAS_FORWARD_SHADOW_BINDINGS 1
