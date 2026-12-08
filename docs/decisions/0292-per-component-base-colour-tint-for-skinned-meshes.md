@@ -1,6 +1,6 @@
 # ADR-0292: Per-component base colour tint for skinned meshes
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-08
 - **Source**: this chantier: [skinned-base-tint-tasks.md](../tasks/skinned-base-tint-tasks.md); the author approved the plan on 2026-12-08 and chose option (a) for P1 and option (a) for P2.
 

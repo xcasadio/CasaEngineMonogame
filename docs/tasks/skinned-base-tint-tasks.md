@@ -135,7 +135,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 - Note du vérificateur indépendant (2026-12-08, lancé par la session principale) : CONFIRMED. Builds des deux solutions à 0 erreur ; tests ciblés 124 réussis, suite complète 11016 réussis, 0 échec ; les octets figés du neutre passent aussi avec le `skinEffect.fx` de `main` (ce sont donc bien ceux du shader d'avant) ; correction avant le décodage, cible non décodée, ordre des deux teintes, remises à zéro et non-finis à 0 relus ; deux mutations refaites (correction après le décodage, `texel × m`) : un test échoue chaque fois. Remarques P4 reportées : `CasaEngine.Tests` n'est dans aucune solution (bâtir le projet de test ou lancer `dotnet test` sans `--no-build` avant de valider) ; la surcharge publique d'`AddMesh` à 14 arguments ne normalise pas ses entrées (comme celle de l'ADR-0291). Non refaits par le vérificateur : la compilation `DirectX_11` et `check-docs` (preuves de l'exécutant).
 
-### 🧪 T2.1 — Démo : teinte de base contre teinte finale
+### ✅ T2.1 — Démo : teinte de base contre teinte finale
 
 - Objectif : une démo minimale visible (règle des samples, `AGENTS.md` §6), selon P2.
 - Fichiers : `CasaEngine.Demos/Demos/SkinnedTintBlendDemo.cs` ; `CasaEngine.Demos/Content/demos-input.buttonsMapping` (seconde action, dont la touche est choisie parmi les libres en lisant ce fichier) ; `CasaEngine.Tests/Animation/SkinnedTintBlendDemoDataTests.cs` (le test d'action couvre la seconde action ; un test de données pour la texture).
@@ -160,7 +160,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Commit : `docs(rendering): document the base colour tint of skinned meshes`
 - Note de validation (2026-12-08) : `bash Tools/check-docs.sh --strict --only <ADR-0292> docs/decisions/README.md docs/engine/pbr-rendering.md docs/engine/skinned-mesh-animation.md docs/engine/demos-check-notes.md docs/engine/demos-main-menu.md <ce plan>` : 0 violation (6 min 57 s, au premier plan). Docs mises à jour : `pbr-rendering.md` (Transparency, Skinned meshes), `skinned-mesh-animation.md` (section Tint and blend mode per component), `demos-check-notes.md` (section de la démo, valeurs mesurées des deux teintes), `demos-main-menu.md` (variable `CASAENGINE_SKINNED_TINT_BASE`, touche B) ; `Verified against` = `58fe0798` ; ADR-0292 relue (D5 corrigée pour le shader diffus, O1 levée) ; ligne du plan dans `docs/tasks/README.md` mise à jour. Aucun nom de jeu ni de projet (contrôle du diff).
 
-### ⏳ T2.3 — Recette de l'auteur
+### ✅ T2.3 — Recette de l'auteur
 
 - Objectif : l'auteur voit la démo et décide du sort de l'ADR et de la branche.
 - Fichiers : `docs/decisions/0292-…md` et son ligne d'index (statut) ; ce plan (état de la tâche) ; `docs/tasks/README.md` (colonne État).
@@ -170,6 +170,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   3. Le plan n'est réduit en résumé et archivé (`AGENTS.md` §11) qu'une fois la fusion faite et rien de restant.
 - Validation : l'auteur a répondu ; `bash Tools/check-docs.sh --strict` sans violation sur les fichiers touchés.
 - Commit : `docs(adr): accept the per-component base colour tint for skinned meshes` (seulement si l'auteur accepte)
+- Note (2026-12-08) : recette de l'auteur, « Recette OK, fusionner », après les captures de la démo en mode teinte de base (états 1 et 2, pixel central (96, 64, 32) puis (128, 0, 0)). ADR-0292 passe en `Accepted` ; T2.1 passe en ✅ ; fusion dans `main` accordée par l'auteur, en avance rapide.
 
 ---
 
