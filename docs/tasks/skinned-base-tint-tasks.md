@@ -83,7 +83,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 0 — ADR et plan
 
-### ⏳ T0.1 — ADR-0292
+### ✅ T0.1 — ADR-0292
 
 - Objectif : la décision est écrite avant le code, avec la démonstration du gain du texel.
 - Fichiers : `docs/decisions/0292-per-component-base-colour-tint-for-skinned-meshes.md` (nouveau, modèle `docs/decisions/template.md`) et l'index `docs/decisions/README.md` (ligne après ADR-0291, `:307`).
@@ -93,6 +93,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   3. Relire l'ADR : aucun nom de jeu, de projet ni de matériel.
 - Validation : `bash Tools/check-docs.sh --strict` (au moins sur `docs/decisions/`) sans violation ; relecture du diff pour les noms (règle « Dépôt public »).
 - Commit : `docs(adr): propose the per-component base colour tint for skinned meshes`
+- Note de validation (2026-12-08) : `bash Tools/check-docs.sh --strict --only <ADR-0292> docs/decisions/README.md <ce plan>` : 0 violation (6 min 40 s) ; relecture du diff pour les noms (contrôle insensible à la casse des termes de la règle « Dépôt public ») : aucun hit.
 
 ## Phase 1 — API, transport et rendu
 
