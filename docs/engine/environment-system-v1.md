@@ -37,6 +37,7 @@ Parametres (cles JSON de `WorldEnvironmentSettings.Save`):
 - `shadows` (voir `shadow-settings.md`)
 - `color_pipeline` (omis tant que tous les champs ont leur valeur par defaut, voir `color-pipeline.md`)
 - `fog` (omis tant que tous les champs ont leur valeur par defaut, voir `fog.md`)
+- `depth_warp` (omis tant que tous les champs ont leur valeur par defaut, voir `depth-warp.md`)
 
 Les cubemaps peuvent aussi etre des `TextureCube` runtime affectees directement (`BackgroundCubemap`, `SpecularEnvironmentCubemap`).
 
@@ -62,7 +63,7 @@ Implementation concrete:
 L'editor supporte:
 - selection du `WorldRoot` dans la hierarchie (`EditorSelectionKind.WorldRoot`)
 - inspecteur world (`EntityDetailsPanel`) pour les parametres d'environnement
-  (dont la section `Fog`, voir `fog.md`)
+  (dont les sections `Fog` et `Depth Warp`, voir `fog.md` et `depth-warp.md`)
 - undo/redo et dirty state via l'historique editor world
 - persistance des parametres dans le serializer du world editor
 

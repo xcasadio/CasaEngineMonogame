@@ -21,7 +21,8 @@ namespace CasaEngine.Demos.Demos;
 /// drawn with the three kinds of static surface (lit diffuse, PBR and unlit) and two skinned characters. The warp is a block of the
 /// world environment, <c>world.EnvironmentSettings.DepthWarp</c>: the height of everything above the pivot height shrinks with the
 /// view depth, down to nothing at 1/strength, so the field flattens toward the horizon. Nothing but the drawing changes: the
-/// geometry the physics and the collisions see is the real one. One key turns the warp on and off.
+/// geometry the physics and the collisions see is the real one. One key turns the warp on and off; the two fields of the block, the
+/// pivot height and the strength, are tuned live: one key picks the field and two raise or lower it. The text in the corner shows the values.
 /// <para>
 /// The depth pre-pass and the shadow pass are warped like the colour passes (ADR-0289): the sun casts shadows, and the shadow of a
 /// pillar or of the near character stays under it on the warped ground. The SSAO is turned on with the harness variables of the
@@ -43,6 +44,14 @@ public sealed class DepthWarpDemo : Demo
     private const string ShadowsVariable = "CASAENGINE_DEPTH_WARP_DEMO_SHADOWS";
     private const string SecondViewVariable = "CASAENGINE_DEPTH_WARP_DEMO_SECOND_VIEW";
     private const string ToggleAction = "DepthWarp.Toggle";
+    private const string NextFieldAction = "DepthWarp.NextField";
+    private const string IncreaseAction = "DepthWarp.Increase";
+    private const string DecreaseAction = "DepthWarp.Decrease";
+
+    private const float DefaultPivotHeight = 0.0f;
+    private const float DefaultStrength = 0.01f;
+    private const float PivotHeightStep = 0.5f;
+    private const float StrengthStep = 0.001f;
 
     private const int Rows = 12;
     private const int Columns = 7;
@@ -51,6 +60,8 @@ public sealed class DepthWarpDemo : Demo
     private const float FirstRowZ = -10.0f;
     private const float PillarWidth = 2.4f;
     private const float SkinnedScale = 0.045f;
+
+    private static readonly string[] FieldNames = { "Pivot height", "Strength" };
 
     private static readonly Vector3 CameraPosition = new(0.0f, 7.0f, 24.0f);
     private static readonly Vector3 CameraTarget = new(0.0f, 1.0f, -80.0f);
@@ -61,8 +72,14 @@ public sealed class DepthWarpDemo : Demo
 
     private CasaEngineGame? _game;
     private bool _enabled = true;
+    private float _pivotHeight = DefaultPivotHeight;
+    private float _strength = DefaultStrength;
+    private int _field;
     private PerspectiveCameraComponent? _secondCamera;
     private string _toggleKey = string.Empty;
+    private string _fieldKey = string.Empty;
+    private string _increaseKey = string.Empty;
+    private string _decreaseKey = string.Empty;
     private readonly StringBuilder _hudBuilder = new();
 
     public override string Title => "Depth warp";
@@ -74,19 +91,27 @@ public sealed class DepthWarpDemo : Demo
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
         DemoControl.ForActions("turn the depth warp on or off", ToggleAction),
+        DemoControl.ForActions("pick the field to change: pivot height, strength", NextFieldAction),
+        DemoControl.ForActions("raise or lower the picked field", IncreaseAction, DecreaseAction),
     };
+
+    public override string DocumentationPath => "docs/engine/depth-warp.md";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "With the warp on, the pillars shrink with their distance and the far rows are nearly flat; with it off they are the real pillars.",
         "The three static surfaces and the skinned characters are flattened by the same law.",
         "The shadows of the pillars and of the near character stay under them: the shadow pass is warped like the colour pass.",
+        "The pivot height and the strength can be changed live; the values read in the corner of the screen.",
     };
 
     public override void Initialize(CasaEngineGame game)
     {
         _game = game;
-        _toggleKey = DemoBindingText.KeyLabel(DemoInput.Describe(game, ToggleAction).Key);
+        _toggleKey = KeyOf(game, ToggleAction);
+        _fieldKey = KeyOf(game, NextFieldAction);
+        _increaseKey = KeyOf(game, IncreaseAction);
+        _decreaseKey = KeyOf(game, DecreaseAction);
         _enabled = Environment.GetEnvironmentVariable(EnabledVariable) != "0";
 
         var world = game.GameManager.CurrentWorld;
@@ -180,9 +205,32 @@ public sealed class DepthWarpDemo : Demo
             return;
         }
 
+        bool changed = false;
         if (DemoInput.WasPressed(_game, ToggleAction))
         {
             _enabled = !_enabled;
+            changed = true;
+        }
+
+        if (DemoInput.WasPressed(_game, NextFieldAction))
+        {
+            _field = (_field + 1) % FieldNames.Length;
+        }
+
+        if (DemoInput.WasPressed(_game, IncreaseAction))
+        {
+            AdjustField(+1);
+            changed = true;
+        }
+
+        if (DemoInput.WasPressed(_game, DecreaseAction))
+        {
+            AdjustField(-1);
+            changed = true;
+        }
+
+        if (changed)
+        {
             ApplyWarp(_game.GameManager.CurrentWorld.EnvironmentSettings);
         }
     }
@@ -200,8 +248,9 @@ public sealed class DepthWarpDemo : Demo
         _hudBuilder.Clear();
         _hudBuilder.AppendLine("=== Depth warp ===");
         _hudBuilder.AppendLine($"[{_toggleKey}] Warp: {(warp.Enabled ? "On" : "Off")}");
-        _hudBuilder.AppendLine($"Pivot height: {warp.PivotHeight.ToString("F1", culture)}");
-        _hudBuilder.AppendLine($"Strength: {warp.Strength.ToString("F3", culture)} (flat at depth {(1.0f / MathF.Max(warp.Strength, 1e-6f)).ToString("F0", culture)})");
+        _hudBuilder.AppendLine($"[{_fieldKey}] Field: {FieldNames[_field]}   [{_decreaseKey}]/[{_increaseKey}] Change");
+        _hudBuilder.AppendLine($"{(_field == 0 ? ">" : " ")} Pivot height: {warp.PivotHeight.ToString("F1", culture)}");
+        _hudBuilder.AppendLine($"{(_field == 1 ? ">" : " ")} Strength: {warp.Strength.ToString("F3", culture)} (flat at depth {(1.0f / MathF.Max(warp.Strength, 1e-6f)).ToString("F0", culture)})");
 
         var font = game.FontSystem.GetFont(14);
         spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
@@ -227,12 +276,27 @@ public sealed class DepthWarpDemo : Demo
         _game = null;
     }
 
+    private static string KeyOf(CasaEngineGame game, string action) => DemoBindingText.KeyLabel(DemoInput.Describe(game, action).Key);
+
+    // direction is +1 or -1. The strength never goes below 0 (no warp).
+    private void AdjustField(int direction)
+    {
+        if (_field == 0)
+        {
+            _pivotHeight += direction * PivotHeightStep;
+        }
+        else
+        {
+            _strength = MathF.Max(0.0f, _strength + direction * StrengthStep);
+        }
+    }
+
     private void ApplyWarp(WorldEnvironmentSettings settings)
     {
         DepthWarpSettings warp = settings.DepthWarp;
         warp.Enabled = _enabled;
-        warp.PivotHeight = 0.0f;
-        warp.Strength = 0.01f;
+        warp.PivotHeight = _pivotHeight;
+        warp.Strength = _strength;
 
         // MarkDirty raises the version of the settings, which is how the renderer's cached resolved environment knows to rebuild.
         settings.MarkDirty();

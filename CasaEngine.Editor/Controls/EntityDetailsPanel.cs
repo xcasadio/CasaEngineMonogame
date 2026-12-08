@@ -1015,6 +1015,55 @@ public sealed class EntityDetailsPanel
 
         _detailsContent.TryAddChild(fogGrid);
 
+        _detailsContent.TryAddChild(new MGTextBlock(_window, "[b]Depth Warp[/b]")
+        {
+            WrapText = false,
+        });
+        _detailsContent.TryAddChild(new MGTextBlock(_window, "Render-only warp that flattens heights with the view depth: the height above the pivot is scaled by 1 - strength x depth, down to nothing at depth 1 / strength. Only the drawing changes, collisions and physics keep the real geometry. Particles, sprites, tilemaps, 3D lines and the sky are not warped.")
+        {
+            WrapText = true,
+        });
+
+        var depthWarpGrid = CreatePropertyGrid();
+        rowIndex = 0;
+
+        var depthWarpEnabledCheckBox = new MGCheckBox(_window)
+        {
+            IsChecked = settings.DepthWarp.Enabled,
+        };
+        depthWarpEnabledCheckBox.OnCheckStateChanged += (_, e) => ApplyWorldEnvironmentChange(
+            "Toggle Depth Warp",
+            static s => s.DepthWarp.Enabled,
+            static (s, enabled) => s.DepthWarp.Enabled = enabled,
+            e.NewValue ?? false);
+        rowIndex = AddPropertyRow(depthWarpGrid, rowIndex, "Enabled", depthWarpEnabledCheckBox);
+
+        var depthWarpPivotHeightEditor = new NumericField(_window, step: 0.5f)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Value = settings.DepthWarp.PivotHeight,
+        };
+        depthWarpPivotHeightEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
+            "Change Depth Warp Pivot Height",
+            static s => s.DepthWarp.PivotHeight,
+            static (s, v) => s.DepthWarp.PivotHeight = v,
+            value);
+        rowIndex = AddPropertyRow(depthWarpGrid, rowIndex, "Pivot Height", depthWarpPivotHeightEditor);
+
+        var depthWarpStrengthEditor = new NumericField(_window, min: 0.0f, step: 0.001f)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Value = settings.DepthWarp.Strength,
+        };
+        depthWarpStrengthEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
+            "Change Depth Warp Strength",
+            static s => s.DepthWarp.Strength,
+            static (s, v) => s.DepthWarp.Strength = v,
+            value);
+        rowIndex = AddPropertyRow(depthWarpGrid, rowIndex, "Strength", depthWarpStrengthEditor);
+
+        _detailsContent.TryAddChild(depthWarpGrid);
+
         _detailsContent.TryAddChild(new MGTextBlock(_window, "[b]Directional Shadows (V1)[/b]")
         {
             WrapText = false,
