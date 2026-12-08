@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using CasaEngine.Engine.Geometry;
+using CasaEngine.Engine.Physics;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Materials.Runtime;
@@ -17,13 +19,16 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// Shifting a group of entities (ADR-0290): <c>World.ShiftEntities(entities, offset)</c> moves the entities the game picks by a
-/// vector, in one frame, as a change of origin, and nothing else moves. The scene holds a group of three entities (an orange
-/// column with a yellow ball as a child component, and a blue block) and two things that are not in the group: a green block and a red
-/// column of a static entity. One key shifts the group by a fixed vector, back and forth. The group jumps in one frame while the
-/// green and the red entities stay where they are, and the text in the corner reads their positions before and after.
+/// vector, in one frame, as a change of origin, and nothing else moves. The scene holds a group of five entities (an orange
+/// column with a yellow ball as a child component, a blue static block, a cyan vehicle that slides on the ground and a purple
+/// block whose X translation is locked) and two things that are not in the group: a green block and a red column of a static
+/// entity. One key shifts the group by a fixed vector, back and forth. The group jumps in one frame while the green and the red
+/// entities stay where they are, and the text in the corner reads their positions before and after.
 /// <para>
-/// This is the part of the operation that moves the transforms and the spatial index. The character controller, the moves in
-/// progress, the physics bodies, the audio, the particles and the locked feet are added by the following steps of the feature.
+/// The physics bodies are part of the shift: the vehicle keeps sliding at the same velocity, the purple block stays on the X it is
+/// held at (translated with the group), and the wire-frames of the physics debug view follow the bodies. This is the part of the
+/// operation that moves the transforms, the spatial index and the physics bodies. The audio, the particles and the locked feet are
+/// added by the following steps of the feature.
 /// </para>
 /// <para>
 /// Harness variable (optional): <c>CASAENGINE_ENTITY_SHIFT_DEMO_SHIFTED=1</c> starts the demo with the group already shifted once.
@@ -33,6 +38,9 @@ public sealed class EntityShiftDemo : Demo
 {
     private const string ShiftedVariable = "CASAENGINE_ENTITY_SHIFT_DEMO_SHIFTED";
     private const string ShiftAction = "EntityShift.Shift";
+
+    private const float VehicleSpeed = 2.0f;
+    private const float VehicleLimit = 11.0f;
 
     private static readonly Vector3 ShiftVector = new(18.0f, 0.0f, 0.0f);
 
@@ -44,6 +52,10 @@ public sealed class EntityShiftDemo : Demo
     private Entity? _leader;
     private Entity? _bystander;
     private Entity? _staticMarker;
+    private Entity? _vehicle;
+    private CollisionComponent? _vehicleBody;
+    private Entity? _lockedBlock;
+    private CollisionComponent? _lockedBody;
     private StaticModelComponent? _ball;
     private int _shiftCount;
     private bool _shifted;
@@ -55,7 +67,7 @@ public sealed class EntityShiftDemo : Demo
 
     public override string Description =>
         "Moves a group of entities by a vector in one frame, as a change of origin. The entities of the group jump together, " +
-        "children and spatial index included; the others do not move.";
+        "children, spatial index and physics bodies included; the others do not move.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -65,6 +77,7 @@ public sealed class EntityShiftDemo : Demo
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "The column, its ball and the blue block jump by the same vector in one frame; the ball, a child component, follows its column.",
+        "The cyan vehicle keeps its velocity across the shift, and the purple block, locked on X, stays on its shifted X.",
         "The green block and the red static column are not in the group and do not move.",
         "The positions in the corner of the screen are the ones the world reports after the shift.",
     };
@@ -86,10 +99,17 @@ public sealed class EntityShiftDemo : Demo
             new Vector3(70.0f, 0.4f, 30.0f),
             new LitPbrMaterial { Name = "EntityShiftGround", BaseColor = new Color(120, 130, 120), Metallic = 0.0f, Roughness = 0.9f });
 
+        // What the bodies slide on: a static collider the size of the ground, in no group. It is not shifted.
+        var groundCollider = new Entity { Name = "Entity shift ground collider", RootComponent = new TransformComponent { LocalPosition = new Vector3(0.0f, -0.2f, 0.0f) } };
+        groundCollider.RootComponent.AddChildComponent(CreateCollider(PhysicsType.Static, new Vector3(70.0f, 0.4f, 30.0f), friction: 0.0f));
+        world.AddEntity(groundCollider);
+
         var orange = new LitPbrMaterial { Name = "EntityShiftOrange", BaseColor = new Color(235, 130, 40), Metallic = 0.0f, Roughness = 0.5f };
         var yellow = new LitPbrMaterial { Name = "EntityShiftYellow", BaseColor = new Color(240, 215, 70), Metallic = 0.0f, Roughness = 0.4f };
         var blue = new LitPbrMaterial { Name = "EntityShiftBlue", BaseColor = new Color(60, 110, 220), Metallic = 0.0f, Roughness = 0.5f };
         var green = new LitPbrMaterial { Name = "EntityShiftGreen", BaseColor = new Color(70, 190, 90), Metallic = 0.0f, Roughness = 0.5f };
+        var cyan = new LitPbrMaterial { Name = "EntityShiftCyan", BaseColor = new Color(50, 200, 210), Metallic = 0.0f, Roughness = 0.4f };
+        var purple = new LitPbrMaterial { Name = "EntityShiftPurple", BaseColor = new Color(150, 80, 200), Metallic = 0.0f, Roughness = 0.5f };
         var red = new LitPbrMaterial { Name = "EntityShiftRed", BaseColor = new Color(210, 60, 60), Metallic = 0.0f, Roughness = 0.5f };
 
         // The group: a column with a ball as a child component, and a block. Only the column and the block are listed.
@@ -102,7 +122,20 @@ public sealed class EntityShiftDemo : Demo
         world.AddEntity(_leader);
         _group.Add(_leader);
 
-        _group.Add(AddPrimitive(world, graphicsDevice, "Entity shift follower", new BoxPrimitive(1.0f, 1.0f, 1.0f), new Vector3(-6.0f, 0.75f, 4.0f), new Vector3(1.5f), blue));
+        // The blue block is a static body: the shift moves its pose and its broad phase bounds.
+        _group.Add(AddBodyBox(world, graphicsDevice, "Entity shift follower", new Vector3(1.5f), new Vector3(-6.0f, 0.75f, 4.0f), blue, PhysicsType.Static));
+
+        // The vehicle: a dynamic box that slides on the ground at a constant velocity (no friction). The shift moves it and keeps its
+        // velocity, so it carries on in the same direction at the same speed. The demo turns it round at the ends of the ground.
+        _vehicle = AddBodyBox(world, graphicsDevice, "Entity shift vehicle", new Vector3(2.0f, 1.0f, 3.0f), new Vector3(-15.0f, 0.55f, -8.0f), cyan, PhysicsType.Dynamic, out _vehicleBody);
+        _vehicleBody!.Velocity = new Vector3(0.0f, 0.0f, VehicleSpeed);
+        _group.Add(_vehicle);
+
+        // A dynamic block whose translation is locked on X: the solver holds it at the X it was given. A shift moves that X with the
+        // group, so the block stays at its shifted X instead of being brought back to the old one after the next step.
+        _lockedBlock = AddBodyBox(world, graphicsDevice, "Entity shift locked block", new Vector3(1.5f), new Vector3(-12.0f, 3.0f, -4.0f), purple, PhysicsType.Dynamic, out _lockedBody);
+        _lockedBody!.PhysicsDefinition.LinearFactor = new Vector3(0.0f, 1.0f, 1.0f);
+        _group.Add(_lockedBlock);
 
         // Not in the group: a movable block and a static column.
         _bystander = AddPrimitive(world, graphicsDevice, "Entity shift bystander", new BoxPrimitive(1.0f, 1.0f, 1.0f), new Vector3(0.0f, 1.0f, -6.0f), new Vector3(2.0f), green);
@@ -154,6 +187,8 @@ public sealed class EntityShiftDemo : Demo
         {
             Shift();
         }
+
+        TurnVehicleRound();
     }
 
     public override void PostDraw(CasaEngineGame game, GameTime gameTime)
@@ -169,6 +204,12 @@ public sealed class EntityShiftDemo : Demo
         _hudBuilder.AppendLine($"[{_shiftKey}] Shift the group by {Format(ShiftVector)} (then back)   shifts: {_shiftCount}");
         _hudBuilder.AppendLine($"Group leader (orange):  {Format(_leader.RootComponent.Position)}");
         _hudBuilder.AppendLine($"Group ball, a child component (yellow):  {Format(_ball.Position)}");
+        if (_vehicle?.RootComponent != null && _vehicleBody != null && _lockedBlock?.RootComponent != null)
+        {
+            _hudBuilder.AppendLine($"Vehicle (cyan, dynamic):  {Format(_vehicle.RootComponent.Position)}   velocity {Format(_vehicleBody.Velocity)}");
+            _hudBuilder.AppendLine($"Locked block (purple, X locked):  {Format(_lockedBlock.RootComponent.Position)}");
+        }
+
         _hudBuilder.AppendLine($"Bystander (green, not in the group):  {Format(_bystander.RootComponent.Position)}");
         _hudBuilder.AppendLine($"Static marker (red, not in the group):  {Format(_staticMarker.RootComponent.Position)}");
 
@@ -185,6 +226,10 @@ public sealed class EntityShiftDemo : Demo
         _ball = null;
         _bystander = null;
         _staticMarker = null;
+        _vehicle = null;
+        _vehicleBody = null;
+        _lockedBlock = null;
+        _lockedBody = null;
         _shiftCount = 0;
         _shifted = false;
         _startShifted = false;
@@ -195,6 +240,25 @@ public sealed class EntityShiftDemo : Demo
     {
         CultureInfo culture = CultureInfo.InvariantCulture;
         return $"({value.X.ToString("F1", culture)}, {value.Y.ToString("F1", culture)}, {value.Z.ToString("F1", culture)})";
+    }
+
+    private void TurnVehicleRound()
+    {
+        if (_vehicle?.RootComponent == null || _vehicleBody == null)
+        {
+            return;
+        }
+
+        float z = _vehicle.RootComponent.Position.Z;
+        float velocityZ = _vehicleBody.Velocity.Z;
+        if (z > VehicleLimit && velocityZ > 0.0f)
+        {
+            _vehicleBody.Velocity = new Vector3(0.0f, 0.0f, -VehicleSpeed);
+        }
+        else if (z < -VehicleLimit && velocityZ < 0.0f)
+        {
+            _vehicleBody.Velocity = new Vector3(0.0f, 0.0f, VehicleSpeed);
+        }
     }
 
     private void Shift()
@@ -208,6 +272,40 @@ public sealed class EntityShiftDemo : Demo
         _shifted = !_shifted;
         _game.GameManager.CurrentWorld.ShiftEntities(_group, _shifted ? ShiftVector : -ShiftVector);
         _shiftCount++;
+    }
+
+    private static CollisionComponent CreateCollider(PhysicsType physicsType, Vector3 size, float friction)
+    {
+        var body = new CollisionComponent();
+        body.Fixtures.Add(new ColliderFixture(new Box { Size = size }));
+        body.PhysicsDefinition.PhysicsType = physicsType;
+        body.PhysicsDefinition.Mass = physicsType == PhysicsType.Dynamic ? 1.0f : 0.0f;
+        body.PhysicsDefinition.Friction = friction;
+        body.PhysicsDefinition.AngularFactor = Vector3.Zero;
+        return body;
+    }
+
+    private static Entity AddBodyBox(World world, GraphicsDevice graphicsDevice, string name, Vector3 size, Vector3 position, MaterialBase material, PhysicsType physicsType)
+    {
+        return AddBodyBox(world, graphicsDevice, name, size, position, material, physicsType, out _);
+    }
+
+    /// <summary>A box mesh of the given size, with a collision body of the same size as a child component (a dynamic body writes the pose of its parent).</summary>
+    private static Entity AddBodyBox(
+        World world,
+        GraphicsDevice graphicsDevice,
+        string name,
+        Vector3 size,
+        Vector3 position,
+        MaterialBase material,
+        PhysicsType physicsType,
+        out CollisionComponent body)
+    {
+        Entity entity = CreatePrimitiveEntity(graphicsDevice, name, new BoxPrimitive(size.X, size.Y, size.Z), position, Vector3.One, material);
+        body = CreateCollider(physicsType, size, friction: 0.0f);
+        entity.RootComponent.AddChildComponent(body);
+        world.AddEntity(entity);
+        return entity;
     }
 
     private static Entity CreatePrimitiveEntity(

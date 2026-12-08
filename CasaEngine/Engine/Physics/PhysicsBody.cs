@@ -50,6 +50,15 @@ public sealed class PhysicsBody : IDisposable
         set => Backend.LinearVelocity = value;
     }
 
+    /// <summary>
+    /// Moves the pose by <paramref name="offset"/>, keeping the orientation and the velocities. Like
+    /// <see cref="WorldTransform"/>, it leaves the broad phase bounds alone: <see cref="RefreshAabb"/> follows.
+    /// </summary>
+    internal void Translate(Vector3 offset)
+    {
+        Backend.Translate(offset);
+    }
+
     public void ApplyImpulse(Vector3 impulse, Vector3 relativePosition)
     {
         Backend.ApplyImpulse(impulse, relativePosition);
@@ -86,6 +95,8 @@ internal interface IPhysicsBodyBackend : IDisposable
     Vector3 LinearVelocity { get; set; }
 
     void ApplyImpulse(Vector3 impulse, Vector3 relativePosition);
+
+    void Translate(Vector3 offset);
 
     void RefreshAabb();
 }
