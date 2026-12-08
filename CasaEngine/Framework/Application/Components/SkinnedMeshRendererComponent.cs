@@ -396,6 +396,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     {
         _shader.SetParameter(ShaderParameterNames.SkinnedTintColor, Vector3.One);
         _shader.SetParameter(ShaderParameterNames.SkinnedTintAmount, 0.0f);
+        _shader.SetParameter(ShaderParameterNames.SkinnedBaseTintColor, Vector3.One);
+        _shader.SetParameter(ShaderParameterNames.SkinnedBaseTintAmount, 0.0f);
     }
 
     internal void DrawShadowCasters(in RenderContext context)
@@ -851,9 +853,11 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
         resolvedShader.Shader.SetParameter(ShaderParameterNames.ReceiveShadows, receiveShadows ? 1.0f : 0.0f);
 
-        // Per-component tint (ADR-0291), set for every mesh, neutral values included, so a tinted component never leaks into the next one.
+        // Per-component tints (ADR-0291, ADR-0292), set for every mesh, neutral values included, so a tinted component never leaks into the next one.
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedTintColor, tintColor);
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedTintAmount, tintAmount);
+        resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedBaseTintColor, baseTintColor);
+        resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedBaseTintAmount, baseTintAmount);
 
         if (skinningMode == SkinningMode.DualQuaternion && resolvedShader.Shader.HasParameter(ShaderParameterNames.BonesDualQuaternion))
         {
