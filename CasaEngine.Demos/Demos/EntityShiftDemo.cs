@@ -6,6 +6,7 @@ using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
@@ -27,8 +28,15 @@ namespace CasaEngine.Demos.Demos;
 /// <para>
 /// The physics bodies are part of the shift: the vehicle keeps sliding at the same velocity, the purple block stays on the X it is
 /// held at (translated with the group), and the wire-frames of the physics debug view follow the bodies. This is the part of the
-/// operation that moves the transforms, the spatial index and the physics bodies. The audio, the particles and the locked feet are
-/// added by the following steps of the feature.
+/// operation that moves the transforms, the spatial index and the physics bodies.
+/// </para>
+/// <para>
+/// The sounds are part of it too: the vehicle carries the audio listener, the orange column and the green block each carry a looped
+/// spatial sound with a Doppler effect (the speed of sound is lowered to 16 units per second for the demo, so that the vehicle's
+/// 2 units per second is heard). A shift of the group moves the listener and the column's sound in the same frame, and the speed
+/// each sound is heard with stays continuous: the jump of the origin is not a speed, so there is no Doppler spike, and the green
+/// block's sound, which is not in the group, is heard from the shifted listener without one either. The particles and the locked
+/// feet are added by the following step of the feature.
 /// </para>
 /// <para>
 /// Harness variable (optional): <c>CASAENGINE_ENTITY_SHIFT_DEMO_SHIFTED=1</c> starts the demo with the group already shifted once.
@@ -38,6 +46,10 @@ public sealed class EntityShiftDemo : Demo
 {
     private const string ShiftedVariable = "CASAENGINE_ENTITY_SHIFT_DEMO_SHIFTED";
     private const string ShiftAction = "EntityShift.Shift";
+
+    // A looped, spatial sound with a Doppler effect (content of the demos).
+    private static readonly Guid SpeakerSoundAssetId = new("dba0b624-4ac3-4fb6-90a2-5c29b2ee69e5");
+    private const float DemoSpeedOfSound = 16.0f;
 
     private const float VehicleSpeed = 2.0f;
     private const float VehicleLimit = 11.0f;
@@ -57,6 +69,11 @@ public sealed class EntityShiftDemo : Demo
     private Entity? _lockedBlock;
     private CollisionComponent? _lockedBody;
     private StaticModelComponent? _ball;
+    private AudioListenerComponent? _listener;
+    private SoundEmitterComponent? _leaderSound;
+    private SoundEmitterComponent? _bystanderSound;
+    private AudioService? _audioService;
+    private float _savedSpeedOfSound;
     private int _shiftCount;
     private bool _shifted;
     private bool _startShifted;
@@ -67,7 +84,7 @@ public sealed class EntityShiftDemo : Demo
 
     public override string Description =>
         "Moves a group of entities by a vector in one frame, as a change of origin. The entities of the group jump together, " +
-        "children, spatial index and physics bodies included; the others do not move.";
+        "children, spatial index, physics bodies and audio included; the others do not move.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -78,6 +95,7 @@ public sealed class EntityShiftDemo : Demo
     {
         "The column, its ball and the blue block jump by the same vector in one frame; the ball, a child component, follows its column.",
         "The cyan vehicle keeps its velocity across the shift, and the purple block, locked on X, stays on its shifted X.",
+        "The audio listener (on the cyan vehicle) and the column's sound jump with the group without a Doppler spike; the green block's sound, outside the group, is heard from the shifted listener the same way.",
         "The green block and the red static column are not in the group and do not move.",
         "The positions in the corner of the screen are the ones the world reports after the shift.",
     };
@@ -131,6 +149,10 @@ public sealed class EntityShiftDemo : Demo
         _vehicleBody!.Velocity = new Vector3(0.0f, 0.0f, VehicleSpeed);
         _group.Add(_vehicle);
 
+        // The audio listener rides on the vehicle, so that it moves at the vehicle's speed and jumps with the group.
+        _listener = new AudioListenerComponent();
+        _vehicle.RootComponent.AddChildComponent(_listener);
+
         // A dynamic block whose translation is locked on X: the solver holds it at the X it was given. A shift moves that X with the
         // group, so the block stays at its shifted X instead of being brought back to the old one after the next step.
         _lockedBlock = AddBodyBox(world, graphicsDevice, "Entity shift locked block", new Vector3(1.5f), new Vector3(-12.0f, 3.0f, -4.0f), purple, PhysicsType.Dynamic, out _lockedBody);
@@ -141,6 +163,20 @@ public sealed class EntityShiftDemo : Demo
         _bystander = AddPrimitive(world, graphicsDevice, "Entity shift bystander", new BoxPrimitive(1.0f, 1.0f, 1.0f), new Vector3(0.0f, 1.0f, -6.0f), new Vector3(2.0f), green);
         _staticMarker = AddPrimitive(world, graphicsDevice, "Entity shift static marker", new BoxPrimitive(1.0f, 1.0f, 1.0f), new Vector3(0.0f, 2.0f, 10.0f), new Vector3(1.5f, 4.0f, 1.5f), red);
         _staticMarker.Policies.ApplyExplicitPolicies(EntityPolicySet.StaticDecoration);
+
+        // One looped spatial sound in the group (on the column) and one outside it (on the green block).
+        _leaderSound = new SoundEmitterComponent { SoundAssetId = SpeakerSoundAssetId, PlayOnStart = true };
+        _leader.RootComponent.AddChildComponent(_leaderSound);
+        _bystanderSound = new SoundEmitterComponent { SoundAssetId = SpeakerSoundAssetId, PlayOnStart = true };
+        _bystander.RootComponent.AddChildComponent(_bystanderSound);
+
+        // The vehicle moves at 2 units per second: the speed of sound is lowered so that its Doppler shift is heard.
+        _audioService = game.AudioSystemComponent?.Service;
+        if (_audioService != null)
+        {
+            _savedSpeedOfSound = _audioService.SpeedOfSound;
+            _audioService.SpeedOfSound = DemoSpeedOfSound;
+        }
 
         // The entities enter the world at its next update: the group is shifted from the first update of the demo that sees it.
         _startShifted = Environment.GetEnvironmentVariable(ShiftedVariable) == "1";
@@ -210,6 +246,11 @@ public sealed class EntityShiftDemo : Demo
             _hudBuilder.AppendLine($"Locked block (purple, X locked):  {Format(_lockedBlock.RootComponent.Position)}");
         }
 
+        if (_listener != null && _leaderSound != null && _bystanderSound != null)
+        {
+            _hudBuilder.AppendLine($"Audio: listener on the vehicle {(_listener.IsRegistered ? "registered" : "not registered")}, column sound {(_leaderSound.IsPlaying ? "playing" : "silent")}, green block sound {(_bystanderSound.IsPlaying ? "playing" : "silent")}");
+        }
+
         _hudBuilder.AppendLine($"Bystander (green, not in the group):  {Format(_bystander.RootComponent.Position)}");
         _hudBuilder.AppendLine($"Static marker (red, not in the group):  {Format(_staticMarker.RootComponent.Position)}");
 
@@ -221,9 +262,18 @@ public sealed class EntityShiftDemo : Demo
 
     public override void Clean()
     {
+        if (_audioService != null)
+        {
+            _audioService.SpeedOfSound = _savedSpeedOfSound;
+            _audioService = null;
+        }
+
         _group.Clear();
         _leader = null;
         _ball = null;
+        _listener = null;
+        _leaderSound = null;
+        _bystanderSound = null;
         _bystander = null;
         _staticMarker = null;
         _vehicle = null;

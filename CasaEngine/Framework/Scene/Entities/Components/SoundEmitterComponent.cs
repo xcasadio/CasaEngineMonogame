@@ -240,6 +240,25 @@ public class SoundEmitterComponent : SceneComponent
         }
     }
 
+    /// <summary>
+    /// A spatial voice is shifted with the entity (ADR-0290): its position and the position its velocity is measured from move
+    /// by the same vector, so the jump is not heard as a speed (no Doppler spike), and the position the component compares with
+    /// follows, so a still emitter pushes nothing.
+    /// </summary>
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        base.OnEntityShifted(offset);
+
+        if (!_isVoiceSpatial || _audioService == null)
+        {
+            return;
+        }
+
+        var shift = new NumericsVector3(offset.X, offset.Y, offset.Z);
+        _audioService.ShiftVoice(_voice, shift);
+        _lastVoicePosition += shift;
+    }
+
     public override void Detach()
     {
         Stop();

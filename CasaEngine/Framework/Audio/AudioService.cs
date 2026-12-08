@@ -1234,6 +1234,45 @@ public sealed class AudioService : IDisposable
         }
     }
 
+    /// <summary>
+    /// Translates the pose of the listener <paramref name="source"/> and the position its velocity is measured from by
+    /// <paramref name="offset"/>, for a listener whose entity was shifted as part of a group (ADR-0290): the next pose it
+    /// pushes is compared with the translated one, so the jump of the origin is not heard as a speed (no Doppler spike), while
+    /// the voices that are not shifted measure their speed relative to the listener without it. Ignored for an unknown source.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+    public void ShiftListener(object source, Vector3 offset)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        for (var i = 0; i < _listeners.Count; i++)
+        {
+            var slot = _listeners[i];
+            if (ReferenceEquals(slot.Source, source))
+            {
+                slot.Pose = slot.Pose.Translated(offset);
+                slot.PreviousPosition += offset;
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Translates the position of a voice and the position its velocity is measured from by <paramref name="offset"/>, for a
+    /// voice whose entity was shifted as part of a group (ADR-0290): the next position pushed is compared with the translated
+    /// one, so the jump of the origin is not heard as a speed. A voice without a position is not moved. Ignored for a stale handle.
+    /// </summary>
+    public void ShiftVoice(AudioVoiceHandle voice, Vector3 offset)
+    {
+        if (!TryGetEntry(voice, out var entry) || !entry.HasPosition)
+        {
+            return;
+        }
+
+        entry.Position += offset;
+        entry.PreviousPosition += offset;
+    }
+
     /// <summary>True while at least one listener is registered.</summary>
     public bool HasListener => _listeners.Count > 0;
 
