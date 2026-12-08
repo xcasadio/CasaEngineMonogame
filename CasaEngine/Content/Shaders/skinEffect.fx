@@ -591,7 +591,8 @@ VsShadowDepthOutput VertexShaderRiggedModelShadowDepth(VsInputSkinnedQuad input)
     float3 norm;
     ApplyBoneTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.Depth = EncodeShadowDepth(clipPosition);
     output.TexureCoordinateA = input.TexureCoordinateA;
@@ -607,7 +608,8 @@ VsShadowDepthOutput VertexShaderRiggedModelShadowDepthDualQuaternion(VsInputSkin
     float3 norm;
     ApplyBoneDualQuaternionTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.Depth = EncodeShadowDepth(clipPosition);
     output.TexureCoordinateA = input.TexureCoordinateA;
@@ -653,7 +655,8 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(VsInputSkinnedQuad input)
     float3 norm;
     ApplyBoneTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;
@@ -669,7 +672,8 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepthDualQuaternion(VsInputSkinne
     float3 norm;
     ApplyBoneDualQuaternionTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;

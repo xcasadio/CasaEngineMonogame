@@ -528,6 +528,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             ? SceneDepthPrepass.SkinnedDualQuaternionTechniqueName
             : SceneDepthPrepass.SkinnedTechniqueName);
         shader.SetParameter(ShaderParameterNames.WorldViewProj, meshWorld * context.Frame.ViewProjection);
+        shader.SetParameter(ShaderParameterNames.World, meshWorld);
+        DepthWarpShaderBinder.Bind(shader, in context);
         shader.SetTextureParameter(ShaderParameterNames.BasColorTexture, maskTexture, context.Stats);
         shader.SetParameter(ShaderParameterNames.AlphaCutoff, alphaCutoff);
         coverage.Bind(shader, maskTexture, context.Stats);
@@ -870,6 +872,9 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             ? "RiggedModelShadowDepthDualQuaternion"
             : "RiggedModelShadowDepth");
         _shader.SetParameter(ShaderParameterNames.WorldViewProj, meshWorld * shadowLight.LightViewProjection);
+        _shader.SetParameter(ShaderParameterNames.World, meshWorld);
+        // Warped like the colour pass, from the camera of the view; the clip position is corrected by the light's Y row.
+        DepthWarpShaderBinder.Bind(_shader, in context.Frame, in context.Environment, shadowLight.LightViewProjection);
         _shader.SetParameter(ShaderParameterNames.ShadowLinearDepthNear, shadowLight.LinearDepthNear);
         _shader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLight.LinearDepthScale);
         _shader.SetTextureParameter(ShaderParameterNames.BasColorTexture, texture, context.Stats);

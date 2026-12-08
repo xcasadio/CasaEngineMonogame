@@ -115,6 +115,49 @@ public class DepthWarpShaderCoverageTests
         Assert.Contains("output.Position = ApplyDepthWarpToClip(mul(pos, WorldViewProj), warpDeltaY);", body);
     }
 
+    [Theory]
+    [InlineData("SceneDepth.fx")]
+    [InlineData("ShadowDepth.fx")]
+    public void DepthAndShadowShaders_DeclareTheWarpConstantsAndTheWorldMatrixBeforeIncludingTheWarpFile(string shaderFileName)
+    {
+        string source = LoadShaderSource(shaderFileName);
+
+        foreach (string declaration in WarpConstants)
+        {
+            Assert.Equal(1, CountOccurrences(source, declaration));
+        }
+
+        Assert.Equal(1, CountOccurrences(source, "float4x4 World;"));
+        Assert.Equal(1, CountOccurrences(source, "#include \"DepthWarp.fxh\""));
+        Assert.True(source.IndexOf("#include \"DepthWarp.fxh\"", StringComparison.Ordinal) > source.IndexOf("float4 WarpViewProjRowY;", StringComparison.Ordinal));
+
+        // The vertex shader corrects the clip position by the warp of the world position, and the depth it writes comes from the
+        // corrected clip position (the view depth of the scene depth, the depth of the light for the shadow map).
+        string body = ExtractFunctionBody(source, "VS_OUTPUT VS_Main(");
+        Assert.Contains("ApplyDepthWarpToClip(", body);
+        Assert.Contains("mul(float4(input.Position, 1.0f), WorldViewProj)", body);
+        Assert.Contains("ComputeDepthWarpDeltaY(mul(float4(input.Position, 1.0f), World).xyz)", body);
+        Assert.True(body.IndexOf("ApplyDepthWarpToClip(", StringComparison.Ordinal)
+            < body.IndexOf(shaderFileName == "SceneDepth.fx" ? "clipPosition.w" : "EncodeShadowDepth(clipPosition)", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("VertexShaderRiggedModelShadowDepth(", "VsShadowDepthOutput ")]
+    [InlineData("VertexShaderRiggedModelShadowDepthDualQuaternion(", "VsShadowDepthOutput ")]
+    [InlineData("VertexShaderRiggedModelSceneDepth(", "VsSceneDepthOutput ")]
+    [InlineData("VertexShaderRiggedModelSceneDepthDualQuaternion(", "VsSceneDepthOutput ")]
+    public void SkinEffect_WarpsTheClipPositionOfTheShadowAndSceneDepthVertexShaders(string vertexShader, string returnType)
+    {
+        string body = ExtractFunctionBody(LoadShaderSource("skinEffect.fx"), returnType + vertexShader);
+
+        Assert.Contains("ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz))", body);
+
+        // The depth written (shadow depth or view depth) comes from the corrected clip position.
+        int clip = body.IndexOf("float4 clipPosition = ApplyDepthWarpToClip(", StringComparison.Ordinal);
+        Assert.True(clip >= 0 && clip < body.IndexOf("output.Position = clipPosition;", StringComparison.Ordinal));
+        Assert.Contains(returnType.Contains("Shadow") ? "EncodeShadowDepth(clipPosition)" : "output.ViewDepth = clipPosition.w;", body);
+    }
+
     [Fact]
     public void WarpInclude_ReadsOnlyTheDeclaredConstantsAndIsTheIdentityAtZeroStrength()
     {

@@ -23,12 +23,21 @@ namespace CasaEngine.Demos.Demos;
 /// view depth, down to nothing at 1/strength, so the field flattens toward the horizon. Nothing but the drawing changes: the
 /// geometry the physics and the collisions see is the real one. One key turns the warp on and off.
 /// <para>
-/// Harness variable (optional): <c>CASAENGINE_DEPTH_WARP_DEMO_ENABLED=0</c> starts the demo with the warp off.
+/// The depth pre-pass and the shadow pass are warped like the colour passes (ADR-0289): the sun casts shadows, and the shadow of a
+/// pillar or of the near character stays under it on the warped ground. The SSAO is turned on with the harness variables of the
+/// demo game (<c>CASAENGINE_DEMO_COLOR_PIPELINE=LinearHdr</c> and <c>CASAENGINE_DEMO_SSAO=1</c>): it reads the warped depth.
+/// </para>
+/// <para>
+/// Harness variables (optional): <c>CASAENGINE_DEPTH_WARP_DEMO_ENABLED=0</c> starts the demo with the warp off,
+/// <c>CASAENGINE_DEPTH_WARP_DEMO_SHADOWS=0</c> switches the shadows off, and <c>CASAENGINE_DEPTH_WARP_DEMO_SECOND_VIEW=1</c>
+/// splits the window into two views of two different cameras, each warped from its own camera.
 /// </para>
 /// </summary>
 public sealed class DepthWarpDemo : Demo
 {
     private const string EnabledVariable = "CASAENGINE_DEPTH_WARP_DEMO_ENABLED";
+    private const string ShadowsVariable = "CASAENGINE_DEPTH_WARP_DEMO_SHADOWS";
+    private const string SecondViewVariable = "CASAENGINE_DEPTH_WARP_DEMO_SECOND_VIEW";
     private const string ToggleAction = "DepthWarp.Toggle";
 
     private const int Rows = 12;
@@ -42,8 +51,13 @@ public sealed class DepthWarpDemo : Demo
     private static readonly Vector3 CameraPosition = new(0.0f, 7.0f, 24.0f);
     private static readonly Vector3 CameraTarget = new(0.0f, 1.0f, -80.0f);
 
+    // The camera of the second view: to the side and higher, looking across the field.
+    private static readonly Vector3 SecondCameraPosition = new(-28.0f, 14.0f, -4.0f);
+    private static readonly Vector3 SecondCameraTarget = new(8.0f, 0.0f, -70.0f);
+
     private CasaEngineGame? _game;
     private bool _enabled = true;
+    private PerspectiveCameraComponent? _secondCamera;
     private string _toggleKey = string.Empty;
     private readonly StringBuilder _hudBuilder = new();
 
@@ -51,7 +65,7 @@ public sealed class DepthWarpDemo : Demo
 
     public override string Description =>
         "A render-only warp of the world environment that flattens the heights above a pivot altitude with the view depth. " +
-        "Lit, PBR and unlit pillars and skinned characters flatten toward the horizon; only the drawing changes.";
+        "Lit, PBR and unlit pillars and skinned characters flatten toward the horizon, with their shadows and depth; only the drawing changes.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -62,6 +76,7 @@ public sealed class DepthWarpDemo : Demo
     {
         "With the warp on, the pillars shrink with their distance and the far rows are nearly flat; with it off they are the real pillars.",
         "The three static surfaces and the skinned characters are flattened by the same law.",
+        "The shadows of the pillars and of the near character stay under them: the shadow pass is warped like the colour pass.",
     };
 
     public override void Initialize(CasaEngineGame game)
@@ -86,6 +101,13 @@ public sealed class DepthWarpDemo : Demo
         settings.BackgroundMode = EnvironmentBackgroundMode.SolidColor;
         settings.BackgroundColor = new Color(150, 185, 225);
         settings.AmbientColor = new Vector3(0.45f);
+
+        // Shadows are off by default in the engine: the world turns them on. The map follows the camera, 64 units around it.
+        settings.Shadows.Enabled = Environment.GetEnvironmentVariable(ShadowsVariable) != "0";
+        settings.Shadows.Resolution = 2048;
+        settings.Shadows.DepthBias = 0.001f;
+        settings.Shadows.NormalBias = 0.002f;
+        settings.Shadows.MaxDistance = 64.0f;
         settings.MarkDirty();
 
         DemoSceneLightRig.AddDirectionalLight(
@@ -94,12 +116,50 @@ public sealed class DepthWarpDemo : Demo
             Vector3.Normalize(new Vector3(0.4f, -0.8f, -0.45f)),
             Color.White,
             Color.White,
-            1.2f);
+            1.2f,
+            castShadows: true);
+    }
+
+    public override CameraComponent CreateCamera(CasaEngineGame game)
+    {
+        CameraComponent camera = base.CreateCamera(game);
+        if (Environment.GetEnvironmentVariable(SecondViewVariable) == "1")
+        {
+            var entity = new Entity { Name = "Depth warp second camera" };
+            _secondCamera = new PerspectiveCameraComponent();
+            entity.RootComponent = _secondCamera;
+            entity.Initialize();
+            game.GameManager.CurrentWorld.AddEntity(entity);
+        }
+
+        return camera;
     }
 
     public override void InitializeCamera(CameraComponent camera)
     {
         DemoCameraFraming.Frame(camera, CameraPosition, CameraTarget);
+        if (_secondCamera == null || _game == null)
+        {
+            return;
+        }
+
+        // Two views of the same world side by side (the layout of the split-screen demo), each with its own camera: the warp of
+        // each one is measured from its own camera, in the colour, depth and shadow passes.
+        var presentation = _game.GraphicsDevice.PresentationParameters;
+        var viewManager = _game.GameManager.ViewManager;
+        var sceneArea = viewManager.GetLayoutArea(presentation.BackBufferWidth, presentation.BackBufferHeight);
+        var rectangles = SplitScreenLayout.Compute(sceneArea, 2, SplitMode.Vertical);
+
+        var first = (PerspectiveCameraComponent)camera;
+        first.OnScreenResized(rectangles[0].Width, rectangles[0].Height);
+        _secondCamera.SetPositionAndTarget(SecondCameraPosition, SecondCameraTarget);
+        _secondCamera.OnScreenResized(rectangles[1].Width, rectangles[1].Height);
+
+        var world = _game.GameManager.CurrentWorld;
+        viewManager.Clear();
+        viewManager.AutoLayoutMode = SplitMode.Vertical;
+        viewManager.Add(new RenderView(world, first, new BackBufferSurface(rectangles[0])) { Name = "Depth warp view 1" });
+        viewManager.Add(new RenderView(world, _secondCamera, new BackBufferSurface(rectangles[1])) { Name = "Depth warp view 2" });
     }
 
     public override void Update(GameTime gameTime)
@@ -143,10 +203,16 @@ public sealed class DepthWarpDemo : Demo
     {
         if (_game?.GameManager.CurrentWorld is { } world)
         {
+            if (_secondCamera != null)
+            {
+                _game.GameManager.ViewManager.Clear();
+            }
+
             world.EnvironmentSettings.ResetToDefaults();
             world.EnvironmentSettings.MarkDirty();
         }
 
+        _secondCamera = null;
         _game = null;
     }
 
@@ -170,7 +236,8 @@ public sealed class DepthWarpDemo : Demo
             new BoxPrimitive(120.0f, 0.4f, 400.0f),
             new Vector3(0.0f, -0.2f, -150.0f),
             Vector3.One,
-            new LitPbrMaterial { Name = "DepthWarpGround", BaseColor = new Color(110, 140, 95), Metallic = 0.0f, Roughness = 0.9f });
+            new LitPbrMaterial { Name = "DepthWarpGround", BaseColor = new Color(110, 140, 95), Metallic = 0.0f, Roughness = 0.9f },
+            castShadows: false);
     }
 
     private static void AddPillars(World world, GraphicsDevice graphicsDevice)
@@ -224,8 +291,8 @@ public sealed class DepthWarpDemo : Demo
         {
             SkinnedMesh = skinnedMesh,
             SkinningModeSelection = SkinningModeSelection.LinearBlend,
-            CastShadows = false,
-            ReceiveShadows = false,
+            CastShadows = true,
+            ReceiveShadows = true,
         };
 
         entity.RootComponent = component;
@@ -243,10 +310,11 @@ public sealed class DepthWarpDemo : Demo
         GeometricPrimitive primitive,
         Vector3 position,
         Vector3 scale,
-        MaterialBase material)
+        MaterialBase material,
+        bool castShadows = true)
     {
         var entity = new Entity { Name = name };
-        var mesh = new StaticModelComponent { CastShadows = false };
+        var mesh = new StaticModelComponent { CastShadows = castShadows };
         entity.RootComponent = mesh;
         mesh.StaticModel = StaticModel.CreateFromPrimitive(primitive);
         mesh.StaticModel.Meshes[0].Initialize(graphicsDevice);

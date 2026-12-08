@@ -13,12 +13,23 @@
 // SceneDepth_Solid draws a mesh as is; SceneDepth_Textured also discards the pixels whose texture alpha is under AlphaCutoff. The
 // cut-out uses the alpha of the texture alone, the same approximation as ShadowDepth.fx (the colour pass cuts on the product of the
 // material alpha factor and the texture alpha). The skinned meshes have their own techniques in skinEffect.fx.
+//
+// Depth warp (ADR-0289, DepthWarp.fxh): the vertex is moved by the render-only altitude shift of the view, so the depth written
+// here is the one of the geometry the colour pass draws. The constants are written by DepthWarpShaderBinder at every draw.
 //-----------------------------------------------------------------------------
 
 #include "Macros.fxh"
 
 float4x4 WorldViewProj;
+float4x4 World;
 float AlphaCutoff = 0.0f;
+
+// The depth warp constants, written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+float4 WarpEyeStrength;
+float4 WarpForwardPivot;
+float4 WarpViewProjRowY;
+
+#include "DepthWarp.fxh"
 
 DECLARE_TEXTURE(Texture, 0);
 
@@ -39,7 +50,9 @@ struct VS_OUTPUT
 VS_OUTPUT VS_Main(VS_INPUT input)
 {
     VS_OUTPUT output;
-    float4 clipPosition = mul(float4(input.Position, 1.0f), WorldViewProj);
+    float4 clipPosition = ApplyDepthWarpToClip(
+        mul(float4(input.Position, 1.0f), WorldViewProj),
+        ComputeDepthWarpDeltaY(mul(float4(input.Position, 1.0f), World).xyz));
     output.Position = clipPosition;
     output.TexCoord = input.TexCoord;
     output.ViewDepth = clipPosition.w;
