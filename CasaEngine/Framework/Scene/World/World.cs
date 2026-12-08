@@ -41,6 +41,7 @@ public sealed class World : ObjectBase
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
 
     private readonly List<Entity> _entitiesVisible = new(1000);
+    private Vector3[] _warpCullingCorners;
     private readonly List<VideoSpriteComponent> _viewBackgrounds = new();
 
     private readonly List<PlayerController> _playerControllers = [];
@@ -1298,7 +1299,18 @@ public sealed class World : ObjectBase
             SubmitViewBackground();
 
             var boundingFrustum = new BoundingFrustum(frame.ViewProjection);
-            SpatialServices.WorldIndex.Query(boundingFrustum, _entitiesVisible);
+
+            // The depth warp (ADR-0289) draws a point lower or higher than it is stored: with it active, the frustum would
+            // cull an entity that the warp brings into view, so the volume tested is the horizontal extent of the frustum.
+            if (DepthWarpView.Create(in frame).IsActive)
+            {
+                _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
+                SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(boundingFrustum, _warpCullingCorners), _entitiesVisible);
+            }
+            else
+            {
+                SpatialServices.WorldIndex.Query(boundingFrustum, _entitiesVisible);
+            }
 
             foreach (var entityBase in _entitiesVisible)
             {
