@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// The content the skinned tint and blend demo relies on (ADR-0291): it reuses the model of the mesh blend modes demo
+/// The content the skinned tint and blend demo relies on (ADR-0291, ADR-0292): it reuses the model of the mesh blend modes demo
 /// (<c>CasaEngine.Demos/Content/SkinnedMesh/blend_discs.gltf</c>), read by the engine's own reader. The demo expects the centre of the
 /// image to be the opaque grey plane alone, and the two discs to be blended by their asset. The demo itself needs a window and is
 /// not run here.
@@ -42,7 +42,21 @@ public class SkinnedTintBlendDemoDataTests
     }
 
     [Fact]
-    public void TheDemoAction_IsInTheInputConfiguration()
+    public void ThePlane_HasNoTexture_AndReadsTheSameTexelEverywhere_SoAOneByOneTextureIsEnough()
+    {
+        string path = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "blend_discs.gltf");
+        RiggedModel model = new GltfRiggedModelReader().LoadAsset(path);
+
+        // The demo puts a 1 x 1 texture of a known texel on the plane at run time (ADR-0292): the plane carries none, and every vertex
+        // has the same texture coordinate, so the centre of the image shows that texel whatever the coordinate is.
+        var plane = model.Meshes[0];
+        Assert.Null(plane.Texture);
+        Assert.NotEmpty(plane.Vertices);
+        Assert.All(plane.Vertices, vertex => Assert.Equal(plane.Vertices[0].TextureCoordinate, vertex.TextureCoordinate));
+    }
+
+    [Fact]
+    public void TheDemoActions_AreInTheInputConfiguration()
     {
         string path = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content", "demos-input.buttonsMapping");
         var buttons = (JArray)JObject.Parse(File.ReadAllText(path))["buttons"]!;
@@ -50,5 +64,10 @@ public class SkinnedTintBlendDemoDataTests
         var next = buttons.Single(button => (string)button["name"]! == "SkinnedTintBlend.Next");
         Assert.Equal("Space", (string)next["key_button"]!["key"]!);
         Assert.Equal("A", (string)next["alternative_key_button"]!["game_pad_button"]!);
+
+        // The second action switches the red tint between the tint of the final colour and the tint of the base colour (ADR-0292).
+        var mode = buttons.Single(button => (string)button["name"]! == "SkinnedTintBlend.Mode");
+        Assert.Equal("B", (string)mode["key_button"]!["key"]!);
+        Assert.Equal("X", (string)mode["alternative_key_button"]!["game_pad_button"]!);
     }
 }

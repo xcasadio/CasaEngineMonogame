@@ -133,7 +133,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 2 — Démo, docs et recette
 
-### ⏳ T2.1 — Démo : teinte de base contre teinte finale
+### 🧪 T2.1 — Démo : teinte de base contre teinte finale
 
 - Objectif : une démo minimale visible (règle des samples, `AGENTS.md` §6), selon P2.
 - Fichiers : `CasaEngine.Demos/Demos/SkinnedTintBlendDemo.cs` ; `CasaEngine.Demos/Content/demos-input.buttonsMapping` (seconde action, dont la touche est choisie parmi les libres en lisant ce fichier) ; `CasaEngine.Tests/Animation/SkinnedTintBlendDemoDataTests.cs` (le test d'action couvre la seconde action ; un test de données pour la texture).
@@ -143,6 +143,8 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   3. Valeurs attendues au centre du plan, **calculées** à partir du texel `t`, de la couleur de sommet `m` = 0,5 et de la teinte, puis mesurées par capture (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`, une variable d'environnement pour la bascule à côté de `CASAENGINE_SKINNED_TINT_STATE`). Exemple de calcul avec `t` = (0,5 ; 1 ; 0,5), teinte rouge (1, 0, 0), montant 0,5, sous ambiant blanc : sans effet (0,25 ; 0,5 ; 0,25) soit (64, 128, 64) ; teinte finale (0,625 ; 0,25 ; 0,125) soit (159, 64, 32) ; teinte de base `t × lerp(m, cible, 0,5)` = (0,375 ; 0,25 ; 0,125) soit (96, 64, 32). Les valeurs des cinq états sont recalculées dans les deux modes et remplacent celles de `demos-check-notes.md`.
 - Validation : la démo se lance ; captures jointes à la note de validation ; 🧪 jusqu'à ce que l'auteur la voie.
 - Commit : `feat(samples): compare the base tint and the final tint on a textured skinned mesh`
+- Note de validation (2026-12-08) : build des deux solutions, 0 erreur ; `SkinnedTintBlendDemoDataTests` (4 tests : le centre du modèle est le plan opaque seul et les disques sont mélangés par leur asset, le plan n'a ni texture ni coordonnées de texture distinctes donc une texture 1 x 1 suffit, les deux actions sont dans la configuration) et `DemoInputConfigurationTests` verts (23 tests). Texture 1 x 1 de texel (128, 255, 128, 255) posée sur `RiggedModelMesh.Texture` du plan à l'initialisation (l'asset est partagé : texture rendue et libérée dans `Clean`). Seconde action `SkinnedTintBlend.Mode` : touche B, manette X (libres dans l'usage de la démo ; B est utilisée par d'autres démos, une action par démo) ; variable `CASAENGINE_SKINNED_TINT_BASE=1` pour démarrer en teinte de base ; l'étiquette indique le mode.
+  Captures (`CASAENGINE_START_DEMO`, `CASAENGINE_SKINNED_TINT_STATE`, `CASAENGINE_SKINNED_TINT_BASE`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`, délai 5 000 ms, 1024 x 768, fond (20, 20, 20), code de sortie 0, aucune entrée envoyée aux fenêtres), centre du plan, valeur calculée puis mesurée (identiques) : teinte finale : état 1 (64, 128, 64), état 2 (159, 64, 32), état 3 (255, 0, 0), état 4 réglé à 0,25 (132, 116, 68), état 5 (20, 20, 20) ; teinte de base : (64, 128, 64), (96, 64, 32), (128, 0, 0), (100, 116, 68), (20, 20, 20). Les disques sont mélangés par-dessus le plan, dont la couleur a changé : gauche / droite, teinte finale : (0, 128, 64) / (64, 128, 191), (32, 64, 32) / (223, 64, 96), (128, 0, 0) / (255, 0, 0), (4, 116, 68) / (164, 116, 164) ; teinte de base : (0, 128, 64) / (64, 128, 191), (0, 64, 32) / (160, 64, 96), (0, 0, 0) / (255, 0, 0), (0, 116, 68) / (132, 116, 164). Manque : la vue de l'auteur et l'appui sur les touches (la bascule de mode n'a été exercée que par la variable d'environnement) ; la tâche reste 🧪.
 
 ### ⏳ T2.2 — Documentation du moteur
 
