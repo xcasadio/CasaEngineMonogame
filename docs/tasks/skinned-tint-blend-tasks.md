@@ -100,7 +100,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 1 — Rendu
 
-### ⏳ T1.1 — Teinte dans le shader de skinning
+### ✅ T1.1 — Teinte dans le shader de skinning
 
 - Objectif : `TintColor` et `TintAmount` changent la couleur rendue selon D2 et D3, sur tous les chemins du renderer.
 - Fichiers : `CasaEngine/Content/Shaders/skinEffect.fx` ; `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` (pose dans `DrawRiggedMesh`, remise dans le `finally` de `Flush` et dans `ClearTransparentMeshes`) ; `CasaEngine/Framework/Rendering/Models/RiggedModel.cs` (D7) ; noms de paramètres à l'endroit où le renderer garde déjà `SkinnedPremultiplyOutput` ; nouveau `CasaEngine.Tests/Rendering/SkinnedMeshTintGpuTests.cs`.
@@ -112,6 +112,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   5. Tests GPU (même harnais que `SkinnedMeshBlendModeGpuTests` : cible 32 × 32, couleur de sortie connue sous ambiante seule) : pour `TintAmount` ∈ {0 ; 0,5 ; 1} et une couleur de teinte connue, le pixel central vaut `lerp(couleur, teinte, montant)` à un pas de 1/255 près ; deux modes de skinning ; matériau diffus et PBR ; renderer seul et file de la vue ; un composant teinté n'altère pas le composant suivant non teinté (remise par maillage) ; `TintAmount` = 0 donne le même octet qu'avant le chantier ; états du device rendus.
 - Validation : build des deux solutions (compilation du shader comprise) et tests verts ; tests GPU existants inchangés et verts.
 - Commit : `feat(rendering): tint skinned meshes per component`
+- Validation (2026-12-08) : ✅ build des deux solutions, 0 erreur ; `skinEffect.fx` compile au profil de MGCB (`Content/bin/DesktopGL`, `OPENGL`, `ps_3_0`) : **O1 levé**, aucune erreur de constantes ; aucun avertissement dans les fichiers touchés. Tests : suite complète 10 982 réussis, 2 échecs d'instabilité de la suite parallèle (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, 240 octets ; `EditorScriptBuildServiceTests.Build_SyntaxError_ReportsDiagnostics`, `Logs` modifié pendant l'énumération), tous deux réussis seuls ; dont 4 nouveaux tests GPU (`SkinnedMeshTintGpuTests`, exécutés, non ignorés) : `lerp` au pas de 1/255 pour 0 / 0,5 / 1, deux modes de skinning, diffus et PBR, maillages legacy, opaque et mélangé, renderer seul et file de la vue ; teinte avant la prémultiplication ; montant 0 = mêmes octets que sans teinte ; un composant teinté n'altère pas le suivant ; dessin immédiat non teinté même sur un effet laissé teinté ; états du device rendus. `SkinnedMeshBlendModeGpuTests`, `SceneDepthPrepassGpuTests`, `GltfModelPreviewRuntimeParityGpuTests` inchangés et verts (dans la suite complète).
 
 ### ⏳ T1.2 — Mode de mélange et opacité par composant
 

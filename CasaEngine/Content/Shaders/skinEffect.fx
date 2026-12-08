@@ -167,6 +167,10 @@ BEGIN_CONSTANTS
     float4 SkinnedOverrideCoverage;
     float SkinnedDoubleSided;
     float SkinnedPremultiplyOutput;
+    // Per-component tint (ADR-0291): the final colour tends to SkinnedTintColor (a display colour) by SkinnedTintAmount, 0 to 1.
+    // No slot is pinned. Only the lit techniques read them.
+    float3 SkinnedTintColor;
+    float SkinnedTintAmount;
 
     float4x4 World       _vs(c30) _cb(c30);
     float3x3 WorldInverseTranspose _vs(c34) _cb(c34);
@@ -475,6 +479,7 @@ float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input, SKINNED_FRONT_FACE)
         color.rgb += lightResult.Specular;
     }
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
+    color.rgb = lerp(color.rgb, DecodeColor(SkinnedTintColor), SkinnedTintAmount);
     if (SkinnedPremultiplyOutput > 0.5f)
     {
         color.rgb *= color.a;
@@ -554,6 +559,7 @@ float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input, SKINNED_FRONT_FA
 
     float3 color = lightResult.Diffuse + lightResult.Specular + ambient * surface.DiffuseAlbedo + emissive;
     color = ApplyShadowTint(color, emissive, lightResult.ShadowFactor);
+    color = lerp(color, DecodeColor(SkinnedTintColor), SkinnedTintAmount);
     if (SkinnedPremultiplyOutput > 0.5f)
     {
         color *= coverage;

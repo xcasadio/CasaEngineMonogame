@@ -295,7 +295,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 {
                     DrawRiggedMesh(
                         item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
-                        item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial, in context);
+                        item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
+                        item.Info.TintColor, item.Info.TintAmount, in context);
                 }
             }
             else if (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters)
@@ -326,6 +327,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             _shader.SetParameter(ShaderParameterNames.SkinnedSourceCoverage, Vector4.Zero);
             _shader.SetParameter(ShaderParameterNames.SkinnedDoubleSided, 0.0f);
             _shader.SetParameter(ShaderParameterNames.SkinnedPremultiplyOutput, 0.0f);
+            ResetTint();
             _transparentMeshes.Clear();
             _meshInfos.Clear();
         }
@@ -352,7 +354,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         };
         DrawRiggedMesh(
             item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
-            item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial, in context);
+            item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
+            item.Info.TintColor, item.Info.TintAmount, in context);
     }
 
     internal void ClearTransparentMeshes()
@@ -362,6 +365,13 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         _shader.SetParameter(ShaderParameterNames.SkinnedSourceCoverage, Vector4.Zero);
         _shader.SetParameter(ShaderParameterNames.SkinnedDoubleSided, 0.0f);
         _shader.SetParameter(ShaderParameterNames.SkinnedPremultiplyOutput, 0.0f);
+        ResetTint();
+    }
+
+    private void ResetTint()
+    {
+        _shader.SetParameter(ShaderParameterNames.SkinnedTintColor, Vector3.One);
+        _shader.SetParameter(ShaderParameterNames.SkinnedTintAmount, 0.0f);
     }
 
     internal void DrawShadowCasters(in RenderContext context)
@@ -608,7 +618,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             else
             {
                 DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, skinningMode,
-                    info.ReceiveShadows, info.Material, info.PbrMaterial, in context);
+                    info.ReceiveShadows, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount, in context);
             }
         }
     }
@@ -662,6 +672,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         bool receiveShadows,
         LitDiffuseMaterial materialOverride,
         LitPbrMaterial pbrMaterial,
+        Vector3 tintColor,
+        float tintAmount,
         in RenderContext context)
     {
         var vertexDeclaration = SkinningModeShaderResolver.ResolveVertexDeclaration(skinningMode);
@@ -804,6 +816,10 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         }
 
         resolvedShader.Shader.SetParameter(ShaderParameterNames.ReceiveShadows, receiveShadows ? 1.0f : 0.0f);
+
+        // Per-component tint (ADR-0291), set for every mesh, neutral values included, so a tinted component never leaks into the next one.
+        resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedTintColor, tintColor);
+        resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedTintAmount, tintAmount);
 
         if (skinningMode == SkinningMode.DualQuaternion && resolvedShader.Shader.HasParameter(ShaderParameterNames.BonesDualQuaternion))
         {
