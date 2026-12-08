@@ -30,7 +30,11 @@ namespace CasaEngine.Demos.Demos;
 /// <para>
 /// Harness variables (optional): <c>CASAENGINE_DEPTH_WARP_DEMO_ENABLED=0</c> starts the demo with the warp off,
 /// <c>CASAENGINE_DEPTH_WARP_DEMO_SHADOWS=0</c> switches the shadows off, and <c>CASAENGINE_DEPTH_WARP_DEMO_SECOND_VIEW=1</c>
-/// splits the window into two views of two different cameras, each warped from its own camera.
+/// splits the window into two views of two different cameras, each warped from its own camera. A split of back-buffer views with
+/// shadows on needs the <c>LinearHdr</c> colour pipeline: on the <c>Legacy</c> pipeline the shadow views are copied to the back
+/// buffer one after the other, and binding the back buffer again clears the view drawn before it (ADR-0105). The demo therefore
+/// puts the world in <c>LinearHdr</c> when it starts with two views and shadows; with <c>CASAENGINE_DEMO_COLOR_PIPELINE=Legacy</c>
+/// set explicitly, only the last view is visible unless the shadows are off.
 /// </para>
 /// </summary>
 public sealed class DepthWarpDemo : Demo
@@ -108,6 +112,13 @@ public sealed class DepthWarpDemo : Demo
         settings.Shadows.DepthBias = 0.001f;
         settings.Shadows.NormalBias = 0.002f;
         settings.Shadows.MaxDistance = 64.0f;
+
+        // Two views with shadows: the Legacy pipeline would leave only the last view on the back buffer (see the summary).
+        if (settings.Shadows.Enabled && Environment.GetEnvironmentVariable(SecondViewVariable) == "1")
+        {
+            settings.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
+        }
+
         settings.MarkDirty();
 
         DemoSceneLightRig.AddDirectionalLight(
