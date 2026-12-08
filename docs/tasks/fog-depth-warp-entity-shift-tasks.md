@@ -147,7 +147,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - un déplacement en cours de `StaticSpriteComponent` est maintenant translaté par un décalage (P2, nouveau test) ;
   - `fog.md` et `depth-warp.md` indiquent que les quads 3D dessinés avec `UnlitTexture` (`TileMapSurfaceComponent`, `WorldUIComponent`) reçoivent le brouillard et la déformation ;
   - la ligne `DepthWarp.fxh` de l'inventaire des effets est corrigée.
-- Non faits, car ils demandent une personne : l'édition, l'annulation et l'enregistrement dans l'éditeur (T1.5, T2.5), et l'écoute au moment du décalage (T3.5). Le brouillard avec le ciel attend O1 (T1.4). La déformation avec un pivot au-dessus du sol n'a été vue qu'en direct au clavier.
+- Non faits, car ils demandent une personne : l'édition, l'annulation et l'enregistrement dans l'éditeur (T1.5, T2.5), et l'écoute au moment du décalage (T3.5). Le ciel ne reçoit pas le brouillard, par décision de l'auteur (O1, T1.4 non retenue). La déformation avec un pivot au-dessus du sol n'a été vue qu'en direct au clavier.
 - Constats P3 reportés, sans correction :
   - un saut ou une échelle annulé par un décalage colle la racine au triangle trouvé ;
   - une caméra orbitale garde une cible absolue ;
@@ -264,9 +264,9 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - **Couverture du non éclairé.** La `Material system demo` dessine un cube de verre `UnlitTextureMaterial` (`MaterialDemo.cs:264-267`) : son image est identique au pixel près à la référence avec le brouillard désactivé, ce qui vérifie `UnlitTexture` sans brouillard à l'écran en plus de la sphère de la démo « Fog » en mode `Off`.
 - Commit : `feat(rendering): apply fog in the unlit shader`
 
-### ⚠️ T1.4 — Horizon du ciel (optionnel, selon O1)
+### ✅ T1.4 — Horizon du ciel (optionnel, selon O1) — non retenue
 
-- **Bloquée : attend la réponse de l'auteur à O1** (le ciel reçoit-il le brouillard près de l'horizon, ou reste-t-il intact ?). Rien n'est implémenté.
+- **Non retenue (2026-12-08).** L'auteur a tranché O1 : pas de brouillard sur le ciel. Rien n'est implémenté, il n'y a pas de réglage `sky_blend` et le ciel reste intact (ADR-0288, D7).
 
 - Objectif : si l'auteur le retient, le ciel cubemap est mélangé à la couleur du brouillard près de l'horizon, selon l'élévation de la direction de vue, avec un réglage `sky_blend` (0 par défaut).
 - Fichiers : `CasaEngine/Content/Shaders/SkyCubemap.fx`, `SkyCubemapRenderer.cs`, `FogSettings.cs`, `FogDemo.cs`, `docs/engine/effect-file-inventory.md`, tests.
@@ -504,7 +504,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 
 | Réf | Question | Tâche |
 |---|---|---|
-| O1 | Le ciel doit-il recevoir le brouillard près de l'horizon (T1.4), ou rester intact ? | T1.4 |
+| O1 | ✅ Tranché par l'auteur (2026-12-08) : pas de brouillard sur le ciel, qui reste intact ; T1.4 n'est pas réalisée. | T1.4 |
 | O2 | Les particules, sprites 3D, tilemaps et lignes 3D restent-ils hors du brouillard et de la déformation après la v1 ? | T1.2, T2.2 |
 | O3 | Pendant un décalage, faut-il émettre des événements de région quand le groupe arrive dans une région différente, ou tout garder silencieux ? | T3.2 |
 | O4 | Si T0.1 montre un budget `ps_3_0` trop juste pour `LitPbr` ou `skinEffect`, faut-il un variant de technique avec brouillard plutôt qu'une constante de mode ? | T1.2 |

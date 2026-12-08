@@ -53,7 +53,7 @@ The constants (`FogMode`, `FogColor`, `FogDistanceParameters`, `FogHeightParamet
 |---|---|
 | The pixel-lit forward techniques of `LitForward.fx` (`LitForward_PixelLighting_*`); every colour technique of `LitPbr.fx`; the two colour pixel shaders of `skinEffect.fx` (Blinn-Phong and PBR); both techniques of `UnlitTexture.fx`, so also the 3D quads drawn with it, such as the surface of `TileMapSurfaceComponent` and the panel of `WorldUIComponent`. | The vertex-lit techniques of `LitForward.fx` (nothing selects them); `RiggedModel.DrawImmediateMesh` (reached only by a test); the instanced static path (no producer enables it); the depth, shadow, normal and debug passes; particles, sprites, tilemaps drawn by the sprite path (`TileMapComponent`), 3D lines and the image background. |
 
-The cubemap sky is not covered: a blend toward the fog colour near the horizon is a separate, optional task of the plan and is not implemented.
+The cubemap sky is not covered, by decision (ADR-0288): it stays untouched, with no blend toward the fog colour near the horizon. Match the sky colour at the horizon to the fog colour in the sky content if the seam shows.
 
 ## Per view
 
