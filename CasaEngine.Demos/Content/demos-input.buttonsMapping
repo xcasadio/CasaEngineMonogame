@@ -2437,6 +2437,27 @@
         "mouse_button": "LeftButton",
         "input_device": "Keyboard"
       }
+    },
+    {
+      "id": "3e8c5a91-b47d-4f26-9a03-d1c6f2e7b845",
+      "name": "EntityShift.Shift",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "M",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "X",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
     }
   ]
 }

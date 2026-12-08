@@ -303,6 +303,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0287](0287-the-interaction-target-search-can-take-its-facing-and-up-axis-from-the-caller.md) | The interaction target search can take its facing and up axis from the caller | Proposed | 2026-12-02 |
 | [ADR-0288](0288-fog-settings-are-a-world-environment-block.md) | Fog settings are a world environment block resolved per view | Proposed | 2026-12-07 |
 | [ADR-0289](0289-render-only-depth-based-height-warp.md) | The depth-based height warp is render-only, resolved per view and applied identically in every pass | Proposed | 2026-12-08 |
+| [ADR-0290](0290-shifting-a-group-of-entities-is-an-origin-change.md) | Shifting a group of entities is an origin change applied by the world | Proposed | 2026-12-08 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

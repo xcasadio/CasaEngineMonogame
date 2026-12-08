@@ -24,11 +24,25 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
         _physicsEngine = new BepuPhysicsEngine(GameSettings.PhysicsEngineSettings);
     }
 
+    /// <summary>
+    /// True while <see cref="Update"/> runs: the simulation step, the contacts and the callbacks of the gameplay that the
+    /// events raise. <c>World.ShiftEntities</c> refuses to run then (ADR-0290).
+    /// </summary>
+    internal bool IsStepping { get; private set; }
+
     public void Update(float elapsedTime)
     {
-        _physicsEngine.Update(elapsedTime);
-        _physicsEngine.UpdateContacts();
-        _physicsEngine.SendEvents();
+        IsStepping = true;
+        try
+        {
+            _physicsEngine.Update(elapsedTime);
+            _physicsEngine.UpdateContacts();
+            _physicsEngine.SendEvents();
+        }
+        finally
+        {
+            IsStepping = false;
+        }
     }
 
     public PhysicsBody AddGhostObject(Shape3d shape, Vector3 localScale, ref Matrix worldMatrix, ICollideableComponent collideableComponent, int collisionProfileId, string fixtureTag = null, Color? color = null)

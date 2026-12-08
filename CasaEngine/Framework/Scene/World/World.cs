@@ -46,6 +46,12 @@ public sealed class World : ObjectBase
 
     private readonly List<PlayerController> _playerControllers = [];
 
+    // ADR-0290: the shifts asked during Update, applied at its end; true while Update runs its body.
+    private readonly List<PendingEntityShift> _pendingEntityShifts = [];
+    private bool _isUpdating;
+
+    private readonly record struct PendingEntityShift(Entity[] Entities, Vector3 Offset);
+
     public CasaEngineGame Game { get; private set; }
 
     private GameplayExecutionPolicy _executionPolicyOverride;
@@ -399,6 +405,129 @@ public sealed class World : ObjectBase
     public void RemoveEntity(Entity entity)
     {
         entity.Destroy();
+    }
+
+    /// <summary>
+    /// Moves <paramref name="entities"/> by <paramref name="offset"/> in one frame, as a change of origin: the group is
+    /// translated as a whole, whatever its members were doing, and what is not in the group does not move (ADR-0290).
+    /// The root component of each entity is translated and the spatial index is updated, static entities included. An
+    /// entity listed with one of its ancestors follows that ancestor and is not translated a second time; a child entity
+    /// of a member follows it too, without being listed.
+    /// <para>
+    /// The call has three modes. Outside <see cref="Update(FrameTime)"/> the shift is applied at once. During it (the
+    /// normal case: a component, a proxy, a mode or a system moves the group) the request is queued and applied at the
+    /// end of the update, after the loop over the entities, so that no code ever sees the group moved half way through an
+    /// update; the queued requests are applied in the order they were made. During a step of the physics engine, whose
+    /// callbacks cannot move bodies, the call is refused.
+    /// </para>
+    /// </summary>
+    /// <param name="entities">The entities to move; the list is copied, the caller may change it afterwards.</param>
+    /// <param name="offset">The translation, in world units.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entities"/> is null or holds a null entity.</exception>
+    /// <exception cref="ArgumentException"><paramref name="offset"/> is not finite, or an entity is not in this world.</exception>
+    /// <exception cref="InvalidOperationException">The call comes from a step of the physics engine.</exception>
+    public void ShiftEntities(IReadOnlyList<Entity> entities, Vector3 offset)
+    {
+        ArgumentNullException.ThrowIfNull(entities);
+
+        if (!float.IsFinite(offset.X) || !float.IsFinite(offset.Y) || !float.IsFinite(offset.Z))
+        {
+            throw new ArgumentException($"The offset of a shift must be finite, got {offset}.", nameof(offset));
+        }
+
+        if (PhysicsWorld is CasaEngine.Framework.Application.Components.Physics.PhysicsWorld { IsStepping: true })
+        {
+            throw new InvalidOperationException(
+                $"World '{Name}': entities cannot be shifted during a step of the physics engine. Ask for the shift from " +
+                "an update instead: it is applied at the end of the update, before the next physics step.");
+        }
+
+        var copy = new Entity[entities.Count];
+        for (int i = 0; i < copy.Length; i++)
+        {
+            Entity entity = entities[i] ?? throw new ArgumentNullException(nameof(entities), "The group of a shift holds a null entity.");
+            if (!ReferenceEquals(entity.World, this))
+            {
+                throw new ArgumentException($"Entity '{entity.Name}' is not in world '{Name}', so it cannot be shifted with it.", nameof(entities));
+            }
+
+            copy[i] = entity;
+        }
+
+        if (copy.Length == 0 || offset == Vector3.Zero)
+        {
+            return;
+        }
+
+        if (_isUpdating)
+        {
+            _pendingEntityShifts.Add(new PendingEntityShift(copy, offset));
+            return;
+        }
+
+        ApplyEntityShift(copy, offset);
+    }
+
+    private void ApplyPendingEntityShifts()
+    {
+        if (_pendingEntityShifts.Count == 0)
+        {
+            return;
+        }
+
+        // Taken out of the queue first: a failing shift is not played again at the next update.
+        var pending = _pendingEntityShifts.ToArray();
+        _pendingEntityShifts.Clear();
+
+        for (int i = 0; i < pending.Length; i++)
+        {
+            ApplyEntityShift(pending[i].Entities, pending[i].Offset);
+        }
+    }
+
+    private void ApplyEntityShift(Entity[] entities, Vector3 offset)
+    {
+        var group = new HashSet<Entity>(entities);
+        var shifted = false;
+
+        foreach (var entity in group)
+        {
+            // An entity that left the world since the request has nothing to move; one under a member moves with it.
+            if (!ReferenceEquals(entity.World, this) || entity.ToBeRemoved || entity.RootComponent == null || HasAncestorIn(entity, group))
+            {
+                continue;
+            }
+
+            // The position of a component is its local position plus those of its parents (SceneComponent.Position): a
+            // translation of the root moves the whole entity, its child components and its child entities.
+            entity.RootComponent.LocalPosition += offset;
+            shifted = true;
+
+            // Only the entities of the world's list are in the index; a child entity is covered by its root entity.
+            if (entity.Parent == null)
+            {
+                SpatialServices.WorldIndex.Move(entity, entity.GetBoundingBox());
+                entity.ClearBoundingBoxDirty();
+            }
+        }
+
+        if (shifted)
+        {
+            SpatialServices.WorldIndex.ApplyPendingMoves();
+        }
+    }
+
+    private static bool HasAncestorIn(Entity entity, HashSet<Entity> group)
+    {
+        for (var ancestor = entity.Parent; ancestor != null; ancestor = ancestor.Parent)
+        {
+            if (group.Contains(ancestor))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void SetGameplayMode(GameplayMode mode)
@@ -863,6 +992,23 @@ public sealed class World : ObjectBase
     }
 
     public void Update(FrameTime frameTime)
+    {
+        _isUpdating = true;
+        try
+        {
+            UpdateBody(frameTime);
+        }
+        finally
+        {
+            _isUpdating = false;
+        }
+
+        // ADR-0290: a shift asked from the code that ran above lands here, after the entity loop and the proxy, so it never
+        // cuts an update in two; the physics step and the render that follow see the entities at their new place.
+        ApplyPendingEntityShifts();
+    }
+
+    private void UpdateBody(FrameTime frameTime)
     {
         UpdateSequence++;
 

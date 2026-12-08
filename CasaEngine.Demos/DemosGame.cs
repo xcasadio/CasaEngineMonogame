@@ -191,6 +191,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new SceneManagementDemo(), ThemeSceneAndViews);
         AddDemo(new SplitScreenDemo(), ThemeSceneAndViews);
         AddDemo(new RenderToTextureDemo(), ThemeSceneAndViews);
+        AddDemo(new EntityShiftDemo(), ThemeSceneAndViews);
 
         AddDemo(new CutsceneMoveToDemo(), ThemeCutscenes);
         AddDemo(new CutsceneNavigateToDemo(), ThemeCutscenes);

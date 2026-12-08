@@ -52,7 +52,7 @@ The themes and their demos are a learning path, in this order (ADR-0090). The re
 | Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
 | Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
-| Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo |
+| Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, Entity shift |
 | Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo |
 | 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |
 | UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo |
