@@ -220,6 +220,8 @@ public class DemosGame : CasaEngineGame
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new MeshBlendModesDemo(), ThemeRendering);
         AddDemo(new WorldResumeDemo(), ThemeSceneAndViews);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new SkinnedTintBlendDemo(), ThemeRendering);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)
