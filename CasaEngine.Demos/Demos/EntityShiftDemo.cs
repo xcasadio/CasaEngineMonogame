@@ -5,9 +5,13 @@ using System.Text;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Engine.Primitives.ThreeD;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
@@ -35,8 +39,14 @@ namespace CasaEngine.Demos.Demos;
 /// spatial sound with a Doppler effect (the speed of sound is lowered to 16 units per second for the demo, so that the vehicle's
 /// 2 units per second is heard). A shift of the group moves the listener and the column's sound in the same frame, and the speed
 /// each sound is heard with stays continuous: the jump of the origin is not a speed, so there is no Doppler spike, and the green
-/// block's sound, which is not in the group, is heard from the shifted listener without one either. The particles and the locked
-/// feet are added by the following step of the feature.
+/// block's sound, which is not in the group, is heard from the shifted listener without one either.
+/// </para>
+/// <para>
+/// The last two parts of the shift are in the scene as well. A fire emitter of the group simulates its particles in world space,
+/// so the particles that are alive at the moment of the shift jump with the emitter instead of staying where they were born. A
+/// soldier of the group walks along Z with the feet pinned to the ground by a foot lock, whose pins are world positions: they
+/// travel with the soldier, so the feet stay locked across the shift (the slide distance in the corner stays small) instead of
+/// being released because the pins are 18 units behind.
 /// </para>
 /// <para>
 /// Harness variable (optional): <c>CASAENGINE_ENTITY_SHIFT_DEMO_SHIFTED=1</c> starts the demo with the group already shifted once.
@@ -51,8 +61,21 @@ public sealed class EntityShiftDemo : Demo
     private static readonly Guid SpeakerSoundAssetId = new("dba0b624-4ac3-4fb6-90a2-5c29b2ee69e5");
     private const float DemoSpeedOfSound = 16.0f;
 
+    // Id of the soft round sprite in the demo's asset catalogue (Textures\soft_particle.texture in AssetInfos.json).
+    private static readonly Guid SoftParticleTextureAssetId = new("2af8c1e7-8d4e-4a87-b146-8b84d888fff2");
+
     private const float VehicleSpeed = 2.0f;
     private const float VehicleLimit = 11.0f;
+
+    // The soldier walks along Z at a constant speed, back to the start when it reaches the end of the ground.
+    private const float SoldierSpeed = 1.2f;
+    private const float SoldierStartZ = -12.0f;
+    private const float SoldierEndZ = 12.0f;
+
+    // The ankle of this model is about 0.15 above the ground while the foot is planted (measured on the walk clip), so a foot is
+    // planted below 0.2. A pin further than FootLockMaxDistance from the animated ankle is released.
+    private const float FootContactHeightThreshold = 0.2f;
+    private const float FootLockMaxDistance = 2.0f;
 
     private static readonly Vector3 ShiftVector = new(18.0f, 0.0f, 0.0f);
 
@@ -72,6 +95,9 @@ public sealed class EntityShiftDemo : Demo
     private AudioListenerComponent? _listener;
     private SoundEmitterComponent? _leaderSound;
     private SoundEmitterComponent? _bystanderSound;
+    private ParticleSystemComponent? _fire;
+    private SkinnedMeshComponent? _soldier;
+    private FootLockController? _footLock;
     private AudioService? _audioService;
     private float _savedSpeedOfSound;
     private int _shiftCount;
@@ -84,7 +110,7 @@ public sealed class EntityShiftDemo : Demo
 
     public override string Description =>
         "Moves a group of entities by a vector in one frame, as a change of origin. The entities of the group jump together, " +
-        "children, spatial index, physics bodies and audio included; the others do not move.";
+        "children, spatial index, physics bodies, audio, live particles and locked feet included; the others do not move.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -96,9 +122,13 @@ public sealed class EntityShiftDemo : Demo
         "The column, its ball and the blue block jump by the same vector in one frame; the ball, a child component, follows its column.",
         "The cyan vehicle keeps its velocity across the shift, and the purple block, locked on X, stays on its shifted X.",
         "The audio listener (on the cyan vehicle) and the column's sound jump with the group without a Doppler spike; the green block's sound, outside the group, is heard from the shifted listener the same way.",
+        "The fire emitter's live particles jump with the emitter: the flame is not cut in two, and the mean X of the live particles follows the emitter.",
+        "The walking soldier's feet stay locked across the shift: the slide distance of the foot lock stays small instead of growing by the shifted distance.",
         "The green block and the red static column are not in the group and do not move.",
         "The positions in the corner of the screen are the ones the world reports after the shift.",
     };
+
+    public override string DocumentationPath => "docs/engine/entity-shift.md";
 
     public override void Initialize(CasaEngineGame game)
     {
@@ -170,6 +200,13 @@ public sealed class EntityShiftDemo : Demo
         _bystanderSound = new SoundEmitterComponent { SoundAssetId = SpeakerSoundAssetId, PlayOnStart = true };
         _bystander.RootComponent.AddChildComponent(_bystanderSound);
 
+        // A fire emitter in the group: its particles live in world space, so a shift has to move the ones that are alive.
+        _fire = AddFire(world, "Entity shift fire", new Vector3(-9.0f, 0.2f, 6.0f));
+        _group.Add(_fire.Owner!);
+
+        // A soldier of the group, walking along Z with its feet pinned by a foot lock.
+        _soldier = AddSoldier(world, game);
+
         // The vehicle moves at 2 units per second: the speed of sound is lowered so that its Doppler shift is heard.
         _audioService = game.AudioSystemComponent?.Service;
         if (_audioService != null)
@@ -225,6 +262,7 @@ public sealed class EntityShiftDemo : Demo
         }
 
         TurnVehicleRound();
+        WalkSoldier((float)gameTime.ElapsedGameTime.TotalSeconds);
     }
 
     public override void PostDraw(CasaEngineGame game, GameTime gameTime)
@@ -251,6 +289,16 @@ public sealed class EntityShiftDemo : Demo
             _hudBuilder.AppendLine($"Audio: listener on the vehicle {(_listener.IsRegistered ? "registered" : "not registered")}, column sound {(_leaderSound.IsPlaying ? "playing" : "silent")}, green block sound {(_bystanderSound.IsPlaying ? "playing" : "silent")}");
         }
 
+        if (_fire?.RuntimeInstance != null && _fire.Owner?.RootComponent != null)
+        {
+            _hudBuilder.AppendLine($"Fire (group): emitter X {_fire.Owner.RootComponent.Position.X.ToString("F1", CultureInfo.InvariantCulture)}, {_fire.RuntimeInstance.AliveCount} live particles, mean X {MeanParticleX(_fire.RuntimeInstance).ToString("F1", CultureInfo.InvariantCulture)}");
+        }
+
+        if (_soldier != null && _footLock != null)
+        {
+            _hudBuilder.AppendLine($"Soldier (group): {Format(_soldier.Position)}   left foot {FormatFoot(_footLock.GetFootState(0))}, right foot {FormatFoot(_footLock.GetFootState(1))}");
+        }
+
         _hudBuilder.AppendLine($"Bystander (green, not in the group):  {Format(_bystander.RootComponent.Position)}");
         _hudBuilder.AppendLine($"Static marker (red, not in the group):  {Format(_staticMarker.RootComponent.Position)}");
 
@@ -274,6 +322,9 @@ public sealed class EntityShiftDemo : Demo
         _listener = null;
         _leaderSound = null;
         _bystanderSound = null;
+        _fire = null;
+        _soldier = null;
+        _footLock = null;
         _bystander = null;
         _staticMarker = null;
         _vehicle = null;
@@ -290,6 +341,30 @@ public sealed class EntityShiftDemo : Demo
     {
         CultureInfo culture = CultureInfo.InvariantCulture;
         return $"({value.X.ToString("F1", culture)}, {value.Y.ToString("F1", culture)}, {value.Z.ToString("F1", culture)})";
+    }
+
+    private static string FormatFoot(FootLockFootState state)
+    {
+        return state.IsLocked
+            ? $"locked (slide {state.SlideDistance.ToString("F2", CultureInfo.InvariantCulture)})"
+            : "free";
+    }
+
+    private static float MeanParticleX(ParticleRuntimeInstance instance)
+    {
+        float sum = 0.0f;
+        int count = 0;
+        for (int emitterIndex = 0; emitterIndex < instance.Emitters.Length; emitterIndex++)
+        {
+            ParticleEmitterRuntime emitter = instance.Emitters[emitterIndex];
+            for (int aliveIndex = 0; aliveIndex < emitter.AliveCount; aliveIndex++)
+            {
+                sum += emitter.Particles[emitter.AliveParticleIndices[aliveIndex]].Position.X;
+                count++;
+            }
+        }
+
+        return count == 0 ? 0.0f : sum / count;
     }
 
     private void TurnVehicleRound()
@@ -309,6 +384,134 @@ public sealed class EntityShiftDemo : Demo
         {
             _vehicleBody.Velocity = new Vector3(0.0f, 0.0f, VehicleSpeed);
         }
+    }
+
+    /// <summary>
+    /// Moves the soldier along Z. The position is read back each frame, so the shift of the group is kept. At the end of the
+    /// ground the soldier goes back to the start, which is a teleport: the pins of the foot lock are moved by the same vector.
+    /// </summary>
+    private void WalkSoldier(float elapsedSeconds)
+    {
+        if (_soldier == null)
+        {
+            return;
+        }
+
+        Vector3 position = _soldier.LocalPosition + new Vector3(0.0f, 0.0f, SoldierSpeed * elapsedSeconds);
+        if (position.Z > SoldierEndZ)
+        {
+            var wrap = new Vector3(0.0f, 0.0f, SoldierStartZ - SoldierEndZ);
+            position += wrap;
+            _footLock?.TranslateLockedPositions(wrap);
+        }
+
+        _soldier.LocalPosition = position;
+    }
+
+    private SkinnedMeshComponent AddSoldier(World world, CasaEngineGame game)
+    {
+        var skinnedMesh = new SkinnedMesh();
+        skinnedMesh.SetRiggedModel(SoldierLocomotionModelFactory.Create(game));
+
+        // The model faces -Z: turned 180 degrees round Y it walks towards +Z. Its feet are at the origin of the model, and the
+        // ground's top surface is at Y = 0.
+        var soldier = new SkinnedMeshComponent
+        {
+            SkinnedMesh = skinnedMesh,
+            CastShadows = false,
+            ReceiveShadows = false,
+            LocalPosition = new Vector3(-2.0f, 0.02f, SoldierStartZ),
+            LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.Pi),
+        };
+        soldier.PlayAnimation(SoldierLocomotionModelFactory.WalkClipName);
+
+        var skeleton = soldier.SkeletonDefinition;
+        if (skeleton != null
+            && skeleton.TryGetJointIndex("mixamorig:LeftFoot", out _)
+            && skeleton.TryGetJointIndex("mixamorig:RightFoot", out _))
+        {
+            _footLock = new FootLockController(
+                skeleton,
+                new FootLockSettings { MaxLockDistance = FootLockMaxDistance },
+                FootLockFoot.FromAnkleName(skeleton, "mixamorig:LeftFoot"),
+                FootLockFoot.FromAnkleName(skeleton, "mixamorig:RightFoot"));
+            soldier.AttachFootLock(_footLock, FillFootContacts);
+        }
+
+        var entity = new Entity { Name = "Entity shift soldier", RootComponent = soldier };
+        world.AddEntity(entity);
+        _group.Add(entity);
+        return soldier;
+    }
+
+    /// <summary>A foot is planted while its animated ankle is close to the ground.</summary>
+    private void FillFootContacts(Span<bool> contacts)
+    {
+        var pose = _soldier?.CurrentModelPose;
+        if (pose == null || _footLock == null || _soldier == null)
+        {
+            return;
+        }
+
+        Matrix entityWorld = _soldier.WorldMatrixWithScale;
+        for (int footIndex = 0; footIndex < _footLock.FeetCount; footIndex++)
+        {
+            float ankleWorldY = Vector3.Transform(pose.GetTransform(_footLock.Feet[footIndex].EndJointIndex).Translation, entityWorld).Y;
+            contacts[footIndex] = ankleWorldY <= FootContactHeightThreshold;
+        }
+    }
+
+    /// <summary>A looping fire whose particles are simulated in world space, on an entity of its own.</summary>
+    private static ParticleSystemComponent AddFire(World world, string name, Vector3 position)
+    {
+        var asset = new ParticleEffectAsset { Name = "EntityShiftFire" };
+        var emitter = new ParticleEmitterDefinition
+        {
+            Name = "Fire",
+            Duration = 1.0f,
+            Looping = true,
+            MaxParticles = 160,
+        };
+
+        emitter.Emission.RateOverTime = 40.0f;
+        emitter.Shape.ShapeType = ParticleShapeType.Point;
+        emitter.Shape.Radius = 0.3f;
+        emitter.Shape.AngleDegrees = 12.0f;
+        emitter.Initial.Lifetime = new FloatRange(1.4f, 2.0f);
+        emitter.Initial.Speed = new FloatRange(1.5f, 2.5f);
+        emitter.Initial.Size = new Vector2Range(new Vector2(0.5f, 0.5f), new Vector2(0.9f, 0.9f));
+        var startColor = new ColorGradient();
+        startColor.AddColorKey(0.0f, new Color(255, 190, 60));
+        startColor.AddAlphaKey(0.0f, 0.9f);
+        startColor.AddAlphaKey(1.0f, 0.0f);
+        emitter.Initial.StartColor = startColor;
+
+        // World space: a particle keeps its absolute position once it is born, so it does not follow the entity. A shift of the
+        // entity has to move the live particles by hand, which is what the shift does.
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.Gravity = new Vector3(0.0f, 1.2f, 0.0f);
+        emitter.Simulation.GravityScale = 0.5f;
+        emitter.Simulation.Drag = 0.1f;
+        emitter.Simulation.SizeOverLifetime = FloatCurve.FadeOut();
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.8f);
+        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
+        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+        emitter.Renderer.SortMode = ParticleSortMode.Distance;
+        asset.Emitters.Add(emitter);
+
+        var entity = new Entity { Name = name };
+        var component = new ParticleSystemComponent
+        {
+            PlayOnStart = true,
+            Looping = true,
+            SimulateInEditor = true,
+        };
+        entity.RootComponent = component;
+        component.LocalPosition = position;
+        component.SetParticleEffectAsset(asset);
+        world.AddEntity(entity);
+        return component;
     }
 
     private void Shift()

@@ -592,6 +592,16 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _footLockContactsProvider = null;
     }
 
+    /// <summary>
+    /// The pins of an attached foot lock are world positions, so they travel with the entity (ADR-0290) instead of staying
+    /// behind and being released by the maximum lock distance on the next update.
+    /// </summary>
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        base.OnEntityShifted(offset);
+        _footLockController?.TranslateLockedPositions(offset);
+    }
+
     private void UpdateAttachedFootLock(SkeletonPoseModel animatedModelPose)
     {
         var controller = _footLockController;
