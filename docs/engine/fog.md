@@ -1,7 +1,7 @@
 # World fog
 
 > **Status:** Implemented
-> **Verified against:** `7044746d`
+> **Verified against:** `7f3f6593`
 > **Summary:** The per-world distance fog: the `fog` settings block and its keys, the three modes and the height attenuation, which shaders apply it and which do not, how it is resolved per view, the editor panel and the Fog demo.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/FogSettings.cs`, `FogMode.cs`, `WorldEnvironmentSettings.cs`, `EnvironmentResolver.cs`, `EnvironmentShaderBinder.cs` (`BindFog`), `CasaEngine/Content/Shaders/Fog.fxh`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Demos/Demos/FogDemo.cs`
 
@@ -51,7 +51,7 @@ The constants (`FogMode`, `FogColor`, `FogDistanceParameters`, `FogHeightParamet
 
 | Applied | Not applied |
 |---|---|
-| The pixel-lit forward techniques of `LitForward.fx` (`LitForward_PixelLighting_*`); every colour technique of `LitPbr.fx`; the two colour pixel shaders of `skinEffect.fx` (Blinn-Phong and PBR); both techniques of `UnlitTexture.fx`. | The vertex-lit techniques of `LitForward.fx` (nothing selects them); `RiggedModel.DrawImmediateMesh` (reached only by a test); the instanced static path (no producer enables it); the depth, shadow, normal and debug passes; particles, sprites, tilemaps, 3D lines and the image background. |
+| The pixel-lit forward techniques of `LitForward.fx` (`LitForward_PixelLighting_*`); every colour technique of `LitPbr.fx`; the two colour pixel shaders of `skinEffect.fx` (Blinn-Phong and PBR); both techniques of `UnlitTexture.fx`, so also the 3D quads drawn with it, such as the surface of `TileMapSurfaceComponent` and the panel of `WorldUIComponent`. | The vertex-lit techniques of `LitForward.fx` (nothing selects them); `RiggedModel.DrawImmediateMesh` (reached only by a test); the instanced static path (no producer enables it); the depth, shadow, normal and debug passes; particles, sprites, tilemaps drawn by the sprite path (`TileMapComponent`), 3D lines and the image background. |
 
 The cubemap sky is not covered: a blend toward the fog colour near the horizon is a separate, optional task of the plan and is not implemented.
 

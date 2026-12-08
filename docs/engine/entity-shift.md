@@ -1,9 +1,9 @@
 # Entity shift
 
 > **Status:** Implemented
-> **Verified against:** `c587f38e`
-> **Summary:** `World.ShiftEntities`, the operation that moves a group of entities by a vector in one frame as a change of origin: when it applies, what it translates (transforms, spatial index, character controller and moves in progress, physics bodies, audio listener and voices, live particles of world-space emitters, foot-lock pins), what it leaves alone, the limits, and the Entity shift demo.
-> **Code:** `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs`, `CharacterControllerComponent.WalkMesh.cs`, `PhysicsBaseComponent.cs`, `AudioListenerComponent.cs`, `SoundEmitterComponent.cs`, `ParticleSystemComponent.cs`, `SkinnedMeshComponent.cs`, `CasaEngine/Framework/Scene/CharacterMotion/`, `CasaEngine/Framework/AI/Navigation/`, `CasaEngine/Framework/Physics/Bepu/BepuBodyBackend.cs`, `CasaEngine/Framework/Audio/AudioService.cs`, `CasaEngine/Framework/Particles/Runtime/ParticleEmitterRuntime.cs`, `CasaEngine.Demos/Demos/EntityShiftDemo.cs`
+> **Verified against:** `7f3f6593`
+> **Summary:** `World.ShiftEntities`, the operation that moves a group of entities by a vector in one frame as a change of origin: when it applies, what it translates (transforms, spatial index, character controller and moves in progress, physics bodies, audio listener and voices, live particles of world-space emitters, foot-lock pins, sprite motions), what it leaves alone, the limits, and the Entity shift demo.
+> **Code:** `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs`, `CharacterControllerComponent.WalkMesh.cs`, `PhysicsBaseComponent.cs`, `AudioListenerComponent.cs`, `SoundEmitterComponent.cs`, `ParticleSystemComponent.cs`, `SkinnedMeshComponent.cs`, `StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/CharacterMotion/`, `CasaEngine/Framework/AI/Navigation/`, `CasaEngine/Framework/Physics/Bepu/BepuBodyBackend.cs`, `CasaEngine/Framework/Audio/AudioService.cs`, `CasaEngine/Framework/Particles/Runtime/ParticleEmitterRuntime.cs`, `CasaEngine.Demos/Demos/EntityShiftDemo.cs`
 
 A game can move a group of entities by a vector in one frame and have the world behave as if the origin had changed: nothing jumps, nothing is lost. The usual use is a world that wraps around, built by the game from copies of the scenery: when the player crosses the seam, the group of the player is shifted by one period. The engine has no periodic world (the game duplicates the scenery); it provides this one operation. Decision: ADR-0290.
 
@@ -34,6 +34,7 @@ The transforms of the whole group are translated first, then each entity of the 
 | Physics bodies | `Dynamic`, `Kinetic` and `Static` bodies are translated with their velocities kept, the locked translation position follows, the broad-phase bounds are refreshed and a body of the simulation is woken. |
 | Audio | The pose of the listener and the position its speed is measured from move together, and so do a voice and the position its speed is measured from: the jump of the origin is not a speed, so there is no Doppler spike, for the shifted elements and for the sources that are not shifted. |
 | Particles | The live particles of the world-space emitters of a `ParticleSystemComponent` of the group are translated, with age, velocity and every other state kept, and so are the bounds of the effect. A local-space emitter follows the transform and is not touched. |
+| Sprite motion | A motion in progress started by `StaticSpriteComponent.StartMove` keeps going from the shifted position toward the shifted target. |
 | Locked feet | The pins of the foot lock attached to a `SkinnedMeshComponent` (`FootLockController.TranslateLockedPositions`) move with the entity, so the feet stay locked instead of being released by `FootLockSettings.MaxLockDistance`. |
 
 ## Limits

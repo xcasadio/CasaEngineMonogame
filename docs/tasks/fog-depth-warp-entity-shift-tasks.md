@@ -139,6 +139,24 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - éditeur : le bloc Brouillard et le bloc Déformation s'éditent, s'annulent et s'enregistrent.
 - `docs/` : une page par fonctionnalité, listée dans `docs/engine/README.md` ; `docs/engine/effect-file-inventory.md` et `docs/engine/demos-main-menu.md` à jour ; une ADR par décision de format ou d'API.
 
+**Résultat de la validation globale (2026-12-08, `7f3f6593`).**
+
+- Builds des deux solutions : 0 erreur. Tests : 11 109 réussis au second passage, le premier passage n'ayant échoué que sur le test d'allocation instable déjà connu. `check-docs.sh --strict` complet : 0 violation. Les six `.fx` modifiés compilent en `DesktopGL` et en `Windows` ; en `DesktopGL`, les tailles augmentent de 2 à 3,6 % pour `LitForward`, `LitPbr` et `skinEffect`.
+- `CASAENGINE_DEMO_CYCLE` : PASS sur 165 étapes, avec les mêmes avertissements que la base `80b850df`. Les cinq démos de non-régression sont identiques au pixel près ou, pour les démos animées, visuellement identiques. Captures des démos Fog, Depth warp (deux vues et SSAO compris) et Entity shift regardées.
+- La revue de toute la branche, dont chaque constat a été contre-vérifié, a conduit à trois corrections dans le même commit :
+  - un déplacement en cours de `StaticSpriteComponent` est maintenant translaté par un décalage (P2, nouveau test) ;
+  - `fog.md` et `depth-warp.md` indiquent que les quads 3D dessinés avec `UnlitTexture` (`TileMapSurfaceComponent`, `WorldUIComponent`) reçoivent le brouillard et la déformation ;
+  - la ligne `DepthWarp.fxh` de l'inventaire des effets est corrigée.
+- Non faits, car ils demandent une personne : l'édition, l'annulation et l'enregistrement dans l'éditeur (T1.5, T2.5), et l'écoute au moment du décalage (T3.5). Le brouillard avec le ciel attend O1 (T1.4). La déformation avec un pivot au-dessus du sol n'a été vue qu'en direct au clavier.
+- Constats P3 reportés, sans correction :
+  - un saut ou une échelle annulé par un décalage colle la racine au triangle trouvé ;
+  - une caméra orbitale garde une cible absolue ;
+  - changer `FieldMoveMode` pendant un saut ne le translate pas ;
+  - une requête qui suit, dans la file, un décalage qui lève une exception est perdue ;
+  - `DrawImmediateMesh`, hors périmètre, hérite de constantes périmées ;
+  - O2 à O4 ne sont pas marqués comme tranchés dans le tableau ;
+  - quelques lignes en français dans `environment-system-v1.md`.
+
 ---
 
 ## Phase 0 — Socle

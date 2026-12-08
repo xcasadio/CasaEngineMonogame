@@ -1,7 +1,7 @@
 # Depth warp
 
 > **Status:** Implemented
-> **Verified against:** `59da0237`
+> **Verified against:** `7f3f6593`
 > **Summary:** The per-world render-only depth warp: the `depth_warp` settings block and its keys, the formula and its C# reference, which passes and shaders apply it and which do not, how the draw query and the lens flare follow it, per-view resolution, the editor section and the Depth warp demo.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/DepthWarpSettings.cs`, `WorldEnvironmentSettings.cs`, `EnvironmentResolver.cs`, `CasaEngine/Framework/Rendering/DepthWarp.cs`, `DepthWarpShaderBinder.cs`, `CasaEngine/Content/Shaders/DepthWarp.fxh`, `CasaEngine/Framework/Scene/World/World.cs` (draw query), `CasaEngine/Framework/Application/Components/LensFlareRendererComponent.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Demos/Demos/DepthWarpDemo.cs`
 
@@ -45,7 +45,7 @@ The three constants (`WarpEyeStrength`, `WarpForwardPivot`, `WarpViewProjRowY`) 
 
 | Warped | Not warped |
 |---|---|
-| Colour passes: `LitForward` (through the `ComputeCommonVSOutput*` functions of `Lighting.fxh`), `LitPbr`, `UnlitTexture`, and the colour and normal techniques of `skinEffect`. Scene depth pre-pass (`SceneDepth.fx`, `skinEffect` depth), shadow pass (`ShadowDepth.fx`, `skinEffect` shadow caster). | Particles, sprites and tilemaps (drawn by the sprite path), 3D lines, the sky and the background; `RiggedModel.DrawImmediateMesh` (reached only by a test); the instanced static path (no producer enables it); the debug techniques of `skinEffect`. |
+| Colour passes: `LitForward` (through the `ComputeCommonVSOutput*` functions of `Lighting.fxh`), `LitPbr`, `UnlitTexture`, and the colour and normal techniques of `skinEffect`. Every 3D quad drawn with `UnlitTexture` is warped too, such as the surface of `TileMapSurfaceComponent` and the panel of `WorldUIComponent`. Scene depth pre-pass (`SceneDepth.fx`, `skinEffect` depth), shadow pass (`ShadowDepth.fx`, `skinEffect` shadow caster). | Particles, sprites and tilemaps drawn by the sprite path (`TileMapComponent`), 3D lines, the sky and the background; `RiggedModel.DrawImmediateMesh` (reached only by a test); the instanced static path (no producer enables it); the debug techniques of `skinEffect`. |
 
 Normals are not corrected: lighting on strongly warped surfaces is an approximation. A lens flare whose source is relative to the camera (the sun) is warped like any other source while the sky is not, so at a great depth its source drifts toward the pivot height.
 

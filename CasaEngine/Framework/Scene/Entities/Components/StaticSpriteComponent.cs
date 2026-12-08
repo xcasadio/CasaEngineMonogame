@@ -272,6 +272,22 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         _isTinting = false;
     }
 
+    /// <summary>
+    /// The start and the target of a motion in progress are world positions, so they travel with the entity (ADR-0290):
+    /// the motion goes on from the shifted position toward the shifted target instead of snapping back by the offset.
+    /// </summary>
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        base.OnEntityShifted(offset);
+        if (!_isMoving)
+        {
+            return;
+        }
+
+        _moveStart += offset;
+        _moveTarget += new Vector2(offset.X, offset.Y);
+    }
+
     private void AdvanceMove(float elapsedTime)
     {
         _moveElapsed += elapsedTime;
