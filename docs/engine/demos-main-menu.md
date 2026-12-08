@@ -1,7 +1,7 @@
 # Demos main screen
 
 > **Status:** Implemented
-> **Verified against:** `55cb5d45`
+> **Verified against:** `58fe0798`
 > **Summary:** The main screen of `CasaEngine.Demos` (themed demo tree, one fresh world per demo), how to add a demo, the demo input mapping and the environment variables that automate a run.
 > **Code:** `CasaEngine.Demos/DemosGame.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `DemoInput`, `Demo`
 
@@ -162,6 +162,8 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   its two keys. Inside `CASAENGINE_DEMO_CYCLE` the demo plays world A only.
 - `CASAENGINE_SKINNED_TINT_STATE=<0 to 4>` starts the Skinned tint and blend demo in that state (no effect, tint 0.5, tint 1, additive
   with a fading tint, hidden), for a capture. Without it the demo starts in state 0 and the Space key (gamepad A) goes to the next one.
+  `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the red tint driving the base colour tint (`BaseTintColor`, `BaseTintAmount`)
+  instead of the final colour tint; the B key (gamepad X) switches between the two while the demo runs.
 - `CASAENGINE_DEMO_CYCLE=<frames>` goes from the main screen to every demo and back, twice, `<frames>` frames per world
   (default 60). It checks every world change and exits with code 0, or 1 when a check failed or an error was logged:
   - the new world is a new instance and the world left holds no entity;
