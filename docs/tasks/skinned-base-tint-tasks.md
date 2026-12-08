@@ -110,7 +110,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Commit : `feat(rendering): add base tint properties to skinned meshes`
 - Note de validation (2026-12-08) : `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur ; `SkinnedMeshComponentBaseTintTests` 15 cas verts ; suite complète 11005 réussis, 2 échecs instables connus de la suite parallèle (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `ReadWithMetadata_ReadsTheClearCoatFactorAndRoughness`, collision de journal) qui passent seuls ; aucun test existant modifié, les appelants d'`AddMesh` à 8 et 12 arguments compilent sans changement. Le worktree n'avait pas ses sous-modules : `git -c protocol.file.allow=always submodule update --init` (clone local, aucun accès réseau).
 
-### 🧪 T1.2 — Teinte de base dans le shader de skinning
+### ✅ T1.2 — Teinte de base dans le shader de skinning
 
 - Objectif : `BaseTintColor` et `BaseTintAmount` changent la couleur rendue selon D2 à D7 sur tous les chemins du renderer, avec un neutre identique au bit près (D5).
 - Fichiers : `CasaEngine/Content/Shaders/skinEffect.fx` ; `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` (pose à côté de `:828-830`, remise dans `ResetTint` `:371`) ; `CasaEngine/Framework/Rendering/Models/RiggedModel.cs` (remise à 0 du montant, à côté de `:475-476`) ; nouveau `CasaEngine.Tests/Rendering/SkinnedMeshBaseTintGpuTests.cs` (assistants sur la scène partagée `SkinnedGpuScene`).
@@ -132,6 +132,8 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   - Limite (O2) : les octets d'une cible 8 bits ne voient pas une différence d'un ULP flottant ; un réordonnancement des produits PBR n'est donc détecté que s'il change un octet. Reste à faire : le vérificateur indépendant (session principale), qui garde la tâche en 🧪.
 
 ## Phase 2 — Démo, docs et recette
+
+- Note du vérificateur indépendant (2026-12-08, lancé par la session principale) : CONFIRMED. Builds des deux solutions à 0 erreur ; tests ciblés 124 réussis, suite complète 11016 réussis, 0 échec ; les octets figés du neutre passent aussi avec le `skinEffect.fx` de `main` (ce sont donc bien ceux du shader d'avant) ; correction avant le décodage, cible non décodée, ordre des deux teintes, remises à zéro et non-finis à 0 relus ; deux mutations refaites (correction après le décodage, `texel × m`) : un test échoue chaque fois. Remarques P4 reportées : `CasaEngine.Tests` n'est dans aucune solution (bâtir le projet de test ou lancer `dotnet test` sans `--no-build` avant de valider) ; la surcharge publique d'`AddMesh` à 14 arguments ne normalise pas ses entrées (comme celle de l'ADR-0291). Non refaits par le vérificateur : la compilation `DirectX_11` et `check-docs` (preuves de l'exécutant).
 
 ### 🧪 T2.1 — Démo : teinte de base contre teinte finale
 
