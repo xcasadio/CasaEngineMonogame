@@ -85,7 +85,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 0 — API et ADR
 
-### ⏳ T0.1 — ADR-0291, propriétés du composant et transport
+### ✅ T0.1 — ADR-0291, propriétés du composant et transport
 
 - Objectif : l'API de D1 existe et ses valeurs atteignent `DrawRiggedMesh`, sans effet visible encore.
 - Fichiers : `docs/decisions/0291-per-component-tint-and-blend-mode-override-for-skinned-meshes.md` (nouveau, modèle `docs/decisions/template.md`) et l'index `docs/decisions/README.md` ; `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs` ; `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` (`SkinnedMeshInfo`, nouvelle surcharge d'`AddMesh`) ; tests dans `CasaEngine.Tests/Animation/` ou `CasaEngine.Tests/Rendering/` selon le voisinage.
@@ -96,6 +96,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   4. Tests sans GPU : valeurs par défaut, bornage, composant non sérialisé (un `Load` d'un JSON sans les clés laisse les défauts ; l'écriture de l'éditeur n'ajoute pas de clé).
 - Validation : build des deux solutions et tests verts ; aucun test existant modifié.
 - Commit : `feat(rendering): add tint and blend mode override properties to skinned meshes`
+- Validation (2026-12-08) : ✅ `dotnet build` des deux solutions, 0 erreur ; tests hors GPU : 10 566 réussis sur 10 567, dont les 9 nouveaux (`SkinnedMeshComponentTintBlendTests`) ; `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate` échoue dans la suite parallèle (240 octets) et passe seul (test d'allocation instable, sans lien avec le chantier). Les tests GPU n'ont pas été lancés ici (un autre outil tenait le verrou de fenêtres) : ils le sont au début de T1.1, avant tout changement de rendu. Aucun test existant modifié. ADR-0291 écrite (`Proposed`), indexée.
 
 ## Phase 1 — Rendu
 

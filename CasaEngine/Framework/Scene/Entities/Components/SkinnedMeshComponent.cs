@@ -37,6 +37,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private float _footLockPendingDeltaSeconds;
     private bool _footLockApplyConstraints = true;
     private float _animationPlaybackSpeed = 1f;
+    private float _tintAmount;
+    private float _opacity = 1f;
 
     public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
     public SkinnedMesh SkinnedMesh
@@ -89,6 +91,44 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// Not serialized; set at runtime/authoring time.
     /// </summary>
     public LitPbrMaterial PbrMaterial { get; set; }
+
+    /// <summary>
+    /// Colour the final colour of every pixel of this component tends to, by <see cref="TintAmount"/>
+    /// (<c>lerp(colour, TintColor, TintAmount)</c>, ADR-0291). Default white. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public Vector3 TintColor { get; set; } = Vector3.One;
+
+    /// <summary>
+    /// How far the final colour goes towards <see cref="TintColor"/>, from 0 (no effect, the default) to 1 (the tint colour).
+    /// Clamped to [0, 1]. The alpha is not touched. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public float TintAmount
+    {
+        get => _tintAmount;
+        set => _tintAmount = Math.Clamp(value, 0f, 1f);
+    }
+
+    /// <summary>
+    /// When set, the <c>OPAQUE</c> and <c>MASK</c> primitives of this component are drawn in the transparent queue with this blend
+    /// mode (ADR-0288 states); a primitive already <c>BLEND</c> in the asset keeps its own mode (ADR-0291). A blended component is
+    /// left out of the depth prepass and does not cast shadows. Default null: no effect. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public RiggedMaterialBlendMode? BlendModeOverride { get; set; }
+
+    /// <summary>
+    /// Opacity of the blended primitives of this component, from 0 to 1 (default 1). Clamped to [0, 1]. Multiplies the coverage of the
+    /// blend, so for the additive and subtractive modes it weights the contribution. Has no effect on an opaque primitive while
+    /// <see cref="BlendModeOverride"/> is null. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public float Opacity
+    {
+        get => _opacity;
+        set => _opacity = Math.Clamp(value, 0f, 1f);
+    }
 
     public SkeletonDefinition SkeletonDefinition => _animationRuntime?.SkeletonDefinition ?? SkinnedMesh?.RiggedModel?.SkeletonDefinition;
 
@@ -198,6 +238,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _skinningModeSelection = other._skinningModeSelection;
         Material = other.Material;
         PbrMaterial = other.PbrMaterial;
+        TintColor = other.TintColor;
+        _tintAmount = other._tintAmount;
+        BlendModeOverride = other.BlendModeOverride;
+        _opacity = other._opacity;
         _animationPlaybackSpeed = other._animationPlaybackSpeed;
 
         for (var constraintIndex = 0; constraintIndex < other._twoBoneIkConstraints.Count; constraintIndex++)
@@ -291,7 +335,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             CastShadows,
             ReceiveShadows,
             Material,
-            PbrMaterial);
+            PbrMaterial,
+            TintColor,
+            _tintAmount,
+            BlendModeOverride,
+            _opacity);
     }
 
     public override BoundingBox GetBoundingBox()

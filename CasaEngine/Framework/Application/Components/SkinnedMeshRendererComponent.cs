@@ -86,6 +86,25 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         bool receiveShadows,
         LitDiffuseMaterial material,
         LitPbrMaterial pbrMaterial)
+        => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial, Vector3.One, 0f, null, 1f);
+
+    /// <param name="tintColor">Colour the final colour tends to by <paramref name="tintAmount"/> (ADR-0291).</param>
+    /// <param name="tintAmount">From 0 (no tint) to 1 (the tint colour).</param>
+    /// <param name="blendModeOverride">When set, the opaque and masked primitives are blended in this mode; null changes nothing.</param>
+    /// <param name="opacity">From 0 to 1; multiplies the coverage of the blended primitives.</param>
+    public void AddMesh(
+        RiggedModel mesh,
+        Matrix world,
+        ISkinnedMeshPoseProvider poseProvider,
+        SkinningModeSelection skinningModeSelection,
+        bool castShadows,
+        bool receiveShadows,
+        LitDiffuseMaterial material,
+        LitPbrMaterial pbrMaterial,
+        Vector3 tintColor,
+        float tintAmount,
+        RiggedMaterialBlendMode? blendModeOverride,
+        float opacity)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -100,6 +119,10 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             ReceiveShadows = receiveShadows,
             Material = material,
             PbrMaterial = pbrMaterial,
+            TintColor = tintColor,
+            TintAmount = tintAmount,
+            BlendModeOverride = blendModeOverride,
+            Opacity = opacity,
             SubmissionOrder = _submissionOrder.Next(),
         });
     }
@@ -936,5 +959,17 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
         /// <summary>Per-component lit-pbr material (ADR-0111); when not null it wins over <see cref="Material"/>.</summary>
         public LitPbrMaterial PbrMaterial { get; set; }
+
+        /// <summary>Per-component tint colour (ADR-0291).</summary>
+        public Vector3 TintColor { get; set; } = Vector3.One;
+
+        /// <summary>Per-component tint amount, 0 to 1.</summary>
+        public float TintAmount { get; set; }
+
+        /// <summary>Per-component blend mode of the opaque and masked primitives; null is no override.</summary>
+        public RiggedMaterialBlendMode? BlendModeOverride { get; set; }
+
+        /// <summary>Per-component opacity, 0 to 1.</summary>
+        public float Opacity { get; set; } = 1f;
     }
 }

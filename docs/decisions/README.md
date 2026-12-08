@@ -304,6 +304,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0288](0288-a-rigged-material-declares-additive-or-subtractive-blending.md) | A rigged material declares additive or subtractive blending | Accepted | 2026-12-06 |
 | [ADR-0289](0289-a-world-can-sleep-while-another-plays-and-resume.md) | A world can sleep while another plays, then resume | Proposed | 2026-12-07 |
 | [ADR-0290](0290-the-full-screen-pass-may-cover-the-whole-window.md) | The full-screen pass may cover the whole window | Proposed | 2026-12-07 |
+| [ADR-0291](0291-per-component-tint-and-blend-mode-override-for-skinned-meshes.md) | Per-component tint and blend mode override for skinned meshes | Proposed | 2026-12-08 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
