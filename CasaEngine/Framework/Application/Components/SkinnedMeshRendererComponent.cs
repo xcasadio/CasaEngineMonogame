@@ -105,6 +105,26 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         float tintAmount,
         RiggedMaterialBlendMode? blendModeOverride,
         float opacity)
+        => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial,
+            tintColor, tintAmount, blendModeOverride, opacity, Vector3.One, 0f);
+
+    /// <param name="baseTintColor">Colour the modulation colour tends to by <paramref name="baseTintAmount"/>, before its product with the texture (ADR-0292).</param>
+    /// <param name="baseTintAmount">From 0 (no tint) to 1 (the target colour).</param>
+    public void AddMesh(
+        RiggedModel mesh,
+        Matrix world,
+        ISkinnedMeshPoseProvider poseProvider,
+        SkinningModeSelection skinningModeSelection,
+        bool castShadows,
+        bool receiveShadows,
+        LitDiffuseMaterial material,
+        LitPbrMaterial pbrMaterial,
+        Vector3 tintColor,
+        float tintAmount,
+        RiggedMaterialBlendMode? blendModeOverride,
+        float opacity,
+        Vector3 baseTintColor,
+        float baseTintAmount)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -123,6 +143,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             TintAmount = tintAmount,
             BlendModeOverride = blendModeOverride,
             Opacity = opacity,
+            BaseTintColor = baseTintColor,
+            BaseTintAmount = baseTintAmount,
             SubmissionOrder = _submissionOrder.Next(),
         });
     }
@@ -296,7 +318,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                     DrawRiggedMesh(
                         item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
                         item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
-                        item.Info.TintColor, item.Info.TintAmount, item.Info.BlendModeOverride, item.Info.Opacity, in context);
+                        item.Info.TintColor, item.Info.TintAmount, item.Info.BlendModeOverride, item.Info.Opacity,
+                        item.Info.BaseTintColor, item.Info.BaseTintAmount, in context);
                 }
             }
             else if (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters)
@@ -355,7 +378,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         DrawRiggedMesh(
             item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
             item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
-            item.Info.TintColor, item.Info.TintAmount, item.Info.BlendModeOverride, item.Info.Opacity, in context);
+            item.Info.TintColor, item.Info.TintAmount, item.Info.BlendModeOverride, item.Info.Opacity,
+            item.Info.BaseTintColor, item.Info.BaseTintAmount, in context);
     }
 
     internal void ClearTransparentMeshes()
@@ -621,7 +645,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             {
                 DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, skinningMode,
                     info.ReceiveShadows, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount,
-                    info.BlendModeOverride, info.Opacity, in context);
+                    info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, in context);
             }
         }
     }
@@ -681,6 +705,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         float tintAmount,
         RiggedMaterialBlendMode? blendModeOverride,
         float opacity,
+        Vector3 baseTintColor,
+        float baseTintAmount,
         in RenderContext context)
     {
         var vertexDeclaration = SkinningModeShaderResolver.ResolveVertexDeclaration(skinningMode);
@@ -989,6 +1015,12 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
         /// <summary>Per-component tint amount, 0 to 1.</summary>
         public float TintAmount { get; set; }
+
+        /// <summary>Per-component base tint colour (ADR-0292).</summary>
+        public Vector3 BaseTintColor { get; set; } = Vector3.One;
+
+        /// <summary>Per-component base tint amount, 0 to 1.</summary>
+        public float BaseTintAmount { get; set; }
 
         /// <summary>Per-component blend mode of the opaque and masked primitives; null is no override.</summary>
         public RiggedMaterialBlendMode? BlendModeOverride { get; set; }

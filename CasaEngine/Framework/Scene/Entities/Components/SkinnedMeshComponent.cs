@@ -38,6 +38,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private bool _footLockApplyConstraints = true;
     private float _animationPlaybackSpeed = 1f;
     private float _tintAmount;
+    private Vector3 _baseTintColor = Vector3.One;
+    private float _baseTintAmount;
     private float _opacity = 1f;
 
     public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
@@ -109,6 +111,37 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         get => _tintAmount;
         set => _tintAmount = Math.Clamp(value, 0f, 1f);
     }
+
+    /// <summary>
+    /// Colour the modulation colour of every pixel of this component tends to, by <see cref="BaseTintAmount"/>, before its product with
+    /// the texture: <c>texel * lerp(m, BaseTintColor, BaseTintAmount)</c>, where <c>m</c> is the modulation colour the shader receives
+    /// (ADR-0292). A display colour, the same value in every colour pipeline mode. Default white. Components are brought to 0 or more
+    /// with no upper bound (a target above 1 brightens the texture); a NaN or infinite component becomes 0. Not serialized, not shown
+    /// in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public Vector3 BaseTintColor
+    {
+        get => _baseTintColor;
+        set => _baseTintColor = new Vector3(
+            NormalizeBaseTintComponent(value.X),
+            NormalizeBaseTintComponent(value.Y),
+            NormalizeBaseTintComponent(value.Z));
+    }
+
+    /// <summary>
+    /// How far the modulation colour goes towards <see cref="BaseTintColor"/>, from 0 (no effect, the default) to 1 (the target colour).
+    /// Clamped to [0, 1]; a NaN becomes 0. The alpha is not touched. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public float BaseTintAmount
+    {
+        get => _baseTintAmount;
+        set => _baseTintAmount = float.IsNaN(value) ? 0f : Math.Clamp(value, 0f, 1f);
+    }
+
+    private static float NormalizeBaseTintComponent(float value)
+        => float.IsFinite(value) ? Math.Max(value, 0f) : 0f;
 
     /// <summary>
     /// When set, the <c>OPAQUE</c> and <c>MASK</c> primitives of this component are drawn in the transparent queue with this blend
@@ -240,6 +273,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         PbrMaterial = other.PbrMaterial;
         TintColor = other.TintColor;
         _tintAmount = other._tintAmount;
+        _baseTintColor = other._baseTintColor;
+        _baseTintAmount = other._baseTintAmount;
         BlendModeOverride = other.BlendModeOverride;
         _opacity = other._opacity;
         _animationPlaybackSpeed = other._animationPlaybackSpeed;
@@ -339,7 +374,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             TintColor,
             _tintAmount,
             BlendModeOverride,
-            _opacity);
+            _opacity,
+            _baseTintColor,
+            _baseTintAmount);
     }
 
     public override BoundingBox GetBoundingBox()

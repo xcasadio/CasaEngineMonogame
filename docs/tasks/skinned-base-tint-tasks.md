@@ -97,7 +97,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 ## Phase 1 — API, transport et rendu
 
-### ⏳ T1.1 — Propriétés du composant et transport
+### ✅ T1.1 — Propriétés du composant et transport
 
 - Objectif : l'API de D1 existe et ses valeurs atteignent `DrawRiggedMesh` (D8), sans effet visible encore.
 - Fichiers : `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs` (propriétés `:96-111` voisines, champ, constructeur de copie `:241`, appel d'`AddMesh` `:330`) ; `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` (nouvelle surcharge d'`AddMesh`, la surcharge à 12 arguments `:95` renvoie à elle ; deux champs de `SkinnedMeshInfo` `:988`) ; `CasaEngine/Framework/Rendering/Shaders/ShaderParameterNames.cs` (deux constantes `internal`, `:39-40`) ; nouveau `CasaEngine.Tests/Animation/SkinnedMeshComponentBaseTintTests.cs` (les tests d'ADR-0291 ne sont pas modifiés).
@@ -108,6 +108,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   4. Tests sans GPU : valeurs par défaut (`Vector3.One`, 0), bornage de `BaseTintAmount` à [0, 1], composantes de `BaseTintColor` ramenées à ≥ 0 sans borne haute (une valeur de 3 reste 3), valeurs non finies selon P1, copie par le constructeur de copie, composant non sérialisé (un `Load` d'un JSON sans les clés laisse les défauts ; l'écriture de l'éditeur n'ajoute aucune clé, sur le modèle de `SkinnedMeshComponentTintBlendTests.cs`).
 - Validation : build des deux solutions et tests verts ; aucun test existant modifié ; les appelants existants d'`AddMesh` (tests, 8 et 12 arguments) compilent sans changement.
 - Commit : `feat(rendering): add base tint properties to skinned meshes`
+- Note de validation (2026-12-08) : `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur ; `SkinnedMeshComponentBaseTintTests` 15 cas verts ; suite complète 11005 réussis, 2 échecs instables connus de la suite parallèle (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `ReadWithMetadata_ReadsTheClearCoatFactorAndRoughness`, collision de journal) qui passent seuls ; aucun test existant modifié, les appelants d'`AddMesh` à 8 et 12 arguments compilent sans changement. Le worktree n'avait pas ses sous-modules : `git -c protocol.file.allow=always submodule update --init` (clone local, aucun accès réseau).
 
 ### ⏳ T1.2 — Teinte de base dans le shader de skinning
 
