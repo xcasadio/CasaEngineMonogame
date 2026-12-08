@@ -14,6 +14,7 @@ using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -49,12 +50,22 @@ namespace CasaEngine.Demos.Demos;
 /// being released because the pins are 18 units behind.
 /// </para>
 /// <para>
-/// Harness variable (optional): <c>CASAENGINE_ENTITY_SHIFT_DEMO_SHIFTED=1</c> starts the demo with the group already shifted once.
+/// A pawn of the group is driven by a <c>MoveTo</c> request on a character controller that walks on a triangle field: two strips
+/// of ground, the second a copy of the first 18 units along X (the scenery a game duplicates for a world that wraps around). The
+/// pawn walks back and forth along its strip with a new request each time it arrives. The request in progress at the moment of the
+/// shift has its destination translated with the pawn, which finds its ground again in the copy: it keeps walking on the strip,
+/// does not fall and arrives at the translated destination (the corner reads the ground state and the destination).
+/// </para>
+/// <para>
+/// Harness variables (optional): <c>CASAENGINE_ENTITY_SHIFT_DEMO_SHIFTED=1</c> starts the demo with the group already shifted once;
+/// <c>CASAENGINE_ENTITY_SHIFT_DEMO_SHIFT_AT_MS=&lt;milliseconds&gt;</c> shifts the group once after that time, which is how a request
+/// in progress is caught by the shift.
 /// </para>
 /// </summary>
 public sealed class EntityShiftDemo : Demo
 {
     private const string ShiftedVariable = "CASAENGINE_ENTITY_SHIFT_DEMO_SHIFTED";
+    private const string ShiftAtVariable = "CASAENGINE_ENTITY_SHIFT_DEMO_SHIFT_AT_MS";
     private const string ShiftAction = "EntityShift.Shift";
 
     // A looped, spatial sound with a Doppler effect (content of the demos).
@@ -77,6 +88,15 @@ public sealed class EntityShiftDemo : Demo
     private const float FootContactHeightThreshold = 0.2f;
     private const float FootLockMaxDistance = 2.0f;
 
+    // The pawn walks along Z on a strip of the walk mesh; the copy of the strip is ShiftVector further along X.
+    private const float PawnSpeed = 1.5f;
+    private const float PawnStripMinX = -7.0f;
+    private const float PawnStripMaxX = -3.0f;
+    private const float PawnStripHalfLength = 12.0f;
+    private const float PawnLane = -5.0f;
+    private const float PawnTurnZ = 9.0f;
+    private const float PawnStoppingDistance = 0.2f;
+
     private static readonly Vector3 ShiftVector = new(18.0f, 0.0f, 0.0f);
 
     private static readonly Vector3 CameraPosition = new(0.0f, 18.0f, 26.0f);
@@ -98,11 +118,18 @@ public sealed class EntityShiftDemo : Demo
     private ParticleSystemComponent? _fire;
     private SkinnedMeshComponent? _soldier;
     private FootLockController? _footLock;
+    private Entity? _pawn;
+    private CharacterControllerComponent? _pawnController;
+    private ICharacterMotionHandle? _pawnMove;
+    private Vector3 _pawnDestination;
+    private int _pawnArrivals;
     private AudioService? _audioService;
     private float _savedSpeedOfSound;
     private int _shiftCount;
     private bool _shifted;
     private bool _startShifted;
+    private float _shiftAtSeconds = -1.0f;
+    private float _elapsedSeconds;
     private string _shiftKey = string.Empty;
     private readonly StringBuilder _hudBuilder = new();
 
@@ -110,7 +137,7 @@ public sealed class EntityShiftDemo : Demo
 
     public override string Description =>
         "Moves a group of entities by a vector in one frame, as a change of origin. The entities of the group jump together, " +
-        "children, spatial index, physics bodies, audio, live particles and locked feet included; the others do not move.";
+        "children, spatial index, physics bodies, a character walking to a destination, audio, live particles and locked feet included; the others do not move.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -121,6 +148,7 @@ public sealed class EntityShiftDemo : Demo
     {
         "The column, its ball and the blue block jump by the same vector in one frame; the ball, a child component, follows its column.",
         "The cyan vehicle keeps its velocity across the shift, and the purple block, locked on X, stays on its shifted X.",
+        "The pink pawn walks back and forth on a strip of the walk mesh with a MoveTo request: the request in progress jumps with it, the pawn finds its ground again on the copy of the strip, does not fall, and arrives at the translated destination.",
         "The audio listener (on the cyan vehicle) and the column's sound jump with the group without a Doppler spike; the green block's sound, outside the group, is heard from the shifted listener the same way.",
         "The fire emitter's live particles jump with the emitter: the flame is not cut in two, and the mean X of the live particles follows the emitter.",
         "The walking soldier's feet stay locked across the shift: the slide distance of the foot lock stays small instead of growing by the shifted distance.",
@@ -207,6 +235,9 @@ public sealed class EntityShiftDemo : Demo
         // A soldier of the group, walking along Z with its feet pinned by a foot lock.
         _soldier = AddSoldier(world, game);
 
+        // A pawn of the group, walking on a triangle field under a MoveTo request.
+        _pawn = AddPawn(world, graphicsDevice);
+
         // The vehicle moves at 2 units per second: the speed of sound is lowered so that its Doppler shift is heard.
         _audioService = game.AudioSystemComponent?.Service;
         if (_audioService != null)
@@ -217,6 +248,10 @@ public sealed class EntityShiftDemo : Demo
 
         // The entities enter the world at its next update: the group is shifted from the first update of the demo that sees it.
         _startShifted = Environment.GetEnvironmentVariable(ShiftedVariable) == "1";
+        _elapsedSeconds = 0.0f;
+        _shiftAtSeconds = float.TryParse(Environment.GetEnvironmentVariable(ShiftAtVariable), NumberStyles.Float, CultureInfo.InvariantCulture, out float shiftAtMs) && shiftAtMs >= 0.0f
+            ? shiftAtMs / 1000.0f
+            : -1.0f;
     }
 
     public override void ConfigureSceneLighting(World world)
@@ -256,12 +291,20 @@ public sealed class EntityShiftDemo : Demo
             Shift();
         }
 
+        _elapsedSeconds += (float)gameTime.ElapsedGameTime.TotalSeconds;
+        if (_shiftAtSeconds >= 0.0f && _elapsedSeconds >= _shiftAtSeconds && _leader?.World != null)
+        {
+            _shiftAtSeconds = -1.0f;
+            Shift();
+        }
+
         if (DemoInput.WasPressed(_game, ShiftAction))
         {
             Shift();
         }
 
         TurnVehicleRound();
+        DrivePawn();
         WalkSoldier((float)gameTime.ElapsedGameTime.TotalSeconds);
     }
 
@@ -299,6 +342,11 @@ public sealed class EntityShiftDemo : Demo
             _hudBuilder.AppendLine($"Soldier (group): {Format(_soldier.Position)}   left foot {FormatFoot(_footLock.GetFootState(0))}, right foot {FormatFoot(_footLock.GetFootState(1))}");
         }
 
+        if (_pawn?.RootComponent != null && _pawnController != null && _pawnMove != null)
+        {
+            _hudBuilder.AppendLine($"Pawn (pink, MoveTo):  {Format(_pawn.RootComponent.Position)}   destination asked {Format(_pawnDestination)}   {(_pawnController.IsGrounded ? "grounded" : "AIRBORNE")} on triangle {_pawnController.CurrentTriangleId}, {_pawnArrivals} arrivals");
+        }
+
         _hudBuilder.AppendLine($"Bystander (green, not in the group):  {Format(_bystander.RootComponent.Position)}");
         _hudBuilder.AppendLine($"Static marker (red, not in the group):  {Format(_staticMarker.RootComponent.Position)}");
 
@@ -325,6 +373,10 @@ public sealed class EntityShiftDemo : Demo
         _fire = null;
         _soldier = null;
         _footLock = null;
+        _pawn = null;
+        _pawnController = null;
+        _pawnMove = null;
+        _pawnArrivals = 0;
         _bystander = null;
         _staticMarker = null;
         _vehicle = null;
@@ -334,6 +386,8 @@ public sealed class EntityShiftDemo : Demo
         _shiftCount = 0;
         _shifted = false;
         _startShifted = false;
+        _shiftAtSeconds = -1.0f;
+        _elapsedSeconds = 0.0f;
         _game = null;
     }
 
@@ -406,6 +460,95 @@ public sealed class EntityShiftDemo : Demo
         }
 
         _soldier.LocalPosition = position;
+    }
+
+    /// <summary>
+    /// Keeps the pawn walking: when a request is over, a new one sends it to the other end of its strip, on the lane it is on, so
+    /// that it goes on in the copy of the strip after a shift. A request that is in progress at the moment of the shift is not
+    /// touched by the demo: its destination is translated by the engine.
+    /// </summary>
+    private void DrivePawn()
+    {
+        if (_game == null || _pawn?.RootComponent == null || _pawnController == null || _pawn.World == null)
+        {
+            return;
+        }
+
+        if (_pawnMove != null && _pawnMove.IsActive)
+        {
+            return;
+        }
+
+        if (_pawnMove != null && _pawnMove.HasReachedDestination)
+        {
+            _pawnArrivals++;
+        }
+
+        Vector3 position = _pawn.RootComponent.Position;
+        float targetZ = position.Z > 0.0f ? -PawnTurnZ : PawnTurnZ;
+        _pawnDestination = new Vector3(position.X, 0.0f, targetZ);
+        _pawnMove = _game.GameManager.CurrentWorld.CharacterMotion.MoveTo(
+            _pawn,
+            _pawnDestination,
+            new CharacterMoveToOptions { StoppingDistance = PawnStoppingDistance, ControlMode = CharacterControlMode.Cutscene });
+    }
+
+    /// <summary>
+    /// The walk mesh is two flat strips of ground (a strip and its copy, ShiftVector further along X), and the pawn a controller on
+    /// the first one in the heading mode. The ground of the demo is a physics collider and a mesh, the walk mesh is what the
+    /// controller walks on; two dark pads show the strips.
+    /// </summary>
+    private Entity AddPawn(World world, GraphicsDevice graphicsDevice)
+    {
+        float copyOffset = ShiftVector.X;
+        var vertices = new List<Vector3>
+        {
+            new(PawnStripMinX, 0.0f, -PawnStripHalfLength), new(PawnStripMaxX, 0.0f, -PawnStripHalfLength),
+            new(PawnStripMaxX, 0.0f, PawnStripHalfLength), new(PawnStripMinX, 0.0f, PawnStripHalfLength),
+            new(PawnStripMinX + copyOffset, 0.0f, -PawnStripHalfLength), new(PawnStripMaxX + copyOffset, 0.0f, -PawnStripHalfLength),
+            new(PawnStripMaxX + copyOffset, 0.0f, PawnStripHalfLength), new(PawnStripMinX + copyOffset, 0.0f, PawnStripHalfLength),
+        };
+
+        var triangles = new List<CollisionMeshTriangle>
+        {
+            new(0, 1, 2),
+            new(0, 2, 3),
+            new(4, 5, 6),
+            new(4, 6, 7),
+        };
+
+        var up = Vector3.Up;
+        world.CollisionField = new TriangleMeshCollisionField(
+            new CollisionTriangleMesh(vertices, CollisionTriangleMeshNeighbours.Compute(vertices, triangles, up), up));
+
+        var padMaterial = new LitPbrMaterial { Name = "EntityShiftPad", BaseColor = new Color(70, 80, 90), Metallic = 0.0f, Roughness = 0.9f };
+        float padWidth = PawnStripMaxX - PawnStripMinX;
+        float padCentreX = (PawnStripMinX + PawnStripMaxX) * 0.5f;
+        var padSize = new Vector3(padWidth, 0.04f, PawnStripHalfLength * 2.0f);
+        AddPrimitive(world, graphicsDevice, "Entity shift strip", new BoxPrimitive(1.0f, 1.0f, 1.0f), new Vector3(padCentreX, 0.02f, 0.0f), padSize, padMaterial);
+        AddPrimitive(world, graphicsDevice, "Entity shift strip copy", new BoxPrimitive(1.0f, 1.0f, 1.0f), new Vector3(padCentreX + copyOffset, 0.02f, 0.0f), padSize, padMaterial);
+
+        var pink = new LitPbrMaterial { Name = "EntityShiftPink", BaseColor = new Color(235, 90, 160), Metallic = 0.0f, Roughness = 0.4f };
+        var root = new DemoRootComponent { Position = new Vector3(PawnLane, 0.0f, -PawnTurnZ) };
+        root.AddChildComponent(CreateMesh(graphicsDevice, new BoxPrimitive(1.0f, 1.0f, 1.0f), new Vector3(0.0f, 0.8f, 0.0f), new Vector3(0.9f, 1.6f, 0.9f), pink));
+
+        var entity = new Entity { Name = "Entity shift pawn", RootComponent = root };
+        _pawnController = new CharacterControllerComponent
+        {
+            Settings = new CharacterControllerSettings
+            {
+                MaxHorizontalSpeed = PawnSpeed,
+                Acceleration = 30.0f,
+                Deceleration = 30.0f,
+                Radius = 0.45f,
+                Height = 1.6f,
+                FieldMoveMode = CharacterFieldMoveMode.HeadingDeflect,
+            },
+        };
+        entity.AddComponent(_pawnController);
+        world.AddEntity(entity);
+        _group.Add(entity);
+        return entity;
     }
 
     private SkinnedMeshComponent AddSoldier(World world, CasaEngineGame game)
@@ -602,5 +745,10 @@ public sealed class EntityShiftDemo : Demo
         Entity entity = CreatePrimitiveEntity(graphicsDevice, name, primitive, position, scale, material);
         world.AddEntity(entity);
         return entity;
+    }
+
+    private sealed class DemoRootComponent : SceneComponent
+    {
+        public override EntityComponent Clone() => new DemoRootComponent();
     }
 }
