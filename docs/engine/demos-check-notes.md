@@ -1,7 +1,7 @@
 # Demos: what to check by eye
 
 > **Status:** Implemented
-> **Verified against:** `20aedb99`
+> **Verified against:** `55cb5d45`
 > **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -106,6 +106,26 @@ white ambient light alone shades the scene, so each surface shows its vertex col
 
 Start it with `CASAENGINE_START_DEMO=Mesh blend modes`; add `CASAENGINE_CAPTURE_SCREENSHOT_PATH` to capture a frame and
 exit.
+
+## Skinned tint and blend demo
+
+The model of the Mesh blend modes demo (`blend_discs.gltf`, the opaque grey plane and the two blended discs), changed frame by
+frame by the game code through the per-component properties of `SkinnedMeshComponent` (`SkinnedTintBlendDemo.cs`, ADR-0291),
+registered last and shown in the Rendering theme. Same lighting as the Mesh blend modes demo (a white ambient light and a
+background of (20, 20, 20)), so the plane is its vertex colour. The Space key (gamepad A) goes to the next of five states; a label
+at the top left names the current one.
+
+- Check, at the centre of the image (the plane alone, the discs stop 0.3 units from the middle): state 1, no effect, (128, 128,
+  128); state 2, `TintAmount` 0.5 towards red, (191, 64, 64); state 3, `TintAmount` 1, (255, 0, 0); state 4, `BlendModeOverride` =
+  `Additive` with a red tint that fades from 1 to 0.25 in two seconds and stays there, (179, 116, 116) once settled; state 5, the
+  entity hidden, (20, 20, 20).
+- The discs are blended by their asset and keep their mode in every state (ADR-0291): they only take the tint and the opacity.
+  State 1: left (0, 128, 128), right (128, 128, 255); state 2: left (64, 64, 64), right (255, 64, 128); state 3: left (128, 0, 0),
+  right (255, 0, 0); state 4: left (51, 116, 116), right (211, 116, 212). A capture of 2026-12-08 read exactly these values.
+
+Start it with `CASAENGINE_START_DEMO=Skinned tint and blend`; `CASAENGINE_SKINNED_TINT_STATE=<0 to 4>` starts it in a given state
+(0 is the first), and `CASAENGINE_CAPTURE_SCREENSHOT_PATH` with `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS=5000` captures the settled
+frame and exits.
 
 ## PBR material demo
 

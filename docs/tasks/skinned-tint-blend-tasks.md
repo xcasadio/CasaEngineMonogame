@@ -141,7 +141,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - Commit : `feat(samples): show per-component tint and blend on a skinned mesh`
 - Validation (2026-12-08) : 🧪 en attente de l'auteur. Build des deux solutions, 0 erreur ; l'asset est `blend_discs.gltf` (son plan opaque suffit : aucun `.gltf` nouveau, aucune entrée `AssetInfos.json` ni `Content.mgcb` de plus) ; touche `SkinnedTintBlend.Next` (Space, manette A) dans `demos-input.buttonsMapping`, lue par `DemoInput`, citée par l'aide F1 ; variable `CASAENGINE_SKINNED_TINT_STATE` (0 à 4) pour les captures. Tests : 2 nouveaux tests de données (`SkinnedTintBlendDemoDataTests` : le centre du modèle est le plan opaque seul, les disques sont mélangés par leur asset et s'arrêtent à 0,3 du centre ; l'action est dans la configuration) et `DemoInputConfigurationTests` verts. La démo s'est lancée et fermée seule pour chaque état (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`, délai 5 000 ms), puis `CASAENGINE_DEMO_CYCLE=30` (toutes les démos, code de sortie 0). Valeurs lues au centre de la capture 1024 × 768 (fond (20, 20, 20)) : état 0 (128, 128, 128) ; état 1 (191, 64, 64) ; état 2 (255, 0, 0) ; état 3, additif, teinte décroissante réglée à 0,25 (179, 116, 116) ; état 4, caché, (20, 20, 20) : toutes égales aux valeurs calculées. Disques (gardent leur mode, P1 (a)) : état 0 gauche (0, 128, 128) droite (128, 128, 255) ; état 1 gauche (64, 64, 64) droite (255, 64, 128) ; état 2 gauche (128, 0, 0) droite (255, 0, 0) ; état 3 gauche (51, 116, 116) droite (211, 116, 212), tous égaux aux calculs. Manque : la vue de l'auteur, et l'appui sur la touche (aucune entrée n'est envoyée aux fenêtres : les états ont été choisis par la variable d'environnement).
 
-### ⏳ T2.2 — Documentation du moteur
+### ✅ T2.2 — Documentation du moteur
 
 - Objectif : les docs décrivent ce que le code contient.
 - Fichiers : `docs/engine/pbr-rendering.md` (sections `Transparency` et `Skinned meshes`), `docs/engine/skinned-mesh-animation.md`, `docs/engine/demos-check-notes.md` (section de la nouvelle démo), `docs/engine/demos-main-menu.md` (liste des démos) ; en-têtes `Verified against` mis à jour ; ADR-0291 relue.
@@ -150,6 +150,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
   2. `bash Tools/check-docs.sh --strict`.
 - Validation : 0 violation de `check-docs.sh` ; liens et chemins valides.
 - Commit : `docs(rendering): document per-component tint and blend on skinned meshes`
+- Validation (2026-12-08) : ✅ `bash Tools/check-docs.sh --strict` : 0 violation (lancé sur tout `docs/`, environ 20 minutes sous Git Bash). Docs mises à jour : `pbr-rendering.md` (Transparency, Skinned meshes), `skinned-mesh-animation.md` (section Tint and blend mode per component), `demos-check-notes.md` (section de la démo, valeurs mesurées), `demos-main-menu.md` (liste du thème Rendering, variable `CASAENGINE_SKINNED_TINT_STATE`) ; `Verified against` = `55cb5d45` ; ADR-0291 relue (limites ajoutées, O1 levé), toujours `Proposed` jusqu'à la recette de l'auteur.
 
 ---
 

@@ -1,7 +1,7 @@
 # Skinned mesh: vertex colours, meshes without texture, step animation and playback control
 
 > **Status:** Implemented
-> **Verified against:** `c164e603`
+> **Verified against:** `55cb5d45`
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture) and how its animation is played: step interpolation and playback control.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`
 
@@ -47,3 +47,15 @@ int current = mesh.CurrentAnimationIndex; // -1 when no clip is current
 - `AnimationFinished` is raised once when a non-looping current animation reaches its end (the duration playing forward, time 0 playing backward; a clip of zero duration on its first update). `AnimationLooped` is raised once per turn of a looping animation. Neither is raised at a zero speed, and a finished animation does not signal again until a new play. They concern the current state, not layers or graphs, and are raised last in the update, so a handler can start another animation.
 - On the component, both events follow the world execution policy (`RaiseGameplayNotifications`), so they stay silent in the editor live preview. The controller and the runtime raise them without that filter.
 - `CurrentAnimationIndex` is the index in `AnimationClips` of the clip of the current state; during a cross-fade it is the clip being faded out until the target is promoted. The time within the cycle is `AnimationTimeSeconds`.
+
+## Tint and blend mode per component
+
+```csharp
+mesh.TintColor = new Vector3(1f, 0f, 0f);                 // the colour the model tends to
+mesh.TintAmount = 0.5f;                                   // 0 = no effect, 1 = the tint colour; clamped to [0, 1]
+mesh.BlendModeOverride = RiggedMaterialBlendMode.Additive; // null (default): the asset decides
+mesh.Opacity = 0.5f;                                      // multiplies the coverage of the blended primitives; clamped to [0, 1]
+```
+
+- The four properties are runtime-only (ADR-0291): not serialized, hidden from the editor grid, copied by `Clone`. They change the look of one component without touching the shared asset, so a game can flash, freeze or fade a character frame by frame.
+- `TintAmount` moves the final colour of every pixel towards `TintColor` (`lerp`), after lighting and before the alpha is applied; `BlendModeOverride` draws the opaque and masked primitives of the component in the transparent sequence, in the requested mode. A primitive that the asset already blends keeps its own mode. A blended component has no depth pre-pass and casts no shadow. Details and limits: [pbr-rendering.md](pbr-rendering.md), section Transparency. Demo: Skinned tint and blend.

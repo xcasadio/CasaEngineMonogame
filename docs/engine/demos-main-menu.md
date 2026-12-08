@@ -1,7 +1,7 @@
 # Demos main screen
 
 > **Status:** Implemented
-> **Verified against:** `e4ad0255`
+> **Verified against:** `55cb5d45`
 > **Summary:** The main screen of `CasaEngine.Demos` (themed demo tree, one fresh world per demo), how to add a demo, the demo input mapping and the environment variables that automate a run.
 > **Code:** `CasaEngine.Demos/DemosGame.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `DemoInput`, `Demo`
 
@@ -48,7 +48,7 @@ The themes and their demos are a learning path, in this order (ADR-0090). The re
 | Theme | Demos (by `Title`) |
 | --- | --- |
 | Getting started | Hello world, Moving an entity, Loading a model, World made in the editor: the minimal, commented demos to read first. |
-| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Mesh blend modes |
+| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Mesh blend modes, Skinned tint and blend |
 | Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
 | Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
@@ -160,6 +160,8 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   positions of world A), `result=PASS` or `FAIL`, sets the exit code (0 when every check holds) and closes. Start it with
   `CASAENGINE_START_DEMO="World resume demo"` from the `CasaEngine.Demos` folder. Without the variable the demo waits for
   its two keys. Inside `CASAENGINE_DEMO_CYCLE` the demo plays world A only.
+- `CASAENGINE_SKINNED_TINT_STATE=<0 to 4>` starts the Skinned tint and blend demo in that state (no effect, tint 0.5, tint 1, additive
+  with a fading tint, hidden), for a capture. Without it the demo starts in state 0 and the Space key (gamepad A) goes to the next one.
 - `CASAENGINE_DEMO_CYCLE=<frames>` goes from the main screen to every demo and back, twice, `<frames>` frames per world
   (default 60). It checks every world change and exits with code 0, or 1 when a check failed or an error was logged:
   - the new world is a new instance and the world left holds no entity;

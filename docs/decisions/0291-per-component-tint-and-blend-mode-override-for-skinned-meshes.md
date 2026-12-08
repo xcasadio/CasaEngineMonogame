@@ -29,6 +29,9 @@ CasaEngine could not do it for a skinned mesh:
 - The tint is a linear mix of colours in the shader; it imitates no hardware.
 - Opaque to blended switches change the draw order class of the model (transparent queue, sorted by depth) and remove its shadow and its depth prepass contribution while the override is set.
 - A blended component draws without its own depth write; a model whose primitives overlap shows them in queue order.
+- The texture alpha of an opaque primitive counts in the coverage of a component blend, as it does for a transparent material override (the shader multiplies the override coverage by the texture alpha).
+- A primitive that the asset blends takes the opacity through its own coverage; the blend mode of the component never replaces its mode. The demo "Skinned tint and blend" shows both rules on the model of the mesh blend modes demo.
+- The four properties are not shown or edited in the editor and are not saved in a world; a game sets them from its code. Adding them to the world format is a separate decision.
 - The tint costs one `lerp` per pixel of the lit shaders and two effect parameters set per drawn mesh.
 - Not covered: static meshes, serialization and editor editing of the four properties, a tint per primitive or per bone, multiplicative modes, shadows and depth prepass for a blended component.
-- The constants add one `float3` and one `float` to the pixel constants of `skinEffect.fx`; the budget of the `OPENGL` profile (`ps_3_0`) is checked when the shader is compiled (plan point O1).
+- The constants add one `float3` and one `float` to the pixel constants of `skinEffect.fx`; `skinEffect.fx` compiles without error in the `OPENGL` build (`ps_3_0`, 2026-12-08), so the constant budget of that profile holds (plan point O1).
