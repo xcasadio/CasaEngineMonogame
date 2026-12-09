@@ -220,12 +220,13 @@ Aucun manque ne demande de changer ce que le runtime lit ni un format d'asset : 
 - 🧪 : l'import dans l'éditeur lui-même reste à la recette de l'auteur ; le pilotage à distance n'a pas de commande d'import et cette session n'envoie aucune entrée à une fenêtre.
 - Correction de la table de T3.2 : R borne un facteur hors limites avec un avertissement (il ne refuse qu'un facteur non fini). Écarts nommés dans la table pour une couleur de base, un émissif ou une force d'occlusion hors de [0, 1], valeurs que glTF interdit.
 
-### ⏳ T3.4 — Retirer `GltfStaticModelReader`
+### ✅ T3.4 — Retirer `GltfStaticModelReader`
 
 - Objectif : plus aucun second lecteur qui construit un modèle à partir d'un glTF (les exceptions de Q4 restent : elles ne construisent pas de modèle).
 - Fichiers : `CasaEngine/Framework/Assets/Loaders/GltfStaticModelReader.cs` (supprimé, ou `[Obsolete]` selon Q2) ; `CasaEngine.Tests/Graphics/GltfStaticModelReaderTests.cs` (tests reportés sur le convertisseur) ; docs qui le citent (`rg GltfStaticModelReader docs`).
 - Validation : build ; tests ; `rg "GltfStaticModelReader" --glob "*.cs"` vide (ou seulement l'attribut `[Obsolete]`).
 - Commit : `refactor(import): remove the static glTF reader`
+- Note de validation (2026-12-09) : `GltfStaticModelReader.cs` supprimé (D3, rupture d'API publique : la classe était publique). Ses tests deviennent `StaticModelImportReadTests` et lisent par `EditorAssetImportService.ReadStaticModelForImport`, sauf le test de `IsFileSupported`, retiré avec la classe. `AssimpToGltfConverterTests` lit le `.glb` converti par `GltfRiggedModelReader`. `rg "GltfStaticModelReader" --glob "*.cs"` : vide. Docs à jour : `docs/engine/pbr-rendering.md`, `docs/editor/asset-documents.md` ; les plans et ADR passés qui le citent restent tels quels (historiques). Build des deux solutions sans erreur ; `dotnet test` 11 040/11 040.
 
 ### ⏳ T3.5 — Documentation et ADR de la phase 3
 

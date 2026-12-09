@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
@@ -6,19 +7,12 @@ using Xunit;
 
 namespace CasaEngine.Tests.Graphics;
 
-public class GltfStaticModelReaderTests
+/// <summary>
+/// What the editor import builds for a static model, read by the glTF reader of the runtime and converted by
+/// <c>RiggedModelToStaticModelConverter</c> (ADR-0294). These tests described the former static glTF reader; the import keeps that output.
+/// </summary>
+public class StaticModelImportReadTests
 {
-    [Fact]
-    public void IsFileSupported_AcceptsGltfAndGlbOnly()
-    {
-        var reader = new GltfStaticModelReader();
-
-        Assert.True(reader.IsFileSupported("model.gltf"));
-        Assert.True(reader.IsFileSupported("model.GLB"));
-        Assert.False(reader.IsFileSupported("model.fbx"));
-        Assert.False(reader.IsFileSupported("model.obj"));
-    }
-
     [Fact]
     public void ReadWithMetadata_BuildsGeometryHierarchyAndMaterial()
     {
@@ -26,8 +20,7 @@ public class GltfStaticModelReaderTests
 
         try
         {
-            var reader = new GltfStaticModelReader();
-            var result = reader.ReadWithMetadata(modelPath);
+            var result = Read(modelPath);
 
             var mesh = Assert.Single(result.Model.Meshes);
             Assert.Equal(3, mesh.GetVertices().Count);
@@ -54,8 +47,7 @@ public class GltfStaticModelReaderTests
 
         try
         {
-            var reader = new GltfStaticModelReader();
-            var result = reader.ReadWithMetadata(modelPath);
+            var result = Read(modelPath);
 
             var indices = Assert.Single(result.Model.Meshes).GetIndices();
             // Source triangle [0,1,2] is emitted reversed (A,C,B) -> [0,2,1].
@@ -75,8 +67,7 @@ public class GltfStaticModelReaderTests
 
         try
         {
-            var reader = new GltfStaticModelReader();
-            var result = reader.ReadWithMetadata(modelPath);
+            var result = Read(modelPath);
 
             var mesh = Assert.Single(result.Model.Meshes);
             var vertices = mesh.GetVertices();
@@ -105,8 +96,7 @@ public class GltfStaticModelReaderTests
 
         try
         {
-            var reader = new GltfStaticModelReader();
-            var result = reader.ReadWithMetadata(modelPath);
+            var result = Read(modelPath);
 
             var mesh = Assert.Single(result.Model.Meshes);
             Assert.True(mesh.HasTangents);
@@ -139,8 +129,7 @@ public class GltfStaticModelReaderTests
 
         try
         {
-            var reader = new GltfStaticModelReader();
-            var result = reader.ReadWithMetadata(modelPath);
+            var result = Read(modelPath);
 
             var mesh = Assert.Single(result.Model.Meshes);
             Assert.False(mesh.HasTangents);
@@ -343,7 +332,7 @@ public class GltfStaticModelReaderTests
             Assert.NotEqual(json, withMatrix);
             File.WriteAllText(modelPath, withMatrix);
 
-            var result = new GltfStaticModelReader().ReadWithMetadata(modelPath);
+            var result = Read(modelPath);
 
             Assert.NotNull(result.Model.RootNode);
             Assert.Equal(new Microsoft.Xna.Framework.Vector3(1f, 2f, 3f), result.Model.RootNode.Position);
@@ -363,7 +352,7 @@ public class GltfStaticModelReaderTests
 
         try
         {
-            var result = new GltfStaticModelReader().ReadWithMetadata(modelPath);
+            var result = Read(modelPath);
             string directory = Path.GetDirectoryName(modelPath)!;
 
             Assert.Equal(6, result.Materials.Count);
@@ -400,7 +389,7 @@ public class GltfStaticModelReaderTests
 
         try
         {
-            var result = new GltfStaticModelReader().ReadWithMetadata(modelPath);
+            var result = Read(modelPath);
 
             var masked = result.Materials[1];
             Assert.Equal(StaticModelAlphaMode.Mask, masked.AlphaMode);
@@ -430,7 +419,7 @@ public class GltfStaticModelReaderTests
 
         try
         {
-            var plain = new GltfStaticModelReader().ReadWithMetadata(modelPath).Materials[4];
+            var plain = Read(modelPath).Materials[4];
 
             Assert.Equal(1.0f, plain.MetallicFactor, 4);
             Assert.Equal(1.0f, plain.RoughnessFactor, 4);
@@ -445,7 +434,7 @@ public class GltfStaticModelReaderTests
             Assert.Null(plain.NormalTextureFilePath);
             Assert.Null(plain.DiffuseTextureFilePath);
 
-            var unlit = new GltfStaticModelReader().ReadWithMetadata(modelPath).Materials[5];
+            var unlit = Read(modelPath).Materials[5];
             Assert.Equal(0.0f, unlit.MetallicFactor, 4);
             Assert.Equal(1.0f, unlit.RoughnessFactor, 4);
         }
@@ -466,7 +455,7 @@ public class GltfStaticModelReaderTests
 
         try
         {
-            var material = Assert.Single(new GltfStaticModelReader().ReadWithMetadata(modelPath).Materials);
+            var material = Assert.Single(Read(modelPath).Materials);
 
             Assert.Equal(expectedPower, material.SpecularPower, 2);
             Assert.Equal(roughness, material.RoughnessFactor, 4);
@@ -518,7 +507,7 @@ public class GltfStaticModelReaderTests
         {
             string clearCoatPath = WriteClearCoatVariant(modelPath, clearCoatFactor: 0.8f, clearCoatRoughnessFactor: 0.2f);
 
-            var material = Assert.Single(new GltfStaticModelReader().ReadWithMetadata(clearCoatPath).Materials);
+            var material = Assert.Single(Read(clearCoatPath).Materials);
 
             Assert.Equal(0.8f, material.ClearCoatFactor, 4);
             Assert.Equal(0.2f, material.ClearCoatRoughnessFactor, 4);
@@ -536,7 +525,7 @@ public class GltfStaticModelReaderTests
 
         try
         {
-            var result = new GltfStaticModelReader().ReadWithMetadata(modelPath);
+            var result = Read(modelPath);
 
             Assert.Equal(6, result.Materials.Count);
             foreach (var material in result.Materials)
@@ -751,5 +740,12 @@ public class GltfStaticModelReaderTests
         }
 
         return buffer;
+    }
+
+    private static StaticModelImportResult Read(string modelPath)
+    {
+        var result = EditorAssetImportService.ReadStaticModelForImport(modelPath, null);
+        Assert.NotNull(result);
+        return result!;
     }
 }
