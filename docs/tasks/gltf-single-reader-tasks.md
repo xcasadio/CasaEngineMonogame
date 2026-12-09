@@ -228,11 +228,12 @@ Aucun manque ne demande de changer ce que le runtime lit ni un format d'asset : 
 - Commit : `refactor(import): remove the static glTF reader`
 - Note de validation (2026-12-09) : `GltfStaticModelReader.cs` supprimé (D3, rupture d'API publique : la classe était publique). Ses tests deviennent `StaticModelImportReadTests` et lisent par `EditorAssetImportService.ReadStaticModelForImport`, sauf le test de `IsFileSupported`, retiré avec la classe. `AssimpToGltfConverterTests` lit le `.glb` converti par `GltfRiggedModelReader`. `rg "GltfStaticModelReader" --glob "*.cs"` : vide. Docs à jour : `docs/engine/pbr-rendering.md`, `docs/editor/asset-documents.md` ; les plans et ADR passés qui le citent restent tels quels (historiques). Build des deux solutions sans erreur ; `dotnet test` 11 040/11 040.
 
-### ⏳ T3.5 — Documentation et ADR de la phase 3
+### 🧪 T3.5 — Documentation et ADR de la phase 3
 
 - Fichiers : `docs/decisions/0294-one-gltf-reader-for-the-game-and-the-editor.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs d'import qui citent le lecteur statique, `docs/tasks/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(import): record the single glTF reader`
+- Note (2026-12-09) : ADR-0294 complété (code, champs ajoutés, deux options du lecteur, écarts restants, tests) ; reste `Proposed` jusqu'à la recette de l'auteur (T3.3 dans l'éditeur, table de T3.2), d'où 🧪. Index des plans à jour. Docs d'import : voir T3.4.
 
 ---
 
