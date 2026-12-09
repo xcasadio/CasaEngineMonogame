@@ -121,12 +121,13 @@ Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/
 - Note de validation (2026-12-09) : build des deux solutions sans erreur ; `dotnet test` 11 018/11 018. Les deux tests ajoutés à `EditorWorldPlaySnapshotTests` échouent sans le correctif (`skinned_mesh_id` vaut l'id du modèle à squelette) et passent avec. Ils écrivent l'entité par `EditorEntityJsonSerializer.SaveWorld(world, references, node)`, le sérialiseur du Play et de l'enregistrement, sans l'ajouter au monde : l'ajout initialise le composant contre un monde sans jeu. Un premier passage complet a échoué sur `CutsceneDropTargetResolverTests.TheCalculationAllocatesNothing`, qui passe seul et au passage suivant : test d'allocation sans rapport avec ce changement.
 - Sous-modules `MGUI` et `NvgSharp` du worktree initialisés depuis les copies locales (`-c protocol.file.allow=always`), configuration partagée inchangée.
 
-### ⏳ T1.2 — Recette du Play dans l'éditeur
+### ✅ T1.2 — Recette du Play dans l'éditeur
 
 - Objectif : prouver la correction sur le cas de l'auteur.
 - Étapes : éditeur de la branche lancé à part sur une copie du projet de l'auteur ; ouvrir le monde aux quatre modèles ; `play.start` ; `world.entities` liste les cinq entités ; `logs.read` sans `InvalidCastException` ; `play.stop`. Supprimer la copie.
 - Validation : sortie de `casa-editor` notée sous la tâche (sans nom du jeu).
 - Commit : `docs(tasks): record the play check of skinned mesh components`
+- Note de validation (2026-12-09) : éditeur de la branche (`c6c7141c`) lancé à part sur une copie du projet de l'auteur, monde aux quatre modèles ouvert, `play.start` : `world.entities` donne la caméra et les quatre modèles, plus trois entités d'ombre créées par le script du monde ; aucune erreur ni `InvalidCastException` au journal ; `play.stop` revient aux cinq entités d'édition. Sur `80f5b44c`, le même essai ne gardait que la caméra. Copie supprimée, éditeur fermé.
 
 ---
 
