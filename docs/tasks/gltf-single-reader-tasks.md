@@ -171,13 +171,41 @@ Préalable : phases 1 et 2 recettées (D2).
 - Note de validation (2026-12-09) : `StaticModelImportOutputTests` lit chaque source par `EditorAssetImportService.ReadStaticModelForImport` (nouvelle entrée interne, le chemin de lecture de `ImportFile` sans écriture d'asset) et compare le modèle sérialisé par `EditorAssetJsonSerializer` et la liste des matériaux importés aux fichiers de `CasaEngine.Tests/Graphics/StaticModelImportReferences/`. L'`id` et le nom du modèle sont retirés : l'import les remplace par ceux de l'asset (le nom d'une source convertie est celui d'un fichier temporaire). Dix-sept sources construites par le test, dont des cas où les deux lecteurs diffèrent (mesh partagé par deux nœuds, matériau et mesh inutilisés, nœuds sans nom, deux racines, nœud en matrice, tangentes, textures externes, image PNG intégrée, deux OBJ convertis par Assimp). Sortie stable sur trois passages ; 17/17.
 - Écart avec l'étape 2 : (a) est `refused-required-texture-transform`. Pour (b), une image intégrée BMP (`unreadable-embedded-bmp`) n'est pas lue par SharpGLTF : l'import actuel n'écrit rien (modèle vide), elle ne prouve donc pas le repli. Le cas réel visé par Q6, une texture DDS ou TGA référencée par le modèle, est `refused-external-dds` : image externe DDS, importée aujourd'hui avec son chemin. Les deux restent dans le jeu de sources.
 
-### ⏳ T3.2 — Table d'équivalence des deux lecteurs
+### 🧪 T3.2 — Table d'équivalence des deux lecteurs
 
 - Objectif : savoir, champ par champ, si un `RiggedModel` lu par `GltfRiggedModelReader` porte tout ce que l'import statique utilise : noms et hiérarchie des nœuds et des meshes (`BuildNode`, `ApplyReadableMeshName`), transformations, positions, normales (dont les normales lissées générées), UV, tangentes, métadonnées des matériaux (couleurs, chemins de textures externes, canaux PBR, `ResolveSpecularPower`, profil `ILegacyMaterialImportProfile`), noms d'affichage des matériaux.
 - Fichiers : section « Table d'équivalence » ajoutée à ce plan.
 - Étapes : lire les deux lecteurs ; pour chaque champ : identique, manquant ou différent. Un manque se comble par un ajout au `RiggedModel` ou au lecteur (additif, sans changement de format d'asset) ; si un manque demande un changement de format ou de comportement du runtime, ⚠️ Blocked et question.
 - Validation : table relue par l'auteur si elle contient un écart.
 - Commit : `docs(tasks): map the static import fields onto the rigged reader`
+- Note (2026-12-09) : table ci-dessous. Un écart reste (image principale de format étendu) ; 🧪 jusqu'à la relecture de l'auteur, le travail continue en mode AUTO.
+
+### Table d'équivalence (T3.2, 2026-12-09)
+
+Lecture de `GltfStaticModelReader` (S) et de `GltfRiggedModelReader` avec `GltfRiggedMaterialReader` (R) au commit `29939e82`. « Identique » : même valeur pour tout fichier que R accepte. « Ajout » : R garde aujourd'hui moins que ce que S utilise ; le manque se comble par un champ ou une option ajouté à R ou au `RiggedModel`, sans changer ce que le runtime lit ni le format d'un asset. Le convertisseur de T3.3 reproduit la mise en forme de S (noms lisibles, matériaux importés, profil `ILegacyMaterialImportProfile`), qui ne relève pas du lecteur.
+
+| Champ utilisé par l'import statique | S | R | Verdict |
+|---|---|---|---|
+| Positions | accesseur `POSITION` tel quel | idem | Identique |
+| Normales | `NORMAL` si autant que de sommets, sinon normales lissées générées (même algorithme, avant l'inversion de l'ordre des sommets) | idem (remplit d'abord, puis régénère si le nombre diffère) | Identique |
+| UV | `TEXCOORD_0`, sans retournement | idem | Identique |
+| Indices | `GetTriangleIndices`, ordre A, C, B | idem (`int` au lieu de `uint`) | Identique |
+| Tangentes | seulement si `TANGENT` a autant d'entrées que de sommets ; `xyz` normalisé, `w` gardé | `xyz` brut dans `VertexPositionTextureNormalTangentWeights.Tangent`, `w` perdu, accesseur partiel accepté | Ajout : `RiggedModelMesh.SourceTangents` (`Vector4[]`, `null` sans accesseur complet), rempli tel que lu |
+| Un mesh par primitive, liste dans l'ordre des meshes glTF, partagé par les nœuds qui l'utilisent | oui | un `RiggedModelMesh` par couple (nœud, primitive), dans l'ordre de parcours des nœuds | Ajout : `RiggedModelMesh.SourceMeshIndex` et `SourcePrimitiveIndex` ; le convertisseur garde la première occurrence de chaque couple et range par index glTF |
+| Meshes qu'aucun nœud n'utilise | dans la liste des meshes | absents | Ajout : option du lecteur `ReadUnplacedMeshes`, fausse par défaut, qui les range dans `RiggedModel.UnplacedMeshes` (jamais dessinés) ; l'import l'active |
+| Matériaux : liste de tous les matériaux du fichier, index = index glTF | oui | seulement ceux des primitives lues | Ajout : option du lecteur `ReadUnusedMaterials`, fausse par défaut, qui lit les autres dans `RiggedModel.UnusedMaterials` ; un matériau inutilisé que la validation refuse est écarté avec un avertissement au lieu de refuser le fichier (le runtime lit ce fichier) |
+| Index d'un matériau | index glTF | `RiggedModelMesh.MaterialIndex` = index glTF ; `RiggedModelMaterial` ne le porte pas | Ajout : `RiggedModelMaterial.SourceIndex` (-1 pour le matériau par défaut) |
+| Nom d'un nœud | nom du fichier, vide s'il n'en a pas | `node-<index>` pour un nœud sans nom (ADR-0287) | Ajout : `RiggedModelNode.SourceName`, nom du fichier tel quel |
+| Racine | un seul nœud racine : lui ; sinon nœud synthétique `Root` | un seul : lui ; sinon `__GltfRoot__` | Identique au nom près : le convertisseur nomme `Root` |
+| Transformation d'un nœud | TRS de `LocalTransform.GetDecomposed()` | matrice `LocalMatrix` | Ajout : `RiggedModelNode.SourceTranslation`, `SourceRotation`, `SourceScale`, les mêmes TRS (décomposer la matrice en XNA ne redonne pas les mêmes flottants) |
+| Couleur de base | facteur, octets par `ClampByte` | facteur `Vector4`, fichier refusé hors de [0, 1] | Identique pour un fichier accepté (même formule dans le convertisseur) |
+| Métal, rugosité | facteurs bornés ; sans canal : métal 1 (0 si unlit), rugosité 1 | idem, mais sans canal R garde ses valeurs par défaut sans le dire | Ajout : `RiggedModelMaterial.HasMetallicRoughness` ; la puissance spéculaire de S vaut 16 sans ce canal, la conversion de la rugosité sinon |
+| Émissif, échelle de normale, occlusion, clear coat, mode alpha, seuil, double face | lus, bornés | lus, fichier refusé hors bornes | Identique pour un fichier accepté |
+| Chemins des textures externes (couleur, normale, métal-rugosité, occlusion, émissive) | `Content.SourcePath` de l'image principale, ou fichier du même nom à côté du modèle ; rien pour une image intégrée | octets de l'image, sans chemin ; image de repli si l'image principale est d'un format étendu | Ajout : `RiggedMaterialImage.SourcePath`. Écart restant : une image principale de format étendu (`EXT_texture_webp`, optionnelle) donnait à S le chemin du `.webp`, R garde l'image de repli ; le convertisseur donne le chemin de l'image que R a lue |
+| Nom d'affichage d'un matériau | nom nettoyé, sinon nom du fichier de la texture de couleur, sinon `Material <n>` | — | Convertisseur, avec le chemin ajouté ci-dessus |
+| Fichiers refusés par R | importés | refusés | Q6 (D6) : l'import refuse |
+
+Aucun manque ne demande de changer ce que le runtime lit ni un format d'asset : les deux options sont fausses par défaut, les champs ajoutés ne servent qu'à l'import. Coût mémoire au runtime : `SourceTangents` double les tangentes d'un mesh qui en a ; les autres champs sont par nœud ou par matériau.
 
 ### ⏳ T3.3 — L'import statique lit par le lecteur du runtime
 
