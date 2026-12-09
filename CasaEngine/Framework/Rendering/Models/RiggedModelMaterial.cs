@@ -74,6 +74,9 @@ internal sealed class RiggedMaterialImage : IDisposable
 
     /// <summary>The path of the image file when the source file references an external image; null for an embedded image.</summary>
     public string SourcePath { get; init; }
+
+    /// <summary>A copy of the encoded image bytes as the source file holds them (PNG or JPEG), for the editor import (ADR-0295).</summary>
+    internal byte[] CopyContent() => (byte[])_content.Clone();
     public Texture2D Texture => _texture;
     public Texture2D LegacyTexture => _legacyTexture;
 

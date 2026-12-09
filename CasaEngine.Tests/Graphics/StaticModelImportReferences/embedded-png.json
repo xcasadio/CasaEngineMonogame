@@ -111,7 +111,7 @@
       "material_index": 0,
       "name": "",
       "display_name": "Material 1",
-      "diffuse_texture": null,
+      "diffuse_texture": "<embedded image 0>.png",
       "normal_texture": null,
       "reflection_texture": null,
       "metallic_roughness_texture": null,
@@ -154,6 +154,14 @@
       "alpha_mode": "Opaque",
       "alpha_cutoff": 0.5,
       "double_sided": false
+    }
+  ],
+  "embedded_images": [
+    {
+      "path": "<embedded image 0>.png",
+      "image_index": 0,
+      "extension": ".png",
+      "byte_count": 70
     }
   ]
 }

@@ -95,7 +95,7 @@ public static class EditorAssetImportService
             return false;
         }
 
-        var importedTextureAssets = ImportTextureAssets(result.Materials, destinationFilePath, options.MaterialTemplate);
+        var importedTextureAssets = ImportTextureAssets(result.Materials, destinationFilePath, options.MaterialTemplate, result.EmbeddedImages);
         ApplyDiffuseTextureSlots(model, importedTextureAssets.DiffuseTextureAssetIdsByMaterialIndex);
         ApplyMaterialImports(model, result.Materials, importedTextureAssets, destinationFilePath, options.MaterialTemplate);
 
@@ -612,7 +612,8 @@ public static class EditorAssetImportService
     private static ImportedTextureAssets ImportTextureAssets(
         IReadOnlyList<StaticModelImportedMaterial> materials,
         string destinationSourceFilePath,
-        ImportedMaterialTemplate materialTemplate)
+        ImportedMaterialTemplate materialTemplate,
+        IReadOnlyDictionary<string, StaticModelEmbeddedImage>? embeddedImages = null)
     {
         string modelBaseName = Path.GetFileNameWithoutExtension(destinationSourceFilePath);
         string texturesDirectory = Path.GetDirectoryName(destinationSourceFilePath)!;
@@ -628,6 +629,31 @@ public static class EditorAssetImportService
         var occlusionTextureAssetIdsByMaterialIndex = new Dictionary<int, Guid>();
         var emissiveTextureAssetIdsByMaterialIndex = new Dictionary<int, Guid>();
 
+        // An image the source file embeds (ADR-0295): its bytes are written next to the model as '<model>-image-<index>.png'
+        // or '.jpg', then imported like an external image. Any other path is an image file.
+        Guid ImportModelTexture(string sourceTexturePath)
+        {
+            if (embeddedImages != null && embeddedImages.TryGetValue(sourceTexturePath, out var embeddedImage))
+            {
+                return ImportTexture(
+                    Path.Combine(texturesDirectory, $"{modelBaseName}-image-{embeddedImage.ImageIndex}{embeddedImage.Extension}"),
+                    texturesDirectory,
+                    modelBaseName,
+                    importedTexturesBySourcePath,
+                    usedTextureFileNames,
+                    true,
+                    _ => embeddedImage.Content);
+            }
+
+            return ImportTexture(
+                sourceTexturePath,
+                texturesDirectory,
+                modelBaseName,
+                importedTexturesBySourcePath,
+                usedTextureFileNames,
+                true);
+        }
+
         void ImportPbrTexture(string? sourceTexturePath, int materialIndex, Dictionary<int, Guid> textureAssetIdsByMaterialIndex)
         {
             if (string.IsNullOrWhiteSpace(sourceTexturePath))
@@ -635,13 +661,7 @@ public static class EditorAssetImportService
                 return;
             }
 
-            Guid textureAssetId = ImportTexture(
-                sourceTexturePath,
-                texturesDirectory,
-                modelBaseName,
-                importedTexturesBySourcePath,
-                usedTextureFileNames,
-                true);
+            Guid textureAssetId = ImportModelTexture(sourceTexturePath);
 
             if (textureAssetId != Guid.Empty)
             {
@@ -653,13 +673,7 @@ public static class EditorAssetImportService
         {
             if (!string.IsNullOrWhiteSpace(material.DiffuseTextureFilePath))
             {
-                Guid textureAssetId = ImportTexture(
-                    material.DiffuseTextureFilePath,
-                    texturesDirectory,
-                    modelBaseName,
-                    importedTexturesBySourcePath,
-                    usedTextureFileNames,
-                    true);
+                Guid textureAssetId = ImportModelTexture(material.DiffuseTextureFilePath);
 
                 if (textureAssetId != Guid.Empty)
                 {
@@ -669,13 +683,7 @@ public static class EditorAssetImportService
 
             if (!string.IsNullOrWhiteSpace(material.NormalTextureFilePath))
             {
-                Guid textureAssetId = ImportTexture(
-                    material.NormalTextureFilePath,
-                    texturesDirectory,
-                    modelBaseName,
-                    importedTexturesBySourcePath,
-                    usedTextureFileNames,
-                    true);
+                Guid textureAssetId = ImportModelTexture(material.NormalTextureFilePath);
 
                 if (textureAssetId != Guid.Empty)
                 {

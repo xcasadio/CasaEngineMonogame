@@ -50,7 +50,8 @@ internal static class RiggedModelToStaticModelConverter
             Name = Path.GetFileNameWithoutExtension(modelFilePath),
         };
 
-        var importedMaterials = BuildMaterials(riggedModel, modelFilePath, legacyMaterialImportProfile ?? NeutralLegacyMaterialImportProfile.Instance);
+        var embeddedImages = new Dictionary<string, StaticModelEmbeddedImage>(StringComparer.OrdinalIgnoreCase);
+        var importedMaterials = BuildMaterials(riggedModel, modelFilePath, legacyMaterialImportProfile ?? NeutralLegacyMaterialImportProfile.Instance, embeddedImages);
         var engineMeshIndicesBySourceMesh = BuildMeshes(riggedModel, model, importedMaterials);
 
         var sourceMeshByNode = new Dictionary<RiggedModel.RiggedModelNode, int>();
@@ -86,7 +87,7 @@ internal static class RiggedModelToStaticModelConverter
         StaticModelMaterialSlots.EnsureMetadata(model);
 
         var materialList = importedMaterials.Values.OrderBy(material => material.MaterialIndex).ToList();
-        return new StaticModelImportResult(model, materialList);
+        return new StaticModelImportResult(model, materialList) { EmbeddedImages = embeddedImages };
     }
 
     // ------------------------------------------------------------------
@@ -96,7 +97,8 @@ internal static class RiggedModelToStaticModelConverter
     private static SortedDictionary<int, StaticModelImportedMaterial> BuildMaterials(
         RiggedModel riggedModel,
         string modelFilePath,
-        ILegacyMaterialImportProfile legacyMaterialImportProfile)
+        ILegacyMaterialImportProfile legacyMaterialImportProfile,
+        Dictionary<string, StaticModelEmbeddedImage> embeddedImages)
     {
         var sourceMaterials = new SortedDictionary<int, RiggedModelMaterial>();
         void Add(RiggedModelMaterial? material)
@@ -130,8 +132,8 @@ internal static class RiggedModelToStaticModelConverter
                 MaterialIndex = index,
                 Name = material.Name ?? string.Empty,
                 DisplayName = BuildMaterialDisplayName(material, index, modelFilePath),
-                DiffuseTextureFilePath = ResolveTextureFilePath(material.BaseColorTexture, modelFilePath),
-                NormalTextureFilePath = ResolveTextureFilePath(material.NormalTexture, modelFilePath),
+                DiffuseTextureFilePath = ResolveTexturePath(material.BaseColorTexture, modelFilePath, embeddedImages),
+                NormalTextureFilePath = ResolveTexturePath(material.NormalTexture, modelFilePath, embeddedImages),
                 AmbientColor = Vector3.Zero,
                 DiffuseColor = new Color(
                     ClampByte(material.BaseColorFactor.X),
@@ -145,9 +147,9 @@ internal static class RiggedModelToStaticModelConverter
                     : DefaultSpecularPower,
                 MetallicFactor = Math.Clamp(material.MetallicFactor, 0.0f, 1.0f),
                 RoughnessFactor = Math.Clamp(material.RoughnessFactor, 0.0f, 1.0f),
-                MetallicRoughnessTextureFilePath = ResolveTextureFilePath(material.MetallicRoughnessTexture, modelFilePath),
-                OcclusionTextureFilePath = ResolveTextureFilePath(material.OcclusionTexture, modelFilePath),
-                EmissiveTextureFilePath = ResolveTextureFilePath(material.EmissiveTexture, modelFilePath),
+                MetallicRoughnessTextureFilePath = ResolveTexturePath(material.MetallicRoughnessTexture, modelFilePath, embeddedImages),
+                OcclusionTextureFilePath = ResolveTexturePath(material.OcclusionTexture, modelFilePath, embeddedImages),
+                EmissiveTextureFilePath = ResolveTexturePath(material.EmissiveTexture, modelFilePath, embeddedImages),
                 NormalScale = material.NormalScale,
                 OcclusionStrength = material.OcclusionStrength,
                 ClearCoatFactor = Math.Clamp(material.ClearCoatFactor, 0.0f, 1.0f),
@@ -179,6 +181,50 @@ internal static class RiggedModelToStaticModelConverter
 
         float exponent = (2.0f / (clampedRoughness * clampedRoughness)) - 2.0f;
         return Math.Clamp(exponent, 0.0f, MaxSupportedSpecularPower);
+    }
+
+    // An external image: its file. An embedded image (ADR-0295): a path next to the model, '<model>-image-<index>.png' or '.jpg'
+    // after its bytes, that names no file; the import writes the bytes there. The display name of a material still comes from an
+    // external image only (ResolveTextureFilePath), so it does not change.
+    private static string? ResolveTexturePath(
+        RiggedMaterialTexture? texture,
+        string modelFilePath,
+        Dictionary<string, StaticModelEmbeddedImage> embeddedImages)
+    {
+        var image = texture?.Image;
+        if (image == null || !string.IsNullOrWhiteSpace(image.SourcePath))
+        {
+            return ResolveTextureFilePath(texture, modelFilePath);
+        }
+
+        byte[] content = image.CopyContent();
+        string? extension = GetEmbeddedImageExtension(content);
+        if (extension == null)
+        {
+            return null;
+        }
+
+        string path = Path.Combine(
+            Path.GetDirectoryName(Path.GetFullPath(modelFilePath))!,
+            $"{Path.GetFileNameWithoutExtension(modelFilePath)}-image-{image.ImageIndex}{extension}");
+        embeddedImages.TryAdd(path, new StaticModelEmbeddedImage(image.ImageIndex, extension, content));
+        return path;
+    }
+
+    // The runtime reader keeps only PNG and JPEG images; the signatures tell which.
+    private static string? GetEmbeddedImageExtension(byte[] content)
+    {
+        if (content.Length >= 8 && content[0] == 0x89 && content[1] == 0x50 && content[2] == 0x4E && content[3] == 0x47)
+        {
+            return ".png";
+        }
+
+        if (content.Length >= 3 && content[0] == 0xFF && content[1] == 0xD8 && content[2] == 0xFF)
+        {
+            return ".jpg";
+        }
+
+        return null;
     }
 
     // Only an external image has a file path; an embedded image has none.
@@ -329,6 +375,19 @@ internal static class RiggedModelToStaticModelConverter
             modelMesh.SetData(vertices, indices);
         }
 
+        if (source.HasVertexColors)
+        {
+            //  The reader already holds them as display colours (ADR-0157): no other encoding.
+            var colors = new Color[sourceVertices.Length];
+            for (int k = 0; k < colors.Length; k++)
+            {
+                var color = sourceVertices[k].Color;
+                colors[k] = new Color(RoundByte(color.X), RoundByte(color.Y), RoundByte(color.Z), RoundByte(color.W));
+            }
+
+            modelMesh.SetColors(colors);
+        }
+
         if (importedMaterials.TryGetValue(modelMesh.MaterialIndex, out var material))
         {
             modelMesh.DiffuseTextureFilePath = material.DiffuseTextureFilePath;
@@ -336,6 +395,9 @@ internal static class RiggedModelToStaticModelConverter
 
         return modelMesh;
     }
+
+    // Color(Vector4) truncates: a component stored as byte / 255 could come back one lower.
+    private static byte RoundByte(float value) => (byte)Math.Clamp(MathF.Round(value * 255.0f), 0.0f, 255.0f);
 
     private static RiggedModel.RiggedModelNode? FindNodeWithoutSourceTransform(RiggedModel.RiggedModelNode? node)
     {

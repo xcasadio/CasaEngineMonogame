@@ -17,7 +17,17 @@ public sealed class StaticModelImportResult
     public Rendering.Models.StaticModel Model { get; }
 
     public IReadOnlyList<StaticModelImportedMaterial> Materials { get; }
+
+    /// <summary>
+    /// The images the source file embeds and its materials use, by the texture path the materials give for them (ADR-0295). Such a
+    /// path names no file: the import writes the bytes next to the model, then imports them as it imports an external image.
+    /// </summary>
+    public IReadOnlyDictionary<string, StaticModelEmbeddedImage> EmbeddedImages { get; init; } =
+        new Dictionary<string, StaticModelEmbeddedImage>(StringComparer.OrdinalIgnoreCase);
 }
+
+/// <summary>An image embedded in the source file of a static model: its index in the file, its file extension and its bytes.</summary>
+public sealed record StaticModelEmbeddedImage(int ImageIndex, string Extension, byte[] Content);
 
 /// <summary>
 /// Per-material metadata captured while importing a 3-D model. Used by the editor to

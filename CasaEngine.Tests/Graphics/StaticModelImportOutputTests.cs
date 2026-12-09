@@ -18,7 +18,7 @@ public class StaticModelImportOutputTests
     private const string UpdateVariable = "CASA_UPDATE_STATIC_IMPORT_REFERENCES";
 
     // 1x1 RGBA PNG.
-    private const string PngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==";
+    internal const string PngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==";
 
     public static TheoryData<string> Probes => new()
     {
@@ -34,6 +34,7 @@ public class StaticModelImportOutputTests
         "unused-material",
         "unnamed-nodes",
         "embedded-png",
+        "vertex-colors",
         "refused-required-texture-transform",
         "refused-external-dds",
         "unreadable-embedded-bmp",
@@ -110,12 +111,12 @@ public class StaticModelImportOutputTests
                     ["material_index"] = material.MaterialIndex,
                     ["name"] = material.Name,
                     ["display_name"] = material.DisplayName,
-                    ["diffuse_texture"] = Relative(material.DiffuseTextureFilePath, probeDirectory),
-                    ["normal_texture"] = Relative(material.NormalTextureFilePath, probeDirectory),
-                    ["reflection_texture"] = Relative(material.ReflectionTextureFilePath, probeDirectory),
-                    ["metallic_roughness_texture"] = Relative(material.MetallicRoughnessTextureFilePath, probeDirectory),
-                    ["occlusion_texture"] = Relative(material.OcclusionTextureFilePath, probeDirectory),
-                    ["emissive_texture"] = Relative(material.EmissiveTextureFilePath, probeDirectory),
+                    ["diffuse_texture"] = TexturePath(result, material.DiffuseTextureFilePath, probeDirectory),
+                    ["normal_texture"] = TexturePath(result, material.NormalTextureFilePath, probeDirectory),
+                    ["reflection_texture"] = TexturePath(result, material.ReflectionTextureFilePath, probeDirectory),
+                    ["metallic_roughness_texture"] = TexturePath(result, material.MetallicRoughnessTextureFilePath, probeDirectory),
+                    ["occlusion_texture"] = TexturePath(result, material.OcclusionTextureFilePath, probeDirectory),
+                    ["emissive_texture"] = TexturePath(result, material.EmissiveTextureFilePath, probeDirectory),
                     ["effect_file"] = material.EffectFilePath,
                     ["legacy_technique_index"] = material.LegacyTechniqueIndex,
                     ["surface_intent"] = material.SurfaceIntent.ToString(),
@@ -140,12 +141,38 @@ public class StaticModelImportOutputTests
             }
 
             root["materials"] = materials;
+
+            // Written only when the source embeds images its materials use (ADR-0295): the references of the sources without
+            // any stay as the former static reader made them.
+            if (result.EmbeddedImages.Count > 0)
+            {
+                var images = new JArray();
+                foreach (var (path, image) in result.EmbeddedImages.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+                {
+                    images.Add(new JObject
+                    {
+                        ["path"] = TexturePath(result, path, probeDirectory),
+                        ["image_index"] = image.ImageIndex,
+                        ["extension"] = image.Extension,
+                        ["byte_count"] = image.Content.Length,
+                    });
+                }
+
+                root["embedded_images"] = images;
+            }
         }
 
         return root.ToString(Formatting.Indented).Replace("\r\n", "\n") + "\n";
     }
 
     private static JArray Vector(params float[] values) => new(values.Cast<object>().ToArray());
+
+    // An embedded image is named after the file the model was read from, which is a temporary file for a converted source: the
+    // dump names it by its image index.
+    private static string? TexturePath(StaticModelImportResult result, string? path, string probeDirectory)
+        => path != null && result.EmbeddedImages.TryGetValue(path, out var image)
+            ? $"<embedded image {image.ImageIndex}>{image.Extension}"
+            : Relative(path, probeDirectory);
 
     private static string? Relative(string? path, string probeDirectory)
     {
@@ -300,6 +327,12 @@ public class StaticModelImportOutputTests
                     "materials": [ { "pbrMetallicRoughness": { "baseColorTexture": { "index": 0 } } } ]
                     """);
 
+            case "vertex-colors":
+                return WriteGltf(directory, probe, """
+                    "nodes": [ { "mesh": 0, "name": "Painted" } ],
+                    "meshes": [ { "primitives": [ { "attributes": { "POSITION": 0, "NORMAL": 1, "COLOR_0": 5 }, "indices": 4 } ] } ]
+                    """);
+
             case "refused-required-texture-transform":
                 return WriteGltf(directory, probe, """
                     "extensionsUsed": [ "KHR_texture_transform" ],
@@ -358,6 +391,8 @@ public class StaticModelImportOutputTests
         float[] uvs = [0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f];
         float[] tangents = [1f, 0f, 0f, 1f, 1f, 0f, 0f, -1f, 2f, 0f, 0f, 1f, 1f, 0f, 0f, -1f];
         ushort[] indices = [0, 1, 2, 0, 2, 3];
+        // COLOR_0 (accessor 5, linear RGBA), after the indices; only the vertex-colors probe uses it.
+        float[] colors = [1f, 0f, 0f, 1f, 0f, 1f, 0f, 0.5f, 0f, 0f, 1f, 1f, 0.2140411f, 0.2140411f, 0.2140411f, 0f];
 
         var buffer = new List<byte>();
         foreach (float value in positions.Concat(normals).Concat(uvs).Concat(tangents))
@@ -368,6 +403,11 @@ public class StaticModelImportOutputTests
         foreach (ushort index in indices)
         {
             buffer.AddRange(BitConverter.GetBytes(index));
+        }
+
+        foreach (float value in colors)
+        {
+            buffer.AddRange(BitConverter.GetBytes(value));
         }
 
         string json = $$"""
@@ -382,14 +422,16 @@ public class StaticModelImportOutputTests
                 { "buffer": 0, "byteOffset": 48, "byteLength": 48 },
                 { "buffer": 0, "byteOffset": 96, "byteLength": 32 },
                 { "buffer": 0, "byteOffset": 128, "byteLength": 64 },
-                { "buffer": 0, "byteOffset": 192, "byteLength": 12 }
+                { "buffer": 0, "byteOffset": 192, "byteLength": 12 },
+                { "buffer": 0, "byteOffset": 204, "byteLength": 64 }
               ],
               "accessors": [
                 { "bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3", "min": [ 0, 0, 0 ], "max": [ 1, 1.5, 0.25 ] },
                 { "bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3" },
                 { "bufferView": 2, "componentType": 5126, "count": 4, "type": "VEC2" },
                 { "bufferView": 3, "componentType": 5126, "count": 4, "type": "VEC4" },
-                { "bufferView": 4, "componentType": 5123, "count": 6, "type": "SCALAR" }
+                { "bufferView": 4, "componentType": 5123, "count": 6, "type": "SCALAR" },
+                { "bufferView": 5, "componentType": 5126, "count": 4, "type": "VEC4" }
               ]
             }
             """;
