@@ -159,7 +159,7 @@ Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/
 
 Préalable : phases 1 et 2 recettées (D2).
 
-### ⏳ T3.1 — Figer la sortie actuelle de l'import en `.staticModel`
+### ✅ T3.1 — Figer la sortie actuelle de l'import en `.staticModel`
 
 - Objectif : des fichiers de référence qui prouvent que l'import ne change pas (hors ce que Q3 décide).
 - Fichiers : `CasaEngine.Tests/Graphics/` (nouveau test et fichiers de référence de sortie, à partir des glTF de test déjà utilisés par `GltfStaticModelReaderTests`, 15 usages, et `AssimpToGltfConverterTests`).
@@ -168,6 +168,8 @@ Préalable : phases 1 et 2 recettées (D2).
   2. Ajouter deux entrées construites par le test, refusées aujourd'hui par le lecteur du runtime et importées par le repli statique : (a) `extensionsRequired` contient `KHR_texture_transform` ; (b) un matériau dont la texture de couleur de base est une image intégrée ni PNG ni JPEG. Résultat actuel attendu pour chacune : un `.staticModel` ; résultat après T3.3 : celui que Q6 décide (références remplacées dans le commit de T3.3, écarts nommés sous la tâche).
 - Validation : tests verts sur le code actuel.
 - Commit : `test(import): pin the static model output of the glTF import`
+- Note de validation (2026-12-09) : `StaticModelImportOutputTests` lit chaque source par `EditorAssetImportService.ReadStaticModelForImport` (nouvelle entrée interne, le chemin de lecture de `ImportFile` sans écriture d'asset) et compare le modèle sérialisé par `EditorAssetJsonSerializer` et la liste des matériaux importés aux fichiers de `CasaEngine.Tests/Graphics/StaticModelImportReferences/`. L'`id` et le nom du modèle sont retirés : l'import les remplace par ceux de l'asset (le nom d'une source convertie est celui d'un fichier temporaire). Dix-sept sources construites par le test, dont des cas où les deux lecteurs diffèrent (mesh partagé par deux nœuds, matériau et mesh inutilisés, nœuds sans nom, deux racines, nœud en matrice, tangentes, textures externes, image PNG intégrée, deux OBJ convertis par Assimp). Sortie stable sur trois passages ; 17/17.
+- Écart avec l'étape 2 : (a) est `refused-required-texture-transform`. Pour (b), une image intégrée BMP (`unreadable-embedded-bmp`) n'est pas lue par SharpGLTF : l'import actuel n'écrit rien (modèle vide), elle ne prouve donc pas le repli. Le cas réel visé par Q6, une texture DDS ou TGA référencée par le modèle, est `refused-external-dds` : image externe DDS, importée aujourd'hui avec son chemin. Les deux restent dans le jeu de sources.
 
 ### ⏳ T3.2 — Table d'équivalence des deux lecteurs
 
