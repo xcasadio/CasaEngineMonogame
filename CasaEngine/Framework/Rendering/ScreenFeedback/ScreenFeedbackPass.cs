@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Rendering.ScreenFeedback;
 
 /// <summary>
-/// GPU side of the screen feedback pass (ADR-0284): the history targets and the drawing of the game's effect.
+/// GPU side of the screen feedback pass (ADR-0288): the history targets and the drawing of the game's effect.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -23,7 +23,7 @@ namespace CasaEngine.Framework.Rendering.ScreenFeedback;
 /// </para>
 /// <para>
 /// The pass works at the size it is given. In the <see cref="ScreenFeedbackScope.View"/> scope that is the size of the
-/// view; in the <see cref="ScreenFeedbackScope.Window"/> scope (ADR-0290) the target is the whole window as the presenter
+/// view; in the <see cref="ScreenFeedbackScope.Window"/> scope (ADR-0294) the target is the whole window as the presenter
 /// produced it, and the rectangle where the image of the view is posed in it is given to the effect as
 /// <c>PresentedRect</c>.
 /// </para>

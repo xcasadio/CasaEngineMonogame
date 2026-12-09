@@ -13,7 +13,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0291 on a real device: the tint of a skinned mesh moves the final colour of every pixel towards the tint colour,
+/// ADR-0295 on a real device: the tint of a skinned mesh moves the final colour of every pixel towards the tint colour,
 /// <c>lerp(colour, tint, amount)</c>, before the premultiplication by the alpha. Checked on the renderer (its own list, and the
 /// transparent queue of a view) in both skinning modes and both materials, on an opaque, a blended and a legacy (no imported
 /// material) mesh. The target is 8-bit (<see cref="SurfaceFormat.Color"/>). The lighting is a white ambient and no light, so the

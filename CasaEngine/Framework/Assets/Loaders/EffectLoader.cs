@@ -4,7 +4,7 @@ namespace CasaEngine.Framework.Assets.Loaders;
 
 /// <summary>
 /// Loads an <see cref="Effect"/> asset. A compiled <c>.mgfxc</c> is read as it is. An effect catalogued as its text source
-/// <c>.fx</c> (ADR-0293) is never compiled here: its compiled code is read from the derived file the tooling wrote under the
+/// <c>.fx</c> (ADR-0297) is never compiled here: its compiled code is read from the derived file the tooling wrote under the
 /// project's <c>.cache/effects/</c>, after checking that the sources did not change (<see cref="CompiledEffectCacheFile"/>).
 /// </summary>
 public class EffectLoader : IAssetLoader

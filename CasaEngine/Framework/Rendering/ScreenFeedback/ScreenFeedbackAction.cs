@@ -1,6 +1,6 @@
 namespace CasaEngine.Framework.Rendering.ScreenFeedback;
 
-/// <summary>What the screen feedback pass does for one view in one tour (ADR-0284).</summary>
+/// <summary>What the screen feedback pass does for one view in one tour (ADR-0288).</summary>
 internal enum ScreenFeedbackAction
 {
     /// <summary>Nothing: the pass is inactive, the view is not the target view or not eligible, or no output exists yet. The live image is shown.</summary>

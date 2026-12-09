@@ -10,7 +10,7 @@ using CasaEngine.Shaders;
 namespace CasaEngine.Editor.Runtime;
 
 /// <summary>
-/// Compiles and hot-reloads the effects a project catalogues as their <c>.fx</c> source (ADR-0293, decisions D6 and D6b).
+/// Compiles and hot-reloads the effects a project catalogues as their <c>.fx</c> source (ADR-0297, decisions D6 and D6b).
 /// <list type="bullet">
 /// <item><description>When a project is presented (<see cref="Reconfigure"/>): compiles every catalogued <c>.fx</c> whose
 /// derived file under <c>.cache/effects/</c> is missing or stale, and holds the last good instance of each.</description></item>

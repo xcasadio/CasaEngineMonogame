@@ -1,6 +1,6 @@
 # Plan agent IA — Effet de projet gardé en source `.fx`, compilé dans un cache dérivé
 
-Plan écrit le 2026-12-09 pour un jeu qui fournit son propre effet plein écran (ADR-0284) et veut garder dans son projet le texte source `.fx` de l'effet, modifiable à la main, au lieu d'un `.mgfxc` compilé. Demande de l'auteur du 2026-12-09 : « le garder sous forme textuelle pour pouvoir le modifier plus facilement (et mettre la bonne extension) ». Choix de l'auteur, même jour, entre trois approches (compilation au chargement, deux fichiers côte à côte, source + cache) : **source + cache**, « comme Unity ou Unreal ». Les décisions D1 → D8 ci-dessous sont celles de l'agent dans ce cadre ; elles attendent l'approbation de l'auteur. **Approbation** : l'auteur a approuvé le plan le 2026-12-09 (« lance les taches en mode auto de ce plan dans une autre session ») ; O1 et O2 sont pris comme proposés.
+Plan écrit le 2026-12-09 pour un jeu qui fournit son propre effet plein écran (ADR-0288) et veut garder dans son projet le texte source `.fx` de l'effet, modifiable à la main, au lieu d'un `.mgfxc` compilé. Demande de l'auteur du 2026-12-09 : « le garder sous forme textuelle pour pouvoir le modifier plus facilement (et mettre la bonne extension) ». Choix de l'auteur, même jour, entre trois approches (compilation au chargement, deux fichiers côte à côte, source + cache) : **source + cache**, « comme Unity ou Unreal ». Les décisions D1 → D8 ci-dessous sont celles de l'agent dans ce cadre ; elles attendent l'approbation de l'auteur. **Approbation** : l'auteur a approuvé le plan le 2026-12-09 (« lance les taches en mode auto de ce plan dans une autre session ») ; O1 et O2 sont pris comme proposés.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -21,9 +21,9 @@ Hors périmètre : voir la section en fin de plan.
 - Compilateur : `ShaderCompiler.Compile(source, defines, platform)` lance `dotnet mgfxc\mgfxc.dll` et renvoie `ByteCode`, `Logs` et `Dependencies`, lues sur les lignes `Dependency:` de la sortie (`CasaEngine.Shaders/ShaderCompiler.cs:19-53`). `CasaEngine.Shaders` cible `$(BaseTargetFramework)` et ne référence pas `CasaEngine` (`CasaEngine.Shaders.csproj`). Le runtime ne référence pas `CasaEngine.Shaders` (`CasaEngine/CasaEngine.csproj`). L'éditeur et les tests référencent les deux.
 - Rechargement à chaud : `EditorShaderSourceHotReloadService` ne surveille que `CasaEngine/Content/Shaders` et les shaders intégrés (`CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs:37-67`, `:259`). Aucun service ne compile ni ne surveille un `.fx` d'un projet. Le navigateur de contenu classe déjà `.fx` comme shader (`CasaEngine.Editor/ContentBrowser/Models/ContentItem.cs:232`).
 - Dossiers par projet : `.casaeditor/` contient l'état de l'éditeur (`GameEditor.cs:129`, `EditorScriptReloadCoordinator.cs:127`). Le runtime ne doit pas dépendre de données propres à l'éditeur (`AGENTS.md` §9.9). Aucun cache dérivé n'existe pour le runtime.
-- ADR-0284, conséquences : « Compiling the game's `.fx` into `.mgfxc` is the game's concern; the engine only loads the asset. » (`docs/decisions/0284-a-game-effect-runs-as-a-full-screen-pass-with-a-history.md:55`). L'ADR nouvelle de ce plan la complète sans la réécrire.
+- ADR-0288, conséquences : « Compiling the game's `.fx` into `.mgfxc` is the game's concern; the engine only loads the asset. » (`docs/decisions/0288-a-game-effect-runs-as-a-full-screen-pass-with-a-history.md:55`). L'ADR nouvelle de ce plan la complète sans la réécrire.
 - Doc : `docs/engine/screen-feedback-pass.md` ; `docs/engine/material-hot-reload-flow.md` décrit le rechargement des shaders intégrés.
-- Arbre de travail : `main` propre, sauf deux dossiers `.casaeditor/` non suivis de l'auteur (`Projects/PixelUiSample`, `Projects/SpriteCutsceneSample`), jamais indexés. Le dernier ADR est 0292. Ce plan prend ADR-0293.
+- Arbre de travail : `main` propre, sauf deux dossiers `.casaeditor/` non suivis de l'auteur (`Projects/PixelUiSample`, `Projects/SpriteCutsceneSample`), jamais indexés. Le dernier ADR est 0296. Ce plan prend ADR-0297.
 
 ## Décisions (proposées par l'agent, à approuver)
 
@@ -37,7 +37,7 @@ Hors périmètre : voir la section en fin de plan.
 | D6 | Éditeur : `EditorProjectEffectService` (nouveau, `CasaEngine.Editor/Runtime/`). À l'ouverture du projet, il compile chaque `.fx` catalogué dont le cache est absent ou périmé. Il surveille les `.fx` et `.fxh` de la racine du projet (hors `.cache/`, `.casaeditor/`, `bin/`, `obj/`) et recompile les effets catalogués touchés, directement ou par une dépendance listée dans leur `.cfx`. Après une compilation réussie, il remplace l'instance partagée dans le jeu de l'éditeur par `AssetContentManager.Replace<Effect>` sur le fil du jeu, pour que la prochaine `Acquire` reçoive le nouvel effet. Une poignée déjà tenue garde l'ancien effet (ADR-0037), ce qui est écrit comme limite. En cas d'échec, l'erreur va dans les diagnostics de l'éditeur, avec fichier et ligne quand `mgfxc` les donne, comme pour les shaders intégrés. |
 | D6b | **Règle unique après un échec de compilation dans l'éditeur.** Le service garde, pour chaque effet `.fx` catalogué, une poignée (`AssetHandle<Effect>`) sur la dernière instance bonne, dans le `AssetContentManager` du jeu qui sert à l'édition et au Play. Cette poignée est prise après le premier chargement réussi, et remplacée après chaque `Replace` réussi. Tant qu'elle est tenue, `CollectUnreferenced` ne libère pas l'instance (`AssetContentManager.cs:149-191`), et `Acquire` la rend depuis le cache mémoire sans relire le fichier (`:67-83`). Un échec de compilation, suivi d'un changement de monde puis d'une `Acquire`, donne donc encore le dernier effet bon. Le `.cfx` sur le disque est périmé, et seul un chargement depuis le disque, hors éditeur ou dans un autre gestionnaire, refuse avec le message de D4. Limite : si aucune instance bonne n'existe (projet ouvert avec un `.fx` qui ne compile pas), l'`Acquire` lève l'exception de D4. Si le Play utilise un autre `AssetContentManager` que celui de l'édition, la poignée est prise dans chacun des deux (à établir à la lecture de `GameEditor.cs`, point O3). |
 | D7 | Les projets d'exemple du moteur ajoutent `.cache/` à leur `.gitignore` s'ils en ont un ; sinon une ligne `.cache/` au `.gitignore` racine du moteur. |
-| D8 | ADR-0293 enregistre D1 à D7. ADR-0284 reçoit une ligne « See also: ADR-0293 » si son format le permet, sans réécrire sa décision. |
+| D8 | ADR-0297 enregistre D1 à D7. ADR-0288 reçoit une ligne « See also: ADR-0297 » si son format le permet, sans réécrire sa décision. |
 
 ## Règles d'exécution pour l'agent
 
@@ -68,13 +68,13 @@ Hors périmètre : voir la section en fin de plan.
 
 ## Phase 0 — Décision
 
-### ✅ T0.1 — ADR-0293
+### ✅ T0.1 — ADR-0297
 
-- Objectif : ce plan mis sur la branche et indexé ; D1 à D7 (avec D6b) enregistrés (`Proposed` jusqu'à la fusion), index de `docs/decisions/README.md`, ligne « See also » dans ADR-0284.
-- Fichiers : `docs/tasks/project-effect-source-tasks.md` (ce plan, copié dans le worktree depuis le `main` local où il a été écrit, puis retiré du `main` local non suivi), `docs/tasks/README.md` (une ligne au tableau), `docs/decisions/0293-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md`, `docs/decisions/README.md`, `docs/decisions/0284-…md` (une ligne).
+- Objectif : ce plan mis sur la branche et indexé ; D1 à D7 (avec D6b) enregistrés (`Proposed` jusqu'à la fusion), index de `docs/decisions/README.md`, ligne « See also » dans ADR-0288.
+- Fichiers : `docs/tasks/project-effect-source-tasks.md` (ce plan, copié dans le worktree depuis le `main` local où il a été écrit, puis retiré du `main` local non suivi), `docs/tasks/README.md` (une ligne au tableau), `docs/decisions/0297-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md`, `docs/decisions/README.md`, `docs/decisions/0288-…md` (une ligne).
 - Validation : `bash Tools/check-docs.sh --strict` dans le worktree, sans `NOT-INDEXED` ; `git show HEAD --stat` montre le plan et `docs/tasks/README.md`.
 - Commit : `docs(adr): a project effect is catalogued as its source and loaded from a derived cache`
-- Note de validation (2026-12-09) : plan copié dans le worktree et indexé dans `docs/tasks/README.md` ; ADR-0293 `Proposed`, indexée ; ligne « See also » ajoutée à ADR-0284. `bash Tools/check-docs.sh --strict` : 0 violation, aucun `NOT-INDEXED`.
+- Note de validation (2026-12-09) : plan copié dans le worktree et indexé dans `docs/tasks/README.md` ; ADR-0297 `Proposed`, indexée ; ligne « See also » ajoutée à ADR-0288. `bash Tools/check-docs.sh --strict` : 0 violation, aucun `NOT-INDEXED`.
 
 ## Phase 1 — Format et écriture
 

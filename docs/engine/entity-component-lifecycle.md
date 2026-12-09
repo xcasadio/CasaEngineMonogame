@@ -13,7 +13,7 @@
 [ADR-0258](../decisions/0258-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) (begin and end of play),
 [ADR-0259](../decisions/0259-the-edit-world-sleeps-during-play.md) (the edit world sleeps),
 [ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md) (a view keeps an active camera),
-[ADR-0289](../decisions/0289-a-world-can-sleep-while-another-plays-and-resume.md) (a world sleeps while another plays, then resumes). The first tranche
+[ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) (a world sleeps while another plays, then resumes). The first tranche
 ([ADR-0248](../decisions/0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) to
 [ADR-0254](../decisions/0254-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md))
 made every exit detach and every entry once-only. Audit: `docs/audits/analysis-component-lifecycle.md`.
@@ -58,7 +58,7 @@ kind. `OnDisable` always precedes `Detach`. `OnVisibilityChanged` is not raised 
   costs a boolean read. They follow the flags whatever the phase.
 - `Entity.IsActiveInWorld` and `EntityComponent.IsActiveInWorld`: the engine's verdict (entered, not leaving, world awake,
   enabled in hierarchy). Read-only for games; true inside `OnEnable`, false inside `OnDisable`.
-- **World asleep** (`World.IsAsleep`, public since ADR-0289): part of the definition of active. Putting a world to sleep deactivates its
+- **World asleep** (`World.IsAsleep`, public since ADR-0293): part of the definition of active. Putting a world to sleep deactivates its
   entities through the ordinary transition (`OnDisable`, no `Detach`, no flag change, no end of play); waking re-evaluates
   each entity (one disabled meanwhile gets nothing). The editor sleeps the edit world during Play (section 8); a game
   sleeps a world while another plays (section 11).
@@ -225,7 +225,7 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 
 ## 11. A game leaves a world and comes back
 
-([ADR-0289](../decisions/0289-a-world-can-sleep-while-another-plays-and-resume.md))
+([ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md))
 
 A game can leave a world (a map), play another one (a short scene), then come back to the first one as it left it.
 

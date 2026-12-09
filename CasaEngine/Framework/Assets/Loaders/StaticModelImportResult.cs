@@ -19,7 +19,7 @@ public sealed class StaticModelImportResult
     public IReadOnlyList<StaticModelImportedMaterial> Materials { get; }
 
     /// <summary>
-    /// The images the source file embeds and its materials use, by the texture path the materials give for them (ADR-0295). Such a
+    /// The images the source file embeds and its materials use, by the texture path the materials give for them (ADR-0299). Such a
     /// path names no file: the import writes the bytes next to the model, then imports them as it imports an external image.
     /// </summary>
     public IReadOnlyDictionary<string, StaticModelEmbeddedImage> EmbeddedImages { get; init; } =

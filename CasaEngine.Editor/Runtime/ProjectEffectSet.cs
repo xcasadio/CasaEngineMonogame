@@ -9,7 +9,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Editor.Runtime;
 
 /// <summary>
-/// The effects a project catalogues as their <c>.fx</c> source (ADR-0293), with the logic of
+/// The effects a project catalogues as their <c>.fx</c> source (ADR-0297), with the logic of
 /// <see cref="EditorProjectEffectService"/> that needs no window: compiling a stale effect, finding the effects a changed file
 /// belongs to, and swapping the shared instance after a compilation. For each effect it holds a handle on the last good
 /// instance (decision D6b): while that handle is held, <see cref="AssetContentManager.CollectUnreferenced"/> keeps the instance

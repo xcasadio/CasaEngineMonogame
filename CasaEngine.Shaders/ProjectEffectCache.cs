@@ -8,7 +8,7 @@ namespace CasaEngine.Shaders;
 
 /// <summary>
 /// Compiles an effect that a project catalogues as its text source (<c>.fx</c>) into a derived file of the project's cache,
-/// marked with the SHA-256 of its sources (ADR-0293). The runtime loads that derived file and never compiles.
+/// marked with the SHA-256 of its sources (ADR-0297). The runtime loads that derived file and never compiles.
 /// <para/>
 /// Location: <c>&lt;project root&gt;/.cache/effects/&lt;relative path of the .fx&gt;.cfx</c>.
 /// <para/>

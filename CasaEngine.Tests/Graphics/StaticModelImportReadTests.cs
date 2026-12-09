@@ -9,7 +9,7 @@ namespace CasaEngine.Tests.Graphics;
 
 /// <summary>
 /// What the editor import builds for a static model, read by the glTF reader of the runtime and converted by
-/// <c>RiggedModelToStaticModelConverter</c> (ADR-0294). These tests described the former static glTF reader; the import keeps that output.
+/// <c>RiggedModelToStaticModelConverter</c> (ADR-0298). These tests described the former static glTF reader; the import keeps that output.
 /// </summary>
 public class StaticModelImportReadTests
 {

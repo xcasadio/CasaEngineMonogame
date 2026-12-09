@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// ADR-0291: the four runtime properties of <see cref="SkinnedMeshComponent"/> (tint colour, tint amount, blend mode override,
+/// ADR-0295: the four runtime properties of <see cref="SkinnedMeshComponent"/> (tint colour, tint amount, blend mode override,
 /// opacity) have neutral defaults, clamp their amounts, are copied by the copy constructor and are not serialized.
 /// </summary>
 public class SkinnedMeshComponentTintBlendTests

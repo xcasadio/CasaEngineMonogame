@@ -14,7 +14,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0292 on a real device: the base tint of a skinned mesh moves the modulation colour <c>m</c> towards the target before its product
+/// ADR-0296 on a real device: the base tint of a skinned mesh moves the modulation colour <c>m</c> towards the target before its product
 /// with the texel, <c>texel * lerp(m, target, amount)</c>, in the display colour space (before the decoding). <c>m</c> is the vertex
 /// colour for the diffuse shader and <c>BaseColor * vertex colour</c> for the PBR shader. Checked on the renderer (its own list, and the
 /// transparent queue of a view) in both skinning modes and both materials, on an opaque, a blended and a legacy (no imported material)
@@ -39,7 +39,7 @@ public class SkinnedMeshBaseTintGpuTests
     /// <summary>A target with a component above 1 (a gain), one component near 0 and one near 1.</summary>
     private static readonly Vector3 BaseTarget = new(1.5f, 0.1f, 0.9f);
 
-    /// <summary>The target of the tint of the final colour (ADR-0291).</summary>
+    /// <summary>The target of the tint of the final colour (ADR-0295).</summary>
     private static readonly Vector3 FinalTarget = new(0.1f, 0.9f, 0.5f);
 
     private static Vector3 Texel => ToRgb(TexelBytes);
@@ -58,7 +58,7 @@ public class SkinnedMeshBaseTintGpuTests
     private static readonly bool[] Booleans = { false, true };
 
     /// <summary>
-    /// The central pixel the shader of before ADR-0292 gave for <see cref="TexelBytes"/> and the vertex colour of the scene (and
+    /// The central pixel the shader of before ADR-0296 gave for <see cref="TexelBytes"/> and the vertex colour of the scene (and
     /// <see cref="PbrBaseColorBytes"/> for the PBR shader), recorded before the shader was changed. Identical for both skinning
     /// modes and for the renderer list and the view queue.
     /// </summary>

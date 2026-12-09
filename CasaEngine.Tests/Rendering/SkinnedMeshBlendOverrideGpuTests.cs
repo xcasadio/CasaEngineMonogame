@@ -14,7 +14,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0291 on a real device: a component that sets <see cref="SkinnedMeshComponent.BlendModeOverride"/> draws its opaque, masked and
+/// ADR-0295 on a real device: a component that sets <see cref="SkinnedMeshComponent.BlendModeOverride"/> draws its opaque, masked and
 /// legacy primitives in the transparent queue, in the blend mode it asks (<c>dst * (1 - c) + rgb * c</c>, <c>dst + rgb * c</c> bounded at 1,
 /// <c>dst - rgb * c</c> bounded at 0, with c = alpha * opacity); a primitive already <c>BLEND</c> in the asset keeps its own mode and only
 /// takes the opacity (P1, option (a)); without a mode nothing changes; a blended component leaves the depth pre-pass and casts no shadow.
@@ -343,7 +343,7 @@ public class SkinnedMeshBlendOverrideGpuTests
         Assert.True(SkinnedGpuScene.Near(expectedAlpha, value.W), $"{label}: expected alpha {expectedAlpha * 255.0f} but was {actual.A}");
         if (blendMode != RiggedMaterialBlendMode.Alpha)
         {
-            // The target alpha is kept exactly (ADR-0288), not only within the tolerance.
+            // The target alpha is kept exactly (ADR-0292), not only within the tolerance.
             Assert.Equal(BackgroundBytes.A, actual.A);
         }
     }

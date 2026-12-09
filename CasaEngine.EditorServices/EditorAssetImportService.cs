@@ -56,7 +56,7 @@ public static class EditorAssetImportService
             return catalogChanged;
         }
 
-        // One read, by the reader of the runtime (ADR-0294): a rig becomes skeleton, clip and skinned mesh assets, anything
+        // One read, by the reader of the runtime (ADR-0298): a rig becomes skeleton, clip and skinned mesh assets, anything
         // else a static model. A file that reader refuses is not imported: neither the game nor the editor could show it.
         RiggedModel? riggedModel = ReadModelForImport(sourceFilePath, out string? temporaryGlbPath, out string readFilePath);
         try
@@ -629,7 +629,7 @@ public static class EditorAssetImportService
         var occlusionTextureAssetIdsByMaterialIndex = new Dictionary<int, Guid>();
         var emissiveTextureAssetIdsByMaterialIndex = new Dictionary<int, Guid>();
 
-        // An image the source file embeds (ADR-0295): its bytes are written next to the model as '<model>-image-<index>.png'
+        // An image the source file embeds (ADR-0299): its bytes are written next to the model as '<model>-image-<index>.png'
         // or '.jpg', then imported like an external image. Any other path is an image file.
         Guid ImportModelTexture(string sourceTexturePath)
         {

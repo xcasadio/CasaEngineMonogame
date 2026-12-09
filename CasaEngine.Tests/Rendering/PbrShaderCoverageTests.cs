@@ -224,7 +224,7 @@ public class PbrShaderCoverageTests
         Assert.Contains("TECHNIQUE(LitPbr_Transparent, VSLitPbr, PSLitPbrTransparent);", source);
         Assert.Contains("TECHNIQUE(LitPbr_NormalMap_Transparent, VSLitPbrTangent, PSLitPbrNormalMapTransparent);", source);
 
-        // The vertex colour variants (ADR-0295) take the same pixel shaders with a vertex shader that reads the colour.
+        // The vertex colour variants (ADR-0299) take the same pixel shaders with a vertex shader that reads the colour.
         Assert.Contains("TECHNIQUE(LitPbr_VertexColor, VSLitPbrVc, PSLitPbr);", source);
         Assert.Contains("TECHNIQUE(LitPbr_AlphaTest_VertexColor, VSLitPbrVc, PSLitPbrAlphaTest);", source);
         Assert.Contains("TECHNIQUE(LitPbr_NormalMap_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMap);", source);

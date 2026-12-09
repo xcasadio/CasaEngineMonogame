@@ -6,7 +6,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering.ScreenFeedback;
 
 /// <summary>
-/// ADR-0284, T1.2: the state of the screen feedback pass and its per-tour decision, provable without a GPU. The effect
+/// ADR-0288, T1.2: the state of the screen feedback pass and its per-tour decision, provable without a GPU. The effect
 /// is an uninitialised <see cref="Effect"/>: the service only holds it.
 /// </summary>
 public class ScreenFeedbackServiceTests
@@ -289,7 +289,7 @@ public class ScreenFeedbackServiceTests
         Assert.Equal(2, service.StartCount);
     }
 
-    // ---- ADR-0290: the scope ----
+    // ---- ADR-0294: the scope ----
 
     [Fact]
     public void TheScopeIsView_ByDefault()

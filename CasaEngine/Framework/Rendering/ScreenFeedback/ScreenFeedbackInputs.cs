@@ -1,6 +1,6 @@
 namespace CasaEngine.Framework.Rendering.ScreenFeedback;
 
-/// <summary>Inputs of <see cref="ScreenFeedbackPlanner.Decide"/> for one view in one tour (ADR-0284).</summary>
+/// <summary>Inputs of <see cref="ScreenFeedbackPlanner.Decide"/> for one view in one tour (ADR-0288).</summary>
 /// <param name="Active">The game started the pass and did not stop it.</param>
 /// <param name="IsTargetView">The view is the one the pass targets.</param>
 /// <param name="Eligible">The view can take the pass (<see cref="FrozenFrames.FrameCapturePlan.ScreenFeedbackEligible"/>).</param>

@@ -607,7 +607,7 @@ internal sealed class AssetPreviewPanel : IDisposable
             return null;
         }
 
-        // ADR-0286: the file is read and drawn as the runtime does; a file the runtime loader refuses shows nothing.
+        // ADR-0290: the file is read and drawn as the runtime does; a file the runtime loader refuses shows nothing.
         try
         {
             _model = GltfModelPreview.Load(_info.FullPath, _editorRuntime.AssetContentManager);
@@ -645,7 +645,7 @@ internal sealed class AssetPreviewPanel : IDisposable
             return;
         }
 
-        // The preview owns the model: the SkinnedMesh of the view takes no handle on it (ADR-0286).
+        // The preview owns the model: the SkinnedMesh of the view takes no handle on it (ADR-0290).
         _model.Dispose();
         _model = null;
     }

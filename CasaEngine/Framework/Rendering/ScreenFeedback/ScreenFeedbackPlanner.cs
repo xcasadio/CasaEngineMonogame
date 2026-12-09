@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Rendering.ScreenFeedback;
 
 /// <summary>
-/// Pure per-tour decision of the screen feedback pass, provable without a GPU (ADR-0284).
+/// Pure per-tour decision of the screen feedback pass, provable without a GPU (ADR-0288).
 /// </summary>
 internal static class ScreenFeedbackPlanner
 {

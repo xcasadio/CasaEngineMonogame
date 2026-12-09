@@ -59,7 +59,7 @@ public class LitDiffuseMaterial : MaterialBase
         bool hasNormalMap = hasBasColor && (features & ShaderFeature.NormalMap) != 0;
         bool hasVertexColor = (features & ShaderFeature.VertexColor) != 0;
 
-        //  Every technique has a _VertexColor variant (ADR-0295), taken when the drawn mesh carries vertex colours.
+        //  Every technique has a _VertexColor variant (ADR-0299), taken when the drawn mesh carries vertex colours.
         string vertexColorSuffix = hasVertexColor ? "_VertexColor" : string.Empty;
 
         if (hasReflection)

@@ -301,18 +301,18 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0285](0285-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md) | Ground regions are polygons a game adds to the world at run time | Proposed | 2026-12-02 |
 | [ADR-0286](0286-ground-regions-raise-enter-inside-and-exit-events-for-characters.md) | Ground regions raise enter, inside and exit events for characters | Proposed | 2026-12-02 |
 | [ADR-0287](0287-the-interaction-target-search-can-take-its-facing-and-up-axis-from-the-caller.md) | The interaction target search can take its facing and up axis from the caller | Proposed | 2026-12-02 |
-| [ADR-0284](0284-a-game-effect-runs-as-a-full-screen-pass-with-a-history.md) | A game effect runs as a full-screen pass with a history | Accepted | 2026-12-05 |
-| [ADR-0285](0285-the-full-screen-pass-also-runs-on-a-view-drawn-into-its-own-target.md) | The full-screen pass also runs on a view drawn into its own target | Accepted | 2026-12-05 |
-| [ADR-0286](0286-the-gltf-preview-draws-the-model-the-runtime-loads.md) | The glTF preview draws the model the runtime loads | Accepted | 2026-12-05 |
-| [ADR-0287](0287-the-gltf-reader-names-the-nodes-that-have-no-name.md) | The glTF reader names the nodes that have no name | Accepted | 2026-12-05 |
-| [ADR-0288](0288-a-rigged-material-declares-additive-or-subtractive-blending.md) | A rigged material declares additive or subtractive blending | Accepted | 2026-12-06 |
-| [ADR-0289](0289-a-world-can-sleep-while-another-plays-and-resume.md) | A world can sleep while another plays, then resume | Proposed | 2026-12-07 |
-| [ADR-0290](0290-the-full-screen-pass-may-cover-the-whole-window.md) | The full-screen pass may cover the whole window | Proposed | 2026-12-07 |
-| [ADR-0291](0291-per-component-tint-and-blend-mode-override-for-skinned-meshes.md) | Per-component tint and blend mode override for skinned meshes | Accepted | 2026-12-08 |
-| [ADR-0292](0292-per-component-base-colour-tint-for-skinned-meshes.md) | Per-component base colour tint for skinned meshes | Accepted | 2026-12-08 |
-| [ADR-0293](0293-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md) | A project effect is catalogued as its source and loaded from a derived cache | Proposed | 2026-12-09 |
-| [ADR-0294](0294-one-gltf-reader-for-the-game-and-the-editor.md) | One glTF reader for the game and the editor | Proposed | 2026-12-09 |
-| [ADR-0295](0295-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md) | A static model keeps the vertex colours and embedded images of its glTF source | Proposed | 2026-12-09 |
+| [ADR-0288](0288-a-game-effect-runs-as-a-full-screen-pass-with-a-history.md) | A game effect runs as a full-screen pass with a history | Accepted | 2026-12-05 |
+| [ADR-0289](0289-the-full-screen-pass-also-runs-on-a-view-drawn-into-its-own-target.md) | The full-screen pass also runs on a view drawn into its own target | Accepted | 2026-12-05 |
+| [ADR-0290](0290-the-gltf-preview-draws-the-model-the-runtime-loads.md) | The glTF preview draws the model the runtime loads | Accepted | 2026-12-05 |
+| [ADR-0291](0291-the-gltf-reader-names-the-nodes-that-have-no-name.md) | The glTF reader names the nodes that have no name | Accepted | 2026-12-05 |
+| [ADR-0292](0292-a-rigged-material-declares-additive-or-subtractive-blending.md) | A rigged material declares additive or subtractive blending | Accepted | 2026-12-06 |
+| [ADR-0293](0293-a-world-can-sleep-while-another-plays-and-resume.md) | A world can sleep while another plays, then resume | Proposed | 2026-12-07 |
+| [ADR-0294](0294-the-full-screen-pass-may-cover-the-whole-window.md) | The full-screen pass may cover the whole window | Proposed | 2026-12-07 |
+| [ADR-0295](0295-per-component-tint-and-blend-mode-override-for-skinned-meshes.md) | Per-component tint and blend mode override for skinned meshes | Accepted | 2026-12-08 |
+| [ADR-0296](0296-per-component-base-colour-tint-for-skinned-meshes.md) | Per-component base colour tint for skinned meshes | Accepted | 2026-12-08 |
+| [ADR-0297](0297-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md) | A project effect is catalogued as its source and loaded from a derived cache | Proposed | 2026-12-09 |
+| [ADR-0298](0298-one-gltf-reader-for-the-game-and-the-editor.md) | One glTF reader for the game and the editor | Proposed | 2026-12-09 |
+| [ADR-0299](0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md) | A static model keeps the vertex colours and embedded images of its glTF source | Proposed | 2026-12-09 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -322,3 +322,4 @@ Renumbering of 2026-11-30: the thirteen component life cycle records were number
 
 Renumbering of 2026-12-02: origin/main `8aba75973` published back-filled decisions under ADR-0173 to ADR-0247; the component life cycle records ADR-0173 to ADR-0185 and the lens flare records ADR-0186 and ADR-0187 became ADR-0248 to ADR-0262, in the same order (each number plus 75).
 Renumbering of 2026-12-04: the eighteen local records ADR-0160 to ADR-0177 (reverb gain, video sound, video background, camera track, walk mesh, editor viewport, screen preview and fill view, cutscene timeline) were renumbered ADR-0263 to ADR-0280, in the same order (each number plus 103), before origin/main, which had published other decisions under ADR-0160 to ADR-0262, was merged.
+Renumbering of 2026-12-09: origin/main published other decisions under ADR-0284 to ADR-0287 (screen overlay picture, ground regions, interaction target facing); the twelve local records ADR-0284 to ADR-0295 (full-screen pass, glTF preview and unnamed nodes, rigged blend modes, world resume, skinned tints, project effect source, single glTF reader, static model vertex colours) became ADR-0288 to ADR-0299, in the same order (each number plus 4), when origin/main was merged.

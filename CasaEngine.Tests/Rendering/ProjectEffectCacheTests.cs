@@ -5,7 +5,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0293: <see cref="ProjectEffectCache"/> compiles a project's <c>.fx</c> source into <c>.cache/effects/&lt;path&gt;.cfx</c>,
+/// ADR-0297: <see cref="ProjectEffectCache"/> compiles a project's <c>.fx</c> source into <c>.cache/effects/&lt;path&gt;.cfx</c>,
 /// marked with the SHA-256 of the source and of its includes under the project root. The compiling tests run <c>mgfxc</c> on a
 /// copy of <c>Projects/SourceEffectSample</c>.
 /// </summary>
@@ -172,7 +172,7 @@ public class ProjectEffectCacheTests
     }
 }
 
-/// <summary>A disposable copy of <c>Projects/SourceEffectSample</c> (ADR-0293), so a test may edit its sources.</summary>
+/// <summary>A disposable copy of <c>Projects/SourceEffectSample</c> (ADR-0297), so a test may edit its sources.</summary>
 internal static class SourceEffectSampleCopy
 {
     public const string EffectFileName = @"Effects\Ripple.fx";

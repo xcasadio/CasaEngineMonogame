@@ -843,7 +843,7 @@ internal static class EditorAssetJsonSerializer
         if (staticModelMesh.HasVertexColors)
         {
             //  One display colour [r, g, b, a] of bytes per vertex, in the order of "vertices"; written only for a mesh that has
-            //  vertex colours (ADR-0295).
+            //  vertex colours (ADR-0299).
             var colors = new JArray();
             foreach (var color in staticModelMesh.GetColors())
             {

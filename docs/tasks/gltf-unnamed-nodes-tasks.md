@@ -1,6 +1,6 @@
 # Plan agent IA — Nœuds glTF sans nom
 
-Plan d'exécution du chantier « le lecteur glTF du runtime nomme à la lecture les nœuds qui n'ont pas de nom, au lieu de refuser le fichier ». Proposition d'ADR : [ADR-0287](../decisions/0287-the-gltf-reader-names-the-nodes-that-have-no-name.md).
+Plan d'exécution du chantier « le lecteur glTF du runtime nomme à la lecture les nœuds qui n'ont pas de nom, au lieu de refuser le fichier ». Proposition d'ADR : [ADR-0291](../decisions/0291-the-gltf-reader-names-the-nodes-that-have-no-name.md).
 
 L'auteur a demandé ce chantier le 2026-12-05 (« Oui et exécutes en Auto », réponse à la proposition de nommer à la lecture les nœuds sans nom) : plan approuvé et lancé le même jour, en mode AUTO.
 
@@ -19,7 +19,7 @@ Un fichier `.gltf` ou `.glb` dont un nœud n'a pas de nom se charge par `GltfRig
 - Les canaux d'animation glTF visent un nœud par son index ; le lecteur les rattache au nœud du modèle par `nodeMap` et leur donne le nom de ce nœud (`GltfRiggedModelReader.cs:582-586`).
 - Quand la scène a plusieurs nœuds de tête, le lecteur ajoute une racine synthétique nommée `__GltfRoot__` (`:150-168`). Un nom généré commence par `node-` et ne peut pas la rencontrer ; un vrai nœud nommé `__GltfRoot__` la rencontre déjà aujourd'hui (hors périmètre).
 - Le lecteur statique (`GltfStaticModelReader`) ne construit pas de squelette : il n'est pas concerné.
-- Le chantier `chantier/glb-preview-runtime` (ADR-0286, non fusionné) nomme les nœuds de sa fixture de test pour contourner ce refus.
+- Le chantier `chantier/glb-preview-runtime` (ADR-0290, non fusionné) nomme les nœuds de sa fixture de test pour contourner ce refus.
 
 ## Décisions verrouillées
 
@@ -55,8 +55,8 @@ Un fichier `.gltf` ou `.glb` dont un nœud n'a pas de nom se charge par `GltfRig
 
 ### ✅ T0.1 — Plan et proposition d'ADR
 
-- Objectif : ce plan et ADR-0287, indexés.
-- Fichiers : ce plan, `docs/tasks/README.md`, `docs/decisions/0287-the-gltf-reader-names-the-nodes-that-have-no-name.md`, `docs/decisions/README.md`.
+- Objectif : ce plan et ADR-0291, indexés.
+- Fichiers : ce plan, `docs/tasks/README.md`, `docs/decisions/0291-the-gltf-reader-names-the-nodes-that-have-no-name.md`, `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(tasks): plan naming the glTF nodes that have no name`
 
@@ -76,7 +76,7 @@ Un fichier `.gltf` ou `.glb` dont un nœud n'a pas de nom se charge par `GltfRig
 
 ### ✅ T1.2 — Documentation et ADR acceptée
 
-- Objectif : la règle écrite là où on lit le comportement du lecteur ; ADR-0287 `Accepted` après la vérification indépendante.
+- Objectif : la règle écrite là où on lit le comportement du lecteur ; ADR-0291 `Accepted` après la vérification indépendante.
 - Fichiers : `docs/engine/skinned-mesh-animation.md`, l'ADR et son index, ce plan, l'index des plans.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(gltf): record how unnamed glTF nodes are named`

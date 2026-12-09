@@ -1,6 +1,6 @@
 # Plan agent IA — Aperçu d'un glTF par le chemin du runtime
 
-Plan d'exécution du chantier « l'aperçu en lecture seule d'un `.glb` ou d'un `.gltf` dans l'éditeur rend le modèle comme le runtime le charge ». ADR : [ADR-0286](../decisions/0286-the-gltf-preview-draws-the-model-the-runtime-loads.md) (`Accepted` le 2026-12-05).
+Plan d'exécution du chantier « l'aperçu en lecture seule d'un `.glb` ou d'un `.gltf` dans l'éditeur rend le modèle comme le runtime le charge ». ADR : [ADR-0290](../decisions/0290-the-gltf-preview-draws-the-model-the-runtime-loads.md) (`Accepted` le 2026-12-05).
 
 Les décisions D1 → D4 ci-dessous ont été arbitrées avec l'auteur le 2026-12-05 (« Prendre les recommandations », réponse aux questions Q1 → Q5) : **ce plan les applique, il ne les rediscute pas**. Plan approuvé le 2026-12-05 ; l'exécution attend que l'auteur dise de la lancer.
 
@@ -26,7 +26,7 @@ Le chantier ne change ni le lecteur statique, ni l'import en `.staticModel`, ni 
 - **Un aperçu par le chemin du runtime existe déjà** : `AnimationClipPreviewPanel` montre un `SkinnedMesh` par un `SkinnedMeshComponent` dans un monde d'aperçu (`CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs:103`, `:596-631`), avec la même classe d'hôte de vue que `ModelPreviewViewport` (`MguiPreviewViewHost`, copiée dans les deux fichiers).
 - `SkinnedMesh.SetRiggedModel` (`SkinnedMesh.cs:84-87`) pose un `RiggedModel` sans prendre de handle : `SkinnedMesh.Dispose` ne le libère pas (`:48-61`). L'aperçu qui le charge doit le libérer lui-même.
 - `SkinnedMeshComponent.GetBoundingBox` existe (`SkinnedMeshComponent.cs:297-315`) : le cadrage de la caméra d'aperçu peut s'en servir.
-- **ADR-0120** a décidé : « A raw glTF shows in neutral gray: its images are not engine materials. » Ce chantier remplace cette conséquence (ADR-0286 l'amende).
+- **ADR-0120** a décidé : « A raw glTF shows in neutral gray: its images are not engine materials. » Ce chantier remplace cette conséquence (ADR-0290 l'amende).
 - `CasaEngine.Tests` référence `CasaEngine.Editor` (`CasaEngine.Tests.csproj:58`) et a des tests GPU `[GpuFact]` (par exemple `CasaEngine.Tests/Video/VideoViewBackgroundGpuTests.cs`). Aucun test ne couvre aujourd'hui `AssetPreviewPanel`, `ModelPreviewViewport` ni `AnimationClipPreviewPanel`.
 - Les `.glb` suivis par git ne contiennent pas de `COLOR_0` (ADR-0157). Les tests du lecteur animé écrivent leurs `.glb` en dossier temporaire (`GltfRiggedModelReaderTests.cs:406`, `:1316-1343`).
 - Arbre de travail : branche `chantier/glb-preview-runtime` créée depuis `main` `bc32e684`, dans le worktree `CasaEngineMonogame-glb-preview`. Le checkout principal du moteur a deux dossiers non suivis (`Projects/PixelUiSample/.casaeditor/`, `Projects/SpriteCutsceneSample/.casaeditor/`) qui ne concernent pas ce chantier.
@@ -96,8 +96,8 @@ Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q
 
 ### ✅ T0.1 — Plan et proposition d'ADR
 
-- Objectif : ce plan et ADR-0286 `Proposed`, indexés.
-- Fichiers : `docs/tasks/gltf-preview-runtime-path-tasks.md`, `docs/tasks/README.md`, `docs/decisions/0286-the-gltf-preview-draws-the-model-the-runtime-loads.md`, `docs/decisions/README.md`.
+- Objectif : ce plan et ADR-0290 `Proposed`, indexés.
+- Fichiers : `docs/tasks/gltf-preview-runtime-path-tasks.md`, `docs/tasks/README.md`, `docs/decisions/0290-the-gltf-preview-draws-the-model-the-runtime-loads.md`, `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(tasks): plan the glTF preview through the runtime loader`
 - Note : `bash Tools/check-docs.sh --strict` : 0 violation (2026-12-05).
@@ -142,20 +142,20 @@ Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q
 ### ✅ T1.4 — Documentation
 
 - Objectif : la doc décrit le nouveau comportement.
-- Fichiers : `docs/editor/asset-documents.md` (section de l'aperçu), `docs/decisions/0286-…` (code et tests réels), ADR-0120 inchangée (les ADR acceptées ne se réécrivent pas ; ADR-0286 l'amende).
+- Fichiers : `docs/editor/asset-documents.md` (section de l'aperçu), `docs/decisions/0290-…` (code et tests réels), ADR-0120 inchangée (les ADR acceptées ne se réécrivent pas ; ADR-0290 l'amende).
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(editor): describe the glTF preview through the runtime loader`
-- Note (2026-12-05) : section « glTF model preview » de `docs/editor/asset-documents.md`, ligne « Model » du tableau, en-tête ; ADR-0286 : code et tests réels, statut `Proposed` jusqu'à T2.1. `bash Tools/check-docs.sh --strict` : 0 violation.
+- Note (2026-12-05) : section « glTF model preview » de `docs/editor/asset-documents.md`, ligne « Model » du tableau, en-tête ; ADR-0290 : code et tests réels, statut `Proposed` jusqu'à T2.1. `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ## Phase 2 — Recette
 
 ### ✅ T2.1 — Recette de l'auteur dans l'éditeur
 
 - Objectif : smoke manuel de la « Validation globale », sur la fixture copiée dans un projet d'essai et sur un `.glb` de l'auteur.
-- Validation : regard de l'auteur. La tâche reste 🧪 jusque-là ; ADR-0286 passe en `Accepted` sur sa décision.
+- Validation : regard de l'auteur. La tâche reste 🧪 jusque-là ; ADR-0290 passe en `Accepted` sur sa décision.
 - Commit : `docs(tasks): record the glTF preview acceptance`
-- Note (2026-12-05) : vérification indépendante (rôle `verifier`) sur `4b01b534` : **CONFIRMED**, aucun constat P0 à P2. Constats P4 reportés : l'aperçu vivant dans l'éditeur n'a pas été regardé (c'est cette recette) ; le test de parité ne restaure pas les états du device partagé (aucun échec observé) ; `ModelPreviewViewport.Model` et `SkinnedModel` ne s'effacent pas l'un l'autre quand un même viewport change de type de modèle (aucun appelant ne le fait). Reste : le regard de l'auteur dans l'éditeur, puis le passage d'ADR-0286 en `Accepted`.
-- Recette (2026-12-05) : captures par l'automatisation de l'éditeur (`--open-asset`, `--screenshot-out`) sur le projet de l'auteur, éditeur de `main` contre éditeur de cette branche : un personnage `.glb` (couleurs de sommet, image intégrée, squelette) passe du gris à ses couleurs ; un décor `.glb` à cinq images passe du gris à ses textures. Réponse de l'auteur : « Oui ». ADR-0286 passe en `Accepted`. Constats hors périmètre, identiques avant et après : le personnage apparaît à l'envers (l'aperçu ne tourne pas le modèle) ; le décor est sombre, son extension `KHR_materials_unlit` n'étant pas lue par le lecteur du runtime.
+- Note (2026-12-05) : vérification indépendante (rôle `verifier`) sur `4b01b534` : **CONFIRMED**, aucun constat P0 à P2. Constats P4 reportés : l'aperçu vivant dans l'éditeur n'a pas été regardé (c'est cette recette) ; le test de parité ne restaure pas les états du device partagé (aucun échec observé) ; `ModelPreviewViewport.Model` et `SkinnedModel` ne s'effacent pas l'un l'autre quand un même viewport change de type de modèle (aucun appelant ne le fait). Reste : le regard de l'auteur dans l'éditeur, puis le passage d'ADR-0290 en `Accepted`.
+- Recette (2026-12-05) : captures par l'automatisation de l'éditeur (`--open-asset`, `--screenshot-out`) sur le projet de l'auteur, éditeur de `main` contre éditeur de cette branche : un personnage `.glb` (couleurs de sommet, image intégrée, squelette) passe du gris à ses couleurs ; un décor `.glb` à cinq images passe du gris à ses textures. Réponse de l'auteur : « Oui ». ADR-0290 passe en `Accepted`. Constats hors périmètre, identiques avant et après : le personnage apparaît à l'envers (l'aperçu ne tourne pas le modèle) ; le décor est sombre, son extension `KHR_materials_unlit` n'étant pas lue par le lecteur du runtime.
 
 ---
 
@@ -167,7 +167,7 @@ Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q
 | Q2 | Animation dans l'aperçu : pose de liaison (recommandé), première image du premier clip, ou lecture d'un clip avec un choix (hors de ce plan) ? **Réponse du 2026-12-05 : pose de liaison (D2).** | T1.2 |
 | Q3 | « Mêmes couleurs qu'au runtime » mesuré à éclairage égal, avec l'éclairage neutre de l'aperçu (recommandé), ou faut-il un aperçu avec les lumières d'un monde ? **Réponse du 2026-12-05 : éclairage neutre de l'aperçu, mesure à éclairage égal (D3).** | T1.3 |
 | Q4 | Fichier que le lecteur du runtime refuse (extension requise non prise en charge, image ni PNG ni JPEG) : message d'erreur sans rendu, comme le runtime (recommandé), ou repli sur l'ancien rendu gris ? **Réponse du 2026-12-05 : message d'erreur sans rendu (D4).** | T1.2 |
-| Q5 | ADR-0286 amende la conséquence « A raw glTF shows in neutral gray » d'ADR-0120 : d'accord ? Le numéro 0286 est le suivant de `main` au 2026-12-05 ; à revérifier avant la fusion si d'autres chantiers en ajoutent. **Réponse du 2026-12-05 : d'accord ; ADR-0286 reste `Proposed` jusqu'à la recette T2.1.** | T0.1 |
+| Q5 | ADR-0290 amende la conséquence « A raw glTF shows in neutral gray » d'ADR-0120 : d'accord ? Le numéro 0290 est le suivant de `main` au 2026-12-05 ; à revérifier avant la fusion si d'autres chantiers en ajoutent. **Réponse du 2026-12-05 : d'accord ; ADR-0290 reste `Proposed` jusqu'à la recette T2.1.** | T0.1 |
 
 ## Hors périmètre
 

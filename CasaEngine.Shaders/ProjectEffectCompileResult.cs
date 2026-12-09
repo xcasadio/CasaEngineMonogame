@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace CasaEngine.Shaders;
 
 /// <summary>
-/// The outcome of <see cref="ProjectEffectCache.Compile"/> for one effect source of a project (ADR-0293).
+/// The outcome of <see cref="ProjectEffectCache.Compile"/> for one effect source of a project (ADR-0297).
 /// </summary>
 public sealed class ProjectEffectCompileResult
 {

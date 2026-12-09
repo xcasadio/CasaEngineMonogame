@@ -12,7 +12,7 @@ public enum RiggedMaterialAlphaMode
 }
 
 /// <summary>
-/// How a <see cref="RiggedMaterialAlphaMode.Blend"/> material combines with the target (ADR-0288).
+/// How a <see cref="RiggedMaterialAlphaMode.Blend"/> material combines with the target (ADR-0292).
 /// The source colour is the shader output premultiplied by its alpha; the alpha of the target is kept
 /// by <see cref="Additive"/> and <see cref="Subtractive"/>.
 /// </summary>
@@ -75,7 +75,7 @@ internal sealed class RiggedMaterialImage : IDisposable
     /// <summary>The path of the image file when the source file references an external image; null for an embedded image.</summary>
     public string SourcePath { get; init; }
 
-    /// <summary>A copy of the encoded image bytes as the source file holds them (PNG or JPEG), for the editor import (ADR-0295).</summary>
+    /// <summary>A copy of the encoded image bytes as the source file holds them (PNG or JPEG), for the editor import (ADR-0299).</summary>
     internal byte[] CopyContent() => (byte[])_content.Clone();
     public Texture2D Texture => _texture;
     public Texture2D LegacyTexture => _legacyTexture;

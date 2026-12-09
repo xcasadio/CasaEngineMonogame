@@ -1274,7 +1274,7 @@ public class GltfRiggedModelReaderTests
         {
             var model = new GltfRiggedModelReader().LoadAsset(modelPath);
 
-            // ADR-0287: node 0 has no name, node 1 is named "node-2", node 2 has no name and node 3 a name of spaces.
+            // ADR-0291: node 0 has no name, node 1 is named "node-2", node 2 has no name and node 3 a name of spaces.
             Assert.NotNull(model);
             Assert.Equal(
                 new[] { "node-0", "node-2", "node-2_1", "node-3" },
@@ -1670,7 +1670,7 @@ public class GltfRiggedModelReaderTests
     }
 
     /// <summary>
-    /// ADR-0287: a triangle on node 0, which has no name, with three children: node 1 named "node-2" (the name node 2 would
+    /// ADR-0291: a triangle on node 0, which has no name, with three children: node 1 named "node-2" (the name node 2 would
     /// get), node 2 with no name and node 3 named with spaces only. The animation "MoveUnnamed" moves node 2 with a STEP
     /// translation channel.
     /// </summary>

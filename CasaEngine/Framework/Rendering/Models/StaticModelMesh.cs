@@ -65,7 +65,7 @@ public class StaticModelMesh
     public IndexBuffer IndexBuffer { get; private set; }
     public bool HasTangents => _tangentVertices.Length > 0;
 
-    /// <summary>True when the mesh carries one vertex colour per vertex (ADR-0295); its vertex buffer then has a Color element.</summary>
+    /// <summary>True when the mesh carries one vertex colour per vertex (ADR-0299); its vertex buffer then has a Color element.</summary>
     public bool HasVertexColors => _colors.Length > 0;
 
     // --- Bounding info ---
@@ -88,7 +88,7 @@ public class StaticModelMesh
     public IReadOnlyList<Color> GetColors() => _colors;
 
     /// <summary>
-    /// Gives the mesh one vertex colour per vertex, display colours, in the order of <see cref="GetVertices"/> (ADR-0295); null or
+    /// Gives the mesh one vertex colour per vertex, display colours, in the order of <see cref="GetVertices"/> (ADR-0299); null or
     /// empty removes them. Call after <c>SetData</c>, which removes them, and before <see cref="Initialize"/>.
     /// </summary>
     public void SetColors(Color[] colors)
@@ -167,7 +167,7 @@ public class StaticModelMesh
         IndexBuffer.SetData(_indices);
     }
 
-    // A mesh with vertex colours: the same vertices as without, plus a Color element (ADR-0295).
+    // A mesh with vertex colours: the same vertices as without, plus a Color element (ADR-0299).
     private bool InitializeColoredVertexBuffer(GraphicsDevice graphicsDevice)
     {
         if (HasTangents)
@@ -345,7 +345,7 @@ public class StaticModelMesh
         return tangentVertices;
     }
 
-    // The optional "colors" array (ADR-0295): one [r, g, b, a] entry of bytes 0-255 per vertex, a display colour, in the order of
+    // The optional "colors" array (ADR-0299): one [r, g, b, a] entry of bytes 0-255 per vertex, a display colour, in the order of
     // "vertices". Absent, the mesh has no vertex colours. With another number of entries, or an entry that is not four bytes,
     // the data is refused: it is reported with the mesh name and the mesh loads without vertex colours.
     private static Color[] LoadColors(JObject element, int vertexCount, string meshName)

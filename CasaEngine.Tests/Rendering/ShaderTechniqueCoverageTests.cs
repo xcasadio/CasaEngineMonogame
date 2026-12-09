@@ -158,7 +158,7 @@ public class ShaderTechniqueCoverageTests
         {
             string canonical = ShaderVariantLibrary.BuildTechniqueName(features)!;
             bool alphaTest = canonical.StartsWith("AlphaTest", StringComparison.Ordinal);
-            //  A canonical name with a vertex colour goes to the _VertexColor variant (ADR-0295).
+            //  A canonical name with a vertex colour goes to the _VertexColor variant (ADR-0299).
             bool vertexColor = canonical.Contains("VertexColor", StringComparison.Ordinal);
             string expected = (alphaTest ? "LitPbr_AlphaTest" : "LitPbr") + (vertexColor ? "_VertexColor" : string.Empty);
 

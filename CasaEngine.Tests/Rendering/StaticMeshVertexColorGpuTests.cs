@@ -13,7 +13,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// A static mesh with vertex colours (ADR-0295) drawn through the real flush of the static renderer, in each lit forward technique a
+/// A static mesh with vertex colours (ADR-0299) drawn through the real flush of the static renderer, in each lit forward technique a
 /// static mesh can take: plain, textured, normal map, reflection, textured reflection, normal map with reflection. White vertex
 /// colours give the pixels of the mesh without colours, in lit forward and in lit PBR; red ones keep the red and remove the green and blue. A technique without
 /// the vertex colour would draw the red mesh like the white one. Skipped where no device can be created.

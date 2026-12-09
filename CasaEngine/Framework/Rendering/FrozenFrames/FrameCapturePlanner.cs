@@ -21,7 +21,7 @@ internal static class FrameCapturePlanner
             && inputs.SurfaceIsBackBuffer
             && !inputs.ViewRectangleIsEmpty;
 
-        // The screen feedback pass (ADR-0284) needs the scene target, under the same conditions as the retention:
+        // The screen feedback pass (ADR-0288) needs the scene target, under the same conditions as the retention:
         // anywhere else, forcing it would clear a view that keeps its colour or take a path no surface ever took.
         var feedback = inputs.ScreenFeedbackActive
             && inputs.IsTargetView
@@ -30,7 +30,7 @@ internal static class FrameCapturePlanner
             && inputs.SurfaceIsBackBuffer
             && !inputs.ViewRectangleIsEmpty;
 
-        // The second case (ADR-0285): a view drawn into the render target of its own surface (a buffered virtual resolution view)
+        // The second case (ADR-0289): a view drawn into the render target of its own surface (a buffered virtual resolution view)
         // takes the pass on that target. The initial target does not matter, the view sets its own, and the scene target is not
         // forced. The retention never applies here, it needs the back buffer.
         var onSurface = inputs.ScreenFeedbackActive

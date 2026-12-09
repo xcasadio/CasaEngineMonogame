@@ -8,7 +8,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// ADR-0292: the two runtime base tint properties of <see cref="SkinnedMeshComponent"/> have neutral defaults, bound their values,
+/// ADR-0296: the two runtime base tint properties of <see cref="SkinnedMeshComponent"/> have neutral defaults, bound their values,
 /// replace a non-finite value by 0, are copied by the copy constructor and are not serialized.
 /// </summary>
 public class SkinnedMeshComponentBaseTintTests

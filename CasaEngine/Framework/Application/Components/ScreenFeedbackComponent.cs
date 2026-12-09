@@ -6,7 +6,7 @@ namespace CasaEngine.Framework.Application.Components;
 
 /// <summary>
 /// Holds the <see cref="ScreenFeedbackService"/> the game drives, points the pass at the active view and gives its
-/// history targets back once the game stopped it (ADR-0284).
+/// history targets back once the game stopped it (ADR-0288).
 /// </summary>
 /// <remarks>
 /// The pass itself runs inside <see cref="RenderPipeline"/>, at the end of the rendering of the target view. The

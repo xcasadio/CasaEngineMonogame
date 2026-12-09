@@ -13,7 +13,7 @@ internal readonly struct SkinnedMaterialCoverage
     private const float Mask = 2.0f;
     private const float Blend = 3.0f;
 
-    // Cached once (ADR-0288): the colour channel adds or reverse-subtracts the premultiplied source with
+    // Cached once (ADR-0292): the colour channel adds or reverse-subtracts the premultiplied source with
     // One/One, the alpha channel uses Add/Zero/One so the alpha of the target is kept.
     private static readonly BlendState AdditiveBlendState = new()
     {
@@ -51,7 +51,7 @@ internal readonly struct SkinnedMaterialCoverage
     public bool IsLegacy => _source.X == Legacy;
 
     /// <summary>
-    /// True when the blend comes from the blend mode override of the component (ADR-0291) and not from the asset: the primitive
+    /// True when the blend comes from the blend mode override of the component (ADR-0295) and not from the asset: the primitive
     /// is not a source <c>BLEND</c> one, and <see cref="SourceBlendState"/> is the state of the mode the component asked for.
     /// </summary>
     public bool IsComponentBlend => _isComponentBlend;
@@ -99,7 +99,7 @@ internal readonly struct SkinnedMaterialCoverage
         => Resolve(mesh, diffuseOverride, pbrOverride, null, 1.0f);
 
     /// <summary>
-    /// Same as the three-argument overload, for a component that may override the blend mode (ADR-0291).
+    /// Same as the three-argument overload, for a component that may override the blend mode (ADR-0295).
     /// With a <paramref name="componentBlendMode"/>: an <c>OPAQUE</c> or <c>MASK</c> primitive (a legacy one, without imported material,
     /// counts as opaque) is blended in that mode, its override coverage factor multiplied by <paramref name="opacity"/>; a primitive
     /// already <c>BLEND</c> in the asset keeps its own mode and only has its coverage factor multiplied by <paramref name="opacity"/>.
@@ -165,7 +165,7 @@ internal readonly struct SkinnedMaterialCoverage
         {
             if (sourceMode == Blend)
             {
-                // The author of the asset chose the mode of this primitive: only the opacity applies (ADR-0291).
+                // The author of the asset chose the mode of this primitive: only the opacity applies (ADR-0295).
                 sourceFactor *= opacity;
             }
             else

@@ -142,7 +142,7 @@ public class StaticModelImportOutputTests
 
             root["materials"] = materials;
 
-            // Written only when the source embeds images its materials use (ADR-0295): the references of the sources without
+            // Written only when the source embeds images its materials use (ADR-0299): the references of the sources without
             // any stay as the former static reader made them.
             if (result.EmbeddedImages.Count > 0)
             {

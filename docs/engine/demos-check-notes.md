@@ -94,7 +94,7 @@ Start it with `CASAENGINE_START_DEMO=Rigid-part character`.
 
 ## Mesh blend modes demo
 
-A grey plane and two discs in front of it (`MeshBlendModesDemo.cs`, ADR-0288), registered last and shown in the Rendering
+A grey plane and two discs in front of it (`MeshBlendModesDemo.cs`, ADR-0292), registered last and shown in the Rendering
 theme. The model is `Content/SkinnedMesh/blend_discs.gltf`, a small glTF with its buffer embedded (base64), and its asset
 `blend_discs.model`; both are listed in `AssetInfos.json` and `Content.mgcb`. The plane is opaque, its `COLOR_0` the
 linear value of a display grey of 0.5. The left disc is red, the right one blue; both are `alphaMode: BLEND` with a
@@ -109,7 +109,7 @@ exit.
 
 ## Static model vertex colours demo
 
-Two copies of an imported static model (`StaticModelVertexColorsDemo.cs`, ADR-0295), shown in the Rendering theme after the
+Two copies of an imported static model (`StaticModelVertexColorsDemo.cs`, ADR-0299), shown in the Rendering theme after the
 mesh blend modes demo. The source, `Content/StaticModels/painted_tiles.gltf`, was written for this repository: a 2 x 2 grid of
 tiles whose nine vertices each carry a `COLOR_0` (top row red, yellow, green; middle magenta, white, cyan; bottom blue,
 orange, violet), textured by an 8 x 8 grey checker embedded in the file as a PNG. `painted_tiles.staticModel` and
@@ -127,8 +127,8 @@ frame and exit.
 ## Skinned tint and blend demo
 
 The model of the Mesh blend modes demo (`blend_discs.gltf`, the opaque grey plane and the two blended discs), changed frame by
-frame by the game code through the per-component properties of `SkinnedMeshComponent` (`SkinnedTintBlendDemo.cs`, ADR-0291 and
-ADR-0292), registered last and shown in the Rendering theme. Same lighting as the Mesh blend modes demo (a white ambient light and
+frame by the game code through the per-component properties of `SkinnedMeshComponent` (`SkinnedTintBlendDemo.cs`, ADR-0295 and
+ADR-0296), registered last and shown in the Rendering theme. Same lighting as the Mesh blend modes demo (a white ambient light and
 a background of (20, 20, 20)). The plane carries, at run time, a 1 x 1 texture of the texel (128, 255, 128) (the plane has no
 texture coordinate, so every pixel reads it), so the plane is its texel times its vertex colour 0.5. The Space key (gamepad A) goes
 to the next of five states; the B key (gamepad X) switches the red tint between the tint of the final colour (`TintColor`,
@@ -141,7 +141,7 @@ and the current tint.
   state 4, `BlendModeOverride` = `Additive` with a red tint that fades from 1 to 0.25 in two seconds and stays there, (132, 116, 68)
   / (100, 116, 68) once settled; state 5, the entity hidden, (20, 20, 20). They are the values computed from the texel (0.502, 1,
   0.502), the grey 0.5 and a white ambient light. A capture of 2026-12-08 read exactly these values.
-- The discs are blended by their asset and keep their mode in every state (ADR-0291): they only take the tint and the opacity, and
+- The discs are blended by their asset and keep their mode in every state (ADR-0295): they only take the tint and the opacity, and
   they are drawn over the plane, so their colour includes the plane behind them. Left / right, final colour tint: state 1 (0, 128,
   64) / (64, 128, 191); state 2 (32, 64, 32) / (223, 64, 96); state 3 (128, 0, 0) / (255, 0, 0); state 4 (4, 116, 68) / (164, 116,
   164). Base colour tint: state 1 (0, 128, 64) / (64, 128, 191); state 2 (0, 64, 32) / (160, 64, 96); state 3 (0, 0, 0) / (255, 0,

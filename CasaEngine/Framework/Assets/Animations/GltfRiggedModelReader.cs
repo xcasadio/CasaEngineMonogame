@@ -259,7 +259,7 @@ public sealed class GltfRiggedModelReader
     }
 
     /// <summary>
-    /// The name of every node of the file (ADR-0287). The skeleton finds its joints by name and refuses an empty or duplicated
+    /// The name of every node of the file (ADR-0291). The skeleton finds its joints by name and refuses an empty or duplicated
     /// one, but glTF does not require a node to have a name: a node with no name (absent, empty or white space) is named
     /// <c>node-&lt;index&gt;</c>, its index in the file, with <c>_&lt;n&gt;</c> appended when a name of the file or an earlier
     /// generated name already holds it. Named nodes keep their name.
@@ -298,7 +298,7 @@ public sealed class GltfRiggedModelReader
 
         if (unnamedCount > 0)
         {
-            Logs.WriteInfo($"glTF model \"{filePath}\" has {unnamedCount} node(s) with no name; named them node-<index> (ADR-0287).");
+            Logs.WriteInfo($"glTF model \"{filePath}\" has {unnamedCount} node(s) with no name; named them node-<index> (ADR-0291).");
         }
 
         return names;

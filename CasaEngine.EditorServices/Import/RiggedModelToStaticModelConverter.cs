@@ -10,7 +10,7 @@ namespace CasaEngine.EditorServices.Import;
 
 /// <summary>
 /// Builds the static model the editor import writes from a model read by <see cref="GltfRiggedModelReader"/>, the reader of the
-/// runtime (ADR-0294). The reader must have read the meshes no node uses and the materials no primitive uses
+/// runtime (ADR-0298). The reader must have read the meshes no node uses and the materials no primitive uses
 /// (<see cref="GltfRiggedModelReader.ReadUnplacedMeshes"/>, <see cref="GltfRiggedModelReader.ReadUnusedMaterials"/>).
 /// The output is the one the former static glTF reader gave: one mesh per glTF primitive, in the order of the glTF meshes and
 /// shared by the nodes that use it, readable mesh and material names, imported material metadata and external texture paths.
@@ -183,7 +183,7 @@ internal static class RiggedModelToStaticModelConverter
         return Math.Clamp(exponent, 0.0f, MaxSupportedSpecularPower);
     }
 
-    // An external image: its file. An embedded image (ADR-0295): a path next to the model, '<model>-image-<index>.png' or '.jpg'
+    // An external image: its file. An embedded image (ADR-0299): a path next to the model, '<model>-image-<index>.png' or '.jpg'
     // after its bytes, that names no file; the import writes the bytes there. The display name of a material still comes from an
     // external image only (ResolveTextureFilePath), so it does not change.
     private static string? ResolveTexturePath(

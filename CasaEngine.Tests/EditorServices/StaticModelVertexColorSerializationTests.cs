@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.EditorServices;
 
 /// <summary>
-/// A <c>.staticModel</c> keeps the vertex colours of its meshes in an optional <c>colors</c> array (ADR-0295).
+/// A <c>.staticModel</c> keeps the vertex colours of its meshes in an optional <c>colors</c> array (ADR-0299).
 /// One test captures the engine's static log, so this class runs in <see cref="ProjectEnvironmentCollection"/>.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

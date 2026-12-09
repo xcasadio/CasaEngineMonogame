@@ -10,7 +10,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Additive and subtractive mesh materials (ADR-0288). A grey plane, a red disc whose glTF material declares
+/// Additive and subtractive mesh materials (ADR-0292). A grey plane, a red disc whose glTF material declares
 /// <c>"extras": { "blend_mode": "subtractive" }</c> and a blue disc whose material declares <c>"additive"</c>, both
 /// <c>alphaMode: BLEND</c> with an alpha of 0.5. Only a white ambient light shades them, so the colour of each surface is
 /// its vertex colour: the subtractive disc takes half its red away from the grey (0.5, 0.5, 0.5) and leaves (0, 0.5, 0.5);

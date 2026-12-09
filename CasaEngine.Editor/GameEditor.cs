@@ -784,7 +784,7 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>
-    /// ADR-0293: a project is closing, so its source effects are no longer watched and the holds on their last good instances
+    /// ADR-0297: a project is closing, so its source effects are no longer watched and the holds on their last good instances
     /// are given back.
     /// </summary>
     private void OnProjectClosedShutdownProjectEffects(object sender, EventArgs e)
@@ -1188,7 +1188,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _shaderSourceHotReloadService ??= new EditorShaderSourceHotReloadService(_editorRuntime);
         _shaderSourceHotReloadService.Reconfigure();
 
-        // ADR-0293: the project's source effects are compiled before the first world can acquire them.
+        // ADR-0297: the project's source effects are compiled before the first world can acquire them.
         _projectEffectService ??= new EditorProjectEffectService(() => _editorRuntime?.AssetContentManager);
         _projectEffectService.Reconfigure();
         EnsureShellChromeInitialized();

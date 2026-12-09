@@ -1,6 +1,6 @@
 # SourceEffectSample
 
-A project with no gameplay DLL whose catalogue holds an effect as its text source (ADR-0293): `Effects/Ripple.fx`, asset type `fx`, which includes `Effects/Ripple.fxh`. The effect is a short full-screen effect for the full-screen pass (ADR-0284): it declares `SceneTexture`, `ViewSize` and a parameter of its own, `RippleStrength`.
+A project with no gameplay DLL whose catalogue holds an effect as its text source (ADR-0297): `Effects/Ripple.fx`, asset type `fx`, which includes `Effects/Ripple.fxh`. The effect is a short full-screen effect for the full-screen pass (ADR-0288): it declares `SceneTexture`, `ViewSize` and a parameter of its own, `RippleStrength`.
 
 The project keeps only the source. The tooling compiles it into a derived file, `.cache/effects/Effects/Ripple.fx.cfx`, marked with the SHA-256 of `Ripple.fx` and `Ripple.fxh`. The runtime loads that file for the asset and never compiles; it refuses a missing or stale one. `.cache/` is ignored by git: delete it and the editor writes it again.
 

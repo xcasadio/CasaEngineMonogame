@@ -31,7 +31,7 @@ public class GameManager
     private string _worldToLoad;
     private bool _isNewWorld;
 
-    // ADR-0289: the world a game gave back with ResumeWorld, waiting for the next UpdateWorld. At most one of this field, a
+    // ADR-0293: the world a game gave back with ResumeWorld, waiting for the next UpdateWorld. At most one of this field, a
     // world name and a new world is pending: the last request wins.
     private Scene.World.World _worldToResume;
     private bool _firstScreenOpened;
@@ -391,7 +391,7 @@ public class GameManager
     /// <summary>The world name waiting for the next <see cref="UpdateWorld"/>, or null.</summary>
     internal string PendingWorldToLoad => _worldToLoad;
 
-    /// <summary>The world waiting to be resumed by the next <see cref="UpdateWorld"/> (ADR-0289), or null.</summary>
+    /// <summary>The world waiting to be resumed by the next <see cref="UpdateWorld"/> (ADR-0293), or null.</summary>
     internal Scene.World.World PendingWorldToResume => _worldToResume;
 
     /// <summary>
@@ -552,7 +552,7 @@ public class GameManager
     /// <see cref="ResumeWorld"/> cancels the resume (the last request wins; the world to resume stays its caller's).
     /// </summary>
     /// <exception cref="InvalidOperationException">The current world is asleep (<see cref="Scene.World.World.Sleep"/>):
-    /// the manager would clear it and it could no longer be resumed (ADR-0289). Install the other world with
+    /// the manager would clear it and it could no longer be resumed (ADR-0293). Install the other world with
     /// <see cref="SetWorldToLoad(Scene.World.World)"/> instead.</exception>
     public void SetWorldToLoad(string worldNameToLoad)
     {
@@ -583,7 +583,7 @@ public class GameManager
 
     /// <summary>
     /// Gives back a world that was loaded, played and put to sleep (<see cref="Scene.World.World.Sleep"/>) while another
-    /// world played, and makes it the current world again (ADR-0289). Like <see cref="SetWorldToLoad(Scene.World.World)"/>
+    /// world played, and makes it the current world again (ADR-0293). Like <see cref="SetWorldToLoad(Scene.World.World)"/>
     /// the call is deferred: it only notes the world, so the current world does not change during the call and it can be made
     /// from the update of the current world or from a screen action. It cancels a pending load (a world given to
     /// <see cref="SetWorldToLoad(Scene.World.World)"/> and not yet loaded is neither loaded nor cleared: its caller keeps it),
@@ -636,7 +636,7 @@ public class GameManager
         => _game.RuntimeViewBootstrapper?.BootstrapViews(_game, world, viewManager);
 
     /// <summary>
-    /// The steps of <see cref="ResumeWorld"/> that run in <see cref="UpdateWorld"/> once the assets are collected (ADR-0289).
+    /// The steps of <see cref="ResumeWorld"/> that run in <see cref="UpdateWorld"/> once the assets are collected (ADR-0293).
     /// What a test cannot build, because <c>_game</c> is null there, is a parameter, as for <see cref="OpenFirstScreen"/>.
     /// </summary>
     /// <param name="world">The world to resume.</param>
@@ -706,7 +706,7 @@ public class GameManager
     /// <summary>
     /// Fired at the end of a <see cref="ResumeWorld"/>, once the resumed world is the current world, awake, with the views
     /// the bootstrapper built for it. The views of the replaced world are gone: a game that had opened UI screens on them
-    /// opens them again here, and clears the world that was replaced (ADR-0289).
+    /// opens them again here, and clears the world that was replaced (ADR-0293).
     /// </summary>
     public event EventHandler WorldResumed;
 

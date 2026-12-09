@@ -7,7 +7,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// The read-only preview of a glTF file through the runtime path (ADR-0286): the file is read by <see cref="ModelLoader"/>, the
+/// The read-only preview of a glTF file through the runtime path (ADR-0290): the file is read by <see cref="ModelLoader"/>, the
 /// loader the asset manager registers for <see cref="RiggedModel"/>, and drawn by a <see cref="SkinnedMeshComponent"/>, as a
 /// game draws a <c>.model</c> that names the file. The preview sets no material, so the default rendering of the runtime applies.
 /// </summary>

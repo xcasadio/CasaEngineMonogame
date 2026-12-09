@@ -12,7 +12,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// ADR-0293, decisions D6 and D6b: the logic of <see cref="EditorProjectEffectService"/> that needs no window, on a copy of
+/// ADR-0297, decisions D6 and D6b: the logic of <see cref="EditorProjectEffectService"/> that needs no window, on a copy of
 /// <c>Projects/SourceEffectSample</c>. The editor compiles a stale source effect when the project opens, finds the effects a
 /// changed file belongs to, replaces the shared instance after a good compilation, and keeps a hold on the last good instance
 /// so that a failed compilation followed by a world change still gives the last good effect.

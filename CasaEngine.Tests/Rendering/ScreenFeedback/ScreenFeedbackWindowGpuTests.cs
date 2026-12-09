@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Rendering.ScreenFeedback;
 
 /// <summary>
-/// ADR-0290: the window scope of the screen feedback pass inside <see cref="RenderPipeline.Render"/>, on a real device. The
+/// ADR-0294: the window scope of the screen feedback pass inside <see cref="RenderPipeline.Render"/>, on a real device. The
 /// test back buffer is 256 x 192; a view of 100 x 100 drawn into its own target and shown in <c>BufferedFit</c> is posed at
 /// 192 x 192 (scale 1.92), so the image has bands of 32 pixels on the left and on the right. Skipped where no device can be
 /// created.

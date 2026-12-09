@@ -29,7 +29,7 @@ public sealed class DefaultRuntimeViewBootstrapper : IRuntimeViewBootstrapper
     /// <summary>
     /// <see cref="BootstrapViews(CasaEngineGame, Scene.World.World, ViewManager)"/> with what it reads from the game given
     /// as parameters: the window size and the virtual resolution in force. Used by the tests, and by the resume of a world
-    /// (ADR-0289), which are not given a running game. Nothing is built when <paramref name="viewManager"/> already has a view.
+    /// (ADR-0293), which are not given a running game. Nothing is built when <paramref name="viewManager"/> already has a view.
     /// </summary>
     /// <param name="graphicsDevice">Needed only by a buffered virtual resolution mode, which creates a render target.</param>
     internal void BootstrapViews(

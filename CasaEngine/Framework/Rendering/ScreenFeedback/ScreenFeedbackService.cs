@@ -4,7 +4,7 @@ namespace CasaEngine.Framework.Rendering.ScreenFeedback;
 
 /// <summary>
 /// State of the screen feedback pass: a full-screen effect supplied by the game, drawn at the end of the rendering of
-/// the target view, that reads the image of the view and its own previous output (ADR-0284). The only GPU type it
+/// the target view, that reads the image of the view and its own previous output (ADR-0288). The only GPU type it
 /// knows is the <see cref="Effect"/> it receives.
 /// </summary>
 /// <remarks>
@@ -21,7 +21,7 @@ namespace CasaEngine.Framework.Rendering.ScreenFeedback;
 /// </para>
 /// <para>
 /// With <see cref="ScreenFeedbackScope.Window"/> in the options, a target view drawn into its own target and shown by a
-/// <see cref="VirtualResolutionPresenter"/> gets the effect over the whole window, bands included (ADR-0290). On any
+/// <see cref="VirtualResolutionPresenter"/> gets the effect over the whole window, bands included (ADR-0294). On any
 /// other view the scope is ignored and the pass works as in <see cref="ScreenFeedbackScope.View"/>.
 /// </para>
 /// </remarks>

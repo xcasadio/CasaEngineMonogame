@@ -1,4 +1,4 @@
-# ADR-0295: A static model keeps the vertex colours and embedded images of its glTF source
+# ADR-0299: A static model keeps the vertex colours and embedded images of its glTF source
 
 - **Status**: Proposed
 - **Date**: 2026-12-09
@@ -8,10 +8,10 @@
 
 Verified on `main` at `80f5b44c`:
 
-- A `.staticModel` stores per mesh `vertices` (position, normal, texture coordinate) and an optional `tangents` array (ADR-0123); it has no vertex colour (`StaticModelMesh.cs:16-17`, `:175-176`). The import of a glTF file into a `.staticModel` drops `COLOR_0` and embedded images, while the runtime reader of the same file keeps both (ADR-0157, ADR-0286).
+- A `.staticModel` stores per mesh `vertices` (position, normal, texture coordinate) and an optional `tangents` array (ADR-0123); it has no vertex colour (`StaticModelMesh.cs:16-17`, `:175-176`). The import of a glTF file into a `.staticModel` drops `COLOR_0` and embedded images, while the runtime reader of the same file keeps both (ADR-0157, ADR-0290).
 - Shader variants follow the vertex buffer: a `Color` element in the declaration adds `ShaderFeature.VertexColor` (`RenderFeatureResolver.cs:59-73`, `:166-168`).
 - `LitForward.fx` already has `_VertexColor` techniques that multiply the diffuse colour by `DecodeColor4` of the vertex colour, except its normal map and reflection techniques. `LitPbr.fx` reads no vertex colour.
-- ADR-0294 makes the import build the `.staticModel` from the `RiggedModel` that the runtime reader returns; that model already holds the vertex colours as display colours and the bytes of the embedded images.
+- ADR-0298 makes the import build the `.staticModel` from the `RiggedModel` that the runtime reader returns; that model already holds the vertex colours as display colours and the bytes of the embedded images.
 
 ## Decision
 

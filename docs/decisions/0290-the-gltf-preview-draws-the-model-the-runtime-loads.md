@@ -1,4 +1,4 @@
-# ADR-0286: The glTF preview draws the model the runtime loads
+# ADR-0290: The glTF preview draws the model the runtime loads
 
 - **Status**: Accepted
 - **Date**: 2026-12-05

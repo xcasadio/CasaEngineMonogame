@@ -10,7 +10,7 @@ using XnaColor = Microsoft.Xna.Framework.Color;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// The model of the glTF preview tests (ADR-0286): one double-sided quad of 2 x 2 units in the XY plane, facing +Z, skinned to a single
+/// The model of the glTF preview tests (ADR-0290): one double-sided quad of 2 x 2 units in the XY plane, facing +Z, skinned to a single
 /// joint, with a linear <c>COLOR_0</c> of (1, 0.25, 0.25) on every vertex and a base colour PNG of 2 x 1 pixels embedded in the GLB:
 /// white on the left half of the quad (U below 0.5), blue on the right half.
 /// </summary>

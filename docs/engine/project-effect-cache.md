@@ -1,4 +1,4 @@
-# Project effects kept as source, loaded from a derived cache (ADR-0293)
+# Project effects kept as source, loaded from a derived cache (ADR-0297)
 
 > **Status:** Implemented
 > **Verified against:** `447e4369`

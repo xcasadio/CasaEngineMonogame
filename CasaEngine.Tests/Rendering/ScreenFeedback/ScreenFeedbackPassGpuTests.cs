@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering.ScreenFeedback;
 
 /// <summary>
-/// ADR-0284, T1.3: the GPU side of the screen feedback pass on a real device, with throwaway effects compiled for the
+/// ADR-0288, T1.3: the GPU side of the screen feedback pass on a real device, with throwaway effects compiled for the
 /// OpenGL profile: the standard inputs are bound when the effect declares them and ignored when it does not, the effect
 /// reads the history, the output goes back into the target the view was drawn into on a tour that shows the last output,
 /// the history targets come from the pool and go back to it, and the device states are put back. Skipped where no device

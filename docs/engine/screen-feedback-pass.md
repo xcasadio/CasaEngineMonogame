@@ -1,8 +1,8 @@
-# Screen feedback pass (ADR-0284, ADR-0285, ADR-0290)
+# Screen feedback pass (ADR-0288, ADR-0289, ADR-0294)
 
 > **Status:** Implemented
 > **Verified against:** `9a2f907d`
-> **Summary:** `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game at the end of the rendering of the active view, after the interface and the veil. The effect reads the image of the view and its own previous output (a ping-pong history), and the game decides when the effect advances. The pass also runs on a view drawn into the render target of its own surface, such as a buffered virtual resolution view (ADR-0285). The pass can also cover the whole window, bands included, for a view shown by a `VirtualResolutionPresenter` (ADR-0290). This document covers the interface, the scope, the standard inputs, the cadence, eligibility, the target of the pass, the frozen frame and the limits.
+> **Summary:** `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game at the end of the rendering of the active view, after the interface and the veil. The effect reads the image of the view and its own previous output (a ping-pong history), and the game decides when the effect advances. The pass also runs on a view drawn into the render target of its own surface, such as a buffered virtual resolution view (ADR-0289). The pass can also cover the whole window, bands included, for a view shown by a `VirtualResolutionPresenter` (ADR-0294). This document covers the interface, the scope, the standard inputs, the cadence, eligibility, the target of the pass, the frozen frame and the limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenFeedback/` (`ScreenFeedbackService`, `ScreenFeedbackOptions`, `ScreenFeedbackScope`, `ScreenFeedbackPlanner`, `ScreenFeedbackPass`), `CasaEngine/Framework/Application/Components/ScreenFeedbackComponent.cs`, `FrameCapturePlanner`, `RenderPipeline.Render`
 
 This is the engine's equivalent of a post-process material with a history buffer: transitions, trails and distortions written as a shader. **Engine = mechanism, game = effect and policy.** The engine draws the effect it is given, binds the standard inputs and keeps the history. It knows nothing of what the effect does. Without an active pass, the render path is the one from before (the demo checks it against a fingerprint of the base commit).
@@ -25,7 +25,7 @@ This is the engine's equivalent of a post-process material with a history buffer
 The effect is an asset of the project, loaded as an `Effect` by `EffectLoader`, in one of two forms:
 
 - a compiled `.mgfxc`, which the game compiles itself;
-- its text source `.fx`, kept editable in the project (ADR-0293). The editor compiles it into `.cache/effects/<path>.cfx` when the project opens and again on every save of the `.fx` or of an included `.fxh`; any other tool that writes a project calls `ProjectEffectCache.Compile`. The runtime loads that derived file and never compiles: a missing or stale one is refused at load with a message that says what to do. See [project-effect-cache.md](project-effect-cache.md).
+- its text source `.fx`, kept editable in the project (ADR-0297). The editor compiles it into `.cache/effects/<path>.cfx` when the project opens and again on every save of the `.fx` or of an included `.fxh`; any other tool that writes a project calls `ProjectEffectCache.Compile`. The runtime loads that derived file and never compiles: a missing or stale one is refused at load with a message that says what to do. See [project-effect-cache.md](project-effect-cache.md).
 
 An effect already passed to `Start` keeps the code it was loaded with; a recompiled effect is taken at the next acquisition.
 
@@ -40,11 +40,11 @@ The engine sets each of these parameters if the effect declares it, and ignores 
 | `HistoryValid` | False at the first step and after a size change, true afterwards. It may be declared as `bool`, `int` or `float`. |
 | `ViewSize` | Width and height of the target of the pass, in pixels: the view in the `View` scope, the window in the `Window` scope. |
 | `TexelSize` | One over `ViewSize`. |
-| `PresentedRect` | A `float4` (x, y, width, height, in pixels of the target of the pass): where the image of the view is in it. The whole target, `(0, 0, ViewSize)`, in the `View` scope; the rectangle of the presenter in the `Window` scope (ADR-0290). |
+| `PresentedRect` | A `float4` (x, y, width, height, in pixels of the target of the pass): where the image of the view is in it. The whole target, `(0, 0, ViewSize)`, in the `View` scope; the rectangle of the presenter in the `Window` scope (ADR-0294). |
 
 The effect is drawn as a pixel shader through `SpriteBatch`, with the image of the view as texture 0, like FXAA. It writes an opaque colour: the draw is opaque, with no depth test or write and no inherited scissor, and the GPU states are restored afterwards. The effect declares its own samplers, so it chooses point or linear sampling. Any blend between history and image is computed in the shader.
 
-## Scope (ADR-0290)
+## Scope (ADR-0294)
 
 `ScreenFeedbackOptions.Scope` chooses the image the pass reads and rewrites:
 
@@ -72,8 +72,8 @@ feedback.Start(transitionEffect, new ScreenFeedbackOptions { Scope = ScreenFeedb
 
 - **Target view.** The pass runs on the active view only.
 - **Conditions.** The view must clear its colour and have a non-empty rectangle, and meet one of two cases:
-  - **Back buffer** (ADR-0284): drawn into the back buffer, as surface and as initial target. These are the conditions of the frozen frame retention.
-  - **Own target** (ADR-0285): the surface is not the back buffer and has a render target (a `RenderTargetSurface`, as a buffered virtual resolution view has). The initial target does not matter.
+  - **Back buffer** (ADR-0288): drawn into the back buffer, as surface and as initial target. These are the conditions of the frozen frame retention.
+  - **Own target** (ADR-0289): the surface is not the back buffer and has a render target (a `RenderTargetSurface`, as a buffered virtual resolution view has). The initial target does not matter.
 - **Ineligible view.** If the active view meets neither case, the pass does nothing, the live image is shown, and one warning per `Start` names both cases.
 - **Target of the pass.** In the back buffer case the eligible view is drawn through the scene target while the pass is active. In the own target case nothing is forced: the pass reads and rewrites the render target of the surface, at its size (the virtual size for a buffered view, so the history has that size), after the interface and before the presenter, which then shows the output (and upscales it for a buffered view).
 - **Copy back.** On every tour, after the pass, the last output is copied back into the target the view was drawn into: the scene target, the retained target of the frozen frame, or the render target of the surface. The copy to the back buffer, and the presenter, are the ones from before.

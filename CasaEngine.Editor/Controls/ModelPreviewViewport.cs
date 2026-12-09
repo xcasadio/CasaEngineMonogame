@@ -24,7 +24,7 @@ namespace CasaEngine.Editor.Controls;
 /// <summary>
 /// A 3D view of one model on neutral preview lighting, rendered into a render target and shown in an <see cref="MGImage"/>.
 /// Reusable by any document that shows a model: <see cref="ShowModel"/> displays a <see cref="StaticModel"/> (an in-memory one
-/// is enough), <see cref="ShowSkinnedModel"/> a <see cref="RiggedModel"/> through the runtime component (ADR-0286),
+/// is enough), <see cref="ShowSkinnedModel"/> a <see cref="RiggedModel"/> through the runtime component (ADR-0290),
 /// <see cref="Clear"/> empties the view and <see cref="Dispose"/> releases the view, the render target and the preview world.
 /// </summary>
 /// <remarks>
@@ -195,7 +195,7 @@ internal sealed class ModelPreviewViewport : IDisposable
     }
 
     /// <summary>
-    /// Shows <paramref name="model"/> as a game draws it (ADR-0286): a <see cref="SkinnedMeshComponent"/> built by
+    /// Shows <paramref name="model"/> as a game draws it (ADR-0290): a <see cref="SkinnedMeshComponent"/> built by
     /// <see cref="GltfModelPreview.CreateComponent"/>, in its bind pose, with no material set by the preview. Replaces the previous
     /// model, scales and centres it to the framed extent and invalidates the view. The model is not disposed by this viewport.
     /// </summary>

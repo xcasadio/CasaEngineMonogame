@@ -6,7 +6,7 @@ using Xunit;
 namespace CasaEngine.Tests.Assets;
 
 /// <summary>
-/// ADR-0293, decisions D1 and D4: the runtime reads the compiled code of an effect catalogued as its <c>.fx</c> source from
+/// ADR-0297, decisions D1 and D4: the runtime reads the compiled code of an effect catalogued as its <c>.fx</c> source from
 /// the derived file that <see cref="ProjectEffectCache"/> wrote, and refuses a missing, invalid, foreign or stale one with a
 /// message that names the source, the derived file and the cause. No device is needed: the reader is called directly.
 /// </summary>

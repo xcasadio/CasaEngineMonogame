@@ -13,7 +13,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A static model that keeps the vertex colours and the embedded image of its glTF source (ADR-0295). The source,
+/// A static model that keeps the vertex colours and the embedded image of its glTF source (ADR-0299). The source,
 /// <c>StaticModels/painted_tiles.gltf</c>, was written for this repository: a 2 x 2 grid of tiles whose nine vertices each have
 /// their own <c>COLOR_0</c>, textured by an 8 x 8 grey checker embedded in the file as a PNG. The editor import turned it into
 /// <c>painted_tiles.staticModel</c> (with a <c>colors</c> array) and <c>painted_tiles-image-0.png</c> (the embedded image,

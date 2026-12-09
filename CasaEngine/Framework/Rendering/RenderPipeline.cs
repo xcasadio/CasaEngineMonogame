@@ -146,7 +146,7 @@ public sealed class RenderPipeline : IDisposable
     internal FrameRetention Retention { get; set; }
 
     /// <summary>
-    /// The screen feedback pass (ADR-0284): a full-screen effect of the game drawn at the end of the rendering of the target
+    /// The screen feedback pass (ADR-0288): a full-screen effect of the game drawn at the end of the rendering of the target
     /// view. Null (the editor, tests), or while the game has not started the pass: the pipeline is exactly the one without it.
     /// </summary>
     internal ScreenFeedbackPass ScreenFeedback { get; set; }
@@ -425,7 +425,7 @@ public sealed class RenderPipeline : IDisposable
             // is drawn. Without the pass active the decision is "nothing" and no further line below does anything.
             var feedbackIsTarget = screenFeedback != null && ReferenceEquals(view, screenFeedback.TargetView);
 
-            // The window scope (ADR-0290) takes a view drawn into its own target and shown by a VirtualResolutionPresenter: the
+            // The window scope (ADR-0294) takes a view drawn into its own target and shown by a VirtualResolutionPresenter: the
             // pass then does not run here but at step 8, on the whole window as that presenter produces it. On any other view
             // the scope changes nothing.
             var feedbackOnWindow = feedbackIsTarget
@@ -593,11 +593,11 @@ public sealed class RenderPipeline : IDisposable
             view.RenderStats.RenderedThisFrame = true;
             view.RenderStats.TotalCpuMilliseconds += GetElapsedMilliseconds(pipelineStartTimestamp);
 
-            // The screen feedback pass (ADR-0284) works on the image of the view once the interface, the overlays and the veil are
+            // The screen feedback pass (ADR-0288) works on the image of the view once the interface, the overlays and the veil are
             // in it, and writes its output back into the target the view was drawn into: the copy to the back buffer below, and
             // the retention, stay as they were. The decision is not "nothing" only for an eligible view, which is drawn through
             // the scene target (or the retained target, the same expression as the copy below), or for a view drawn into the render
-            // target of its own surface (ADR-0285), the target of that surface, which the presenter shows afterwards.
+            // target of its own surface (ADR-0289), the target of that surface, which the presenter shows afterwards.
             if (feedbackDecision.Action != ScreenFeedbackAction.None)
             {
                 var feedbackTarget = plan.ScreenFeedbackOnSurface
@@ -714,7 +714,7 @@ public sealed class RenderPipeline : IDisposable
     }
 
     /// <summary>
-    /// Step 8 of a view in the window scope of the screen feedback pass (ADR-0290): the presenter draws into a target of the pool
+    /// Step 8 of a view in the window scope of the screen feedback pass (ADR-0294): the presenter draws into a target of the pool
     /// at the size of the back buffer, the pass runs on that image (the scaled picture and the bands around it), then the
     /// result is copied to the initial target, which is what the presenter would have drawn into. The states are put back.
     /// </summary>

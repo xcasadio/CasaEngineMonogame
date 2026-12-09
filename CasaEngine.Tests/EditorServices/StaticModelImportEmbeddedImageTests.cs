@@ -8,7 +8,7 @@ using Xunit;
 namespace CasaEngine.Tests.EditorServices;
 
 /// <summary>
-/// The editor import of a glTF static model keeps the vertex colours and the embedded images of its source (ADR-0295): the colours
+/// The editor import of a glTF static model keeps the vertex colours and the embedded images of its source (ADR-0299): the colours
 /// go into the <c>.staticModel</c>, an embedded image is written next to it as '&lt;model&gt;-image-&lt;index&gt;.png' and imported
 /// as a texture, like an external image.
 /// </summary>

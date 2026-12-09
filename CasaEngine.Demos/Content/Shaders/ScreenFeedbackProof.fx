@@ -4,7 +4,7 @@
 #define PS_MODEL ps_4_0
 #endif
 
-// Proof effect of the screen feedback pass (ADR-0284): a fixed similarity read with point sampling, and a 0.5 / 0.5 mix of
+// Proof effect of the screen feedback pass (ADR-0288): a fixed similarity read with point sampling, and a 0.5 / 0.5 mix of
 // the history and the transformed image. Every step of ScreenFeedbackDemo is predicted from the back buffer read before it
 // with the same rule, so the arithmetic is kept small and exact:
 //

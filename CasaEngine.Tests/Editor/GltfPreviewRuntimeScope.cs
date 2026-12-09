@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// What a game does with the fixture of <see cref="GltfPreviewFixture"/> (ADR-0286): a project folder with the <c>.glb</c> and a
+/// What a game does with the fixture of <see cref="GltfPreviewFixture"/> (ADR-0290): a project folder with the <c>.glb</c> and a
 /// <c>.model</c> that names it, both in the catalog of an asset manager with the loaders of the engine, and a world whose game holds
 /// that manager. Entities are attached to the world as a game attaches them.
 /// </summary>

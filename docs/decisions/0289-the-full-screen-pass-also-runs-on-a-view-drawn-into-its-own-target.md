@@ -1,13 +1,13 @@
-# ADR-0285: The full-screen pass also runs on a view drawn into its own target
+# ADR-0289: The full-screen pass also runs on a view drawn into its own target
 
 - **Status**: Accepted
 - **Date**: 2026-12-05
 - **Source**: this chantier: `docs/tasks/screen-feedback-render-target-view-tasks.md` (decision D2, proposals P1 to P5, approved by the author on 2026-12-05)
-- **See also**: ADR-0290 (the pass may cover the whole window, bands included)
+- **See also**: ADR-0294 (the pass may cover the whole window, bands included)
 
 ## Context
 
-ADR-0284 runs a game effect as a full-screen pass with a history, but only on a target view drawn into the back buffer. A view with a buffered virtual resolution (`BufferedFit`, `BufferedIntegerFit`, ADR-0087) is drawn into the target of a `RenderTargetSurface` at the virtual size, then shown by a `VirtualResolutionPresenter`. The pass refuses it and shows the live image with a warning, although a game that uses the pass may well draw its view this way.
+ADR-0288 runs a game effect as a full-screen pass with a history, but only on a target view drawn into the back buffer. A view with a buffered virtual resolution (`BufferedFit`, `BufferedIntegerFit`, ADR-0087) is drawn into the target of a `RenderTargetSurface` at the virtual size, then shown by a `VirtualResolutionPresenter`. The pass refuses it and shows the live image with a warning, although a game that uses the pass may well draw its view this way.
 
 Where the image of such a view ends: in `Legacy`, the view is drawn into the applied surface; in HDR, the tonemap writes into the surface of the view. The interface is drawn into the same target. The presenter runs after the pass insertion point.
 
@@ -17,7 +17,7 @@ Where the image of such a view ends: in `Legacy`, the view is drawn into the app
 - **Target of the pass.** In the second case the pass reads and rewrites the render target of the surface of the view, at the size of its rectangle (the virtual size for a buffered view). The history has this size. The presenter then shows the output.
 - **Retention.** The frozen frame of ADR-0086 stays reserved to the back buffer. A view drawn into its own target is never retained, so the pass does not meet the retention there.
 - **Warning.** The warning for a non-eligible view names both accepted cases. Still one warning per `Start`.
-- ADR-0284 is not rewritten: its API, inputs, cadence, history and output rule stay as they are.
+- ADR-0288 is not rewritten: its API, inputs, cadence, history and output rule stay as they are.
 
 ## Consequences
 

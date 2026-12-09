@@ -11,7 +11,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Per-component tint and blend mode of a skinned mesh (ADR-0291, ADR-0292). The model is the one of the mesh blend modes demo: an
+/// Per-component tint and blend mode of a skinned mesh (ADR-0295, ADR-0296). The model is the one of the mesh blend modes demo: an
 /// opaque grey plane (0.5) and two discs that the asset itself blends, one subtractive on the left, one additive on the right. The
 /// plane gets, at run time, a 1 x 1 texture of the texel <see cref="Texel"/>, so that the two tints differ on it. The game code
 /// changes <see cref="SkinnedMeshComponent.TintColor"/> and <see cref="SkinnedMeshComponent.TintAmount"/> (the tint of the final

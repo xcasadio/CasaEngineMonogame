@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// ADR-0286: the read-only preview of a glTF file reads it as the runtime does and draws it with the runtime component, in its bind
+/// ADR-0290: the read-only preview of a glTF file reads it as the runtime does and draws it with the runtime component, in its bind
 /// pose, with no material of its own; a file the runtime refuses gives no model.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]

@@ -484,7 +484,7 @@ public class RiggedModel : IAssetable
             }
         }
 
-        // The immediate draw has no component, so no tint (ADR-0291, ADR-0292).
+        // The immediate draw has no component, so no tint (ADR-0295, ADR-0296).
         Effect.Parameters[ShaderParameterNames.SkinnedTintAmount]?.SetValue(0.0f);
         Effect.Parameters[ShaderParameterNames.SkinnedBaseTintAmount]?.SetValue(0.0f);
 

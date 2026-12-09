@@ -15,7 +15,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Rendering.ScreenFeedback;
 
 /// <summary>
-/// ADR-0284, T1.3: the screen feedback pass inside <see cref="RenderPipeline.Render"/>, on a real device, on a view drawn
+/// ADR-0288, T1.3: the screen feedback pass inside <see cref="RenderPipeline.Render"/>, on a real device, on a view drawn
 /// into the back buffer. The view is a cleared colour (the scene is that colour everywhere), so the back buffer read back
 /// is a predictable image. Skipped where no device can be created.
 /// </summary>
@@ -122,7 +122,7 @@ technique Feedback { pass P0 { PixelShader = compile PS_MODEL PS_Feedback(); } }
         });
     }
 
-    // ---- ADR-0285: a view drawn into the render target of its own surface (a buffered virtual resolution view) ----
+    // ---- ADR-0289: a view drawn into the render target of its own surface (a buffered virtual resolution view) ----
 
     [GpuTheory]
     [InlineData(false)]

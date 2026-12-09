@@ -1,4 +1,4 @@
-# ADR-0291: Per-component tint and blend mode override for skinned meshes
+# ADR-0295: Per-component tint and blend mode override for skinned meshes
 
 - **Status**: Accepted
 - **Date**: 2026-12-08
@@ -11,15 +11,15 @@ A game often changes the look of one model instance, frame by frame, without tou
 CasaEngine could not do it for a skinned mesh:
 
 - `SkinnedMeshComponent.Material` and `PbrMaterial` multiply the albedo (`DiffuseColor`) or add light (`EmissiveColor`); neither makes the colour tend towards another colour. `LitDiffuseMaterial.TintColor` and `TintStrength` are read by no path of the skinned meshes. `MaterialPropertyBlock` only serves static meshes.
-- A rigged material is blended only if the asset says so (`BLEND`, with the mode of ADR-0288). A component could not put an opaque model in the transparent queue, nor fade it.
+- A rigged material is blended only if the asset says so (`BLEND`, with the mode of ADR-0292). A component could not put an opaque model in the transparent queue, nor fade it.
 
 ## Decision
 
 - **API.** `SkinnedMeshComponent` gets four additive, runtime-only properties, set by the game code: `Vector3 TintColor` (default `Vector3.One`), `float TintAmount` (default 0, clamped to [0, 1]), `RiggedMaterialBlendMode? BlendModeOverride` (default `null`) and `float Opacity` (default 1, clamped to [0, 1]). They are not serialized (neither `Load` nor the editor serializer) and are hidden from the editor grid. No asset format changes.
 - **Transport.** The four values travel in `SkinnedMeshInfo` through a new public overload of `SkinnedMeshRendererComponent.AddMesh`. The two existing overloads keep their signature and pass the neutral values.
 - **Tint.** `skinEffect.fx` gets two constants, `SkinnedTintColor` and `SkinnedTintAmount`, not pinned to a register. In the two lit pixel shaders (`RiggedModelDraw` and `RiggedModelDrawPbr`, and their dual-quaternion variants), on the final colour (after lighting, emissive, specular and the shadow tint), just before the premultiplication: `color.rgb = lerp(color.rgb, DecodeColor(SkinnedTintColor), SkinnedTintAmount)`. The alpha is not touched; at `SkinnedTintAmount` = 0 the output is identical to the output without the tint. The shadow, depth, normal and debug techniques are not tinted. The constants are set for every drawn mesh and reset to neutral at the end of the flush and when the transparent queue is cleared. They are not part of the shader parameter guard of the coverage path, so a shader that does not declare them keeps that path.
-- **Blend mode.** When `BlendModeOverride` is set, every `OPAQUE` and `MASK` primitive of the component is blended: it goes through the transparent queue with `DepthRead` and takes the cached state of ADR-0288 for the requested mode (`Alpha`, `Additive` or `Subtractive`), with a premultiplied output. `Opacity` multiplies the coverage of the override, so for `Additive` and `Subtractive` it weights the contribution (`dst ± rgb · a · Opacity`).
-- **Imported `BLEND` primitives (P1, option (a)).** A primitive already `BLEND` in the asset keeps its own mode, as it does under a material override (ADR-0288), and only receives the tint and the opacity. `BlendModeOverride` changes `OPAQUE` and `MASK` primitives only. A game that wants another mode for such a primitive declares it in the asset. Replacing the mode of all the primitives remains possible later as an additive option, without breaking this rule.
+- **Blend mode.** When `BlendModeOverride` is set, every `OPAQUE` and `MASK` primitive of the component is blended: it goes through the transparent queue with `DepthRead` and takes the cached state of ADR-0292 for the requested mode (`Alpha`, `Additive` or `Subtractive`), with a premultiplied output. `Opacity` multiplies the coverage of the override, so for `Additive` and `Subtractive` it weights the contribution (`dst ± rgb · a · Opacity`).
+- **Imported `BLEND` primitives (P1, option (a)).** A primitive already `BLEND` in the asset keeps its own mode, as it does under a material override (ADR-0292), and only receives the tint and the opacity. `BlendModeOverride` changes `OPAQUE` and `MASK` primitives only. A game that wants another mode for such a primitive declares it in the asset. Replacing the mode of all the primitives remains possible later as an additive option, without breaking this rule.
 - **Passes.** Every call of `SkinnedMaterialCoverage.Resolve` of the renderer (depth prepass, transparent queue, shadow casters, draw) receives the mode and the opacity of the component. A blended component therefore leaves the depth prepass and does not cast shadows, as every blended mesh does today.
 - **Immediate draw.** `RiggedModel.Draw` (no component) resets `SkinnedTintAmount` to 0 and has no per-component mode.
 

@@ -19,7 +19,7 @@ using Rectangle = Microsoft.Xna.Framework.Rectangle;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// ADR-0284: the game supplies a full-screen effect with a history, and the engine runs it at the end of the rendering of
+/// ADR-0288: the game supplies a full-screen effect with a history, and the engine runs it at the end of the rendering of
 /// the target view, after the user interface. A 2D scene with flat areas and a user interface element of four bands is
 /// played by a script counted in turns (one turn is one <see cref="Update"/>, one draw and one <see cref="PostDraw"/>)
 /// through the proof effect <c>Shaders/ScreenFeedbackProof</c>: a fixed similarity read with point sampling, mixed 0.5 / 0.5
@@ -44,14 +44,14 @@ namespace CasaEngine.Demos.Demos;
 /// 26 reads the last fingerprint.
 /// </para>
 /// <para>
-/// ADR-0285: with <c>CASAENGINE_DEMO_VIEW=Buffered</c> the view is a buffered virtual resolution view (<c>BufferedFit</c>),
+/// ADR-0289: with <c>CASAENGINE_DEMO_VIEW=Buffered</c> the view is a buffered virtual resolution view (<c>BufferedFit</c>),
 /// drawn into the render target of its surface at 320 x 240 and shown by its presenter, which upscales it linearly. The
 /// readings are then taken in process in that render target (the presented back buffer is not the image the pass worked on)
 /// and the same predictions hold at the virtual size. The frozen frame never retains such a view, so the turns that turn the
 /// retention on, request a capture and release the frame do nothing there, and the checks that depend on them are not made.
 /// </para>
 /// <para>
-/// ADR-0290: with <c>CASAENGINE_DEMO_VIEW=Buffered</c> and <c>CASAENGINE_DEMO_SCOPE</c> set to <c>Window</c> or <c>View</c>, the
+/// ADR-0294: with <c>CASAENGINE_DEMO_VIEW=Buffered</c> and <c>CASAENGINE_DEMO_SCOPE</c> set to <c>Window</c> or <c>View</c>, the
 /// window is 800 x 480, which does not have the aspect of the virtual resolution (320 x 240 is presented at 640 x 480): the
 /// presenter leaves black bands of 80 pixels on each side. The pass starts with that scope. In the <c>Window</c> scope the
 /// effect covers the whole window, bands included, so the readings are taken in the back buffer at the window size and the
@@ -67,7 +67,7 @@ public class ScreenFeedbackDemo : Demo
     private const int WindowWidth = 640;
     private const int WindowHeight = 480;
 
-    // ADR-0290: a window of another aspect than the virtual resolution, so that the presenter leaves bands.
+    // ADR-0294: a window of another aspect than the virtual resolution, so that the presenter leaves bands.
     private const int BandsWindowWidth = 800;
 
     // The constants of Shaders/ScreenFeedbackProof.fx: s = c + [A -B; B A] * (p - c) + T.
@@ -478,7 +478,7 @@ public class ScreenFeedbackDemo : Demo
         // The frozen-frame capture made during the pass is the image shown at the tour before the request.
         if (_buffered)
         {
-            // No frozen frame on a view drawn into its own target (ADR-0285): stopping the pass gives the live image back.
+            // No frozen frame on a view drawn into its own target (ADR-0289): stopping the pass gives the live image back.
             Check("C3", _readings[21].Hash == fingerprintB, "turn 21 (pass stopped, no frozen frame on a buffered view) is the live image");
         }
         else
@@ -508,7 +508,7 @@ public class ScreenFeedbackDemo : Demo
         }
     }
 
-    /// <summary>ADR-0290: the bands hold the effect while it lasts in the window scope, and are black otherwise.</summary>
+    /// <summary>ADR-0294: the bands hold the effect while it lasts in the window scope, and are black otherwise.</summary>
     private void CheckBands(Action<string, bool, string> check, Action<string> line, bool windowScope)
     {
         var presented = _readings[9].Presented;

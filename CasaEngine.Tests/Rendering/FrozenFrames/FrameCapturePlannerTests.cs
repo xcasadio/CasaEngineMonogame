@@ -145,7 +145,7 @@ public class FrameCapturePlannerTests
         Assert.False(plan.CaptureUnavailable);
     }
 
-    // ---- Screen feedback pass (ADR-0284) ----
+    // ---- Screen feedback pass (ADR-0288) ----
 
     [Fact]
     public void ScreenFeedback_ForcesTheSceneTarget_OnlyOnTheEligibleTargetView()
@@ -220,7 +220,7 @@ public class FrameCapturePlannerTests
         Assert.Equal(before.RetainThisFrame, after.RetainThisFrame);
     }
 
-    // ---- Screen feedback pass on a view drawn into its own target (ADR-0285) ----
+    // ---- Screen feedback pass on a view drawn into its own target (ADR-0289) ----
 
     /// <summary>A target view drawn into the render target of its own surface, as a buffered virtual resolution view is.</summary>
     private static FrameCaptureInputs OnSurface() => Eligible() with

@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.Assets;
 
 /// <summary>
-/// ADR-0293, the runtime proof on the fixture <c>Projects/SourceEffectSample</c>: once the tooling compiled the project's
+/// ADR-0297, the runtime proof on the fixture <c>Projects/SourceEffectSample</c>: once the tooling compiled the project's
 /// <c>.fx</c>, <see cref="AssetContentManager.Acquire{T}(Guid)"/> by the catalogue id gives an <see cref="Effect"/> that
 /// declares the effect's parameters; after the source changes, a load from disk refuses the stale derived file. The project is
 /// copied to a temporary folder so the test may edit it. Skipped where no device can be created.

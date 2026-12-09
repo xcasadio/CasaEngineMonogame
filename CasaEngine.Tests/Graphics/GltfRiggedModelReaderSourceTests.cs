@@ -6,7 +6,7 @@ using Xunit;
 namespace CasaEngine.Tests.Graphics;
 
 /// <summary>
-/// What the glTF reader of the runtime keeps of the source file for the editor import (ADR-0294): source names, transforms,
+/// What the glTF reader of the runtime keeps of the source file for the editor import (ADR-0298): source names, transforms,
 /// tangents and indices, and, only when asked, the meshes no node uses and the materials no primitive uses.
 /// </summary>
 public class GltfRiggedModelReaderSourceTests

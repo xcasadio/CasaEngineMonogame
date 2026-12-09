@@ -1,9 +1,9 @@
-# ADR-0284: A game effect runs as a full-screen pass with a history
+# ADR-0288: A game effect runs as a full-screen pass with a history
 
 - **Status**: Accepted
 - **Date**: 2026-12-05
 - **Source**: this chantier: `docs/tasks/screen-feedback-pass-tasks.md` (decisions D1 to D3, proposals P1 to P6 approved by the author on 2026-12-05)
-- **See also**: ADR-0290 (the pass may cover the whole window, bands included); ADR-0293 (the effect may be catalogued as its `.fx` source, loaded from a derived cache)
+- **See also**: ADR-0294 (the pass may cover the whole window, bands included); ADR-0297 (the effect may be catalogued as its `.fx` source, loaded from a derived cache)
 
 ## Context
 

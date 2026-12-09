@@ -141,7 +141,7 @@ public class DemosGame : CasaEngineGame
         // its camera/UI setup must be finalized only after the world and views exist.
         GameManager.WorldLoaded += (_, _) => OnWorldLoaded();
 
-        // A world resumed after another one played (ADR-0289) gets new views: the screens opened on the views of the world
+        // A world resumed after another one played (ADR-0293) gets new views: the screens opened on the views of the world
         // that was replaced are gone, so the screens of the app are opened again.
         GameManager.WorldResumed += (_, _) => OnWorldResumed();
 
@@ -422,7 +422,7 @@ public class DemosGame : CasaEngineGame
     }
 
     /// <summary>
-    /// A world was resumed (ADR-0289): the engine replaced the views of the world that played, with their UI runtimes, so the
+    /// A world was resumed (ADR-0293): the engine replaced the views of the world that played, with their UI runtimes, so the
     /// reminder and the help panel of the demo, opened on the view of the resumed world before it went to sleep, are gone.
     /// Opens them again on the view the engine built, and logs how many screens the view held before and after.
     /// </summary>

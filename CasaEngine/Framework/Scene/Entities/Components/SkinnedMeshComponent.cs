@@ -96,7 +96,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     /// <summary>
     /// Colour the final colour of every pixel of this component tends to, by <see cref="TintAmount"/>
-    /// (<c>lerp(colour, TintColor, TintAmount)</c>, ADR-0291). Default white. Not serialized, not shown in the editor grid.
+    /// (<c>lerp(colour, TintColor, TintAmount)</c>, ADR-0295). Default white. Not serialized, not shown in the editor grid.
     /// </summary>
     [Browsable(false)]
     public Vector3 TintColor { get; set; } = Vector3.One;
@@ -115,7 +115,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// <summary>
     /// Colour the modulation colour of every pixel of this component tends to, by <see cref="BaseTintAmount"/>, before its product with
     /// the texture: <c>texel * lerp(m, BaseTintColor, BaseTintAmount)</c>, where <c>m</c> is the modulation colour the shader receives
-    /// (ADR-0292). A display colour, the same value in every colour pipeline mode. Default white. Components are brought to 0 or more
+    /// (ADR-0296). A display colour, the same value in every colour pipeline mode. Default white. Components are brought to 0 or more
     /// with no upper bound (a target above 1 brightens the texture); a NaN or infinite component becomes 0. Not serialized, not shown
     /// in the editor grid.
     /// </summary>
@@ -145,7 +145,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     /// <summary>
     /// When set, the <c>OPAQUE</c> and <c>MASK</c> primitives of this component are drawn in the transparent queue with this blend
-    /// mode (ADR-0288 states); a primitive already <c>BLEND</c> in the asset keeps its own mode (ADR-0291). A blended component is
+    /// mode (ADR-0292 states); a primitive already <c>BLEND</c> in the asset keeps its own mode (ADR-0295). A blended component is
     /// left out of the depth prepass and does not cast shadows. Default null: no effect. Not serialized, not shown in the editor grid.
     /// </summary>
     [Browsable(false)]

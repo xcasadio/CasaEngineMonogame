@@ -12,7 +12,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// ADR-0286, the acceptance of the chantier: the glTF preview draws a model with vertex colours, an embedded image and a skeleton
+/// ADR-0290, the acceptance of the chantier: the glTF preview draws a model with vertex colours, an embedded image and a skeleton
 /// with the same pixels as a game entity whose <see cref="SkinnedMeshComponent"/> names a <c>.model</c> of the same file, through
 /// the real flush of the skinned renderer, under the same lighting. Skipped where no device can be created.
 /// </summary>

@@ -1,4 +1,4 @@
-// A short full-screen effect for the full-screen pass (ADR-0284), kept as text source in the project (ADR-0293).
+// A short full-screen effect for the full-screen pass (ADR-0288), kept as text source in the project (ADR-0297).
 // The editor compiles it into .cache/effects/Effects/Ripple.fx.cfx; the runtime loads that derived file.
 
 #if OPENGL

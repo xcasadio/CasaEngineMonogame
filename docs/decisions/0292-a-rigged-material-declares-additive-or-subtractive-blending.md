@@ -1,4 +1,4 @@
-# ADR-0288: A rigged material declares additive or subtractive blending
+# ADR-0292: A rigged material declares additive or subtractive blending
 
 - **Status**: Accepted
 - **Date**: 2026-12-06

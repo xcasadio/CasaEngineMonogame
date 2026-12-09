@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The small scene shared by the skinned mesh GPU tests of ADR-0291: a 32 x 32 8-bit target cleared to a known colour, a camera looking
+/// The small scene shared by the skinned mesh GPU tests of ADR-0295: a 32 x 32 8-bit target cleared to a known colour, a camera looking
 /// down -Z, a double-sided square on bone 0 of the vertex colour <see cref="MeshColor"/>, and a pose that puts bone 0 at (0, 0, -distance)
 /// in both skinning modes.
 /// </summary>

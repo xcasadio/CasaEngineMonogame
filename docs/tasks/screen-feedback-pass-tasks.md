@@ -26,7 +26,7 @@ Ce que le moteur ne livre pas : un effet de jeu particulier. La démo de preuve 
 - **Fin du rendu d'une vue** (`CasaEngine/Framework/Rendering/RenderPipeline.cs`) : `FrameCapturePlanner.Plan` décide si la vue passe par la cible de scène (`:402-412`, règle dans `FrozenFrames/FrameCapturePlanner.cs:8-39`) ; la vue est dessinée par `RenderHdrView` en HDR (`:558`) ou `pipeline.RenderView` (`:562`), interface et surcouches comprises (`DefaultUICompositionService.cs:13-22` ; en HDR, tonemap, rendus post-tonemap et interface écrivent dans la cible de scène, `:1087-1102`, `ColorPipelinePlanner.cs:63-67`) ; si la cible de scène est utilisée, elle est copiée une fois vers le back buffer par un `SpriteBatch` opaque (`:567-586`). Sans cible de scène, la vue est dessinée directement dans le back buffer : un effet de fin de rendu exige donc de forcer la cible de scène, comme la retenue d'ADR-0086 le fait, sous ses conditions d'éligibilité (`FrameCapturePlanner.cs:17-22` : vue cible, `ClearColorBuffer`, cible initiale = back buffer, surface = back buffer, rectangle non vide). Forcer la cible de scène hors de ces conditions effacerait une vue qui n'efface pas sa couleur (`RenderPipeline.cs:504-509`) et prendrait un chemin jamais exercé pour une surface render target (`:445-453`).
 - **Image figée** (ADR-0086) : `FrozenFrameService` garde l'image du tour précédent, interface et voiles compris. Quand la retenue est active, la vue est dessinée dans la cible retenue (`RenderPipeline.cs:448-450` en Legacy, `:1182-1184` en HDR), copiée vers le back buffer (`:584`) puis marquée valide (`:593-595`). La retenue peut être active en même temps que la passe : P2 fixe la règle.
 - Les cibles du pool sont en `PreserveContents` (`RenderTargetPool.cs:76-84`).
-- Dernier ADR : 0283 ; le prochain numéro est 0284.
+- Dernier ADR : 0283 ; le prochain numéro est 0288.
 
 ## Décisions verrouillées
 
@@ -82,11 +82,11 @@ Ce que le moteur ne livre pas : un effet de jeu particulier. La démo de preuve 
 
 ### ✅ T1.1 — ADR
 
-- Objectif : ADR-0284 (`Proposed`) qui fixe D1 à D3 et P1 à P6 tels que validés.
-- Fichiers : `docs/decisions/0284-<titre>.md`, `docs/decisions/README.md`.
+- Objectif : ADR-0288 (`Proposed`) qui fixe D1 à D3 et P1 à P6 tels que validés.
+- Fichiers : `docs/decisions/0288-<titre>.md`, `docs/decisions/README.md`.
 - Validation : relecture ; l'index liste l'ADR ; `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(adr): add a full-screen pass with history driven by the game`
-- Note de validation (2026-12-05) : ADR-0284 écrite (`Proposed`), indexée ; décisions D1 à D3 et P1 à P6 approuvées par l'auteur le 2026-12-05 ; O2 tranché : l'image comprend l'interface et le voile (P2). `bash Tools/check-docs.sh --strict` : 0 violation.
+- Note de validation (2026-12-05) : ADR-0288 écrite (`Proposed`), indexée ; décisions D1 à D3 et P1 à P6 approuvées par l'auteur le 2026-12-05 ; O2 tranché : l'image comprend l'interface et le voile (P2). `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ### ✅ T1.2 — Service et décisions pures
 
@@ -131,10 +131,10 @@ Ce que le moteur ne livre pas : un effet de jeu particulier. La démo de preuve 
 
 ### ✅ T2.2 — Documentation
 
-- Objectif : `docs/engine/screen-feedback-pass.md` (en-tête `Status`, `Verified against`, `Summary`, `Code` ; usage côté jeu avec un exemple d'effet, entrées standard, cadence, limites), cité dans `docs/engine/README.md` ; ADR-0284 passe en `Accepted` si l'auteur le valide.
+- Objectif : `docs/engine/screen-feedback-pass.md` (en-tête `Status`, `Verified against`, `Summary`, `Code` ; usage côté jeu avec un exemple d'effet, entrées standard, cadence, limites), cité dans `docs/engine/README.md` ; ADR-0288 passe en `Accepted` si l'auteur le valide.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(engine): document the screen feedback pass`
-- Note de validation (2026-12-05) : `docs/engine/screen-feedback-pass.md` écrit (interface, entrées standard, cadence, éligibilité, image figée, exemple, preuve, limites), cité dans `docs/engine/README.md` ; la démo est ajoutée à la ligne « Engine validation » de `docs/engine/demos-main-menu.md`. ADR-0284 passe en `Accepted` le 2026-12-05, validée par l'auteur avec la fusion dans `main`. `bash Tools/check-docs.sh --strict` : 0 violation.
+- Note de validation (2026-12-05) : `docs/engine/screen-feedback-pass.md` écrit (interface, entrées standard, cadence, éligibilité, image figée, exemple, preuve, limites), cité dans `docs/engine/README.md` ; la démo est ajoutée à la ligne « Engine validation » de `docs/engine/demos-main-menu.md`. ADR-0288 passe en `Accepted` le 2026-12-05, validée par l'auteur avec la fusion dans `main`. `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ---
 

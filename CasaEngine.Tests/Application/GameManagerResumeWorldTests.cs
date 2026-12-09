@@ -15,7 +15,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// ADR-0289: a world sleeps while another plays, then is resumed. The sleeping state is public; <c>ResumeWorld</c> is deferred to
+/// ADR-0293: a world sleeps while another plays, then is resumed. The sleeping state is public; <c>ResumeWorld</c> is deferred to
 /// the next update, the last request wins, the resume applies the resolution, wakes the world, tells it the window size, remakes
 /// the views through the bootstrapper and raises <c>WorldResumed</c>, without <c>LoadContent</c> or <c>BeginPlay</c>. The steps
 /// that need a running game are the parameters of <see cref="GameManager.ApplyWorldResume"/>, as the game of these tests never ran.

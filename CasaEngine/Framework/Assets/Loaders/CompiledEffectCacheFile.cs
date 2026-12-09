@@ -4,7 +4,7 @@ using System.Text;
 namespace CasaEngine.Framework.Assets.Loaders;
 
 /// <summary>
-/// Reads the derived file of an effect that a project catalogues as its <c>.fx</c> source (ADR-0293), and checks it against
+/// Reads the derived file of an effect that a project catalogues as its <c>.fx</c> source (ADR-0297), and checks it against
 /// the sources before handing out the compiled code. The runtime never compiles: a missing, invalid or stale file is an error
 /// that says to open the project in the editor, or to run again the tool that wrote it.
 /// <para/>

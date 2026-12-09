@@ -660,7 +660,7 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTan(VSInputNmTxTan vin)
 }
 
 
-// Vertex shader: pixel lighting + texture + tangent + vertex color (static meshes with vertex colours, ADR-0295).
+// Vertex shader: pixel lighting + texture + tangent + vertex color (static meshes with vertex colours, ADR-0299).
 VSOutputPixelLightingTxTan VSBasicPixelLightingTxTanVc(VSInputNmTxTanVc vin)
 {
     VSOutputPixelLightingTxTan vout;
@@ -801,7 +801,7 @@ TECHNIQUE(LitForward_PixelLighting_Reflection, VSBasicPixelLighting, PSBasicPixe
 TECHNIQUE(LitForward_PixelLighting_Texture_Reflection, VSBasicPixelLightingTx, PSBasicPixelLightingTxReflection);
 TECHNIQUE(LitForward_PixelLighting_Texture_NormalMap_Reflection, VSBasicPixelLightingTxTan, PSBasicPixelLightingTxNormReflection);
 
-// Vertex colour variants of the normal map and reflection techniques (ADR-0295): the same pixel shaders, the vertex colour
+// Vertex colour variants of the normal map and reflection techniques (ADR-0299): the same pixel shaders, the vertex colour
 // multiplies the diffuse colour as in the other _VertexColor techniques.
 TECHNIQUE(LitForward_PixelLighting_Texture_NormalMap_VertexColor, VSBasicPixelLightingTxTanVc, PSBasicPixelLightingTxNorm);
 TECHNIQUE(LitForward_PixelLighting_Reflection_VertexColor, VSBasicPixelLightingVc, PSBasicPixelLightingReflection);

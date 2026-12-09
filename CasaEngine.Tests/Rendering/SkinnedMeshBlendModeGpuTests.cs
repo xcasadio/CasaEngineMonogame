@@ -13,7 +13,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0288 on a real device: an imported <c>BLEND</c> material whose blend mode is additive or subtractive gives, per channel,
+/// ADR-0292 on a real device: an imported <c>BLEND</c> material whose blend mode is additive or subtractive gives, per channel,
 /// <c>background + rgb * a</c> bounded at 1 and <c>background - rgb * a</c> bounded at 0, and keeps the alpha of the target; an
 /// alpha material keeps its former result. Checked on the renderer (its own transparent list, and the transparent queue of a view
 /// through <c>DrawTransparent</c>) in both skinning modes and both materials, and on the immediate draw of <see cref="RiggedModel"/>.
@@ -146,7 +146,7 @@ public class SkinnedMeshBlendModeGpuTests
                 expectedAlpha = background.W;
                 break;
             default:
-                // BlendState.AlphaBlend on a premultiplied output, as before ADR-0288.
+                // BlendState.AlphaBlend on a premultiplied output, as before ADR-0292.
                 expected = premultiplied + backgroundRgb * (1.0f - Alpha);
                 expectedAlpha = Alpha + background.W * (1.0f - Alpha);
                 break;

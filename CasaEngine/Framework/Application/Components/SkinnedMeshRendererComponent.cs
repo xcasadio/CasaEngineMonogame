@@ -88,7 +88,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         LitPbrMaterial pbrMaterial)
         => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial, Vector3.One, 0f, null, 1f);
 
-    /// <param name="tintColor">Colour the final colour tends to by <paramref name="tintAmount"/> (ADR-0291).</param>
+    /// <param name="tintColor">Colour the final colour tends to by <paramref name="tintAmount"/> (ADR-0295).</param>
     /// <param name="tintAmount">From 0 (no tint) to 1 (the tint colour).</param>
     /// <param name="blendModeOverride">When set, the opaque and masked primitives are blended in this mode; null changes nothing.</param>
     /// <param name="opacity">From 0 to 1; multiplies the coverage of the blended primitives.</param>
@@ -108,7 +108,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial,
             tintColor, tintAmount, blendModeOverride, opacity, Vector3.One, 0f);
 
-    /// <param name="baseTintColor">Colour the modulation colour tends to by <paramref name="baseTintAmount"/>, before its product with the texture (ADR-0292).</param>
+    /// <param name="baseTintColor">Colour the modulation colour tends to by <paramref name="baseTintAmount"/>, before its product with the texture (ADR-0296).</param>
     /// <param name="baseTintAmount">From 0 (no tint) to 1 (the target colour).</param>
     public void AddMesh(
         RiggedModel mesh,
@@ -760,7 +760,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         BlendState blendOverride = null;
         if (supportsCoverage && !coverage.IsLegacy)
         {
-            // A blend mode asked by the component (ADR-0291) wins over the own state of a material override.
+            // A blend mode asked by the component (ADR-0295) wins over the own state of a material override.
             blendOverride = coverage.IsBlend
                 ? !coverage.IsSourceBlend && !coverage.IsComponentBlend && material.BlendState is not null
                     && !ReferenceEquals(material.BlendState, BlendState.Opaque)
@@ -845,15 +845,15 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
             coverage.Bind(resolvedShader.Shader, _whiteTexture, context.Stats);
             resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedDoubleSided, mesh.IsDoubleSided ? 1.0f : 0.0f);
-            // A source BLEND material, and a blend mode asked by the component (ADR-0291), always premultiply (alpha, additive
-            // or subtractive, ADR-0288); a transparent override keeps its former rule: only the AlphaBlend instance itself expects a premultiplied output.
+            // A source BLEND material, and a blend mode asked by the component (ADR-0295), always premultiply (alpha, additive
+            // or subtractive, ADR-0292); a transparent override keeps its former rule: only the AlphaBlend instance itself expects a premultiplied output.
             bool premultiply = coverage.IsSourceBlend || coverage.IsComponentBlend || ReferenceEquals(blendOverride, BlendState.AlphaBlend);
             resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedPremultiplyOutput, premultiply ? 1.0f : 0.0f);
         }
 
         resolvedShader.Shader.SetParameter(ShaderParameterNames.ReceiveShadows, receiveShadows ? 1.0f : 0.0f);
 
-        // Per-component tints (ADR-0291, ADR-0292), set for every mesh, neutral values included, so a tinted component never leaks into the next one.
+        // Per-component tints (ADR-0295, ADR-0296), set for every mesh, neutral values included, so a tinted component never leaks into the next one.
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedTintColor, tintColor);
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedTintAmount, tintAmount);
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedBaseTintColor, baseTintColor);
@@ -1014,13 +1014,13 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         /// <summary>Per-component lit-pbr material (ADR-0111); when not null it wins over <see cref="Material"/>.</summary>
         public LitPbrMaterial PbrMaterial { get; set; }
 
-        /// <summary>Per-component tint colour (ADR-0291).</summary>
+        /// <summary>Per-component tint colour (ADR-0295).</summary>
         public Vector3 TintColor { get; set; } = Vector3.One;
 
         /// <summary>Per-component tint amount, 0 to 1.</summary>
         public float TintAmount { get; set; }
 
-        /// <summary>Per-component base tint colour (ADR-0292).</summary>
+        /// <summary>Per-component base tint colour (ADR-0296).</summary>
         public Vector3 BaseTintColor { get; set; } = Vector3.One;
 
         /// <summary>Per-component base tint amount, 0 to 1.</summary>

@@ -233,7 +233,7 @@ public sealed class ShaderVariantLibrary
             : "LitForward_PixelLighting";
     }
 
-    // A mesh with vertex colours takes the _VertexColor variant (ADR-0295): without it, the fallback would draw the mesh
+    // A mesh with vertex colours takes the _VertexColor variant (ADR-0299): without it, the fallback would draw the mesh
     // with the technique that ignores the colours, silently.
     private static string ResolveLitPbrTechnique(ShaderFeature features)
         => ((features & ShaderFeature.AlphaTest) != 0 ? "LitPbr_AlphaTest" : "LitPbr")

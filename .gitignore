@@ -82,6 +82,6 @@ Projects/OrientedSpriteSample/*.pdb
 Projects/WalkMeshSample/*.dll
 Projects/WalkMeshSample/*.pdb
 
-# Derived cache of a project (ADR-0293): compiled effects, written again by the editor #
+# Derived cache of a project (ADR-0297): compiled effects, written again by the editor #
 #######################################################################################
 .cache/

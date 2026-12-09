@@ -19,7 +19,7 @@ La demande part de trois faits observés dans l'éditeur sur un monde d'un proje
 - **Phase 2** : la correction de 3 (le cache de l'environnement résolu d'une vue survit à un changement de monde) ;
 - **Phase 3** : le lecteur glTF unique voulu par l'auteur (D1) : l'import d'un `.gltf`/`.glb` en `.staticModel`, seul chemin qui construit encore un modèle à partir d'un glTF par un autre lecteur, passe par le lecteur du runtime, et `GltfStaticModelReader` disparaît.
 
-- **Phase 4** : un `.staticModel` importé d'un glTF garde ses couleurs de sommet et ses images intégrées (D4), ce qui change son format et les shaders des modèles statiques (ADR-0295).
+- **Phase 4** : un `.staticModel` importé d'un glTF garde ses couleurs de sommet et ses images intégrées (D4), ce qui change son format et les shaders des modèles statiques (ADR-0299).
 
 Les phases 1 et 2 sont indépendantes et petites ; la phase 3 l'est aussi des deux premières ; la phase 4 suit la phase 3.
 
@@ -33,7 +33,7 @@ Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/
 |---|---|---|---|---|
 | Runtime et éditeur, asset `RiggedModel` d'un `.gltf`/`.glb` (via un `.model`) | `SkinnedMesh.Initialize` → `AssetContentManager.Acquire<RiggedModel>(id du .glb)` (`CasaEngine/Framework/Rendering/Models/SkinnedMesh.cs:34-37`) | `ModelLoader` (`CasaEngine/Framework/Assets/Loaders/ModelLoader.cs:16-29`) → `GltfRiggedModelReader` | `RiggedModel` | partagé, clé = id du `.glb` (`AssetContentManager.cs:72-86`) |
 | Monde : `SkinnedMeshComponent` → `.model` | `SkinnedMeshComponent.InitializeWithWorld` → `Acquire<SkinnedMesh>(SkinnedMeshAssetId)` (`SkinnedMeshComponent.cs:308-313`) | `AssetLoader<SkinnedMesh>` (JSON, `AssetLoaderRegistry.cs:43`) | `SkinnedMesh` | partagé, clé = id du `.model` |
-| Aperçu en lecture seule d'un `.gltf`/`.glb` (ADR-0286) | `AssetPreviewPanel.cs:613` → `GltfModelPreview.Load` (`CasaEngine.Editor/Controls/GltfModelPreview.cs:25`) | `new ModelLoader().LoadAsset` → `GltfRiggedModelReader` | `RiggedModel` | aucun : l'aperçu possède le modèle |
+| Aperçu en lecture seule d'un `.gltf`/`.glb` (ADR-0290) | `AssetPreviewPanel.cs:613` → `GltfModelPreview.Load` (`CasaEngine.Editor/Controls/GltfModelPreview.cs:25`) | `new ModelLoader().LoadAsset` → `GltfRiggedModelReader` | `RiggedModel` | aucun : l'aperçu possède le modèle |
 | Fiche d'information d'un `.gltf`/`.glb` | `AssetPreviewReader` (`CasaEngine.EditorServices/AssetPreview/AssetPreviewReader.cs:674-720`) | lecture de l'en-tête GLB et du JSON (`System.Text.Json`), pas de géométrie | lignes de texte (version, longueur, compteurs) | aucun |
 | Import éditeur, découpe squelette + animations | `EditorAssetImportService.TryImportSeparatedAnimationAssets` (`EditorAssetImportService.cs:376-432`) | `new GltfRiggedModelReader(null, null)` | `RiggedModel`, puis assets d'animation | aucun |
 | Import éditeur en `.staticModel` | `EditorAssetImportService.cs:59-65`, `ReadStaticModelWithConversion` (`:437-456`) | **`GltfStaticModelReader`** (`CasaEngine/Framework/Assets/Loaders/GltfStaticModelReader.cs`) | `StaticModelImportResult` → fichier `.staticModel` (géométrie en JSON) | aucun |
@@ -42,7 +42,7 @@ Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/
 
 - Aucune miniature de modèle : `ThumbnailCache` et ses rendus ne traitent que les sprites et les particules (`CasaEngine.Editor/ContentBrowser/Services/`).
 - Au runtime, un `.staticModel` est lu par `AssetLoader<StaticModel>` (JSON) ; aucun glTF n'y est relu.
-- Conclusion : **seul l'import en `.staticModel` construit un modèle à partir d'un glTF par un second lecteur.** Deux autres codes ouvrent un glTF sans construire de modèle : `AssetPreviewReader` (compteurs) et `AssimpToGltfConverter` (glTF vers glTF) ; voir Q4. `GltfStaticModelReader` ignore `COLOR_0`, ne lit pas les images intégrées et ne lit pas de squelette (ADR-0286, Consequences). `StaticModelMesh` stocke des `VertexPositionNormalTexture`/`VertexPositionNormalTextureTangent` sans couleur (`StaticModelMesh.cs:16-17`).
+- Conclusion : **seul l'import en `.staticModel` construit un modèle à partir d'un glTF par un second lecteur.** Deux autres codes ouvrent un glTF sans construire de modèle : `AssetPreviewReader` (compteurs) et `AssimpToGltfConverter` (glTF vers glTF) ; voir Q4. `GltfStaticModelReader` ignore `COLOR_0`, ne lit pas les images intégrées et ne lit pas de squelette (ADR-0290, Consequences). `StaticModelMesh` stocke des `VertexPositionNormalTexture`/`VertexPositionNormalTextureTangent` sans couleur (`StaticModelMesh.cs:16-17`).
 - **Repli actuel de l'import** : quand `GltfRiggedModelReader` refuse un fichier, l'import le relit avec `GltfStaticModelReader` (`EditorAssetImportService.cs:402-412`). Le lecteur du runtime renvoie `null` (`GltfRiggedModelReader.cs:86-104`) quand : `extensionsRequired` contient une extension autre que `KHR_materials_specular`, `KHR_materials_clearcoat` ou `KHR_mesh_quantization` (`GltfRiggedMaterialReader.cs:32-41`, `:231-233`) ; un matériau échoue à la validation de `GltfRiggedMaterialReader.TryRead` : image ni PNG ni JPEG (par exemple DDS ou TGA, que `AssimpToGltfConverter.ResolveAsset` intègre tels quels depuis un FBX, `AssimpToGltfConverter.cs:381-397`), référence d'image ou d'échantillonneur invalide, index `TEXCOORD` invalide, image illisible, mode de mélange `extras` invalide ou sans `alphaMode` BLEND, facteur non fini, textures clear-coat avec `KHR_materials_clearcoat` requis (`GltfRiggedMaterialReader.cs:85-91`, `:170-183`, `:218-225`, `:238-240`, `:269-273`, `:306-321`, `:325-328`, `:340-343`, `:365-368`). Le lecteur statique accepte tous ces fichiers : il ne contrôle pas les extensions, borne les facteurs, ignore les `extras` de mélange et garde les chemins de textures externes de tout format (`GltfStaticModelReader.cs:42-95`, `:174-219`, `:269-294`). **Tous ces fichiers s'importent donc aujourd'hui en `.staticModel`** ; après la phase 3, ils suivront la réponse à Q6.
 - L'avertissement du point 1 vient de `GltfRiggedMaterialReader.cs:43-47`, dans le seul lecteur du runtime : il est le même dans l'éditeur et le jeu, et ne change pas le rendu (le lecteur ignore l'extension, le matériau est rendu avec l'éclairage).
 
@@ -195,7 +195,7 @@ Lecture de `GltfStaticModelReader` (S) et de `GltfRiggedModelReader` avec `GltfR
 | Meshes qu'aucun nœud n'utilise | dans la liste des meshes | absents | Ajout : option du lecteur `ReadUnplacedMeshes`, fausse par défaut, qui les range dans `RiggedModel.UnplacedMeshes` (jamais dessinés) ; l'import l'active |
 | Matériaux : liste de tous les matériaux du fichier, index = index glTF | oui | seulement ceux des primitives lues | Ajout : option du lecteur `ReadUnusedMaterials`, fausse par défaut, qui lit les autres dans `RiggedModel.UnusedMaterials` ; un matériau inutilisé que la validation refuse est écarté avec un avertissement au lieu de refuser le fichier (le runtime lit ce fichier) |
 | Index d'un matériau | index glTF | `RiggedModelMesh.MaterialIndex` = index glTF ; `RiggedModelMaterial` ne le porte pas | Ajout : `RiggedModelMaterial.SourceIndex` (-1 pour le matériau par défaut) |
-| Nom d'un nœud | nom du fichier, vide s'il n'en a pas | `node-<index>` pour un nœud sans nom (ADR-0287) | Ajout : `RiggedModelNode.SourceName`, nom du fichier tel quel |
+| Nom d'un nœud | nom du fichier, vide s'il n'en a pas | `node-<index>` pour un nœud sans nom (ADR-0291) | Ajout : `RiggedModelNode.SourceName`, nom du fichier tel quel |
 | Racine | un seul nœud racine : lui ; sinon nœud synthétique `Root` | un seul : lui ; sinon `__GltfRoot__` | Identique au nom près : le convertisseur nomme `Root` |
 | Transformation d'un nœud | TRS de `LocalTransform.GetDecomposed()` | matrice `LocalMatrix` | Ajout : `RiggedModelNode.SourceTranslation`, `SourceRotation`, `SourceScale`, les mêmes TRS (décomposer la matrice en XNA ne redonne pas les mêmes flottants) |
 | Couleur de base | facteur, octets par `ClampByte` (une valeur au-dessus de 1 est prise comme un octet) | facteur `Vector4` borné à [0, 1] avec un avertissement ; fichier refusé si non fini | Identique dans [0, 1] (même formule dans le convertisseur). Écart hors de [0, 1], valeur que glTF interdit : R borne |
@@ -230,18 +230,18 @@ Aucun manque ne demande de changer ce que le runtime lit ni un format d'asset : 
 
 ### 🧪 T3.5 — Documentation et ADR de la phase 3
 
-- Fichiers : `docs/decisions/0294-one-gltf-reader-for-the-game-and-the-editor.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs d'import qui citent le lecteur statique, `docs/tasks/README.md`.
+- Fichiers : `docs/decisions/0298-one-gltf-reader-for-the-game-and-the-editor.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs d'import qui citent le lecteur statique, `docs/tasks/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(import): record the single glTF reader`
 - Vérifications (2026-12-09) : phase 3 réfutée sur un point P2 (ci-dessous), corrigée, puis confirmée par une revérification neuve ; phase 4 confirmée (identité au bit près des pixels LitPbr sans couleur, ancien `.xnb` contre nouveau).
 - Correction après la vérification de la phase 3 (2026-12-09, commit `fix(import): read a skewed node matrix again`) : le lecteur du runtime levait une exception sur un nœud dont la `matrix` n'a pas de forme TRS (cisaillée, interdite par glTF 2.0), à cause de la décomposition ajoutée en T3.3, même sans les options de l'import ; avant, ce fichier se chargeait par `LocalMatrix`. La décomposition échouée laisse maintenant `RiggedModelNode.HasSourceTransform` à faux et le fichier se charge comme avant ; le convertisseur refuse un tel modèle (erreur dans le journal, rien d'importé), comme l'ancien lecteur statique qui levait une exception. Test : `GltfRiggedModelReaderSourceTests.LoadAsset_ReadsASkewedNodeMatrix_WithoutSourceTransform`.
-- Note (2026-12-09) : ADR-0294 complété (code, champs ajoutés, deux options du lecteur, écarts restants, tests) ; reste `Proposed` jusqu'à la recette de l'auteur (T3.3 dans l'éditeur, table de T3.2), d'où 🧪. Index des plans à jour. Docs d'import : voir T3.4.
+- Note (2026-12-09) : ADR-0298 complété (code, champs ajoutés, deux options du lecteur, écarts restants, tests) ; reste `Proposed` jusqu'à la recette de l'auteur (T3.3 dans l'éditeur, table de T3.2), d'où 🧪. Index des plans à jour. Docs d'import : voir T3.4.
 
 ---
 
 ## Phase 4 — Couleurs de sommet et images intégrées dans le `.staticModel` (D4)
 
-Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `RiggedModel`). Le format d'asset change de façon additive (AGENTS.md §9.7) : ADR-0295.
+Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `RiggedModel`). Le format d'asset change de façon additive (AGENTS.md §9.7) : ADR-0299.
 
 État vérifié (2026-12-09) :
 
@@ -306,12 +306,12 @@ Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `Rigge
 - Commit : `feat(demos): show a static model with vertex colours and an embedded image`
 - Note (2026-12-09) : `StaticModelVertexColorsDemo` (thème Rendering). `Content/StaticModels/painted_tiles.gltf` est écrit pour le dépôt (grille 2 × 2, neuf `COLOR_0`, damier 8 × 8 gris intégré en PNG, tous deux générés par script) ; `painted_tiles.staticModel` et `painted_tiles-image-0.png` sont la sortie non retouchée de `EditorAssetImportService.ImportFile` sur ce fichier (passée par un test jetable, supprimé). Copiés par `Content.mgcb`, chargés par chemin ; la démo donne aux meshes un `LitDiffuseMaterial` à gauche, un `LitPbrMaterial` à droite. La démo se lance (`CASAENGINE_START_DEMO`, capture automatique, sortie 0) ; la capture montre les couleurs fondues sur le damier, identiques des deux côtés (premier essai : PBR surexposé par l'ambiant du matériau ajouté à celui de la scène ; ambiant du matériau remis à zéro). Note de contrôle dans `docs/engine/demos-check-notes.md`. 🧪 : capture à montrer à l'auteur.
 
-### 🧪 T4.6 — Documentation et ADR-0295
+### 🧪 T4.6 — Documentation et ADR-0299
 
-- Fichiers : `docs/decisions/0295-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs du format `.staticModel` et du rendu statique.
+- Fichiers : `docs/decisions/0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs du format `.staticModel` et du rendu statique.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(rendering): record vertex colours and embedded images of static models`
-- Note (2026-12-09) : ADR-0295 complété (« Implementation notes ») ; `docs/editor/asset-documents.md` décrit `colors` et l'import des images intégrées ; index des plans à jour. ADR-0295 reste `Proposed` jusqu'à la recette de l'auteur (démo de T4.5), d'où 🧪.
+- Note (2026-12-09) : ADR-0299 complété (« Implementation notes ») ; `docs/editor/asset-documents.md` décrit `colors` et l'import des images intégrées ; index des plans à jour. ADR-0299 reste `Proposed` jusqu'à la recette de l'auteur (démo de T4.5), d'où 🧪.
 
 ## Questions à l'auteur (toutes répondues le 2026-12-09)
 
@@ -325,7 +325,7 @@ Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `Rigge
 | Q7 ✅ D8 | Couleurs de sommet dans le `.staticModel` : un tableau facultatif `colors` par mesh (couleur d'affichage RGBA), absent = blanc, de sorte que les `.staticModel` existants se lisent sans migration ? | Oui. |
 | Q8 ✅ D9 | Quels shaders des modèles statiques lisent la couleur de sommet, et comment ? | `LitForward.fx` et `LitPbr.fx`, couleur de sommet multipliée par la couleur de base, comme pour les modèles à squelette (ADR-0157) ; les autres passes (ombre, profondeur) l'ignorent. |
 | Q9 ✅ D10 | Images intégrées : les écrire à l'import en fichiers PNG/JPEG à côté du modèle, déclarés comme des `.texture` comme les images externes ? | Oui. |
-| Q6 ✅ D6 | Un glTF que le lecteur du runtime refuse (extension requise non lue, ou matériau refusé : image ni PNG ni JPEG comme une texture DDS ou TGA venue d'un FBX, `extras` de mélange invalides, facteur non fini, référence invalide) s'importe aujourd'hui en `.staticModel` par le repli sur le lecteur statique. Après la phase 3 : (a) l'import le refuse et affiche l'erreur du lecteur ; (b) l'import le refuse avec un avertissement et garde le fichier source copié ; (c) autre. | (a) : comme l'aperçu (ADR-0286, « a file the runtime loader refuses shows the error ») et le jeu, qui ne pourraient pas le lire non plus. |
+| Q6 ✅ D6 | Un glTF que le lecteur du runtime refuse (extension requise non lue, ou matériau refusé : image ni PNG ni JPEG comme une texture DDS ou TGA venue d'un FBX, `extras` de mélange invalides, facteur non fini, référence invalide) s'importe aujourd'hui en `.staticModel` par le repli sur le lecteur statique. Après la phase 3 : (a) l'import le refuse et affiche l'erreur du lecteur ; (b) l'import le refuse avec un avertissement et garde le fichier source copié ; (c) autre. | (a) : comme l'aperçu (ADR-0290, « a file the runtime loader refuses shows the error ») et le jeu, qui ne pourraient pas le lire non plus. |
 
 ## Points ouverts
 

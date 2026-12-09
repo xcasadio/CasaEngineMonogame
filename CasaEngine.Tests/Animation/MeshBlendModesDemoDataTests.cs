@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// The content of the mesh blend modes demo (<c>CasaEngine.Demos/Content/SkinnedMesh/blend_discs.gltf</c>, ADR-0288): what
+/// The content of the mesh blend modes demo (<c>CasaEngine.Demos/Content/SkinnedMesh/blend_discs.gltf</c>, ADR-0292): what
 /// the demo relies on is true of the file, read by the engine's own reader. The demo itself needs a window and is not run here.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

@@ -208,7 +208,7 @@ public sealed class World : ObjectBase
     /// True while the world sleeps (ADR-0259): no entity of it is active, so no component is updated, drawn or registered
     /// anywhere, and the world keeps its entities, their flags, their resources and its proxy. The editor puts the edit
     /// world to sleep while the play copy runs, and a game can keep a world asleep while another one plays
-    /// (ADR-0289, <see cref="Application.GameManager.ResumeWorld"/>). Set by <see cref="Sleep"/> and <see cref="Wake"/> only.
+    /// (ADR-0293, <see cref="Application.GameManager.ResumeWorld"/>). Set by <see cref="Sleep"/> and <see cref="Wake"/> only.
     /// </summary>
     public bool IsAsleep { get; private set; }
 
@@ -219,7 +219,7 @@ public sealed class World : ObjectBase
     /// stays). An entity that enters or is enabled while the world sleeps stays inactive. Does nothing when the world is
     /// already asleep. A callback that throws is logged and the others are called.
     /// <para/>
-    /// To leave a world and come back to it (ADR-0289): put it to sleep, install the other world with
+    /// To leave a world and come back to it (ADR-0293): put it to sleep, install the other world with
     /// <see cref="Application.GameManager.SetWorldToLoad(World)"/> (a world loaded by the caller, not by name:
     /// <see cref="Application.GameManager.SetWorldToLoad(string)"/> throws while the current world sleeps), then give the
     /// sleeping world back with <see cref="Application.GameManager.ResumeWorld"/>, which wakes it. The caller owns the sleeping

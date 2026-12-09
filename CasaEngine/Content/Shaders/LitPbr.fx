@@ -628,7 +628,7 @@ VSOutputPixelLightingTx VSLitPbr(VSInputNmTx vin)
 }
 
 
-// Vertex shader: position, normal, texture coordinate, vertex colour (ADR-0295). The vertex colour is a display colour and
+// Vertex shader: position, normal, texture coordinate, vertex colour (ADR-0299). The vertex colour is a display colour and
 // multiplies the base colour, alpha included, as COLOR_0 multiplies the base colour in glTF 2.0; the pixel shaders multiply by
 // Diffuse, which the vertex shaders without a vertex colour leave at 1 (an exact product).
 VSOutputPixelLightingTx VSLitPbrVc(VSInputNmTxVc vin)
@@ -664,7 +664,7 @@ VSOutputPixelLightingTxTan VSLitPbrTangent(VSInputNmTxTan vin)
 }
 
 
-// Vertex shader: position, normal, texture coordinate, tangent, vertex colour (ADR-0295).
+// Vertex shader: position, normal, texture coordinate, tangent, vertex colour (ADR-0299).
 VSOutputPixelLightingTxTan VSLitPbrTangentVc(VSInputNmTxTanVc vin)
 {
     VSOutputPixelLightingTxTan vout;
@@ -737,7 +737,7 @@ TECHNIQUE(LitPbr_NormalMap_AlphaTest, VSLitPbrTangent, PSLitPbrNormalMapAlphaTes
 TECHNIQUE(LitPbr_Transparent, VSLitPbr, PSLitPbrTransparent);
 TECHNIQUE(LitPbr_NormalMap_Transparent, VSLitPbrTangent, PSLitPbrNormalMapTransparent);
 
-// Vertex colour variants (ADR-0295): the same pixel shaders.
+// Vertex colour variants (ADR-0299): the same pixel shaders.
 TECHNIQUE(LitPbr_VertexColor, VSLitPbrVc, PSLitPbr);
 TECHNIQUE(LitPbr_AlphaTest_VertexColor, VSLitPbrVc, PSLitPbrAlphaTest);
 TECHNIQUE(LitPbr_NormalMap_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMap);

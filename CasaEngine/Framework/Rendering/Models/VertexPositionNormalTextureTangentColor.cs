@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering.Models;
 
-/// <summary>A static model vertex with a tangent and a vertex colour, a display colour (ADR-0123, ADR-0157, ADR-0295).</summary>
+/// <summary>A static model vertex with a tangent and a vertex colour, a display colour (ADR-0123, ADR-0157, ADR-0299).</summary>
 public struct VertexPositionNormalTextureTangentColor : IVertexType
 {
     public Vector3 Position;

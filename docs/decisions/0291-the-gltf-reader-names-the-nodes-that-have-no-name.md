@@ -1,4 +1,4 @@
-# ADR-0287: The glTF reader names the nodes that have no name
+# ADR-0291: The glTF reader names the nodes that have no name
 
 - **Status**: Accepted
 - **Date**: 2026-12-05

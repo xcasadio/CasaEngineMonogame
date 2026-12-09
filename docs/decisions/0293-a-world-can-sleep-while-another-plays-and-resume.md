@@ -1,4 +1,4 @@
-# ADR-0289: A world can sleep while another plays, then resume
+# ADR-0293: A world can sleep while another plays, then resume
 
 - **Status**: Proposed
 - **Date**: 2026-12-07

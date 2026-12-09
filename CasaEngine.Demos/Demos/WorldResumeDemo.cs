@@ -17,7 +17,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A world that sleeps while another one plays, then comes back (ADR-0289). World A (a virtual resolution of 320 x 240,
+/// A world that sleeps while another one plays, then comes back (ADR-0293). World A (a virtual resolution of 320 x 240,
 /// a camera above and behind, three cubes that swing and count their frames) is put to sleep by <see cref="World.Sleep"/>,
 /// and world B (640 x 360, a camera above, two spinning cubes), built by this demo and installed with
 /// <see cref="GameManager.SetWorldToLoad(World)"/>, plays. <see cref="GameManager.ResumeWorld"/> then gives A back: the
@@ -230,7 +230,7 @@ public class WorldResumeDemo : Demo
         }
 
         // The app clears the current world, and B, when it is the current one, with it. A world that sleeps is the demo's
-        // (ADR-0289): it is not the current world, nobody else clears it.
+        // (ADR-0293): it is not the current world, nobody else clears it.
         if (_worldA is { IsAsleep: true })
         {
             _worldA.Clear();

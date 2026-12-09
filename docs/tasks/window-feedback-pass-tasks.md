@@ -1,35 +1,35 @@
 # Plan agent IA — Passe plein écran sur toute la fenêtre, bandes comprises
 
-Plan d'exécution écrit le 2026-12-07 pour un jeu dont un monde est dessiné dans une résolution virtuelle tamponnée (ADR-0087, bandes noires autour de l'image) et qui veut qu'un effet plein écran avec historique (ADR-0284, ADR-0285) couvre toute la fenêtre, bandes comprises, le temps de l'effet, alors que le monde garde ses bandes avant et après. Demande de l'auteur du 2026-12-07 (un effet de transition qui doit être « plein écran » et couvrir les bandes). Les décisions D1 → D6 ci-dessous sont celles de l'agent ; l'auteur a approuvé le plan le 2026-12-07.
+Plan d'exécution écrit le 2026-12-07 pour un jeu dont un monde est dessiné dans une résolution virtuelle tamponnée (ADR-0087, bandes noires autour de l'image) et qui veut qu'un effet plein écran avec historique (ADR-0288, ADR-0289) couvre toute la fenêtre, bandes comprises, le temps de l'effet, alors que le monde garde ses bandes avant et après. Demande de l'auteur du 2026-12-07 (un effet de transition qui doit être « plein écran » et couvrir les bandes). Les décisions D1 → D6 ci-dessous sont celles de l'agent ; l'auteur a approuvé le plan le 2026-12-07.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
 ## Objectif
 
-Donner à la passe plein écran (ADR-0284) une portée « fenêtre » : pour une vue dessinée dans sa propre cible et montrée par un présentateur (ADR-0285, ADR-0087), l'effet lit et écrit l'image de toute la fenêtre telle que le présentateur la produit (image mise à l'échelle et bandes), avec son historique à la taille de la fenêtre, et l'effet reçoit le rectangle où l'image de la vue est posée. La portée par défaut reste celle d'aujourd'hui (la cible de la vue).
+Donner à la passe plein écran (ADR-0288) une portée « fenêtre » : pour une vue dessinée dans sa propre cible et montrée par un présentateur (ADR-0289, ADR-0087), l'effet lit et écrit l'image de toute la fenêtre telle que le présentateur la produit (image mise à l'échelle et bandes), avec son historique à la taille de la fenêtre, et l'effet reçoit le rectangle où l'image de la vue est posée. La portée par défaut reste celle d'aujourd'hui (la cible de la vue).
 
 Hors périmètre : un effet sur plusieurs vues à la fois ; un effet sur une vue sans présentateur autre que le comportement actuel ; tout changement du présentateur hors de la frame où la portée « fenêtre » est active ; l'effet du jeu lui-même (il est réécrit côté jeu après la fusion).
 
 ## État vérifié du dépôt (2026-12-07, `main` = `52262d1f`)
 
-- Passe : `RenderPipeline.cs:593-605` lance `screenFeedback.Run` sur `view.Surface.RenderTarget` (vue dessinée dans sa cible, ADR-0285, `plan.ScreenFeedbackOnSurface`) ou sur la cible de scène, à la taille `viewRectangle` (la taille virtuelle pour une vue tamponnée) ; `ScreenFeedbackPass.ApplyEffect` et `CopyOutputTo` (`ScreenFeedbackPass.cs:139-186`) travaillent à cette taille, historique compris (`EnsureTargets`, `:188-204`).
+- Passe : `RenderPipeline.cs:593-605` lance `screenFeedback.Run` sur `view.Surface.RenderTarget` (vue dessinée dans sa cible, ADR-0289, `plan.ScreenFeedbackOnSurface`) ou sur la cible de scène, à la taille `viewRectangle` (la taille virtuelle pour une vue tamponnée) ; `ScreenFeedbackPass.ApplyEffect` et `CopyOutputTo` (`ScreenFeedbackPass.cs:139-186`) travaillent à cette taille, historique compris (`EnsureTargets`, `:188-204`).
 - Présentateur : étape 8 de la vue, après la passe (`RenderPipeline.cs:670-673`) ; `VirtualResolutionPresenter.Present` (`VirtualResolutionPresenter.cs:82-114`) efface toute la cible liée à la taille du tampon d'affichage (`PresentationParameters`, `:99-102`), puis dessine la cible de la vue dans `PresentedRect` (`:104-106`) : les bandes sont cet effacement. Il est créé par `DefaultRuntimeViewBootstrapper.cs:46-68` pour les modes tamponnés.
 - Entrées de l'effet : `SceneTexture`, `HistoryTexture`, `HistoryValid`, `ViewSize`, `TexelSize`, chacune posée seulement si l'effet la déclare (`ScreenFeedbackPass.BindInputs`, `:206-240`).
 - `ScreenFeedbackOptions` (`ScreenFeedbackOptions.cs`) n'a aucun réglage ; son commentaire prévoit d'en ajouter sans changer la signature de `ScreenFeedbackService.Start`.
 - Aucun crochet n'exécute la passe après le présentateur ; le tampon d'affichage n'est pas une `RenderTarget2D`.
 - Tests : `CasaEngine.Tests/Rendering/ScreenFeedback/` (`ScreenFeedbackServiceTests.cs`, `ScreenFeedbackPassGpuTests.cs`, `ScreenFeedbackPipelineGpuTests.cs`, dont le cas d'une vue dans sa cible) ; présentation tamponnée : `CasaEngine.Tests/Rendering/BufferedPresentationGpuTests.cs`, `BufferedViewGpuTests.cs`. Démo : `CasaEngine.Demos/Demos/ScreenFeedbackDemo.cs` (`CASAENGINE_DEMO_VIEW=Buffered`).
-- Arbre de travail : worktree `D:/development/repo/CasaEngineMonogame-window-pass`, branche `chantier/window-feedback-pass` depuis `main`, propre. Un autre chantier (`chantier/world-resume`) prend ADR-0289 : ce plan prend ADR-0290.
+- Arbre de travail : worktree `D:/development/repo/CasaEngineMonogame-window-pass`, branche `chantier/window-feedback-pass` depuis `main`, propre. Un autre chantier (`chantier/world-resume`) prend ADR-0293 : ce plan prend ADR-0294.
 
 ## Décisions verrouillées
 
 | Réf | Décision |
 |---|---|
 | D1 | Changement additif. `ScreenFeedbackOptions` gagne `Scope` (énumération nouvelle `ScreenFeedbackScope` : `View`, valeur par défaut, comportement actuel inchangé ; `Window`). `ScreenFeedbackService` garde la portée de l'effet en cours ; rien de public n'est renommé ni retiré. |
-| D2 | Portée `Window` sur une vue dessinée dans sa propre cible et montrée par un `VirtualResolutionPresenter` (le cas d'ADR-0285 dont le présentateur est de ce type ; c'est le seul présentateur du moteur qui couvre toute la fenêtre, puisqu'il efface toute la cible liée avant de poser l'image, `VirtualResolutionPresenter.cs:99-106`, et qui expose le rectangle posé) : la passe ne tourne plus à l'insertion d'ADR-0284 pour cette vue ; à l'étape 8, le présentateur dessine dans une cible du pool à la taille du tampon d'affichage (au lieu du tampon), la passe tourne sur cette cible avec son historique à cette taille, puis la cible est copiée dans le tampon d'affichage. Les états GPU sont rendus comme avant. Portée `Window` sur toute autre vue (tampon d'affichage, sans présentateur, ou présentateur d'un autre type : `TexturePresenter` ne dessine rien et expose la cible à une interface, `BackBufferPresenter` dessine dans un sous-rectangle sans couvrir la fenêtre) : même comportement que `View` ; c'est écrit dans la doc XML. `IViewPresenter` ne change pas. La taille de la fenêtre est celle du tampon d'affichage (`GraphicsDevice.PresentationParameters.BackBufferWidth`/`BackBufferHeight`, la même que le présentateur efface) ; en portée `Window`, c'est elle, et non `viewRectangle`, qui est passée à `ScreenFeedbackService.Decide` (taille de sortie retenue, `ScreenFeedbackService.cs:88-106`) et à `ReleaseTargetsIfResized`. |
+| D2 | Portée `Window` sur une vue dessinée dans sa propre cible et montrée par un `VirtualResolutionPresenter` (le cas d'ADR-0289 dont le présentateur est de ce type ; c'est le seul présentateur du moteur qui couvre toute la fenêtre, puisqu'il efface toute la cible liée avant de poser l'image, `VirtualResolutionPresenter.cs:99-106`, et qui expose le rectangle posé) : la passe ne tourne plus à l'insertion d'ADR-0288 pour cette vue ; à l'étape 8, le présentateur dessine dans une cible du pool à la taille du tampon d'affichage (au lieu du tampon), la passe tourne sur cette cible avec son historique à cette taille, puis la cible est copiée dans le tampon d'affichage. Les états GPU sont rendus comme avant. Portée `Window` sur toute autre vue (tampon d'affichage, sans présentateur, ou présentateur d'un autre type : `TexturePresenter` ne dessine rien et expose la cible à une interface, `BackBufferPresenter` dessine dans un sous-rectangle sans couvrir la fenêtre) : même comportement que `View` ; c'est écrit dans la doc XML. `IViewPresenter` ne change pas. La taille de la fenêtre est celle du tampon d'affichage (`GraphicsDevice.PresentationParameters.BackBufferWidth`/`BackBufferHeight`, la même que le présentateur efface) ; en portée `Window`, c'est elle, et non `viewRectangle`, qui est passée à `ScreenFeedbackService.Decide` (taille de sortie retenue, `ScreenFeedbackService.cs:88-106`) et à `ReleaseTargetsIfResized`. |
 | D3 | Entrée standard nouvelle `PresentedRect` (float4 : x, y, largeur, hauteur en pixels de la cible de la passe) posée si l'effet la déclare : en portée `Window`, `VirtualResolutionPresenter.PresentedRect` (propriété publique existante) ; en portée `View`, toute la cible (0, 0, `ViewSize`). `ViewSize` et `TexelSize` valent la taille de la cible de la passe (la fenêtre en portée `Window`). |
 | D4 | Changement de taille de la fenêtre pendant l'effet : l'historique est rendu au pool et repart de l'image courante, comme pour la taille de la vue aujourd'hui (`ReleaseTargetsIfResized`). |
 | D5 | La rétention et l'image figée (ADR-0086) ne changent pas ; la portée `Window` ne s'applique pas à une vue retenue (écrit comme limite dans l'ADR) si la lecture du code montre un conflit, sinon elle s'y applique sans changement. |
-| D6 | ADR-0290 enregistre D1 à D5. |
+| D6 | ADR-0294 enregistre D1 à D5. |
 
 ## Règles d'exécution pour l'agent
 
@@ -58,13 +58,13 @@ Hors périmètre : un effet sur plusieurs vues à la fois ; un effet sur une vue
 
 ## Phase 0 — Décision
 
-### ✅ T0.1 — ADR-0290
+### ✅ T0.1 — ADR-0294
 
-- Objectif : D1 à D5 enregistrés (`Proposed` jusqu'à la fusion), index de `docs/decisions/README.md`, renvoi depuis ADR-0284 et ADR-0285 par une ligne « See also » si leur format le permet (sans réécrire leur décision).
-- Fichiers : `docs/decisions/0290-the-full-screen-pass-may-cover-the-whole-window.md`, `docs/decisions/README.md`.
+- Objectif : D1 à D5 enregistrés (`Proposed` jusqu'à la fusion), index de `docs/decisions/README.md`, renvoi depuis ADR-0288 et ADR-0289 par une ligne « See also » si leur format le permet (sans réécrire leur décision).
+- Fichiers : `docs/decisions/0294-the-full-screen-pass-may-cover-the-whole-window.md`, `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(adr): the full-screen pass may cover the whole window`
-- Validation faite (2026-12-07) : ADR-0290 écrit (Proposed), index mis à jour, ligne « See also » ajoutée à ADR-0284 et ADR-0285 ; contrôles de `Tools/check-docs.sh --strict` : 0 violation (voir la note sur la lenteur du script dans le rapport de T2.1).
+- Validation faite (2026-12-07) : ADR-0294 écrit (Proposed), index mis à jour, ligne « See also » ajoutée à ADR-0288 et ADR-0289 ; contrôles de `Tools/check-docs.sh --strict` : 0 violation (voir la note sur la lenteur du script dans le rapport de T2.1).
 
 ## Phase 1 — Runtime
 
@@ -74,7 +74,7 @@ Hors périmètre : un effet sur plusieurs vues à la fois ; un effet sur une vue
 - Fichiers : `CasaEngine/Framework/Rendering/ScreenFeedback/ScreenFeedbackOptions.cs`, `ScreenFeedbackScope.cs` (nouveau), `ScreenFeedbackService.cs`, `ScreenFeedbackPlanner.cs` et `ScreenFeedbackInputs.cs` si la décision doit porter la portée, `ScreenFeedbackPass.cs` (entrée `PresentedRect`, cible à la taille de la fenêtre), `CasaEngine/Framework/Rendering/RenderPipeline.cs` (étape 8), `VirtualResolutionPresenter.cs` seulement si `Present` doit dessiner dans la cible liée sans changer son comportement actuel (`IViewPresenter`, `TexturePresenter`, `BackBufferPresenter` ne changent pas) ; `CasaEngine.Tests/Rendering/ScreenFeedback/` (tests nouveaux).
 - Étapes :
   1. `ScreenFeedbackScope`, `ScreenFeedbackOptions.Scope`, la portée gardée par le service ;
-  2. le planificateur ne lance pas la passe à l'insertion d'ADR-0284 pour une vue en portée `Window` montrée par un `VirtualResolutionPresenter` ; `Decide` et `ReleaseTargetsIfResized` reçoivent alors la taille du tampon d'affichage (D2) ; à l'étape 8, présentateur dans une cible du pool à la taille du tampon, passe, copie au tampon ; états GPU rendus ;
+  2. le planificateur ne lance pas la passe à l'insertion d'ADR-0288 pour une vue en portée `Window` montrée par un `VirtualResolutionPresenter` ; `Decide` et `ReleaseTargetsIfResized` reçoivent alors la taille du tampon d'affichage (D2) ; à l'étape 8, présentateur dans une cible du pool à la taille du tampon, passe, copie au tampon ; états GPU rendus ;
   3. entrée `PresentedRect` (D3), `ViewSize` et `TexelSize` à la taille de la cible de la passe ;
   4. D4 : historique rendu au changement de taille de la fenêtre ;
   5. tests :

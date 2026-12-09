@@ -167,11 +167,11 @@ BEGIN_CONSTANTS
     float4 SkinnedOverrideCoverage;
     float SkinnedDoubleSided;
     float SkinnedPremultiplyOutput;
-    // Per-component tint (ADR-0291): the final colour tends to SkinnedTintColor (a display colour) by SkinnedTintAmount, 0 to 1.
+    // Per-component tint (ADR-0295): the final colour tends to SkinnedTintColor (a display colour) by SkinnedTintAmount, 0 to 1.
     // No slot is pinned. Only the lit techniques read them.
     float3 SkinnedTintColor;
     float SkinnedTintAmount;
-    // Per-component base colour tint (ADR-0292): the modulation colour m (the vertex colour, times BaseColor in the PBR techniques)
+    // Per-component base colour tint (ADR-0296): the modulation colour m (the vertex colour, times BaseColor in the PBR techniques)
     // tends to SkinnedBaseTintColor by SkinnedBaseTintAmount, 0 to 1, before its product with the texel: texel * lerp(m, target, amount).
     // Both are display colours, mixed before DecodeColor. No slot is pinned. Only the lit techniques read them.
     float3 SkinnedBaseTintColor;
@@ -463,7 +463,7 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDraw(VsInputSkinnedQuad input)
 float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input, SKINNED_FRONT_FACE) : COLOR0
 {
     float4 texel = SAMPLE_TEXTURE(Texture, input.TexureCoordinateA);
-    // Base tint (ADR-0292): the modulation colour m (the vertex colour) tends to the target before its product with the texel, so the
+    // Base tint (ADR-0296): the modulation colour m (the vertex colour) tends to the target before its product with the texel, so the
     // product below is texel * lerp(m, target, amount). At an amount of 0 the lerp returns m itself: the output is the one of before.
     input.Color.rgb = lerp(input.Color.rgb, SkinnedBaseTintColor, SkinnedBaseTintAmount);
     float4 texelColor = DecodeColor4(texel * input.Color);
@@ -543,7 +543,7 @@ float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input, SKINNED_FRONT_FA
 
     // The bound material colour and texture multiply the vertex colour before decoding (ADR-0106).
     baseColor *= input.Color;
-    // Base tint (ADR-0292): the modulation colour m is BaseColor * vertex colour; the correction is zero at an amount of 0.
+    // Base tint (ADR-0296): the modulation colour m is BaseColor * vertex colour; the correction is zero at an amount of 0.
     baseColor.rgb += SkinnedBaseTintAmount * texelRgb * (SkinnedBaseTintColor - BaseColor.rgb * input.Color.rgb);
 
     float coverage = SkinnedSourceCoverage.x < 0.5f

@@ -305,7 +305,7 @@ public class AssetContentManager
     /// The root folder of the active project, against which catalogued file names are resolved: the
     /// <see cref="EngineRuntimeContext.ProjectPath"/> of <see cref="RuntimeContext"/> when there is one, otherwise the
     /// global project path. A loader that reads a file derived from its asset, such as the compiled form of an effect
-    /// source (ADR-0293), locates it from here.
+    /// source (ADR-0297), locates it from here.
     /// </summary>
     public string ProjectRootPath => ProjectRoot;
 
