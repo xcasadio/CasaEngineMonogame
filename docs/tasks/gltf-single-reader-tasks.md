@@ -146,11 +146,12 @@ Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/
 - Commit : `fix(rendering): resolve the environment again when a view changes world`
 - Note de validation (2026-12-09) : `ResolvedEnvironmentCache` garde les instances des réglages résolus (monde et surcharge) et les compare par `ReferenceEquals`. Trois tests dans `CasaEngine.Tests/Rendering/ResolvedEnvironmentCacheTests.cs` : changer de monde, ou de surcharge, à version égale et sans `IsDirty`, résout de nouveau (les deux échouent sans le correctif : ambiance 0,05 ou 0,25 gardée au lieu de 1) ; sans changement, le cache sert la valeur gardée. Build des deux solutions sans erreur ; `dotnet test` 11 019/11 021, les deux échecs (`EditorRemoteServerTests.NetworkRedirectorClient_IsDroppedWithoutAnAnswer`, `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`) passent seuls, 40/40 : sensibles à la charge, sans lien.
 
-### ⏳ T2.2 — Recette du rendu d'édition
+### 🧪 T2.2 — Recette du rendu d'édition
 
 - Étapes : éditeur de la branche lancé à part sur une copie du projet de l'auteur, avec son monde de départ d'origine ; `world.open` du monde aux quatre modèles ; mêmes échelles de 1/250 par `property.set` ; `capture.viewport`. Les modèles sont en couleur, comme quand ce monde est le monde de départ. Vérifier aussi un aller-retour Play/Stop. Captures gardées dans le dossier temporaire et montrées à l'auteur, jamais committées.
 - Validation : accord de l'auteur sur les captures ; sinon 🧪.
 - Commit : `docs(tasks): record the editor render check after a world change`
+- Note de validation (2026-12-09) : éditeur de la branche (`abf6b046`) lancé à part sur une copie du projet de l'auteur, monde de départ d'origine ; `world.open` du monde aux quatre modèles, échelles de 1/250, `capture.viewport` : la vue d'édition est en couleur, identique à la capture prise quand ce monde est le monde de départ ; sur `80f5b44c`, la même suite donnait une vue presque noire. Après Play puis Stop, la vue d'édition reste en couleur ; aucune erreur au journal. La capture prise pendant le Play montre la vue de la caméra du jeu, scène minuscule au centre : elle ne permet pas de juger le rendu et sort du périmètre de cette tâche. Captures dans le dossier temporaire de la session, non committées. 🧪 jusqu'au regard de l'auteur.
 
 ---
 
