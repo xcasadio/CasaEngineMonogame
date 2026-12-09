@@ -233,6 +233,7 @@ Aucun manque ne demande de changer ce que le runtime lit ni un format d'asset : 
 - Fichiers : `docs/decisions/0294-one-gltf-reader-for-the-game-and-the-editor.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs d'import qui citent le lecteur statique, `docs/tasks/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(import): record the single glTF reader`
+- Correction après la vérification de la phase 3 (2026-12-09, commit `fix(import): read a skewed node matrix again`) : le lecteur du runtime levait une exception sur un nœud dont la `matrix` n'a pas de forme TRS (cisaillée, interdite par glTF 2.0), à cause de la décomposition ajoutée en T3.3, même sans les options de l'import ; avant, ce fichier se chargeait par `LocalMatrix`. La décomposition échouée laisse maintenant `RiggedModelNode.HasSourceTransform` à faux et le fichier se charge comme avant ; le convertisseur refuse un tel modèle (erreur dans le journal, rien d'importé), comme l'ancien lecteur statique qui levait une exception. Test : `GltfRiggedModelReaderSourceTests.LoadAsset_ReadsASkewedNodeMatrix_WithoutSourceTransform`.
 - Note (2026-12-09) : ADR-0294 complété (code, champs ajoutés, deux options du lecteur, écarts restants, tests) ; reste `Proposed` jusqu'à la recette de l'auteur (T3.3 dans l'éditeur, table de T3.2), d'où 🧪. Index des plans à jour. Docs d'import : voir T3.4.
 
 ---
@@ -327,6 +328,8 @@ Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `Rigge
 | O1 | Le jeu change-t-il de monde sur une même vue sans repasser par le cache ? Le défaut du point 3 est dans le runtime ; la correction peut changer le rendu d'un monde qui profitait sans le savoir d'un environnement périmé. À regarder sur le projet de l'auteur après T2.1. | T2.2 |
 | O2 | Les mondes déjà enregistrés depuis l'éditeur avec un `SkinnedMeshComponent` portent l'id du `.glb` dans `skinned_mesh_id`. Aucun dans le dépôt ; à vérifier dans les projets de l'auteur. Pas de migration automatique prévue. | T1.1 |
 | O3 | Le constructeur de copie `SkinnedMeshComponent(SkinnedMeshComponent other)` (`SkinnedMeshComponent.cs:268-298`, utilisé par `Clone` et `Entity(Entity)`) copie `SkinnedMesh` mais pas `SkinnedMeshAssetId` : un composant cloné puis enregistré écrit un id vide. Antérieur à ce chantier ; aucun chemin d'enregistrement d'un clone trouvé. Différé, hors périmètre. | — |
+| O4 | Un glTF sans squelette dont deux nœuds portent le même nom est refusé par le lecteur du runtime (« Joint name … is duplicated », contrôle antérieur à ce chantier) ; l'ancien lecteur statique l'importait. D6 le refuse désormais ; Q6 ne citait pas ce cas. À confirmer par l'auteur : garder le refus, ou faire accepter ces noms par le lecteur du runtime dans un chantier à part. | T3.3 |
+| O5 | Écarts P4 relevés par la vérification, différés : un nœud racine unique réellement nommé `__GltfRoot__` est pris pour la racine ajoutée par le lecteur (son nom, sa TRS et son mesh sont perdus) ; un `alphaCutoff` négatif (interdit par glTF) devient 0 au lieu d'être gardé, comme les autres facteurs bornés de la table de T3.2. | T3.3 |
 
 ## Suites notées
 

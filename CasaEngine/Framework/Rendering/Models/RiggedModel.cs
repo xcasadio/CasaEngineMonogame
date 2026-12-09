@@ -1202,6 +1202,12 @@ public class RiggedModel : IAssetable
 
         /// <summary>The local scale of the node as the source file gives it (a matrix node: its decomposition).</summary>
         public Vector3 SourceScale { get; internal set; } = Vector3.One;
+
+        /// <summary>
+        /// False when the node's matrix has no translation, rotation and scale form (a skewed matrix): the source TRS are then left
+        /// at their defaults and only <see cref="BindLocalTransformMg"/> holds the node transform.
+        /// </summary>
+        public bool HasSourceTransform { get; internal set; } = true;
         public int BoneShaderFinalTransformIndex = -1;
         public int SkeletonJointIndex = -1;
         public RiggedModelNode Parent;

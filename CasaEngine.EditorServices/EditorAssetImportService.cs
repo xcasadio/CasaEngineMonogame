@@ -73,7 +73,9 @@ public static class EditorAssetImportService
             }
 
             var result = RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
-            return WriteStaticModel(result, destinationFilePath, options) || catalogChanged;
+            return result != null
+                ? WriteStaticModel(result, destinationFilePath, options) || catalogChanged
+                : catalogChanged;
         }
         finally
         {

@@ -315,6 +315,24 @@ public sealed class GltfRiggedModelReader
         model.NumberOfBonesInUse++;
     }
 
+    private static bool TryReadSourceTransform(GltfNode gltfNode, RiggedModel.RiggedModelNode modelNode)
+    {
+        SharpGLTF.Transforms.AffineTransform sourceTransform;
+        try
+        {
+            sourceTransform = gltfNode.LocalTransform.GetDecomposed();
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+
+        modelNode.SourceTranslation = new Vector3(sourceTransform.Translation.X, sourceTransform.Translation.Y, sourceTransform.Translation.Z);
+        modelNode.SourceRotation = new Quaternion(sourceTransform.Rotation.X, sourceTransform.Rotation.Y, sourceTransform.Rotation.Z, sourceTransform.Rotation.W);
+        modelNode.SourceScale = new Vector3(sourceTransform.Scale.X, sourceTransform.Scale.Y, sourceTransform.Scale.Z);
+        return true;
+    }
+
     private void BuildNodeRecursive(
         RiggedModel model,
         RiggedModel.RiggedModelNode modelNode,
@@ -328,11 +346,9 @@ public sealed class GltfRiggedModelReader
         modelNode.SourceName = gltfNode.Name ?? string.Empty;
 
         // The TRS of the file (a matrix node: its decomposition), kept as read: decomposing LocalMatrix again would not give
-        // back the same values.
-        var sourceTransform = gltfNode.LocalTransform.GetDecomposed();
-        modelNode.SourceTranslation = new Vector3(sourceTransform.Translation.X, sourceTransform.Translation.Y, sourceTransform.Translation.Z);
-        modelNode.SourceRotation = new Quaternion(sourceTransform.Rotation.X, sourceTransform.Rotation.Y, sourceTransform.Rotation.Z, sourceTransform.Rotation.W);
-        modelNode.SourceScale = new Vector3(sourceTransform.Scale.X, sourceTransform.Scale.Y, sourceTransform.Scale.Z);
+        // back the same values. A matrix that has no TRS form (skewed; glTF forbids it) still loads through LocalMatrix, as
+        // before: it only has no source TRS, which the static model import needs.
+        modelNode.HasSourceTransform = TryReadSourceTransform(gltfNode, modelNode);
 
         var localMatrix = ToXna(gltfNode.LocalMatrix);
         modelNode.BindLocalTransformMg = localMatrix;

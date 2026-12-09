@@ -27,13 +27,23 @@ internal static class RiggedModelToStaticModelConverter
     /// <param name="riggedModel">The model as read.</param>
     /// <param name="modelFilePath">The file the model was read from: names the model and resolves external texture paths.</param>
     /// <param name="legacyMaterialImportProfile">Applied to each imported material; null for the neutral profile.</param>
-    public static StaticModelImportResult Convert(
+    /// <returns>
+    /// Null, with the error logged, when a node of the model has a matrix without a translation, rotation and scale form (a skewed
+    /// matrix, which glTF forbids): a static model node stores its transform as TRS.
+    /// </returns>
+    public static StaticModelImportResult? Convert(
         RiggedModel riggedModel,
         string modelFilePath,
         ILegacyMaterialImportProfile? legacyMaterialImportProfile)
     {
         ArgumentNullException.ThrowIfNull(riggedModel);
         ArgumentException.ThrowIfNullOrWhiteSpace(modelFilePath);
+
+        if (FindNodeWithoutSourceTransform(riggedModel.RootNodeOfTree) is { } skewedNode)
+        {
+            Logs.WriteError($"Static model import of '{modelFilePath}': the matrix of node '{skewedNode.SourceName}' has no translation, rotation and scale form (it is skewed), which a static model node needs. Nothing is imported.");
+            return null;
+        }
 
         var model = new StaticModel
         {
@@ -325,6 +335,29 @@ internal static class RiggedModelToStaticModelConverter
         }
 
         return modelMesh;
+    }
+
+    private static RiggedModel.RiggedModelNode? FindNodeWithoutSourceTransform(RiggedModel.RiggedModelNode? node)
+    {
+        if (node == null)
+        {
+            return null;
+        }
+
+        if (!node.HasSourceTransform)
+        {
+            return node;
+        }
+
+        foreach (var child in node.Children)
+        {
+            if (FindNodeWithoutSourceTransform(child) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private static StaticModelNode BuildNode(

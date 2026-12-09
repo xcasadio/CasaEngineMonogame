@@ -29,6 +29,7 @@ Taken by the author on 2026-12-09 (D1 to D7 of the plan):
 - An import reads each glTF file once instead of up to twice (a rigged attempt, then a static read).
 - Breaking change of a public runtime type (`GltfStaticModelReader`); no game code in the repository uses it outside the import.
 - The import becomes dependent on the runtime reader's tolerance: a file that requires an extension the runtime reader does not read, or whose materials it rejects (for example an FBX source with DDS or TGA textures), was imported as a static model before and is refused after.
+- Files the runtime reader refuses and the former static reader imported also include a file without a skin where two nodes share a name (the reader's duplicated joint name check). A node matrix without a TRS form (skewed, which glTF forbids) is still read by the runtime; the static import refuses it, since a static model node stores TRS (the former static reader threw).
 - Support for `KHR_materials_unlit` is left to later work (D5).
 - Code: `CasaEngine.EditorServices/EditorAssetImportService.cs` reads a model source once (`ReadModelForImport`) and builds the static model with `CasaEngine.EditorServices/Import/RiggedModelToStaticModelConverter.cs`.
 - Additive fields of the reader and the model, used only by the import (the field-by-field mapping of the two former readers is in the plan, section "Table d'équivalence"):

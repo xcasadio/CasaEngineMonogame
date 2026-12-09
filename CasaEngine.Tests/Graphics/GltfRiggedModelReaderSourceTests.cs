@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Assets.Animations;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -26,6 +27,39 @@ public class GltfRiggedModelReaderSourceTests
           { "name": "NeverUsedAndRefused", "extras": { "blend_mode": "glow" } }
         ]
         """;
+
+    // glTF forbids a node matrix without a TRS form, but the runtime read such a file through LocalMatrix before the static
+    // import needed the TRS: it still does. The static import refuses it, as the former static reader did (it threw).
+    private const string SkewedBody = """
+        "nodes": [ { "name": "Sheared", "mesh": 0, "matrix": [ 1, 0, 0, 0, 0.5, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 ] } ],
+        "meshes": [ { "name": "Quad", "primitives": [ { "attributes": { "POSITION": 0, "NORMAL": 1 }, "indices": 4 } ] } ]
+        """;
+
+    [Fact]
+    public void LoadAsset_ReadsASkewedNodeMatrix_WithoutSourceTransform()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "casa-gltf-skewed-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string path = StaticModelImportOutputTests.WriteGltf(directory, "skewed", SkewedBody);
+            foreach (bool importOptions in new[] { false, true })
+            {
+                var model = new GltfRiggedModelReader(null, null) { ReadUnplacedMeshes = importOptions, ReadUnusedMaterials = importOptions }.LoadAsset(path);
+
+                Assert.NotNull(model);
+                var node = model!.Meshes[0].NodeRefContainingAnimatedTransform;
+                Assert.False(node.HasSourceTransform);
+                Assert.Equal(0.5f, node.BindLocalTransformMg.M21);
+            }
+
+            Assert.Null(EditorAssetImportService.ReadStaticModelForImport(path, null));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 
     [Fact]
     public void LoadAsset_ReadsOnlyWhatTheSceneUses_ByDefault()
