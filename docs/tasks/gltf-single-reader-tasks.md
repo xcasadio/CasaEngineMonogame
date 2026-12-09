@@ -305,11 +305,12 @@ Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `Rigge
 - Commit : `feat(demos): show a static model with vertex colours and an embedded image`
 - Note (2026-12-09) : `StaticModelVertexColorsDemo` (thème Rendering). `Content/StaticModels/painted_tiles.gltf` est écrit pour le dépôt (grille 2 × 2, neuf `COLOR_0`, damier 8 × 8 gris intégré en PNG, tous deux générés par script) ; `painted_tiles.staticModel` et `painted_tiles-image-0.png` sont la sortie non retouchée de `EditorAssetImportService.ImportFile` sur ce fichier (passée par un test jetable, supprimé). Copiés par `Content.mgcb`, chargés par chemin ; la démo donne aux meshes un `LitDiffuseMaterial` à gauche, un `LitPbrMaterial` à droite. La démo se lance (`CASAENGINE_START_DEMO`, capture automatique, sortie 0) ; la capture montre les couleurs fondues sur le damier, identiques des deux côtés (premier essai : PBR surexposé par l'ambiant du matériau ajouté à celui de la scène ; ambiant du matériau remis à zéro). Note de contrôle dans `docs/engine/demos-check-notes.md`. 🧪 : capture à montrer à l'auteur.
 
-### ⏳ T4.6 — Documentation et ADR-0295
+### 🧪 T4.6 — Documentation et ADR-0295
 
 - Fichiers : `docs/decisions/0295-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs du format `.staticModel` et du rendu statique.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(rendering): record vertex colours and embedded images of static models`
+- Note (2026-12-09) : ADR-0295 complété (« Implementation notes ») ; `docs/editor/asset-documents.md` décrit `colors` et l'import des images intégrées ; index des plans à jour. ADR-0295 reste `Proposed` jusqu'à la recette de l'auteur (démo de T4.5), d'où 🧪.
 
 ## Questions à l'auteur (toutes répondues le 2026-12-09)
 

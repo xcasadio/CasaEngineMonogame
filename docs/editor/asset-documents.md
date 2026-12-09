@@ -36,7 +36,7 @@ The 3D view of a `.gltf` or `.glb` shows the model as a game draws it (ADR-0286)
 - The model is shown in its bind pose; no animation is played. The view keeps the neutral lighting of the previews.
 - A file the runtime loader refuses (for example a required extension it does not support, or an image that is neither PNG nor JPEG) shows "The runtime cannot load this model (see the logs)." and draws nothing; there is no fallback.
 - The tab owns the `RiggedModel` and disposes it when it closes, after the view.
-- The `.staticModel` document below still reads its own asset, and the editor import into a `.staticModel` reads the file with the runtime reader and converts it (`RiggedModelToStaticModelConverter`, ADR-0294); the `.staticModel` does not keep vertex colours or embedded images yet.
+- The `.staticModel` document below still reads its own asset, and the editor import into a `.staticModel` reads the file with the runtime reader and converts it (`RiggedModelToStaticModelConverter`, ADR-0294); it keeps the vertex colours in `colors` and writes each embedded PNG or JPEG image next to the model as `<model>-image-<index>.png` or `.jpg`, imported as a `.texture` like an external image (ADR-0295).
 - Tests: `CasaEngine.Tests/Editor/GltfModelPreviewTests.cs` (the model read, the component, a refused file) and `GltfModelPreviewRuntimeParityGpuTests.cs` (the preview draws the same pixels as a game entity on a `.model` of the same file).
 
 ## `.texture`
@@ -62,6 +62,8 @@ The logic without UI is `CasaEngine.EditorServices/Textures/TextureAssetDocument
 The logic without UI is `CasaEngine.EditorServices/StaticModels/StaticModelAssetDocument.cs`.
 
 A mesh may carry a `tangents` array next to `vertices`: one `{ "x", "y", "z", "w" }` entry per vertex, in the same order, written only for a mesh that has tangents. A mesh without it has no tangents and is drawn without its normal map. Decisions: see ADR-0123.
+
+A mesh may also carry a `colors` array: one `[r, g, b, a]` entry of bytes (0-255, a display colour) per vertex, in the order of `vertices`, written only for a mesh that has vertex colours. With it, the vertex buffer gets a `Color` element (`VertexPositionNormalTextureColor`, or `VertexPositionNormalTextureTangentColor` with tangents) and the `_VertexColor` techniques of `LitForward.fx` and `LitPbr.fx` multiply the base colour by it, alpha included; shadow and depth passes ignore it. A count other than the vertex count, or an entry that is not four bytes, is reported with the mesh name and the mesh loads without vertex colours. A mesh without `colors` loads and draws as before. Decisions: see ADR-0295.
 
 ## Writing a world from code
 
