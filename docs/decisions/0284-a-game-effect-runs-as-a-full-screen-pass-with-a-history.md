@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-12-05
 - **Source**: this chantier: `docs/tasks/screen-feedback-pass-tasks.md` (decisions D1 to D3, proposals P1 to P6 approved by the author on 2026-12-05)
-- **See also**: ADR-0290 (the pass may cover the whole window, bands included)
+- **See also**: ADR-0290 (the pass may cover the whole window, bands included); ADR-0293 (the effect may be catalogued as its `.fx` source, loaded from a derived cache)
 
 ## Context
 
