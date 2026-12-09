@@ -1,0 +1,202 @@
+{
+  "static_model": {
+    "root_node": {
+      "name": "Group",
+      "mesh_index": -1,
+      "position": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "children": [
+        {
+          "name": "First",
+          "mesh_index": 0,
+          "position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+          },
+          "scale": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "children": []
+        },
+        {
+          "name": "Second",
+          "mesh_index": 0,
+          "position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 4.0
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+          },
+          "scale": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "children": []
+        }
+      ]
+    },
+    "meshes": [
+      {
+        "name": "Second [Wood]",
+        "slot_name": "Second [Wood]",
+        "material_slot_index": 0,
+        "primitive_type": "TriangleList",
+        "material_index": 0,
+        "texture_asset_id": "00000000-0000-0000-0000-000000000000",
+        "vertices": [
+          {
+            "position": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "texture_coordinate": {
+              "x": 0.0,
+              "y": 0.0
+            }
+          },
+          {
+            "position": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "texture_coordinate": {
+              "x": 0.0,
+              "y": 0.0
+            }
+          },
+          {
+            "position": {
+              "x": 1.0,
+              "y": 1.5,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.6,
+              "z": 0.8
+            },
+            "texture_coordinate": {
+              "x": 0.0,
+              "y": 0.0
+            }
+          },
+          {
+            "position": {
+              "x": 0.0,
+              "y": 1.5,
+              "z": 0.25
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.6,
+              "z": 0.8
+            },
+            "texture_coordinate": {
+              "x": 0.0,
+              "y": 0.0
+            }
+          }
+        ],
+        "indices": [
+          0,
+          2,
+          1,
+          0,
+          3,
+          2
+        ]
+      }
+    ]
+  },
+  "materials": [
+    {
+      "material_index": 0,
+      "name": "Wood",
+      "display_name": "Wood",
+      "diffuse_texture": null,
+      "normal_texture": null,
+      "reflection_texture": null,
+      "metallic_roughness_texture": null,
+      "occlusion_texture": null,
+      "emissive_texture": null,
+      "effect_file": null,
+      "legacy_technique_index": -1,
+      "surface_intent": "OpaqueLit",
+      "uses_reflection": false,
+      "alpha_cutout_hint": false,
+      "bright_ambient_hint": false,
+      "ambient_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "diffuse_color": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "emissive_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "specular_color": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "specular_power": 16.0,
+      "metallic_factor": 1.0,
+      "roughness_factor": 1.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 1.0,
+      "clear_coat_factor": 0.0,
+      "clear_coat_roughness_factor": 0.0,
+      "alpha_mode": "Opaque",
+      "alpha_cutoff": 0.5,
+      "double_sided": false
+    }
+  ]
+}

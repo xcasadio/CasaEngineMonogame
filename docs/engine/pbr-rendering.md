@@ -119,7 +119,7 @@ A skinned mesh draws PBR when its `SkinnedMeshComponent.PbrMaterial` (a `LitPbrM
 
 ## glTF import
 
-`GltfStaticModelReader` keeps the PBR channels of a glTF material (ADR-0112): metallic and roughness factors, metallic-roughness, occlusion and emissive textures, normal scale, occlusion strength, alpha mode and cutoff, double-sided. A material without a `pbrMetallicRoughness` block gets the glTF defaults (metal 1, roughness 1), except `KHR_materials_unlit` (metal 0).
+The editor import into a `.staticModel` keeps the PBR channels of a glTF material (ADR-0112), as read by `GltfRiggedModelReader` and converted by `RiggedModelToStaticModelConverter` (ADR-0294): metallic and roughness factors, metallic-roughness, occlusion and emissive textures, normal scale, occlusion strength, alpha mode and cutoff, double-sided. A material without a `pbrMetallicRoughness` block gets the glTF defaults (metal 1, roughness 1), except `KHR_materials_unlit` (metal 0).
 
 The `KHR_materials_clearcoat` extension is read too (ADR-0115): SharpGLTF 1.0.6 exposes it as the `ClearCoat` channel (factor `ClearCoatFactor`) and the `ClearCoatRoughness` channel (factor `RoughnessFactor`), which become `StaticModelImportedMaterial.ClearCoatFactor` and `ClearCoatRoughnessFactor` (0 for a material without the extension). The `LitPbr` import writes `clear_coat` and `clear_coat_roughness` only when the factor is above 0, so every other material keeps the file it had; the `LitDiffuse` import ignores the extension. The clear coat texture, the clear coat normal texture and the clear coat roughness texture of the extension are not read (the clear coat has no texture).
 

@@ -2,6 +2,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.World;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -94,5 +95,58 @@ public class EditorWorldPlaySnapshotTests
 
         Assert.Equal("Hero", materialized.Name);
         Assert.IsType<LightComponent>(materialized.RootComponent);
+    }
+
+    private static readonly Guid SkinnedMeshAssetId = new("5f0c7d0e-2b1a-4c55-9f6e-0a1b2c3d4e01");
+    private static readonly Guid RiggedModelAssetId = new("5f0c7d0e-2b1a-4c55-9f6e-0a1b2c3d4e02");
+
+    // The serializer the play snapshot and the world writer use (EditorEntityJsonSerializer.SaveWorld), fed with a reference
+    // that was never added to the world: adding it would initialize the component against a world without a game.
+    private static JObject CaptureWorldWithSkinnedMesh(Guid skinnedMeshAssetId, SkinnedMesh skinnedMesh)
+    {
+        var world = new World { Name = "EditWorld", FileName = "EditWorld.world" };
+        var component = new SkinnedMeshComponent { SkinnedMeshAssetId = skinnedMeshAssetId, SkinnedMesh = skinnedMesh };
+        var reference = new EntityReference
+        {
+            AssetId = Guid.Empty,
+            Entity = new Entity { Name = "Model", RootComponent = component },
+        };
+
+        var node = new JObject();
+        EditorEntityJsonSerializer.SaveWorld(world, new[] { reference }, node);
+        return node;
+    }
+
+    private static JObject GetRootComponentNode(JObject snapshot)
+    {
+        var references = Assert.IsType<JArray>(snapshot["entity_references"]);
+        var referenceNode = Assert.IsType<JObject>(Assert.Single(references));
+        var entityNode = Assert.IsType<JObject>(referenceNode["entity"]);
+        return Assert.IsType<JObject>(entityNode["root_component"]);
+    }
+
+    // The play copy reads skinned_mesh_id as the id of the SkinnedMesh asset (.model). Writing the id of the rigged model
+    // (.gltf/.glb) there made the play copy acquire a SkinnedMesh under an id the edit world had cached as a RiggedModel.
+    [Fact]
+    public void Capture_WritesTheSkinnedMeshAssetIdOfASkinnedMeshComponent()
+    {
+        var skinnedMesh = new SkinnedMesh { RiggedModelAssetId = RiggedModelAssetId };
+        var rootNode = GetRootComponentNode(CaptureWorldWithSkinnedMesh(SkinnedMeshAssetId, skinnedMesh));
+
+        Assert.Equal(SkinnedMeshAssetId.ToString(), (string?)rootNode["skinned_mesh_id"]);
+
+        var reloaded = new SkinnedMeshComponent();
+        reloaded.Load(rootNode);
+        Assert.Equal(SkinnedMeshAssetId, reloaded.SkinnedMeshAssetId);
+    }
+
+    // A mesh set in code, without an asset id (as an editor preview does), has no asset to name: the play copy gets none.
+    [Fact]
+    public void Capture_WritesAnEmptyIdForASkinnedMeshSetWithoutAnAsset()
+    {
+        var skinnedMesh = new SkinnedMesh { RiggedModelAssetId = RiggedModelAssetId };
+        var rootNode = GetRootComponentNode(CaptureWorldWithSkinnedMesh(Guid.Empty, skinnedMesh));
+
+        Assert.Equal(Guid.Empty.ToString(), (string?)rootNode["skinned_mesh_id"]);
     }
 }

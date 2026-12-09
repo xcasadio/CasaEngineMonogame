@@ -51,6 +51,9 @@ internal sealed class GltfRiggedMaterialReader
         return true;
     }
 
+    /// <summary>True when <paramref name="source"/> was read successfully by this reader.</summary>
+    public bool IsRead(GltfMaterial source) => source != null && _materials.ContainsKey(source);
+
     public bool TryRead(GltfMaterial source, out RiggedModelMaterial material)
     {
         if (source == null)
@@ -67,6 +70,7 @@ internal sealed class GltfRiggedMaterialReader
         material = new RiggedModelMaterial
         {
             Name = source.Name ?? string.Empty,
+            SourceIndex = source.LogicalIndex,
             DoubleSided = source.DoubleSided,
         };
 
@@ -108,6 +112,7 @@ internal sealed class GltfRiggedMaterialReader
         }
 
         var metallicRoughness = source.FindChannel("MetallicRoughness");
+        material.HasMetallicRoughness = metallicRoughness != null;
         if (metallicRoughness != null)
         {
             material.MetallicFactor = Bound(metallicRoughness.Value.GetFactor("MetallicFactor"), 0.0f, 1.0f, source, "metallicFactor", ref valid);
@@ -346,7 +351,11 @@ internal sealed class GltfRiggedMaterialReader
         bool newImage = !_images.TryGetValue(image.LogicalIndex, out var ownedImage);
         if (newImage)
         {
-            ownedImage = new RiggedMaterialImage(image.Content.Content.ToArray(), _modelPath, image.LogicalIndex);
+            string sourcePath = image.Content.SourcePath;
+            ownedImage = new RiggedMaterialImage(image.Content.Content.ToArray(), _modelPath, image.LogicalIndex)
+            {
+                SourcePath = string.IsNullOrWhiteSpace(sourcePath) ? null : sourcePath,
+            };
             _images.Add(image.LogicalIndex, ownedImage);
             _model.OwnMaterialImage(ownedImage);
         }

@@ -246,6 +246,10 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             "LitPbr_NormalMap_AlphaTest",
             "LitPbr_Transparent",
             "LitPbr_NormalMap_Transparent",
+            "LitPbr_NormalMap_VertexColor",
+            "LitPbr_NormalMap_AlphaTest_VertexColor",
+            "LitPbr_Transparent_VertexColor",
+            "LitPbr_NormalMap_Transparent_VertexColor",
         };
 
         foreach (string technique in ShaderVariantLibrary.BuildLitPbrAliases().Values)

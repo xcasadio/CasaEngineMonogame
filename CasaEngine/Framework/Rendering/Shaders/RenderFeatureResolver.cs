@@ -164,7 +164,8 @@ public static class RenderFeatureResolver
         => features | ShaderFeature.Instanced;
 
     private static bool HasVertexColor(StaticModelMesh mesh)
-        => mesh?.VertexBuffer?.VertexDeclaration is { } vertexDeclaration &&
+        => mesh?.HasVertexColors == true ||
+           mesh?.VertexBuffer?.VertexDeclaration is { } vertexDeclaration &&
            HasVertexElement(vertexDeclaration, VertexElementUsage.Color);
 
     private static bool SupportsNormalMapping(in RenderFeatureInput input, bool isSkinned)

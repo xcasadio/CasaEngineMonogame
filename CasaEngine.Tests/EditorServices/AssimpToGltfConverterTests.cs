@@ -47,10 +47,11 @@ public class AssimpToGltfConverterTests
             AssimpToGltfConverter.Convert(objPath, glbPath);
             Assert.True(File.Exists(glbPath), "Converter did not produce a glb.");
 
-            var result = new GltfStaticModelReader().ReadWithMetadata(glbPath);
-            var mesh = Assert.Single(result.Model.Meshes);
-            Assert.Equal(3, mesh.GetVertices().Count);
-            Assert.Equal(3, mesh.GetIndices().Count);
+            var model = new CasaEngine.Framework.Assets.Animations.GltfRiggedModelReader(null, null).LoadAsset(glbPath);
+            Assert.NotNull(model);
+            var mesh = Assert.Single(model.Meshes);
+            Assert.Equal(3, mesh.Vertices.Length);
+            Assert.Equal(3, mesh.Indices.Length);
         }
         finally
         {

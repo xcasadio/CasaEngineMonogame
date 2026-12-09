@@ -628,6 +628,23 @@ VSOutputPixelLightingTx VSLitPbr(VSInputNmTx vin)
 }
 
 
+// Vertex shader: position, normal, texture coordinate, vertex colour (ADR-0295). The vertex colour is a display colour and
+// multiplies the base colour, alpha included, as COLOR_0 multiplies the base colour in glTF 2.0; the pixel shaders multiply by
+// Diffuse, which the vertex shaders without a vertex colour leave at 1 (an exact product).
+VSOutputPixelLightingTx VSLitPbrVc(VSInputNmTxVc vin)
+{
+    VSOutputPixelLightingTx vout;
+
+    CommonVSOutputPixelLighting cout = ComputeCommonVSOutputPixelLighting(vin.Position, vin.Normal);
+    SetCommonVSOutputParamsPixelLighting;
+
+    vout.Diffuse = vin.Color;
+    vout.TexCoord = vin.TexCoord;
+
+    return vout;
+}
+
+
 // Vertex shader: position, normal, texture coordinate, tangent (for the normal map).
 VSOutputPixelLightingTxTan VSLitPbrTangent(VSInputNmTxTan vin)
 {
@@ -647,16 +664,35 @@ VSOutputPixelLightingTxTan VSLitPbrTangent(VSInputNmTxTan vin)
 }
 
 
+// Vertex shader: position, normal, texture coordinate, tangent, vertex colour (ADR-0295).
+VSOutputPixelLightingTxTan VSLitPbrTangentVc(VSInputNmTxTanVc vin)
+{
+    VSOutputPixelLightingTxTan vout;
+
+    CommonVSOutputPixelLighting cout = ComputeCommonVSOutputPixelLighting(vin.Position, vin.Normal);
+
+    vout.PositionPS = cout.Pos_ps;
+    vout.PositionWS = float4(cout.Pos_ws, 1);
+    vout.NormalWS = cout.Normal_ws;
+    vout.Diffuse = vin.Color;
+    vout.TexCoord = vin.TexCoord;
+    vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
+    vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
+
+    return vout;
+}
+
+
 float4 PSLitPbr(VSOutputPixelLightingTx pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
 }
 
 
 float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(baseColor.a);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
 }
@@ -664,7 +700,7 @@ float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, 1.0f);
 }
@@ -672,7 +708,7 @@ float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(baseColor.a);
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, 1.0f);
@@ -681,14 +717,14 @@ float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSLitPbrTransparent(VSOutputPixelLightingTx pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, baseColor.a);
 }
 
 
 float4 PSLitPbrNormalMapTransparent(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, baseColor.a);
 }
@@ -700,3 +736,11 @@ TECHNIQUE(LitPbr_NormalMap, VSLitPbrTangent, PSLitPbrNormalMap);
 TECHNIQUE(LitPbr_NormalMap_AlphaTest, VSLitPbrTangent, PSLitPbrNormalMapAlphaTest);
 TECHNIQUE(LitPbr_Transparent, VSLitPbr, PSLitPbrTransparent);
 TECHNIQUE(LitPbr_NormalMap_Transparent, VSLitPbrTangent, PSLitPbrNormalMapTransparent);
+
+// Vertex colour variants (ADR-0295): the same pixel shaders.
+TECHNIQUE(LitPbr_VertexColor, VSLitPbrVc, PSLitPbr);
+TECHNIQUE(LitPbr_AlphaTest_VertexColor, VSLitPbrVc, PSLitPbrAlphaTest);
+TECHNIQUE(LitPbr_NormalMap_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMap);
+TECHNIQUE(LitPbr_NormalMap_AlphaTest_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMapAlphaTest);
+TECHNIQUE(LitPbr_Transparent_VertexColor, VSLitPbrVc, PSLitPbrTransparent);
+TECHNIQUE(LitPbr_NormalMap_Transparent_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMapTransparent);

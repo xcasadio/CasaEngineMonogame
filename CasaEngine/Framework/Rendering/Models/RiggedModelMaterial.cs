@@ -71,6 +71,12 @@ internal sealed class RiggedMaterialImage : IDisposable
 
     public string ModelPath { get; }
     public int ImageIndex { get; }
+
+    /// <summary>The path of the image file when the source file references an external image; null for an embedded image.</summary>
+    public string SourcePath { get; init; }
+
+    /// <summary>A copy of the encoded image bytes as the source file holds them (PNG or JPEG), for the editor import (ADR-0295).</summary>
+    internal byte[] CopyContent() => (byte[])_content.Clone();
     public Texture2D Texture => _texture;
     public Texture2D LegacyTexture => _legacyTexture;
 
@@ -226,6 +232,12 @@ internal sealed class RiggedMaterialImage : IDisposable
 public sealed class RiggedModelMaterial
 {
     public string Name { get; internal set; } = string.Empty;
+
+    /// <summary>The index of the material in the source file; -1 for the default material of a primitive without one.</summary>
+    public int SourceIndex { get; internal set; } = -1;
+
+    /// <summary>True when the source material has a metallic-roughness channel; otherwise its factors are the glTF defaults.</summary>
+    public bool HasMetallicRoughness { get; internal set; }
     public Vector4 BaseColorFactor { get; internal set; } = Vector4.One;
     public float MetallicFactor { get; internal set; } = 1.0f;
     public float RoughnessFactor { get; internal set; } = 1.0f;

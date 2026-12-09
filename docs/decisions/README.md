@@ -307,6 +307,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0291](0291-per-component-tint-and-blend-mode-override-for-skinned-meshes.md) | Per-component tint and blend mode override for skinned meshes | Accepted | 2026-12-08 |
 | [ADR-0292](0292-per-component-base-colour-tint-for-skinned-meshes.md) | Per-component base colour tint for skinned meshes | Accepted | 2026-12-08 |
 | [ADR-0293](0293-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md) | A project effect is catalogued as its source and loaded from a derived cache | Proposed | 2026-12-09 |
+| [ADR-0294](0294-one-gltf-reader-for-the-game-and-the-editor.md) | One glTF reader for the game and the editor | Proposed | 2026-12-09 |
+| [ADR-0295](0295-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md) | A static model keeps the vertex colours and embedded images of its glTF source | Proposed | 2026-12-09 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

@@ -1,0 +1,159 @@
+{
+  "static_model": {
+    "root_node": {
+      "name": "Stone",
+      "mesh_index": 0,
+      "position": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "children": []
+    },
+    "meshes": [
+      {
+        "name": "Stone",
+        "slot_name": "Stone",
+        "material_slot_index": 0,
+        "primitive_type": "TriangleList",
+        "material_index": 0,
+        "texture_asset_id": "00000000-0000-0000-0000-000000000000",
+        "vertices": [
+          {
+            "position": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "texture_coordinate": {
+              "x": 0.0,
+              "y": 1.0
+            }
+          },
+          {
+            "position": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "texture_coordinate": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          {
+            "position": {
+              "x": 1.0,
+              "y": 1.5,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.6,
+              "z": 0.8
+            },
+            "texture_coordinate": {
+              "x": 1.0,
+              "y": 0.0
+            }
+          },
+          {
+            "position": {
+              "x": 0.0,
+              "y": 1.5,
+              "z": 0.25
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.6,
+              "z": 0.8
+            },
+            "texture_coordinate": {
+              "x": 0.0,
+              "y": 0.0
+            }
+          }
+        ],
+        "indices": [
+          0,
+          2,
+          1,
+          0,
+          3,
+          2
+        ]
+      }
+    ]
+  },
+  "materials": [
+    {
+      "material_index": 0,
+      "name": "Material_01_Stone_Sub2",
+      "display_name": "Stone",
+      "diffuse_texture": "base.png",
+      "normal_texture": "normal.png",
+      "reflection_texture": null,
+      "metallic_roughness_texture": "mr.png",
+      "occlusion_texture": "occlusion.png",
+      "emissive_texture": "emissive.png",
+      "effect_file": null,
+      "legacy_technique_index": -1,
+      "surface_intent": "OpaqueLit",
+      "uses_reflection": false,
+      "alpha_cutout_hint": false,
+      "bright_ambient_hint": false,
+      "ambient_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "diffuse_color": [
+        204,
+        153,
+        102,
+        229
+      ],
+      "emissive_color": [
+        0.1,
+        0.2,
+        0.3
+      ],
+      "specular_color": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "specular_power": 7.876544,
+      "metallic_factor": 0.3,
+      "roughness_factor": 0.45,
+      "normal_scale": 0.7,
+      "occlusion_strength": 0.6,
+      "clear_coat_factor": 0.0,
+      "clear_coat_roughness_factor": 0.0,
+      "alpha_mode": "Mask",
+      "alpha_cutoff": 0.35,
+      "double_sided": true
+    }
+  ]
+}

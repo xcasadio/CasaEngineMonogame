@@ -63,6 +63,18 @@ public class RiggedModel : IAssetable
     public RiggedModelMesh[] Meshes;
 
     /// <summary>
+    /// The meshes of the source file that no node of its scene uses, read only when the reader is asked to
+    /// (<see cref="Assets.Animations.GltfRiggedModelReader.ReadUnplacedMeshes"/>). They are never drawn.
+    /// </summary>
+    public List<RiggedModelMesh> UnplacedMeshes { get; } = new();
+
+    /// <summary>
+    /// The materials of the source file that no read primitive uses, read only when the reader is asked to
+    /// (<see cref="Assets.Animations.GltfRiggedModelReader.ReadUnusedMaterials"/>).
+    /// </summary>
+    public List<RiggedModelMaterial> UnusedMaterials { get; } = new();
+
+    /// <summary>
     /// 1×1 white fallback texture used for skinned meshes that ship without a texture.
     /// Provided by the renderer at content-load time.
     /// </summary>
@@ -1097,6 +1109,19 @@ public class RiggedModel : IAssetable
         /// </summary>
         public bool UseNearestFiltering { get; set; }
         public string NameOfMesh = "";
+
+        /// <summary>The index of the glTF mesh this mesh was read from, -1 when it was not read from a glTF file.</summary>
+        public int SourceMeshIndex { get; internal set; } = -1;
+
+        /// <summary>The index of the primitive, in its glTF mesh, this mesh was read from; -1 when it was not read from a glTF file.</summary>
+        public int SourcePrimitiveIndex { get; internal set; } = -1;
+
+        /// <summary>
+        /// The glTF <c>TANGENT</c> values as read (xyz and the handedness sign w), or null when the primitive has no tangent
+        /// for each of its vertices. The vertices keep only xyz.
+        /// </summary>
+        public Vector4[] SourceTangents { get; internal set; }
+
         public int NumberOfIndices => Indices.Length;
 
         public int NumberOfVertices => Vertices.Length;
@@ -1165,6 +1190,24 @@ public class RiggedModel : IAssetable
     public class RiggedModelNode
     {
         public string Name = "";
+
+        /// <summary>The name of the node in the source file, empty when it has none (<see cref="Name"/> is then generated).</summary>
+        public string SourceName { get; internal set; } = string.Empty;
+
+        /// <summary>The local translation of the node as the source file gives it (a matrix node: its decomposition).</summary>
+        public Vector3 SourceTranslation { get; internal set; }
+
+        /// <summary>The local rotation of the node as the source file gives it (a matrix node: its decomposition).</summary>
+        public Quaternion SourceRotation { get; internal set; } = Quaternion.Identity;
+
+        /// <summary>The local scale of the node as the source file gives it (a matrix node: its decomposition).</summary>
+        public Vector3 SourceScale { get; internal set; } = Vector3.One;
+
+        /// <summary>
+        /// False when the node's matrix has no translation, rotation and scale form (a skewed matrix): the source TRS are then left
+        /// at their defaults and only <see cref="BindLocalTransformMg"/> holds the node transform.
+        /// </summary>
+        public bool HasSourceTransform { get; internal set; } = true;
         public int BoneShaderFinalTransformIndex = -1;
         public int SkeletonJointIndex = -1;
         public RiggedModelNode Parent;

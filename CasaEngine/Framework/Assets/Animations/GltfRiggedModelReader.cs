@@ -40,13 +40,26 @@ public sealed class GltfRiggedModelReader
     private readonly Effect _effectToUse;
     private const int DefaultAnimatedFramesPerSecondLod = 24;
     private const float AddedLoopingDuration = 0.5f;
-    private const string SyntheticRootName = "__GltfRoot__";
+    /// <summary>The name of the root the reader adds when the scene has no single top-level node.</summary>
+    internal const string SyntheticRootName = "__GltfRoot__";
 
     public GltfRiggedModelReader(AssetContentManager content = null, Effect defaultEffect = null)
     {
         _assetContentManager = content;
         _effectToUse = defaultEffect;
     }
+
+    /// <summary>
+    /// Also reads the meshes no node of the scene uses, into <see cref="RiggedModel.UnplacedMeshes"/>. False by default: the
+    /// runtime does not draw them. A mesh whose material the reader refuses is left out with a warning.
+    /// </summary>
+    public bool ReadUnplacedMeshes { get; set; }
+
+    /// <summary>
+    /// Also reads the materials no read primitive uses, into <see cref="RiggedModel.UnusedMaterials"/>. False by default. A
+    /// material the reader refuses is left out with a warning: the file stays readable, as it is without this option.
+    /// </summary>
+    public bool ReadUnusedMaterials { get; set; }
 
     public bool IsFileSupported(string fileName)
     {
@@ -180,10 +193,69 @@ public sealed class GltfRiggedModelReader
         }
         model.Meshes = meshList.ToArray();
 
+        if (ReadUnplacedMeshes)
+        {
+            ReadMeshesWithoutNode(model, root, meshNodes, materials, filePath);
+        }
+
+        if (ReadUnusedMaterials)
+        {
+            ReadMaterialsWithoutPrimitive(model, root, materials, filePath);
+        }
+
         BuildOriginalAnimations(model, root, nodeMap);
 
         model.InitializeRuntimeAnimation();
         return true;
+    }
+
+    private void ReadMeshesWithoutNode(
+        RiggedModel model,
+        GltfModelRoot root,
+        List<(GltfNode GltfNode, RiggedModel.RiggedModelNode ModelNode)> meshNodes,
+        GltfRiggedMaterialReader materials,
+        string filePath)
+    {
+        var placedMeshes = new HashSet<int>(meshNodes.Select(meshNode => meshNode.GltfNode.Mesh.LogicalIndex));
+        foreach (var gltfMesh in root.LogicalMeshes)
+        {
+            if (placedMeshes.Contains(gltfMesh.LogicalIndex))
+            {
+                continue;
+            }
+
+            foreach (var primitive in gltfMesh.Primitives)
+            {
+                var mesh = BuildMesh(gltfMesh.Name, primitive, Array.Empty<int>(), materials);
+                if (mesh == null)
+                {
+                    Logs.WriteWarning($"glTF model \"{filePath}\": mesh {gltfMesh.LogicalIndex}, primitive {primitive.LogicalIndex}, that no node uses, is left out: its material is refused.");
+                    continue;
+                }
+
+                model.UnplacedMeshes.Add(mesh);
+            }
+        }
+    }
+
+    private static void ReadMaterialsWithoutPrimitive(RiggedModel model, GltfModelRoot root, GltfRiggedMaterialReader materials, string filePath)
+    {
+        foreach (var gltfMaterial in root.LogicalMaterials)
+        {
+            if (materials.IsRead(gltfMaterial))
+            {
+                continue;
+            }
+
+            if (materials.TryRead(gltfMaterial, out var material))
+            {
+                model.UnusedMaterials.Add(material);
+            }
+            else
+            {
+                Logs.WriteWarning($"glTF model \"{filePath}\": material {gltfMaterial.LogicalIndex}, that no primitive uses, is left out: it is refused.");
+            }
+        }
     }
 
     /// <summary>
@@ -243,6 +315,24 @@ public sealed class GltfRiggedModelReader
         model.NumberOfBonesInUse++;
     }
 
+    private static bool TryReadSourceTransform(GltfNode gltfNode, RiggedModel.RiggedModelNode modelNode)
+    {
+        SharpGLTF.Transforms.AffineTransform sourceTransform;
+        try
+        {
+            sourceTransform = gltfNode.LocalTransform.GetDecomposed();
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+
+        modelNode.SourceTranslation = new Vector3(sourceTransform.Translation.X, sourceTransform.Translation.Y, sourceTransform.Translation.Z);
+        modelNode.SourceRotation = new Quaternion(sourceTransform.Rotation.X, sourceTransform.Rotation.Y, sourceTransform.Rotation.Z, sourceTransform.Rotation.W);
+        modelNode.SourceScale = new Vector3(sourceTransform.Scale.X, sourceTransform.Scale.Y, sourceTransform.Scale.Z);
+        return true;
+    }
+
     private void BuildNodeRecursive(
         RiggedModel model,
         RiggedModel.RiggedModelNode modelNode,
@@ -253,6 +343,12 @@ public sealed class GltfRiggedModelReader
         List<(GltfNode, RiggedModel.RiggedModelNode)> meshNodes)
     {
         modelNode.Name = nodeNames[gltfNode];
+        modelNode.SourceName = gltfNode.Name ?? string.Empty;
+
+        // The TRS of the file (a matrix node: its decomposition), kept as read: decomposing LocalMatrix again would not give
+        // back the same values. A matrix that has no TRS form (skewed; glTF forbids it) still loads through LocalMatrix, as
+        // before: it only has no source TRS, which the static model import needs.
+        modelNode.HasSourceTransform = TryReadSourceTransform(gltfNode, modelNode);
 
         var localMatrix = ToXna(gltfNode.LocalMatrix);
         modelNode.BindLocalTransformMg = localMatrix;
@@ -363,6 +459,8 @@ public sealed class GltfRiggedModelReader
         var mesh = new RiggedModel.RiggedModelMesh
         {
             NameOfMesh = gltfMeshName ?? string.Empty,
+            SourceMeshIndex = primitive.LogicalParent.LogicalIndex,
+            SourcePrimitiveIndex = primitive.LogicalIndex,
             MaterialIndex = primitive.Material?.LogicalIndex ?? -1,
             ImportedMaterial = importedMaterial,
             Texture = importedMaterial.BaseColorTexture?.LegacyTexture,
@@ -385,6 +483,17 @@ public sealed class GltfRiggedModelReader
 
         bool hasColors = colors != null && colors.Count == vertexCount;
         mesh.HasVertexColors = hasColors;
+
+        if (tangents != null && vertexCount > 0 && tangents.Count == vertexCount)
+        {
+            var sourceTangents = new Vector4[vertexCount];
+            for (int k = 0; k < vertexCount; k++)
+            {
+                sourceTangents[k] = new Vector4(tangents[k].X, tangents[k].Y, tangents[k].Z, tangents[k].W);
+            }
+
+            mesh.SourceTangents = sourceTangents;
+        }
 
         for (int k = 0; k < vertexCount; k++)
         {

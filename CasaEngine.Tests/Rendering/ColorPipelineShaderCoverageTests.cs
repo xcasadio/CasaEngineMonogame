@@ -115,7 +115,8 @@ public class ColorPipelineShaderCoverageTests
         Assert.DoesNotContain("vout.Diffuse *= vin.Color;", source);
         Assert.DoesNotContain("vout.Diffuse.rgb = vin.Color.rgb;", source);
         Assert.Equal(6, CountOccurrences(source, "vout.Diffuse *= DecodeColor4(vin.Color);"));
-        Assert.Equal(2, CountOccurrences(source, "vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);"));
+        // Pixel lighting, textured pixel lighting and the normal map vertex shader with vertex colours (ADR-0295).
+        Assert.Equal(3, CountOccurrences(source, "vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);"));
     }
 
     [Fact]

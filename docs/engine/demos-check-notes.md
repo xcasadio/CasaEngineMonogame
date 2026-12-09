@@ -107,6 +107,23 @@ white ambient light alone shades the scene, so each surface shows its vertex col
 Start it with `CASAENGINE_START_DEMO=Mesh blend modes`; add `CASAENGINE_CAPTURE_SCREENSHOT_PATH` to capture a frame and
 exit.
 
+## Static model vertex colours demo
+
+Two copies of an imported static model (`StaticModelVertexColorsDemo.cs`, ADR-0295), shown in the Rendering theme after the
+mesh blend modes demo. The source, `Content/StaticModels/painted_tiles.gltf`, was written for this repository: a 2 x 2 grid of
+tiles whose nine vertices each carry a `COLOR_0` (top row red, yellow, green; middle magenta, white, cyan; bottom blue,
+orange, violet), textured by an 8 x 8 grey checker embedded in the file as a PNG. `painted_tiles.staticModel` and
+`painted_tiles-image-0.png` are the unedited output of `EditorAssetImportService.ImportFile` on that file; the demo loads
+them by path (they are listed in `Content.mgcb`, not in `AssetInfos.json`) and gives the meshes its own materials: lit
+forward on the left, lit PBR on the right, both with the checker as base colour texture. A white ambient light alone
+shades the scene.
+
+- Check: the colours blend from vertex to vertex over the checker; the white centre vertex leaves the checker grey and
+  white; the two copies look the same. A capture of 2026-12-09 showed this.
+
+Start it with `CASAENGINE_START_DEMO=Static model vertex colours`; add `CASAENGINE_CAPTURE_SCREENSHOT_PATH` to capture a
+frame and exit.
+
 ## Skinned tint and blend demo
 
 The model of the Mesh blend modes demo (`blend_discs.gltf`, the opaque grey plane and the two blended discs), changed frame by
