@@ -173,6 +173,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private EditorRemoteControl _remoteControl;
     private EditorPlaySessionController _playSessionController;
     private EditorShaderSourceHotReloadService _shaderSourceHotReloadService;
+    private EditorProjectEffectService _projectEffectService;
     private EditorProjectAudioMuteSync _projectAudioMuteSync;
     private EditorProjectAudioMixerSync _projectAudioMixerSync;
     private WorldViewportPanel _worldViewportPanel;
@@ -520,6 +521,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         EditorProjectAuthoringService.ProjectLoaded += OnProjectLoaded;
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedDetachAudioMixers;
+        EditorProjectAuthoringService.ProjectClosed += OnProjectClosedShutdownProjectEffects;
         EditorAssetWriterService.AssetSaved += OnEditorAssetSaved;
 
         if (_automationOptions.HasProjectPath)
@@ -544,8 +546,10 @@ public partial class GameEditor : Game, IObservableUpdate
             RestoreAutomationEditedFilesIfNeeded();
             EditorAssetWriterService.AssetSaved -= OnEditorAssetSaved;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedDetachAudioMixers;
+            EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedShutdownProjectEffects;
             CloseEditorWorlds();
             _shaderSourceHotReloadService?.Dispose();
+            _projectEffectService?.Dispose();
             _projectAudioMuteSync?.Dispose();
             if (_projectAudioMixerSync != null)
             {
@@ -777,6 +781,15 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationDiagnosticsCaptured = false;
         PresentLoadedProject();
         TryOpenStartupAssetIfRequested();
+    }
+
+    /// <summary>
+    /// ADR-0293: a project is closing, so its source effects are no longer watched and the holds on their last good instances
+    /// are given back.
+    /// </summary>
+    private void OnProjectClosedShutdownProjectEffects(object sender, EventArgs e)
+    {
+        _projectEffectService?.Shutdown();
     }
 
     /// <summary>
@@ -1174,6 +1187,10 @@ public partial class GameEditor : Game, IObservableUpdate
         RefreshUIAssetProviderForProjectChange();
         _shaderSourceHotReloadService ??= new EditorShaderSourceHotReloadService(_editorRuntime);
         _shaderSourceHotReloadService.Reconfigure();
+
+        // ADR-0293: the project's source effects are compiled before the first world can acquire them.
+        _projectEffectService ??= new EditorProjectEffectService(() => _editorRuntime?.AssetContentManager);
+        _projectEffectService.Reconfigure();
         EnsureShellChromeInitialized();
         EnsureDockHostInitialized();
 
@@ -7660,6 +7677,11 @@ public partial class GameEditor : Game, IObservableUpdate
         using (EditorPerformanceProbe.BeginPhase("ShaderHotReload.Process"))
         {
             _shaderSourceHotReloadService?.ProcessPendingChanges();
+        }
+
+        using (EditorPerformanceProbe.BeginPhase("ProjectEffects.Process"))
+        {
+            _projectEffectService?.ProcessPendingChanges();
         }
 
         using (EditorPerformanceProbe.BeginPhase("EditorRuntime.UpdateHost"))

@@ -116,7 +116,7 @@ Hors périmètre : voir la section en fin de plan.
 
 ## Phase 3 — Éditeur
 
-### ⏳ T3.1 — `EditorProjectEffectService`
+### ✅ T3.1 — `EditorProjectEffectService`
 
 - Objectif : D6.
 - Fichiers : `CasaEngine.Editor/Runtime/EditorProjectEffectService.cs` (nouveau), le point d'ouverture du projet et la boucle où `EditorShaderSourceHotReloadService` est déjà appelé (`GameEditor.cs`, à confirmer à la lecture), tests si la logique de choix des effets à recompiler peut être isolée et testée sans fenêtre.
@@ -128,6 +128,7 @@ Hors périmètre : voir la section en fin de plan.
   5. test GPU sur la fixture : compilation bonne, puis `.fx` cassé et recompilation en échec, puis `CollectUnreferenced`, puis `Acquire`. Le résultat attendu est la même instance que la dernière bonne. Ensuite, la poignée rendue, puis `CollectUnreferenced` et `Acquire`, lèvent l'exception de D4. La logique du service est appelée sans fenêtre, sinon la partie testable est extraite dans une classe interne.
 - Validation : build ; tests, dont le test de l'étape 5 ; smoke éditeur de la validation globale.
 - Commit : `feat(editor): compile and hot-reload the project's source effects`
+- Note de validation (2026-12-09) : O3 répondu (voir « Points ouverts »). La logique sans fenêtre est dans `CasaEngine.Editor/Runtime/ProjectEffectSet.cs` (interne) : entrées `.fx` du catalogue, compilation à l'ouverture des effets périmés puis poignée sur la dernière instance bonne (un effet compilé passe par le même chemin que l'enregistrement : `LoadCopy`, `Replace`, nouvelle poignée, ancienne rendue), effets touchés par un fichier modifié, `Apply` après compilation. `EditorProjectEffectService` y ajoute le `FileSystemWatcher`, la compilation sur un fil de travail (`Task.Run`) et l'application sur le fil du jeu ; une modification pendant une compilation relance la compilation ensuite. `GameEditor` le crée dans `PresentLoadedProject` après le service des shaders intégrés, l'appelle à chaque image après lui, l'arrête sur `ProjectClosed` et à la libération. Tests `CasaEngine.Tests/Editor/ProjectEffectSetTests.cs` (15) : entrées suivies, effets touchés, exclusions du watcher, étape 5 (échec, `CollectUnreferenced`, `Acquire` rend la même instance, puis poignée rendue et refus de D4), remplacement après une modification du `.fxh`. Smoke éditeur automatisé (options d'automatisation, aucune entrée clavier ni souris ; un script modifie les fichiers pendant que l'éditeur tourne) : `.cfx` écrit à l'ouverture avec un message, réécrit après une modification du `.fx` puis du `.fxh` (horodatage et message), une erreur de syntaxe donne un message `[Error]` avec `Ripple.fx(25,1): error X3000` et le `.cfx` garde son horodatage ; code de sortie 0. Fichiers du sample restaurés, `.cache/` et `.casaeditor/` supprimés ensuite. Build des deux solutions : 0 erreur, aucun avertissement dans les fichiers touchés ; `dotnet test` : 11055 réussis, 0 échec.
 
 ### ⏳ T3.2 — `.cache/` ignoré
 
@@ -153,7 +154,7 @@ Hors périmètre : voir la section en fin de plan.
 |---|---|---|
 | O1 | Décidé le 2026-12-09 : pris comme proposé, un cache périmé est une erreur. Un cache périmé au lancement hors éditeur est une erreur (D4, règle « fail early » d'`AGENTS.md` §9.10). L'autre choix serait de charger l'ancien code avec un avertissement. À confirmer par l'auteur. | T2.1 |
 | O2 | Décidé le 2026-12-09 : pris comme proposé, extension `.cfx`. Extension du fichier dérivé : `.cfx` est proposée pour ne pas le confondre avec un `.mgfxc` nu, puisque l'en-tête le précède. À confirmer. | T1.1 |
-| O3 | Le Play de l'éditeur utilise-t-il le même `AssetContentManager` que l'édition ? La réponse décide où D6b prend sa poignée. À établir à la lecture de `GameEditor.cs` ; si ce n'est pas clair, ⚠️ Blocked. | T3.1 |
+| O3 | Répondu le 2026-12-09 par la lecture de `GameEditor.cs` : le Play utilise le même `AssetContentManager` (`EditorPlaySessionController(() => _editorRuntime)` joue une copie du monde dans le même `_editorRuntime`, créé une fois pour la vie de l'éditeur) ; une seule poignée suffit. Le Play de l'éditeur utilise-t-il le même `AssetContentManager` que l'édition ? La réponse décide où D6b prend sa poignée. À établir à la lecture de `GameEditor.cs` ; si ce n'est pas clair, ⚠️ Blocked. | T3.1 |
 
 ## Hors périmètre
 
