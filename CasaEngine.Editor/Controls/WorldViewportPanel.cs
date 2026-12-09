@@ -785,6 +785,7 @@ public class WorldViewportPanel : IDisposable
         var inputContext = _editorRuntime.InputComponent.CurrentViewInputContext;
         bool receivesInput = !editorShellBlocksPointer
             && !isBlockedByEditorModal
+            && !IsLeftPressHeldByAnotherElement()
             && _renderView != null
             && IsPointerInputRoutedToView(inputContext, _renderView.Id);
         _gizmoController.Deactivate();
@@ -1057,6 +1058,64 @@ public class WorldViewportPanel : IDisposable
     {
         var ownerWindow = _viewportHost?.SelfOrParentWindow;
         return ownerWindow != null && ownerWindow.Desktop.ActiveModalWindows.Count > 0;
+    }
+
+    /// <summary>
+    /// True while the left button, pressed on an element of the editor outside this viewport (a dock splitter, a resize
+    /// grip, a slider), is still held. The input router routes the pointer by position only, so without this check the
+    /// drag that crosses the view would read as a camera gesture.
+    /// </summary>
+    private bool IsLeftPressHeldByAnotherElement()
+    {
+        var desktop = _viewportHost.SelfOrParentWindow?.Desktop;
+        if (desktop == null)
+        {
+            return false;
+        }
+
+        var windows = desktop.Windows;
+        for (int i = 0; i < windows.Count; i++)
+        {
+            if (IsLeftPressHeldByAnotherElement(windows[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsLeftPressHeldByAnotherElement(MGWindow window)
+    {
+        var pressedElement = window.PressedElement;
+        if (pressedElement != null && !IsSelfOrDescendantOfViewportHost(pressedElement))
+        {
+            return true;
+        }
+
+        var nestedWindows = window.NestedWindows;
+        for (int i = 0; i < nestedWindows.Count; i++)
+        {
+            if (IsLeftPressHeldByAnotherElement(nestedWindows[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsSelfOrDescendantOfViewportHost(MGElement element)
+    {
+        for (var current = element; current != null; current = current.Parent)
+        {
+            if (ReferenceEquals(current, _viewportHost))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsPointerInputRoutedToView(ViewInputContext inputContext, ViewId viewId)
