@@ -297,6 +297,10 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0281](0281-one-video-player-plays-the-sound-of-its-container.md) | One video player plays the sound of its container, on a chosen bus, under the controls of its host | Accepted | 2026-12-04 |
 | [ADR-0282](0282-one-triangle-field-with-a-version-2-format-and-stacked-floors.md) | One triangle field with a version 2 format, stacked floors and segments | Accepted | 2026-12-04 |
 | [ADR-0283](0283-a-character-controller-picks-footprint-glide-or-heading-moves-by-a-setting.md) | A character controller picks footprint, glide or heading moves by a setting | Accepted | 2026-12-04 |
+| [ADR-0284](0284-the-screen-overlay-can-draw-a-picture.md) | The screen overlay can draw a picture | Accepted | 2026-11-28 |
+| [ADR-0285](0285-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md) | Ground regions are polygons a game adds to the world at run time | Proposed | 2026-12-02 |
+| [ADR-0286](0286-ground-regions-raise-enter-inside-and-exit-events-for-characters.md) | Ground regions raise enter, inside and exit events for characters | Proposed | 2026-12-02 |
+| [ADR-0287](0287-the-interaction-target-search-can-take-its-facing-and-up-axis-from-the-caller.md) | The interaction target search can take its facing and up axis from the caller | Proposed | 2026-12-02 |
 | [ADR-0284](0284-a-game-effect-runs-as-a-full-screen-pass-with-a-history.md) | A game effect runs as a full-screen pass with a history | Accepted | 2026-12-05 |
 | [ADR-0285](0285-the-full-screen-pass-also-runs-on-a-view-drawn-into-its-own-target.md) | The full-screen pass also runs on a view drawn into its own target | Accepted | 2026-12-05 |
 | [ADR-0286](0286-the-gltf-preview-draws-the-model-the-runtime-loads.md) | The glTF preview draws the model the runtime loads | Accepted | 2026-12-05 |

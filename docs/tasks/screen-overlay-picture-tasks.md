@@ -13,7 +13,7 @@ Hors périmètre : voir la dernière section.
 
 ## État vérifié du dépôt (2026-11-28)
 
-Branche depuis `main` = `756c50a0`.
+Branche depuis `main` = `756c50a0`. Reprise le 2026-12-02 : branche recréée depuis `main` = `8aba7597`, base choisie par l'auteur.
 
 - `ScreenEffectService` (sans type MonoGame) porte la couleur, l'alpha, le mélange, la couche, la rampe et la part couverte (`Coverage`, `WipeEdge`, ADR-0172) ; `GetCoveredArea` donne le rectangle couvert.
 - `ScreenEffectComponent.SubmitOverlay(renderer, cameraPosition, viewportWidth, viewportHeight, overlayTexture = null, scissorRectangle = null)` met en file un quad : la texture `overlayTexture` (paramètre de test) ou le pixel blanc 1×1 du composant, avec la source fixe `PixelSource` (0, 0, 1, 1), étirée à la taille couverte, teintée par la couleur du service, avec `Service.Blend` et `ignoresDepth`. `Update` (couche `BelowUI`) et `Draw` (`IPostUIOverlay`, couche `AboveUI`) l'appellent tous deux.
@@ -26,7 +26,7 @@ Branche depuis `main` = `756c50a0`.
 | Réf | Décision |
 |---|---|
 | D1 | (agent) `ScreenEffectComponent.SetOverlayPicture(Texture2D picture, Rectangle source)` : le voile dessine `source` de `picture` étiré sur la partie couverte, multiplié par la couleur du service. Une source vide ou de taille négative lève `ArgumentOutOfRangeException` ; une image nulle lève `ArgumentNullException`. `ClearOverlayPicture()` revient au pixel blanc. Propriétés en lecture `OverlayPicture` et `OverlayPictureSource`. Le composant ne possède pas l'image : il ne la libère pas. |
-| D2 | (agent) L'image est un réglage de rendu du composant, pas un état du service : `SetOverlay`, `StartFade`, `StartFadeFrames` et `Clear` ne la changent pas ; le code qui la pose la retire. Le service reste sans type MonoGame. L'aperçu de cutscene de l'éditeur n'est pas concerné (aucune donnée de cutscene ne pose d'image). ADR-0173. |
+| D2 | (agent) L'image est un réglage de rendu du composant, pas un état du service : `SetOverlay`, `StartFade`, `StartFadeFrames` et `Clear` ne la changent pas ; le code qui la pose la retire. Le service reste sans type MonoGame. L'aperçu de cutscene de l'éditeur n'est pas concerné (aucune donnée de cutscene ne pose d'image). ADR-0284 (le plan prévoyait 0173, numéro pris depuis par `0173-documentation-layout.md`). |
 
 ## Règles d'exécution pour l'agent
 
@@ -46,17 +46,19 @@ Celles de `docs/plan-template.md`. Branche `feature/screen-gradient-overlay`, da
 
 ## Tâches
 
-### ⏳ T1 — Image du voile
+### ✅ T1 — Image du voile
 
-- Fichiers : `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`, `CasaEngine.Tests/Rendering/ScreenEffects/ScreenEffectComponentSubmissionTests.cs`, `docs/engine/screen-effects.md`, `docs/decisions/0173-the-screen-overlay-can-draw-a-picture.md`, `docs/decisions/README.md`.
+- Fichiers : `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`, `CasaEngine.Tests/Rendering/ScreenEffects/ScreenEffectComponentSubmissionTests.cs`, `docs/engine/screen-effects.md`, `docs/decisions/0284-the-screen-overlay-can-draw-a-picture.md`, `docs/decisions/README.md`.
 - Validation : build de `CasaEngine.MonoGame.sln`, `dotnet test`.
 - Commit : `feat(screen-effects): let the screen overlay draw a picture`.
+- Résultat : le code et les tests écrits le 2026-11-28 n'avaient pas été commités ; le worktree a été supprimé le 2026-12-01. Ils sont reconstitués le 2026-12-02 à l'identique depuis le journal de la session de l'agent, puis la documentation et l'ADR, non écrites alors, sont ajoutées. Ordre vertical de l'image déduit du code du rendu de sprites, pas encore vu à l'écran (T2).
 
-### ⏳ T2 — Démo
+### ✅ T2 — Démo
 
 - Fichiers : `CasaEngine.Demos/Demos/TileMapDemo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`.
 - Validation : build, `dotnet test` (tests de configuration des démos), lancement de la démo.
 - Commit : `docs(demos): show a gradient screen overlay picture in the tile map demo`.
+- Résultat : action `TileMap.GradientOverlay` (touche 3, bouton B) ; la démo crée une image 64×64 de gris `(x + 3y) × 255 / 252`, la pose au-dessus de l'interface en soustraction blanche, et la retire au second appui. Variable d'automatisation `CASAENGINE_TILEMAP_GRADIENT_OVERLAY=1`. Capture 1024×768 comparée à la même capture sans image (fond 100, 149, 237) : soustraction du bleu de 63 en haut à droite, 106 à gauche à y = 430, 170 à droite à y = 430, 191 en bas à gauche, égale au dégradé attendu à ±1 ; la rangée du haut de l'image est en haut de l'écran, la fenêtre d'aide est assombrie.
 
 ---
 

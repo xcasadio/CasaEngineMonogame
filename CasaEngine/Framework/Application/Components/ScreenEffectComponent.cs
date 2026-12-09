@@ -60,6 +60,43 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
     /// <summary>Overlay state: colour, blend mode, active flag, ramp.</summary>
     public ScreenEffectService Service { get; }
 
+    /// <summary>
+    /// The picture the overlay draws instead of its white pixel, or null (the default) for a plain colour overlay. Set by
+    /// <see cref="SetOverlayPicture"/>, removed by <see cref="ClearOverlayPicture"/>. The component does not own it.
+    /// </summary>
+    public Texture2D OverlayPicture { get; private set; }
+
+    /// <summary>The rectangle of <see cref="OverlayPicture"/> the overlay stretches over the covered part of the view.</summary>
+    public Rectangle OverlayPictureSource { get; private set; }
+
+    /// <summary>
+    /// Makes the overlay draw <paramref name="source"/> of <paramref name="picture"/>, stretched over the part of the view it
+    /// covers and multiplied by the colour of <see cref="Service"/>, with its blend and layer (ADR-0284). A picture is a
+    /// rendering setting of this component, not overlay state: <see cref="ScreenEffectService.SetOverlay(byte,byte,byte,SpriteBlendMode)"/>,
+    /// the ramps and <see cref="ScreenEffectService.Clear"/> keep it until <see cref="ClearOverlayPicture"/>. The caller
+    /// keeps ownership of <paramref name="picture"/> and may update its pixels between frames.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="picture"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="source"/> is empty.</exception>
+    public void SetOverlayPicture(Texture2D picture, Rectangle source)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        if (source.Width <= 0 || source.Height <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(source), source, "The source of an overlay picture is not empty.");
+        }
+
+        OverlayPicture = picture;
+        OverlayPictureSource = source;
+    }
+
+    /// <summary>Makes the overlay draw its plain colour again.</summary>
+    public void ClearOverlayPicture()
+    {
+        OverlayPicture = null;
+        OverlayPictureSource = Rectangle.Empty;
+    }
+
     public override void Update(GameTime gameTime)
     {
         Service.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
@@ -258,6 +295,8 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
     /// passing an explicit <paramref name="overlayTexture"/>. When <paramref name="overlayTexture"/>
     /// is null, the component's own 1x1 pixel is used, lazily created against the live
     /// <see cref="GraphicsDevice"/> (bypassed - nothing is submitted - if none is available).
+    /// An <see cref="OverlayPicture"/> takes the place of both, its <see cref="OverlayPictureSource"/>
+    /// stretched over the covered area.
     /// </summary>
     /// <remarks>
     /// The placement formula mirrors the DLL's <c>BackdropRenderer.Draw</c> tint block exactly: a
@@ -277,7 +316,8 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
             return;
         }
 
-        var texture = overlayTexture ?? GetOrCreatePixelTexture();
+        var texture = OverlayPicture ?? overlayTexture ?? GetOrCreatePixelTexture();
+        var source = OverlayPicture != null ? OverlayPictureSource : PixelSource;
         if (texture == null)
         {
             return;
@@ -299,11 +339,11 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
 
         renderer.DrawSprite(
             texture,
-            PixelSource,
+            source,
             Point.Zero,
             worldPosition,
             0f,
-            new Vector2(coveredWidth, coveredHeight),
+            new Vector2(coveredWidth / (float)source.Width, coveredHeight / (float)source.Height),
             color,
             cameraPosition.Z,
             sortKey,

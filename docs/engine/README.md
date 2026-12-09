@@ -72,6 +72,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [collision-2d-3d-architecture.md](collision-2d-3d-architecture.md) — Partial. One 3D physics simulation (bepuphysics2 behind `IPhysicsWorld`) serves 2D, 2.5D and 3D games; dimensionality is a world policy (`SimulationSpacePolicy`). Covers fixtures, collision profiles, animated fixtures, collision …
 - [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) — Design only. Proposals of the collision architecture that the code does not contain: world presets, an `ISimulationSpacePolicy` interface with a matrix render transform, disc and hull lowering of 2D shapes, a Convex2D optimisation …
+- [ground-regions.md](ground-regions.md) — Implemented. `World.GroundRegions`: polygons of the ground added at run time (border inside, first-containing query), enter, inside and exit events for characters whatever the collision field, debug draw, and the `TryFindInteractionTarget` overload that takes its facing and up axis from the caller (ADR-0285 to ADR-0287).
 
 ## Gameplay and scripting
 

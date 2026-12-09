@@ -62,7 +62,8 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
     /// <summary>
     /// Draws the <see cref="TriangleMeshCollisionField"/> installed on <paramref name="world"/>, when it has one (its edges, its
     /// inactive and locked triangles and its recent moves), the solid cylinders of the world (only with that field, the only one
-    /// that uses them) and the trigger segments of the world; does nothing when the world is null.
+    /// that uses them), the trigger segments of the world and its ground regions (whatever its collision field); does nothing
+    /// when the world is null.
     /// </summary>
     internal static void DrawCollisionField(GameWorld world, IPhysicsDebugDrawer drawer)
     {
@@ -78,6 +79,7 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
         }
 
         world.SegmentTriggers.DrawDebug(drawer);
+        world.GroundRegions.DrawDebug(drawer);
     }
 
     public bool TryGetLastRenderedPhysicsWorldName(ViewId viewId, out string worldName)

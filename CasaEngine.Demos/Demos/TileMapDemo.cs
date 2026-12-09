@@ -30,12 +30,16 @@ public class TileMapDemo : Demo
     /// <summary>Fade-in/fade-out duration of each half of the smoke's fade, in seconds.</summary>
     private const float FadeSmokeSegmentDuration = 0.6f;
 
+    /// <summary>Width and height, in texels, of the gradient picture the overlay draws on key 3.</summary>
+    private const int GradientPictureSize = 64;
+
     private enum FadeSmokeState { Idle, FadingOut, FadingIn }
 
     public override string Title => "Tile map demo";
     public override string Description =>
         "A tile map loaded from assets, with an animated character you walk around it; a 2D camera frames the " +
-        "map. Keys 1 and 2 fade the screen to black and back, below or above the HUD.";
+        "map. Keys 1 and 2 fade the screen to black and back, below or above the HUD; key 3 subtracts a tilted " +
+        "gradient picture from the whole screen, HUD included.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -43,12 +47,14 @@ public class TileMapDemo : Demo
         DemoControl.ForActions("previous or next animation of the character", "TileMap.PreviousAnimation", "TileMap.NextAnimation"),
         DemoControl.ForActions("fade to black and back below the UI (the HUD stays lit)", "TileMap.FadeBelowUi"),
         DemoControl.ForActions("fade to black and back above the UI (the HUD darkens too)", "TileMap.FadeAboveUi"),
+        DemoControl.ForActions("show or hide a subtractive gradient picture above the UI", "TileMap.GradientOverlay"),
     };
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "The map, its tile set and the character's animations are assets, not code.",
         "The character is a physics body: the arrow keys set its velocity, not its position.",
+        "The gradient is a picture made by the demo's code and drawn by the screen overlay (ADR-0284): dark at the bottom, untouched at the top.",
     };
 
     public override string DocumentationPath => "docs/engine/screen-effects.md";
@@ -57,6 +63,8 @@ public class TileMapDemo : Demo
     private ScreenEffectSmokeHudScreen? _fadeSmokeScreen;
     private FadeSmokeState _fadeState = FadeSmokeState.Idle;
     private float _fadeStateElapsed;
+    private Texture2D? _gradientPicture;
+    private bool _gradientShown;
 
     public override void Initialize(CasaEngineGame game)
     {
@@ -153,11 +161,17 @@ public class TileMapDemo : Demo
         GetUIView()?.PushScreen(_fadeSmokeScreen);
 
         StartAutomationFadeSmokeIfRequested();
+        ShowAutomationGradientIfRequested();
     }
 
     public override void Update(GameTime gameTime)
     {
-        if (_fadeState == FadeSmokeState.Idle)
+        if (_fadeState == FadeSmokeState.Idle && DemoInput.WasPressed(_game, "TileMap.GradientOverlay"))
+        {
+            SetGradientShown(!_gradientShown);
+        }
+
+        if (_fadeState == FadeSmokeState.Idle && !_gradientShown)
         {
             if (DemoInput.WasPressed(_game, "TileMap.FadeBelowUi"))
             {
@@ -174,6 +188,10 @@ public class TileMapDemo : Demo
 
     public override void Clean()
     {
+        SetGradientShown(false);
+        _gradientPicture?.Dispose();
+        _gradientPicture = null;
+
         if (_fadeSmokeScreen != null)
         {
             GetUIView()?.RemoveScreen(_fadeSmokeScreen);
@@ -268,6 +286,87 @@ public class TileMapDemo : Demo
         if (Enum.TryParse<ScreenEffectLayer>(requestedLayer, ignoreCase: true, out var layer))
         {
             StartFadeSmoke(layer);
+        }
+    }
+
+    // ---- Overlay picture (ADR-0284) ----
+
+    /// <summary>
+    /// Shows or hides the gradient picture. Shown, the overlay draws <see cref="GetOrCreateGradientPicture"/> stretched
+    /// over the whole view, above the UI, subtracted from the scene with a white colour, so each pixel loses the grey of
+    /// the picture. Hidden, the picture is removed from the component and the overlay is cleared.
+    /// </summary>
+    private void SetGradientShown(bool shown)
+    {
+        var screenEffects = _game?.ScreenEffectComponent;
+        if (screenEffects == null || shown == _gradientShown)
+        {
+            return;
+        }
+
+        if (shown)
+        {
+            var picture = GetOrCreateGradientPicture();
+            if (picture == null)
+            {
+                return;
+            }
+
+            screenEffects.SetOverlayPicture(picture, new Rectangle(0, 0, GradientPictureSize, GradientPictureSize));
+            screenEffects.Service.Layer = ScreenEffectLayer.AboveUI;
+            screenEffects.Service.SetOverlay(255, 255, 255, SpriteBlendMode.Subtractive);
+        }
+        else
+        {
+            screenEffects.ClearOverlayPicture();
+            screenEffects.Service.Clear();
+        }
+
+        _gradientShown = shown;
+    }
+
+    /// <summary>
+    /// A grey gradient tilted from the vertical: 0 on the top row at the left, 255 on the bottom row at the right, the
+    /// rows weighing three times the columns. Created once against the game's device; the demo owns and disposes it.
+    /// </summary>
+    private Texture2D? GetOrCreateGradientPicture()
+    {
+        if (_gradientPicture != null)
+        {
+            return _gradientPicture;
+        }
+
+        var graphicsDevice = _game?.GraphicsDevice;
+        if (graphicsDevice == null)
+        {
+            return null;
+        }
+
+        const int last = GradientPictureSize - 1;
+        var texels = new Color[GradientPictureSize * GradientPictureSize];
+        for (int y = 0; y < GradientPictureSize; y++)
+        {
+            for (int x = 0; x < GradientPictureSize; x++)
+            {
+                int grey = (x + 3 * y) * 255 / (4 * last);
+                texels[y * GradientPictureSize + x] = new Color(grey, grey, grey, 255);
+            }
+        }
+
+        _gradientPicture = new Texture2D(graphicsDevice, GradientPictureSize, GradientPictureSize);
+        _gradientPicture.SetData(texels);
+        return _gradientPicture;
+    }
+
+    /// <summary>
+    /// Automation-only entry point, read once at startup: <c>CASAENGINE_TILEMAP_GRADIENT_OVERLAY</c> set to <c>1</c> shows
+    /// the gradient picture at once, so a screenshot-driven run can check it without a key press.
+    /// </summary>
+    private void ShowAutomationGradientIfRequested()
+    {
+        if (Environment.GetEnvironmentVariable("CASAENGINE_TILEMAP_GRADIENT_OVERLAY") == "1")
+        {
+            SetGradientShown(true);
         }
     }
 
