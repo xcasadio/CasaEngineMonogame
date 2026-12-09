@@ -219,6 +219,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new ScreenFeedbackDemo(), ThemeEngineValidation);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new MeshBlendModesDemo(), ThemeRendering);
+        AddDemo(new StaticModelVertexColorsDemo(), ThemeRendering);
         AddDemo(new WorldResumeDemo(), ThemeSceneAndViews);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new SkinnedTintBlendDemo(), ThemeRendering);

@@ -297,12 +297,13 @@ Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `Rigge
 - Commit : `feat(import): keep vertex colours and embedded images of glTF static models`
 - Note de validation (2026-12-09) : le convertisseur écrit `colors` pour un mesh `HasVertexColors` (couleur d'affichage du lecteur, arrondie à l'octet). Une image intégrée PNG ou JPEG (d'après ses octets) reçoit le chemin `<modèle>-image-<index>.png|.jpg` à côté du modèle et ses octets vont dans `StaticModelImportResult.EmbeddedImages` ; `ImportTextureAssets` les écrit sous `<nom de destination>-image-<index>` puis les importe comme une image externe (`.texture`, emplacement dans le matériau). Le nom affiché d'un matériau vient toujours d'une image externe seulement : il ne change pas. Octets d'une image : `RiggedMaterialImage.CopyContent` (interne, copie). Références de T3.1 : seuls écarts `embedded-png` (texture et image intégrée) et `obj-textured-quad` (Assimp intègre la texture de l'OBJ dans le `.glb` temporaire ; l'ancien lecteur la perdait, l'import la garde maintenant) ; nouvelle entrée `vertex-colors` (`COLOR_0`) ; le dump nomme une image intégrée par son index (le nom d'un `.glb` temporaire est aléatoire). `StaticModelImportEmbeddedImageTests` : `ImportFile` écrit `crate-image-0.png` (mêmes octets), son `.texture`, l'id de texture dans le mesh et le matériau, et `colors`. Build des deux solutions sans erreur ; `dotnet test` 11 073/11 073.
 
-### ⏳ T4.5 — Démo
+### 🧪 T4.5 — Démo
 
 - Objectif : sample obligatoire pour une feature visible (AGENTS.md §6).
 - Fichiers : `CasaEngine.Demos/` : un petit `.gltf` écrit pour le dépôt (quelques triangles colorés par sommet, une image intégrée faite pour le dépôt) importé en `.staticModel`, montré en `LitForward` et en `LitPbr`.
 - Validation : la démo se lance ; capture montrée à l'auteur.
 - Commit : `feat(demos): show a static model with vertex colours and an embedded image`
+- Note (2026-12-09) : `StaticModelVertexColorsDemo` (thème Rendering). `Content/StaticModels/painted_tiles.gltf` est écrit pour le dépôt (grille 2 × 2, neuf `COLOR_0`, damier 8 × 8 gris intégré en PNG, tous deux générés par script) ; `painted_tiles.staticModel` et `painted_tiles-image-0.png` sont la sortie non retouchée de `EditorAssetImportService.ImportFile` sur ce fichier (passée par un test jetable, supprimé). Copiés par `Content.mgcb`, chargés par chemin ; la démo donne aux meshes un `LitDiffuseMaterial` à gauche, un `LitPbrMaterial` à droite. La démo se lance (`CASAENGINE_START_DEMO`, capture automatique, sortie 0) ; la capture montre les couleurs fondues sur le damier, identiques des deux côtés (premier essai : PBR surexposé par l'ambiant du matériau ajouté à celui de la scène ; ambiant du matériau remis à zéro). Note de contrôle dans `docs/engine/demos-check-notes.md`. 🧪 : capture à montrer à l'auteur.
 
 ### ⏳ T4.6 — Documentation et ADR-0295
 
