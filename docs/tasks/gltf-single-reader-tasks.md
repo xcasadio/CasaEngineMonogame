@@ -263,13 +263,14 @@ Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `Rigge
 - Commit : `feat(rendering): let a static model mesh carry vertex colours`
 - Note de validation (2026-12-09) : `VertexPositionNormalTextureColor` (pas 36) et `VertexPositionNormalTextureTangentColor` (pas 52), couleur après les éléments existants. `StaticModelMesh` : `SetColors`, `GetColors`, `HasVertexColors` ; `SetData` retire les couleurs ; `colors` refusé au chargement (erreur avec le nom du mesh, mesh chargé sans couleurs) pour un nombre faux ou une entrée qui n'est pas quatre octets. `RenderFeatureResolver` donne `VertexColor` par `HasVertexColors`, avant même `Initialize`. Tests : `StaticModelVertexColorSerializationTests` (9). Build des deux solutions sans erreur ; `dotnet test` 11 047/11 049, les deux échecs (`OpenAlCallbackDeviceLossTests…ring_capacity…`, `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`) passent seuls (31/31), fragiles sous charge.
 
-### ⏳ T4.2 — `LitForward.fx` : couleur de sommet avec normal map et réflexion
+### ✅ T4.2 — `LitForward.fx` : couleur de sommet avec normal map et réflexion
 
 - Objectif : D9 pour toutes les techniques de `LitForward` qu'un modèle statique peut prendre.
 - Fichiers : `CasaEngine/Content/Shaders/LitForward.fx` ; `CasaEngine/Framework/Materials/Runtime/LitDiffuseMaterial.cs` ; tests.
 - Étapes : variantes `_VertexColor` de `LitForward_PixelLighting_Texture_NormalMap`, `LitForward_PixelLighting_Reflection`, `_Texture_Reflection` et `_Texture_NormalMap_Reflection`, avec le même `DecodeColor4(vin.Color)` que les techniques existantes ; `GetTechniqueName` les choisit quand `VertexColor` est présent.
 - Validation : build (compilation des shaders comprise) ; tests : noms de techniques pour chaque combinaison ; tests `[GpuFact]` par le vrai `Flush` du rendu statique : couleur de sommet blanche = mêmes pixels que sans couleur ; couleur rouge = pixel rouge attendu.
 - Commit : `feat(rendering): read vertex colours in every lit forward technique of static meshes`
+- Note de validation (2026-12-09) : quatre techniques `_VertexColor` (normal map, réflexion, réflexion texturée, normal map avec réflexion) ; nouveau `VSBasicPixelLightingTxTanVc` (entrée `VSInputNmTxTanVc` dans `Structures.fxh`), les deux autres reprennent les vertex shaders `_Vc` existants ; mêmes pixel shaders. `GetTechniqueName` ajoute `_VertexColor` à toutes les techniques. Le test qui figeait l'ancien choix (`GetTechniqueName_KeepsMaterialSpecificVariantsAheadOfCanonicalVertexColor`) devient `…TakesTheVertexColorVariantOfMaterialSpecificTechniques` ; `ColorPipelineShaderCoverageTests` compte un décodage de plus. `StaticMeshVertexColorGpuTests` (6 cas, vrai `Flush` du rendu statique) : couleur blanche = pixel sans couleur, rouge = rouge gardé, vert et bleu à zéro ; `ShaderTechniqueCoverageTests` vérifie que chaque nom demandé existe dans `LitForward.fx`. Build des deux solutions sans erreur (shaders compris) ; `dotnet test` 11 060/11 060.
 
 ### ⏳ T4.3 — `LitPbr.fx` : couleur de sommet
 

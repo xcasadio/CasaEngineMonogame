@@ -93,9 +93,13 @@ public class ShaderVariantLibraryTests
     }
 
     [Theory]
-    [InlineData(ShaderFeature.BasColorTexture | ShaderFeature.NormalMap | ShaderFeature.VertexColor, false, "LitForward_PixelLighting_Texture_NormalMap")]
-    [InlineData(ShaderFeature.BasColorTexture | ShaderFeature.Reflection | ShaderFeature.VertexColor, false, "LitForward_PixelLighting_Texture_Reflection")]
-    public void GetTechniqueName_KeepsMaterialSpecificVariantsAheadOfCanonicalVertexColor(ShaderFeature features, bool oneLight, string expectedTechnique)
+    [InlineData(ShaderFeature.BasColorTexture | ShaderFeature.NormalMap | ShaderFeature.VertexColor, false, "LitForward_PixelLighting_Texture_NormalMap_VertexColor")]
+    [InlineData(ShaderFeature.BasColorTexture | ShaderFeature.Reflection | ShaderFeature.VertexColor, false, "LitForward_PixelLighting_Texture_Reflection_VertexColor")]
+    [InlineData(ShaderFeature.Reflection | ShaderFeature.VertexColor, false, "LitForward_PixelLighting_Reflection_VertexColor")]
+    [InlineData(ShaderFeature.BasColorTexture | ShaderFeature.NormalMap | ShaderFeature.Reflection | ShaderFeature.VertexColor, true, "LitForward_PixelLighting_Texture_NormalMap_Reflection_VertexColor")]
+    [InlineData(ShaderFeature.BasColorTexture | ShaderFeature.NormalMap, false, "LitForward_PixelLighting_Texture_NormalMap")]
+    [InlineData(ShaderFeature.BasColorTexture | ShaderFeature.Reflection, false, "LitForward_PixelLighting_Texture_Reflection")]
+    public void GetTechniqueName_TakesTheVertexColorVariantOfMaterialSpecificTechniques(ShaderFeature features, bool oneLight, string expectedTechnique)
     {
         string techniqueName = LitDiffuseMaterial.GetTechniqueName(features, oneLight, (features & ShaderFeature.Reflection) != 0);
 
