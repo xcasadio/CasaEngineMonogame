@@ -841,7 +841,8 @@ internal static class EditorEntityJsonSerializer
     {
         SaveSceneComponent(component, node);
         SavePrimitiveComponentFlags(component, node);
-        node.Add("skinned_mesh_id", component.SkinnedMesh?.RiggedModelAssetId ?? Guid.Empty);
+        // The id of the SkinnedMesh asset (.model), read back by SkinnedMeshComponent.Load; not the id of its rigged model.
+        node.Add("skinned_mesh_id", component.SkinnedMeshAssetId);
     }
 
     internal static void SavePhysicsDefinition(PhysicsDefinition definition, JObject node)

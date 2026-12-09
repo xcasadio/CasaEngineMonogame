@@ -108,7 +108,7 @@ Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/
 
 ## Phase 1 — Le Play et l'enregistrement gardent le `.model` d'un composant (point 2)
 
-### ⏳ T1.1 — Écrire `SkinnedMeshAssetId` dans `skinned_mesh_id`
+### ✅ T1.1 — Écrire `SkinnedMeshAssetId` dans `skinned_mesh_id`
 
 - Objectif : le sérialiseur de l'éditeur écrit l'id de l'asset `SkinnedMesh` du composant, comme le runtime le lit.
 - Fichiers : `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` (`SaveSkinnedMeshComponent`) ; `CasaEngine.Tests/EditorServices/EditorWorldPlaySnapshotTests.cs` (ou un fichier de test voisin).
@@ -118,6 +118,8 @@ Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/
   3. Test : un composant sans `SkinnedMeshAssetId` (mesh posé en code, comme `AnimationClipPreviewPanel.cs:611`) écrit `Guid.Empty`.
 - Validation : build des deux solutions ; tests ; le nouveau test échoue sur `80f5b44c` et passe après.
 - Commit : `fix(editor): save the skinned mesh asset id of a skinned mesh component`
+- Note de validation (2026-12-09) : build des deux solutions sans erreur ; `dotnet test` 11 018/11 018. Les deux tests ajoutés à `EditorWorldPlaySnapshotTests` échouent sans le correctif (`skinned_mesh_id` vaut l'id du modèle à squelette) et passent avec. Ils écrivent l'entité par `EditorEntityJsonSerializer.SaveWorld(world, references, node)`, le sérialiseur du Play et de l'enregistrement, sans l'ajouter au monde : l'ajout initialise le composant contre un monde sans jeu. Un premier passage complet a échoué sur `CutsceneDropTargetResolverTests.TheCalculationAllocatesNothing`, qui passe seul et au passage suivant : test d'allocation sans rapport avec ce changement.
+- Sous-modules `MGUI` et `NvgSharp` du worktree initialisés depuis les copies locales (`-c protocol.file.allow=always`), configuration partagée inchangée.
 
 ### ⏳ T1.2 — Recette du Play dans l'éditeur
 
