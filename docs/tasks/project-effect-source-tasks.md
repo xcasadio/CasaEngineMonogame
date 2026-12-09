@@ -78,12 +78,13 @@ Hors périmètre : voir la section en fin de plan.
 
 ## Phase 1 — Format et écriture
 
-### ⏳ T1.0 — Projet d'exemple `Projects/SourceEffectSample/`
+### ✅ T1.0 — Projet d'exemple `Projects/SourceEffectSample/`
 
 - Objectif : la fixture de toutes les validations (règle du sample d'`AGENTS.md` §6).
 - Fichiers : `Projects/SourceEffectSample/SourceEffectSample.json` (fichier projet sur le modèle de `Projects/BufferedResolutionSample/BufferedResolutionSample.json`), `AssetInfos.json` (le monde et l'entrée `"fx"` de `Effects/Ripple.fx`), un monde vide sur le modèle d'un sample existant, `Effects/Ripple.fx` et `Effects/Ripple.fxh` (un effet plein écran qui déclare `SceneTexture`, `ViewSize` et un paramètre propre, compilable en `DesktopGL`), `README.md` (but, ouverture dans l'éditeur, ce qu'on observe, limite : pas de DLL de jeu, donc l'effet ne s'affiche pas en Play).
 - Validation : l'éditeur ouvre le projet sans erreur, avant T3.1 (le `.fx` est seulement listé) ; `ShaderCompiler.Compile` sur `Ripple.fx` réussit (appel ponctuel dans le test de T1.1).
 - Commit : `feat(samples): add a project whose effect is catalogued as .fx source`
+- Note de validation (2026-12-09) : `mgfxc` (profil OpenGL) compile `Effects/Ripple.fx` et liste `Effects/Ripple.fxh` en `Dependency:`. L'éditeur, lancé par ses options d'automatisation (`--project Projects/SourceEffectSample/SourceEffectSample.json --capture-delay 2 --automation-timeout 60 --diagnostics-out <hors dépôt> --screenshot-out <hors dépôt>`), ouvre le projet avec le code de sortie 0, sans erreur ni avertissement ; le navigateur de contenu liste le projet. Écart : le monde a une entité caméra 2D (copiée de `Projects/VideoSample/VideoWorld.world`), car l'automatisation sélectionne la première entité et un monde vide la fait échouer. Le `.casaeditor/` créé par le lancement a été supprimé. Pas de build : aucun code touché.
 
 ### ⏳ T1.1 — `ProjectEffectCache` dans `CasaEngine.Shaders`
 

@@ -1,0 +1,16 @@
+{
+  "asset_infos": [
+    {
+      "id": "e6c9de1d-c296-47a2-b9f0-71ddc10921f2",
+      "name": "EffectWorld",
+      "file_name": "EffectWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "48430434-e7e3-4bc0-aaf2-8b09a2df3980",
+      "name": "Ripple",
+      "file_name": "Effects\\Ripple.fx",
+      "asset_type": "fx"
+    }
+  ]
+}
