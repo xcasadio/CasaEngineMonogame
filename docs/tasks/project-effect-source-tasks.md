@@ -101,7 +101,7 @@ Hors périmètre : voir la section en fin de plan.
 
 ## Phase 2 — Runtime
 
-### ⏳ T2.1 — `EffectLoader` charge un `.fx` depuis le cache
+### ✅ T2.1 — `EffectLoader` charge un `.fx` depuis le cache
 
 - Objectif : D1 et D4.
 - Fichiers : `CasaEngine/Framework/Assets/Loaders/EffectLoader.cs`, `CasaEngine/Framework/Assets/Loaders/CompiledEffectCacheFile.cs` (nouveau, interne), `CasaEngine/Framework/Assets/AssetContentManager.cs` seulement si le chargeur a besoin de la racine du projet (accesseur public en lecture seule, additif), `CasaEngine.Tests/…` (tests du chargeur et test aller-retour avec `ProjectEffectCache`).
@@ -112,6 +112,7 @@ Hors périmètre : voir la section en fin de plan.
   4. tests : absent, périmé, profil différent, en-tête tronqué donnent une exception avec le message attendu ; aller-retour avec `ProjectEffectCache` ; test d'intégration GPU sur la fixture `Projects/SourceEffectSample/`, décrit dans la validation globale, sur le modèle des tests `*GpuTests` existants (`CasaEngine.Tests/Assets/TextureAssetMipmapsGpuTests.cs`).
 - Validation : build des deux solutions ; tests.
 - Commit : `feat(assets): load an effect catalogued as .fx from its derived cache`
+- Note de validation (2026-12-09) : `dotnet build` des deux solutions, 0 erreur, aucun avertissement dans les fichiers touchés. Tests ciblés (`EffectSourceLoaderTests`, `EffectSourceLoaderGpuTests`, `ProjectEffectCacheTests`) : 24 réussis. Suite complète : trois tests de mesure d'allocation sans rapport avec ce code (`WalkMeshStep_DoesNotAllocate`, `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `Submit_AllocatesNothing`) ont échoué une fois sous la charge de la machine, puis réussi relancés seuls ; ils réussissaient dans la suite complète de T1.1. `AssetContentManager` gagne l'accesseur public en lecture seule `ProjectRootPath`. Le test GPU acquiert l'effet par l'id du catalogue `AssetInfos.json` de la copie du sample, vérifie `SceneTexture`, `ViewSize`, `RippleStrength` et la technique, puis, le `.fx` modifié, `CollectUnreferenced` et `Acquire` lèvent l'exception de D4. Limite constatée : le profil OpenGL de `mgfxc` ne garde pas la valeur initiale d'un paramètre (`RippleStrength = 2.0f` se lit 0).
 
 ## Phase 3 — Éditeur
 
