@@ -130,12 +130,13 @@ Hors périmètre : voir la section en fin de plan.
 - Commit : `feat(editor): compile and hot-reload the project's source effects`
 - Note de validation (2026-12-09) : O3 répondu (voir « Points ouverts »). La logique sans fenêtre est dans `CasaEngine.Editor/Runtime/ProjectEffectSet.cs` (interne) : entrées `.fx` du catalogue, compilation à l'ouverture des effets périmés puis poignée sur la dernière instance bonne (un effet compilé passe par le même chemin que l'enregistrement : `LoadCopy`, `Replace`, nouvelle poignée, ancienne rendue), effets touchés par un fichier modifié, `Apply` après compilation. `EditorProjectEffectService` y ajoute le `FileSystemWatcher`, la compilation sur un fil de travail (`Task.Run`) et l'application sur le fil du jeu ; une modification pendant une compilation relance la compilation ensuite. `GameEditor` le crée dans `PresentLoadedProject` après le service des shaders intégrés, l'appelle à chaque image après lui, l'arrête sur `ProjectClosed` et à la libération. Tests `CasaEngine.Tests/Editor/ProjectEffectSetTests.cs` (15) : entrées suivies, effets touchés, exclusions du watcher, étape 5 (échec, `CollectUnreferenced`, `Acquire` rend la même instance, puis poignée rendue et refus de D4), remplacement après une modification du `.fxh`. Smoke éditeur automatisé (options d'automatisation, aucune entrée clavier ni souris ; un script modifie les fichiers pendant que l'éditeur tourne) : `.cfx` écrit à l'ouverture avec un message, réécrit après une modification du `.fx` puis du `.fxh` (horodatage et message), une erreur de syntaxe donne un message `[Error]` avec `Ripple.fx(25,1): error X3000` et le `.cfx` garde son horodatage ; code de sortie 0. Fichiers du sample restaurés, `.cache/` et `.casaeditor/` supprimés ensuite. Build des deux solutions : 0 erreur, aucun avertissement dans les fichiers touchés ; `dotnet test` : 11055 réussis, 0 échec.
 
-### ⏳ T3.2 — `.cache/` ignoré
+### ✅ T3.2 — `.cache/` ignoré
 
 - Objectif : D7.
 - Fichiers : `.gitignore` du moteur, ou ceux des projets d'exemple.
 - Validation : `git status` ne montre pas `.cache/` après le smoke.
 - Commit : `chore(git): ignore the projects' derived cache`
+- Note de validation (2026-12-09) : aucun projet d'exemple n'a de `.gitignore` ; la ligne `.cache/` va au `.gitignore` racine du moteur. Après une ouverture automatisée du sample (code de sortie 0), `.cache/effects/Effects/Ripple.fx.cfx` existe et `git status --short` ne montre que `.gitignore` et ce plan ; `git check-ignore -v` cite `.gitignore:87`. `git ls-files` ne contenait aucun chemin `.cache/`. Le `.cache/` et le `.casaeditor/` du lancement ont été supprimés.
 
 ## Phase 4 — Documentation
 

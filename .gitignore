@@ -81,3 +81,7 @@ Projects/OrientedSpriteSample/*.pdb
 # WalkMeshSample gameplay binaries (copied by CasaEngine.WalkMeshSample PostBuild) #
 Projects/WalkMeshSample/*.dll
 Projects/WalkMeshSample/*.pdb
+
+# Derived cache of a project (ADR-0293): compiled effects, written again by the editor #
+#######################################################################################
+.cache/
