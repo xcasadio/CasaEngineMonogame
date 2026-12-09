@@ -51,22 +51,46 @@ public static class EditorAssetImportService
             return true;
         }
 
-        if (TryImportSeparatedAnimationAssets(sourceFilePath, destinationFilePath))
-        {
-            return true;
-        }
-
-        var staticModelReader = new GltfStaticModelReader();
-        if (!staticModelReader.IsFileSupported(sourceFilePath) && !AssimpToGltfConverter.RequiresConversion(sourceFilePath))
+        if (!IsModelSource(sourceFilePath))
         {
             return catalogChanged;
         }
 
-        var result = ReadStaticModelWithConversion(staticModelReader, sourceFilePath, legacyMaterialImportProfile);
+        // One read, by the reader of the runtime (ADR-0294): a rig becomes skeleton, clip and skinned mesh assets, anything
+        // else a static model. A file that reader refuses is not imported: neither the game nor the editor could show it.
+        RiggedModel? riggedModel = ReadModelForImport(sourceFilePath, out string? temporaryGlbPath, out string readFilePath);
+        try
+        {
+            if (riggedModel == null)
+            {
+                return catalogChanged;
+            }
+
+            if (IsRig(riggedModel))
+            {
+                ImportSeparatedAnimationAssets(destinationFilePath, riggedModel, temporaryGlbPath);
+                return true;
+            }
+
+            var result = RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
+            return WriteStaticModel(result, destinationFilePath, options) || catalogChanged;
+        }
+        finally
+        {
+            riggedModel?.Dispose();
+            if (temporaryGlbPath != null)
+            {
+                TryDeleteFile(temporaryGlbPath);
+            }
+        }
+    }
+
+    private static bool WriteStaticModel(StaticModelImportResult result, string destinationFilePath, EditorAssetImportOptions options)
+    {
         var model = result.Model;
         if (model.RootNode == null && model.Meshes.Count == 0)
         {
-            return catalogChanged;
+            return false;
         }
 
         var importedTextureAssets = ImportTextureAssets(result.Materials, destinationFilePath, options.MaterialTemplate);
@@ -373,95 +397,81 @@ public static class EditorAssetImportService
         return $"{mapBaseName}_{sanitizedTilesetName}";
     }
 
-    private static bool TryImportSeparatedAnimationAssets(string sourceFilePath, string destinationFilePath)
+    private static bool IsModelSource(string sourceFilePath)
     {
-        var riggedModelReader = new GltfRiggedModelReader(null, null);
-        bool requiresConversion = !riggedModelReader.IsFileSupported(sourceFilePath);
-        if (requiresConversion && !AssimpToGltfConverter.RequiresConversion(sourceFilePath))
+        return new GltfRiggedModelReader(null, null).IsFileSupported(sourceFilePath) || AssimpToGltfConverter.RequiresConversion(sourceFilePath);
+    }
+
+    private static bool IsRig(RiggedModel riggedModel)
+    {
+        bool hasRealBones = riggedModel.NumberOfBonesInUse > 1;
+        bool hasAnimations = riggedModel.AnimationClips.Count > 0 || riggedModel.OriginalAnimations.Count > 0;
+        return hasRealBones || hasAnimations;
+    }
+
+    /// <summary>
+    /// Reads a model source with the glTF reader of the runtime, converting a non-glTF source to a temporary <c>.glb</c> first
+    /// (<paramref name="temporaryGlbPath"/>, deleted by the caller). The reader also reads the meshes no node uses and the
+    /// materials no primitive uses, which the static model keeps. Returns null, after logging why, when the reader refuses the file.
+    /// </summary>
+    private static RiggedModel? ReadModelForImport(string sourceFilePath, out string? temporaryGlbPath, out string readFilePath)
+    {
+        var reader = new GltfRiggedModelReader(null, null)
         {
-            return false;
+            ReadUnplacedMeshes = true,
+            ReadUnusedMaterials = true,
+        };
+
+        temporaryGlbPath = null;
+        readFilePath = sourceFilePath;
+        if (!reader.IsFileSupported(sourceFilePath))
+        {
+            temporaryGlbPath = CreateTemporaryGlbPath();
+            AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath);
+            readFilePath = temporaryGlbPath;
         }
 
-        string? temporaryGlbPath = requiresConversion ? CreateTemporaryGlbPath() : null;
+        RiggedModel? riggedModel;
         try
         {
-            RiggedModel riggedModel;
-
-            try
-            {
-                if (temporaryGlbPath == null)
-                {
-                    riggedModel = riggedModelReader.LoadAsset(sourceFilePath);
-                }
-                else
-                {
-                    AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath);
-                    riggedModel = riggedModelReader.LoadAsset(temporaryGlbPath);
-                }
-            }
-            catch (Exception exception)
-            {
-                // Not every model can be read as a rig: the caller then imports it as a static model.
-                Logs.WriteWarning($"Model '{sourceFilePath}' could not be read as a rigged model, importing it as a static model: {exception.Message}");
-                return false;
-            }
-
-            if (riggedModel == null)
-            {
-                return false;
-            }
-
-            bool hasRealBones = riggedModel.NumberOfBonesInUse > 1;
-            bool hasAnimations = riggedModel.AnimationClips.Count > 0 || riggedModel.OriginalAnimations.Count > 0;
-            if (!hasRealBones && !hasAnimations)
-            {
-                return false;
-            }
-
-            ImportSeparatedAnimationAssets(destinationFilePath, riggedModel, temporaryGlbPath);
-            return true;
+            riggedModel = reader.LoadAsset(readFilePath);
         }
-        finally
+        catch (Exception exception)
         {
-            if (temporaryGlbPath != null)
-            {
-                TryDeleteFile(temporaryGlbPath);
-            }
+            Logs.WriteError($"Model '{sourceFilePath}' could not be read, nothing is imported: {exception.Message}");
+            return null;
         }
+
+        if (riggedModel == null)
+        {
+            Logs.WriteError($"Model '{sourceFilePath}' is refused by the glTF reader of the runtime (see the error above), nothing is imported.");
+        }
+
+        return riggedModel;
     }
 
     /// <summary>
     /// The static model and the imported materials <see cref="ImportFile(string, string, ILegacyMaterialImportProfile?, EditorAssetImportOptions)"/>
-    /// reads from a source file that is not imported as a rig, before any texture or material asset is written.
+    /// builds from a source file that is not imported as a rig, before any texture or material asset is written; null when the
+    /// glTF reader of the runtime refuses the file.
     /// </summary>
-    internal static StaticModelImportResult ReadStaticModelForImport(string sourceFilePath, ILegacyMaterialImportProfile? legacyMaterialImportProfile)
+    internal static StaticModelImportResult? ReadStaticModelForImport(string sourceFilePath, ILegacyMaterialImportProfile? legacyMaterialImportProfile)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceFilePath);
-        return ReadStaticModelWithConversion(new GltfStaticModelReader(), sourceFilePath, legacyMaterialImportProfile);
-    }
-
-    /// <summary>
-    /// Reads a static model, converting non-glTF sources to a temporary <c>.glb</c> first.
-    /// </summary>
-    private static StaticModelImportResult ReadStaticModelWithConversion(
-        GltfStaticModelReader reader,
-        string sourceFilePath,
-        ILegacyMaterialImportProfile? legacyMaterialImportProfile)
-    {
-        if (reader.IsFileSupported(sourceFilePath))
-        {
-            return reader.ReadWithMetadata(sourceFilePath, legacyMaterialImportProfile);
-        }
-
-        string temporaryGlbPath = CreateTemporaryGlbPath();
+        RiggedModel? riggedModel = ReadModelForImport(sourceFilePath, out string? temporaryGlbPath, out string readFilePath);
         try
         {
-            AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath);
-            return reader.ReadWithMetadata(temporaryGlbPath, legacyMaterialImportProfile);
+            return riggedModel == null
+                ? null
+                : RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
         }
         finally
         {
-            TryDeleteFile(temporaryGlbPath);
+            riggedModel?.Dispose();
+            if (temporaryGlbPath != null)
+            {
+                TryDeleteFile(temporaryGlbPath);
+            }
         }
     }
 

@@ -351,7 +351,7 @@ public class StaticModelImportOutputTests
     }
 
     // A quad: accessor 0 POSITION, 1 NORMAL, 2 TEXCOORD_0, 3 TANGENT, 4 indices.
-    private static string WriteGltf(string directory, string name, string body, string scene = "[ 0 ]")
+    internal static string WriteGltf(string directory, string name, string body, string scene = "[ 0 ]")
     {
         float[] positions = [0f, 0f, 0f, 1f, 0f, 0f, 1f, 1.5f, 0f, 0f, 1.5f, 0.25f];
         float[] normals = [0f, 0f, 1f, 0f, 0f, 1f, 0f, 0.6f, 0.8f, 0f, 0.6f, 0.8f];
