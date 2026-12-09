@@ -176,6 +176,7 @@ public class WorldViewportPanel : IDisposable
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly IWindowInputSource _windowInputSource;
+    private readonly ViewportForeignPressFilter _foreignPressFilter = new();
 
     private MGDockPanel _root = null!;
     private MGDockPanel _viewportHost = null!;
@@ -783,11 +784,20 @@ public class WorldViewportPanel : IDisposable
             && (router?.KeyboardFocusViewId ?? ViewId.Empty) == _renderView.Id;
 
         var inputContext = _editorRuntime.InputComponent.CurrentViewInputContext;
-        bool receivesInput = !editorShellBlocksPointer
+        bool pointerBelongsToView = !editorShellBlocksPointer
             && !isBlockedByEditorModal
             && !IsLeftPressHeldByAnotherElement()
             && _renderView != null
             && IsPointerInputRoutedToView(inputContext, _renderView.Id);
+
+        // A button pressed while the pointer was elsewhere (right or middle button on another panel) stays out of the
+        // view until it is released, as the left press held by another element does.
+        if (_windowInputSource != null)
+        {
+            _foreignPressFilter.Update(_windowInputSource.GetSnapshot().MouseState, pointerBelongsToView);
+        }
+
+        bool receivesInput = pointerBelongsToView && !_foreignPressFilter.HasForeignPress;
         _gizmoController.Deactivate();
 
         if (_isPlayModeActive)
