@@ -4,6 +4,10 @@ internal sealed class ResolvedEnvironmentCache
 {
     private bool _hasValue;
     private bool _usesOverride;
+    // The settings the value was resolved from. Versions alone do not tell two settings apart: a world just read from its
+    // file has version 0 and is clean, as is the world the view showed before.
+    private WorldEnvironmentSettings? _worldSettings;
+    private WorldEnvironmentSettings? _overrideSettings;
     private int _worldVersion = -1;
     private int _overrideVersion = -1;
     private Color _clearColor;
@@ -22,6 +26,8 @@ internal sealed class ResolvedEnvironmentCache
         if (_hasValue
             && !source.IsDirty
             && _usesOverride == usesOverride
+            && ReferenceEquals(_worldSettings, view.World.EnvironmentSettings)
+            && ReferenceEquals(_overrideSettings, view.EnvironmentOverride)
             && _worldVersion == view.World.EnvironmentSettings.Version
             && _overrideVersion == overrideVersion
             && _clearColor == view.ClearColor)
@@ -40,6 +46,8 @@ internal sealed class ResolvedEnvironmentCache
 
         _hasValue = true;
         _usesOverride = view.EnvironmentOverride is not null;
+        _worldSettings = view.World.EnvironmentSettings;
+        _overrideSettings = view.EnvironmentOverride;
         _worldVersion = view.World.EnvironmentSettings.Version;
         _overrideVersion = view.EnvironmentOverride?.Version ?? -1;
         _clearColor = view.ClearColor;

@@ -134,7 +134,7 @@ Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/
 
 ## Phase 2 — L'environnement d'une vue suit son monde (point 3)
 
-### ⏳ T2.1 — Lier le cache de l'environnement résolu aux instances
+### ✅ T2.1 — Lier le cache de l'environnement résolu aux instances
 
 - Objectif : une vue qui change de monde, ou d'override, résout de nouveau son environnement.
 - Fichiers : `CasaEngine/Framework/Rendering/Environment/ResolvedEnvironmentCache.cs` ; nouveau test `CasaEngine.Tests/Rendering/ResolvedEnvironmentCacheTests.cs`.
@@ -144,6 +144,7 @@ Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/
   3. Test : deux overrides distincts de même version : changer l'override de la vue change le résultat.
 - Validation : build ; tests ; le test de l'étape 2 échoue sur `80f5b44c` et passe après. Si `EnvironmentResolver.Resolve` ne peut pas tourner sans `GraphicsDevice` dans un test, tester `ResolvedEnvironmentCache` seul et le noter.
 - Commit : `fix(rendering): resolve the environment again when a view changes world`
+- Note de validation (2026-12-09) : `ResolvedEnvironmentCache` garde les instances des réglages résolus (monde et surcharge) et les compare par `ReferenceEquals`. Trois tests dans `CasaEngine.Tests/Rendering/ResolvedEnvironmentCacheTests.cs` : changer de monde, ou de surcharge, à version égale et sans `IsDirty`, résout de nouveau (les deux échouent sans le correctif : ambiance 0,05 ou 0,25 gardée au lieu de 1) ; sans changement, le cache sert la valeur gardée. Build des deux solutions sans erreur ; `dotnet test` 11 019/11 021, les deux échecs (`EditorRemoteServerTests.NetworkRedirectorClient_IsDroppedWithoutAnAnswer`, `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`) passent seuls, 40/40 : sensibles à la charge, sans lien.
 
 ### ⏳ T2.2 — Recette du rendu d'édition
 
