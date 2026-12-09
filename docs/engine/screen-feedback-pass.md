@@ -20,7 +20,14 @@ This is the engine's equivalent of a post-process material with a history buffer
 
 `ScreenFeedbackOptions` has one setting, `Scope` (see below); `ScreenFeedbackOptions.Default` is the `View` scope. The parameters of the effect are set by the game on the `Effect` itself, with the usual MonoGame `EffectParameter` API.
 
-The effect is an asset of the project: a compiled `.mgfxc` loaded as an `Effect` (`EffectLoader`). Compiling the `.fx` is the game's concern.
+## The game's effect asset
+
+The effect is an asset of the project, loaded as an `Effect` by `EffectLoader`, in one of two forms:
+
+- a compiled `.mgfxc`, which the game compiles itself;
+- its text source `.fx`, kept editable in the project (ADR-0293). The editor compiles it into `.cache/effects/<path>.cfx` when the project opens and again on every save of the `.fx` or of an included `.fxh`; any other tool that writes a project calls `ProjectEffectCache.Compile`. The runtime loads that derived file and never compiles: a missing or stale one is refused at load with a message that says what to do. See [project-effect-cache.md](project-effect-cache.md).
+
+An effect already passed to `Start` keeps the code it was loaded with; a recompiled effect is taken at the next acquisition.
 
 ## Standard inputs
 
@@ -75,7 +82,7 @@ feedback.Start(transitionEffect, new ScreenFeedbackOptions { Scope = ScreenFeedb
 ## Example
 
 ```csharp
-// Start: the effect is a project asset (.mgfxc), the game owns its parameters.
+// Start: the effect is a project asset (.mgfxc, or .fx loaded from its derived cache), the game owns its parameters.
 var feedback = game.ScreenFeedbackComponent.Service;
 feedback.Start(transitionEffect);
 

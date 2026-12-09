@@ -140,12 +140,13 @@ Hors périmètre : voir la section en fin de plan.
 
 ## Phase 4 — Documentation
 
-### ⏳ T4.1 — Docs
+### ✅ T4.1 — Docs
 
 - Objectif : la règle source + cache documentée là où un auteur de jeu la cherchera.
 - Fichiers : `docs/engine/screen-feedback-pass.md` (section « The game's effect asset »), `docs/engine/material-hot-reload-flow.md` (un paragraphe sur les effets de projet), un nouveau `docs/engine/project-effect-cache.md` si les deux ne suffisent pas, et l'index `docs/engine/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(engine): document source effects and their derived cache`
+- Note de validation (2026-12-09) : nouveau `docs/engine/project-effect-cache.md` (catalogue, format, écriture, chargement, éditeur, dernier effet bon, limites, preuves), indexé dans `docs/engine/README.md` ; section « The game's effect asset » dans `screen-feedback-pass.md` (et commentaire de l'exemple) ; paragraphe sur les effets de projet dans `material-hot-reload-flow.md`. Les en-têtes `Verified against` de ces deux documents ne sont pas changés : seules les parties ajoutées ont été vérifiées. `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ---
 
