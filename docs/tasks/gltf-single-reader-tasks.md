@@ -1,0 +1,294 @@
+# Plan agent IA — Un seul lecteur glTF pour le jeu et l'éditeur
+
+Plan d'exécution du chantier « un lecteur glTF unique pour le jeu et l'éditeur », demandé par l'auteur le 2026-12-09.
+Les décisions D1 à D10 viennent de l'auteur (2026-12-09). Aucune question ne reste ouverte. Le démarrage attend l'accord explicite de l'auteur.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+## Objectif
+
+La demande part de trois faits observés dans l'éditeur sur un monde d'un projet de jeu (une caméra, quatre `SkinnedMeshComponent` sur des `.model` qui nomment des `.glb`) :
+
+1. Avertissement « optional glTF extension 'KHR_materials_unlit' is not supported by this reader », dans l'éditeur comme dans le jeu.
+2. En Play dans l'éditeur, chaque modèle lève `InvalidCastException: Unable to cast object of type 'RiggedModel' to type 'SkinnedMesh'` ; il ne reste que la caméra. Le jeu lancé hors éditeur affiche ces modèles.
+3. En édition, les modèles sont dessinés presque noirs, alors qu'ils sont en couleur dans le jeu.
+
+**L'étude du 2026-12-09 montre que ni 2 ni 3 ne viennent d'un double lecteur glTF** (preuves ci-dessous) : le monde d'édition, le Play et le jeu lisent déjà ces `.glb` par le même lecteur (`ModelLoader` → `GltfRiggedModelReader`). Le plan livre donc :
+
+- **Phase 1** : la correction de 2 (l'éditeur écrit le mauvais identifiant d'asset pour un `SkinnedMeshComponent`) ;
+- **Phase 2** : la correction de 3 (le cache de l'environnement résolu d'une vue survit à un changement de monde) ;
+- **Phase 3** : le lecteur glTF unique voulu par l'auteur (D1) : l'import d'un `.gltf`/`.glb` en `.staticModel`, seul chemin qui construit encore un modèle à partir d'un glTF par un autre lecteur, passe par le lecteur du runtime, et `GltfStaticModelReader` disparaît.
+
+- **Phase 4** : un `.staticModel` importé d'un glTF garde ses couleurs de sommet et ses images intégrées (D4), ce qui change son format et les shaders des modèles statiques (ADR-0295).
+
+Les phases 1 et 2 sont indépendantes et petites ; la phase 3 l'est aussi des deux premières ; la phase 4 suit la phase 3.
+
+## État vérifié du dépôt (2026-12-09)
+
+Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/development/repo/CasaEngineMonogame-gltf-single-reader`. Arbre de travail propre à la création.
+
+### Inventaire des chemins de lecture glTF/GLB
+
+| Chemin | Qui lit | Lecteur | Produit | Cache |
+|---|---|---|---|---|
+| Runtime et éditeur, asset `RiggedModel` d'un `.gltf`/`.glb` (via un `.model`) | `SkinnedMesh.Initialize` → `AssetContentManager.Acquire<RiggedModel>(id du .glb)` (`CasaEngine/Framework/Rendering/Models/SkinnedMesh.cs:34-37`) | `ModelLoader` (`CasaEngine/Framework/Assets/Loaders/ModelLoader.cs:16-29`) → `GltfRiggedModelReader` | `RiggedModel` | partagé, clé = id du `.glb` (`AssetContentManager.cs:72-86`) |
+| Monde : `SkinnedMeshComponent` → `.model` | `SkinnedMeshComponent.InitializeWithWorld` → `Acquire<SkinnedMesh>(SkinnedMeshAssetId)` (`SkinnedMeshComponent.cs:308-313`) | `AssetLoader<SkinnedMesh>` (JSON, `AssetLoaderRegistry.cs:43`) | `SkinnedMesh` | partagé, clé = id du `.model` |
+| Aperçu en lecture seule d'un `.gltf`/`.glb` (ADR-0286) | `AssetPreviewPanel.cs:613` → `GltfModelPreview.Load` (`CasaEngine.Editor/Controls/GltfModelPreview.cs:25`) | `new ModelLoader().LoadAsset` → `GltfRiggedModelReader` | `RiggedModel` | aucun : l'aperçu possède le modèle |
+| Fiche d'information d'un `.gltf`/`.glb` | `AssetPreviewReader` (`CasaEngine.EditorServices/AssetPreview/AssetPreviewReader.cs:674-720`) | lecture de l'en-tête GLB et du JSON (`System.Text.Json`), pas de géométrie | lignes de texte (version, longueur, compteurs) | aucun |
+| Import éditeur, découpe squelette + animations | `EditorAssetImportService.TryImportSeparatedAnimationAssets` (`EditorAssetImportService.cs:376-432`) | `new GltfRiggedModelReader(null, null)` | `RiggedModel`, puis assets d'animation | aucun |
+| Import éditeur en `.staticModel` | `EditorAssetImportService.cs:59-65`, `ReadStaticModelWithConversion` (`:437-456`) | **`GltfStaticModelReader`** (`CasaEngine/Framework/Assets/Loaders/GltfStaticModelReader.cs`) | `StaticModelImportResult` → fichier `.staticModel` (géométrie en JSON) | aucun |
+| Import d'un format non glTF | `AssimpToGltfConverter` (`CasaEngine.EditorServices/Import/AssimpToGltfConverter.cs`) | Assimp écrit un GLB intermédiaire, que le convertisseur **relit lui-même avec SharpGLTF** (`ReadContext.ReadBinarySchema2`, `:112-115`), corrige (`RestoreMaterialProperties`) et réécrit (`SaveGLB`) ; ne construit aucun modèle | `.glb` temporaire, relu ensuite par l'un des deux lecteurs ci-dessus | aucun |
+| Démos | `LoadFromFile<RiggedModel>` (`CasaEngine.Demos/Demos/AnimationBlendDemo.cs:236-238`, `SoldierLocomotionModelFactory.cs:33`) | `ModelLoader` → `GltfRiggedModelReader` | `RiggedModel` | aucun |
+
+- Aucune miniature de modèle : `ThumbnailCache` et ses rendus ne traitent que les sprites et les particules (`CasaEngine.Editor/ContentBrowser/Services/`).
+- Au runtime, un `.staticModel` est lu par `AssetLoader<StaticModel>` (JSON) ; aucun glTF n'y est relu.
+- Conclusion : **seul l'import en `.staticModel` construit un modèle à partir d'un glTF par un second lecteur.** Deux autres codes ouvrent un glTF sans construire de modèle : `AssetPreviewReader` (compteurs) et `AssimpToGltfConverter` (glTF vers glTF) ; voir Q4. `GltfStaticModelReader` ignore `COLOR_0`, ne lit pas les images intégrées et ne lit pas de squelette (ADR-0286, Consequences). `StaticModelMesh` stocke des `VertexPositionNormalTexture`/`VertexPositionNormalTextureTangent` sans couleur (`StaticModelMesh.cs:16-17`).
+- **Repli actuel de l'import** : quand `GltfRiggedModelReader` refuse un fichier, l'import le relit avec `GltfStaticModelReader` (`EditorAssetImportService.cs:402-412`). Le lecteur du runtime renvoie `null` (`GltfRiggedModelReader.cs:86-104`) quand : `extensionsRequired` contient une extension autre que `KHR_materials_specular`, `KHR_materials_clearcoat` ou `KHR_mesh_quantization` (`GltfRiggedMaterialReader.cs:32-41`, `:231-233`) ; un matériau échoue à la validation de `GltfRiggedMaterialReader.TryRead` : image ni PNG ni JPEG (par exemple DDS ou TGA, que `AssimpToGltfConverter.ResolveAsset` intègre tels quels depuis un FBX, `AssimpToGltfConverter.cs:381-397`), référence d'image ou d'échantillonneur invalide, index `TEXCOORD` invalide, image illisible, mode de mélange `extras` invalide ou sans `alphaMode` BLEND, facteur non fini, textures clear-coat avec `KHR_materials_clearcoat` requis (`GltfRiggedMaterialReader.cs:85-91`, `:170-183`, `:218-225`, `:238-240`, `:269-273`, `:306-321`, `:325-328`, `:340-343`, `:365-368`). Le lecteur statique accepte tous ces fichiers : il ne contrôle pas les extensions, borne les facteurs, ignore les `extras` de mélange et garde les chemins de textures externes de tout format (`GltfStaticModelReader.cs:42-95`, `:174-219`, `:269-294`). **Tous ces fichiers s'importent donc aujourd'hui en `.staticModel`** ; après la phase 3, ils suivront la réponse à Q6.
+- L'avertissement du point 1 vient de `GltfRiggedMaterialReader.cs:43-47`, dans le seul lecteur du runtime : il est le même dans l'éditeur et le jeu, et ne change pas le rendu (le lecteur ignore l'extension, le matériau est rendu avec l'éclairage).
+
+### Cause du point 2 (Play : `RiggedModel` au lieu de `SkinnedMesh`)
+
+- Le Play de l'éditeur copie le monde d'édition en le sérialisant en JSON puis en le relisant (`EditorWorldPlaySnapshot.Capture`, `CasaEngine.EditorServices/PlayMode/EditorWorldPlaySnapshot.cs:14-21`, via `EditorEntityJsonSerializer.SaveWorld`).
+- Ce sérialiseur écrit pour un `SkinnedMeshComponent` : `node.Add("skinned_mesh_id", component.SkinnedMesh?.RiggedModelAssetId ?? Guid.Empty)` (`CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:844`), c'est-à-dire **l'id du `.glb`**, pas `component.SkinnedMeshAssetId` (l'id du `.model`). Le runtime lit ce champ comme l'id d'un `SkinnedMesh` (`SkinnedMeshComponent.cs:420-423`).
+- À l'entrée en Play, `Acquire<SkinnedMesh>(id du .glb)` trouve dans le cache partagé l'objet que le monde d'édition y a mis sous cet id : le `RiggedModel` chargé par `SkinnedMesh.Initialize` → `Acquire<RiggedModel>(id du .glb)`. Le cast `(T)cached` (`AssetContentManager.cs:78`) lève l'`InvalidCastException`.
+- Hors éditeur, le monde est lu du fichier `.world`, dont `skinned_mesh_id` vaut l'id du `.model` : pas d'erreur.
+- Même sérialiseur pour l'enregistrement d'un monde (`EditorWorldWriter.SaveWorld`, `EditorWorldWriter.cs:9-12`) : **enregistrer depuis l'éditeur un monde qui contient un `SkinnedMeshComponent` y écrit l'id du `.glb`** ; le jeu ne pourrait plus charger ce modèle (`AssetLoader<SkinnedMesh>` lirait un `.glb` comme du JSON). Déduit du code, non mesuré (aucun enregistrement n'a été fait pendant l'étude).
+- Aucun test ne couvre `skinned_mesh_id` (`rg skinned_mesh_id CasaEngine.Tests` : vide). Aucun `.world` ni `.entity` du dépôt ne contient `skinned_mesh_id`.
+- **Mesure** (2026-12-09, éditeur de `80f5b44c` piloté par `casa-editor`, sur une copie du projet) : `play.start` → `world.entities` ne liste que `camera` ; le journal contient quatre `InvalidCastException ... SkinnedMeshComponent.cs:line 310`.
+
+### Cause du point 3 (rendu d'édition sombre)
+
+- `RenderPipeline` résout l'environnement d'une vue par `EnvironmentResolver.Resolve(view)` (`RenderPipeline.cs:495`), qui renvoie d'abord la valeur en cache de la vue (`EnvironmentResolver.cs:18-26`).
+- Le cache (`ResolvedEnvironmentCache.TryGet`, `CasaEngine/Framework/Rendering/Environment/ResolvedEnvironmentCache.cs:13-34`) compare `source.IsDirty`, la présence d'un override, `World.EnvironmentSettings.Version`, la version de l'override et la couleur de fond. **Il ne compare ni l'instance du monde, ni celle de ses réglages d'environnement, ni celle de l'override.**
+- Un monde qui vient d'être lu a `Version == 0` et `IsDirty == false` : `WorldEnvironmentSettings.Load` appelle `ResetToDefaults` qui remet `IsDirty` à `false` sans toucher `_version` (`WorldEnvironmentSettings.cs:79-101`, `:103-…`) ; seul `MarkDirty` incrémente la version (`:233-237`).
+- L'éditeur garde la même `RenderView` et change son monde (`_renderView.World = desiredWorld`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs:2305`). Après l'ouverture d'un second monde, la vue garde donc l'environnement résolu du premier. Ici, le premier monde ouvert par l'éditeur est le monde de départ du projet, sans `ambient_color` : ambiance par défaut 0,05 (`WorldEnvironmentSettings.cs:94`, `EnvironmentResolver.LegacyAmbientColor`). Le monde ouvert ensuite demande une ambiance de 1 ; il est dessiné avec 0,05.
+- **Mesures** (même éditeur, même copie, mêmes échelles 1/250) : (a) monde de départ puis `world.open` du monde : modèles presque noirs ; l'image multipliée par 12 montre les textures et couleurs attendues, donc un facteur d'environ 1/12 à 1/20 ; (b) même monde déclaré monde de départ du projet (seul changement, dans la copie) : modèles en couleur. Désactiver la réception des ombres ne change aucun pixel.
+- Le défaut est dans le runtime (`CasaEngine`) : un jeu qui garde une vue et change de monde peut aussi le rencontrer. Non mesuré dans le jeu.
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| D1 | Un seul lecteur glTF pour le jeu et l'éditeur (auteur, 2026-12-09). |
+| D2 | La phase 3 reste dans ce chantier ; les phases 1 et 2 sont exécutées et recettées d'abord (réponse à Q1, 2026-12-09). |
+| D3 | `GltfStaticModelReader` est supprimé, pas marqué `[Obsolete]` ; rupture d'API publique signalée dans le rapport (Q2). |
+| D4 | Un `.staticModel` importé d'un glTF gagne les couleurs de sommet et les images intégrées (Q3) : phase 4. |
+| D5 | `KHR_materials_unlit` n'est pas pris en charge dans ce chantier ; c'est une suite notée (Q5, « plus tard »). |
+| D6 | Un glTF que le lecteur du runtime refuse est refusé par l'import, qui affiche l'erreur du lecteur (Q6, réponse (a)). |
+| D7 | `AssetPreviewReader` et `AssimpToGltfConverter` restent tels quels : « lecteur unique » désigne le code qui construit un modèle à partir d'un glTF (Q4). |
+| D8 | Couleurs de sommet du `.staticModel` : tableau facultatif `colors` par mesh, couleur d'affichage RGBA ; absent, le mesh se dessine comme avant (blanc) ; les `.staticModel` existants se lisent sans migration (Q7). |
+| D9 | `LitForward.fx` et `LitPbr.fx` multiplient la couleur de base par la couleur de sommet, comme les modèles à squelette (ADR-0157) ; les passes d'ombre et de profondeur l'ignorent (Q8). |
+| D10 | Les images intégrées d'un glTF sont écrites à l'import en fichiers PNG ou JPEG à côté du modèle et déclarées comme des `.texture`, comme les images externes (Q9). |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/gltf-single-reader`**, créée depuis `main` (`80f5b44c`). Ne jamais committer sur `main`. Si `main` a bougé avant l'exécution, demander la base à l'auteur.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : sinon ⚠️ Blocked, question dans « Points ouverts », arrêt.
+- **Build** `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` avant tout ✅ ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+- Le dépôt est public : aucun document, commit ni ADR ne nomme le jeu ni le projet de l'auteur ; parler d'« un projet de jeu ».
+- Aucune donnée du projet de l'auteur (images, captures) n'entre dans le dépôt. Les vérifications sur son projet se font sur une copie dans un dossier temporaire, effacée ensuite, avec un éditeur lancé à part (`--remote`) ; ne fermer que ce qui a été lancé.
+- **Langue** : ce plan en français ; code, commits, `docs/` et ADR en anglais.
+- Rappel moteur : `ResolvedEnvironmentCache.TryGet` est appelé à chaque image : comparaison de références seulement, aucune allocation.
+
+## Légende des statuts
+
+- ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
+
+## Validation globale
+
+- `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous verts, nouveaux tests compris.
+- Recette éditeur sur une copie du projet de l'auteur : ouvrir le monde de départ, puis le monde aux quatre modèles ; les modèles sont en couleur ; `play.start` garde les cinq entités, sans `InvalidCastException` au journal ; `play.stop` revient à l'édition.
+- Démos des modèles à squelette (`LoadingAModelDemo`, `AnimationBlendDemo`) : inchangées.
+
+---
+
+## Phase 1 — Le Play et l'enregistrement gardent le `.model` d'un composant (point 2)
+
+### ⏳ T1.1 — Écrire `SkinnedMeshAssetId` dans `skinned_mesh_id`
+
+- Objectif : le sérialiseur de l'éditeur écrit l'id de l'asset `SkinnedMesh` du composant, comme le runtime le lit.
+- Fichiers : `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` (`SaveSkinnedMeshComponent`) ; `CasaEngine.Tests/EditorServices/EditorWorldPlaySnapshotTests.cs` (ou un fichier de test voisin).
+- Étapes :
+  1. Remplacer `component.SkinnedMesh?.RiggedModelAssetId ?? Guid.Empty` par `component.SkinnedMeshAssetId`.
+  2. Test : un `SkinnedMeshComponent` avec `SkinnedMeshAssetId = A` et un `SkinnedMesh` dont `RiggedModelAssetId = B` ; `EditorWorldPlaySnapshot.Capture` écrit `skinned_mesh_id == A` ; `CreatePlayWorld` relit `SkinnedMeshAssetId == A`. Le test échoue avant le changement.
+  3. Test : un composant sans `SkinnedMeshAssetId` (mesh posé en code, comme `AnimationClipPreviewPanel.cs:611`) écrit `Guid.Empty`.
+- Validation : build des deux solutions ; tests ; le nouveau test échoue sur `80f5b44c` et passe après.
+- Commit : `fix(editor): save the skinned mesh asset id of a skinned mesh component`
+
+### ⏳ T1.2 — Recette du Play dans l'éditeur
+
+- Objectif : prouver la correction sur le cas de l'auteur.
+- Étapes : éditeur de la branche lancé à part sur une copie du projet de l'auteur ; ouvrir le monde aux quatre modèles ; `play.start` ; `world.entities` liste les cinq entités ; `logs.read` sans `InvalidCastException` ; `play.stop`. Supprimer la copie.
+- Validation : sortie de `casa-editor` notée sous la tâche (sans nom du jeu).
+- Commit : `docs(tasks): record the play check of skinned mesh components`
+
+---
+
+## Phase 2 — L'environnement d'une vue suit son monde (point 3)
+
+### ⏳ T2.1 — Lier le cache de l'environnement résolu aux instances
+
+- Objectif : une vue qui change de monde, ou d'override, résout de nouveau son environnement.
+- Fichiers : `CasaEngine/Framework/Rendering/Environment/ResolvedEnvironmentCache.cs` ; nouveau test `CasaEngine.Tests/Rendering/ResolvedEnvironmentCacheTests.cs`.
+- Étapes :
+  1. `Store` garde la référence des `WorldEnvironmentSettings` du monde et celle de l'override ; `TryGet` exige `ReferenceEquals` des deux, en plus des contrôles actuels. Pas d'allocation.
+  2. Test : une `RenderView` sur un monde A (réglages par défaut, ambiance 0,05) résolue une fois ; `view.World = B`, B lu d'un JSON avec `ambient_color` (1, 1, 1) (`Version == 0`, `IsDirty == false`) ; `EnvironmentResolver.Resolve(view).AmbientColor == (1, 1, 1)`. Le test échoue avant le changement.
+  3. Test : deux overrides distincts de même version : changer l'override de la vue change le résultat.
+- Validation : build ; tests ; le test de l'étape 2 échoue sur `80f5b44c` et passe après. Si `EnvironmentResolver.Resolve` ne peut pas tourner sans `GraphicsDevice` dans un test, tester `ResolvedEnvironmentCache` seul et le noter.
+- Commit : `fix(rendering): resolve the environment again when a view changes world`
+
+### ⏳ T2.2 — Recette du rendu d'édition
+
+- Étapes : éditeur de la branche lancé à part sur une copie du projet de l'auteur, avec son monde de départ d'origine ; `world.open` du monde aux quatre modèles ; mêmes échelles de 1/250 par `property.set` ; `capture.viewport`. Les modèles sont en couleur, comme quand ce monde est le monde de départ. Vérifier aussi un aller-retour Play/Stop. Captures gardées dans le dossier temporaire et montrées à l'auteur, jamais committées.
+- Validation : accord de l'auteur sur les captures ; sinon 🧪.
+- Commit : `docs(tasks): record the editor render check after a world change`
+
+---
+
+## Phase 3 — Un seul lecteur glTF (D1)
+
+Préalable : phases 1 et 2 recettées (D2).
+
+### ⏳ T3.1 — Figer la sortie actuelle de l'import en `.staticModel`
+
+- Objectif : des fichiers de référence qui prouvent que l'import ne change pas (hors ce que Q3 décide).
+- Fichiers : `CasaEngine.Tests/Graphics/` (nouveau test et fichiers de référence de sortie, à partir des glTF de test déjà utilisés par `GltfStaticModelReaderTests`, 15 usages, et `AssimpToGltfConverterTests`).
+- Étapes :
+  1. Pour chaque fichier d'entrée de test, écrire le `.staticModel` et la liste des matériaux importés (`StaticModelImportedMaterial`) produits par le chemin actuel, de façon déterministe ; les comparer octet à octet.
+  2. Ajouter deux entrées construites par le test, refusées aujourd'hui par le lecteur du runtime et importées par le repli statique : (a) `extensionsRequired` contient `KHR_texture_transform` ; (b) un matériau dont la texture de couleur de base est une image intégrée ni PNG ni JPEG. Résultat actuel attendu pour chacune : un `.staticModel` ; résultat après T3.3 : celui que Q6 décide (références remplacées dans le commit de T3.3, écarts nommés sous la tâche).
+- Validation : tests verts sur le code actuel.
+- Commit : `test(import): pin the static model output of the glTF import`
+
+### ⏳ T3.2 — Table d'équivalence des deux lecteurs
+
+- Objectif : savoir, champ par champ, si un `RiggedModel` lu par `GltfRiggedModelReader` porte tout ce que l'import statique utilise : noms et hiérarchie des nœuds et des meshes (`BuildNode`, `ApplyReadableMeshName`), transformations, positions, normales (dont les normales lissées générées), UV, tangentes, métadonnées des matériaux (couleurs, chemins de textures externes, canaux PBR, `ResolveSpecularPower`, profil `ILegacyMaterialImportProfile`), noms d'affichage des matériaux.
+- Fichiers : section « Table d'équivalence » ajoutée à ce plan.
+- Étapes : lire les deux lecteurs ; pour chaque champ : identique, manquant ou différent. Un manque se comble par un ajout au `RiggedModel` ou au lecteur (additif, sans changement de format d'asset) ; si un manque demande un changement de format ou de comportement du runtime, ⚠️ Blocked et question.
+- Validation : table relue par l'auteur si elle contient un écart.
+- Commit : `docs(tasks): map the static import fields onto the rigged reader`
+
+### ⏳ T3.3 — L'import statique lit par le lecteur du runtime
+
+- Objectif : `EditorAssetImportService` lit un glTF une seule fois, par `GltfRiggedModelReader`, puis décide : découpe squelette + animations (comme aujourd'hui) ou `.staticModel`, construit depuis le `RiggedModel` par un convertisseur côté éditeur.
+- Fichiers : `CasaEngine.EditorServices/EditorAssetImportService.cs` ; nouveau `CasaEngine.EditorServices/Import/RiggedModelToStaticModelConverter.cs` (nom à confirmer en T3.2) ; ajouts éventuels de T3.2 dans `CasaEngine/Framework/Assets/Animations/GltfRiggedModelReader.cs` et `CasaEngine/Framework/Rendering/Models/RiggedModel.cs`.
+- Étapes : convertisseur `RiggedModel` → `StaticModelImportResult` ; une lecture par import (aujourd'hui : une tentative en lecteur à squelette puis une lecture statique) ; conversion Assimp inchangée.
+- Validation : build ; tests ; les références de T3.1 sont identiques, sauf les deux entrées refusées par le lecteur du runtime (T3.1, étape 2), qui suivent Q6 (et les écarts que Q3 aurait décidés), listés sous la tâche ; import d'un `.glb` et d'un `.fbx` des démos dans l'éditeur.
+- Commit : `refactor(import): read glTF files for static models through the runtime reader`
+
+### ⏳ T3.4 — Retirer `GltfStaticModelReader`
+
+- Objectif : plus aucun second lecteur qui construit un modèle à partir d'un glTF (les exceptions de Q4 restent : elles ne construisent pas de modèle).
+- Fichiers : `CasaEngine/Framework/Assets/Loaders/GltfStaticModelReader.cs` (supprimé, ou `[Obsolete]` selon Q2) ; `CasaEngine.Tests/Graphics/GltfStaticModelReaderTests.cs` (tests reportés sur le convertisseur) ; docs qui le citent (`rg GltfStaticModelReader docs`).
+- Validation : build ; tests ; `rg "GltfStaticModelReader" --glob "*.cs"` vide (ou seulement l'attribut `[Obsolete]`).
+- Commit : `refactor(import): remove the static glTF reader`
+
+### ⏳ T3.5 — Documentation et ADR de la phase 3
+
+- Fichiers : `docs/decisions/0294-one-gltf-reader-for-the-game-and-the-editor.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs d'import qui citent le lecteur statique, `docs/tasks/README.md`.
+- Validation : `bash Tools/check-docs.sh --strict`.
+- Commit : `docs(import): record the single glTF reader`
+
+---
+
+## Phase 4 — Couleurs de sommet et images intégrées dans le `.staticModel` (D4)
+
+Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `RiggedModel`). Le format d'asset change de façon additive (AGENTS.md §9.7) : ADR-0295.
+
+État vérifié (2026-12-09) :
+
+- `StaticModelMesh` lit `vertices` (`VertexPositionNormalTexture`) et un tableau facultatif `tangents` (ADR-0123) ; son vertex buffer est en `VertexPositionNormalTexture` ou `VertexPositionNormalTextureTangent` (`StaticModelMesh.cs:16-17`, `:110-126`, `:175-176`, `:242-…`). L'éditeur écrit ces tableaux (`EditorAssetJsonSerializer.cs:836-840`). Aucun type de sommet position + normale + UV + couleur n'existe dans le dépôt.
+- Le choix des variantes suit le vertex buffer : `RenderFeatureResolver.HasVertexColor(StaticModelMesh)` ajoute `ShaderFeature.VertexColor` si la déclaration porte un élément `Color` (`RenderFeatureResolver.cs:59-73`, `:166-168`).
+- `LitForward.fx` a déjà des techniques `_VertexColor`, qui font `Diffuse *= DecodeColor4(vin.Color)` (`LitForward.fx:267-384`, `:754-777`), choisies par `LitDiffuseMaterial.GetTechniqueName` et `ShaderVariantLibrary.ResolveLitForwardTechnique` (`LitDiffuseMaterial.cs:56-86`, `ShaderVariantLibrary.cs:220-235`). Les techniques `_NormalMap` et `_Reflection` n'ont pas de variante `_VertexColor` (`LitForward.fx:779-782`, `LitDiffuseMaterial.cs:62-75`).
+- `LitPbr.fx` n'a aucune entrée de couleur de sommet (`LitPbr.fx:697-702` ; ADR-0157, « Not covered ») ; `LitPbrMaterial.GetTechniqueName` et `ShaderVariantLibrary.ResolveLitPbrTechnique` l'ignorent.
+- Le `RiggedModel` porte la couleur de sommet encodée en couleur d'affichage (`VertexPositionTextureNormalTangentWeights.Color`, `RiggedModelMesh.HasVertexColors` ; ADR-0157) et les octets des images intégrées (`RiggedMaterialImage`, champ privé `_content`, `RiggedModelMaterial.cs:67-77`).
+- L'import ne crée de `.texture` que pour les chemins d'images externes (`ImportTextureAssets`, `EditorAssetImportService.cs:590-…`).
+
+### ⏳ T4.1 — Couleurs de sommet dans le format du `.staticModel`
+
+- Objectif : D8.
+- Fichiers : `CasaEngine/Framework/Rendering/Models/StaticModelMesh.cs` ; deux types de sommet nouveaux dans `CasaEngine/Framework/Rendering/Models/` (position, normale, UV, couleur ; et la même chose avec tangente) ; `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` ; tests `CasaEngine.Tests/Graphics/`.
+- Étapes :
+  1. Tableau facultatif `colors` par mesh : une entrée `[r, g, b, a]` (octets 0-255, couleur d'affichage) par sommet, dans l'ordre de `vertices`. Un nombre d'entrées différent du nombre de sommets est refusé au chargement avec le nom du mesh.
+  2. Avec `colors`, le vertex buffer porte un élément `Color` ; sans, il est exactement celui d'aujourd'hui.
+  3. Écriture par l'éditeur seulement si le mesh a des couleurs.
+- Validation : build ; tests : aller-retour JSON avec et sans `colors` (sans : JSON et déclaration de sommet identiques à avant) ; refus d'un nombre faux ; `RenderFeatureResolver` donne `VertexColor` avec, pas sans.
+- Commit : `feat(rendering): let a static model mesh carry vertex colours`
+
+### ⏳ T4.2 — `LitForward.fx` : couleur de sommet avec normal map et réflexion
+
+- Objectif : D9 pour toutes les techniques de `LitForward` qu'un modèle statique peut prendre.
+- Fichiers : `CasaEngine/Content/Shaders/LitForward.fx` ; `CasaEngine/Framework/Materials/Runtime/LitDiffuseMaterial.cs` ; tests.
+- Étapes : variantes `_VertexColor` de `LitForward_PixelLighting_Texture_NormalMap`, `LitForward_PixelLighting_Reflection`, `_Texture_Reflection` et `_Texture_NormalMap_Reflection`, avec le même `DecodeColor4(vin.Color)` que les techniques existantes ; `GetTechniqueName` les choisit quand `VertexColor` est présent.
+- Validation : build (compilation des shaders comprise) ; tests : noms de techniques pour chaque combinaison ; tests `[GpuFact]` par le vrai `Flush` du rendu statique : couleur de sommet blanche = mêmes pixels que sans couleur ; couleur rouge = pixel rouge attendu.
+- Commit : `feat(rendering): read vertex colours in every lit forward technique of static meshes`
+
+### ⏳ T4.3 — `LitPbr.fx` : couleur de sommet
+
+- Objectif : D9 pour `LitPbr`, par le vrai chemin de sélection des techniques.
+- Fichiers : `CasaEngine/Content/Shaders/LitPbr.fx` ; `CasaEngine/Framework/Materials/Runtime/LitPbrMaterial.cs` ; `CasaEngine/Framework/Rendering/Shaders/ShaderVariantLibrary.cs` ; `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs` ; tests.
+- État vérifié : pour un tirage opaque ou alpha-test sans normal map, la technique vient seulement de la table d'alias de `ShaderVariantLibrary` (`ResolveLitPbrTechnique`, `ShaderVariantLibrary.cs:236-237`) : `LitPbrMaterial.RequiresMaterialTechniqueSelection` ne demande la technique au matériau qu'avec `NormalMap` ou `Transparent` (`LitPbrMaterial.cs:124-128`), et `ApplyTechnique` retombe sans bruit sur la technique sans couleur (`ShaderVariantLibrary.cs:242-267`). `ValidateLitPbrTechniques` liste en dur les techniques que le matériau nomme lui-même (`StaticMeshRendererComponent.cs:241-269`).
+- Étapes :
+  1. `LitPbr.fx` : variante `_VertexColor` des six techniques (`LitPbr`, `_AlphaTest`, `_NormalMap`, `_NormalMap_AlphaTest`, `_Transparent`, `_NormalMap_Transparent`) : couleur de base × `DecodeColor4(couleur de sommet)`, alpha compris, comme `COLOR_0` multiplie la couleur de base dans la spécification glTF 2.0 (https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#meshes-overview, attribut `COLOR_n`). Les passes d'ombre et de profondeur ne changent pas (D9).
+  2. `ResolveLitPbrTechnique` : un nom canonique qui contient `VertexColor` donne `LitPbr_VertexColor` ou `LitPbr_AlphaTest_VertexColor`.
+  3. `LitPbrMaterial.GetTechniqueName` : la variante `_VertexColor` des six techniques quand `VertexColor` est présent.
+  4. `ValidateLitPbrTechniques` : la liste attendue contient les nouvelles techniques que le matériau nomme lui-même.
+- Validation : build (compilation des shaders comprise) ; tests de noms ; tests `[GpuFact]` par le vrai `Flush` du rendu statique, ou au moins par `RenderShaderSelector` avec la bibliothèque de variantes puis `RequiresMaterialTechniqueSelection`/`SelectTechnique` (modèle : `CasaEngine.Tests/Rendering/LitPbrTransparentGpuTests.cs:157-190`), pour un mesh statique avec un élément `Color` en opaque, alpha-test, transparent et normal map : le nom de la technique choisie est la variante `_VertexColor` ; couleur blanche = mêmes pixels que sans couleur ; rouge = rouge. Le test opaque échoue avec les seules techniques `.fx` ajoutées (il choisit `LitPbr`) et passe après les étapes 2 à 4.
+- Commit : `feat(rendering): read vertex colours in the lit pbr techniques`
+
+### ⏳ T4.4 — L'import garde couleurs de sommet et images intégrées
+
+- Objectif : D8 et D10 à l'import d'un glTF en `.staticModel`.
+- Fichiers : convertisseur de T3.3 (`CasaEngine.EditorServices/Import/`) ; `CasaEngine.EditorServices/EditorAssetImportService.cs` ; accès additif aux octets d'une image intégrée (`RiggedMaterialImage`, en lecture seule) ; références de T3.1.
+- Étapes :
+  1. Un mesh `HasVertexColors` écrit `colors` (déjà en couleur d'affichage dans le `RiggedModel`, sans nouvel encodage).
+  2. Une image intégrée est écrite à côté du modèle sous `<modèle>-image-<index>.png` ou `.jpg` selon ses octets, puis suit le chemin des images externes (`.texture`, emplacement dans le matériau). Nom déjà pris : suffixe comme l'import le fait aujourd'hui pour les textures.
+- Validation : build ; tests ; références de T3.1 : les seuls écarts sont les `colors` et les textures des entrées qui en ont (listés sous la tâche) ; une entrée de test avec `COLOR_0` et une avec une image intégrée ajoutées aux références.
+- Commit : `feat(import): keep vertex colours and embedded images of glTF static models`
+
+### ⏳ T4.5 — Démo
+
+- Objectif : sample obligatoire pour une feature visible (AGENTS.md §6).
+- Fichiers : `CasaEngine.Demos/` : un petit `.gltf` écrit pour le dépôt (quelques triangles colorés par sommet, une image intégrée faite pour le dépôt) importé en `.staticModel`, montré en `LitForward` et en `LitPbr`.
+- Validation : la démo se lance ; capture montrée à l'auteur.
+- Commit : `feat(demos): show a static model with vertex colours and an embedded image`
+
+### ⏳ T4.6 — Documentation et ADR-0295
+
+- Fichiers : `docs/decisions/0295-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs du format `.staticModel` et du rendu statique.
+- Validation : `bash Tools/check-docs.sh --strict`.
+- Commit : `docs(rendering): record vertex colours and embedded images of static models`
+
+## Questions à l'auteur (toutes répondues le 2026-12-09)
+
+| Réf | Question | Recommandation |
+|---|---|---|
+| Q1 ✅ D2 | Les points 2 et 3 ne viennent pas d'un double lecteur. Garder la phase 3 (lecteur unique pour l'import en `.staticModel`) dans ce chantier, ou la séparer ? | La garder (D1), mais exécuter et faire recetter les phases 1 et 2 d'abord : elles corrigent ce que l'auteur voit. |
+| Q2 ✅ D3 | `GltfStaticModelReader` est une classe publique du runtime : la supprimer ou la marquer `[Obsolete]` ? | La supprimer : D1 demande un seul lecteur et aucun code du dépôt ne s'en sert hors de l'import ; le noter comme rupture d'API publique dans le rapport. |
+| Q3 ✅ D4 | Un `.staticModel` importé d'un glTF doit-il gagner ce que le lecteur du runtime lit en plus (couleurs de sommet, images intégrées) ? | Non dans ce chantier : sortie identique (T3.1), sauf les fichiers de Q6. Les couleurs de sommet changent le format du `.staticModel` et le shader `LitPbr.fx` (ADR-0157 « Not covered ») : chantier séparé. |
+| Q4 ✅ D7 | Deux codes ouvrent un glTF sans en faire un modèle : la fiche d'information d'un `.glb` dans l'éditeur (`AssetPreviewReader`, qui n'en lit que des nombres : version, taille, nombre de meshes…) et la conversion d'un FBX ou d'un OBJ en `.glb` à l'import (`AssimpToGltfConverter`, qui relit le `.glb` écrit par Assimp pour y remettre des propriétés de matériaux). Peuvent-ils rester tels quels, le « lecteur unique » désignant seulement le code qui construit un modèle ? | Non : aucun des deux ne construit de modèle ; le premier lit des compteurs, le second transforme un glTF en glTF avant la lecture par le lecteur unique. Exceptions écrites dans l'ADR. |
+| Q5 ✅ D5 | Prendre en charge `KHR_materials_unlit` (point 1) ? | Hors de ce chantier : l'avertissement ne change pas le rendu ; à décider avec un besoin visible. |
+| Q7 ✅ D8 | Couleurs de sommet dans le `.staticModel` : un tableau facultatif `colors` par mesh (couleur d'affichage RGBA), absent = blanc, de sorte que les `.staticModel` existants se lisent sans migration ? | Oui. |
+| Q8 ✅ D9 | Quels shaders des modèles statiques lisent la couleur de sommet, et comment ? | `LitForward.fx` et `LitPbr.fx`, couleur de sommet multipliée par la couleur de base, comme pour les modèles à squelette (ADR-0157) ; les autres passes (ombre, profondeur) l'ignorent. |
+| Q9 ✅ D10 | Images intégrées : les écrire à l'import en fichiers PNG/JPEG à côté du modèle, déclarés comme des `.texture` comme les images externes ? | Oui. |
+| Q6 ✅ D6 | Un glTF que le lecteur du runtime refuse (extension requise non lue, ou matériau refusé : image ni PNG ni JPEG comme une texture DDS ou TGA venue d'un FBX, `extras` de mélange invalides, facteur non fini, référence invalide) s'importe aujourd'hui en `.staticModel` par le repli sur le lecteur statique. Après la phase 3 : (a) l'import le refuse et affiche l'erreur du lecteur ; (b) l'import le refuse avec un avertissement et garde le fichier source copié ; (c) autre. | (a) : comme l'aperçu (ADR-0286, « a file the runtime loader refuses shows the error ») et le jeu, qui ne pourraient pas le lire non plus. |
+
+## Points ouverts
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| O1 | Le jeu change-t-il de monde sur une même vue sans repasser par le cache ? Le défaut du point 3 est dans le runtime ; la correction peut changer le rendu d'un monde qui profitait sans le savoir d'un environnement périmé. À regarder sur le projet de l'auteur après T2.1. | T2.2 |
+| O2 | Les mondes déjà enregistrés depuis l'éditeur avec un `SkinnedMeshComponent` portent l'id du `.glb` dans `skinned_mesh_id`. Aucun dans le dépôt ; à vérifier dans les projets de l'auteur. Pas de migration automatique prévue. | T1.1 |
+
+## Suites notées
+
+- `KHR_materials_unlit` : prise en charge par le lecteur du runtime, dans un chantier ultérieur (D5).
+
+## Hors périmètre
+
+- `KHR_materials_unlit` (suite notée, D5) et les autres extensions non lues.
+- Toute autre lacune du sérialiseur de l'éditeur pour `SkinnedMeshComponent` (teintes, mélange, etc.) : non vérifiée ici.
+- La lecture glTF du runtime elle-même (`GltfRiggedModelReader`) : inchangée hors ajouts additifs de T3.2.
