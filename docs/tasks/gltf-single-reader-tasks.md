@@ -128,6 +128,7 @@ Base : `main` = `80f5b44c`. Branche `chantier/gltf-single-reader`, worktree `D:/
 - Validation : sortie de `casa-editor` notée sous la tâche (sans nom du jeu).
 - Commit : `docs(tasks): record the play check of skinned mesh components`
 - Note de validation (2026-12-09) : éditeur de la branche (`c6c7141c`) lancé à part sur une copie du projet de l'auteur, monde aux quatre modèles ouvert, `play.start` : `world.entities` donne la caméra et les quatre modèles, plus trois entités d'ombre créées par le script du monde ; aucune erreur ni `InvalidCastException` au journal ; `play.stop` revient aux cinq entités d'édition. Sur `80f5b44c`, le même essai ne gardait que la caméra. Copie supprimée, éditeur fermé.
+- Vérification indépendante de la phase 1 (2026-12-09) : **CONFIRMED** (échec sans le correctif reproduit, 11 018/11 018, seul lecteur et seul écrivain de `skinned_mesh_id` vérifiés). Avertissement P3 reporté en O3.
 
 ---
 
@@ -285,6 +286,7 @@ Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `Rigge
 |---|---|---|
 | O1 | Le jeu change-t-il de monde sur une même vue sans repasser par le cache ? Le défaut du point 3 est dans le runtime ; la correction peut changer le rendu d'un monde qui profitait sans le savoir d'un environnement périmé. À regarder sur le projet de l'auteur après T2.1. | T2.2 |
 | O2 | Les mondes déjà enregistrés depuis l'éditeur avec un `SkinnedMeshComponent` portent l'id du `.glb` dans `skinned_mesh_id`. Aucun dans le dépôt ; à vérifier dans les projets de l'auteur. Pas de migration automatique prévue. | T1.1 |
+| O3 | Le constructeur de copie `SkinnedMeshComponent(SkinnedMeshComponent other)` (`SkinnedMeshComponent.cs:268-298`, utilisé par `Clone` et `Entity(Entity)`) copie `SkinnedMesh` mais pas `SkinnedMeshAssetId` : un composant cloné puis enregistré écrit un id vide. Antérieur à ce chantier ; aucun chemin d'enregistrement d'un clone trouvé. Différé, hors périmètre. | — |
 
 ## Suites notées
 
