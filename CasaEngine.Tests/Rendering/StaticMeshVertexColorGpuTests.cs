@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.Rendering;
 /// <summary>
 /// A static mesh with vertex colours (ADR-0295) drawn through the real flush of the static renderer, in each lit forward technique a
 /// static mesh can take: plain, textured, normal map, reflection, textured reflection, normal map with reflection. White vertex
-/// colours give the pixels of the mesh without colours; red ones keep the red and remove the green and blue. A technique without
+/// colours give the pixels of the mesh without colours, in lit forward and in lit PBR; red ones keep the red and remove the green and blue. A technique without
 /// the vertex colour would draw the red mesh like the white one. Skipped where no device can be created.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
@@ -69,6 +69,86 @@ public class StaticMeshVertexColorGpuTests
                 Assert.True(Vector3.Distance(Rgb(none), Rgb(whiteColours)) < 0.01f, $"{variant}: white {whiteColours} vs none {none}");
                 Assert.True(MathF.Abs(redColours.X - none.X) < 0.01f, $"{variant}: red keeps the red ({redColours} vs {none})");
                 Assert.True(redColours.Y < 0.01f && redColours.Z < 0.01f, $"{variant}: red removes the green and blue ({redColours})");
+            }
+            finally
+            {
+                GpuDeviceHost.Instance.Game.Components.Remove(renderer);
+                renderer.Dispose();
+            }
+        });
+    }
+
+    public static IEnumerable<object[]> PbrVariants() =>
+    [
+        ["opaque"], ["alpha-test"], ["transparent"], ["normal-map"], ["normal-map-alpha-test"], ["normal-map-transparent"],
+    ];
+
+    /// <summary>
+    /// The same in each lit PBR technique (opaque, alpha test, transparent, with and without a normal map), through the real
+    /// technique selection: an opaque or alpha test draw without a normal map takes its technique from the alias table only.
+    /// The vertex alpha multiplies the base alpha: it blends a transparent draw and cuts out an alpha test draw.
+    /// </summary>
+    [GpuTheory]
+    [MemberData(nameof(PbrVariants))]
+    public void VertexColours_MultiplyTheBaseColour_InLitPbr(string variant)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            using var target = new RenderTarget2D(device, Size, Size, false, SurfaceFormat.HalfVector4, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
+            using var flatNormal = new Texture2D(device, 1, 1);
+            flatNormal.SetData(new[] { new Color(128, 128, 255) });
+
+            bool normalMap = variant.StartsWith("normal-map", StringComparison.Ordinal);
+            bool alphaTest = variant.EndsWith("alpha-test", StringComparison.Ordinal);
+            bool transparent = variant.EndsWith("transparent", StringComparison.Ordinal);
+            var material = new LitPbrMaterial
+            {
+                RasterizerState = RasterizerState.CullNone,
+                BaseColor = new Color(200, 200, 200),
+                Metallic = 0.0f,
+                Roughness = 1.0f,
+                AmbientColor = Vector3.One,
+                NormalTexture = normalMap ? flatNormal : null,
+            };
+            if (alphaTest)
+            {
+                material.Queue = RenderQueue.AlphaTest;
+                material.AlphaCutoff = 0.5f;
+            }
+            else if (transparent)
+            {
+                material.Queue = RenderQueue.Transparent;
+                material.BlendState = BlendState.AlphaBlend;
+                material.DepthStencilState = DepthStencilState.DepthRead;
+            }
+
+            var renderer = new StaticMeshRendererComponent(GpuDeviceHost.Instance.Game);
+            renderer.Initialize();
+            try
+            {
+                Vector4 none = Draw(device, renderer, target, material, normalMap, colors: null);
+                Vector4 whiteColours = Draw(device, renderer, target, material, normalMap, Color.White);
+                Vector4 redColours = Draw(device, renderer, target, material, normalMap, Color.Red);
+
+                Assert.True(none.X > 0.05f, $"{variant}: the mesh is drawn ({none})");
+                Assert.True(Vector3.Distance(Rgb(none), Rgb(whiteColours)) < 0.01f, $"{variant}: white {whiteColours} vs none {none}");
+                Assert.True(MathF.Abs(redColours.X - none.X) < 0.01f, $"{variant}: red keeps the red ({redColours} vs {none})");
+                Assert.True(redColours.Y < 0.01f && redColours.Z < 0.01f, $"{variant}: red removes the green and blue ({redColours})");
+
+                if (transparent)
+                {
+                    // Over the black clear colour, a vertex alpha of one half leaves half the colour.
+                    Vector4 half = Draw(device, renderer, target, material, normalMap, new Color(255, 255, 255, 128));
+                    Assert.True(MathF.Abs(half.X - none.X * 128.0f / 255.0f) < 0.02f, $"{variant}: half alpha {half} vs {none}");
+                }
+
+                if (alphaTest)
+                {
+                    // A vertex alpha under the cutoff cuts the pixel out: the clear colour stays.
+                    Vector4 cut = Draw(device, renderer, target, material, normalMap, new Color(255, 255, 255, 64));
+                    Assert.True(Rgb(cut).Length() < 0.001f, $"{variant}: cut out {cut}");
+                }
             }
             finally
             {

@@ -79,8 +79,13 @@ public class LitPbrShaderGpuTests
             var transparent = selector.Resolve(EffectiveShaderResolver.LitPbrShaderId, ShaderFeature.Transparent | ShaderFeature.BasColorTexture);
             Assert.Equal("LitPbr", transparent.Shader.Effect.CurrentTechnique.Name);
 
+            // A mesh with vertex colours takes the _VertexColor variants from the alias table alone (ADR-0295).
             var vertexColor = selector.Resolve(EffectiveShaderResolver.LitPbrShaderId, ShaderFeature.VertexColor);
-            Assert.Equal("LitPbr", vertexColor.Shader.Effect.CurrentTechnique.Name);
+            Assert.Equal("LitPbr_VertexColor", vertexColor.Shader.Effect.CurrentTechnique.Name);
+
+            var alphaTestVertexColor = selector.Resolve(EffectiveShaderResolver.LitPbrShaderId, ShaderFeature.AlphaTest | ShaderFeature.BasColorTexture | ShaderFeature.VertexColor);
+            Assert.True(alphaTestVertexColor.TechniqueSelectedBySelector);
+            Assert.Equal("LitPbr_AlphaTest_VertexColor", alphaTestVertexColor.Shader.Effect.CurrentTechnique.Name);
         });
     }
 }
