@@ -86,7 +86,7 @@ Hors périmètre : voir la section en fin de plan.
 - Commit : `feat(samples): add a project whose effect is catalogued as .fx source`
 - Note de validation (2026-12-09) : `mgfxc` (profil OpenGL) compile `Effects/Ripple.fx` et liste `Effects/Ripple.fxh` en `Dependency:`. L'éditeur, lancé par ses options d'automatisation (`--project Projects/SourceEffectSample/SourceEffectSample.json --capture-delay 2 --automation-timeout 60 --diagnostics-out <hors dépôt> --screenshot-out <hors dépôt>`), ouvre le projet avec le code de sortie 0, sans erreur ni avertissement ; le navigateur de contenu liste le projet. Écart : le monde a une entité caméra 2D (copiée de `Projects/VideoSample/VideoWorld.world`), car l'automatisation sélectionne la première entité et un monde vide la fait échouer. Le `.casaeditor/` créé par le lancement a été supprimé. Pas de build : aucun code touché.
 
-### ⏳ T1.1 — `ProjectEffectCache` dans `CasaEngine.Shaders`
+### ✅ T1.1 — `ProjectEffectCache` dans `CasaEngine.Shaders`
 
 - Objectif : D2, D3 et D5 côté écriture.
 - Fichiers : `CasaEngine.Shaders/ProjectEffectCache.cs` (nouveau), `CasaEngine.Shaders/ProjectEffectCompileResult.cs` (nouveau si un type de retour est nécessaire), `CasaEngine.Tests/Shaders/ProjectEffectCacheTests.cs` (nouveau ; dossier à confirmer par `fd` dans `CasaEngine.Tests`).
@@ -97,6 +97,7 @@ Hors périmètre : voir la section en fin de plan.
   4. tests : chemin, aller-retour de l'en-tête, périmé après une modification du `.fx`, périmé après une modification d'un `.fxh` inclus, échec de compilation qui laisse l'ancien fichier. Une compilation réelle par `mgfxc` est incluse si l'environnement des tests la permet déjà (voir comment les tests actuels de `CasaEngine.Shaders` le font) ; sinon les tests d'en-tête utilisent des octets factices, et la compilation réelle passe en smoke.
 - Validation : build des deux solutions ; tests.
 - Commit : `feat(shaders): compile a project effect into a derived cache file`
+- Note de validation (2026-12-09) : `dotnet build` des deux solutions, 0 erreur, aucun avertissement dans les nouveaux fichiers ; `dotnet test` : 11027 réussis, 0 échec. Les tests sont dans `CasaEngine.Tests/Rendering/ProjectEffectCacheTests.cs` (pas de dossier `Shaders` dans les tests : les tests du compilateur existants sont dans `Rendering/`). Ils compilent réellement par `mgfxc` une copie de `Projects/SourceEffectSample` : chemin, aller-retour de l'en-tête, à jour après compilation, périmé après une modification du `.fx` ou du `.fxh`, après la suppression d'une source listée ou pour un autre profil, échec avec la ligne qui laisse l'ancien fichier, source absente. API ajoutée au-delà de D5 : `NormalizeRelativePath` et `ReadSources` (sources listées dans un `.cfx`, pour T3.1) ; `IsUpToDate` prend le profil en troisième paramètre facultatif, `DesktopGL` par défaut. Le `.fx` est haché avant la compilation, les dépendances après.
 
 ## Phase 2 — Runtime
 
