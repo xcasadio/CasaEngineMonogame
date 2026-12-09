@@ -250,7 +250,7 @@ Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `Rigge
 - Le `RiggedModel` porte la couleur de sommet encodée en couleur d'affichage (`VertexPositionTextureNormalTangentWeights.Color`, `RiggedModelMesh.HasVertexColors` ; ADR-0157) et les octets des images intégrées (`RiggedMaterialImage`, champ privé `_content`, `RiggedModelMaterial.cs:67-77`).
 - L'import ne crée de `.texture` que pour les chemins d'images externes (`ImportTextureAssets`, `EditorAssetImportService.cs:590-…`).
 
-### ⏳ T4.1 — Couleurs de sommet dans le format du `.staticModel`
+### ✅ T4.1 — Couleurs de sommet dans le format du `.staticModel`
 
 - Objectif : D8.
 - Fichiers : `CasaEngine/Framework/Rendering/Models/StaticModelMesh.cs` ; deux types de sommet nouveaux dans `CasaEngine/Framework/Rendering/Models/` (position, normale, UV, couleur ; et la même chose avec tangente) ; `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` ; tests `CasaEngine.Tests/Graphics/`.
@@ -260,6 +260,7 @@ Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `Rigge
   3. Écriture par l'éditeur seulement si le mesh a des couleurs.
 - Validation : build ; tests : aller-retour JSON avec et sans `colors` (sans : JSON et déclaration de sommet identiques à avant) ; refus d'un nombre faux ; `RenderFeatureResolver` donne `VertexColor` avec, pas sans.
 - Commit : `feat(rendering): let a static model mesh carry vertex colours`
+- Note de validation (2026-12-09) : `VertexPositionNormalTextureColor` (pas 36) et `VertexPositionNormalTextureTangentColor` (pas 52), couleur après les éléments existants. `StaticModelMesh` : `SetColors`, `GetColors`, `HasVertexColors` ; `SetData` retire les couleurs ; `colors` refusé au chargement (erreur avec le nom du mesh, mesh chargé sans couleurs) pour un nombre faux ou une entrée qui n'est pas quatre octets. `RenderFeatureResolver` donne `VertexColor` par `HasVertexColors`, avant même `Initialize`. Tests : `StaticModelVertexColorSerializationTests` (9). Build des deux solutions sans erreur ; `dotnet test` 11 047/11 049, les deux échecs (`OpenAlCallbackDeviceLossTests…ring_capacity…`, `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`) passent seuls (31/31), fragiles sous charge.
 
 ### ⏳ T4.2 — `LitForward.fx` : couleur de sommet avec normal map et réflexion
 
