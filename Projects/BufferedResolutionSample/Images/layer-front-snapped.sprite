@@ -1,0 +1,17 @@
+{
+  "id": "296f5372-fc63-42c6-8729-b7e7cdf637eb",
+  "name": "layer-front-snapped",
+  "sprite_sheet_asset_id": "3b0e4eda-0776-4ed2-b584-cd1403e6da60",
+  "location": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 64
+  },
+  "hotspot": {
+    "x": -48,
+    "y": 32
+  },
+  "collisions": [],
+  "sockets": []
+}

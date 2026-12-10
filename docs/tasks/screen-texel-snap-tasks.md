@@ -104,12 +104,13 @@ Lu sur `main` à `17a61fe3`, en lecture seule.
 - Commit : `docs(adr): record the sprites that pick their texel from the screen`
 - Validation (2026-12-11) : ADR-0301 (Proposed) et sa ligne d'index ; « See also » dans ADR-0068 ; `effect-file-inventory.md` (ligne de l'effet, consommateurs de `ColorPipeline.fxh`, effets hors du rechargement), `shader-naming-convention.md`, section « Sprites calés sur la grille de l'écran » de `rendering-2d-3d-spaces.md`. `bash Tools/check-docs.sh --strict` : 0 violation.
 
-### ⏳ T2.2 — Démo
+### ✅ T2.2 — Démo
 
 - Objectif : montrer la propriété dans `Projects/BufferedResolutionSample` : un monde en perspective avec deux couches de sprites de même rectangle (images générées par le sample, sans donnée d'un jeu), l'une avec la propriété, l'autre sans, côte à côte, ou deux mondes.
 - Fichiers : les mondes, les images et le catalogue du sample, son README.
 - Validation : lancer le sample au Launcher à 1920 x 1080 ; capture hors du dépôt ; décompte des pixels témoins.
 - Commit : `feat(samples): show sprites that pick their texel from the screen`
+- Validation (2026-12-11) : la démo est dans `NativeWorld.world`, déjà en `NativeFit` 320 x 240, plutôt que dans un nouveau monde : pas de bouton à ajouter au titre. Une caméra loin de l'origine et tournée porte deux paires de couches 64 x 64 (damier d'un texel, fond rouge sous les texels opaques), la paire du centre sans la propriété, celle de droite avec. Lancement au Launcher d'une copie hors du dépôt (`FirstWorldLoaded` = `NativeWorld.world`, fenêtre 1920 x 1080, cible 1440 x 1080, 4,5 pixels par texel) : pixels rouges 1984 au centre, 0 à droite, aux captures de 6 et 8 s ; aucun avertissement ni erreur. Des cases de 4 texels, puis de 3, et une paire hors de l'axe ne montraient aucun liseré sans la propriété : le défaut dépend de l'arrondi propre à chaque pose ; la paire du centre reprend la disposition du test GPU.
 
 ---
 

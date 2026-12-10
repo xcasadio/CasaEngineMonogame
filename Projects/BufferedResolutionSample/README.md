@@ -5,7 +5,7 @@ A project with no gameplay DLL whose worlds each declare their own virtual resol
 - `TitleWorld.world`: 320x180 in `BufferedIntegerFit`. The world and its title screen render into a 320x180 target, shown at the largest whole factor with point sampling and black bands. The title screen lays out and takes clicks in virtual pixels.
 - `FitWorld.world`: 200x150 in `BufferedFit`. The target is shown at the largest factor, whole or not, that keeps its proportions, with linear sampling and black bands.
 - `DirectWorld.world`: no `virtual_resolution` block, so the project's 320x180 `IntegerFit` applies: drawn straight into the window at a whole factor, as before ADR-0087.
-- `NativeWorld.world`: 320x240 in `NativeFit` (ADR-0300). The image sits where `BufferedFit` would put a 4:3 picture, with black bands, but its target has the size of that image in window pixels: the world renders at the native resolution, and the target follows a resize.
+- `NativeWorld.world`: 320x240 in `NativeFit` (ADR-0300). The image sits where `BufferedFit` would put a 4:3 picture, with black bands, but its target has the size of that image in window pixels: the world renders at the native resolution, and the target follows a resize. It shows two pairs of sprite layers (ADR-0301), children of a camera far from the origin of the world and turned: in each pair a checkerboard of opaque and transparent texels at depth 10 hides a back layer at depth 57 that is red exactly under its opaque texels, both scaled to cover the same square at 4.5 pixels per texel in a 1920 x 1080 window. The centre pair is drawn as usual: where the two layers do not pick the same texel, red seams show. The right pair sets `"screen_texel_snap": true`: no red pixel.
 - `WindowWorld.world`: `{ "mode": "Window" }` (ADR-0300). Although the project declares 320x180 `IntegerFit`, the world has no virtual resolution: its colour fills the whole window, and still does after a resize.
 
 ## Run
@@ -20,12 +20,13 @@ dotnet run --project CasaEngine.Launcher -- Projects/BufferedResolutionSample/Bu
 - `SMOOTH 200 X 150` loads `FitWorld`, `DIRECT 320 X 180` loads `DirectWorld`, `NATIVE 4:3` loads `NativeWorld`, `WHOLE WINDOW` loads `WindowWorld`, `QUIT` closes the window.
 - Resize the window: the image follows; the target keeps its size, except in `NativeWorld`, where it takes the new image's size.
 
-A screen only opens with the first world (`FirstScreenName`), so the other worlds show their background colour alone, with no way back: close the window to leave.
+A screen only opens with the first world (`FirstScreenName`), so the other worlds show their content without the menu, with no way back: close the window to leave.
 
 ## What to look at
 
 - `TitleWorld.world` and `FitWorld.world`: the `virtual_resolution` object, with `width`, `height` and `mode`.
 - `BufferedResolutionSample.json`: the project's `VirtualResolution`, used by any world without a block.
 - `Fonts/`: the font of `Projects/PixelUiSample`, copied as is.
+- `NativeWorld.world` and `Images/`: the two pairs of layers, `screen_texel_snap` on the right pair only. The pictures are 64 x 64 checkerboards made for this sample.
 
 The format is described in `docs/engine/` (virtual resolution).

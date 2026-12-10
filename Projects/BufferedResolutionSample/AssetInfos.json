@@ -47,6 +47,54 @@
       "name": "pixel-block-page",
       "file_name": "Fonts\\pixel-block.png",
       "asset_type": "png"
+    },
+    {
+      "id": "24f832d3-e64f-451a-9e6f-d97484a59a2b",
+      "name": "layer-front-image",
+      "file_name": "Images\\layer-front.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "3b0e4eda-0776-4ed2-b584-cd1403e6da60",
+      "name": "layer-front-sheet",
+      "file_name": "Images\\layer-front.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "ef9ac92f-afee-44c5-85c7-68d5e560f3ac",
+      "name": "layer-back-image",
+      "file_name": "Images\\layer-back.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "4138a320-9cd6-4f59-8f99-27776a69b574",
+      "name": "layer-back-sheet",
+      "file_name": "Images\\layer-back.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "d0d9262b-769b-4fed-b0ef-f8bc981a07c4",
+      "name": "layer-front-plain",
+      "file_name": "Images\\layer-front-plain.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "3715d0a7-ecd1-4802-bade-c865f1b1dd9e",
+      "name": "layer-back-plain",
+      "file_name": "Images\\layer-back-plain.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "296f5372-fc63-42c6-8729-b7e7cdf637eb",
+      "name": "layer-front-snapped",
+      "file_name": "Images\\layer-front-snapped.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "a939a216-be15-40ac-bdea-2305f950489f",
+      "name": "layer-back-snapped",
+      "file_name": "Images\\layer-back-snapped.sprite",
+      "asset_type": "sprite"
     }
   ]
 }

@@ -1,0 +1,17 @@
+{
+  "id": "d0d9262b-769b-4fed-b0ef-f8bc981a07c4",
+  "name": "layer-front-plain",
+  "sprite_sheet_asset_id": "3b0e4eda-0776-4ed2-b584-cd1403e6da60",
+  "location": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 64
+  },
+  "hotspot": {
+    "x": 32,
+    "y": 32
+  },
+  "collisions": [],
+  "sockets": []
+}
