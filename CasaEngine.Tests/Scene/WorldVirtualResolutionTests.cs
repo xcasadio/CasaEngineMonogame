@@ -133,4 +133,46 @@ public class WorldVirtualResolutionTests
         Assert.Equal(480, playWorld.VirtualResolution.Height);
         Assert.Equal(VirtualResolutionMode.BufferedFit, playWorld.VirtualResolution.Mode);
     }
+
+    [Fact]
+    public void TheWindowMode_LoadsNoResolution_AndMarksTheWorld()
+    {
+        var node = SavedWorld(new World { Name = "W" });
+        node["virtual_resolution"] = new JObject { ["mode"] = "Window" };
+
+        var loaded = new World();
+        loaded.Load(node);
+
+        Assert.Null(loaded.VirtualResolution);
+        Assert.True(loaded.UsesWindowResolution);
+    }
+
+    [Fact]
+    public void AReload_WithoutTheWindowMode_DropsIt()
+    {
+        var node = SavedWorld(new World { Name = "W" });
+        node["virtual_resolution"] = new JObject { ["mode"] = "Window" };
+        var world = new World();
+        world.Load(node);
+
+        world.Load(SavedWorld(new World { Name = "W" }));
+
+        Assert.False(world.UsesWindowResolution);
+    }
+
+    [Theory]
+    [InlineData("{ \"mode\": \"Window\", \"width\": 320 }")]
+    [InlineData("{ \"mode\": \"Window\", \"height\": 240 }")]
+    [InlineData("{ \"mode\": \"Window\", \"width\": 320, \"height\": 240 }")]
+    public void TheWindowMode_WithASize_FailsNamingTheWorldAndTheKey(string json)
+    {
+        var node = SavedWorld(new World { Name = "Broken" });
+        node["virtual_resolution"] = JToken.Parse(json);
+
+        var error = Assert.Throws<InvalidDataException>(() => new World().Load(node));
+
+        Assert.Contains("Broken", error.Message);
+        Assert.Contains("virtual_resolution", error.Message);
+        Assert.Contains("Window", error.Message);
+    }
 }

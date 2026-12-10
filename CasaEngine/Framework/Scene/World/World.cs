@@ -168,6 +168,13 @@ public sealed class World : ObjectBase
     /// </summary>
     public Configuration.Project.VirtualResolutionSettings VirtualResolution { get; set; }
 
+    /// <summary>
+    /// True when the world declares <c>{ "mode": "Window" }</c> (ADR-0300): it uses the whole window and follows its size,
+    /// whatever the project's <see cref="Configuration.Project.ProjectSettings.VirtualResolution"/>. <see cref="VirtualResolution"/>
+    /// is then null.
+    /// </summary>
+    public bool UsesWindowResolution { get; set; }
+
     public GameplayModeRunner GameplayModeRunner { get; } = new();
     public GameplayEventBus GameplayEvents => GameplayModeRunner.Events;
     public int UpdateSequence { get; private set; }
@@ -1464,7 +1471,8 @@ public sealed class World : ObjectBase
         }
 
         // Absent means absent: a reload never keeps the block of the previous document.
-        VirtualResolution = WorldVirtualResolutionReader.Read(element["virtual_resolution"], Name);
+        VirtualResolution = WorldVirtualResolutionReader.Read(element["virtual_resolution"], Name, out bool usesWindow);
+        UsesWindowResolution = usesWindow;
     }
 
     public bool IsPlayerController(Entity entity)

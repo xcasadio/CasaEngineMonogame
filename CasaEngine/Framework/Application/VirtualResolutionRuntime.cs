@@ -129,6 +129,13 @@ internal static class VirtualResolutionRuntime
     }
 
     /// <summary>
+    /// True when a user resize of the window must resize the views: a virtual resolution is active (ADR-0048), or the
+    /// loaded world uses the whole window (ADR-0300). Otherwise the engine keeps its behaviour from before: nothing.
+    /// </summary>
+    internal static bool ShouldFollowUserResize(bool virtualResolutionActive, bool worldUsesWindow)
+        => virtualResolutionActive || worldUsesWindow;
+
+    /// <summary>
     /// True when the back buffer must be cleared to black before the views: a virtual resolution is active, there is
     /// exactly one back-buffer view, and its rectangle does not cover the window.
     /// </summary>

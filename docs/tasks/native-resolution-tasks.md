@@ -75,7 +75,7 @@ Lu sur `main` à `4ba55c6d` (égal à `origin/main`), en lecture seule.
 
 ## Phase 1 — Lecture et runtime
 
-### ⏳ T1.1 — Lire `Window` dans un `.world`
+### ✅ T1.1 — Lire `Window` dans un `.world`
 
 - Objectif : D1 côté lecture et composition.
 - Fichiers : `CasaEngine/Framework/Scene/World/WorldVirtualResolutionReader.cs`, `CasaEngine/Framework/Application/WorldVirtualResolutionState.cs`, le type porteur de la déclaration du monde (à choisir au plus petit : un indicateur à côté de `VirtualResolutionSettings`), `CasaEngine.Tests/…` (tests du lecteur et de la composition).
@@ -86,6 +86,7 @@ Lu sur `main` à `4ba55c6d` (égal à `origin/main`), en lecture seule.
   4. Un monde `Window` suit les redimensionnements (D1) : `OnWindowClientSizeChanged` appelle `OnScreenResized` pour lui ; un projet sans aucun réglage garde son comportement actuel.
 - Validation : tests unitaires des cas acceptés et refusés, de `Active()` pour un monde `Window` avec et sans réglage de projet, et d'un redimensionnement pendant un monde `Window` sous un projet qui déclare une résolution virtuelle (rectangle de la vue et viewport de la caméra à la nouvelle taille) ; build et tests.
 - Commit : `feat(world): let a world use the whole window whatever the project's virtual resolution`
+- Note (2026-12-10) : `World.UsesWindowResolution` porte la déclaration (O1 : un booléen à côté de `VirtualResolution`, qui reste null) ; `WorldVirtualResolutionState.UsesWindow` ; `VirtualResolutionRuntime.ShouldFollowUserResize` décide si un redimensionnement est suivi (`CasaEngineGame.WorldFollowsWindow`, jamais dans l'éditeur). Build de `CasaEngine.MonoGame.sln` : 0 erreur ; tests : 11 187 réussis (un échec isolé au premier passage, réussi au second : test instable, sans rapport avec ces fichiers). Le message des modes acceptés ne liste pas encore `NativeFit` (T1.2).
 
 ### ⏳ T1.2 — Mode `NativeFit`
 
