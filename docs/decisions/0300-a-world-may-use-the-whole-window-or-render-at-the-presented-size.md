@@ -26,7 +26,7 @@ ADR-0087 lets a world declare its own virtual resolution in its `.world`, and ad
 
 - A project can keep a virtual resolution for its 2D worlds and screens, and still draw a 3D world over the whole window (`Window`) or at native resolution in a fixed frame (`NativeFit`), with the effect of ADR-0294 over the bands.
 - `NativeFit` costs one full-image copy per frame, as the other buffered modes do, and one target recreation per window resize.
-- A screen in a `NativeFit` view gets the target's bounds, which follow the window. A screen placed once at its creation, and not on a bounds change, does not follow a resize.
+- A screen in a `NativeFit` view gets the target's bounds, which follow the window. A screen placed once at its creation, and not on a bounds change, does not follow a resize. A data-driven screen of a project with `ScaleUI` takes the whole factor of the target for its design resolution, from the top-left corner (`DataDrivenScreen.ApplyDesignScale`: 4 for 320 x 240 in a 1440 x 1080 target, so it covers 1280 x 960); without `ScaleUI` it is drawn 1:1 in target pixels.
 - Code that read `VirtualWidth` and `VirtualHeight` of the presenter as the size of the target must read `TargetWidth` and `TargetHeight`. In the engine only `FrameBufferedCamera` did.
 - The editor still ignores the world's block when it renders, and does not show it in the inspector.
 - Limits: no render scale other than 1 for `NativeFit`; no band colour; a project without any setting keeps ignoring user resizes, as before.

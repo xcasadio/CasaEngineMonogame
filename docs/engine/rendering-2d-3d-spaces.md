@@ -321,8 +321,11 @@ alors aucune résolution active, sa vue prend toute la fenêtre et suit ses redi
 Pour les modes buffer (`DefaultRuntimeViewBootstrapper.CreateDefaultView`, `VirtualResolutionPresenter`) :
 
 - la vue rend dans une `RenderTargetSurface` de la taille virtuelle (de l'image présentée en `NativeFit`, redimensionnée avec
-  la fenêtre), sans `Host` ; ses écrans MGUI et le fondu d'écran
-  s'y dessinent à l'échelle 1 : lier la cible met le ciseau du périphérique à ses bornes ;
+  la fenêtre), sans `Host` ; ses écrans MGUI et le fondu d'écran s'y dessinent, et lier la cible met le ciseau du
+  périphérique à ses bornes. Leurs bornes sont celles de la cible : à l'échelle 1 en `BufferedIntegerFit` et `BufferedFit` ;
+  en `NativeFit`, un écran piloté par données d'un projet `ScaleUI` prend le facteur entier de la cible pour sa résolution
+  de conception, placé depuis le coin haut gauche (`DataDrivenScreen.ApplyDesignScale` : 4 pour 320 x 240 dans une cible
+  de 1440 x 1080, soit 1280 x 960), et sans `ScaleUI` il est dessiné 1:1 en pixels de la cible ;
 - `VirtualResolutionPresenter` efface tout le back-buffer en noir, puis y dessine la cible dans `PresentedRect`
   (`VirtualResolutionLayout.ComputePresentation`, non rogné par la fenêtre). Il n'alloue rien par image et remet les états
   qu'il change ;

@@ -131,6 +131,10 @@ Lu sur `main` à `4ba55c6d` (égal à `origin/main`), en lecture seule.
 
 ---
 
+## Vérification
+
+- 2026-12-10 : vérificateur neuf sur `0ab9623c..c369589b` : CONFIRMED (builds, 11 195 tests dont les GPU, sample lancé sur chaque nouveau monde, docs, noms). Avis P3 corrigé dans la doc et l'ADR-0300 : en `NativeFit` avec `ScaleUI`, un écran piloté par données prend le facteur entier de la cible depuis le coin haut gauche. Avis P4 laissés : `Resize` après `Dispose` recréerait une cible (aucun chemin du moteur ne le fait) ; un présentateur `NativeFit` sans `RenderTargetSurface` annoncerait une taille de cible qu'il n'a pas (seuls les tests le construisent ainsi) ; en-tête `Verified against` du document non rafraîchi.
+
 ## Points ouverts
 
 | Réf | Sujet | Tâche concernée |
