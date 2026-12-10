@@ -189,6 +189,7 @@ public class ColorPipelineShaderCoverageTests
     [InlineData("TexturedPrimitive.fx", "DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * input.Color)")]
     [InlineData("SpriteBatch.fx", "return DecodeColor4(texel);")]
     [InlineData("PsxQuad.fx", "return DecodeColor4(result);")]
+    [InlineData("ScreenTexelSprite.fx", "return DecodeColor4(result);")]
     [InlineData("DebugPrimitiveColor.fx", "return DecodeColor4(input.color);")]
     public void ParticleSpriteAndLineShaders_DeclareTheConstantAndDecodeTheSampledAndVertexColours(string shaderFileName, string decodedReturn)
     {

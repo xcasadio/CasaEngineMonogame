@@ -77,6 +77,14 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     public bool Translucent { get; set; }
 
     /// <summary>
+    /// Draws the sprite with the screen texel snap (ADR-0301): the texel of each pixel is chosen from the position of the pixel
+    /// on the screen, on the grid the sprite projects to. Sprites at different depths that project to the same rectangle with
+    /// the same texel size then pick the same texel at every pixel, at any non-integer scale. A sprite that does not project to
+    /// an axis-aligned rectangle with a constant texel size is drawn without the snap, with one warning. False by default.
+    /// </summary>
+    public bool ScreenTexelSnap { get; set; }
+
+    /// <summary>
     /// Factor of the red, green and blue channels of <see cref="Color"/> on the texture (ADR-0171), from
     /// <see cref="SpriteRendererComponent.MinColorScale"/> to <see cref="SpriteRendererComponent.MaxColorScale"/>. 1 by
     /// default; above 1 the sprite is brighter than its texture, saturating in the render target.
@@ -121,6 +129,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         BlendMode = other.BlendMode;
         DrawOrder = other.DrawOrder;
         Translucent = other.Translucent;
+        ScreenTexelSnap = other.ScreenTexelSnap;
         _colorScale = other._colorScale;
     }
 
@@ -363,11 +372,13 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);
-            _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle, drawDebug: true);
+            _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle,
+                drawDebug: true, ScreenTexelSnap ? this : null);
             return;
         }
 
-        _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle, drawDebug: true);
+        _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle,
+            drawDebug: true, ScreenTexelSnap ? this : null);
     }
 
     protected override void OnEnable()
@@ -396,6 +407,18 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         DrawOrder = element.ContainsKey("draw_order") ? ReadDrawOrder(element["draw_order"]) : 0;
         Translucent = element.ContainsKey("translucent") && ReadTranslucent(element["translucent"]);
         ColorScale = element.ContainsKey("color_scale") ? ReadColorScale(element["color_scale"]) : 1f;
+        ScreenTexelSnap = element.ContainsKey("screen_texel_snap") && ReadScreenTexelSnap(element["screen_texel_snap"]);
+    }
+
+    private static bool ReadScreenTexelSnap(JToken token)
+    {
+        if (token.Type == JTokenType.Boolean)
+        {
+            return token.Value<bool>();
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(StaticSpriteComponent)}: invalid 'screen_texel_snap' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON boolean.");
     }
 
     private static float ReadColorScale(JToken token)

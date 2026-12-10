@@ -71,7 +71,7 @@ Lu sur `main` à `17a61fe3`, en lecture seule.
 
 ## Phase 1 — Moteur
 
-### ⏳ T1.1 — La propriété, la grille et l'effet
+### ✅ T1.1 — La propriété, la grille et l'effet
 
 - Objectif : D1 à D4.
 - Fichiers : `StaticSpriteComponent.cs` (propriété, `Load`, copie, transmission à l'entrée), `SpriteRendererComponent.cs` (champ de l'entrée, surcharges de `DrawSprite` qui le portent, calcul de la grille au `Flush`, effet chargé à la demande, dessin de l'entrée), une classe pure pour le calcul de la grille (testable sans GPU), `CasaEngine/Content/Shaders/ScreenTexelSprite.fx`, `Content.mgcb`, `EditorEntityJsonSerializer.cs`, tests.
@@ -82,6 +82,7 @@ Lu sur `main` à `17a61fe3`, en lecture seule.
   4. Sérialisation : `Load`, copie, écriture par l'éditeur ; tests d'aller-retour (défaut absent du fichier, `true` relu).
 - Validation : builds des deux solutions ; tests complets.
 - Commit : `feat(rendering): let a sprite pick its texel from its position on the screen`
+- Validation (2026-12-11) : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur ; l'effet `ScreenTexelSprite.xnb` est produit pour DesktopGL. Suite complète : 11207 réussis, 2 échecs, les tests d'allocation `CharacterControllerMovementObstacleTests.Move_ProbeIntroducesNoAllocation` et `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, qui passent seuls (32/32 et 27/27) : instabilité connue sous la charge de la suite, hors de ce chantier. Nouveaux tests : `ScreenTexelGridTests` (même grille à deux profondeurs à 1440 x 1080 et 1092 x 819, valeurs sur leurs grilles fixes, refus d'un sprite tourné, incliné, derrière la caméra, d'une taille nulle), `SpriteComponentDrawOrderTests` (aller-retour, copie, écriture seulement à `true`, valeur mal formée, propriétaire et rectangle source portés par l'entrée sur les deux chemins), `ColorPipelineShaderCoverageTests` (le nouvel effet décode sa couleur). Écart au plan : l'avertissement nomme le sprite par le nom de son composant ; la taille du texel arrondie au 1/4096 diffère de la valeur exacte de moins de 1/8192 de pixel (3,4125 devient 3,41260).
 
 ### ⏳ T1.2 — Test GPU
 
@@ -113,7 +114,7 @@ Lu sur `main` à `17a61fe3`, en lecture seule.
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Si `PointClamp` ou la lecture au centre du texel ne suffit pas sous OpenGL (profil `vs_3_0`/`ps_3_0`), l'écart est noté ; la cible du projet consommateur est Direct3D. | T1.1 |
+| O1 | Corrigé à l'exécution de T1.1 : le moteur tourne en DesktopGL (`MonoGame.Framework.DesktopGL`, `CasaEngine/CasaEngine.csproj`), donc l'effet est compilé en `vs_3_0`/`ps_3_0`. Il ne lit aucune valeur système (`VPOS` a sous OpenGL sa propre convention verticale) : il reconstruit le centre du pixel depuis la position de découpage interpolée, puis le cale sur le centre exact du pixel ; la lecture du texel se fait par `tex2Dlod`, sans dérivée. | T1.1 |
 | O2 | Retour arrière : la propriété est absente par défaut ; abandonner la branche suffit avant la fusion ; après, retirer la clé des fichiers qui l'utilisent rend le chemin ordinaire. | — |
 
 ## Hors périmètre

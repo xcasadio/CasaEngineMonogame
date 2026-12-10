@@ -486,6 +486,11 @@ internal static class EditorEntityJsonSerializer
         {
             node.Add("color_scale", component.ColorScale);
         }
+
+        if (component.ScreenTexelSnap)
+        {
+            node.Add("screen_texel_snap", true);
+        }
     }
 
     private static void SaveVideoSpriteComponent(VideoSpriteComponent component, JObject node)
