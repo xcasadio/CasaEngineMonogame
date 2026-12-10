@@ -34,13 +34,13 @@ public sealed class ScreenTexelGridTests
 
         Assert.Equal(nearOrigin, farOrigin);
         Assert.Equal(nearSize, farSize);
-        // Rounded to 1/4096 of a pixel.
-        Assert.Equal(texelPixels, nearSize.X, 3.0f / 4096f);
-        Assert.Equal(texelPixels, nearSize.Y, 3.0f / 4096f);
+        // Rounded to 1/1024 of a pixel.
+        Assert.Equal(texelPixels, nearSize.X, 1.0f / 1024f);
+        Assert.Equal(texelPixels, nearSize.Y, 1.0f / 1024f);
 
-        // The hotspot is on the camera axis, at the centre of the viewport.
-        Assert.Equal(width / 2f - HotspotX * texelPixels, nearOrigin.X, 2);
-        Assert.Equal(height / 2f - HotspotY * texelPixels, nearOrigin.Y, 2);
+        // The hotspot is on the camera axis, at the centre of the viewport; the origin is rounded to a quarter of a pixel.
+        Assert.Equal(width / 2f - HotspotX * texelPixels, nearOrigin.X, (float)ScreenTexelGrid.OriginStep / 2f);
+        Assert.Equal(height / 2f - HotspotY * texelPixels, nearOrigin.Y, (float)ScreenTexelGrid.OriginStep / 2f);
     }
 
     [Fact]

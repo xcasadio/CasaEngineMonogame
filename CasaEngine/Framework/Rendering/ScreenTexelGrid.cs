@@ -8,14 +8,22 @@ namespace CasaEngine.Framework.Rendering;
 /// one texel on the screen. The values are rounded to a fixed grid (<see cref="OriginStep"/>, <see cref="TexelSizeStep"/>), so
 /// that two sprites whose exact grids are equal but are computed through different matrices get the same values, and so
 /// pick the same texel at every pixel.
+/// The steps are coarse on purpose: the world matrices of the scene are single precision, so two layers that should share a
+/// grid get origins that differ by a few hundredths of a pixel when the camera stands far from the origin of the world (0.04
+/// pixel at 5000 units, measured by <c>ScreenTexelSnapGpuTests</c>). An origin rounded to a quarter of a pixel moves the picture
+/// by at most an eighth of a pixel. Limit: two layers whose exact origin lies within that error of the middle of a step
+/// may still round apart.
 /// </summary>
 internal static class ScreenTexelGrid
 {
     /// <summary>The origin is rounded to this fraction of a pixel.</summary>
-    internal const double OriginStep = 1.0 / 256.0;
+    internal const double OriginStep = 1.0 / 4.0;
 
-    /// <summary>The size of a texel is rounded to this fraction of a pixel.</summary>
-    internal const double TexelSizeStep = 1.0 / 4096.0;
+    /// <summary>
+    /// The size of a texel is rounded to this fraction of a pixel. The size is a difference of two projections of the same
+    /// matrix, so the error of its translation cancels out; what remains is far below this step.
+    /// </summary>
+    internal const double TexelSizeStep = 1.0 / 1024.0;
 
     /// <summary>
     /// Largest distance, in pixels, between a projected corner and the place an axis-aligned, evenly scaled grid gives it.
