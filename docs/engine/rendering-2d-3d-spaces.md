@@ -313,18 +313,23 @@ quand ses vues sont reconstruites (`WorldVirtualResolutionState`) ; la fenêtre 
 | `IntegerFit` | Droit dans la fenêtre, caméra au zoom `k` (section précédente) | Facteur entier, bandes noires |
 | `BufferedIntegerFit` | Dans une cible de la taille virtuelle, caméra au zoom 1 | Facteur entier `k`, échantillonnage au plus proche, bandes noires |
 | `BufferedFit` | Dans une cible de la taille virtuelle, caméra au zoom 1 | Facteur `min(L / largeur, H / hauteur)`, taille arrondie par défaut, échantillonnage linéaire, bandes noires |
+| `NativeFit` | Dans une cible de la taille de l'image présentée, en pixels de la fenêtre, qui suit la fenêtre ; caméra à cette taille | Image de `BufferedFit`, copiée 1:1 (au plus proche), bandes noires (ADR-0300) |
 
-Pour les deux modes buffer (`DefaultRuntimeViewBootstrapper.CreateDefaultView`, `VirtualResolutionPresenter`) :
+Un monde peut aussi écarter la résolution du projet : `"virtual_resolution": { "mode": "Window" }`, sans taille. Il n'a
+alors aucune résolution active, sa vue prend toute la fenêtre et suit ses redimensionnements (ADR-0300).
 
-- la vue rend dans une `RenderTargetSurface` de la taille virtuelle, sans `Host` ; ses écrans MGUI et le fondu d'écran
+Pour les modes buffer (`DefaultRuntimeViewBootstrapper.CreateDefaultView`, `VirtualResolutionPresenter`) :
+
+- la vue rend dans une `RenderTargetSurface` de la taille virtuelle (de l'image présentée en `NativeFit`, redimensionnée avec
+  la fenêtre), sans `Host` ; ses écrans MGUI et le fondu d'écran
   s'y dessinent à l'échelle 1 : lier la cible met le ciseau du périphérique à ses bornes ;
 - `VirtualResolutionPresenter` efface tout le back-buffer en noir, puis y dessine la cible dans `PresentedRect`
   (`VirtualResolutionLayout.ComputePresentation`, non rogné par la fenêtre). Il n'alloue rien par image et remet les états
   qu'il change ;
-- à chaque redimensionnement, après `World.OnScreenResized`, la caméra revient au viewport virtuel au zoom 1 et seul le
-  rectangle présenté change ;
+- à chaque redimensionnement, après `World.OnScreenResized`, la caméra revient au viewport de la cible au zoom 1 ; seul le
+  rectangle présenté change, et la cible avec lui en `NativeFit` ;
 - `PresentedRect` est la seule source du pointeur : `ViewManager.ScreenToView`, `InputRouter` et `ViewRenderHost` trouvent la
-  vue dans toute l'image et donnent des positions en pixels virtuels (`WindowToVirtual`) ; un point dans une bande n'a pas
+  vue dans toute l'image et donnent des positions en pixels de la cible (`WindowToVirtual`) ; un point dans une bande n'a pas
   de vue ;
 - la vue par défaut possède sa cible : elle est libérée quand la vue est retirée, par exemple au changement de monde.
 
@@ -334,7 +339,7 @@ un contenu sur des pixels virtuels entiers (`BufferedPresentationGpuTests`).
 Limites : `BufferedFit` est lissé, donc pas exact au pixel ; les composants dessinés après le pipeline (`Line3d`,
 `PhysicsDebug`, `Axis`) restent en coordonnées de fenêtre, par-dessus l'image présentée ; l'éditeur ignore le bloc du monde
 comme le réglage du projet, et ne l'affiche pas encore dans l'inspecteur ; l'effet des ombres sur une vue buffer n'est pas
-vérifié ; modes Fill et Stretch et couleur des bandes toujours reportés. Decision: see ADR-0087.
+vérifié ; modes Fill et Stretch et couleur des bandes toujours reportés. Decision: see ADR-0087, ADR-0300.
 
 ---
 

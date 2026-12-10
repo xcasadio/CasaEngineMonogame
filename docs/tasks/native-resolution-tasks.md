@@ -113,12 +113,13 @@ Lu sur `main` à `4ba55c6d` (égal à `origin/main`), en lecture seule.
 - Commit : `feat(editor): keep the window and native virtual resolutions of a world when saving`
 - Note (2026-12-10) : `EditorEntityJsonSerializer.SaveWorld` écrit `{ "mode": "Window" }` seul pour un monde qui utilise la fenêtre ; `NativeFit` passe par l'écriture existante du mode. Tests d'aller-retour (`NativeFit`, `Window`) et de l'instantané du mode Play ; build de `CasaEngine.Editor.MonoGame.sln` : 0 erreur ; 146 tests de la résolution virtuelle réussis.
 
-### ⏳ T2.2 — ADR et documentation
+### ✅ T2.2 — ADR et documentation
 
 - Objectif : D5.
 - Fichiers : `docs/decisions/0300-…md` (numéro revérifié), `docs/decisions/README.md`, ADR-0087 et ADR-0294 (ligne « See also »), la doc moteur qui décrit `virtual_resolution` (à trouver par `rg`).
 - Validation : relecture ; liens valides.
 - Commit : `docs(adr): record the window and native virtual resolutions of a world`
+- Note (2026-12-10) : ADR-0300 (`Proposed`), index, « See also » dans ADR-0087 et ADR-0294, tableau des modes et section de `docs/engine/rendering-2d-3d-spaces.md`. `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ### ⏳ T2.3 — Démo
 

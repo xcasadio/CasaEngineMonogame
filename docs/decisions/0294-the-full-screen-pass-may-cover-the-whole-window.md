@@ -39,4 +39,4 @@ Facts of the code at `main` (`52262d1f`):
 - Limits: one effect, one view; no `Window` scope on a view without a `VirtualResolutionPresenter`; a presenter of another type that wants the same must be designed apart.
 - Known risk: the size of the window is read from the presentation parameters of the device, like the presenter does; a host that binds a target of another size as the initial target gets the copy at the size of the back buffer.
 
-See also: ADR-0288, ADR-0289, ADR-0087, ADR-0086.
+See also: ADR-0288, ADR-0289, ADR-0087, ADR-0086, ADR-0300 (the `Window` scope applies to the `NativeFit` mode).
