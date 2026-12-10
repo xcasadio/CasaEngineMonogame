@@ -19,6 +19,18 @@
       "asset_type": "world"
     },
     {
+      "id": "6d1f6c3e-2b7a-4c55-9f0e-7a3c1e5b8d42",
+      "name": "NativeWorld",
+      "file_name": "NativeWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "9a4e2d17-5c3b-4f68-b1a0-3e8f6c2d7b95",
+      "name": "WindowWorld",
+      "file_name": "WindowWorld.world",
+      "asset_type": "world"
+    },
+    {
       "id": "571f1806-a546-472e-8eb6-4c087ca7f137",
       "name": "Title",
       "file_name": "Screens\\title.uiscreen",

@@ -121,12 +121,13 @@ Lu sur `main` à `4ba55c6d` (égal à `origin/main`), en lecture seule.
 - Commit : `docs(adr): record the window and native virtual resolutions of a world`
 - Note (2026-12-10) : ADR-0300 (`Proposed`), index, « See also » dans ADR-0087 et ADR-0294, tableau des modes et section de `docs/engine/rendering-2d-3d-spaces.md`. `bash Tools/check-docs.sh --strict` : 0 violation.
 
-### ⏳ T2.3 — Démo
+### 🧪 T2.3 — Démo
 
 - Objectif : montrer les deux formes dans `Projects/BufferedResolutionSample`.
 - Fichiers : un monde `Window` et un monde `NativeFit` dans ce sample, son README.
 - Validation : lancer le sample ; observations de la « Validation globale » ; captures hors du dépôt.
 - Commit : `feat(samples): show the window and native virtual resolutions`
+- Note (2026-12-10) : `NativeWorld.world` (320x240 `NativeFit`) et `WindowWorld.world` (`Window`), boutons `NATIVE 4:3` et `WHOLE WINDOW` de l'écran titre, README. Lancés au Launcher (copies hors du dépôt qui démarrent sur chacun de ces mondes, `D:\development\r7-runs`), sans erreur : à 960x540, `NativeFit` occupe x = 120 à 839 (720x540, bandes noires) et `Window` toute la fenêtre ; à 1092x720, x = 66 à 1025 (960x720) et toute la fenêtre. Reste à observer à la main : un redimensionnement de la fenêtre (couvert par les tests GPU de T1.2 et le test de T1.1, pas vu dans le sample ; l'agent n'envoie pas d'entrée aux fenêtres), la netteté d'une scène (les mondes du sample sont des aplats) et l'effet plein écran en portée `Window` sur les bandes (aucun effet dans ce sample ; vu plus tard dans le projet consommateur).
 
 ---
 

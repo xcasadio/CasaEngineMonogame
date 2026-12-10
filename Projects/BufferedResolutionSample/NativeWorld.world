@@ -1,0 +1,22 @@
+{
+  "id": "6d1f6c3e-2b7a-4c55-9f0e-7a3c1e5b8d42",
+  "name": "NativeWorld",
+  "entity_references": [],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000",
+  "environment": {
+    "type": "None",
+    "background_mode": "SolidColor",
+    "background_color": {
+      "r": 30,
+      "g": 110,
+      "b": 60,
+      "a": 255
+    }
+  },
+  "virtual_resolution": {
+    "width": 320,
+    "height": 240,
+    "mode": "NativeFit"
+  }
+}
