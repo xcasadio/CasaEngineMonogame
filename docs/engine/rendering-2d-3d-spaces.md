@@ -395,6 +395,18 @@ particules et clip d'animation) n'ont pas de plan lointain : `EditorCameraFactor
 
 ---
 
+## Sprites calés sur la grille de l'écran (ADR-0301)
+
+Un décor fait de couches de `StaticSpriteComponent` à des profondeurs différentes, chacune mise à l'échelle de sa profondeur pour couvrir le même rectangle de l'écran, montre des liserés d'un pixel à une échelle non entière : à un pixel dont le centre tombe sur un bord de texel, deux couches ne choisissent pas le même texel. `"screen_texel_snap": true` sur chaque couche fait choisir le texel par la position du pixel à l'écran, sur une grille commune (`ScreenTexelGrid`, effet `ScreenTexelSprite.fx`).
+
+```json
+{ "type": "StaticSpriteComponent", "spriteDataName": "backdrop-layer-1", "screen_texel_snap": true }
+```
+
+- La grille est recalculée à chaque image depuis la matrice monde de l'entrée, la vue, la projection et le viewport : elle suit la taille de la fenêtre.
+- Origine arrondie au quart de pixel, taille du texel au 1/1024 : l'image peut bouger d'un huitième de pixel.
+- Un sprite tourné autour de l'axe de vue, incliné ou derrière la caméra n'a pas de grille : il est dessiné sans le calage, avec un avertissement unique.
+
 ## Ce qu'il ne faut pas faire
 
 ```text

@@ -96,12 +96,13 @@ Lu sur `main` à `17a61fe3`, en lecture seule.
 
 ## Phase 2 — Documentation et démo
 
-### ⏳ T2.1 — ADR et documentation
+### ✅ T2.1 — ADR et documentation
 
 - Objectif : D5.
 - Fichiers : `docs/decisions/0301-…md`, index, « See also » d'ADR-0068, `docs/engine/rendering-2d-3d-spaces.md`, `docs/engine/effect-file-inventory.md`, `docs/engine/shader-naming-convention.md` si l'effet y doit être nommé.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(adr): record the sprites that pick their texel from the screen`
+- Validation (2026-12-11) : ADR-0301 (Proposed) et sa ligne d'index ; « See also » dans ADR-0068 ; `effect-file-inventory.md` (ligne de l'effet, consommateurs de `ColorPipeline.fxh`, effets hors du rechargement), `shader-naming-convention.md`, section « Sprites calés sur la grille de l'écran » de `rendering-2d-3d-spaces.md`. `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ### ⏳ T2.2 — Démo
 

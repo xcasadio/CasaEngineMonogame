@@ -55,3 +55,5 @@
   with a port of the PCSX-Redux walker); that residual is not reproduced.
 - Tests without a graphics device work on the queue and the vertex batch (`SpriteRendererComponentPsxQuadTests`); the pixels are proved
   by the demo `PSX free quads`, which dumps its back-buffer in process for the comparison with the prediction.
+
+See also: ADR-0301 (a sprite of a perspective scene that picks its texel from its position on the screen, so layers at different depths agree at a non-integer scale).
