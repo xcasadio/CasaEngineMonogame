@@ -84,7 +84,12 @@ public sealed class DefaultRuntimeViewBootstrapper : IRuntimeViewBootstrapper
             VirtualResolutionRuntime.ThrowIfLayoutAreaIsNotTheWindow(layoutArea, windowWidth, windowHeight);
             ArgumentNullException.ThrowIfNull(graphicsDevice);
 
-            var target = new RenderTargetSurface(graphicsDevice, virtualResolution.Width, virtualResolution.Height);
+            // NativeFit (ADR-0300): the target has the presented size from the start; the presenter keeps it so.
+            var targetSize = virtualResolution.Mode == VirtualResolutionMode.NativeFit
+                ? VirtualResolutionLayout.ComputePresentation(
+                    windowWidth, windowHeight, virtualResolution.Width, virtualResolution.Height, virtualResolution.Mode).Size
+                : new Point(virtualResolution.Width, virtualResolution.Height);
+            var target = new RenderTargetSurface(graphicsDevice, targetSize.X, targetSize.Y);
             var presenter = new VirtualResolutionPresenter(
                 target, virtualResolution.Mode, virtualResolution.Width, virtualResolution.Height, windowWidth, windowHeight);
             VirtualResolutionRuntime.FrameBufferedCamera(camera, presenter);

@@ -56,7 +56,8 @@ internal static class WorldVirtualResolutionReader
             {
                 throw new InvalidDataException(
                     $"World '{worldName}': '{Key}.mode' is '{modeToken}'; the supported modes are '{nameof(VirtualResolutionMode.IntegerFit)}', "
-                    + $"'{nameof(VirtualResolutionMode.BufferedIntegerFit)}', '{nameof(VirtualResolutionMode.BufferedFit)}' and '{WindowMode}' (alone).");
+                    + $"'{nameof(VirtualResolutionMode.BufferedIntegerFit)}', '{nameof(VirtualResolutionMode.BufferedFit)}', "
+                    + $"'{nameof(VirtualResolutionMode.NativeFit)}' and '{WindowMode}' (alone).");
             }
         }
 

@@ -88,7 +88,7 @@ Lu sur `main` à `4ba55c6d` (égal à `origin/main`), en lecture seule.
 - Commit : `feat(world): let a world use the whole window whatever the project's virtual resolution`
 - Note (2026-12-10) : `World.UsesWindowResolution` porte la déclaration (O1 : un booléen à côté de `VirtualResolution`, qui reste null) ; `WorldVirtualResolutionState.UsesWindow` ; `VirtualResolutionRuntime.ShouldFollowUserResize` décide si un redimensionnement est suivi (`CasaEngineGame.WorldFollowsWindow`, jamais dans l'éditeur). Build de `CasaEngine.MonoGame.sln` : 0 erreur ; tests : 11 187 réussis (un échec isolé au premier passage, réussi au second : test instable, sans rapport avec ces fichiers). Le message des modes acceptés ne liste pas encore `NativeFit` (T1.2).
 
-### ⏳ T1.2 — Mode `NativeFit`
+### ✅ T1.2 — Mode `NativeFit`
 
 - Objectif : D2 et D3.
 - Fichiers : `VirtualResolutionSettings.cs` (enum, `IsBuffered`), `WorldVirtualResolutionReader.cs`, `ProjectSettingsHelper.cs` (si le projet peut le déclarer : oui, comme les autres modes tamponnés), `VirtualResolutionLayout.cs` (`ComputePresentation`), `VirtualResolutionPresenter.cs` (taille de la cible, copie 1:1, `WindowToVirtual`), `DefaultRuntimeViewBootstrapper.cs` (cible à la taille présentée), `VirtualResolutionRuntime.cs` (caméra à la taille de la cible, redimensionnement de la cible avec la fenêtre), tests.
@@ -100,6 +100,7 @@ Lu sur `main` à `4ba55c6d` (égal à `origin/main`), en lecture seule.
   5. Vérifier aussi la reprise d'un monde endormi (`GameManager.ResumeWorld`, ADR-0293), qui refait la résolution virtuelle et les vues : un monde `NativeFit` repris retrouve une cible à la taille présentée, un monde `Window` repris retrouve toute la fenêtre.
 - Validation : tests de `ComputePresentation`, du présentateur (taille de cible, `WindowToVirtual`), du redimensionnement ; build et tests.
 - Commit : `feat(rendering): add a buffered mode that renders at the presented size`
+- Note (2026-12-10) : `VirtualResolutionPresenter.TargetWidth`/`TargetHeight` (taille présentée en `NativeFit`, taille virtuelle sinon) ; `Resize` redimensionne aussitôt la cible possédée (`RenderTargetSurface.EnsureSize`) ; `WindowToVirtual` rend des pixels de la cible ; copie en `PointClamp` ; `FrameBufferedCamera` prend la taille de la cible ; le bootstrapper crée la cible à la taille présentée. Étape 4 : le gestionnaire de vues, le routeur d'entrée et l'hôte d'UI passent tous par `WindowToVirtual`, sans autre changement ; la portée `Window` lit `PresentedRect` et la taille du tampon arrière, inchangées. Étape 5 : la reprise refait la vue par le même bootstrapper. Build : 0 erreur ; tests : 11 192 réussis, dont deux tests GPU (`BufferedViewGpuTests`) et trois tests du présentateur ; un passage précédent sur des binaires de test périmés avait vu échouer deux tests d'allocation de la physique, réussis ensuite.
 
 ## Phase 2 — Éditeur, ADR, démo
 

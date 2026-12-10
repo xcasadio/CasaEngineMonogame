@@ -38,8 +38,9 @@ internal static class VirtualResolutionRuntime
     }
 
     /// <summary>
-    /// Gives the camera of a buffered view (ADR-0087) a viewport of the virtual size at zoom 1, so it frames exactly the
-    /// target. Call it AFTER anything that sized the camera to the whole window (<c>World.OnScreenResized</c>).
+    /// Gives the camera of a buffered view (ADR-0087) a viewport of the size of its target at zoom 1, so it frames exactly
+    /// the target: the virtual size, or the presented size with <see cref="VirtualResolutionMode.NativeFit"/> (ADR-0300).
+    /// Call it AFTER anything that sized the camera to the whole window (<c>World.OnScreenResized</c>).
     /// </summary>
     internal static void FrameBufferedCamera(CameraComponent camera, VirtualResolutionPresenter presenter)
     {
@@ -48,7 +49,7 @@ internal static class VirtualResolutionRuntime
             return;
         }
 
-        camera.OnScreenResized(presenter.VirtualWidth, presenter.VirtualHeight);
+        camera.OnScreenResized(presenter.TargetWidth, presenter.TargetHeight);
         if (camera is Camera2dComponent camera2d)
         {
             camera2d.Zoom = 1f;

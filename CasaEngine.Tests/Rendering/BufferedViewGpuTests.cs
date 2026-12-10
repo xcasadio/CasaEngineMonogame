@@ -93,4 +93,63 @@ public class BufferedViewGpuTests
             Assert.True(((VirtualResolutionPresenter)view.Presenter).IsDisposed);
         });
     }
+
+    [GpuFact]
+    public void CreateDefaultView_InNativeFit_RendersIntoATargetOfThePresentedSize()
+    {
+        // ADR-0300: the image of BufferedFit, but the target has its size in window pixels and the presenter copies it 1:1.
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var camera = new PerspectiveCameraComponent();
+            camera.OnScreenResized(1920, 1080);
+            var viewManager = new ViewManager();
+            var settings = new VirtualResolutionSettings { Width = 320, Height = 240, Mode = VirtualResolutionMode.NativeFit };
+
+            var id = DefaultRuntimeViewBootstrapper.CreateDefaultView(
+                new World(), viewManager, camera, 1920, 1080, settings, GpuDeviceHost.Instance.GraphicsDevice);
+
+            Assert.True(viewManager.TryGetView(id, out var view));
+            var surface = Assert.IsType<RenderTargetSurface>(view.Surface);
+            Assert.Equal(1440, surface.RenderTarget.Width);
+            Assert.Equal(1080, surface.RenderTarget.Height);
+            var presenter = Assert.IsType<VirtualResolutionPresenter>(view.Presenter);
+            Assert.Equal(new Rectangle(240, 0, 1440, 1080), presenter.PresentedRect);
+            Assert.Equal(1440, camera.Viewport.Width);
+            Assert.Equal(1080, camera.Viewport.Height);
+            Assert.Equal(new Vector2(0, 0), presenter.WindowToVirtual(new Vector2(240, 0)));
+            Assert.Equal(new Vector2(720, 540), presenter.WindowToVirtual(new Vector2(960, 540)));
+
+            presenter.Dispose();
+        });
+    }
+
+    [GpuFact]
+    public void AFullResize_InNativeFit_ResizesTheTargetAndTheCameraToTheNewImage()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var camera = new PerspectiveCameraComponent();
+            var viewManager = new ViewManager();
+            var settings = new VirtualResolutionSettings { Width = 320, Height = 240, Mode = VirtualResolutionMode.NativeFit };
+            var id = DefaultRuntimeViewBootstrapper.CreateDefaultView(
+                new World(), viewManager, camera, 1092, 720, settings, GpuDeviceHost.Instance.GraphicsDevice);
+            Assert.True(viewManager.TryGetView(id, out var view));
+            var surface = Assert.IsType<RenderTargetSurface>(view.Surface);
+            Assert.Equal(960, surface.RenderTarget.Width);
+            Assert.Equal(720, surface.RenderTarget.Height);
+
+            // CasaEngineGame.OnScreenResized: the world first sizes every camera to the window, then the buffered view.
+            camera.OnScreenResized(1920, 1080);
+            VirtualResolutionRuntime.TryResizeBufferedView(viewManager.Views, 1920, 1080);
+
+            Assert.Equal(1440, surface.RenderTarget.Width);
+            Assert.Equal(1080, surface.RenderTarget.Height);
+            Assert.Equal(new Rectangle(0, 0, 1440, 1080), surface.ViewportRect);
+            Assert.Equal(1440, camera.Viewport.Width);
+            Assert.Equal(1080, camera.Viewport.Height);
+            Assert.Equal(new Rectangle(240, 0, 1440, 1080), ((VirtualResolutionPresenter)view.Presenter).PresentedRect);
+
+            ((VirtualResolutionPresenter)view.Presenter).Dispose();
+        });
+    }
 }

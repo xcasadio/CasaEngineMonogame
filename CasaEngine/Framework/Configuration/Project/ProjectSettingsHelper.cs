@@ -90,7 +90,7 @@ public static class ProjectSettingsHelper
         {
             throw new InvalidDataException(
                 $"Project setting 'VirtualResolution.Mode' is '{modeName}'; the supported modes are '{nameof(VirtualResolutionMode.IntegerFit)}', "
-                + $"'{nameof(VirtualResolutionMode.BufferedIntegerFit)}' and '{nameof(VirtualResolutionMode.BufferedFit)}'.");
+                + $"'{nameof(VirtualResolutionMode.BufferedIntegerFit)}', '{nameof(VirtualResolutionMode.BufferedFit)}' and '{nameof(VirtualResolutionMode.NativeFit)}'.");
         }
 
         return new VirtualResolutionSettings { Width = width, Height = height, Mode = mode, ScaleUI = ReadScaleUI(declaration) };
