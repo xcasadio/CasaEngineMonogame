@@ -104,13 +104,14 @@ Lu sur `main` à `4ba55c6d` (égal à `origin/main`), en lecture seule.
 
 ## Phase 2 — Éditeur, ADR, démo
 
-### ⏳ T2.1 — L'éditeur relit et réécrit les deux formes
+### ✅ T2.1 — L'éditeur relit et réécrit les deux formes
 
 - Objectif : D4.
 - Fichiers : `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, tests de sérialisation s'il en existe pour ce bloc.
 - Étapes : écrire `{ "mode": "Window" }` sans taille pour un monde `Window` ; écrire `NativeFit` comme les autres modes ; un monde sans bloc reste sans bloc.
 - Validation : aller-retour lecture puis écriture des deux formes (test, ou recette dans l'éditeur notée) ; build de la solution de l'éditeur.
 - Commit : `feat(editor): keep the window and native virtual resolutions of a world when saving`
+- Note (2026-12-10) : `EditorEntityJsonSerializer.SaveWorld` écrit `{ "mode": "Window" }` seul pour un monde qui utilise la fenêtre ; `NativeFit` passe par l'écriture existante du mode. Tests d'aller-retour (`NativeFit`, `Window`) et de l'instantané du mode Play ; build de `CasaEngine.Editor.MonoGame.sln` : 0 erreur ; 146 tests de la résolution virtuelle réussis.
 
 ### ⏳ T2.2 — ADR et documentation
 

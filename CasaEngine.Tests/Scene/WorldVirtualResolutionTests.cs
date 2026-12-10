@@ -25,6 +25,7 @@ public class WorldVirtualResolutionTests
     [InlineData(VirtualResolutionMode.IntegerFit)]
     [InlineData(VirtualResolutionMode.BufferedIntegerFit)]
     [InlineData(VirtualResolutionMode.BufferedFit)]
+    [InlineData(VirtualResolutionMode.NativeFit)]
     public void SaveThenLoad_RoundTripsTheBlock(VirtualResolutionMode mode)
     {
         var world = new World
@@ -174,5 +175,32 @@ public class WorldVirtualResolutionTests
         Assert.Contains("Broken", error.Message);
         Assert.Contains("virtual_resolution", error.Message);
         Assert.Contains("Window", error.Message);
+    }
+
+    [Fact]
+    public void SaveThenLoad_RoundTripsTheWindowMode()
+    {
+        var node = SavedWorld(new World { Name = "W", UsesWindowResolution = true });
+
+        var block = Assert.IsType<JObject>(node["virtual_resolution"]);
+        Assert.Equal("Window", (string?)block["mode"]);
+        Assert.False(block.ContainsKey("width"));
+        Assert.False(block.ContainsKey("height"));
+
+        var loaded = new World();
+        loaded.Load(node);
+        Assert.True(loaded.UsesWindowResolution);
+        Assert.Null(loaded.VirtualResolution);
+    }
+
+    [Fact]
+    public void ThePlayModeSnapshot_KeepsTheWindowMode()
+    {
+        var editWorld = new World { Name = "W", FileName = "W.world", UsesWindowResolution = true };
+
+        var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
+
+        Assert.True(playWorld.UsesWindowResolution);
+        Assert.Null(playWorld.VirtualResolution);
     }
 }
