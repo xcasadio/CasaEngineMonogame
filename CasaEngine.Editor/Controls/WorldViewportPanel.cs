@@ -1037,6 +1037,25 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
+    // The tooltip sizes itself to its text: a fixed size clipped long texts (the pilot reasons) and any text whose
+    // line height exceeds the box once the theme font and the tooltip chrome are counted. MGUI re-applies the
+    // size-to-content setting whenever the layout is invalidated, so a later change of the text resizes it too.
+    private MGTextBlock AttachToolbarToolTip(MGElement button, string text)
+    {
+        var toolTip = new MGToolTip(_window, button, 0, 0)
+        {
+            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
+        };
+        var textBlock = new MGTextBlock(_window, text, null, null, false)
+        {
+            Margin = new Thickness(6, 4, 6, 4),
+        };
+        toolTip.SetContent(textBlock);
+        toolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 520, 360, false);
+        button.ToolTip = toolTip;
+        return textBlock;
+    }
+
     private const string PilotStopToolTip = "Stop looking through the camera (Esc)";
 
     // The tooltip tells what the button does, or why it cannot: the text is a constant, nothing is built per frame.
@@ -2077,57 +2096,24 @@ public class WorldViewportPanel : IDisposable
         if (AllowsHiddenEntities)
         {
             _hiddenEntitiesToggleButton = CreateGizmoToggleButton(EditorIcons.EyeOff, "Hid.", SetShowHiddenEntities);
-            var hiddenEntitiesToolTip = new MGToolTip(_window, _hiddenEntitiesToggleButton, 170, 30)
-            {
-                ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-            };
-            hiddenEntitiesToolTip.SetContent(new MGTextBlock(_window, "Hidden entities", null, null, false)
-            {
-                Margin = new Thickness(6, 4, 6, 4),
-            });
-            _hiddenEntitiesToggleButton.ToolTip = hiddenEntitiesToolTip;
+            AttachToolbarToolTip(_hiddenEntitiesToggleButton, "Hidden entities");
             toolbar.TryAddChild(_hiddenEntitiesToggleButton);
             SynchronizeHiddenEntitiesToolbarState();
         }
 
         _gridToggleButton = CreateGizmoToggleButton(EditorIcons.Grid3x3, "Grid", SetShowGrid);
-        var gridToolTip = new MGToolTip(_window, _gridToggleButton, 170, 30)
-        {
-            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-        };
-        gridToolTip.SetContent(new MGTextBlock(_window, "Grid", null, null, false)
-        {
-            Margin = new Thickness(6, 4, 6, 4),
-        });
-        _gridToggleButton.ToolTip = gridToolTip;
+        AttachToolbarToolTip(_gridToggleButton, "Grid");
         toolbar.TryAddChild(_gridToggleButton);
         SynchronizeGridToolbarState();
 
         _cameraPreviewToggleButton = CreateGizmoToggleButton(EditorIcons.Camera, "Cam.", SetShowCameraPreview);
-        var cameraPreviewToolTip = new MGToolTip(_window, _cameraPreviewToggleButton, 170, 30)
-        {
-            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-        };
-        cameraPreviewToolTip.SetContent(new MGTextBlock(_window, "Camera preview", null, null, false)
-        {
-            Margin = new Thickness(6, 4, 6, 4),
-        });
-        _cameraPreviewToggleButton.ToolTip = cameraPreviewToolTip;
+        AttachToolbarToolTip(_cameraPreviewToggleButton, "Camera preview");
         toolbar.TryAddChild(_cameraPreviewToggleButton);
         SynchronizeCameraPreviewToolbarState();
 
         _pilotToggleButton = CreateGizmoToggleButton(EditorIcons.Eye, "Pilot", SetCameraPilotRequested);
-        var pilotToolTip = new MGToolTip(_window, _pilotToggleButton, 330, 30)
-        {
-            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-        };
         _pilotToolTip = EditorCameraPilotSession.Describe(EditorCameraPilotBlock.NoSelection);
-        _pilotToolTipText = new MGTextBlock(_window, _pilotToolTip, null, null, false)
-        {
-            Margin = new Thickness(6, 4, 6, 4),
-        };
-        pilotToolTip.SetContent(_pilotToolTipText);
-        _pilotToggleButton.ToolTip = pilotToolTip;
+        _pilotToolTipText = AttachToolbarToolTip(_pilotToggleButton, _pilotToolTip);
         toolbar.TryAddChild(_pilotToggleButton);
         SynchronizePilotToolbarState();
 
