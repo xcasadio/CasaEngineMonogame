@@ -220,7 +220,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
 
 ## Phase 2 — Éditeur
 
-### ⏳ T2.1 — `Event` dans le catalogue, l'inspecteur et la timeline
+### 🧪 T2.1 — `Event` dans le catalogue, l'inspecteur et la timeline
 
 - Objectif : `Event` créable (catégorie `Flow`), avec ses propriétés typées, un résumé (`Event impact`), une durée nulle sur la timeline (marque à son instant) et une fidélité de chargement complète. Le catalogue, les propriétés typées et le résumé ont été faits en T1.3 (O4) : il reste ici la durée nulle, le document en lecture seule, la fidélité de chargement et leurs tests.
 - Fichiers (dans `CasaEngine.EditorServices/Cutscenes/`) :
@@ -239,6 +239,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
   - que sa durée projetée est nulle.
 
   Contrôle à l'œil dans l'éditeur : ajouter, modifier et enregistrer un `Event`.
+- Note : durée nulle : `CutsceneTimelineProjection` place un `Event` en marque (durée 0, la séquence n'avance pas) sur la ligne `Flow`, au lieu de la ligne `Other` réservée aux types inconnus ; `CutsceneActionDuration` ne change pas (un `Event` n'a pas de durée déclarée, donc n'est pas redimensionnable, ce que le test prouve). Document en lecture seule : `CutsceneReadOnlyDocumentBuilder` montre `name` et `payload` (vide quand absent) au lieu de `runtime_type`. Fidélité : aucun changement de code, `CutsceneLoadFidelity` compare déjà chaque propriété typée ; un test prouve qu'un `Event` chargé avec `payload` rempli, vide ou absent n'a aucune perte et se réécrit à l'identique. Tests ajoutés : `CutsceneReadOnlyDocumentBuilderTests.Build_ShowsTheNameAndThePayloadOfTheEventAction`, `CutsceneActionDurationTests` (`Event` sans durée déclarée, marque nulle sur `Flow`), `CutsceneActionPropertyEditorTests.AnEvent_IsLoadedWithoutLoss_…` ; les propriétés typées et le catalogue sont prouvés par `EventCutsceneActionTests` (T1.3). Les deux solutions buildent (0 erreur). Suite complète : 11300 réussis, 0 échec. **🧪 Contrôle à l'œil, que je ne peux pas faire** (l'éditeur n'est pas lancé ici) : dans l'éditeur, ouvrir une cutscene, ajouter une action `Event` (catégorie Flow), renseigner `name` et `payload`, vérifier la marque sur la ligne Flow de la timeline, enregistrer, rouvrir et retrouver les deux valeurs ; une `Event` sans nom doit afficher l'erreur « Event.name is required. ».
 - Commit : `feat(editor): edit the cutscene Event action`
 
 ### ⏳ T2.2 — Rôles dans l'éditeur

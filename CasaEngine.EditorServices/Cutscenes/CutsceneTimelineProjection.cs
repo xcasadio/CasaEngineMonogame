@@ -165,6 +165,10 @@ public static class CutsceneTimelineProjection
                     AddBar(action, CutsceneTimelineRowKind.Audio, null, start, Clamp(stopMusic.FadeOutSeconds), false, false);
                     return 0;
 
+                case EventCutsceneActionData:
+                    AddMarker(action, CutsceneTimelineRowKind.Flow, null, start);
+                    return 0;
+
                 case ExitOnInputCutsceneActionData:
                     Add(action, CutsceneTimelineItemRole.Action, CutsceneTimelineItemShape.OpenBar, CutsceneTimelineRowKind.WorldAndInput, null, start, 0, CutsceneActionSummary.Describe(action), false, false);
                     return 0;

@@ -58,6 +58,7 @@ public sealed class CutsceneActionDurationTests
     [InlineData(CutsceneActionTypes.Parallel)]
     [InlineData(CutsceneActionTypes.PlaySound)]
     [InlineData(CutsceneActionTypes.ShowSprite)]
+    [InlineData(CutsceneActionTypes.Event)]
     public void ATypeWithoutADeclaredDuration_HasNoDurationProperty_AndIsRefused(string type)
     {
         var action = CutsceneActionCatalog.Create(type);
@@ -299,5 +300,26 @@ public sealed class CutsceneActionDurationTests
         Assert.Null(CutsceneActionDuration.TryCreateResize(session, sound, 2, out string error));
         Assert.NotEqual(string.Empty, error);
         Assert.Equal(CutsceneAudioLifetime.Game, sound.Lifetime);
+    }
+
+    [Fact]
+    public void AnEvent_HasNoDuration_ItIsAMarkerOnTheFlowRow_AndTheSequenceDoesNotAdvance()
+    {
+        var events = new EventCutsceneActionData { Name = "impact" };
+        var root = new SequenceCutsceneActionData();
+        root.Actions.Add(new WaitCutsceneActionData { Seconds = 1 });
+        root.Actions.Add(events);
+        root.Actions.Add(new WaitCutsceneActionData { Seconds = 2 });
+
+        var layout = CutsceneTimelineProjection.Build(root);
+
+        var item = Assert.Single(layout.Items, candidate => ReferenceEquals(candidate.Action, events));
+        Assert.Equal(CutsceneTimelineItemShape.Marker, item.Shape);
+        Assert.Equal(0, item.DurationSeconds);
+        Assert.Equal(1, item.StartSeconds, 6);
+        Assert.Equal(CutsceneTimelineRowKind.Flow, layout.Rows[item.RowIndex].Kind);
+        Assert.Equal(3, layout.DurationSeconds, 6);
+        Assert.True(CutsceneTimelineProjection.HasElement(CutsceneActionTypes.Event));
+        Assert.False(CutsceneTimelineProjection.UsesMeasuredDuration(events));
     }
 }

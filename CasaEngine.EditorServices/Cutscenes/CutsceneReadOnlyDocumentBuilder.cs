@@ -143,6 +143,11 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("next_cutscene", exitOnInputAction.NextCutscene ?? string.Empty);
                 break;
 
+            case EventCutsceneActionData eventAction:
+                node.AddProperty("name", eventAction.Name ?? string.Empty);
+                node.AddProperty("payload", eventAction.Payload ?? string.Empty);
+                break;
+
             case UnknownCutsceneActionData unknownAction:
                 node.AddProperty("unknown_type", unknownAction.UnknownType);
                 break;

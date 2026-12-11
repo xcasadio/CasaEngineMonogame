@@ -447,4 +447,35 @@ public sealed class CutsceneActionPropertyEditorTests
     }
 
     private static object Sample(CutsceneActionProperty property) => Samples(property).First();
+
+    [Fact]
+    public void AnEvent_IsLoadedWithoutLoss_WhateverItsPayload_AndSavedBackIdentically()
+    {
+        var source = JObject.Parse("""
+            {
+              "id": "5f9d4a52-6a3b-4a53-9d63-0a4b6b7c0001",
+              "name": "Fixture",
+              "type": "CutsceneAsset",
+              "version": 1,
+              "root_action": {
+                "type": "Sequence",
+                "actions": [
+                  { "type": "Event", "name": "impact", "payload": "fire" },
+                  { "type": "Event", "name": "bare", "payload": "" },
+                  { "type": "Event", "name": "none" }
+                ]
+              }
+            }
+            """);
+
+        var session = CutsceneEditSession.Load(source);
+
+        Assert.Empty(session.LoadLosses);
+        var saved = new JObject();
+        CutsceneAssetJsonSerializer.Save(session.Asset, saved);
+        var actions = (JArray)saved["root_action"]!["actions"]!;
+        Assert.Equal("fire", (string?)actions[0]["payload"]);
+        Assert.Equal(string.Empty, (string?)actions[1]["payload"]);
+        Assert.Null(actions[2]["payload"]);
+    }
 }

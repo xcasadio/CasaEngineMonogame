@@ -205,4 +205,29 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
         Assert.Equal(string.Empty, document.RootAction.Children[1].Properties[0].Value);
         Assert.Single(document.ValidationMessages, message => message.Severity == CutsceneValidationSeverity.Error);
     }
+
+    [Fact]
+    public void Build_ShowsTheNameAndThePayloadOfTheEventAction()
+    {
+        var asset = new CutsceneAsset
+        {
+            Name = "Chain",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new EventCutsceneActionData { Name = "impact", Payload = "fire" },
+                    new EventCutsceneActionData { Name = "bare" },
+                },
+            },
+        };
+
+        var document = CutsceneReadOnlyDocumentBuilder.Build(asset);
+
+        var withPayload = document.RootAction.Children[0];
+        Assert.Equal(CutsceneActionTypes.Event, withPayload.Type);
+        Assert.Equal(["name=impact", "payload=fire"], withPayload.Properties.Select(property => $"{property.Name}={property.Value}"));
+        Assert.Equal(["name=bare", "payload="], document.RootAction.Children[1].Properties.Select(property => $"{property.Name}={property.Value}"));
+        Assert.Empty(document.ValidationMessages);
+    }
 }
