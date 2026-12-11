@@ -6,7 +6,7 @@ Un jeu qui avance un directeur de cutscene par `Step()` (ADR-0304) écrit souven
 
 Ce n'est pas le cas aujourd'hui. Mesure faite par un jeu sur la base de ce plan : chaque action dont la racine est un `Parallel` joue tout son contenu **un pas plus tard** qu'une action dont la racine est un `Sequence`. Le jeu contourne avec un pas d'amorce après `Play`. Ce plan corrige le moteur pour que ce contournement disparaisse.
 
-**Plan en attente d'approbation (écrit le 2026-12-11). Rien n'est lancé.**
+**Plan approuvé par l'auteur le 2026-12-11 (« (a) lance le plan E »), P1 à P4 = (a), les recommandations, avec exécution autonome.**
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -106,7 +106,7 @@ Base : `06d51b4be`, le `main` du moteur épinglé par le projet qui l'utilise (A
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR des branches d'un Parallel sur l'horloge du jeu
+### ✅ T0.1 — ADR des branches d'un Parallel sur l'horloge du jeu
 
 - Objectif : ADR-0306 (statut `Proposed`) qui fixe D1 à D3 et les choix P1 à P4 approuvés, avec la référence à `StartCoroutine` d'Unity (URL relevée) et au mode `Manual` du `PlayableDirector` d'Unity, qui évalue toutes les pistes d'une timeline au même instant.
 - Fichiers : `docs/decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md`, `docs/decisions/README.md`.
