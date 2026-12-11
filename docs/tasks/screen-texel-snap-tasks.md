@@ -136,6 +136,8 @@ Vérificateur neuf, le 2026-12-11, sur `ff9e0f48..ac821e5e` : **CONFIRMED**. Bui
 - P4 : le test GPU ne vérifie pas que l'image calée est peinte (la sonde l'a vu, le test ne l'exige pas).
 - P3 : sous la suite complète, d'autres tests sans rapport échouent par instabilité (`CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, `EditorRemoteServerTests.NetworkRedirectorClient_IsDroppedWithoutAnAnswer`) et passent seuls.
 
+Second vérificateur neuf, le 2026-12-11, sur T1.3 (`932787c1..3f10d824`) : **CONFIRMED**. Ordre de la chaîne égal à `WorldMatrixWithScale` et `WorldMatrixNoScale` sur trois entités imbriquées (écart relatif 1e-7, arrondi float) ; inverse affine juste (2000 matrices, |M·inv − I| ≤ 2,7e-15) ; repli sur la vue de l'image quand elle ne concorde pas ; aucune allocation par appel ; `QuadMatrix` toujours posée avant lecture ; tests ciblés 76/76, suite 11212/11213 (un test d'allocation instable, passe seul). Avis reportés (P4) : la grille relit la chaîne vivante au `Flush` alors que le quad est figé au `Submit` (aucun chemin ne déplace une transformation entre les deux) ; une caméra future dont la vue s'écarte un peu de l'inverse de sa matrice monde serait remplacée.
+
 ## Points ouverts
 
 | Réf | Sujet | Tâche concernée |
