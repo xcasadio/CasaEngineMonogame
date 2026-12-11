@@ -110,9 +110,9 @@ Base : `main` du moteur à `06d51b4be` (ADR-0304 fusionnée). Branche de ce plan
 - Fichiers : `PlayClipCutsceneActionData.cs`, `CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutscenePlayParameters.cs` ; tests.
 - Validation : builds ; tests d'aller-retour JSON (avec et sans les champs), du validateur et d'un paramètre manquant.
 - Commit : `feat(cutscenes): read and validate the start time of a clip`
-- Validation (2026-12-11) : les deux solutions buildent sans erreur ; `PlayClipStartTests` (11 tests : aller-retour JSON avec et sans les champs, validateur, refus avec un fondu, paramètre manquant rendant la lecture `Invalid`) et les 1642 tests des cutscenes passent.
+- Validation (2026-12-11) : les deux solutions buildent sans erreur ; `PlayClipStartTests` (12 tests : aller-retour JSON avec et sans les champs, validateur, refus avec un fondu, paramètre manquant rendant la lecture `Invalid`) et les 1642 tests des cutscenes passent.
 
-### ⏳ T1.2 — Le départ sous les deux directeurs
+### ✅ T1.2 — Le départ sous les deux directeurs
 
 - Objectif : D2, D3, P2, P4.
   - Directeur du monde : après `PlayAnimation`, `SeekAnimation(start)` (borné selon P2), puis l'attente actuelle.
@@ -121,6 +121,8 @@ Base : `main` du moteur à `06d51b4be` (ADR-0304 fusionnée). Branche de ce plan
 - Fichiers : `CutsceneActionCoroutineFactory.cs`, au besoin `AnimationController.cs` (point de départ de la distribution) ; tests.
 - Validation : builds ; tests de la Validation globale (directeur manuel et directeur du monde) ; pas d'allocation par pas (test existant étendu).
 - Commit : `feat(cutscenes): start a clip at a given time`
+- Validation (2026-12-11) : les deux solutions buildent sans erreur ; `PlayClipStartPlaybackTests` (9 tests) et les 1651 tests des cutscenes passent. Directeur manuel : un départ de 2/15 s montre (2 + k + 0,5)/15 au pas k, lève `hit` (3/15 s) au pas 1 et finit au pas 8 ; un départ de 1/15 + 3/15 s par paramètre saute `hit` et finit au pas 6 ; une boucle de 4 pas partie à 6/15 s boucle aux pas 2 et 6 ; un départ au-delà de la durée finit au pas 0 sur la dernière pose ; un départ négatif fait échouer l'action en la nommant ; 1000 pas d'une boucle avec départ n'allouent rien. Directeur du monde : le clip est posé au départ, saute `early` et lève `late`, finit sur le reste ; une boucle part du départ modulo son cycle ; sans départ, rien ne change.
+- O1 tranché par la lecture : `AnimationState.Seek` pose le temps sans lever d'événement, et `DriveCurrentState` distribue ensuite à partir de ce temps. Un seek au départ dans `TryStartPlayClip`, avant la lecture du compteur, suffit sous les deux directeurs ; `SeekAnimation` ne change pas `AnimationPlayGeneration`.
 
 ### ⏳ T1.3 — L'éditeur
 
@@ -150,7 +152,7 @@ Base : `main` du moteur à `06d51b4be` (ADR-0304 fusionnée). Branche de ce plan
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | La distribution des images clés de la première pose sous le directeur manuel part aujourd'hui du temps de l'état du contrôleur (0 après `PlayAnimation`) : T1.2 dira, par la lecture de `DriveCurrentState`, s'il suffit de poser l'état à `start` avant la première pose (sans lever d'événement) ou s'il faut un argument de plus. | T1.2 |
+| O1 | (tranché en T1.2) La distribution des images clés de la première pose sous le directeur manuel part aujourd'hui du temps de l'état du contrôleur (0 après `PlayAnimation`) : T1.2 dira, par la lecture de `DriveCurrentState`, s'il suffit de poser l'état à `start` avant la première pose (sans lever d'événement) ou s'il faut un argument de plus. | T1.2 |
 
 ## Hors périmètre
 

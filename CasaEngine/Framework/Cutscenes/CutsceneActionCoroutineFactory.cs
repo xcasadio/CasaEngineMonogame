@@ -435,7 +435,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case PlayClipCutsceneActionData playClipAction:
                 {
-                    if (!TryStartPlayClip(playClipAction, world, owner, out Entity clipEntity, out SkinnedMeshComponent clipMesh, out string playClipFailure))
+                    if (!TryStartPlayClip(playClipAction, world, owner, out Entity clipEntity, out SkinnedMeshComponent clipMesh, out float clipStartSeconds, out string playClipFailure))
                     {
                         FailPlay(owner, playClipFailure, playToken);
                         yield break;
@@ -447,7 +447,7 @@ internal static class CutsceneActionCoroutineFactory
                         // that the world never advances it, and the counter is read after this action's own calls.
                         clipMesh.PauseAnimation();
                         int drivenGeneration = clipMesh.AnimationPlayGeneration;
-                        var drive = new ClipDrive(playClipAction, owner, clipMesh, drivenGeneration);
+                        var drive = new ClipDrive(playClipAction, owner, clipMesh, drivenGeneration, clipStartSeconds);
 
                         // Step 0 is posed now, on the step the action starts; the next steps by the coroutine.
                         if (!drive.Pose(0))
@@ -860,8 +860,9 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// The pose of a clip at the steps of a game-driven clock (ADR-0304): step k shows (k + 0.5) / rate × speed, clamped to
-    /// the duration of a clip that is not looped, and the end step, P2 applied to duration / speed, shows the duration, which
+    /// The pose of a clip at the steps of a game-driven clock (ADR-0304): step k shows start + (k + 0.5) / rate × speed (ADR-0305
+    /// D3), clamped to the duration of a clip that is not looped, and the end step, P2 applied to (duration − start) / speed,
+    /// shows the duration, which
     /// raises the finished signal. Before the end step, the pose stays just under the duration, so that the clip ends on that
     /// step and no sooner.
     /// </summary>
@@ -885,17 +886,24 @@ internal static class CutsceneActionCoroutineFactory
         private readonly int _endStep;
         private readonly float _duration;
         private readonly float _stepSeconds;
+        private readonly double _startSeconds;
 
-        public ClipDrive(PlayClipCutsceneActionData action, CutsceneDirector owner, SkinnedMeshComponent mesh, int generation)
+        /// <summary>
+        /// <paramref name="startSeconds"/> is the start time of the clip (ADR-0305), already brought into the clip by
+        /// <see cref="TryStartPlayClip"/>: the clip is seeked there, and its steps go on from it (D3).
+        /// </summary>
+        public ClipDrive(PlayClipCutsceneActionData action, CutsceneDirector owner, SkinnedMeshComponent mesh, int generation, float startSeconds)
         {
             Action = action;
             Owner = owner;
             Mesh = mesh;
             _generation = generation;
             _stepSeconds = 1f / owner.StepsPerSecond;
+            _startSeconds = startSeconds;
             AnimationClip clip = FindClip(mesh, action.Clip);
             _duration = clip?.DurationSeconds ?? 0f;
-            _endStep = action.Loop ? -1 : _duration > 0f ? owner.StepsFor(_duration / action.Speed) : 0;
+            double remaining = _duration - startSeconds;
+            _endStep = action.Loop ? -1 : remaining > 0d ? owner.StepsFor(remaining / action.Speed) : 0;
         }
 
         public PlayClipCutsceneActionData Action { get; }
@@ -913,7 +921,7 @@ internal static class CutsceneActionCoroutineFactory
             }
 
             bool end = _endStep >= 0 && step >= _endStep;
-            double time = (step + 0.5d) / Owner.StepsPerSecond * Action.Speed;
+            double time = _startSeconds + (step + 0.5d) / Owner.StepsPerSecond * Action.Speed;
             if (!Action.Loop)
             {
                 time = end ? _duration : Math.Min(time, MathF.BitDecrement(_duration));
@@ -1229,9 +1237,10 @@ internal static class CutsceneActionCoroutineFactory
     /// Starts the clip of a PlayClip action on the root skinned mesh of the entity, or else the first one among its components.
     /// Everything is checked before anything changes. Says why it cannot, naming the entity and the clip.
     /// </summary>
-    private static bool TryStartPlayClip(PlayClipCutsceneActionData action, World world, CutsceneDirector owner, out Entity entity, out SkinnedMeshComponent mesh, out string failure)
+    private static bool TryStartPlayClip(PlayClipCutsceneActionData action, World world, CutsceneDirector owner, out Entity entity, out SkinnedMeshComponent mesh, out float startSeconds, out string failure)
     {
         mesh = null;
+        startSeconds = 0f;
         entity = ResolveEntity(world, owner, action.EntityName);
         if (entity == null)
         {
@@ -1263,6 +1272,11 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
+        if (!TryResolveClipStart(action, owner, clips[clipIndex], out startSeconds, out failure))
+        {
+            return false;
+        }
+
         mesh.AnimationPlaybackSpeed = action.Speed;
         if (action.FadeSeconds > 0f)
         {
@@ -1272,6 +1286,53 @@ internal static class CutsceneActionCoroutineFactory
         {
             failure = $"PlayClip: the skinned mesh of entity '{action.EntityName}' could not play clip '{action.Clip}'.";
             return false;
+        }
+
+        if (startSeconds > 0f)
+        {
+            // A seek raises no event: the keyframes before the start are not raised (ADR-0305 P4), and the next update or
+            // step plays on from the start. It does not change the play counter.
+            mesh.SeekAnimation(startSeconds);
+        }
+
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// The start time of a PlayClip action (ADR-0305): <c>start_seconds</c> plus the play parameter <c>start_seconds_add</c>
+    /// names, in seconds of the clip. A looping clip starts at it modulo its cycle; a clip that is not looped starts at most at
+    /// its duration (P2). A missing parameter, or a negative or non-finite sum, fails the action, naming it.
+    /// </summary>
+    private static bool TryResolveClipStart(PlayClipCutsceneActionData action, CutsceneDirector owner, AnimationClip clip, out float startSeconds, out string failure)
+    {
+        startSeconds = action.StartSeconds;
+        if (!string.IsNullOrEmpty(action.StartSecondsAddParameter))
+        {
+            if (!owner.TryGetPlayParameter(action.StartSecondsAddParameter, out float added))
+            {
+                failure = $"PlayClip: play parameter '{action.StartSecondsAddParameter}' is not supplied, to start clip '{action.Clip}' of entity '{action.EntityName}'.";
+                return false;
+            }
+
+            startSeconds += added;
+        }
+
+        if (!(startSeconds >= 0f) || !float.IsFinite(startSeconds))
+        {
+            failure = $"PlayClip: the start time of clip '{action.Clip}' of entity '{action.EntityName}' must be a finite number of seconds, zero or more, but is {startSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}.";
+            startSeconds = 0f;
+            return false;
+        }
+
+        if (action.Loop)
+        {
+            float period = clip.LoopPeriodSeconds;
+            startSeconds = period > 0f ? startSeconds % period : 0f;
+        }
+        else
+        {
+            startSeconds = MathF.Min(startSeconds, clip.DurationSeconds);
         }
 
         failure = null;
