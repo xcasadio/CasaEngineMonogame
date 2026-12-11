@@ -71,9 +71,10 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
 - Check: the attacker turns, walks up to the target, attacks, steps back and returns, as in the gestures demo; paused, the
   actors hold their pose, and each R moves them by one step.
 - The on-screen text and the log (`log.txt` in `CasaEngine.Demos/`, the working folder of the launch) hold one line per event
-  with its step: `[CutsceneManualClockDemo] 'hit' at step 25 (1,667 s)`. The steps are the same at every play and every launch:
-  checked on 2026-12-11 by two launches of 30 s, seven plays each, all with `arrived` at step 14, `hit` at 25 and `done` at 37,
-  and no error in the log.
+  with its step: `[CutsceneManualClockDemo] 'hit' at step 23 (1,533 s)`. The steps are the same at every play and every launch:
+  checked on 2026-12-11, after the parallel branches start on their step (ADR-0306), by two launches of 30 s (seven and
+  eight plays), all with `arrived` at step 12, `hit` at 23 and `done` at 35, and no error in the log. Before ADR-0306 they were
+  14, 25 and 37: the `Parallel` of the walk started its branches one step late and saw their end one step late.
 
 
 ## Environment showcase

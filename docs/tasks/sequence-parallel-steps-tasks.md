@@ -134,12 +134,13 @@ Base : `06d51b4be`, le `main` du moteur épinglé par le projet qui l'utilise (A
 
 ## Phase 2 — Documentation et démo
 
-### ⏳ T2.1 — Documentation et démo
+### ✅ T2.1 — Documentation et démo
 
 - Objectif : le doc des cutscenes (section de l'horloge avancée par le jeu) dit la règle des branches ; les pas de la démo sont mesurés de nouveau et écrits (P4).
 - Fichiers : `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, `docs/engine/demos-check-notes.md`, `CasaEngine.Demos/Demos/CutsceneManualClockDemo.cs` si P4 (b).
 - Validation : `bash Tools/check-docs.sh --strict` ; démo lancée deux fois, mêmes pas, journal sans erreur.
 - Commit : `docs(cutscenes): document parallel branches on a game-driven clock`
+- Note (2026-12-11) : P4 (a), la démo ne change pas. Lancée deux fois 30 s (`CASAENGINE_START_DEMO`, depuis `CasaEngine.Demos/`, verrou pris et rendu) : sept et huit lectures, toutes avec `arrived` au pas 12, `hit` au pas 23, `done` au pas 35 (avant : 14, 25, 37 ; la huitième lecture du second lancement coupée par la fin des 30 s avant `done`), aucune erreur au journal ; l'image n'est pas vue (recette). Doc : règle des branches dans la section « Game-driven clock (ADR-0304, ADR-0306) », en-tête du doc, `demos-check-notes.md`. `check-docs --strict` sans sa boucle `SIZE` : 0 violation.
 
 ### ⏳ T2.2 — Vérification et recette
 
