@@ -26,7 +26,7 @@ Facts of the code at `main` (`4fc3be373`):
 
 ## Consequences
 
-- Existing files load, play and save as before, and the existing API is unchanged: the changes are additive.
+- Existing files load, play and save as before, and the existing API is unchanged: the changes are additive. One exception follows from D2: an `entity` value that starts with `$` now always names a role. A file without roles whose action targets an entity literally named `$…` was played before and is now refused by the validator, which names the undeclared role.
 - A file with `roles` or an `Event` action is refused by an older engine (an unknown action type is invalid). Its `roles` key would be dropped by an older editor on save.
 - A play stopped from a handler (an `EventRaised` handler calling `Stop`, or a replacing `Play`) runs nothing more in that update: a stopped play counts as aborted for the code of its actions that is still on the stack.
 - Two plays may drive the same entity; the engine does not arbitrate between them. The game decides which plays run.

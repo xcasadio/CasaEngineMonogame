@@ -288,6 +288,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
   - A3 (P3) : un lecteur créé pendant `Clear` n'a pas d'`Ended` (conforme à la règle de l'ADR, comme le lecteur du monde).
   - A4 (P4) : un `Stop()` depuis `ActionStarted` ou `ActionEnded` arrête aussi les actions de durée nulle qui suivent (correction conforme à l'ADR-0137).
   - A5 (P4) : la note de T1.3 sous-compte les lignes changées dans deux tests existants (ajouts seulement).
+  - Corrigés le 2026-12-11 à la demande de l'auteur : A2 (le contrôle des rôles non liés lit la copie ordinale des liaisons ; test `ACaseInsensitiveDictionary_…`, qui échoue sans la correction) et A1 (Conséquences de l'ADR-0302 reformulées). Deux builds sans erreur ; suite complète 11 334 passés, 0 échec.
   - Reste : la recette de l'auteur (démo, et contrôles à l'œil de T2.1 à T2.3 dans l'éditeur).
 - Commit : `docs(plan): record the verification of cutscene roles and events`
 

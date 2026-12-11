@@ -144,21 +144,24 @@ public sealed class CutsceneDirector
         _endRaised = true;
         ResetActiveActionDebug();
         _roleBindings.Clear();
-        _lastValidation = asset.Validate();
-        ReportUnboundRoles(asset, roles);
-        if (!_lastValidation.IsValid)
-        {
-            _activeHandle = CoroutineHandle.Invalid;
-            _state = CutsceneRuntimeState.Invalid;
-            return;
-        }
-
+        // Copied first, so that the check below reads the bindings the actions will read: role names compare ordinally,
+        // whatever the comparer of the caller's dictionary.
         if (roles != null)
         {
             foreach (KeyValuePair<string, Entity> binding in roles)
             {
                 _roleBindings[binding.Key] = binding.Value;
             }
+        }
+
+        _lastValidation = asset.Validate();
+        ReportUnboundRoles(asset);
+        if (!_lastValidation.IsValid)
+        {
+            _roleBindings.Clear();
+            _activeHandle = CoroutineHandle.Invalid;
+            _state = CutsceneRuntimeState.Invalid;
+            return;
         }
 
         _state = CutsceneRuntimeState.Playing;
@@ -237,12 +240,12 @@ public sealed class CutsceneDirector
         => _roleBindings.TryGetValue(roleName, out Entity entity) ? entity : null;
 
     /// <summary>Makes the play invalid, with a message that names the role, for each declared role without an entity.</summary>
-    private void ReportUnboundRoles(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles)
+    private void ReportUnboundRoles(CutsceneAsset asset)
     {
         for (int index = 0; index < asset.Roles.Count; index++)
         {
             string roleName = asset.Roles[index];
-            if (roleName == null || roles == null || !roles.TryGetValue(roleName, out Entity entity) || entity == null)
+            if (roleName == null || !_roleBindings.TryGetValue(roleName, out Entity entity) || entity == null)
             {
                 _lastValidation.AddError($"roles[{index}]", $"Role '{roleName}' of cutscene '{asset.Name}' is not bound to an entity.");
             }

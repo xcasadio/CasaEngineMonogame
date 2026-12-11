@@ -146,6 +146,27 @@ public sealed class CutsceneRoleBindingTests
     }
 
     [Fact]
+    public void ACaseInsensitiveDictionary_DoesNotBindARoleOfAnotherCase_TheCheckReadsTheOrdinalCopy()
+    {
+        var world = new World();
+        Entity entity = AddSprite(world, "First");
+        CutsceneAsset asset = HideAsset("$actor", "actor");
+
+        world.CutsceneDirector.Play(asset, new Dictionary<string, Entity>(StringComparer.OrdinalIgnoreCase) { ["Actor"] = entity });
+
+        CutsceneDebugSnapshot snapshot = world.CutsceneDirector.GetDebugSnapshot();
+        Assert.Equal(CutsceneRuntimeState.Invalid, snapshot.State);
+        Assert.Contains("'actor'", Assert.Single(snapshot.ValidationMessages).Message);
+        Update(world);
+        Assert.True(entity.IsVisible);
+
+        world.CutsceneDirector.Play(asset, new Dictionary<string, Entity>(StringComparer.OrdinalIgnoreCase) { ["actor"] = entity });
+        Update(world);
+        Assert.False(entity.IsVisible);
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+    }
+
+    [Fact]
     public void AnUnboundRole_ReplacesAPlayInProgress_LikeAnyInvalidAsset()
     {
         var world = new World();
