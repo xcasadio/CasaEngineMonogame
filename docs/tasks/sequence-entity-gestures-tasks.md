@@ -1,0 +1,283 @@
+# Plan agent IA — Gestes d'entité dans les cutscenes
+
+Suite de [sequence-roles-events-tasks.md](sequence-roles-events-tasks.md) (ADR-0302). Une séquence d'action réutilisable, comme une attaque, doit savoir :
+- jouer un clip d'un modèle à squelette ;
+- tourner un acteur vers un autre ;
+- l'approcher jusqu'à une distance ;
+- le faire reculer ;
+- le ramener à sa pose de départ ;
+- jouer un son à sa position.
+
+Ce plan ajoute ces gestes génériques aux cutscenes, sur le modèle des moteurs modernes : Anim Montage et tâches d'IA « Move To » ou « Rotate To » d'Unreal, pistes d'animation et de transform de la Timeline d'Unity, AnimationPlayer de Godot.
+
+Les décisions de principe sont celles du plan précédent :
+- actions génériques, le jeu répond par `Event` ;
+- l'arbre d'actions reste le modèle sauvegardé ;
+- les rôles sont liés au lancement.
+
+Les choix propres à ce plan sont les points P1 à P8. **Le plan n'est pas approuvé : aucun code avant l'accord de l'auteur.**
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+> **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
+> **Avant d'écrire le plan** : poser toutes les questions en une seule fois ; ne rien inventer, ne rien supposer.
+> **Après approbation** : exécution autonome, tâche par tâche ; arrêt uniquement sur ⚠️ Blocked.
+
+## Objectif
+
+Le plan livre, en ajouts seulement :
+
+1. **`PlayClip`** : jouer un clip nommé d'un modèle à squelette, avec :
+   - la boucle ;
+   - l'attente de la fin ou non ;
+   - la tenue de la dernière image ;
+   - la vitesse ;
+   - le fondu d'entrée.
+2. **`FaceEntity`** : tourner une entité vers une autre autour de l'axe vertical du monde, d'un coup ou sur une durée.
+3. **`MoveRelative`** : approcher une entité d'une autre, jusqu'à une distance d'arrêt, sur une durée, en ligne droite. La distance peut dépendre de la cible (P3).
+4. **`MoveBy`** : déplacer une entité d'un décalage exprimé dans son propre repère, d'un coup ou sur une durée.
+5. **`RestoreTransform`** : ramener une entité liée à un rôle à sa position et/ou à son orientation du début de la lecture, d'un coup ou sur une durée.
+6. **`PlaySound` sur une entité** : un champ `entity` facultatif. Le son est joué à la position de l'entité, avec le réglage spatial de l'asset son.
+7. **Éditeur** :
+   - catalogue, propriétés typées, résumé, document en lecture seule et fidélité du chargement pour chaque ajout ;
+   - durées déclarées redimensionnables pour `FaceEntity`, `MoveRelative`, `MoveBy` et `RestoreTransform` ;
+   - une barre à la durée du clip pour `PlayClip`, quand l'aperçu la connaît.
+8. **ADR, démo, documentation, tests.**
+
+## État vérifié du dépôt (2026-12-11)
+
+Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent terminé, non fusionné dans `main`). Branche de ce plan : `chantier/sequence-entity-gestures`, créée de cette base (O1).
+
+- **Clips à squelette.**
+  - `SkinnedMeshComponent` offre :
+    - `PlayAnimation(name, loop)`, `CrossFadeToAnimation(index, seconds, loop)` ;
+    - `StopAnimation`, `PauseAnimation`, `ResumeAnimation`, `SeekAnimation(seconds)` ;
+    - `AnimationPlaybackSpeed`, `AnimationTimeSeconds`, `IsAnimationPlaying`, `AnimationClips` ;
+    - les événements `AnimationFinished`, `AnimationLooped` et `AnimationEventTriggered` (`CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs:170-568`).
+  - `AnimationClip` a `Name`, `DurationSeconds`, `LoopPeriodSeconds` et `EventTrack` (`CasaEngine/Framework/Animations/AnimationClip.cs:88-106`).
+  - La fin d'un clip non bouclé est signalée une fois (`AnimationController.cs:504-510`). La pose tenue après la fin n'est pas relue ici (O2).
+- **Son.**
+  - `PlaySound` des cutscenes joue par `audioService.PlaySound(asset, overrides, owner)`, sans position (`CutsceneActionCoroutineFactory.cs:633-651`).
+  - `AudioService.PlaySoundAt(asset, position, overrides, owner)` existe (`CasaEngine/Framework/Audio/AudioService.cs:681`), et `SoundEmitterComponent` l'emploie pour un asset dont le `SpatialMode` n'est pas `None` (`SoundEmitterComponent.cs:162-170`).
+  - `SoundPlaybackOverrides` porte volume, pan, hauteur, boucle et bus (`SoundPlaybackOverrides.cs:7-51`).
+- **Qui pilote le transform.** Trois écrivains peuvent écraser un geste :
+  - un corps physique dynamique recopie sa pose dans son parent à chaque update (`PhysicsBaseComponent.cs:196-207`) ;
+  - un corps cinétique, à l'inverse, suit la scène (`SyncTransformFromScene`, `PhysicsBaseComponent.cs:190-194`) ;
+  - un `CharacterControllerComponent` écrit `Position` (`CharacterControllerComponent.cs:1168`), et sur un walk mesh aussi `Orientation` (`CharacterControllerComponent.WalkMesh.cs:356-375`) ; le pont de root motion écrit `Orientation` (`CharacterControllerRootMotionBridgeComponent.cs:93`).
+- **Transform.** `SceneComponent` expose `LocalPosition`, `LocalOrientation`, `Position`, `Orientation` et `Forward` (= `Vector3.Forward` tourné, soit −Z local) (`SceneComponent.cs:95-222`). L'axe vertical d'un monde vient de sa politique d'espace (`SimulationSpacePolicy`, `CasaEngine/Engine/Physics/SimulationSpacePolicy.cs:21`) ; la façon de le lire depuis un monde est à établir en T1.2 (O3).
+- **Cutscenes (après le plan précédent).**
+  - Les rôles se lient au lancement, et une action résout `$nom` en référence d'entité à son démarrage.
+  - Une lecture a sa propre horloge, plusieurs lecteurs coexistent sur un monde, et `Event` prévient le jeu.
+  - Les actions de mouvement existantes (`MoveTo`, `NavigateTo`) passent par un `CharacterControllerComponent` ou un agent de navigation. `MoveSprite` déplace un sprite.
+  - Aucune action ne pose directement le transform d'une entité quelconque.
+- **Éditeur.**
+  - Les durées déclarées sont listées dans `CutsceneActionDuration` (huit types aujourd'hui). Les autres actions ont une durée mesurée par l'aperçu (`CutscenePlayTimings`).
+  - Le catalogue, les propriétés, le résumé, le document en lecture seule et la fidélité suivent le patron qu'`Event` a suivi (T1.3 et T2.1 du plan précédent).
+- **Démos à squelette** : `CasaEngine.Demos/Demos/AnimationBlendDemo.cs`, `AnimationIkDemo.cs`, `LoadingAModelDemo.cs`.
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| D1 | Les gestes sont des actions génériques de cutscene. Ils visent une entité par nom ou par `$rôle`, comme les autres (ADR-0302). |
+| D2 | Ajouts seulement : formats, API et comportements existants inchangés ; `PlaySound` sans `entity` joue comme avant. |
+| D3 | Unités : secondes, mètres du monde, degrés pour les angles écrits dans l'asset. |
+| D4 | Un geste interpolé suit l'horloge de la lecture (pas de la coroutine) et pose la valeur finale exacte à sa fin. |
+| D5 | Les gestes calculent en coordonnées du monde et écrivent la pose du composant racine de l'entité. `RestoreTransform` relève et rend la pose **locale** du composant racine. L'horloge lue est `PlayElapsedSeconds`, avancée après les coroutines : un geste interpolé a une image de retard sur `Wait`, ce que l'ADR écrit. |
+
+## Choix à faire approuver (la recommandation vient en premier)
+
+| Réf | Question | Options |
+|---|---|---|
+| P1 | Quel composant joue le clip de `PlayClip` ? | **(a) Le `SkinnedMeshComponent` racine de l'entité, sinon le premier trouvé dans ses composants ; aucun, ou un clip absent, fait échouer l'action avec le nom de l'entité et du clip.** (b) Un champ `component` qui nomme le composant. |
+| P2 | Que fait `PlayClip` avec `wait: "end"` quand la lecture est arrêtée ? | **(a) Rien : le clip continue, comme `MoveSprite` laisse son sprite (on n'annule pas un geste visuel).** (b) Le clip est arrêté. |
+| P3 | Comment la distance d'arrêt de `MoveRelative` dépend-elle de la cible ? | **(a) Paramètres de lecture nommés.** `Play(asset, roles, parameters)` reçoit en plus des nombres nommés. `MoveRelative` a `stop_distance` (mètres) et `stop_distance_add` (nom d'un paramètre, facultatif), ajouté à la distance. Le jeu calcule, par exemple, la taille de la cible. C'est générique, comme les paramètres d'un Gameplay Cue d'Unreal. (b) Un rayon lu par le moteur sur l'entité cible (boîte englobante) : la valeur dépend du maillage, pas d'une règle du jeu. |
+| P4 | Autour de quel axe `FaceEntity` tourne-t-il, et quel est l'avant d'un modèle ? | **(a) Autour de l'axe vertical du monde (O3).** L'avant est `Forward` (−Z local), avec un champ `yaw_offset_degrees` pour un modèle tourné autrement. (b) Un axe et un avant écrits dans chaque action. |
+| P5 | Quelle pose rend `RestoreTransform` ? | **(a) La pose qu'avait l'entité liée au rôle au lancement de la lecture, relevée par `Play` pour chaque rôle lié.** L'action n'accepte qu'un `$rôle` : le validateur refuse un nom simple. (b) Une pose relevée au premier geste de la lecture sur l'entité. |
+| P6 | `PlaySound` sur une entité suit-il l'entité ? | **(a) Non : position au départ du son.** Les sons d'action sont courts ; un son qui suit son entité reste le rôle de `SoundEmitterComponent`. (b) Oui, position mise à jour à chaque image. |
+| P8 | Que fait un geste de transform (`FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`) sur une entité dont le transform est piloté par un autre système ? | **(a) Il échoue au démarrage, avec l'entité et la raison nommées, si l'entité porte un corps physique dynamique ou un `CharacterControllerComponent` : le geste ne pourrait pas tenir D4, et le moteur n'a pas de règle pour suspendre ces systèmes.** Un corps cinétique suit la scène : le geste est permis. Root motion d'un `PlayClip` : hors périmètre, l'action ne l'active ni ne le consomme. Suspendre un contrôleur pendant un geste viendra, si besoin, dans un plan à part. (b) Le geste passe par l'API du contrôleur (déplacement demandé) : la valeur finale n'est plus garantie. |
+| P7 | La timeline donne-t-elle à `PlayClip` la durée du clip ? | **(a) Oui quand l'aperçu a un monde où l'entité (nom simple) a le clip : durée du clip divisée par la vitesse.** Sinon la durée est mesurée par l'aperçu, comme aujourd'hui. Redimensionner un clip pour en changer la vitesse vient avec les lignes par rôle, dans un plan d'éditeur ultérieur. (b) Seulement la durée mesurée. |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/sequence-entity-gestures`**, créée de `chantier/sequence-roles-events` (O1). Ne jamais committer sur `main`.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin :
+  1. lancer la validation indiquée ;
+  2. remplacer l'icône par `✅`, `🧪` ou `⚠️` ;
+  3. ajouter une courte note de validation sous la tâche ;
+  4. **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer.** Sinon : ⚠️ Blocked, question dans « Points ouverts », arrêt.
+- **Build** `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. **Tests** : construire `CasaEngine.Tests/CasaEngine.Tests.csproj` explicitement, puis `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`. Les tests d'allocation instables connus, nommés dans le plan précédent, se relancent seuls avant d'être comptés.
+- **Ajout d'un type d'action.** Il touche, dans la même tâche, les tests de l'éditeur qui parcourent tous les types (catalogue, propriétés, résumé), comme `Event` l'a fait (O4 du plan précédent). Une tâche runtime d'action inclut donc le cœur éditeur de cette action : entrée du catalogue, propriétés typées, résumé.
+- **Chemins chauds** : un geste interpolé ne fait ni LINQ ni allocation par image. La cible est résolue au démarrage de l'action.
+- **Langue** : ce plan en français ; code, commits, docs de `docs/` et ADR en anglais. Les exemples restent génériques.
+- **Ne jamais laisser une tâche en 🚧** ; `git add` fichier par fichier.
+
+## Légende des statuts
+
+- ⏳ Todo : pas encore commencé.
+- 🚧 In progress : en cours de modification locale.
+- 🧪 Needs testing : code écrit, validation incomplète ou en attente.
+- ✅ Done : code validé, build/tests OK, commit effectué.
+- ⚠️ Blocked : bloqué par une erreur non résolue ou une décision manquante.
+
+## Validation globale
+
+- Les deux solutions buildent. La suite de tests passe, et les tests de cutscene existants passent sans modification, hors tables des tests qui parcourent tous les types.
+- La démo T3.1 montre une attaque générique jouée par deux paires d'acteurs, avec le même asset et deux lecteurs :
+  - l'attaquant se tourne vers sa cible, l'approche en jouant un clip, déclenche `Event` à l'impact, recule et revient à sa pose ;
+  - la cible joue un clip de réaction lancé par le code de la démo à l'`Event`.
+- L'éditeur ouvre, édite et enregistre chaque nouvelle action sans perte de fidélité.
+
+---
+
+## Phase 0 — Décision
+
+### ⏳ T0.1 — ADR des gestes d'entité
+
+- Objectif : enregistrer P1 à P8 et D5, le compteur `AnimationPlayGeneration` tels que l'auteur les a tranchés, avec le format de chaque action et l'API des paramètres de lecture (P3), au statut `Proposed`.
+- Fichiers : `docs/decisions/0303-<titre>.md` (numéro revérifié), `docs/decisions/README.md`.
+- Validation : contrôle des docs (`bash Tools/check-docs.sh --strict`, ou sa copie sans la boucle d'information SIZE si le script dépasse le délai, comme en T3.1 du plan précédent ; le dire dans la note).
+- Commit : `docs(decisions): record entity gestures in cutscenes`
+
+## Phase 1 — Runtime (et cœur éditeur de chaque action)
+
+### ⏳ T1.1 — `PlayClip`
+
+- Objectif : `PlayClip { entity, clip, loop (false), wait ("end" | "none", défaut "end"), hold (false), speed (1), fade_seconds (0) }`.
+  - `wait: "end"` termine l'action à la fin du clip. Un clip en boucle avec `wait: "end"` est refusé par le validateur.
+  - `wait: "end"` ne bloque jamais la lecture : si le composant ne joue plus le clip lancé par cette action (un autre `PlayAnimation` ou `PlayClip` l'a remplacé, ou `StopAnimation` l'a arrêté), l'action se termine à l'update où elle le constate. Si l'entité quitte le monde, l'action échoue comme pour une entité introuvable. Le constat lit un compteur ajouté au composant (ajout d'API) : `SkinnedMeshComponent.AnimationPlayGeneration`, augmenté par chaque `PlayAnimation`, `CrossFadeToAnimation`, `PlayAnimationGraph` et `StopAnimation`, comme le `PlayGeneration` des sprites vidéo et des pistes caméra que lisent leurs attentes (`CutsceneActionCoroutineFactory.cs:276-283`, `327-334`). L'action note la valeur après son propre appel ; toute autre valeur signifie qu'un autre appelant a pris le composant. `CurrentAnimationIndex`, qui rend encore le clip sortant pendant un fondu, n'est pas employé.
+  - `hold: true` garde la dernière image après la fin.
+  - Échec si aucun composant ou clip (P1). Arrêt de la lecture : P2.
+- Fichiers : `SkinnedMeshComponent.cs` (le compteur), `CutsceneActionTypes.cs`, `PlayClipCutsceneActionData.cs` (nouveau), sérialiseur, validateur, fabrique, `CutsceneRoles.cs` (le champ `entity`) ; cœur éditeur (`CutsceneActionCatalog.cs`, `CutsceneActionPropertyEditor.cs`, `CutsceneActionSummary.cs`) ; tests.
+- Étapes :
+  1. O2 : lire si le contrôleur tient la dernière pose d'un clip non bouclé après sa fin. S'il ne la tient pas, `hold` met l'animation en pause sur la dernière image ; écrire la preuve dans la note.
+  2. Données, validation, exécution, tests :
+     - fin attendue ;
+     - `wait: "none"` ;
+     - boucle ;
+     - vitesse : la fin attendue arrive à durée / vitesse ;
+     - fondu ;
+     - clip absent ;
+     - entité sans squelette ;
+     - lecture arrêtée ;
+     - par `$rôle` ;
+     - compteur : chaque `PlayAnimation`, `CrossFadeToAnimation`, `PlayAnimationGraph` et `StopAnimation` l'augmente ;
+     - son propre fondu (`fade_seconds` > 0) ne termine pas l'action au début du fondu ;
+     - clip remplacé par un autre clip, clip arrêté par `StopAnimation`, même clip relancé en boucle par un autre appelant : l'action se termine dans l'update suivante ;
+     - entité retirée du monde : l'action échoue dans l'update suivante.
+  3. `fade_seconds` passe par `CrossFadeToAnimation`, qui prend un index : le nom est résolu dans `AnimationClips` (`TryGetAnimationIndex` est sur le runtime d'animation, pas sur le composant).
+- Validation : build et tests ; les tests de clip utilisent un modèle de test existant du dépôt, ou un `RiggedModel` construit en code. Si aucun des deux n'est possible sans GPU, test GPU comme ceux de `CasaEngine.Tests/Video/`.
+- Commit : `feat(cutscenes): play a skeletal clip from a cutscene`
+
+### ⏳ T1.2 — `FaceEntity`
+
+- Objectif : `FaceEntity { entity, toward, seconds (0), yaw_offset_degrees (0) }`. L'entité tourne autour de l'axe vertical du monde (P4, O3) pour que son avant vise `toward`. Le chemin est le plus court, interpolé sur `seconds`, avec la valeur exacte à la fin (D4).
+- Fichiers : comme T1.1 pour un nouveau type ; tests.
+- Étapes :
+  1. O3 : établir comment une action lit l'axe vertical du monde. Si aucune source n'est sûre, ⚠️ et question.
+  2. Tests :
+     - instantané ;
+     - interpolé à mi-temps ;
+     - décalage d'angle ;
+     - cible au même point (aucune rotation, pas de NaN) ;
+     - par `$rôle` pour les deux entités.
+     - P8 : entité à corps dynamique, entité à `CharacterControllerComponent` (échec nommé, pose inchangée), entité à corps cinétique (pose finale exacte).
+- Commit : `feat(cutscenes): turn an entity toward another from a cutscene`
+
+### ⏳ T1.3 — Paramètres de lecture et `MoveRelative`
+
+- Objectif (P3 (a)) :
+  - `Play(asset, roles, parameters)`, avec `parameters` en `IReadOnlyDictionary<string, float>` ; les surcharges existantes restent.
+  - `MoveRelative { entity, toward, stop_distance, stop_distance_add (facultatif), seconds, keep_height (true) }`. L'entité va en ligne droite vers le point situé à la distance d'arrêt de `toward`, sur la droite qui les joint, en `seconds`, avec interpolation linéaire et la valeur exacte à la fin.
+  - `keep_height` garde sa hauteur selon l'axe vertical (O3).
+  - Un paramètre nommé mais non fourni rend la lecture `Invalid` avec un message qui le nomme, comme un rôle non lié.
+- Fichiers : `CutsceneDirector.cs` (paramètres copiés, contrôlés, rendus à la fin comme les liaisons), nouveau type d'action comme T1.1 ; tests.
+- Étapes : tests :
+  - arrivée exacte ;
+  - mi-parcours ;
+  - distance augmentée d'un paramètre ;
+  - paramètre manquant ;
+  - déjà plus près que la distance d'arrêt (aucun mouvement, durée respectée) ;
+  - même point ;
+  - lecture arrêtée en cours de route (l'entité reste où elle est) ;
+  - deux lectures avec des paramètres différents.
+  - P8 : corps dynamique et `CharacterControllerComponent` refusés.
+- Commit : `feat(cutscenes): move an entity relative to another, with play parameters`
+
+### ⏳ T1.4 — `MoveBy` et `RestoreTransform`
+
+- Objectif :
+  - `MoveBy { entity, offset [x, y, z], seconds (0) }`, un décalage dans le repère de l'entité au démarrage de l'action ;
+  - `RestoreTransform { entity, position (true), rotation (true), seconds (0) }` (P5 (a)). `Play` relève la pose de départ de chaque entité liée à un rôle. Le validateur refuse un nom simple et une action où `position` et `rotation` sont tous deux faux.
+- Fichiers : `CutsceneDirector.cs` (poses de départ relevées et rendues avec les liaisons), deux nouveaux types ; tests.
+- Étapes : tests :
+  - recul instantané ;
+  - décalage interpolé ;
+  - retour de la position seule, de l'orientation seule, des deux ;
+  - retour interpolé ;
+  - deux lectures sur deux entités ;
+  - pose relevée au lancement et non au premier geste.
+  - entité enfant : la pose rendue est la pose locale ;
+  - P8 : corps dynamique et `CharacterControllerComponent` refusés pour les deux actions.
+- Commit : `feat(cutscenes): offset an entity and restore its pose from a cutscene`
+
+### ⏳ T1.5 — `PlaySound` sur une entité
+
+- Objectif : champ `entity` facultatif de `PlaySound`, écrit seulement s'il est donné (un fichier existant s'écrit à l'identique).
+  - Avec une entité, le son est joué par `PlaySoundAt` à sa position au départ (P6).
+  - Une entité introuvable fait échouer l'action comme les autres.
+  - Sans entité, rien ne change.
+- Fichiers : `PlaySoundCutsceneActionData.cs`, sérialiseur, validateur, `CutsceneRoles.cs`, fabrique, propriétés de l'éditeur ; tests (`CasaEngine.Tests/Audio/CutsceneAudioActionsTests.cs` et voisins).
+- Commit : `feat(cutscenes): play a cutscene sound at an entity`
+
+## Phase 2 — Éditeur
+
+### ⏳ T2.1 — Document en lecture seule, fidélité, durées
+
+- Objectif :
+  - le document en lecture seule montre les champs des cinq nouvelles actions et l'`entity` de `PlaySound`, et la fidélité les couvre ;
+  - `FaceEntity`, `MoveRelative`, `MoveBy` et `RestoreTransform` ont une durée déclarée (`seconds`), redimensionnable sur la timeline (ADR-0280) ;
+  - `PlayClip` reçoit la durée du clip selon P7.
+- Fichiers : `CutsceneReadOnlyDocumentBuilder.cs`, `CutsceneLoadFidelity.cs`, `CutsceneActionDuration.cs`, `CutsceneTimelineProjection.cs` et le lien avec l'aperçu pour P7 ; tests de `CasaEngine.Tests/EditorServices/Cutscenes/`.
+- Validation : build, tests. Contrôle à l'œil (🧪 si l'agent ne peut pas voir l'éditeur) : redimensionner un `MoveRelative`, voir la barre d'un `PlayClip` à la durée du clip dans un monde d'aperçu.
+- Commit : `feat(editor): show and size the entity gestures of a cutscene`
+
+### ⏳ T2.2 — Paramètres de lecture dans l'aperçu
+
+- Objectif : l'aperçu d'un asset qui nomme un paramètre de lecture le signale comme un rôle non lié, sans exception (comme T2.3 du plan précédent).
+- Fichiers : `CutscenePreviewRoleReport.cs` ou son voisin, `CutscenePreviewSession.cs` ; tests.
+- Commit : `feat(editor): report missing play parameters in the cutscene preview`
+
+## Phase 3 — Démo, documentation, vérification
+
+### ⏳ T3.1 — Démo et documentation
+
+- Objectif : une démo d'attaque générique sur deux paires de modèles à squelette, un même asset et deux lecteurs (voir « Validation globale »). Le document du moteur et celui de l'éditeur décrivent chaque geste, les paramètres de lecture et leurs limites (P2, P6, P8, une image de retard de D5).
+- Fichiers : `CasaEngine.Demos/Demos/` (sur le modèle d'`AnimationBlendDemo.cs` et de `CutsceneRolesDemo.cs`), `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, `docs/editor/cutscene-editor.md`, les `README.md` et listes de démos concernés.
+- Validation : démo lancée une fois, journal sans erreur ; contrôle des docs.
+- Commit : `docs(cutscenes): document entity gestures, with a demo`
+
+### ⏳ T3.2 — Vérification indépendante et recette
+
+- Objectif : une vérification neuve (rôle `verifier`) de la validation globale. Puis la recette de l'auteur : démo, et éditeur avec chaque nouvelle action.
+- Commit : `docs(plan): record the verification of entity gestures`
+
+---
+
+## Points ouverts
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| O1 | Base : le plan précédent n'est pas fusionné dans `main`. Ce plan part de sa branche (`c6e1ad2d4`) ; s'il est fusionné avant le début du code, rebaser sur `main`. À confirmer par l'auteur. | toutes |
+| O2 | Pose tenue d'un clip non bouclé après sa fin : à lire dans `AnimationController`. | T1.1 |
+| O3 | Lecture de l'axe vertical d'un monde par une action (politique d'espace) : à établir. | T1.2, T1.3 |
+| O4 | Choix P1 à P8 à faire approuver. | toutes |
+
+## Hors périmètre
+
+- Lignes de timeline par rôle, barre de clip redimensionnée en vitesse, aperçu 3D et liaisons d'aperçu dans un monde de démonstration : plans d'éditeur ultérieurs.
+- Effets visuels attachés à un os, caméra de combat, `WaitSignal`, durée d'un asset au runtime.
+- Arbitrage entre deux lectures qui animent la même entité.
