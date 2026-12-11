@@ -1,7 +1,7 @@
 # Plan agent IA — Aperçus d'assets dans la vue standard
 
 Plan de mise en conformité des aperçus d'assets de l'éditeur avec la philosophie des documents Entity et World : l'asset s'affiche dans une vue standard à caméra éditeur pilotable, ses informations et paramètres dans le panneau Inspector.
-Les décisions D1 → D9 ci-dessous ont été arbitrées avec l'auteur le 2026-12-11 (réponses aux points P1 → P6 et aux questions Q1 → Q9) : **ce plan les applique, il ne les rediscute pas**. Plan approuvé le 2026-12-11, exécution en mode AUTO demandée par l'auteur.
+Les décisions D1 → D10 ci-dessous ont été arbitrées avec l'auteur le 2026-12-11 (réponses aux points P1 → P6 et aux questions Q1 → Q9) : **ce plan les applique, il ne les rediscute pas**. Plan approuvé le 2026-12-11, exécution en mode AUTO demandée par l'auteur.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -72,6 +72,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 | D7 | Q7 : les formats moteur sans document sont hors périmètre ; la règle s'appliquera quand ils en recevront un. |
 | D8 | Q8 : les métadonnées d'un `.glb`/`.gltf` s'affichent dans l'Inspector en champs non éditables. |
 | D9 | La suppression du code mort de `MaterialPreviewViewport` reste dans T4.1. |
+| D10 | O3 : option (a), `WorldViewportPanel` expose l'état de sa caméra front 2D et un point d'accroche de calque MGUI ; le sprite y réutilise `EditorSpriteOverlayRenderer` (réponse de l'auteur du 2026-12-11). |
 
 ## Points à valider (proposés par l'agent)
 
@@ -185,7 +186,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 
 ## Phase 2 — Aperçus 2D (D2, D3)
 
-### ⚠️ T2.1 — Sprite dans la vue standard en mode front 2D
+### ✅ T2.1 — Sprite dans la vue standard en mode front 2D
 
 - Objectif : (D2) le document `.sprite` utilise un `WorldViewportPanel` en mode front 2D comme l'animation 2D (pan et zoom standard), au lieu de `SpritePreviewViewport` (molette seule).
 - Fichiers : `CasaEngine.Editor/Controls/SpritePreviewViewport.cs`, `SpriteAssetInspectorPanel.cs`, `GameEditor.cs`.
@@ -193,6 +194,8 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 - Validation : build, tests, smoke ; vérifier l'édition des volumes de collision et de l'origine si elle passe par la vue.
 - Commit : `feat(editor): show sprites in the standard front 2D viewport`
 - Note de blocage (2026-12-11) : aucun code écrit. La vue du sprite (`SpritePreviewViewport`) n'édite rien à la souris (seul `OnViewportScrolled`, zoom à la molette ; les volumes de collision, l'origine et le hotspot s'éditent dans l'Inspector). En revanche elle **affiche** en surimpression les volumes de collision et le hotspot (cases « Collisions » et « Hotspot », `EditorSpriteOverlayRenderer.Draw` appelé depuis `OnViewportEndingDraw`), dessinés en MGUI avec un `pixelsPerUnit` et un centrage propres à cette vue. La vue standard (`WorldViewportPanel`, mode front 2D) ne publie ni l'état de sa caméra (échelle, cible) ni un point d'accroche de surimpression MGUI sur sa vue (seul `SetPostUiOverlay` existe, sans mapping monde vers écran) ; `SpriteRendererComponent.IsDrawCollisionsEnabled` est un drapeau global du jeu, inutilisable pour une seule vue. Migrer sans cette surimpression supprimerait un affichage existant, ce que le chantier s'interdit (« il déplace ce qui existe »). Voir O3.
+- Levée du blocage (2026-12-11, D10, option (a)). Ajouts à `WorldViewportPanel`, additifs et `internal` : `TryGetFront2dView(out centre, out pixelsParUnité)` (centre = cible du contrôleur de caméra, échelle déduite de la distance et du champ de vision, donc valable après zoom molette ou déplacement) et `SetUiOverlay(Action<IUIDrawContext, Rectangle, float>)` (calque MGUI dessiné sur l'image de la vue ; l'abonnement à `OnEndingDraw` de l'hôte n'existe que tant qu'un calque est posé, les autres vues ne paient rien). `EditorSpriteOverlayRenderer.Draw` prend désormais le centre du monde en paramètre au lieu de le déduire du sprite (seul appelant : la vue du sprite). `SpritePreviewViewport` est réécrite sur ce modèle : barre « Collisions » / « Hotspot » au-dessus d'un `WorldViewportPanel` front 2D (sélection au clic pour F, sans gizmo, sans surimpressions d'éditeur) sur le monde d'aperçu `EditorSpritePreviewComponent` ; la vue propre (cible de rendu, image, suivi de taille, zoom molette, boutons 100 % / Fit, ligne de statut) disparaît, le zoom et le cadrage sont ceux de la vue standard (F). Le sprite n'est recadré que lorsque l'objet `SpriteData` change (ouverture, rechargement), pas à chaque édition d'un champ. `SpriteAssetInspectorPanel` reçoit la source d'entrée de la fenêtre et relaie `UpdateInput` / `ReleaseInputIfOutside` / `DrawViewport` ; câblage dans `GameEditor.cs`. Les infos et champs du sprite restent dans son Inspector, inchangés.
+- Note de validation (2026-12-11) : build sans erreur ; 979 tests filtrés (`Sprite|Viewport|Overlay|AssetPreview`) réussis. Capture d'automation sur `TileSets/octopus_0.sprite` (32x28, une collision rectangle 24x24 en (2,1), hotspot (13,14)), copiée de `Projects/RPGDemo` dans une copie de `OrientedSpriteSample` hors dépôt (scratchpad) : le sprite remplit la vue standard front 2D (zoom 1513 %), le rectangle vert de collision et la croix jaune du hotspot tombent aux bons pixels, cases « Collisions » et « Hotspot » cochées au-dessus de la vue, champs (rectangle de texture, origine, collisions) dans l'Inspector. Diagnostics `Sprite document state:` : mêmes lignes qu'avant sauf « Texture » et « Fit zoom », retirées avec la cible de rendu. Une capture directe sur `Projects/RPGDemo/RPGDemo.json` n'a pas abouti : l'éditeur ne s'y termine pas (aucune capture ni diagnostic après 240 s), y compris pour un `.texture` du même projet ; non analysé (voir le rapport). Non vérifié à la souris : pan et molette sur la vue du sprite (même panneau standard que `.texture`, `UpdateInput` câblé).
 
 ### ✅ T2.2 — Document `.texture` : sampler dans l'Inspector, image dans une vue pilotable
 
@@ -263,7 +266,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 |---|---|---|
 | O1 | Une disposition de dock sauvegardée avec un onglet d'aperçu le restaure en « Panel unavailable » (`asset-documents.md`) ; la migration ne doit pas changer ce comportement sans demande. | T1.1 à T3.1 |
 | O2 | `EditorDocumentKind` est-il écrit dans un fichier (disposition, préférences) ? Non trouvé dans `CasaEngine.Editor/Workspaces` ; à confirmer par `rg` avant d'ajouter des valeurs. | T1.1 |
-| O3 | Sprite (T2.1) : la vue standard ne peut pas reprendre la surimpression des volumes de collision et du hotspot sans nouveauté dans `WorldViewportPanel`. Choisir : (a) exposer l'état de la caméra front 2D (échelle en pixels par unité, cible) et un point d'accroche de surimpression MGUI sur la vue standard, puis reprendre `EditorSpriteOverlayRenderer` (recommandé : petit, et réutilisable par l'animation 2D) ; (b) abandonner l'affichage des collisions et du hotspot dans la vue du sprite ; (c) garder la vue propre du sprite. | T2.1 |
+| O3 | **Résolu le 2026-12-11 (D10, option (a)).** Sprite (T2.1) : la vue standard ne peut pas reprendre la surimpression des volumes de collision et du hotspot sans nouveauté dans `WorldViewportPanel`. Choisir : (a) exposer l'état de la caméra front 2D (échelle en pixels par unité, cible) et un point d'accroche de surimpression MGUI sur la vue standard, puis reprendre `EditorSpriteOverlayRenderer` (recommandé : petit, et réutilisable par l'animation 2D) ; (b) abandonner l'affichage des collisions et du hotspot dans la vue du sprite ; (c) garder la vue propre du sprite. | T2.1 |
 
 ## Hors périmètre
 

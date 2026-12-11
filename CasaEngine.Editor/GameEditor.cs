@@ -2923,6 +2923,11 @@ public partial class GameEditor : Game, IObservableUpdate
                 textureDocumentPanel.ReleaseInputIfOutside(e.Position);
             }
 
+            foreach (var spriteInspectorPanel in _spriteInspectorPanels.Values)
+            {
+                spriteInspectorPanel.ReleaseInputIfOutside(e.Position);
+            }
+
             foreach (var particleInspectorPanel in _particleInspectorPanels.Values)
             {
                 particleInspectorPanel.ReleaseInputIfOutside(e.Position);
@@ -6218,7 +6223,7 @@ public partial class GameEditor : Game, IObservableUpdate
         bool createdPanel = false;
         if (!_spriteInspectorPanels.TryGetValue(panelId, out var inspectorPanel))
         {
-            inspectorPanel = new SpriteAssetInspectorPanel(_mainWindow, GraphicsDevice, _editorRuntime);
+            inspectorPanel = new SpriteAssetInspectorPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             inspectorPanel.DirtyStateChanged += OnSpriteInspectorDirtyStateChanged;
             _spriteInspectorPanels.Add(panelId, inspectorPanel);
             createdPanel = true;
@@ -8134,6 +8139,14 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var particleInspectorPanel in _particleInspectorPanels.Values)
             {
                 particleInspectorPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
+            }
+        }
+
+        using (EditorPerformanceProbe.BeginPhase("SpritePanels.UpdateInput"))
+        {
+            foreach (var spriteInspectorPanel in _spriteInspectorPanels.Values)
+            {
+                spriteInspectorPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
             }
         }
 
