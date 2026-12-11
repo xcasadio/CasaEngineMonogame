@@ -1,0 +1,292 @@
+# Plan agent IA — Cutscenes à rôles, lectures simultanées et événements
+
+Plan d'exécution d'un premier pas vers des séquences d'action réutilisables, sur le modèle des capacités des moteurs modernes : un même asset est joué par des acteurs différents, plusieurs fois en même temps dans un monde, et prévient le jeu à des instants nommés. Voir Unreal (Gameplay Ability, Anim Montage, Anim Notify), Unity (Timeline à liaisons de pistes, Signals) et Godot (AnimationPlayer et pistes de méthode).
+
+Les décisions de principe ont été arbitrées par l'auteur le 2026-12-11 :
+- le moteur fournit des actions génériques ;
+- le jeu répond à des événements nommés, sans enregistrer ses propres types d'action ;
+- l'arbre d'actions reste le modèle sauvegardé ;
+- les liaisons d'aperçu se rangent dans un monde de démonstration, plus tard.
+
+Les choix propres à ce plan sont les points P1 à P6. **Le plan n'est pas approuvé : aucun code avant l'accord de l'auteur.**
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+> **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
+> **Avant d'écrire le plan** : poser toutes les questions en une seule fois ; ne rien inventer, ne rien supposer.
+> **Après approbation** : exécution autonome, tâche par tâche ; arrêt uniquement sur ⚠️ Blocked.
+
+## Objectif
+
+Le plan livre, sans rien retirer à l'existant :
+
+1. **Rôles.** Un `.cutscene` déclare des rôles (`"roles": ["attacker", "target"]`). Ses actions visent une entité par rôle (`"entity": "$target"`), et le jeu lie chaque rôle à une entité au lancement.
+2. **Lectures simultanées.** Le jeu crée, sur un monde, des lecteurs de cutscene en plus du lecteur du monde. Chacun joue sa propre lecture, avec ses propres garanties de fin et d'arrêt. Le même asset peut ainsi jouer deux fois en même temps, avec des liaisons différentes.
+3. **Événement.** Une action `Event` (nom, charge facultative) prévient le jeu, à son instant, par un événement du lecteur.
+4. **Éditeur.** Il lit, montre et modifie les rôles et l'action `Event` :
+   - catalogue, inspecteur, durée nulle sur la timeline ;
+   - choix d'un rôle là où l'on choisit une entité.
+
+   Son aperçu dit clairement qu'un rôle n'est pas lié.
+5. **ADR, documentation, démo et tests.**
+
+## État vérifié du dépôt (2026-12-11, `main` = `4fc3be373`)
+
+Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-events`, créée depuis `4fc3be373`.
+
+- **Une seule lecture par monde.**
+  - `WorldRuntimeSystems` crée un seul `CutsceneDirector` (`CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs:12`).
+  - `Update` avance son horloge après la mise à jour des coroutines (`:23-25`), et `Clear` l'arrête (`:32`).
+  - `World.CutsceneDirector` y renvoie (`World.cs:189`), et le démarrage d'un monde y joue sa cutscene (`World.cs:841`).
+- **`CutsceneDirector` porte l'état d'une seule lecture.**
+  - L'état comprend le jeton, l'état courant, l'horloge, la veille de saisie, les agents de navigation et l'état de débogage (`CutsceneDirector.cs:12-25`).
+  - `Play` remplace la lecture en cours (`:86-118`).
+  - Ses coroutines sont possédées par le lecteur lui-même (`StartCoroutine(…, this, …)`, `:117`, et `StopAllCoroutines(this)`, `:209`), comme les demandes de mouvement (`CharacterMotion.CancelOwner(this)`, `:210`).
+  - Le constructeur est public (`:27`). Un second lecteur créé par le jeu n'aurait cependant pas d'horloge avancée (`AdvancePlayClock` n'est appelé que pour celui du monde) et ne serait pas arrêté par `Clear`.
+- **Résolution des entités.** Toutes les actions qui visent une entité passent par `FindEntityByName(world, name)`, une recherche exacte sur `Entity.Name` (`CutsceneActionCoroutineFactory.cs:931-943`). La fabrique est `internal static`, et son `switch` est fermé (`:34` et suivantes). Les blocs `finally` de `PlayVideoSprite` et `PlayCameraTrack` contrôlent aussi par ce nom que l'entité est encore dans le monde (`:290-292`, `:341-343`) : avec deux entités de même nom, ce contrôle prend la première.
+- **Format.**
+  - `CutsceneAssetJsonSerializer.Save` écrit `id`, `name`, `type`, `version`, `schema_version` et `root_action` (`Serialization/CutsceneAssetJsonSerializer.cs:11-25`) ; `Load` ignore toute autre clé du haut du fichier (`:28-43`).
+  - Un type d'action inconnu devient `UnknownCutsceneActionData` (`:420`), que le validateur refuse (`CutsceneValidator.cs:265-266`).
+  - Le champ `entity` est une chaîne libre (`:62`, `:198`, `:472` et suivantes).
+- **Actions.** 26 types (`CutsceneActionTypes.cs`). Les notifications `ActionStarted` et `ActionEnded` servent à l'observation seulement (ADR-0137), et `Ended` est levé au plus une fois par lecture (`CutsceneDirector.cs:32-48`).
+- **Éditeur.**
+  - Catalogue des types créables : `CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs:28-55`.
+  - Propriétés typées : `CutsceneActionProperty.cs`.
+  - Durées projetées : `CutsceneActionDuration.cs`.
+  - Fidélité du chargement : `CutsceneLoadFidelity.cs`, qui ne compare que `root_action`.
+  - Liste des noms d'entité proposée par le détail : `CutsceneDetailsPanel.cs:337`, via `CutsceneAssetInspectorPanel.GetPreviewEntityNames` (`:141`).
+  - L'aperçu joue une copie de l'asset sur le lecteur de son monde isolé (`CasaEngine.Editor/Runtime/CutscenePreviewSession.cs:522`).
+- **Tests existants à suivre** : `CasaEngine.Tests/Cutscenes/CutsceneDirectorTests.cs`, `CutsceneAssetJsonSerializerTests.cs`, `CutsceneActionNotificationTests.cs`, `EditorServices/Cutscenes/CutsceneActionCatalogTests.cs`, `CutsceneActionPropertyEditorTests.cs`, `CutsceneActionDurationTests.cs`, `Editor/CutsceneDetailsPanelTests.cs`.
+- **Démos de cutscene** : `CasaEngine.Demos/Demos/CutsceneMoveToDemo.cs`, `CutsceneNavigateToDemo.cs`.
+- **Dernière ADR** : 0301. La prochaine est 0302 ; le numéro est à revérifier au moment de l'écrire.
+- **Arbre de travail** : propre au départ.
+- **Branches voisines.** `chantier/cutscene-timeline-comfort` (ADR-0280) touche la timeline. Elle est déjà dans `main` : aucun recouvrement attendu.
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| D1 | Le moteur offre des actions génériques. Le jeu répond à des événements nommés ; il n'enregistre pas de type d'action. |
+| D2 | L'arbre d'actions reste le modèle sauvegardé ; la timeline reste sa projection (ADR-0137, ADR-0141). |
+| D3 | Ajouts seulement. Un fichier existant se charge, se joue et s'enregistre comme avant, et l'API d'aujourd'hui (`World.CutsceneDirector`, `Play(asset)`, `Stop`, les événements) reste inchangée. |
+| D4 | Les liaisons d'aperçu (rôle vers entité) ne sont pas dans ce plan. Elles viendront dans un monde de démonstration, par un plan d'éditeur ultérieur. |
+
+## Choix à faire approuver (la recommandation vient en premier)
+
+| Réf | Question | Options |
+|---|---|---|
+| P1 | Comment jouer plusieurs lectures dans un monde ? | **(a) Le monde crée des lecteurs en plus.** `WorldRuntimeSystems.CreateCutsceneDirector()` rend un `CutsceneDirector` neuf, que le monde inscrit : horloge avancée à chaque mise à jour, arrêt par `Clear`. `ReleaseCutsceneDirector(director)` l'arrête et le désinscrit. Chaque lecteur garde les garanties d'une lecture d'aujourd'hui, sans réécriture du lecteur. (b) Un seul lecteur qui tient plusieurs lectures, et `Play` rend un handle : il faut réécrire tout l'état de lecture du lecteur. |
+| P2 | À quoi lie-t-on un rôle ? | **(a) À une `Entity`** (`IReadOnlyDictionary<string, Entity>`). Deux entités de même nom restent distinctes, et une entité retirée du monde pendant la lecture fait échouer l'action comme une entité introuvable. (b) À un nom d'entité. |
+| P3 | Faut-il `WaitSignal` (une action que le jeu libère) ? | **(a) Non, pas dans ce plan.** Le premier usage connu n'en a pas besoin : `Event` suffit. On l'ajoutera au premier besoin. (b) Oui, avec `Signal(name)` sur le lecteur. |
+| P4 | Faut-il la durée d'un asset au runtime ? | **(a) Non, pas dans ce plan.** Le jeu sait qu'une lecture est finie par `Ended`. La durée projetée reste un service de l'éditeur (`CutsceneActionDuration`). (b) Oui, dès maintenant. |
+| P5 | Que fait un rôle non lié ? | **(a) `Play` ne démarre rien et met l'état à `Invalid`, avec un message de validation qui nomme le rôle**, comme pour un asset invalide. L'aperçu de l'éditeur affiche ce message. (b) Repli sur l'entité qui porte le nom du rôle. |
+| P6 | Comment une action vise-t-elle un rôle ? | **(a) Par `$nom` dans le champ `entity` existant.** Aucun nouveau champ par action ; un nom sans `$` reste un nom d'entité. Un nom d'entité qui commencerait par `$` devient ambigu : le validateur le signale. (b) Par un champ `role` à côté d'`entity` sur chaque action. |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/sequence-roles-events`**, créée depuis `main` (`4fc3be373`). Ne jamais committer sur `main`.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin :
+  1. lancer la validation indiquée ;
+  2. remplacer l'icône par `✅`, `🧪` ou `⚠️` ;
+  3. ajouter une courte note de validation sous la tâche ;
+  4. **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer.** Sinon : ⚠️ Blocked, question dans « Points ouverts », arrêt.
+- **Build** `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`. Une tâche reste 🧪 si le build est impossible.
+- **Ne jamais laisser une tâche en 🚧** à la fin d'une session. **Ne jamais indexer** les modifications préexistantes de l'auteur : `git add` fichier par fichier.
+- **Langue** : ce plan en français ; code, commits, docs de `docs/` et ADR en anglais. Les exemples restent génériques (une attaque, un attaquant, une cible).
+- **Chemins chauds** : la résolution d'un rôle se fait au démarrage de l'action, pas à chaque image. Ni LINQ ni allocation par image.
+
+## Légende des statuts
+
+- ⏳ Todo : pas encore commencé.
+- 🚧 In progress : en cours de modification locale.
+- 🧪 Needs testing : code écrit, validation incomplète ou en attente.
+- ✅ Done : code validé, build/tests OK, commit effectué.
+- ⚠️ Blocked : bloqué par une erreur non résolue ou une décision manquante.
+
+## Validation globale
+
+- Les deux solutions buildent sans nouvel avertissement.
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` passe. Les tests de cutscene existants passent sans modification (D3).
+- La démo T3.1 montre un même asset joué deux fois en même temps sur deux entités, et les événements reçus par le jeu.
+- L'éditeur ouvre un `.cutscene` à rôles et à `Event` sans perte de fidélité, et l'enregistre à l'identique.
+- `bash Tools/check-docs.sh --strict` passe.
+
+---
+
+## Phase 0 — Décision
+
+### ⏳ T0.1 — ADR des rôles, des lectures simultanées et de l'événement
+
+- Objectif : enregistrer P1 à P6 tels que l'auteur les a tranchés, avec le format (`roles`, `$nom`, `Event`) et l'API, au statut `Proposed`.
+- Fichiers : `docs/decisions/0302-<titre>.md` (numéro revérifié), `docs/decisions/README.md`.
+- Étapes :
+  1. Écrire l'ADR avec le skill `adr` : contexte (état vérifié ci-dessus, ADR-0020, ADR-0088, ADR-0137, ADR-0141), décision, conséquences (ce qui reste hors du plan : `WaitSignal`, durée au runtime, liaisons d'aperçu, gestes d'entité).
+  2. Ajouter la ligne à l'index.
+- Validation : `bash Tools/check-docs.sh --strict`.
+- Commit : `docs(decisions): record cutscene roles, concurrent plays and events`
+
+## Phase 1 — Runtime
+
+### ⏳ T1.1 — Rôles déclarés dans l'asset
+
+- Objectif : `CutsceneAsset.Roles` (liste ordonnée de noms), lu et écrit sous `"roles"` seulement quand la liste n'est pas vide, pour qu'un fichier sans rôle s'écrive comme avant. Le validateur refuse :
+  - un nom de rôle vide, en double, ou qui n'est pas un identifiant (lettres, chiffres, `-`, `_`) ;
+  - un `$nom` d'action qui n'est pas un rôle déclaré.
+- Fichiers : `CasaEngine/Framework/Cutscenes/CutsceneAsset.cs`, `Serialization/CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs` ; tests dans `CasaEngine.Tests/Cutscenes/`.
+- Étapes :
+  1. Ajouter la propriété, la lecture et l'écriture, avec un message d'erreur de format qui donne le contexte.
+  2. Ajouter au validateur le contrôle des rôles et des références `$`, pour chaque action qui a un champ `entity`.
+  3. Tests :
+     - aller-retour avec et sans rôles ;
+     - un fichier existant sans `roles` est écrit à l'octet près comme avant ;
+     - chaque erreur du validateur.
+- Validation : build et tests.
+- Commit : `feat(cutscenes): declare roles in a cutscene asset`
+
+### ⏳ T1.2 — Liaison des rôles au lancement
+
+- Objectif : `CutsceneDirector.Play(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles)`.
+  - `Play(asset)` reste l'appel sans liaison.
+  - Un rôle déclaré mais non lié donne le cas P5.
+  - Une action qui vise `$nom` résout, à son démarrage, la **référence** `Entity` liée, jamais un nom.
+  - « Encore dans le monde » se contrôle par identité de référence (l'entité est dans `world.Entities`), jamais par le nom. Une entité liée absente fait échouer l'action comme une entité introuvable.
+  - Les liaisons d'une lecture ne survivent pas à sa fin ni à son remplacement.
+- Fichiers : `CutsceneDirector.cs`, `CutsceneActionCoroutineFactory.cs` ; tests.
+- Étapes :
+  1. Le lecteur garde une copie des liaisons de la lecture en cours.
+  2. Le démarrage d'une action résout l'entité : d'abord un `$nom` par les liaisons, sinon le nom exact par `FindEntityByName`. L'action garde ensuite la référence résolue.
+  3. Les deux contrôles de présence des blocs `finally` de `PlayVideoSprite` et `PlayCameraTrack` (`CutsceneActionCoroutineFactory.cs:290-292`, `:341-343`) comparent aujourd'hui `FindEntityByName(world, entity.Name)` à l'entité. Ils passent à un contrôle de référence (`world.Entities` contient l'entité), qui ne dépend ni du nom ni des liaisons de la lecture : ces blocs s'exécutent après l'arrêt, quand les liaisons sont déjà rendues.
+  4. Tests :
+     - deux lancements du même asset avec des liaisons différentes ;
+     - **deux entités de même nom**, chacune liée à un rôle (ou sur deux lecteurs) : chaque action vise sa propre entité ; l'arrêt d'un `PlayVideoSprite` et d'un `PlayCameraTrack` qui tourne sur la seconde arrête bien son film ou sa piste ;
+     - rôle non lié ;
+     - entité liée retirée pendant la lecture ;
+     - un `Play(asset)` sans rôle reste identique (les tests existants passent).
+- Validation : build et tests.
+- Commit : `feat(cutscenes): bind the roles of a cutscene when it is played`
+
+### ⏳ T1.3 — Action `Event`
+
+- Objectif : type `Event`, champs `name` (obligatoire) et `payload` (chaîne facultative), de durée nulle.
+  - À son exécution, le lecteur lève `EventRaised` avec une `CutsceneEventNotification` : nom, charge, action, horloge de la lecture en secondes et en mises à jour.
+  - Une lecture échouée, remplacée ou arrêtée ne lève rien.
+  - Une exception d'un abonné est journalisée comme pour `ActionStarted`.
+  - Un abonné peut arrêter ou relancer le lecteur : le reste de l'action ne s'exécute alors plus.
+- Fichiers : `CutsceneActionTypes.cs`, `EventCutsceneActionData.cs` (nouveau), `CutsceneEventNotification.cs` (nouveau), le sérialiseur, le validateur, la fabrique, `CutsceneDirector.cs` ; tests.
+- Étapes :
+  1. Données, sérialisation et validation (nom obligatoire, non vide).
+  2. Exécution et événement, sans allocation par image.
+  3. Tests :
+     - ordre des événements dans une `Sequence` et sous un `At` ;
+     - horloge rapportée ;
+     - lecture arrêtée par l'abonné ;
+     - exception de l'abonné.
+- Validation : build et tests.
+- Commit : `feat(cutscenes): add an Event action raised to the game`
+
+### ⏳ T1.4 — Lecteurs en plus sur un monde
+
+- Objectif (P1 (a)) : `WorldRuntimeSystems.CreateCutsceneDirector()` et `ReleaseCutsceneDirector(CutsceneDirector)`.
+  - `Update` avance l'horloge de chaque lecteur inscrit, après les coroutines.
+  - `Clear` arrête chaque lecteur inscrit, puis celui du monde, ce qui lève `Stopped` pour chaque lecture en cours. Les lecteurs restent inscrits.
+  - `Release` arrête le lecteur. Relâcher un lecteur inconnu ou celui du monde est une erreur d'usage.
+  - **Appels pendant le parcours.** Un abonné d'`Ended` ou d'`EventRaised` s'exécute pendant `Update` (dans la mise à jour des coroutines) ou pendant `Clear`. Il peut alors créer ou relâcher un lecteur. Règles :
+    - chaque lecteur garde lui-même son jeton d'avant la mise à jour (`internal`, posé au début d'`Update`) : aucun tableau parallèle de jetons ne peut se décaler ;
+    - `Update` et `Clear` parcourent la liste par index, jusqu'au nombre de lecteurs relevé à leur début : un lecteur créé pendant le parcours n'est ni avancé ni arrêté par ce parcours-là. Son horloge part de 0 au `Update` suivant, comme une lecture lancée par un abonné aujourd'hui ;
+    - `Release` arrête le lecteur tout de suite, mais ne le retire de la liste qu'à la fin du parcours en cours : il est marqué relâché, et le parcours le saute. Hors parcours, le retrait est immédiat ;
+    - aucun tableau temporaire, aucune allocation par image.
+- Fichiers : `WorldRuntimeSystems.cs`, `CutsceneDirector.cs` (jeton d'avant la mise à jour, marque relâché) ; tests dans `CasaEngine.Tests/Cutscenes/`.
+- Étapes :
+  1. Liste conservée de lecteurs, et parcours selon les règles ci-dessus.
+  2. Tests. Chacun vérifie l'horloge et le nombre d'`Ended` de chaque autre lecteur, et qu'aucune exception n'est levée :
+     - deux lectures simultanées du même asset (avec T1.2), aux horloges et aux fins indépendantes ;
+     - `Clear` pendant deux lectures ;
+     - `Release` pendant une lecture ;
+     - un abonné de `Ended` d'un lecteur qui lance une lecture sur un autre ;
+     - un abonné de `Ended` qui relâche **son propre** lecteur pendant `Update` ;
+     - un abonné qui crée un lecteur et y lance une lecture pendant `Update` ;
+     - un abonné qui relâche un autre lecteur pendant `Clear`.
+- Validation : build et tests.
+- Commit : `feat(cutscenes): let a world run extra cutscene directors`
+
+## Phase 2 — Éditeur
+
+### ⏳ T2.1 — `Event` dans le catalogue, l'inspecteur et la timeline
+
+- Objectif : `Event` créable (catégorie `Flow`), avec ses propriétés typées, un résumé (`Event impact`), une durée nulle sur la timeline (marque à son instant) et une fidélité de chargement complète.
+- Fichiers (dans `CasaEngine.EditorServices/Cutscenes/`) :
+  - `CutsceneActionCatalog.cs` ;
+  - `CutsceneActionProperty.cs` ;
+  - `CutsceneActionPropertyEditor.cs` (table des propriétés par type, `:80-84` ; aiguillage des erreurs de format, `:214-219`) ;
+  - `CutsceneReadOnlyDocumentBuilder.cs` (sans cas propre, un type ne montre que `runtime_type`, `:134-152`) ;
+  - `CutsceneActionSummary.cs` ;
+  - `CutsceneActionDuration.cs` ;
+  - `CutsceneLoadFidelity.cs` si nécessaire.
+
+  Tests : `CutsceneActionCatalogTests`, `CutsceneActionPropertyEditorTests`, `CutsceneReadOnlyDocumentBuilderTests`, `CutsceneActionDurationTests`.
+- Validation : build de l'éditeur et tests. Les tests prouvent :
+  - qu'un `Event` expose `name` et `payload` en propriétés typées et éditables ;
+  - que le document en lecture seule montre les deux ;
+  - que sa durée projetée est nulle.
+
+  Contrôle à l'œil dans l'éditeur : ajouter, modifier et enregistrer un `Event`.
+- Commit : `feat(editor): edit the cutscene Event action`
+
+### ⏳ T2.2 — Rôles dans l'éditeur
+
+- Objectif :
+  - la liste des rôles de l'asset se lit et se modifie (ajout, renommage qui met à jour les références `$`, suppression refusée tant qu'une action l'emploie), avec annulation ;
+  - le choix d'une entité propose aussi `$rôle` pour chaque rôle ;
+  - la fidélité du chargement couvre `roles`.
+- Fichiers :
+  - les panneaux de détail et d'inspection de l'asset (`CutsceneDetailsPanel.cs`, dont la liste des entités, `:335-337` ; `CutsceneAssetInspectorPanel.cs`) ;
+  - `CutsceneActionPropertyEditor.cs`, dont la sémantique `CutsceneActionPropertySemantic.Entity` décide du choix d'une entité ;
+  - une commande d'édition dans `CasaEngine.EditorServices/Cutscenes/` ;
+  - `CutsceneLoadFidelity.cs`.
+
+  Tests de `CasaEngine.Tests/Editor/` (`CutsceneDetailsPanelTests`) et `EditorServices/Cutscenes/` (`CutsceneActionPropertyEditorTests` pour le choix `$rôle`, la commande des rôles et la fidélité). Le lieu exact de la liste des rôles sera choisi à la lecture du panneau : s'il n'est pas évident, la tâche passe en ⚠️ avec la question.
+- Validation : build et tests. Contrôle à l'œil : ajouter un rôle, viser `$rôle` depuis une action, renommer le rôle, annuler, enregistrer, rouvrir.
+- Commit : `feat(editor): edit the roles of a cutscene`
+
+### ⏳ T2.3 — Aperçu d'un asset à rôles
+
+- Objectif (P5 (a)) : l'aperçu d'un asset dont un rôle n'est pas lié montre le message de validation qui nomme le rôle, sans erreur non gérée. Un asset sans rôle s'aperçoit comme avant.
+- Fichiers : `CutscenePreviewSession.cs`, son panneau si le message n'y apparaît pas déjà ; test.
+- Validation : build, tests, contrôle à l'œil.
+- Commit : `feat(editor): report unbound roles in the cutscene preview`
+
+## Phase 3 — Démo, documentation, vérification
+
+### ⏳ T3.1 — Démo et documentation
+
+- Objectif : une démo où deux entités jouent en même temps le même asset à rôles, sur deux lecteurs en plus. Un `Event` y change une chose visible (par exemple la teinte d'une entité, posée par le code de la démo).
+  - Les documents du moteur et de l'éditeur sur les cutscenes décrivent les rôles, `Event` et les lecteurs en plus, avec leurs limites.
+- Fichiers : `CasaEngine.Demos/Demos/` (sur le modèle de `CutsceneMoveToDemo.cs`), `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, `docs/editor/cutscene-editor.md`, les `README.md` concernés.
+- Validation : la démo se lance, et `bash Tools/check-docs.sh --strict` passe.
+- Commit : `docs(cutscenes): document roles, events and extra directors, with a demo`
+
+### ⏳ T3.2 — Vérification indépendante et recette
+
+- Objectif : une vérification neuve (rôle `verifier`) des critères de la validation globale. Puis la recette de l'auteur : démo, et éditeur avec un asset à rôles et à `Event`.
+- Validation : verdict CONFIRMED, et accord de l'auteur. Les écarts sont écrits sous la tâche.
+- Commit : `docs(plan): record the verification of cutscene roles and events`
+
+---
+
+## Points ouverts
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| O1 | Choix P1 à P6 à faire approuver par l'auteur. | toutes |
+| O2 | Un abonné d'`EventRaised` qui relance **le même** lecteur : le comportement suit celui d'un abonné d'`Ended` (la nouvelle lecture l'emporte). À confirmer par un test en T1.3 ; s'il ne tient pas, ⚠️ et question. | T1.3 |
+| O3 | Lieu de la liste des rôles dans l'éditeur, à lire en T2.2. | T2.2 |
+
+## Hors périmètre
+
+- Gestes d'entité (jouer un clip à squelette, s'orienter vers une entité, se déplacer par rapport à une autre, revenir à la pose de départ, son attaché à une entité) : plan suivant.
+- `WaitSignal` (P3) et durée au runtime (P4).
+- Liaisons d'aperçu dans un monde de démonstration, aperçu 3D, lignes de timeline par rôle : plans d'éditeur ultérieurs (D4).
+- Toute action d'effet visuel.
