@@ -49,6 +49,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
     private readonly MGWindow _window;
     private readonly HostedEditorGameAdapter _editorRuntime;
+    private readonly Action _onPreviewReplaced;
     private readonly WaveformEnvelopeSource _waveformSource = new();
 
     private MGElement _root;
@@ -70,18 +71,17 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     private AudioWaveformResult _waveformResult;
     private MGTextBlock _waveformText;
 
-    private AudioVoiceHandle _previewVoice = AudioVoiceHandle.None;
-    private MusicTrackHandle _previewTrack = MusicTrackHandle.None;
 
     public SoundAssetInspectorPanel(MGWindow window)
+        : this(window, null)
     {
-        _window = window;
     }
 
     internal SoundAssetInspectorPanel(MGWindow window, HostedEditorGameAdapter editorRuntime)
     {
         _window = window;
         _editorRuntime = editorRuntime;
+        _onPreviewReplaced = OnPreviewReplaced;
     }
 
     public SoundAsset LoadedSoundAsset => _soundAsset;
@@ -309,54 +309,41 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         }
     }
 
-    /// <summary>Plays the asset on the Editor bus, so the game mix cannot silence the preview.</summary>
+    /// <summary>
+    /// Plays the asset on the Editor bus, so the game mix cannot silence the preview. It replaces the preview of any other tab
+    /// (plan D12).
+    /// </summary>
     public void PlayPreview()
     {
-        var audioService = GetAudioService();
-        if (audioService == null || _soundAsset == null)
+        EditorAudioPreviewPlayer player = _editorRuntime?.AudioPreview;
+        if (player?.AudioService == null || _soundAsset == null)
         {
             SetStatus("No audio service available for the preview.");
             return;
         }
 
-        StopPreview();
-
         if (_soundAsset.IsStreaming)
         {
             // The Editor bus is forced here rather than on the asset, which keeps its own bus.
-            var previewAsset = CreatePreviewCopy(_soundAsset);
-            _previewTrack = audioService.Music.Play(previewAsset);
-            SetStatus(_previewTrack.IsValid ? "Previewing (streamed)" : "The stream could not be started.");
+            bool streamStarted = player.PlayStream(this, CreatePreviewCopy(_soundAsset), _onPreviewReplaced);
+            SetStatus(streamStarted ? "Previewing (streamed)" : "The stream could not be started.");
             return;
         }
 
         // Priority 0: the preview neither steals a game voice nor can be stolen by one.
-        _previewVoice = audioService.PlaySound(
-            _soundAsset,
-            new SoundPlaybackOverrides(busName: AudioBusNames.Editor) { Priority = 0 });
-
-        SetStatus(_previewVoice.IsValid ? "Previewing" : "The sound could not be played.");
+        bool started = player.PlaySound(this, _soundAsset, _onPreviewReplaced);
+        SetStatus(started ? "Previewing" : "The sound could not be played.");
     }
 
+    /// <summary>Stops the preview of this tab; one another tab started keeps playing.</summary>
     public void StopPreview()
     {
-        var audioService = GetAudioService();
-        if (audioService == null)
-        {
-            return;
-        }
+        _editorRuntime?.AudioPreview.Stop(this);
+    }
 
-        if (_previewVoice.IsValid)
-        {
-            audioService.Stop(_previewVoice);
-            _previewVoice = AudioVoiceHandle.None;
-        }
-
-        if (_previewTrack.IsValid)
-        {
-            audioService.Music.Stop(_previewTrack);
-            _previewTrack = MusicTrackHandle.None;
-        }
+    private void OnPreviewReplaced()
+    {
+        SetStatus("Stopped: another preview started.");
     }
 
     public void Dispose()
@@ -377,11 +364,6 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             LoopStartSample = source.LoopStartSample,
             BusName = AudioBusNames.Editor,
         };
-    }
-
-    private AudioService GetAudioService()
-    {
-        return _editorRuntime?.AudioSystemComponent?.Service;
     }
 
     /// <summary>

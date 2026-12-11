@@ -82,8 +82,7 @@ internal sealed class AssetPreviewPanel : IDisposable
     private RiggedModel _model;
     private BitmapFont _sampleFont;
     private string _sampleFontFamily;
-    private AudioVoiceHandle _previewVoice = AudioVoiceHandle.None;
-    private MusicTrackHandle _previewTrack = MusicTrackHandle.None;
+    private Action _onPreviewReplaced;
     private bool _disposed;
 
     /// <summary>Creates the panel for <paramref name="info"/>; the content is built by <see cref="CreateContent"/>.</summary>
@@ -250,7 +249,10 @@ internal sealed class AssetPreviewPanel : IDisposable
         };
     }
 
-    /// <summary>Starts the audio preview on the Editor bus. Does nothing for a file that is not audio.</summary>
+    /// <summary>
+    /// Starts the audio preview on the Editor bus, replacing the preview of any other tab (plan D12). Does nothing for a file that is
+    /// not audio.
+    /// </summary>
     public void PlayPreview()
     {
         if (_info.Kind != AssetPreviewKind.Audio)
@@ -258,8 +260,8 @@ internal sealed class AssetPreviewPanel : IDisposable
             return;
         }
 
-        AudioService audioService = _editorRuntime?.AudioSystemComponent?.Service;
-        if (audioService == null)
+        EditorAudioPreviewPlayer player = _editorRuntime?.AudioPreview;
+        if (player?.AudioService == null)
         {
             SetStatus("No audio service available for the preview.");
             return;
@@ -272,8 +274,6 @@ internal sealed class AssetPreviewPanel : IDisposable
             return;
         }
 
-        StopPreview();
-
         // A raw wav or ogg is not a SoundAsset: a transient one, never saved, names the catalogued file. The Editor bus keeps
         // the game mix from silencing the preview, and priority 0 means it never steals a game voice.
         bool streamed = _info.Extension == ".ogg";
@@ -285,37 +285,27 @@ internal sealed class AssetPreviewPanel : IDisposable
             BusName = AudioBusNames.Editor,
         };
 
+        _onPreviewReplaced ??= OnPreviewReplaced;
         if (streamed)
         {
-            _previewTrack = audioService.Music.Play(transient);
-            SetStatus(_previewTrack.IsValid ? "Playing (streamed)" : "The stream could not be started.");
+            bool streamStarted = player.PlayStream(this, transient, _onPreviewReplaced);
+            SetStatus(streamStarted ? "Playing (streamed)" : "The stream could not be started.");
             return;
         }
 
-        _previewVoice = audioService.PlaySound(transient, new SoundPlaybackOverrides(busName: AudioBusNames.Editor) { Priority = 0 });
-        SetStatus(_previewVoice.IsValid ? "Playing" : "The sound could not be played.");
+        bool started = player.PlaySound(this, transient, _onPreviewReplaced);
+        SetStatus(started ? "Playing" : "The sound could not be played.");
     }
 
-    /// <summary>Stops the audio preview.</summary>
+    /// <summary>Stops the audio preview of this tab; one another tab started keeps playing.</summary>
     public void StopPreview()
     {
-        AudioService audioService = _editorRuntime?.AudioSystemComponent?.Service;
-        if (audioService == null)
-        {
-            return;
-        }
+        _editorRuntime?.AudioPreview.Stop(this);
+    }
 
-        if (_previewVoice.IsValid)
-        {
-            audioService.Stop(_previewVoice);
-            _previewVoice = AudioVoiceHandle.None;
-        }
-
-        if (_previewTrack.IsValid)
-        {
-            audioService.Music.Stop(_previewTrack);
-            _previewTrack = MusicTrackHandle.None;
-        }
+    private void OnPreviewReplaced()
+    {
+        SetStatus("Stopped: another preview started.");
     }
 
     /// <summary>Stops the audio and releases the textures, the model and its view.</summary>

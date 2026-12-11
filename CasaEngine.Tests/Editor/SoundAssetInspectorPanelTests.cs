@@ -1383,4 +1383,38 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.Equal(0, service.ActiveVoiceCount);
         Assert.False(panel.IsDirty);
     }
+
+    [Fact]
+    public void APreview_StopsThePreviewOfAnotherTab_AndOnlyItsOwnerStopsIt()
+    {
+        var backend = new FakeAudioBackend(4);
+        var provider = new FakeAudioClipProvider();
+        using var service = new AudioService(backend) { ClipProvider = provider };
+        var first = new SoundAsset { Name = "first", AudioFileAssetId = provider.Register(new FakeAudioClip("first")) };
+        var second = new SoundAsset { Name = "second", AudioFileAssetId = provider.Register(new FakeAudioClip("second")) };
+
+        var harness = ContentBrowserViewTestHarness.Create(900, 900);
+        var runtime = CreateEditorRuntime(service);
+        var firstPanel = new SoundAssetInspectorPanel(harness.Window, runtime);
+        var secondPanel = new SoundAssetInspectorPanel(harness.Window, runtime);
+        firstPanel.LoadAsset(first, Path.Combine(_projectDirectory, "first.sound"));
+        secondPanel.LoadAsset(second, Path.Combine(_projectDirectory, "second.sound"));
+
+        firstPanel.PlayPreview();
+        Assert.Equal(1, service.ActiveVoiceCount);
+        Assert.True(runtime.AudioPreview.IsOwner(firstPanel));
+
+        // The second tab takes the single preview: the first one's voice stops.
+        secondPanel.PlayPreview();
+        Assert.Equal(1, service.ActiveVoiceCount);
+        Assert.True(runtime.AudioPreview.IsOwner(secondPanel));
+
+        // Stop in the first tab leaves the second tab's preview alone.
+        firstPanel.StopPreview();
+        Assert.Equal(1, service.ActiveVoiceCount);
+
+        secondPanel.StopPreview();
+        Assert.Equal(0, service.ActiveVoiceCount);
+        Assert.False(runtime.AudioPreview.IsOwner(secondPanel));
+    }
 }

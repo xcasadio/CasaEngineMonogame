@@ -235,13 +235,14 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 - Commit : `refactor(editor): move sound parameters to the inspector`
 - Note de validation (2026-12-11) : build sans erreur ; `SoundAssetInspectorPanelTests` + `AssetSelectorTests` : 64 réussis. Capture d'automation sur `CutsceneAudioLifetimeSample/Audio/drone.sound` : onglet avec Play/Stop, bande de forme d'onde et ligne « 1.00 s, 22050 Hz, mono » ; Inspector avec nom, fichier, statut, Save/Reload et les paramètres (Audio file, variations, volume, pitch, priorité, groupe, loop, streaming, bus…). `EditorDocumentKind.Sound` ajouté. Tests mis à jour là où ils supposaient l'ancienne disposition : `Open` et quelques tests construisent désormais le contenu de l'onglet et celui de l'Inspector sous un même parent (`SoundAssetInspectorPanelTests.CreateTabAndInspector`, aussi utilisé par `AssetSelectorTests`), et `TheRows_KeepTheirOrder_AndTheHelpLinesAreThere` n'attend plus la ligne « Waveform » parmi les lignes de l'Inspector ; aucune autre assertion changée. Ligne « Waveform » déplacée de l'Inspector vers l'onglet, `CreateWaveformRow` supprimée. Doc : `docs/engine/audio-system.md`.
 
-### ⏳ T3.3 — Un seul son d'écoute dans l'éditeur
+### ✅ T3.3 — Un seul son d'écoute dans l'éditeur
 
 - Objectif : (D12) un lecteur d'écoute unique, porté par `HostedEditorGameAdapter`, joue toutes les écoutes de l'éditeur sur le bus Editor ; lancer une écoute arrête la précédente et prévient l'onglet qui la jouait.
 - Fichiers : `CasaEngine.Editor/Runtime/EditorAudioPreviewPlayer.cs` (nouveau), `HostedEditorGameAdapter.cs`, `SoundAssetInspectorPanel.cs`, `AssetPreviewPanel.cs`, tests `CasaEngine.Tests/Editor/EditorAudioPreviewPlayerTests.cs`.
 - Hors tâche : le comportement au lancement et à l'arrêt du Play ne change pas (le bus Editor y est épargné exprès, `EditorPlaySessionController`).
 - Validation : build, tests (`EditorAudioPreviewPlayer`, `SoundAssetInspectorPanel`).
 - Commit : `feat(editor): play a single audio preview at a time`
+- Note de validation (2026-12-11) : build de l'éditeur sans erreur ; tests `SoundAssetInspectorPanel|AssetSelector|AssetPreview` : 135 réussis, dont le nouveau `APreview_StopsThePreviewOfAnotherTab_AndOnlyItsOwnerStopsIt`. L'onglet remplacé affiche « Stopped: another preview started. ». Doc : `docs/engine/audio-system.md`.
 
 ### ⏳ T3.2 — Forme d'onde des `wav` et `ogg`
 

@@ -725,6 +725,9 @@ L'éditeur et le jeu partagent le même processus et le même périphérique. La
 - la preview de l'inspecteur de son joue **sans priorité** : elle ne vole jamais une voix du jeu,
   et elle est refusée quand toutes les voix sont prises. Elle tire les variations à chaque appui.
   Le bus `Editor` reste hors des groupes d'exclusion : une preview n'arrête aucune voix du jeu, et un son du jeu n'arrête pas une preview ;
+- une seule preview joue à la fois dans tout l'éditeur (`EditorAudioPreviewPlayer`, porté par
+  `HostedEditorGameAdapter.AudioPreview`) : lancer celle d'un onglet (`.sound`, `wav`, `ogg`) arrête celle d'un autre onglet,
+  dont la ligne de statut l'indique ; Stop et la fermeture d'un onglet n'arrêtent que sa propre preview, la perte du focus rien ;
 
 ---
 
