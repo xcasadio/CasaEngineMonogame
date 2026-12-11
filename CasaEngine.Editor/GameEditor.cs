@@ -209,6 +209,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private StaticModelAssetDocumentPanel _activeStaticModelPanel;
     private MGStackPanel _animationClipInspectorView;
     private AnimationClipPreviewPanel _activeAnimationClipPanel;
+    private MGStackPanel _textureInspectorView;
+    private TextureAssetDocumentPanel _activeTexturePanel;
     private MGStackPanel _particleInspectorView;
     private ContextualDockPanelHost _toolboxPanelHost;
     private MGElement _toolboxContent;
@@ -1914,6 +1916,15 @@ public partial class GameEditor : Game, IObservableUpdate
                 ContentFactory = GetOrCreateAnimationClipInspectorContent,
                 Refresh = _ => RefreshAnimationClipViews(),
             });
+
+            _inspectorPanelHost.Register(new ContextualPanelDefinition
+            {
+                Role = EditorPanelRole.Inspector,
+                DocumentKind = EditorDocumentKind.Texture,
+                Title = "Inspector",
+                ContentFactory = GetOrCreateTextureInspectorContent,
+                Refresh = _ => RefreshTextureViews(),
+            });
         }
 
         _inspectorContent ??= _inspectorPanelHost.CreateContent();
@@ -2125,6 +2136,34 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _animationClipInspectorView.TryAddChild(_activeAnimationClipPanel.CreateInspectorContent());
+    }
+
+    private MGElement GetOrCreateTextureInspectorContent()
+    {
+        _textureInspectorView ??= new MGStackPanel(_mainWindow, Orientation.Vertical)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+
+        RefreshTextureViews();
+        return _textureInspectorView;
+    }
+
+    private void RefreshTextureViews()
+    {
+        if (_textureInspectorView == null)
+        {
+            return;
+        }
+
+        _textureInspectorView.TryRemoveAll();
+        if (_activeTexturePanel == null)
+        {
+            return;
+        }
+
+        _textureInspectorView.TryAddChild(_activeTexturePanel.CreateInspectorContent());
     }
 
     private MGElement GetOrCreateTileMapInspectorContent()
@@ -2773,6 +2812,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             ActivateStaticModelDocument(panel.Id, staticModelDocumentPanel);
         }
+        else if (TryGetTextureDocumentPanel(panel.Id, out var textureDocumentPanel))
+        {
+            ActivateTextureDocument(panel.Id, textureDocumentPanel);
+        }
 
         RefreshActiveHistoryContext(panel.Id);
     }
@@ -2830,6 +2873,11 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
             {
                 animationClipPreviewPanel.ReleaseInputIfOutside(e.Position);
+            }
+
+            foreach (var textureDocumentPanel in _textureDocumentPanels.Values)
+            {
+                textureDocumentPanel.ReleaseInputIfOutside(e.Position);
             }
 
             foreach (var particleInspectorPanel in _particleInspectorPanels.Values)
@@ -3552,7 +3600,13 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (_textureDocumentPanels.TryGetValue(panelId, out var textureDocumentPanel))
         {
-            // Disposing releases the preview texture of the image.
+            if (ReferenceEquals(_activeTexturePanel, textureDocumentPanel))
+            {
+                _activeTexturePanel = null;
+                RefreshTextureViews();
+            }
+
+            // Disposing releases the viewport, the preview world and the texture of the image.
             CloseTextureDocumentPanel(panelId, textureDocumentPanel);
         }
 
@@ -4453,6 +4507,19 @@ public partial class GameEditor : Game, IObservableUpdate
         RefreshStaticModelViews();
     }
 
+    private void ActivateTextureDocument(string panelId, TextureAssetDocumentPanel texturePanel)
+    {
+        _activeTexturePanel = texturePanel;
+        _editorContext.SetActiveDocument(new EditorDocumentContext(
+            EditorDocumentKind.Texture,
+            panelId,
+            _textureDocumentPanelTitles.TryGetValue(panelId, out var title) ? title : "Texture",
+            texturePanel));
+        SyncGlobalSelectionFromActiveDocument();
+        RefreshActiveHistoryContext();
+        RefreshTextureViews();
+    }
+
     private void ActivateTileMapDocument(string panelId, TileMapEditorPanel tileMapEditorPanel)
     {
         _activeTileMapEditorPanel = tileMapEditorPanel;
@@ -4543,6 +4610,13 @@ public partial class GameEditor : Game, IObservableUpdate
             && TryGetStaticModelDocumentPanel(activeDocumentPanelId, out var staticModelDocumentPanel))
         {
             ActivateStaticModelDocument(activeDocumentPanelId, staticModelDocumentPanel);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
+            && TryGetTextureDocumentPanel(activeDocumentPanelId, out var textureDocumentPanel))
+        {
+            ActivateTextureDocument(activeDocumentPanelId, textureDocumentPanel);
             return;
         }
 
@@ -5645,7 +5719,7 @@ public partial class GameEditor : Game, IObservableUpdate
         bool createdPanel = false;
         if (!_textureDocumentPanels.TryGetValue(panelId, out var texturePanel))
         {
-            texturePanel = new TextureAssetDocumentPanel(_mainWindow, GraphicsDevice);
+            texturePanel = new TextureAssetDocumentPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             texturePanel.DirtyStateChanged += OnTextureDocumentDirtyStateChanged;
             _textureDocumentPanels.Add(panelId, texturePanel);
             createdPanel = true;
@@ -7991,6 +8065,14 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var particleInspectorPanel in _particleInspectorPanels.Values)
             {
                 particleInspectorPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
+            }
+        }
+
+        using (EditorPerformanceProbe.BeginPhase("TexturePanels.UpdateInput"))
+        {
+            foreach (var textureDocumentPanel in _textureDocumentPanels.Values)
+            {
+                textureDocumentPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
             }
         }
 
@@ -11689,6 +11771,10 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
             {
                 animationClipPreviewPanel.DrawViewport(gameTime);
+            }
+            foreach (var textureDocumentPanel in _textureDocumentPanels.Values)
+            {
+                textureDocumentPanel.DrawViewport(gameTime);
             }
             foreach (var particleInspectorPanel in _particleInspectorPanels.Values)
             {

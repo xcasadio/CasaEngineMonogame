@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `6d3557a9`; the glTF model preview against `chantier/glb-preview-runtime` (ADR-0290)
 > **Summary:** The read-only preview tab for media and unknown files, the `.texture` and `.staticModel` documents, the offline world writer, and the automation options that edit them.
-> **Code:** `CasaEngine.EditorServices/AssetPreview`, `AssetPreviewPanel`, `GltfModelPreview`, `TextureAssetDocumentPanel`, `StaticModelAssetDocumentPanel`, `EditorWorldWriter`
+> **Code:** `CasaEngine.EditorServices/AssetPreview`, `AssetPreviewPanel`, `GltfModelPreview`, `TextureAssetDocumentPanel`, `TexturePreviewWorld`, `StaticModelAssetDocumentPanel`, `EditorWorldWriter`
 
 Decisions: see [ADR-0120](../decisions/0120-preview-and-edit-documents-for-assets-without-one.md), [ADR-0290](../decisions/0290-the-gltf-preview-draws-the-model-the-runtime-loads.md) for the glTF model preview, and [ADR-0300](../decisions/0300-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) for the standard viewport and the Inspector.
 
@@ -42,9 +42,9 @@ The 3D view of a `.gltf` or `.glb` shows the model as a game draws it (ADR-0290)
 
 ## `.texture`
 
-`TextureAssetDocumentPanel` edits a `Texture` asset:
+`TextureAssetDocumentPanel` edits a `Texture` asset (ADR-0300). The tab is the linked image (`texture_asset_id`) drawn as a quad, one world unit per pixel, in the standard front 2D viewport (pan, zoom and F as in [viewport-camera-controls.md](viewport-camera-controls.md); the image is framed when the tab opens), on the preview world that `TexturePreviewWorld` builds with an `EditorTexturePreviewComponent`. The texture name, file, status line, Save, Reload, the image file and the sampler fields are in the Inspector while the tab is the active document (`EditorDocumentKind.Texture`):
 
-- the linked image (`texture_asset_id`) is previewed;
+- the image is previewed;
 - the sampler is edited: `texture_filter`, `address_u`, `address_v`, `address_w`, `max_anisotropy` (1 to 16). Every change builds a new `SamplerState`; the other sampler fields are kept;
 - the fields the panel does not edit are kept on save, including the optional `generate_mipmaps` (ADR-0124, `docs/engine/texture-mipmaps.md`), which is set in the file;
 - Save writes the file through `EditorAssetWriterService`; File > Save saves every modified texture document; Reload reads the file again. A modified document shows `*` in its tab title.
