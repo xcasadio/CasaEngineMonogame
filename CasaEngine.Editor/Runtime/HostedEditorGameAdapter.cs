@@ -20,6 +20,14 @@ internal sealed class HostedEditorGameAdapter : CasaEngineGame
     /// </summary>
     public EditorPreferencesStore Preferences { get; set; }
 
+    private EditorAudioPreviewPlayer _audioPreview;
+
+    /// <summary>
+    /// The single audio preview of the editor (plan D12), shared by every tab that plays a sound. Created on first use, so that a
+    /// host built without its constructor still gets one.
+    /// </summary>
+    public EditorAudioPreviewPlayer AudioPreview => _audioPreview ??= new EditorAudioPreviewPlayer(() => AudioSystemComponent?.Service);
+
     public void InitializeHost()
     {
         Initialize();
