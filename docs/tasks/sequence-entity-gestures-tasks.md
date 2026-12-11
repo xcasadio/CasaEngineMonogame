@@ -254,6 +254,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
   - le document en lecture seule montre les champs des cinq nouvelles actions et l'`entity` de `PlaySound`, et la fidélité les couvre ;
   - `FaceEntity`, `MoveRelative`, `MoveBy` et `RestoreTransform` ont une durée déclarée (`seconds`), redimensionnable sur la timeline (ADR-0280) ;
   - `PlayClip` reçoit la durée du clip selon P7.
+  - l'édition des rôles (`CutsceneRoleEditing`, `SetCutsceneRolesCommand`) couvre aussi le champ `toward` de `FaceEntity` et de `MoveRelative` : un renommage le réécrit, une suppression est refusée tant qu'il emploie le rôle (relevé en T1.2).
 - Fichiers : `CutsceneReadOnlyDocumentBuilder.cs`, `CutsceneLoadFidelity.cs`, `CutsceneActionDuration.cs`, `CutsceneTimelineProjection.cs` et le lien avec l'aperçu pour P7 ; tests de `CasaEngine.Tests/EditorServices/Cutscenes/`.
 - Validation : build, tests. Contrôle à l'œil (🧪 si l'agent ne peut pas voir l'éditeur) : redimensionner un `MoveRelative`, voir la barre d'un `PlayClip` à la durée du clip dans un monde d'aperçu.
 - Commit : `feat(editor): show and size the entity gestures of a cutscene`
@@ -288,6 +289,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
 | O2 | Répondu le 2026-12-11 : le contrôleur tient la dernière pose d'un clip non bouclé (preuve dans la note de T1.1), `hold` n'a rien à ajouter à l'exécution. | T1.1 |
 | O3 | Répondu le 2026-12-11 : `world.PhysicsWorld?.SpacePolicy?.Up ?? Vector3.Up`, la règle de `CharacterControllerComponent.cs:768` (aide `CutsceneActionCoroutineFactory.ResolveUp`, note de T1.2). | T1.2, T1.3 |
 | O4 | Répondu le 2026-12-11 : P1 à P8 = (a). | toutes |
+| O6 | Limite relevée en T1.2 : `SceneComponent.Orientation` additionne les quaternions du parent au lieu de les composer (`SceneComponent.cs:149-165`), défaut antérieur à ce plan. Les gestes qui écrivent la pose du monde (`FaceEntity`, `MoveRelative`, `MoveBy`) sont donc justes pour une entité sans entité parente ; une entité enfant est une limite documentée en T3.1. Corriger `Orientation` est un changement à part, hors de ce plan. | T1.3, T1.4, T3.1 |
 
 ## Hors périmètre
 
