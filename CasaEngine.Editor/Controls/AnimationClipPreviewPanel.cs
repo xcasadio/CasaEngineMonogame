@@ -440,7 +440,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _lastRootMotionMagnitude = rootMotionDelta.Translation.Length();
         if (_applyRootMotion)
         {
-            _skinnedMeshComponent.LocalPosition += rootMotionDelta.Translation * 0.1f;
+            _skinnedMeshComponent.LocalPosition += rootMotionDelta.Translation * _skinnedMeshComponent.LocalScale;
             _skinnedMeshComponent.LocalOrientation = Quaternion.Normalize(_skinnedMeshComponent.LocalOrientation * rootMotionDelta.Rotation);
         }
 
