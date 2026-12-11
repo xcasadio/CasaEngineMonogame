@@ -121,6 +121,11 @@ public sealed class CutsceneDirector
     {
         ArgumentNullException.ThrowIfNull(asset);
 
+        if (IsReleased)
+        {
+            throw new InvalidOperationException("This CutsceneDirector was released by its world and cannot play.");
+        }
+
         if (IsPlaying || IsFailureAwaitingEnd)
         {
             int tokenBeforeStop = _playToken;
@@ -317,6 +322,15 @@ public sealed class CutsceneDirector
 
     /// <summary>The identifier of the current play, read by the world before its coroutine update.</summary>
     internal int PlayToken => _playToken;
+
+    /// <summary>
+    /// The value of <see cref="PlayToken"/> that the world noted at the start of its update, for an extra director (ADR-0302):
+    /// each director keeps its own, so that a director created or released during the update shifts no one else's.
+    /// </summary>
+    internal int PreUpdateToken { get; set; }
+
+    /// <summary>True once the world released this extra director: it is stopped, and it takes no new play.</summary>
+    internal bool IsReleased { get; set; }
 
     /// <summary>
     /// Advances the play clock after a coroutine update, only when the play running now is the one that was running

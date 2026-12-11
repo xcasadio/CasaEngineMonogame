@@ -6,8 +6,13 @@ namespace CasaEngine.Framework.Scene.World;
 
 public sealed class WorldRuntimeSystems
 {
+    private readonly World _world;
+    private readonly List<CutsceneDirector> _extraCutsceneDirectors = [];
+    private int _walkDepth;
+
     public WorldRuntimeSystems(World world)
     {
+        _world = world;
         CharacterMotion = new CharacterMotionSystem(world);
         CutsceneDirector = new CutsceneDirector(world);
     }
@@ -16,20 +21,123 @@ public sealed class WorldRuntimeSystems
     public CoroutineManager CoroutineManager { get; } = new();
     public CutsceneDirector CutsceneDirector { get; }
 
+    /// <summary>
+    /// Creates a cutscene director in addition to <see cref="CutsceneDirector"/>, so that the world plays several cutscenes
+    /// at once (ADR-0302). Each director plays one cutscene with the guarantees of the world's own: the world advances its
+    /// play clock at every update, and <see cref="Clear"/> stops it. Release it with <see cref="ReleaseCutsceneDirector"/>
+    /// when the game is done with it. A handler may call this during an update: the new director is neither advanced nor
+    /// stopped by the pass in progress.
+    /// </summary>
+    public CutsceneDirector CreateCutsceneDirector()
+    {
+        var director = new CutsceneDirector(_world);
+        _extraCutsceneDirectors.Add(director);
+        return director;
+    }
+
+    /// <summary>
+    /// Stops a director created by <see cref="CreateCutsceneDirector"/> at once, which raises its Ended, and unregisters it:
+    /// at once outside an update or a clear, at the end of the pass in progress otherwise (the pass skips it).
+    /// </summary>
+    /// <exception cref="ArgumentException">The director is the world's own, was not created by this world, or was already released.</exception>
+    public void ReleaseCutsceneDirector(CutsceneDirector director)
+    {
+        ArgumentNullException.ThrowIfNull(director);
+        if (ReferenceEquals(director, CutsceneDirector))
+        {
+            throw new ArgumentException("The cutscene director of the world itself cannot be released.", nameof(director));
+        }
+
+        if (director.IsReleased || !_extraCutsceneDirectors.Contains(director))
+        {
+            throw new ArgumentException("This cutscene director was not created by this world, or was already released.", nameof(director));
+        }
+
+        director.IsReleased = true;
+        director.Stop();
+        if (_walkDepth == 0)
+        {
+            _extraCutsceneDirectors.Remove(director);
+        }
+    }
+
     public void Update(FrameTime frameTime)
     {
         // Coroutines issue the motion requests that CharacterMotion consumes, so they must run
         // first: in the reverse order a request issued on frame N only takes effect on frame N+1.
         int playToken = CutsceneDirector.PlayToken;
-        CoroutineManager.Update(new CoroutineUpdateContext(frameTime));
-        CutsceneDirector.AdvancePlayClock(playToken, frameTime.DeltaTime);
+        _walkDepth++;
+        try
+        {
+            // The pass walks up to the count read here: a director created by a handler is not advanced by this pass, and
+            // the list does not shrink during it, so an index stays the same director.
+            int extraCount = _extraCutsceneDirectors.Count;
+            for (int index = 0; index < extraCount; index++)
+            {
+                CutsceneDirector extra = _extraCutsceneDirectors[index];
+                extra.PreUpdateToken = extra.PlayToken;
+            }
+
+            CoroutineManager.Update(new CoroutineUpdateContext(frameTime));
+            CutsceneDirector.AdvancePlayClock(playToken, frameTime.DeltaTime);
+            for (int index = 0; index < extraCount; index++)
+            {
+                CutsceneDirector extra = _extraCutsceneDirectors[index];
+                if (!extra.IsReleased)
+                {
+                    extra.AdvancePlayClock(extra.PreUpdateToken, frameTime.DeltaTime);
+                }
+            }
+        }
+        finally
+        {
+            EndWalk();
+        }
+
         CharacterMotion.Update(frameTime);
     }
 
     public void Clear()
     {
         CharacterMotion.Clear();
-        CutsceneDirector.Stop();
+        _walkDepth++;
+        try
+        {
+            int extraCount = _extraCutsceneDirectors.Count;
+            for (int index = 0; index < extraCount; index++)
+            {
+                CutsceneDirector extra = _extraCutsceneDirectors[index];
+                if (!extra.IsReleased)
+                {
+                    extra.Stop();
+                }
+            }
+
+            CutsceneDirector.Stop();
+        }
+        finally
+        {
+            EndWalk();
+        }
+
         CoroutineManager.StopAllCoroutines();
+    }
+
+    /// <summary>Ends a pass over the extra directors; the outermost one removes those released during it.</summary>
+    private void EndWalk()
+    {
+        _walkDepth--;
+        if (_walkDepth > 0)
+        {
+            return;
+        }
+
+        for (int index = _extraCutsceneDirectors.Count - 1; index >= 0; index--)
+        {
+            if (_extraCutsceneDirectors[index].IsReleased)
+            {
+                _extraCutsceneDirectors.RemoveAt(index);
+            }
+        }
     }
 }
