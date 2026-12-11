@@ -134,12 +134,13 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 
 ## Phase 2 — Adoption dans l'éditeur CasaEngine (branche `chantier/inspector-control`, après fusion de la branche aperçus si Q10 = (a))
 
-### ⏳ T2.0 — Attributs d'inspection dans le runtime (D11)
+### ✅ T2.0 — Attributs d'inspection dans le runtime (D11)
 
 - Objectif : attributs additifs pour la plage (min, max), le pas et la section avancée, dans le projet `CasaEngine`, dossier `CasaEngine/Core/` à côté de `Core/Serialization/SerializedPropertyAttribute.cs` (nom exact du dossier et des attributs fixé dans ADR-0301) ; aucune référence à MGUI ni à l'éditeur ; doc XML courte ; aucun changement de sérialisation.
 - Fichiers : nouveaux fichiers d'attributs ; quelques propriétés de composants annotées pour la démonstration (Light, Camera : liste dans la note de tâche).
 - Validation : `dotnet build CasaEngine.MonoGame.sln` ; tests `CasaEngine.Tests` (attribut lu sur une propriété annotée, valeurs invalides min > max refusées à la construction).
 - Commit : `feat(engine): add inspector metadata attributes for component properties`
+- Résultat : `InspectorRangeAttribute`, `InspectorStepAttribute`, `InspectorAdvancedAttribute` dans `CasaEngine/Core/Inspection/` ; annotées : Light (`Intensity` pas 0,1 ; angles de cône 0–89 ; `SpecularColor` avancé), caméra perspective (`FieldOfView` 0,1–π−0,1 ; `PictureOffset`, `PictureScale` avancés). Le runtime référence déjà MGUI pour l'UI des jeux : la neutralité tient au code des attributs (aucun `using` MGUI ou éditeur), pas à l'assemblage.
 
 ### ⏳ T2.1 — Référence du sous-module et liaisons éditeur
 
