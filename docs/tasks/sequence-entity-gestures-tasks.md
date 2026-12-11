@@ -15,7 +15,7 @@ Les décisions de principe sont celles du plan précédent :
 - l'arbre d'actions reste le modèle sauvegardé ;
 - les rôles sont liés au lancement.
 
-Les choix propres à ce plan sont les points P1 à P8. **Le plan n'est pas approuvé : aucun code avant l'accord de l'auteur.**
+Les choix propres à ce plan sont les points P1 à P8. **Plan approuvé par l'auteur le 2026-12-11 : P1 à P8 = (a). Le code ne commence que sur son signal de lancement.**
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -274,7 +274,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
 | O1 | Base : le plan précédent n'est pas fusionné dans `main`. Ce plan part de sa branche (`c6e1ad2d4`) ; s'il est fusionné avant le début du code, rebaser sur `main`. À confirmer par l'auteur. | toutes |
 | O2 | Pose tenue d'un clip non bouclé après sa fin : à lire dans `AnimationController`. | T1.1 |
 | O3 | Lecture de l'axe vertical d'un monde par une action (politique d'espace) : à établir. | T1.2, T1.3 |
-| O4 | Choix P1 à P8 à faire approuver. | toutes |
+| O4 | Répondu le 2026-12-11 : P1 à P8 = (a). | toutes |
 
 ## Hors périmètre
 
