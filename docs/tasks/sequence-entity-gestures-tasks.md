@@ -291,10 +291,16 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
   - **Reste à l'auteur, dans l'éditeur lancé** : (1) ajouter un `MoveRelative` avec `seconds` > 0, tirer le bord droit de sa barre et voir la valeur de `seconds` changer, puis annuler ; (2) choisir un monde d'aperçu qui a une entité à squelette et un clip, ajouter un `PlayClip` sur cette entité (nom simple) et voir sa barre à la durée du clip divisée par `speed`, sans lancer l'aperçu ; vérifier que la barre se met à jour au changement de monde ; (3) renommer un rôle utilisé dans `toward` d'un `FaceEntity` ou d'un `MoveRelative` et voir `toward` suivre, puis tenter de le supprimer. Doute à lever en (2) : le moteur du monde d'aperçu a-t-il déjà chargé le modèle (`AnimationClips` non vide) quand le monde est choisi, avant tout lancement ? Si non, la barre reste à la durée mesurée jusqu'au premier lancement, et P7 est à compléter.
 - Commit : `feat(editor): show and size the entity gestures of a cutscene`
 
-### ⏳ T2.2 — Paramètres de lecture dans l'aperçu
+### 🧪 T2.2 — Paramètres de lecture dans l'aperçu
 
 - Objectif : l'aperçu d'un asset qui nomme un paramètre de lecture le signale comme un rôle non lié, sans exception (comme T2.3 du plan précédent).
 - Fichiers : `CutscenePreviewRoleReport.cs` ou son voisin, `CutscenePreviewSession.cs` ; tests.
+- Note (2026-12-11) : code fait, builds et tests verts ; un contrôle à l'œil reste à l'auteur (🧪).
+  - **Cause.** L'aperçu joue une copie de l'asset par `Play(copy)`, sans paramètre : le directeur refuse déjà la lecture (`Invalid`, message `Play parameter 'x' of cutscene 'y' is not supplied, and MoveRelative reads it.`, T1.3). L'aperçu ne l'affichait pas, puisque `CutscenePreviewRoleReport.Describe` ne retenait que les messages dont le chemin est `roles[i]`.
+  - **Changement minimal.** `Describe` reconnaît aussi les erreurs dont le message commence par `Play parameter '` (le texte du directeur, que les tests lisent sur le vrai directeur : un changement de ce texte les casse) et les fait suivre de `The preview does not supply play parameters.` Rôles et paramètres peuvent se cumuler : les messages des rôles et leur raison viennent d'abord, puis ceux des paramètres et leur raison. Rien ne change pour un asset sans paramètre nommé, ni pour une lecture invalide pour une autre raison (chaîne vide, comme avant). `CutscenePreviewSession.Launch` n'a pas changé : il met déjà `Describe` dans `Error`, que la ligne d'état de l'inspecteur ajoute à son texte. Aucune exception, aucun changement du runtime ; le nom du paramètre est dans le message.
+  - **Choix.** La classe garde son nom (`CutscenePreviewRoleReport`) : la renommer toucherait la session, les tests et l'ADR-0302 pour peu de gain.
+  - Tests : 4 de plus dans `CutscenePreviewRoleReportTests` (paramètre et rôles cumulés, deux paramètres sans rôle, `MoveRelative` sans nom de paramètre qui se lance, avertissement qui ne ressemble pas à une erreur).
+  - **Reste à l'auteur** : dans l'éditeur lancé, ouvrir un asset dont un `MoveRelative` a `stop_distance_add`, choisir un monde d'aperçu, lancer, et lire le nom du paramètre dans la ligne d'état. L'aperçu n'a aucun moyen de fournir un paramètre (hors périmètre ici) : il en faudrait un pour jouer un tel asset.
 - Commit : `feat(editor): report missing play parameters in the cutscene preview`
 
 ## Phase 3 — Démo, documentation, vérification
