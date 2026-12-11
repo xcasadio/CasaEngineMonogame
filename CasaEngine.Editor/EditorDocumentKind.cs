@@ -17,4 +17,5 @@ public enum EditorDocumentKind
     AssetPreview,
     StaticModel,
     Texture,
+    Sound,
 }

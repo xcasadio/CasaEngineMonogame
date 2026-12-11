@@ -222,12 +222,13 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 
 ## Phase 3 — Audio (D4)
 
-### ⏳ T3.1 — Document `.sound` : paramètres dans l'Inspector
+### ✅ T3.1 — Document `.sound` : paramètres dans l'Inspector
 
 - Objectif : (D4) les paramètres du son passent dans l'Inspector contextuel ; le document garde la forme d'onde et Play/Stop.
 - Fichiers : `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs`, `GameEditor.cs`, `EditorDocumentKind.cs`, `CasaEngine.Tests/Editor/SoundAssetInspectorPanelTests.cs`.
 - Validation : build, tests (`SoundAssetInspectorPanelTests`), smoke.
 - Commit : `refactor(editor): move sound parameters to the inspector`
+- Note de validation (2026-12-11) : build sans erreur ; `SoundAssetInspectorPanelTests` + `AssetSelectorTests` : 64 réussis. Capture d'automation sur `CutsceneAudioLifetimeSample/Audio/drone.sound` : onglet avec Play/Stop, bande de forme d'onde et ligne « 1.00 s, 22050 Hz, mono » ; Inspector avec nom, fichier, statut, Save/Reload et les paramètres (Audio file, variations, volume, pitch, priorité, groupe, loop, streaming, bus…). `EditorDocumentKind.Sound` ajouté. Tests mis à jour là où ils supposaient l'ancienne disposition : `Open` et quelques tests construisent désormais le contenu de l'onglet et celui de l'Inspector sous un même parent (`SoundAssetInspectorPanelTests.CreateTabAndInspector`, aussi utilisé par `AssetSelectorTests`), et `TheRows_KeepTheirOrder_AndTheHelpLinesAreThere` n'attend plus la ligne « Waveform » parmi les lignes de l'Inspector ; aucune autre assertion changée. Ligne « Waveform » déplacée de l'Inspector vers l'onglet, `CreateWaveformRow` supprimée. Doc : `docs/engine/audio-system.md`.
 
 ---
 

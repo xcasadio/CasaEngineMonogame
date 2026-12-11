@@ -211,6 +211,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private AnimationClipPreviewPanel _activeAnimationClipPanel;
     private MGStackPanel _textureInspectorView;
     private TextureAssetDocumentPanel _activeTexturePanel;
+    private MGStackPanel _soundInspectorView;
+    private SoundAssetInspectorPanel _activeSoundPanel;
     private MGStackPanel _particleInspectorView;
     private ContextualDockPanelHost _toolboxPanelHost;
     private MGElement _toolboxContent;
@@ -1925,6 +1927,15 @@ public partial class GameEditor : Game, IObservableUpdate
                 ContentFactory = GetOrCreateTextureInspectorContent,
                 Refresh = _ => RefreshTextureViews(),
             });
+
+            _inspectorPanelHost.Register(new ContextualPanelDefinition
+            {
+                Role = EditorPanelRole.Inspector,
+                DocumentKind = EditorDocumentKind.Sound,
+                Title = "Inspector",
+                ContentFactory = GetOrCreateSoundInspectorContent,
+                Refresh = _ => RefreshSoundViews(),
+            });
         }
 
         _inspectorContent ??= _inspectorPanelHost.CreateContent();
@@ -2164,6 +2175,34 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _textureInspectorView.TryAddChild(_activeTexturePanel.CreateInspectorContent());
+    }
+
+    private MGElement GetOrCreateSoundInspectorContent()
+    {
+        _soundInspectorView ??= new MGStackPanel(_mainWindow, Orientation.Vertical)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+
+        RefreshSoundViews();
+        return _soundInspectorView;
+    }
+
+    private void RefreshSoundViews()
+    {
+        if (_soundInspectorView == null)
+        {
+            return;
+        }
+
+        _soundInspectorView.TryRemoveAll();
+        if (_activeSoundPanel == null)
+        {
+            return;
+        }
+
+        _soundInspectorView.TryAddChild(_activeSoundPanel.CreateInspectorContent());
     }
 
     private MGElement GetOrCreateTileMapInspectorContent()
@@ -2815,6 +2854,10 @@ public partial class GameEditor : Game, IObservableUpdate
         else if (TryGetTextureDocumentPanel(panel.Id, out var textureDocumentPanel))
         {
             ActivateTextureDocument(panel.Id, textureDocumentPanel);
+        }
+        else if (TryGetSoundAssetInspectorPanel(panel.Id, out var soundDocumentPanel))
+        {
+            ActivateSoundDocument(panel.Id, soundDocumentPanel);
         }
 
         RefreshActiveHistoryContext(panel.Id);
@@ -3591,6 +3634,12 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (_soundInspectorPanels.TryGetValue(panelId, out var soundInspectorPanel))
         {
+            if (ReferenceEquals(_activeSoundPanel, soundInspectorPanel))
+            {
+                _activeSoundPanel = null;
+                RefreshSoundViews();
+            }
+
             // Disposing stops the preview: a closed tab must not keep playing.
             soundInspectorPanel.DirtyStateChanged -= OnSoundInspectorDirtyStateChanged;
             soundInspectorPanel.Dispose();
@@ -4507,6 +4556,19 @@ public partial class GameEditor : Game, IObservableUpdate
         RefreshStaticModelViews();
     }
 
+    private void ActivateSoundDocument(string panelId, SoundAssetInspectorPanel soundPanel)
+    {
+        _activeSoundPanel = soundPanel;
+        _editorContext.SetActiveDocument(new EditorDocumentContext(
+            EditorDocumentKind.Sound,
+            panelId,
+            _soundInspectorPanelTitles.TryGetValue(panelId, out var title) ? title : "Sound",
+            soundPanel));
+        SyncGlobalSelectionFromActiveDocument();
+        RefreshActiveHistoryContext();
+        RefreshSoundViews();
+    }
+
     private void ActivateTextureDocument(string panelId, TextureAssetDocumentPanel texturePanel)
     {
         _activeTexturePanel = texturePanel;
@@ -4617,6 +4679,13 @@ public partial class GameEditor : Game, IObservableUpdate
             && TryGetTextureDocumentPanel(activeDocumentPanelId, out var textureDocumentPanel))
         {
             ActivateTextureDocument(activeDocumentPanelId, textureDocumentPanel);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
+            && TryGetSoundAssetInspectorPanel(activeDocumentPanelId, out var soundDocumentPanel))
+        {
+            ActivateSoundDocument(activeDocumentPanelId, soundDocumentPanel);
             return;
         }
 

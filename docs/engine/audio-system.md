@@ -365,11 +365,13 @@ résident l'ignore. L'inspecteur n'a pas de ligne pour ce champ (son champ numé
 le fichier `.sound` ; la copie d'aperçu de l'inspecteur le garde.
 
 Dans l'éditeur : clic droit sur un dossier → **Create Sound**, puis double-clic pour ouvrir
-l'inspecteur (fichier, fichiers de variation, volume, pitch, plages de variation, priorité, groupe d'exclusion, loop,
-bus, mode spatial, modèle et distances, Doppler, nombre de liaisons, streaming, preview). La liste
+le document (ADR-0300) : l'onglet montre la forme d'onde du fichier principal et les boutons Play et Stop (preview) ;
+les paramètres sont dans l'Inspector tant que l'onglet est le document actif (fichier, fichiers de variation, volume,
+pitch, plages de variation, priorité, groupe d'exclusion, loop, bus, mode spatial, modèle et distances, Doppler,
+nombre de liaisons, streaming, avec Save et Reload). La liste
 des bus propose les quatre bus du moteur puis les autres bus de l'asset de mixeur du projet (§2 ter) ;
-un bus du `.sound` absent des deux s'affiche « (unknown bus) » sans être sélectionnable. La ligne
-« Waveform » dessine le fichier audio principal (décodé une fois à l'ouverture et au changement de
+un bus du `.sound` absent des deux s'affiche « (unknown bus) » sans être sélectionnable. La forme d'onde
+de l'onglet dessine le fichier audio principal (décodé une fois à l'ouverture et au changement de
 fichier, jusqu'à 64 Mo de fichier).
 
 ---
