@@ -185,13 +185,14 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 
 ## Phase 2 — Aperçus 2D (D2, D3)
 
-### ⏳ T2.1 — Sprite dans la vue standard en mode front 2D
+### ⚠️ T2.1 — Sprite dans la vue standard en mode front 2D
 
 - Objectif : (D2) le document `.sprite` utilise un `WorldViewportPanel` en mode front 2D comme l'animation 2D (pan et zoom standard), au lieu de `SpritePreviewViewport` (molette seule).
 - Fichiers : `CasaEngine.Editor/Controls/SpritePreviewViewport.cs`, `SpriteAssetInspectorPanel.cs`, `GameEditor.cs`.
 - Étapes : sur le modèle d'`Animation2dAssetInspectorPanel.cs:261`.
 - Validation : build, tests, smoke ; vérifier l'édition des volumes de collision et de l'origine si elle passe par la vue.
 - Commit : `feat(editor): show sprites in the standard front 2D viewport`
+- Note de blocage (2026-12-11) : aucun code écrit. La vue du sprite (`SpritePreviewViewport`) n'édite rien à la souris (seul `OnViewportScrolled`, zoom à la molette ; les volumes de collision, l'origine et le hotspot s'éditent dans l'Inspector). En revanche elle **affiche** en surimpression les volumes de collision et le hotspot (cases « Collisions » et « Hotspot », `EditorSpriteOverlayRenderer.Draw` appelé depuis `OnViewportEndingDraw`), dessinés en MGUI avec un `pixelsPerUnit` et un centrage propres à cette vue. La vue standard (`WorldViewportPanel`, mode front 2D) ne publie ni l'état de sa caméra (échelle, cible) ni un point d'accroche de surimpression MGUI sur sa vue (seul `SetPostUiOverlay` existe, sans mapping monde vers écran) ; `SpriteRendererComponent.IsDrawCollisionsEnabled` est un drapeau global du jeu, inutilisable pour une seule vue. Migrer sans cette surimpression supprimerait un affichage existant, ce que le chantier s'interdit (« il déplace ce qui existe »). Voir O3.
 
 ### ⏳ T2.2 — Document `.texture` : sampler dans l'Inspector, image dans une vue pilotable
 
@@ -259,6 +260,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 |---|---|---|
 | O1 | Une disposition de dock sauvegardée avec un onglet d'aperçu le restaure en « Panel unavailable » (`asset-documents.md`) ; la migration ne doit pas changer ce comportement sans demande. | T1.1 à T3.1 |
 | O2 | `EditorDocumentKind` est-il écrit dans un fichier (disposition, préférences) ? Non trouvé dans `CasaEngine.Editor/Workspaces` ; à confirmer par `rg` avant d'ajouter des valeurs. | T1.1 |
+| O3 | Sprite (T2.1) : la vue standard ne peut pas reprendre la surimpression des volumes de collision et du hotspot sans nouveauté dans `WorldViewportPanel`. Choisir : (a) exposer l'état de la caméra front 2D (échelle en pixels par unité, cible) et un point d'accroche de surimpression MGUI sur la vue standard, puis reprendre `EditorSpriteOverlayRenderer` (recommandé : petit, et réutilisable par l'animation 2D) ; (b) abandonner l'affichage des collisions et du hotspot dans la vue du sprite ; (c) garder la vue propre du sprite. | T2.1 |
 
 ## Hors périmètre
 
