@@ -135,11 +135,12 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR des gestes d'entité
+### ✅ T0.1 — ADR des gestes d'entité
 
 - Objectif : enregistrer P1 à P8 et D5, le compteur `AnimationPlayGeneration` tels que l'auteur les a tranchés, avec le format de chaque action et l'API des paramètres de lecture (P3), au statut `Proposed`.
 - Fichiers : `docs/decisions/0303-<titre>.md` (numéro revérifié), `docs/decisions/README.md`.
 - Validation : contrôle des docs (`bash Tools/check-docs.sh --strict`, ou sa copie sans la boucle d'information SIZE si le script dépasse le délai, comme en T3.1 du plan précédent ; le dire dans la note).
+- Note (2026-12-11) : ADR-0303 `Proposed`, indexée. Contrôle des docs : le script du dépôt dépasse le délai dans sa boucle d'information SIZE ; sa copie sans cette boucle (`--root` du dépôt) donne 0 violation.
 - Commit : `docs(decisions): record entity gestures in cutscenes`
 
 ## Phase 1 — Runtime (et cœur éditeur de chaque action)
@@ -271,7 +272,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Base : le plan précédent n'est pas fusionné dans `main`. Ce plan part de sa branche (`c6e1ad2d4`) ; s'il est fusionné avant le début du code, rebaser sur `main`. À confirmer par l'auteur. | toutes |
+| O1 | Répondu le 2026-12-11 : le plan part de la branche du plan précédent (`c6e1ad2d4`), lancé en mode AUTO. | toutes |
 | O2 | Pose tenue d'un clip non bouclé après sa fin : à lire dans `AnimationController`. | T1.1 |
 | O3 | Lecture de l'axe vertical d'un monde par une action (politique d'espace) : à établir. | T1.2, T1.3 |
 | O4 | Répondu le 2026-12-11 : P1 à P8 = (a). | toutes |
