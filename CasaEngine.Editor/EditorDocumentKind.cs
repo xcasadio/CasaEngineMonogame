@@ -15,4 +15,5 @@ public enum EditorDocumentKind
     TileMap,
     AudioMixer,
     AssetPreview,
+    StaticModel,
 }

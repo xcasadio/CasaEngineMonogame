@@ -145,7 +145,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 - Commit : `feat(editor): show glTF previews in the standard viewport with an inspector`
 - Note de validation (2026-12-11) : build de `CasaEngine.Editor` sans erreur ; 74 tests filtrés (`GltfModelPreview`, `AssetPreview`, `ContextualToolPanel`, `EditorHistoryContext`) réussis ; capture d'automation sur `battle-model-actor-0-party-member-0.glb` (projet FF7, `viewport.editor.json` restauré) : modèle dans la vue standard avec grille, métadonnées dans l'Inspector, Hierarchy « No hierarchy » ; orbite essayée par l'auteur pendant l'essai. Le modèle reste mis à l'échelle à 2 unités par `ModelPreviewViewport` (taille du jeu de lumières) ; les gizmos des lumières d'aperçu s'affichent comme dans les documents Entity et Material.
 
-### ⏳ T1.2 — Document `.staticModel` dans la vue standard, meshes et matériaux dans l'Inspector
+### ✅ T1.2 — Document `.staticModel` dans la vue standard, meshes et matériaux dans l'Inspector
 
 - Objectif : la liste des meshes et sous-meshes avec leur sélecteur de matériau passe dans l'Inspector ; la vue devient un `WorldViewportPanel` pilotable ; Save et Reload suivent les autres documents.
 - Fichiers : `CasaEngine.Editor/Controls/StaticModelAssetDocumentPanel.cs`, `ModelPreviewViewport.cs`, `GameEditor.cs`, `EditorDocumentKind.cs`, `docs/editor/asset-documents.md`.
@@ -155,6 +155,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
   3. Vérifier `--set-static-model-material` (P6).
 - Validation : build, tests, automation `--open-asset <x>.staticModel --set-static-model-material 0=<id>` (rapport identique), smoke.
 - Commit : `feat(editor): move the static model document to the standard viewport and inspector`
+- Note de validation (2026-12-11) : build de `CasaEngine.Editor` sans erreur ; 182 tests filtrés (`StaticModel`, `AssetPreview`, `ContextualTool`, `EditorHistoryContext`) réussis. Capture d'automation sur `OrientedSpriteSample/Models/box.staticModel` : cube dans la vue standard (grille, lumières d'aperçu), nom, fichier, Save/Reload, ligne Mesh 0 et sélecteur de matériau dans l'Inspector, rien dans la vue. `--set-static-model-material 0=<id box-material>` : diagnostics `Automation static model edit: mesh 0 material_asset_id=...` inchangés, cube orange à la capture, fichier restauré octet pour octet. Nouvelle valeur `EditorDocumentKind.StaticModel` (en fin d'énumération, sans correspondance d'historique : pas d'undo pour ce document, comme avant). Le contenu de l'Inspector est dans un `MGScrollViewer` (la ligne de matériau déborde horizontalement comme dans l'ancienne liste). Le code mort `ModelPreviewViewport.CreateContent` reste pour T4.1.
 
 ### ⏳ T1.3 — Document `.skeletonAnim` dans la vue standard, informations dans l'Inspector
 

@@ -54,7 +54,7 @@ The logic without UI is `CasaEngine.EditorServices/Textures/TextureAssetDocument
 
 ## `.staticModel`
 
-`StaticModelAssetDocumentPanel` shows a `StaticModel` asset in 3D and assigns its materials:
+`StaticModelAssetDocumentPanel` shows a `StaticModel` asset in 3D and assigns its materials (ADR-0300). The tab is the model in the standard viewport (editor camera and its controls, grid, framing of the model when the tab opens; a click selects the model, so F frames it again; the model cannot be moved), on the preview world that `ModelPreviewViewport` builds. The model name, file, status line, Save, Reload and the rows below are in the Inspector while the tab is the active document (`EditorDocumentKind.StaticModel`):
 
 - one row per mesh and per sub-mesh, with its material name and id, a picker restricted to `material` assets, and None to clear it;
 - saving changes the material ids and writes vertices, indices, nodes and the other fields back unchanged. A mesh without slot metadata gets the values the loader fills in (`slot_name`, `material_slot_index`, `StaticModelMaterialSlots.EnsureMetadata`);
@@ -91,4 +91,3 @@ A tool that builds entities in code, without a running game, writes a `.world` f
 
 - An engine asset format without a document (`.model`, `.skeleton`, `.retargetProfile`, `.environment`, `.gameMode`, `.gameplayMode`, `.tileset`, `.buttonsMapping`, `.dialogue`, `.shader`) does not open; the automation reports it with exit code 1.
 - A dock layout saved with one of these tabs restores it as "Panel unavailable".
-- The `.staticModel` document still uses a fixed three-quarter camera that frames the model's bounds.
