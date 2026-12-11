@@ -117,7 +117,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 
 ## Phase 0 — Règle
 
-### ⏳ T0.1 — ADR : un asset visualisable s'ouvre dans la vue standard, ses informations dans l'Inspector
+### ✅ T0.1 — ADR : un asset visualisable s'ouvre dans la vue standard, ses informations dans l'Inspector
 
 - Objectif : ADR-0300 (`Proposed`) qui pose la règle pour tout asset visualisable présent et futur : vue `WorldViewportPanel` sur un monde d'aperçu, caméra éditeur standard, informations et paramètres dans l'Inspector contextuel, commandes de lecture dans une barre d'outils ; exceptions décidées par l'auteur (réponses à Q1 à Q9).
 - Fichiers : `docs/decisions/0300-<titre>.md`, `docs/decisions/README.md` (skill `adr`).
@@ -126,6 +126,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
   2. L'inscrire dans l'index.
 - Validation : `bash Tools/check-docs.sh --strict` sans erreur.
 - Commit : `docs(decisions): asset previews open in the standard viewport with an inspector`
+- Note de validation (2026-12-11) : ADR-0300 `Proposed` écrite et indexée ; `check-docs.sh --strict` relancé, résultat relevé à la validation globale.
 
 ---
 
