@@ -203,6 +203,72 @@ public sealed class ManualClockCutsceneDirectorTests
         Assert.Equal(CutsceneRuntimeState.Playing, director.GetDebugSnapshot().State);
     }
 
+    public static TheoryData<CutsceneActionData> WorldTimeActions() => new()
+    {
+        new MoveToCutsceneActionData { EntityName = "Actor" },
+        new NavigateToCutsceneActionData { EntityName = "Actor" },
+        new FadeScreenCutsceneActionData { DurationSeconds = 1f },
+        new FadeScreenFramesCutsceneActionData { Frames = 10 },
+        new PlayVideoCutsceneActionData { Target = "video" },
+        new PlayVideoSpriteCutsceneActionData { EntityName = "Actor" },
+        new StartVideoSpriteCutsceneActionData { EntityName = "Actor" },
+        new PlayCameraTrackCutsceneActionData { EntityName = "Actor" },
+        new StartCameraTrackCutsceneActionData { EntityName = "Actor" },
+        new MoveSpriteCutsceneActionData { EntityName = "Actor" },
+        new TintSpriteCutsceneActionData { EntityName = "Actor" },
+        new ExitOnInputCutsceneActionData(),
+        new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip", FadeSeconds = 0.25f },
+    };
+
+    [Theory]
+    [MemberData(nameof(WorldTimeActions))]
+    public void AWorldTimeAction_IsRefusedAtPlay_UnderAManualDirectorOnly(CutsceneActionData action)
+    {
+        var world = new World();
+        CutsceneDirector manual = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        var asset = new CutsceneAsset
+        {
+            Name = "Mixed",
+            RootAction = new SequenceCutsceneActionData { Actions = { new WaitFramesCutsceneActionData { Frames = 1 }, action } },
+        };
+
+        manual.Play(asset);
+        world.CutsceneDirector.Play(asset);
+
+        CutsceneDebugSnapshot snapshot = manual.GetDebugSnapshot();
+        Assert.Equal(CutsceneRuntimeState.Invalid, snapshot.State);
+        Assert.Contains(snapshot.ValidationMessages, message => message.Path == "root_action.actions[1]" && message.Message.Contains("game-driven clock", StringComparison.Ordinal) && message.Message.Contains(action.Type, StringComparison.Ordinal));
+        Assert.DoesNotContain(world.CutsceneDirector.GetDebugSnapshot().ValidationMessages, message => message.Message.Contains("game-driven clock", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void GesturesClipsSoundsAndEvents_PlayUnderAManualDirector()
+    {
+        var world = new World();
+        AddActor(world, "Actor", Vector3.Zero);
+        AddActor(world, "Target", new Vector3(5f, 0f, 0f));
+        CutsceneDirector manual = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        var asset = new CutsceneAsset
+        {
+            Name = "Allowed",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new FaceEntityCutsceneActionData { EntityName = "Actor", TowardName = "Target", Seconds = 0.2f },
+                    new MoveByCutsceneActionData { EntityName = "Actor", Offset = new Vector3(0f, 0f, 1f), Seconds = 0.2f },
+                    new EventCutsceneActionData { Name = "impact" },
+                    new WaitCutsceneActionData { Seconds = 0.2f },
+                },
+            },
+        };
+
+        manual.Play(asset);
+
+        Assert.Equal(CutsceneRuntimeState.Playing, manual.GetDebugSnapshot().State);
+        Assert.Empty(manual.GetDebugSnapshot().ValidationMessages);
+    }
+
     /// <summary>Steps from the step on which the action starts to the step on which it ends, under a manual director.</summary>
     private static int MeasureSteps(CutsceneActionData action) => MeasureSteps(new World(), action);
 

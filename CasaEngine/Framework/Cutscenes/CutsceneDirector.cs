@@ -264,6 +264,11 @@ public sealed class CutsceneDirector
         _lastValidation = asset.Validate();
         ReportUnboundRoles(asset);
         ReportMissingParameters(asset);
+        if (_manualCoroutines != null && asset.RootAction != null)
+        {
+            ReportWorldTimeActions(asset, asset.RootAction, "root_action");
+        }
+
         if (!_lastValidation.IsValid)
         {
             _roleBindings.Clear();
@@ -446,6 +451,60 @@ public sealed class CutsceneDirector
             if (children[index] != null)
             {
                 ReportMissingParameters(asset, children[index], $"{path}.actions[{index}]");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
+    /// time or the world's frames, which the director's steps do not drive. PlaySound, PlayMusic and StopMusic only start
+    /// something at a step and are allowed; FadeMusic follows the steps of the director.
+    /// </summary>
+    internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
+    {
+        MoveToCutsceneActionData => "the character motion system moves the entity on the world's updates",
+        NavigateToCutsceneActionData => "the navigation agent moves the entity on the world's updates",
+        FadeScreenCutsceneActionData => "the screen effect service ramps the fade on the world's updates",
+        FadeScreenFramesCutsceneActionData => "the screen effect service ramps the fade on the world's frames",
+        PlayVideoCutsceneActionData => "a video plays on its own time",
+        PlayVideoSpriteCutsceneActionData => "a video plays on its own time",
+        StartVideoSpriteCutsceneActionData => "a video plays on its own time",
+        PlayCameraTrackCutsceneActionData => "the camera track advances on the world's updates",
+        StartCameraTrackCutsceneActionData => "the camera track advances on the world's updates",
+        MoveSpriteCutsceneActionData => "the sprite moves on the world's updates",
+        TintSpriteCutsceneActionData => "the sprite is tinted on the world's updates",
+        ExitOnInputCutsceneActionData => "input is read on the world's frames",
+        PlayClipCutsceneActionData { FadeSeconds: > 0f } => "a cross-fade of clips advances on the world's updates",
+        _ => null,
+    };
+
+    private void ReportWorldTimeActions(CutsceneAsset asset, CutsceneActionData action, string path)
+    {
+        string reason = GetWorldTimeReason(action);
+        if (reason != null)
+        {
+            _lastValidation.AddError(path, $"{action.Type} of cutscene '{asset.Name}' cannot play on a game-driven clock: {reason} (it follows the world's time).");
+        }
+
+        List<CutsceneActionData> children = action switch
+        {
+            SequenceCutsceneActionData sequence => sequence.Actions,
+            ParallelCutsceneActionData parallel => parallel.Actions,
+            RepeatCutsceneActionData repeat => repeat.Actions,
+            AtCutsceneActionData at => at.Actions,
+            _ => null,
+        };
+
+        if (children == null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < children.Count; index++)
+        {
+            if (children[index] != null)
+            {
+                ReportWorldTimeActions(asset, children[index], $"{path}.actions[{index}]");
             }
         }
     }

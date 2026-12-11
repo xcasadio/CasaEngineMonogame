@@ -173,7 +173,7 @@ Base : `main` du moteur à `7a023b7ba` (plans précédents fusionnés). Branche 
 - Note : `SkinnedMeshComponent.DriveAnimation` (interne) → `AnimationController.DriveCurrentState` : pose au temps choisi, images clés franchies, `AnimationLooped` et `AnimationFinished`, sans changer la génération. `PlayClip` sous un directeur manuel met le clip en pause, pose le pas 0 tout de suite puis chaque pas (`ClipDrive`) ; avant le pas de fin, la pose reste juste sous la durée, pour que le clip finisse à ce pas-là. `wait: "none"` : la pose continue par une coroutine du directeur et s'arrête quand la lecture n'est plus en cours. O1 : un fondu en cours n'est pas posé (`DriveCurrentState` ne fait rien pendant un fondu), donc `fade_seconds` > 0 est refusé en T1.4. Tests `ManualClockPlayClipTests` (milieu de chaque pas et fin après N pas, `hit` au pas 3 et fin au pas 10 une seule fois, mises à jour du monde sans effet, autre appelant, boucle sans attente qui s'arrête sur sa dernière pose) ; 1084 tests de cutscene et d'animation réussis ; builds des deux solutions : 0 erreur.
 - Commit : `feat(cutscenes): pose skeletal clips on the steps of a game-driven clock`
 
-### ⏳ T1.4 — Actions sur le temps du monde
+### ✅ T1.4 — Actions sur le temps du monde
 
 - Objectif : P4.
   - Recenser, preuve dans le code à l'appui, les actions dont l'effet avance avec le temps du monde et pas avec le directeur. Candidates : `MoveTo`, `NavigateTo`, `MoveSprite`, `TintSprite`, `FadeScreen`, `FadeScreenFrames`, `FadeMusic`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `ExitOnInput`.
@@ -181,6 +181,7 @@ Base : `main` du moteur à `7a023b7ba` (plans précédents fusionnés). Branche 
   - Rien ne change sous le directeur du monde.
 - Fichiers : `CutsceneDirector.cs` (contrôle au `Play`) ; tests.
 - Validation : builds, tests (une cutscene avec une de ces actions est `Invalid` sous un directeur manuel et valide sous celui du monde ; une cutscene de gestes, clips, sons et événements est valide sous les deux).
+- Note : `CutsceneDirector.GetWorldTimeReason`, contrôlé au `Play` d'un directeur manuel (erreur par action, chemin et raison). Refusées, preuve dans le code : `MoveTo` (mouvement de personnage, mis à jour par le monde), `NavigateTo` (agent de navigation), `FadeScreen` (la rampe avance dans `ScreenEffectService.Update`, d'après le commentaire de `FadeScreenInstruction`), `FadeScreenFrames` (rampe en images du monde par `StartFadeFrames`), `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite` (temps de la vidéo), `PlayCameraTrack`, `StartCameraTrack` (piste avancée par son composant), `MoveSprite`, `TintSprite` (`StartMove`, `StartTint` : effet sur le temps du composant), `ExitOnInput` (entrée lue aux images du monde), `PlayClip` avec `fade_seconds` > 0 (O1). Permises : `PlaySound`, `PlayMusic`, `StopMusic` (lancées à un pas, O2) et `FadeMusic`, dont `FadeMusicBusInstruction` avance avec le delta du contexte, donc avec les pas du directeur (sa fin suit une somme en `float`, limite écrite en T2.1). Tests : chaque action refusée sous un directeur manuel et pas sous celui du monde ; gestes et événements permis. 717 tests de cutscene réussis ; builds : 0 erreur.
 - Commit : `feat(cutscenes): refuse world-time actions on a game-driven clock`
 
 ## Phase 2 — Démo, documentation, vérification
