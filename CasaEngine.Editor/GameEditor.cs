@@ -2831,6 +2831,11 @@ public partial class GameEditor : Game, IObservableUpdate
             {
                 animationClipPreviewPanel.ReleaseInputIfOutside(e.Position);
             }
+
+            foreach (var particleInspectorPanel in _particleInspectorPanels.Values)
+            {
+                particleInspectorPanel.ReleaseInputIfOutside(e.Position);
+            }
         };
     }
 
@@ -6014,7 +6019,7 @@ public partial class GameEditor : Game, IObservableUpdate
         bool createdPanel = false;
         if (!_particleInspectorPanels.TryGetValue(panelId, out var inspectorPanel))
         {
-            inspectorPanel = new ParticleAssetInspectorPanel(_mainWindow, _editorRuntime, GraphicsDevice);
+            inspectorPanel = new ParticleAssetInspectorPanel(_mainWindow, _editorRuntime, GraphicsDevice, _windowInputSource);
             inspectorPanel.DirtyStateChanged += OnParticleInspectorDirtyStateChanged;
             _particleInspectorPanels.Add(panelId, inspectorPanel);
             createdPanel = true;
@@ -7978,6 +7983,14 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
             {
                 animationClipPreviewPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
+            }
+        }
+
+        using (EditorPerformanceProbe.BeginPhase("ParticlePanels.UpdateInput"))
+        {
+            foreach (var particleInspectorPanel in _particleInspectorPanels.Values)
+            {
+                particleInspectorPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
             }
         }
 
@@ -11676,6 +11689,10 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
             {
                 animationClipPreviewPanel.DrawViewport(gameTime);
+            }
+            foreach (var particleInspectorPanel in _particleInspectorPanels.Values)
+            {
+                particleInspectorPanel.DrawViewport(gameTime);
             }
             foreach (var animation2dInspectorPanel in _animation2dInspectorPanels.Values)
             {

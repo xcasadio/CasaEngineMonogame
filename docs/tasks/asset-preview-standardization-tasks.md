@@ -169,7 +169,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 - Commit : `feat(editor): move the animation clip preview to the standard viewport and inspector`
 - Note de validation (2026-12-11) : build de `CasaEngine.Editor` sans erreur ; aucun document d'aide ne décrit cet aperçu (`rg` dans `docs/editor` et `docs/engine`), aucune doc modifiée. **Reste à tester (🧪)** : aucun `.skeletonAnim` n'existe dans `Projects/` ni sous `D:\development` (`find`, `fd -e skeletonAnim`), donc le personnage animé n'a pas pu être vu dans la vue standard (lecture, orbite pendant la lecture, cadrage F, bascule Clip/Blend). Vérifié sur un clip minimal fabriqué dans une copie du projet `OrientedSpriteSample` (hors dépôt, sans maillage compatible) : barre Pause/Mode/Reset au-dessus de la vue standard (grille, caméra éditeur), titre, source, options Loop/Apply Root Motion, curseurs Speed/Blend Weight, statut et métriques dans l'Inspector, rien dans la vue. Métriques : la chaîne n'est reconstruite que si la durée, le temps (centièmes), le mouvement racine (millièmes) ou le dernier événement affichés changent. Les métodes de rendu propre (`EnsureRenderViewCreated`, `OnViewportBoundsChanged`, `RefreshPreviewAfterDraw`) restent pour T4.1.
 
-### ⏳ T1.4 — Vue standard pour l'effet de particules
+### ✅ T1.4 — Vue standard pour l'effet de particules
 
 - Objectif : le document `.particle` affiche son monde d'aperçu dans un `WorldViewportPanel` pilotable au lieu de la vue propre de `ParticlePreviewViewport` (molette seule) ; les métriques passent dans l'Inspector existant ; la barre de lecture reste (P4) ; « Reset Camera » devient le cadrage F standard.
 - Fichiers : `CasaEngine.Editor/Controls/ParticlePreviewViewport.cs`, `ParticleAssetInspectorPanel.cs`, `GameEditor.cs`, doc du particle editor (à identifier au début de la tâche).
@@ -179,6 +179,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
   3. Garder l'instantané d'automation (P6).
 - Validation : build, tests, smoke (effet en boucle, orbite).
 - Commit : `feat(editor): show particle effects in the standard viewport`
+- Note de validation (2026-12-11) : build de `CasaEngine.Editor` sans erreur ; aucun test existant ne couvre ces panneaux. Capture d'automation sur `SpriteCutsceneSample/Particles/Sparks.particle` : effet en boucle dans la vue standard (grille, caméra éditeur, contours des émetteurs), barre Play/Pause/Stop/Restart au-dessus de la vue, statut, métriques, Loop et Sim Speed dans l'Inspector au-dessus des émetteurs, rien d'autre dans la vue ; l'instantané d'automation (`Preview Asset/Path/Playback/Loop/...`) est inchangé dans les diagnostics. Écarts assumés : Loop et Sim Speed (options, pas commandes) passent aussi dans l'Inspector avec le statut et les métriques ; le bouton « Reset Camera » et le zoom à la molette sont retirés (remplacés par la caméra standard et F). Les métriques ne reconstruisent leur chaîne que lorsqu'une valeur affichée change. `CreateViewportContent` et le reste de la vue propre restent pour T4.1. Doc : `docs/engine/particle-system-features.md`.
 
 ---
 

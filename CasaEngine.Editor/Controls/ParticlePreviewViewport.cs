@@ -25,6 +25,13 @@ using MonoGame.Extended;
 
 namespace CasaEngine.Editor.Controls;
 
+/// <summary>
+/// The preview world of one particle effect, with its playback state and commands. A document that shows the world in the
+/// standard viewport (ADR-0300) reads <see cref="GetOrCreatePreviewWorld"/>, <see cref="PreviewEntity"/> and
+/// <see cref="EnvironmentOverride"/>, puts <see cref="CreatePlaybackToolbar"/> above the view and
+/// <see cref="CreateInspectorSection"/> in the Inspector; it never calls <see cref="CreateViewportContent"/>, so no render
+/// target is created.
+/// </summary>
 internal sealed class ParticlePreviewViewport : IDisposable
 {
     private sealed class MguiPreviewViewHost : IViewHost, IViewScreenBoundsHost
@@ -75,6 +82,8 @@ internal sealed class ParticlePreviewViewport : IDisposable
     private readonly EditorParticleOverlayCollector _particleOverlayCollector = new();
 
     private MGDockPanel _root;
+    private MGElement _playbackToolbar;
+    private MGElement _inspectorSection;
     private MGStackPanel _controlsRoot;
     private MGTextBlock _statusText;
     private MGTextBlock _metricsText;
@@ -111,7 +120,14 @@ internal sealed class ParticlePreviewViewport : IDisposable
     private bool _lastMaxReached;
     private int _rtWidth = 360;
     private int _rtHeight = 260;
-    private string _lastMetricsText = string.Empty;
+    private int _shownAliveCount = int.MinValue;
+    private int _shownDeadCount;
+    private int _shownEmittedCount;
+    private int _shownKilledCount;
+    private int _shownMaxAliveCountReached;
+    private bool _shownMaxReached;
+    private ParticlePlaybackState _shownPlaybackState;
+    private float _shownSimulationSpeed;
     private float _zoomDistanceMultiplier = 1.0f;
     private bool _disposed;
     private bool _suspendControlCallbacks;
@@ -133,6 +149,109 @@ internal sealed class ParticlePreviewViewport : IDisposable
 
     public MGElement CreateContent()
         => CreateViewportContent();
+
+    /// <summary>The entity that holds the particle effect, or null before the preview world exists; a standard viewport frames it.</summary>
+    public Entity PreviewEntity => _previewEntity;
+
+    /// <summary>The neutral lighting environment of the preview, for a standard viewport that shows the preview world.</summary>
+    public WorldEnvironmentSettings EnvironmentOverride => _environmentOverride;
+
+    /// <summary>The Play, Pause, Stop and Restart buttons, for the toolbar above the standard viewport. Built on first call.</summary>
+    public MGElement CreatePlaybackToolbar()
+    {
+        if (_playbackToolbar != null)
+        {
+            return _playbackToolbar;
+        }
+
+        _playButton = CreateButton("Play", PlayPreview);
+        _pauseButton = CreateButton("Pause", PausePreview);
+        _stopButton = CreateButton("Stop", StopPreview);
+        _restartButton = CreateButton("Restart", RestartPreview);
+
+        var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 4,
+            Margin = new Thickness(4, 4, 4, 4),
+        };
+        toolbar.TryAddChild(_playButton);
+        toolbar.TryAddChild(_pauseButton);
+        toolbar.TryAddChild(_stopButton);
+        toolbar.TryAddChild(_restartButton);
+        _playbackToolbar = toolbar;
+
+        UpdatePlaybackButtons();
+        return _playbackToolbar;
+    }
+
+    /// <summary>
+    /// The playback details for the Inspector: the preview status, the metrics line, Loop and the simulation speed. Built on
+    /// first call.
+    /// </summary>
+    public MGElement CreateInspectorSection()
+    {
+        if (_inspectorSection != null)
+        {
+            return _inspectorSection;
+        }
+
+        _metricsText = new MGTextBlock(_window, "Alive: 0  Emitted: 0  Draw Calls: 0")
+        {
+            Margin = new Thickness(4, 0, 4, 0),
+            Opacity = EditorThemePalette.SecondaryTextOpacity,
+            FontSize = 10,
+            WrapText = true,
+            MinLines = 2,
+            HasStableTextFootprint = true,
+        };
+
+        _statusText = new MGTextBlock(_window, EscapeMarkup(_statusMessage))
+        {
+            Margin = new Thickness(4, 0, 4, 0),
+            Opacity = EditorThemePalette.SecondaryTextOpacity,
+            FontSize = 10,
+            WrapText = true,
+        };
+
+        var optionsRow = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 8,
+            Margin = new Thickness(4, 0, 4, 0),
+        };
+        _loopCheckBox = CreateCheckBox("Loop", _isLooping, isChecked =>
+        {
+            _isLooping = isChecked == true;
+            ApplyRuntimeConfiguration(restart: true);
+        });
+        optionsRow.TryAddChild(_loopCheckBox);
+
+        var speedRow = CreateSliderRow("Sim Speed", 0.0f, 3.0f, _simulationSpeed, "F2", out _speedSlider, value =>
+        {
+            _simulationSpeed = value;
+            if (_particleComponent != null)
+            {
+                _particleComponent.SimulationSpeed = value;
+            }
+
+            RefreshMetricsText();
+        });
+
+        var section = new MGStackPanel(_window, Orientation.Vertical)
+        {
+            Spacing = 4,
+            Margin = new Thickness(4, 0, 4, 6),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        section.TryAddChild(_metricsText);
+        section.TryAddChild(_statusText);
+        section.TryAddChild(optionsRow);
+        section.TryAddChild(speedRow);
+        _inspectorSection = section;
+
+        _shownAliveCount = int.MinValue;
+        RefreshMetricsText();
+        return _inspectorSection;
+    }
 
     public MGElement CreateViewportContent()
     {
@@ -710,6 +829,10 @@ internal sealed class ParticlePreviewViewport : IDisposable
         return MathHelper.Clamp(radius, 1.5f, 12.0f);
     }
 
+    /// <summary>
+    /// Updates the metrics line. It runs every frame while the effect plays, so the text is rebuilt only when a displayed
+    /// value changes.
+    /// </summary>
     private void RefreshMetricsText()
     {
         if (_metricsText == null)
@@ -717,15 +840,31 @@ internal sealed class ParticlePreviewViewport : IDisposable
             return;
         }
 
-        string metricsText =
-            $"Alive: {_lastAliveCount}  Dead: {_lastDeadCount}  Emit/Kill: {_lastEmittedCount}/{_lastKilledCount}  Max: {_lastMaxAliveCountReached}{(_lastMaxReached ? "!" : string.Empty)}\n" +
-            $"State: {DescribePlaybackState()}  Speed: {_simulationSpeed:0.##}x";
-        if (string.Equals(metricsText, _lastMetricsText, StringComparison.Ordinal))
+        ParticlePlaybackState playbackState = _particleComponent?.RuntimeInstance?.PlaybackState ?? ParticlePlaybackState.Stopped;
+        if (_lastAliveCount == _shownAliveCount
+            && _lastDeadCount == _shownDeadCount
+            && _lastEmittedCount == _shownEmittedCount
+            && _lastKilledCount == _shownKilledCount
+            && _lastMaxAliveCountReached == _shownMaxAliveCountReached
+            && _lastMaxReached == _shownMaxReached
+            && playbackState == _shownPlaybackState
+            && _simulationSpeed == _shownSimulationSpeed)
         {
             return;
         }
 
-        _lastMetricsText = metricsText;
+        _shownAliveCount = _lastAliveCount;
+        _shownDeadCount = _lastDeadCount;
+        _shownEmittedCount = _lastEmittedCount;
+        _shownKilledCount = _lastKilledCount;
+        _shownMaxAliveCountReached = _lastMaxAliveCountReached;
+        _shownMaxReached = _lastMaxReached;
+        _shownPlaybackState = playbackState;
+        _shownSimulationSpeed = _simulationSpeed;
+
+        string metricsText =
+            $"Alive: {_lastAliveCount}  Dead: {_lastDeadCount}  Emit/Kill: {_lastEmittedCount}/{_lastKilledCount}  Max: {_lastMaxAliveCountReached}{(_lastMaxReached ? "!" : string.Empty)}\n" +
+            $"State: {DescribePlaybackState()}  Speed: {_simulationSpeed:0.##}x";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
     }
 
