@@ -114,6 +114,14 @@ Lu sur `main` à `17a61fe3`, en lecture seule.
 
 ---
 
+## Vérification
+
+Vérificateur neuf, le 2026-12-11, sur `ff9e0f48..ac821e5e` : **CONFIRMED**. Builds des deux solutions à 0 erreur ; tests ciblés 92/92, tests GPU exécutés (6016 / 0 et 371 / 0) ; sonde GPU indépendante : l'image avec la propriété est peinte (aucun pixel noir dans le carré), orientation verticale juste sur une cible et sur le tampon arrière GL, chemin ordinaire inchangé à côté d'une entrée calée, repli identique au pixel près pour un sprite tourné, états GPU rendus à l'identique après `Flush`. Avis reportés :
+
+- P4 : `_screenTexelWarnedOwners` garde une référence forte sur chaque composant signalé tant que le rendu vit.
+- P4 : le test GPU ne vérifie pas que l'image calée est peinte (la sonde l'a vu, le test ne l'exige pas).
+- P3 : sous la suite complète, d'autres tests sans rapport échouent par instabilité (`CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, `EditorRemoteServerTests.NetworkRedirectorClient_IsDroppedWithoutAnAnswer`) et passent seuls.
+
 ## Points ouverts
 
 | Réf | Sujet | Tâche concernée |
