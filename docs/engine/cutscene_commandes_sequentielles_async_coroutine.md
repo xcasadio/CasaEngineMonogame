@@ -1,9 +1,9 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `4b947e4c`
-> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 24 actions, their JSON, failures, events and limits.
-> **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`), `CutsceneAssetJsonSerializer`, `World`
+> **Verified against:** `50a642fb`
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 27 actions, their JSON, roles that bind one asset to different entities, the `Event` action, extra directors, failures, events and limits.
+> **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `EventCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
 Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below. The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
 
@@ -20,9 +20,9 @@ CutsceneAsset (.cutscene)  ->  World.CutsceneDirector  ->  World.CoroutineManage
 
 ## Asset and format
 
-`CutsceneAsset` derives from `ObjectBase` and has `Version` (default `CutsceneAsset.CurrentVersion` = 1) and `RootAction`. It is a catalogued asset: extension `.cutscene` (`Constants.FileNameExtensions.Cutscene`), loaded by `CutsceneAssetLoader` registered in `AssetLoaderRegistry`. `asset_type` `cutscene` can be inferred from the extension. `CutsceneAsset.Validate()` calls `CutsceneValidator`.
+`CutsceneAsset` derives from `ObjectBase` and has `Version` (default `CutsceneAsset.CurrentVersion` = 1), `RootAction` and `Roles` (an ordered list of names). It is a catalogued asset: extension `.cutscene` (`Constants.FileNameExtensions.Cutscene`), loaded by `CutsceneAssetLoader` registered in `AssetLoaderRegistry`. `asset_type` `cutscene` can be inferred from the extension. `CutsceneAsset.Validate()` calls `CutsceneValidator`.
 
-`CutsceneAssetJsonSerializer` writes `id`, `name`, `type` (`CutsceneAsset`), `version`, `schema_version` and `root_action`; every action is an object with a `type` discriminator and snake_case fields. An unrecognised `type` loads as `UnknownCutsceneActionData`, which the validator refuses, so an engine without an action type rejects the cutscene instead of playing it wrongly.
+`CutsceneAssetJsonSerializer` writes `id`, `name`, `type` (`CutsceneAsset`), `version`, `schema_version`, `roles` (only when the asset declares a role, see "Roles") and `root_action`; every action is an object with a `type` discriminator and snake_case fields. An unrecognised `type` loads as `UnknownCutsceneActionData`, which the validator refuses, so an engine without an action type rejects the cutscene instead of playing it wrongly.
 
 ```json
 {
@@ -65,6 +65,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `FadeScreenFrames` | `from`, `to` (colours), `frames`, `layer`, `blend_mode`, all required | yes | ramp counted in updates, from an explicit colour; frames 0 applies the target at once |
 | `OpenScreen` | `target` (screen id or name) | no | opens a data-driven screen on the active UI view |
 | `PlayVideo` | `target` (screen id or name) | yes | opens a screen with `Video` elements, waits until none plays, removes it; fails if the screen has no `Video` element |
+| `Event` | `name` (required), `payload` (optional text) | no | raises `CutsceneDirector.EventRaised` at once and goes on in the same update; see "Event" |
 | `ChangeWorld` | `target` (world file name) | no | asks the game to load another world at the next update |
 | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `Repeat`, `ExitOnInput` | see "Sprite, repeat and exit-on-input actions" | | |
 | `PlayVideoSprite`, `StartVideoSprite` | `entity` | see their sections | |
@@ -81,11 +82,11 @@ Same fields as `MoveTo`, but the entity is driven through the navigation stack. 
 
 ### Validation
 
-`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; a missing or negative `frames`; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. Empty `Sequence`, `Parallel`, `Repeat` and `At` are warnings.
+`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; a missing or negative `frames`; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. With roles (below), it also refuses an `Event` without `name`, an empty, duplicated or non-identifier role name, and an `entity` of the form `$name` whose role the asset does not declare. Empty `Sequence`, `Parallel`, `Repeat` and `At` are warnings.
 
 ## CutsceneDirector
 
-Public API: `Play(CutsceneAsset)`, `Stop()`, `IsPlaying`, `GetDebugSnapshot()`, events `Ended`, `ActionStarted`, `ActionEnded`, properties `PlayElapsedSeconds`, `PlayElapsedFrames`, `EffectHost`.
+Public API: `Play(CutsceneAsset)`, `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>)` (roles, below), `Stop()`, `IsPlaying`, `GetDebugSnapshot()`, events `Ended`, `ActionStarted`, `ActionEnded`, `EventRaised`, properties `PlayElapsedSeconds`, `PlayElapsedFrames`, `EffectHost`.
 
 - **States** (`CutsceneRuntimeState`): `Idle`, `Playing`, `Completed`, `Stopped`, `Invalid`, `Failed`.
 - **Play.** A null asset throws `ArgumentNullException`. It stops the play in progress, validates the asset (an invalid asset goes to `Invalid`, starts nothing and raises no `Ended`), then starts one coroutine owned by the director and named `Cutscene:<asset name>` on `World.CoroutineManager`.
@@ -96,7 +97,49 @@ Public API: `Play(CutsceneAsset)`, `Stop()`, `IsPlaying`, `GetDebugSnapshot()`, 
 - **`ICutsceneEffectHost`** (`EffectHost`): lets the caller supply `Audio` (`AudioService`) and `ScreenEffects` (`ScreenEffectService`) for the play, and `AllowGameRequest(action)`, asked before `ChangeWorld`, `OpenScreen`, `PlayVideo` and `ExitOnInput`; returning false skips the action and the play carries on. With no host the services of the world's game are used. A host with a null service plays no sound and makes fades end at once (it never falls back on the game's service). The editor preview uses it (`CutscenePreviewEffectHost`).
 - **Debug snapshot** (`CutsceneDebugSnapshot`): `State`, `AssetId`, `AssetName`, `AssetFileName`, `ActiveHandle`, `ValidationMessages`, `ActiveCoroutines` (the coroutines owned by the director, from `CoroutineManager.GetActiveCoroutines`), and, for the navigation action, `ActiveActionType`, `ActiveActionEntityName`, `ActiveActionDestination`, `ActiveActionState`, `ActiveActionStopReason`. The editor shows it read-only (`CutsceneReadOnlyDocumentBuilder`, `CutsceneDetailsPanel`).
 
-Entity binding: actions find an entity by exact `Entity.Name` with a linear search in `World.Entities` and take the first match. There is no stable identifier, no duplicate-name handling and no binding to a camera, dialogue or input system.
+Entity binding: an `entity` field that does not start with `$` is an entity name: the action finds it by exact `Entity.Name` with a linear search in `World.Entities` and takes the first match, so two entities with one name are not told apart. A field of the form `$name` targets a role, which a play binds to one entity (next section). There is no binding to a camera, dialogue or input system.
+
+## Roles (ADR-0302)
+
+A role lets one asset be played by different entities. The asset declares role names, its actions target a role, and each play binds every role to an entity.
+
+- **Declaration.** `CutsceneAsset.Roles`, saved as `"roles": ["attacker", "target"]` and left out when empty. A role name is not empty, is unique in the asset and is made of ASCII letters, digits, `-` and `_`.
+- **Reference.** An action targets a role with `$name` in its `entity` field, for example `{ "type": "MoveTo", "entity": "$attacker", ... }`. The ten actions that have an `entity` field accept it: `MoveTo`, `NavigateTo`, `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack` and `StartCameraTrack`. A name without `$` stays an entity name, so an entity whose name begins with `$` can no longer be targeted by name.
+- **Binding.** `CutsceneDirector.Play(asset, roles)` takes a dictionary from role name to `Entity`. The director copies it: changing the dictionary afterwards changes nothing, and the bindings are cleared when the play ends, before the `Ended` handlers run. A binding for a role the asset does not declare is ignored. `Play(asset, null)` throws `ArgumentNullException`; `Play(asset)` is the call without bindings.
+- **Unbound role.** A declared role without a binding starts nothing: the state is `Invalid`, no `Ended` is raised, and the validation messages of the debug snapshot name the role (`roles[0]: Role 'attacker' of cutscene '<name>' is not bound to an entity.`). A role that no action uses must still be bound.
+- **Resolution.** `$name` is resolved when the action starts, to the bound `Entity`, and that entity must still be in the world, which is checked by reference (never by name). An entity that left the world fails the play like an entity that is not found (`... target entity '$attacker' was not found.`). The `finally` blocks of `PlayVideoSprite` and `PlayCameraTrack` also check by reference, so two entities with the same name do not mix up.
+- **Validation.** `$name` where `name` is not a declared role is an error of the action (`MoveTo.entity '$x' is not a declared role of the cutscene.`); so are an empty, duplicated or non-identifier role name, and a `roles` value that is not a list of strings.
+- **The next cutscene of `ExitOnInput` has no bindings (O5).** The watch plays `next_cutscene` with `Play(asset)`. A next cutscene that declares a role is therefore `Invalid`: chain cutscenes that declare roles from game code with `Play(asset, roles)`, not with `ExitOnInput`.
+- **Two plays on one entity.** Nothing arbitrates: two plays may drive the same entity, and the game decides which plays run.
+
+## Event (ADR-0302)
+
+`Event` tells the game that something happens at this point of the cutscene, for example an impact. It has a required `name` and an optional `payload` (any text, empty included), and takes no time: the next action of the `Sequence` runs in the same update.
+
+- **`CutsceneDirector.EventRaised`** is a `CutsceneEventHandler`: `void (in CutsceneEventNotification notification)`. The notification holds `Name`, `Payload` (null when the asset gives none), `Action` (the `EventCutsceneActionData`), `ElapsedSeconds` and `ElapsedFrames` (the play clock at that moment). The engine gives no meaning to the name: the game decides.
+- A failed, stopped or replaced play raises nothing. A handler exception is logged with its context and does not interrupt the play, like the one of `ActionStarted` (rethrown only when `CoroutineManager.ThrowCoroutineExceptionsInDebug` is set).
+- **A handler may act on the director.** If it calls `Stop`, nothing more of that play runs in the same update (a stopped play counts as aborted for the code of its actions that is still on the stack); if it calls `Play`, the new play stands and the old one ends `Stopped` without running anything more. This is the same rule as for `Ended`.
+- The editor preview ignores the event (nobody subscribes); the timeline shows an `Event` as a marker on the Flow row.
+
+## Extra directors (ADR-0302)
+
+A director plays one cutscene at a time, and `Play` replaces the play in progress. To play two cutscenes in one world at once, ask the world for another director:
+
+```csharp
+var director = world.RuntimeSystems.CreateCutsceneDirector();
+director.Ended += OnEnded;
+director.EventRaised += OnEvent;
+director.Play(asset, new Dictionary<string, Entity> { ["attacker"] = hero });
+// ...
+world.RuntimeSystems.ReleaseCutsceneDirector(director);
+```
+
+- Each extra director has the guarantees of one play of `World.CutsceneDirector`: its own state, play clock, coroutines and motion requests. `WorldRuntimeSystems.Update` advances the clock of each one after the coroutine update, and `WorldRuntimeSystems.Clear` stops each one (each play ends `Stopped`); the directors stay registered after a `Clear`.
+- `ReleaseCutsceneDirector` stops the director and unregisters it; the director cannot play afterwards (`Play` throws `InvalidOperationException`). Releasing the world's own director, an unknown director or one that is already released throws `ArgumentException`.
+- **Calls during a pass.** A handler of `Ended` or `EventRaised` runs inside `Update` or `Clear` and may create or release a director. `Update` and `Clear` walk the list by index up to the count read when they start, so a director created during a pass is neither advanced nor stopped by it, and a director released during a pass is stopped at once and removed when the outermost pass ends.
+- **Limit: the debug snapshot.** `GetDebugSnapshot().ActiveCoroutines` selects the coroutines whose owner is named `CutsceneDirector`, and every director has that name: with extra directors the list holds the coroutines of all of them.
+- **Limit: one world.** The extra directors belong to the world that created them; nothing moves a play from one world to another.
+
 
 ## Sprite, repeat and exit-on-input actions (ADR-0129)
 
@@ -265,7 +308,7 @@ Example, the sprite actions of one lap:
 
 ## Editor
 
-Cutscenes are opened, edited (action tree, typed properties, timeline, preview in an isolated world), saved and previewed in the editor: see [../editor/cutscene-editor.md](../editor/cutscene-editor.md). The editor services are in `CasaEngine.EditorServices/Cutscenes/` (`CutsceneActionCatalog`, `CutsceneEditSession`, `CutsceneTimelineProjection`, `CutscenePreviewEffectHost`, ...) and the panels in `CasaEngine.Editor/Controls/Cutscene*Panel.cs`.
+Cutscenes are opened, edited (action tree, typed properties, timeline, preview in an isolated world), saved and previewed in the editor: see [../editor/cutscene-editor.md](../editor/cutscene-editor.md). The editor services are in `CasaEngine.EditorServices/Cutscenes/` (`CutsceneActionCatalog`, `CutsceneEditSession`, `CutsceneTimelineProjection`, `CutscenePreviewEffectHost`, ...) and the panels in `CasaEngine.Editor/Controls/Cutscene*Panel.cs`. The editor adds, renames and removes the roles of a cutscene and edits the `Event` action; its preview does not bind roles and reports an unbound role instead of playing.
 
 ## Limits
 
@@ -275,6 +318,6 @@ Cutscenes are opened, edited (action tree, typed properties, timeline, preview i
 
 ## Samples and tests
 
-- Demos: `CutsceneMoveToDemo` (`Content/Cutscenes/move_to_direct.cutscene`) and `CutsceneNavigateToDemo` (`Content/Cutscenes/navigate_to_grid.cutscene`), registered under the Cutscenes theme of `DemosGame`.
+- Demos: `CutsceneMoveToDemo` (`Content/Cutscenes/move_to_direct.cutscene`), `CutsceneNavigateToDemo` (`Content/Cutscenes/navigate_to_grid.cutscene`) and `CutsceneRolesDemo` (an asset built in code: one role, two cubes, two extra directors, an `Event` that flashes the cube), registered under the Cutscenes theme of `DemosGame`.
 - Sample projects with a README: `Projects/SpriteCutsceneSample`, `Projects/SpriteDrawOrderSample`, `Projects/TimedScreenSample`, `Projects/VideoSpriteSample`, `Projects/VideoSpriteExitSample`, `Projects/VideoSample`.
 - Tests: `CasaEngine.Tests/Cutscenes/` (director, serializer, each action family, effect host, notifications, `Ended` handler exceptions, sample data) and `CasaEngine.Tests/EditorServices/Cutscenes/`.

@@ -1,11 +1,11 @@
 # Cutscene editor
 
 > **Status:** Implemented
-> **Verified against:** `f79f87a5`
-> **Summary:** The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, and a transport-driven preview in an isolated world.
+> **Verified against:** `50a642fb`
+> **Summary:** The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, the roles and the `Event` action of a cutscene, and a transport-driven preview in an isolated world.
 > **Code:** `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, `CutsceneDirector`
 
-Decisions: see ADR-0134, ADR-0135, ADR-0136, ADR-0137, ADR-0138, ADR-0139, ADR-0140, ADR-0141, ADR-0142 and ADR-0280.
+Decisions: see ADR-0134, ADR-0135, ADR-0136, ADR-0137, ADR-0138, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0280 and ADR-0302.
 
 ## Summary
 
@@ -17,7 +17,7 @@ The document itself keeps the transport bar, a status line and a preview of an i
 
 1. Open a `.cutscene` file from the Content Browser. Clicking its tab again makes it the active document, so undo and redo target its history.
 2. **Hierarchy** shows one row per action: its type, then a short summary (`MoveSprite  orb-left → (-60, 35) @ 120`, `Wait  1.5 s`, `Repeat  forever` for a count of 0, `Repeat  ×3`; a missing value shows `?`, an empty name `(none)`; a `Sequence` or a `Parallel` shows `2 actions`). Select a row to edit that action.
-3. **Inspector** shows the type and path of the selected action (`root_action.actions[2]`, or `(not in the cutscene)`), a `Properties` section with one row per property (a label of fixed width and a field of the right kind, see "Typed fields"), then a `Messages` section: the validator messages of that action (`Error: ...`, `Warning: ...`), its format errors (`Format error: <key> - ...`) and its load losses (`Load loss: <key> - ...`), or `No validation message for this action.`. A `Sequence` or a `Parallel` shows `This action has no property of its own.`; an action of an unknown type shows `Unknown action type: it cannot be edited and a save is refused.`. Without a selection it shows the cutscene view: the asset name, the file path (`No source path.` when none), a `Validation` section (one line per validator message as `<Severity>: <path> - <message>`, one per load loss as `Load loss: <path> (<key>) - ...`, or `No validation warnings or errors.`) and an `Editor play mode` section (runtime state, number of coroutines and, while an action runs, its type, entity, state and stop reason).
+3. **Inspector** shows the type and path of the selected action (`root_action.actions[2]`, or `(not in the cutscene)`), a `Properties` section with one row per property (a label of fixed width and a field of the right kind, see "Typed fields"), then a `Messages` section: the validator messages of that action (`Error: ...`, `Warning: ...`), its format errors (`Format error: <key> - ...`) and its load losses (`Load loss: <key> - ...`), or `No validation message for this action.`. A `Sequence` or a `Parallel` shows `This action has no property of its own.`; an action of an unknown type shows `Unknown action type: it cannot be edited and a save is refused.`. Without a selection it shows the cutscene view: the asset name, the file path (`No source path.` when none), a `Roles` section (see "Roles"), a `Validation` section (one line per validator message as `<Severity>: <path> - <message>`, one per load loss as `Load loss: <path> (<key>) - ...`, or `No validation warnings or errors.`) and an `Editor play mode` section (runtime state, number of coroutines and, while an action runs, its type, entity, state and stop reason).
 4. Commit a value with Enter, or by leaving the field. A numeric field also has `-` and `+` buttons that commit at once; a check box, a drop-down list and the colour editor commit when their value changes. Each commit that changes the value is one history entry; writing the value the action already holds makes none, except for a field that holds a format error or a load loss, which Enter writes even unchanged so that the problem is cleared. A refused value puts the old value back and the reason (in orange) is shown under the field. All edits are refused with `Cutscene edits are disabled during a play session.` while an editor play session runs.
 5. Text typed in a field and not yet committed is committed when another action is selected, to the action it was typed for.
 6. Undo and redo with the editor's global commands while the cutscene tab is active: `Edit > Undo` and `Edit > Redo`, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y. Each cutscene document has its own history, which starts empty when the asset is loaded.
@@ -110,9 +110,9 @@ The clipboard is an object of the editor, shared by every cutscene document: cop
 | Colour (`FadeScreenFrames.from`, `to`, `ShowSprite.color`, `TintSprite.color`) | Colour editor with its value as text `r, g, b, a` beside it, or `(not set)` when the colour has no value |
 | `FadeScreen.r`, `g`, `b` | One row labelled `Color` with a colour editor (value text `r, g, b`): one validation writes the three bytes in one history entry (`Set the fade color`); the alpha is not edited |
 | Vector (`MoveTo.destination`, `NavigateTo.destination`) | Three numeric fields labelled `X`, `Y`, `Z`, without `-` and `+` and without bounds; the three texts are joined as `x, y, z` and validated together |
-| Entity name | Drop-down list: `(none)` (writes the empty string), the entity names of the preview world, then the current value marked `(missing)` if it is not there. Text box when no preview world is loaded or it has no named entity |
+| Entity name | Drop-down list: `(none)` (writes the empty string), a `$role` for each role of the cutscene, the entity names of the preview world, then the current value marked `(missing)` if it is not there. Text box when no preview world is loaded or it has no named entity or role: type the entity name, or `$role` for a role (see "Roles") |
 | Sound, sprite, screen, world, cutscene, button mapping | Drop-down list of the assets of that type in the catalog (catalog types `sound`, `sprite`, `uiscreen`, `world`, `cutscene`, `buttonsmapping`), sorted by label without regard to case, with `(none)` first (the empty text, or the empty GUID for a sound) and the current value marked `(missing)` last when absent. Text box (a GUID text for `sound_asset_id`) when the catalog holds no asset of that type |
-| `PlaySound.bus_name`, `ExitOnInput.inputs` | Text box (256 characters at most) |
+| `PlaySound.bus_name`, `ExitOnInput.inputs`, `Event.name`, `Event.payload` | Text box (256 characters at most) |
 | Other strings | Text box (256 characters at most) |
 
 A nullable number, integer or colour has a small `x` button (tooltip `Clear value`) that sets it back to "no value"; the other rows reserve the same width. A nullable enumeration uses its `(none)` entry instead, and a string has no "no value". The properties that the validator requires (`Repeat.count`, `WaitFrames.frames`, `MoveSprite.x`, `y`, `speed`, `TintSprite.color`, `duration`) are nullable in the editor: clearing one is allowed and the validator then reports it.
@@ -130,9 +130,26 @@ The value written is the one the runtime reads:
 | `OpenScreen.target`, `PlayVideo.target` | the name of the screen asset |
 | `ChangeWorld.target` | the **file name** of the world |
 | `mapping`, `next_cutscene` | the name of the asset |
-| `entity` | the name of an entity of the world (compared by ordinal) |
+| `entity` | the name of an entity of the world (compared by ordinal), or `$role` for a role of the cutscene |
 
 A stored value that is not in the catalog is kept as it is, shown as `(missing)`, and never rewritten unless the user picks another one. Where the runtime accepts a name or a GUID, a stored GUID is found in the list.
+
+## Roles
+
+A role lets one asset be played by different entities (see the roles section of [cutscene_commandes_sequentielles_async_coroutine.md](../engine/cutscene_commandes_sequentielles_async_coroutine.md)). The editor edits the role list of the asset and the actions that target a role.
+
+- **Where.** The `Roles` section of the cutscene view of the Inspector, the view shown when no action is selected: it holds what belongs to the whole asset. It has one row per declared role and, last, a row to declare a new one.
+- **Add.** Type a name in the last row and press Enter or the `Add` button. A name is trimmed, then must be made of ASCII letters, digits, `-` and `_` and differ from the other roles (`A role name must not be empty.`, `Role name 'a b' is not an identifier: use ASCII letters, digits, '-' and '_'.`, `Role 'x' is already declared.`).
+- **Rename.** Edit the name of a row and press Enter or leave the field. The `$name` references of every action that targets the role are rewritten in the same history entry (`Rename role attacker to striker`). A name that is refused puts the old text back and shows the reason under the row.
+- **Remove.** The `x` button of a row. It is refused while an action targets the role: `Role 'target' is used by 2 action(s), the first at root_action.actions[1]: target another entity first.` Point the actions elsewhere first.
+- **History.** Each add, rename and remove is one entry that Undo and Redo reverse, references included. Like every edit, they are refused while an editor play session runs.
+- **Targeting a role.** The `entity` field of an action offers `$role` for each declared role, before the entities of the preview world, as a drop-down list when a preview world is chosen; without one it is a text box where `$attacker` is typed. A `$name` that is not a declared role is a validation error of the action. The timeline shows one row per `entity` text, so the actions of a role are on a row named `$role`.
+- **Load fidelity.** A `roles` value of a file that a save would not write back as it is (not a list, an item that is not a text, null) is reported as a load loss named `roles`, which blocks the save like any load loss until the role list is edited; the edit clears it and Undo brings it back.
+
+## Event
+
+`Event` is created from the `Flow` category of the add list. Its Inspector has two text fields, `Name` (required: `Event.name is required.`) and `Payload` (any text, empty included), and its summary reads `Event  impact`. It takes no time: the timeline draws it as a marker on the Flow row at its instant, it has no duration to stretch, and the read-only document of the cutscene shows its `name` and `payload`. The preview raises the event but nothing in the editor listens to it: the game answers it (`CutsceneDirector.EventRaised`).
+
 
 ## Timeline
 
@@ -147,7 +164,7 @@ Rows are created only when something uses them, in this order:
 | Row | Content |
 |---|---|
 | Loops | The ranges of `Repeat` |
-| Flow | `Wait`, `WaitFrames` |
+| Flow | `Wait`, `WaitFrames`, and `Event` as a marker (it takes no time) |
 | One row per entity | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `MoveTo`, `NavigateTo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, in order of first appearance; `(no entity)` when the name is empty |
 | Screen | `FadeScreen`, `FadeScreenFrames`, `OpenScreen`, `PlayVideo` |
 | Audio | `PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
@@ -256,6 +273,7 @@ The document shows a transport bar (a world choice, `Play` / `Pause`, `Stop`, `R
 
 - **Isolated copy.** The preview loads a copy of a world of the project. The world open in the editor is never touched.
 - **What is played.** `Play` runs the real cutscene director on a copy of the asset as it currently is in the editor, unsaved edits included. Nothing is written to disk.
+- **Roles.** The preview plays the copy without binding any role, so a cutscene that declares a role is refused by the director as `Invalid`. The preview status line then reads `Preview: Invalid.` followed by the message that names each unbound role and `The preview does not bind roles to entities.`; nothing is raised as an error. A cutscene without a role is played as before.
 - **Rebuilt when needed.** `Play` from the start, `Restart`, `Stop` and every move backwards rebuild the preview world from its asset (see "Transport"). The world a play leaves behind is kept until one of these.
 - **Preview world choice.** The first world offered is found automatically, in this order: the world remembered for this cutscene, the world whose startup cutscene it is, the project's first loaded world, then the first world by file name. The choice made in the list is remembered per cutscene in `<project>/.casaeditor/cutscene-preview.editor.json`; it is an editor setting and never part of the `.cutscene` file. A project without any world shows a message instead of a preview.
 - **Camera.** The preview uses the editor's front 2D camera, framed on all entities of the world. It does not use the camera of the world itself. `Play` from the start and `Restart` frame the entities again; going to a time, `-1 frame`, `Stop`, and a `Play` or `+1 frame` that leaves the first instant (see "Time 0") rebuild the world but keep the camera as you left it.
@@ -457,6 +475,7 @@ Except for a string and a list, the text is trimmed first. An empty text sets a 
 
 - `CasaEngine.EditorServices/Cutscenes/`: `CutsceneActionPropertyEditor` and `CutsceneActionProperty` (editable properties, typed access, text, meaning and bounds), `CutsceneEditSession` (asset and load losses), `SetCutsceneActionPropertyCommand` (undoable change), `CutsceneLoadFidelity` (load losses), `CutsceneSaveGuard` (save refusal).
 - `CasaEngine.EditorServices/Cutscenes/`: also `CutsceneActionCatalog` (creatable types, categories, defaults), `CutsceneActionSummary` (one-line text), `CutsceneActionTree` (parent, index, path, insertion target), `CutsceneReferenceOptions` (choices and written value of a reference), `InsertCutsceneActionCommand` and `RemoveCutsceneActionCommand` (undoable structure edits).
+- `CasaEngine.EditorServices/Cutscenes/`: also `CutsceneRoleEditing` (the add, rename and remove commands of the roles, their refusals, the `$role` entity choice and the actions that target a role), `SetCutsceneRolesCommand` (the one undoable command behind them) and `CutscenePreviewRoleReport` (the text the preview shows for an unbound role).
 - `CasaEngine.EditorServices/Cutscenes/`: also `CutscenePreviewWorldResolver`, `CutscenePreviewSettings` and `CutscenePreviewEffectHost` (preview world choice, remembered choice, reported effects).
 - `CasaEngine/Framework/Cutscenes/ICutsceneEffectHost.cs`: the runtime injection point, set through `CutsceneDirector.EffectHost`.
 - `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`: loads the world copy and plays the cutscene in it; it implements `ICutscenePreviewStepper` and exposes `Pause`, `Resume`, `StepFrames`, `Seek` and `Rewind`.
@@ -465,6 +484,7 @@ Except for a string and a list, the text is trimmed first. An empty text sets a 
 - `CasaEngine.EditorServices/Cutscenes/`: also `CutsceneTimelineProjection` and `CutsceneTimelineLayout` (the pure projection of the tree on rows and times, and the playhead mapping `MapPlayTime`), `CutscenePlayTimings` (measured durations, mapped from the played copy back to the edited actions by `CutsceneActionTree.MapByShape`).
 - `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`: `PlayElapsedSeconds`, `PlayElapsedFrames`, and the events `ActionStarted` and `ActionEnded` (`CutsceneActionNotification`); without a subscriber they do nothing.
 - `CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs` and `Controls/Cutscenes/CutsceneTimelineItemRenderer.cs`: the Cutscene Timeline panel (`EditorPanelIds.CutsceneTimeline`) and the drawing of its items. The preview session exposes `ElapsedSeconds`, `ElapsedFrames`, `Timings` and `TimingsVersion`.
+- `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`: also `Roles`, `AddRole`, `RenameRole`, `RemoveRole` and `GetEntityChoices`; `CutsceneDetailsPanel` shows the role rows (`RoleRow`) in the cutscene view.
 - `CasaEngine.Editor/Controls/CutsceneOutlinerPanel.cs`: the action tree in the Hierarchy panel. `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, with `Controls/Cutscenes/CutsceneNumberField.cs` and `CutsceneTextCommitBinding.cs`: the typed fields in the Inspector panel. Both are registered as contextual panels for the cutscene document kind in `GameEditor`.
 - `CasaEngine.EditorServices/Cutscenes/`: also `MoveCutsceneActionCommand`, `WrapCutsceneActionCommand` and `UngroupCutsceneActionCommand` (undoable structure edits, each with a static `GetRefusal`), `CutsceneClipboard` (the clipboard) and `CutsceneDropTargetResolver` (the pure calculation of the destination of a drop from the visible rows and the pointer).
 - `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`: also `MoveAction`, `MoveSelectedActionUp`, `MoveSelectedActionDown`, `WrapSelectedAction`, `UngroupSelectedAction`, `CopySelectedAction`, `CutSelectedAction` and `PasteAction`, each with a `Get...Refusal` query that changes nothing, and the `Clipboard` property that `GameEditor` shares between documents.
@@ -483,6 +503,8 @@ Except for a string and a list, the text is trimmed first. An empty text sets a 
 - A container emptied of its children, or a new action with empty required fields, is invalid but can still be saved: the Inspector shows the validator messages.
 - The editor checks that a named entity exists only in the preview world list, not in every world. Clicking an entity in the preview to fill a field is not done.
 - `ExitOnInput.inputs` and `PlaySound.bus_name` stay text boxes.
+- The preview does not bind roles: a cutscene that declares one is reported as `Invalid` and does not play there. Binding roles to the entities of a demonstration world is not done.
+- The entity list offers the roles only when a preview world is chosen; otherwise `$role` is typed.
 - The categories of the add list are a prefix, not a menu: the drop-down list cannot group.
 - Long summaries in the Hierarchy panel are cut at the right edge; a horizontal scroll bar reads them.
 - An action of an unknown type cannot be edited, and blocks the save.

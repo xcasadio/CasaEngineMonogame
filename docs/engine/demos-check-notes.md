@@ -1,7 +1,7 @@
 # Demos: what to check by eye
 
 > **Status:** Implemented
-> **Verified against:** `58fe0798`
+> **Verified against:** `50a642fb`
 > **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -28,6 +28,18 @@ and the `CharacterControllerNavigationDriverComponent`.
 - Same keys as the MoveTo demo.
 - Check: the cube follows the path; a manual stop works; control returns to the player; a restart leaves nothing
   behind.
+
+## Cutscene roles demo
+
+One asset, built in code, plays on two cubes at once: it declares the role `attacker`, and its `MoveTo` targets `$attacker`.
+Each cube is bound to the role by its own play, and each play runs on its own extra director of the world
+(`WorldRuntimeSystems.CreateCutsceneDirector`). The red cube is faster than the blue one.
+
+- Same keys as the MoveTo demo; they act on both cubes. R puts both cubes back on their start marker and restarts.
+- Check: both cubes walk towards the yellow marker, the red one arrives first (its clock is its own); each cube flashes gold
+  when its `Event` action raises `arrived`, then returns to its colour 1.2 s later (`done`); a stop halts both; a restart
+  leaves nothing behind.
+- The log (`log.txt` next to the executable) holds one line per event: `[CutsceneRolesDemo] Red: event 'arrived' payload 'gold' at 2,25 s`.
 
 ## Environment showcase
 

@@ -196,6 +196,7 @@ public class DemosGame : CasaEngineGame
 
         AddDemo(new CutsceneMoveToDemo(), ThemeCutscenes);
         AddDemo(new CutsceneNavigateToDemo(), ThemeCutscenes);
+        AddDemo(new CutsceneRolesDemo(), ThemeCutscenes);
 
         // TileMapDemo's Camera2dComponent is the only camera the above-UI screen effect quad supports
         // (ScreenEffectComponent), so it is the demo that hosts that effect.
