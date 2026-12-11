@@ -10,7 +10,7 @@ Aujourd'hui, un `CutsceneDirector` avance avec la mise à jour du monde, en seco
 
 Ce plan ajoute un **directeur à horloge manuelle**. Le jeu l'avance d'un pas à la fois, et tout ce que la lecture fait tombe sur des pas exacts. C'est le modèle du `PlayableDirector` d'Unity en mode `DirectorUpdateMode.Manual`, avancé par `Evaluate` (https://docs.unity3d.com/ScriptReference/Playables.DirectorUpdateMode.Manual.html), et d'une simulation à pas fixe comme le `FixedUpdate` d'Unity ou le `_physics_process` de Godot.
 
-Les choix propres à ce plan sont les points P1 à P6. **Plan à approuver par l'auteur. Le code ne commence que sur son signal de lancement.**
+Les choix propres à ce plan sont les points P1 à P6. **Plan approuvé par l'auteur le 2026-12-11, P1 à P6 = (a), lancement le même jour.**
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -119,16 +119,17 @@ Base : `main` du moteur à `7a023b7ba` (plans précédents fusionnés). Branche 
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR du directeur à horloge manuelle
+### ✅ T0.1 — ADR du directeur à horloge manuelle
 
 - Objectif : ADR-0304 (statut `Proposed`) qui fixe D1 à D4 et les choix P1 à P6 approuvés, avec la liste des différences de D1, avec la référence au mode manuel du `PlayableDirector` d'Unity.
 - Fichiers : `docs/decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md`, `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict` sans violation.
+- Note : ADR-0304 écrite (`Proposed`), D1 à D4 et P1 à P6, avec les trois différences de D1 ; `check-docs --strict` sans violation.
 - Commit : `docs(decisions): record cutscene directors on a game-driven clock`
 
 ## Phase 1 — Runtime
 
-### ⏳ T1.1 — Le directeur à horloge manuelle
+### ✅ T1.1 — Le directeur à horloge manuelle
 
 - Objectif : P1, D2, D3.
   - Le directeur reçoit un gestionnaire de coroutines : celui du monde pour les directeurs existants, le sien pour un directeur à horloge manuelle. Chaque `StartCoroutine`, `StopAllCoroutines`, `IsRunning` et `GetActiveCoroutines` du directeur et de la fabrique d'actions passe par lui : `CutsceneDirector.cs:100, 204, 390, 398, 405, 592` et `CutsceneActionCoroutineFactory.cs:719`.
@@ -142,9 +143,10 @@ Base : `main` du moteur à `7a023b7ba` (plans précédents fusionnés). Branche 
   - `Clear` et `ReleaseCutsceneDirector` l'arrêtent et lèvent `Ended`.
   - Un `Parallel` et un `Event` tournent sous `Step()`.
   - `Step()` n'alloue pas (test d'allocation, comme les tests `*_DoesNotAllocate` existants).
+- Note : `CutsceneDirector(World, int)`, `IsManualClock`, `StepsPerSecond`, `Step()` (réentrance refusée) ; le gestionnaire de coroutines du directeur (`Coroutines`) sert à `Play`, `Stop`, la veille d'entrée, le debug et les branches de `Parallel` ; `World.Update` saute les directeurs manuels ; `PlayElapsedSeconds` = pas / cadence. Tests `ManualClockCutsceneDirectorTests` (monde sans effet, `Step` refusé et cadence refusée, `Clear` et libération, `Parallel` et `Event`, aucune allocation par pas). Builds des deux solutions : 0 erreur ; tests des cutscenes : 698 réussis. Commité avec T1.2, qui change les mêmes lignes de la fabrique.
 - Commit : `feat(cutscenes): add cutscene directors on a game-driven clock`
 
-### ⏳ T1.2 — Attentes et gestes en pas exacts
+### ✅ T1.2 — Attentes et gestes en pas exacts
 
 - Objectif : P2 sous un directeur manuel.
   - `Wait` et `At` finissent après `ceil(s × cadence − 0,001)` pas.
@@ -154,7 +156,8 @@ Base : `main` du moteur à `7a023b7ba` (plans précédents fusionnés). Branche 
   - Sous le directeur du monde, rien ne change.
 - Fichiers : `CutsceneActionCoroutineFactory.cs`, une instruction d'attente en pas si besoin (`CasaEngine/Framework/Scripting/Coroutines/`) ; tests.
 - Validation : builds, tests de la Validation globale (N de 1 à 400 pour `Wait`, `At` et un geste) ; un `Wait`, un `At` et un `FaceEntity` d'une durée positive sous 0,001 / cadence finissent après 1 pas sans exception, et un `Repeat` sans fin d'un tel `Wait` ne finit pas en échec ; les tests des gestes sous le directeur du monde inchangés.
-- Commit : `feat(cutscenes): end waits and gestures on exact steps of a game-driven clock`
+- Note : `CutsceneDirector.StepsFor` (P2, au moins 1 pas) ; `Wait` et `At` attendent par `WaitForFrames` sous un directeur manuel ; les quatre gestes interpolent sur les pas écoulés. Sous un directeur manuel, un geste finit au même pas qu'un `Wait` de même durée (le retard d'une mise à jour du directeur du monde, ADR-0303 D5, n'existe pas ici). Tests : `Wait` et `At` de N/15 s pour N de 1 à 400, `FaceEntity` sur la même plage (pas de 7) et sur sa valeur exacte, durées de 1e-5 s en 1 pas, `Repeat` sans fin d'un tel `Wait` toujours en lecture. Même commit que T1.1.
+- Commit : `feat(cutscenes): end waits and gestures on exact steps of a game-driven clock` (commun avec T1.1)
 
 ### ⏳ T1.3 — Clips en pas exacts
 

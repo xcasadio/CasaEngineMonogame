@@ -29,9 +29,86 @@ public sealed class CutsceneDirector
     private int _playToken;
     private bool _endRaised = true;
 
+    private readonly CoroutineManager _manualCoroutines;
+    private long _manualStepIndex;
+    private bool _isStepping;
+
     public CutsceneDirector(World world)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
+    }
+
+    /// <summary>
+    /// A director on a clock the game advances (ADR-0304): its coroutines run on a manager of its own, which only
+    /// <see cref="Step"/> updates, <paramref name="stepsPerSecond"/> steps per second.
+    /// </summary>
+    internal CutsceneDirector(World world, int stepsPerSecond)
+        : this(world)
+    {
+        if (stepsPerSecond <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stepsPerSecond), stepsPerSecond, "A game-driven clock needs a positive number of steps per second.");
+        }
+
+        StepsPerSecond = stepsPerSecond;
+        _manualCoroutines = new CoroutineManager();
+    }
+
+    /// <summary>True for a director whose clock only <see cref="Step"/> advances (ADR-0304); the world never advances it.</summary>
+    public bool IsManualClock => _manualCoroutines != null;
+
+    /// <summary>The steps per second of a game-driven clock (ADR-0304); 0 for a director the world advances.</summary>
+    public int StepsPerSecond { get; }
+
+    /// <summary>
+    /// The coroutine manager the plays of this director run on: the world's, or its own for a game-driven clock (ADR-0304).
+    /// Read lazily, because the world's own director is built before the world holds its runtime systems.
+    /// </summary>
+    /// <summary>
+    /// The steps a positive duration lasts on a game-driven clock (ADR-0304 P2): the first step at which the elapsed time
+    /// reaches it, within a thousandth of a step, and at least one, as a positive wait of the world lasts at least one update.
+    /// </summary>
+    internal int StepsFor(double seconds)
+    {
+        double steps = Math.Ceiling(seconds * StepsPerSecond - 0.001);
+        return steps < 1d ? 1 : steps >= int.MaxValue ? int.MaxValue : (int)steps;
+    }
+
+    internal CoroutineManager Coroutines => _manualCoroutines ?? _world.RuntimeSystems.CoroutineManager;
+
+    /// <summary>
+    /// Advances a director on a game-driven clock by one step (ADR-0304): its coroutines run once with a delta of
+    /// 1 / <see cref="StepsPerSecond"/>, then the play clock counts the step, if the same play is still running. The time
+    /// of the play is the step count divided by the rate, so that it never drifts. Exceptions of the coroutines follow
+    /// <see cref="CoroutineManager.ThrowCoroutineExceptionsInDebug"/> of the world's manager.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The world advances this director, or a handler calls Step during a step.</exception>
+    public void Step()
+    {
+        if (_manualCoroutines == null)
+        {
+            throw new InvalidOperationException("Step only advances a director created with a game-driven clock (WorldRuntimeSystems.CreateCutsceneDirector(int)).");
+        }
+
+        if (_isStepping)
+        {
+            throw new InvalidOperationException("Step cannot be called while the same director is stepping.");
+        }
+
+        _isStepping = true;
+        try
+        {
+            int playToken = _playToken;
+            float delta = 1f / StepsPerSecond;
+            _manualCoroutines.ThrowCoroutineExceptionsInDebug = _world.RuntimeSystems.CoroutineManager.ThrowCoroutineExceptionsInDebug;
+            _manualCoroutines.Update(new CoroutineUpdateContext(delta, delta, 1f, _manualStepIndex));
+            _manualStepIndex++;
+            AdvancePlayClock(playToken, delta);
+        }
+        finally
+        {
+            _isStepping = false;
+        }
     }
 
     /// <summary>
@@ -97,7 +174,7 @@ public sealed class CutsceneDirector
     /// <summary>Updates of the play in progress that advanced <see cref="PlayElapsedSeconds"/>.</summary>
     public long PlayElapsedFrames { get; private set; }
 
-    public bool IsPlaying => _activeHandle.IsValid && _world.RuntimeSystems.CoroutineManager.IsRunning(_activeHandle);
+    public bool IsPlaying => _activeHandle.IsValid && Coroutines.IsRunning(_activeHandle);
 
     /// <summary>Plays an asset that binds no role. An asset that declares roles is invalid for this call.</summary>
     public void Play(CutsceneAsset asset)
@@ -201,7 +278,7 @@ public sealed class CutsceneDirector
 
         _state = CutsceneRuntimeState.Playing;
         _endRaised = false;
-        _activeHandle = _world.RuntimeSystems.CoroutineManager.StartCoroutine(RunAsset(asset, _playToken), this, $"Cutscene:{asset.Name}");
+        _activeHandle = Coroutines.StartCoroutine(RunAsset(asset, _playToken), this, $"Cutscene:{asset.Name}");
     }
 
     public void Stop()
@@ -387,7 +464,7 @@ public sealed class CutsceneDirector
         }
 
         StopInputWatch();
-        _inputWatchHandle = _world.RuntimeSystems.CoroutineManager.StartCoroutine(watch.Run(), this, "CutsceneInputWatch");
+        _inputWatchHandle = Coroutines.StartCoroutine(watch.Run(), this, "CutsceneInputWatch");
     }
 
     /// <summary>Stops the watch, if any. Called before every Ended, so that no watch survives its play.</summary>
@@ -395,14 +472,14 @@ public sealed class CutsceneDirector
     {
         if (_inputWatchHandle.IsValid)
         {
-            _world.RuntimeSystems.CoroutineManager.StopCoroutine(_inputWatchHandle);
+            Coroutines.StopCoroutine(_inputWatchHandle);
             _inputWatchHandle = CoroutineHandle.Invalid;
         }
     }
 
     private void StopOwnedWork(string navigationStopReason)
     {
-        _world.RuntimeSystems.CoroutineManager.StopAllCoroutines(this);
+        Coroutines.StopAllCoroutines(this);
         _world.RuntimeSystems.CharacterMotion.CancelOwner(this);
         CancelActiveNavigationAgents(navigationStopReason);
     }
@@ -469,8 +546,16 @@ public sealed class CutsceneDirector
             return;
         }
 
-        PlayElapsedSeconds += deltaTime;
         PlayElapsedFrames++;
+        if (_manualCoroutines != null)
+        {
+            // Computed from the step count, never accumulated, so that the time of a step never drifts (ADR-0304 D2).
+            PlayElapsedSeconds = (double)PlayElapsedFrames / StepsPerSecond;
+        }
+        else
+        {
+            PlayElapsedSeconds += deltaTime;
+        }
     }
 
     internal void RaiseEvent(EventCutsceneActionData action, int playToken)
@@ -589,7 +674,7 @@ public sealed class CutsceneDirector
 
     private IReadOnlyList<CoroutineDebugInfo> GetActiveCutsceneCoroutines()
     {
-        IReadOnlyList<CoroutineDebugInfo> activeCoroutines = _world.RuntimeSystems.CoroutineManager.GetActiveCoroutines();
+        IReadOnlyList<CoroutineDebugInfo> activeCoroutines = Coroutines.GetActiveCoroutines();
         var cutsceneCoroutines = new List<CoroutineDebugInfo>();
         string ownerName = ToString();
 

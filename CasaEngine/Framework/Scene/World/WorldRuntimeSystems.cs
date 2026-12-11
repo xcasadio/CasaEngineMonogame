@@ -36,7 +36,21 @@ public sealed class WorldRuntimeSystems
     }
 
     /// <summary>
-    /// Stops a director created by <see cref="CreateCutsceneDirector"/> at once, which raises its Ended, and unregisters it:
+    /// Creates a cutscene director in addition to <see cref="CutsceneDirector"/>, on a clock the game advances (ADR-0304):
+    /// the world never advances it, <see cref="Cutscenes.CutsceneDirector.Step"/> does, by one step of
+    /// 1 / <paramref name="stepsPerSecond"/> seconds. <see cref="Clear"/> stops it and <see cref="ReleaseCutsceneDirector"/>
+    /// releases it, as for the directors of <see cref="CreateCutsceneDirector()"/>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="stepsPerSecond"/> is not positive.</exception>
+    public CutsceneDirector CreateCutsceneDirector(int stepsPerSecond)
+    {
+        var director = new CutsceneDirector(_world, stepsPerSecond);
+        _extraCutsceneDirectors.Add(director);
+        return director;
+    }
+
+    /// <summary>
+    /// Stops a director created by <see cref="CreateCutsceneDirector()"/> or <see cref="CreateCutsceneDirector(int)"/> at once, which raises its Ended, and unregisters it:
     /// at once outside an update or a clear, at the end of the pass in progress otherwise (the pass skips it).
     /// </summary>
     /// <exception cref="ArgumentException">The director is the world's own, was not created by this world, or was already released.</exception>
@@ -83,7 +97,8 @@ public sealed class WorldRuntimeSystems
             for (int index = 0; index < extraCount; index++)
             {
                 CutsceneDirector extra = _extraCutsceneDirectors[index];
-                if (!extra.IsReleased)
+                // A director on a game-driven clock advances only by its own Step (ADR-0304).
+                if (!extra.IsReleased && !extra.IsManualClock)
                 {
                     extra.AdvancePlayClock(extra.PreUpdateToken, frameTime.DeltaTime);
                 }

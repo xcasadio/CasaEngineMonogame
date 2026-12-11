@@ -43,7 +43,7 @@ internal static class CutsceneActionCoroutineFactory
             case WaitCutsceneActionData waitAction:
                 if (waitAction.Seconds > 0f)
                 {
-                    yield return new WaitForSeconds(waitAction.Seconds);
+                    yield return WaitFor(owner, waitAction.Seconds);
                 }
 
                 break;
@@ -479,10 +479,12 @@ internal static class CutsceneActionCoroutineFactory
                     // Followed on the play clock, which is advanced after the coroutines: the reading of the next update is
                     // the time that has passed since the start. A stopped play leaves the entity where it is (ADR-0303).
                     double faceStart = owner.PlayElapsedSeconds;
+                    long faceStartStep = owner.PlayElapsedFrames;
+                    int faceSteps = owner.IsManualClock ? owner.StepsFor(faceEntityAction.Seconds) : 0;
                     while (faceEntityAction.Seconds > 0f)
                     {
                         yield return null;
-                        float faceProgress = (float)((owner.PlayElapsedSeconds - faceStart) / faceEntityAction.Seconds);
+                        float faceProgress = GestureProgress(owner, faceStart, faceStartStep, faceEntityAction.Seconds, faceSteps);
                         if (faceProgress >= 1f)
                         {
                             break;
@@ -507,10 +509,12 @@ internal static class CutsceneActionCoroutineFactory
                     // Followed on the play clock, like FaceEntity: the reading of the next update is the time that has passed
                     // since the start. An entity that does not move still waits. A stopped play leaves the entity where it is.
                     double moveStart = owner.PlayElapsedSeconds;
+                    long moveStartStep = owner.PlayElapsedFrames;
+                    int moveSteps = owner.IsManualClock ? owner.StepsFor(moveRelativeAction.Seconds) : 0;
                     while (moveRelativeAction.Seconds > 0f)
                     {
                         yield return null;
-                        float moveProgress = (float)((owner.PlayElapsedSeconds - moveStart) / moveRelativeAction.Seconds);
+                        float moveProgress = GestureProgress(owner, moveStart, moveStartStep, moveRelativeAction.Seconds, moveSteps);
                         if (moveProgress >= 1f)
                         {
                             break;
@@ -541,10 +545,12 @@ internal static class CutsceneActionCoroutineFactory
 
                     // Followed on the play clock, like MoveRelative. A stopped play leaves the entity where it is.
                     double byStart = owner.PlayElapsedSeconds;
+                    long byStartStep = owner.PlayElapsedFrames;
+                    int bySteps = owner.IsManualClock ? owner.StepsFor(moveByAction.Seconds) : 0;
                     while (moveByAction.Seconds > 0f)
                     {
                         yield return null;
-                        float byProgress = (float)((owner.PlayElapsedSeconds - byStart) / moveByAction.Seconds);
+                        float byProgress = GestureProgress(owner, byStart, byStartStep, moveByAction.Seconds, bySteps);
                         if (byProgress >= 1f)
                         {
                             break;
@@ -577,10 +583,12 @@ internal static class CutsceneActionCoroutineFactory
                     // since the play started does not shift the pose the entity returns to. A stopped play leaves the
                     // entity where it is.
                     double restoreStart = owner.PlayElapsedSeconds;
+                    long restoreStartStep = owner.PlayElapsedFrames;
+                    int restoreSteps = owner.IsManualClock ? owner.StepsFor(restoreAction.Seconds) : 0;
                     while (restoreAction.Seconds > 0f)
                     {
                         yield return null;
-                        float restoreProgress = (float)((owner.PlayElapsedSeconds - restoreStart) / restoreAction.Seconds);
+                        float restoreProgress = GestureProgress(owner, restoreStart, restoreStartStep, restoreAction.Seconds, restoreSteps);
                         if (restoreProgress >= 1f)
                         {
                             break;
@@ -626,7 +634,7 @@ internal static class CutsceneActionCoroutineFactory
             case AtCutsceneActionData atAction:
                 if (atAction.Seconds > 0f)
                 {
-                    yield return new WaitForSeconds(atAction.Seconds);
+                    yield return WaitFor(owner, atAction.Seconds);
                     if (owner.IsPlayAborted(playToken))
                     {
                         yield break;
@@ -716,7 +724,7 @@ internal static class CutsceneActionCoroutineFactory
                 var handles = new List<CoroutineHandle>(parallelAction.Actions.Count);
                 for (int index = 0; index < parallelAction.Actions.Count; index++)
                 {
-                    CoroutineHandle handle = world.RuntimeSystems.CoroutineManager.StartCoroutine(
+                    CoroutineHandle handle = owner.Coroutines.StartCoroutine(
                         ExecuteAction(parallelAction.Actions[index], world, owner, playToken),
                         owner,
                         $"Cutscene.Parallel[{index}]");
@@ -788,6 +796,22 @@ internal static class CutsceneActionCoroutineFactory
     /// <summary>True when the host of the play refuses a request to the running game: the action is then skipped.</summary>
     private static bool IsGameRequestRefused(CutsceneDirector owner, CutsceneActionData action)
         => owner.EffectHost != null && !owner.EffectHost.AllowGameRequest(action);
+
+    /// <summary>
+    /// The wait of a positive duration: in seconds of the world for a director the world advances, in whole steps for a
+    /// director on a game-driven clock, so that it ends on the step P2 of ADR-0304 gives, without a float remainder.
+    /// </summary>
+    private static ICoroutineInstruction WaitFor(CutsceneDirector owner, float seconds)
+        => owner.IsManualClock ? new WaitForFrames(owner.StepsFor(seconds)) : new WaitForSeconds(seconds);
+
+    /// <summary>
+    /// The progress of an interpolated gesture: elapsed seconds over its duration for a director the world advances, elapsed
+    /// steps over its step count for a director on a game-driven clock (ADR-0304 P2). The step count is at least 1.
+    /// </summary>
+    private static float GestureProgress(CutsceneDirector owner, double startSeconds, long startStep, float seconds, int steps)
+        => steps > 0
+            ? (float)((double)(owner.PlayElapsedFrames - startStep) / steps)
+            : (float)((owner.PlayElapsedSeconds - startSeconds) / seconds);
 
     /// <summary>Fails the play and logs the reason once: the action ends here, so this runs once per play.</summary>
     private static void FailPlay(CutsceneDirector owner, string reason, int playToken)
