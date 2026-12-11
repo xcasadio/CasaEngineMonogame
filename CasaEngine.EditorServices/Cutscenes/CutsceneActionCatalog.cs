@@ -39,6 +39,8 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.NavigateTo, MovementCategory),
         new(CutsceneActionTypes.FaceEntity, MovementCategory),
         new(CutsceneActionTypes.MoveRelative, MovementCategory),
+        new(CutsceneActionTypes.MoveBy, MovementCategory),
+        new(CutsceneActionTypes.RestoreTransform, MovementCategory),
         new(CutsceneActionTypes.PlayClip, AnimationCategory),
         new(CutsceneActionTypes.ShowSprite, SpritesCategory),
         new(CutsceneActionTypes.HideSprite, SpritesCategory),
@@ -102,6 +104,8 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.PlayClip => new PlayClipCutsceneActionData(),
             CutsceneActionTypes.FaceEntity => new FaceEntityCutsceneActionData(),
             CutsceneActionTypes.MoveRelative => new MoveRelativeCutsceneActionData(),
+            CutsceneActionTypes.MoveBy => new MoveByCutsceneActionData(),
+            CutsceneActionTypes.RestoreTransform => new RestoreTransformCutsceneActionData(),
             CutsceneActionTypes.ExitOnInput => new ExitOnInputCutsceneActionData(),
             _ => throw new ArgumentException($"'{type}' is not an action type of the catalogue.", nameof(type)),
         };

@@ -85,6 +85,8 @@ public static class CutsceneActionPropertyEditor
             PlayClipCutsceneActionData playClip => playClip.FormatErrors,
             FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
+            MoveByCutsceneActionData moveBy => moveBy.FormatErrors,
+            RestoreTransformCutsceneActionData restoreTransform => restoreTransform.FormatErrors,
             _ => null,
         };
     }
@@ -249,6 +251,19 @@ public static class CutsceneActionPropertyEditor
                 Text<MoveRelativeCutsceneActionData>("stop_distance_add", a => a.StopDistanceAddParameter, (a, v) => a.StopDistanceAddParameter = v),
                 Number<MoveRelativeCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 Flag<MoveRelativeCutsceneActionData>("keep_height", a => a.KeepHeight, (a, v) => a.KeepHeight = v),
+            ],
+            [CutsceneActionTypes.MoveBy] =
+            [
+                Text<MoveByCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Vector<MoveByCutsceneActionData>("offset", a => a.Offset, (a, v) => a.Offset = v),
+                Number<MoveByCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+            ],
+            [CutsceneActionTypes.RestoreTransform] =
+            [
+                Text<RestoreTransformCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Flag<RestoreTransformCutsceneActionData>("position", a => a.Position, (a, v) => a.Position = v),
+                Flag<RestoreTransformCutsceneActionData>("rotation", a => a.Rotation, (a, v) => a.Rotation = v),
+                Number<RestoreTransformCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
             ],
             [CutsceneActionTypes.ExitOnInput] =
             [

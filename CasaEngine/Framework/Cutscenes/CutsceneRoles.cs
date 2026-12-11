@@ -72,6 +72,8 @@ public static class CutsceneRoles
             PlayClipCutsceneActionData playClip => playClip.EntityName,
             FaceEntityCutsceneActionData faceEntity => faceEntity.EntityName,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.EntityName,
+            MoveByCutsceneActionData moveBy => moveBy.EntityName,
+            RestoreTransformCutsceneActionData restoreTransform => restoreTransform.EntityName,
             _ => null,
         };
     }

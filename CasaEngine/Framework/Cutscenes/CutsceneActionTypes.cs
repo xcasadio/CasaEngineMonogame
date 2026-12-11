@@ -33,4 +33,6 @@ public static class CutsceneActionTypes
     public const string PlayClip = "PlayClip";
     public const string FaceEntity = "FaceEntity";
     public const string MoveRelative = "MoveRelative";
+    public const string MoveBy = "MoveBy";
+    public const string RestoreTransform = "RestoreTransform";
 }

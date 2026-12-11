@@ -2,6 +2,7 @@ using System.Collections;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -14,6 +15,7 @@ public sealed class CutsceneDirector
     private readonly List<NavigationAgentComponent> _activeNavigationAgents = [];
     private readonly Dictionary<string, Entity> _roleBindings = new(StringComparer.Ordinal);
     private readonly Dictionary<string, float> _playParameters = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, RolePose> _rolePoses = new(StringComparer.Ordinal);
     private CutsceneAsset _currentAsset;
     private CutsceneValidationResult _lastValidation = new();
     private CoroutineHandle _activeHandle = CoroutineHandle.Invalid;
@@ -109,7 +111,8 @@ public sealed class CutsceneDirector
     /// that entity is no longer in the world. A declared role without a bound entity starts nothing: the state is
     /// Invalid and the validation messages name the role. Bindings of roles the asset does not declare are ignored. The
     /// bindings are copied: they do not outlive the play, and changing <paramref name="roles"/> later changes nothing.
-    /// Everything else is as for <see cref="Play(CutsceneAsset)"/>.
+    /// The play also records the local pose of the root component of each bound entity, which a RestoreTransform action
+    /// returns the entity to (ADR-0303). Everything else is as for <see cref="Play(CutsceneAsset)"/>.
     /// </summary>
     public void Play(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles)
     {
@@ -162,6 +165,7 @@ public sealed class CutsceneDirector
         ResetActiveActionDebug();
         _roleBindings.Clear();
         _playParameters.Clear();
+        _rolePoses.Clear();
         // Copied first, so that the check below reads the bindings the actions will read: role names compare ordinally,
         // whatever the comparer of the caller's dictionary.
         if (roles != null)
@@ -187,10 +191,13 @@ public sealed class CutsceneDirector
         {
             _roleBindings.Clear();
             _playParameters.Clear();
+            _rolePoses.Clear();
             _activeHandle = CoroutineHandle.Invalid;
             _state = CutsceneRuntimeState.Invalid;
             return;
         }
+
+        RecordRolePoses();
 
         _state = CutsceneRuntimeState.Playing;
         _endRaised = false;
@@ -270,6 +277,44 @@ public sealed class CutsceneDirector
     /// <summary>The value of the play parameter given by the play in progress, false when it gave none under that name.</summary>
     internal bool TryGetPlayParameter(string parameterName, out float value)
         => _playParameters.TryGetValue(parameterName, out value);
+
+    /// <summary>
+    /// The local pose the root component of the entity bound to the role had when the play started, false when the play bound
+    /// no entity with a root component under that role. Read by RestoreTransform (ADR-0303).
+    /// </summary>
+    internal bool TryGetRolePose(string roleName, out Vector3 localPosition, out Quaternion localOrientation)
+    {
+        if (_rolePoses.TryGetValue(roleName, out RolePose pose))
+        {
+            localPosition = pose.LocalPosition;
+            localOrientation = pose.LocalOrientation;
+            return true;
+        }
+
+        localPosition = Vector3.Zero;
+        localOrientation = Quaternion.Identity;
+        return false;
+    }
+
+    /// <summary>
+    /// Records the local pose (relative to the parent, never the world one) of the root component of each bound entity, for
+    /// RestoreTransform. Called once per valid play, after the bindings are copied and before anything runs, in the kept
+    /// dictionary: nothing is allocated once it has grown to the number of roles the game binds.
+    /// </summary>
+    private void RecordRolePoses()
+    {
+        foreach (KeyValuePair<string, Entity> binding in _roleBindings)
+        {
+            SceneComponent root = binding.Value?.RootComponent;
+            if (root != null)
+            {
+                _rolePoses[binding.Key] = new RolePose(root.LocalPosition, root.LocalOrientation);
+            }
+        }
+    }
+
+    /// <summary>The local pose of a root component, recorded when a play starts.</summary>
+    private readonly record struct RolePose(Vector3 LocalPosition, Quaternion LocalOrientation);
 
     /// <summary>Makes the play invalid, with a message that names the role, for each declared role without an entity.</summary>
     private void ReportUnboundRoles(CutsceneAsset asset)
@@ -372,9 +417,10 @@ public sealed class CutsceneDirector
         _endRaised = true;
         StopInputWatch();
 
-        // The bindings and the parameters end with their play, before a handler can start the next one with its own.
+        // The bindings, the parameters and the recorded poses end with their play, before a handler can start the next one with its own.
         _roleBindings.Clear();
         _playParameters.Clear();
+        _rolePoses.Clear();
         EventHandler<CutsceneEndedEventArgs> handler = Ended;
         if (handler == null)
         {

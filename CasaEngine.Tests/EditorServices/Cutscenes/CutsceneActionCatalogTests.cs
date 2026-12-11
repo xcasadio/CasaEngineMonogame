@@ -150,6 +150,8 @@ public sealed class CutsceneActionCatalogTests
             ["PlayClip"] = "PlayClip  (none): (none)",
             ["FaceEntity"] = "FaceEntity  (none) → (none)",
             ["MoveRelative"] = "MoveRelative  (none) → (none)",
+            ["MoveBy"] = "MoveBy  (none)",
+            ["RestoreTransform"] = "RestoreTransform  (none)",
         };
 
         foreach (string type in AllTypes)

@@ -435,6 +435,27 @@ public static class CutsceneAssetJsonSerializer
                 node["keep_height"] = moveRelativeAction.KeepHeight;
                 break;
 
+            case MoveByCutsceneActionData moveByAction:
+                if (moveByAction.EntityName != null)
+                {
+                    node["entity"] = moveByAction.EntityName;
+                }
+
+                node["offset"] = SaveVector3Array(moveByAction.Offset);
+                node["seconds"] = moveByAction.Seconds;
+                break;
+
+            case RestoreTransformCutsceneActionData restoreTransformAction:
+                if (restoreTransformAction.EntityName != null)
+                {
+                    node["entity"] = restoreTransformAction.EntityName;
+                }
+
+                node["position"] = restoreTransformAction.Position;
+                node["rotation"] = restoreTransformAction.Rotation;
+                node["seconds"] = restoreTransformAction.Seconds;
+                break;
+
             case PlayVideoCutsceneActionData playVideoAction:
                 if (playVideoAction.Target != null)
                 {
@@ -530,6 +551,8 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.PlayClip => LoadPlayClip(node),
             CutsceneActionTypes.FaceEntity => LoadFaceEntity(node),
             CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
+            CutsceneActionTypes.MoveBy => LoadMoveBy(node),
+            CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -672,6 +695,25 @@ public static class CutsceneAssetJsonSerializer
         action.StopDistanceAddParameter = ReadOptionalText(node, "stop_distance_add", action.FormatErrors);
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         action.KeepHeight = ReadBoolean(node, "keep_height", action.FormatErrors) ?? true;
+        return action;
+    }
+
+    private static MoveByCutsceneActionData LoadMoveBy(JObject node)
+    {
+        var action = new MoveByCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Offset = ReadVector3Array(node, "offset", action.FormatErrors) ?? Vector3.Zero;
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static RestoreTransformCutsceneActionData LoadRestoreTransform(JObject node)
+    {
+        var action = new RestoreTransformCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Position = ReadBoolean(node, "position", action.FormatErrors) ?? true;
+        action.Rotation = ReadBoolean(node, "rotation", action.FormatErrors) ?? true;
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         return action;
     }
 
@@ -856,6 +898,43 @@ public static class CutsceneAssetJsonSerializer
 
         errors[key] = $"{key} must be [r, g, b] or [r, g, b, a], each an integer from 0 to 255, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
         return null;
+    }
+
+    /// <summary><c>[x, y, z]</c>, three finite numbers.</summary>
+    private static Vector3? ReadVector3Array(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is JArray { Count: 3 } components
+            && TryGetFiniteNumber(components[0], out float x)
+            && TryGetFiniteNumber(components[1], out float y)
+            && TryGetFiniteNumber(components[2], out float z))
+        {
+            return new Vector3(x, y, z);
+        }
+
+        errors[key] = $"{key} must be [x, y, z], three finite numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
+    private static bool TryGetFiniteNumber(JToken token, out float number)
+    {
+        number = 0f;
+        if (token is not { Type: JTokenType.Integer or JTokenType.Float })
+        {
+            return false;
+        }
+
+        number = token.GetSingle();
+        return float.IsFinite(number);
+    }
+
+    private static JArray SaveVector3Array(Vector3 value)
+    {
+        return new JArray(value.X, value.Y, value.Z);
     }
 
     /// <summary>An integer token, whether it was parsed from text (long) or built in memory (int, byte).</summary>

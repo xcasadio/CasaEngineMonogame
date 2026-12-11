@@ -517,6 +517,86 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case MoveByCutsceneActionData moveByAction:
+                {
+                    if (!TryStartMoveBy(moveByAction, world, owner, out SceneComponent byRoot, out Vector3 byFrom, out Vector3 byTo, out bool moves, out string moveByFailure))
+                    {
+                        FailPlay(owner, moveByFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like MoveRelative. A stopped play leaves the entity where it is.
+                    double byStart = owner.PlayElapsedSeconds;
+                    while (moveByAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float byProgress = (float)((owner.PlayElapsedSeconds - byStart) / moveByAction.Seconds);
+                        if (byProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        if (moves)
+                        {
+                            byRoot.Position = Vector3.Lerp(byFrom, byTo, byProgress);
+                        }
+                    }
+
+                    // The exact value, never what an interpolation lands on.
+                    if (moves)
+                    {
+                        byRoot.Position = byTo;
+                    }
+
+                    break;
+                }
+
+            case RestoreTransformCutsceneActionData restoreAction:
+                {
+                    if (!TryStartRestoreTransform(restoreAction, world, owner, out SceneComponent restoreRoot, out Vector3 restoreFromPosition, out Quaternion restoreFromOrientation, out Vector3 restoreToPosition, out Quaternion restoreToOrientation, out string restoreFailure))
+                    {
+                        FailPlay(owner, restoreFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like FaceEntity. The local pose is written, so that a parent that has moved
+                    // since the play started does not shift the pose the entity returns to. A stopped play leaves the
+                    // entity where it is.
+                    double restoreStart = owner.PlayElapsedSeconds;
+                    while (restoreAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float restoreProgress = (float)((owner.PlayElapsedSeconds - restoreStart) / restoreAction.Seconds);
+                        if (restoreProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        if (restoreAction.Position)
+                        {
+                            restoreRoot.LocalPosition = Vector3.Lerp(restoreFromPosition, restoreToPosition, restoreProgress);
+                        }
+
+                        if (restoreAction.Rotation)
+                        {
+                            restoreRoot.LocalOrientation = Quaternion.Slerp(restoreFromOrientation, restoreToOrientation, restoreProgress);
+                        }
+                    }
+
+                    // The exact values, never what an interpolation lands on.
+                    if (restoreAction.Position)
+                    {
+                        restoreRoot.LocalPosition = restoreToPosition;
+                    }
+
+                    if (restoreAction.Rotation)
+                    {
+                        restoreRoot.LocalOrientation = restoreToOrientation;
+                    }
+
+                    break;
+                }
+
             case SequenceCutsceneActionData sequenceAction:
                 for (int index = 0; index < sequenceAction.Actions.Count; index++)
                 {
@@ -1210,6 +1290,91 @@ internal static class CutsceneActionCoroutineFactory
 
         to = towardPosition + offset * (distance / MathF.Sqrt(lengthSquared)) + heightPart;
         moves = true;
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Works out the move of a MoveBy action when it starts. Everything is checked before anything changes, so a failure leaves
+    /// the pose as it is. The target is the start position plus the offset turned by the start orientation, which is the frame
+    /// of the entity at that moment: the entity keeps going the same way if it turns while it moves.
+    /// An offset of zero does not move the entity: <paramref name="moves"/> is false.
+    /// </summary>
+    private static bool TryStartMoveBy(MoveByCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 from, out Vector3 to, out bool moves, out string failure)
+    {
+        root = null;
+        from = Vector3.Zero;
+        to = Vector3.Zero;
+        moves = false;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"MoveBy: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"MoveBy: entity '{action.EntityName}' has no root component to move.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"MoveBy: entity '{action.EntityName}' cannot be moved, {driver}.";
+            return false;
+        }
+
+        root = entity.RootComponent;
+        from = root.Position;
+        to = from + Vector3.Transform(action.Offset, root.Orientation);
+        moves = action.Offset != Vector3.Zero;
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Reads what a RestoreTransform action needs when it starts: the local pose of the root component now, and the one the play
+    /// recorded for the role when it started. Everything is checked before anything changes, so a failure leaves the pose as
+    /// it is.
+    /// </summary>
+    private static bool TryStartRestoreTransform(RestoreTransformCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 fromPosition, out Quaternion fromOrientation, out Vector3 toPosition, out Quaternion toOrientation, out string failure)
+    {
+        root = null;
+        fromPosition = Vector3.Zero;
+        fromOrientation = Quaternion.Identity;
+        toPosition = Vector3.Zero;
+        toOrientation = Quaternion.Identity;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"RestoreTransform: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"RestoreTransform: entity '{action.EntityName}' has no root component to restore.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"RestoreTransform: entity '{action.EntityName}' cannot be restored, {driver}.";
+            return false;
+        }
+
+        if (!owner.TryGetRolePose(CutsceneRoles.GetRoleName(action.EntityName), out toPosition, out toOrientation))
+        {
+            failure = $"RestoreTransform: no pose was recorded for entity '{action.EntityName}' when the play started: its entity had no root component.";
+            return false;
+        }
+
+        root = entity.RootComponent;
+        fromPosition = root.LocalPosition;
+        fromOrientation = root.LocalOrientation;
         failure = null;
         return true;
     }

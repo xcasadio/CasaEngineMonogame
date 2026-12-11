@@ -341,6 +341,42 @@ public static class CutsceneValidator
 
                 break;
 
+            case MoveByCutsceneActionData moveByAction:
+                ValidateRequiredString(moveByAction.EntityName, "entity", moveByAction.FormatErrors, path, "MoveBy", result);
+                ReportFormatError("offset", moveByAction.FormatErrors, path, "MoveBy", result);
+                ReportFormatError("seconds", moveByAction.FormatErrors, path, "MoveBy", result);
+                if (!moveByAction.FormatErrors.ContainsKey("seconds") && moveByAction.Seconds < 0f)
+                {
+                    result.AddError(path, "MoveBy.seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
+            case RestoreTransformCutsceneActionData restoreTransformAction:
+                ValidateRequiredString(restoreTransformAction.EntityName, "entity", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
+                ReportFormatError("position", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
+                ReportFormatError("rotation", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
+                ReportFormatError("seconds", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
+                if (restoreTransformAction.EntityName != null && !CutsceneRoles.IsRoleReference(restoreTransformAction.EntityName))
+                {
+                    result.AddError(path, $"RestoreTransform.entity '{restoreTransformAction.EntityName}' is not a role: the pose it returns to is recorded by the play for the roles it binds, so use '$' followed by a role name.");
+                }
+
+                if (!restoreTransformAction.FormatErrors.ContainsKey("position")
+                    && !restoreTransformAction.FormatErrors.ContainsKey("rotation")
+                    && !restoreTransformAction.Position
+                    && !restoreTransformAction.Rotation)
+                {
+                    result.AddError(path, "RestoreTransform.position and RestoreTransform.rotation are both false: the action would restore nothing.");
+                }
+
+                if (!restoreTransformAction.FormatErrors.ContainsKey("seconds") && restoreTransformAction.Seconds < 0f)
+                {
+                    result.AddError(path, "RestoreTransform.seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
             case UnknownCutsceneActionData unknownAction:
                 result.AddError(path, $"Unknown cutscene action type: {unknownAction.UnknownType}.");
                 break;
