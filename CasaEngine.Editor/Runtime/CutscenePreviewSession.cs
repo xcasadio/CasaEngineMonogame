@@ -524,7 +524,11 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         if (!_director.IsPlaying && State == CutsceneRuntimeState.Idle)
         {
             // An invalid asset starts nothing and raises no Ended.
-            State = _director.GetDebugSnapshot().State;
+            var snapshot = _director.GetDebugSnapshot();
+            State = snapshot.State;
+
+            // A role is not bound in a preview: the message that names it is shown instead of a bare "Invalid" (ADR-0302).
+            Error = CutscenePreviewRoleReport.Describe(snapshot.ValidationMessages);
         }
         else if (_director.IsPlaying)
         {
