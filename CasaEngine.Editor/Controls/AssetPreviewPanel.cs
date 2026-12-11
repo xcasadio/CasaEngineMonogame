@@ -209,12 +209,6 @@ internal sealed class AssetPreviewPanel : IDisposable
         _viewportPanel?.DrawViewport(gameTime);
     }
 
-    /// <summary>Re-binds the model view's texture after the views were drawn; no-op for the other kinds.</summary>
-    public void RefreshAfterDraw()
-    {
-        _modelViewport?.RefreshAfterDraw();
-    }
-
     private void EnsureInfoElements()
     {
         if (_header != null)
@@ -770,7 +764,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         }
 
         // ADR-0300: the preview world of the model is shown in the standard viewport, which frames the model when it opens.
-        _modelViewport = new ModelPreviewViewport(_window, _graphicsDevice, _editorRuntime);
+        _modelViewport = new ModelPreviewViewport(_editorRuntime);
         _modelViewport.ShowSkinnedModel(_model, Path.GetFileNameWithoutExtension(_info.FullPath));
         // A click selects the model, so F frames it again as in the entity document; the model cannot be moved.
         _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)

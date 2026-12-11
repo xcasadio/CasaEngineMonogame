@@ -11880,26 +11880,6 @@ public partial class GameEditor : Game, IObservableUpdate
             }
         }
 
-        using (EditorPerformanceProbe.BeginPhase("InspectorPreviews.RefreshAfterDraw"))
-        {
-            foreach (var materialInspectorPanel in _materialInspectorPanels.Values)
-            {
-                materialInspectorPanel.RefreshPreviewAfterDraw();
-            }
-            foreach (var particleInspectorPanel in _particleInspectorPanels.Values)
-            {
-                particleInspectorPanel.RefreshPreviewAfterDraw();
-            }
-            foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
-            {
-                animationClipPreviewPanel.RefreshPreviewAfterDraw();
-            }
-            foreach (var assetPreviewPanel in _assetPreviewPanels.Values)
-            {
-                assetPreviewPanel.RefreshAfterDraw();
-            }
-        }
-
         using (EditorPerformanceProbe.BeginPhase("GraphicsDevice.Clear"))
         {
             GraphicsDevice.Clear(Color.DimGray);

@@ -87,7 +87,12 @@ A tool that builds entities in code, without a running game, writes a `.world` f
 - A malformed option, with no `=` or an empty side, is ignored when the arguments are parsed, like `--set-material-property` and `--set-particle-property`: the diagnostics then report `<none>` for that edit.
 - Example: `CasaEngine.Editor.exe --project <project.json> --open-asset UI/Sprites/Ui.Menu.ButtonsTexture.texture --set-texture-sampler address_u=Wrap --diagnostics-out diag.txt`.
 
+## `.sprite`
+
+The `.sprite` document (ADR-0300) shows the sprite in the standard front 2D viewport (pan, zoom and F as in [viewport-camera-controls.md](viewport-camera-controls.md)), on the preview world of an `EditorSpritePreviewComponent`, framed when the tab opens and when the sprite is reloaded (not on each edit of a field). Two check boxes above the view, "Collisions" and "Hotspot", switch on the outlines of the collision shapes and the cross of the hotspot, which `EditorSpriteOverlayRenderer` draws on the MGUI layer of the viewport (`WorldViewportPanel.SetUiOverlay`), placed from the front 2D camera (`WorldViewportPanel.TryGetFront2dView`). The texture rectangle, origin, sockets and collisions are edited in the Inspector.
+
 ## Limits
 
+- The tile map (own view and painting tools) and the UI screen designer keep their own views, and the audio (`wav`, `ogg`, `.sound`, `.audioMixer`), text and non-square binary previews have no world to show, so they are not in the standard viewport (ADR-0300).
 - An engine asset format without a document (`.model`, `.skeleton`, `.retargetProfile`, `.environment`, `.gameMode`, `.gameplayMode`, `.tileset`, `.buttonsMapping`, `.dialogue`, `.shader`) does not open; the automation reports it with exit code 1.
 - A dock layout saved with one of these tabs restores it as "Panel unavailable".

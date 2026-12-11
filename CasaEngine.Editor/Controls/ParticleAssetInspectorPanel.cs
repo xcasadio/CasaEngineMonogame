@@ -57,7 +57,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         _editorRuntime = editorRuntime;
         _graphicsDevice = graphicsDevice;
         _windowInputSource = windowInputSource;
-        _particlePreview = new ParticlePreviewViewport(window, graphicsDevice, editorRuntime);
+        _particlePreview = new ParticlePreviewViewport(window, editorRuntime);
     }
 
     public ParticleEffectAsset LoadedParticleAsset => _particleAsset;
@@ -323,11 +323,6 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     public void Update(GameTime gameTime)
     {
         _particlePreview?.Update(gameTime);
-    }
-
-    public void RefreshPreviewAfterDraw()
-    {
-        _particlePreview?.RefreshPreviewAfterDraw();
     }
 
     /// <summary>The loaded particle effect, read by the remote commands (ADR-0093); null when nothing is loaded.</summary>

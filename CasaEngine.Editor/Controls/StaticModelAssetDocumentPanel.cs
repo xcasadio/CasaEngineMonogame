@@ -100,7 +100,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         if (_editorRuntime != null && _graphicsDevice != null && _windowInputSource != null)
         {
             // ADR-0300: the preview world of the model is shown in the standard viewport, which frames the model when it opens.
-            _viewport = new ModelPreviewViewport(_window, _graphicsDevice, _editorRuntime);
+            _viewport = new ModelPreviewViewport(_editorRuntime);
             // A click selects the model, so F frames it again as in the entity document; the model cannot be moved.
             _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)
             {

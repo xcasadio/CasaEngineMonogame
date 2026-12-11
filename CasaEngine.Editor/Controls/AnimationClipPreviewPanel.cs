@@ -39,48 +39,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         Blend,
     }
 
-    private sealed class MguiPreviewViewHost : IViewHost, IViewScreenBoundsHost
-    {
-        private readonly Func<Rectangle> _getScreenBounds;
-        private bool _disposed;
-
-        public MguiPreviewViewHost(ViewId viewId, Func<Rectangle> getScreenBounds)
-        {
-            ViewId = viewId;
-            _getScreenBounds = getScreenBounds;
-        }
-
-        public ViewId ViewId { get; }
-
-        public int Width => ScreenBounds.Width;
-
-        public int Height => ScreenBounds.Height;
-
-        public bool IsVisible => ScreenBounds.Width > 0 && ScreenBounds.Height > 0;
-
-        public Rectangle ScreenBounds => _getScreenBounds();
-
-        public event Action<IViewHost, int, int> Resized;
-
-        public event Action<IViewHost> Closed;
-
-        public void NotifyResized(int newWidth, int newHeight)
-        {
-            Resized?.Invoke(this, newWidth, newHeight);
-        }
-
-        public void Dispose()
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            Closed?.Invoke(this);
-        }
-    }
-
     private readonly MGWindow _window;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
@@ -95,8 +53,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
     private MGTextBlock _metricsText;
-    private MGDockPanel _viewportHost;
-    private MGImage _viewportImage;
     private MGButton _playPauseButton;
     private MGButton _modeButton;
     private MGCheckBox _loopCheckBox;
@@ -104,14 +60,8 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private MGSlider _speedSlider;
     private MGSlider _blendWeightSlider;
 
-    private RenderTargetSurface _surface;
-    private RenderView _renderView;
-    private MguiPreviewViewHost _renderViewHost;
-    private Texture2D _boundTexture;
     private Entity _previewEntity;
     private SkinnedMeshComponent _skinnedMeshComponent;
-    private Entity _cameraEntity;
-    private PerspectiveCameraComponent _camera;
 
     private AnimationClipAsset _animationClipAsset;
     private string _loadedRelativePath;
@@ -137,8 +87,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private int _shownRootMotionThousandths;
     private string _shownEventName;
     private string _statusMessage = "Open a .skeletonAnim asset from the Content Browser.";
-    private int _rtWidth = 320;
-    private int _rtHeight = 280;
     private bool _disposed;
     private bool _suspendControlCallbacks;
 
@@ -284,8 +232,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
                 {
                     _linearBlendNode.Weight = value;
                 }
-
-                _renderView?.Invalidate();
             });
 
         _statusText = new MGTextBlock(_window, EscapeMarkup(_statusMessage))
@@ -422,7 +368,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         RefreshHeaderText();
         SynchronizeControlsFromState();
         RefreshMetricsText();
-        _renderView?.Invalidate();
         FrameCharacter();
     }
 
@@ -444,12 +389,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
 
         RefreshMetricsText();
-        _renderView?.Invalidate();
-    }
-
-    public void RefreshPreviewAfterDraw()
-    {
-        RefreshTextureBinding();
     }
 
     public void Dispose()
@@ -470,36 +409,12 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             _skinnedMeshComponent.AnimationEventTriggered -= OnAnimationEventTriggered;
         }
 
-        if (_viewportHost != null)
-        {
-            _viewportHost.OnLayoutBoundsChanged -= OnViewportBoundsChanged;
-        }
-
-        if (_renderView != null)
-        {
-            if (_renderView.Host != null)
-            {
-                _editorRuntime.GameManager.ViewManager.UnhookViewHost(_renderView);
-                _renderView.Host = null;
-            }
-
-            _editorRuntime.GameManager.ViewManager.Remove(_renderView);
-            _renderView = null;
-        }
-
-        _renderViewHost?.Dispose();
-        _renderViewHost = null;
-        _surface?.Dispose();
-        _surface = null;
         ReleaseSkinnedMeshHandle();
         ReleaseClipHandles();
         _previewWorldDriver.Dispose();
 
-        _camera = null;
-        _cameraEntity = null;
         _previewEntity = null;
         _skinnedMeshComponent = null;
-        _boundTexture = null;
     }
 
     private MGButton CreateButton(string label, Action onClick)
@@ -577,69 +492,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         };
         row.TryAddChild(slider);
         return row;
-    }
-
-    private void EnsureRenderViewCreated()
-    {
-        if (_renderView != null)
-        {
-            return;
-        }
-
-        EnsurePreviewSceneCreated();
-
-        _camera = new PerspectiveCameraComponent();
-        _cameraEntity = EditorCameraFactory.CreateCameraEntity("AnimationClipPreviewCamera", _camera, _previewWorldDriver.World!);
-        ConfigureCamera();
-        _camera.OnScreenResized(_rtWidth, _rtHeight);
-
-        _surface = new RenderTargetSurface(
-            _graphicsDevice,
-            _rtWidth,
-            _rtHeight,
-            renderTargetPool: _editorRuntime.RenderTargetPool);
-
-        var viewId = _editorRuntime.GameManager.ViewManager.CreateView(new ViewDefinition
-        {
-            Name = "Animation Clip Preview",
-            World = _previewWorldDriver.World!,
-            Camera = _camera,
-            Surface = _surface,
-            ClearColor = EditorThemePalette.PreviewClearColor,
-            EnvironmentOverride = _environmentOverride,
-            UpdateMode = ViewUpdateMode.OnDemand,
-        });
-
-        if (!_editorRuntime.GameManager.ViewManager.TryGetView(viewId, out var renderView))
-        {
-            throw new InvalidOperationException("The animation clip preview could not create its render view.");
-        }
-
-        _renderView = renderView;
-        _renderViewHost = new MguiPreviewViewHost(renderView.Id, GetViewportScreenBounds);
-        _renderView.Host = _renderViewHost;
-        _renderView.Invalidate();
-    }
-
-    private Rectangle GetViewportScreenBounds()
-    {
-        if (_viewportHost == null || !IsAttachedToWindow(_viewportHost))
-        {
-            return Rectangle.Empty;
-        }
-
-        return _viewportHost.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, _viewportHost.LayoutBounds);
-    }
-
-    private static bool IsAttachedToWindow(MGElement element)
-    {
-        MGElement current = element;
-        while (current.Parent != null)
-        {
-            current = current.Parent;
-        }
-
-        return ReferenceEquals(current, current.SelfOrParentWindow);
     }
 
     private void EnsurePreviewSceneCreated()
@@ -805,7 +657,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
 
         UpdatePlayPauseButton();
-        _renderView?.Invalidate();
     }
 
     private void TogglePreviewMode()
@@ -897,7 +748,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         UpdateModeButton();
         UpdatePlayPauseButton();
         UpdateBlendControlsEnabledState();
-        _renderView?.Invalidate();
     }
 
     private void ResetPreviewPose()
@@ -911,7 +761,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         ResetPreviewTransform();
         _previewWorldDriver.RefreshNow();
         RefreshMetricsText();
-        _renderView?.Invalidate();
     }
 
     private void ResetPreviewTransform()
@@ -924,17 +773,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _skinnedMeshComponent.LocalPosition = Vector3.Zero;
         _skinnedMeshComponent.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.Pi);
         _skinnedMeshComponent.LocalScale = new Vector3(0.1f);
-        ConfigureCamera();
-    }
-
-    private void ConfigureCamera()
-    {
-        if (_camera == null)
-        {
-            return;
-        }
-
-        _camera.SetPositionAndTarget(new Vector3(0f, 1.35f, 6.8f), new Vector3(0f, 1.1f, 0f));
     }
 
     private void RefreshHeaderText()
@@ -1057,39 +895,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         if (_blendWeightSlider != null)
         {
             _blendWeightSlider.IsEnabled = _previewMode == PreviewMode.Blend && _blendReferenceClip != null;
-        }
-    }
-
-    private void OnViewportBoundsChanged(object sender, EventArgs<Rectangle> e)
-    {
-        int width = Math.Max(64, e.NewValue.Width);
-        int height = Math.Max(64, e.NewValue.Height);
-        if (width == _rtWidth && height == _rtHeight)
-        {
-            return;
-        }
-
-        _rtWidth = width;
-        _rtHeight = height;
-        _renderViewHost?.NotifyResized(width, height);
-        _surface?.RequestResize(width, height);
-        _camera?.OnScreenResized(width, height);
-        _renderView?.Invalidate();
-        RefreshTextureBinding();
-    }
-
-    private void RefreshTextureBinding()
-    {
-        var texture = _surface?.Texture;
-        if (texture == null || ReferenceEquals(texture, _boundTexture))
-        {
-            return;
-        }
-
-        _boundTexture = texture;
-        if (_viewportImage != null)
-        {
-            _viewportImage.Source = new MGTextureData(EditorIcons.AsImage(texture)!);
         }
     }
 
