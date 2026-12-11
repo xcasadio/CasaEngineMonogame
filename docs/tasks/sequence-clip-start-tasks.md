@@ -8,7 +8,7 @@ Aujourd'hui, `PlayClip` part toujours du temps 0 du clip (`TryStartPlayClip`, `C
 
 Ce plan ajoute à `PlayClip` un **instant de départ**, en secondes du clip, fixe ou ajouté par un paramètre de lecture. C'est la propriété « Clip In » d'un clip de Timeline d'Unity, l'argument `InTimeToStartMontageAt` de `UAnimInstance::Montage_Play` d'Unreal et `seek` après `play` sur l'`AnimationPlayer` de Godot (les liens exacts sont relevés dans l'ADR, T0.1).
 
-Les choix propres à ce plan sont les points P1 à P4. **Plan soumis à l'auteur ; rien ne démarre sans son accord.**
+Les choix propres à ce plan sont les points P1 à P4. **Plan approuvé par l'auteur le 2026-12-11, P1 à P4 = (a), avec exécution autonome.**
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -90,12 +90,13 @@ Base : `main` du moteur à `06d51b4be` (ADR-0304 fusionnée). Branche de ce plan
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR de l'instant de départ d'un clip
+### ✅ T0.1 — ADR de l'instant de départ d'un clip
 
 - Objectif : ADR-0305 (statut `Proposed`) qui fixe D1 à D3 et les choix P1 à P4 approuvés, avec les références à Unity, Unreal et Godot.
 - Fichiers : `docs/decisions/0305-cutscene-clips-may-start-at-a-given-time.md`, `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict` sans violation (sans la boucle `SIZE` si elle dépasse le temps permis, comme au plan précédent).
 - Commit : `docs(decisions): record cutscene clips that start at a given time`
+- Validation (2026-12-11) : `bash Tools/check-docs.sh --strict` sans la boucle `SIZE` (trop longue) : 0 violation. Les liens Unity, Unreal et Godot sont dans l'ADR.
 
 ## Phase 1 — Runtime et éditeur
 
