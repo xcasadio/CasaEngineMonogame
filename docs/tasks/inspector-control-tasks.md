@@ -107,12 +107,13 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 - Commit : `feat(inspector): add the inspector control with a shared label column`
 - Note de validation (2026-12-11) : MGUI `2d868dc5` ; 8 tests `InspectorControlTests` verts (colonne commune quelle que soit la profondeur, borne en fraction, clic d'en-tête et état gardé d'un arbre à l'autre, glisser du séparateur à la souris, grisé et bouton de réinitialisation, rafraîchissement sans allocation, éditeurs libérés) ; suite MGUI complète 5322/5322 ; `MGUI.Samples` compile. Écart : pas de section de thème `MGThemeInspectorSettings` ni de template ; les lignes lisent `MGThemePropertyGridSettings` (O5). Le contrat public `IInspectorValueEditor` et l'éditeur texte de repli sont livrés ici. 🧪 : vue à l'écran à faire avec le sample de T1.5.
 
-### ⏳ T1.3 — Éditeurs de valeur publics et registre
+### ✅ T1.3 — Éditeurs de valeur publics et registre
 
 - Objectif : contrat public `IInspectorValueEditor`, `InspectorEditorRegistry` par contrôle, mise en commun par clé ; éditeurs par défaut : bool, entiers, flottants, texte, énumération en combo (F16), couleur (F21), Vector2/3/4 à axes colorés et commit atomique (F18), lecture seule (F26) ; affichage « valeur mixte » (préparation F41).
 - Fichiers : `MGUI/MGUI.Core/UI/Inspector/Editors/*.cs` ; tests.
 - Validation : commit seulement si la valeur change, saisie invalide refusée sans setter, éditeur réutilisé après changement de sélection, rafraîchissement sans perturber une édition en cours.
 - Commit : `feat(inspector): add the value editor registry and default editors`
+- Note de validation (2026-12-11) : MGUI `a97f224c` (`feat(inspector): add typed value editors and an editor registry`) et `1ab65802` (test de saisie) ; 9 tests `InspectorEditorTests` verts (choix par type et par clé, écriture par l'éditeur, texte invalide refusé, bornes de métadonnées, valeur mixte « — », lecture seule, réutilisation d'un arbre à l'autre, texte en cours de saisie non écrasé par un rafraîchissement et validé à la perte du focus, rafraîchissement sans allocation) ; suite MGUI 5330/5330. Écarts : fichiers dans `Inspector/` (pas de sous-dossier `Editors/`) ; repli en texte lecture seule typé `InspectorReadOnlyTextEditor<T>` (l'éditeur non typé mettait la valeur en boîte à chaque rafraîchissement) ; `InspectorProperty<T>.WithMixedValues` ajouté pour la valeur mixte.
 
 ### ⏳ T1.4 — Réinitialisation, recherche, état replié
 
