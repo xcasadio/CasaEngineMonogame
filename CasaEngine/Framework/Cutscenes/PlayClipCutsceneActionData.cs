@@ -49,6 +49,18 @@ public sealed class PlayClipCutsceneActionData : CutsceneActionData
     /// <summary>Seconds of cross-fade from the current animation into the clip; 0 (default) starts the clip at once.</summary>
     public float FadeSeconds { get; set; }
 
+    /// <summary>
+    /// Time of the clip, in seconds at speed 1, at which the clip starts (ADR-0305); 0 (default) starts it at its beginning.
+    /// <see cref="StartSecondsAddParameter"/> adds a play parameter to it. Refused by the validator with a cross-fade.
+    /// </summary>
+    public float StartSeconds { get; set; }
+
+    /// <summary>
+    /// The name of a play parameter added to <see cref="StartSeconds"/> (ADR-0305), like <c>MoveRelative.stop_distance_add</c>;
+    /// null or empty (default) adds nothing.
+    /// </summary>
+    public string StartSecondsAddParameter { get; set; }
+
     /// <summary>What the loader found malformed, by JSON key. The validator reports these.</summary>
     public Dictionary<string, string> FormatErrors { get; } = new();
 }

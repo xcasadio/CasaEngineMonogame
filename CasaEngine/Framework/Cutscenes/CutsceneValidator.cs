@@ -287,6 +287,8 @@ public static class CutsceneValidator
                 ReportFormatError("hold", playClipAction.FormatErrors, path, "PlayClip", result);
                 ReportFormatError("speed", playClipAction.FormatErrors, path, "PlayClip", result);
                 ReportFormatError("fade_seconds", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("start_seconds", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("start_seconds_add", playClipAction.FormatErrors, path, "PlayClip", result);
                 if (playClipAction.Loop && playClipAction.Wait == PlayClipWait.End && !playClipAction.FormatErrors.ContainsKey("loop") && !playClipAction.FormatErrors.ContainsKey("wait"))
                 {
                     result.AddError(path, "PlayClip.loop with wait \"end\" would never end: use wait \"none\", or loop false.");
@@ -301,6 +303,8 @@ public static class CutsceneValidator
                 {
                     result.AddError(path, "PlayClip.fade_seconds must be greater than or equal to zero.");
                 }
+
+                ValidatePlayClipStart(playClipAction, path, result);
 
                 break;
 
@@ -524,6 +528,34 @@ public static class CutsceneValidator
         else if (!ScreenEffectService.IsValidCoverage(value.Value))
         {
             result.AddError(path, $"FadeScreenFrames.{key} must be a number from 0 to 1, but is {value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+        }
+    }
+
+    /// <summary>
+    /// The start time of a clip (ADR-0305): a finite number of seconds, zero or more; a valid parameter name; and no start
+    /// together with a cross-fade (P3).
+    /// </summary>
+    private static void ValidatePlayClipStart(PlayClipCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        bool startKnown = !action.FormatErrors.ContainsKey("start_seconds");
+        if (startKnown && !(action.StartSeconds >= 0f && float.IsFinite(action.StartSeconds)))
+        {
+            result.AddError(path, "PlayClip.start_seconds must be a finite number greater than or equal to zero.");
+        }
+
+        bool parameterKnown = !action.FormatErrors.ContainsKey("start_seconds_add");
+        if (parameterKnown
+            && !string.IsNullOrEmpty(action.StartSecondsAddParameter)
+            && !CutscenePlayParameters.IsValidName(action.StartSecondsAddParameter))
+        {
+            result.AddError(path, $"PlayClip.start_seconds_add '{action.StartSecondsAddParameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+        }
+
+        bool hasStart = (startKnown && action.StartSeconds > 0f)
+            || (parameterKnown && !string.IsNullOrEmpty(action.StartSecondsAddParameter));
+        if (hasStart && !action.FormatErrors.ContainsKey("fade_seconds") && action.FadeSeconds > 0f)
+        {
+            result.AddError(path, "PlayClip cannot both cross-fade (fade_seconds) and start at a given time (start_seconds, start_seconds_add).");
         }
     }
 

@@ -24,6 +24,7 @@ public static class CutscenePlayParameters
         string name = action switch
         {
             MoveRelativeCutsceneActionData moveRelative => moveRelative.StopDistanceAddParameter,
+            PlayClipCutsceneActionData playClip => playClip.StartSecondsAddParameter,
             _ => null,
         };
 

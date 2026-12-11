@@ -402,6 +402,16 @@ public static class CutsceneAssetJsonSerializer
                 node["hold"] = playClipAction.Hold;
                 node["speed"] = playClipAction.Speed;
                 node["fade_seconds"] = playClipAction.FadeSeconds;
+                if (playClipAction.StartSeconds != 0f)
+                {
+                    node["start_seconds"] = playClipAction.StartSeconds;
+                }
+
+                if (playClipAction.StartSecondsAddParameter != null)
+                {
+                    node["start_seconds_add"] = playClipAction.StartSecondsAddParameter;
+                }
+
                 break;
 
             case FaceEntityCutsceneActionData faceEntityAction:
@@ -732,6 +742,8 @@ public static class CutsceneAssetJsonSerializer
         action.Hold = ReadBoolean(node, "hold", action.FormatErrors) ?? false;
         action.Speed = ReadNumber(node, "speed", action.FormatErrors) ?? 1f;
         action.FadeSeconds = ReadNumber(node, "fade_seconds", action.FormatErrors) ?? 0f;
+        action.StartSeconds = ReadNumber(node, "start_seconds", action.FormatErrors) ?? 0f;
+        action.StartSecondsAddParameter = ReadOptionalText(node, "start_seconds_add", action.FormatErrors);
         action.Wait = ReadPlayClipWait(node, action.FormatErrors) ?? PlayClipWait.End;
         return action;
     }

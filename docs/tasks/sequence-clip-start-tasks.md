@@ -100,7 +100,7 @@ Base : `main` du moteur à `06d51b4be` (ADR-0304 fusionnée). Branche de ce plan
 
 ## Phase 1 — Runtime et éditeur
 
-### ⏳ T1.1 — Le champ, sa lecture et sa validation
+### ✅ T1.1 — Le champ, sa lecture et sa validation
 
 - Objectif : D1, P1, P3.
   - `PlayClipCutsceneActionData.StartSeconds` (float, défaut 0) et `StartSecondsAddParameter` (string, null par défaut).
@@ -110,6 +110,7 @@ Base : `main` du moteur à `06d51b4be` (ADR-0304 fusionnée). Branche de ce plan
 - Fichiers : `PlayClipCutsceneActionData.cs`, `CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutscenePlayParameters.cs` ; tests.
 - Validation : builds ; tests d'aller-retour JSON (avec et sans les champs), du validateur et d'un paramètre manquant.
 - Commit : `feat(cutscenes): read and validate the start time of a clip`
+- Validation (2026-12-11) : les deux solutions buildent sans erreur ; `PlayClipStartTests` (11 tests : aller-retour JSON avec et sans les champs, validateur, refus avec un fondu, paramètre manquant rendant la lecture `Invalid`) et les 1642 tests des cutscenes passent.
 
 ### ⏳ T1.2 — Le départ sous les deux directeurs
 
