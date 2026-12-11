@@ -1,11 +1,11 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `09f78dab0`
-> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 32 actions, their JSON, roles that bind one asset to different entities, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, failures, events and limits.
+> **Verified against:** `9955b5d73`
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 32 actions, their JSON, roles that bind one asset to different entities, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, directors on a game-driven clock, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
-Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
+Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md), the game-driven clock in [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
 
 ## Architecture
 
@@ -144,6 +144,29 @@ world.RuntimeSystems.ReleaseCutsceneDirector(director);
 - **Calls during a pass.** A handler of `Ended` or `EventRaised` runs inside `Update` or `Clear` and may create or release a director. `Update` and `Clear` walk the list by index up to the count read when they start, so a director created during a pass is neither advanced nor stopped by it, and a director released during a pass is stopped at once and removed when the outermost pass ends.
 - **Limit: the debug snapshot.** `GetDebugSnapshot().ActiveCoroutines` selects the coroutines whose owner is named `CutsceneDirector`, and every director has that name: with extra directors the list holds the coroutines of all of them.
 - **Limit: one world.** The extra directors belong to the world that created them; nothing moves a play from one world to another.
+
+
+## Game-driven clock (ADR-0304)
+
+A game that simulates its time in fixed steps can play cutscenes on exact steps, like Unity's `PlayableDirector` in `DirectorUpdateMode.Manual`. Ask the world for a director with a number of steps per second, and advance it yourself:
+
+```csharp
+var director = world.RuntimeSystems.CreateCutsceneDirector(15); // 15 steps per second
+director.Play(asset, roles, parameters);
+// once per step of the game's simulation:
+director.Step();
+// ...
+world.RuntimeSystems.ReleaseCutsceneDirector(director);
+```
+
+- **Only `Step()` advances it.** The world never does: `World.Update` skips it, whatever its deltas. Its coroutines run on a coroutine manager of its own, updated by `Step()` with a delta of 1 / rate. `IsManualClock` and `StepsPerSecond` tell which kind a director is. `Step()` on another director, or from a handler during a step of the same director, throws `InvalidOperationException`; a rate that is not positive throws `ArgumentOutOfRangeException`. `Clear` and `ReleaseCutsceneDirector` treat it as any extra director. `Step()` allocates nothing.
+- **Play clock.** `PlayElapsedFrames` counts the steps; `PlayElapsedSeconds` is steps / rate, computed, never accumulated.
+- **End step of a duration (P2).** A `Wait`, an `At` and the four gestures (`FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`) of `s` seconds, `s` > 0, end after `max(1, ceil(s × rate − 0.001))` steps, counted from the step on which they start. `N / rate` seconds last exactly N steps; under the world's director the float remainder of `WaitForSeconds` can end such a wait one update late (from 59 steps of 1/15 s on). A gesture ends on the same step as a `Wait` of the same duration: the one-update lag of the world's director does not exist here. `WaitFrames` counts steps.
+- **Clips (P3, P5).** `PlayClip` pauses the clip, so that the world never advances it, and poses it at each step: step k after the start shows `(k + 0.5) / rate × speed`, so with keys at `j / rate`, step k shows key k. The end step (P2 applied to duration / speed) shows the duration; before it, the pose stays just under the duration. `wait: "end"` ends on that step. With `wait: "none"` the director keeps posing the clip at each step while the play runs. Another caller that takes the component ends the posing, as under the world's director.
+- **Clip events (P6).** At each pose, the event keyframes crossed since the previous pose are dispatched, and `AnimationLooped` and `AnimationFinished` are raised on the step that crosses them, as normal playback does (`SkinnedMeshComponent.DriveAnimation`, internal). `SeekAnimation` does none of that.
+- **Refused actions (P4).** A play whose tree holds an action that follows the world's time is `Invalid` before anything starts, with one message per action, path and reason: `MoveTo`, `NavigateTo`, `FadeScreen`, `FadeScreenFrames`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, and `PlayClip` with `fade_seconds` > 0. `PlaySound`, `PlayMusic` and `StopMusic` only start something on a step and are allowed; `FadeMusic` follows the steps.
+- **Differences with the world's director (D1).** The refused actions above; a duration ends on a whole step by P2; a clip posed by the director stops on its last pose when the play ends, even a looping one.
+- **Limits.** `FadeMusic` adds the step deltas in `float`: a long fade can end one step late. The editor preview plays on the world's director. Other systems (physics, particles, sprites) keep the world's time.
 
 
 ## Entity gestures (ADR-0303)
@@ -385,6 +408,6 @@ Cutscenes are opened, edited (action tree, typed properties, timeline, preview i
 
 ## Samples and tests
 
-- Demos: `CutsceneMoveToDemo` (`Content/Cutscenes/move_to_direct.cutscene`), `CutsceneNavigateToDemo` (`Content/Cutscenes/navigate_to_grid.cutscene`) and `CutsceneRolesDemo` (an asset built in code: one role, two cubes, two extra directors, an `Event` that flashes the cube) and `CutsceneGesturesDemo` (an asset built in code: two roles, a play parameter and the entity gestures, played on two pairs of skinned actors by the world's director and an extra one, with a reaction clip played by the demo on the `hit` event), registered under the Cutscenes theme of `DemosGame`.
+- Demos: `CutsceneMoveToDemo` (`Content/Cutscenes/move_to_direct.cutscene`), `CutsceneNavigateToDemo` (`Content/Cutscenes/navigate_to_grid.cutscene`) and `CutsceneRolesDemo` (an asset built in code: one role, two cubes, two extra directors, an `Event` that flashes the cube) and `CutsceneGesturesDemo` (an asset built in code: two roles, a play parameter and the entity gestures, played on two pairs of skinned actors by the world's director and an extra one, with a reaction clip played by the demo on the `hit` event) and `CutsceneManualClockDemo` (the same attack on a director at 15 steps per second that the demo advances, with the step of each event), registered under the Cutscenes theme of `DemosGame`.
 - Sample projects with a README: `Projects/SpriteCutsceneSample`, `Projects/SpriteDrawOrderSample`, `Projects/TimedScreenSample`, `Projects/VideoSpriteSample`, `Projects/VideoSpriteExitSample`, `Projects/VideoSample`.
 - Tests: `CasaEngine.Tests/Cutscenes/` (director, serializer, each action family, effect host, notifications, `Ended` handler exceptions, sample data) and `CasaEngine.Tests/EditorServices/Cutscenes/`.

@@ -60,6 +60,22 @@ pair is played by the world's own director with a reach of 0; the back pair, who
 - The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
   `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,6 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
 
+## Cutscene manual clock demo
+
+The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
+(ADR-0304): `WorldRuntimeSystems.CreateCutsceneDirector(15)`, advanced by the demo with `CutsceneDirector.Step()` once for each
+1/15 s of game time it accumulates. The world never advances that director.
+
+- Space restarts the play; S pauses or resumes the clock; R, while paused, advances it by one step. The play starts again by
+  itself 20 steps after it has completed.
+- Check: the attacker turns, walks up to the target, attacks, steps back and returns, as in the gestures demo; paused, the
+  actors hold their pose, and each R moves them by one step.
+- The on-screen text and the log (`log.txt` in `CasaEngine.Demos/`, the working folder of the launch) hold one line per event
+  with its step: `[CutsceneManualClockDemo] 'hit' at step 25 (1,667 s)`. The steps are the same at every play and every launch:
+  checked on 2026-12-11 by two launches of 30 s, seven plays each, all with `arrived` at step 14, `hit` at 25 and `done` at 37,
+  and no error in the log.
+
+
 ## Environment showcase
 
 One world uses a global environment cubemap for its ambient and specular light while the visible background of the

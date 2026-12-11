@@ -186,13 +186,14 @@ Base : `main` du moteur à `7a023b7ba` (plans précédents fusionnés). Branche 
 
 ## Phase 2 — Démo, documentation, vérification
 
-### ⏳ T2.1 — Démo et documentation
+### ✅ T2.1 — Démo et documentation
 
 - Objectif :
   - `CutsceneManualClockDemo` (thème Cutscenes, enregistrée en dernier dans `DemosGame`) : deux acteurs, la séquence de gestes de `CutsceneGesturesDemo` jouée par un directeur à 15 pas par seconde. La démo l'avance d'un pas tous les 1/15 s de temps de jeu, accumulé ; une touche avance pas à pas en pause. Trace des événements avec leur pas.
   - Doc moteur : section « Game-driven clock (ADR-0304) » dans `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, avec l'API, P2, P3, P5, P6, les différences de D1, la liste de P4, et les limites.
   - Listes de démos et `README.md` concernés.
 - Validation : démo lancée deux fois, traces des pas identiques, journal sans erreur ; `bash Tools/check-docs.sh --strict`.
+- Note : `CutsceneManualClockDemo` (thème Cutscenes, inscrite en dernier) : l'attaque de la démo des gestes sur une paire d'acteurs, directeur à 15 pas par seconde avancé par l'accumulateur de la démo ; Espace relance, S met l'horloge en pause, R avance d'un pas en pause (touches des autres démos de cutscene, pas de nouvelle entrée de mappage). Lancée deux fois 30 s (`CASAENGINE_START_DEMO`, depuis `CasaEngine.Demos/`, verrou pris et rendu) : sept lectures chacune, `arrived` au pas 14, `hit` au pas 25, `done` au pas 37 à chaque lecture, aucune erreur au journal ; l'image n'est pas vue (reste à la recette). Doc : section « Game-driven clock (ADR-0304) », en-tête mis à jour, `demos-check-notes.md`, `demos-main-menu.md`. `check-docs --strict` sans sa boucle `SIZE` (copie temporaire, supprimée) : 0 violation.
 - Commit : `docs(cutscenes): document the game-driven clock, with a demo`
 
 ### ⏳ T2.2 — Vérification indépendante et recette
