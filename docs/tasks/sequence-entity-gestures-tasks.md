@@ -268,7 +268,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
 
 ## Phase 2 — Éditeur
 
-### 🧪 T2.1 — Document en lecture seule, fidélité, durées
+### ✅ T2.1 — Document en lecture seule, fidélité, durées
 
 - Objectif :
   - le document en lecture seule montre les champs des cinq nouvelles actions et l'`entity` de `PlaySound`, et la fidélité les couvre ;
@@ -289,9 +289,10 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
   - **Rôles et `toward`.** `CutsceneRoleEditing.FindUsers` retrouve les actions qui visent le rôle par `entity` ou par `toward` (une action une seule fois), donc le refus de suppression et le compte « used by N action(s) » les incluent. `SetCutsceneRolesCommand` réécrit chaque champ concerné (un nouvel aide interne, `FindReferences`, rend les couples action et clé), annulable. `RestoreTransform.entity`, `PlaySound.entity`, `PlayClip.entity` et `MoveBy.entity` étaient déjà couverts par `GetEntityReference` : un test le prouve (renommage, annulation, compte).
   - Tests : 66 de plus que le passage précédent. Builds des deux solutions : 0 erreur. Suite complète : 11661 tests, tous réussis au premier passage.
   - **Reste à l'auteur, dans l'éditeur lancé** : (1) ajouter un `MoveRelative` avec `seconds` > 0, tirer le bord droit de sa barre et voir la valeur de `seconds` changer, puis annuler ; (2) choisir un monde d'aperçu qui a une entité à squelette et un clip, ajouter un `PlayClip` sur cette entité (nom simple) et voir sa barre à la durée du clip divisée par `speed`, sans lancer l'aperçu ; vérifier que la barre se met à jour au changement de monde ; (3) renommer un rôle utilisé dans `toward` d'un `FaceEntity` ou d'un `MoveRelative` et voir `toward` suivre, puis tenter de le supprimer. Doute à lever en (2) : le moteur du monde d'aperçu a-t-il déjà chargé le modèle (`AnimationClips` non vide) quand le monde est choisi, avant tout lancement ? Si non, la barre reste à la durée mesurée jusqu'au premier lancement, et P7 est à compléter.
+- Note (2026-12-11, recette) : l'auteur a fait les contrôles (1) à (3) dans l'éditeur lancé sur le build de `0b60d1bf3` : « recette OK ». Tâche à ✅.
 - Commit : `feat(editor): show and size the entity gestures of a cutscene`
 
-### 🧪 T2.2 — Paramètres de lecture dans l'aperçu
+### ✅ T2.2 — Paramètres de lecture dans l'aperçu
 
 - Objectif : l'aperçu d'un asset qui nomme un paramètre de lecture le signale comme un rôle non lié, sans exception (comme T2.3 du plan précédent).
 - Fichiers : `CutscenePreviewRoleReport.cs` ou son voisin, `CutscenePreviewSession.cs` ; tests.
@@ -301,11 +302,12 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
   - **Choix.** La classe garde son nom (`CutscenePreviewRoleReport`) : la renommer toucherait la session, les tests et l'ADR-0302 pour peu de gain.
   - Tests : 4 de plus dans `CutscenePreviewRoleReportTests` (paramètre et rôles cumulés, deux paramètres sans rôle, `MoveRelative` sans nom de paramètre qui se lance, avertissement qui ne ressemble pas à une erreur).
   - **Reste à l'auteur** : dans l'éditeur lancé, ouvrir un asset dont un `MoveRelative` a `stop_distance_add`, choisir un monde d'aperçu, lancer, et lire le nom du paramètre dans la ligne d'état. L'aperçu n'a aucun moyen de fournir un paramètre (hors périmètre ici) : il en faudrait un pour jouer un tel asset.
+- Note (2026-12-11, recette) : contrôle (4) fait par l'auteur dans l'éditeur lancé, « recette OK ». Tâche à ✅.
 - Commit : `feat(editor): report missing play parameters in the cutscene preview`
 
 ## Phase 3 — Démo, documentation, vérification
 
-### 🧪 T3.1 — Démo et documentation
+### ✅ T3.1 — Démo et documentation
 
 - Objectif : une démo d'attaque générique sur deux paires de modèles à squelette, un même asset et deux lecteurs (voir « Validation globale »). Le document du moteur et celui de l'éditeur décrivent chaque geste, les paramètres de lecture et leurs limites (P2, P6, P8, une image de retard de D5).
 - Fichiers : `CasaEngine.Demos/Demos/` (sur le modèle d'`AnimationBlendDemo.cs` et de `CutsceneRolesDemo.cs`), `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, `docs/editor/cutscene-editor.md`, les `README.md` et listes de démos concernés.
@@ -318,9 +320,10 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
   - **Docs** (en-têtes mis à jour, `Verified against` `09f78dab0`) : `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (section « Entity gestures » : champs et défauts, paramètres de lecture, pose de `RestoreTransform`, limites P2, P6, P8, D5, O6, `speed`, `hold`), `docs/editor/cutscene-editor.md` (section « Entity gestures », durées déclarées, marqueur à zéro, barre de `PlayClip` (P7), rôles et `toward`, rapport de paramètre manquant), les deux `README.md`, `demos-check-notes.md` et `demos-main-menu.md`. Compte des actions : 32 (valeur du code).
   - **Reste à faire** : lancer la démo une fois (journal sans erreur, effet visible de `reach`), puis passer la tâche à ✅.
 - Note (2026-12-11, lancement) : démo lancée 40 s par la session principale (`CASAENGINE_START_DEMO="Cutscene gestures demo"`), journal sans erreur ni avertissement ; les deux paires bouclent, `arrived` à 0,92-0,94 s, `hit` à 1,62-1,64 s, `done` à 2,42-2,46 s, avec `reach` 0 et 1,5 m. Reste le contrôle à l'œil de l'auteur : arrêt à 1 m et 2,5 m, pose de réaction au coup, recul et retour.
+- Note (2026-12-11, recette) : contrôle à l'œil fait par l'auteur, « recette OK » (note de T3.2). Tâche à ✅.
 - Commit : `docs(cutscenes): document entity gestures, with a demo`
 
-### 🧪 T3.2 — Vérification indépendante et recette
+### ✅ T3.2 — Vérification indépendante et recette
 
 - Objectif : une vérification neuve (rôle `verifier`) de la validation globale. Puis la recette de l'auteur : démo, et éditeur avec chaque nouvelle action.
 - Note (2026-12-11) : vérification neuve **CONFIRMED** sur `ede19049b` (diff `c6e1ad2d4..HEAD`, 14 commits) : deux builds sans erreur ; suite complète 11 665 tests, 1 échec instable connu (`CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, passe seul) ; 17 sondes hors dépôt (vitesse 0,5, fondu plus long que le clip, même clip lancé par un autre lecteur, cible qui bouge pendant `MoveRelative`, demi-tour sans NaN, paramètres ordinaux, poses relevées au `Play`) ; code de la démo cohérent avec son journal ; aucun nom de produit. Avis non bloquants, différés :
@@ -330,6 +333,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
   - A4 (P4) : la ligne de l'index des plans disait encore « O1 ouvert » ; corrigée dans ce commit.
   - Corrigés le 2026-12-11 à la demande de l'auteur : A1 (`PauseAnimation` et tout changement de `AnimationPlaybackSpeed` augmentent `AnimationPlayGeneration` ; un `wait: "end"` se termine alors ; ADR-0303 et doc du moteur alignées) et A2 (la signature d'origine `Build(root, timings = null)` est rendue, la recherche de durée de clip passe par une surcharge à trois paramètres).
   - Reste la recette de l'auteur : démo à l'œil, contrôles de T2.1 et T2.2 dans l'éditeur.
+- Note (2026-12-11, recette) : démo regardée par l'auteur (lancement sans limite de temps, journal : 90 lignes d'événements, aucune erreur ni avertissement), puis éditeur lancé sur le build de `0b60d1bf3` pour les quatre contrôles de T2.1 et T2.2 : « recette OK ». ADR-0303 reste `Proposed` jusqu'à son acceptation par l'auteur.
 - Commit : `docs(plan): record the verification of entity gestures`
 
 ---
