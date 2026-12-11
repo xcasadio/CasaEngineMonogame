@@ -721,7 +721,7 @@ internal sealed class CutsceneDetailsPanel
                 PreferredWidth = ClearSlotWidth,
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            var toolTip = new MGToolTip(Owner._window, button, 110, 30)
+            var toolTip = new MGToolTip(Owner._window, button, 0, 0)
             {
                 ShowDelayOverride = TimeSpan.FromMilliseconds(300),
             };
@@ -729,6 +729,8 @@ internal sealed class CutsceneDetailsPanel
             {
                 Margin = new Thickness(6, 4, 6, 4),
             });
+            // Sized to the text: a fixed size clipped it once the theme font and the tooltip chrome were counted.
+            toolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 520, 360, false);
             button.ToolTip = toolTip;
             button.SetContent(new MGTextBlock(Owner._window, "x", null, null, false)
             {
