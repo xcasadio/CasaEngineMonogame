@@ -9,23 +9,26 @@ public static class CutsceneValidator
         ArgumentNullException.ThrowIfNull(asset);
 
         var result = new CutsceneValidationResult();
+        ValidateRoles(asset, result);
         if (asset.RootAction == null)
         {
             result.AddError("root_action", "RootAction is required.");
             return result;
         }
 
-        ValidateAction(asset.RootAction, "root_action", result);
+        ValidateAction(asset.RootAction, "root_action", asset.Roles, result);
         return result;
     }
 
-    private static void ValidateAction(CutsceneActionData action, string path, CutsceneValidationResult result)
+    private static void ValidateAction(CutsceneActionData action, string path, List<string> roles, CutsceneValidationResult result)
     {
         if (action == null)
         {
             result.AddError(path, "Action is required.");
             return;
         }
+
+        ValidateRoleReference(action, path, roles, result);
 
         switch (action)
         {
@@ -221,11 +224,11 @@ public static class CutsceneValidator
                 break;
 
             case SequenceCutsceneActionData sequenceAction:
-                ValidateActionList(sequenceAction.Actions, path, "Sequence", result);
+                ValidateActionList(sequenceAction.Actions, path, "Sequence", roles, result);
                 break;
 
             case ParallelCutsceneActionData parallelAction:
-                ValidateActionList(parallelAction.Actions, path, "Parallel", result);
+                ValidateActionList(parallelAction.Actions, path, "Parallel", roles, result);
                 break;
 
             case RepeatCutsceneActionData repeatAction:
@@ -235,7 +238,7 @@ public static class CutsceneValidator
                     result.AddError(path, "Repeat.count must be greater than or equal to zero (0 repeats without end).");
                 }
 
-                ValidateActionList(repeatAction.Actions, path, "Repeat", result);
+                ValidateActionList(repeatAction.Actions, path, "Repeat", roles, result);
                 break;
 
             case AtCutsceneActionData atAction:
@@ -245,7 +248,7 @@ public static class CutsceneValidator
                     result.AddError(path, "At.seconds must be greater than or equal to zero.");
                 }
 
-                ValidateActionList(atAction.Actions, path, "At", result);
+                ValidateActionList(atAction.Actions, path, "At", roles, result);
                 break;
 
             case ExitOnInputCutsceneActionData exitOnInputAction:
@@ -270,6 +273,58 @@ public static class CutsceneValidator
                 result.AddError(path, $"Unsupported cutscene action data type: {action.GetType().FullName}.");
                 break;
         }
+    }
+
+    private static void ValidateRoles(CutsceneAsset asset, CutsceneValidationResult result)
+    {
+        if (asset.RolesFormatError != null)
+        {
+            result.AddError("roles", asset.RolesFormatError);
+        }
+
+        for (int index = 0; index < asset.Roles.Count; index++)
+        {
+            string role = asset.Roles[index];
+            string path = $"roles[{index}]";
+            if (string.IsNullOrEmpty(role))
+            {
+                result.AddError(path, "A role name must not be empty.");
+            }
+            else if (!CutsceneRoles.IsValidName(role))
+            {
+                result.AddError(path, $"Role name '{role}' is not an identifier: use letters, digits, '-' and '_'.");
+            }
+
+            for (int earlier = 0; earlier < index; earlier++)
+            {
+                if (string.Equals(asset.Roles[earlier], role, StringComparison.Ordinal))
+                {
+                    result.AddError(path, $"Role '{role}' is declared more than once.");
+                    break;
+                }
+            }
+        }
+    }
+
+    /// <summary>A <c>$name</c> in the entity field must be a role the asset declares.</summary>
+    private static void ValidateRoleReference(CutsceneActionData action, string path, List<string> roles, CutsceneValidationResult result)
+    {
+        string reference = CutsceneRoles.GetEntityReference(action);
+        if (!CutsceneRoles.IsRoleReference(reference))
+        {
+            return;
+        }
+
+        string roleName = CutsceneRoles.GetRoleName(reference);
+        for (int index = 0; index < roles.Count; index++)
+        {
+            if (string.Equals(roles[index], roleName, StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+
+        result.AddError(path, $"{action.Type}.entity '{reference}' is not a declared role of the cutscene.");
     }
 
     private static void ValidateFrames(int? frames, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
@@ -369,7 +424,7 @@ public static class CutsceneValidator
             : $"{actionName}.{key} is required.");
     }
 
-    private static void ValidateActionList(List<CutsceneActionData> actions, string path, string actionName, CutsceneValidationResult result)
+    private static void ValidateActionList(List<CutsceneActionData> actions, string path, string actionName, List<string> roles, CutsceneValidationResult result)
     {
         if (actions.Count == 0)
         {
@@ -379,7 +434,7 @@ public static class CutsceneValidator
 
         for (int index = 0; index < actions.Count; index++)
         {
-            ValidateAction(actions[index], $"{path}.actions[{index}]", result);
+            ValidateAction(actions[index], $"{path}.actions[{index}]", roles, result);
         }
     }
 }

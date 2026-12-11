@@ -131,7 +131,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
 
 ## Phase 1 — Runtime
 
-### ⏳ T1.1 — Rôles déclarés dans l'asset
+### ✅ T1.1 — Rôles déclarés dans l'asset
 
 - Objectif : `CutsceneAsset.Roles` (liste ordonnée de noms), lu et écrit sous `"roles"` seulement quand la liste n'est pas vide, pour qu'un fichier sans rôle s'écrive comme avant. Le validateur refuse :
   - un nom de rôle vide, en double, ou qui n'est pas un identifiant (lettres, chiffres, `-`, `_`) ;
@@ -145,6 +145,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
      - un fichier existant sans `roles` est écrit à l'octet près comme avant ;
      - chaque erreur du validateur.
 - Validation : build et tests.
+- Note : `CutsceneAsset.Roles` (+ `RolesFormatError`, rempli par le chargeur si `roles` est mal formé et rapporté par le validateur), `CutsceneRoles` (préfixe `$`, nom valide, lecture du champ `entity` des dix actions qui en ont un), lecture/écriture de `roles` (écrit seulement si non vide), contrôles du validateur. Un nom de rôle valide = lettres Unicode (`char.IsLetterOrDigit`), chiffres, `-`, `_`. `CutsceneRolesTests` : 19 tests. Les deux solutions buildent (0 erreur). Tests de cutscene : 1518 réussis, 0 échec. Suite complète : 11231 réussis ; 1 à 2 tests d'allocation (`SegmentTriggerTests`, `CharacterControllerSolidTests`, `CharacterControllerWalkMeshTests`, un différent à chaque passage) échouent par intermittence sous la charge de la suite complète et passent isolément ; la suite complète sur `HEAD` a réussi une fois (11213 / 11213) : à traiter comme instables, sans lien avec les cutscenes.
 - Commit : `feat(cutscenes): declare roles in a cutscene asset`
 
 ### ⏳ T1.2 — Liaison des rôles au lancement

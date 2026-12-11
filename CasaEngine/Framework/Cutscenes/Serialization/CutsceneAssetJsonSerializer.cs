@@ -19,6 +19,17 @@ public static class CutsceneAssetJsonSerializer
         node["version"] = asset.Version;
         node["schema_version"] = CutsceneAsset.CurrentVersion;
 
+        if (asset.Roles.Count > 0)
+        {
+            var roles = new JArray();
+            for (int index = 0; index < asset.Roles.Count; index++)
+            {
+                roles.Add(asset.Roles[index]);
+            }
+
+            node["roles"] = roles;
+        }
+
         if (asset.RootAction != null)
         {
             node["root_action"] = SaveAction(asset.RootAction);
@@ -37,9 +48,40 @@ public static class CutsceneAssetJsonSerializer
         }
 
         asset.Version = CutsceneAsset.CurrentVersion;
+        LoadRoles(asset, node);
         asset.RootAction = node["root_action"] is JObject rootActionNode
             ? LoadAction(rootActionNode)
             : null;
+    }
+
+    /// <summary>A list of strings; anything else is a format error that the validator reports with its context.</summary>
+    private static void LoadRoles(CutsceneAsset asset, JObject node)
+    {
+        asset.Roles.Clear();
+        asset.RolesFormatError = null;
+        if (node["roles"] is not { } rolesNode)
+        {
+            return;
+        }
+
+        if (rolesNode is not JArray rolesArray)
+        {
+            asset.RolesFormatError = $"roles must be a list of role names, but is {rolesNode.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return;
+        }
+
+        for (int index = 0; index < rolesArray.Count; index++)
+        {
+            JToken item = rolesArray[index];
+            if (item is { Type: JTokenType.String })
+            {
+                asset.Roles.Add(item.GetString());
+            }
+            else if (asset.RolesFormatError == null)
+            {
+                asset.RolesFormatError = $"roles[{index}] must be a role name (a string), but is {item.ToString(Newtonsoft.Json.Formatting.None)}.";
+            }
+        }
     }
 
     public static bool CanMigrate(int version)
