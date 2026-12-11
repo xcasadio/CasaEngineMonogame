@@ -35,9 +35,10 @@ namespace CasaEngine.Editor.Controls;
 /// file, or a grayscale map for a binary file). Nothing is written to the file.
 /// </summary>
 /// <remarks>
-/// A kind shown in the standard viewport (ADR-0300, <see cref="UsesStandardViewport"/>) puts the file name, the lines and the
-/// status in <see cref="CreateInspectorContent"/> and only the viewport in <see cref="CreateContent"/>; the other kinds keep
-/// everything in the tab.
+/// A kind shown in the standard viewport (ADR-0300, <see cref="UsesStandardViewport"/>: a 3D model, and the pictures drawn as
+/// flat quads in the front 2D viewport) puts the file name, the lines, the status and the extra details (the sample of a bitmap
+/// font, the pages, the order of the cube faces) in <see cref="CreateInspectorContent"/> and only the viewport in
+/// <see cref="CreateContent"/>; the other kinds keep everything in the tab.
 /// </remarks>
 /// <remarks>
 /// The GPU textures and the model of the preview are created when the content is built and released by
@@ -46,8 +47,7 @@ namespace CasaEngine.Editor.Controls;
 /// </remarks>
 internal sealed class AssetPreviewPanel : IDisposable
 {
-    private const int FacePreviewSize = 160;
-    private const int MaxPageImageHeight = 512;
+    private const int PageGap = 8;
 
     private static readonly string[] CubeFaceNames = { "+X", "-X", "+Y", "-Y", "+Z", "-Z" };
 
@@ -75,7 +75,9 @@ internal sealed class AssetPreviewPanel : IDisposable
     private MGStackPanel _lines;
     private MGStackPanel _inspectorRoot;
     private string _statusMessage = string.Empty;
+    private MGStackPanel _extraDetails;
     private ModelPreviewViewport _modelViewport;
+    private TexturePreviewWorld _texturePreviewWorld;
     private WorldViewportPanel _viewportPanel;
     private RiggedModel _model;
     private BitmapFont _sampleFont;
@@ -108,9 +110,16 @@ internal sealed class AssetPreviewPanel : IDisposable
     public string StatusMessage => _statusMessage;
 
     /// <summary>
-    /// True when the kind is shown in the standard viewport, with the file details in the Inspector (ADR-0300): a 3D model.
+    /// True when the kind is shown in the standard viewport, with the file details in the Inspector (ADR-0300): a 3D model, an
+    /// image, the faces of a cube map, the pages of a bitmap font and the grayscale view of a square binary map. The collision
+    /// mesh view, audio, text and the other binary files keep their details in the tab.
     /// </summary>
-    public bool UsesStandardViewport => _info.Kind == AssetPreviewKind.Model;
+    public bool UsesStandardViewport => _info.Kind switch
+    {
+        AssetPreviewKind.Model or AssetPreviewKind.Image or AssetPreviewKind.CubeMap or AssetPreviewKind.BitmapFont => true,
+        AssetPreviewKind.Binary => _info.SquareMapSide > 0,
+        _ => false,
+    };
 
     /// <summary>The standard viewport of the tab, or null when the kind has none or the content is not built yet.</summary>
     internal WorldViewportPanel ViewportPanel => _viewportPanel;
@@ -167,6 +176,7 @@ internal sealed class AssetPreviewPanel : IDisposable
             _inspectorRoot.TryAddChild(_header);
             _inspectorRoot.TryAddChild(_lines);
             _inspectorRoot.TryAddChild(_statusText);
+            _inspectorRoot.TryAddChild(_extraDetails);
         }
         else
         {
@@ -236,6 +246,13 @@ internal sealed class AssetPreviewPanel : IDisposable
             Margin = new Thickness(8, 0, 8, 6),
             Opacity = 0.75f,
             WrapText = true,
+        };
+
+        // Filled by the preview builders (font sample, pages, cube faces) when the tab content is built.
+        _extraDetails = new MGStackPanel(_window, Orientation.Vertical)
+        {
+            Spacing = 2,
+            Margin = new Thickness(8, 0, 8, 6),
         };
     }
 
@@ -321,6 +338,8 @@ internal sealed class AssetPreviewPanel : IDisposable
         // The viewport goes first: it stops showing the preview world before the world and the model are released.
         _viewportPanel?.Dispose();
         _viewportPanel = null;
+        _texturePreviewWorld?.Dispose();
+        _texturePreviewWorld = null;
         _modelViewport?.Dispose();
         _modelViewport = null;
         ReleaseModel();
@@ -375,7 +394,37 @@ internal sealed class AssetPreviewPanel : IDisposable
             return null;
         }
 
-        return CreateFitImage(texture, minHeight: 200);
+        return CreateTextureViewport(new[] { texture }, new[] { Point.Zero });
+    }
+
+    /// <summary>
+    /// The standard front 2D viewport (ADR-0300) over a preview world that draws <paramref name="textures"/> as flat quads, texture
+    /// <c>i</c> with its top-left corner at <paramref name="offsets"/><c>[i]</c> in pixels, and frames them when it opens. The
+    /// panel keeps the ownership of the textures (<see cref="_textures"/>). Null, with the reason in the status line, when the
+    /// editor runtime or the window input is missing.
+    /// </summary>
+    private MGElement CreateTextureViewport(IReadOnlyList<Texture2D> textures, IReadOnlyList<Point> offsets)
+    {
+        if (_editorRuntime == null || _windowInputSource == null)
+        {
+            SetStatus("The image preview needs the editor runtime and window input, which are not available.");
+            return null;
+        }
+
+        _texturePreviewWorld = new TexturePreviewWorld(_editorRuntime, "AssetPreviewTextureWorld");
+        // A click selects the picture, so F frames it again; it cannot be moved.
+        _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)
+        {
+            EnablePreviewSelection = true,
+            EnablePreviewGizmo = false,
+            ShowEditorOverlays = false,
+            UseFront2dCamera = true,
+        };
+        MGElement content = _viewportPanel.CreateContent();
+        _viewportPanel.SetWorldOverride(_texturePreviewWorld.GetOrCreatePreviewWorld());
+        _texturePreviewWorld.SetTiles(textures, offsets);
+        _viewportPanel.FocusEntity(_texturePreviewWorld.PreviewEntity);
+        return content;
     }
 
     private Texture2D TryLoadImage(string fullPath, out string error)
@@ -456,38 +505,19 @@ internal sealed class AssetPreviewPanel : IDisposable
             return null;
         }
 
-        var grid = new MGStackPanel(_window, Orientation.Vertical)
-        {
-            Spacing = 8,
-            Margin = new Thickness(8, 0, 8, 8),
-        };
-
+        // The six faces side by side, in the order of CubeFaces: three per row, two rows.
+        var faceTextures = new List<Texture2D>(CubeFaces.Length);
+        var faceOffsets = new List<Point>(CubeFaces.Length);
         try
         {
-            var row = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 8 };
+            int gap = Math.Max(4, cube.Size / 16);
             for (int faceIndex = 0; faceIndex < CubeFaces.Length; faceIndex++)
             {
-                if (faceIndex == 3)
-                {
-                    grid.TryAddChild(row);
-                    row = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 8 };
-                }
-
                 Texture2D faceTexture = CreateFaceTexture(cube, CubeFaces[faceIndex]);
                 _textures.Add(faceTexture);
-
-                var cell = new MGStackPanel(_window, Orientation.Vertical) { Spacing = 2 };
-                cell.TryAddChild(new MGTextBlock(_window, "[opacity=0.65]" + CubeFaceNames[faceIndex] + "[/opacity]"));
-                cell.TryAddChild(new MGImage(_window, new MGTextureData(EditorIcons.AsImage(faceTexture)!), Stretch: Stretch.Uniform)
-                {
-                    PreferredWidth = FacePreviewSize,
-                    PreferredHeight = FacePreviewSize,
-                    IsHitTestVisible = false,
-                });
-                row.TryAddChild(cell);
+                faceTextures.Add(faceTexture);
+                faceOffsets.Add(new Point(faceIndex % 3 * (cube.Size + gap), faceIndex / 3 * (cube.Size + gap)));
             }
-
-            grid.TryAddChild(row);
         }
         catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentException)
         {
@@ -500,9 +530,11 @@ internal sealed class AssetPreviewPanel : IDisposable
             cube.Dispose();
         }
 
-        var scroll = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
-        scroll.SetContent(grid);
-        return scroll;
+        _extraDetails?.TryAddChild(new MGTextBlock(_window, "[opacity=0.65]Faces, left to right then top to bottom:[/opacity]  " + string.Join(", ", CubeFaceNames))
+        {
+            WrapText = true,
+        });
+        return CreateTextureViewport(faceTextures, faceOffsets);
     }
 
     /// <summary>Copies one face into a 2D texture of the same surface format.</summary>
@@ -600,11 +632,9 @@ internal sealed class AssetPreviewPanel : IDisposable
         MGTextBlock sample = TryCreateSampleText();
 
         string folder = Path.GetDirectoryName(_info.FullPath) ?? string.Empty;
-        var pages = new MGStackPanel(_window, Orientation.Vertical)
-        {
-            Spacing = 8,
-            Margin = new Thickness(8, 0, 8, 8),
-        };
+        var pageTextures = new List<Texture2D>(_info.PageFiles.Count);
+        var pageOffsets = new List<Point>(_info.PageFiles.Count);
+        int nextPageTop = 0;
 
         var missing = new List<string>();
         foreach (string pageFile in _info.PageFiles)
@@ -617,15 +647,16 @@ internal sealed class AssetPreviewPanel : IDisposable
                 continue;
             }
 
-            pages.TryAddChild(new MGTextBlock(_window, "[opacity=0.65]" + FTTokenizer.EscapeMarkdown(pageFile) + "  "
-                + texture.Width.ToString(CultureInfo.InvariantCulture) + " x " + texture.Height.ToString(CultureInfo.InvariantCulture) + "[/opacity]"));
-            pages.TryAddChild(new MGImage(_window, new MGTextureData(EditorIcons.AsImage(texture)!), Stretch: Stretch.Uniform)
+            _extraDetails?.TryAddChild(new MGTextBlock(_window, "[opacity=0.65]" + FTTokenizer.EscapeMarkdown(pageFile) + "  "
+                + texture.Width.ToString(CultureInfo.InvariantCulture) + " x " + texture.Height.ToString(CultureInfo.InvariantCulture) + "[/opacity]")
             {
-                HorizontalAlignment = HorizontalAlignment.Left,
-                PreferredWidth = texture.Width,
-                PreferredHeight = Math.Min(texture.Height, MaxPageImageHeight),
-                IsHitTestVisible = false,
+                WrapText = true,
             });
+
+            // The pages are stacked, top to bottom, in the order of the descriptor.
+            pageTextures.Add(texture);
+            pageOffsets.Add(new Point(0, nextPageTop));
+            nextPageTop += texture.Height + PageGap;
         }
 
         if (missing.Count > 0)
@@ -633,14 +664,18 @@ internal sealed class AssetPreviewPanel : IDisposable
             SetStatus("Page image not shown: " + string.Join(", ", missing) + " (missing or not decodable, looked up next to the descriptor).");
         }
 
+        // The sample text is drawn by MGUI with the font, so it goes in the Inspector with the page list.
         if (sample != null)
         {
-            pages.TryInsertChild(0, sample);
+            _extraDetails?.TryInsertChild(0, sample);
         }
 
-        var scroll = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
-        scroll.SetContent(pages);
-        return scroll;
+        if (pageTextures.Count == 0)
+        {
+            return null;
+        }
+
+        return CreateTextureViewport(pageTextures, pageOffsets);
     }
 
     /// <summary>
@@ -820,7 +855,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         SetStatus(side > outputSide
             ? $"Grayscale preview of the {side} x {side} map, sampled down to {outputSide} x {outputSide}."
             : $"Grayscale preview of the {side} x {side} map.");
-        return CreateFitImage(texture, minHeight: 256);
+        return CreateTextureViewport(new[] { texture }, new[] { Point.Zero });
     }
 
     private void SetStatus(string message)

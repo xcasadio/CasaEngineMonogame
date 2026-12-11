@@ -202,12 +202,13 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 - Commit : `feat(editor): move the texture document sampler to the inspector`
 - Note de validation (2026-12-11) : build de `CasaEngine.Editor` sans erreur ; aucun test existant ne couvre ce panneau. Capture d'automation sur `OrientedSpriteSample/Images/far.texture` avec `--set-texture-sampler address_u=Wrap` : image en quad dans la vue standard front 2D (fond gris du mode 2D, cadrée à l'ouverture), nom, fichier, Save/Reload, image et champs du sampler dans l'Inspector, rien dans la vue ; diagnostics `Automation texture edit: address_u=Wrap (read back from the saved file)` inchangés, fichier restauré octet pour octet. Aucun composant existant ne dessine une `Texture2D` brute dans un monde (`EditorSpritePreviewComponent` exige une `Texture` catalogué par `Sprite.Create`, ce qui exclut les images brutes de T2.3) : ajout de `EditorTexturePreviewComponent` (côté éditeur, comme `EditorSpritePreviewComponent`), qui appelle l'API runtime existante `SpriteRendererComponent.DrawSprite(Texture2D, ...)`, et de `TexturePreviewWorld` qui porte le monde ; aucune fonction runtime nouvelle. `ShowEditorOverlays = false` comme l'animation 2D (le surplus d'axes au coin de l'image gênait). Doc : `asset-documents.md`.
 
-### ⏳ T2.3 — Aperçus d'images, cube maps et polices bitmap
+### ✅ T2.3 — Aperçus d'images, cube maps et polices bitmap
 
 - Objectif : (D3) en-têtes dans l'Inspector, image (ou six faces à plat, ou pages) sur des quads dans un `WorldViewportPanel` front 2D.
 - Fichiers : `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `GameEditor.cs`, `EditorDocumentKind.cs`, `docs/editor/asset-documents.md`.
 - Validation : build, tests, smoke sur un `png`, un `dds`, un `fnt`.
 - Commit : `feat(editor): show image previews in a navigable view with an inspector`
+- Note de validation (2026-12-11) : build sans erreur ; 182 tests filtrés (`AssetPreview|StaticModel|ContextualTool`) réussis. Captures d'automation (projet copié dans le scratchpad, `PixelUiSample`) : `pixel-block.png` (image en quad dans la vue front 2D, métadonnées dans l'Inspector), `pixel-block.fnt` (page en quad dans la vue, face/lignes/liste des pages et texte d'exemple dessiné avec la police dans l'Inspector), `sky.dds` (cube map synthétique 32x32 RGBA, six faces colorées côte à côte, trois par rangée, ordre des faces dans l'Inspector). `UsesStandardViewport` couvre Model, Image, CubeMap, BitmapFont et Binary carré (niveaux de gris, même chemin que l'image) ; Text, Binary non carré, Audio et CollisionMesh gardent leurs détails dans l'onglet (la vue du maillage de collision est une image rastérisée comme les autres mais, étant hors liste du brief et non un changement d'une ligne, elle reste inchangée). Réutilise `TexturePreviewWorld` de T2.2. Le binaire carré n'a pas été lancé en capture (même code que l'image). Doc : `asset-documents.md`.
 
 ### ✅ T2.4 — Tile map (annulée par D2)
 
