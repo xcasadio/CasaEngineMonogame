@@ -32,6 +32,7 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["At.seconds"] = new(Minimum: 0),
         ["PlaySound.sound_asset_id"] = new(CutsceneActionPropertySemantic.Sound),
         ["PlaySound.volume"] = new(Minimum: 0, Maximum: 1),
+        ["PlaySound.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["PlayMusic.sound_asset_id"] = new(CutsceneActionPropertySemantic.Sound),
         ["PlayMusic.fade_in_seconds"] = new(Minimum: 0),
         ["StopMusic.fade_out_seconds"] = new(Minimum: 0),

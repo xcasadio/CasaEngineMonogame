@@ -87,6 +87,7 @@ public static class CutsceneValidator
                     result.AddError(path, "PlaySound.volume must be between zero and one.");
                 }
 
+                ReportFormatError("entity", playSoundAction.FormatErrors, path, "PlaySound", result);
                 ReportFormatError("lifetime", playSoundAction.FormatErrors, path, "PlaySound", result);
 
                 break;

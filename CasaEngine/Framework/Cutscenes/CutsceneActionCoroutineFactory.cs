@@ -95,8 +95,22 @@ internal static class CutsceneActionCoroutineFactory
                 break;
 
             case PlaySoundCutsceneActionData playSoundAction:
-                PlaySound(playSoundAction, world, GetAudioService(world, owner));
-                break;
+                {
+                    if (string.IsNullOrEmpty(playSoundAction.EntityName))
+                    {
+                        PlaySound(playSoundAction, world, GetAudioService(world, owner));
+                        break;
+                    }
+
+                    if (!TryGetSoundPosition(playSoundAction, world, owner, out System.Numerics.Vector3 soundPosition, out string soundFailure))
+                    {
+                        FailPlay(owner, soundFailure, playToken);
+                        yield break;
+                    }
+
+                    PlaySoundAt(playSoundAction, world, GetAudioService(world, owner), soundPosition);
+                    break;
+                }
 
             case PlayMusicCutsceneActionData playMusicAction:
                 PlayMusic(playMusicAction, world, owner);
@@ -828,6 +842,53 @@ internal static class CutsceneActionCoroutineFactory
 
             audioService.PlaySound(asset, overrides, GetVoiceOwner(action.Lifetime, world));
         });
+    }
+
+    /// <summary>
+    /// The same sound, with the same overrides, owner and lifetime, played at <paramref name="position"/> (ADR-0303). A sound
+    /// whose asset is not spatial plays as <see cref="PlaySound(PlaySoundCutsceneActionData, World, AudioService)"/> does: the
+    /// position only matters to a spatial asset.
+    /// </summary>
+    private static void PlaySoundAt(PlaySoundCutsceneActionData action, World world, AudioService audioService, System.Numerics.Vector3 position)
+    {
+        if (audioService == null)
+        {
+            return;
+        }
+
+        WithSoundAsset(world, action.SoundAssetId, asset =>
+        {
+            var overrides = new SoundPlaybackOverrides(
+                volume: asset.Volume * action.Volume,
+                busName: action.BusName);
+
+            audioService.PlaySoundAt(asset, position, overrides, GetVoiceOwner(action.Lifetime, world));
+        });
+    }
+
+    /// <summary>
+    /// The world position of the root component of the entity of a PlaySound action, read when the action starts. Fails, naming
+    /// the entity, when it is not in the world or has no root component.
+    /// </summary>
+    private static bool TryGetSoundPosition(PlaySoundCutsceneActionData action, World world, CutsceneDirector owner, out System.Numerics.Vector3 position, out string failure)
+    {
+        position = System.Numerics.Vector3.Zero;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"PlaySound: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"PlaySound: entity '{action.EntityName}' has no root component to play the sound at.";
+            return false;
+        }
+
+        position = AudioScenePose.GetWorldPosition(entity.RootComponent);
+        failure = null;
+        return true;
     }
 
     private static void PlayMusic(PlayMusicCutsceneActionData action, World world, CutsceneDirector owner)

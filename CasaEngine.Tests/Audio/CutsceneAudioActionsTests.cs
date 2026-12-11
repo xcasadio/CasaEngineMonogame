@@ -37,6 +37,78 @@ public class CutsceneAudioActionsTests
     }
 
     [Fact]
+    public void PlaySound_WithoutAnEntity_IsSavedWithoutTheKey_AndAFileWithoutItIsSavedBackIdentical()
+    {
+        var withoutEntity = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), Volume = 0.5f, BusName = "Voice" };
+        var document = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = withoutEntity }, document);
+
+        Assert.Null(document["root_action"]!["entity"]);
+
+        var reloaded = new CutsceneAsset();
+        reloaded.Load(document);
+        var saveAgain = new JObject();
+        CutsceneAssetJsonSerializer.Save(reloaded, saveAgain);
+
+        Assert.Null(Assert.IsType<PlaySoundCutsceneActionData>(reloaded.RootAction).EntityName);
+        Assert.Equal(document.ToString(), saveAgain.ToString());
+
+        // An empty name is no entity either.
+        var empty = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = string.Empty } }, empty);
+        Assert.Null(empty["root_action"]!["entity"]);
+    }
+
+    [Theory]
+    [InlineData("Actor")]
+    [InlineData("$actor")]
+    public void PlaySound_WithAnEntity_SavesItAndLoadsItBack(string entity)
+    {
+        var asset = new CutsceneAsset
+        {
+            Name = "c",
+            Roles = { "actor" },
+            RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = entity },
+        };
+        var document = new JObject();
+        CutsceneAssetJsonSerializer.Save(asset, document);
+
+        Assert.Equal(entity, (string?)document["root_action"]!["entity"]);
+
+        var reloaded = new CutsceneAsset();
+        reloaded.Load(document);
+        var action = Assert.IsType<PlaySoundCutsceneActionData>(reloaded.RootAction);
+
+        Assert.Equal(entity, action.EntityName);
+        Assert.Empty(action.FormatErrors);
+        Assert.True(CutsceneValidator.Validate(reloaded).IsValid);
+        var saveAgain = new JObject();
+        CutsceneAssetJsonSerializer.Save(reloaded, saveAgain);
+        Assert.True(JToken.DeepEquals(document["root_action"], saveAgain["root_action"]));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData(4)]
+    public void PlaySound_AMalformedEntity_IsRefusedByName(object entity)
+    {
+        var action = new JObject
+        {
+            ["type"] = CutsceneActionTypes.PlaySound,
+            ["sound_asset_id"] = Guid.NewGuid().ToString(),
+            ["entity"] = JToken.FromObject(entity),
+        };
+        var asset = new CutsceneAsset();
+        asset.Load(new JObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "c", ["root_action"] = action });
+
+        var result = CutsceneValidator.Validate(asset);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Messages, x => x.Message.StartsWith("PlaySound.entity must be a non-empty string", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void PlayMusic_SurvivesARoundTrip()
     {
         var soundAssetId = Guid.NewGuid();

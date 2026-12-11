@@ -140,6 +140,11 @@ public static class CutsceneAssetJsonSerializer
                 node["sound_asset_id"] = playSoundAction.SoundAssetId.ToString();
                 node["volume"] = playSoundAction.Volume;
                 node["bus_name"] = playSoundAction.BusName;
+                if (!string.IsNullOrEmpty(playSoundAction.EntityName))
+                {
+                    node["entity"] = playSoundAction.EntityName;
+                }
+
                 if (playSoundAction.Lifetime != CutsceneAudioLifetime.World)
                 {
                     node["lifetime"] = playSoundAction.Lifetime.ToString();
@@ -565,6 +570,7 @@ public static class CutsceneAssetJsonSerializer
             Volume = node["volume"]?.GetSingle() ?? 1f,
             BusName = node["bus_name"]?.GetString() ?? string.Empty,
         };
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
         return action;
     }
