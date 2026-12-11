@@ -303,6 +303,18 @@ public static class CutsceneValidator
 
                 break;
 
+            case FaceEntityCutsceneActionData faceEntityAction:
+                ValidateRequiredString(faceEntityAction.EntityName, "entity", faceEntityAction.FormatErrors, path, "FaceEntity", result);
+                ValidateRequiredString(faceEntityAction.TowardName, "toward", faceEntityAction.FormatErrors, path, "FaceEntity", result);
+                ReportFormatError("seconds", faceEntityAction.FormatErrors, path, "FaceEntity", result);
+                ReportFormatError("yaw_offset_degrees", faceEntityAction.FormatErrors, path, "FaceEntity", result);
+                if (!faceEntityAction.FormatErrors.ContainsKey("seconds") && faceEntityAction.Seconds < 0f)
+                {
+                    result.AddError(path, "FaceEntity.seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
             case UnknownCutsceneActionData unknownAction:
                 result.AddError(path, $"Unknown cutscene action type: {unknownAction.UnknownType}.");
                 break;
@@ -344,10 +356,15 @@ public static class CutsceneValidator
         }
     }
 
-    /// <summary>A <c>$name</c> in the entity field must be a role the asset declares.</summary>
+    /// <summary>A <c>$name</c> in an entity field (<c>entity</c>, and <c>toward</c> of the actions that have one) must be a role the asset declares.</summary>
     private static void ValidateRoleReference(CutsceneActionData action, string path, List<string> roles, CutsceneValidationResult result)
     {
-        string reference = CutsceneRoles.GetEntityReference(action);
+        ValidateRoleReference(action, CutsceneRoles.GetEntityReference(action), "entity", path, roles, result);
+        ValidateRoleReference(action, CutsceneRoles.GetTowardReference(action), "toward", path, roles, result);
+    }
+
+    private static void ValidateRoleReference(CutsceneActionData action, string reference, string field, string path, List<string> roles, CutsceneValidationResult result)
+    {
         if (!CutsceneRoles.IsRoleReference(reference))
         {
             return;
@@ -362,7 +379,7 @@ public static class CutsceneValidator
             }
         }
 
-        result.AddError(path, $"{action.Type}.entity '{reference}' is not a declared role of the cutscene.");
+        result.AddError(path, $"{action.Type}.{field} '{reference}' is not a declared role of the cutscene.");
     }
 
     private static void ValidateFrames(int? frames, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)

@@ -83,6 +83,7 @@ public static class CutsceneActionPropertyEditor
             ExitOnInputCutsceneActionData exitOnInput => exitOnInput.FormatErrors,
             EventCutsceneActionData eventAction => eventAction.FormatErrors,
             PlayClipCutsceneActionData playClip => playClip.FormatErrors,
+            FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
             _ => null,
         };
     }
@@ -231,6 +232,13 @@ public static class CutsceneActionPropertyEditor
                 Flag<PlayClipCutsceneActionData>("hold", a => a.Hold, (a, v) => a.Hold = v),
                 Number<PlayClipCutsceneActionData>("speed", a => a.Speed, (a, v) => a.Speed = v).Within(0, null, true),
                 Number<PlayClipCutsceneActionData>("fade_seconds", a => a.FadeSeconds, (a, v) => a.FadeSeconds = v).Within(0),
+            ],
+            [CutsceneActionTypes.FaceEntity] =
+            [
+                Text<FaceEntityCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<FaceEntityCutsceneActionData>("toward", a => a.TowardName, (a, v) => a.TowardName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Number<FaceEntityCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                Number<FaceEntityCutsceneActionData>("yaw_offset_degrees", a => a.YawOffsetDegrees, (a, v) => a.YawOffsetDegrees = v),
             ],
             [CutsceneActionTypes.ExitOnInput] =
             [

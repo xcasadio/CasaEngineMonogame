@@ -46,6 +46,7 @@ public static class CutsceneActionSummary
             ExitOnInputCutsceneActionData exitOnInput => $"{action.Type}  {Text(exitOnInput.Mapping)}: {(exitOnInput.Inputs.Count == 0 ? None : string.Join(", ", exitOnInput.Inputs))} → {Text(exitOnInput.NextCutscene)}",
             EventCutsceneActionData eventAction => $"{action.Type}  {Text(eventAction.Name)}",
             PlayClipCutsceneActionData playClip => $"{action.Type}  {Text(playClip.EntityName)}: {Text(playClip.Clip)}",
+            FaceEntityCutsceneActionData faceEntity => $"{action.Type}  {Text(faceEntity.EntityName)} → {Text(faceEntity.TowardName)}",
             UnknownCutsceneActionData => $"{action.Type}  (unknown type)",
             _ => action.Type,
         };

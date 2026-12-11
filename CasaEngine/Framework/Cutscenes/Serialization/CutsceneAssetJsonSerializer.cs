@@ -399,6 +399,21 @@ public static class CutsceneAssetJsonSerializer
                 node["fade_seconds"] = playClipAction.FadeSeconds;
                 break;
 
+            case FaceEntityCutsceneActionData faceEntityAction:
+                if (faceEntityAction.EntityName != null)
+                {
+                    node["entity"] = faceEntityAction.EntityName;
+                }
+
+                if (faceEntityAction.TowardName != null)
+                {
+                    node["toward"] = faceEntityAction.TowardName;
+                }
+
+                node["seconds"] = faceEntityAction.Seconds;
+                node["yaw_offset_degrees"] = faceEntityAction.YawOffsetDegrees;
+                break;
+
             case PlayVideoCutsceneActionData playVideoAction:
                 if (playVideoAction.Target != null)
                 {
@@ -492,6 +507,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.ExitOnInput => LoadExitOnInput(node),
             CutsceneActionTypes.Event => LoadEvent(node),
             CutsceneActionTypes.PlayClip => LoadPlayClip(node),
+            CutsceneActionTypes.FaceEntity => LoadFaceEntity(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -612,6 +628,16 @@ public static class CutsceneAssetJsonSerializer
         var action = new EventCutsceneActionData();
         action.Name = ReadString(node, "name", action.FormatErrors);
         action.Payload = ReadOptionalText(node, "payload", action.FormatErrors);
+        return action;
+    }
+
+    private static FaceEntityCutsceneActionData LoadFaceEntity(JObject node)
+    {
+        var action = new FaceEntityCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.TowardName = ReadString(node, "toward", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.YawOffsetDegrees = ReadNumber(node, "yaw_offset_degrees", action.FormatErrors) ?? 0f;
         return action;
     }
 

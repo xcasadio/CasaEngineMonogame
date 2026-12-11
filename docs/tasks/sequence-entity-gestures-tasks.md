@@ -178,7 +178,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
   - Tests : 35 dans `PlayClipCutsceneActionTests` (dont les cas du plan et un test d'allocation de l'attente), plus les tables des tests éditeur qui parcourent tous les types. Builds des deux solutions : 0 erreur. Suite complète : 11386 réussis, 0 échec, aucun test instable rejoué.
 - Commit : `feat(cutscenes): play a skeletal clip from a cutscene`
 
-### ⏳ T1.2 — `FaceEntity`
+### ✅ T1.2 — `FaceEntity`
 
 - Objectif : `FaceEntity { entity, toward, seconds (0), yaw_offset_degrees (0) }`. L'entité tourne autour de l'axe vertical du monde (P4, O3) pour que son avant vise `toward`. Le chemin est le plus court, interpolé sur `seconds`, avec la valeur exacte à la fin (D4).
 - Fichiers : comme T1.1 pour un nouveau type ; tests.
@@ -191,6 +191,13 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
      - cible au même point (aucune rotation, pas de NaN) ;
      - par `$rôle` pour les deux entités.
      - P8 : entité à corps dynamique, entité à `CharacterControllerComponent` (échec nommé, pose inchangée), entité à corps cinétique (pose finale exacte).
+- Note (2026-12-11) : fait, sans GPU.
+  - **O3, répondu : l'axe vertical d'une action vient de `world.PhysicsWorld?.SpacePolicy?.Up ?? Vector3.Up`**, la règle de `CharacterControllerComponent.ResolveUp` (`CharacterControllerComponent.cs:768`). Elle est dans l'aide interne `CutsceneActionCoroutineFactory.ResolveUp(World)`, que T1.3 reprend.
+  - Calcul : le vecteur vers `toward` et l'avant de l'entité (`Vector3.Forward` tourné) sont projetés sur le plan perpendiculaire à l'axe vertical ; le lacet est l'angle signé entre les deux, plus `yaw_offset_degrees` (positif : sens trigonométrique vu d'en haut, règle de la main droite), appliqué autour de l'axe vertical à l'orientation courante (le reste de l'orientation est conservé). Même point dans le plan : aucune rotation, durée respectée. L'interpolation est un `Quaternion.Slerp` sur l'horloge de la lecture (`PlayElapsedSeconds`, lue après un `yield return null`), sans allocation par update (test d'allocation). Aucune action existante ne suit cette horloge (`FadeScreen` somme le `DeltaTime` de la coroutine, `MoveSprite` et `TintSprite` confient le temps au sprite) : l'action lit donc `PlayElapsedSeconds` directement, comme D4 et D5 le demandent.
+  - **P8 : l'aide interne `GetTransformDriverReason(Entity)`** (réutilisable par T1.3 et T1.4) rend la raison ou null. Dynamique : un `PhysicsBaseComponent` dont `PhysicsType` est `Dynamic`, cherché dans l'arbre du composant racine puis dans les composants de l'entité (et leurs enfants). Contrôleur : un `CharacterControllerComponent` parmi les composants de l'entité. Un corps `Kinetic` ou `Static` passe. L'action échoue au démarrage, la pose est inchangée, le message nomme l'entité et la raison.
+  - Ajouts de l'agent, hors texte du plan : (1) `CutsceneRoles.GetTowardReference` et le validateur refusent un `$rôle` non déclaré dans `toward` (`FaceEntity.toward '$x' is not a declared role of the cutscene.`) ; (2) dans un monde où l'avant de l'entité est parallèle à l'axe vertical (par exemple l'identité en Z vers le haut, dont l'avant -Z regarde vers le bas), aucun lacet ne peut le viser : l'action échoue en nommant l'entité, au lieu de ne rien faire en silence ; (3) catégorie `Movement` du catalogue, placée après `NavigateTo` : le menu d'ajout regroupe les catégories par séries contiguës.
+  - Limites connues : le renommage d'un rôle dans l'éditeur (`CutsceneRoleEditing`, `SetCutsceneRolesCommand`) ne lit que `entity` ; une référence `$rôle` dans `toward` n'est ni suivie au renommage ni comptée comme usage du rôle. À traiter avec T2.1 ou un plan d'éditeur. De plus, `SceneComponent.Orientation` additionne les quaternions du parent au lieu de les composer : le geste est correct pour une entité sans entité parente, ce que les tests couvrent.
+  - Tests : 32 dans `FaceEntityCutsceneActionTests` (Z vers le haut construit avec un vrai `PhysicsWorld` et `Identity3dZUpSimulationSpacePolicy`, donné au monde comme le font les tests du contrôleur), plus les trois tables des tests éditeur. Builds des deux solutions : 0 erreur. Suite complète : 11428 tests, 11427 réussis au premier passage ; l'échec restant, `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (instable connu), réussit relancé seul. Un premier passage avait révélé le test du menu d'ajout (catégories contiguës), corrigé.
 - Commit : `feat(cutscenes): turn an entity toward another from a cutscene`
 
 ### ⏳ T1.3 — Paramètres de lecture et `MoveRelative`
@@ -279,7 +286,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
 |---|---|---|
 | O1 | Répondu le 2026-12-11 : le plan part de la branche du plan précédent (`c6e1ad2d4`), lancé en mode AUTO. | toutes |
 | O2 | Répondu le 2026-12-11 : le contrôleur tient la dernière pose d'un clip non bouclé (preuve dans la note de T1.1), `hold` n'a rien à ajouter à l'exécution. | T1.1 |
-| O3 | Lecture de l'axe vertical d'un monde par une action (politique d'espace) : à établir. | T1.2, T1.3 |
+| O3 | Répondu le 2026-12-11 : `world.PhysicsWorld?.SpacePolicy?.Up ?? Vector3.Up`, la règle de `CharacterControllerComponent.cs:768` (aide `CutsceneActionCoroutineFactory.ResolveUp`, note de T1.2). | T1.2, T1.3 |
 | O4 | Répondu le 2026-12-11 : P1 à P8 = (a). | toutes |
 
 ## Hors périmètre

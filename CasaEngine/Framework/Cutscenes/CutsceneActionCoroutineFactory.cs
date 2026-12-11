@@ -1,4 +1,5 @@
 using System.Collections;
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Scene.CharacterMotion;
@@ -450,6 +451,34 @@ internal static class CutsceneActionCoroutineFactory
                         yield return null;
                     }
 
+                    break;
+                }
+
+            case FaceEntityCutsceneActionData faceEntityAction:
+                {
+                    if (!TryStartFaceEntity(faceEntityAction, world, owner, out SceneComponent faceRoot, out Quaternion faceFrom, out Quaternion faceTo, out string faceEntityFailure))
+                    {
+                        FailPlay(owner, faceEntityFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, which is advanced after the coroutines: the reading of the next update is
+                    // the time that has passed since the start. A stopped play leaves the entity where it is (ADR-0303).
+                    double faceStart = owner.PlayElapsedSeconds;
+                    while (faceEntityAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float faceProgress = (float)((owner.PlayElapsedSeconds - faceStart) / faceEntityAction.Seconds);
+                        if (faceProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        faceRoot.Orientation = Quaternion.Slerp(faceFrom, faceTo, faceProgress);
+                    }
+
+                    // The exact value, never what an interpolation lands on.
+                    faceRoot.Orientation = faceTo;
                     break;
                 }
 
@@ -918,6 +947,144 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// The planar distance, squared, under which two positions are the same point for a turn, and the planar length, squared,
+    /// under which an axis is parallel to the vertical axis.
+    /// </summary>
+    private const float PlanarEpsilonSquared = 1e-10f;
+
+    /// <summary>
+    /// The vertical axis of the world: the one of its simulation space policy, or Y-up without a physics world. The rule of
+    /// <c>CharacterControllerComponent</c> (ADR-0303).
+    /// </summary>
+    internal static Vector3 ResolveUp(World world)
+        => world.PhysicsWorld?.SpacePolicy?.Up ?? Vector3.Up;
+
+    /// <summary>
+    /// Why the transform of the entity belongs to another system, so that a gesture of the actions would not hold (P8,
+    /// ADR-0303), or null when a gesture may write it. A dynamic physics body copies its pose to the entity at each update, and a
+    /// <see cref="CharacterControllerComponent"/> writes its position and its orientation. A kinematic body follows the scene
+    /// and a static one is driven by gameplay: both are allowed. Reads the whole entity, not only its root. Allocates nothing.
+    /// </summary>
+    internal static string GetTransformDriverReason(Entity entity)
+    {
+        if (HasDynamicBody(entity.RootComponent))
+        {
+            return "it has a dynamic physics body, which writes its transform at each update";
+        }
+
+        IReadOnlyList<EntityComponent> components = entity.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            EntityComponent component = components[index];
+            if (component is CharacterControllerComponent)
+            {
+                return "it has a CharacterControllerComponent, which writes its transform";
+            }
+
+            if (component is SceneComponent sceneComponent && HasDynamicBody(sceneComponent))
+            {
+                return "it has a dynamic physics body, which writes its transform at each update";
+            }
+        }
+
+        return null;
+    }
+
+    private static bool HasDynamicBody(SceneComponent component)
+    {
+        if (component == null)
+        {
+            return false;
+        }
+
+        if (component is PhysicsBaseComponent { PhysicsType: PhysicsType.Dynamic })
+        {
+            return true;
+        }
+
+        for (int index = 0; index < component.Children.Count; index++)
+        {
+            if (HasDynamicBody(component.Children[index]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Works out the turn of a FaceEntity action when it starts. Everything is checked before anything changes, so a failure
+    /// leaves the pose as it is. The entity turns about the vertical axis only: <paramref name="to"/> is its orientation
+    /// turned by the yaw that brings its forward axis, projected on the horizontal plane, onto the direction of the target in
+    /// the same plane, then by the offset. Two positions that are the same point in the plane make no turn at all.
+    /// </summary>
+    private static bool TryStartFaceEntity(FaceEntityCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Quaternion from, out Quaternion to, out string failure)
+    {
+        root = null;
+        from = Quaternion.Identity;
+        to = Quaternion.Identity;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"FaceEntity: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        Entity toward = ResolveEntity(world, owner, action.TowardName);
+        if (toward == null)
+        {
+            failure = $"FaceEntity: entity '{action.TowardName}' (toward) was not found in the world, to turn entity '{action.EntityName}' toward it.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"FaceEntity: entity '{action.EntityName}' has no root component to turn.";
+            return false;
+        }
+
+        if (toward.RootComponent == null)
+        {
+            failure = $"FaceEntity: entity '{action.TowardName}' (toward) has no root component to aim at, to turn entity '{action.EntityName}' toward it.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"FaceEntity: entity '{action.EntityName}' cannot be turned, {driver}.";
+            return false;
+        }
+
+        root = entity.RootComponent;
+        from = root.Orientation;
+        to = from;
+        Vector3 up = ResolveUp(world);
+        Vector3 direction = toward.RootComponent.Position - root.Position;
+        direction -= up * Vector3.Dot(direction, up);
+        if (direction.LengthSquared() < PlanarEpsilonSquared)
+        {
+            failure = null;
+            return true;
+        }
+
+        Vector3 forward = Vector3.Transform(Vector3.Forward, from);
+        forward -= up * Vector3.Dot(forward, up);
+        if (forward.LengthSquared() < PlanarEpsilonSquared)
+        {
+            failure = $"FaceEntity: the forward axis of entity '{action.EntityName}' is parallel to the vertical axis of the world, so no turn about it can aim the entity.";
+            return false;
+        }
+
+        float yaw = MathF.Atan2(Vector3.Dot(up, Vector3.Cross(forward, direction)), Vector3.Dot(forward, direction))
+            + MathHelper.ToRadians(action.YawOffsetDegrees);
+        to = Quaternion.Normalize(Quaternion.Concatenate(from, Quaternion.CreateFromAxisAngle(up, yaw)));
         failure = null;
         return true;
     }

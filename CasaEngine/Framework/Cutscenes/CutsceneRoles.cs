@@ -70,6 +70,20 @@ public static class CutsceneRoles
             MoveSpriteCutsceneActionData moveSprite => moveSprite.EntityName,
             TintSpriteCutsceneActionData tintSprite => tintSprite.EntityName,
             PlayClipCutsceneActionData playClip => playClip.EntityName,
+            FaceEntityCutsceneActionData faceEntity => faceEntity.EntityName,
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// The <c>toward</c> value of the action, a second entity field that targets a role the same way, or null when the action
+    /// has no such field (or when the file left it out).
+    /// </summary>
+    public static string GetTowardReference(CutsceneActionData action)
+    {
+        return action switch
+        {
+            FaceEntityCutsceneActionData faceEntity => faceEntity.TowardName,
             _ => null,
         };
     }

@@ -37,6 +37,7 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.WaitFrames, TimingCategory),
         new(CutsceneActionTypes.MoveTo, MovementCategory),
         new(CutsceneActionTypes.NavigateTo, MovementCategory),
+        new(CutsceneActionTypes.FaceEntity, MovementCategory),
         new(CutsceneActionTypes.PlayClip, AnimationCategory),
         new(CutsceneActionTypes.ShowSprite, SpritesCategory),
         new(CutsceneActionTypes.HideSprite, SpritesCategory),
@@ -98,6 +99,7 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.At => new AtCutsceneActionData(),
             CutsceneActionTypes.Event => new EventCutsceneActionData(),
             CutsceneActionTypes.PlayClip => new PlayClipCutsceneActionData(),
+            CutsceneActionTypes.FaceEntity => new FaceEntityCutsceneActionData(),
             CutsceneActionTypes.ExitOnInput => new ExitOnInputCutsceneActionData(),
             _ => throw new ArgumentException($"'{type}' is not an action type of the catalogue.", nameof(type)),
         };

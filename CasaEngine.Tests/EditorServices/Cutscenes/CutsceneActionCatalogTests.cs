@@ -148,6 +148,7 @@ public sealed class CutsceneActionCatalogTests
             ["ExitOnInput"] = "ExitOnInput  (none): (none) → (none)",
             ["Event"] = "Event  (none)",
             ["PlayClip"] = "PlayClip  (none): (none)",
+            ["FaceEntity"] = "FaceEntity  (none) → (none)",
         };
 
         foreach (string type in AllTypes)
