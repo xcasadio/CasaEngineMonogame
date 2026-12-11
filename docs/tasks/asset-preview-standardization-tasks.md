@@ -294,18 +294,22 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 - Commit : `feat(samples): add a skinned animation sample for the clip document`
 - Note de validation (2026-12-11) : import par un test jetable non commité (`ImportFile` puis `EditorAssetCatalogService.Save`) : `Soldier.skeleton`, `Soldier.model`, quatre `Soldier_<clip>.skeletonAnim`, catalogue à jour. Le monde contient une entité `Soldier` (`SkinnedMeshComponent`) : l'automation bloque sur un monde vide. Capture du monde : soldat en pose de liaison, sélectionné, composant Skinned Mesh dans l'Inspector. Le lanceur n'a pas été essayé : le sample n'a ni caméra ni écran, il sert à l'éditeur.
 
-### ⏳ T5.2 — Restes différés
+### ✅ T5.2 — Restes différés
 
 - Objectif : retirer le champ `_window` inutilisé de `MaterialPreviewViewport` ; statuer sur A1 (vérificateur) et O1.
 - Fichiers : `MaterialPreviewViewport.cs`, `MaterialAssetInspectorPanel.cs`, ce plan.
 - Validation : build, tests.
 - Commit : `refactor(editor): drop the unused window of the material preview`
+- Note de validation (2026-12-11) : champ `_window`, paramètre du constructeur et `using MGUI` inutilisés retirés de `MaterialPreviewViewport` ; build de `CasaEngine.Editor` sans erreur.
+- A1 (vérificateur, P4 : si la nouvelle écoute ne démarre pas, l'ancienne est quand même arrêtée) : **rejeté**. Play est une demande explicite de l'auteur ; arrêter avant de lancer est nécessaire au flux (une seule piste de musique) ; l'onglet arrêté affiche « Stopped: another preview started. », ce qui reste vrai du point de vue de l'utilisateur qui vient de cliquer.
+- O1 : **clos, hors chantier**. Le « Panel unavailable » d'un onglet de document restauré par une disposition vaut pour tous les documents dynamiques (ADR-0120, `editor-workspace-layouts.md`), il n'a pas été introduit ici ; le corriger (rouvrir les documents d'une disposition restaurée) est une fonction à part.
+- Laissés tels quels, notés en T4.1 : lignes perdues de l'instantané d'automation du matériau, mécanique Cube/Plane inatteignable de `PreviewPrimitiveKind`, pas de contexte d'historique pour `.sound` (son état modifié reste celui de son panneau).
 
 ## Points ouverts
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Une disposition de dock sauvegardée avec un onglet d'aperçu le restaure en « Panel unavailable » (`asset-documents.md`) ; la migration ne doit pas changer ce comportement sans demande. | T1.1 à T3.1 |
+| O1 | **Clos le 2026-12-11 (T5.2), hors chantier.** Une disposition de dock sauvegardée avec un onglet d'aperçu le restaure en « Panel unavailable » (`asset-documents.md`) ; la migration ne doit pas changer ce comportement sans demande. | T1.1 à T3.1 |
 | O2 | **Résolu le 2026-12-11 (T4.1).** `EditorDocumentKind` n'est pas persisté : `rg DocumentKind` ne le trouve que dans des dictionnaires en mémoire (`ContextualDockPanelHost`, `ContextualToolPanelRegistry`), `EditorDocumentContext` et `EditorHistoryContext`, aucun fichier de disposition ni de préférences ; les valeurs ajoutées en fin d'énumération sont sans risque. | T1.1 |
 | O3 | **Résolu le 2026-12-11 (D10, option (a)).** Sprite (T2.1) : la vue standard ne peut pas reprendre la surimpression des volumes de collision et du hotspot sans nouveauté dans `WorldViewportPanel`. Choisir : (a) exposer l'état de la caméra front 2D (échelle en pixels par unité, cible) et un point d'accroche de surimpression MGUI sur la vue standard, puis reprendre `EditorSpriteOverlayRenderer` (recommandé : petit, et réutilisable par l'animation 2D) ; (b) abandonner l'affichage des collisions et du hotspot dans la vue du sprite ; (c) garder la vue propre du sprite. | T2.1 |
 

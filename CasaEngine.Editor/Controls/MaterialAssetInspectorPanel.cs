@@ -70,7 +70,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         _registry = registry;
         if (editorRuntime != null && graphicsDevice != null)
         {
-            _materialPreview = new MaterialPreviewViewport(window, graphicsDevice, editorRuntime);
+            _materialPreview = new MaterialPreviewViewport(graphicsDevice, editorRuntime);
         }
     }
 

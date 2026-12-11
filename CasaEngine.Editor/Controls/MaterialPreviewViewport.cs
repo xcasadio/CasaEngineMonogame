@@ -12,11 +12,6 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.World;
-using MGUI.Core.UI;
-using MGUI.Core.UI.Brushes.BorderBrushes;
-using MGUI.Core.UI.Brushes.FillBrushes;
-using MGUI.Core.UI.Containers;
-using MGUI.Shared.Helpers;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended;
@@ -32,7 +27,6 @@ internal sealed class MaterialPreviewViewport : IDisposable
         Plane,
     }
 
-    private readonly MGWindow _window;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly MaterialCompiler _materialCompiler = new();
@@ -46,9 +40,8 @@ internal sealed class MaterialPreviewViewport : IDisposable
     private string _statusMessage = "Preview ready. Neutral 3-point lighting.";
     private bool _disposed;
 
-    public MaterialPreviewViewport(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime)
+    public MaterialPreviewViewport(GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime)
     {
-        _window = window;
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _previewWorldDriver = new PreviewWorldDriver(editorRuntime, new PreviewWorldDriverOptions
