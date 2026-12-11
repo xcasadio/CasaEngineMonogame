@@ -8,7 +8,7 @@ Les décisions de principe ont été arbitrées par l'auteur le 2026-12-11 :
 - l'arbre d'actions reste le modèle sauvegardé ;
 - les liaisons d'aperçu se rangent dans un monde de démonstration, plus tard.
 
-Les choix propres à ce plan sont les points P1 à P6. **Le plan n'est pas approuvé : aucun code avant l'accord de l'auteur.**
+Les choix propres à ce plan sont les points P1 à P6. **Le plan est approuvé par l'auteur le 2026-12-11, avec P1 à P6 tels que recommandés (option (a) pour chacun), exécution en mode AUTO.**
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -118,7 +118,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR des rôles, des lectures simultanées et de l'événement
+### ✅ T0.1 — ADR des rôles, des lectures simultanées et de l'événement
 
 - Objectif : enregistrer P1 à P6 tels que l'auteur les a tranchés, avec le format (`roles`, `$nom`, `Event`) et l'API, au statut `Proposed`.
 - Fichiers : `docs/decisions/0302-<titre>.md` (numéro revérifié), `docs/decisions/README.md`.
@@ -126,6 +126,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
   1. Écrire l'ADR avec le skill `adr` : contexte (état vérifié ci-dessus, ADR-0020, ADR-0088, ADR-0137, ADR-0141), décision, conséquences (ce qui reste hors du plan : `WaitSignal`, durée au runtime, liaisons d'aperçu, gestes d'entité).
   2. Ajouter la ligne à l'index.
 - Validation : `bash Tools/check-docs.sh --strict`.
+- Note : ADR-0302 écrite (`Proposed`), ligne ajoutée à l'index ; `bash Tools/check-docs.sh --strict` : 0 violation.
 - Commit : `docs(decisions): record cutscene roles, concurrent plays and events`
 
 ## Phase 1 — Runtime
@@ -280,7 +281,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Choix P1 à P6 à faire approuver par l'auteur. | toutes |
+| O1 | Choix P1 à P6 : approuvés le 2026-12-11, option (a) pour chacun. | — |
 | O2 | Un abonné d'`EventRaised` qui relance **le même** lecteur : le comportement suit celui d'un abonné d'`Ended` (la nouvelle lecture l'emporte). À confirmer par un test en T1.3 ; s'il ne tient pas, ⚠️ et question. | T1.3 |
 | O3 | Lieu de la liste des rôles dans l'éditeur, à lire en T2.2. | T2.2 |
 
