@@ -91,19 +91,21 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 
 ## Phase 1 — Contrôle dans MGUI (sous-module, branche `feature/inspector-control`)
 
-### ⏳ T1.1 — Modèle et bâtisseur (sans UI)
+### ✅ T1.1 — Modèle et bâtisseur (sans UI)
 
 - Objectif : `InspectorNode` (catégorie, groupe, propriété, ligne libre, décorateur), `IInspectorProperty`, bâtisseur fluide, fournisseur par réflexion réutilisant `MGPropertyGridDescriptorCache` (`Category`, `DisplayName`, `Description`, `Browsable`, `ReadOnly`, `DefaultValue`), identifiants de chemin stables, aplatissement des nœuds visibles dans une liste conservée.
 - Fichiers : `MGUI/MGUI.Core/UI/Inspector/*.cs` ; `MGUI/MGUI.Tests/Inspector/InspectorModelTests.cs`.
 - Validation : tests (ordre stable, chemins uniques, aplatissement selon dépliage, `[Browsable(false)]` exclu, lecture seule détectée).
 - Commit : `feat(inspector): add the inspector node model and builder`
+- Note de validation (2026-12-11) : MGUI `86e34c73` ; 9 tests `InspectorModelTests` verts, dont l'aplatissement sans allocation. Écart : le fournisseur par réflexion a son propre cache par type avec accesseurs typés (`MGPropertyGridDescriptorCache` ne connaît que six sortes et lit en boxing) ; ADR-0042 corrigée dans le même commit. `IInspectorExpansionStore` et son défaut en mémoire sont livrés ici (nécessaires à l'aplatissement) ; `IInspectorValueWriter` permet à l'hôte d'enregistrer l'annulation autour de chaque écriture.
 
-### ⏳ T1.2 — Contrôle `MGInspector` : arbre, deux colonnes, séparateur
+### 🧪 T1.2 — Contrôle `MGInspector` : arbre, deux colonnes, séparateur
 
 - Objectif : vue sur le modèle ; en-têtes de catégorie et de groupe repliables (F1, F2), retrait par profondeur (F6), libellé / valeur avec largeur commune et séparateur déplaçable à capture souris (F4, F5), colonne fixe de réinitialisation, lignes grisées (F7), info-bulles (F48), lignes libres (F45), culling hors viewport et création paresseuse des groupes repliés (selon Q3), section de thème `MGThemeInspectorSettings` et template.
 - Fichiers : `MGUI/MGUI.Core/UI/Inspector/MGInspector.cs` et voisins, `MGTheme.cs`, catalogue de templates, `MGElementType` ; tests d'intégration.
 - Validation : tests de layout (largeur commune après glisser, invalidation sur changement de largeur, retrait, ligne repliée absente du hit-test) ; test d'allocation.
 - Commit : `feat(inspector): add the inspector control with a shared label column`
+- Note de validation (2026-12-11) : MGUI `2d868dc5` ; 8 tests `InspectorControlTests` verts (colonne commune quelle que soit la profondeur, borne en fraction, clic d'en-tête et état gardé d'un arbre à l'autre, glisser du séparateur à la souris, grisé et bouton de réinitialisation, rafraîchissement sans allocation, éditeurs libérés) ; suite MGUI complète 5322/5322 ; `MGUI.Samples` compile. Écart : pas de section de thème `MGThemeInspectorSettings` ni de template ; les lignes lisent `MGThemePropertyGridSettings` (O5). Le contrat public `IInspectorValueEditor` et l'éditeur texte de repli sont livrés ici. 🧪 : vue à l'écran à faire avec le sample de T1.5.
 
 ### ⏳ T1.3 — Éditeurs de valeur publics et registre
 
@@ -175,6 +177,7 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 | O1 | Fonctionnalités P2 (F3, F8, F10, F12, F14, F19, F22, F25, F27, F32, F34, F38, F41, F43, F50) : plan suivant, à prioriser par l'auteur | après T2.5 |
 | O2 | Migration des inspecteurs Particle, Sprite, Sound, UIScreen, Animation2d, Cutscene, TileMap et des lignes ajoutées par la branche aperçus (analyse §2.4) | plan suivant |
 | O3 | Sound ne passe pas par l'historique (déduit, à confirmer en lisant `SoundAssetInspectorPanel.ApplyChange`) : hors chantier, à signaler | — |
+| O5 | Section de thème propre à l'Inspector (`MGThemeInspectorSettings`, couleurs d'axes, retrait) : les lignes réutilisent les réglages de `MGPropertyGrid` en V1 | T1.5 ou plan suivant |
 | O4 | Comportements Unreal / Unity « non confirmés » dans l'analyse (poignée du séparateur, édition par glissement, copier-coller) : source à trouver avant toute spécification | O1 |
 
 ## Hors périmètre
