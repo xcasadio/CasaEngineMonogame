@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-11
-- **Source**: this chantier: `docs/tasks/asset-preview-standardization-tasks.md` (decisions D1 to D9, taken with the author on 2026-12-11)
+- **Source**: this chantier: `docs/tasks/archive/asset-preview-standardization-tasks.md` (summary; the full plan is in the history; decisions D1 to D9, taken with the author on 2026-12-11)
 
 ## Context
 
