@@ -73,6 +73,8 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 | D8 | Q8 : les métadonnées d'un `.glb`/`.gltf` s'affichent dans l'Inspector en champs non éditables. |
 | D9 | La suppression du code mort de `MaterialPreviewViewport` reste dans T4.1. |
 | D10 | O3 : option (a), `WorldViewportPanel` expose l'état de sa caméra front 2D et un point d'accroche de calque MGUI ; le sprite y réutilise `EditorSpriteOverlayRenderer` (réponse de l'auteur du 2026-12-11). |
+| D11 | Recette du 2026-12-11 : les `wav` et `ogg` reçoivent la même forme d'onde que le `.sound` (T3.2) ; leur en-tête passe dans l'Inspector. Remplace la partie `wav`/`ogg` de D4 ; `.audioMixer` reste tel quel. |
+| D12 | Recette du 2026-12-11 : un seul son d'écoute à la fois dans tout l'éditeur. Lancer une écoute arrête celle qui joue, quel que soit l'onglet ; fermer l'onglet arrête la sienne ; perdre le focus n'arrête rien (T3.3). |
 
 ## Points à valider (proposés par l'agent)
 
@@ -232,6 +234,21 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 - Validation : build, tests (`SoundAssetInspectorPanelTests`), smoke.
 - Commit : `refactor(editor): move sound parameters to the inspector`
 - Note de validation (2026-12-11) : build sans erreur ; `SoundAssetInspectorPanelTests` + `AssetSelectorTests` : 64 réussis. Capture d'automation sur `CutsceneAudioLifetimeSample/Audio/drone.sound` : onglet avec Play/Stop, bande de forme d'onde et ligne « 1.00 s, 22050 Hz, mono » ; Inspector avec nom, fichier, statut, Save/Reload et les paramètres (Audio file, variations, volume, pitch, priorité, groupe, loop, streaming, bus…). `EditorDocumentKind.Sound` ajouté. Tests mis à jour là où ils supposaient l'ancienne disposition : `Open` et quelques tests construisent désormais le contenu de l'onglet et celui de l'Inspector sous un même parent (`SoundAssetInspectorPanelTests.CreateTabAndInspector`, aussi utilisé par `AssetSelectorTests`), et `TheRows_KeepTheirOrder_AndTheHelpLinesAreThere` n'attend plus la ligne « Waveform » parmi les lignes de l'Inspector ; aucune autre assertion changée. Ligne « Waveform » déplacée de l'Inspector vers l'onglet, `CreateWaveformRow` supprimée. Doc : `docs/engine/audio-system.md`.
+
+### ⏳ T3.3 — Un seul son d'écoute dans l'éditeur
+
+- Objectif : (D12) un lecteur d'écoute unique, porté par `HostedEditorGameAdapter`, joue toutes les écoutes de l'éditeur sur le bus Editor ; lancer une écoute arrête la précédente et prévient l'onglet qui la jouait.
+- Fichiers : `CasaEngine.Editor/Runtime/EditorAudioPreviewPlayer.cs` (nouveau), `HostedEditorGameAdapter.cs`, `SoundAssetInspectorPanel.cs`, `AssetPreviewPanel.cs`, tests `CasaEngine.Tests/Editor/EditorAudioPreviewPlayerTests.cs`.
+- Hors tâche : le comportement au lancement et à l'arrêt du Play ne change pas (le bus Editor y est épargné exprès, `EditorPlaySessionController`).
+- Validation : build, tests (`EditorAudioPreviewPlayer`, `SoundAssetInspectorPanel`).
+- Commit : `feat(editor): play a single audio preview at a time`
+
+### ⏳ T3.2 — Forme d'onde des `wav` et `ogg`
+
+- Objectif : (D11) l'aperçu d'un `wav` ou d'un `ogg` montre Play/Stop et la forme d'onde du `.sound` ; format, fréquence, canaux et durée dans l'Inspector.
+- Fichiers : `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/WaveformEnvelopeSource.cs` (sorti de `SoundAssetInspectorPanel`), `docs/editor/asset-documents.md`, ADR-0300 (exception audio).
+- Validation : build, tests, capture d'automation sur un `wav`.
+- Commit : `feat(editor): draw the waveform of wav and ogg previews`
 
 ---
 
