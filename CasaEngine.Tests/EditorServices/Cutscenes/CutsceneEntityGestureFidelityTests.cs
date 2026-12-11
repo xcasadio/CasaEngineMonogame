@@ -59,6 +59,8 @@ public sealed class CutsceneEntityGestureFidelityTests
         { "PlayClip", "hold", 1 },
         { "PlayClip", "speed", "fast" },
         { "PlayClip", "fade_seconds", "slow" },
+        { "PlayClip", "start_seconds", "late" },
+        { "PlayClip", "start_seconds_add", 7 },
         { "FaceEntity", "entity", 5 },
         { "FaceEntity", "toward", true },
         { "FaceEntity", "seconds", "soon" },

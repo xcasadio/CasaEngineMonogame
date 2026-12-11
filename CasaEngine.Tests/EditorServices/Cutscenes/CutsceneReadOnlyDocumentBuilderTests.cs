@@ -258,8 +258,8 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
 
         static string[] Lines(CutsceneReadOnlyActionNode node) => node.Properties.Select(property => $"{property.Name}={property.Value}").ToArray();
         var children = document.RootAction!.Children;
-        Assert.Equal(["entity=$actor", "clip=Swing", "loop=true", "wait=none", "hold=true", "speed=1.5", "fade_seconds=0.25"], Lines(children[0]));
-        Assert.Equal(["entity=Hero", "clip=Idle", "loop=false", "wait=end", "hold=false", "speed=1", "fade_seconds=0"], Lines(children[1]));
+        Assert.Equal(["entity=$actor", "clip=Swing", "loop=true", "wait=none", "hold=true", "speed=1.5", "fade_seconds=0.25", "start_seconds=0", "start_seconds_add="], Lines(children[0]));
+        Assert.Equal(["entity=Hero", "clip=Idle", "loop=false", "wait=end", "hold=false", "speed=1", "fade_seconds=0", "start_seconds=0", "start_seconds_add="], Lines(children[1]));
         Assert.Equal(["entity=$actor", "toward=$target", "seconds=0.5", "yaw_offset_degrees=-90"], Lines(children[2]));
         Assert.Equal(["entity=$actor", "toward=$target", "stop_distance=1.25", "stop_distance_add=reach", "seconds=2", "keep_height=false"], Lines(children[3]));
         Assert.Equal(["entity=$actor", "offset=0, 0.5, -1.5", "seconds=0.25"], Lines(children[4]));

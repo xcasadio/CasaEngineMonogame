@@ -124,12 +124,13 @@ Base : `main` du moteur à `06d51b4be` (ADR-0304 fusionnée). Branche de ce plan
 - Validation (2026-12-11) : les deux solutions buildent sans erreur ; `PlayClipStartPlaybackTests` (9 tests) et les 1651 tests des cutscenes passent. Directeur manuel : un départ de 2/15 s montre (2 + k + 0,5)/15 au pas k, lève `hit` (3/15 s) au pas 1 et finit au pas 8 ; un départ de 1/15 + 3/15 s par paramètre saute `hit` et finit au pas 6 ; une boucle de 4 pas partie à 6/15 s boucle aux pas 2 et 6 ; un départ au-delà de la durée finit au pas 0 sur la dernière pose ; un départ négatif fait échouer l'action en la nommant ; 1000 pas d'une boucle avec départ n'allouent rien. Directeur du monde : le clip est posé au départ, saute `early` et lève `late`, finit sur le reste ; une boucle part du départ modulo son cycle ; sans départ, rien ne change.
 - O1 tranché par la lecture : `AnimationState.Seek` pose le temps sans lever d'événement, et `DriveCurrentState` distribue ensuite à partir de ce temps. Un seek au départ dans `TryStartPlayClip`, avant la lecture du compteur, suffit sous les deux directeurs ; `SeekAnimation` ne change pas `AnimationPlayGeneration`.
 
-### ⏳ T1.3 — L'éditeur
+### ✅ T1.3 — L'éditeur
 
 - Objectif : l'inspecteur (`Number` pour `start_seconds`, `Text` pour `start_seconds_add`, à la façon de `stop_distance_add`), le document en lecture seule, et la barre de timeline d'un clip non bouclé, de longueur (durée − `start_seconds`) / vitesse, bornée à 0.
 - Fichiers : `CutsceneActionPropertyEditor.cs`, `CutsceneReadOnlyDocumentBuilder.cs`, `CutsceneTimelineProjection.cs` ; tests de `CasaEngine.Tests/EditorServices/Cutscenes/`.
 - Validation : builds ; tests de l'inspecteur, du document et de la projection.
 - Commit : `feat(editor): edit the start time of a cutscene clip`
+- Validation (2026-12-11) : les deux solutions buildent sans erreur ; les 2012 tests `Cutscene` passent, dont : l'inspecteur liste `start_seconds` (minimum 0) et `start_seconds_add`, le document en lecture seule les montre, une valeur mal formée est une perte au chargement, et la barre d'un clip non bouclé mesure (durée − `start_seconds`) / vitesse, bornée à 0, celle d'une boucle reste la durée. L'inspecteur est construit depuis la liste des propriétés : il n'a pas été regardé dans l'éditeur lancé.
 
 ## Phase 2 — Documentation et vérification
 

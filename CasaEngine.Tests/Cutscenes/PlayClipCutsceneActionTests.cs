@@ -132,7 +132,7 @@ public sealed class PlayClipCutsceneActionTests
 
         string[] keys = CutsceneActionPropertyEditor.GetProperties(action).Select(property => property.Key).ToArray();
 
-        Assert.Equal(["entity", "clip", "loop", "wait", "hold", "speed", "fade_seconds"], keys);
+        Assert.Equal(["entity", "clip", "loop", "wait", "hold", "speed", "fade_seconds", "start_seconds", "start_seconds_add"], keys);
         Assert.NotNull(CutsceneActionPropertyEditor.GetFormatErrors(action));
     }
 

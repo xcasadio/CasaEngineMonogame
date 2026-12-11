@@ -60,6 +60,7 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["PlayClip.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["PlayClip.speed"] = new(Minimum: 0, IsMinimumExclusive: true),
         ["PlayClip.fade_seconds"] = new(Minimum: 0),
+        ["PlayClip.start_seconds"] = new(Minimum: 0),
         ["FaceEntity.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["FaceEntity.toward"] = new(CutsceneActionPropertySemantic.Entity),
         ["FaceEntity.seconds"] = new(Minimum: 0),

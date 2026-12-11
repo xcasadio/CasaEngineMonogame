@@ -368,6 +368,12 @@ public static class CutsceneTimelineProjection
                 return false;
             }
 
+            // A clip that is not looped plays from its fixed start (ADR-0305); a play parameter is not known in the editor.
+            if (!playClip.Loop && float.IsFinite(playClip.StartSeconds) && playClip.StartSeconds > 0f)
+            {
+                clipSeconds = Math.Max(0, clipSeconds - playClip.StartSeconds);
+            }
+
             seconds = clipSeconds / playClip.Speed;
             return true;
         }

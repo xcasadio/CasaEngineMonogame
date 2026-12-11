@@ -156,6 +156,8 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("hold", FormatBool(playClipAction.Hold));
                 node.AddProperty("speed", FormatNumber(playClipAction.Speed));
                 node.AddProperty("fade_seconds", FormatNumber(playClipAction.FadeSeconds));
+                node.AddProperty("start_seconds", FormatNumber(playClipAction.StartSeconds));
+                node.AddProperty("start_seconds_add", playClipAction.StartSecondsAddParameter ?? string.Empty);
                 break;
 
             case FaceEntityCutsceneActionData faceEntityAction:

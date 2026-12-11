@@ -236,6 +236,8 @@ public static class CutsceneActionPropertyEditor
                 Flag<PlayClipCutsceneActionData>("hold", a => a.Hold, (a, v) => a.Hold = v),
                 Number<PlayClipCutsceneActionData>("speed", a => a.Speed, (a, v) => a.Speed = v).Within(0, null, true),
                 Number<PlayClipCutsceneActionData>("fade_seconds", a => a.FadeSeconds, (a, v) => a.FadeSeconds = v).Within(0),
+                Number<PlayClipCutsceneActionData>("start_seconds", a => a.StartSeconds, (a, v) => a.StartSeconds = v).Within(0),
+                Text<PlayClipCutsceneActionData>("start_seconds_add", a => a.StartSecondsAddParameter, (a, v) => a.StartSecondsAddParameter = v),
             ],
             [CutsceneActionTypes.FaceEntity] =
             [

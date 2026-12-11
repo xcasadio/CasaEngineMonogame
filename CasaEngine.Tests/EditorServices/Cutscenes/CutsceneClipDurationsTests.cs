@@ -97,6 +97,24 @@ public sealed class CutsceneClipDurationsTests
     }
 
     [Fact]
+    public void AFixedStart_ShortensTheBarOfAClipThatIsNotLooped_ButNotOfALoop()
+    {
+        var late = Clip("Actor", "Swing", speed: 2f);
+        late.StartSeconds = 0.5f;
+        var past = Clip("Actor", "Swing");
+        past.StartSeconds = 9f;
+        var loop = Clip("Actor", "Long", wait: PlayClipWait.None);
+        loop.Loop = true;
+        loop.StartSeconds = 1f;
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(late, past, loop), null, LookupIn(WorldWithActor()));
+
+        Assert.Equal(0.5, Assert.Single(layout.Items, item => ReferenceEquals(item.Action, late)).DurationSeconds, 6);
+        Assert.Equal(0, Assert.Single(layout.Items, item => ReferenceEquals(item.Action, past)).DurationSeconds, 6);
+        Assert.Equal(4.0, Assert.Single(layout.Items, item => ReferenceEquals(item.Action, loop)).DurationSeconds, 6);
+    }
+
+    [Fact]
     public void TheClipLengthWinsOverTheMeasuredDuration()
     {
         var swing = Clip("Actor", "Swing");
