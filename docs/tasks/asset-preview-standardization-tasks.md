@@ -157,7 +157,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 - Commit : `feat(editor): move the static model document to the standard viewport and inspector`
 - Note de validation (2026-12-11) : build de `CasaEngine.Editor` sans erreur ; 182 tests filtrés (`StaticModel`, `AssetPreview`, `ContextualTool`, `EditorHistoryContext`) réussis. Capture d'automation sur `OrientedSpriteSample/Models/box.staticModel` : cube dans la vue standard (grille, lumières d'aperçu), nom, fichier, Save/Reload, ligne Mesh 0 et sélecteur de matériau dans l'Inspector, rien dans la vue. `--set-static-model-material 0=<id box-material>` : diagnostics `Automation static model edit: mesh 0 material_asset_id=...` inchangés, cube orange à la capture, fichier restauré octet pour octet. Nouvelle valeur `EditorDocumentKind.StaticModel` (en fin d'énumération, sans correspondance d'historique : pas d'undo pour ce document, comme avant). Le contenu de l'Inspector est dans un `MGScrollViewer` (la ligne de matériau déborde horizontalement comme dans l'ancienne liste). Le code mort `ModelPreviewViewport.CreateContent` reste pour T4.1.
 
-### ⏳ T1.3 — Document `.skeletonAnim` dans la vue standard, informations dans l'Inspector
+### 🧪 T1.3 — Document `.skeletonAnim` dans la vue standard, informations dans l'Inspector
 
 - Objectif : le personnage animé s'affiche dans un `WorldViewportPanel` pilotable ; source, statut, métriques (durée, temps, root motion, dernier événement), options (boucle, root motion, mode, clip de mélange) passent dans l'Inspector ; Play/Pause/Reset restent dans une barre d'outils (P4).
 - Fichiers : `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `GameEditor.cs`, `docs/` du clip si un document le décrit (à vérifier au début de la tâche).
@@ -167,6 +167,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
   3. Les métriques changent pendant la lecture : rafraîchir l'Inspector sans allocation par frame (chaînes reconstruites seulement quand la valeur affichée change).
 - Validation : build, tests, smoke (lecture, orbite pendant la lecture).
 - Commit : `feat(editor): move the animation clip preview to the standard viewport and inspector`
+- Note de validation (2026-12-11) : build de `CasaEngine.Editor` sans erreur ; aucun document d'aide ne décrit cet aperçu (`rg` dans `docs/editor` et `docs/engine`), aucune doc modifiée. **Reste à tester (🧪)** : aucun `.skeletonAnim` n'existe dans `Projects/` ni sous `D:\development` (`find`, `fd -e skeletonAnim`), donc le personnage animé n'a pas pu être vu dans la vue standard (lecture, orbite pendant la lecture, cadrage F, bascule Clip/Blend). Vérifié sur un clip minimal fabriqué dans une copie du projet `OrientedSpriteSample` (hors dépôt, sans maillage compatible) : barre Pause/Mode/Reset au-dessus de la vue standard (grille, caméra éditeur), titre, source, options Loop/Apply Root Motion, curseurs Speed/Blend Weight, statut et métriques dans l'Inspector, rien dans la vue. Métriques : la chaîne n'est reconstruite que si la durée, le temps (centièmes), le mouvement racine (millièmes) ou le dernier événement affichés changent. Les métodes de rendu propre (`EnsureRenderViewCreated`, `OnViewportBoundsChanged`, `RefreshPreviewAfterDraw`) restent pour T4.1.
 
 ### ⏳ T1.4 — Vue standard pour l'effet de particules
 

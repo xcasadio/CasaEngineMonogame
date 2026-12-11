@@ -207,6 +207,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private AssetPreviewPanel _activeAssetPreviewPanel;
     private MGStackPanel _staticModelInspectorView;
     private StaticModelAssetDocumentPanel _activeStaticModelPanel;
+    private MGStackPanel _animationClipInspectorView;
+    private AnimationClipPreviewPanel _activeAnimationClipPanel;
     private MGStackPanel _particleInspectorView;
     private ContextualDockPanelHost _toolboxPanelHost;
     private MGElement _toolboxContent;
@@ -1903,6 +1905,15 @@ public partial class GameEditor : Game, IObservableUpdate
                 ContentFactory = GetOrCreateStaticModelInspectorContent,
                 Refresh = _ => RefreshStaticModelViews(),
             });
+
+            _inspectorPanelHost.Register(new ContextualPanelDefinition
+            {
+                Role = EditorPanelRole.Inspector,
+                DocumentKind = EditorDocumentKind.AnimationClip,
+                Title = "Inspector",
+                ContentFactory = GetOrCreateAnimationClipInspectorContent,
+                Refresh = _ => RefreshAnimationClipViews(),
+            });
         }
 
         _inspectorContent ??= _inspectorPanelHost.CreateContent();
@@ -2086,6 +2097,34 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _staticModelInspectorView.TryAddChild(_activeStaticModelPanel.CreateInspectorContent());
+    }
+
+    private MGElement GetOrCreateAnimationClipInspectorContent()
+    {
+        _animationClipInspectorView ??= new MGStackPanel(_mainWindow, Orientation.Vertical)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+
+        RefreshAnimationClipViews();
+        return _animationClipInspectorView;
+    }
+
+    private void RefreshAnimationClipViews()
+    {
+        if (_animationClipInspectorView == null)
+        {
+            return;
+        }
+
+        _animationClipInspectorView.TryRemoveAll();
+        if (_activeAnimationClipPanel == null)
+        {
+            return;
+        }
+
+        _animationClipInspectorView.TryAddChild(_activeAnimationClipPanel.CreateInspectorContent());
     }
 
     private MGElement GetOrCreateTileMapInspectorContent()
@@ -2786,6 +2825,11 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var staticModelDocumentPanel in _staticModelDocumentPanels.Values)
             {
                 staticModelDocumentPanel.ReleaseInputIfOutside(e.Position);
+            }
+
+            foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
+            {
+                animationClipPreviewPanel.ReleaseInputIfOutside(e.Position);
             }
         };
     }
@@ -3588,6 +3632,12 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (TryGetAnimationClipPreviewPanel(panelId, out var animationClipPreviewPanel))
         {
+            if (ReferenceEquals(_activeAnimationClipPanel, animationClipPreviewPanel))
+            {
+                _activeAnimationClipPanel = null;
+                RefreshAnimationClipViews();
+            }
+
             animationClipPreviewPanel.Dispose();
             _animationClipPreviewPanels.Remove(panelId);
             _animationClipPreviewPanelTitles.Remove(panelId);
@@ -4361,6 +4411,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void ActivateAnimationClipDocument(string panelId, AnimationClipPreviewPanel previewPanel)
     {
+        _activeAnimationClipPanel = previewPanel;
         _editorContext.SetActiveDocument(new EditorDocumentContext(
             EditorDocumentKind.AnimationClip,
             panelId,
@@ -4368,6 +4419,7 @@ public partial class GameEditor : Game, IObservableUpdate
             previewPanel));
         SyncGlobalSelectionFromActiveDocument();
         RefreshActiveHistoryContext();
+        RefreshAnimationClipViews();
     }
 
     private void ActivateAssetPreviewDocument(string panelId, AssetPreviewPanel previewPanel)
@@ -6309,7 +6361,7 @@ public partial class GameEditor : Game, IObservableUpdate
         string panelId = $"{EditorPanelIds.AnimationClipAssetDocumentPrefix}{documentId:N}";
         if (!_animationClipPreviewPanels.TryGetValue(panelId, out var previewPanel))
         {
-            previewPanel = new AnimationClipPreviewPanel(_mainWindow, GraphicsDevice, _editorRuntime);
+            previewPanel = new AnimationClipPreviewPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             _animationClipPreviewPanels.Add(panelId, previewPanel);
         }
 
@@ -7918,6 +7970,14 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var staticModelDocumentPanel in _staticModelDocumentPanels.Values)
             {
                 staticModelDocumentPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
+            }
+        }
+
+        using (EditorPerformanceProbe.BeginPhase("AnimationClipPanels.UpdateInput"))
+        {
+            foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
+            {
+                animationClipPreviewPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
             }
         }
 
@@ -11612,6 +11672,10 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var staticModelDocumentPanel in _staticModelDocumentPanels.Values)
             {
                 staticModelDocumentPanel.DrawViewport(gameTime);
+            }
+            foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
+            {
+                animationClipPreviewPanel.DrawViewport(gameTime);
             }
             foreach (var animation2dInspectorPanel in _animation2dInspectorPanels.Values)
             {

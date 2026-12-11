@@ -8,6 +8,7 @@ using CasaEngine.Editor.Styling;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
@@ -25,6 +26,11 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Editor.Controls;
 
+/// <summary>
+/// Document for a <c>.skeletonAnim</c> asset: the animated character in the standard viewport (ADR-0300), on the preview world
+/// this panel builds, with the Play, Pause, Mode and Reset commands in a toolbar above the view. The source, status, metrics
+/// and playback options are in the Inspector (<see cref="CreateInspectorContent"/>) while the tab is the active document.
+/// </summary>
 internal sealed class AnimationClipPreviewPanel : IDisposable
 {
     private enum PreviewMode
@@ -78,10 +84,13 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private readonly MGWindow _window;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
+    private readonly IWindowInputSource _windowInputSource;
     private readonly WorldEnvironmentSettings _environmentOverride = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
     private readonly PreviewWorldDriver _previewWorldDriver;
 
-    private MGStackPanel _root;
+    private MGElement _documentRoot;
+    private MGElement _inspectorRoot;
+    private WorldViewportPanel _viewportPanel;
     private MGTextBlock _titleText;
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
@@ -123,18 +132,23 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private float _blendWeight = 0.5f;
     private float _lastRootMotionMagnitude;
     private string _lastEventName = string.Empty;
-    private string _lastMetricsText = string.Empty;
+    private int _shownDurationCentiseconds = int.MinValue;
+    private int _shownTimeCentiseconds;
+    private int _shownRootMotionThousandths;
+    private string _shownEventName;
     private string _statusMessage = "Open a .skeletonAnim asset from the Content Browser.";
     private int _rtWidth = 320;
     private int _rtHeight = 280;
     private bool _disposed;
     private bool _suspendControlCallbacks;
 
-    public AnimationClipPreviewPanel(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime)
+    /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
+    public AnimationClipPreviewPanel(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime, IWindowInputSource windowInputSource = null)
     {
         _window = window;
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
+        _windowInputSource = windowInputSource;
         _previewWorldDriver = new PreviewWorldDriver(editorRuntime, new PreviewWorldDriverOptions
         {
             WorldName = "AnimationClipPreviewWorld",
@@ -146,14 +160,69 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
     public AnimationClipAsset LoadedAnimationClipAsset => _animationClipAsset;
 
+    /// <summary>
+    /// Builds the content of the tab on first call; returns the same element afterwards: the playback toolbar above the
+    /// standard viewport.
+    /// </summary>
     public MGElement CreateContent()
     {
-        if (_root != null)
+        if (_documentRoot != null)
         {
-            return _root;
+            return _documentRoot;
         }
 
-        EnsureRenderViewCreated();
+        var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 4,
+            Margin = new Thickness(4, 4, 4, 4),
+        };
+        _playPauseButton = CreateButton("Pause", TogglePlayback);
+        _modeButton = CreateButton("Mode: Clip", TogglePreviewMode);
+        var resetButton = CreateButton("Reset", ResetPreviewPose);
+        toolbar.TryAddChild(_playPauseButton);
+        toolbar.TryAddChild(_modeButton);
+        toolbar.TryAddChild(resetButton);
+
+        var root = new MGDockPanel(_window);
+        root.TryAddChild(toolbar, Dock.Top);
+
+        if (_windowInputSource != null && _graphicsDevice != null && _editorRuntime != null)
+        {
+            EnsurePreviewSceneCreated();
+
+            // ADR-0300: the preview world of the clip is shown in the standard viewport, which frames the character when it opens.
+            // A click selects the character, so F frames it again as in the entity document; it cannot be moved.
+            _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)
+            {
+                EnablePreviewSelection = true,
+                EnablePreviewGizmo = false,
+            };
+            root.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
+            _viewportPanel.SetWorldOverride(_previewWorldDriver.World);
+            _viewportPanel.SetEnvironmentOverride(_environmentOverride);
+            FrameCharacter();
+        }
+        else
+        {
+            SetStatusMessage("The 3D preview needs the editor window input, which is not available.");
+        }
+
+        _documentRoot = root;
+        UpdateModeButton();
+        UpdatePlayPauseButton();
+        return _documentRoot;
+    }
+
+    /// <summary>
+    /// The Inspector content of the tab: title, source, status, the metrics of the playback and its options (loop, root
+    /// motion, speed, blend weight). Shown by the editor's Inspector while the tab is the active document; built on first call.
+    /// </summary>
+    public MGElement CreateInspectorContent()
+    {
+        if (_inspectorRoot != null)
+        {
+            return _inspectorRoot;
+        }
 
         _titleText = new MGTextBlock(_window, "[b]Animation Clip Preview[/b]")
         {
@@ -168,18 +237,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             Opacity = EditorThemePalette.SecondaryHeadingOpacity,
             WrapText = true,
         };
-
-        var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 4,
-            Margin = new Thickness(4, 0, 4, 0),
-        };
-        _playPauseButton = CreateButton("Pause", TogglePlayback);
-        _modeButton = CreateButton("Mode: Clip", TogglePreviewMode);
-        var resetButton = CreateButton("Reset", ResetPreviewPose);
-        toolbar.TryAddChild(_playPauseButton);
-        toolbar.TryAddChild(_modeButton);
-        toolbar.TryAddChild(resetButton);
 
         var optionsRow = new MGStackPanel(_window, Orientation.Horizontal)
         {
@@ -249,62 +306,65 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             HasStableTextFootprint = true,
         };
 
-        _viewportHost = new MGDockPanel(_window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            MinHeight = 280,
-            PreferredHeight = 280,
-        };
-        _viewportHost.OnLayoutBoundsChanged += OnViewportBoundsChanged;
-
-        _viewportImage = new MGImage(_window, new MGTextureData(EditorIcons.AsImage(_surface!.Texture!)!), Stretch: Stretch.Fill)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            IsHitTestVisible = false,
-        };
-        _viewportHost.TryAddChild(_viewportImage, Dock.Top);
-
-        var viewportBorder = new MGBorder(
-            _window,
-            new Thickness(1),
-            new MGUniformBorderBrush(new MGSolidFillBrush(EditorThemePalette.PreviewSurfaceBorder)))
-        {
-            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(EditorThemePalette.PreviewSurfaceBackground)),
-            Margin = new Thickness(4, 0, 4, 4),
-            Padding = new Thickness(1),
-            MinHeight = 280,
-            PreferredHeight = 280,
-        };
-        viewportBorder.SetContent(_viewportHost);
-
-        if (_renderView != null && _renderView.Host != null)
-        {
-            _editorRuntime.GameManager.ViewManager.HookViewHost(_renderView);
-        }
-
-        _root = new MGStackPanel(_window, Orientation.Vertical)
+        var content = new MGStackPanel(_window, Orientation.Vertical)
         {
             Spacing = 4,
             Margin = new Thickness(4, 0, 4, 6),
         };
-        _root.TryAddChild(_titleText);
-        _root.TryAddChild(_sourceText);
-        _root.TryAddChild(toolbar);
-        _root.TryAddChild(optionsRow);
-        _root.TryAddChild(speedRow);
-        _root.TryAddChild(blendRow);
-        _root.TryAddChild(_statusText);
-        _root.TryAddChild(_metricsText);
-        _root.TryAddChild(viewportBorder);
+        content.TryAddChild(_titleText);
+        content.TryAddChild(_sourceText);
+        content.TryAddChild(optionsRow);
+        content.TryAddChild(speedRow);
+        content.TryAddChild(blendRow);
+        content.TryAddChild(_statusText);
+        content.TryAddChild(_metricsText);
 
-        UpdateModeButton();
-        UpdatePlayPauseButton();
+        var scrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
+        scrollViewer.SetContent(content);
+
+        var root = new MGDockPanel(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+        root.TryAddChild(scrollViewer, Dock.Top);
+        _inspectorRoot = root;
+
+        RefreshHeaderText();
         UpdateBlendControlsEnabledState();
+        _shownDurationCentiseconds = int.MinValue;
         RefreshMetricsText();
-        RefreshTextureBinding();
-        return _root;
+        return _inspectorRoot;
+    }
+
+    /// <summary>Routes the input of the frame to the standard viewport; no-op while the viewport is not built.</summary>
+    public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard = false, bool editorShellBlocksPointer = false)
+    {
+        _viewportPanel?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
+    }
+
+    /// <summary>Releases the input of the standard viewport when a press lands outside it; no-op while it is not built.</summary>
+    public void ReleaseInputIfOutside(Point position)
+    {
+        _viewportPanel?.ReleaseInputIfOutside(position);
+    }
+
+    /// <summary>Binds the standard viewport before the hosted runtime draws; no-op while it is not built.</summary>
+    public void DrawViewport(GameTime gameTime)
+    {
+        _viewportPanel?.DrawViewport(gameTime);
+    }
+
+    private void FrameCharacter()
+    {
+        if (_viewportPanel == null)
+        {
+            return;
+        }
+
+        // The first refresh materialises the entity, which gives the bounds to frame.
+        _previewWorldDriver.RefreshNow();
+        _viewportPanel.FocusEntity(_previewEntity);
     }
 
     public void LoadAsset(AnimationClipAsset animationClipAsset, string fullPath)
@@ -363,6 +423,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         SynchronizeControlsFromState();
         RefreshMetricsText();
         _renderView?.Invalidate();
+        FrameCharacter();
     }
 
     public void Update(GameTime gameTime)
@@ -399,6 +460,10 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
 
         _disposed = true;
+
+        // The viewport goes first: it stops showing the preview world before the world is released.
+        _viewportPanel?.Dispose();
+        _viewportPanel = null;
 
         if (_skinnedMeshComponent != null)
         {
@@ -890,6 +955,10 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// Updates the metrics line. It runs every frame while the clip plays, so the text is rebuilt only when a displayed value
+    /// (the rounded duration, time, root motion or the last event) changes.
+    /// </summary>
     private void RefreshMetricsText()
     {
         if (_metricsText == null)
@@ -900,15 +969,25 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         float duration = _selectedClip?.DurationSeconds ?? 0f;
         var controller = _skinnedMeshComponent?.SkinnedMesh?.RiggedModel?.AnimationController;
         float currentTime = controller?.CurrentTimeSeconds ?? 0f;
-        string lastEvent = string.IsNullOrWhiteSpace(_lastEventName) ? "<none>" : _lastEventName;
-        string metricsText =
-            $"Duration: {duration:F2}s  Time: {currentTime:F2}s  Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {EscapeMarkup(lastEvent)}";
-        if (string.Equals(metricsText, _lastMetricsText, StringComparison.Ordinal))
+        int durationCentiseconds = (int)MathF.Round(duration * 100f);
+        int timeCentiseconds = (int)MathF.Round(currentTime * 100f);
+        int rootMotionThousandths = (int)MathF.Round(_lastRootMotionMagnitude * 1000f);
+        if (durationCentiseconds == _shownDurationCentiseconds
+            && timeCentiseconds == _shownTimeCentiseconds
+            && rootMotionThousandths == _shownRootMotionThousandths
+            && string.Equals(_lastEventName, _shownEventName, StringComparison.Ordinal))
         {
             return;
         }
 
-        _lastMetricsText = metricsText;
+        _shownDurationCentiseconds = durationCentiseconds;
+        _shownTimeCentiseconds = timeCentiseconds;
+        _shownRootMotionThousandths = rootMotionThousandths;
+        _shownEventName = _lastEventName;
+
+        string lastEvent = string.IsNullOrWhiteSpace(_lastEventName) ? "<none>" : _lastEventName;
+        string metricsText =
+            $"Duration: {duration:F2}s  Time: {currentTime:F2}s  Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {EscapeMarkup(lastEvent)}";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
     }
 
