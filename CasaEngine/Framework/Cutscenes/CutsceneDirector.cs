@@ -1,6 +1,7 @@
 using System.Collections;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.AI.Navigation;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -11,6 +12,7 @@ public sealed class CutsceneDirector
 {
     private readonly World _world;
     private readonly List<NavigationAgentComponent> _activeNavigationAgents = [];
+    private readonly Dictionary<string, Entity> _roleBindings = new(StringComparer.Ordinal);
     private CutsceneAsset _currentAsset;
     private CutsceneValidationResult _lastValidation = new();
     private CoroutineHandle _activeHandle = CoroutineHandle.Invalid;
@@ -85,7 +87,28 @@ public sealed class CutsceneDirector
 
     public bool IsPlaying => _activeHandle.IsValid && _world.RuntimeSystems.CoroutineManager.IsRunning(_activeHandle);
 
+    /// <summary>Plays an asset that binds no role. An asset that declares roles is invalid for this call.</summary>
     public void Play(CutsceneAsset asset)
+    {
+        PlayCore(asset, null);
+    }
+
+    /// <summary>
+    /// Plays an asset, binding each role it declares to an entity (ADR-0302). An action that targets <c>$name</c> acts on
+    /// the entity bound to <c>name</c>, looked up when the action starts: it fails like an entity that is not found when
+    /// that entity is no longer in the world. A declared role without a bound entity starts nothing: the state is
+    /// Invalid and the validation messages name the role. Bindings of roles the asset does not declare are ignored. The
+    /// bindings are copied: they do not outlive the play, and changing <paramref name="roles"/> later changes nothing.
+    /// Everything else is as for <see cref="Play(CutsceneAsset)"/>.
+    /// </summary>
+    public void Play(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+
+        PlayCore(asset, roles);
+    }
+
+    private void PlayCore(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles)
     {
         ArgumentNullException.ThrowIfNull(asset);
 
@@ -106,12 +129,22 @@ public sealed class CutsceneDirector
         PlayElapsedFrames = 0;
         _endRaised = true;
         ResetActiveActionDebug();
+        _roleBindings.Clear();
         _lastValidation = asset.Validate();
+        ReportUnboundRoles(asset, roles);
         if (!_lastValidation.IsValid)
         {
             _activeHandle = CoroutineHandle.Invalid;
             _state = CutsceneRuntimeState.Invalid;
             return;
+        }
+
+        if (roles != null)
+        {
+            foreach (KeyValuePair<string, Entity> binding in roles)
+            {
+                _roleBindings[binding.Key] = binding.Value;
+            }
         }
 
         _state = CutsceneRuntimeState.Playing;
@@ -185,6 +218,23 @@ public sealed class CutsceneDirector
         RaiseEnded(_state);
     }
 
+    /// <summary>The entity bound to the role by the play in progress, or null when none is bound (or no play holds bindings).</summary>
+    internal Entity GetBoundEntity(string roleName)
+        => _roleBindings.TryGetValue(roleName, out Entity entity) ? entity : null;
+
+    /// <summary>Makes the play invalid, with a message that names the role, for each declared role without an entity.</summary>
+    private void ReportUnboundRoles(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles)
+    {
+        for (int index = 0; index < asset.Roles.Count; index++)
+        {
+            string roleName = asset.Roles[index];
+            if (roleName == null || roles == null || !roles.TryGetValue(roleName, out Entity entity) || entity == null)
+            {
+                _lastValidation.AddError($"roles[{index}]", $"Role '{roleName}' of cutscene '{asset.Name}' is not bound to an entity.");
+            }
+        }
+    }
+
     /// <summary>
     /// Starts the watch of an ExitOnInput action for the rest of the play, in place of the one in progress. A superseded
     /// or failed play arms nothing.
@@ -228,6 +278,9 @@ public sealed class CutsceneDirector
 
         _endRaised = true;
         StopInputWatch();
+
+        // The bindings end with their play, before a handler can start the next one with its own.
+        _roleBindings.Clear();
         EventHandler<CutsceneEndedEventArgs> handler = Ended;
         if (handler == null)
         {

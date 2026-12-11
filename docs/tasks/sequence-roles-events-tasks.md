@@ -148,7 +148,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
 - Note : `CutsceneAsset.Roles` (+ `RolesFormatError`, rempli par le chargeur si `roles` est mal formé et rapporté par le validateur), `CutsceneRoles` (préfixe `$`, nom valide, lecture du champ `entity` des dix actions qui en ont un), lecture/écriture de `roles` (écrit seulement si non vide), contrôles du validateur. Un nom de rôle valide = lettres Unicode (`char.IsLetterOrDigit`), chiffres, `-`, `_`. `CutsceneRolesTests` : 19 tests. Les deux solutions buildent (0 erreur). Tests de cutscene : 1518 réussis, 0 échec. Suite complète : 11231 réussis ; 1 à 2 tests d'allocation (`SegmentTriggerTests`, `CharacterControllerSolidTests`, `CharacterControllerWalkMeshTests`, un différent à chaque passage) échouent par intermittence sous la charge de la suite complète et passent isolément ; la suite complète sur `HEAD` a réussi une fois (11213 / 11213) : à traiter comme instables, sans lien avec les cutscenes.
 - Commit : `feat(cutscenes): declare roles in a cutscene asset`
 
-### ⏳ T1.2 — Liaison des rôles au lancement
+### ✅ T1.2 — Liaison des rôles au lancement
 
 - Objectif : `CutsceneDirector.Play(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles)`.
   - `Play(asset)` reste l'appel sans liaison.
@@ -168,6 +168,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
      - entité liée retirée pendant la lecture ;
      - un `Play(asset)` sans rôle reste identique (les tests existants passent).
 - Validation : build et tests.
+- Note : `Play(asset, roles)` copie les liaisons dans le lecteur ; `Play(asset)` reste l'appel sans liaison (un asset qui déclare des rôles y est invalide). Un rôle déclaré sans entité (absent, ou lié à `null`) met l'état à `Invalid` et ajoute une erreur `roles[i]` qui nomme le rôle. Les liaisons sont vidées à la fin de la lecture (`RaiseEnded`), donc aussi à l'arrêt et au remplacement, avant tout abonné d'`Ended`. `ResolveEntity` (fabrique) résout `$nom` par la liaison puis contrôle la présence par référence ; `IsEntityInWorld` remplace le contrôle par nom des deux `finally`. Tests : `CutsceneRoleBindingTests` (14), `Video/CutsceneRoleBindingGpuTests` (3, vérifiés en remettant l'ancien contrôle par nom : les trois échouent). Les deux solutions buildent (0 erreur). Suite complète : 11249 réussis, 0 échec, 0 ignoré (au passage précédent, 3 tests d'allocation instables avaient échoué : voir T1.1). Limite : la cutscene suivante d'un `ExitOnInput` est jouée sans liaison (`Play(asset)`).
 - Commit : `feat(cutscenes): bind the roles of a cutscene when it is played`
 
 ### ⏳ T1.3 — Action `Event`

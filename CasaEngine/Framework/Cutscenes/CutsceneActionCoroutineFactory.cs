@@ -67,7 +67,7 @@ internal static class CutsceneActionCoroutineFactory
                 break;
 
             case NavigateToCutsceneActionData navigateToAction:
-                if (!TryStartNavigateTo(navigateToAction, world, out NavigationAgentComponent navigationAgent, out string failureReason))
+                if (!TryStartNavigateTo(navigateToAction, world, owner, out NavigationAgentComponent navigationAgent, out string failureReason))
                 {
                     owner.MarkRuntimeFailure(failureReason, playToken);
                     yield break;
@@ -239,7 +239,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case ShowSpriteCutsceneActionData showSpriteAction:
                 {
-                    string showSpriteFailure = ShowSprite(showSpriteAction, world);
+                    string showSpriteFailure = ShowSprite(showSpriteAction, world, owner);
                     if (showSpriteFailure != null)
                     {
                         FailPlay(owner, showSpriteFailure, playToken);
@@ -251,7 +251,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case HideSpriteCutsceneActionData hideSpriteAction:
                 {
-                    if (!TryGetSpriteEntity(world, hideSpriteAction.EntityName, "HideSprite", out Entity hideEntity, out StaticSpriteComponent hideSprite, out string hideSpriteFailure))
+                    if (!TryGetSpriteEntity(world, owner, hideSpriteAction.EntityName, "HideSprite", out Entity hideEntity, out StaticSpriteComponent hideSprite, out string hideSpriteFailure))
                     {
                         FailPlay(owner, hideSpriteFailure, playToken);
                         yield break;
@@ -264,7 +264,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case PlayVideoSpriteCutsceneActionData playVideoSpriteAction:
                 {
-                    if (!TryGetVideoSpriteEntity(world, playVideoSpriteAction.EntityName, "PlayVideoSprite", out Entity videoEntity, out VideoSpriteComponent videoSprite, out string playVideoSpriteFailure))
+                    if (!TryGetVideoSpriteEntity(world, owner, playVideoSpriteAction.EntityName, "PlayVideoSprite", out Entity videoEntity, out VideoSpriteComponent videoSprite, out string playVideoSpriteFailure))
                     {
                         FailPlay(owner, playVideoSpriteFailure, playToken);
                         yield break;
@@ -289,7 +289,7 @@ internal static class CutsceneActionCoroutineFactory
                         // runs this at the end of a later coroutine update, after a replacing play may have started.
                         if (videoSprite.PlayGeneration == playGeneration
                             && videoSprite.HasPlayer
-                            && ReferenceEquals(FindEntityByName(world, videoEntity.Name), videoEntity))
+                            && IsEntityInWorld(world, videoEntity))
                         {
                             videoSprite.Stop();
                             videoEntity.IsVisible = false;
@@ -301,7 +301,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case StartVideoSpriteCutsceneActionData startVideoSpriteAction:
                 {
-                    if (!TryGetVideoSpriteEntity(world, startVideoSpriteAction.EntityName, "StartVideoSprite", out Entity startEntity, out VideoSpriteComponent startVideo, out string startVideoSpriteFailure))
+                    if (!TryGetVideoSpriteEntity(world, owner, startVideoSpriteAction.EntityName, "StartVideoSprite", out Entity startEntity, out VideoSpriteComponent startVideo, out string startVideoSpriteFailure))
                     {
                         FailPlay(owner, startVideoSpriteFailure, playToken);
                         yield break;
@@ -316,7 +316,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 {
-                    if (!TryGetCameraTrackEntity(world, playCameraTrackAction.EntityName, "PlayCameraTrack", out Entity trackEntity, out CameraTrackComponent cameraTrack, out string playCameraTrackFailure))
+                    if (!TryGetCameraTrackEntity(world, owner, playCameraTrackAction.EntityName, "PlayCameraTrack", out Entity trackEntity, out CameraTrackComponent cameraTrack, out string playCameraTrackFailure))
                     {
                         FailPlay(owner, playCameraTrackFailure, playToken);
                         yield break;
@@ -340,7 +340,7 @@ internal static class CutsceneActionCoroutineFactory
                         // at the end of a later coroutine update, after a replacing play may have started.
                         if (cameraTrack.PlayGeneration == trackGeneration
                             && cameraTrack.IsPlaying
-                            && ReferenceEquals(FindEntityByName(world, trackEntity.Name), trackEntity))
+                            && IsEntityInWorld(world, trackEntity))
                         {
                             cameraTrack.Stop();
                         }
@@ -351,7 +351,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 {
-                    if (!TryGetCameraTrackEntity(world, startCameraTrackAction.EntityName, "StartCameraTrack", out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
+                    if (!TryGetCameraTrackEntity(world, owner, startCameraTrackAction.EntityName, "StartCameraTrack", out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
                     {
                         FailPlay(owner, startCameraTrackFailure, playToken);
                         yield break;
@@ -365,7 +365,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case MoveSpriteCutsceneActionData moveSpriteAction:
                 {
-                    if (!TryGetSpriteEntity(world, moveSpriteAction.EntityName, "MoveSprite", out _, out StaticSpriteComponent moveSprite, out string moveSpriteFailure))
+                    if (!TryGetSpriteEntity(world, owner, moveSpriteAction.EntityName, "MoveSprite", out _, out StaticSpriteComponent moveSprite, out string moveSpriteFailure))
                     {
                         FailPlay(owner, moveSpriteFailure, playToken);
                         yield break;
@@ -377,7 +377,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case TintSpriteCutsceneActionData tintSpriteAction:
                 {
-                    if (!TryGetSpriteEntity(world, tintSpriteAction.EntityName, "TintSprite", out _, out StaticSpriteComponent tintSprite, out string tintSpriteFailure))
+                    if (!TryGetSpriteEntity(world, owner, tintSpriteAction.EntityName, "TintSprite", out _, out StaticSpriteComponent tintSprite, out string tintSpriteFailure))
                     {
                         FailPlay(owner, tintSpriteFailure, playToken);
                         yield break;
@@ -666,12 +666,12 @@ internal static class CutsceneActionCoroutineFactory
     private static object GetVoiceOwner(CutsceneAudioLifetime lifetime, World world)
         => lifetime == CutsceneAudioLifetime.Game ? null : world;
 
-    private static bool TryStartNavigateTo(NavigateToCutsceneActionData action, World world, out NavigationAgentComponent navigationAgent, out string failureReason)
+    private static bool TryStartNavigateTo(NavigateToCutsceneActionData action, World world, CutsceneDirector owner, out NavigationAgentComponent navigationAgent, out string failureReason)
     {
         navigationAgent = null;
         failureReason = string.Empty;
 
-        Entity entity = FindEntityByName(world, action.EntityName);
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
         if (entity == null)
         {
             failureReason = $"NavigateTo action target entity '{action.EntityName}' was not found.";
@@ -720,7 +720,7 @@ internal static class CutsceneActionCoroutineFactory
         handle = null;
         failureReason = null;
 
-        Entity entity = FindEntityByName(world, action.EntityName);
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
         if (entity == null)
         {
             failureReason = $"MoveTo action target entity '{action.EntityName}' was not found.";
@@ -747,10 +747,10 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>Finds the entity and its root sprite component, or says why it cannot.</summary>
-    private static bool TryGetSpriteEntity(World world, string entityName, string actionName, out Entity entity, out StaticSpriteComponent sprite, out string failure)
+    private static bool TryGetSpriteEntity(World world, CutsceneDirector owner, string entityName, string actionName, out Entity entity, out StaticSpriteComponent sprite, out string failure)
     {
         sprite = null;
-        entity = FindEntityByName(world, entityName);
+        entity = ResolveEntity(world, owner, entityName);
         if (entity == null)
         {
             failure = $"{actionName}: entity '{entityName}' was not found in the world.";
@@ -769,10 +769,10 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>Finds the entity and its root video component, or says why it cannot.</summary>
-    private static bool TryGetVideoSpriteEntity(World world, string entityName, string actionName, out Entity entity, out VideoSpriteComponent video, out string failure)
+    private static bool TryGetVideoSpriteEntity(World world, CutsceneDirector owner, string entityName, string actionName, out Entity entity, out VideoSpriteComponent video, out string failure)
     {
         video = null;
-        entity = FindEntityByName(world, entityName);
+        entity = ResolveEntity(world, owner, entityName);
         if (entity == null)
         {
             failure = $"{actionName}: entity '{entityName}' was not found in the world.";
@@ -796,10 +796,10 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
-    private static bool TryGetCameraTrackEntity(World world, string entityName, string actionName, out Entity entity, out CameraTrackComponent track, out string failure)
+    private static bool TryGetCameraTrackEntity(World world, CutsceneDirector owner, string entityName, string actionName, out Entity entity, out CameraTrackComponent track, out string failure)
     {
         track = null;
-        entity = FindEntityByName(world, entityName);
+        entity = ResolveEntity(world, owner, entityName);
         if (entity == null)
         {
             failure = $"{actionName}: entity '{entityName}' was not found in the world.";
@@ -824,9 +824,9 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>Applies a ShowSprite action. Everything is checked before anything changes. Returns why it failed, or null.</summary>
-    private static string ShowSprite(ShowSpriteCutsceneActionData action, World world)
+    private static string ShowSprite(ShowSpriteCutsceneActionData action, World world, CutsceneDirector owner)
     {
-        if (!TryGetSpriteEntity(world, action.EntityName, "ShowSprite", out Entity entity, out StaticSpriteComponent sprite, out string failure))
+        if (!TryGetSpriteEntity(world, owner, action.EntityName, "ShowSprite", out Entity entity, out StaticSpriteComponent sprite, out string failure))
         {
             return failure;
         }
@@ -926,6 +926,36 @@ internal static class CutsceneActionCoroutineFactory
         }
 
         return (new CutsceneInputWatch(owner, inputs, game.InputComponent.KeyboardManager, game.InputComponent.MouseManager, game.InputComponent.GamePadManager, next), null);
+    }
+
+    /// <summary>
+    /// The entity an action targets, looked up when the action starts: the entity bound to the role of a <c>$name</c>
+    /// reference, else the entity with that exact name. Null when there is none, or when the bound entity is no longer in
+    /// the world.
+    /// </summary>
+    private static Entity ResolveEntity(World world, CutsceneDirector owner, string entityReference)
+    {
+        if (CutsceneRoles.IsRoleReference(entityReference))
+        {
+            Entity bound = owner.GetBoundEntity(CutsceneRoles.GetRoleName(entityReference));
+            return bound != null && IsEntityInWorld(world, bound) ? bound : null;
+        }
+
+        return FindEntityByName(world, entityReference);
+    }
+
+    /// <summary>Whether this very entity is in the world, by reference: two entities may share a name.</summary>
+    private static bool IsEntityInWorld(World world, Entity entity)
+    {
+        for (int index = 0; index < world.Entities.Count; index++)
+        {
+            if (ReferenceEquals(world.Entities[index], entity))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static Entity FindEntityByName(World world, string entityName)
