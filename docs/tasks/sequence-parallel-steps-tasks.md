@@ -142,11 +142,12 @@ Base : `06d51b4be`, le `main` du moteur épinglé par le projet qui l'utilise (A
 - Commit : `docs(cutscenes): document parallel branches on a game-driven clock`
 - Note (2026-12-11) : P4 (a), la démo ne change pas. Lancée deux fois 30 s (`CASAENGINE_START_DEMO`, depuis `CasaEngine.Demos/`, verrou pris et rendu) : sept et huit lectures, toutes avec `arrived` au pas 12, `hit` au pas 23, `done` au pas 35 (avant : 14, 25, 37 ; la huitième lecture du second lancement coupée par la fin des 30 s avant `done`), aucune erreur au journal ; l'image n'est pas vue (recette). Doc : règle des branches dans la section « Game-driven clock (ADR-0304, ADR-0306) », en-tête du doc, `demos-check-notes.md`. `check-docs --strict` sans sa boucle `SIZE` : 0 violation.
 
-### ⏳ T2.2 — Vérification et recette
+### 🧪 T2.2 — Vérification et recette
 
 - Objectif : un vérificateur indépendant contre la validation globale ; recette de l'auteur sur la démo.
 - Validation : verdict CONFIRMED ; la recette reste 🧪 jusqu'à l'auteur.
 - Commit : `docs(plan): record the verification of parallel branches on a game-driven clock`
+- Note (2026-12-12) : vérificateur indépendant sur `bac5ba427` : **CONFIRMED** sur les sept points de la validation globale (builds 0 erreur ; cutscenes et coroutines 2032/2032 ; suite complète 11713/11713 dans son passage), avec des sondes hors dépôt (imbrications, `Repeat` imbriqués, `Play` depuis `Ended`, exceptions). Avis reportés : A1 (P3) un `Repeat{Count=K}` dont les tours ne prennent aucun pas coûte O(K²) dans un pas (16 000 tours : 755 ms ; il finit, ce n'est pas un blocage) ; A2 (P4) après une exception relancée en mode debug, le reste du pas est perdu, comme dans l'ancien chemin ; A3 (P4) la boucle n'a pas de borne propre, elle repose sur D4, comme l'ADR le dit. Reste 🧪 : la recette de la démo par l'auteur.
 
 ---
 
