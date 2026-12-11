@@ -5,7 +5,7 @@ namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
 /// Replaces the list of roles of a cutscene (ADR-0302), and, for a rename, the <c>$role</c> references of the actions that
-/// target the renamed role. It is one history entry. Undoing puts back the old list and the old references, and it clears the
+/// target the renamed role, in their <c>entity</c> and <c>toward</c> fields. It is one history entry. Undoing puts back the old list and the old references, and it clears the
 /// format error and the load loss of the list, which undoing restores: whoever rewrites the list has answered them.
 /// </summary>
 public sealed class SetCutsceneRolesCommand : IEditorCommand
@@ -36,12 +36,13 @@ public sealed class SetCutsceneRolesCommand : IEditorCommand
         if (renamedFrom != null)
         {
             ArgumentException.ThrowIfNullOrEmpty(renamedTo);
-            var users = CutsceneRoleEditing.FindUsers(session.Asset, renamedFrom);
+            var references = CutsceneRoleEditing.FindReferences(session.Asset, renamedFrom);
+            string oldReference = CutsceneRoles.ToReference(renamedFrom);
             string newReference = CutsceneRoles.ToReference(renamedTo);
-            for (int index = 0; index < users.Count; index++)
+            for (int index = 0; index < references.Count; index++)
             {
-                var property = CutsceneActionPropertyEditor.FindProperty(users[index], CutsceneRoleEditing.EntityKey)!;
-                _referenceChanges.Add(new ReferenceChange(users[index], property, CutsceneRoles.GetEntityReference(users[index]), newReference));
+                var property = CutsceneActionPropertyEditor.FindProperty(references[index].Action, references[index].Key)!;
+                _referenceChanges.Add(new ReferenceChange(references[index].Action, property, oldReference, newReference));
             }
         }
     }

@@ -30,11 +30,15 @@ public sealed class CutsceneActionDurationTests
         { CutsceneActionTypes.TintSprite, "duration", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.PlayMusic, "fade_in_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.StopMusic, "fade_out_seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.FaceEntity, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.MoveRelative, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.MoveBy, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.RestoreTransform, "seconds", CutsceneDurationUnit.Seconds },
     };
 
     [Theory]
     [MemberData(nameof(DeclaredDurations))]
-    public void EachOfTheEightTypesWithADeclaredDuration_GivesItsPropertyAndItsUnit(string type, string key, CutsceneDurationUnit unit)
+    public void EachOfTheTwelveTypesWithADeclaredDuration_GivesItsPropertyAndItsUnit(string type, string key, CutsceneDurationUnit unit)
     {
         var action = CutsceneActionCatalog.Create(type);
 
@@ -59,6 +63,7 @@ public sealed class CutsceneActionDurationTests
     [InlineData(CutsceneActionTypes.PlaySound)]
     [InlineData(CutsceneActionTypes.ShowSprite)]
     [InlineData(CutsceneActionTypes.Event)]
+    [InlineData(CutsceneActionTypes.PlayClip)]
     public void ATypeWithoutADeclaredDuration_HasNoDurationProperty_AndIsRefused(string type)
     {
         var action = CutsceneActionCatalog.Create(type);
@@ -321,5 +326,66 @@ public sealed class CutsceneActionDurationTests
         Assert.Equal(3, layout.DurationSeconds, 6);
         Assert.True(CutsceneTimelineProjection.HasElement(CutsceneActionTypes.Event));
         Assert.False(CutsceneTimelineProjection.UsesMeasuredDuration(events));
+    }
+
+    [Theory]
+    [InlineData(CutsceneActionTypes.FaceEntity)]
+    [InlineData(CutsceneActionTypes.MoveRelative)]
+    [InlineData(CutsceneActionTypes.MoveBy)]
+    [InlineData(CutsceneActionTypes.RestoreTransform)]
+    public void ResizingAnEntityGesture_WritesItsSecondsAlignedOnFrames_InOneHistoryEntry_AndUndoPutsTheOldValueBack(string type)
+    {
+        var action = CutsceneActionCatalog.Create(type);
+        var seconds = CutsceneActionPropertyEditor.FindProperty(action, "seconds")!;
+        seconds.SetValue(action, 2f);
+        var session = Session(action);
+
+        var command = CutsceneActionDuration.TryCreateResize(session, action, 0.5, out string error);
+
+        Assert.Equal(string.Empty, error);
+        Assert.NotNull(command);
+        Assert.Equal($"Resize {type} to 0.5 s", command.Description);
+        history.Execute(command);
+        Assert.Equal(0.5f, seconds.GetValue(action));
+
+        history.Undo();
+        Assert.Equal(2f, seconds.GetValue(action));
+        Assert.False(history.CanUndo);
+        history.Redo();
+        Assert.Equal(0.5f, seconds.GetValue(action));
+        Assert.Equal("The action already has this duration.", CutsceneActionDuration.GetResizeRefusal(session, action, 0.5));
+    }
+
+    [Fact]
+    public void AMoveRelativeResizedFromTheTimeline_ChangesItsBar_AndTheSequenceFollows()
+    {
+        var move = new MoveRelativeCutsceneActionData { EntityName = "$actor", TowardName = "$target", Seconds = 1f };
+        var after = new WaitCutsceneActionData { Seconds = 1f };
+        var session = Session(move, after);
+
+        history.Execute(CutsceneActionDuration.TryCreateResize(session, move, 2.5, out _)!);
+
+        var layout = CutsceneTimelineProjection.Build(session.Asset.RootAction);
+        var bar = Assert.Single(layout.Items, item => ReferenceEquals(item.Action, move));
+        Assert.Equal(CutsceneTimelineItemShape.Bar, bar.Shape);
+        Assert.Equal(2.5, bar.DurationSeconds, 6);
+        Assert.Equal(2.5, Assert.Single(layout.Items, item => ReferenceEquals(item.Action, after)).StartSeconds, 6);
+    }
+
+    [Fact]
+    public void AnEntityGestureWithZeroSeconds_IsAnInstantMarkerOnItsEntityRow_LikeAZeroWait()
+    {
+        var face = new FaceEntityCutsceneActionData { EntityName = "$actor", TowardName = "$target" };
+        var wait = new WaitCutsceneActionData { Seconds = 0 };
+        var session = Session(face, wait);
+
+        var layout = CutsceneTimelineProjection.Build(session.Asset.RootAction);
+
+        var faceItem = Assert.Single(layout.Items, item => ReferenceEquals(item.Action, face));
+        Assert.Equal(CutsceneTimelineItemShape.Marker, faceItem.Shape);
+        Assert.Equal(0, faceItem.DurationSeconds);
+        Assert.Equal("$actor", layout.Rows[faceItem.RowIndex].EntityName);
+        Assert.Equal(CutsceneTimelineItemShape.Marker, Assert.Single(layout.Items, item => ReferenceEquals(item.Action, wait)).Shape);
+        Assert.True(CutsceneActionDuration.HasDeclaredDuration(face));
     }
 }

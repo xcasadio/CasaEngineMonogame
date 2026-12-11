@@ -792,7 +792,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             return;
         }
 
-        _layout = CutsceneTimelineProjection.Build(root, preview?.Timings.Durations);
+        _layout = CutsceneTimelineProjection.Build(root, preview?.Timings.Durations, preview?.ClipDurations);
         _timeline.SetModel(BuildModel(_layout, root));
         ShowEmpty(_layout.Items.Count == 0 ? "This cutscene has no action to show." : null);
         SelectDocumentActionInTimeline();

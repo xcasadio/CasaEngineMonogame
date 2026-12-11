@@ -6,12 +6,16 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// <summary>
 /// The edits of the role list of a cutscene (ADR-0302): add, rename and remove, each as one undoable command, and the
 /// <c>$role</c> values the entity choice offers. A name is trimmed, then must be a valid role name that no other role of the
-/// cutscene has. A rename rewrites the <c>$</c> references of the actions. A role cannot be removed while an action targets it.
+/// cutscene has. A rename rewrites the <c>$</c> references of the actions, in <c>entity</c> and in <c>toward</c>. A role cannot
+/// be removed while an action targets it by either field.
 /// </summary>
 public static class CutsceneRoleEditing
 {
     /// <summary>The key of the property that holds an entity name or a <c>$role</c> reference.</summary>
     internal const string EntityKey = "entity";
+
+    /// <summary>The key of the second property that holds an entity name or a <c>$role</c> reference (FaceEntity, MoveRelative).</summary>
+    internal const string TowardKey = "toward";
 
     /// <summary>
     /// The values to offer where an action picks an entity: a <c>$role</c> for each declared role that is a valid name
@@ -36,7 +40,10 @@ public static class CutsceneRoleEditing
         return choices;
     }
 
-    /// <summary>The actions of the cutscene whose <c>entity</c> is <c>$roleName</c>, in the order of the tree.</summary>
+    /// <summary>
+    /// The actions of the cutscene whose <c>entity</c> or <c>toward</c> is <c>$roleName</c>, in the order of the tree. An action
+    /// that targets the role by both fields is listed once.
+    /// </summary>
     public static IReadOnlyList<CutsceneActionData> FindUsers(CutsceneAsset asset, string roleName)
     {
         ArgumentNullException.ThrowIfNull(asset);
@@ -45,10 +52,22 @@ public static class CutsceneRoleEditing
         var users = new List<CutsceneActionData>();
         if (asset.RootAction != null)
         {
-            Collect(asset.RootAction, CutsceneRoles.ToReference(roleName), users);
+            Collect(asset.RootAction, CutsceneRoles.ToReference(roleName), users, null);
         }
 
         return users;
+    }
+
+    /// <summary>The fields of the actions that hold <c>$roleName</c>: each action with the key of the field, in the order of the tree.</summary>
+    internal static IReadOnlyList<(CutsceneActionData Action, string Key)> FindReferences(CutsceneAsset asset, string roleName)
+    {
+        var references = new List<(CutsceneActionData Action, string Key)>();
+        if (asset.RootAction != null)
+        {
+            Collect(asset.RootAction, CutsceneRoles.ToReference(roleName), null, references);
+        }
+
+        return references;
     }
 
     /// <summary>The reason a role cannot be added, or null when it can.</summary>
@@ -177,17 +196,29 @@ public static class CutsceneRoleEditing
         return false;
     }
 
-    private static void Collect(CutsceneActionData action, string reference, List<CutsceneActionData> users)
+    private static void Collect(CutsceneActionData action, string reference, List<CutsceneActionData>? users, List<(CutsceneActionData Action, string Key)>? references)
     {
-        if (string.Equals(CutsceneRoles.GetEntityReference(action), reference, StringComparison.Ordinal))
+        bool byEntity = string.Equals(CutsceneRoles.GetEntityReference(action), reference, StringComparison.Ordinal);
+        bool byToward = string.Equals(CutsceneRoles.GetTowardReference(action), reference, StringComparison.Ordinal);
+        if (byEntity || byToward)
         {
-            users.Add(action);
+            users?.Add(action);
+        }
+
+        if (byEntity)
+        {
+            references?.Add((action, EntityKey));
+        }
+
+        if (byToward)
+        {
+            references?.Add((action, TowardKey));
         }
 
         var children = CutsceneLoadFidelity.GetChildren(action);
         for (int index = 0; children != null && index < children.Count; index++)
         {
-            Collect(children[index], reference, users);
+            Collect(children[index], reference, users, references);
         }
     }
 }

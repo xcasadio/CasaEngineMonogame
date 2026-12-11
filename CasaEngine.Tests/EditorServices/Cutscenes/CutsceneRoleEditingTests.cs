@@ -245,4 +245,95 @@ public sealed class CutsceneRoleEditingTests
 
         Assert.Equal(["b", "a", "c"], saved["roles"]!.Select(role => (string?)role));
     }
+
+    [Fact]
+    public void RenamingARole_RewritesTheTowardOfFaceEntityAndMoveRelative_AndUndoPutsItBack()
+    {
+        var face = new FaceEntityCutsceneActionData { EntityName = "$attacker", TowardName = "$target" };
+        var move = new MoveRelativeCutsceneActionData { EntityName = "$attacker", TowardName = "$target" };
+        var towardOnly = new FaceEntityCutsceneActionData { EntityName = "Hero", TowardName = "$target" };
+        var plain = new MoveRelativeCutsceneActionData { EntityName = "$attacker", TowardName = "target" };
+        var session = Session(
+            ["attacker", "target"],
+            face,
+            new ParallelCutsceneActionData { Actions = { move, towardOnly } },
+            plain);
+
+        var command = CutsceneRoleEditing.TryCreateRename(session, 1, "victim", out string error);
+
+        Assert.Equal(string.Empty, error);
+        Assert.NotNull(command);
+        history.Execute(command);
+        Assert.Equal("$victim", face.TowardName);
+        Assert.Equal("$victim", move.TowardName);
+        Assert.Equal("$victim", towardOnly.TowardName);
+        Assert.Equal("$attacker", face.EntityName);
+        Assert.Equal("$attacker", move.EntityName);
+        Assert.Equal("target", plain.TowardName);
+        Assert.DoesNotContain(session.Asset.Validate().Messages, message => message.Message.Contains("declared role", StringComparison.Ordinal));
+
+        history.Undo();
+        Assert.Equal("$target", face.TowardName);
+        Assert.Equal("$target", move.TowardName);
+        Assert.Equal("$target", towardOnly.TowardName);
+        Assert.False(history.CanUndo);
+        history.Redo();
+        Assert.Equal("$victim", face.TowardName);
+    }
+
+    [Fact]
+    public void RenamingARoleThatAnActionTargetsByEntityAndByToward_RewritesBothFields()
+    {
+        var face = new FaceEntityCutsceneActionData { EntityName = "$actor", TowardName = "$actor" };
+        var session = Session(["actor"], face);
+
+        history.Execute(CutsceneRoleEditing.TryCreateRename(session, 0, "hero", out _)!);
+
+        Assert.Equal("$hero", face.EntityName);
+        Assert.Equal("$hero", face.TowardName);
+        history.Undo();
+        Assert.Equal("$actor", face.EntityName);
+        Assert.Equal("$actor", face.TowardName);
+    }
+
+    [Fact]
+    public void ARoleUsedOnlyByToward_CannotBeRemoved_AndTheReasonCountsTheActions()
+    {
+        var face = new FaceEntityCutsceneActionData { EntityName = "Hero", TowardName = "$target" };
+        var move = new MoveRelativeCutsceneActionData { EntityName = "Hero", TowardName = "$target" };
+        var both = new FaceEntityCutsceneActionData { EntityName = "$target", TowardName = "$target" };
+        var session = Session(["attacker", "target"], face, move, both);
+
+        Assert.Equal([face, move, both], CutsceneRoleEditing.FindUsers(session.Asset, "target"));
+        Assert.Empty(CutsceneRoleEditing.FindUsers(session.Asset, "attacker"));
+        Assert.Null(CutsceneRoleEditing.TryCreateRemove(session, 1, out string error));
+        Assert.Equal("Role 'target' is used by 3 action(s), the first at root_action.actions[0]: target another entity first.", error);
+        Assert.Equal(["attacker", "target"], session.Asset.Roles);
+
+        face.TowardName = "Boss";
+        move.TowardName = "Boss";
+        both.EntityName = "Boss";
+        both.TowardName = "Boss";
+        Assert.NotNull(CutsceneRoleEditing.TryCreateRemove(session, 1, out error));
+        Assert.Equal(string.Empty, error);
+    }
+
+    [Fact]
+    public void TheEntityOfRestoreTransformAndPlaySound_IsFollowedByTheRoleEditing()
+    {
+        var restore = new RestoreTransformCutsceneActionData { EntityName = "$actor" };
+        var sound = new PlaySoundCutsceneActionData { EntityName = "$actor" };
+        var clip = new PlayClipCutsceneActionData { EntityName = "$actor", Clip = "Swing" };
+        var by = new MoveByCutsceneActionData { EntityName = "$actor" };
+        var session = Session(["actor"], restore, sound, clip, by);
+
+        Assert.Equal([restore, sound, clip, by], CutsceneRoleEditing.FindUsers(session.Asset, "actor"));
+        Assert.Equal("Role 'actor' is used by 4 action(s), the first at root_action.actions[0]: target another entity first.", CutsceneRoleEditing.GetRemoveRefusal(session, 0));
+
+        history.Execute(CutsceneRoleEditing.TryCreateRename(session, 0, "hero", out _)!);
+
+        Assert.All(new CutsceneActionData[] { restore, sound, clip, by }, action => Assert.Equal("$hero", CutsceneRoles.GetEntityReference(action)));
+        history.Undo();
+        Assert.All(new CutsceneActionData[] { restore, sound, clip, by }, action => Assert.Equal("$actor", CutsceneRoles.GetEntityReference(action)));
+    }
 }
