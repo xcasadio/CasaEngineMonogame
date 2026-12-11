@@ -231,6 +231,73 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return null;
     }
 
+    /// <summary>The roles the cutscene declares, in order; empty before <see cref="LoadAsset"/>.</summary>
+    internal IReadOnlyList<string> Roles => _session?.Asset.Roles ?? (IReadOnlyList<string>)Array.Empty<string>();
+
+    /// <summary>
+    /// What an action can target: a <c>$role</c> for each declared role, then the entities of the preview world (ADR-0302).
+    /// A new list at each call.
+    /// </summary>
+    internal List<string> GetEntityChoices()
+        => _session == null ? new List<string>(GetPreviewEntityNames()) : CutsceneRoleEditing.GetEntityChoices(_session.Asset, GetPreviewEntityNames());
+
+    /// <summary>Declares a role as one entry of the history. Returns the reason when it is refused, otherwise null.</summary>
+    internal string? AddRole(string roleName)
+    {
+        string? refusal = GetEditRefusal(null, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        var command = CutsceneRoleEditing.TryCreateAdd(_session!, roleName, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        return null;
+    }
+
+    /// <summary>Renames the role at an index, with the <c>$</c> references of the actions, as one entry of the history.</summary>
+    internal string? RenameRole(int index, string newName)
+    {
+        string? refusal = GetEditRefusal(null, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        var command = CutsceneRoleEditing.TryCreateRename(_session!, index, newName, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        return null;
+    }
+
+    /// <summary>Removes the role at an index, unless an action targets it, as one entry of the history.</summary>
+    internal string? RemoveRole(int index)
+    {
+        string? refusal = GetEditRefusal(null, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        var command = CutsceneRoleEditing.TryCreateRemove(_session!, index, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        return null;
+    }
+
     /// <summary>Adds an action of a catalogue type where the insertion rule says (ADR-0136), and selects it.</summary>
     public string? AddAction(string type)
     {

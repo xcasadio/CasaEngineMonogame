@@ -448,4 +448,153 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         // Same row object: an edit refills the fields, it does not replace them.
         Assert.Same(row, rig.Row<CutsceneDetailsPanel.NumberRow>("seconds"));
     }
+
+    [Fact]
+    public void TheCutsceneViewListsTheRoles_AndOffersARowToDeclareANewOne()
+    {
+        var rig = Open();
+        Assert.Contains(Texts(rig.Details.Content), text => text.Contains("Roles", StringComparison.Ordinal));
+        Assert.Empty(rig.Details.RoleRows);
+        Assert.True(rig.Details.NewRoleRow!.IsNew);
+
+        rig.Details.NewRoleRow.TextBox.SetText("attacker");
+        rig.Details.NewRoleRow.Activate();
+
+        Assert.Equal(["attacker"], rig.Session.Asset.Roles);
+        var row = Assert.Single(rig.Details.RoleRows);
+        Assert.Equal("attacker", row.TextBox.Text);
+        Assert.False(row.IsNew);
+        Assert.Equal(string.Empty, rig.Details.NewRoleRow!.TextBox.Text);
+    }
+
+    [Fact]
+    public void DeclaringARole_IsOneHistoryEntry_AndABadNameIsRefusedUnderTheRow()
+    {
+        var rig = Open();
+        ClearHistory();
+
+        var newRow = rig.Details.NewRoleRow!;
+        newRow.TextBox.SetText("two words");
+        newRow.Activate();
+
+        Assert.Empty(rig.Session.Asset.Roles);
+        Assert.False(CanUndo());
+        Assert.Contains("is not an identifier", rig.Details.NewRoleRow!.ErrorText, StringComparison.Ordinal);
+
+        rig.Details.NewRoleRow!.TextBox.SetText("target");
+        rig.Details.NewRoleRow.Activate();
+        Assert.Equal(["target"], rig.Session.Asset.Roles);
+
+        UndoTheOnlyEntry();
+        Assert.Empty(rig.Session.Asset.Roles);
+        Assert.Empty(rig.Details.RoleRows);
+    }
+
+    [Fact]
+    public void RenamingARole_UpdatesTheReferencesOfTheActions_InOneEntry()
+    {
+        var rig = Open();
+        Assert.Null(rig.Document.AddRole("attacker"));
+        var move = rig.Add<MoveToCutsceneActionData>(CutsceneActionTypes.MoveTo);
+        rig.Row<CutsceneDetailsPanel.TextRow>("entity").TextBox.SetText("$attacker");
+        rig.Row<CutsceneDetailsPanel.TextRow>("entity").Flush();
+        rig.Document.SelectAction(null);
+        ClearHistory();
+
+        var row = Assert.Single(rig.Details.RoleRows);
+        row.TextBox.SetText("striker");
+        row.Flush();
+
+        Assert.Equal(["striker"], rig.Session.Asset.Roles);
+        Assert.Equal("$striker", move.EntityName);
+        Assert.Equal("striker", Assert.Single(rig.Details.RoleRows).TextBox.Text);
+
+        UndoTheOnlyEntry();
+        Assert.Equal(["attacker"], rig.Session.Asset.Roles);
+        Assert.Equal("$attacker", move.EntityName);
+    }
+
+    [Fact]
+    public void ARenameToADeclaredName_IsRefused_AndTheTextGoesBack()
+    {
+        var rig = Open();
+        Assert.Null(rig.Document.AddRole("attacker"));
+        Assert.Null(rig.Document.AddRole("target"));
+        ClearHistory();
+
+        var row = rig.Details.RoleRows[0];
+        row.TextBox.SetText("target");
+        row.Flush();
+
+        Assert.Equal(["attacker", "target"], rig.Session.Asset.Roles);
+        Assert.False(CanUndo());
+        Assert.Equal("attacker", row.TextBox.Text);
+        Assert.Equal("Role 'target' is already declared.", row.ErrorText);
+    }
+
+    [Fact]
+    public void ARoleThatAnActionTargets_CannotBeRemoved_OnceFreeItCan()
+    {
+        var rig = Open();
+        Assert.Null(rig.Document.AddRole("attacker"));
+        var move = rig.Add<MoveToCutsceneActionData>(CutsceneActionTypes.MoveTo);
+        rig.Row<CutsceneDetailsPanel.TextRow>("entity").TextBox.SetText("$attacker");
+        rig.Row<CutsceneDetailsPanel.TextRow>("entity").Flush();
+        rig.Document.SelectAction(null);
+        ClearHistory();
+
+        var row = Assert.Single(rig.Details.RoleRows);
+        row.Activate();
+
+        Assert.Equal(["attacker"], rig.Session.Asset.Roles);
+        Assert.False(CanUndo());
+        Assert.StartsWith("Role 'attacker' is used by 1 action(s)", row.ErrorText, StringComparison.Ordinal);
+
+        rig.Document.SelectAction(move);
+        rig.Row<CutsceneDetailsPanel.TextRow>("entity").TextBox.SetText("Hero");
+        rig.Row<CutsceneDetailsPanel.TextRow>("entity").Flush();
+        rig.Document.SelectAction(null);
+        ClearHistory();
+
+        Assert.Single(rig.Details.RoleRows).Activate();
+
+        Assert.Empty(rig.Session.Asset.Roles);
+        Assert.Empty(rig.Details.RoleRows);
+        UndoTheOnlyEntry();
+        Assert.Equal(["attacker"], rig.Session.Asset.Roles);
+    }
+
+    [Fact]
+    public void TheEntityChoice_OffersTheRolesBeforeTheEntitiesOfThePreview()
+    {
+        var rig = Open();
+        Assert.Empty(rig.Document.GetEntityChoices());
+
+        Assert.Null(rig.Document.AddRole("attacker"));
+        Assert.Null(rig.Document.AddRole("target"));
+
+        Assert.Equal(["$attacker", "$target"], rig.Document.GetEntityChoices());
+    }
+
+    [Fact]
+    public void ARoleEdit_IsRefusedDuringAPlaySession()
+    {
+        var rig = Open();
+        EditorHistoryService.Current.IsSuspended = true;
+
+        Assert.Equal("Cutscene edits are disabled during a play session.", rig.Document.AddRole("attacker"));
+        Assert.Empty(rig.Session.Asset.Roles);
+    }
+
+    [Fact]
+    public void AChangeOfTheRoles_RebuildsTheFieldsOfTheSelectedAction_SoTheEntityChoiceFollows()
+    {
+        var rig = Open();
+        rig.Add<MoveToCutsceneActionData>(CutsceneActionTypes.MoveTo);
+        var before = rig.Row<CutsceneDetailsPanel.TextRow>("entity");
+
+        Assert.Null(rig.Document.AddRole("attacker"));
+
+        Assert.NotSame(before, rig.Row<CutsceneDetailsPanel.TextRow>("entity"));
+    }
 }
