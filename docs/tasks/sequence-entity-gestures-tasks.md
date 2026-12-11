@@ -320,9 +320,15 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
 - Note (2026-12-11, lancement) : démo lancée 40 s par la session principale (`CASAENGINE_START_DEMO="Cutscene gestures demo"`), journal sans erreur ni avertissement ; les deux paires bouclent, `arrived` à 0,92-0,94 s, `hit` à 1,62-1,64 s, `done` à 2,42-2,46 s, avec `reach` 0 et 1,5 m. Reste le contrôle à l'œil de l'auteur : arrêt à 1 m et 2,5 m, pose de réaction au coup, recul et retour.
 - Commit : `docs(cutscenes): document entity gestures, with a demo`
 
-### ⏳ T3.2 — Vérification indépendante et recette
+### 🧪 T3.2 — Vérification indépendante et recette
 
 - Objectif : une vérification neuve (rôle `verifier`) de la validation globale. Puis la recette de l'auteur : démo, et éditeur avec chaque nouvelle action.
+- Note (2026-12-11) : vérification neuve **CONFIRMED** sur `ede19049b` (diff `c6e1ad2d4..HEAD`, 14 commits) : deux builds sans erreur ; suite complète 11 665 tests, 1 échec instable connu (`CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, passe seul) ; 17 sondes hors dépôt (vitesse 0,5, fondu plus long que le clip, même clip lancé par un autre lecteur, cible qui bouge pendant `MoveRelative`, demi-tour sans NaN, paramètres ordinaux, poses relevées au `Play`) ; code de la démo cohérent avec son journal ; aucun nom de produit. Avis non bloquants, différés :
+  - A1 (P3) : `wait: "end"` reste en attente si un autre appelant met le clip en pause (`PauseAnimation`) ou sa vitesse à 0, car ces appels ne changent pas `AnimationPlayGeneration` ; la doc du moteur dit « never blocks » : à préciser ou à corriger.
+  - A2 (P3) : `CutsceneTimelineProjection.Build` (publique, EditorServices) a reçu un paramètre facultatif plutôt qu'une surcharge : compatible en source, pas en binaire.
+  - A3 (P4) : une entité rattachée à une autre entité n'est plus trouvée par la cutscene (règle existante) ; un composant racine reparenté rend bien sa pose locale.
+  - A4 (P4) : la ligne de l'index des plans disait encore « O1 ouvert » ; corrigée dans ce commit.
+  - Reste la recette de l'auteur : démo à l'œil, contrôles de T2.1 et T2.2 dans l'éditeur.
 - Commit : `docs(plan): record the verification of entity gestures`
 
 ---
