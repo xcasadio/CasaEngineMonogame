@@ -15,7 +15,7 @@ public sealed class EditorInspectorValueWriter : IInspectorValueWriter
 {
     private EditorHistoryContext _context;
 
-    public EditorInspectorValueWriter(EditorHistoryContext context, Func<object, string, string> describe = null, Action<object> afterApply = null)
+    public EditorInspectorValueWriter(EditorHistoryContext context, Func<object, string, string> describe = null, Action<object, string> afterApply = null)
     {
         Context = context;
         Describe = describe;
@@ -40,8 +40,8 @@ public sealed class EditorInspectorValueWriter : IInspectorValueWriter
     /// <summary>Optional: the description of the history entry for a target and a property name. Default: "Edit {property}".</summary>
     public Func<object, string, string> Describe { get; set; }
 
-    /// <summary>Optional: called with the target after the value is applied, undone or redone.</summary>
-    public Action<object> AfterApply { get; set; }
+    /// <summary>Optional: called with the target and the property name after the value is applied, undone or redone.</summary>
+    public Action<object, string> AfterApply { get; set; }
 
     public bool Write<T>(object target, string propertyName, T oldValue, T newValue, Action<T> apply)
     {
@@ -58,7 +58,7 @@ public sealed class EditorInspectorValueWriter : IInspectorValueWriter
         }
 
         string description = Describe?.Invoke(target, propertyName) ?? $"Edit {propertyName}";
-        Action<object> afterApply = AfterApply;
+        Action<object, string> afterApply = AfterApply;
         history.Execute(
             _context,
             new EditorDelegateCommand(
@@ -66,12 +66,12 @@ public sealed class EditorInspectorValueWriter : IInspectorValueWriter
                 () =>
                 {
                     apply(newValue);
-                    afterApply?.Invoke(target);
+                    afterApply?.Invoke(target, propertyName);
                 },
                 () =>
                 {
                     apply(oldValue);
-                    afterApply?.Invoke(target);
+                    afterApply?.Invoke(target, propertyName);
                 }));
         return true;
     }

@@ -1,5 +1,5 @@
-using MGUI.Core.UI.Containers;
 using CasaEngine.Framework.Scene.Entities.Components;
+using MGUI.Core.UI.Inspector;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
@@ -10,16 +10,12 @@ public sealed class GenericComponentEditor : ComponentEditorBase
     {
     }
 
-    protected override void BuildEditor(MGStackPanel root)
+    protected override void BuildInspector(InspectorBuilder builder)
     {
-        var genericSection = CreateGenericSection(Component, "Properties");
-        if (genericSection != null)
+        if (!AddGenericSection(builder, Component, "Properties"))
         {
-            root.TryAddChild(genericSection);
-        }
-        else
-        {
-            root.TryAddChild(CreateMessage("No editable properties are available yet for this component."));
+            builder.Category("Properties")
+                .CustomRow("Message", CreateMessage("No editable properties are available yet for this component."), spansRow: true);
         }
     }
 }

@@ -227,6 +227,8 @@ public sealed class EntityDetailsPanel
     {
         if (!_selectedComponentRefreshPending)
         {
+            // The inspector reads the values of its visible rows: an undo, a redo or a gizmo shows at once (no allocation when nothing changed).
+            _activeComponentEditor?.TryRefreshFromComponent();
             return;
         }
 

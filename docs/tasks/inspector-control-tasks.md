@@ -149,11 +149,12 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 - Commit : `feat(editor): bind the inspector control to the editor history`
 - Résultat : MGUI `25336788` ajoute `InspectorReflectionOptions.EditorKeyResolver` et `InspectorReflection.AddProperties(InspectorNodeBuilder, ...)` (propriétés sous un nœud de l'hôte). Côté éditeur, `CasaEngine.Editor/Inspector/` : `EditorInspectorValueWriter` (une entrée d'historique par valeur, aucune si inchangée, refus pendant le Play), `EditorInspectorOptions` (filtre identique à `EditorPropertyRules`, attributs de T2.0 vers métadonnées et groupe « Advanced », clé `asset` pour un `Guid` `...AssetId`, clé `color` pour un `Vector3` coloré, registre avec l'éditeur d'asset), `EditorAssetValueEditor` (sur `AssetSelector`, sans vignette : O11), `EditorInspectorSettings` (`.casaeditor/inspector.editor.json`, état replié et largeur de libellé par inspecteur). Une plage borne la valeur mais n'affiche pas de curseur, et le pas n'est pas utilisé (O12).
 
-### ⏳ T2.2 — Composants : section générique et Transform
+### ✅ T2.2 — Composants : section générique et Transform
 
 - Objectif : `ComponentEditorBase.CreateGenericSection` et `TransformComponentEditor` produisent des nœuds du bâtisseur au lieu de grilles ; le type → éditeur codé en dur (`CreatePropertyEditor`) passe au registre. Les éditeurs de composants spécialisés restants deviennent des lignes libres en attendant.
 - Validation : build, tests ; smoke éditeur (édition Transform, annulation, recherche).
 - Commit : `refactor(editor): show component properties in the inspector control`
+- Résultat : `ComponentEditorBase` construit un `InspectorTree` (`BuildTree`, `BuildInspector`) ; `AddGenericSection` passe par `InspectorReflection` et `EditorInspectorOptions` (le type → éditeur codé en dur `CreatePropertyEditor` est supprimé) ; `CreateProperty<T>` relie une ligne par délégués à `ApplyValueChange` (historique, refus pendant le Play). Transform (position, rotation lacet/tangage/roulis, échelle), Light (section par réflexion filtrée selon le type, reconstruction quand le type change, y compris à l'annulation) et Camera (champ de vision borné par `InspectorRange`, plans proches et lointains avec leurs minimums) sont des nœuds ; Physics, StaticModel et SubMesh gardent leurs grilles dans une ligne libre par section (`ComponentSection`). `EntityDetailsPanel.Update` rafraîchit les valeurs visibles à chaque frame. Tests : `ComponentEditorInspectorTests` (5). Défaut existant relevé, non corrigé : `GetYawPitchRoll` ne relit pas l'angle écrit par `CreateFromYawPitchRoll` (lacet 0,5 relu 1,07), comme avec l'ancien `Vector3Editor` (O13).
 
 ### ⏳ T2.3 — Coque de l'Inspector d'entité
 
@@ -189,6 +190,7 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 | O10 | Après Entrée, si l'hôte reconstruit l'arbre dans son setter, l'éditeur qui a le focus peut être réutilisé pour une autre ligne du même type (pile LIFO) : le curseur saute de champ, sans écriture erronée. Antérieur aux correctifs (déjà présent en `a9d14b2a`) | Plan suivant |
 | O11 | F24 : la vignette de l'asset n'est pas dans `AssetSelector` ; l'éditeur d'asset de l'Inspector montre le nom et le bouton Parcourir comme avant | Plan suivant |
 | O12 | Une plage (`InspectorRange`) borne la valeur saisie mais l'éditeur numérique MGUI n'affiche pas de curseur, et le pas (`InspectorStep`) n'est lu par aucun éditeur (pas d'édition par glissement en V1, O4) | Plan suivant |
+| O13 | Défaut existant : la ligne Rotation relit l'orientation par `QuaternionExtension.GetYawPitchRoll`, qui ne rend pas les angles donnés à `Quaternion.CreateFromYawPitchRoll` (lacet 0,5 relu 1,07) ; déjà le cas avec l'ancien `Vector3Editor` | Hors chantier, à signaler |
 | O5 | Section de thème propre à l'Inspector (`MGThemeInspectorSettings`, couleurs d'axes, retrait) : les lignes réutilisent les réglages de `MGPropertyGrid` en V1 | T1.5 ou plan suivant |
 | O4 | Comportements Unreal / Unity « non confirmés » dans l'analyse (poignée du séparateur, édition par glissement, copier-coller) : source à trouver avant toute spécification | O1 |
 

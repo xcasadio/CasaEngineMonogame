@@ -63,8 +63,8 @@ public sealed class EditorInspectorBindingTests : IDisposable
     public void A_Committed_Value_Is_One_History_Entry_That_Undo_Restores()
     {
         var light = new LightComponent { Intensity = 1f };
-        var applied = new List<object>();
-        var writer = new EditorInspectorValueWriter(Context, (_, name) => $"Edit Light {name}", applied.Add);
+        var applied = new List<string>();
+        var writer = new EditorInspectorValueWriter(Context, (_, name) => $"Edit Light {name}", (_, name) => applied.Add(name));
         IInspectorProperty<float> intensity = Find<float>(Build(light, writer), "Component/Intensity");
 
         Assert.True(intensity.TrySetValue(2.5f));
@@ -80,7 +80,7 @@ public sealed class EditorInspectorBindingTests : IDisposable
         Assert.False(stack.CanUndo);
         stack.Redo();
         Assert.Equal(2.5f, light.Intensity);
-        Assert.Equal(3, applied.Count);
+        Assert.Equal(["Intensity", "Intensity", "Intensity"], applied);
     }
 
     [Fact]

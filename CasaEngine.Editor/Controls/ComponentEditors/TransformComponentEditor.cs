@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
-using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
@@ -20,10 +20,6 @@ public class TransformComponentEditor : ComponentEditorBase
         nameof(SceneComponent.LocalOrientation),
     };
 
-    private Vector3Editor _positionEditor;
-    private Vector3Editor _rotationEditor;
-    private Vector3Editor _scaleEditor;
-
     protected SceneComponent SceneComponent => (SceneComponent)Component;
 
     public TransformComponentEditor(MGWindow window, SceneComponent component, Action refreshRequested = null)
@@ -31,74 +27,35 @@ public class TransformComponentEditor : ComponentEditorBase
     {
     }
 
-    protected override void BuildEditor(MGStackPanel root)
+    protected override void BuildInspector(InspectorBuilder builder)
     {
-        root.TryAddChild(CreateTransformSection());
-        AddAdditionalSections(root);
+        AddTransformSection(builder);
+        AddAdditionalSections(builder);
     }
 
-    protected virtual void AddAdditionalSections(MGStackPanel root)
+    protected virtual void AddAdditionalSections(InspectorBuilder builder)
     {
-        var genericSection = CreateGenericSection(SceneComponent, "Properties", TransformExcludedPropertyNames);
-        if (genericSection != null)
-        {
-            root.TryAddChild(genericSection);
-        }
+        AddGenericSection(builder, SceneComponent, "Properties", TransformExcludedPropertyNames);
     }
 
-    public override bool TryRefreshFromComponent()
+    /// <summary>Position, rotation (yaw, pitch, roll in radians) and scale of the local transform.</summary>
+    protected void AddTransformSection(InspectorBuilder builder)
     {
-        if (_positionEditor == null || _rotationEditor == null || _scaleEditor == null)
-        {
-            return false;
-        }
-
-        _positionEditor.Value = SceneComponent.LocalTransform.Position;
-        _rotationEditor.Value = SceneComponent.LocalTransform.Orientation.GetYawPitchRoll();
-        _scaleEditor.Value = SceneComponent.LocalTransform.Scale;
-        return true;
-    }
-
-    protected MGExpander CreateTransformSection()
-    {
-        var section = CreateSection("Transform");
-        var grid = CreatePropertyGrid();
-        int rowIndex = 0;
-
-        _positionEditor = new Vector3Editor(Window)
-        {
-            Value = SceneComponent.LocalTransform.Position,
-        };
-        _positionEditor.ValueChanged += (_, value) => ApplyValueChange(
-            BuildComponentCommandDescription("Position"),
+        var transform = builder.Category("Transform");
+        transform.Property("Position", CreateProperty(
+            "Position",
             () => SceneComponent.LocalTransform.Position,
-            nextValue => SceneComponent.LocalTransform.Position = nextValue,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Position", _positionEditor);
-
-        _rotationEditor = new Vector3Editor(Window)
-        {
-            Value = SceneComponent.LocalTransform.Orientation.GetYawPitchRoll(),
-        };
-        _rotationEditor.ValueChanged += (_, value) => ApplyValueChange(
-            BuildComponentCommandDescription("Rotation"),
+            value => SceneComponent.LocalTransform.Position = value));
+        InspectorProperty<Quaternion> orientation = CreateProperty(
+            "Rotation",
             () => SceneComponent.LocalTransform.Orientation,
-            nextValue => SceneComponent.LocalTransform.Orientation = nextValue,
-            Quaternion.CreateFromYawPitchRoll(value.X, value.Y, value.Z));
-        rowIndex = AddPropertyRow(grid, rowIndex, "Rotation", _rotationEditor);
-
-        _scaleEditor = new Vector3Editor(Window)
-        {
-            Value = SceneComponent.LocalTransform.Scale,
-        };
-        _scaleEditor.ValueChanged += (_, value) => ApplyValueChange(
-            BuildComponentCommandDescription("Scale"),
+            value => SceneComponent.LocalTransform.Orientation = value);
+        transform.Property("Rotation", new InspectorProperty<Vector3>(
+            () => SceneComponent.LocalTransform.Orientation.GetYawPitchRoll(),
+            value => orientation.TrySetValue(Quaternion.CreateFromYawPitchRoll(value.X, value.Y, value.Z))));
+        transform.Property("Scale", CreateProperty(
+            "Scale",
             () => SceneComponent.LocalTransform.Scale,
-            nextValue => SceneComponent.LocalTransform.Scale = nextValue,
-            value);
-        AddPropertyRow(grid, rowIndex, "Scale", _scaleEditor);
-
-        section.SetContent(grid);
-        return section;
+            value => SceneComponent.LocalTransform.Scale = value));
     }
 }
