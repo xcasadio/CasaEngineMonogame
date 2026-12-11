@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using CasaEngine.Editor.History;
+using CasaEngine.EditorServices.History;
+using MGUI.Core.UI.Inspector;
+
+namespace CasaEngine.Editor.Inspector;
+
+/// <summary>
+/// Writes the values chosen in an <see cref="MGInspector"/> through the editor history (ADR-0301): one undoable entry per
+/// committed value, none when the value does not change, and the value is refused while the history is suspended (a play
+/// session).
+/// </summary>
+public sealed class EditorInspectorValueWriter : IInspectorValueWriter
+{
+    private EditorHistoryContext _context;
+
+    public EditorInspectorValueWriter(EditorHistoryContext context, Func<object, string, string> describe = null, Action<object> afterApply = null)
+    {
+        Context = context;
+        Describe = describe;
+        AfterApply = afterApply;
+    }
+
+    /// <summary>The history the entries go to. Cannot be empty.</summary>
+    public EditorHistoryContext Context
+    {
+        get => _context;
+        set
+        {
+            if (value.IsEmpty)
+            {
+                throw new ArgumentException("The inspector needs a history context.", nameof(value));
+            }
+
+            _context = value;
+        }
+    }
+
+    /// <summary>Optional: the description of the history entry for a target and a property name. Default: "Edit {property}".</summary>
+    public Func<object, string, string> Describe { get; set; }
+
+    /// <summary>Optional: called with the target after the value is applied, undone or redone.</summary>
+    public Action<object> AfterApply { get; set; }
+
+    public bool Write<T>(object target, string propertyName, T oldValue, T newValue, Action<T> apply)
+    {
+        ArgumentNullException.ThrowIfNull(apply);
+        if (EqualityComparer<T>.Default.Equals(oldValue, newValue))
+        {
+            return true;
+        }
+
+        EditorHistoryService history = EditorHistoryService.Current;
+        if (history.IsSuspended)
+        {
+            return false;
+        }
+
+        string description = Describe?.Invoke(target, propertyName) ?? $"Edit {propertyName}";
+        Action<object> afterApply = AfterApply;
+        history.Execute(
+            _context,
+            new EditorDelegateCommand(
+                description,
+                () =>
+                {
+                    apply(newValue);
+                    afterApply?.Invoke(target);
+                },
+                () =>
+                {
+                    apply(oldValue);
+                    afterApply?.Invoke(target);
+                }));
+        return true;
+    }
+}

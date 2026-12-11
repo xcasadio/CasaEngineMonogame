@@ -142,11 +142,12 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 - Commit : `feat(engine): add inspector metadata attributes for component properties`
 - Résultat : `InspectorRangeAttribute`, `InspectorStepAttribute`, `InspectorAdvancedAttribute` dans `CasaEngine/Core/Inspection/` ; annotées : Light (`Intensity` pas 0,1 ; angles de cône 0–89 ; `SpecularColor` avancé), caméra perspective (`FieldOfView` 0,1–π−0,1 ; `PictureOffset`, `PictureScale` avancés). Le runtime référence déjà MGUI pour l'UI des jeux : la neutralité tient au code des attributs (aucun `using` MGUI ou éditeur), pas à l'assemblage.
 
-### ⏳ T2.1 — Référence du sous-module et liaisons éditeur
+### ✅ T2.1 — Référence du sous-module et liaisons éditeur
 
 - Objectif : référence `MGUI` sur `feature/inspector-control` ; `CasaEngine.Editor/Inspector/` : `IInspectorProperty` sur composant et sur asset qui passent par `EditorHistoryService` (une entrée par commit, F42), éditeur d'asset avec vignette sur `AssetSelector` (F24), magasin d'état replié et de largeur de libellé (D7), lecture des attributs de T2.0 vers les métadonnées du modèle MGUI (curseur si plage, groupe « Advanced » si section avancée).
 - Validation : build éditeur ; tests `CasaEngine.Tests` (commit → entrée d'historique, annulation restaure, valeur inchangée → pas d'entrée).
 - Commit : `feat(editor): bind the inspector control to the editor history`
+- Résultat : MGUI `25336788` ajoute `InspectorReflectionOptions.EditorKeyResolver` et `InspectorReflection.AddProperties(InspectorNodeBuilder, ...)` (propriétés sous un nœud de l'hôte). Côté éditeur, `CasaEngine.Editor/Inspector/` : `EditorInspectorValueWriter` (une entrée d'historique par valeur, aucune si inchangée, refus pendant le Play), `EditorInspectorOptions` (filtre identique à `EditorPropertyRules`, attributs de T2.0 vers métadonnées et groupe « Advanced », clé `asset` pour un `Guid` `...AssetId`, clé `color` pour un `Vector3` coloré, registre avec l'éditeur d'asset), `EditorAssetValueEditor` (sur `AssetSelector`, sans vignette : O11), `EditorInspectorSettings` (`.casaeditor/inspector.editor.json`, état replié et largeur de libellé par inspecteur). Une plage borne la valeur mais n'affiche pas de curseur, et le pas n'est pas utilisé (O12).
 
 ### ⏳ T2.2 — Composants : section générique et Transform
 
@@ -186,6 +187,8 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 | O8 | Une frappe de recherche ou un repli reconstruit les lignes visibles (`TryRemoveAll` puis ajout) : environ 20 Ko par ligne visible, coût existant de MGUI ; viser une mise à jour incrémentale de la liste | Plan suivant |
 | O9 | ✅ Résolu le 2026-12-11 (MGUI `531e103e`) : comparaison sans boxing des structs sans `IEquatable<T>` ni référence (`InspectorValueComparer<T>` ; une struct avec références reste en boxing, limite documentée) ; énumération dans l'ordre de déclaration sans valeur répétée ; `/` d'une `Category` gardé dans le nom affiché ; texte en cours de saisie validé quand l'arbre change ; `IInspectorMultiTargetProperty<T>` pour l'axe d'un vecteur mixte. Une première version validait le texte dans `Unbind` et rappelait l'hôte depuis le setter de `Tree` (récursion, P2 trouvé par la revue) : corrigé par MGUI `d9bcfe0b` (validation avant le remplacement des lignes, réentrance ignorée) ; revue de clôture `verifier` CONFIRMED, suite MGUI 5353/5353 | — |
 | O10 | Après Entrée, si l'hôte reconstruit l'arbre dans son setter, l'éditeur qui a le focus peut être réutilisé pour une autre ligne du même type (pile LIFO) : le curseur saute de champ, sans écriture erronée. Antérieur aux correctifs (déjà présent en `a9d14b2a`) | Plan suivant |
+| O11 | F24 : la vignette de l'asset n'est pas dans `AssetSelector` ; l'éditeur d'asset de l'Inspector montre le nom et le bouton Parcourir comme avant | Plan suivant |
+| O12 | Une plage (`InspectorRange`) borne la valeur saisie mais l'éditeur numérique MGUI n'affiche pas de curseur, et le pas (`InspectorStep`) n'est lu par aucun éditeur (pas d'édition par glissement en V1, O4) | Plan suivant |
 | O5 | Section de thème propre à l'Inspector (`MGThemeInspectorSettings`, couleurs d'axes, retrait) : les lignes réutilisent les réglages de `MGPropertyGrid` en V1 | T1.5 ou plan suivant |
 | O4 | Comportements Unreal / Unity « non confirmés » dans l'analyse (poignée du séparateur, édition par glissement, copier-coller) : source à trouver avant toute spécification | O1 |
 
