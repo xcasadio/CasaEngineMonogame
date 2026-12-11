@@ -45,6 +45,7 @@ public static class CutsceneActionSummary
             TintSpriteCutsceneActionData tintSprite => $"{action.Type}  {Text(tintSprite.EntityName)} → {Hex(tintSprite.Color)} over {Number(tintSprite.Duration)} s",
             ExitOnInputCutsceneActionData exitOnInput => $"{action.Type}  {Text(exitOnInput.Mapping)}: {(exitOnInput.Inputs.Count == 0 ? None : string.Join(", ", exitOnInput.Inputs))} → {Text(exitOnInput.NextCutscene)}",
             EventCutsceneActionData eventAction => $"{action.Type}  {Text(eventAction.Name)}",
+            PlayClipCutsceneActionData playClip => $"{action.Type}  {Text(playClip.EntityName)}: {Text(playClip.Clip)}",
             UnknownCutsceneActionData => $"{action.Type}  (unknown type)",
             _ => action.Type,
         };

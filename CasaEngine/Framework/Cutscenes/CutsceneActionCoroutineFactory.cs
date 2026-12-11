@@ -1,5 +1,6 @@
 using System.Collections;
 using CasaEngine.Framework.AI.Navigation;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -417,6 +418,41 @@ internal static class CutsceneActionCoroutineFactory
 
                 break;
 
+            case PlayClipCutsceneActionData playClipAction:
+                {
+                    if (!TryStartPlayClip(playClipAction, world, owner, out Entity clipEntity, out SkinnedMeshComponent clipMesh, out string playClipFailure))
+                    {
+                        FailPlay(owner, playClipFailure, playToken);
+                        yield break;
+                    }
+
+                    if (playClipAction.Wait == PlayClipWait.None)
+                    {
+                        break;
+                    }
+
+                    // The counter after this action's own call: any other value means another caller took the component.
+                    // Polled without allocating; nothing of the clip is undone when the play stops (ADR-0303).
+                    int clipGeneration = clipMesh.AnimationPlayGeneration;
+                    while (true)
+                    {
+                        if (!IsEntityInWorld(world, clipEntity))
+                        {
+                            FailPlay(owner, $"PlayClip: entity '{playClipAction.EntityName}' left the world while clip '{playClipAction.Clip}' was playing.", playToken);
+                            yield break;
+                        }
+
+                        if (clipMesh.AnimationPlayGeneration != clipGeneration || clipMesh.HasAnimationEnded)
+                        {
+                            break;
+                        }
+
+                        yield return null;
+                    }
+
+                    break;
+                }
+
             case SequenceCutsceneActionData sequenceAction:
                 for (int index = 0; index < sequenceAction.Actions.Count; index++)
                 {
@@ -826,6 +862,59 @@ internal static class CutsceneActionCoroutineFactory
         if (!track.IsLoaded)
         {
             failure = $"{actionName}: the camera track of entity '{entityName}' is not loaded (the component was not initialized in a world).";
+            return false;
+        }
+
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Starts the clip of a PlayClip action on the root skinned mesh of the entity, or else the first one among its components.
+    /// Everything is checked before anything changes. Says why it cannot, naming the entity and the clip.
+    /// </summary>
+    private static bool TryStartPlayClip(PlayClipCutsceneActionData action, World world, CutsceneDirector owner, out Entity entity, out SkinnedMeshComponent mesh, out string failure)
+    {
+        mesh = null;
+        entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"PlayClip: entity '{action.EntityName}' was not found in the world (clip '{action.Clip}').";
+            return false;
+        }
+
+        mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
+        if (mesh == null)
+        {
+            failure = $"PlayClip: entity '{action.EntityName}' has no SkinnedMeshComponent to play clip '{action.Clip}'.";
+            return false;
+        }
+
+        IReadOnlyList<AnimationClip> clips = mesh.AnimationClips;
+        int clipIndex = -1;
+        for (int index = 0; index < clips.Count; index++)
+        {
+            if (string.Equals(clips[index].Name, action.Clip, StringComparison.Ordinal))
+            {
+                clipIndex = index;
+                break;
+            }
+        }
+
+        if (clipIndex < 0)
+        {
+            failure = $"PlayClip: the skinned mesh of entity '{action.EntityName}' has no clip '{action.Clip}'.";
+            return false;
+        }
+
+        mesh.AnimationPlaybackSpeed = action.Speed;
+        if (action.FadeSeconds > 0f)
+        {
+            mesh.CrossFadeToAnimation(clipIndex, action.FadeSeconds, action.Loop);
+        }
+        else if (!mesh.PlayAnimation(action.Clip, action.Loop))
+        {
+            failure = $"PlayClip: the skinned mesh of entity '{action.EntityName}' could not play clip '{action.Clip}'.";
             return false;
         }
 

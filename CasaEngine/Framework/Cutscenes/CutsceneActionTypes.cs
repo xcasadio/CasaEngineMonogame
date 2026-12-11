@@ -30,4 +30,5 @@ public static class CutsceneActionTypes
     public const string At = "At";
     public const string ExitOnInput = "ExitOnInput";
     public const string Event = "Event";
+    public const string PlayClip = "PlayClip";
 }

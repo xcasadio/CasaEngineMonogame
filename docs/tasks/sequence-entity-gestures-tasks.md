@@ -145,7 +145,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
 
 ## Phase 1 — Runtime (et cœur éditeur de chaque action)
 
-### ⏳ T1.1 — `PlayClip`
+### ✅ T1.1 — `PlayClip`
 
 - Objectif : `PlayClip { entity, clip, loop (false), wait ("end" | "none", défaut "end"), hold (false), speed (1), fade_seconds (0) }`.
   - `wait: "end"` termine l'action à la fin du clip. Un clip en boucle avec `wait: "end"` est refusé par le validateur.
@@ -171,6 +171,11 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
      - entité retirée du monde : l'action échoue dans l'update suivante.
   3. `fade_seconds` passe par `CrossFadeToAnimation`, qui prend un index : le nom est résolu dans `AnimationClips` (`TryGetAnimationIndex` est sur le runtime d'animation, pas sur le composant).
 - Validation : build et tests ; les tests de clip utilisent un modèle de test existant du dépôt, ou un `RiggedModel` construit en code. Si aucun des deux n'est possible sans GPU, test GPU comme ceux de `CasaEngine.Tests/Video/`.
+- Note (2026-12-11) : fait, sans GPU (le `SkinnedMesh` de test est construit en code, comme dans `SkinnedMeshComponentPlaybackTests`).
+  - **O2, répondu : la dernière pose est déjà tenue.** `AnimationState.Update` cale un clip non bouclé sur sa durée et passe `IsPlaying` à faux (`AnimationState.cs:71-72`) ; `AnimationController.EvaluateStateTransition` rééchantillonne le même état à chaque update, même à l'arrêt (`AnimationController.cs:420-425`). `hold` n'ajoute donc aucun code d'exécution : le champ est lu, validé, sauvegardé, et un test fige la pose tenue après la fin, `hold` vrai ou faux. Ce que `hold: false` devrait faire de plus (par exemple revenir à la pose de référence) n'est écrit nulle part : à trancher si l'auteur le veut.
+  - Ajouts : `SkinnedMeshComponent.AnimationPlayGeneration` (public, +1 par `PlayAnimation(nom, boucle)` qui trouve son clip, `PlayAnimation(index, boucle)`, les deux `CrossFadeToAnimation(..., boucle)`, `PlayAnimationGraph`, `StopAnimation`, ce qui couvre les surcharges qui les appellent ; conservé quand le runtime d'animation est recréé) et `HasAnimationEnded` (interne, sans allocation : fin atteinte de l'état courant, et aucun fondu en cours, sinon la fin du clip sortant ferait finir l'action au début de son propre fondu ; vrai aussi sans état ni graphe). L'action sonde ces deux valeurs, après avoir vérifié par référence que l'entité est dans le monde.
+  - Choix de l'agent, hors texte du plan : `speed` doit être strictement positif et `fade_seconds` positif ou nul (validateur) ; `speed` est toujours appliqué à `AnimationPlaybackSpeed`, même à 1, et le composant le garde pour les clips suivants (aucune restauration) ; catégorie `Animation` ajoutée au catalogue.
+  - Tests : 35 dans `PlayClipCutsceneActionTests` (dont les cas du plan et un test d'allocation de l'attente), plus les tables des tests éditeur qui parcourent tous les types. Builds des deux solutions : 0 erreur. Suite complète : 11386 réussis, 0 échec, aucun test instable rejoué.
 - Commit : `feat(cutscenes): play a skeletal clip from a cutscene`
 
 ### ⏳ T1.2 — `FaceEntity`
@@ -273,7 +278,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
 | O1 | Répondu le 2026-12-11 : le plan part de la branche du plan précédent (`c6e1ad2d4`), lancé en mode AUTO. | toutes |
-| O2 | Pose tenue d'un clip non bouclé après sa fin : à lire dans `AnimationController`. | T1.1 |
+| O2 | Répondu le 2026-12-11 : le contrôleur tient la dernière pose d'un clip non bouclé (preuve dans la note de T1.1), `hold` n'a rien à ajouter à l'exécution. | T1.1 |
 | O3 | Lecture de l'axe vertical d'un monde par une action (politique d'espace) : à établir. | T1.2, T1.3 |
 | O4 | Répondu le 2026-12-11 : P1 à P8 = (a). | toutes |
 

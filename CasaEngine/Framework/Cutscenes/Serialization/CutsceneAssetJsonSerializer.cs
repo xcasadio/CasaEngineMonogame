@@ -381,6 +381,24 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case PlayClipCutsceneActionData playClipAction:
+                if (playClipAction.EntityName != null)
+                {
+                    node["entity"] = playClipAction.EntityName;
+                }
+
+                if (playClipAction.Clip != null)
+                {
+                    node["clip"] = playClipAction.Clip;
+                }
+
+                node["loop"] = playClipAction.Loop;
+                node["wait"] = playClipAction.Wait == PlayClipWait.None ? "none" : "end";
+                node["hold"] = playClipAction.Hold;
+                node["speed"] = playClipAction.Speed;
+                node["fade_seconds"] = playClipAction.FadeSeconds;
+                break;
+
             case PlayVideoCutsceneActionData playVideoAction:
                 if (playVideoAction.Target != null)
                 {
@@ -473,6 +491,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.At => LoadAt(node),
             CutsceneActionTypes.ExitOnInput => LoadExitOnInput(node),
             CutsceneActionTypes.Event => LoadEvent(node),
+            CutsceneActionTypes.PlayClip => LoadPlayClip(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -594,6 +613,59 @@ public static class CutsceneAssetJsonSerializer
         action.Name = ReadString(node, "name", action.FormatErrors);
         action.Payload = ReadOptionalText(node, "payload", action.FormatErrors);
         return action;
+    }
+
+    private static PlayClipCutsceneActionData LoadPlayClip(JObject node)
+    {
+        var action = new PlayClipCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Clip = ReadString(node, "clip", action.FormatErrors);
+        action.Loop = ReadBoolean(node, "loop", action.FormatErrors) ?? false;
+        action.Hold = ReadBoolean(node, "hold", action.FormatErrors) ?? false;
+        action.Speed = ReadNumber(node, "speed", action.FormatErrors) ?? 1f;
+        action.FadeSeconds = ReadNumber(node, "fade_seconds", action.FormatErrors) ?? 0f;
+        action.Wait = ReadPlayClipWait(node, action.FormatErrors) ?? PlayClipWait.End;
+        return action;
+    }
+
+    /// <summary><c>"end"</c> or <c>"none"</c>; anything else is a format error, a missing key reads as absent.</summary>
+    private static PlayClipWait? ReadPlayClipWait(JObject node, Dictionary<string, string> errors)
+    {
+        if (node["wait"] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is { Type: JTokenType.String })
+        {
+            switch (value.GetString())
+            {
+                case "end":
+                    return PlayClipWait.End;
+                case "none":
+                    return PlayClipWait.None;
+            }
+        }
+
+        errors["wait"] = $"wait must be \"end\" or \"none\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
+    /// <summary>A true or false; anything else is a format error, a missing key reads as absent.</summary>
+    private static bool? ReadBoolean(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is { Type: JTokenType.Boolean })
+        {
+            return value.GetBoolean();
+        }
+
+        errors[key] = $"{key} must be true or false, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
     }
 
     /// <summary>Any string, empty included; anything else is a format error, a missing key reads as absent.</summary>

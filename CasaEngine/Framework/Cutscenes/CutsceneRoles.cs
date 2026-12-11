@@ -69,6 +69,7 @@ public static class CutsceneRoles
             StartCameraTrackCutsceneActionData startCameraTrack => startCameraTrack.EntityName,
             MoveSpriteCutsceneActionData moveSprite => moveSprite.EntityName,
             TintSpriteCutsceneActionData tintSprite => tintSprite.EntityName,
+            PlayClipCutsceneActionData playClip => playClip.EntityName,
             _ => null,
         };
     }

@@ -362,7 +362,7 @@ public sealed class CutsceneActionPropertyEditorTests
     }
 
     [Fact]
-    public void GetFormatErrors_ExistsForTheSixteenActionClassesThatCarryOne()
+    public void GetFormatErrors_ExistsForTheSeventeenActionClassesThatCarryOne()
     {
         string[] withErrors =
         [
@@ -371,7 +371,7 @@ public sealed class CutsceneActionPropertyEditorTests
             CutsceneActionTypes.MoveSprite, CutsceneActionTypes.TintSprite, CutsceneActionTypes.Repeat,
             CutsceneActionTypes.At, CutsceneActionTypes.ExitOnInput, CutsceneActionTypes.PlayCameraTrack,
             CutsceneActionTypes.StartCameraTrack,
-            CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event,
+            CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event, CutsceneActionTypes.PlayClip,
         ];
 
         foreach (string type in ActionTypes)

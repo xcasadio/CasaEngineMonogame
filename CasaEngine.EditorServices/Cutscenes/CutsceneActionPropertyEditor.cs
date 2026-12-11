@@ -82,6 +82,7 @@ public static class CutsceneActionPropertyEditor
             AtCutsceneActionData at => at.FormatErrors,
             ExitOnInputCutsceneActionData exitOnInput => exitOnInput.FormatErrors,
             EventCutsceneActionData eventAction => eventAction.FormatErrors,
+            PlayClipCutsceneActionData playClip => playClip.FormatErrors,
             _ => null,
         };
     }
@@ -220,6 +221,16 @@ public static class CutsceneActionPropertyEditor
             [
                 Text<EventCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
                 Text<EventCutsceneActionData>("payload", a => a.Payload, (a, v) => a.Payload = v),
+            ],
+            [CutsceneActionTypes.PlayClip] =
+            [
+                Text<PlayClipCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<PlayClipCutsceneActionData>("clip", a => a.Clip, (a, v) => a.Clip = v),
+                Flag<PlayClipCutsceneActionData>("loop", a => a.Loop, (a, v) => a.Loop = v),
+                Choice<PlayClipCutsceneActionData, PlayClipWait>("wait", a => a.Wait, (a, v) => a.Wait = v),
+                Flag<PlayClipCutsceneActionData>("hold", a => a.Hold, (a, v) => a.Hold = v),
+                Number<PlayClipCutsceneActionData>("speed", a => a.Speed, (a, v) => a.Speed = v).Within(0, null, true),
+                Number<PlayClipCutsceneActionData>("fade_seconds", a => a.FadeSeconds, (a, v) => a.FadeSeconds = v).Within(0),
             ],
             [CutsceneActionTypes.ExitOnInput] =
             [

@@ -278,6 +278,31 @@ public static class CutsceneValidator
                 ReportFormatError("payload", eventAction.FormatErrors, path, "Event", result);
                 break;
 
+            case PlayClipCutsceneActionData playClipAction:
+                ValidateRequiredString(playClipAction.EntityName, "entity", playClipAction.FormatErrors, path, "PlayClip", result);
+                ValidateRequiredString(playClipAction.Clip, "clip", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("loop", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("wait", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("hold", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("speed", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("fade_seconds", playClipAction.FormatErrors, path, "PlayClip", result);
+                if (playClipAction.Loop && playClipAction.Wait == PlayClipWait.End && !playClipAction.FormatErrors.ContainsKey("loop") && !playClipAction.FormatErrors.ContainsKey("wait"))
+                {
+                    result.AddError(path, "PlayClip.loop with wait \"end\" would never end: use wait \"none\", or loop false.");
+                }
+
+                if (!playClipAction.FormatErrors.ContainsKey("speed") && !(playClipAction.Speed > 0f))
+                {
+                    result.AddError(path, "PlayClip.speed must be greater than zero.");
+                }
+
+                if (!playClipAction.FormatErrors.ContainsKey("fade_seconds") && playClipAction.FadeSeconds < 0f)
+                {
+                    result.AddError(path, "PlayClip.fade_seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
             case UnknownCutsceneActionData unknownAction:
                 result.AddError(path, $"Unknown cutscene action type: {unknownAction.UnknownType}.");
                 break;

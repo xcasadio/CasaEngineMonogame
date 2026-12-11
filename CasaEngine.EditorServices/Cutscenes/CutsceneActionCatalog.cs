@@ -19,6 +19,7 @@ public static class CutsceneActionCatalog
     public const string FlowCategory = "Flow";
     public const string TimingCategory = "Timing";
     public const string MovementCategory = "Movement";
+    public const string AnimationCategory = "Animation";
     public const string SpritesCategory = "Sprites";
     public const string CameraCategory = "Camera";
     public const string AudioCategory = "Audio";
@@ -36,6 +37,7 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.WaitFrames, TimingCategory),
         new(CutsceneActionTypes.MoveTo, MovementCategory),
         new(CutsceneActionTypes.NavigateTo, MovementCategory),
+        new(CutsceneActionTypes.PlayClip, AnimationCategory),
         new(CutsceneActionTypes.ShowSprite, SpritesCategory),
         new(CutsceneActionTypes.HideSprite, SpritesCategory),
         new(CutsceneActionTypes.MoveSprite, SpritesCategory),
@@ -95,6 +97,7 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.Repeat => new RepeatCutsceneActionData { Count = 1 },
             CutsceneActionTypes.At => new AtCutsceneActionData(),
             CutsceneActionTypes.Event => new EventCutsceneActionData(),
+            CutsceneActionTypes.PlayClip => new PlayClipCutsceneActionData(),
             CutsceneActionTypes.ExitOnInput => new ExitOnInputCutsceneActionData(),
             _ => throw new ArgumentException($"'{type}' is not an action type of the catalogue.", nameof(type)),
         };
