@@ -115,12 +115,13 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 - Commit : `feat(inspector): add the value editor registry and default editors`
 - Note de validation (2026-12-11) : MGUI `a97f224c` (`feat(inspector): add typed value editors and an editor registry`) et `1ab65802` (test de saisie) ; 9 tests `InspectorEditorTests` verts (choix par type et par clé, écriture par l'éditeur, texte invalide refusé, bornes de métadonnées, valeur mixte « — », lecture seule, réutilisation d'un arbre à l'autre, texte en cours de saisie non écrasé par un rafraîchissement et validé à la perte du focus, rafraîchissement sans allocation) ; suite MGUI 5330/5330. Écarts : fichiers dans `Inspector/` (pas de sous-dossier `Editors/`) ; repli en texte lecture seule typé `InspectorReadOnlyTextEditor<T>` (l'éditeur non typé mettait la valeur en boîte à chaque rafraîchissement) ; `InspectorProperty<T>.WithMixedValues` ajouté pour la valeur mixte.
 
-### ⏳ T1.4 — Réinitialisation, recherche, état replié
+### ✅ T1.4 — Réinitialisation, recherche, état replié
 
 - Objectif : flèche ↶ visible si `CanResetToDefault` (F31) ; champ de recherche optionnel en tête, filtre sans allocation par frappe au-delà du texte saisi, ancêtres visibles (F37) ; `IInspectorExpansionStore` avec défaut en mémoire (F33) ; largeur de libellé exposée pour persistance.
 - Fichiers : `MGUI/MGUI.Core/UI/Inspector/*.cs` ; tests.
 - Validation : tests (filtre et effacement, état replié non modifié par la recherche, restauration de l'état replié à la reconstruction).
 - Commit : `feat(inspector): add reset to default, search and expansion state`
+- Note de validation (2026-12-11) : MGUI `5eeace92` (`feat(inspector): add search, and test reset to default`) ; le bouton de réinitialisation et `IInspectorExpansionStore` étaient livrés en T1.1-T1.2, `LabelColumnWidth` et `LabelColumnWidthChanged` exposent la largeur à persister. 6 tests `InspectorSearchTests` verts (correspondances avec ancêtres dans un groupe replié, catégorie correspondante entière, recherche sur le nom affiché, effacement qui rend l'état replié inchangé, champ de recherche, clic sur ↶ qui écrit la valeur par défaut, filtre sans allocation) ; suite MGUI 5337/5337. Choix : pendant la recherche tout est affiché déplié et un clic d'en-tête est ignoré.
 
 ### ⏳ T1.5 — Sample et documentation MGUI
 
