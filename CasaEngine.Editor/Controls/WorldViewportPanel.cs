@@ -57,6 +57,14 @@ public class WorldViewportPanel : IDisposable
 
     public bool EnablePreviewGizmo { get; set; }
 
+    /// <summary>
+    /// Optional bounds F frames for the selected entity, for a document whose entity bounds do not fit what is drawn (the joints
+    /// of a skinned character); returns false to keep the bounds of the entity. Null by default.
+    /// </summary>
+    public TryGetFocusBoundsCallback FocusBoundsOverride { get; set; }
+
+    public delegate bool TryGetFocusBoundsCallback(Entity entity, out BoundingBox bounds);
+
     public bool ShowEditorOverlays { get; set; } = true;
 
     public bool UseFront2dCamera { get; set; }
@@ -864,7 +872,14 @@ public class WorldViewportPanel : IDisposable
             // navigation then reports no focus request.
             if (navigationResult.HasValue && navigationResult.Value.FocusRequested && _selectedEntity != null)
             {
-                FocusEntity(_selectedEntity);
+                if (FocusBoundsOverride != null && FocusBoundsOverride(_selectedEntity, out BoundingBox focusBounds))
+                {
+                    FocusBounds(focusBounds);
+                }
+                else
+                {
+                    FocusEntity(_selectedEntity);
+                }
             }
         }
 

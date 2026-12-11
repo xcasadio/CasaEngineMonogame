@@ -74,6 +74,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private AnimationClipNode _selectedClipNode;
     private AnimationClipNode _blendReferenceClipNode;
     private LinearBlendAnimationNode _linearBlendNode;
+    private IAnimationGraphNode _playingGraphRoot;
     private PreviewMode _previewMode;
     private bool _isPlaying = true;
     private bool _isLooping = true;
@@ -144,6 +145,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             {
                 EnablePreviewSelection = true,
                 EnablePreviewGizmo = false,
+                FocusBoundsOverride = TryGetCharacterFocusBounds,
             };
             root.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
             _viewportPanel.SetWorldOverride(_previewWorldDriver.World);
@@ -308,9 +310,62 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             return;
         }
 
-        // The first refresh materialises the entity, which gives the bounds to frame.
+        // The first refresh materialises the entity and poses its skeleton, which gives the bounds to frame.
         _previewWorldDriver.RefreshNow();
-        _viewportPanel.FocusEntity(_previewEntity);
+        if (TryGetSkeletonBounds(out BoundingBox skeletonBounds))
+        {
+            _viewportPanel.FocusBounds(skeletonBounds);
+        }
+        else
+        {
+            _viewportPanel.FocusEntity(_previewEntity);
+        }
+    }
+
+    private bool TryGetCharacterFocusBounds(Entity entity, out BoundingBox bounds)
+    {
+        if (!ReferenceEquals(entity, _previewEntity))
+        {
+            bounds = default;
+            return false;
+        }
+
+        return TryGetSkeletonBounds(out bounds);
+    }
+
+    /// <summary>
+    /// The bounds of the posed joints in the world, widened by a margin for the skin around them. The bounds of the component
+    /// come from the unskinned vertices and ignore the scale a skeleton can carry (an armature in centimetres), so they can be
+    /// far larger than the character; the joints are where the skin is drawn.
+    /// </summary>
+    private bool TryGetSkeletonBounds(out BoundingBox bounds)
+    {
+        bounds = default;
+        SkeletonPoseModel pose = _skinnedMeshComponent?.CurrentModelPose;
+        if (pose == null || pose.Count == 0)
+        {
+            return false;
+        }
+
+        Matrix world = _skinnedMeshComponent.WorldMatrixWithScale;
+        Vector3 min = new(float.MaxValue);
+        Vector3 max = new(float.MinValue);
+        for (int jointIndex = 0; jointIndex < pose.Count; jointIndex++)
+        {
+            Vector3 position = Vector3.Transform(pose.GetTransform(jointIndex).Translation, world);
+            min = Vector3.Min(min, position);
+            max = Vector3.Max(max, position);
+        }
+
+        Vector3 extent = max - min;
+        float margin = MathF.Max(MathF.Max(extent.X, extent.Y), extent.Z) * 0.15f;
+        if (margin <= 0f)
+        {
+            margin = 0.5f;
+        }
+
+        bounds = new BoundingBox(min - new Vector3(margin), max + new Vector3(margin));
+        return true;
     }
 
     public void LoadAsset(AnimationClipAsset animationClipAsset, string fullPath)
@@ -325,6 +380,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _selectedClipNode = null;
         _blendReferenceClipNode = null;
         _linearBlendNode = null;
+        _playingGraphRoot = null;
         _previewMode = PreviewMode.Clip;
         _isPlaying = true;
         _isLooping = true;
@@ -659,6 +715,20 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         UpdatePlayPauseButton();
     }
 
+    /// <summary>
+    /// Puts the preview in the blend mode or back in the clip mode, as the Mode button does. False when the blend mode is asked
+    /// and the mesh has no second clip to mix with.
+    /// </summary>
+    internal bool SetBlendMode(bool blend)
+    {
+        if ((_previewMode == PreviewMode.Blend) != blend)
+        {
+            TogglePreviewMode();
+        }
+
+        return (_previewMode == PreviewMode.Blend) == blend;
+    }
+
     private void TogglePreviewMode()
     {
         if (_previewMode == PreviewMode.Clip)
@@ -684,8 +754,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
     private void ApplyPreviewPlaybackConfiguration(bool resetTime)
     {
-        var controller = _skinnedMeshComponent?.SkinnedMesh?.RiggedModel?.AnimationController;
-        if (controller == null || _selectedClip == null)
+        if (_skinnedMeshComponent?.SkinnedMesh?.RiggedModel == null || _selectedClip == null)
         {
             UpdateModeButton();
             UpdatePlayPauseButton();
@@ -693,47 +762,39 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             return;
         }
 
-        controller.RootMotionMode = _applyRootMotion ? RootMotionMode.Apply : RootMotionMode.Observe;
+        // The component animates through its own runtime (SkinnedMeshAnimationRuntime), not through the controller of the
+        // rigged model: the clip is played as a graph on the component, so the pose it draws is the one of the clip.
+        _skinnedMeshComponent.RootMotionMode = _applyRootMotion ? RootMotionMode.Apply : RootMotionMode.Observe;
 
+        _selectedClipNode ??= new AnimationClipNode(_selectedClip, _isLooping);
+        _selectedClipNode.Loop = _isLooping;
+        _selectedClipNode.Speed = _playbackSpeed;
+        if (resetTime)
+        {
+            _selectedClipNode.TimeSeconds = 0f;
+        }
+
+        IAnimationGraphNode graphRoot = _selectedClipNode;
         if (_previewMode == PreviewMode.Blend && _blendReferenceClip != null)
         {
-            _selectedClipNode ??= new AnimationClipNode(_selectedClip, _isLooping);
             _blendReferenceClipNode ??= new AnimationClipNode(_blendReferenceClip, _isLooping);
             _linearBlendNode ??= new LinearBlendAnimationNode(_blendReferenceClipNode, _selectedClipNode, _blendWeight);
 
-            _selectedClipNode.Loop = _isLooping;
-            _selectedClipNode.Speed = _playbackSpeed;
             _blendReferenceClipNode.Loop = _isLooping;
             _blendReferenceClipNode.Speed = _playbackSpeed;
             _linearBlendNode.Weight = _blendWeight;
-
             if (resetTime)
             {
-                _selectedClipNode.TimeSeconds = 0f;
                 _blendReferenceClipNode.TimeSeconds = 0f;
             }
 
-            if (resetTime || !ReferenceEquals(controller.GraphRoot, _linearBlendNode))
-            {
-                _skinnedMeshComponent!.PlayAnimationGraph(_linearBlendNode);
-            }
+            graphRoot = _linearBlendNode;
         }
-        else
-        {
-            if (resetTime || controller.CurrentState == null || !ReferenceEquals(controller.CurrentState.Clip, _selectedClip))
-            {
-                controller.Play(_selectedClip, _isLooping, _playbackSpeed);
-            }
 
-            if (controller.CurrentState != null)
-            {
-                controller.CurrentState.Loop = _isLooping;
-                controller.CurrentState.Speed = _playbackSpeed;
-                if (resetTime)
-                {
-                    controller.CurrentState.Seek(0f);
-                }
-            }
+        if (resetTime || !ReferenceEquals(_playingGraphRoot, graphRoot))
+        {
+            _skinnedMeshComponent.PlayAnimationGraph(graphRoot);
+            _playingGraphRoot = graphRoot;
         }
 
         if (_isPlaying)
@@ -772,7 +833,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
         _skinnedMeshComponent.LocalPosition = Vector3.Zero;
         _skinnedMeshComponent.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.Pi);
-        _skinnedMeshComponent.LocalScale = new Vector3(0.1f);
+        _skinnedMeshComponent.LocalScale = Vector3.One;
     }
 
     private void RefreshHeaderText()
@@ -805,8 +866,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
 
         float duration = _selectedClip?.DurationSeconds ?? 0f;
-        var controller = _skinnedMeshComponent?.SkinnedMesh?.RiggedModel?.AnimationController;
-        float currentTime = controller?.CurrentTimeSeconds ?? 0f;
+        float currentTime = GetClipTimeSeconds(duration);
         int durationCentiseconds = (int)MathF.Round(duration * 100f);
         int timeCentiseconds = (int)MathF.Round(currentTime * 100f);
         int rootMotionThousandths = (int)MathF.Round(_lastRootMotionMagnitude * 1000f);
@@ -827,6 +887,27 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         string metricsText =
             $"Duration: {duration:F2}s  Time: {currentTime:F2}s  Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {EscapeMarkup(lastEvent)}";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
+    }
+
+    /// <summary>The time of the selected clip, within its cycle when it loops.</summary>
+    private float GetClipTimeSeconds(float duration)
+    {
+        if (_selectedClipNode == null)
+        {
+            return 0f;
+        }
+
+        float time = _selectedClipNode.TimeSeconds;
+        if (_isLooping && duration > 0f)
+        {
+            time %= duration;
+            if (time < 0f)
+            {
+                time += duration;
+            }
+        }
+
+        return time;
     }
 
     private void SynchronizeControlsFromState()

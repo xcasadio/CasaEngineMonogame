@@ -370,6 +370,15 @@ public class EditorAutomationOptionsTests
     }
 
     [Fact]
+    public void Parse_AnimationClipBlend_EnablesAutomation()
+    {
+        var options = EditorAutomationOptions.Parse(new[] { "--animation-clip-blend" });
+
+        Assert.True(options.AnimationClipBlend);
+        Assert.True(options.HasAutomation);
+    }
+
+    [Fact]
     public void Parse_CutscenePreviewInput_ReadsTheName_AndEnablesAutomation()
     {
         var options = EditorAutomationOptions.Parse(new[]

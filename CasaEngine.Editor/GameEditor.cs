@@ -335,6 +335,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private bool _automationCutsceneEditSettled;
     private bool _automationCutsceneResumeDone;
     private bool _automationCutsceneSoundDone;
+    private bool _automationAnimationClipBlendDone;
+    private string _automationAnimationClipBlendResult;
     private string _automationCutsceneSoundResult;
     private bool _automationCutsceneInputDone;
     private int _automationCutsceneInputWaitFrames;
@@ -758,6 +760,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationCutsceneResumeDone = false;
         _automationCutsceneSoundDone = false;
         _automationCutsceneSoundResult = null;
+        _automationAnimationClipBlendDone = false;
+        _automationAnimationClipBlendResult = null;
         _automationCutsceneInputDone = false;
         _automationCutsceneInputWaitFrames = 0;
         _automationCutsceneInputResult = null;
@@ -8578,6 +8582,7 @@ public partial class GameEditor : Game, IObservableUpdate
         TryApplyAutomationParticleAssetCreate(totalGameTime);
         TryApplyAutomationAssetOpen(totalGameTime);
         TryApplyAutomationCutscenePreviewSound(totalGameTime);
+        TryApplyAutomationAnimationClipBlend();
         TryApplyAutomationCutscenePreviewPlay(totalGameTime);
         TryApplyAutomationCutsceneEdits(totalGameTime);
         TryApplyAutomationCutscenePreviewTransport(totalGameTime);
@@ -9455,6 +9460,28 @@ public partial class GameEditor : Game, IObservableUpdate
 
         EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
             $"[Automation] Unable to open asset='{_automationOptions.OpenAssetPath}' (resolved='{fullPath}')");
+    }
+
+    /// <summary>Switches the opened animation clip document to its blend preview, once (<c>--animation-clip-blend</c>).</summary>
+    private void TryApplyAutomationAnimationClipBlend()
+    {
+        if (!_automationOptions.AnimationClipBlend || _automationAnimationClipBlendDone || !_automationAssetOpened)
+        {
+            return;
+        }
+
+        string activeDocumentPanelId = GetActiveDocumentPanelId();
+        if (string.IsNullOrWhiteSpace(activeDocumentPanelId)
+            || !TryGetAnimationClipPreviewPanel(activeDocumentPanelId, out var animationClipPanel))
+        {
+            return;
+        }
+
+        bool done = animationClipPanel.SetBlendMode(true);
+        _automationAnimationClipBlendDone = true;
+        _automationAnimationClipBlendResult = done ? "blend: done" : "blend: refused";
+        EditorDiagnosticsBuffer.Append(done ? LogVerbosity.Info : LogVerbosity.Warning,
+            $"[Automation] Animation clip {_automationAnimationClipBlendResult}");
     }
 
     private bool IsAutomationCutsceneSoundPending()
@@ -11297,6 +11324,7 @@ public partial class GameEditor : Game, IObservableUpdate
         builder.AppendLine($"Captured at: {DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}");
         builder.AppendLine($"Project: {_automationOptions.ProjectPath}");
         builder.AppendLine($"Open asset: {_automationOptions.OpenAssetPath ?? "<none>"}");
+        builder.AppendLine($"Animation clip blend: {_automationAnimationClipBlendResult ?? "<none>"}");
         builder.AppendLine($"Activate panel: {_automationOptions.ActivatePanelId ?? "<none>"}");
         builder.AppendLine($"Logs filter: {_automationOptions.LogsFilter ?? "<none>"}");
         builder.AppendLine($"Content folder: {_automationOptions.ContentBrowserFolderPath ?? "<none>"}");
