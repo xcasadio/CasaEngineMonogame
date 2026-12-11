@@ -146,6 +146,7 @@ public sealed class CutsceneActionCatalogTests
             ["PlayCameraTrack"] = "PlayCameraTrack  (none)",
             ["StartCameraTrack"] = "StartCameraTrack  (none)",
             ["ExitOnInput"] = "ExitOnInput  (none): (none) → (none)",
+            ["Event"] = "Event  (none)",
         };
 
         foreach (string type in AllTypes)

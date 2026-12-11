@@ -171,7 +171,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
 - Note : `Play(asset, roles)` copie les liaisons dans le lecteur ; `Play(asset)` reste l'appel sans liaison (un asset qui déclare des rôles y est invalide). Un rôle déclaré sans entité (absent, ou lié à `null`) met l'état à `Invalid` et ajoute une erreur `roles[i]` qui nomme le rôle. Les liaisons sont vidées à la fin de la lecture (`RaiseEnded`), donc aussi à l'arrêt et au remplacement, avant tout abonné d'`Ended`. `ResolveEntity` (fabrique) résout `$nom` par la liaison puis contrôle la présence par référence ; `IsEntityInWorld` remplace le contrôle par nom des deux `finally`. Tests : `CutsceneRoleBindingTests` (14), `Video/CutsceneRoleBindingGpuTests` (3, vérifiés en remettant l'ancien contrôle par nom : les trois échouent). Les deux solutions buildent (0 erreur). Suite complète : 11249 réussis, 0 échec, 0 ignoré (au passage précédent, 3 tests d'allocation instables avaient échoué : voir T1.1). Limite : la cutscene suivante d'un `ExitOnInput` est jouée sans liaison (`Play(asset)`).
 - Commit : `feat(cutscenes): bind the roles of a cutscene when it is played`
 
-### ⏳ T1.3 — Action `Event`
+### ✅ T1.3 — Action `Event`
 
 - Objectif : type `Event`, champs `name` (obligatoire) et `payload` (chaîne facultative), de durée nulle.
   - À son exécution, le lecteur lève `EventRaised` avec une `CutsceneEventNotification` : nom, charge, action, horloge de la lecture en secondes et en mises à jour.
@@ -188,6 +188,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
      - lecture arrêtée par l'abonné ;
      - exception de l'abonné.
 - Validation : build et tests.
+- Note : runtime : type `Event` (`EventCutsceneActionData`, `CutsceneEventNotification`, `CutsceneEventHandler`), lecture/écriture/validation (`name` obligatoire ; `payload` : toute chaîne, vide comprise), événement `EventRaised` (journalisation d'une exception d'abonné comme pour `ActionStarted`), case de la fabrique. **Changement délibéré, accepté par la session principale** : `IsPlayAborted` vaut aussi pour l'état `Stopped`. Sans cela, un abonné qui arrête le lecteur n'empêche pas la suite de la séquence de s'exécuter dans la même mise à jour (le gestionnaire de coroutines ne contrôle pas `IsStopped` entre deux `MoveNext`) ; deux tests le prouvent. O2 tient : un abonné d'`EventRaised` qui relance le lecteur, la nouvelle lecture l'emporte, l'ancienne se termine en `Stopped` et n'exécute plus rien. Éditeur (O4, option (a)) : entrée de catalogue `Flow`, propriétés typées `name` et `payload`, résumé `Event <nom>`, `FormatErrors` ; T2.1 garde la durée nulle, le document en lecture seule et la fidélité. Tests : `EventCutsceneActionTests` (27), plus deux tests existants de l'éditeur adaptés d'une ligne chacun (la table de `Describe_GivesAShortLineForEveryType` et la liste de `GetFormatErrors_…`) ; les autres tests qui parcourent toutes les constantes de `CutsceneActionTypes` passent sans changement, un test de plus vérifie le catalogue, les propriétés et le résumé. Les deux solutions buildent (0 erreur). Suite complète : 11280 réussis ; 1 échec, `CutsceneDropTargetResolverTests.TheCalculationAllocatesNothing`, test d'allocation instable qui passe isolément (famille déjà vue : `SegmentTriggerTests.EvaluatingTheSegments_AllocatesNothing`, `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`), préexistant et sans lien avec les cutscenes.
 - Commit : `feat(cutscenes): add an Event action raised to the game`
 
 ### ⏳ T1.4 — Lecteurs en plus sur un monde
@@ -219,7 +220,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
 
 ### ⏳ T2.1 — `Event` dans le catalogue, l'inspecteur et la timeline
 
-- Objectif : `Event` créable (catégorie `Flow`), avec ses propriétés typées, un résumé (`Event impact`), une durée nulle sur la timeline (marque à son instant) et une fidélité de chargement complète.
+- Objectif : `Event` créable (catégorie `Flow`), avec ses propriétés typées, un résumé (`Event impact`), une durée nulle sur la timeline (marque à son instant) et une fidélité de chargement complète. Le catalogue, les propriétés typées et le résumé ont été faits en T1.3 (O4) : il reste ici la durée nulle, le document en lecture seule, la fidélité de chargement et leurs tests.
 - Fichiers (dans `CasaEngine.EditorServices/Cutscenes/`) :
   - `CutsceneActionCatalog.cs` ;
   - `CutsceneActionProperty.cs` ;
@@ -286,6 +287,8 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
 | O1 | Choix P1 à P6 : approuvés le 2026-12-11, option (a) pour chacun. | — |
 | O2 | Un abonné d'`EventRaised` qui relance **le même** lecteur : le comportement suit celui d'un abonné d'`Ended` (la nouvelle lecture l'emporte). À confirmer par un test en T1.3 ; s'il ne tient pas, ⚠️ et question. | T1.3 |
 | O3 | Lieu de la liste des rôles dans l'éditeur, à lire en T2.2. | T2.2 |
+| O4 | **Répondu (a), par la session principale le 2026-12-11 : changement d'ordre seulement, dans le périmètre approuvé.** Ajouter `CutsceneActionTypes.Event` fait échouer 4 tests existants de `CasaEngine.Tests/EditorServices/Cutscenes/`, qui parcourent par réflexion toutes les constantes de `CutsceneActionTypes` : `CutsceneActionCatalogTests.Kinds_ContainEveryActionTypeOnceWithACategory`, `CutsceneActionCatalogTests.Create_GivesAnActionThatSavesAndLoadsBackWithoutFormatError(Event)`, `CutsceneActionCatalogTests.Describe_GivesAShortLineForEveryType` (table attendue, par type) et `CutsceneActionPropertyEditorTests.EveryActionType_HasEditablePropertiesOrANamedExemption`. Les faire passer demande le travail éditeur de T2.1 (catalogue, propriétés typées, résumé) et une modification de la table de `Describe_Gives…`. T1.3 ne peut donc pas être commité vert comme écrit (T1.3 « runtime seulement » contre la règle « suite complète verte avant chaque commit » et D3 « tests existants sans modification »). Question : (a) T1.3 embarque le noyau éditeur de T2.1 (entrée de catalogue `Flow`, propriétés `name` et `payload`, résumé, ligne de la table de `Describe_Gives…`), T2.1 gardant la durée nulle, le document en lecture seule et la fidélité ; (b) T1.3 et T2.1 fusionnent en un seul commit ; (c) autre ordre. Recommandation : (a). | T1.3, T2.1 |
+| O5 | La cutscene suivante d'un `ExitOnInput` est jouée par `Play(asset)`, donc sans liaison : une cutscene suivante qui déclare des rôles est `Invalid`. Aucun changement de code ; à documenter en T3.1. | T3.1 |
 
 ## Hors périmètre
 

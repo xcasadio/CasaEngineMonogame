@@ -29,4 +29,5 @@ public static class CutsceneActionTypes
     public const string Repeat = "Repeat";
     public const string At = "At";
     public const string ExitOnInput = "ExitOnInput";
+    public const string Event = "Event";
 }

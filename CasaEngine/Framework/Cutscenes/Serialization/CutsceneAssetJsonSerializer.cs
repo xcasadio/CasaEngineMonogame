@@ -368,6 +368,19 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case EventCutsceneActionData eventAction:
+                if (eventAction.Name != null)
+                {
+                    node["name"] = eventAction.Name;
+                }
+
+                if (eventAction.Payload != null)
+                {
+                    node["payload"] = eventAction.Payload;
+                }
+
+                break;
+
             case PlayVideoCutsceneActionData playVideoAction:
                 if (playVideoAction.Target != null)
                 {
@@ -459,6 +472,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.Repeat => LoadRepeat(node),
             CutsceneActionTypes.At => LoadAt(node),
             CutsceneActionTypes.ExitOnInput => LoadExitOnInput(node),
+            CutsceneActionTypes.Event => LoadEvent(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -572,6 +586,31 @@ public static class CutsceneAssetJsonSerializer
         action.Color = ReadColor(node, "color", action.FormatErrors);
         action.Duration = ReadNumber(node, "duration", action.FormatErrors);
         return action;
+    }
+
+    private static EventCutsceneActionData LoadEvent(JObject node)
+    {
+        var action = new EventCutsceneActionData();
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        action.Payload = ReadOptionalText(node, "payload", action.FormatErrors);
+        return action;
+    }
+
+    /// <summary>Any string, empty included; anything else is a format error, a missing key reads as absent.</summary>
+    private static string ReadOptionalText(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is { Type: JTokenType.String })
+        {
+            return value.GetString();
+        }
+
+        errors[key] = $"{key} must be a string, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
     }
 
     /// <summary>A non-empty string; anything else is a format error, a missing key reads as absent.</summary>

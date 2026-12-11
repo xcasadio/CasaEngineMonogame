@@ -76,6 +76,15 @@ public sealed class CutsceneDirector
     public event CutsceneActionNotificationHandler ActionEnded;
 
     /// <summary>
+    /// Raised when an Event action runs, with the play clock at that moment (ADR-0302). Only while the play is neither failed,
+    /// superseded nor stopped. Without a subscriber nothing is done. An exception thrown by a handler is logged and does not
+    /// interrupt the play (rethrown only when <see cref="CoroutineManager.ThrowCoroutineExceptionsInDebug"/> is set). A handler
+    /// may call <see cref="Stop"/> or <see cref="Play(CutsceneAsset)"/>: the play it ends runs nothing more, and a play it starts
+    /// stands, as when an <see cref="Ended"/> handler does so.
+    /// </summary>
+    public event CutsceneEventHandler EventRaised;
+
+    /// <summary>
     /// Seconds of the play in progress, counted by the scaled frame delta that the coroutines use. Zero at each
     /// <see cref="Play"/>, advanced after the coroutine update of every update that leaves the same play running, so that
     /// the first step of a play sees 0.
@@ -324,6 +333,29 @@ public sealed class CutsceneDirector
         PlayElapsedFrames++;
     }
 
+    internal void RaiseEvent(EventCutsceneActionData action, int playToken)
+    {
+        CutsceneEventHandler handler = EventRaised;
+        if (handler == null || IsPlayAborted(playToken) || _state != CutsceneRuntimeState.Playing)
+        {
+            return;
+        }
+
+        var notification = new CutsceneEventNotification(action.Name, action.Payload, action, PlayElapsedSeconds, PlayElapsedFrames);
+        try
+        {
+            handler(in notification);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(new Exception($"A handler of CutsceneDirector.EventRaised threw for event '{action.Name}' of cutscene '{_currentAsset?.Name}'.", exception));
+            if (_world.RuntimeSystems.CoroutineManager.ThrowCoroutineExceptionsInDebug)
+            {
+                throw;
+            }
+        }
+    }
+
     internal void RaiseActionStarted(CutsceneActionData action, int playToken)
         => RaiseActionNotification(ActionStarted, action, playToken);
 
@@ -352,8 +384,8 @@ public sealed class CutsceneDirector
         }
     }
 
-    /// <summary>True once the play identified by <paramref name="playToken"/> failed or was superseded by a newer play.</summary>
-    internal bool IsPlayAborted(int playToken) => playToken != _playToken || _state == CutsceneRuntimeState.Failed;
+    /// <summary>True once the play identified by <paramref name="playToken"/> failed, was stopped or was superseded by a newer play.</summary>
+    internal bool IsPlayAborted(int playToken) => playToken != _playToken || _state is CutsceneRuntimeState.Failed or CutsceneRuntimeState.Stopped;
 
     internal void BeginNavigationAction(NavigateToCutsceneActionData action, NavigationAgentComponent navigationAgent)
     {

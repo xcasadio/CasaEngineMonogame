@@ -28,6 +28,7 @@ Facts of the code at `main` (`4fc3be373`):
 
 - Existing files load, play and save as before, and the existing API is unchanged: the changes are additive.
 - A file with `roles` or an `Event` action is refused by an older engine (an unknown action type is invalid). Its `roles` key would be dropped by an older editor on save.
+- A play stopped from a handler (an `EventRaised` handler calling `Stop`, or a replacing `Play`) runs nothing more in that update: a stopped play counts as aborted for the code of its actions that is still on the stack.
 - Two plays may drive the same entity; the engine does not arbitrate between them. The game decides which plays run.
 - The editor preview cannot bind roles until the demonstration-world change: it reports an unbound role instead of playing.
 - Entity gestures (skeletal clips, facing, relative moves, sound on an entity) are a separate change.

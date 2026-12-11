@@ -31,6 +31,7 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.Parallel, FlowCategory),
         new(CutsceneActionTypes.Repeat, FlowCategory),
         new(CutsceneActionTypes.At, FlowCategory),
+        new(CutsceneActionTypes.Event, FlowCategory),
         new(CutsceneActionTypes.Wait, TimingCategory),
         new(CutsceneActionTypes.WaitFrames, TimingCategory),
         new(CutsceneActionTypes.MoveTo, MovementCategory),
@@ -93,6 +94,7 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.TintSprite => new TintSpriteCutsceneActionData(),
             CutsceneActionTypes.Repeat => new RepeatCutsceneActionData { Count = 1 },
             CutsceneActionTypes.At => new AtCutsceneActionData(),
+            CutsceneActionTypes.Event => new EventCutsceneActionData(),
             CutsceneActionTypes.ExitOnInput => new ExitOnInputCutsceneActionData(),
             _ => throw new ArgumentException($"'{type}' is not an action type of the catalogue.", nameof(type)),
         };

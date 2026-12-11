@@ -265,6 +265,19 @@ public static class CutsceneValidator
 
                 break;
 
+            case EventCutsceneActionData eventAction:
+                if (eventAction.FormatErrors.ContainsKey("name"))
+                {
+                    ReportFormatError("name", eventAction.FormatErrors, path, "Event", result);
+                }
+                else if (string.IsNullOrWhiteSpace(eventAction.Name))
+                {
+                    result.AddError(path, "Event.name is required.");
+                }
+
+                ReportFormatError("payload", eventAction.FormatErrors, path, "Event", result);
+                break;
+
             case UnknownCutsceneActionData unknownAction:
                 result.AddError(path, $"Unknown cutscene action type: {unknownAction.UnknownType}.");
                 break;

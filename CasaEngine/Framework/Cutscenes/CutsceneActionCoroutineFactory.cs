@@ -407,6 +407,16 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case EventCutsceneActionData eventAction:
+                owner.RaiseEvent(eventAction, playToken);
+                if (owner.IsPlayAborted(playToken))
+                {
+                    // A handler stopped or replaced the play: nothing of this action runs after it, and it ends nothing.
+                    yield break;
+                }
+
+                break;
+
             case SequenceCutsceneActionData sequenceAction:
                 for (int index = 0; index < sequenceAction.Actions.Count; index++)
                 {

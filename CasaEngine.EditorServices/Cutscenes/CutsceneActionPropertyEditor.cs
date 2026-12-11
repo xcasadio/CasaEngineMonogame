@@ -81,6 +81,7 @@ public static class CutsceneActionPropertyEditor
             RepeatCutsceneActionData repeat => repeat.FormatErrors,
             AtCutsceneActionData at => at.FormatErrors,
             ExitOnInputCutsceneActionData exitOnInput => exitOnInput.FormatErrors,
+            EventCutsceneActionData eventAction => eventAction.FormatErrors,
             _ => null,
         };
     }
@@ -214,6 +215,11 @@ public static class CutsceneActionPropertyEditor
                 Text<TintSpriteCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 NullableColor<TintSpriteCutsceneActionData>("color", a => a.Color, (a, v) => a.Color = v),
                 NullableNumber<TintSpriteCutsceneActionData>("duration", a => a.Duration, (a, v) => a.Duration = v).Within(0),
+            ],
+            [CutsceneActionTypes.Event] =
+            [
+                Text<EventCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+                Text<EventCutsceneActionData>("payload", a => a.Payload, (a, v) => a.Payload = v),
             ],
             [CutsceneActionTypes.ExitOnInput] =
             [
