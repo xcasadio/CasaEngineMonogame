@@ -328,6 +328,7 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
   - A2 (P3) : `CutsceneTimelineProjection.Build` (publique, EditorServices) a reçu un paramètre facultatif plutôt qu'une surcharge : compatible en source, pas en binaire.
   - A3 (P4) : une entité rattachée à une autre entité n'est plus trouvée par la cutscene (règle existante) ; un composant racine reparenté rend bien sa pose locale.
   - A4 (P4) : la ligne de l'index des plans disait encore « O1 ouvert » ; corrigée dans ce commit.
+  - Corrigés le 2026-12-11 à la demande de l'auteur : A1 (`PauseAnimation` et tout changement de `AnimationPlaybackSpeed` augmentent `AnimationPlayGeneration` ; un `wait: "end"` se termine alors ; ADR-0303 et doc du moteur alignées) et A2 (la signature d'origine `Build(root, timings = null)` est rendue, la recherche de durée de clip passe par une surcharge à trois paramètres).
   - Reste la recette de l'auteur : démo à l'œil, contrôles de T2.1 et T2.2 dans l'éditeur.
 - Commit : `docs(plan): record the verification of entity gestures`
 

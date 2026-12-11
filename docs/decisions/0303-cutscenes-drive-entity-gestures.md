@@ -29,7 +29,7 @@ Facts of the code at `c6e1ad2d4`:
   - Fields: `entity`, `clip`, `loop` (false), `wait` (`"end"` or `"none"`, default `"end"`), `hold` (false), `speed` (1), `fade_seconds` (0).
   - The clip is played by the entity's root `SkinnedMeshComponent`, or else by the first one found. If the component or the clip is missing, the action fails and names both.
   - `wait: "end"` with `loop: true` is refused by the validator.
-  - `wait: "end"` never blocks the play. `SkinnedMeshComponent.AnimationPlayGeneration`, a new counter, rises on each `PlayAnimation`, `CrossFadeToAnimation`, `PlayAnimationGraph` and `StopAnimation` call. The action records the counter after its own call. Any other value means another caller took the component, and the action ends. If the entity leaves the world, the action fails.
+  - `wait: "end"` never blocks the play. `SkinnedMeshComponent.AnimationPlayGeneration`, a new counter, rises on each `PlayAnimation`, `CrossFadeToAnimation`, `PlayAnimationGraph`, `StopAnimation` and `PauseAnimation` call, and on each change of `AnimationPlaybackSpeed` to another value. The action records the counter after its own call. Any other value means another caller took the component, and the action ends. If the entity leaves the world, the action fails.
   - A stopped play leaves the clip running, as `MoveSprite` leaves its sprite.
 - **FaceEntity (P4).**
   - Fields: `entity`, `toward`, `seconds` (0), `yaw_offset_degrees` (0).

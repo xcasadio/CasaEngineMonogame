@@ -410,6 +410,43 @@ public sealed class PlayClipCutsceneActionTests
         Rose("PlayAnimationGraph");
         mesh.StopAnimation();
         Rose("StopAnimation");
+        mesh.PauseAnimation();
+        Rose("PauseAnimation");
+        mesh.AnimationPlaybackSpeed = 0.5f;
+        Rose("AnimationPlaybackSpeed changed");
+
+        mesh.AnimationPlaybackSpeed = 0.5f;
+        Assert.Equal(last, mesh.AnimationPlayGeneration);
+        mesh.ResumeAnimation();
+        Assert.Equal(last, mesh.AnimationPlayGeneration);
+    }
+
+    [Fact]
+    public void APauseByAnotherCaller_EndsTheActionInTheNextUpdate()
+    {
+        World world = NewWorld(out SkinnedMeshComponent mesh, out _);
+        Play(world, Action("Actor", "Swing"));
+        StepAll(world, mesh);
+        Assert.Equal(CutsceneRuntimeState.Playing, State(world));
+
+        mesh.PauseAnimation();
+        world.CoroutineManager.Update(Context());
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+    }
+
+    [Fact]
+    public void ASpeedSetToZeroByAnotherCaller_EndsTheActionInTheNextUpdate()
+    {
+        World world = NewWorld(out SkinnedMeshComponent mesh, out _);
+        Play(world, Action("Actor", "Swing"));
+        StepAll(world, mesh);
+        Assert.Equal(CutsceneRuntimeState.Playing, State(world));
+
+        mesh.AnimationPlaybackSpeed = 0f;
+        world.CoroutineManager.Update(Context());
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
     }
 
     [Fact]

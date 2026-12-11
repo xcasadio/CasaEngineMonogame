@@ -42,14 +42,19 @@ public static class CutsceneTimelineProjection
 
     /// <param name="root">The root action of the cutscene; null gives an empty layout.</param>
     /// <param name="timings">The measured duration of the actions of the last play, if any.</param>
+    public static CutsceneTimelineLayout Build(CutsceneActionData? root, IReadOnlyDictionary<CutsceneActionData, double>? timings = null)
+        => Build(root, timings, null);
+
+    /// <param name="root">The root action of the cutscene; null gives an empty layout.</param>
+    /// <param name="timings">The measured duration of the actions of the last play, if any.</param>
     /// <param name="clipDurations">
     /// The length of a clip in the preview world, if there is one (ADR-0303, P7): a PlayClip whose entity is a plain name that
     /// the lookup resolves is drawn at the length of the clip divided by its speed, otherwise at its measured duration.
     /// </param>
     public static CutsceneTimelineLayout Build(
         CutsceneActionData? root,
-        IReadOnlyDictionary<CutsceneActionData, double>? timings = null,
-        CutsceneClipDurationLookup? clipDurations = null)
+        IReadOnlyDictionary<CutsceneActionData, double>? timings,
+        CutsceneClipDurationLookup? clipDurations)
     {
         if (root == null)
         {

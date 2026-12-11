@@ -207,6 +207,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         get => _animationPlaybackSpeed;
         set
         {
+            if (_animationPlaybackSpeed != value)
+            {
+                _animationPlayGeneration++;
+            }
+
             _animationPlaybackSpeed = value;
             ApplyPlaybackSpeedToRuntime();
         }
@@ -244,7 +249,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// Counts the calls that took this component's animation over: it rises on each <see cref="PlayAnimation(string, bool)"/>
     /// that finds its clip, <see cref="PlayAnimation(int, bool)"/>, <see cref="CrossFadeToAnimation(int, float, bool)"/>,
     /// <see cref="CrossFadeToAnimation(int, float, AnimationCrossFadeSettings, bool)"/> (the other overloads call these),
-    /// <see cref="PlayAnimationGraph"/> and <see cref="StopAnimation"/>. A caller that starts an animation notes the value
+    /// <see cref="PlayAnimationGraph"/>, <see cref="StopAnimation"/>, <see cref="PauseAnimation"/> and each change of
+    /// <see cref="AnimationPlaybackSpeed"/> to another value. A caller that starts an animation notes the value
     /// after its own call, and any other value later means that another caller took the component. The component keeps the
     /// value across the recreation of its animation runtime. Not serialized, not copied by the copy constructor.
     /// </summary>
@@ -559,6 +565,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     public void PauseAnimation()
     {
+        _animationPlayGeneration++;
         EnsureAnimationRuntime();
         _animationRuntime?.PauseAnimation();
     }
