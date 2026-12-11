@@ -14,4 +14,5 @@ public enum EditorDocumentKind
     Cutscene,
     TileMap,
     AudioMixer,
+    AssetPreview,
 }

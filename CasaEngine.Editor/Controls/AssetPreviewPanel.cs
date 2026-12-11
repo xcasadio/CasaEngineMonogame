@@ -12,6 +12,7 @@ using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Audio.Streaming;
 using CasaEngine.Framework.Configuration;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Models;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -30,9 +31,14 @@ namespace CasaEngine.Editor.Controls;
 /// <summary>
 /// Read-only document that previews a catalogued file which has no editing document (plan P6): the file name, the lines
 /// read by <see cref="AssetPreviewReader"/>, and a preview area chosen by <see cref="AssetPreviewKind"/> (image, the six
-/// faces of a cube map, play and stop for audio, the pages of a bitmap font, a 3D static model, the first lines of a text
+/// faces of a cube map, play and stop for audio, the pages of a bitmap font, a 3D model, the first lines of a text
 /// file, or a grayscale map for a binary file). Nothing is written to the file.
 /// </summary>
+/// <remarks>
+/// A kind shown in the standard viewport (ADR-0300, <see cref="UsesStandardViewport"/>) puts the file name, the lines and the
+/// status in <see cref="CreateInspectorContent"/> and only the viewport in <see cref="CreateContent"/>; the other kinds keep
+/// everything in the tab.
+/// </remarks>
 /// <remarks>
 /// The GPU textures and the model of the preview are created when the content is built and released by
 /// <see cref="Dispose"/>, which the editor calls when the tab closes. A preview that cannot be built (unsupported pixel
@@ -60,11 +66,17 @@ internal sealed class AssetPreviewPanel : IDisposable
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly List<Texture2D> _textures = new();
     private readonly FontStashSharpTextEngine _textEngine;
+    private readonly IWindowInputSource _windowInputSource;
 
     private AssetPreviewInfo _info;
     private MGDockPanel _root;
     private MGTextBlock _statusText;
+    private MGElement _header;
+    private MGStackPanel _lines;
+    private MGStackPanel _inspectorRoot;
+    private string _statusMessage = string.Empty;
     private ModelPreviewViewport _modelViewport;
+    private WorldViewportPanel _viewportPanel;
     private RiggedModel _model;
     private BitmapFont _sampleFont;
     private string _sampleFontFamily;
@@ -74,7 +86,8 @@ internal sealed class AssetPreviewPanel : IDisposable
 
     /// <summary>Creates the panel for <paramref name="info"/>; the content is built by <see cref="CreateContent"/>.</summary>
     /// <param name="textEngine">The text engine of the editor window, on which a bitmap font is registered for its sample text; null shows no sample.</param>
-    public AssetPreviewPanel(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime, AssetPreviewInfo info, FontStashSharpTextEngine textEngine = null)
+    /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
+    public AssetPreviewPanel(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime, AssetPreviewInfo info, FontStashSharpTextEngine textEngine = null, IWindowInputSource windowInputSource = null)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(graphicsDevice);
@@ -85,15 +98,27 @@ internal sealed class AssetPreviewPanel : IDisposable
         _editorRuntime = editorRuntime;
         _info = info;
         _textEngine = textEngine;
+        _windowInputSource = windowInputSource;
     }
 
     /// <summary>What the panel shows.</summary>
     public AssetPreviewInfo Info => _info;
 
     /// <summary>Text of the status line (why a preview is missing, or what the audio preview does).</summary>
-    public string StatusMessage => _statusText?.Text ?? string.Empty;
+    public string StatusMessage => _statusMessage;
 
-    /// <summary>Builds the content on first call; returns the same element afterwards.</summary>
+    /// <summary>
+    /// True when the kind is shown in the standard viewport, with the file details in the Inspector (ADR-0300): a 3D model.
+    /// </summary>
+    public bool UsesStandardViewport => _info.Kind == AssetPreviewKind.Model;
+
+    /// <summary>The standard viewport of the tab, or null when the kind has none or the content is not built yet.</summary>
+    internal WorldViewportPanel ViewportPanel => _viewportPanel;
+
+    /// <summary>
+    /// Builds the content on first call; returns the same element afterwards. A kind shown in the standard viewport gets only
+    /// the viewport; the other kinds get the file name, the lines, the status and their preview area.
+    /// </summary>
     public MGElement CreateContent()
     {
         if (_root != null)
@@ -101,36 +126,14 @@ internal sealed class AssetPreviewPanel : IDisposable
             return _root;
         }
 
-        var header = new MGTextBlock(_window, "[b]" + FTTokenizer.EscapeMarkdown(_info.FileName) + "[/b]  [opacity=0.65]read-only preview[/opacity]")
-        {
-            Margin = new Thickness(8, 6, 8, 4),
-            WrapText = true,
-        };
-
-        var lines = new MGStackPanel(_window, Orientation.Vertical)
-        {
-            Spacing = 1,
-            Margin = new Thickness(8, 0, 8, 4),
-        };
-        foreach (AssetPreviewLine line in _info.Lines)
-        {
-            lines.TryAddChild(new MGTextBlock(_window, "[opacity=0.65]" + FTTokenizer.EscapeMarkdown(line.Label) + ":[/opacity]  " + FTTokenizer.EscapeMarkdown(line.Value))
-            {
-                WrapText = true,
-            });
-        }
-
-        _statusText = new MGTextBlock(_window, string.Empty)
-        {
-            Margin = new Thickness(8, 0, 8, 6),
-            Opacity = 0.75f,
-            WrapText = true,
-        };
-
+        EnsureInfoElements();
         _root = new MGDockPanel(_window);
-        _root.TryAddChild(header, Dock.Top);
-        _root.TryAddChild(lines, Dock.Top);
-        _root.TryAddChild(_statusText, Dock.Top);
+        if (!UsesStandardViewport)
+        {
+            _root.TryAddChild(_header, Dock.Top);
+            _root.TryAddChild(_lines, Dock.Top);
+            _root.TryAddChild(_statusText, Dock.Top);
+        }
 
         MGElement preview = BuildPreview();
         if (preview != null)
@@ -141,10 +144,99 @@ internal sealed class AssetPreviewPanel : IDisposable
         return _root;
     }
 
+    /// <summary>
+    /// The Inspector content of the tab: the file name, the lines read from the file and the status line, as read-only rows.
+    /// Shown by the editor's Inspector while the tab is the active document; built on first call and returned afterwards.
+    /// A kind that keeps its details in the tab gets a short note instead.
+    /// </summary>
+    public MGElement CreateInspectorContent()
+    {
+        if (_inspectorRoot != null)
+        {
+            return _inspectorRoot;
+        }
+
+        EnsureInfoElements();
+        _inspectorRoot = new MGStackPanel(_window, Orientation.Vertical)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+
+        if (UsesStandardViewport)
+        {
+            _inspectorRoot.TryAddChild(_header);
+            _inspectorRoot.TryAddChild(_lines);
+            _inspectorRoot.TryAddChild(_statusText);
+        }
+        else
+        {
+            _inspectorRoot.TryAddChild(new MGTextBlock(_window, "The details of this file are shown in its tab.")
+            {
+                Margin = new Thickness(8, 6, 8, 4),
+                Opacity = 0.75f,
+                WrapText = true,
+            });
+        }
+
+        return _inspectorRoot;
+    }
+
+    /// <summary>Routes the input of the frame to the standard viewport; no-op for the other kinds.</summary>
+    public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard = false, bool editorShellBlocksPointer = false)
+    {
+        _viewportPanel?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
+    }
+
+    /// <summary>Releases the input of the standard viewport when a press lands outside it; no-op for the other kinds.</summary>
+    public void ReleaseInputIfOutside(Point position)
+    {
+        _viewportPanel?.ReleaseInputIfOutside(position);
+    }
+
+    /// <summary>Binds the standard viewport before the hosted runtime draws; no-op for the other kinds.</summary>
+    public void DrawViewport(GameTime gameTime)
+    {
+        _viewportPanel?.DrawViewport(gameTime);
+    }
+
     /// <summary>Re-binds the model view's texture after the views were drawn; no-op for the other kinds.</summary>
     public void RefreshAfterDraw()
     {
         _modelViewport?.RefreshAfterDraw();
+    }
+
+    private void EnsureInfoElements()
+    {
+        if (_header != null)
+        {
+            return;
+        }
+
+        _header = new MGTextBlock(_window, "[b]" + FTTokenizer.EscapeMarkdown(_info.FileName) + "[/b]  [opacity=0.65]read-only preview[/opacity]")
+        {
+            Margin = new Thickness(8, 6, 8, 4),
+            WrapText = true,
+        };
+
+        _lines = new MGStackPanel(_window, Orientation.Vertical)
+        {
+            Spacing = 1,
+            Margin = new Thickness(8, 0, 8, 4),
+        };
+        foreach (AssetPreviewLine line in _info.Lines)
+        {
+            _lines.TryAddChild(new MGTextBlock(_window, "[opacity=0.65]" + FTTokenizer.EscapeMarkdown(line.Label) + ":[/opacity]  " + FTTokenizer.EscapeMarkdown(line.Value))
+            {
+                WrapText = true,
+            });
+        }
+
+        _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
+        {
+            Margin = new Thickness(8, 0, 8, 6),
+            Opacity = 0.75f,
+            WrapText = true,
+        };
     }
 
     /// <summary>Starts the audio preview on the Editor bus. Does nothing for a file that is not audio.</summary>
@@ -226,6 +318,9 @@ internal sealed class AssetPreviewPanel : IDisposable
         _disposed = true;
         StopPreview();
 
+        // The viewport goes first: it stops showing the preview world before the world and the model are released.
+        _viewportPanel?.Dispose();
+        _viewportPanel = null;
         _modelViewport?.Dispose();
         _modelViewport = null;
         ReleaseModel();
@@ -632,9 +727,26 @@ internal sealed class AssetPreviewPanel : IDisposable
             return null;
         }
 
-        _modelViewport = new ModelPreviewViewport(_window, _graphicsDevice, _editorRuntime, minHeight: 320);
-        MGElement content = _modelViewport.CreateContent();
+        if (_windowInputSource == null)
+        {
+            SetStatus("The 3D preview needs the editor window input, which is not available.");
+            ReleaseModel();
+            return null;
+        }
+
+        // ADR-0300: the preview world of the model is shown in the standard viewport, which frames the model when it opens.
+        _modelViewport = new ModelPreviewViewport(_window, _graphicsDevice, _editorRuntime);
         _modelViewport.ShowSkinnedModel(_model, Path.GetFileNameWithoutExtension(_info.FullPath));
+        // A click selects the model, so F frames it again as in the entity document; the model cannot be moved.
+        _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)
+        {
+            EnablePreviewSelection = true,
+            EnablePreviewGizmo = false,
+        };
+        MGElement content = _viewportPanel.CreateContent();
+        _viewportPanel.SetWorldOverride(_modelViewport.GetOrCreatePreviewWorld());
+        _viewportPanel.SetEnvironmentOverride(_modelViewport.EnvironmentOverride);
+        _viewportPanel.FocusEntity(_modelViewport.ModelEntity);
         return content;
     }
 
@@ -713,6 +825,7 @@ internal sealed class AssetPreviewPanel : IDisposable
 
     private void SetStatus(string message)
     {
+        _statusMessage = message ?? string.Empty;
         if (_statusText != null)
         {
             _statusText.Text = FTTokenizer.EscapeMarkdown(message);

@@ -22,15 +22,18 @@ using MonoGame.Extended;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// A 3D view of one model on neutral preview lighting, rendered into a render target and shown in an <see cref="MGImage"/>.
-/// Reusable by any document that shows a model: <see cref="ShowModel"/> displays a <see cref="StaticModel"/> (an in-memory one
-/// is enough), <see cref="ShowSkinnedModel"/> a <see cref="RiggedModel"/> through the runtime component (ADR-0290),
-/// <see cref="Clear"/> empties the view and <see cref="Dispose"/> releases the view, the render target and the preview world.
+/// The preview world of one model on neutral preview lighting, and optionally its own view rendered into a render target and
+/// shown in an <see cref="MGImage"/>. Reusable by any document that shows a model: <see cref="ShowModel"/> displays a
+/// <see cref="StaticModel"/> (an in-memory one is enough), <see cref="ShowSkinnedModel"/> a <see cref="RiggedModel"/> through the
+/// runtime component (ADR-0290), <see cref="Clear"/> empties the world and <see cref="Dispose"/> releases the view, the render
+/// target and the preview world. A document that shows the world in the standard viewport (ADR-0300) reads
+/// <see cref="GetOrCreatePreviewWorld"/>, <see cref="ModelEntity"/> and <see cref="EnvironmentOverride"/> and never calls
+/// <see cref="CreateContent"/>, so no render target is created.
 /// </summary>
 /// <remarks>
 /// The viewport does not own the model: the caller releases the model's own resources. The model is scaled and centred so
-/// its bounding box fits a fixed size, and the camera looks at it from a fixed three-quarter angle; the lights of the preview
-/// rig are therefore always sized for the model whatever its units. Modeled on <see cref="MaterialPreviewViewport"/>.
+/// its bounding box fits a fixed size, and the camera of its own view looks at it from a fixed three-quarter angle; the lights
+/// of the preview rig are therefore always sized for the model whatever its units. Modeled on <see cref="MaterialPreviewViewport"/>.
 /// </remarks>
 internal sealed class ModelPreviewViewport : IDisposable
 {
@@ -126,6 +129,20 @@ internal sealed class ModelPreviewViewport : IDisposable
     /// <summary>The rigged model currently shown, or null.</summary>
     public RiggedModel SkinnedModel { get; private set; }
 
+    /// <summary>The entity that holds the model shown, or null; a standard viewport frames it.</summary>
+    public Entity ModelEntity => _modelEntity;
+
+    /// <summary>The neutral lighting environment of the preview, for a standard viewport that shows the preview world.</summary>
+    public WorldEnvironmentSettings EnvironmentOverride => _environmentOverride;
+
+    /// <summary>Returns the preview world (with its light rig), creating it on first call. Creates no view.</summary>
+    public World GetOrCreatePreviewWorld()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        EnsurePreviewWorldCreated();
+        return _previewWorldDriver.World!;
+    }
+
     /// <summary>Builds the MGUI content (a bordered image fed by the render target). Returns the same element on later calls.</summary>
     public MGElement CreateContent()
     {
@@ -183,7 +200,7 @@ internal sealed class ModelPreviewViewport : IDisposable
         ArgumentNullException.ThrowIfNull(model);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        EnsureRenderViewCreated();
+        EnsurePreviewWorldCreated();
         RemoveModelEntity();
         Model = model;
         AssignNeutralMaterials(model);
@@ -204,7 +221,7 @@ internal sealed class ModelPreviewViewport : IDisposable
         ArgumentNullException.ThrowIfNull(model);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        EnsureRenderViewCreated();
+        EnsurePreviewWorldCreated();
         RemoveModelEntity();
         SkinnedModel = model;
         AddModelEntity(GltfModelPreview.CreateComponent(model), name);

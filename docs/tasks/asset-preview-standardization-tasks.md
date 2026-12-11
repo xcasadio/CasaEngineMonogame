@@ -132,7 +132,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 
 ## Phase 1 — Aperçus 3D
 
-### ⏳ T1.1 — Aperçu `.gltf` / `.glb` dans la vue standard, métadonnées dans l'Inspector
+### ✅ T1.1 — Aperçu `.gltf` / `.glb` dans la vue standard, métadonnées dans l'Inspector
 
 - Objectif : le cas signalé par l'auteur. Le modèle s'affiche dans un `WorldViewportPanel` pilotable ; File, Extension, Size, GLB version, glTF version, Meshes, Materials, Images, Nodes passent dans l'Inspector en lecture seule.
 - Fichiers : `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `ModelPreviewViewport.cs`, `GameEditor.cs`, `EditorDocumentKind.cs`, `docs/editor/asset-documents.md`.
@@ -143,6 +143,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
   4. Mettre à jour `asset-documents.md` (section « glTF model preview » et « Limits »).
 - Validation : build, tests (`GltfModelPreviewTests`, `GltfModelPreviewRuntimeParityGpuTests` inchangés), smoke sur `battle-model-actor-0-party-member-0.glb`.
 - Commit : `feat(editor): show glTF previews in the standard viewport with an inspector`
+- Note de validation (2026-12-11) : build de `CasaEngine.Editor` sans erreur ; 74 tests filtrés (`GltfModelPreview`, `AssetPreview`, `ContextualToolPanel`, `EditorHistoryContext`) réussis ; capture d'automation sur `battle-model-actor-0-party-member-0.glb` (projet FF7, `viewport.editor.json` restauré) : modèle dans la vue standard avec grille, métadonnées dans l'Inspector, Hierarchy « No hierarchy » ; orbite essayée par l'auteur pendant l'essai. Le modèle reste mis à l'échelle à 2 unités par `ModelPreviewViewport` (taille du jeu de lumières) ; les gizmos des lumières d'aperçu s'affichent comme dans les documents Entity et Material.
 
 ### ⏳ T1.2 — Document `.staticModel` dans la vue standard, meshes et matériaux dans l'Inspector
 

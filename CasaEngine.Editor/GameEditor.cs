@@ -203,6 +203,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private Animation2dTimelinePanel _animation2dTimelinePanel;
     private MGElement _animation2dTimelineContent;
     private MGStackPanel _spriteInspectorView;
+    private MGStackPanel _assetPreviewInspectorView;
+    private AssetPreviewPanel _activeAssetPreviewPanel;
     private MGStackPanel _particleInspectorView;
     private ContextualDockPanelHost _toolboxPanelHost;
     private MGElement _toolboxContent;
@@ -1881,6 +1883,15 @@ public partial class GameEditor : Game, IObservableUpdate
                 ContentFactory = GetOrCreateCutsceneDetailsContent,
                 Refresh = _ => RefreshCutsceneViews(),
             });
+
+            _inspectorPanelHost.Register(new ContextualPanelDefinition
+            {
+                Role = EditorPanelRole.Inspector,
+                DocumentKind = EditorDocumentKind.AssetPreview,
+                Title = "Inspector",
+                ContentFactory = GetOrCreateAssetPreviewInspectorContent,
+                Refresh = _ => RefreshAssetPreviewViews(),
+            });
         }
 
         _inspectorContent ??= _inspectorPanelHost.CreateContent();
@@ -2008,6 +2019,34 @@ public partial class GameEditor : Game, IObservableUpdate
 
         RefreshSpriteViews();
         return _spriteInspectorView;
+    }
+
+    private MGElement GetOrCreateAssetPreviewInspectorContent()
+    {
+        _assetPreviewInspectorView ??= new MGStackPanel(_mainWindow, Orientation.Vertical)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+
+        RefreshAssetPreviewViews();
+        return _assetPreviewInspectorView;
+    }
+
+    private void RefreshAssetPreviewViews()
+    {
+        if (_assetPreviewInspectorView == null)
+        {
+            return;
+        }
+
+        _assetPreviewInspectorView.TryRemoveAll();
+        if (_activeAssetPreviewPanel == null)
+        {
+            return;
+        }
+
+        _assetPreviewInspectorView.TryAddChild(_activeAssetPreviewPanel.CreateInspectorContent());
     }
 
     private MGElement GetOrCreateTileMapInspectorContent()
@@ -2648,6 +2687,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             ActivateCutsceneDocument(panel.Id, cutsceneInspectorPanel);
         }
+        else if (_assetPreviewPanels.TryGetValue(panel.Id, out var assetPreviewPanel))
+        {
+            ActivateAssetPreviewDocument(panel.Id, assetPreviewPanel);
+        }
 
         RefreshActiveHistoryContext(panel.Id);
     }
@@ -2690,6 +2733,11 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var materialViewportPanel in _materialViewportPanels.Values)
             {
                 materialViewportPanel.ReleaseInputIfOutside(e.Position);
+            }
+
+            foreach (var assetPreviewPanel in _assetPreviewPanels.Values)
+            {
+                assetPreviewPanel.ReleaseInputIfOutside(e.Position);
             }
         };
     }
@@ -3419,7 +3467,13 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (_assetPreviewPanels.TryGetValue(panelId, out var assetPreviewPanel))
         {
-            // Disposing stops the audio and releases the textures and the model of the preview.
+            if (ReferenceEquals(_activeAssetPreviewPanel, assetPreviewPanel))
+            {
+                _activeAssetPreviewPanel = null;
+                RefreshAssetPreviewViews();
+            }
+
+            // Disposing stops the audio and releases the viewport, the textures and the model of the preview.
             assetPreviewPanel.Dispose();
             _assetPreviewPanels.Remove(panelId);
         }
@@ -4262,6 +4316,19 @@ public partial class GameEditor : Game, IObservableUpdate
         RefreshActiveHistoryContext();
     }
 
+    private void ActivateAssetPreviewDocument(string panelId, AssetPreviewPanel previewPanel)
+    {
+        _activeAssetPreviewPanel = previewPanel;
+        _editorContext.SetActiveDocument(new EditorDocumentContext(
+            EditorDocumentKind.AssetPreview,
+            panelId,
+            previewPanel.Info.FileName,
+            previewPanel));
+        SyncGlobalSelectionFromActiveDocument();
+        RefreshActiveHistoryContext();
+        RefreshAssetPreviewViews();
+    }
+
     private void ActivateTileMapDocument(string panelId, TileMapEditorPanel tileMapEditorPanel)
     {
         _activeTileMapEditorPanel = tileMapEditorPanel;
@@ -4338,6 +4405,13 @@ public partial class GameEditor : Game, IObservableUpdate
             && TryGetAudioMixerPanel(activeDocumentPanelId, out var audioMixerPanel))
         {
             ActivateAudioMixerDocument(activeDocumentPanelId, audioMixerPanel);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
+            && _assetPreviewPanels.TryGetValue(activeDocumentPanelId, out var assetPreviewPanel))
+        {
+            ActivateAssetPreviewDocument(activeDocumentPanelId, assetPreviewPanel);
             return;
         }
 
@@ -5658,7 +5732,7 @@ public partial class GameEditor : Game, IObservableUpdate
         bool createdPanel = false;
         if (!_assetPreviewPanels.TryGetValue(panelId, out var previewPanel))
         {
-            previewPanel = new AssetPreviewPanel(_mainWindow, GraphicsDevice, _editorRuntime, info, _fontStashSharpEngine);
+            previewPanel = new AssetPreviewPanel(_mainWindow, GraphicsDevice, _editorRuntime, info, _fontStashSharpEngine, _windowInputSource);
             _assetPreviewPanels.Add(panelId, previewPanel);
             createdPanel = true;
         }
@@ -7754,6 +7828,14 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var entityAssetEditorPanel in _entityAssetEditorPanels.Values)
             {
                 entityAssetEditorPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
+            }
+        }
+
+        using (EditorPerformanceProbe.BeginPhase("AssetPreviewPanels.UpdateInput"))
+        {
+            foreach (var assetPreviewPanel in _assetPreviewPanels.Values)
+            {
+                assetPreviewPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
             }
         }
 
@@ -11440,6 +11522,10 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var entityAssetEditorPanel in _entityAssetEditorPanels.Values)
             {
                 entityAssetEditorPanel.DrawViewport(gameTime);
+            }
+            foreach (var assetPreviewPanel in _assetPreviewPanels.Values)
+            {
+                assetPreviewPanel.DrawViewport(gameTime);
             }
             foreach (var animation2dInspectorPanel in _animation2dInspectorPanels.Values)
             {
