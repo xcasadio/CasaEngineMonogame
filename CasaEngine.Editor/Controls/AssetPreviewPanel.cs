@@ -5,6 +5,7 @@ using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.AssetPreview;
+using CasaEngine.EditorServices.Audio;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Fonts;
 using CasaEngine.Framework.Assets.Loaders;
@@ -120,6 +121,15 @@ internal sealed class AssetPreviewPanel : IDisposable
         _ => false,
     };
 
+    /// <summary>
+    /// True when the file name, the lines and the status are in the Inspector rather than in the tab: the kinds of
+    /// <see cref="UsesStandardViewport"/>, and audio, whose tab keeps Play, Stop and the drawing of the file (plan D11).
+    /// </summary>
+    public bool ShowsDetailsInInspector => UsesStandardViewport || _info.Kind == AssetPreviewKind.Audio;
+
+    /// <summary>Tag of the drawing of an audio file, for the tests.</summary>
+    internal const string AudioWaveformTag = "audio-preview-waveform";
+
     /// <summary>The standard viewport of the tab, or null when the kind has none or the content is not built yet.</summary>
     internal WorldViewportPanel ViewportPanel => _viewportPanel;
 
@@ -136,7 +146,7 @@ internal sealed class AssetPreviewPanel : IDisposable
 
         EnsureInfoElements();
         _root = new MGDockPanel(_window);
-        if (!UsesStandardViewport)
+        if (!ShowsDetailsInInspector)
         {
             _root.TryAddChild(_header, Dock.Top);
             _root.TryAddChild(_lines, Dock.Top);
@@ -170,7 +180,7 @@ internal sealed class AssetPreviewPanel : IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
-        if (UsesStandardViewport)
+        if (ShowsDetailsInInspector)
         {
             _inspectorRoot.TryAddChild(_header);
             _inspectorRoot.TryAddChild(_lines);
@@ -564,17 +574,40 @@ internal sealed class AssetPreviewPanel : IDisposable
 
     // ------------------------------------------------------------------- audio
 
+    /// <summary>
+    /// Play and Stop, then the drawing of the file decoded once, as the sound document draws it (plan D11). The header lines are in
+    /// the Inspector.
+    /// </summary>
     private MGElement BuildAudioPreview()
     {
         var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
         {
             Spacing = 4,
-            Margin = new Thickness(8, 0, 8, 8),
-            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(8, 6, 8, 8),
         };
         toolbar.TryAddChild(CreateButton("Play", PlayPreview));
         toolbar.TryAddChild(CreateButton("Stop", StopPreview));
-        return toolbar;
+
+        AudioWaveformResult waveformResult = AudioWaveformBuilder.BuildFromFile(_info.FullPath);
+        var envelope = new AudioEnvelopeControl(_window, new WaveformEnvelopeSource { Waveform = waveformResult.Waveform })
+        {
+            ShowLevelMarks = false,
+            Tag = AudioWaveformTag,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(8, 0, 8, 2),
+        };
+        var waveformText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(SoundAssetInspectorPanel.DescribeWaveform(waveformResult)))
+        {
+            Margin = new Thickness(8, 0, 8, 8),
+            VerticalAlignment = VerticalAlignment.Top,
+            Opacity = 0.7f,
+        };
+
+        var panel = new MGDockPanel(_window);
+        panel.TryAddChild(toolbar, Dock.Top);
+        panel.TryAddChild(envelope, Dock.Top);
+        panel.TryAddChild(waveformText, Dock.Top);
+        return panel;
     }
 
     private MGButton CreateButton(string label, Action onClick)

@@ -244,12 +244,13 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 - Commit : `feat(editor): play a single audio preview at a time`
 - Note de validation (2026-12-11) : build de l'éditeur sans erreur ; tests `SoundAssetInspectorPanel|AssetSelector|AssetPreview` : 135 réussis, dont le nouveau `APreview_StopsThePreviewOfAnotherTab_AndOnlyItsOwnerStopsIt`. L'onglet remplacé affiche « Stopped: another preview started. ». Doc : `docs/engine/audio-system.md`.
 
-### ⏳ T3.2 — Forme d'onde des `wav` et `ogg`
+### ✅ T3.2 — Forme d'onde des `wav` et `ogg`
 
 - Objectif : (D11) l'aperçu d'un `wav` ou d'un `ogg` montre Play/Stop et la forme d'onde du `.sound` ; format, fréquence, canaux et durée dans l'Inspector.
 - Fichiers : `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/WaveformEnvelopeSource.cs` (sorti de `SoundAssetInspectorPanel`), `docs/editor/asset-documents.md`, ADR-0300 (exception audio).
 - Validation : build, tests, capture d'automation sur un `wav`.
 - Commit : `feat(editor): draw the waveform of wav and ogg previews`
+- Note de validation (2026-12-11) : build de l'éditeur sans erreur ; tests `SoundAssetInspectorPanel|AssetSelector|AssetPreview` réussis. Capture d'automation sur `CutsceneAudioLifetimeSample/Audio/theme.wav` : Play/Stop, forme d'onde et « 1.81 s, 22050 Hz, mono » dans l'onglet ; nom, taille, format, fréquence, canaux, bits et durée dans l'Inspector. Pas de test unitaire : `AssetPreviewPanel` exige un `GraphicsDevice`, absent du banc MGUI sans GPU. `WaveformEnvelopeSource` sorti de `SoundAssetInspectorPanel` vers son propre fichier, `DescribeWaveform` rendu interne pour être partagé.
 
 ---
 

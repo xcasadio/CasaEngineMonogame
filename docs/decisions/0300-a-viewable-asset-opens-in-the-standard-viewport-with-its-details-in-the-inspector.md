@@ -22,7 +22,7 @@ Verified on `main` at `62897f838`:
 - **Exceptions.**
   - The UI screen designer (`.screen`) keeps its 2D layout view: it places elements, it does not look at an asset.
   - The tile map editor keeps its own 2D view with pan and zoom, used to paint tiles.
-  - Audio has nothing to draw: the `.sound` document moves its parameters to the Inspector and keeps the waveform and Play/Stop; `wav` and `ogg` previews and the `.audioMixer` document stay as they are.
+  - Audio has nothing to draw: the `.sound` document moves its parameters to the Inspector and keeps the waveform and Play/Stop; `wav` and `ogg` previews do the same (header in the Inspector, waveform and Play/Stop in the tab); the `.audioMixer` document stays as it is. A single preview plays at a time in the whole editor: starting one stops the one playing in another tab.
   - Text and binary previews stay read-only text views.
 - **Future assets.** A new viewable asset type gets a document that follows the rule; an engine asset format without a document is out of the rule until it gets one.
 
