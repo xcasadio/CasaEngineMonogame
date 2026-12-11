@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -92,6 +93,57 @@ public sealed class ScreenTexelGridTests
 
         Assert.False(ScreenTexelGrid.TryCompute(in world, in viewProjection, 0, 1080, SourceWidth, SourceHeight, out _, out _));
         Assert.False(ScreenTexelGrid.TryCompute(in world, in viewProjection, 1440, 1080, 0, SourceHeight, out _, out _));
+    }
+
+    // A backdrop as a consumer project poses it: a root posed like the camera, 421 units from the origin of the world, and
+    // layers of 512 x 512 texels centred on the camera axis at depth d, scaled by d / 386, the nearest 0.125 unit away.
+    private static readonly Vector3 BackdropPosition = new(57.075665f, 6.2659917f, -421.63568f);
+    private static readonly Quaternion BackdropRotation = new(-0.05284238f, -0.060380246f, -0.0032480457f, 0.99677044f);
+    private static readonly (float Depth, float Scale)[] BackdropLayers =
+    {
+        (41.84375f, 0.1084035f), (40.28125f, 0.10435557f), (38.71875f, 0.10030764f), (34.0625f, 0.08824482f),
+        (18.4375f, 0.047765546f), (9.5625f, 0.024773316f), (0.125f, 0.0003238342f),
+    };
+
+    [Theory]
+    [InlineData(1440, 1080, 4.5f, true)]
+    [InlineData(960, 720, 3f, false)]
+    public void LayersOfABackdropFarFromTheOrigin_GetTheSameGrid_AlongTheirChain(int width, int height, float texelPixels,
+        bool singleViewDisagrees)
+    {
+        // The camera holds the rotation normalized, as measured in that project (w = 0.99677056); the root keeps the written one.
+        var camera = new PerspectiveCameraComponent { Position = BackdropPosition, Orientation = Quaternion.Normalize(BackdropRotation) };
+        // The view as the camera builds it: its world matrix without scale, inverted in single precision.
+        var view = Matrix.Invert(camera.WorldMatrixNoScale);
+        var projection = Matrix.CreatePerspectiveFieldOfView(0.60281813f, (float)width / height, 0.015625f, 43.40625f);
+        var root = new TransformComponent { Position = BackdropPosition, Orientation = BackdropRotation };
+        var quad = Matrix.CreateScale(512f, 512f, 1f);
+
+        var singleViewGrids = new HashSet<(Vector2, Vector2)>();
+        foreach (var (depth, scale) in BackdropLayers)
+        {
+            var layer = new TransformComponent { Position = new Vector3(0f, 0f, -depth), Scale = new Vector3(scale, scale, 1f), Parent = root };
+
+            Assert.True(ScreenTexelGrid.TryCompute(layer, in quad, camera, in view, in projection, width, height, 512, 512,
+                out var origin, out var size));
+            Assert.Equal(new Vector2(width / 2f - 256f * texelPixels, height / 2f - 256f * texelPixels), origin);
+            Assert.Equal(new Vector2(texelPixels, texelPixels), size);
+
+            // The same layer with the camera's single-precision view, as before the view was rebuilt in double precision.
+            if (ScreenTexelGrid.TryCompute(layer, in quad, null, in view, in projection, width, height, 512, 512,
+                    out var singleViewOrigin, out var singleViewSize))
+            {
+                singleViewGrids.Add((singleViewOrigin, singleViewSize));
+            }
+        }
+
+        // With the single-precision view the nearest layer does not agree with the others at 4.5 pixels per texel (measured in a
+        // consumer project: a texel of 4.5009766 pixels and an origin a quarter of a pixel away); at 3 the gap stays within the
+        // rounding. That is what the view in double precision repairs.
+        if (singleViewDisagrees)
+        {
+            Assert.True(singleViewGrids.Count > 1, $"grids with the single-precision view: {string.Join(", ", singleViewGrids)}");
+        }
     }
 
     private static Matrix ViewProjection(int width, int height)

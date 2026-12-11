@@ -18,7 +18,7 @@ public static class RenderFrameFactory
             camera.ViewMatrix,
             camera.ProjectionMatrix,
             camera.Position,
-            viewportRect);
+            viewportRect) { Camera = camera };
     }
 
     /// <summary>
@@ -33,7 +33,7 @@ public static class RenderFrameFactory
             camera.Position,
             viewportRect,
             in environment,
-            null);
+            null) { Camera = camera };
     }
 
     /// <summary>
@@ -61,7 +61,7 @@ public static class RenderFrameFactory
             viewportRect,
             in environment,
             lighting,
-            shadows);
+            shadows) { Camera = camera };
     }
 
     /// <summary>

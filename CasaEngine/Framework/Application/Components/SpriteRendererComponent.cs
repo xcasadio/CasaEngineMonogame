@@ -62,6 +62,9 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // a screen grid is reported once), null for every other entry; and the source rectangle of the entry, in texels. Both
         // are assigned on every entry, like DrawOrder.
         public object ScreenTexelOwner;
+
+        // ADR-0301: the quad of the entry before its world transform, for the grid of an entry owned by a scene component.
+        public Matrix QuadMatrix;
         public Rectangle SourceInTexture;
     }
 
@@ -246,7 +249,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         UpdateBuffer();
         _linearColor = frame.Environment.LinearColorActive;
-        Draw(frame.View, frame.Projection);
+        Draw(frame.View, frame.Projection, frame.Camera);
 
         graphicsDevice.DepthStencilState = previousDepthStencilState;
         graphicsDevice.RasterizerState = previousRasterizerState;
@@ -256,7 +259,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         Clear();
     }
 
-    private void Draw(Matrix view, Matrix projection)
+    private void Draw(Matrix view, Matrix projection, CameraComponent camera)
     {
         // The effect keeps its parameters from one draw to the next: start from the neutral window, whatever the last
         // draw that used the effect left behind.
@@ -335,8 +338,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             }
 
             if (spriteDisplayData.ScreenTexelOwner != null
-                && ScreenTexelGrid.TryCompute(in spriteDisplayData.WorldMatrix, in viewProjection, graphicsDevice.Viewport.Width,
-                    graphicsDevice.Viewport.Height, spriteDisplayData.SourceInTexture.Width, spriteDisplayData.SourceInTexture.Height,
+                && TryComputeScreenGrid(in spriteDisplayData, camera, in view, in projection, in viewProjection, graphicsDevice.Viewport,
                     out var gridOrigin, out var gridTexelSize))
             {
                 var texelEffect = GetScreenTexelEffect();
@@ -948,6 +950,24 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         return _psxQuadEffect ??= _game.Content.Load<Effect>(PsxQuadContentName);
     }
 
+    /// <summary>
+    /// The screen grid of a snapped entry (ADR-0301). An entry owned by a scene component is computed along its whole chain,
+    /// and the camera's, in double precision, so that layers far from the origin of the world agree; any other owner from the
+    /// world matrix of the entry.
+    /// </summary>
+    private static bool TryComputeScreenGrid(in SpriteDisplayData entry, CameraComponent camera, in Matrix view, in Matrix projection,
+        in Matrix viewProjection, Viewport viewport, out Vector2 gridOrigin, out Vector2 gridTexelSize)
+    {
+        if (entry.ScreenTexelOwner is SceneComponent owner)
+        {
+            return ScreenTexelGrid.TryCompute(owner, in entry.QuadMatrix, camera, in view, in projection, viewport.Width, viewport.Height,
+                entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
+        }
+
+        return ScreenTexelGrid.TryCompute(in entry.WorldMatrix, in viewProjection, viewport.Width, viewport.Height,
+            entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
+    }
+
     private Effect GetScreenTexelEffect()
     {
         return _screenTexelEffect ??= _game.Content.Load<Effect>(ScreenTexelSpriteContentName);
@@ -1401,6 +1421,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                 position.X - origin.X * scale.X + (sourceInTexture.Width / 2f) * scale.X,
                 position.Y + origin.Y * scale.Y - (sourceInTexture.Height / 2f) * scale.Y,
                 z));
+        spriteDisplayData.QuadMatrix = spriteDisplayData.WorldMatrix;
         if (hasWorldTransform)
         {
             spriteDisplayData.WorldMatrix *= worldTransform;
