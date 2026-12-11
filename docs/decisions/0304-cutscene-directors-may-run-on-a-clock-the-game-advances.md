@@ -27,7 +27,7 @@ Facts of the code at `7a023b7ba`:
 - **P2. End step.** A wait or a gesture of `s` seconds, with `s` > 0, ends after `max(1, ceil(s × rate − 0.001))` steps. A positive duration lasts at least one step, as a positive wait lasts at least one world update.
 - **P3. Clip time.** On the k-th step since `PlayClip` started the clip (k = 0 on its first step), the clip shows `(k + 0.5) / rate × speed`, clamped to its duration. With STEP keys at j / rate, step k shows key k.
 - **P4. World-time actions.** A cutscene that holds an action following the world's time is refused at `Play` under a manual director. The director's state becomes `Invalid`, with one message per action that names it.
-- **P5. Clips.** The director advances a clip started by `PlayClip`. It pauses the clip and poses it with `SeekAnimation` at each `Step()`. These calls do not count as another caller. When the play ends or stops, the clip stays paused on its last pose (ADR-0303 P2).
+- **P5. Clips.** The director advances a clip started by `PlayClip`. It pauses the clip and poses it at each `Step()` through an internal drive of the animation controller (`SkinnedMeshComponent.DriveAnimation`), not through `SeekAnimation`, which raises no clip event (P6). These calls do not count as another caller. When the play ends or stops, the clip stays paused on its last pose (ADR-0303 P2).
 - **P6. Clip events.** The director raises the clip's event keyframes, `AnimationLooped` and `AnimationFinished` on the step that crosses them, by the same dispatch as normal playback.
 
 ## Consequences

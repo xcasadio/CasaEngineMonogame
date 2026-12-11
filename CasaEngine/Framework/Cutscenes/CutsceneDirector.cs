@@ -61,10 +61,6 @@ public sealed class CutsceneDirector
     public int StepsPerSecond { get; }
 
     /// <summary>
-    /// The coroutine manager the plays of this director run on: the world's, or its own for a game-driven clock (ADR-0304).
-    /// Read lazily, because the world's own director is built before the world holds its runtime systems.
-    /// </summary>
-    /// <summary>
     /// The steps a positive duration lasts on a game-driven clock (ADR-0304 P2): the first step at which the elapsed time
     /// reaches it, within a thousandth of a step, and at least one, as a positive wait of the world lasts at least one update.
     /// </summary>
@@ -74,6 +70,10 @@ public sealed class CutsceneDirector
         return steps < 1d ? 1 : steps >= int.MaxValue ? int.MaxValue : (int)steps;
     }
 
+    /// <summary>
+    /// The coroutine manager the plays of this director run on: the world's, or its own for a game-driven clock (ADR-0304).
+    /// Read lazily, because the world's own director is built before the world holds its runtime systems.
+    /// </summary>
     internal CoroutineManager Coroutines => _manualCoroutines ?? _world.RuntimeSystems.CoroutineManager;
 
     /// <summary>

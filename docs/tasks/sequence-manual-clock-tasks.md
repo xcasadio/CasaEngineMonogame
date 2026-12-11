@@ -196,9 +196,10 @@ Base : `main` du moteur à `7a023b7ba` (plans précédents fusionnés). Branche 
 - Note : `CutsceneManualClockDemo` (thème Cutscenes, inscrite en dernier) : l'attaque de la démo des gestes sur une paire d'acteurs, directeur à 15 pas par seconde avancé par l'accumulateur de la démo ; Espace relance, S met l'horloge en pause, R avance d'un pas en pause (touches des autres démos de cutscene, pas de nouvelle entrée de mappage). Lancée deux fois 30 s (`CASAENGINE_START_DEMO`, depuis `CasaEngine.Demos/`, verrou pris et rendu) : sept lectures chacune, `arrived` au pas 14, `hit` au pas 25, `done` au pas 37 à chaque lecture, aucune erreur au journal ; l'image n'est pas vue (reste à la recette). Doc : section « Game-driven clock (ADR-0304) », en-tête mis à jour, `demos-check-notes.md`, `demos-main-menu.md`. `check-docs --strict` sans sa boucle `SIZE` (copie temporaire, supprimée) : 0 violation.
 - Commit : `docs(cutscenes): document the game-driven clock, with a demo`
 
-### ⏳ T2.2 — Vérification indépendante et recette
+### 🧪 T2.2 — Vérification indépendante et recette
 
 - Objectif : une vérification neuve (rôle `verifier`) de la Validation globale, puis la recette de l'auteur (démo).
+- Note : vérificateur neuf (rôle `verifier`), **CONFIRMED** le 2026-12-11 sur `7a023b7ba..dbce18d02` : builds des deux solutions 0 erreur ; suite complète 11697 réussis, 0 échec ; 23 sondes hors dépôt réussies (cadences 7, 24, 30 et 60 pour N de 1 à 400 ; gestes sur N de 1 à 400 et valeurs finales exactes au bit ; clips à vitesse 0,5, 2 et 3, durée non entière, image clé à la durée, boucle avec événements ; mises à jour du monde sans effet ; refus imbriqué dans `Repeat` → `At` → `Parallel` ; `Play`, `Clear` et libération appelés depuis un gestionnaire pendant `Step` ; 1000 pas sans allocation). Remarques corrigées : A1 (commentaire XML de `Coroutines` mal placé) et A2 (ADR-0304 P5 nommait `SeekAnimation`) ; A3 (un clip `wait: "none"` n'est pas posé au pas où la lecture finit, conforme à D1) et A4 (`Step()` sur un directeur libéré ne lève rien) restent des limites mineures. **Reste : la recette de l'auteur** (démo `Cutscene manual clock demo` : pause, pas à pas, image).
 - Commit : `docs(plan): record the verification of the game-driven clock`
 
 ---
