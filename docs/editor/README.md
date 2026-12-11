@@ -28,7 +28,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.10 -->
 
-- [cutscene-editor.md](cutscene-editor.md) — Implemented. The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, roles and the `Event` action, and a transport-driven preview in an isolated world.
+- [cutscene-editor.md](cutscene-editor.md) — Implemented. The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, roles, the `Event` action and the entity gestures, and a transport-driven preview in an isolated world.
 - [cutscene-editor-design-notes.md](cutscene-editor-design-notes.md) — Design only. Planned work for the cutscene editor that the code does not contain yet; the implemented editor is described in `cutscene-editor.md`.
 - [timeline_control_architecture.md](timeline_control_architecture.md) — Partial. How `TimelineControl` is built: its sub-controls and grid layout, view state and time/screen transform, ruler ticks, item drawing, hit testing, selection, scroll and zoom; ideas not built are in the design notes.
 - [timeline_control_architecture-design-notes.md](timeline_control_architecture-design-notes.md) — Design only. Ideas for the timeline control that the code does not contain: header action buttons, per-track mute, lock and visibility, a vertical hover guide and drag guides, a `ViewChanged` event, vertical zoom, multiple …

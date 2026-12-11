@@ -1,7 +1,7 @@
 # Demos: what to check by eye
 
 > **Status:** Implemented
-> **Verified against:** `50a642fb`
+> **Verified against:** `09f78dab0`
 > **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -40,6 +40,25 @@ Each cube is bound to the role by its own play, and each play runs on its own ex
   when its `Event` action raises `arrived`, then returns to its colour 1.2 s later (`done`); a stop halts both; a restart
   leaves nothing behind.
 - The log (`log.txt` next to the executable) holds one line per event: `[CutsceneRolesDemo] Red: event 'arrived' payload 'gold' at 2,25 s`.
+
+## Cutscene gestures demo
+
+One generic attack, built in code as a cutscene asset, plays on two pairs of skinned actors (an attacker and a target, the same
+model asset) at the same time. The asset declares the roles `attacker` and `target` and the play parameter `reach`. The front
+pair is played by the world's own director with a reach of 0; the back pair, whose target is bigger, by an extra director
+(`WorldRuntimeSystems.CreateCutsceneDirector`) with a reach of 1.5 m. The actors have no dynamic body and no character controller.
+
+- Same keys as the MoveTo demo; they act on both pairs. R puts the actors back on their start pose and restarts. Each pair also
+  starts again by itself 1.5 s after its play has completed.
+- Check, in each pair: the attacker turns towards its target (0.3 s); it walks up to it with the walk clip, and stops 1 m from
+  it in the front pair and 2.5 m from it in the back pair (the visible effect of the `reach` parameter); it plays the run clip once
+  as its attack; at the `hit` event the target jumps to a held pose (the one frame `TPose` clip, started by the demo code); the
+  attacker steps back 0.8 m and returns to its start position and rotation; a stop halts both plays where they are, and a
+  restart leaves nothing behind.
+- The click sound (`menu_click`, the one the audio demo uses) is requested when the attack lands (`PlaySound` with `entity`); the
+  asset is not spatial, so the position has no audible effect. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction.
+- The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
+  `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,6 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
 
 ## Environment showcase
 

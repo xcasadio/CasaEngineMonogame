@@ -305,11 +305,18 @@ Base : `chantier/sequence-roles-events` à `c6e1ad2d4` (plan précédent termin�
 
 ## Phase 3 — Démo, documentation, vérification
 
-### ⏳ T3.1 — Démo et documentation
+### 🧪 T3.1 — Démo et documentation
 
 - Objectif : une démo d'attaque générique sur deux paires de modèles à squelette, un même asset et deux lecteurs (voir « Validation globale »). Le document du moteur et celui de l'éditeur décrivent chaque geste, les paramètres de lecture et leurs limites (P2, P6, P8, une image de retard de D5).
 - Fichiers : `CasaEngine.Demos/Demos/` (sur le modèle d'`AnimationBlendDemo.cs` et de `CutsceneRolesDemo.cs`), `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, `docs/editor/cutscene-editor.md`, les `README.md` et listes de démos concernés.
 - Validation : démo lancée une fois, journal sans erreur ; contrôle des docs.
+- Note (2026-12-11) : démo construite, en attente de son lancement par la session principale (🧪).
+  - **Démo** `CutsceneGesturesDemo` (`CasaEngine.Demos/Demos/`, thème Cutscenes, enregistrée en dernier dans `DemosGame` pour ne déplacer aucun index de `CASAENGINE_START_DEMO`) : un asset construit en code (comme `CutsceneRolesDemo`, pas d'entrée de catalogue) déclare les rôles `attacker` et `target` et lit le paramètre `reach`. Racine `Sequence` : `FaceEntity` (0,3 s), `Parallel` (`MoveRelative` 0,6 s, `stop_distance` 1, `stop_distance_add` `reach` ; `PlayClip` `Walk` en boucle, `wait: none`), `Event` `arrived`, `PlayClip` `Run` (`wait: end`), `Event` `hit`, `PlaySound` `entity: $target`, `MoveBy` de 0,8 m vers l'arrière (0,4 s), `RestoreTransform` (0,4 s), `Event` `done`. Deux paires d'acteurs, un même asset : la paire avant sur le directeur du monde (`reach` 0, cible à l'échelle 1), la paire arrière sur un directeur en plus (`reach` 1,5, cible à l'échelle 1,6). Les acteurs sont des entités à `SkinnedMeshComponent` racine, sans corps dynamique ni `CharacterControllerComponent` (P8).
+  - **Modèle et clips** : `SkinnedMesh/Soldier.glb` (déjà utilisé par `SkeletalAnimationBlendingDemo`), partagé par les quatre acteurs, avec ses quatre clips `Idle`, `Walk`, `Run` et `TPose` (noms et durées vérifiés par un test jetable, supprimé : 1,97 s, 1,03 s, 0,7 s, 0,03 s). Aucun clip d'attaque ni de réaction : `Run`, joué une fois, tient lieu d'attaque, et `TPose` (une seule image, tenue après sa fin) de réaction. Au `hit`, le code de la démo joue `PlayAnimation("TPose", false)` sur la cible de ce lecteur. Aucun asset ajouté.
+  - **Son** : `Audio/menu_click.sound` (id `b41f0a6c-…`, déjà utilisé par `AudioDemo`). Il n'est pas spatial : la position est sans effet audible.
+  - **Trace** : texte à l'écran (`PostDraw`) et journal, une ligne par événement avec l'horloge de sa lecture. Chaque paire repart 1,5 s après un `Ended` à l'état `Completed` (le redémarrage se fait dans `Update`, jamais dans le gestionnaire) ; les touches `Cutscene.Restart`, `Cutscene.Stop` et `Cutscene.Reset` agissent sur les deux.
+  - **Docs** (en-têtes mis à jour, `Verified against` `09f78dab0`) : `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (section « Entity gestures » : champs et défauts, paramètres de lecture, pose de `RestoreTransform`, limites P2, P6, P8, D5, O6, `speed`, `hold`), `docs/editor/cutscene-editor.md` (section « Entity gestures », durées déclarées, marqueur à zéro, barre de `PlayClip` (P7), rôles et `toward`, rapport de paramètre manquant), les deux `README.md`, `demos-check-notes.md` et `demos-main-menu.md`. Compte des actions : 32 (valeur du code).
+  - **Reste à faire** : lancer la démo une fois (journal sans erreur, effet visible de `reach`), puis passer la tâche à ✅.
 - Commit : `docs(cutscenes): document entity gestures, with a demo`
 
 ### ⏳ T3.2 — Vérification indépendante et recette

@@ -1,7 +1,7 @@
 # Demos main screen
 
 > **Status:** Implemented
-> **Verified against:** `50a642fb`
+> **Verified against:** `09f78dab0`
 > **Summary:** The main screen of `CasaEngine.Demos` (themed demo tree, one fresh world per demo), how to add a demo, the demo input mapping and the environment variables that automate a run.
 > **Code:** `CasaEngine.Demos/DemosGame.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `DemoInput`, `Demo`
 
@@ -53,7 +53,7 @@ The themes and their demos are a learning path, in this order (ADR-0090). The re
 | Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
 | Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, World resume demo |
-| Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo |
+| Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo |
 | 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |
 | UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo |
 | Audio | Audio demo |

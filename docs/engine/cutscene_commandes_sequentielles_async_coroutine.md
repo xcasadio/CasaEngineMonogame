@@ -1,11 +1,11 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `50a642fb`
-> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 27 actions, their JSON, roles that bind one asset to different entities, the `Event` action, extra directors, failures, events and limits.
-> **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `EventCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
+> **Verified against:** `09f78dab0`
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 32 actions, their JSON, roles that bind one asset to different entities, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, failures, events and limits.
+> **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
-Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below. The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
+Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
 
 ## Architecture
 
@@ -57,7 +57,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `Parallel` | `actions` | until all end | each child starts as its own coroutine (owner = the director, name `Cutscene.Parallel[i]`), the parent waits for every handle in order; an empty list ends at once, with a warning |
 | `At` | `seconds`, `actions` | yes | see "At" below |
 | `Repeat` | `count`, `actions` | yes | see "Repeat" below |
-| `PlaySound` | `sound_asset_id`, `volume` (0..1, default 1), `bus_name` (default empty, keeps the asset bus) | no | plays the `.sound` asset on the audio service, volume = asset volume times `volume`; the asset handle is acquired for the action only (ADR-0037) |
+| `PlaySound` | `sound_asset_id`, `volume` (0..1, default 1), `bus_name` (default empty, keeps the asset bus), `entity` (optional) | no | plays the `.sound` asset on the audio service, volume = asset volume times `volume`; the asset handle is acquired for the action only (ADR-0037). With `entity`, the sound starts at the position of that entity: see "Entity gestures" |
 | `PlayMusic` | `sound_asset_id`, `fade_in_seconds`, `crossfade` (default true) | no | streams the track; with `crossfade` the previous tracks fade out over `fade_in_seconds` |
 | `StopMusic` | `fade_out_seconds` | no | `Music.StopAll(fade)` |
 | `FadeMusic` | `target_volume` (0..1), `duration_seconds` | yes | ramps the Music bus volume; a duration of 0 applies the target at once |
@@ -66,6 +66,11 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `OpenScreen` | `target` (screen id or name) | no | opens a data-driven screen on the active UI view |
 | `PlayVideo` | `target` (screen id or name) | yes | opens a screen with `Video` elements, waits until none plays, removes it; fails if the screen has no `Video` element |
 | `Event` | `name` (required), `payload` (optional text) | no | raises `CutsceneDirector.EventRaised` at once and goes on in the same update; see "Event" |
+| `PlayClip` | `entity`, `clip` (both required), `loop` (false), `wait` (`end` or `none`, default `end`), `hold` (false), `speed` (1, above 0), `fade_seconds` (0) | with `wait: "end"` | plays a named clip of a skinned mesh; see "Entity gestures" |
+| `FaceEntity` | `entity`, `toward` (both required), `seconds` (0), `yaw_offset_degrees` (0) | yes, `seconds` | turns an entity about the vertical axis so that its front points at another entity |
+| `MoveRelative` | `entity`, `toward` (both required), `stop_distance` (0), `stop_distance_add` (optional parameter name), `seconds` (0), `keep_height` (true) | yes, `seconds` | moves an entity in a straight line toward another, up to a stop distance |
+| `MoveBy` | `entity` (required), `offset` {x,y,z} (zero), `seconds` (0) | yes, `seconds` | moves an entity by an offset in its own frame |
+| `RestoreTransform` | `entity` (a `$role`), `position` (true), `rotation` (true), `seconds` (0) | yes, `seconds` | returns an entity to the pose it had when the play started |
 | `ChangeWorld` | `target` (world file name) | no | asks the game to load another world at the next update |
 | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `Repeat`, `ExitOnInput` | see "Sprite, repeat and exit-on-input actions" | | |
 | `PlayVideoSprite`, `StartVideoSprite` | `entity` | see their sections | |
@@ -82,11 +87,11 @@ Same fields as `MoveTo`, but the entity is driven through the navigation stack. 
 
 ### Validation
 
-`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; a missing or negative `frames`; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. With roles (below), it also refuses an `Event` without `name`, an empty, duplicated or non-identifier role name, and an `entity` of the form `$name` whose role the asset does not declare. Empty `Sequence`, `Parallel`, `Repeat` and `At` are warnings.
+`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; a missing or negative `frames`; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. With roles (below), it also refuses an `Event` without `name`, an empty, duplicated or non-identifier role name, and an `entity` of the form `$name` whose role the asset does not declare. The rules of the entity gestures are in "Entity gestures". Empty `Sequence`, `Parallel`, `Repeat` and `At` are warnings.
 
 ## CutsceneDirector
 
-Public API: `Play(CutsceneAsset)`, `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>)` (roles, below), `Stop()`, `IsPlaying`, `GetDebugSnapshot()`, events `Ended`, `ActionStarted`, `ActionEnded`, `EventRaised`, properties `PlayElapsedSeconds`, `PlayElapsedFrames`, `EffectHost`.
+Public API: `Play(CutsceneAsset)`, `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>)` (roles, below), `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>, IReadOnlyDictionary<string, float>)` (roles and play parameters, see "Entity gestures"), `Stop()`, `IsPlaying`, `GetDebugSnapshot()`, events `Ended`, `ActionStarted`, `ActionEnded`, `EventRaised`, properties `PlayElapsedSeconds`, `PlayElapsedFrames`, `EffectHost`.
 
 - **States** (`CutsceneRuntimeState`): `Idle`, `Playing`, `Completed`, `Stopped`, `Invalid`, `Failed`.
 - **Play.** A null asset throws `ArgumentNullException`. It stops the play in progress, validates the asset (an invalid asset goes to `Invalid`, starts nothing and raises no `Ended`), then starts one coroutine owned by the director and named `Cutscene:<asset name>` on `World.CoroutineManager`.
@@ -104,7 +109,7 @@ Entity binding: an `entity` field that does not start with `$` is an entity name
 A role lets one asset be played by different entities. The asset declares role names, its actions target a role, and each play binds every role to an entity.
 
 - **Declaration.** `CutsceneAsset.Roles`, saved as `"roles": ["attacker", "target"]` and left out when empty. A role name is not empty, is unique in the asset and is made of ASCII letters, digits, `-` and `_`.
-- **Reference.** An action targets a role with `$name` in its `entity` field, for example `{ "type": "MoveTo", "entity": "$attacker", ... }`. The ten actions that have an `entity` field accept it: `MoveTo`, `NavigateTo`, `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack` and `StartCameraTrack`. A name without `$` stays an entity name, so an entity whose name begins with `$` can no longer be targeted by name.
+- **Reference.** An action targets a role with `$name` in its `entity` field, for example `{ "type": "MoveTo", "entity": "$attacker", ... }`. The ten actions that had an `entity` field accept it: `MoveTo`, `NavigateTo`, `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack` and `StartCameraTrack`; so do the entity gestures (`entity`, and `toward` of `FaceEntity` and `MoveRelative`) and `PlaySound` when it has an `entity`. A name without `$` stays an entity name, so an entity whose name begins with `$` can no longer be targeted by name.
 - **Binding.** `CutsceneDirector.Play(asset, roles)` takes a dictionary from role name to `Entity`. The director copies it: changing the dictionary afterwards changes nothing, and the bindings are cleared when the play ends, before the `Ended` handlers run. A binding for a role the asset does not declare is ignored. `Play(asset, null)` throws `ArgumentNullException`; `Play(asset)` is the call without bindings.
 - **Unbound role.** A declared role without a binding starts nothing: the state is `Invalid`, no `Ended` is raised, and the validation messages of the debug snapshot name the role (`roles[0]: Role 'attacker' of cutscene '<name>' is not bound to an entity.`). A role that no action uses must still be bound.
 - **Resolution.** `$name` is resolved when the action starts, to the bound `Entity`, and that entity must still be in the world, which is checked by reference (never by name). An entity that left the world fails the play like an entity that is not found (`... target entity '$attacker' was not found.`). The `finally` blocks of `PlayVideoSprite` and `PlayCameraTrack` also check by reference, so two entities with the same name do not mix up.
@@ -140,6 +145,68 @@ world.RuntimeSystems.ReleaseCutsceneDirector(director);
 - **Limit: the debug snapshot.** `GetDebugSnapshot().ActiveCoroutines` selects the coroutines whose owner is named `CutsceneDirector`, and every director has that name: with extra directors the list holds the coroutines of all of them.
 - **Limit: one world.** The extra directors belong to the world that created them; nothing moves a play from one world to another.
 
+
+## Entity gestures (ADR-0303)
+
+Five actions act on an entity: play a skeletal clip, turn toward another entity, approach it, step by an offset and return to the start pose. `PlaySound` can also play where an entity stands. They are generic: they do not know what an attack is. The game answers them with `Event` (for example it plays a reaction clip on the target at an impact `Event`). Units are seconds, world metres and, for the angle written in an asset, degrees. Like the other actions, they name an entity or a `$role`, which is how one asset can serve any pair of actors.
+
+| Action | Fields (default) | What it does |
+|---|---|---|
+| `PlayClip` | `entity`, `clip`, `loop` (false), `wait` (`"end"` or `"none"`, default `"end"`), `hold` (false), `speed` (1), `fade_seconds` (0) | Plays the clip on the root `SkinnedMeshComponent` of the entity, or else the first one among its components. With `fade_seconds` above 0 the clip is cross-faded in. `speed` is applied to `AnimationPlaybackSpeed`. With `wait: "end"` the action ends when the clip ends (after `duration / speed`, and, with a fade, after the fade); with `wait: "none"` it ends at once and the clip carries on. |
+| `FaceEntity` | `entity`, `toward`, `seconds` (0), `yaw_offset_degrees` (0) | Turns the entity about the vertical axis of the world until its front, `Forward` (-Z of the component), turned by the offset, points at `toward`. It takes the shortest way, over `seconds`, and writes the exact final rotation. The other axes of its orientation are kept. |
+| `MoveRelative` | `entity`, `toward`, `stop_distance` (0), `stop_distance_add` (a parameter name, optional), `seconds` (0), `keep_height` (true) | Moves the entity in a straight line, over `seconds`, to the point on the line that joins it to `toward`, at the distance `stop_distance` plus the value of the named play parameter. With `keep_height`, the distance is measured in the plane perpendicular to the vertical axis, and the entity keeps its own height. An entity already that close, or at the same point, does not move, and the action still lasts `seconds`. A distance that is negative or not a finite number fails the play. The final position is exact. |
+| `MoveBy` | `entity`, `offset` {x,y,z} (zero), `seconds` (0) | Moves the entity by `offset`, expressed in its own frame as it is when the action starts (so a step back is the positive Z of an entity that faces -Z). The final position is exact. |
+| `RestoreTransform` | `entity` (a `$role` only), `position` (true), `rotation` (true), `seconds` (0) | Returns the entity to the position and/or the rotation it had when the play started, over `seconds`. The validator refuses a plain entity name, and an action where `position` and `rotation` are both false. |
+| `PlaySound` | `entity` (optional) | With `entity`, the sound is played at the position of the entity when the action starts, with the spatial setting of the sound asset. Without it, nothing changes. The field is written only when it is given. |
+
+```json
+{ "type": "Sequence", "actions": [
+    { "type": "FaceEntity", "entity": "$attacker", "toward": "$target", "seconds": 0.3 },
+    { "type": "Parallel", "actions": [
+        { "type": "MoveRelative", "entity": "$attacker", "toward": "$target", "stop_distance": 1.0, "stop_distance_add": "reach", "seconds": 0.6 },
+        { "type": "PlayClip", "entity": "$attacker", "clip": "Walk", "loop": true, "wait": "none" } ] },
+    { "type": "PlayClip", "entity": "$attacker", "clip": "Run", "wait": "end" },
+    { "type": "Event", "name": "hit" },
+    { "type": "PlaySound", "sound_asset_id": "b41f0a6c-2d58-4a19-9f73-0c5e8a91d2b4", "entity": "$target" },
+    { "type": "MoveBy", "entity": "$attacker", "offset": { "x": 0, "y": 0, "z": 0.8 }, "seconds": 0.4 },
+    { "type": "RestoreTransform", "entity": "$attacker", "seconds": 0.4 } ] }
+```
+
+### Play parameters
+
+`CutsceneDirector.Play(asset, roles, parameters)` also takes named numbers, `IReadOnlyDictionary<string, float>`. The only reader today is `MoveRelative.stop_distance_add`, which names a parameter whose value is added to `stop_distance`: the game computes it per play, for example from the size of the target.
+
+```csharp
+director.Play(asset,
+    new Dictionary<string, Entity> { ["attacker"] = a, ["target"] = t },
+    new Dictionary<string, float> { ["reach"] = 1.5f });
+```
+
+- The dictionary is copied. Like the role bindings, it is cleared when the play ends (before the `Ended` handlers run), after an invalid play and at each new `Play`. A null `roles` or `parameters` throws `ArgumentNullException`: an asset without a role passes an empty dictionary. The other `Play` overloads pass no parameter.
+- A parameter name follows the rule of role names: ASCII letters, digits, `-` and `_`. An empty name means "no parameter".
+- A parameter that an action names and that is not supplied makes the play `Invalid`, before anything starts, with one message per action that reads it: `Play parameter 'reach' of cutscene 'x' is not supplied, and MoveRelative reads it.` A parameter that nothing reads is ignored. Two directors can play the same asset with different values, as in `CutsceneGesturesDemo`.
+
+### The pose that `RestoreTransform` returns to
+
+`Play` records, for each role it binds to an entity that has a root component, the **local** position and orientation of that component (`LocalPosition`, `LocalOrientation`). It does so at `Play`, not when the first gesture runs, and only for a valid play. The pose is cleared like the bindings. `RestoreTransform` interpolates the current local pose to the recorded one and writes the exact values at the end, only the components it is asked to restore. It writes the local pose, so a root component that has a parent returns exactly to where it was.
+
+### Time and who drives the transform
+
+- A gesture that takes `seconds` follows the play clock (`PlayElapsedSeconds`) and writes the exact final value when it ends. Because that clock advances after the coroutines, a gesture lags `Wait` by one update (D5).
+- A gesture fails when it starts, naming the entity and the reason, if the entity has a dynamic physics body or a `CharacterControllerComponent`: those systems write the transform every update, and the engine has no rule to suspend them. A kinematic or static body is allowed. A gesture needs a root component: an entity without one fails the action. A play that is stopped leaves the entity where it is.
+- The calculations use the vertical axis of the world: `world.PhysicsWorld?.SpacePolicy?.Up`, else `Vector3.Up`.
+
+### Limits of the entity gestures
+
+- **A clip keeps playing when the play stops (P2).** `Stop` and a replacing `Play` do not stop a clip that `PlayClip` started, like `MoveSprite` leaves its sprite: the pose it reached stays. A `wait: "end"` action never blocks a play: if another caller replaces the clip (another `PlayAnimation`, a `PlayClip`, `StopAnimation`, a graph), the action ends at the update where it sees it, and if the entity leaves the world it fails. The check reads `SkinnedMeshComponent.AnimationPlayGeneration`, which rises at each of those calls.
+- **The sound does not follow the entity (P6).** `PlaySound` with `entity` reads the position once, when it starts. A sound that should follow its source is the job of `SoundEmitterComponent`. A sound asset whose spatial mode is `None` plays as without `entity`.
+- **A driven entity is refused (P8).** An entity with a dynamic body or a character controller fails `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform`. A kinematic one is allowed. Root motion of a clip is neither enabled nor consumed by `PlayClip`.
+- **One update behind `Wait` (D5).** See above.
+- **World-pose gestures and a parent (O6).** `FaceEntity`, `MoveRelative` and `MoveBy` read and write the world pose of the root component, and `SceneComponent.Orientation` adds the quaternions of its parent instead of composing them. They are exact for a root component that has no parent. `RestoreTransform` writes the local pose and is exact either way.
+- **`speed` stays on the component.** `PlayClip` always sets `AnimationPlaybackSpeed`, even to 1, and does not restore it afterwards: the next clips of that component play at that speed.
+- **`hold: false` is the same as `hold: true`.** The animation controller keeps the last pose of a clip that is not looped after its end, whatever `hold` says; the field is read, validated and saved, but adds no behaviour.
+- **A target of a name and a role.** `toward` and `entity` resolve like any `entity` field. A `$role` that is not declared is refused by the validator in `toward` too.
+- **A gesture does not arbitrate.** Two plays that move or animate the same entity are not arbitrated: the last writer wins.
 
 ## Sprite, repeat and exit-on-input actions (ADR-0129)
 
@@ -308,7 +375,7 @@ Example, the sprite actions of one lap:
 
 ## Editor
 
-Cutscenes are opened, edited (action tree, typed properties, timeline, preview in an isolated world), saved and previewed in the editor: see [../editor/cutscene-editor.md](../editor/cutscene-editor.md). The editor services are in `CasaEngine.EditorServices/Cutscenes/` (`CutsceneActionCatalog`, `CutsceneEditSession`, `CutsceneTimelineProjection`, `CutscenePreviewEffectHost`, ...) and the panels in `CasaEngine.Editor/Controls/Cutscene*Panel.cs`. The editor adds, renames and removes the roles of a cutscene and edits the `Event` action; its preview does not bind roles and reports an unbound role instead of playing.
+Cutscenes are opened, edited (action tree, typed properties, timeline, preview in an isolated world), saved and previewed in the editor: see [../editor/cutscene-editor.md](../editor/cutscene-editor.md). The editor services are in `CasaEngine.EditorServices/Cutscenes/` (`CutsceneActionCatalog`, `CutsceneEditSession`, `CutsceneTimelineProjection`, `CutscenePreviewEffectHost`, ...) and the panels in `CasaEngine.Editor/Controls/Cutscene*Panel.cs`. The editor adds, renames and removes the roles of a cutscene and edits the `Event` action; its preview does not bind roles or supply play parameters, and reports an unbound role or a missing parameter instead of playing. The entity gestures have catalogue entries, typed properties and declared durations in the editor (see the editor page).
 
 ## Limits
 
@@ -318,6 +385,6 @@ Cutscenes are opened, edited (action tree, typed properties, timeline, preview i
 
 ## Samples and tests
 
-- Demos: `CutsceneMoveToDemo` (`Content/Cutscenes/move_to_direct.cutscene`), `CutsceneNavigateToDemo` (`Content/Cutscenes/navigate_to_grid.cutscene`) and `CutsceneRolesDemo` (an asset built in code: one role, two cubes, two extra directors, an `Event` that flashes the cube), registered under the Cutscenes theme of `DemosGame`.
+- Demos: `CutsceneMoveToDemo` (`Content/Cutscenes/move_to_direct.cutscene`), `CutsceneNavigateToDemo` (`Content/Cutscenes/navigate_to_grid.cutscene`) and `CutsceneRolesDemo` (an asset built in code: one role, two cubes, two extra directors, an `Event` that flashes the cube) and `CutsceneGesturesDemo` (an asset built in code: two roles, a play parameter and the entity gestures, played on two pairs of skinned actors by the world's director and an extra one, with a reaction clip played by the demo on the `hit` event), registered under the Cutscenes theme of `DemosGame`.
 - Sample projects with a README: `Projects/SpriteCutsceneSample`, `Projects/SpriteDrawOrderSample`, `Projects/TimedScreenSample`, `Projects/VideoSpriteSample`, `Projects/VideoSpriteExitSample`, `Projects/VideoSample`.
 - Tests: `CasaEngine.Tests/Cutscenes/` (director, serializer, each action family, effect host, notifications, `Ended` handler exceptions, sample data) and `CasaEngine.Tests/EditorServices/Cutscenes/`.
