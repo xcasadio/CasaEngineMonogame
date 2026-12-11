@@ -32,7 +32,7 @@ public static class CutsceneRoles
         return ReferencePrefix + roleName;
     }
 
-    /// <summary>A role name is not empty and made of letters, digits, <c>-</c> and <c>_</c>.</summary>
+    /// <summary>A role name is not empty and made of ASCII letters, digits, <c>-</c> and <c>_</c>.</summary>
     public static bool IsValidName(string roleName)
     {
         if (string.IsNullOrEmpty(roleName))
@@ -43,7 +43,7 @@ public static class CutsceneRoles
         for (int index = 0; index < roleName.Length; index++)
         {
             char character = roleName[index];
-            if (!char.IsLetterOrDigit(character) && character != '-' && character != '_')
+            if (!char.IsAsciiLetterOrDigit(character) && character != '-' && character != '_')
             {
                 return false;
             }

@@ -106,6 +106,9 @@ public sealed class CutsceneRolesTests
     [InlineData("$attacker")]
     [InlineData("a.b")]
     [InlineData("a/b")]
+    [InlineData("cr\u00e9ateur")]
+    [InlineData("\uff41")]
+    [InlineData("\u0431")]
     public void Validate_RefusesARoleNameThatIsNotAnIdentifier(string role)
     {
         CutsceneAsset asset = CreateAsset(role);

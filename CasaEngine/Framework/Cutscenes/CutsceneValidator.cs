@@ -305,7 +305,7 @@ public static class CutsceneValidator
             }
             else if (!CutsceneRoles.IsValidName(role))
             {
-                result.AddError(path, $"Role name '{role}' is not an identifier: use letters, digits, '-' and '_'.");
+                result.AddError(path, $"Role name '{role}' is not an identifier: use ASCII letters, digits, '-' and '_'.");
             }
 
             for (int earlier = 0; earlier < index; earlier++)
