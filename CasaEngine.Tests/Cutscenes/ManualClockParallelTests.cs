@@ -8,9 +8,8 @@ namespace CasaEngine.Tests.Cutscenes;
 public sealed class ManualClockParallelTests
 {
     private const int Rate = 15;
-    private const string Pending = "Fails until the branches of a Parallel start on its step (ADR-0306, task T1.2).";
 
-    [Theory(Skip = Pending)]
+    [Theory]
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(7)]
@@ -29,7 +28,7 @@ public sealed class ManualClockParallelTests
         Assert.Equal(new[] { "a@0", $"b@{steps}" }, EventSteps(root));
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public void AnAtOfNSteps_InAParallel_RaisesItsEventOnStepN_ForNFrom1To400()
     {
         for (int steps = 1; steps <= 400; steps++)
@@ -43,7 +42,7 @@ public sealed class ManualClockParallelTests
         }
     }
 
-    [Theory(Skip = Pending)]
+    [Theory]
     [InlineData(1)]
     [InlineData(5)]
     [InlineData(30)]
@@ -64,7 +63,7 @@ public sealed class ManualClockParallelTests
         Assert.Equal(new[] { $"d@{steps}" }, EventSteps(root));
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public void ANestedParallel_FollowsTheSameRules()
     {
         var root = new ParallelCutsceneActionData
@@ -93,7 +92,7 @@ public sealed class ManualClockParallelTests
         Assert.Equal(new[] { "e@0", "g@3", "f@6" }, EventSteps(root));
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public void AParallelOfOneBranch_RaisesItsEventsOnTheStepsOfTheSameSequence()
     {
         static SequenceCutsceneActionData Track() => new()
@@ -147,7 +146,7 @@ public sealed class ManualClockParallelTests
         Assert.True(director.IsPlaying);
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public void AnEndlessRepeatOfAParallelThatTakesNoStep_Fails_LikeTheSameRepeatOfASequence()
     {
         string Run(CutsceneActionData lap)
@@ -172,7 +171,7 @@ public sealed class ManualClockParallelTests
         Assert.Equal(sequence, parallel);
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public void AnEndlessRepeatOfAParallelOfOneStep_PlaysOneLapPerStep()
     {
         var root = new RepeatCutsceneActionData
@@ -192,7 +191,7 @@ public sealed class ManualClockParallelTests
         Assert.Equal(new[] { "lap@0", "lap@1", "lap@2", "lap@3", "lap@4", "lap@5" }, trace);
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public void APlayStartedByAHandlerDuringAStep_StartsOnTheNextStep()
     {
         var world = new World();
