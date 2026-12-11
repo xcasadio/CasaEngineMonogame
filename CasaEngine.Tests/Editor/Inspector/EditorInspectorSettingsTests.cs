@@ -88,6 +88,31 @@ public sealed class EditorInspectorSettingsTests : IDisposable
     }
 
     [Fact]
+    public void A_Width_Beyond_The_Integers_Is_Skipped()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(EditorInspectorSettings.GetPath(_directory))!);
+        File.WriteAllText(
+            EditorInspectorSettings.GetPath(_directory),
+            """{ "inspectors": { "entity": { "label_column_width": 99999999999999999999999 }, "other": { "label_column_width": 3000000000 } } }""");
+
+        EditorInspectorSettings settings = EditorInspectorSettings.Load(_directory);
+
+        Assert.False(settings.TryGetLabelColumnWidth("entity", out _));
+        Assert.False(settings.TryGetLabelColumnWidth("other", out _));
+    }
+
+    [Fact]
+    public void Saving_Without_A_Project_Folder_Does_Nothing()
+    {
+        var settings = new EditorInspectorSettings();
+        settings.SetLabelColumnWidth("entity", 200);
+
+        settings.SaveIfDirty(string.Empty);
+
+        Assert.True(settings.IsDirty);
+    }
+
+    [Fact]
     public void A_Width_Must_Be_Positive()
         => Assert.Throws<ArgumentOutOfRangeException>(() => new EditorInspectorSettings().SetLabelColumnWidth("entity", 0));
 }

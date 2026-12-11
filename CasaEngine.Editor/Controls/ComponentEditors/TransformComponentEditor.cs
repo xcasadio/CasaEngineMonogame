@@ -52,7 +52,8 @@ public class TransformComponentEditor : ComponentEditorBase
             value => SceneComponent.LocalTransform.Orientation = value);
         transform.Property("Rotation", new InspectorProperty<Vector3>(
             () => SceneComponent.LocalTransform.Orientation.GetYawPitchRoll(),
-            value => orientation.TrySetValue(Quaternion.CreateFromYawPitchRoll(value.X, value.Y, value.Z))).WithDefaultValue(Vector3.Zero));
+            // No default value: GetYawPitchRoll does not read the identity back as zero (O13), the reset button would never leave.
+            value => orientation.TrySetValue(Quaternion.CreateFromYawPitchRoll(value.X, value.Y, value.Z))));
         transform.Property("Scale", CreateProperty(
             "Scale",
             () => SceneComponent.LocalTransform.Scale,

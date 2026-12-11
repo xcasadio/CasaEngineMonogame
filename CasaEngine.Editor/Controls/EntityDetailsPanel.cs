@@ -55,8 +55,10 @@ public sealed class EntityDetailsPanel
     private MGDockPanel _componentDetails;
     private MGTextBlock _componentHeaderText;
     private MGInspector _componentInspector;
-    private EditorInspectorSettings _inspectorSettings;
-    private string _inspectorSettingsDirectory;
+    // Shared by every panel (the world details and the entity asset inspector) so that neither overwrites the other's saved state.
+    private static EditorInspectorSettings s_inspectorSettings;
+    private static string s_inspectorSettingsDirectory;
+    private EditorInspectorSettings _appliedInspectorSettings;
     private long _inspectorSettingsSaveDueAt;
     private long _inspectorSettingsSeenRevision;
     private MGTextBlock _componentSummaryText;
@@ -670,49 +672,59 @@ public sealed class EntityDetailsPanel
     private EditorInspectorSettings GetInspectorSettings()
     {
         string directory = EngineEnvironment.ProjectPath;
-        if (_inspectorSettings == null || !string.Equals(directory, _inspectorSettingsDirectory, StringComparison.OrdinalIgnoreCase))
+        if (s_inspectorSettings == null || !string.Equals(directory, s_inspectorSettingsDirectory, StringComparison.OrdinalIgnoreCase))
         {
-            _inspectorSettings?.SaveIfDirty(_inspectorSettingsDirectory);
-            _inspectorSettings = string.IsNullOrWhiteSpace(directory) ? new EditorInspectorSettings() : EditorInspectorSettings.Load(directory);
-            _inspectorSettingsDirectory = directory;
+            if (!string.IsNullOrWhiteSpace(s_inspectorSettingsDirectory))
+            {
+                s_inspectorSettings?.SaveIfDirty(s_inspectorSettingsDirectory);
+            }
+
+            s_inspectorSettings = string.IsNullOrWhiteSpace(directory) ? new EditorInspectorSettings() : EditorInspectorSettings.Load(directory);
+            s_inspectorSettingsDirectory = directory;
+        }
+
+        if (!ReferenceEquals(_appliedInspectorSettings, s_inspectorSettings))
+        {
+            _appliedInspectorSettings = s_inspectorSettings;
             _inspectorSettingsSaveDueAt = 0;
-            if (_inspectorSettings.TryGetLabelColumnWidth(InspectorSettingsKey, out int width))
+            if (s_inspectorSettings.TryGetLabelColumnWidth(InspectorSettingsKey, out int width))
             {
                 _componentInspector.LabelColumnWidth = width;
             }
         }
 
-        return _inspectorSettings;
+        return s_inspectorSettings;
     }
 
     private void OnComponentInspectorLabelColumnWidthChanged(object sender, EventArgs e)
     {
-        if (_inspectorSettings != null && _componentInspector.LabelColumnWidth > 0)
+        if (_appliedInspectorSettings != null && _componentInspector.LabelColumnWidth > 0)
         {
-            _inspectorSettings.SetLabelColumnWidth(InspectorSettingsKey, _componentInspector.LabelColumnWidth);
+            _appliedInspectorSettings.SetLabelColumnWidth(InspectorSettingsKey, _componentInspector.LabelColumnWidth);
         }
     }
 
     // A changed setting (a group folded, the splitter dragged) is written once it has not changed for a moment.
     private void SaveInspectorSettingsWhenDue()
     {
-        if (_inspectorSettings == null || !_inspectorSettings.IsDirty || string.IsNullOrWhiteSpace(_inspectorSettingsDirectory))
+        EditorInspectorSettings settings = s_inspectorSettings;
+        if (settings == null || !settings.IsDirty || string.IsNullOrWhiteSpace(s_inspectorSettingsDirectory))
         {
             _inspectorSettingsSaveDueAt = 0;
             return;
         }
 
         long now = System.Environment.TickCount64;
-        if (_inspectorSettingsSaveDueAt == 0 || _inspectorSettings.Revision != _inspectorSettingsSeenRevision)
+        if (_inspectorSettingsSaveDueAt == 0 || settings.Revision != _inspectorSettingsSeenRevision)
         {
-            _inspectorSettingsSeenRevision = _inspectorSettings.Revision;
+            _inspectorSettingsSeenRevision = settings.Revision;
             _inspectorSettingsSaveDueAt = now + InspectorSettingsSaveDelayMilliseconds;
             return;
         }
 
         if (now >= _inspectorSettingsSaveDueAt)
         {
-            _inspectorSettings.SaveIfDirty(_inspectorSettingsDirectory);
+            settings.SaveIfDirty(s_inspectorSettingsDirectory);
             _inspectorSettingsSaveDueAt = 0;
         }
     }

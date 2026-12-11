@@ -154,6 +154,42 @@ public sealed class EntityDetailsInspectorTests : IDisposable
     }
 
     [Fact]
+    public void Two_Panels_Share_The_Settings_Of_The_Project()
+    {
+        EntityDetailsPanel details = OpenPanel();
+        EntityDetailsPanel assetInspector = OpenPanel();
+        var (entity, light, camera) = NewEntity();
+        details.SyncSelection(entity, light);
+        assetInspector.SyncSelection(entity, camera);
+
+        Assert.True(details.ComponentInspector.Tree.TryFind("Transform", out InspectorNode lightTransform));
+        details.ComponentInspector.SetExpanded(lightTransform, false);
+        Assert.True(assetInspector.ComponentInspector.Tree.TryFind("Transform", out InspectorNode cameraTransform));
+        assetInspector.ComponentInspector.SetExpanded(cameraTransform, false);
+
+        assetInspector.Update();
+        Thread.Sleep(1100);
+        assetInspector.Update();
+
+        EditorInspectorSettings saved = EditorInspectorSettings.Load(_projectDirectory);
+        Assert.True(saved.GetExpansionStore(EntityDetailsPanel.GetInspectorSettingsKey(light)).TryGetIsExpanded("Transform", out bool lightExpanded));
+        Assert.False(lightExpanded);
+        Assert.True(saved.GetExpansionStore(EntityDetailsPanel.GetInspectorSettingsKey(camera)).TryGetIsExpanded("Transform", out bool cameraExpanded));
+        Assert.False(cameraExpanded);
+    }
+
+    [Fact]
+    public void The_Rotation_Row_Shows_No_Reset_Button()
+    {
+        EntityDetailsPanel panel = OpenPanel();
+        var (entity, light, _) = NewEntity();
+        panel.SyncSelection(entity, light);
+
+        Assert.True(panel.ComponentInspector.Tree.TryFind("Transform/Rotation", out InspectorNode rotation));
+        Assert.False(rotation.Property.CanResetToDefault);
+    }
+
+    [Fact]
     public void The_Transform_Rows_Can_Be_Reset()
     {
         EntityDetailsPanel panel = OpenPanel();

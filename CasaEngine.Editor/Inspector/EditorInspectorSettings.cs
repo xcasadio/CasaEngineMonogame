@@ -97,9 +97,10 @@ public sealed class EditorInspectorSettings
                     }
 
                     InspectorState state = settings.GetState(inspector.Name);
-                    if (values[LabelColumnWidthKey] is JValue { Type: JTokenType.Integer } width && (long)width > 0 && (long)width <= int.MaxValue)
+                    // A number beyond Int64 is read as a BigInteger: only a long in range is kept.
+                    if (values[LabelColumnWidthKey] is JValue { Value: long width } && width > 0 && width <= int.MaxValue)
                     {
-                        state.LabelColumnWidth = (int)(long)width;
+                        state.LabelColumnWidth = (int)width;
                     }
 
                     if (values[ExpandedKey] is JObject expanded)
@@ -155,10 +156,10 @@ public sealed class EditorInspectorSettings
         IsDirty = false;
     }
 
-    /// <summary>Saves when <see cref="IsDirty"/>; logs a warning, without throwing, when the file cannot be written.</summary>
+    /// <summary>Saves when <see cref="IsDirty"/> and a project folder is given; logs a warning, without throwing, when the file cannot be written.</summary>
     public void SaveIfDirty(string projectDirectory)
     {
-        if (!IsDirty)
+        if (!IsDirty || string.IsNullOrWhiteSpace(projectDirectory))
         {
             return;
         }
