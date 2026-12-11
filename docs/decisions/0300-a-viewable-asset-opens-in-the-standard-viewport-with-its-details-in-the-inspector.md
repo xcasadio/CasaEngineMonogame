@@ -1,6 +1,6 @@
 # ADR-0300: A viewable asset opens in the standard viewport, with its details in the Inspector
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-11
 - **Source**: this chantier: `docs/tasks/asset-preview-standardization-tasks.md` (decisions D1 to D9, taken with the author on 2026-12-11)
 
