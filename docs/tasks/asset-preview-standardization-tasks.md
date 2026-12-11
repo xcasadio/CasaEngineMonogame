@@ -283,6 +283,23 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 | Q8 | Un `.glb` reste en lecture seule : l'Inspector en champs non éditables vous convient-il (P2) ? | T1.1 |
 | Q9 | Cube map `dds` : six faces à plat en 2D, ou une sphère / skybox dans la vue 3D ? | T2.3 |
 
+## Phase 5 — Fin du chantier (demande de l'auteur du 2026-12-11)
+
+### ✅ T5.1 — Sample avec un vrai `.skeletonAnim`
+
+- Objectif : donner à T1.3 un personnage animé réel : projet `Projects/SkinnedAnimationSample` avec `Soldier.glb` (copie de `CasaEngine.Demos/Content/SkinnedMesh/Soldier.glb`, clips `Idle`, `Run`, `TPose`, `Walk`) importé par `EditorAssetImportService.ImportFile`.
+- Fichiers : `Projects/SkinnedAnimationSample/` (projet, `AssetInfos.json`, `DefaultWorld.world` avec une entité `Soldier`, `Models/`, `README.md`).
+- Validation : capture d'automation du monde et d'un `.skeletonAnim`.
+- Commit : `feat(samples): add a skinned animation sample for the clip document`
+- Note de validation (2026-12-11) : import par un test jetable non commité (`ImportFile` puis `EditorAssetCatalogService.Save`) : `Soldier.skeleton`, `Soldier.model`, quatre `Soldier_<clip>.skeletonAnim`, catalogue à jour. Le monde contient une entité `Soldier` (`SkinnedMeshComponent`) : l'automation bloque sur un monde vide. Capture du monde : soldat en pose de liaison, sélectionné, composant Skinned Mesh dans l'Inspector. Le lanceur n'a pas été essayé : le sample n'a ni caméra ni écran, il sert à l'éditeur.
+
+### ⏳ T5.2 — Restes différés
+
+- Objectif : retirer le champ `_window` inutilisé de `MaterialPreviewViewport` ; statuer sur A1 (vérificateur) et O1.
+- Fichiers : `MaterialPreviewViewport.cs`, `MaterialAssetInspectorPanel.cs`, ce plan.
+- Validation : build, tests.
+- Commit : `refactor(editor): drop the unused window of the material preview`
+
 ## Points ouverts
 
 | Réf | Sujet | Tâche concernée |
