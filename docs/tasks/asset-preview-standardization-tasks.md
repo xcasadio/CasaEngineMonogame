@@ -251,6 +251,7 @@ Caméra « standard » = `WorldViewportPanel` et ses contrôles. Sources : les f
 - Validation : build, tests, capture d'automation sur un `wav`.
 - Commit : `feat(editor): draw the waveform of wav and ogg previews`
 - Note de validation (2026-12-11) : build de l'éditeur sans erreur ; tests `SoundAssetInspectorPanel|AssetSelector|AssetPreview` réussis. Capture d'automation sur `CutsceneAudioLifetimeSample/Audio/theme.wav` : Play/Stop, forme d'onde et « 1.81 s, 22050 Hz, mono » dans l'onglet ; nom, taille, format, fréquence, canaux, bits et durée dans l'Inspector. Pas de test unitaire : `AssetPreviewPanel` exige un `GraphicsDevice`, absent du banc MGUI sans GPU. `WaveformEnvelopeSource` sorti de `SoundAssetInspectorPanel` vers son propre fichier, `DescribeWaveform` rendu interne pour être partagé.
+- Recette de l'auteur (2026-12-11) : écoutes des `wav` et `.sound`, un seul son à la fois et son de l'aperçu des cutscenes (bouton « Sound: on », vitesse x1) jugés corrects (« c'est ok pour les sons », puis « recette OK »).
 
 ---
 
