@@ -84,6 +84,7 @@ public static class CutsceneActionPropertyEditor
             EventCutsceneActionData eventAction => eventAction.FormatErrors,
             PlayClipCutsceneActionData playClip => playClip.FormatErrors,
             FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
+            MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
             _ => null,
         };
     }
@@ -239,6 +240,15 @@ public static class CutsceneActionPropertyEditor
                 Text<FaceEntityCutsceneActionData>("toward", a => a.TowardName, (a, v) => a.TowardName = v).Means(CutsceneActionPropertySemantic.Entity),
                 Number<FaceEntityCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 Number<FaceEntityCutsceneActionData>("yaw_offset_degrees", a => a.YawOffsetDegrees, (a, v) => a.YawOffsetDegrees = v),
+            ],
+            [CutsceneActionTypes.MoveRelative] =
+            [
+                Text<MoveRelativeCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<MoveRelativeCutsceneActionData>("toward", a => a.TowardName, (a, v) => a.TowardName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Number<MoveRelativeCutsceneActionData>("stop_distance", a => a.StopDistance, (a, v) => a.StopDistance = v).Within(0),
+                Text<MoveRelativeCutsceneActionData>("stop_distance_add", a => a.StopDistanceAddParameter, (a, v) => a.StopDistanceAddParameter = v),
+                Number<MoveRelativeCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                Flag<MoveRelativeCutsceneActionData>("keep_height", a => a.KeepHeight, (a, v) => a.KeepHeight = v),
             ],
             [CutsceneActionTypes.ExitOnInput] =
             [

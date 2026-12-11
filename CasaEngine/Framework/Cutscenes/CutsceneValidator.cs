@@ -315,6 +315,32 @@ public static class CutsceneValidator
 
                 break;
 
+            case MoveRelativeCutsceneActionData moveRelativeAction:
+                ValidateRequiredString(moveRelativeAction.EntityName, "entity", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                ValidateRequiredString(moveRelativeAction.TowardName, "toward", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                ReportFormatError("stop_distance", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                ReportFormatError("stop_distance_add", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                ReportFormatError("seconds", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                ReportFormatError("keep_height", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                if (!moveRelativeAction.FormatErrors.ContainsKey("stop_distance") && moveRelativeAction.StopDistance < 0f)
+                {
+                    result.AddError(path, "MoveRelative.stop_distance must be greater than or equal to zero.");
+                }
+
+                if (!moveRelativeAction.FormatErrors.ContainsKey("seconds") && moveRelativeAction.Seconds < 0f)
+                {
+                    result.AddError(path, "MoveRelative.seconds must be greater than or equal to zero.");
+                }
+
+                if (!moveRelativeAction.FormatErrors.ContainsKey("stop_distance_add")
+                    && !string.IsNullOrEmpty(moveRelativeAction.StopDistanceAddParameter)
+                    && !CutscenePlayParameters.IsValidName(moveRelativeAction.StopDistanceAddParameter))
+                {
+                    result.AddError(path, $"MoveRelative.stop_distance_add '{moveRelativeAction.StopDistanceAddParameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+                }
+
+                break;
+
             case UnknownCutsceneActionData unknownAction:
                 result.AddError(path, $"Unknown cutscene action type: {unknownAction.UnknownType}.");
                 break;

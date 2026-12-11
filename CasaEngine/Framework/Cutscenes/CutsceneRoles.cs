@@ -71,6 +71,7 @@ public static class CutsceneRoles
             TintSpriteCutsceneActionData tintSprite => tintSprite.EntityName,
             PlayClipCutsceneActionData playClip => playClip.EntityName,
             FaceEntityCutsceneActionData faceEntity => faceEntity.EntityName,
+            MoveRelativeCutsceneActionData moveRelative => moveRelative.EntityName,
             _ => null,
         };
     }
@@ -84,6 +85,7 @@ public static class CutsceneRoles
         return action switch
         {
             FaceEntityCutsceneActionData faceEntity => faceEntity.TowardName,
+            MoveRelativeCutsceneActionData moveRelative => moveRelative.TowardName,
             _ => null,
         };
     }

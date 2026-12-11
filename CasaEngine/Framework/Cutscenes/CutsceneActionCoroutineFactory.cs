@@ -482,6 +482,41 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case MoveRelativeCutsceneActionData moveRelativeAction:
+                {
+                    if (!TryStartMoveRelative(moveRelativeAction, world, owner, out SceneComponent moveRoot, out Vector3 moveFrom, out Vector3 moveTo, out bool moves, out string moveRelativeFailure))
+                    {
+                        FailPlay(owner, moveRelativeFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like FaceEntity: the reading of the next update is the time that has passed
+                    // since the start. An entity that does not move still waits. A stopped play leaves the entity where it is.
+                    double moveStart = owner.PlayElapsedSeconds;
+                    while (moveRelativeAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float moveProgress = (float)((owner.PlayElapsedSeconds - moveStart) / moveRelativeAction.Seconds);
+                        if (moveProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        if (moves)
+                        {
+                            moveRoot.Position = Vector3.Lerp(moveFrom, moveTo, moveProgress);
+                        }
+                    }
+
+                    // The exact value, never what an interpolation lands on.
+                    if (moves)
+                    {
+                        moveRoot.Position = moveTo;
+                    }
+
+                    break;
+                }
+
             case SequenceCutsceneActionData sequenceAction:
                 for (int index = 0; index < sequenceAction.Actions.Count; index++)
                 {
@@ -952,7 +987,7 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// The planar distance, squared, under which two positions are the same point for a turn, and the planar length, squared,
+    /// The distance, squared, under which two positions are the same point for a turn or a move, and the planar length, squared,
     /// under which an axis is parallel to the vertical axis.
     /// </summary>
     private const float PlanarEpsilonSquared = 1e-10f;
@@ -1085,6 +1120,96 @@ internal static class CutsceneActionCoroutineFactory
         float yaw = MathF.Atan2(Vector3.Dot(up, Vector3.Cross(forward, direction)), Vector3.Dot(forward, direction))
             + MathHelper.ToRadians(action.YawOffsetDegrees);
         to = Quaternion.Normalize(Quaternion.Concatenate(from, Quaternion.CreateFromAxisAngle(up, yaw)));
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Works out the move of a MoveRelative action when it starts. Everything is checked before anything changes, so a failure
+    /// leaves the pose as it is. The target point is on the line from <c>toward</c> to the start position, at the stop distance
+    /// from <c>toward</c>, measured in the plane perpendicular to the vertical axis when the action keeps the height (and then
+    /// the entity keeps its height along that axis). An entity that is already as close as that, or that is at the same point
+    /// as <c>toward</c> in the measuring space, does not move: <paramref name="moves"/> is false.
+    /// </summary>
+    private static bool TryStartMoveRelative(MoveRelativeCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 from, out Vector3 to, out bool moves, out string failure)
+    {
+        root = null;
+        from = Vector3.Zero;
+        to = Vector3.Zero;
+        moves = false;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"MoveRelative: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        Entity toward = ResolveEntity(world, owner, action.TowardName);
+        if (toward == null)
+        {
+            failure = $"MoveRelative: entity '{action.TowardName}' (toward) was not found in the world, to move entity '{action.EntityName}' toward it.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"MoveRelative: entity '{action.EntityName}' has no root component to move.";
+            return false;
+        }
+
+        if (toward.RootComponent == null)
+        {
+            failure = $"MoveRelative: entity '{action.TowardName}' (toward) has no root component to move toward, for entity '{action.EntityName}'.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"MoveRelative: entity '{action.EntityName}' cannot be moved, {driver}.";
+            return false;
+        }
+
+        float distance = action.StopDistance;
+        if (!string.IsNullOrEmpty(action.StopDistanceAddParameter))
+        {
+            if (!owner.TryGetPlayParameter(action.StopDistanceAddParameter, out float added))
+            {
+                failure = $"MoveRelative: play parameter '{action.StopDistanceAddParameter}' is not supplied, to move entity '{action.EntityName}'.";
+                return false;
+            }
+
+            distance += added;
+        }
+
+        if (!float.IsFinite(distance) || distance < 0f)
+        {
+            failure = $"MoveRelative: the stop distance of entity '{action.EntityName}' is {distance.ToString(System.Globalization.CultureInfo.InvariantCulture)}, but it must be a finite number greater than or equal to zero.";
+            return false;
+        }
+
+        root = entity.RootComponent;
+        from = root.Position;
+        to = from;
+        Vector3 towardPosition = toward.RootComponent.Position;
+        Vector3 offset = from - towardPosition;
+        Vector3 up = ResolveUp(world);
+        Vector3 heightPart = Vector3.Zero;
+        if (action.KeepHeight)
+        {
+            heightPart = up * Vector3.Dot(offset, up);
+            offset -= heightPart;
+        }
+
+        float lengthSquared = offset.LengthSquared();
+        if (lengthSquared < PlanarEpsilonSquared || lengthSquared <= distance * distance)
+        {
+            failure = null;
+            return true;
+        }
+
+        to = towardPosition + offset * (distance / MathF.Sqrt(lengthSquared)) + heightPart;
+        moves = true;
         failure = null;
         return true;
     }

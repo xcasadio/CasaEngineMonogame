@@ -13,6 +13,7 @@ public sealed class CutsceneDirector
     private readonly World _world;
     private readonly List<NavigationAgentComponent> _activeNavigationAgents = [];
     private readonly Dictionary<string, Entity> _roleBindings = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, float> _playParameters = new(StringComparer.Ordinal);
     private CutsceneAsset _currentAsset;
     private CutsceneValidationResult _lastValidation = new();
     private CoroutineHandle _activeHandle = CoroutineHandle.Invalid;
@@ -99,7 +100,7 @@ public sealed class CutsceneDirector
     /// <summary>Plays an asset that binds no role. An asset that declares roles is invalid for this call.</summary>
     public void Play(CutsceneAsset asset)
     {
-        PlayCore(asset, null);
+        PlayCore(asset, null, null);
     }
 
     /// <summary>
@@ -114,10 +115,26 @@ public sealed class CutsceneDirector
     {
         ArgumentNullException.ThrowIfNull(roles);
 
-        PlayCore(asset, roles);
+        PlayCore(asset, roles, null);
     }
 
-    private void PlayCore(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles)
+    /// <summary>
+    /// Plays an asset like <see cref="Play(CutsceneAsset, IReadOnlyDictionary{string, Entity})"/>, and gives it named numbers
+    /// that its actions read (ADR-0303), like the <c>stop_distance_add</c> of <c>MoveRelative</c>. An action that names a
+    /// parameter this call does not supply starts nothing: the state is Invalid and the validation messages name the
+    /// parameter and the cutscene. Parameters the asset does not name are ignored. Names compare ordinally, whatever the
+    /// comparer of <paramref name="parameters"/>. The parameters are copied: they do not outlive the play, and changing
+    /// <paramref name="parameters"/> later changes nothing.
+    /// </summary>
+    public void Play(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles, IReadOnlyDictionary<string, float> parameters)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        PlayCore(asset, roles, parameters);
+    }
+
+    private void PlayCore(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles, IReadOnlyDictionary<string, float> parameters)
     {
         ArgumentNullException.ThrowIfNull(asset);
 
@@ -144,6 +161,7 @@ public sealed class CutsceneDirector
         _endRaised = true;
         ResetActiveActionDebug();
         _roleBindings.Clear();
+        _playParameters.Clear();
         // Copied first, so that the check below reads the bindings the actions will read: role names compare ordinally,
         // whatever the comparer of the caller's dictionary.
         if (roles != null)
@@ -154,11 +172,21 @@ public sealed class CutsceneDirector
             }
         }
 
+        if (parameters != null)
+        {
+            foreach (KeyValuePair<string, float> parameter in parameters)
+            {
+                _playParameters[parameter.Key] = parameter.Value;
+            }
+        }
+
         _lastValidation = asset.Validate();
         ReportUnboundRoles(asset);
+        ReportMissingParameters(asset);
         if (!_lastValidation.IsValid)
         {
             _roleBindings.Clear();
+            _playParameters.Clear();
             _activeHandle = CoroutineHandle.Invalid;
             _state = CutsceneRuntimeState.Invalid;
             return;
@@ -239,6 +267,10 @@ public sealed class CutsceneDirector
     internal Entity GetBoundEntity(string roleName)
         => _roleBindings.TryGetValue(roleName, out Entity entity) ? entity : null;
 
+    /// <summary>The value of the play parameter given by the play in progress, false when it gave none under that name.</summary>
+    internal bool TryGetPlayParameter(string parameterName, out float value)
+        => _playParameters.TryGetValue(parameterName, out value);
+
     /// <summary>Makes the play invalid, with a message that names the role, for each declared role without an entity.</summary>
     private void ReportUnboundRoles(CutsceneAsset asset)
     {
@@ -248,6 +280,50 @@ public sealed class CutsceneDirector
             if (roleName == null || !_roleBindings.TryGetValue(roleName, out Entity entity) || entity == null)
             {
                 _lastValidation.AddError($"roles[{index}]", $"Role '{roleName}' of cutscene '{asset.Name}' is not bound to an entity.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Makes the play invalid, with a message that names the parameter and the cutscene, for each action that reads a play
+    /// parameter the play did not supply. The validator does not know the parameters of a play, so this is checked here, on
+    /// the ordinal copy the actions will read.
+    /// </summary>
+    private void ReportMissingParameters(CutsceneAsset asset)
+    {
+        if (asset.RootAction != null)
+        {
+            ReportMissingParameters(asset, asset.RootAction, "root_action");
+        }
+    }
+
+    private void ReportMissingParameters(CutsceneAsset asset, CutsceneActionData action, string path)
+    {
+        string parameterName = CutscenePlayParameters.GetParameterReference(action);
+        if (parameterName != null && !_playParameters.ContainsKey(parameterName))
+        {
+            _lastValidation.AddError(path, $"Play parameter '{parameterName}' of cutscene '{asset.Name}' is not supplied, and {action.Type} reads it.");
+        }
+
+        List<CutsceneActionData> children = action switch
+        {
+            SequenceCutsceneActionData sequence => sequence.Actions,
+            ParallelCutsceneActionData parallel => parallel.Actions,
+            RepeatCutsceneActionData repeat => repeat.Actions,
+            AtCutsceneActionData at => at.Actions,
+            _ => null,
+        };
+
+        if (children == null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < children.Count; index++)
+        {
+            if (children[index] != null)
+            {
+                ReportMissingParameters(asset, children[index], $"{path}.actions[{index}]");
             }
         }
     }
@@ -296,8 +372,9 @@ public sealed class CutsceneDirector
         _endRaised = true;
         StopInputWatch();
 
-        // The bindings end with their play, before a handler can start the next one with its own.
+        // The bindings and the parameters end with their play, before a handler can start the next one with its own.
         _roleBindings.Clear();
+        _playParameters.Clear();
         EventHandler<CutsceneEndedEventArgs> handler = Ended;
         if (handler == null)
         {

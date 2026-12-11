@@ -414,6 +414,27 @@ public static class CutsceneAssetJsonSerializer
                 node["yaw_offset_degrees"] = faceEntityAction.YawOffsetDegrees;
                 break;
 
+            case MoveRelativeCutsceneActionData moveRelativeAction:
+                if (moveRelativeAction.EntityName != null)
+                {
+                    node["entity"] = moveRelativeAction.EntityName;
+                }
+
+                if (moveRelativeAction.TowardName != null)
+                {
+                    node["toward"] = moveRelativeAction.TowardName;
+                }
+
+                node["stop_distance"] = moveRelativeAction.StopDistance;
+                if (moveRelativeAction.StopDistanceAddParameter != null)
+                {
+                    node["stop_distance_add"] = moveRelativeAction.StopDistanceAddParameter;
+                }
+
+                node["seconds"] = moveRelativeAction.Seconds;
+                node["keep_height"] = moveRelativeAction.KeepHeight;
+                break;
+
             case PlayVideoCutsceneActionData playVideoAction:
                 if (playVideoAction.Target != null)
                 {
@@ -508,6 +529,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.Event => LoadEvent(node),
             CutsceneActionTypes.PlayClip => LoadPlayClip(node),
             CutsceneActionTypes.FaceEntity => LoadFaceEntity(node),
+            CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -638,6 +660,18 @@ public static class CutsceneAssetJsonSerializer
         action.TowardName = ReadString(node, "toward", action.FormatErrors);
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         action.YawOffsetDegrees = ReadNumber(node, "yaw_offset_degrees", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static MoveRelativeCutsceneActionData LoadMoveRelative(JObject node)
+    {
+        var action = new MoveRelativeCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.TowardName = ReadString(node, "toward", action.FormatErrors);
+        action.StopDistance = ReadNumber(node, "stop_distance", action.FormatErrors) ?? 0f;
+        action.StopDistanceAddParameter = ReadOptionalText(node, "stop_distance_add", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.KeepHeight = ReadBoolean(node, "keep_height", action.FormatErrors) ?? true;
         return action;
     }
 
