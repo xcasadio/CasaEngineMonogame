@@ -441,6 +441,31 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
+                    if (owner.IsManualClock)
+                    {
+                        // A game-driven clock poses the clip itself at each step (ADR-0304 P3, P5): the clip is paused, so
+                        // that the world never advances it, and the counter is read after this action's own calls.
+                        clipMesh.PauseAnimation();
+                        int drivenGeneration = clipMesh.AnimationPlayGeneration;
+                        var drive = new ClipDrive(playClipAction, owner, clipMesh, drivenGeneration);
+
+                        // Step 0 is posed now, on the step the action starts; the next steps by the coroutine.
+                        if (!drive.Pose(0))
+                        {
+                            break;
+                        }
+
+                        if (playClipAction.Wait == PlayClipWait.None)
+                        {
+                            // Started now, a coroutine first runs on the next step: it poses step 1 without waiting.
+                            owner.Coroutines.StartCoroutine(PoseClipOnSteps(drive, world, clipEntity, playToken, waitFirst: false, failOnLeave: false), owner, "Cutscene.PlayClip");
+                            break;
+                        }
+
+                        yield return PoseClipOnSteps(drive, world, clipEntity, playToken, waitFirst: true, failOnLeave: true);
+                        break;
+                    }
+
                     if (playClipAction.Wait == PlayClipWait.None)
                     {
                         break;
@@ -796,6 +821,108 @@ internal static class CutsceneActionCoroutineFactory
     /// <summary>True when the host of the play refuses a request to the running game: the action is then skipped.</summary>
     private static bool IsGameRequestRefused(CutsceneDirector owner, CutsceneActionData action)
         => owner.EffectHost != null && !owner.EffectHost.AllowGameRequest(action);
+
+    /// <summary>
+    /// Poses a clip on the steps of a game-driven clock from step 1 on (ADR-0304 P3, P5), until its end step, until another
+    /// caller takes the component, or until the play is no longer the one playing: a clip posed by the director stops on its
+    /// last pose when the play ends, even a looping one. <paramref name="waitFirst"/> lets a step pass before step 1, for a
+    /// routine that runs inline on step 0. An entity that leaves the world fails a play that waits for the clip.
+    /// </summary>
+    private static IEnumerator PoseClipOnSteps(ClipDrive drive, World world, Entity entity, int playToken, bool waitFirst, bool failOnLeave)
+    {
+        for (int step = 1; ; step++)
+        {
+            if (waitFirst || step > 1)
+            {
+                yield return null;
+            }
+
+            if (drive.Owner.IsPlayAborted(playToken) || !drive.Owner.IsPlayingToken(playToken))
+            {
+                yield break;
+            }
+
+            if (!IsEntityInWorld(world, entity))
+            {
+                if (failOnLeave)
+                {
+                    FailPlay(drive.Owner, $"PlayClip: entity '{drive.Action.EntityName}' left the world while clip '{drive.Action.Clip}' was playing.", playToken);
+                }
+
+                yield break;
+            }
+
+            if (!drive.Pose(step))
+            {
+                yield break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The pose of a clip at the steps of a game-driven clock (ADR-0304): step k shows (k + 0.5) / rate × speed, clamped to
+    /// the duration of a clip that is not looped, and the end step, P2 applied to duration / speed, shows the duration, which
+    /// raises the finished signal. Before the end step, the pose stays just under the duration, so that the clip ends on that
+    /// step and no sooner.
+    /// </summary>
+    private sealed class ClipDrive
+    {
+        private static AnimationClip FindClip(SkinnedMeshComponent mesh, string name)
+        {
+            IReadOnlyList<AnimationClip> clips = mesh.AnimationClips;
+            for (int index = 0; index < clips.Count; index++)
+            {
+                if (string.Equals(clips[index].Name, name, StringComparison.Ordinal))
+                {
+                    return clips[index];
+                }
+            }
+
+            return null;
+        }
+
+        private readonly int _generation;
+        private readonly int _endStep;
+        private readonly float _duration;
+        private readonly float _stepSeconds;
+
+        public ClipDrive(PlayClipCutsceneActionData action, CutsceneDirector owner, SkinnedMeshComponent mesh, int generation)
+        {
+            Action = action;
+            Owner = owner;
+            Mesh = mesh;
+            _generation = generation;
+            _stepSeconds = 1f / owner.StepsPerSecond;
+            AnimationClip clip = FindClip(mesh, action.Clip);
+            _duration = clip?.DurationSeconds ?? 0f;
+            _endStep = action.Loop ? -1 : _duration > 0f ? owner.StepsFor(_duration / action.Speed) : 0;
+        }
+
+        public PlayClipCutsceneActionData Action { get; }
+
+        public CutsceneDirector Owner { get; }
+
+        public SkinnedMeshComponent Mesh { get; }
+
+        /// <summary>Poses step <paramref name="step"/>; false when the action is over (end step reached or component taken).</summary>
+        public bool Pose(int step)
+        {
+            if (Mesh.AnimationPlayGeneration != _generation)
+            {
+                return false;
+            }
+
+            bool end = _endStep >= 0 && step >= _endStep;
+            double time = (step + 0.5d) / Owner.StepsPerSecond * Action.Speed;
+            if (!Action.Loop)
+            {
+                time = end ? _duration : Math.Min(time, MathF.BitDecrement(_duration));
+            }
+
+            Mesh.DriveAnimation((float)time, _stepSeconds);
+            return !end && Mesh.AnimationPlayGeneration == _generation;
+        }
+    }
 
     /// <summary>
     /// The wait of a positive duration: in seconds of the world for a director the world advances, in whole steps for a

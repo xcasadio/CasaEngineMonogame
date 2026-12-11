@@ -583,6 +583,17 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     }
 
     /// <summary>
+    /// Plays the current clip up to <paramref name="timeSeconds"/>, as one step of <paramref name="elapsedSeconds"/>, with its
+    /// event keyframes and its looped and finished signals: the pose a cutscene director on a game-driven clock gives a
+    /// paused clip at each step (ADR-0304). Does not change <see cref="AnimationPlayGeneration"/>.
+    /// </summary>
+    internal void DriveAnimation(float timeSeconds, float elapsedSeconds)
+    {
+        EnsureAnimationRuntime();
+        _animationRuntime?.DriveAnimation(timeSeconds, elapsedSeconds);
+    }
+
+    /// <summary>
     /// Advances the animation by a fixed delta even while paused. Used to single-step
     /// the playback (equivalent to advancing the mixer by one step).
     /// </summary>

@@ -612,6 +612,9 @@ public sealed class CutsceneDirector
     /// <summary>True once the play identified by <paramref name="playToken"/> failed, was stopped or was superseded by a newer play.</summary>
     internal bool IsPlayAborted(int playToken) => playToken != _playToken || _state is CutsceneRuntimeState.Failed or CutsceneRuntimeState.Stopped;
 
+    /// <summary>True while the play identified by <paramref name="playToken"/> is the one playing (not completed, failed, stopped or superseded).</summary>
+    internal bool IsPlayingToken(int playToken) => playToken == _playToken && _state == CutsceneRuntimeState.Playing;
+
     internal void BeginNavigationAction(NavigateToCutsceneActionData action, NavigationAgentComponent navigationAgent)
     {
         ArgumentNullException.ThrowIfNull(action);

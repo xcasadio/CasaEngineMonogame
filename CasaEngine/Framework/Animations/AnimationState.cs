@@ -108,6 +108,22 @@ public sealed class AnimationState
         }
     }
 
+    /// <summary>
+    /// Sets the time a driver chose, forward only, as a step of playback rather than a seek (ADR-0304): a clip that is not
+    /// looped is clamped to its duration and reaches its end there. The paused state is left as it is.
+    /// </summary>
+    internal void DriveTo(float timeSeconds)
+    {
+        float deltaSeconds = timeSeconds - TimeSeconds;
+        TimeSeconds = timeSeconds;
+        if (!Loop && Clip.DurationSeconds > 0f && TimeSeconds >= Clip.DurationSeconds)
+        {
+            TimeSeconds = Clip.DurationSeconds;
+        }
+
+        MarkEndReached(deltaSeconds > 0f ? deltaSeconds : float.Epsilon);
+    }
+
     private void MarkEndReached(float deltaSeconds)
     {
         if (Loop || EndReached || deltaSeconds == 0f)

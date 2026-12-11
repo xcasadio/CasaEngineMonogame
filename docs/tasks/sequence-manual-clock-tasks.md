@@ -159,7 +159,7 @@ Base : `main` du moteur à `7a023b7ba` (plans précédents fusionnés). Branche 
 - Note : `CutsceneDirector.StepsFor` (P2, au moins 1 pas) ; `Wait` et `At` attendent par `WaitForFrames` sous un directeur manuel ; les quatre gestes interpolent sur les pas écoulés. Sous un directeur manuel, un geste finit au même pas qu'un `Wait` de même durée (le retard d'une mise à jour du directeur du monde, ADR-0303 D5, n'existe pas ici). Tests : `Wait` et `At` de N/15 s pour N de 1 à 400, `FaceEntity` sur la même plage (pas de 7) et sur sa valeur exacte, durées de 1e-5 s en 1 pas, `Repeat` sans fin d'un tel `Wait` toujours en lecture. Même commit que T1.1.
 - Commit : `feat(cutscenes): end waits and gestures on exact steps of a game-driven clock` (commun avec T1.1)
 
-### ⏳ T1.3 — Clips en pas exacts
+### ✅ T1.3 — Clips en pas exacts
 
 - Objectif : P3, P5 et P6 sous un directeur manuel.
   - `PlayClip` lance le clip comme aujourd'hui, le met en pause et le pose à `(k + 0,5) / cadence × vitesse` à chaque pas. La génération est relue après ses propres appels, donc ni la pause ni la pose ne comptent comme un autre appelant.
@@ -170,6 +170,7 @@ Base : `main` du moteur à `7a023b7ba` (plans précédents fusionnés). Branche 
   - P6 : les événements du clip franchis par un pas sont levés à ce pas, dans l'ordre de la lecture normale.
 - Fichiers : `CutsceneActionCoroutineFactory.cs`, `CutsceneDirector.cs` (la liste des clips posés, sans allocation par pas) ; tests.
 - Validation : builds, tests de la Validation globale (fin après N pas, clé k au pas k, une image clé d'événement levée au pas attendu et une seule fois, `AnimationFinished` au pas de fin, aucune avance sous `World.Update`, un autre appelant arrête la pose).
+- Note : `SkinnedMeshComponent.DriveAnimation` (interne) → `AnimationController.DriveCurrentState` : pose au temps choisi, images clés franchies, `AnimationLooped` et `AnimationFinished`, sans changer la génération. `PlayClip` sous un directeur manuel met le clip en pause, pose le pas 0 tout de suite puis chaque pas (`ClipDrive`) ; avant le pas de fin, la pose reste juste sous la durée, pour que le clip finisse à ce pas-là. `wait: "none"` : la pose continue par une coroutine du directeur et s'arrête quand la lecture n'est plus en cours. O1 : un fondu en cours n'est pas posé (`DriveCurrentState` ne fait rien pendant un fondu), donc `fade_seconds` > 0 est refusé en T1.4. Tests `ManualClockPlayClipTests` (milieu de chaque pas et fin après N pas, `hit` au pas 3 et fin au pas 10 une seule fois, mises à jour du monde sans effet, autre appelant, boucle sans attente qui s'arrête sur sa dernière pose) ; 1084 tests de cutscene et d'animation réussis ; builds des deux solutions : 0 erreur.
 - Commit : `feat(cutscenes): pose skeletal clips on the steps of a game-driven clock`
 
 ### ⏳ T1.4 — Actions sur le temps du monde

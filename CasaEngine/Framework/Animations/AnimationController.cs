@@ -280,6 +280,37 @@ public sealed class AnimationController
         }
     }
 
+    /// <summary>
+    /// Plays the current state up to <paramref name="timeSeconds"/>, chosen by a driver, as one step of
+    /// <paramref name="elapsedSeconds"/> (ADR-0304 P5, P6): unlike <see cref="Seek"/>, the clip's event keyframes crossed since
+    /// the previous time are dispatched, and the looped and finished signals are raised, as normal playback does. The
+    /// paused state is not read. Does nothing with an animation graph, without a current state or during a cross-fade.
+    /// </summary>
+    internal void DriveCurrentState(float timeSeconds, float elapsedSeconds)
+    {
+        if (_graphRoot != null || _currentState == null || _targetState != null)
+        {
+            return;
+        }
+
+        var state = _currentState;
+        var previousTimeSeconds = state.TimeSeconds;
+        state.DriveTo(timeSeconds);
+        _sampler.Sample(state.Clip, state.TimeSeconds, OutputPose, state.Loop);
+        ApplyLayers();
+        DispatchAnimationEvents(state, previousTimeSeconds, state.TimeSeconds);
+
+        // An event handler may have stopped or replaced the state: it owes no signal then.
+        if (ReferenceEquals(_currentState, state))
+        {
+            CollectCurrentStateSignals(state, previousTimeSeconds);
+        }
+
+        UpdateRootMotionDelta();
+        CaptureOutputPoseHistory(elapsedSeconds);
+        RaisePendingSignals();
+    }
+
     public void Seek(float timeSeconds)
     {
         if (_currentState == null)
