@@ -23,7 +23,7 @@ namespace CasaEngine.Demos.Demos;
 /// each event, the same at each play. The clock can be paused and advanced one step at a time.
 /// <para/>
 /// Types to look at: <see cref="CutsceneDirector"/> (<see cref="CutsceneDirector.Step"/>, <see cref="CutsceneDirector.IsManualClock"/>,
-/// <see cref="CutsceneDirector.StepsPerSecond"/>) and <see cref="PlayClipCutsceneActionData"/>.
+/// <see cref="CutsceneDirector.StepsPerSecond"/>) and <see cref="PlayClipCutsceneActionData"/>. Each actor idles through a director of its own that plays one idle asset, whose looping clip starts at the phase given to the play (ADR-0305, <see cref="PlayClipCutsceneActionData.StartSecondsAddParameter"/>).
 /// </summary>
 public sealed class CutsceneManualClockDemo : Demo
 {
@@ -31,6 +31,9 @@ public sealed class CutsceneManualClockDemo : Demo
     private const string AttackerRole = "attacker";
     private const string TargetRole = "target";
     private const string ReachParameter = "reach";
+    private const string ActorRole = "actor";
+    private const string PhaseParameter = "phase";
+    private const float TargetIdlePhaseSeconds = 0.4f;
     private const string IdleClip = "Idle";
     private const string MovingClip = "Walk";
     private const string AttackClip = "Run";
@@ -44,10 +47,16 @@ public sealed class CutsceneManualClockDemo : Demo
     private readonly StringBuilder _traceText = new(512);
     private readonly Dictionary<string, Entity> _roles = [];
     private readonly Dictionary<string, float> _parameters = [];
+    private readonly Dictionary<string, Entity> _idleRoles = [];
+    private readonly Dictionary<string, float> _idleParameters = [];
     private CasaEngineGame? _game;
     private World? _world;
     private CutsceneDirector? _director;
     private CutsceneAsset? _asset;
+    private CutsceneAsset? _idleAsset;
+    private CutsceneDirector? _attackerIdleDirector;
+    private CutsceneDirector? _targetIdleDirector;
+    private Entity? _target;
     private SkinnedMeshComponent? _attackerMesh;
     private SkinnedMeshComponent? _targetMesh;
     private Entity? _attacker;
@@ -75,6 +84,7 @@ public sealed class CutsceneManualClockDemo : Demo
         "The world never advances this director: the demo calls Step once for each 1/15 s of game time.",
         "Each event is traced with its step: arrived, hit and done fall on the same steps at every play.",
         "Paused, the actors hold their pose; one step moves them by exactly one step of the sequence.",
+        "Each actor idles through its own director: one idle cutscene, its looping clip started at a phase given to the play (start_seconds_add).",
     };
 
     public override string DocumentationPath => "docs/engine/cutscene_commandes_sequentielles_async_coroutine.md";
@@ -92,6 +102,7 @@ public sealed class CutsceneManualClockDemo : Demo
         _attacker = new Entity { Name = "ManualClockAttacker", RootComponent = _attackerMesh };
         _targetMesh = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, CastShadows = true, ReceiveShadows = true };
         var target = new Entity { Name = "ManualClockTarget", RootComponent = _targetMesh };
+        _target = target;
         _world.AddEntity(_attacker);
         _world.AddEntity(target);
         _world.AddEntity(CreateGround(game.GraphicsDevice));
@@ -104,6 +115,9 @@ public sealed class CutsceneManualClockDemo : Demo
         _director.EventRaised += OnEvent;
         _director.Ended += OnEnded;
         _asset = CreateAsset();
+        _attackerIdleDirector = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
+        _targetIdleDirector = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
+        _idleAsset = CreateIdleAsset();
         ResetPose();
         _autoPlayPending = true;
     }
@@ -199,8 +213,24 @@ public sealed class CutsceneManualClockDemo : Demo
             _world?.RuntimeSystems.ReleaseCutsceneDirector(_director);
         }
 
+        if (_attackerIdleDirector != null)
+        {
+            _world?.RuntimeSystems.ReleaseCutsceneDirector(_attackerIdleDirector);
+        }
+
+        if (_targetIdleDirector != null)
+        {
+            _world?.RuntimeSystems.ReleaseCutsceneDirector(_targetIdleDirector);
+        }
+
         _director = null;
+        _attackerIdleDirector = null;
+        _targetIdleDirector = null;
         _asset = null;
+        _idleAsset = null;
+        _idleRoles.Clear();
+        _idleParameters.Clear();
+        _target = null;
         _trace.Clear();
         _roles.Clear();
         _parameters.Clear();
@@ -258,6 +288,33 @@ public sealed class CutsceneManualClockDemo : Demo
         return asset;
     }
 
+    // The idle loop of one actor (ADR-0305): a looping clip that starts at the phase the play gives, posed at each step while
+    // the play waits. Another caller that takes the mesh, like the attack's clips, ends the posing.
+    private static CutsceneAsset CreateIdleAsset()
+    {
+        var asset = new CutsceneAsset
+        {
+            Name = "ManualClockIdle",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new PlayClipCutsceneActionData
+                    {
+                        EntityName = CutsceneRoles.ToReference(ActorRole),
+                        Clip = IdleClip,
+                        Loop = true,
+                        Wait = PlayClipWait.None,
+                        StartSecondsAddParameter = PhaseParameter,
+                    },
+                    new WaitFramesCutsceneActionData { Frames = int.MaxValue },
+                },
+            },
+        };
+        asset.Roles.Add(ActorRole);
+        return asset;
+    }
+
     private void StepOnce()
     {
         if (_director == null)
@@ -271,7 +328,22 @@ public sealed class CutsceneManualClockDemo : Demo
             return;
         }
 
+        _attackerIdleDirector?.Step();
+        _targetIdleDirector?.Step();
         _director.Step();
+    }
+
+    private void PlayIdle(CutsceneDirector? director, Entity? actor, float phaseSeconds)
+    {
+        if (director == null || actor == null || _idleAsset == null)
+        {
+            return;
+        }
+
+        director.Stop();
+        _idleRoles[ActorRole] = actor;
+        _idleParameters[PhaseParameter] = phaseSeconds;
+        director.Play(_idleAsset, _idleRoles, _idleParameters);
     }
 
     private void PlayFromStart()
@@ -299,8 +371,10 @@ public sealed class CutsceneManualClockDemo : Demo
         _targetMesh.LocalPosition = new Vector3(1.6f, 0f, 0f);
         _targetMesh.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2);
         _attackerMesh.AnimationPlaybackSpeed = 1f;
-        _attackerMesh.PlayAnimation(IdleClip, true);
-        _targetMesh.PlayAnimation(IdleClip, true);
+
+        // The same idle clip on both actors, shifted by a phase given to each play, so that they do not move together.
+        PlayIdle(_attackerIdleDirector, _attacker, 0f);
+        PlayIdle(_targetIdleDirector, _target, TargetIdlePhaseSeconds);
     }
 
     private void OnEvent(in CutsceneEventNotification notification)

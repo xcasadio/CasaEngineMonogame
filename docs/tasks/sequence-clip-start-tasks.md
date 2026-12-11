@@ -134,11 +134,12 @@ Base : `main` du moteur à `06d51b4be` (ADR-0304 fusionnée). Branche de ce plan
 
 ## Phase 2 — Documentation et vérification
 
-### ⏳ T2.1 — Documentation et démo
+### ✅ T2.1 — Documentation et démo
 
 - Objectif : la doc moteur des cutscenes (section `PlayClip` et section « Game-driven clock ») et de l'éditeur ; `CutsceneManualClockDemo` lance la boucle de repos de chaque acteur avec un départ décalé, par paramètre.
 - Validation : démo lancée une fois, journal sans erreur ; `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(cutscenes): document the start time of a clip`
+- Validation (2026-12-11) : doc moteur (tableau des actions, gestes d'entité, horloge avancée par le jeu, paramètres de lecture) et doc de l'éditeur (inspecteur, barre de timeline) ; `CutsceneManualClockDemo` joue la boucle de repos de chaque acteur par un directeur à horloge manuelle et un asset de repos, avec une phase par paramètre (0 s et 0,4 s). Démo lancée deux fois (une capture, puis 30 s) : les deux acteurs ne bougent pas ensemble, `arrived`, `hit` et `done` restent aux pas 14, 25 et 37, aucune erreur au journal. Build `CasaEngine.MonoGame.sln` sans erreur ; `check-docs.sh --strict` sans la boucle `SIZE` : 0 violation.
 
 ### ⏳ T2.2 — Vérification indépendante
 
