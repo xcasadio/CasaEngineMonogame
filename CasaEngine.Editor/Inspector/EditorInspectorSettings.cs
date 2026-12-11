@@ -28,6 +28,15 @@ public sealed class EditorInspectorSettings
     /// <summary>True when a value changed since the settings were loaded or saved.</summary>
     public bool IsDirty { get; private set; }
 
+    /// <summary>Counts the changes, so a host can wait until the values stop changing (a dragged splitter) before it saves.</summary>
+    public long Revision { get; private set; }
+
+    private void MarkChanged()
+    {
+        IsDirty = true;
+        Revision++;
+    }
+
     /// <summary>The expanded states of the inspector <paramref name="inspectorKey"/>, to give to <see cref="MGInspector.ExpansionStore"/>.</summary>
     public IInspectorExpansionStore GetExpansionStore(string inspectorKey) => GetState(inspectorKey);
 
@@ -53,7 +62,7 @@ public sealed class EditorInspectorSettings
         if (state.LabelColumnWidth != width)
         {
             state.LabelColumnWidth = width;
-            IsDirty = true;
+            MarkChanged();
         }
     }
 
@@ -203,7 +212,7 @@ public sealed class EditorInspectorSettings
             if (!Expanded.TryGetValue(nodeId, out bool current) || current != isExpanded)
             {
                 Expanded[nodeId] = isExpanded;
-                _owner.IsDirty = true;
+                _owner.MarkChanged();
             }
         }
     }

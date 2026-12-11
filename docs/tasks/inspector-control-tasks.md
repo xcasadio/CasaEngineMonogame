@@ -156,11 +156,13 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 - Commit : `refactor(editor): show component properties in the inspector control`
 - Résultat : `ComponentEditorBase` construit un `InspectorTree` (`BuildTree`, `BuildInspector`) ; `AddGenericSection` passe par `InspectorReflection` et `EditorInspectorOptions` (le type → éditeur codé en dur `CreatePropertyEditor` est supprimé) ; `CreateProperty<T>` relie une ligne par délégués à `ApplyValueChange` (historique, refus pendant le Play). Transform (position, rotation lacet/tangage/roulis, échelle), Light (section par réflexion filtrée selon le type, reconstruction quand le type change, y compris à l'annulation) et Camera (champ de vision borné par `InspectorRange`, plans proches et lointains avec leurs minimums) sont des nœuds ; Physics, StaticModel et SubMesh gardent leurs grilles dans une ligne libre par section (`ComponentSection`). `EntityDetailsPanel.Update` rafraîchit les valeurs visibles à chaque frame. Tests : `ComponentEditorInspectorTests` (5). Défaut existant relevé, non corrigé : `GetYawPitchRoll` ne relit pas l'angle écrit par `CreateFromYawPitchRoll` (lacet 0,5 relu 1,07), comme avec l'ancien `Vector3Editor` (O13).
 
-### ⏳ T2.3 — Coque de l'Inspector d'entité
+### 🧪 T2.3 — Coque de l'Inspector d'entité
 
 - Objectif : `EntityDetailsPanel` héberge un seul `MGInspector` (arbre des composants gardé, F13, F51) ; groupes par composant, état replié persisté par type de composant ; éditeurs spécialisés (Camera, Light, Physics, StaticModel) migrés ou gardés en lignes libres selon leur taille, liste dans la note de tâche.
 - Validation : build, tests, smoke complet de la validation globale.
 - Commit : `refactor(editor): host the entity inspector in the inspector control`
+- Résultat : `EntityDetailsPanel` garde un seul `MGInspector` (champ de recherche visible) pour le composant sélectionné, à côté de l'arbre des composants ; les lignes du monde et de l'entité (script, modes de jeu, visibilité) restent dans l'ancienne pile, hors du contrôle. L'état replié est rangé par type de composant (`entity:<type>`) et la largeur de libellé est partagée (`entity`), dans `.casaeditor/inspector.editor.json`, écrit une seconde après le dernier changement. Transform a des valeurs par défaut (position et rotation nulles, échelle 1), donc un bouton de réinitialisation. Les éditeurs spécialisés (Physics, StaticModel, SubMesh) restent en lignes libres. Tests : `EntityDetailsInspectorTests` (5) ; tests `EntityDetails` existants verts.
+- Reste : smoke manuel dans l'éditeur (replier un groupe, changer de sélection et revenir, redémarrer, chercher « scale », modifier puis Ctrl+Z, réinitialiser) non lancé par l'agent.
 
 ### ⏳ T2.4 — Inspector de matériau
 

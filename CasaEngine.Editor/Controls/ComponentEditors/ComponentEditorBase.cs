@@ -27,7 +27,6 @@ public abstract class ComponentEditorBase
     private static readonly EditorHistoryContext DefaultHistoryContext = new(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
 
     private EditorInspectorValueWriter _writer;
-    private MGInspector _inspector;
 
     protected MGWindow Window { get; }
     protected EntityComponent Component { get; }
@@ -41,37 +40,12 @@ public abstract class ComponentEditorBase
         RefreshRequested = refreshRequested;
     }
 
-    /// <summary>An inspector showing <see cref="BuildTree"/>; <see cref="TryRefreshFromComponent"/> refreshes its values.</summary>
-    public MGElement CreateView()
-    {
-        _inspector = new MGInspector(Window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Top,
-            EditorRegistry = EditorInspectorOptions.CreateEditorRegistry(),
-        };
-        _inspector.Tree = BuildTree();
-        return _inspector;
-    }
-
-    /// <summary>The sections of the component, one category each.</summary>
+    /// <summary>The sections of the component, one category each, for the inspector of the details panel.</summary>
     public InspectorTree BuildTree()
     {
         var builder = new InspectorBuilder();
         BuildInspector(builder);
         return builder.Build();
-    }
-
-    /// <summary>Shows the current values of the component. False when no view was created.</summary>
-    public virtual bool TryRefreshFromComponent()
-    {
-        if (_inspector == null)
-        {
-            return false;
-        }
-
-        _inspector.RefreshValues();
-        return true;
     }
 
     protected abstract void BuildInspector(InspectorBuilder builder);

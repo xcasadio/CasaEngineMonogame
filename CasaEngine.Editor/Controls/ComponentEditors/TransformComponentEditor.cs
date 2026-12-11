@@ -45,17 +45,17 @@ public class TransformComponentEditor : ComponentEditorBase
         transform.Property("Position", CreateProperty(
             "Position",
             () => SceneComponent.LocalTransform.Position,
-            value => SceneComponent.LocalTransform.Position = value));
+            value => SceneComponent.LocalTransform.Position = value).WithDefaultValue(Vector3.Zero));
         InspectorProperty<Quaternion> orientation = CreateProperty(
             "Rotation",
             () => SceneComponent.LocalTransform.Orientation,
             value => SceneComponent.LocalTransform.Orientation = value);
         transform.Property("Rotation", new InspectorProperty<Vector3>(
             () => SceneComponent.LocalTransform.Orientation.GetYawPitchRoll(),
-            value => orientation.TrySetValue(Quaternion.CreateFromYawPitchRoll(value.X, value.Y, value.Z))));
+            value => orientation.TrySetValue(Quaternion.CreateFromYawPitchRoll(value.X, value.Y, value.Z))).WithDefaultValue(Vector3.Zero));
         transform.Property("Scale", CreateProperty(
             "Scale",
             () => SceneComponent.LocalTransform.Scale,
-            value => SceneComponent.LocalTransform.Scale = value));
+            value => SceneComponent.LocalTransform.Scale = value).WithDefaultValue(Vector3.One));
     }
 }
