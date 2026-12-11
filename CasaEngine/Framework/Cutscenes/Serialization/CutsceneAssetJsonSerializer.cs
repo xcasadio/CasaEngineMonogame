@@ -441,7 +441,7 @@ public static class CutsceneAssetJsonSerializer
                     node["entity"] = moveByAction.EntityName;
                 }
 
-                node["offset"] = SaveVector3Array(moveByAction.Offset);
+                node["offset"] = SaveVector3(moveByAction.Offset);
                 node["seconds"] = moveByAction.Seconds;
                 break;
 
@@ -702,7 +702,7 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new MoveByCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
-        action.Offset = ReadVector3Array(node, "offset", action.FormatErrors) ?? Vector3.Zero;
+        action.Offset = ReadVector3(node, "offset", action.FormatErrors) ?? Vector3.Zero;
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         return action;
     }
@@ -900,23 +900,26 @@ public static class CutsceneAssetJsonSerializer
         return null;
     }
 
-    /// <summary><c>[x, y, z]</c>, three finite numbers.</summary>
-    private static Vector3? ReadVector3Array(JObject node, string key, Dictionary<string, string> errors)
+    /// <summary>
+    /// <c>{ "x", "y", "z" }</c>, three finite numbers: the object <see cref="SaveVector3"/> writes and
+    /// <see cref="JsonHelper.GetVector3"/> reads. A malformed value is reported as a format error, not thrown.
+    /// </summary>
+    private static Vector3? ReadVector3(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
             return null;
         }
 
-        if (value is JArray { Count: 3 } components
-            && TryGetFiniteNumber(components[0], out float x)
-            && TryGetFiniteNumber(components[1], out float y)
-            && TryGetFiniteNumber(components[2], out float z))
+        if (value is JObject components
+            && components["x"] is { } x && TryGetFiniteNumber(x, out _)
+            && components["y"] is { } y && TryGetFiniteNumber(y, out _)
+            && components["z"] is { } z && TryGetFiniteNumber(z, out _))
         {
-            return new Vector3(x, y, z);
+            return components.GetVector3();
         }
 
-        errors[key] = $"{key} must be [x, y, z], three finite numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        errors[key] = $"{key} must be {{ \"x\", \"y\", \"z\" }}, three finite numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
         return null;
     }
 
@@ -930,11 +933,6 @@ public static class CutsceneAssetJsonSerializer
 
         number = token.GetSingle();
         return float.IsFinite(number);
-    }
-
-    private static JArray SaveVector3Array(Vector3 value)
-    {
-        return new JArray(value.X, value.Y, value.Z);
     }
 
     /// <summary>An integer token, whether it was parsed from text (long) or built in memory (int, byte).</summary>

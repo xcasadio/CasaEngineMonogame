@@ -26,7 +26,7 @@ public sealed class MoveByCutsceneActionTests
     private long _frame;
 
     [Fact]
-    public void SaveLoad_RoundTripsEveryField_AndTheOffsetIsAnArrayOfThreeNumbers()
+    public void SaveLoad_RoundTripsEveryField_AndTheOffsetIsAnObjectLikeADestination()
     {
         var action = new MoveByCutsceneActionData
         {
@@ -44,8 +44,9 @@ public sealed class MoveByCutsceneActionTests
         var root = (JObject)node["root_action"]!;
         Assert.Equal("MoveBy", root["type"]!.ToString());
         Assert.Equal("$actor", root["entity"]!.ToString());
-        var offset = Assert.IsType<JArray>(root["offset"]);
-        Assert.Equal([1.5f, -2f, 0.25f], offset.Select(component => component.Value<float>()).ToArray());
+        var offset = Assert.IsType<JObject>(root["offset"]);
+        Assert.Equal([1.5f, -2f, 0.25f], new[] { offset["x"]!.Value<float>(), offset["y"]!.Value<float>(), offset["z"]!.Value<float>() });
+        Assert.Equal(["x", "y", "z"], offset.Properties().Select(property => property.Name).ToArray());
         Assert.Equal(0.75f, root["seconds"]!.Value<float>());
         var back = Assert.IsType<MoveByCutsceneActionData>(loaded.RootAction);
         Assert.Equal("$actor", back.EntityName);
@@ -73,7 +74,7 @@ public sealed class MoveByCutsceneActionTests
     [Fact]
     public void Load_ReadsIntegersAndFloatsInTheOffset()
     {
-        MoveByCutsceneActionData action = Load("""{ "type": "MoveBy", "entity": "Actor", "offset": [1, -2.5, 3] }""");
+        MoveByCutsceneActionData action = Load("""{ "type": "MoveBy", "entity": "Actor", "offset": { "x": 1, "y": -2.5, "z": 3 } }""");
 
         Assert.Equal(new Vector3(1f, -2.5f, 3f), action.Offset);
         Assert.Empty(action.FormatErrors);
@@ -82,11 +83,11 @@ public sealed class MoveByCutsceneActionTests
     [Theory]
     [InlineData("""{ "type": "MoveBy" }""", "MoveBy.entity is required.")]
     [InlineData("""{ "type": "MoveBy", "entity": "" }""", "MoveBy.entity must be a non-empty string")]
-    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "offset": [1, 2] }""", "MoveBy.offset must be [x, y, z], three finite numbers")]
-    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "offset": [1, 2, 3, 4] }""", "MoveBy.offset must be [x, y, z], three finite numbers")]
-    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "offset": [1, "two", 3] }""", "MoveBy.offset must be [x, y, z], three finite numbers")]
-    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "offset": { "x": 1, "y": 2, "z": 3 } }""", "MoveBy.offset must be [x, y, z], three finite numbers")]
-    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "offset": 4 }""", "MoveBy.offset must be [x, y, z], three finite numbers")]
+    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "offset": { "x": 1, "y": 2 } }""", "MoveBy.offset must be { \"x\", \"y\", \"z\" }, three finite numbers")]
+    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "offset": [1, 2, 3] }""", "MoveBy.offset must be { \"x\", \"y\", \"z\" }, three finite numbers")]
+    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "offset": { "x": 1, "y": "two", "z": 3 } }""", "MoveBy.offset must be { \"x\", \"y\", \"z\" }, three finite numbers")]
+    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "offset": { "x": 1, "y": 2, "z": null } }""", "MoveBy.offset must be { \"x\", \"y\", \"z\" }, three finite numbers")]
+    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "offset": 4 }""", "MoveBy.offset must be { \"x\", \"y\", \"z\" }, three finite numbers")]
     [InlineData("""{ "type": "MoveBy", "entity": "Actor", "seconds": -1 }""", "MoveBy.seconds must be greater than or equal to zero.")]
     [InlineData("""{ "type": "MoveBy", "entity": "Actor", "seconds": "slow" }""", "MoveBy.seconds must be a number")]
     public void Validate_NamesTheFieldThatIsWrong(string json, string message)
