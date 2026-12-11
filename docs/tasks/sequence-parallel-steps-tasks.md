@@ -115,12 +115,13 @@ Base : `06d51b4be`, le `main` du moteur épinglé par le projet qui l'utilise (A
 
 ## Phase 1 — Runtime
 
-### ⏳ T1.1 — Mesure de l'écart
+### ✅ T1.1 — Mesure de l'écart
 
 - Objectif : des tests qui échouent aujourd'hui et fixent le but (ceux de la validation globale), écrits avant la correction ; mesure du pas de fin d'un `Parallel` (la conséquence probable de l'état vérifié).
 - Fichiers : `CasaEngine.Tests/Cutscenes/ManualClockParallelTests.cs` (nouveau).
 - Validation : les nouveaux tests échouent sur la base, avec l'écart attendu (un pas au début, et un de plus à la fin d'un `Parallel` suivi d'une action, soit N + 2 pour N) ; le test de D4 montre le comportement actuel (un tour tous les deux pas) ; leurs valeurs sont écrites dans la note de la tâche. Ils restent marqués `Skip` avec la raison jusqu'à T1.2, pour que chaque commit reste vert.
 - Commit : `test(cutscenes): measure the steps of parallel branches on a game-driven clock`
+- Mesure sur la base `58abec74c` (2026-12-11, tests sans `Skip`) : `Parallel[Event a, Sequence[WaitFrames N, Event b]]` donne `a@1`, `b@N+1` (N = 1, 7, 40) ; `Parallel[At N/15 s [Event c]]` donne `c@N+1` dès N = 1 ; `Sequence[Parallel[WaitFrames N, WaitFrames 1], Event d]` donne `d@N+2` (N = 1, 5, 30) ; le `Parallel` imbriqué donne `e@2`, `g@6`, `f@8` au lieu de 0, 3, 6 (un pas par niveau) ; la même piste seule donne `start@0 ramp@4 impact@13 end@13`, dans un `Parallel` d'une branche tout un pas plus tard ; `Repeat{0}[Parallel[Event x]]` reste `Playing` après 10 pas (pas d'échec) ; `Repeat{0}[Parallel[Event lap, Wait 1/15 s]]` donne `lap@1`, `lap@4` en 6 pas (un tour tous les trois pas) ; un `Play` d'un `Parallel[Event next]` depuis un gestionnaire au pas 0 lève `next@2` (la racine au pas 1, la branche au pas 2). `Step()` avec un `Parallel` actif n'alloue pas : ce test passe déjà et reste actif. Les autres (8 tests, 12 cas) restent `Skip` jusqu'à T1.2.
 
 ### ⏳ T1.2 — La correction
 
