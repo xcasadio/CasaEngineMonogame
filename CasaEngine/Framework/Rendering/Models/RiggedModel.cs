@@ -109,6 +109,8 @@ public class RiggedModel : IAssetable
     private readonly List<AnimationClip> _animationClips = new();
     private readonly List<MorphTarget> _morphTargets = new();
     private readonly List<MorphClip> _morphClips = new();
+    private SkinnedMeshBounds.JointBox[][] _skinnedJointBoxes;
+    private RiggedModelMesh[] _skinnedJointBoxesMeshes;
     int _currentAnimation = 0;
     public int CurrentFrame = 0;
     public bool AnimationRunning = false;
@@ -887,6 +889,8 @@ public class RiggedModel : IAssetable
             _morphTargets.Add(morphTargets[targetIndex]);
         }
 
+        _skinnedJointBoxes = null;
+
         _morphClips.Clear();
         for (var clipIndex = 0; clipIndex < morphClips.Count; clipIndex++)
         {
@@ -1029,6 +1033,26 @@ public class RiggedModel : IAssetable
         }
 
         return new QuaternionAnimationTrack(keyframes, interpolationMode);
+    }
+
+    /// <summary>
+    /// The skinning boxes of the mesh at <paramref name="meshIndex"/> (<see cref="SkinnedMeshBounds"/>), built once for the
+    /// current meshes and morph targets; null when the mesh has no vertices.
+    /// </summary>
+    internal SkinnedMeshBounds.JointBox[] GetSkinnedJointBoxes(int meshIndex)
+    {
+        if (Meshes == null || (uint)meshIndex >= (uint)Meshes.Length)
+        {
+            return null;
+        }
+
+        if (_skinnedJointBoxes == null || !ReferenceEquals(_skinnedJointBoxesMeshes, Meshes))
+        {
+            _skinnedJointBoxes = SkinnedMeshBounds.Build(Meshes, _morphTargets, GlobalShaderMatrixs.Length);
+            _skinnedJointBoxesMeshes = Meshes;
+        }
+
+        return _skinnedJointBoxes[meshIndex];
     }
 
     public Matrix GetMeshNodeTransform(RiggedModelMesh mesh)

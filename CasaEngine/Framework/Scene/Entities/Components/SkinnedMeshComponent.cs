@@ -379,18 +379,32 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             _baseTintAmount);
     }
 
+    /// <summary>
+    /// The world bounds of the mesh in its current pose: the skinning boxes of each mesh moved by the skinning palette
+    /// (<see cref="SkinnedMeshBounds"/>), or its bind-space extent for a mesh without vertices.
+    /// </summary>
     public override BoundingBox GetBoundingBox()
     {
-        if (SkinnedMesh?.RiggedModel != null)
+        var riggedModel = SkinnedMesh?.RiggedModel;
+        if (riggedModel?.Meshes != null)
         {
             bool hasBounds = false;
             BoundingBox bounds = default;
-            var poseProvider = GetPoseProvider(SkinnedMesh.RiggedModel);
+            var poseProvider = GetPoseProvider(riggedModel);
+            var palette = poseProvider?.SkinningPalette;
 
-            foreach (var mesh in SkinnedMesh.RiggedModel.Meshes)
+            for (var meshIndex = 0; meshIndex < riggedModel.Meshes.Length; meshIndex++)
             {
-                var meshNodeTransform = poseProvider?.GetMeshNodeTransform(mesh) ?? SkinnedMesh.RiggedModel.GetMeshNodeTransform(mesh);
+                var mesh = riggedModel.Meshes[meshIndex];
+                var meshNodeTransform = poseProvider?.GetMeshNodeTransform(mesh) ?? riggedModel.GetMeshNodeTransform(mesh);
                 var meshWorld = WorldMatrixWithScale * meshNodeTransform;
+                var jointBoxes = riggedModel.GetSkinnedJointBoxes(meshIndex);
+                if (jointBoxes != null && jointBoxes.Length > 0)
+                {
+                    SkinnedMeshBounds.Expand(jointBoxes, palette, meshWorld, ref bounds, ref hasBounds);
+                    continue;
+                }
+
                 var meshBounds = new BoundingBox(mesh.Min, mesh.Max).Transform(meshWorld);
 
                 if (!hasBounds)
