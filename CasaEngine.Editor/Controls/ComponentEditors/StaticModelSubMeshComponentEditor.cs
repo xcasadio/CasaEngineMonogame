@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
-using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
@@ -21,18 +21,13 @@ public sealed class StaticModelSubMeshComponentEditor : TransformComponentEditor
     {
     }
 
-    protected override void AddAdditionalSections(MGStackPanel root)
+    protected override void AddAdditionalSections(InspectorBuilder builder)
     {
-        root.TryAddChild(CreateMeshSection());
-
-        var genericSection = CreateGenericSection(StaticModelSubMeshComponent, "Properties", StaticModelSubMeshExcludedPropertyNames);
-        if (genericSection != null)
-        {
-            root.TryAddChild(genericSection);
-        }
+        AddSection(builder, CreateMeshSection());
+        AddGenericSection(builder, StaticModelSubMeshComponent, "Properties", StaticModelSubMeshExcludedPropertyNames);
     }
 
-    private MGExpander CreateMeshSection()
+    private ComponentSection CreateMeshSection()
     {
         var section = CreateSection("Mesh");
         var modelMesh = StaticModelSubMeshComponent.ModelMesh;

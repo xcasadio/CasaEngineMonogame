@@ -8083,6 +8083,7 @@ public partial class GameEditor : Game, IObservableUpdate
         using (EditorPerformanceProbe.BeginPhase("EntityDetailsPanel.Update"))
         {
             _entityDetailsPanel?.Update();
+            _entityAssetInspectorPanel?.Update();
         }
 
         using (EditorPerformanceProbe.BeginPhase("WorldViewportPanel.UpdateInput"))

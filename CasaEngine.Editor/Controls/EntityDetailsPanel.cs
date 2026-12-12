@@ -6,10 +6,12 @@ using System.Reflection;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Controls.ComponentEditors;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
@@ -20,6 +22,7 @@ using CasaEngine.Framework.Scripting;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
+using MGUI.Core.UI.Inspector;
 using MGUI.Shared.Helpers;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
@@ -30,6 +33,12 @@ namespace CasaEngine.Editor.Controls;
 public sealed class EntityDetailsPanel
 {
     private static readonly EditorHistoryContext DefaultHistoryContext = new(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
+
+    /// <summary>Key of the component inspector in <see cref="EditorInspectorSettings"/>: its label column width.</summary>
+    internal const string InspectorSettingsKey = "entity";
+
+    // The settings are written this long after their last change, so dragging the splitter writes the file once.
+    private const long InspectorSettingsSaveDelayMilliseconds = 1000;
 
     private readonly MGWindow _window;
     private readonly bool _includeComponentTree;
@@ -42,7 +51,16 @@ public sealed class EntityDetailsPanel
     private MGTreeView _componentTree;
     private MGScrollViewer _detailsScrollViewer;
     private MGStackPanel _detailsContent;
-    private MGTextBlock _componentSummaryText;
+    private MGGrid _detailsArea;
+    private MGDockPanel _componentDetails;
+    private MGTextBlock _componentHeaderText;
+    private MGInspector _componentInspector;
+    // Shared by every panel (the world details and the entity asset inspector) so that neither overwrites the other's saved state.
+    private static EditorInspectorSettings s_inspectorSettings;
+    private static string s_inspectorSettingsDirectory;
+    private EditorInspectorSettings _appliedInspectorSettings;
+    private long _inspectorSettingsSaveDueAt;
+    private long _inspectorSettingsSeenRevision;
     private MGComboBox<string> _scriptCombo;
     private AssetSelector _gameModeSelector;
     private AssetSelector _gameplayModeSelector;
@@ -100,6 +118,12 @@ public sealed class EntityDetailsPanel
     /// <summary>The resolution message shown under the Script row; null when there is no problem.</summary>
     internal MGTextBlock ScriptMessageText => _scriptMessage;
 
+    /// <summary>The inspector that shows the selected component (ADR-0301); its tree is empty when no component is selected.</summary>
+    internal MGInspector ComponentInspector => _componentInspector;
+
+    /// <summary>True while the details show the selected component in <see cref="ComponentInspector"/>.</summary>
+    internal bool IsShowingComponentInspector => _componentDetails?.Visibility == Visibility.Visible;
+
     /// <summary>
     /// Rebuilds the details so the Script row is recomputed from the registered script assemblies (after a script reload).
     /// </summary>
@@ -131,12 +155,6 @@ public sealed class EntityDetailsPanel
                 MinHeight = 140,
             };
             _componentTree.SelectionChanged += OnComponentTreeSelectionChanged;
-
-            _componentSummaryText = new MGTextBlock(_window, "No entity selected")
-            {
-                Margin = new Thickness(6, 4, 6, 4),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
         }
 
         _detailsContent = new MGStackPanel(_window, Orientation.Vertical)
@@ -148,19 +166,42 @@ public sealed class EntityDetailsPanel
         _detailsScrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
         _detailsScrollViewer.SetContent(_detailsContent);
 
+        // The selected component: one inspector, kept for the panel's lifetime, with its own scrolling, search and label column.
+        _componentHeaderText = new MGTextBlock(_window, string.Empty)
+        {
+            WrapText = false,
+            Margin = new Thickness(6, 6, 6, 4),
+        };
+        _componentInspector = new MGInspector(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = EditorInspectorOptions.CreateEditorRegistry(),
+            Margin = new Thickness(6, 0, 6, 6),
+        };
+        _componentInspector.LabelColumnWidthChanged += OnComponentInspectorLabelColumnWidthChanged;
+        _componentDetails = new MGDockPanel(_window)
+        {
+            Visibility = Visibility.Collapsed,
+        };
+        _componentDetails.TryAddChild(_componentHeaderText, Dock.Top);
+        _componentDetails.TryAddChild(_componentInspector, Dock.Top);
+
+        _detailsArea = new MGGrid(_window);
+        _detailsArea.AddRow(GridLength.CreateWeightedLength(1));
+        _detailsArea.AddColumn(GridLength.CreateWeightedLength(1));
+        _detailsArea.TryAddChild(0, 0, _detailsScrollViewer);
+        _detailsArea.TryAddChild(0, 0, _componentDetails);
+
         _root = new MGDockPanel(_window);
         _root.TryAddChild(toolbar, Dock.Top);
-        if (_componentSummaryText != null)
-        {
-            _root.TryAddChild(_componentSummaryText, Dock.Bottom);
-        }
-
         if (_componentTree != null)
         {
             _root.TryAddChild(_componentTree, Dock.Top);
         }
 
-        _root.TryAddChild(_detailsScrollViewer, Dock.Top);
+        _root.TryAddChild(_detailsArea, Dock.Top);
 
         RefreshEntityHeader();
         RebuildComponentTree();
@@ -225,18 +266,22 @@ public sealed class EntityDetailsPanel
 
     public void Update()
     {
+        SaveInspectorSettingsWhenDue();
+
+        if (_activeComponentEditor != null && IsShowingComponentInspector)
+        {
+            // The inspector reads the values of its visible rows: a gizmo, an undo or a redo shows at once (no allocation when nothing changed).
+            _selectedComponentRefreshPending = false;
+            _componentInspector.RefreshValues();
+            return;
+        }
+
         if (!_selectedComponentRefreshPending)
         {
             return;
         }
 
         _selectedComponentRefreshPending = false;
-
-        if (_activeComponentEditor?.TryRefreshFromComponent() == true)
-        {
-            return;
-        }
-
         if (_selectedComponent != null)
         {
             RebuildPropertyEditors();
@@ -445,7 +490,6 @@ public sealed class EntityDetailsPanel
 
         if (_selectedEntity == null)
         {
-            UpdateSummary();
             ApplyComponentSelection(null, rebuildPropertyEditors: false);
             return;
         }
@@ -460,7 +504,6 @@ public sealed class EntityDetailsPanel
             _componentTree.AddItem(BuildComponentTreeItem(component));
         }
 
-        UpdateSummary();
         ApplyComponentSelection(_selectedComponent, rebuildPropertyEditors: false);
     }
 
@@ -554,6 +597,7 @@ public sealed class EntityDetailsPanel
         using (_detailsContent.SuspendContentLayout())
         {
             ClearDetailsContent();
+            ShowComponentInspector(false);
 
             if (_selectedEntity == null)
             {
@@ -580,12 +624,94 @@ public sealed class EntityDetailsPanel
                 return;
             }
 
-            _detailsContent.TryAddChild(new MGTextBlock(_window, $"[b]{EscapeMarkup(GetComponentLabel(_selectedComponent))}[/b]")
-            {
-                WrapText = false,
-            });
+            _componentHeaderText.Text = $"[b]{EscapeMarkup(GetComponentLabel(_selectedComponent))}[/b]";
             _activeComponentEditor = ComponentEditorRegistry.Create(_window, _selectedComponent, RefreshSelectedComponentEditor, HistoryContext);
-            _detailsContent.TryAddChild(_activeComponentEditor.CreateView());
+            ShowComponentInspector(true);
+
+            // Each component type keeps its own expanded groups; the label column width is shared.
+            EditorInspectorSettings settings = GetInspectorSettings();
+            _componentInspector.ExpansionStore = settings.GetExpansionStore(GetInspectorSettingsKey(_selectedComponent));
+            _componentInspector.Tree = _activeComponentEditor.BuildTree();
+        }
+    }
+
+    /// <summary>Key of the expanded groups of a component type in <see cref="EditorInspectorSettings"/>.</summary>
+    internal static string GetInspectorSettingsKey(EntityComponent component)
+        => $"{InspectorSettingsKey}:{component.GetType().FullName}";
+
+    private void ShowComponentInspector(bool isShown)
+    {
+        if (_componentDetails == null)
+        {
+            return;
+        }
+
+        _componentDetails.Visibility = isShown ? Visibility.Visible : Visibility.Collapsed;
+        _detailsScrollViewer.Visibility = isShown ? Visibility.Collapsed : Visibility.Visible;
+        if (!isShown)
+        {
+            _componentInspector.Tree = InspectorTree.Empty;
+        }
+    }
+
+    /// <summary>The inspector settings of the current project, read again when the project changes.</summary>
+    private EditorInspectorSettings GetInspectorSettings()
+    {
+        string directory = EngineEnvironment.ProjectPath;
+        if (s_inspectorSettings == null || !string.Equals(directory, s_inspectorSettingsDirectory, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!string.IsNullOrWhiteSpace(s_inspectorSettingsDirectory))
+            {
+                s_inspectorSettings?.SaveIfDirty(s_inspectorSettingsDirectory);
+            }
+
+            s_inspectorSettings = string.IsNullOrWhiteSpace(directory) ? new EditorInspectorSettings() : EditorInspectorSettings.Load(directory);
+            s_inspectorSettingsDirectory = directory;
+        }
+
+        if (!ReferenceEquals(_appliedInspectorSettings, s_inspectorSettings))
+        {
+            _appliedInspectorSettings = s_inspectorSettings;
+            _inspectorSettingsSaveDueAt = 0;
+            if (s_inspectorSettings.TryGetLabelColumnWidth(InspectorSettingsKey, out int width))
+            {
+                _componentInspector.LabelColumnWidth = width;
+            }
+        }
+
+        return s_inspectorSettings;
+    }
+
+    private void OnComponentInspectorLabelColumnWidthChanged(object sender, EventArgs e)
+    {
+        if (_appliedInspectorSettings != null && _componentInspector.LabelColumnWidth > 0)
+        {
+            _appliedInspectorSettings.SetLabelColumnWidth(InspectorSettingsKey, _componentInspector.LabelColumnWidth);
+        }
+    }
+
+    // A changed setting (a group folded, the splitter dragged) is written once it has not changed for a moment.
+    private void SaveInspectorSettingsWhenDue()
+    {
+        EditorInspectorSettings settings = s_inspectorSettings;
+        if (settings == null || !settings.IsDirty || string.IsNullOrWhiteSpace(s_inspectorSettingsDirectory))
+        {
+            _inspectorSettingsSaveDueAt = 0;
+            return;
+        }
+
+        long now = System.Environment.TickCount64;
+        if (_inspectorSettingsSaveDueAt == 0 || settings.Revision != _inspectorSettingsSeenRevision)
+        {
+            _inspectorSettingsSeenRevision = settings.Revision;
+            _inspectorSettingsSaveDueAt = now + InspectorSettingsSaveDelayMilliseconds;
+            return;
+        }
+
+        if (now >= _inspectorSettingsSaveDueAt)
+        {
+            settings.SaveIfDirty(s_inspectorSettingsDirectory);
+            _inspectorSettingsSaveDueAt = 0;
         }
     }
 
@@ -1674,58 +1800,6 @@ public sealed class EntityDetailsPanel
         RebuildComponentTree();
         SetSelectedComponent(component);
         SelectedComponentChanged?.Invoke(component);
-    }
-
-    private void UpdateSummary()
-    {
-        if (_componentSummaryText == null)
-        {
-            return;
-        }
-
-        if (_selectedEntity == null)
-        {
-            _componentSummaryText.SetText(_selectedWorld != null ? "World settings" : "No entity selected");
-            return;
-        }
-
-        int componentCount = EnumerateComponents(_selectedEntity).Count();
-        _componentSummaryText.SetText($"{componentCount} component{(componentCount == 1 ? string.Empty : "s")}");
-    }
-
-    private static IEnumerable<EntityComponent> EnumerateComponents(Entity entity)
-    {
-        if (entity.RootComponent != null)
-        {
-            foreach (var component in EnumerateSceneComponents(entity.RootComponent))
-            {
-                yield return component;
-            }
-        }
-
-        foreach (var component in entity.Components)
-        {
-            yield return component;
-            if (component is SceneComponent sceneComponent)
-            {
-                foreach (var child in sceneComponent.Children.SelectMany(EnumerateSceneComponents))
-                {
-                    yield return child;
-                }
-            }
-        }
-    }
-
-    private static IEnumerable<SceneComponent> EnumerateSceneComponents(SceneComponent component)
-    {
-        yield return component;
-        foreach (var child in component.Children)
-        {
-            foreach (var nested in EnumerateSceneComponents(child))
-            {
-                yield return nested;
-            }
-        }
     }
 
     /// <summary>
