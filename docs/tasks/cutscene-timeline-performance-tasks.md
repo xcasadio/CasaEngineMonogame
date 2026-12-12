@@ -119,7 +119,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 - Fichiers : `docs/decisions/0307-…md`, `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record the split of the cutscene timeline into structure and times`
-- Validation faite (2026-12-12) : ADR-0307 écrite et indexée ; `docs/editor/cutscene-editor.md` la cite et décrit la mise à jour des temps ; `bash Tools/check-docs.sh --strict` (CHECKDOCS).
+- Validation faite (2026-12-12) : ADR-0307 écrite et indexée ; `docs/editor/cutscene-editor.md` la cite et décrit la mise à jour des temps ; `bash Tools/check-docs.sh --strict` 0 violation.
 
 ---
 
