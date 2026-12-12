@@ -166,11 +166,15 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 - Retours de l'auteur (2026-12-12) : les cases de flèche, de valeur et de réinitialisation des lignes n'ont plus la bordure noire de 1 px par défaut de `MGBorder` (rectangle avant les libellés, contour du triangle, trait vertical de fin) ; le texte « N component(s) » sous l'arbre des composants est retiré. Second retour : ces choix de style appartiennent au thème `Dark` de MGUI, pas au code ni à l'éditeur ; cinq valeurs de thème (`CategoryHeaderBorderBrush`/`Thickness`, `CellBorderBrush`/`Thickness`, `CellBackground`) gardent l'ancien rendu par défaut, et le thème `Dark` retire bordures et fond (en-têtes compris) et passe les séparateurs de lignes au noir. Troisième retour : les séparateurs de `MGPropertyGrid` restent gris (`InspectorRowSeparatorBrush` noir, propre à l'Inspector) et un trait noir sépare chaque en-tête de ses lignes.
 - Reste : smoke manuel dans l'éditeur (replier un groupe, changer de sélection et revenir, redémarrer, chercher « scale », modifier puis Ctrl+Z, réinitialiser) non lancé par l'agent.
 
-### ⏳ T2.4 — Inspector de matériau
+### 🧪 T2.4 — Inspector de matériau
 
 - Objectif : `MaterialAssetInspectorPanel` sur le contrôle ; ses badges Override / Inherited / Default et sa réinitialisation passent par `CanResetToDefault` et une marque de valeur surchargée.
 - Validation : build, tests, smoke (surcharger, réinitialiser, annuler).
 - Commit : `refactor(editor): show the material inspector in the inspector control`
+- Prérequis levé (2026-12-12) : `main` (aperçus d'assets fusionnés) fusionné dans la branche, conflit seulement sur l'index des ADR.
+- Résultat : MGUI `3dda6bc9` ajoute `IInspectorProperty.IsOverridden` (membre d'interface par défaut, faux) : une ligne surchargée affiche son libellé en gras. Le panneau garde chargement, sauvegarde, historique, aperçu et commandes à distance ; son contenu est un `MGInspector` avec recherche, une catégorie par section du registre. Chaque propriété est une `MaterialInspectorProperty<T>` : valeur effective (locale, sinon du parent, sinon défaut de la définition), `CanResetToDefault` et `IsOverridden` vrais quand le matériau fixe la valeur, réinitialisation = retrait de la surcharge (entrée d'historique « Reset … », comme l'ancien bouton). Éditeurs : curseur (`Slider`), drop-down des options (enum), sélecteur d'asset filtré par type (texture), couleur (`Color` et `Vector3` `ColorPicker`), vecteurs 2 et 4 avec champs par axe (avant : un champ texte), texte validé à Entrée ou à la perte du focus (avant : à chaque frappe ; un texte vide retire toujours la surcharge). Les badges et le texte « From … » sont remplacés par le libellé en gras et une infobulle qui nomme ce que retrouve une réinitialisation (parent ou défaut de la définition). Tests : `MaterialInspectorPanelTests` (3) ; 362 tests `Material` verts.
+- Écarts : l'état replié des sections n'est pas sauvegardé (magasin en mémoire, contrairement à l'Inspector d'entité) ; l'infobulle d'héritage est calculée au chargement du matériau.
+- Reste : smoke manuel (surcharger, réinitialiser, annuler) non lancé par l'agent.
 
 ### ⏳ T2.5 — Documentation éditeur et vérification
 

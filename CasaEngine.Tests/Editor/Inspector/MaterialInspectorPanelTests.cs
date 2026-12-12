@@ -1,0 +1,139 @@
+using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
+using CasaEngine.EditorServices.History;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Tests.UI;
+using MGUI.Core.UI;
+using MGUI.Core.UI.Inspector;
+using Microsoft.Xna.Framework;
+using Xunit;
+
+namespace CasaEngine.Tests.Editor.Inspector;
+
+/// <summary>
+/// The material inspector shows the properties of the loaded material in one MGUI inspector (plan T2.4): one category per
+/// section, the editor its definition asks for, and the override state of each value (reset button and bold label while the
+/// material sets the value itself). Edits and resets go through the material's history. The project path and the editor
+/// history are global state, hence the serialized collection.
+/// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class MaterialInspectorPanelTests : IDisposable
+{
+    private const string HistoryId = "material-inspector-tests";
+    private static readonly EditorHistoryContext Context = new(EditorHistoryContextKind.Material, HistoryId);
+
+    private readonly string _previousProjectPath = EngineEnvironment.ProjectPath;
+    private readonly string _projectDirectory = Path.Combine(Path.GetTempPath(), "casa-material-inspector-" + Guid.NewGuid().ToString("N"));
+
+    public MaterialInspectorPanelTests()
+    {
+        Directory.CreateDirectory(_projectDirectory);
+        EngineEnvironment.ProjectPath = _projectDirectory;
+        EditorHistoryService.Current.Remove(Context);
+    }
+
+    public void Dispose()
+    {
+        EngineEnvironment.ProjectPath = _previousProjectPath;
+        EditorHistoryService.Current.Remove(Context);
+        EditorHistoryService.Current.Deactivate();
+        if (Directory.Exists(_projectDirectory))
+        {
+            Directory.Delete(_projectDirectory, recursive: true);
+        }
+    }
+
+    private (MaterialAssetInspectorPanel Panel, MaterialAsset Material, MGWindow Window) OpenMaterial()
+    {
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 480, 640);
+        desktop.Windows.Add(window);
+
+        var panel = new MaterialAssetInspectorPanel(window);
+        panel.SetHistoryContextId(HistoryId);
+        panel.CreateContent();
+
+        var material = new MaterialAsset("lit-diffuse") { Name = "Brick" };
+        material.SetPropertyValue("alpha_cutoff", MaterialValue.FromFloat(0.25f));
+        panel.LoadAsset(material, Path.Combine(_projectDirectory, "Brick.material"));
+        return (panel, material, window);
+    }
+
+    private static MaterialInspectorProperty<T> FindProperty<T>(MaterialAssetInspectorPanel panel, string key)
+    {
+        foreach (var node in panel.Inspector.VisibleNodes)
+        {
+            if (node.Kind == InspectorNodeKind.Property && node.Name == key)
+            {
+                return Assert.IsType<MaterialInspectorProperty<T>>(node.Property);
+            }
+        }
+
+        Assert.Fail($"No row for '{key}'.");
+        return null;
+    }
+
+    [Fact]
+    public void Each_Property_Gets_The_Editor_Its_Definition_Asks_For()
+    {
+        var (panel, _, window) = OpenMaterial();
+
+        Assert.True(panel.Inspector.IsSearchBoxVisible);
+        Assert.Contains(panel.Inspector.VisibleNodes, node => node.Kind == InspectorNodeKind.Category);
+
+        var registry = panel.Inspector.EditorRegistry;
+        Assert.Equal("MaterialSliderValueEditor`1", registry.Resolve(FindProperty<float>(panel, "alpha_cutoff"))(window).GetType().Name);
+        Assert.Equal("MaterialTextureValueEditor", registry.Resolve(FindProperty<Guid>(panel, "base_color_texture"))(window).GetType().Name);
+
+        var detailTiling = FindProperty<float>(panel, "detail_tiling");
+        Assert.Null(detailTiling.EditorKey);
+        Assert.Equal(0.0, detailTiling.Metadata.Minimum);
+        Assert.IsType<Color>(FindProperty<Color>(panel, "diffuse_color").GetValue());
+        Assert.False(FindProperty<bool>(panel, "use_scene_reflection_cube").GetValue());
+    }
+
+    [Fact]
+    public void An_Overridden_Value_Can_Be_Reset_And_The_Reset_Can_Be_Undone()
+    {
+        var (panel, material, _) = OpenMaterial();
+        var alphaCutoff = FindProperty<float>(panel, "alpha_cutoff");
+        var detailTiling = FindProperty<float>(panel, "detail_tiling");
+
+        Assert.Equal(0.25f, alphaCutoff.GetValue());
+        Assert.True(alphaCutoff.IsOverridden);
+        Assert.True(alphaCutoff.CanResetToDefault);
+        Assert.False(detailTiling.IsOverridden);
+        Assert.False(detailTiling.CanResetToDefault);
+
+        alphaCutoff.ResetToDefault();
+        Assert.False(material.HasLocalPropertyValue("alpha_cutoff"));
+        Assert.False(alphaCutoff.IsOverridden);
+        Assert.True(panel.IsDirty);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.True(material.HasLocalPropertyValue("alpha_cutoff"));
+        Assert.Equal(0.25f, alphaCutoff.GetValue());
+        Assert.False(panel.IsDirty);
+    }
+
+    [Fact]
+    public void Setting_A_Value_Overrides_It_Through_The_History()
+    {
+        var (panel, material, _) = OpenMaterial();
+        var detailTiling = FindProperty<float>(panel, "detail_tiling");
+
+        Assert.True(detailTiling.TrySetValue(12f));
+        Assert.True(material.TryGetPropertyValue("detail_tiling", out var stored));
+        Assert.True(stored.TryGetFloat(out float tiling));
+        Assert.Equal(12f, tiling);
+        Assert.True(detailTiling.IsOverridden);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.False(material.HasLocalPropertyValue("detail_tiling"));
+        Assert.False(detailTiling.IsOverridden);
+    }
+}
