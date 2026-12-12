@@ -176,11 +176,12 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 - Écarts : l'état replié des sections n'est pas sauvegardé (magasin en mémoire, contrairement à l'Inspector d'entité) ; l'infobulle d'héritage est calculée au chargement du matériau.
 - Reste : smoke manuel (surcharger, réinitialiser, annuler) non lancé par l'agent.
 
-### ⏳ T2.5 — Documentation éditeur et vérification
+### ✅ T2.5 — Documentation éditeur et vérification
 
 - Objectif : `docs/editor/` (nouveau document ou section de l'Inspector, en-tête `Status` / `Verified against` / `Summary` / `Code`), index ; revue `verifier` sur la phase 2.
 - Validation : `bash Tools/check-docs.sh --strict` ; verdict CONFIRMED.
 - Commit : `docs(editor): document the inspector control adoption`
+- Résultat : `docs/editor/editor-inspector.md` (Partial) et son entrée dans `docs/editor/README.md` ; `check-docs.sh --strict` : 0 violation. Revue `verifier` (2026-12-12) des retouches de thème, de la marque surchargée et de T2.4 : CONFIRMED ; MGUI 5360/5360, CasaEngine.Tests 11222/11223 (un test de temporisation audio, hors chantier, vert en relance), build éditeur sans erreur. Sondes : changement de thème à chaud, panneau sans matériau, enum / Vector2 / Vector4 / String, historique et refaire, commandes à distance, réutilisation des éditeurs d'un matériau à l'autre. Deux remarques différées (O14, O15).
 
 ---
 
@@ -198,6 +199,8 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 | O10 | Après Entrée, si l'hôte reconstruit l'arbre dans son setter, l'éditeur qui a le focus peut être réutilisé pour une autre ligne du même type (pile LIFO) : le curseur saute de champ, sans écriture erronée. Antérieur aux correctifs (déjà présent en `a9d14b2a`) | Plan suivant |
 | O11 | F24 : la vignette de l'asset n'est pas dans `AssetSelector` ; l'éditeur d'asset de l'Inspector montre le nom et le bouton Parcourir comme avant | Plan suivant |
 | O12 | Une plage (`InspectorRange`) borne la valeur saisie mais l'éditeur numérique MGUI n'affiche pas de curseur, et le pas (`InspectorStep`) n'est lu par aucun éditeur (pas d'édition par glissement en V1, O4) | Plan suivant |
+| O14 | P3 introduit par T2.4 : un texte tapé sans Entrée dans un champ du matériau est validé sur le matériau rechargé quand le fichier change sur disque pendant la saisie (`ReloadFromDisk`, puis `CommitPendingEdit` au remplacement de l'arbre) ; le panneau reste modifié avec une surcharge non annulable. L'ancien champ validait à chaque frappe, donc le rechargement était refusé. Correctif envisagé : valider la saisie en cours avant le test `IsDirty` de `ReloadFromDisk` | Plan suivant |
+| O15 | P4 : la doc XML de `CategoryHeaderBorderBrush` / `CategoryHeaderBorderThickness` parle des en-têtes de catégorie et de groupe, mais seules les catégories les lisent (un groupe garde le séparateur de lignes) | Plan suivant |
 | O13 | Défaut existant : la ligne Rotation relit l'orientation par `QuaternionExtension.GetYawPitchRoll`, qui ne rend pas les angles donnés à `Quaternion.CreateFromYawPitchRoll` (lacet 0,5 relu 1,07) ; déjà le cas avec l'ancien `Vector3Editor` | Hors chantier, à signaler |
 | O5 | Section de thème propre à l'Inspector (`MGThemeInspectorSettings`, couleurs d'axes, retrait) : les lignes réutilisent les réglages de `MGPropertyGrid` en V1 | T1.5 ou plan suivant |
 | O4 | Comportements Unreal / Unity « non confirmés » dans l'analyse (poignée du séparateur, édition par glissement, copier-coller) : source à trouver avant toute spécification | O1 |
