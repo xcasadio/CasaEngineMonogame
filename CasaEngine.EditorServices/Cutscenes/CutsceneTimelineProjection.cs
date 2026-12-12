@@ -240,6 +240,7 @@ public static class CutsceneTimelineProjection
 
         public CutsceneTimelineLayout Finish(double advance)
         {
+            ComputeSpriteMoves();
             double total = advance;
             for (int index = 0; index < _items.Count; index++)
             {
@@ -264,6 +265,145 @@ public static class CutsceneTimelineProjection
             AddShapes(ordered, CutsceneTimelineItemShape.Marker);
 
             return new CutsceneTimelineLayout(rows, ordered, total, _loopStart, _loopEnd, _containerStarts);
+        }
+
+        // D6: the duration of a MoveSprite that no play measured yet, from the position of its sprite. The sprite actions are
+        // read per sprite in the order of their starts (then of the tree): a ShowSprite with x and y sets the position, a
+        // MoveSprite goes from it to its target at its speed, and the next ShowSprite, HideSprite or MoveSprite of the same
+        // sprite stops it where it is, as StaticSpriteComponent does. Without a known position the move keeps the estimate.
+        private void ComputeSpriteMoves()
+        {
+            var events = new List<int>();
+            for (int index = 0; index < _items.Count; index++)
+            {
+                var item = _items[index];
+                if (item.Role == CutsceneTimelineItemRole.Action && GetSpriteEntity(item.Action) != null)
+                {
+                    events.Add(index);
+                }
+            }
+
+            if (events.Count == 0)
+            {
+                return;
+            }
+
+            events.Sort((left, right) =>
+            {
+                int byEntity = string.CompareOrdinal(GetSpriteEntity(_items[left].Action), GetSpriteEntity(_items[right].Action));
+                if (byEntity != 0)
+                {
+                    return byEntity;
+                }
+
+                int byStart = _items[left].StartSeconds.CompareTo(_items[right].StartSeconds);
+                return byStart != 0 ? byStart : left.CompareTo(right);
+            });
+
+            string? entity = null;
+            bool hasPosition = false;
+            double x = 0, y = 0;
+            CutsceneTimelineItem? move = null;
+            double moveTargetX = 0, moveTargetY = 0, moveSpeed = 0, moveDistance = 0;
+            for (int position = 0; position < events.Count; position++)
+            {
+                var item = _items[events[position]];
+                string itemEntity = GetSpriteEntity(item.Action)!;
+                if (!string.Equals(entity, itemEntity, StringComparison.Ordinal))
+                {
+                    entity = itemEntity;
+                    hasPosition = false;
+                    move = null;
+                }
+
+                // The motion in progress ends here: at its target when it arrived, else where it is.
+                if (move != null)
+                {
+                    double travelled = (item.StartSeconds - move.StartSeconds) * moveSpeed;
+                    if (travelled >= moveDistance)
+                    {
+                        x = moveTargetX;
+                        y = moveTargetY;
+                    }
+                    else
+                    {
+                        double ratio = travelled / moveDistance;
+                        x += (moveTargetX - x) * ratio;
+                        y += (moveTargetY - y) * ratio;
+                        SetComputedDuration(move, item.StartSeconds - move.StartSeconds);
+                    }
+
+                    move = null;
+                }
+
+                switch (item.Action)
+                {
+                    case ShowSpriteCutsceneActionData show when show.X is { } showX && show.Y is { } showY:
+                        x = showX;
+                        y = showY;
+                        hasPosition = true;
+                        break;
+
+                    case MoveSpriteCutsceneActionData moveSprite:
+                        if (moveSprite.X is not { } targetX || moveSprite.Y is not { } targetY)
+                        {
+                            break;
+                        }
+
+                        if (!hasPosition || moveSprite.Speed is not { } speed || !(speed > 0f) || float.IsInfinity(speed))
+                        {
+                            // From an unknown place, the place of arrival is known but not its time.
+                            hasPosition = false;
+                            break;
+                        }
+
+                        double dx = targetX - x;
+                        double dy = targetY - y;
+                        double distance = Math.Sqrt((dx * dx) + (dy * dy));
+                        SetComputedDuration(item, distance / speed);
+                        if (distance > 0)
+                        {
+                            // The item is placed now; the next action of the sprite may still cut it.
+                            move = item;
+                            moveTargetX = targetX;
+                            moveTargetY = targetY;
+                            moveSpeed = speed;
+                            moveDistance = distance;
+                        }
+                        else
+                        {
+                            x = targetX;
+                            y = targetY;
+                        }
+
+                        break;
+                }
+            }
+        }
+
+        private static string? GetSpriteEntity(CutsceneActionData action)
+        {
+            return action switch
+            {
+                ShowSpriteCutsceneActionData show => show.EntityName ?? string.Empty,
+                HideSpriteCutsceneActionData hide => hide.EntityName ?? string.Empty,
+                MoveSpriteCutsceneActionData moveSprite => moveSprite.EntityName ?? string.Empty,
+                _ => null,
+            };
+        }
+
+        // A measured duration stays: the computed one only replaces the estimate.
+        private static void SetComputedDuration(CutsceneTimelineItem item, double seconds)
+        {
+            if (item.IsMeasured)
+            {
+                return;
+            }
+
+            seconds = Math.Max(0, seconds);
+            item.DurationSeconds = seconds;
+            item.IsEstimated = false;
+            item.Shape = seconds > 0 ? CutsceneTimelineItemShape.Bar : CutsceneTimelineItemShape.Marker;
         }
 
         private double PlaceSequence(List<CutsceneActionData> actions, double start, bool topLevel)

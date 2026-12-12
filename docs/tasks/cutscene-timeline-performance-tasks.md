@@ -32,6 +32,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 | D3 | L'en-tête des pistes n'est recréé que si la liste des pistes change ; les pistes gardent leur identifiant d'une reconstruction à l'autre quand les lignes sont les mêmes. |
 | D4 | Les items sont dessinés jusqu'au bord réel de la vue, coupés par ce bord. |
 | D5 | La décision D2 est enregistrée en ADR (`docs/decisions/`). |
+| D6 | (Ajoutée le 2026-12-12, choix de l'auteur « Estimer par la distance » après le constat de T4.1.) Un `MoveSprite` pas encore mesuré a pour durée sa distance divisée par sa vitesse, quand la cutscene donne la position du sprite à son début (un `ShowSprite` avec x, y, puis les déplacements suivants) ; il est coupé par le `ShowSprite`, le `HideSprite` ou le `MoveSprite` suivant du même sprite. Sinon il garde l'estimation de 1 s. Une durée mesurée reste prioritaire. Enregistrée en ADR. |
 
 ## Règles d'exécution pour l'agent
 
@@ -150,6 +151,31 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
   - Mesure (sonde non committée, cutscene de 1367 items, lecture automatique, code de T2.1 ; T3.1 ne touche que le tri des items au dessin) : avant, une reconstruction par mesure de durée, 105 ms en moyenne, 157 ms au plus, en rafales de 300 à 500 ms ; après, 25 mesures, toutes en mise à jour des temps, 3,2 à 4,7 ms, aucune reconstruction pendant la lecture. La première construction à l'ouverture reste à 85 ms (création de l'en-tête).
   - Vérificateur indépendant (`verifier`, opus) : CONFIRMED sur les six points (table des parents et règles identiques sur 169 118 cas aléatoires ; place des labels identique bit à bit à l'ancienne boucle sur 400 000 cas ; temps écrits seulement par `ApplyTimes` ; en-tête gardé sans état périmé ; tri au bord de la vue ; aucune allocation par frame ajoutée) ; build 0 erreur ; tests Cutscene et Timeline 2119 réussis.
   - Remarques P4 du vérificateur, reportées sans correction : `HasSameRows` ne compare pas le genre de la rangée (aucun cas trouvé où il change seul) ; les pistes, gardées quand leurs libellés ne changent pas, gardent aussi la piste sélectionnée après un rechargement du document ; `Array.Sort` avec un `IComparer<int>` peut allouer un délégué à chaque calcul (hors frame, seulement à une mesure ou une reconstruction).
+
+---
+
+## Phase 5 — Durée calculée des déplacements de sprite (D6)
+
+Constat (T4.1, sonde temporaire) : pendant la lecture, chaque `MoveSprite` est dessiné en barre estimée de 1 s, puis s'allonge d'un coup à sa durée mesurée (5,333 s pour `intro-slot-00`, début 12,508 s, mesure reçue à 17,85 s) quand le déplacement finit : la barre « apparaît » derrière la tête de lecture. Le comportement existait avant ce chantier (projection inchangée sur la branche). Les 131 `ShowSprite` de la cutscene de mesure donnent tous x, y.
+
+### ✅ T5.1 — La projection calcule la durée d'un `MoveSprite` par la distance
+
+- Objectif : D6.
+- Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneTimelineProjection.cs`, `CutsceneTimelineLayout.cs` ; tests de la projection et du panneau (la doc de l'éditeur, qui cite l'ADR, va avec T5.2).
+- Étapes :
+  1. Après le placement, parcourir par sprite, dans l'ordre des débuts (puis de l'arbre), les `ShowSprite`, `HideSprite` et `MoveSprite` : position connue après un `ShowSprite` avec x, y ; un `MoveSprite` part de la position courante, dure distance / vitesse, et s'arrête au début de l'action suivante du même sprite (position interpolée) ; une position inconnue reste inconnue jusqu'au prochain `ShowSprite` avec x, y.
+  2. Un `MoveSprite` non mesuré dont la durée est calculée devient une barre pleine (non estimée), un repère si la distance est nulle ; sinon il garde 1 s estimée.
+  3. Calcul fait avant la durée totale de la projection.
+- Validation : build ; tests (position connue, inconnue, coupure, distance nulle, mesure prioritaire) ; sonde temporaire pendant la lecture : la durée calculée égale la mesure, la mise à jour reste « temps seulement ».
+- Commit : `feat(editor): compute the duration of a sprite move on the cutscene timeline from its distance`
+- Validation faite (2026-12-12) : `ComputeSpriteMoves` en fin de projection (`Shape` et `IsEstimated` de `CutsceneTimelineItem` deviennent modifiables dans l'assembly) ; tests : position connue, déplacement coupé (position interpolée), position inconnue, distance nulle (repère), mesure prioritaire, branches parallèles dans l'ordre des débuts ; l'exemple `loop.cutscene` donne 130 / 120 s au lieu de 1 s estimée ; la fausse mesure du test du panneau raccourcit les barres de 0,05 s au lieu de les allonger de 0,25 s, ce qui faisait déborder le `MoveSprite` calculé sur le `TintSprite` suivant (changement de structure, reconstruction normale) ; build 0 erreur ; tests complets 11769 réussis, 1 échec hors périmètre (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, déjà connu). Sonde temporaire pendant la lecture : les 24 `MoveSprite` mesurés avaient déjà leur durée calculée, égale à la mesure (5,3333 s) ; les 25 mesures sont des mises à jour des temps seulement ; plus aucune barre ne s'allonge derrière la tête de lecture.
+
+### 🚧 T5.2 — ADR de la durée calculée des déplacements de sprite
+
+- Objectif : D6.
+- Fichiers : `docs/decisions/0308-…md`, `docs/decisions/README.md`, `docs/editor/cutscene-editor.md`.
+- Validation : `bash Tools/check-docs.sh --strict`.
+- Commit : `docs(decisions): record the computed duration of sprite moves on the cutscene timeline`
 
 ---
 

@@ -75,12 +75,13 @@ public sealed class CutsceneTimelineProjectionTests
             Assert.Equal(CutsceneTimelineItemShape.Marker, item.Shape);
         });
 
+        // Each sprite is shown 130 units away from its target and moves at 120 units per second.
         var moves = ItemsOf(layout, CutsceneActionTypes.MoveSprite);
         Assert.All(moves, item =>
         {
             Assert.Equal(0, item.StartSeconds, Tolerance);
-            Assert.Equal(1.0, item.DurationSeconds, Tolerance);
-            Assert.True(item.IsEstimated);
+            Assert.Equal(130.0 / 120.0, item.DurationSeconds, Tolerance);
+            Assert.False(item.IsEstimated);
             Assert.False(item.IsMeasured);
         });
 
@@ -246,6 +247,103 @@ public sealed class CutsceneTimelineProjectionTests
         Assert.Equal(1.1, bar.DurationSeconds, Tolerance);
         Assert.True(bar.IsMeasured);
         Assert.Equal(0, layout.Items.Single(item => ReferenceEquals(item.Action, after)).StartSeconds, Tolerance);
+    }
+
+    [Fact]
+    public void MoveSprite_FromAKnownPosition_LastsItsDistanceOverItsSpeed()
+    {
+        var show = new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 };
+        var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 30, Y = 40, Speed = 10 };
+        var next = new MoveSpriteCutsceneActionData { EntityName = "a", X = 30, Y = 0, Speed = 20 };
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(show, move, new WaitCutsceneActionData { Seconds = 6 }, next));
+
+        var bar = layout.Items.Single(item => ReferenceEquals(item.Action, move));
+        Assert.Equal(5, bar.DurationSeconds, Tolerance);
+        Assert.Equal(CutsceneTimelineItemShape.Bar, bar.Shape);
+        Assert.False(bar.IsEstimated);
+        Assert.False(bar.IsMeasured);
+
+        // The second move leaves from the target of the first, which arrived before it: 40 units at 20 per second.
+        var second = layout.Items.Single(item => ReferenceEquals(item.Action, next));
+        Assert.Equal(6, second.StartSeconds, Tolerance);
+        Assert.Equal(2, second.DurationSeconds, Tolerance);
+        Assert.Equal(8, layout.DurationSeconds, Tolerance);
+    }
+
+    [Fact]
+    public void MoveSprite_IsCutByTheNextActionOfItsSprite_WhichLeavesFromWhereItStopped()
+    {
+        var show = new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 };
+        var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 100, Y = 0, Speed = 10 };
+        var other = new ShowSpriteCutsceneActionData { EntityName = "b", X = 5, Y = 5 };
+        var cut = new MoveSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0, Speed = 10 };
+        var hide = new HideSpriteCutsceneActionData { EntityName = "a" };
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(
+            show, move, other, new WaitCutsceneActionData { Seconds = 2 }, cut, new WaitCutsceneActionData { Seconds = 1 }, hide));
+
+        // Cut after 2 s, 20 units from the start; the next move goes back over them and is cut by the hide after 1 s.
+        Assert.Equal(2, layout.Items.Single(item => ReferenceEquals(item.Action, move)).DurationSeconds, Tolerance);
+        Assert.Equal(1, layout.Items.Single(item => ReferenceEquals(item.Action, cut)).DurationSeconds, Tolerance);
+    }
+
+    [Fact]
+    public void MoveSprite_FromAnUnknownPosition_KeepsTheEstimate_AndASecondMoveToo()
+    {
+        var first = new MoveSpriteCutsceneActionData { EntityName = "a", X = 10, Y = 0, Speed = 1 };
+        var second = new MoveSpriteCutsceneActionData { EntityName = "a", X = 20, Y = 0, Speed = 1 };
+        var hidden = new HideSpriteCutsceneActionData { EntityName = "a" };
+        var showNoPlace = new ShowSpriteCutsceneActionData { EntityName = "a" };
+        var third = new MoveSpriteCutsceneActionData { EntityName = "a", X = 30, Y = 0, Speed = 1 };
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(
+            first, new WaitCutsceneActionData { Seconds = 20 }, second, new WaitCutsceneActionData { Seconds = 20 }, hidden, showNoPlace, third));
+
+        Assert.All(new CutsceneActionData[] { first, second, third }, action =>
+        {
+            var item = layout.Items.Single(candidate => ReferenceEquals(candidate.Action, action));
+            Assert.Equal(CutsceneTimelineProjection.UnknownDurationSeconds, item.DurationSeconds, Tolerance);
+            Assert.True(item.IsEstimated);
+        });
+    }
+
+    [Fact]
+    public void MoveSprite_ToWhereTheSpriteIs_IsAMarker_AndAMeasureStaysFirst()
+    {
+        var show = new ShowSpriteCutsceneActionData { EntityName = "a", X = 4, Y = 4 };
+        var still = new MoveSpriteCutsceneActionData { EntityName = "a", X = 4, Y = 4, Speed = 2 };
+        var measured = new MoveSpriteCutsceneActionData { EntityName = "a", X = 4, Y = 24, Speed = 2 };
+
+        var layout = CutsceneTimelineProjection.Build(
+            Sequence(show, still, measured),
+            new Dictionary<CutsceneActionData, double> { [measured] = 10.25 });
+
+        var marker = layout.Items.Single(item => ReferenceEquals(item.Action, still));
+        Assert.Equal(CutsceneTimelineItemShape.Marker, marker.Shape);
+        Assert.Equal(0, marker.DurationSeconds, Tolerance);
+        Assert.False(marker.IsEstimated);
+
+        var bar = layout.Items.Single(item => ReferenceEquals(item.Action, measured));
+        Assert.Equal(10.25, bar.DurationSeconds, Tolerance);
+        Assert.True(bar.IsMeasured);
+    }
+
+    [Fact]
+    public void MoveSprite_InParallelBranches_FollowsTheOrderOfTheStarts()
+    {
+        var show = new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 };
+        var late = new MoveSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 10, Speed = 10 };
+        var early = new MoveSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 30, Speed = 10 };
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(Sequence(new WaitCutsceneActionData { Seconds = 5 }, late));
+        parallel.Actions.Add(Sequence(new WaitCutsceneActionData { Seconds = 1 }, early));
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(show, parallel));
+
+        // The branch listed second moves first (3 s from 0); the other leaves from its target at 5 s (20 units, 2 s).
+        Assert.Equal(3, layout.Items.Single(item => ReferenceEquals(item.Action, early)).DurationSeconds, Tolerance);
+        Assert.Equal(2, layout.Items.Single(item => ReferenceEquals(item.Action, late)).DurationSeconds, Tolerance);
     }
 
     [Fact]

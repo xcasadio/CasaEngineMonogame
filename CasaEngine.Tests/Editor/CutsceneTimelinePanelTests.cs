@@ -176,13 +176,13 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         var items = model.Items.ToArray();
         var tracks = model.Tracks.ToArray();
 
-        // A measure: every bar of an action lasts a quarter of a second more than projected.
+        // A measure: every bar of an action lasts 0.05 s less than projected, which keeps the rows and sub-rows.
         var durations = new Dictionary<CutsceneActionData, double>(ReferenceEqualityComparer.Instance);
         foreach (var item in CutsceneTimelineProjection.Build(root).Items)
         {
             if (item.Role == CutsceneTimelineItemRole.Action && item.Shape == CutsceneTimelineItemShape.Bar)
             {
-                durations[item.Action] = item.DurationSeconds + 0.25;
+                durations[item.Action] = item.DurationSeconds - 0.05;
             }
         }
 

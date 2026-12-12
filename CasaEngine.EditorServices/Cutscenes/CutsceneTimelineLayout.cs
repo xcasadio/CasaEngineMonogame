@@ -100,7 +100,7 @@ public sealed class CutsceneTimelineItem
 
     public CutsceneTimelineItemRole Role { get; }
 
-    public CutsceneTimelineItemShape Shape { get; }
+    public CutsceneTimelineItemShape Shape { get; internal set; }
 
     /// <summary>The index of the row in <see cref="CutsceneTimelineLayout.Rows"/>.</summary>
     public int RowIndex { get; internal set; }
@@ -117,7 +117,7 @@ public sealed class CutsceneTimelineItem
     public string Label { get; }
 
     /// <summary>True when the duration is a guess (frames converted at 60 per second, or an unmeasured duration).</summary>
-    public bool IsEstimated { get; }
+    public bool IsEstimated { get; internal set; }
 
     /// <summary>True when the duration comes from a play.</summary>
     public bool IsMeasured { get; }
