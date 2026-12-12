@@ -2,8 +2,8 @@
 
 > **Status:** Implemented
 > **Verified against:** `6d3557a9`; the glTF model preview against `chantier/glb-preview-runtime` (ADR-0290)
-> **Summary:** The read-only preview tab for media and unknown files, the `.texture` and `.staticModel` documents, the offline world writer, and the automation options that edit them.
-> **Code:** `CasaEngine.EditorServices/AssetPreview`, `AssetPreviewPanel`, `GltfModelPreview`, `TextureAssetDocumentPanel`, `TexturePreviewWorld`, `StaticModelAssetDocumentPanel`, `EditorWorldWriter`
+> **Summary:** The read-only preview tab for media and unknown files, the `.texture`, `.staticModel` and `.skeletonAnim` documents, the offline world writer, and the automation options that edit them.
+> **Code:** `CasaEngine.EditorServices/AssetPreview`, `AssetPreviewPanel`, `GltfModelPreview`, `TextureAssetDocumentPanel`, `TexturePreviewWorld`, `StaticModelAssetDocumentPanel`, `AnimationClipPreviewPanel`, `EditorWorldWriter`
 
 Decisions: see [ADR-0120](../decisions/0120-preview-and-edit-documents-for-assets-without-one.md), [ADR-0290](../decisions/0290-the-gltf-preview-draws-the-model-the-runtime-loads.md) for the glTF model preview, and [ADR-0300](../decisions/0300-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) for the standard viewport and the Inspector.
 
@@ -66,6 +66,14 @@ A mesh may carry a `tangents` array next to `vertices`: one `{ "x", "y", "z", "w
 
 A mesh may also carry a `colors` array: one `[r, g, b, a]` entry of bytes (0-255, a display colour) per vertex, in the order of `vertices`, written only for a mesh that has vertex colours. With it, the vertex buffer gets a `Color` element (`VertexPositionNormalTextureColor`, or `VertexPositionNormalTextureTangentColor` with tangents) and the `_VertexColor` techniques of `LitForward.fx` and `LitPbr.fx` multiply the base colour by it, alpha included; shadow and depth passes ignore it. A count other than the vertex count, or an entry that is not four bytes, is reported with the mesh name and the mesh loads without vertex colours. A mesh without `colors` loads and draws as before. Decisions: see ADR-0299.
 
+## `.skeletonAnim`
+
+`AnimationClipPreviewPanel` plays an animation clip on a `.model` of the catalogue with the same skeleton (the first that lists the clip, otherwise the first one), in the standard viewport (ADR-0300). The tab has Pause, `Mode: Clip` / `Mode: Blend` and Reset above the view; the source, the preview mesh, Loop, Apply Root Motion, Speed, Blend Weight, the status and the duration and time of the clip are in the Inspector (`EditorDocumentKind.AnimationClip`). Blend mixes the clip with the default clip of the model, or with its first other clip.
+
+- The clip is played as an animation graph on the `SkinnedMeshComponent` of the preview entity, which animates through its own runtime, not through the `AnimationController` of the rigged model.
+- The character is shown at scale 1, as an entity of a world shows it. The view frames the posed joints, with a margin, when the tab opens and on F (`WorldViewportPanel.FocusBoundsOverride`): the bounds of a skinned component come from the unskinned vertices and can be much larger than the character (a skeleton in centimetres).
+- Sample: `Projects/SkinnedAnimationSample` (a soldier and four clips).
+
 ## Writing a world from code
 
 A tool that builds entities in code, without a running game, writes a `.world` file with `EditorWorldWriter.SaveWorld(World world, IReadOnlyList<Entity> entities)` (`CasaEngine.EditorServices`). It writes `world.FileName` under `EngineEnvironment.ProjectPath` in the format `SaveWorld(World)` writes: the same world-level keys in the same order, and one inline entity reference (empty `asset_id`) per entity, in list order. The file loads with `World.Load` and the editor saves it back unchanged.
@@ -81,6 +89,7 @@ A tool that builds entities in code, without a running game, writes a `.world` f
 |---|---|
 | `--set-texture-sampler <key>=<value>` | edits the opened `.texture`, saves it, and reports `Automation texture edit: <key>=<value read back from the saved file>` |
 | `--set-static-model-material <mesh index>=<material id>` | assigns the material of a mesh of the opened `.staticModel`, saves it, and reports the id read back from the saved file |
+| `--animation-clip-blend` | switches the opened `.skeletonAnim` to `Mode: Blend` once, and reports `Animation clip blend: blend: done` (or `refused` without a second clip); nothing is saved |
 
 - The edited file is snapshotted as bytes and restored byte for byte at the end of the run.
 - An invalid key, value, index or id writes `[Automation] Failed to update ...`, and the run exits with code 1.
