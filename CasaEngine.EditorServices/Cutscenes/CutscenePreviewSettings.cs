@@ -6,7 +6,7 @@ namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
 /// The editor-side memory of the cutscene preview: the world chosen for each cutscene, kept per project in
-/// <c>.casaeditor/cutscene-preview.editor.json</c> (ADR-0135). It is never part of an asset.
+/// <c>.casaeditor/cutscene-preview.editor.json</c> (ADR-0135), and the 2D or 3D view chosen for it (ADR-0310). It is never part of an asset.
 /// </summary>
 public sealed class CutscenePreviewSettings
 {
@@ -14,8 +14,32 @@ public sealed class CutscenePreviewSettings
     public const string FileName = "cutscene-preview.editor.json";
 
     private const string WorldsKey = "worlds";
+    private const string ViewsKey = "views";
+    private const string View3d = "3D";
+    private const string View2d = "2D";
 
     private readonly Dictionary<Guid, Guid> _worldByCutscene = [];
+    private readonly Dictionary<Guid, bool> _view3dByCutscene = [];
+
+    /// <summary>
+    /// The view remembered for a cutscene (ADR-0310): true for 3D, false for 2D, null when the user never chose, so the preview
+    /// takes its default (3D when the world binds the cutscene).
+    /// </summary>
+    public bool? GetView3d(Guid cutsceneAssetId)
+        => _view3dByCutscene.TryGetValue(cutsceneAssetId, out bool is3d) ? is3d : null;
+
+    /// <summary>Remembers the view of a cutscene; null forgets it.</summary>
+    public void SetView3d(Guid cutsceneAssetId, bool? is3d)
+    {
+        if (is3d.HasValue)
+        {
+            _view3dByCutscene[cutsceneAssetId] = is3d.Value;
+        }
+        else
+        {
+            _view3dByCutscene.Remove(cutsceneAssetId);
+        }
+    }
 
     /// <summary>The world remembered for a cutscene, or <see cref="Guid.Empty"/> when none.</summary>
     public Guid GetWorldId(Guid cutsceneAssetId)
@@ -66,6 +90,21 @@ public sealed class CutscenePreviewSettings
                     }
                 }
             }
+
+            if (root[ViewsKey] is JObject views)
+            {
+                foreach (JProperty property in views.Properties())
+                {
+                    if (Guid.TryParse(property.Name, out Guid cutsceneId) && property.Value.Type == JTokenType.String)
+                    {
+                        string view = (string)property.Value;
+                        if (view == View3d || view == View2d)
+                        {
+                            settings.SetView3d(cutsceneId, view == View3d);
+                        }
+                    }
+                }
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -88,6 +127,20 @@ public sealed class CutscenePreviewSettings
             worlds[pair.Key.ToString()] = pair.Value.ToString();
         }
 
-        File.WriteAllText(path, new JObject { [WorldsKey] = worlds }.ToString(Formatting.Indented));
+        var root = new JObject { [WorldsKey] = worlds };
+
+        // Written only when a view was chosen, so a project that never chose one keeps its file as before.
+        if (_view3dByCutscene.Count > 0)
+        {
+            var views = new JObject();
+            foreach (KeyValuePair<Guid, bool> pair in _view3dByCutscene.OrderBy(p => p.Key))
+            {
+                views[pair.Key.ToString()] = pair.Value ? View3d : View2d;
+            }
+
+            root[ViewsKey] = views;
+        }
+
+        File.WriteAllText(path, root.ToString(Formatting.Indented));
     }
 }

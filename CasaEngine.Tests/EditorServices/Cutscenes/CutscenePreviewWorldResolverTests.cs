@@ -193,4 +193,38 @@ public sealed class CutscenePreviewWorldResolverTests : IDisposable
 
         Assert.Empty(CutscenePreviewWorldResolver.ReadBoundCutsceneAssetIds(new StringReader(normalWorld)));
     }
+
+    // ---- the view of the preview (ADR-0310) ----
+
+    [Fact]
+    public void TheViewOfACutscene_RoundTrips_AndNullForgetsIt()
+    {
+        var settings = new CutscenePreviewSettings();
+        Assert.Null(settings.GetView3d(CutsceneId));
+
+        settings.SetView3d(CutsceneId, true);
+        settings.SetView3d(WorldA, false);
+        settings.Save(_directory);
+
+        CutscenePreviewSettings loaded = CutscenePreviewSettings.Load(_directory);
+        Assert.True(loaded.GetView3d(CutsceneId));
+        Assert.False(loaded.GetView3d(WorldA));
+
+        loaded.SetView3d(CutsceneId, null);
+        loaded.SetView3d(WorldA, null);
+        loaded.Save(_directory);
+        Assert.Null(CutscenePreviewSettings.Load(_directory).GetView3d(CutsceneId));
+        Assert.DoesNotContain("views", File.ReadAllText(CutscenePreviewSettings.GetPath(_directory)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnUnknownView_IsIgnored()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(CutscenePreviewSettings.GetPath(_directory))!);
+        File.WriteAllText(
+            CutscenePreviewSettings.GetPath(_directory),
+            "{ \"worlds\": {}, \"views\": { \"" + CutsceneId + "\": \"4D\" } }");
+
+        Assert.Null(CutscenePreviewSettings.Load(_directory).GetView3d(CutsceneId));
+    }
 }

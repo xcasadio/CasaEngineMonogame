@@ -56,6 +56,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private MGTextBlock? _timeText;
     private MGTextBlock? _playPauseText;
     private MGTextBlock? _soundText;
+    private MGTextBlock? _viewModeText;
     private MGComboBox<string>? _speedCombo;
     private float _previewSpeed = CutscenePreviewTransport.NormalSpeed;
     private MGStackPanel? _inputRow;
@@ -1233,6 +1234,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _timeText!.VerticalAlignment = VerticalAlignment.Center;
         timeRow.TryAddChild(_timeText);
         timeRow.TryAddChild(CreateSpeedCombo());
+
+        // ADR-0310: the preview of a cutscene whose world binds its roles opens in 3D; the button switches, per cutscene.
+        var viewModeButton = CreateTransportButton(View2dLabel, TogglePreviewViewMode);
+        viewModeButton.MinWidth = 40;
+        _viewModeText = viewModeButton.Content as MGTextBlock;
+        timeRow.TryAddChild(viewModeButton);
         documentRoot.TryAddChild(timeRow, Dock.Top);
         documentRoot.TryAddChild(_statusText!, Dock.Top);
 
@@ -1911,6 +1918,63 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     /// Shows the preview world in the viewport and frames its entities, or keeps the camera as it is when
     /// <paramref name="keepCamera"/> is true and the viewport already showed a preview world.
     /// </summary>
+    private const string View2dLabel = "View: 2D";
+    private const string View3dLabel = "View: 3D";
+
+    /// <summary>
+    /// The view of the preview (ADR-0310): the one remembered for the cutscene, otherwise 3D when the world binds the cutscene
+    /// and 2D for any other world.
+    /// </summary>
+    private bool IsPreview3d(CasaEngine.Framework.Scene.World.World? world)
+    {
+        if (_session == null)
+        {
+            return false;
+        }
+
+        Guid cutsceneId = _session.Asset.AssetId;
+        bool? remembered = _previewSettings?.GetView3d(cutsceneId);
+        if (remembered.HasValue)
+        {
+            return remembered.Value;
+        }
+
+        return world != null && CutscenePreviewBindings.Resolve(world.Entities, cutsceneId).IsBound;
+    }
+
+    private void RefreshViewModeText()
+    {
+        if (_viewModeText != null && _previewViewport != null)
+        {
+            _viewModeText.Text = _previewViewport.UseFront2dCamera ? View2dLabel : View3dLabel;
+        }
+    }
+
+    /// <summary>Switches the preview between 2D and 3D, remembers the choice for the cutscene and frames the world again.</summary>
+    private void TogglePreviewViewMode()
+    {
+        if (_previewViewport == null || _session == null)
+        {
+            return;
+        }
+
+        bool to3d = _previewViewport.UseFront2dCamera;
+        if (_previewSettings != null)
+        {
+            _previewSettings.SetView3d(_session.Asset.AssetId, to3d);
+            try
+            {
+                _previewSettings.Save(EngineEnvironment.ProjectPath);
+            }
+            catch (Exception exception)
+            {
+                Logs.WriteException(exception);
+            }
+        }
+
+        ApplyPreviewWorldToViewport();
+    }
+
     private void ApplyPreviewWorldToViewport(bool keepCamera = false)
     {
         if (_previewViewport == null || _preview == null)
@@ -1919,6 +1983,13 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var world = _preview.World;
+        if (!keepCamera)
+        {
+            // The camera is set again when the world is put in the viewport: the view is chosen first.
+            _previewViewport.UseFront2dCamera = !IsPreview3d(world);
+            RefreshViewModeText();
+        }
+
         keepCamera &= _previewViewport.HasWorldOverride;
         if (keepCamera)
         {
@@ -1947,17 +2018,35 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         bool hasBounds = false;
         BoundingBox bounds = default;
-        for (int index = 0; index < world.Entities.Count; index++)
+
+        // ADR-0310: the entities bound to the roles of the cutscene are framed; without a binding, every entity.
+        var binding = _session == null ? CutscenePreviewBinding.None : CutscenePreviewBindings.Resolve(world.Entities, _session.Asset.AssetId);
+        foreach (var bound in binding.Roles.Values)
         {
-            var entity = world.Entities[index];
-            if (entity.RootComponent == null)
+            if (bound.RootComponent == null)
             {
                 continue;
             }
 
-            BoundingBox entityBounds = entity.GetBoundingBox();
+            BoundingBox entityBounds = bound.GetBoundingBox();
             bounds = hasBounds ? BoundingBox.CreateMerged(bounds, entityBounds) : entityBounds;
             hasBounds = true;
+        }
+
+        if (!hasBounds)
+        {
+            for (int index = 0; index < world.Entities.Count; index++)
+            {
+                var entity = world.Entities[index];
+                if (entity.RootComponent == null)
+                {
+                    continue;
+                }
+
+                BoundingBox entityBounds = entity.GetBoundingBox();
+                bounds = hasBounds ? BoundingBox.CreateMerged(bounds, entityBounds) : entityBounds;
+                hasBounds = true;
+            }
         }
 
         if (hasBounds)
