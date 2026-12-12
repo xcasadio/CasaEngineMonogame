@@ -11,6 +11,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Configuration;
+using CasaEngine.Framework.Input;
 using CasaEngine.Engine.Geometry;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -26,6 +27,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
     private readonly MGWindow _window;
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly GraphicsDevice _graphicsDevice;
+    private readonly IWindowInputSource? _windowInputSource;
 
     private MGDockPanel? _inspectorRoot;
     private MGStackPanel? _contentStack;
@@ -40,11 +42,13 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
     public SpriteAssetInspectorPanel(
         MGWindow window,
         GraphicsDevice graphicsDevice,
-        HostedEditorGameAdapter editorRuntime)
+        HostedEditorGameAdapter editorRuntime,
+        IWindowInputSource? windowInputSource = null)
     {
         _window = window;
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
+        _windowInputSource = windowInputSource;
     }
 
     public SpriteData? LoadedSpriteData => _spriteData;
@@ -89,7 +93,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
             return _previewViewport.CreateContent();
         }
 
-        _previewViewport = new SpritePreviewViewport(_window, _graphicsDevice, _editorRuntime);
+        _previewViewport = new SpritePreviewViewport(_window, _graphicsDevice, _editorRuntime, _windowInputSource);
 
         if (_spriteData != null)
         {
@@ -192,9 +196,22 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
     {
     }
 
+    /// <summary>Routes the input of the frame to the standard viewport; no-op while the view is not built.</summary>
+    public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard = false, bool editorShellBlocksPointer = false)
+    {
+        _previewViewport?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
+    }
+
+    /// <summary>Releases the input of the standard viewport when a press lands outside it; no-op while the view is not built.</summary>
+    public void ReleaseInputIfOutside(Point position)
+    {
+        _previewViewport?.ReleaseInputIfOutside(position);
+    }
+
+    /// <summary>Binds the standard viewport before the hosted runtime draws; no-op while the view is not built.</summary>
     public void DrawViewport(GameTime gameTime)
     {
-        _previewViewport?.RefreshAfterDraw();
+        _previewViewport?.DrawViewport(gameTime);
     }
 
     public IReadOnlyList<string> GetAutomationStateSnapshot()

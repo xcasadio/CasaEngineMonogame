@@ -8,6 +8,7 @@ using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
@@ -26,6 +27,10 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 {
     private readonly MGWindow _window;
     private readonly ParticlePreviewViewport _particlePreview;
+    private readonly GraphicsDevice _graphicsDevice;
+    private readonly HostedEditorGameAdapter _editorRuntime;
+    private readonly IWindowInputSource _windowInputSource;
+    private WorldViewportPanel _viewportPanel;
 
     private MGDockPanel _root;
     private MGElement _documentContent;
@@ -45,10 +50,14 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         _window = window;
     }
 
-    internal ParticleAssetInspectorPanel(MGWindow window, HostedEditorGameAdapter editorRuntime, GraphicsDevice graphicsDevice)
+    /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
+    internal ParticleAssetInspectorPanel(MGWindow window, HostedEditorGameAdapter editorRuntime, GraphicsDevice graphicsDevice, IWindowInputSource windowInputSource = null)
     {
         _window = window;
-        _particlePreview = new ParticlePreviewViewport(window, graphicsDevice, editorRuntime);
+        _editorRuntime = editorRuntime;
+        _graphicsDevice = graphicsDevice;
+        _windowInputSource = windowInputSource;
+        _particlePreview = new ParticlePreviewViewport(window, editorRuntime);
     }
 
     public ParticleEffectAsset LoadedParticleAsset => _particleAsset;
@@ -108,21 +117,45 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         _root.TryAddChild(_sourceText, Dock.Top);
         _root.TryAddChild(_statusText, Dock.Top);
         _root.TryAddChild(toolbar, Dock.Top);
+        if (_particlePreview != null)
+        {
+            // The status, metrics and playback options of the preview (ADR-0300); the view keeps only the playback buttons.
+            _root.TryAddChild(_particlePreview.CreateInspectorSection(), Dock.Top);
+        }
+
         _root.TryAddChild(scrollViewer, Dock.Top);
 
         RefreshInspector();
         return _root;
     }
 
+    /// <summary>
+    /// The content of the tab: the playback buttons above the preview world of the effect in the standard viewport
+    /// (ADR-0300), which frames the effect when it opens; the camera is the editor camera, framed again with F. Built on first call.
+    /// </summary>
     public MGElement CreateDocumentContent()
     {
-        if (_particlePreview != null)
-        {
-            return _particlePreview.CreateViewportContent();
-        }
-
         if (_documentContent != null)
         {
+            return _documentContent;
+        }
+
+        if (_particlePreview != null && _windowInputSource != null)
+        {
+            // A click selects the effect (its emitter shapes are then drawn highlighted); it cannot be moved.
+            _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)
+            {
+                EnablePreviewSelection = true,
+                EnablePreviewGizmo = false,
+            };
+
+            var documentRoot = new MGDockPanel(_window);
+            documentRoot.TryAddChild(_particlePreview.CreatePlaybackToolbar(), Dock.Top);
+            documentRoot.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
+            _viewportPanel.SetWorldOverride(_particlePreview.GetOrCreatePreviewWorld());
+            _viewportPanel.SetEnvironmentOverride(_particlePreview.EnvironmentOverride);
+            _viewportPanel.FocusEntity(_particlePreview.PreviewEntity);
+            _documentContent = documentRoot;
             return _documentContent;
         }
 
@@ -133,6 +166,24 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             WrapText = true,
         };
         return _documentContent;
+    }
+
+    /// <summary>Routes the input of the frame to the standard viewport; no-op while the viewport is not built.</summary>
+    public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard = false, bool editorShellBlocksPointer = false)
+    {
+        _viewportPanel?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
+    }
+
+    /// <summary>Releases the input of the standard viewport when a press lands outside it; no-op while it is not built.</summary>
+    public void ReleaseInputIfOutside(Point position)
+    {
+        _viewportPanel?.ReleaseInputIfOutside(position);
+    }
+
+    /// <summary>Binds the standard viewport before the hosted runtime draws; no-op while it is not built.</summary>
+    public void DrawViewport(GameTime gameTime)
+    {
+        _viewportPanel?.DrawViewport(gameTime);
     }
 
     public void SetHistoryContextId(string historyContextId)
@@ -150,6 +201,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         _savedSnapshot = SerializeParticleAsset(particleAsset);
         _particlePreview?.LoadAsset(particleAsset, fullPath);
+        // A reloaded effect may have other emitters, so the view frames it again, as when the tab opens.
+        _viewportPanel?.FocusEntity(_particlePreview?.PreviewEntity);
         SetDirty(false);
 
         if (TryGetHistoryContext(out var historyContext))
@@ -272,11 +325,6 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         _particlePreview?.Update(gameTime);
     }
 
-    public void RefreshPreviewAfterDraw()
-    {
-        _particlePreview?.RefreshPreviewAfterDraw();
-    }
-
     /// <summary>The loaded particle effect, read by the remote commands (ADR-0093); null when nothing is loaded.</summary>
     public ParticleEffectAsset LoadedAsset => _particleAsset;
 
@@ -317,6 +365,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     public void Dispose()
     {
+        // The viewport goes first: it stops showing the preview world before the world is released.
+        _viewportPanel?.Dispose();
+        _viewportPanel = null;
         _particlePreview?.Dispose();
     }
 

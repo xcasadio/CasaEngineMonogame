@@ -25,61 +25,22 @@ using MonoGame.Extended;
 
 namespace CasaEngine.Editor.Controls;
 
+/// <summary>
+/// The preview world of one particle effect, with its playback state and commands. A document that shows the world in the
+/// standard viewport (ADR-0300) reads <see cref="GetOrCreatePreviewWorld"/>, <see cref="PreviewEntity"/> and
+/// <see cref="EnvironmentOverride"/>, puts <see cref="CreatePlaybackToolbar"/> above the view and
+/// <see cref="CreateInspectorSection"/> in the Inspector.
+/// </summary>
 internal sealed class ParticlePreviewViewport : IDisposable
 {
-    private sealed class MguiPreviewViewHost : IViewHost, IViewScreenBoundsHost
-    {
-        private readonly Func<Rectangle> _getScreenBounds;
-        private bool _disposed;
-
-        public MguiPreviewViewHost(ViewId viewId, Func<Rectangle> getScreenBounds)
-        {
-            ViewId = viewId;
-            _getScreenBounds = getScreenBounds;
-        }
-
-        public ViewId ViewId { get; }
-
-        public int Width => ScreenBounds.Width;
-
-        public int Height => ScreenBounds.Height;
-
-        public bool IsVisible => ScreenBounds.Width > 0 && ScreenBounds.Height > 0;
-        public Rectangle ScreenBounds => _getScreenBounds();
-
-        public event Action<IViewHost, int, int> Resized;
-        public event Action<IViewHost> Closed;
-
-        public void NotifyResized(int newWidth, int newHeight)
-        {
-            Resized?.Invoke(this, newWidth, newHeight);
-        }
-
-        public void Dispose()
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            Closed?.Invoke(this);
-        }
-    }
-
     private readonly MGWindow _window;
-    private readonly GraphicsDevice _graphicsDevice;
-    private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly WorldEnvironmentSettings _environmentOverride = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
     private readonly PreviewWorldDriver _previewWorldDriver;
-    private readonly EditorParticleOverlayCollector _particleOverlayCollector = new();
 
-    private MGDockPanel _root;
-    private MGStackPanel _controlsRoot;
+    private MGElement _playbackToolbar;
+    private MGElement _inspectorSection;
     private MGTextBlock _statusText;
     private MGTextBlock _metricsText;
-    private MGDockPanel _viewportHost;
-    private MGImage _viewportImage;
     private MGButton _playButton;
     private MGButton _pauseButton;
     private MGButton _stopButton;
@@ -87,15 +48,8 @@ internal sealed class ParticlePreviewViewport : IDisposable
     private MGCheckBox _loopCheckBox;
     private MGSlider _speedSlider;
 
-    private RenderTargetSurface _surface;
-    private RenderView _renderView;
-    private MguiPreviewViewHost _renderViewHost;
-    private Texture2D _boundTexture;
     private Entity _previewEntity;
     private ParticleSystemComponent _particleComponent;
-    private EditorParticleWireOverlayRenderer _particleWireOverlayRenderer;
-    private Entity _cameraEntity;
-    private PerspectiveCameraComponent _camera;
 
     private ParticleEffectAsset _particleAsset;
     private string _loadedRelativePath;
@@ -109,21 +63,20 @@ internal sealed class ParticlePreviewViewport : IDisposable
     private int _lastKilledCount;
     private int _lastMaxAliveCountReached;
     private bool _lastMaxReached;
-    private int _rtWidth = 360;
-    private int _rtHeight = 260;
-    private string _lastMetricsText = string.Empty;
-    private float _zoomDistanceMultiplier = 1.0f;
+    private int _shownAliveCount = int.MinValue;
+    private int _shownDeadCount;
+    private int _shownEmittedCount;
+    private int _shownKilledCount;
+    private int _shownMaxAliveCountReached;
+    private bool _shownMaxReached;
+    private ParticlePlaybackState _shownPlaybackState;
+    private float _shownSimulationSpeed;
     private bool _disposed;
     private bool _suspendControlCallbacks;
 
-    private const float MinZoomDistanceMultiplier = 0.35f;
-    private const float MaxZoomDistanceMultiplier = 4.0f;
-
-    public ParticlePreviewViewport(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime)
+    public ParticlePreviewViewport(MGWindow window, HostedEditorGameAdapter editorRuntime)
     {
         _window = window;
-        _graphicsDevice = graphicsDevice;
-        _editorRuntime = editorRuntime;
         _previewWorldDriver = new PreviewWorldDriver(editorRuntime, new PreviewWorldDriverOptions
         {
             WorldName = "ParticlePreviewWorld",
@@ -131,17 +84,50 @@ internal sealed class ParticlePreviewViewport : IDisposable
         });
     }
 
-    public MGElement CreateContent()
-        => CreateViewportContent();
+    /// <summary>The entity that holds the particle effect, or null before the preview world exists; a standard viewport frames it.</summary>
+    public Entity PreviewEntity => _previewEntity;
 
-    public MGElement CreateViewportContent()
+    /// <summary>The neutral lighting environment of the preview, for a standard viewport that shows the preview world.</summary>
+    public WorldEnvironmentSettings EnvironmentOverride => _environmentOverride;
+
+    /// <summary>The Play, Pause, Stop and Restart buttons, for the toolbar above the standard viewport. Built on first call.</summary>
+    public MGElement CreatePlaybackToolbar()
     {
-        if (_root != null)
+        if (_playbackToolbar != null)
         {
-            return _root;
+            return _playbackToolbar;
         }
 
-        EnsureRenderViewCreated();
+        _playButton = CreateButton("Play", PlayPreview);
+        _pauseButton = CreateButton("Pause", PausePreview);
+        _stopButton = CreateButton("Stop", StopPreview);
+        _restartButton = CreateButton("Restart", RestartPreview);
+
+        var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 4,
+            Margin = new Thickness(4, 4, 4, 4),
+        };
+        toolbar.TryAddChild(_playButton);
+        toolbar.TryAddChild(_pauseButton);
+        toolbar.TryAddChild(_stopButton);
+        toolbar.TryAddChild(_restartButton);
+        _playbackToolbar = toolbar;
+
+        UpdatePlaybackButtons();
+        return _playbackToolbar;
+    }
+
+    /// <summary>
+    /// The playback details for the Inspector: the preview status, the metrics line, Loop and the simulation speed. Built on
+    /// first call.
+    /// </summary>
+    public MGElement CreateInspectorSection()
+    {
+        if (_inspectorSection != null)
+        {
+            return _inspectorSection;
+        }
 
         _metricsText = new MGTextBlock(_window, "Alive: 0  Emitted: 0  Draw Calls: 0")
         {
@@ -160,23 +146,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
             FontSize = 10,
             WrapText = true,
         };
-
-        _playButton = CreateButton("Play", PlayPreview);
-        _pauseButton = CreateButton("Pause", PausePreview);
-        _stopButton = CreateButton("Stop", StopPreview);
-        _restartButton = CreateButton("Restart", RestartPreview);
-        var resetCameraButton = CreateButton("Reset Camera", ResetCamera);
-
-        var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 4,
-            Margin = new Thickness(4, 0, 4, 0),
-        };
-        toolbar.TryAddChild(_playButton);
-        toolbar.TryAddChild(_pauseButton);
-        toolbar.TryAddChild(_stopButton);
-        toolbar.TryAddChild(_restartButton);
-        toolbar.TryAddChild(resetCameraButton);
 
         var optionsRow = new MGStackPanel(_window, Orientation.Horizontal)
         {
@@ -201,75 +170,21 @@ internal sealed class ParticlePreviewViewport : IDisposable
             RefreshMetricsText();
         });
 
-        var zoomHintText = new MGTextBlock(_window, "Use mouse wheel in the preview to zoom in and out.")
-        {
-            Margin = new Thickness(4, 0, 4, 0),
-            Opacity = EditorThemePalette.SecondaryTextOpacity,
-            FontSize = 10,
-            WrapText = true,
-        };
-
-        _controlsRoot = new MGStackPanel(_window, Orientation.Vertical)
+        var section = new MGStackPanel(_window, Orientation.Vertical)
         {
             Spacing = 4,
             Margin = new Thickness(4, 0, 4, 6),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Bottom,
         };
-        _controlsRoot.TryAddChild(_metricsText);
-        _controlsRoot.TryAddChild(_statusText);
-        _controlsRoot.TryAddChild(toolbar);
-        _controlsRoot.TryAddChild(optionsRow);
-        _controlsRoot.TryAddChild(speedRow);
-        _controlsRoot.TryAddChild(zoomHintText);
+        section.TryAddChild(_metricsText);
+        section.TryAddChild(_statusText);
+        section.TryAddChild(optionsRow);
+        section.TryAddChild(speedRow);
+        _inspectorSection = section;
 
-        _viewportHost = new MGDockPanel(_window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            MinHeight = 260,
-        };
-        _viewportHost.OnLayoutBoundsChanged += OnViewportBoundsChanged;
-        _viewportHost.MouseHandler.Scrolled += OnViewportScrolled;
-
-        _viewportImage = new MGImage(_window, new MGTextureData(EditorIcons.AsImage(_surface!.Texture!)!), Stretch: Stretch.Fill)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            IsHitTestVisible = false,
-        };
-        _viewportHost.TryAddChild(_viewportImage, Dock.Top);
-
-        var viewportBorder = new MGBorder(
-            _window,
-            new Thickness(1),
-            new MGUniformBorderBrush(new MGSolidFillBrush(EditorThemePalette.PreviewSurfaceBorder)))
-        {
-            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(EditorThemePalette.PreviewSurfaceBackground)),
-            Margin = new Thickness(4, 0, 4, 4),
-            Padding = new Thickness(1),
-            MinHeight = 260,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-        };
-        viewportBorder.SetContent(_viewportHost);
-
-        if (_renderView != null && _renderView.Host != null)
-        {
-            _editorRuntime.GameManager.ViewManager.HookViewHost(_renderView);
-        }
-
-        _root = new MGDockPanel(_window)
-        {
-            Margin = new Thickness(0, 4, 0, 0),
-        };
-        _root.TryAddChild(_controlsRoot, Dock.Bottom);
-        _root.TryAddChild(viewportBorder, Dock.Top);
-
-        SynchronizeControlsFromState();
+        _shownAliveCount = int.MinValue;
         RefreshMetricsText();
-        RefreshTextureBinding();
-        return _root;
+        return _inspectorSection;
     }
 
     public World GetOrCreatePreviewWorld()
@@ -293,7 +208,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         ApplyRuntimeConfiguration(restart: true);
         SynchronizeControlsFromState();
         RefreshMetricsText();
-        _renderView?.Invalidate();
     }
 
     public void RefreshParticleAsset()
@@ -318,12 +232,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _lastMaxAliveCountReached = metrics.MaxAliveCountReached;
         _lastMaxReached = metrics.MaxReached;
         RefreshMetricsText();
-        _renderView?.Invalidate();
-    }
-
-    public void RefreshPreviewAfterDraw()
-    {
-        RefreshTextureBinding();
     }
 
     public IReadOnlyList<string> GetAutomationStateSnapshot()
@@ -356,37 +264,10 @@ internal sealed class ParticlePreviewViewport : IDisposable
 
         _disposed = true;
 
-        if (_viewportHost != null)
-        {
-            _viewportHost.OnLayoutBoundsChanged -= OnViewportBoundsChanged;
-            _viewportHost.MouseHandler.Scrolled -= OnViewportScrolled;
-        }
-
-        if (_renderView != null)
-        {
-            if (_renderView.Host != null)
-            {
-                _editorRuntime.GameManager.ViewManager.UnhookViewHost(_renderView);
-                _renderView.Host = null;
-            }
-
-            _editorRuntime.GameManager.ViewManager.Remove(_renderView);
-            _renderView = null;
-        }
-
-        _renderViewHost?.Dispose();
-        _renderViewHost = null;
-        _particleWireOverlayRenderer?.Dispose();
-        _particleWireOverlayRenderer = null;
-        _surface?.Dispose();
-        _surface = null;
         _previewWorldDriver.Dispose();
 
-        _camera = null;
-        _cameraEntity = null;
         _previewEntity = null;
         _particleComponent = null;
-        _boundTexture = null;
     }
 
     private MGButton CreateButton(string label, Action onClick)
@@ -466,79 +347,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         return row;
     }
 
-    private void EnsureRenderViewCreated()
-    {
-        if (_renderView != null)
-        {
-            return;
-        }
-
-        EnsurePreviewSceneCreated();
-
-        _camera = new PerspectiveCameraComponent();
-        _cameraEntity = EditorCameraFactory.CreateCameraEntity("ParticlePreviewCamera", _camera, _previewWorldDriver.World!);
-        ConfigureCamera();
-        _camera.OnScreenResized(_rtWidth, _rtHeight);
-
-        _surface = new RenderTargetSurface(
-            _graphicsDevice,
-            _rtWidth,
-            _rtHeight,
-            renderTargetPool: _editorRuntime.RenderTargetPool);
-
-        var viewId = _editorRuntime.GameManager.ViewManager.CreateView(new ViewDefinition
-        {
-            Name = "Particle Preview",
-            World = _previewWorldDriver.World!,
-            Camera = _camera,
-            Surface = _surface,
-            ClearColor = EditorThemePalette.PreviewClearColor,
-            EnvironmentOverride = _environmentOverride,
-            UpdateMode = ViewUpdateMode.OnDemand,
-        });
-
-        if (!_editorRuntime.GameManager.ViewManager.TryGetView(viewId, out var renderView))
-        {
-            throw new InvalidOperationException("The particle preview could not create its render view.");
-        }
-
-        _renderView = renderView;
-        _particleWireOverlayRenderer ??= new EditorParticleWireOverlayRenderer(_editorRuntime.Content);
-        var overlayPipeline = renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
-        overlayPipeline.RenderVectorOverlayAction = RenderPreviewVectorOverlay;
-        renderView.Pipeline = overlayPipeline;
-        _renderViewHost = new MguiPreviewViewHost(renderView.Id, GetViewportScreenBounds);
-        _renderView.Host = _renderViewHost;
-        _renderView.Invalidate();
-    }
-
-    private Rectangle GetViewportScreenBounds()
-    {
-        if (_viewportHost == null || !IsAttachedToWindow(_viewportHost))
-        {
-            return Rectangle.Empty;
-        }
-
-        return _viewportHost.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, _viewportHost.LayoutBounds);
-    }
-
-    private static bool IsAttachedToWindow(MGElement element)
-    {
-        MGElement current = element;
-        while (current.Parent != null)
-        {
-            current = current.Parent;
-        }
-
-        return ReferenceEquals(current, current.SelfOrParentWindow);
-    }
-
-    private void RenderPreviewVectorOverlay(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
-    {
-        var particleItems = _particleOverlayCollector.Collect(view.World, _previewEntity, _particleComponent);
-        _particleWireOverlayRenderer?.Draw(graphicsDevice, in frame, particleItems);
-    }
-
     private void EnsurePreviewSceneCreated()
     {
         if (_previewWorldDriver.World != null)
@@ -612,7 +420,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         SetStatusMessage($"Preview ready. Emitters: {_particleAsset.Emitters.Count}.");
         UpdatePlaybackButtons();
         RefreshMetricsText();
-        _renderView?.Invalidate();
     }
 
     private void PlayPreview()
@@ -621,7 +428,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _particleComponent?.Play();
         SetStatusMessage("Preview playing.");
         UpdatePlaybackButtons();
-        _renderView?.Invalidate();
     }
 
     private void PausePreview()
@@ -630,7 +436,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _particleComponent?.Pause();
         SetStatusMessage("Preview paused.");
         UpdatePlaybackButtons();
-        _renderView?.Invalidate();
     }
 
     private void StopPreview()
@@ -646,7 +451,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         SetStatusMessage("Preview stopped.");
         UpdatePlaybackButtons();
         RefreshMetricsText();
-        _renderView?.Invalidate();
     }
 
     private void RestartPreview()
@@ -655,61 +459,22 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _particleComponent?.Restart(clearParticles: true);
         SetStatusMessage("Preview restarted.");
         UpdatePlaybackButtons();
-        _renderView?.Invalidate();
-    }
-
-    private void ResetCamera()
-    {
-        ResetPreviewTransform();
-        _renderView?.Invalidate();
     }
 
     private void ResetPreviewTransform()
     {
-        _zoomDistanceMultiplier = 1.0f;
         if (_particleComponent != null)
         {
             _particleComponent.LocalPosition = Vector3.Zero;
             _particleComponent.LocalOrientation = Quaternion.Identity;
             _particleComponent.LocalScale = Vector3.One;
         }
-
-        ConfigureCamera();
     }
 
-    private void ConfigureCamera()
-    {
-        if (_camera == null)
-        {
-            return;
-        }
-
-        float radius = CalculatePreviewRadius();
-        Vector3 target = new(0.0f, radius * 0.25f, 0.0f);
-        float distanceScale = MathHelper.Clamp(_zoomDistanceMultiplier, MinZoomDistanceMultiplier, MaxZoomDistanceMultiplier);
-        Vector3 position = new(0.0f, radius * 0.45f * distanceScale, Math.Max(3.0f, radius * 3.0f * distanceScale));
-        _camera.SetPositionAndTarget(position, target);
-    }
-
-    private float CalculatePreviewRadius()
-    {
-        if (_particleAsset == null || _particleAsset.Emitters.Count == 0)
-        {
-            return 1.5f;
-        }
-
-        float radius = 1.5f;
-        for (int emitterIndex = 0; emitterIndex < _particleAsset.Emitters.Count; emitterIndex++)
-        {
-            var emitter = _particleAsset.Emitters[emitterIndex];
-            radius = MathF.Max(radius, emitter.Shape.Radius + MathF.Max(emitter.Shape.Size.X, emitter.Shape.Size.Y) * 0.5f);
-            radius = MathF.Max(radius, MathF.Max(emitter.Initial.Size.Max.X, emitter.Initial.Size.Max.Y));
-            radius = MathF.Max(radius, emitter.Initial.Speed.Max * emitter.Initial.Lifetime.Max * 0.35f);
-        }
-
-        return MathHelper.Clamp(radius, 1.5f, 12.0f);
-    }
-
+    /// <summary>
+    /// Updates the metrics line. It runs every frame while the effect plays, so the text is rebuilt only when a displayed
+    /// value changes.
+    /// </summary>
     private void RefreshMetricsText()
     {
         if (_metricsText == null)
@@ -717,15 +482,31 @@ internal sealed class ParticlePreviewViewport : IDisposable
             return;
         }
 
-        string metricsText =
-            $"Alive: {_lastAliveCount}  Dead: {_lastDeadCount}  Emit/Kill: {_lastEmittedCount}/{_lastKilledCount}  Max: {_lastMaxAliveCountReached}{(_lastMaxReached ? "!" : string.Empty)}\n" +
-            $"State: {DescribePlaybackState()}  Speed: {_simulationSpeed:0.##}x";
-        if (string.Equals(metricsText, _lastMetricsText, StringComparison.Ordinal))
+        ParticlePlaybackState playbackState = _particleComponent?.RuntimeInstance?.PlaybackState ?? ParticlePlaybackState.Stopped;
+        if (_lastAliveCount == _shownAliveCount
+            && _lastDeadCount == _shownDeadCount
+            && _lastEmittedCount == _shownEmittedCount
+            && _lastKilledCount == _shownKilledCount
+            && _lastMaxAliveCountReached == _shownMaxAliveCountReached
+            && _lastMaxReached == _shownMaxReached
+            && playbackState == _shownPlaybackState
+            && _simulationSpeed == _shownSimulationSpeed)
         {
             return;
         }
 
-        _lastMetricsText = metricsText;
+        _shownAliveCount = _lastAliveCount;
+        _shownDeadCount = _lastDeadCount;
+        _shownEmittedCount = _lastEmittedCount;
+        _shownKilledCount = _lastKilledCount;
+        _shownMaxAliveCountReached = _lastMaxAliveCountReached;
+        _shownMaxReached = _lastMaxReached;
+        _shownPlaybackState = playbackState;
+        _shownSimulationSpeed = _simulationSpeed;
+
+        string metricsText =
+            $"Alive: {_lastAliveCount}  Dead: {_lastDeadCount}  Emit/Kill: {_lastEmittedCount}/{_lastKilledCount}  Max: {_lastMaxAliveCountReached}{(_lastMaxReached ? "!" : string.Empty)}\n" +
+            $"State: {DescribePlaybackState()}  Speed: {_simulationSpeed:0.##}x";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
     }
 
@@ -773,63 +554,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         if (_restartButton != null)
         {
             _restartButton.IsEnabled = hasAsset;
-        }
-    }
-
-    private void OnViewportBoundsChanged(object sender, EventArgs<Rectangle> e)
-    {
-        int width = Math.Max(64, e.NewValue.Width);
-        int height = Math.Max(64, e.NewValue.Height);
-        if (width == _rtWidth && height == _rtHeight)
-        {
-            return;
-        }
-
-        _rtWidth = width;
-        _rtHeight = height;
-        _renderViewHost?.NotifyResized(width, height);
-        _surface?.RequestResize(width, height);
-        _camera?.OnScreenResized(width, height);
-        _renderView?.Invalidate();
-        RefreshTextureBinding();
-    }
-
-    private void OnViewportScrolled(object sender, BaseMouseScrolledEventArgs e)
-    {
-        if (_particleAsset == null || e.ScrollWheelDelta == 0 || _viewportHost == null || _viewportHost.Parent == null)
-        {
-            return;
-        }
-
-        Rectangle bounds = !_viewportHost.ActualLayoutBounds.IsEmpty ? _viewportHost.ActualLayoutBounds : _viewportHost.LayoutBounds;
-        if (!bounds.Contains(e.Position))
-        {
-            return;
-        }
-
-        float wheelSteps = e.ScrollWheelDelta / 120.0f;
-        float zoomScale = MathF.Pow(0.9f, wheelSteps);
-        _zoomDistanceMultiplier = MathHelper.Clamp(
-            _zoomDistanceMultiplier * zoomScale,
-            MinZoomDistanceMultiplier,
-            MaxZoomDistanceMultiplier);
-        ConfigureCamera();
-        _renderView?.Invalidate();
-        e.SetHandledBy(_viewportHost ?? sender as IMouseHandlerHost);
-    }
-
-    private void RefreshTextureBinding()
-    {
-        var texture = _surface?.Texture;
-        if (texture == null || ReferenceEquals(texture, _boundTexture))
-        {
-            return;
-        }
-
-        _boundTexture = texture;
-        if (_viewportImage != null)
-        {
-            _viewportImage.Source = new MGTextureData(EditorIcons.AsImage(texture)!);
         }
     }
 

@@ -1,0 +1,40 @@
+{
+  "id": "41bd0e76-829d-45c0-b672-19056c6f9073",
+  "name": "Soldier_TPose",
+  "skeleton_asset_id": "60695565-8ccf-4e25-b7fc-8fc4c1a8c4ba",
+  "duration_seconds": 0.033333335,
+  "joint_tracks": [
+    {
+      "joint_name": "mixamorig:Hips",
+      "translation_keyframes": [
+        {
+          "time_seconds": 0.0,
+          "value": {
+            "x": -0.1613486,
+            "y": 1.11171,
+            "z": 106.13043
+          }
+        }
+      ],
+      "rotation_keyframes": [],
+      "scale_keyframes": []
+    },
+    {
+      "joint_name": "mixamorig:RightHandMiddle3",
+      "translation_keyframes": [],
+      "rotation_keyframes": [
+        {
+          "time_seconds": 0.0,
+          "value": {
+            "x": -0.009196435,
+            "y": -7.6820595E-07,
+            "z": -0.0068020923,
+            "w": 0.9999347
+          }
+        }
+      ],
+      "scale_keyframes": []
+    }
+  ],
+  "events": []
+}

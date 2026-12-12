@@ -1,0 +1,52 @@
+{
+  "asset_infos": [
+    {
+      "id": "4b1af365-13eb-43e1-a273-a8f6970c9660",
+      "name": "DefaultWorld",
+      "file_name": "DefaultWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "eb9e781c-76b4-434c-9ee2-b0d46900e7e1",
+      "name": "Soldier.glb",
+      "file_name": "Models\\Soldier.glb",
+      "asset_type": "glb"
+    },
+    {
+      "id": "60695565-8ccf-4e25-b7fc-8fc4c1a8c4ba",
+      "name": "Soldier",
+      "file_name": "Models\\Soldier.skeleton",
+      "asset_type": "skeleton"
+    },
+    {
+      "id": "b9da5c5a-cfbd-41fb-a001-3aeccdaa6698",
+      "name": "Soldier_Idle",
+      "file_name": "Models\\Soldier_Idle.skeletonAnim",
+      "asset_type": "skeletonanim"
+    },
+    {
+      "id": "4eb14b7a-d5a4-4f30-a51b-285bce24ea9d",
+      "name": "Soldier_Run",
+      "file_name": "Models\\Soldier_Run.skeletonAnim",
+      "asset_type": "skeletonanim"
+    },
+    {
+      "id": "41bd0e76-829d-45c0-b672-19056c6f9073",
+      "name": "Soldier_TPose",
+      "file_name": "Models\\Soldier_TPose.skeletonAnim",
+      "asset_type": "skeletonanim"
+    },
+    {
+      "id": "55fed703-904e-4056-9563-76647a95f926",
+      "name": "Soldier_Walk",
+      "file_name": "Models\\Soldier_Walk.skeletonAnim",
+      "asset_type": "skeletonanim"
+    },
+    {
+      "id": "9c8d225a-99d2-4102-9fd2-b4e73ecba8cf",
+      "name": "Soldier",
+      "file_name": "Models\\Soldier.model",
+      "asset_type": "model"
+    }
+  ]
+}
