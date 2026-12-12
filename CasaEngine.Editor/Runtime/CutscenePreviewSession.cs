@@ -52,7 +52,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     private readonly CutsceneSpritePositionLookup _spritePositions;
 
     // Where each sprite of the preview world is when it has just been loaded from its asset: the state a play from the start
-    // sees (ADR-0308). The live world moves its sprites during a play, so it is not read later.
+    // sees (ADR-0311). The live world moves its sprites during a play, so it is not read later.
     private readonly Dictionary<string, (double X, double Y)> _spriteStarts = new(StringComparer.Ordinal);
 
     // The asset of the last launch: an action that leaves the marked start state launches it again.
@@ -199,7 +199,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     public CutsceneClipDurationLookup ClipDurations => _clipDurations;
 
     /// <summary>
-    /// The positions of the sprites of the preview world for the timeline (ADR-0308): x and y of the entity of that exact name
+    /// The positions of the sprites of the preview world for the timeline (ADR-0311): x and y of the entity of that exact name
     /// whose root is a sprite, as the world asset places it, or null when there is no world or no such sprite.
     /// </summary>
     public CutsceneSpritePositionLookup SpritePositions => _spritePositions;
@@ -727,7 +727,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             return;
         }
 
-        // ADR-0308: the next ShowSprite, HideSprite or MoveSprite of a sprite stops its move. A new move keeps the sprite
+        // ADR-0311: the next ShowSprite, HideSprite or MoveSprite of a sprite stops its move. A new move keeps the sprite
         // moving, so the end of the track cannot wait for IsMoving: the move ends here.
         EndMoveTracks(sprite, notification.ElapsedSeconds);
 

@@ -61,7 +61,7 @@ public static class CutsceneTimelineProjection
     /// <param name="timings">The measured duration of the actions of the last play, if any.</param>
     /// <param name="clipDurations">The length of a clip in the preview world, if there is one (ADR-0303, P7).</param>
     /// <param name="spritePositions">
-    /// The position of a sprite in the preview world when a play starts, if there is one (ADR-0308): a MoveSprite of a sprite
+    /// The position of a sprite in the preview world when a play starts, if there is one (ADR-0311): a MoveSprite of a sprite
     /// that the cutscene has not placed yet starts from it.
     /// </param>
     public static CutsceneTimelineLayout Build(
@@ -91,7 +91,7 @@ public static class CutsceneTimelineProjection
         private readonly Dictionary<CutsceneTimelineItem, int> _spriteOrders = new(ReferenceEqualityComparer.Instance);
         private readonly HashSet<CutsceneTimelineItem> _neverRun = new(ReferenceEqualityComparer.Instance);
 
-        // The order in which the flow reaches Repeats and sprite actions, numbered as they are placed (ADR-0308).
+        // The order in which the flow reaches Repeats and sprite actions, numbered as they are placed (ADR-0311).
         private int _placeOrder;
 
         // True while the actions being placed come after an endless Repeat on their path: the game never runs them.
@@ -299,7 +299,7 @@ public static class CutsceneTimelineProjection
             return new CutsceneTimelineLayout(rows, ordered, total, _loopStart, _loopEnd, _containerStarts);
         }
 
-        // ADR-0308: the duration of a MoveSprite that no play measured yet, from the position of its sprite. The sprite actions
+        // ADR-0311: the duration of a MoveSprite that no play measured yet, from the position of its sprite. The sprite actions
         // are read per sprite in the order of their starts: a ShowSprite with x and y sets the position, a MoveSprite goes from
         // it to its target at its speed, and the next ShowSprite, HideSprite or MoveSprite of the same sprite stops it where it
         // is, as StaticSpriteComponent does. Before any of them the sprite is where the preview world puts it, when known.

@@ -1,4 +1,4 @@
-# ADR-0307: The cutscene timeline updates its times apart from its structure
+# ADR-0310: The cutscene timeline updates its times apart from its structure
 
 - **Status**: Proposed
 - **Date**: 2026-12-12

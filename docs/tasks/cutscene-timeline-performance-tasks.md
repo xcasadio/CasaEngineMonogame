@@ -117,10 +117,10 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 ### ✅ T2.2 — ADR de la séparation structure / temps
 
 - Objectif : D5.
-- Fichiers : `docs/decisions/0307-…md`, `docs/decisions/README.md`.
+- Fichiers : `docs/decisions/0310-…md`, `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record the split of the cutscene timeline into structure and times`
-- Validation faite (2026-12-12) : ADR-0307 écrite et indexée ; `docs/editor/cutscene-editor.md` la cite et décrit la mise à jour des temps ; `bash Tools/check-docs.sh --strict` 0 violation.
+- Validation faite (2026-12-12) : ADR-0310 écrite et indexée ; `docs/editor/cutscene-editor.md` la cite et décrit la mise à jour des temps ; `bash Tools/check-docs.sh --strict` 0 violation.
 
 ---
 
@@ -176,15 +176,15 @@ Constat (T4.1, sonde temporaire) : pendant la lecture, chaque `MoveSprite` est d
 ### ✅ T5.2 — ADR de la durée calculée des déplacements de sprite
 
 - Objectif : D6.
-- Fichiers : `docs/decisions/0308-…md`, `docs/decisions/README.md`, `docs/editor/cutscene-editor.md`.
+- Fichiers : `docs/decisions/0311-…md`, `docs/decisions/README.md`, `docs/editor/cutscene-editor.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record the computed duration of sprite moves on the cutscene timeline`
-- Validation faite (2026-12-12) : ADR-0308 écrite et indexée ; `docs/editor/cutscene-editor.md` décrit la durée calculée, la règle des `Repeat` et cite l'ADR ; `bash Tools/check-docs.sh --strict` 0 violation.
+- Validation faite (2026-12-12) : ADR-0311 écrite et indexée ; `docs/editor/cutscene-editor.md` décrit la durée calculée, la règle des `Repeat` et cite l'ADR ; `bash Tools/check-docs.sh --strict` 0 violation.
 
 ### ✅ T5.3 — La mesure d'un `MoveSprite` coupé s'arrête à l'action qui le coupe
 
 - Objectif : demandé par l'auteur le 2026-12-12 (« C'est possible de calculer le bon temps ? », puis « Oui »). La mesure suit la règle de D6 : un `MoveSprite` coupé par un autre `MoveSprite` du même sprite était mesuré jusqu'à la fin du second (`UpdateMoveTracks` attend `IsMoving` faux) et sa barre s'allongeait après une lecture.
-- Fichiers : `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs` ; `docs/editor/cutscene-editor.md` ; ADR-0308 (conséquences).
+- Fichiers : `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs` ; `docs/editor/cutscene-editor.md` ; ADR-0311 (conséquences).
 - Étapes : dans `OnActionStarted`, un `ShowSprite`, `HideSprite` ou `MoveSprite` clôt le suivi du déplacement en cours de son sprite à son instant de début, avant de suivre un nouveau déplacement.
 - Validation : build ; tests ; lecture dans l'éditeur d'une copie temporaire de `SpriteCutsceneSample` (hors dépôt) où un déplacement est coupé par un autre.
 - Commit : `fix(editor): end the measure of a sprite move when the next action of its sprite starts`
@@ -212,9 +212,9 @@ Constat (T4.1, sonde temporaire) : pendant la lecture, chaque `MoveSprite` est d
   - F2 : une action placée après un `Repeat` sans fin (dans une `Sequence`, ou après un `Parallel` dont une branche ne finit pas) ne s'exécute jamais ; elle est ignorée par le calcul et garde l'estimation ; un `Repeat` dont le tour ne finit pas ne joue qu'un tour.
   - Tests ajoutés (action juste après le dernier tour, avec et sans `ShowSprite` ; action après un `Parallel` qui ne finit pas) ; tests complets 11781 réussis ; éditeur : sample sans x, y pour `orb-left` calculé depuis le monde et inchangé à la mesure, intro 126 calculés, 25 mises à jour des temps.
 
-### ✅ T5.6 — ADR-0308 et doc mises à jour
+### ✅ T5.6 — ADR-0311 et doc mises à jour
 
-- Fichiers : ADR-0308, `docs/editor/cutscene-editor.md`.
+- Fichiers : ADR-0311, `docs/editor/cutscene-editor.md`.
 - Validation : `bash Tools/check-docs.sh --strict` ; vérification indépendante (`verifier`).
 - Commit : `docs(decisions): record the world position and the repeat laps of computed sprite moves`
 
@@ -231,4 +231,8 @@ Constat (T4.1, sonde temporaire) : pendant la lecture, chaque `MoveSprite` est d
 - La marge de suivi de la tête de lecture (`PlayheadFollowMargin`) et la façon de suivre (défilement continu) ne changent pas.
 - Les deux pics de layout MGUI de 240 à 830 ms observés à l'ouverture d'une cutscene ne sont pas traités ici.
 - Aucun changement du format des cutscenes ni du runtime.
-- Validation faite (2026-12-12) : ADR-0308 (position de départ lue dans le monde de prévisualisation, tours des `Repeat` déroulés, ordre du déroulement à instant égal, actions après un `Repeat` sans fin jamais exécutées) et `docs/editor/cutscene-editor.md` mis à jour ; `bash Tools/check-docs.sh --strict` : 0 violation ; vérification de clôture (`verifier`, opus) : CONFIRMED, 23 cas, aucun défaut.
+- Validation faite (2026-12-12) : ADR-0311 (position de départ lue dans le monde de prévisualisation, tours des `Repeat` déroulés, ordre du déroulement à instant égal, actions après un `Repeat` sans fin jamais exécutées) et `docs/editor/cutscene-editor.md` mis à jour ; `bash Tools/check-docs.sh --strict` : 0 violation ; vérification de clôture (`verifier`, opus) : CONFIRMED, 23 cas, aucun défaut.
+
+## Intégration
+
+- 2026-12-12 : `main` porte déjà une ADR-0307 et une ADR-0308 (aperçus d'assets, inspecteur). Les ADR de ce plan sont renumérotées ADR-0310 (temps à part de la structure) et ADR-0311 (durée calculée d'un `MoveSprite`) avant la fusion dans `main`, accord de l'auteur du 2026-12-12 pour fusionner et pousser.

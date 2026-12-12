@@ -813,7 +813,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     }
 
     /// <summary>
-    /// A measure changed the times of the play (ADR-0307): the projection is made again, and when it keeps the structure of
+    /// A measure changed the times of the play (ADR-0310): the projection is made again, and when it keeps the structure of
     /// the model (same items, rows and shapes) only the times of the items are written; otherwise the model is rebuilt.
     /// </summary>
     private void RefreshTimes()

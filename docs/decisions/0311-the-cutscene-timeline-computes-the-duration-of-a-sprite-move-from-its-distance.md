@@ -1,4 +1,4 @@
-# ADR-0308: The cutscene timeline computes the duration of a sprite move from its distance
+# ADR-0311: The cutscene timeline computes the duration of a sprite move from its distance
 
 - **Status**: Proposed
 - **Date**: 2026-12-12
@@ -23,7 +23,7 @@ The runtime gives the duration exactly. `StaticSpriteComponent.StartMove` goes f
 
 ## Consequences
 
-- On the measured cutscene, whose actions all lie in one `Repeat` that loops forever, all 126 moves get a computed length and none keeps the estimate. During the play, the 24 moves that ended were measured at their computed length (5.3333 s). Every measure updated only the times (ADR-0307), and no bar changed length by more than 0.1 ms.
+- On the measured cutscene, whose actions all lie in one `Repeat` that loops forever, all 126 moves get a computed length and none keeps the estimate. During the play, the 24 moves that ended were measured at their computed length (5.3333 s). Every measure updated only the times (ADR-0310), and no bar changed length by more than 0.1 ms.
 - **Actions that never run.** An action that comes after an endless `Repeat` never runs. That covers the rest of its `Sequence`, and what follows a `Parallel` with such a branch. The computation ignores these actions, and their moves keep the estimate. A `Repeat` whose lap never ends plays one lap.
 - The horizon and the cap bound the work: the projection runs again on each measure during a play.
 - The measure follows the same rule. `CutscenePreviewSession` ends the measure of a move when the next `ShowSprite`, `HideSprite` or `MoveSprite` of the same sprite starts. Before, it waited until the sprite stopped, so a move cut by another move was measured up to the end of the second one. A measure can still differ from the computed length by less than one frame (0.796 s computed, 0.8 s measured), since the play advances frame by frame.
