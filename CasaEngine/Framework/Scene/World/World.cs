@@ -162,6 +162,13 @@ public sealed class World : ObjectBase
     public Guid StartupCutsceneAssetId { get; set; } = Guid.Empty;
 
     /// <summary>
+    /// True for a demo world (ADR-0310): a world made for the editor, which opens, edits and plays it, and which the game
+    /// refuses to load (<see cref="GameplayExecutionPolicy.RefusesDemoWorlds"/>). Read from the <c>demo_world</c> key of the
+    /// .world; absent means false, also on a reload.
+    /// </summary>
+    public bool IsDemoWorld { get; set; }
+
+    /// <summary>
     /// The design resolution and mode this world declares (ADR-0087), or null to keep the project's
     /// <see cref="Configuration.Project.ProjectSettings.VirtualResolution"/>. Its <c>ScaleUI</c> is not read here: it
     /// stays a project setting.
@@ -1464,6 +1471,9 @@ public sealed class World : ObjectBase
         StartupCutsceneAssetId = element.ContainsKey("startup_cutscene_asset_id")
             ? element["startup_cutscene_asset_id"].GetGuid()
             : Guid.Empty;
+
+        // Absent means absent: a reload never keeps the flag of the previous document.
+        IsDemoWorld = DemoWorldFlag.Read(element[DemoWorldFlag.Key], Name);
 
         if (element["environment"] is JObject environmentNode)
         {

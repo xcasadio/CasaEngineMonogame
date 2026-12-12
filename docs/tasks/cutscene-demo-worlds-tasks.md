@@ -105,7 +105,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 
 ## Phase 1 — Runtime
 
-### ⏳ T1.1 — Le drapeau de monde de démonstration
+### ✅ T1.1 — Le drapeau de monde de démonstration
 
 - Objectif : `World.IsDemoWorld`, lu par `World.Load` et écrit par `EditorEntityJsonSerializer` selon P1 ; `GameManager` refuse un monde de démonstration selon P1 et D7.
 - Fichiers : `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine/Framework/Application/GameManager.cs`, tests dans `CasaEngine.Tests`.
@@ -117,6 +117,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
   4. Monde donné tout fait : refusé, il n'est pas installé et le monde courant reste (l'appelant garde le monde refusé, comme ADR-0253 le dit d'un monde donné).
   5. Tests : aller-retour de la clé ; absence de la clé ; sous la politique du jeu, refus par nom avec le monde courant ni vidé ni remplacé, refus tout fait, refus du monde de démarrage par une exception qui le nomme ; sous les politiques de l'éditeur (`EditorPreview`, `EditorSimulation`), un monde de démonstration s'installe par nom et tout fait.
 - Validation : builds, tests.
+- Note de validation (2026-12-12) : `World.IsDemoWorld` et `DemoWorldFlag` (lecture du document, et de la seule clé d'un fichier) ; `GameplayExecutionPolicy.RefusesDemoWorlds`, vrai pour `Runtime` seulement ; `GameManager` refuse par nom (clé lue avant de vider le monde courant ; un chemin inconnu vide toujours le monde courant avant de lever, comme avant) et tout fait. 19 tests neufs dans `CasaEngine.Tests/Scene/DemoWorldTests.cs`. Le chargement par nom accepté sous une politique de l'éditeur est prouvé jusqu'au vidage du monde courant : la suite demande un jeu lancé. Builds : 0 erreur. Tests : 11833/11833. Instables avant ce chantier, hors périmètre : les tests d'allocation nulle `WalkMeshStep_DoesNotAllocate` et `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` échouent parfois dans la suite complète, et passent seuls ; sur le même build, une suite complète est passée entière.
 - Commit : `feat(world): mark a world as a demo world that the game refuses to load`
 
 ### ⏳ T1.2 — Le composant de liaison

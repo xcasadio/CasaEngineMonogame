@@ -29,6 +29,13 @@ public sealed class GameplayExecutionPolicy
     /// (ADR-0075, D9 and D11).
     /// </summary>
     public required bool ThrowOnScriptTypeResolution { get; init; }
+
+    /// <summary>
+    /// True when <see cref="GameManager"/> refuses to install a demo world (ADR-0310,
+    /// <see cref="CasaEngine.Framework.Scene.World.World.IsDemoWorld"/>). Only <see cref="GameplayExecutionPolicies.Runtime"/>,
+    /// the game, sets it: the editor opens, reloads and plays demo worlds. False when not set.
+    /// </summary>
+    public bool RefusesDemoWorlds { get; init; }
 }
 
 public static class GameplayExecutionPolicies
@@ -46,6 +53,7 @@ public static class GameplayExecutionPolicies
         UpdatePhysicsEngine = true,
         RaiseGameplayNotifications = true,
         ThrowOnScriptTypeResolution = true,
+        RefusesDemoWorlds = true,
     };
 
     public static GameplayExecutionPolicy EditorPreview { get; } = new()

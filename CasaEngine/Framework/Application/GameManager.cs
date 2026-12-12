@@ -148,27 +148,37 @@ public class GameManager
 
         if (!string.IsNullOrEmpty(_worldToLoad))
         {
-            if (_currentWorld != null)
-            {
-                _currentWorld.Clear();
-            }
-
             var assetInfo = AssetCatalog.GetByFileName(_worldToLoad);
 
-            // GetByFileName returns null for an unknown file name (AssetCatalog.GetByFileName), so a
-            // world path that is not in the catalog used to surface as a NullReferenceException on
-            // assetInfo.Id, one frame after whoever asked for the load - with nothing naming the path.
-            // Gameplay code can request a world by name (SetWorldToLoad(string)), so the caller needs
-            // to be told which path failed. Same exception shape EndLoadContent already uses for an
-            // undefined FirstWorldLoaded.
-            if (assetInfo == null)
+            // ADR-0310: read before the current world is cleared, so a refused demo world leaves it as it is.
+            if (assetInfo != null && RefusesDemoWorlds && IsDemoWorldFile(assetInfo))
             {
-                throw new InvalidOperationException($"World not found in the asset catalog: '{_worldToLoad}'");
+                string refusedWorld = _worldToLoad;
+                _worldToLoad = null;
+                RefuseDemoWorld(refusedWorld);
             }
+            else
+            {
+                if (_currentWorld != null)
+                {
+                    _currentWorld.Clear();
+                }
 
-            SetCurrentWorld(_game.AssetContentManager.LoadCopy<Scene.World.World>(assetInfo.Id));
-            _worldToLoad = null;
-            _isNewWorld = true;
+                // GetByFileName returns null for an unknown file name (AssetCatalog.GetByFileName), so a
+                // world path that is not in the catalog used to surface as a NullReferenceException on
+                // assetInfo.Id, one frame after whoever asked for the load - with nothing naming the path.
+                // Gameplay code can request a world by name (SetWorldToLoad(string)), so the caller needs
+                // to be told which path failed. Same exception shape EndLoadContent already uses for an
+                // undefined FirstWorldLoaded.
+                if (assetInfo == null)
+                {
+                    throw new InvalidOperationException($"World not found in the asset catalog: '{_worldToLoad}'");
+                }
+
+                SetCurrentWorld(_game.AssetContentManager.LoadCopy<Scene.World.World>(assetInfo.Id));
+                _worldToLoad = null;
+                _isNewWorld = true;
+            }
         }
 
         if (_isNewWorld)
@@ -550,6 +560,9 @@ public class GameManager
     /// Asks for the world loaded from the file <paramref name="worldNameToLoad"/>; it loads in the next
     /// <see cref="UpdateWorld"/>, and the current world is cleared first. A request made after
     /// <see cref="ResumeWorld"/> cancels the resume (the last request wins; the world to resume stays its caller's).
+    /// Under a policy that refuses demo worlds (<see cref="GameplayExecutionPolicy.RefusesDemoWorlds"/>, the game), the
+    /// <c>demo_world</c> key of the file is read before the current world is cleared: a demo world (ADR-0310) is not loaded,
+    /// an error names it and the current world stays; with no current world, <see cref="UpdateWorld"/> throws.
     /// </summary>
     /// <exception cref="InvalidOperationException">The current world is asleep (<see cref="Scene.World.World.Sleep"/>):
     /// the manager would clear it and it could no longer be resumed (ADR-0293). Install the other world with
@@ -573,12 +586,71 @@ public class GameManager
     /// needs it (ADR-0253). Only a world loaded by name (<see cref="SetWorldToLoad(string)"/>) is cleared by the manager when it
     /// is replaced. The engine clears the current world once, when the game closes. A request made after
     /// <see cref="ResumeWorld"/> cancels the resume (the last request wins).
+    /// <para/>
+    /// Under a policy that refuses demo worlds (<see cref="GameplayExecutionPolicy.RefusesDemoWorlds"/>, the game), a demo
+    /// world (ADR-0310) is not installed: an error names it, nothing else changes and the caller keeps the world.
     /// </summary>
+    /// <exception cref="InvalidOperationException">A refused demo world while there is no current world.</exception>
     public void SetWorldToLoad(Scene.World.World world)
     {
+        if (world is { IsDemoWorld: true } && RefusesDemoWorlds)
+        {
+            RefuseDemoWorld(string.IsNullOrEmpty(world.FileName) ? world.Name : world.FileName);
+            return;
+        }
+
         _worldToResume = null;
         SetCurrentWorld(world);
         _isNewWorld = true;
+    }
+
+    /// <summary>
+    /// True when the game refuses demo worlds (ADR-0310): the policy of the game says so. A manager without a game (tests) is
+    /// the game.
+    /// </summary>
+    private bool RefusesDemoWorlds => _game?.ExecutionPolicy?.RefusesDemoWorlds ?? true;
+
+    /// <summary>
+    /// Reads only the <c>demo_world</c> key of a catalogued world file, without loading it. A file that cannot be read gives
+    /// false: the load that follows reports it.
+    /// </summary>
+    private bool IsDemoWorldFile(AssetInfo assetInfo)
+    {
+        var assets = _assetContentManager ?? _game?.AssetContentManager;
+        if (assets == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var reader = File.OpenText(assets.ResolveAssetFullPath(assetInfo.FileName));
+            return Scene.World.DemoWorldFlag.ReadFromFile(reader);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// ADR-0310: refuses a demo world under the game's policy. With a current world, an error names the refused world and the
+    /// current world stays as it is. With none (the project's first world is a demo world), there is nothing to keep.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">There is no current world.</exception>
+    private void RefuseDemoWorld(string worldName)
+    {
+        if (_currentWorld == null)
+        {
+            throw new InvalidOperationException(
+                $"The world '{worldName}' is a demo world (demo_world): the game does not load it, and there is no other world to keep.");
+        }
+
+        Logs.WriteError($"The world '{worldName}' is a demo world (demo_world): the game does not load it; the world '{_currentWorld.Name}' stays.");
     }
 
     /// <summary>
