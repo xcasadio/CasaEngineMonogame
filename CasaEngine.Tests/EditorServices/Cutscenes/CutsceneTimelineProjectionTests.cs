@@ -367,7 +367,7 @@ public sealed class CutsceneTimelineProjectionTests
     }
 
     [Fact]
-    public void MoveSprite_WhoseSpriteActsInsideAndAfterARepeat_KeepsTheEstimate()
+    public void MoveSprite_AfterARepeat_LeavesFromWhereTheLastLapStoppedTheSprite()
     {
         var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 100, Y = 0, Speed = 10 };
         var repeat = new RepeatCutsceneActionData { Count = 3 };
@@ -378,12 +378,86 @@ public sealed class CutsceneTimelineProjectionTests
 
         var layout = CutsceneTimelineProjection.Build(Sequence(repeat, after));
 
-        Assert.All(new CutsceneActionData[] { move, after }, action =>
+        // The third lap starts again from x = 0 at 4 s and is at x = 20 at 6 s, when the move after the Repeat starts.
+        Assert.Equal(2, layout.Items.Single(item => ReferenceEquals(item.Action, move)).DurationSeconds, Tolerance);
+        var back = layout.Items.Single(item => ReferenceEquals(item.Action, after));
+        Assert.Equal(6, back.StartSeconds, Tolerance);
+        Assert.Equal(2, back.DurationSeconds, Tolerance);
+        Assert.False(back.IsEstimated);
+    }
+
+    [Fact]
+    public void MoveSprite_InAParallelBranch_IsStoppedByALaterLapOfARepeat()
+    {
+        // One branch moves the sprite slowly; the other shows it again every 3 s, three times.
+        var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 100, Y = 0, Speed = 10 };
+        var repeat = new RepeatCutsceneActionData { Count = 3 };
+        repeat.Actions.Add(new WaitCutsceneActionData { Seconds = 3 });
+        repeat.Actions.Add(new ShowSpriteCutsceneActionData { EntityName = "a" });
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(Sequence(new WaitCutsceneActionData { Seconds = 4 }, move));
+        parallel.Actions.Add(repeat);
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 }, parallel));
+
+        // The move starts at 4 s; the ShowSprite of the second lap, at 6 s, stops it.
+        Assert.Equal(2, layout.Items.Single(item => ReferenceEquals(item.Action, move)).DurationSeconds, Tolerance);
+    }
+
+    [Fact]
+    public void MoveSprite_InNestedRepeats_IsStoppedByTheNextLapOfTheInnerOne()
+    {
+        var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 100, Y = 0, Speed = 10 };
+        var inner = new RepeatCutsceneActionData { Count = 2 };
+        inner.Actions.Add(new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 });
+        inner.Actions.Add(move);
+        inner.Actions.Add(new WaitCutsceneActionData { Seconds = 3 });
+        var outer = new RepeatCutsceneActionData { Count = 0 };
+        outer.Actions.Add(inner);
+        outer.Actions.Add(new WaitCutsceneActionData { Seconds = 1 });
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(outer));
+
+        Assert.Equal(3, layout.Items.Single(item => ReferenceEquals(item.Action, move)).DurationSeconds, Tolerance);
+    }
+
+    [Fact]
+    public void MoveSprite_InARepeatWhoseLapTakesNoTime_KeepsTheEstimate()
+    {
+        var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 100, Y = 0, Speed = 10 };
+        var repeat = new RepeatCutsceneActionData { Count = 0 };
+        repeat.Actions.Add(new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 });
+        repeat.Actions.Add(move);
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(repeat));
+
+        Assert.True(layout.Items.Single(item => ReferenceEquals(item.Action, move)).IsEstimated);
+    }
+
+    [Fact]
+    public void MoveSprite_OfASpriteTheCutsceneDoesNotPlace_StartsFromThePositionTheLookupGives()
+    {
+        var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 30, Y = 40, Speed = 10 };
+        var role = new MoveSpriteCutsceneActionData { EntityName = "$hero", X = 30, Y = 40, Speed = 10 };
+        var unknown = new MoveSpriteCutsceneActionData { EntityName = "b", X = 30, Y = 40, Speed = 10 };
+        var asked = new List<string>();
+        CutsceneSpritePositionLookup lookup = name =>
         {
-            var item = layout.Items.Single(candidate => ReferenceEquals(candidate.Action, action));
-            Assert.Equal(CutsceneTimelineProjection.UnknownDurationSeconds, item.DurationSeconds, Tolerance);
-            Assert.True(item.IsEstimated);
-        });
+            asked.Add(name);
+            return name == "a" ? (0d, 0d) : null;
+        };
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(move, role, unknown), null, null, lookup);
+
+        var bar = layout.Items.Single(item => ReferenceEquals(item.Action, move));
+        Assert.Equal(5, bar.DurationSeconds, Tolerance);
+        Assert.False(bar.IsEstimated);
+        Assert.True(layout.Items.Single(item => ReferenceEquals(item.Action, role)).IsEstimated);
+        Assert.True(layout.Items.Single(item => ReferenceEquals(item.Action, unknown)).IsEstimated);
+        Assert.DoesNotContain("$hero", asked);
+
+        // Without a lookup the position stays unknown.
+        Assert.True(CutsceneTimelineProjection.Build(Sequence(move)).Items.Single(item => ReferenceEquals(item.Action, move)).IsEstimated);
     }
 
     [Fact]

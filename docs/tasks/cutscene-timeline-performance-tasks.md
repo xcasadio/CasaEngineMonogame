@@ -190,6 +190,29 @@ Constat (T4.1, sonde temporaire) : pendant la lecture, chaque `MoveSprite` est d
 - Commit : `fix(editor): end the measure of a sprite move when the next action of its sprite starts`
 - Validation faite (2026-12-12) : la session de prévisualisation n'a pas de test unitaire (elle demande un monde qui tourne) ; copie temporaire de `loop.cutscene` avec `MoveSprite orb-left` coupé à 0,5 s par un second `MoveSprite` : mesure 0,5000 s, égale au calcul (avant : jusqu'à la fin du second, environ 1,30 s) ; le second, calculé 0,7960 s, est mesuré 0,8000 s (pas d'une frame) ; build 0 erreur ; tests complets 11774 réussis.
 
+### ✅ T5.4 — Position de départ lue dans le monde de prévisualisation
+
+- Objectif : demandé par l'auteur le 2026-12-12 (« Oui, les deux »). Un sprite que la cutscene ne place pas (aucun `ShowSprite` avec x, y avant son déplacement) part de sa position dans le monde de prévisualisation.
+- Fichiers : `CasaEngine.EditorServices/Cutscenes/` (délégué de recherche de position, surcharge de `CutsceneTimelineProjection.Build`) ; `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs` (relevé des positions juste après la reconstruction du monde depuis son asset, l'état au temps 0 d'une lecture depuis le début) ; `CutsceneTimelinePanel.cs` (passe la recherche à la projection) ; tests.
+- Étapes : relevé des positions des entités du monde dont la racine est un `StaticSpriteComponent`, par nom exact, la première d'un nom ; un rôle `$nom` n'est pas résolu ; sans monde, la position reste inconnue.
+- Validation : build ; tests (projection avec recherche ; sans recherche) ; lecture dans l'éditeur.
+- Commit : `feat(editor): start a sprite move of the cutscene timeline from the position of the sprite in the preview world`
+
+### ✅ T5.5 — Les tours des `Repeat` déroulés dans le temps
+
+- Objectif : demandé par l'auteur le 2026-12-12 (« Oui, les deux »). Un sprite dont les actions sont dans un `Repeat` et en dehors, ou dans plusieurs `Repeat`, a ses déplacements calculés.
+- Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneTimelineProjection.cs` ; tests.
+- Étapes : chaque action de sprite retient la chaîne des `Repeat` à plusieurs tours qui la contiennent ; ses occurrences sont ses débuts décalés de chaque combinaison de tours, jusqu'à un horizon de temps ; à instant égal, le tour le plus ancien passe d'abord, puis l'ordre de l'arbre ; la simulation donne la durée des seules occurrences du premier tour, celles qui sont dessinées et mesurées ; l'horizon double tant qu'un déplacement dessiné n'est ni arrivé ni coupé avant lui et que des occurrences restent au-delà ; au-delà d'un plafond d'occurrences, ou pour un tour de durée nulle, le déplacement garde l'estimation.
+- Validation : build ; tests (dedans et dehors, imbriqués, plafond) ; sonde pendant la lecture de l'intro.
+- Commit : `feat(editor): follow the laps of repeats in time for the sprite moves of the cutscene timeline`
+- Validation faite (2026-12-12), T5.4 et T5.5 ensemble : le code des deux tâches est dans la même fonction de la projection, elles partagent donc ce commit. Délégué `CutsceneSpritePositionLookup` et surcharge de `Build` à quatre paramètres (ajout, les surcharges existantes restent) ; `CutscenePreviewSession.SpritePositions` relève les positions juste après `TryLoadWorld` et les oublie quand le monde est vidé. Chaque action de sprite retient la chaîne des `Repeat` à plusieurs tours ; ses occurrences sont déroulées jusqu'à un horizon (premier début + un tour de chaque `Repeat`, doublé tant qu'un déplacement dessiné court encore à l'horizon, 16 fois au plus), avec un plafond de 100 000 occurrences par sprite ; un tour de durée nulle garde l'estimation. Tests : position du monde (rôle non résolu, nom inconnu, sans recherche), après un `Repeat` (2 s depuis x = 20), branche parallèle coupée par le deuxième tour d'un `Repeat`, `Repeat` imbriqués, tour de durée nulle ; le test « dedans et après un `Repeat` garde l'estimation » devient « part de là où le dernier tour l'a arrêté ». Tests Cutscene et Timeline 2132 réussis ; tests complets 11776 réussis, 2 échecs hors périmètre (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` et `SegmentTriggerTests.EvaluatingTheSegments_AllocatesNothing`, tests d'allocation qui passent seuls deux fois de suite). Éditeur : copie temporaire de `SpriteCutsceneSample` sans x, y au `ShowSprite` d'`orb-left` : calculé 1,0833 s depuis le monde, mesuré 1,0833 s, aucun estimé ; intro : 126 `MoveSprite` calculés, 25 mesures en mise à jour des temps, aucune durée changée.
+
+### 🚧 T5.6 — ADR-0308 et doc mises à jour
+
+- Fichiers : ADR-0308, `docs/editor/cutscene-editor.md`.
+- Validation : `bash Tools/check-docs.sh --strict` ; vérification indépendante (`verifier`).
+- Commit : `docs(decisions): record the world position and the repeat laps of computed sprite moves`
+
 ---
 
 ## Points ouverts
