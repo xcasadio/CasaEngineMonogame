@@ -70,6 +70,12 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
     public Matrix[] SkinningPalette { get; }
 
+    /// <summary>
+    /// Raised by one each time a pose refresh changes a matrix of <see cref="SkinningPalette"/>: a holder compares it with
+    /// the value it last saw to know whether the posed bounds moved. A refresh that gives the same palette leaves it.
+    /// </summary>
+    internal int PoseVersion { get; private set; }
+
     public Vector4[] DualQuaternionSkinningPalette { get; }
 
     public bool CanUseDualQuaternionSkinning { get; private set; }
@@ -602,6 +608,7 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
     private void UpdateSkinningPalette()
     {
+        var paletteChanged = false;
         for (var jointIndex = 0; jointIndex < SkeletonDefinition.Count; jointIndex++)
         {
             var paletteIndex = SkeletonDefinition.GetJoint(jointIndex).SkinPaletteIndex;
@@ -615,7 +622,17 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
                 throw new InvalidOperationException($"Joint '{SkeletonDefinition.GetJoint(jointIndex).Name}' targets skin palette index {paletteIndex}, but the runtime palette only has {SkinningPalette.Length} slots.");
             }
 
-            SkinningPalette[paletteIndex] = ModelPose.GetSkinningTransform(jointIndex);
+            var skinningTransform = ModelPose.GetSkinningTransform(jointIndex);
+            if (SkinningPalette[paletteIndex] != skinningTransform)
+            {
+                SkinningPalette[paletteIndex] = skinningTransform;
+                paletteChanged = true;
+            }
+        }
+
+        if (paletteChanged)
+        {
+            PoseVersion++;
         }
 
         CanUseDualQuaternionSkinning = DualQuaternion.TryWriteSkinningPalette(SkinningPalette, DualQuaternionSkinningPalette);
