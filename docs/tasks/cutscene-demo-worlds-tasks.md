@@ -120,7 +120,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 - Note de validation (2026-12-12) : `World.IsDemoWorld` et `DemoWorldFlag` (lecture du document, et de la seule clé d'un fichier) ; `GameplayExecutionPolicy.RefusesDemoWorlds`, vrai pour `Runtime` seulement ; `GameManager` refuse par nom (clé lue avant de vider le monde courant ; un chemin inconnu vide toujours le monde courant avant de lever, comme avant) et tout fait. 19 tests neufs dans `CasaEngine.Tests/Scene/DemoWorldTests.cs`. Le chargement par nom accepté sous une politique de l'éditeur est prouvé jusqu'au vidage du monde courant : la suite demande un jeu lancé. Builds : 0 erreur. Tests : 11833/11833. Instables avant ce chantier, hors périmètre : les tests d'allocation nulle `WalkMeshStep_DoesNotAllocate` et `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` échouent parfois dans la suite complète, et passent seuls ; sur le même build, une suite complète est passée entière.
 - Commit : `feat(world): mark a world as a demo world that the game refuses to load`
 
-### ⏳ T1.2 — Le composant de liaison
+### ✅ T1.2 — Le composant de liaison
 
 - Objectif : le composant de P6, avec l'id de la cutscene (`Guid`), la table rôle → nom d'entité et la table paramètre → valeur ; `Load` propre, cas dans `EditorEntityJsonSerializer.SaveComponentCore` ; le composant ne fait rien en jeu (D6).
 - Fichiers : `CasaEngine/Framework/Scene/Entities/Components/<nom>.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, tests.
@@ -129,6 +129,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
   2. Valeurs invalides (rôle au nom invalide selon `CutsceneRoles.IsValidName`, nombre non fini) signalées au chargement avec le contexte, et ignorées.
   3. Tests : aller-retour, tables vides, valeurs invalides.
 - Validation : builds, tests.
+- Note de validation (2026-12-12) : `CutsceneBindingComponent` (« Cutscene Binding ») avec `SetRole`, `SetParameter`, `Remove*`, `Clone`, `Load` qui écarte et signale les entrées invalides ; écrit par `EditorEntityJsonSerializer.SaveCutsceneBindingComponent`, noms en ordre ordinal. 7 tests neufs (`CasaEngine.Tests/Scene/CutsceneBindingComponentTests.cs`). Builds : 0 erreur. Tests : 11840/11840.
 - Commit : `feat(cutscenes): add a component that binds the roles and parameters of a cutscene in a world`
 
 ---

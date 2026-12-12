@@ -329,6 +329,10 @@ internal static class EditorEntityJsonSerializer
                 SaveLensFlareComponent(lensFlareComponent, node);
                 return;
 
+            case CutsceneBindingComponent cutsceneBindingComponent:
+                SaveCutsceneBindingComponent(cutsceneBindingComponent, node);
+                return;
+
             case SceneComponent sceneComponent:
                 SaveSceneComponent(sceneComponent, node);
                 return;
@@ -552,6 +556,30 @@ internal static class EditorEntityJsonSerializer
     /// elements, always written; the four keys that place and paint an element are always written, its intensity and its
     /// fade only when they differ from their default. <see cref="LensFlareComponent.Load"/> reads them back.
     /// </summary>
+    /// <summary>ADR-0310: the bound cutscene, its roles and its parameters, read back by CutsceneBindingComponent.Load. The
+    /// maps are written in ordinal order of their names, so a save gives the same file.</summary>
+    private static void SaveCutsceneBindingComponent(CutsceneBindingComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+        node.Add(CutsceneBindingComponent.CutsceneAssetIdKey, component.CutsceneAssetId);
+
+        var roles = new JObject();
+        foreach (var pair in component.Roles)
+        {
+            roles.Add(pair.Key, pair.Value);
+        }
+
+        node.Add(CutsceneBindingComponent.RolesKey, roles);
+
+        var parameters = new JObject();
+        foreach (var pair in component.Parameters)
+        {
+            parameters.Add(pair.Key, pair.Value);
+        }
+
+        node.Add(CutsceneBindingComponent.ParametersKey, parameters);
+    }
+
     private static void SaveLensFlareComponent(LensFlareComponent component, JObject node)
     {
         SaveSceneComponent(component, node);
