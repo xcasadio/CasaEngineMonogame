@@ -134,6 +134,8 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         ArgumentNullException.ThrowIfNull(materialAsset);
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
 
+        // Text typed but not committed yet belongs to the material it was typed for, not to the one being loaded.
+        _inspector?.CommitPendingEdit();
         _materialAsset = materialAsset;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         _savedSnapshot = SerializeMaterialAsset(materialAsset);
@@ -200,6 +202,8 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             return false;
         }
 
+        // Text being typed is an unsaved change: committing it first keeps it and refuses the reload, as below.
+        _inspector?.CommitPendingEdit();
         if (IsDirty)
         {
             if (_statusText != null)

@@ -4,10 +4,12 @@ using CasaEngine.Editor.Inspector;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Materials.Serialization;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
@@ -135,5 +137,56 @@ public sealed class MaterialInspectorPanelTests : IDisposable
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.False(material.HasLocalPropertyValue("detail_tiling"));
         Assert.False(detailTiling.IsOverridden);
+    }
+
+    /// <summary>Puts the keyboard in the number field of <paramref name="key"/> and types <paramref name="text"/> without Enter.</summary>
+    private static void TypeWithoutEnter(MaterialAssetInspectorPanel panel, string key, string text)
+    {
+        foreach (var node in panel.Inspector.VisibleNodes)
+        {
+            if (node.Kind == InspectorNodeKind.Property && node.Name == key)
+            {
+                Assert.True(panel.Inspector.TryGetRow(node, out var row));
+                var editor = Assert.IsType<InspectorNumberEditor<float>>(row.Editor);
+                editor.Field.TextBox.Focus();
+                editor.Field.TextBox.SetText(text);
+                Assert.True(editor.IsEditing);
+                return;
+            }
+        }
+
+        Assert.Fail($"No row for '{key}'.");
+    }
+
+    [Fact]
+    public void A_Reload_From_Disk_Keeps_The_Text_Being_Typed_As_An_Unsaved_Change()
+    {
+        var (panel, material, _) = OpenMaterial();
+        var document = new JObject();
+        MaterialAssetJsonSerializer.Save(material, document);
+        File.WriteAllText(Path.Combine(_projectDirectory, "Brick.material"), document.ToString());
+        TypeWithoutEnter(panel, "detail_tiling", "7");
+
+        Assert.False(panel.ReloadFromDisk());
+
+        Assert.Same(material, panel.LoadedMaterialAsset);
+        Assert.True(panel.IsDirty);
+        Assert.Equal(7f, FindProperty<float>(panel, "detail_tiling").GetValue());
+    }
+
+    [Fact]
+    public void Loading_Another_Material_Commits_The_Text_Being_Typed_To_The_First_One()
+    {
+        var (panel, first, _) = OpenMaterial();
+        TypeWithoutEnter(panel, "detail_tiling", "7");
+
+        var second = new MaterialAsset("lit-diffuse") { Name = "Stone" };
+        panel.LoadAsset(second, Path.Combine(_projectDirectory, "Stone.material"));
+
+        Assert.True(first.TryGetPropertyValue("detail_tiling", out var stored));
+        Assert.True(stored.TryGetFloat(out float tiling));
+        Assert.Equal(7f, tiling);
+        Assert.False(second.HasLocalPropertyValue("detail_tiling"));
+        Assert.False(panel.IsDirty);
     }
 }
