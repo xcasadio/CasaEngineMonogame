@@ -176,6 +176,7 @@ public class WorldViewportPanel : IDisposable
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly IWindowInputSource _windowInputSource;
+    private readonly ViewportForeignPressFilter _foreignPressFilter = new();
 
     private MGDockPanel _root = null!;
     private MGDockPanel _viewportHost = null!;
@@ -783,10 +784,20 @@ public class WorldViewportPanel : IDisposable
             && (router?.KeyboardFocusViewId ?? ViewId.Empty) == _renderView.Id;
 
         var inputContext = _editorRuntime.InputComponent.CurrentViewInputContext;
-        bool receivesInput = !editorShellBlocksPointer
+        bool pointerBelongsToView = !editorShellBlocksPointer
             && !isBlockedByEditorModal
+            && !IsLeftPressHeldByAnotherElement()
             && _renderView != null
             && IsPointerInputRoutedToView(inputContext, _renderView.Id);
+
+        // A button pressed while the pointer was elsewhere (right or middle button on another panel) stays out of the
+        // view until it is released, as the left press held by another element does.
+        if (_windowInputSource != null)
+        {
+            _foreignPressFilter.Update(_windowInputSource.GetSnapshot().MouseState, pointerBelongsToView);
+        }
+
+        bool receivesInput = pointerBelongsToView && !_foreignPressFilter.HasForeignPress;
         _gizmoController.Deactivate();
 
         if (_isPlayModeActive)
@@ -1026,6 +1037,25 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
+    // The tooltip sizes itself to its text: a fixed size clipped long texts (the pilot reasons) and any text whose
+    // line height exceeds the box once the theme font and the tooltip chrome are counted. MGUI re-applies the
+    // size-to-content setting whenever the layout is invalidated, so a later change of the text resizes it too.
+    private MGTextBlock AttachToolbarToolTip(MGElement button, string text)
+    {
+        var toolTip = new MGToolTip(_window, button, 0, 0)
+        {
+            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
+        };
+        var textBlock = new MGTextBlock(_window, text, null, null, false)
+        {
+            Margin = new Thickness(6, 4, 6, 4),
+        };
+        toolTip.SetContent(textBlock);
+        toolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 520, 360, false);
+        button.ToolTip = toolTip;
+        return textBlock;
+    }
+
     private const string PilotStopToolTip = "Stop looking through the camera (Esc)";
 
     // The tooltip tells what the button does, or why it cannot: the text is a constant, nothing is built per frame.
@@ -1057,6 +1087,64 @@ public class WorldViewportPanel : IDisposable
     {
         var ownerWindow = _viewportHost?.SelfOrParentWindow;
         return ownerWindow != null && ownerWindow.Desktop.ActiveModalWindows.Count > 0;
+    }
+
+    /// <summary>
+    /// True while the left button, pressed on an element of the editor outside this viewport (a dock splitter, a resize
+    /// grip, a slider), is still held. The input router routes the pointer by position only, so without this check the
+    /// drag that crosses the view would read as a camera gesture.
+    /// </summary>
+    private bool IsLeftPressHeldByAnotherElement()
+    {
+        var desktop = _viewportHost.SelfOrParentWindow?.Desktop;
+        if (desktop == null)
+        {
+            return false;
+        }
+
+        var windows = desktop.Windows;
+        for (int i = 0; i < windows.Count; i++)
+        {
+            if (IsLeftPressHeldByAnotherElement(windows[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsLeftPressHeldByAnotherElement(MGWindow window)
+    {
+        var pressedElement = window.PressedElement;
+        if (pressedElement != null && !IsSelfOrDescendantOfViewportHost(pressedElement))
+        {
+            return true;
+        }
+
+        var nestedWindows = window.NestedWindows;
+        for (int i = 0; i < nestedWindows.Count; i++)
+        {
+            if (IsLeftPressHeldByAnotherElement(nestedWindows[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsSelfOrDescendantOfViewportHost(MGElement element)
+    {
+        for (var current = element; current != null; current = current.Parent)
+        {
+            if (ReferenceEquals(current, _viewportHost))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsPointerInputRoutedToView(ViewInputContext inputContext, ViewId viewId)
@@ -2008,57 +2096,24 @@ public class WorldViewportPanel : IDisposable
         if (AllowsHiddenEntities)
         {
             _hiddenEntitiesToggleButton = CreateGizmoToggleButton(EditorIcons.EyeOff, "Hid.", SetShowHiddenEntities);
-            var hiddenEntitiesToolTip = new MGToolTip(_window, _hiddenEntitiesToggleButton, 170, 30)
-            {
-                ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-            };
-            hiddenEntitiesToolTip.SetContent(new MGTextBlock(_window, "Hidden entities", null, null, false)
-            {
-                Margin = new Thickness(6, 4, 6, 4),
-            });
-            _hiddenEntitiesToggleButton.ToolTip = hiddenEntitiesToolTip;
+            AttachToolbarToolTip(_hiddenEntitiesToggleButton, "Hidden entities");
             toolbar.TryAddChild(_hiddenEntitiesToggleButton);
             SynchronizeHiddenEntitiesToolbarState();
         }
 
         _gridToggleButton = CreateGizmoToggleButton(EditorIcons.Grid3x3, "Grid", SetShowGrid);
-        var gridToolTip = new MGToolTip(_window, _gridToggleButton, 170, 30)
-        {
-            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-        };
-        gridToolTip.SetContent(new MGTextBlock(_window, "Grid", null, null, false)
-        {
-            Margin = new Thickness(6, 4, 6, 4),
-        });
-        _gridToggleButton.ToolTip = gridToolTip;
+        AttachToolbarToolTip(_gridToggleButton, "Grid");
         toolbar.TryAddChild(_gridToggleButton);
         SynchronizeGridToolbarState();
 
         _cameraPreviewToggleButton = CreateGizmoToggleButton(EditorIcons.Camera, "Cam.", SetShowCameraPreview);
-        var cameraPreviewToolTip = new MGToolTip(_window, _cameraPreviewToggleButton, 170, 30)
-        {
-            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-        };
-        cameraPreviewToolTip.SetContent(new MGTextBlock(_window, "Camera preview", null, null, false)
-        {
-            Margin = new Thickness(6, 4, 6, 4),
-        });
-        _cameraPreviewToggleButton.ToolTip = cameraPreviewToolTip;
+        AttachToolbarToolTip(_cameraPreviewToggleButton, "Camera preview");
         toolbar.TryAddChild(_cameraPreviewToggleButton);
         SynchronizeCameraPreviewToolbarState();
 
         _pilotToggleButton = CreateGizmoToggleButton(EditorIcons.Eye, "Pilot", SetCameraPilotRequested);
-        var pilotToolTip = new MGToolTip(_window, _pilotToggleButton, 330, 30)
-        {
-            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-        };
         _pilotToolTip = EditorCameraPilotSession.Describe(EditorCameraPilotBlock.NoSelection);
-        _pilotToolTipText = new MGTextBlock(_window, _pilotToolTip, null, null, false)
-        {
-            Margin = new Thickness(6, 4, 6, 4),
-        };
-        pilotToolTip.SetContent(_pilotToolTipText);
-        _pilotToggleButton.ToolTip = pilotToolTip;
+        _pilotToolTipText = AttachToolbarToolTip(_pilotToggleButton, _pilotToolTip);
         toolbar.TryAddChild(_pilotToggleButton);
         SynchronizePilotToolbarState();
 
