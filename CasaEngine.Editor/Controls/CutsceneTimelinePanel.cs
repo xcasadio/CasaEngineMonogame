@@ -847,6 +847,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
         var items = layout.Items;
         bool hasDraggableItem = false;
+        var parents = new CutsceneActionParentIndex(root);
         for (int index = 0; index < items.Count; index++)
         {
             var source = items[index];
@@ -870,7 +871,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             }
 
             // P5: only the item the placement rule allows is dragged, in time only: it does not change track.
-            var rule = CutscenePlacement.Resolve(root, source);
+            var rule = CutscenePlacement.Resolve(parents, source);
             bool canDrag = rule.CanDrag;
             hasDraggableItem |= canDrag;
             float lowestInstant = canDrag

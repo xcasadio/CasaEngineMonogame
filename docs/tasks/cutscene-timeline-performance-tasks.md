@@ -61,7 +61,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 ## Phase 1 — Reconstruction en n log n
 
-### ⏳ T1.1 — Règles de placement par une table des parents
+### ✅ T1.1 — Règles de placement par une table des parents
 
 - Objectif : `CutscenePlacement.Resolve` n'a plus à chercher le parent dans tout l'arbre pendant la construction du modèle.
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionTree.cs` (ou un nouveau `CutsceneActionParentIndex.cs`), `CasaEngine.EditorServices/Cutscenes/CutscenePlacement.cs`, `CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs`, tests dans `CasaEngine.Tests`.
@@ -71,6 +71,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
   3. `BuildModel` construit la table une fois par reconstruction.
 - Validation : tests de la table (parent et indice de chaque nœud, racine sans parent) et égalité des règles des deux surcharges sur un arbre avec `At`, `Parallel`, `Sequence`, `Repeat` ; build ; tests.
 - Commit : `perf(editor): resolve the placement rules of the cutscene timeline from a parent index`
+- Validation faite (2026-12-12) : `CutsceneActionParentIndex` (un parcours, même ordre que `TryFindParent`), surcharges `CutscenePlacement.Resolve(index, …)` sur la même logique ; les tests de placement vérifient les deux surcharges ; build de l'éditeur 0 erreur ; tests `Cutscene` 2034 réussis.
 
 ### ⏳ T1.2 — Place des labels en n log n
 
