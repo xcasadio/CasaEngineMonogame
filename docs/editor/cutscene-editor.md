@@ -5,7 +5,7 @@
 > **Summary:** The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, the roles, the `Event` action and the entity gestures of a cutscene, and a transport-driven preview in an isolated world.
 > **Code:** `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, `CutsceneDirector`
 
-Decisions: see ADR-0134, ADR-0135, ADR-0136, ADR-0137, ADR-0138, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0280, ADR-0302 and ADR-0303.
+Decisions: see ADR-0134, ADR-0135, ADR-0136, ADR-0137, ADR-0138, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0280, ADR-0302, ADR-0303 and ADR-0307.
 
 ## Summary
 
@@ -169,7 +169,7 @@ Five actions of the runtime act on an entity (see the entity gestures section of
 
 The **Cutscene Timeline** panel is a contextual tool panel: it appears in the bottom tab group only while a cutscene document is active, like the Animation2D timeline, and it comes to the front when a cutscene is opened. It is a **projection of the action tree**: the tree stays the only model and the timeline has no data of its own. The edits it offers are to place an action at another instant (see "Placing actions in time"), to stretch the bar of an action with a declared duration and to delete the selected action (see "Resizing, snapping and keys"); tracks cannot be edited. It can be docked, resized and maximised like any panel.
 
-The panel is attached to the active cutscene document and detached when that document closes. The model is rebuilt when the document changes or when a new duration is measured, never per frame; per frame only the playhead moves.
+The panel is attached to the active cutscene document and detached when that document closes. The model is rebuilt when the document changes, never per frame. A new measured duration writes only the times of the items (start, duration, room of the labels) into the same model while the projection keeps the same items and rows; it rebuilds the model otherwise ([ADR-0307](../decisions/0307-the-cutscene-timeline-updates-its-times-apart-from-its-structure.md)). The track headers are kept while the tracks are the same. Items are drawn up to the edges of the view, so an item scrolling in shows as soon as it enters. Per frame only the playhead moves.
 
 ### Rows
 

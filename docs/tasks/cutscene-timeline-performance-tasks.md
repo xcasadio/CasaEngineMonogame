@@ -113,12 +113,13 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 - Commit : `perf(editor): update only the times of the cutscene timeline when a duration is measured`
 - Validation faite (2026-12-12) : `BuildModel` ne construit plus que la structure (règle de placement gardée dans `CutsceneTimelineItemInfo.PlacementRule`) puis appelle `ApplyTimes`, la seule fonction des temps ; `RefreshTimes` reprojette et, si `HasSameStructure`, n'appelle que `ApplyTimes` et `TimelineControl.NotifyItemTimesChanged` ; tests : une mesure qui garde la structure garde le modèle, ses items et ses pistes, avec les mêmes valeurs qu'une reconstruction ; une structure différente reconstruit ; build 0 erreur ; tests de l'éditeur 3165 réussis. Mesure (1367 items, lecture automatique) : 25 mesures de durée, toutes en mise à jour des temps, 3,2 à 4,7 ms chacune, aucune reconstruction pendant la lecture.
 
-### ⏳ T2.2 — ADR de la séparation structure / temps
+### ✅ T2.2 — ADR de la séparation structure / temps
 
 - Objectif : D5.
 - Fichiers : `docs/decisions/0307-…md`, `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record the split of the cutscene timeline into structure and times`
+- Validation faite (2026-12-12) : ADR-0307 écrite et indexée ; `docs/editor/cutscene-editor.md` la cite et décrit la mise à jour des temps ; `bash Tools/check-docs.sh --strict` (CHECKDOCS).
 
 ---
 
@@ -139,12 +140,16 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 ## Phase 4 — Vérification
 
-### ⏳ T4.1 — Mesure finale et vérification indépendante
+### ✅ T4.1 — Mesure finale et vérification indépendante
 
 - Objectif : prouver le gain et la non-régression.
 - Étapes : mesure avec la sonde (chronos non committés) ; vérification indépendante (`verifier`) ; mise à jour de la doc de la timeline si elle décrit la reconstruction.
 - Validation : mesure notée sous la tâche ; verdict du vérificateur.
 - Commit : `docs(plan): record the verification of the cutscene timeline performance`
+- Validation faite (2026-12-12) :
+  - Mesure (sonde non committée, cutscene de 1367 items, lecture automatique, code de T2.1 ; T3.1 ne touche que le tri des items au dessin) : avant, une reconstruction par mesure de durée, 105 ms en moyenne, 157 ms au plus, en rafales de 300 à 500 ms ; après, 25 mesures, toutes en mise à jour des temps, 3,2 à 4,7 ms, aucune reconstruction pendant la lecture. La première construction à l'ouverture reste à 85 ms (création de l'en-tête).
+  - Vérificateur indépendant (`verifier`, opus) : CONFIRMED sur les six points (table des parents et règles identiques sur 169 118 cas aléatoires ; place des labels identique bit à bit à l'ancienne boucle sur 400 000 cas ; temps écrits seulement par `ApplyTimes` ; en-tête gardé sans état périmé ; tri au bord de la vue ; aucune allocation par frame ajoutée) ; build 0 erreur ; tests Cutscene et Timeline 2119 réussis.
+  - Remarques P4 du vérificateur, reportées sans correction : `HasSameRows` ne compare pas le genre de la rangée (aucun cas trouvé où il change seul) ; les pistes, gardées quand leurs libellés ne changent pas, gardent aussi la piste sélectionnée après un rechargement du document ; `Array.Sort` avec un `IComparer<int>` peut allouer un délégué à chaque calcul (hors frame, seulement à une mesure ou une reconstruction).
 
 ---
 
