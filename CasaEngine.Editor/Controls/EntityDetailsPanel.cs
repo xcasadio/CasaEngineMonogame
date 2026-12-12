@@ -61,7 +61,6 @@ public sealed class EntityDetailsPanel
     private EditorInspectorSettings _appliedInspectorSettings;
     private long _inspectorSettingsSaveDueAt;
     private long _inspectorSettingsSeenRevision;
-    private MGTextBlock _componentSummaryText;
     private MGComboBox<string> _scriptCombo;
     private AssetSelector _gameModeSelector;
     private AssetSelector _gameplayModeSelector;
@@ -156,12 +155,6 @@ public sealed class EntityDetailsPanel
                 MinHeight = 140,
             };
             _componentTree.SelectionChanged += OnComponentTreeSelectionChanged;
-
-            _componentSummaryText = new MGTextBlock(_window, "No entity selected")
-            {
-                Margin = new Thickness(6, 4, 6, 4),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
         }
 
         _detailsContent = new MGStackPanel(_window, Orientation.Vertical)
@@ -203,11 +196,6 @@ public sealed class EntityDetailsPanel
 
         _root = new MGDockPanel(_window);
         _root.TryAddChild(toolbar, Dock.Top);
-        if (_componentSummaryText != null)
-        {
-            _root.TryAddChild(_componentSummaryText, Dock.Bottom);
-        }
-
         if (_componentTree != null)
         {
             _root.TryAddChild(_componentTree, Dock.Top);
@@ -502,7 +490,6 @@ public sealed class EntityDetailsPanel
 
         if (_selectedEntity == null)
         {
-            UpdateSummary();
             ApplyComponentSelection(null, rebuildPropertyEditors: false);
             return;
         }
@@ -517,7 +504,6 @@ public sealed class EntityDetailsPanel
             _componentTree.AddItem(BuildComponentTreeItem(component));
         }
 
-        UpdateSummary();
         ApplyComponentSelection(_selectedComponent, rebuildPropertyEditors: false);
     }
 
@@ -1814,58 +1800,6 @@ public sealed class EntityDetailsPanel
         RebuildComponentTree();
         SetSelectedComponent(component);
         SelectedComponentChanged?.Invoke(component);
-    }
-
-    private void UpdateSummary()
-    {
-        if (_componentSummaryText == null)
-        {
-            return;
-        }
-
-        if (_selectedEntity == null)
-        {
-            _componentSummaryText.SetText(_selectedWorld != null ? "World settings" : "No entity selected");
-            return;
-        }
-
-        int componentCount = EnumerateComponents(_selectedEntity).Count();
-        _componentSummaryText.SetText($"{componentCount} component{(componentCount == 1 ? string.Empty : "s")}");
-    }
-
-    private static IEnumerable<EntityComponent> EnumerateComponents(Entity entity)
-    {
-        if (entity.RootComponent != null)
-        {
-            foreach (var component in EnumerateSceneComponents(entity.RootComponent))
-            {
-                yield return component;
-            }
-        }
-
-        foreach (var component in entity.Components)
-        {
-            yield return component;
-            if (component is SceneComponent sceneComponent)
-            {
-                foreach (var child in sceneComponent.Children.SelectMany(EnumerateSceneComponents))
-                {
-                    yield return child;
-                }
-            }
-        }
-    }
-
-    private static IEnumerable<SceneComponent> EnumerateSceneComponents(SceneComponent component)
-    {
-        yield return component;
-        foreach (var child in component.Children)
-        {
-            foreach (var nested in EnumerateSceneComponents(child))
-            {
-                yield return nested;
-            }
-        }
     }
 
     /// <summary>
