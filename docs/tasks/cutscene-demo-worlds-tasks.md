@@ -1,7 +1,7 @@
 # Plan agent IA — Mondes de démonstration pour l'aperçu des cutscenes
 
 Plan d'exécution du chantier « une scène de démonstration » : l'aperçu d'une cutscene à rôles joue dans un monde de démonstration qui lie ses rôles à des entités, en 3D.
-Les décisions D1 → D6 ci-dessous ont été arbitrées avec l'auteur le 2026-12-12 : **ce plan les applique, il ne les rediscute pas**. Les choix P1 → P6 ont été tranchés par l'auteur le 2026-12-12 (réponses recommandées, (a) partout), et le plan approuvé le même jour.
+Les décisions D1 → D7 ci-dessous ont été arbitrées avec l'auteur le 2026-12-12 : **ce plan les applique, il ne les rediscute pas**. Les choix P1 → P6 ont été tranchés par l'auteur le 2026-12-12 (réponses recommandées, (a) partout), et le plan approuvé le même jour.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -44,6 +44,7 @@ Base : `main` du moteur au 2026-12-12, `1ee655585` (égal à `origin/main`). Ré
 | D4 | Les entités que la cutscene ne joue pas restent dans leur pose d'origine : l'aperçu ne leur joue aucun clip de repos. |
 | D5 | La cutscene reste générique : rien de la liaison n'entre dans le `.cutscene`. |
 | D6 | Le composant de liaison est une donnée de l'éditeur : le jeu ne le lit jamais pour jouer (il ne charge pas de monde de démonstration, D2). |
+| D7 | Seul le jeu refuse un monde de démonstration : la politique d'exécution `GameplayExecutionPolicies.Runtime`. L'éditeur l'ouvre, le recharge et le joue (Play de l'éditeur autorisé, réponse de l'auteur du 2026-12-12). |
 
 ## Choix tranchés
 
@@ -51,7 +52,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 
 | Réf | Question | Réponses possibles |
 |---|---|---|
-| P1 | La clé du `.world` et le refus du jeu ? | **(a) `"demo_world": true`, écrite seulement quand elle est vraie ; `GameManager` refuse un monde de démonstration (chargé par nom ou donné tout fait) : il écrit une erreur qui nomme le monde et garde le monde courant.** (b) Même clé, mais le refus lève une exception. |
+| P1 | La clé du `.world` et le refus du jeu ? | **(a) `"demo_world": true`, écrite seulement quand elle est vraie ; sous la politique du jeu (D7), `GameManager` refuse un monde de démonstration (chargé par nom ou donné tout fait) : il écrit une erreur qui nomme le monde et garde le monde courant. Sans monde courant (le premier monde du projet est un monde de démonstration), il lève une `InvalidOperationException` qui nomme le monde, comme pour un `FirstWorldLoaded` absent.** (b) Même clé, mais le refus lève une exception. |
 | P2 | Quel monde l'aperçu propose-t-il d'abord ? | **(a) Le monde retenu pour la cutscene, puis les mondes de démonstration qui la lient, puis l'ordre actuel.** (b) Les mondes de démonstration qui la lient d'abord, même avant le monde retenu. |
 | P3 | Quand l'aperçu est-il en 3D ? | **(a) Un bouton 2D / 3D dans la barre de transport ; 3D par défaut quand le monde d'aperçu lie la cutscene, 2D sinon (comportement actuel) ; le choix est retenu par cutscene dans `.casaeditor/cutscene-preview.editor.json`.** (b) 3D pour tout monde de démonstration, 2D pour les autres, sans bouton. |
 | P4 | Deux composants du même monde lient la même cutscene ? | **(a) L'aperçu prend le premier dans l'ordre des entités et l'écrit dans sa ligne d'état.** (b) Une liste pour choisir la liaison. |
@@ -85,7 +86,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tout passe, dont les tests neufs du drapeau, du composant, du choix du monde d'aperçu et de la lecture avec liaisons.
 - `bash Tools/check-docs.sh --strict` : 0 violation.
-- Smoke : l'éditeur ouvert sur l'exemple (T3.2) montre la cutscene à rôles dans le monde de démonstration, en 3D, cadrée sur les deux personnages ; `Play`, seek et image par image marchent ; le bouton de la caméra du monde montre la vue de la caméra du monde ; le Launcher refuse de charger le monde de démonstration.
+- Smoke : l'éditeur ouvert sur l'exemple (T3.2) montre la cutscene à rôles dans le monde de démonstration, en 3D, cadrée sur les deux personnages ; `Play`, seek et image par image marchent ; le bouton de la caméra du monde montre la vue de la caméra du monde. Le refus du jeu est prouvé par les tests de T1.1 (chemin de démarrage compris), pas par le Launcher : faire du monde de démonstration le premier monde de l'exemple changerait aussi le monde ouvert par l'éditeur.
 - Recette de l'auteur sur cet exemple.
 
 ---
@@ -94,7 +95,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 
 ### ⏳ T0.1 — ADR des mondes de démonstration
 
-- Objectif : une ADR (`Proposed`) qui fixe D1 à D6 et les réponses P1 à P6, avec les références d'Unity et d'Unreal de D3. Prochain numéro libre de `docs/decisions/README.md` au moment de l'écrire.
+- Objectif : une ADR (`Proposed`) qui fixe D1 à D7 et les réponses P1 à P6, avec les références d'Unity et d'Unreal de D3. Prochain numéro libre de `docs/decisions/README.md` au moment de l'écrire.
 - Fichiers : `docs/decisions/<n>-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md`, `docs/decisions/README.md`, ce plan.
 - Validation : `bash Tools/check-docs.sh --strict` sans violation.
 - Commit : `docs(decisions): record demo worlds that bind the roles of a previewed cutscene`
@@ -105,12 +106,15 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 
 ### ⏳ T1.1 — Le drapeau de monde de démonstration
 
-- Objectif : `World.IsDemoWorld`, lu par `World.Load` et écrit par `EditorEntityJsonSerializer` selon P1 ; `GameManager` refuse un monde de démonstration selon P1.
+- Objectif : `World.IsDemoWorld`, lu par `World.Load` et écrit par `EditorEntityJsonSerializer` selon P1 ; `GameManager` refuse un monde de démonstration selon P1 et D7.
 - Fichiers : `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine/Framework/Application/GameManager.cs`, tests dans `CasaEngine.Tests`.
+- Chemins vérifiés le 2026-12-12 : l'éditeur ouvre un monde par `SetWorldToLoad(World)` après avoir vidé le monde courant (`CasaEngine.Editor/GameEditor.cs:5514-5518`), charge son monde de départ par nom (`GameEditor.cs:1568`), recharge après un build de scripts (`GameEditor.cs:1462-1465`), et le Play de l'éditeur installe sa copie (`CasaEngine.Editor/PlayMode/EditorPlaySessionController.cs:55-57`), sous les politiques `EditorPreview` et `EditorSimulation`. L'aperçu des cutscenes ne passe pas par `GameManager` (`CutscenePreviewSession.cs:617-627`). Un chargement par nom vide le monde courant avant de charger le nouveau (`GameManager.cs:153`, puis `:169`) ; le démarrage charge `FirstWorldLoaded` par nom sans monde courant (`GameManager.cs:117-124`).
 - Étapes :
   1. Lire et écrire la clé ; un fichier sans la clé reste un monde normal (rien à migrer).
-  2. Refuser le chargement dans `GameManager`, par nom et tout fait ; l'aperçu de l'éditeur, qui charge sa copie par `World.Load`, n'est pas touché (à vérifier en lisant son chemin de chargement).
-  3. Tests : aller-retour de la clé, absence de la clé, refus par nom et tout fait, monde courant gardé.
+  2. Le refus ne vaut que sous `GameplayExecutionPolicies.Runtime` (D7) : sous les politiques de l'éditeur, rien ne change.
+  3. Chargement par nom : lire la seule clé `demo_world` du fichier, sans charger le monde, **avant** de vider le monde courant ; refusé, le monde courant n'est pas vidé et la demande est oubliée. Sans monde courant : `InvalidOperationException` qui nomme le monde (P1).
+  4. Monde donné tout fait : refusé, il n'est pas installé et le monde courant reste (l'appelant garde le monde refusé, comme ADR-0253 le dit d'un monde donné).
+  5. Tests : aller-retour de la clé ; absence de la clé ; sous la politique du jeu, refus par nom avec le monde courant ni vidé ni remplacé, refus tout fait, refus du monde de démarrage par une exception qui le nomme ; sous les politiques de l'éditeur (`EditorPreview`, `EditorSimulation`), un monde de démonstration s'installe par nom et tout fait.
 - Validation : builds, tests.
 - Commit : `feat(world): mark a world as a demo world that the game refuses to load`
 
@@ -180,7 +184,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 ### ⏳ T3.2 — Exemple
 
 - Objectif : dans `Projects/SkinnedAnimationSample`, une cutscene à deux rôles (`self`, `target`), un monde de démonstration avec deux personnages et son composant de liaison ; le README dit quoi regarder.
-- Validation : l'éditeur ouvert sur l'exemple joue la cutscene dans l'aperçu ; le Launcher refuse le monde de démonstration ; captures.
+- Validation : l'éditeur ouvert sur l'exemple joue la cutscene dans l'aperçu ; le Launcher lancé sur l'exemple démarre sur son premier monde, qui n'est pas le monde de démonstration ; captures.
 - Commit : `feat(samples): show a cutscene with roles previewed in a demo world`
 
 ### ⏳ T3.3 — Vérification et recette
