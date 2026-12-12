@@ -1980,7 +1980,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         bool Fading,
         uint FadeColor,
         int WorldCount,
-        bool SoundSilentAtSpeed);
+        bool SoundSilentAtSpeed,
+        string BindingNote);
 
     /// <summary>Rebuilds the status text only when what it shows changes, never every frame.</summary>
     private void RefreshPreviewStatus()
@@ -2005,7 +2006,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             fade.IsFading,
             fade.IsFading ? 0u : ((uint)fade.R << 24) | ((uint)fade.G << 16) | ((uint)fade.B << 8) | fade.A,
             _previewWorlds.Count,
-            _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed);
+            _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed,
+            _preview.BindingNote);
         if (key.Equals(_lastPreviewStatusKey))
         {
             return;
@@ -2033,6 +2035,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             {
                 text.Append(" Failed: ").Append(_preview.FailureReason).Append('.');
             }
+        }
+
+        // ADR-0310: which entity of the world binds the roles and parameters, and that the first is used among several.
+        if (_preview.BindingNote.Length > 0)
+        {
+            text.Append(' ').Append(_preview.BindingNote);
         }
 
         if (_preview.Error.Length > 0)

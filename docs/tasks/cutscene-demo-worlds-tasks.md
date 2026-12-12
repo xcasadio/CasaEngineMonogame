@@ -144,11 +144,12 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 - Note de validation (2026-12-12) : `CutscenePreviewWorldCandidate.BoundCutsceneAssetIds` et `Binds` ; rang 1 pour un monde de démonstration qui lie la cutscene, entre le monde retenu et le monde de démarrage ; `ReadBoundCutsceneAssetIds` lit les liaisons du `.world` sans le charger (seulement les entités écrites dans le monde) ; le panneau les lit pour chaque monde. 4 tests neufs. Builds : 0 erreur. Tests : 11843/11844, le seul échec étant `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, instable (noté en T1.1) ; lancés seuls, les 43 tests d'allocation nulle échouent aussi parfois, sans aucun code de ce chantier dans leur chemin.
 - Commit : `feat(editor): offer the demo worlds that bind a cutscene for its preview`
 
-### ⏳ T2.2 — L'aperçu joue avec les liaisons
+### ✅ T2.2 — L'aperçu joue avec les liaisons
 
 - Objectif : quand le monde d'aperçu a un composant de liaison pour la cutscene ouverte, `CutscenePreviewSession` résout les noms d'entité dans sa copie du monde et appelle `Play(copy, roles, parameters)` ; P4 et P5 s'appliquent ; sans liaison, rien ne change.
 - Fichiers : `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, la ligne d'état de l'aperçu, tests.
 - Validation : builds, tests (liaison complète jouée, entité absente, paramètre absent, deux liaisons, monde sans liaison inchangé).
+- Note de validation (2026-12-12) : `CutscenePreviewBindings.Resolve` (EditorServices) trouve la première liaison de la cutscene dans le monde, entités puis enfants, et résout les noms ; un nom absent donne une erreur qui nomme le rôle et l'entité (P5), plusieurs liaisons une note (P4). `CutscenePreviewSession.Launch` joue avec les rôles et paramètres liés, sinon comme avant ; `BindingNote` est affichée dans la ligne d'état. `CutscenePreviewRoleReport.Describe(messages, bindingUsed)` attribue à la liaison le rôle ou le paramètre manquant. 5 tests neufs. Builds : 0 erreur. Tests : 11849/11849. Vérifiée dans l'éditeur avec l'exemple de T3.2.
 - Commit : `feat(editor): play a previewed cutscene with the roles and parameters its demo world binds`
 
 ### ⏳ T2.3 — L'aperçu en 3D, cadré sur les entités liées

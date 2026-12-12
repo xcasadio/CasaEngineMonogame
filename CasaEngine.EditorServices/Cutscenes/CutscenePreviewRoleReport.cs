@@ -21,11 +21,24 @@ public static class CutscenePreviewRoleReport
     /// </summary>
     public static string Describe(IReadOnlyList<CutsceneValidationMessage> messages)
     {
+        return Describe(messages, bindingUsed: false);
+    }
+
+    /// <summary>
+    /// As <see cref="Describe(IReadOnlyList{CutsceneValidationMessage})"/>; when <paramref name="bindingUsed"/> is true, the play
+    /// used the binding of a demo world (ADR-0310), and the reasons say that this binding lacks the role or the parameter.
+    /// </summary>
+    public static string Describe(IReadOnlyList<CutsceneValidationMessage> messages, bool bindingUsed)
+    {
         ArgumentNullException.ThrowIfNull(messages);
 
         var text = new System.Text.StringBuilder();
-        Append(text, messages, IsRoleMessage, "The preview does not bind roles to entities.");
-        Append(text, messages, IsParameterMessage, "The preview does not supply play parameters.");
+        Append(text, messages, IsRoleMessage, bindingUsed
+            ? "The Cutscene Binding of the preview world does not bind this role."
+            : "The preview does not bind roles to entities.");
+        Append(text, messages, IsParameterMessage, bindingUsed
+            ? "The Cutscene Binding of the preview world does not give this play parameter."
+            : "The preview does not supply play parameters.");
         return text.ToString().TrimEnd();
     }
 

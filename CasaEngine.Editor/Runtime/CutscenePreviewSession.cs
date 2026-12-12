@@ -92,6 +92,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// <summary>Why the last <see cref="SetWorld"/> or <see cref="Play"/> could not run, or an empty string.</summary>
     public string Error { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// The line about the binding of the last launch (ADR-0310): the entity of the world that binds the cutscene's roles and
+    /// parameters, and that the first is used when there are several. Empty when the world does not bind the cutscene.
+    /// </summary>
+    public string BindingNote { get; private set; } = string.Empty;
+
     /// <summary>State of the last play: Idle before the first one, Playing while it runs, then how it ended.</summary>
     public CutsceneRuntimeState State { get; private set; } = CutsceneRuntimeState.Idle;
 
@@ -463,6 +469,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         EndedByWorldChange = false;
         ClearSimulatedInput();
         FailureReason = string.Empty;
+        BindingNote = string.Empty;
         State = CutsceneRuntimeState.Idle;
         if (!TryLoadWorld(_worldId))
         {
@@ -532,7 +539,28 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _documentChanged = false;
         _launchedAsset = asset;
         _transport.Start();
-        _director!.Play(copy);
+
+        // ADR-0310: a demo world that binds the cutscene gives its roles and play parameters.
+        var binding = CutscenePreviewBindings.Resolve(_driver.World!.Entities, asset.AssetId);
+        BindingNote = binding.Note;
+        if (binding.Error.Length > 0)
+        {
+            // An entity name the world lacks starts nothing, like a role nobody binds.
+            LaunchCount++;
+            State = CutsceneRuntimeState.Invalid;
+            Error = binding.Error;
+            return true;
+        }
+
+        if (binding.IsBound)
+        {
+            _director!.Play(copy, binding.Roles, binding.Parameters);
+        }
+        else
+        {
+            _director!.Play(copy);
+        }
+
         LaunchCount++;
         if (!_director.IsPlaying && State == CutsceneRuntimeState.Idle)
         {
@@ -540,8 +568,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             var snapshot = _director.GetDebugSnapshot();
             State = snapshot.State;
 
-            // A role is not bound in a preview: the message that names it is shown instead of a bare "Invalid" (ADR-0302).
-            Error = CutscenePreviewRoleReport.Describe(snapshot.ValidationMessages);
+            // A role or a parameter is not given: the message that names it is shown instead of a bare "Invalid" (ADR-0302).
+            Error = CutscenePreviewRoleReport.Describe(snapshot.ValidationMessages, binding.IsBound);
         }
         else if (_director.IsPlaying)
         {
