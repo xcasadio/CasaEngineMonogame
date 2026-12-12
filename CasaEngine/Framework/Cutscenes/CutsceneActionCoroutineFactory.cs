@@ -1,5 +1,7 @@
 using System.Collections;
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.AI.Navigation;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -41,7 +43,7 @@ internal static class CutsceneActionCoroutineFactory
             case WaitCutsceneActionData waitAction:
                 if (waitAction.Seconds > 0f)
                 {
-                    yield return new WaitForSeconds(waitAction.Seconds);
+                    yield return WaitFor(owner, waitAction.Seconds);
                 }
 
                 break;
@@ -67,7 +69,7 @@ internal static class CutsceneActionCoroutineFactory
                 break;
 
             case NavigateToCutsceneActionData navigateToAction:
-                if (!TryStartNavigateTo(navigateToAction, world, out NavigationAgentComponent navigationAgent, out string failureReason))
+                if (!TryStartNavigateTo(navigateToAction, world, owner, out NavigationAgentComponent navigationAgent, out string failureReason))
                 {
                     owner.MarkRuntimeFailure(failureReason, playToken);
                     yield break;
@@ -93,8 +95,22 @@ internal static class CutsceneActionCoroutineFactory
                 break;
 
             case PlaySoundCutsceneActionData playSoundAction:
-                PlaySound(playSoundAction, world, GetAudioService(world, owner));
-                break;
+                {
+                    if (string.IsNullOrEmpty(playSoundAction.EntityName))
+                    {
+                        PlaySound(playSoundAction, world, GetAudioService(world, owner));
+                        break;
+                    }
+
+                    if (!TryGetSoundPosition(playSoundAction, world, owner, out System.Numerics.Vector3 soundPosition, out string soundFailure))
+                    {
+                        FailPlay(owner, soundFailure, playToken);
+                        yield break;
+                    }
+
+                    PlaySoundAt(playSoundAction, world, GetAudioService(world, owner), soundPosition);
+                    break;
+                }
 
             case PlayMusicCutsceneActionData playMusicAction:
                 PlayMusic(playMusicAction, world, owner);
@@ -239,7 +255,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case ShowSpriteCutsceneActionData showSpriteAction:
                 {
-                    string showSpriteFailure = ShowSprite(showSpriteAction, world);
+                    string showSpriteFailure = ShowSprite(showSpriteAction, world, owner);
                     if (showSpriteFailure != null)
                     {
                         FailPlay(owner, showSpriteFailure, playToken);
@@ -251,7 +267,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case HideSpriteCutsceneActionData hideSpriteAction:
                 {
-                    if (!TryGetSpriteEntity(world, hideSpriteAction.EntityName, "HideSprite", out Entity hideEntity, out StaticSpriteComponent hideSprite, out string hideSpriteFailure))
+                    if (!TryGetSpriteEntity(world, owner, hideSpriteAction.EntityName, "HideSprite", out Entity hideEntity, out StaticSpriteComponent hideSprite, out string hideSpriteFailure))
                     {
                         FailPlay(owner, hideSpriteFailure, playToken);
                         yield break;
@@ -264,7 +280,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case PlayVideoSpriteCutsceneActionData playVideoSpriteAction:
                 {
-                    if (!TryGetVideoSpriteEntity(world, playVideoSpriteAction.EntityName, "PlayVideoSprite", out Entity videoEntity, out VideoSpriteComponent videoSprite, out string playVideoSpriteFailure))
+                    if (!TryGetVideoSpriteEntity(world, owner, playVideoSpriteAction.EntityName, "PlayVideoSprite", out Entity videoEntity, out VideoSpriteComponent videoSprite, out string playVideoSpriteFailure))
                     {
                         FailPlay(owner, playVideoSpriteFailure, playToken);
                         yield break;
@@ -289,7 +305,7 @@ internal static class CutsceneActionCoroutineFactory
                         // runs this at the end of a later coroutine update, after a replacing play may have started.
                         if (videoSprite.PlayGeneration == playGeneration
                             && videoSprite.HasPlayer
-                            && ReferenceEquals(FindEntityByName(world, videoEntity.Name), videoEntity))
+                            && IsEntityInWorld(world, videoEntity))
                         {
                             videoSprite.Stop();
                             videoEntity.IsVisible = false;
@@ -301,7 +317,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case StartVideoSpriteCutsceneActionData startVideoSpriteAction:
                 {
-                    if (!TryGetVideoSpriteEntity(world, startVideoSpriteAction.EntityName, "StartVideoSprite", out Entity startEntity, out VideoSpriteComponent startVideo, out string startVideoSpriteFailure))
+                    if (!TryGetVideoSpriteEntity(world, owner, startVideoSpriteAction.EntityName, "StartVideoSprite", out Entity startEntity, out VideoSpriteComponent startVideo, out string startVideoSpriteFailure))
                     {
                         FailPlay(owner, startVideoSpriteFailure, playToken);
                         yield break;
@@ -316,7 +332,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 {
-                    if (!TryGetCameraTrackEntity(world, playCameraTrackAction.EntityName, "PlayCameraTrack", out Entity trackEntity, out CameraTrackComponent cameraTrack, out string playCameraTrackFailure))
+                    if (!TryGetCameraTrackEntity(world, owner, playCameraTrackAction.EntityName, "PlayCameraTrack", out Entity trackEntity, out CameraTrackComponent cameraTrack, out string playCameraTrackFailure))
                     {
                         FailPlay(owner, playCameraTrackFailure, playToken);
                         yield break;
@@ -340,7 +356,7 @@ internal static class CutsceneActionCoroutineFactory
                         // at the end of a later coroutine update, after a replacing play may have started.
                         if (cameraTrack.PlayGeneration == trackGeneration
                             && cameraTrack.IsPlaying
-                            && ReferenceEquals(FindEntityByName(world, trackEntity.Name), trackEntity))
+                            && IsEntityInWorld(world, trackEntity))
                         {
                             cameraTrack.Stop();
                         }
@@ -351,7 +367,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 {
-                    if (!TryGetCameraTrackEntity(world, startCameraTrackAction.EntityName, "StartCameraTrack", out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
+                    if (!TryGetCameraTrackEntity(world, owner, startCameraTrackAction.EntityName, "StartCameraTrack", out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
                     {
                         FailPlay(owner, startCameraTrackFailure, playToken);
                         yield break;
@@ -365,7 +381,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case MoveSpriteCutsceneActionData moveSpriteAction:
                 {
-                    if (!TryGetSpriteEntity(world, moveSpriteAction.EntityName, "MoveSprite", out _, out StaticSpriteComponent moveSprite, out string moveSpriteFailure))
+                    if (!TryGetSpriteEntity(world, owner, moveSpriteAction.EntityName, "MoveSprite", out _, out StaticSpriteComponent moveSprite, out string moveSpriteFailure))
                     {
                         FailPlay(owner, moveSpriteFailure, playToken);
                         yield break;
@@ -377,7 +393,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case TintSpriteCutsceneActionData tintSpriteAction:
                 {
-                    if (!TryGetSpriteEntity(world, tintSpriteAction.EntityName, "TintSprite", out _, out StaticSpriteComponent tintSprite, out string tintSpriteFailure))
+                    if (!TryGetSpriteEntity(world, owner, tintSpriteAction.EntityName, "TintSprite", out _, out StaticSpriteComponent tintSprite, out string tintSpriteFailure))
                     {
                         FailPlay(owner, tintSpriteFailure, playToken);
                         yield break;
@@ -407,6 +423,227 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case EventCutsceneActionData eventAction:
+                owner.RaiseEvent(eventAction, playToken);
+                if (owner.IsPlayAborted(playToken))
+                {
+                    // A handler stopped or replaced the play: nothing of this action runs after it, and it ends nothing.
+                    yield break;
+                }
+
+                break;
+
+            case PlayClipCutsceneActionData playClipAction:
+                {
+                    if (!TryStartPlayClip(playClipAction, world, owner, out Entity clipEntity, out SkinnedMeshComponent clipMesh, out float clipStartSeconds, out string playClipFailure))
+                    {
+                        FailPlay(owner, playClipFailure, playToken);
+                        yield break;
+                    }
+
+                    if (owner.IsManualClock)
+                    {
+                        // A game-driven clock poses the clip itself at each step (ADR-0304 P3, P5): the clip is paused, so
+                        // that the world never advances it, and the counter is read after this action's own calls.
+                        clipMesh.PauseAnimation();
+                        int drivenGeneration = clipMesh.AnimationPlayGeneration;
+                        var drive = new ClipDrive(playClipAction, owner, clipMesh, drivenGeneration, clipStartSeconds);
+
+                        // Step 0 is posed now, on the step the action starts; the next steps by the coroutine.
+                        if (!drive.Pose(0))
+                        {
+                            break;
+                        }
+
+                        if (playClipAction.Wait == PlayClipWait.None)
+                        {
+                            // Started now, a coroutine first runs on this same step (ADR-0306 P2): it waits one step, then poses step 1.
+                            owner.Coroutines.StartCoroutine(PoseClipOnSteps(drive, world, clipEntity, playToken, waitFirst: true, failOnLeave: false), owner, "Cutscene.PlayClip");
+                            break;
+                        }
+
+                        yield return PoseClipOnSteps(drive, world, clipEntity, playToken, waitFirst: true, failOnLeave: true);
+                        break;
+                    }
+
+                    if (playClipAction.Wait == PlayClipWait.None)
+                    {
+                        break;
+                    }
+
+                    // The counter after this action's own call: any other value means another caller took the component.
+                    // Polled without allocating; nothing of the clip is undone when the play stops (ADR-0303).
+                    int clipGeneration = clipMesh.AnimationPlayGeneration;
+                    while (true)
+                    {
+                        if (!IsEntityInWorld(world, clipEntity))
+                        {
+                            FailPlay(owner, $"PlayClip: entity '{playClipAction.EntityName}' left the world while clip '{playClipAction.Clip}' was playing.", playToken);
+                            yield break;
+                        }
+
+                        if (clipMesh.AnimationPlayGeneration != clipGeneration || clipMesh.HasAnimationEnded)
+                        {
+                            break;
+                        }
+
+                        yield return null;
+                    }
+
+                    break;
+                }
+
+            case FaceEntityCutsceneActionData faceEntityAction:
+                {
+                    if (!TryStartFaceEntity(faceEntityAction, world, owner, out SceneComponent faceRoot, out Quaternion faceFrom, out Quaternion faceTo, out string faceEntityFailure))
+                    {
+                        FailPlay(owner, faceEntityFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, which is advanced after the coroutines: the reading of the next update is
+                    // the time that has passed since the start. A stopped play leaves the entity where it is (ADR-0303).
+                    double faceStart = owner.PlayElapsedSeconds;
+                    long faceStartStep = owner.PlayElapsedFrames;
+                    int faceSteps = owner.IsManualClock ? owner.StepsFor(faceEntityAction.Seconds) : 0;
+                    while (faceEntityAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float faceProgress = GestureProgress(owner, faceStart, faceStartStep, faceEntityAction.Seconds, faceSteps);
+                        if (faceProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        faceRoot.Orientation = Quaternion.Slerp(faceFrom, faceTo, faceProgress);
+                    }
+
+                    // The exact value, never what an interpolation lands on.
+                    faceRoot.Orientation = faceTo;
+                    break;
+                }
+
+            case MoveRelativeCutsceneActionData moveRelativeAction:
+                {
+                    if (!TryStartMoveRelative(moveRelativeAction, world, owner, out SceneComponent moveRoot, out Vector3 moveFrom, out Vector3 moveTo, out bool moves, out string moveRelativeFailure))
+                    {
+                        FailPlay(owner, moveRelativeFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like FaceEntity: the reading of the next update is the time that has passed
+                    // since the start. An entity that does not move still waits. A stopped play leaves the entity where it is.
+                    double moveStart = owner.PlayElapsedSeconds;
+                    long moveStartStep = owner.PlayElapsedFrames;
+                    int moveSteps = owner.IsManualClock ? owner.StepsFor(moveRelativeAction.Seconds) : 0;
+                    while (moveRelativeAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float moveProgress = GestureProgress(owner, moveStart, moveStartStep, moveRelativeAction.Seconds, moveSteps);
+                        if (moveProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        if (moves)
+                        {
+                            moveRoot.Position = Vector3.Lerp(moveFrom, moveTo, moveProgress);
+                        }
+                    }
+
+                    // The exact value, never what an interpolation lands on.
+                    if (moves)
+                    {
+                        moveRoot.Position = moveTo;
+                    }
+
+                    break;
+                }
+
+            case MoveByCutsceneActionData moveByAction:
+                {
+                    if (!TryStartMoveBy(moveByAction, world, owner, out SceneComponent byRoot, out Vector3 byFrom, out Vector3 byTo, out bool moves, out string moveByFailure))
+                    {
+                        FailPlay(owner, moveByFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like MoveRelative. A stopped play leaves the entity where it is.
+                    double byStart = owner.PlayElapsedSeconds;
+                    long byStartStep = owner.PlayElapsedFrames;
+                    int bySteps = owner.IsManualClock ? owner.StepsFor(moveByAction.Seconds) : 0;
+                    while (moveByAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float byProgress = GestureProgress(owner, byStart, byStartStep, moveByAction.Seconds, bySteps);
+                        if (byProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        if (moves)
+                        {
+                            byRoot.Position = Vector3.Lerp(byFrom, byTo, byProgress);
+                        }
+                    }
+
+                    // The exact value, never what an interpolation lands on.
+                    if (moves)
+                    {
+                        byRoot.Position = byTo;
+                    }
+
+                    break;
+                }
+
+            case RestoreTransformCutsceneActionData restoreAction:
+                {
+                    if (!TryStartRestoreTransform(restoreAction, world, owner, out SceneComponent restoreRoot, out Vector3 restoreFromPosition, out Quaternion restoreFromOrientation, out Vector3 restoreToPosition, out Quaternion restoreToOrientation, out string restoreFailure))
+                    {
+                        FailPlay(owner, restoreFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like FaceEntity. The local pose is written, so that a parent that has moved
+                    // since the play started does not shift the pose the entity returns to. A stopped play leaves the
+                    // entity where it is.
+                    double restoreStart = owner.PlayElapsedSeconds;
+                    long restoreStartStep = owner.PlayElapsedFrames;
+                    int restoreSteps = owner.IsManualClock ? owner.StepsFor(restoreAction.Seconds) : 0;
+                    while (restoreAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float restoreProgress = GestureProgress(owner, restoreStart, restoreStartStep, restoreAction.Seconds, restoreSteps);
+                        if (restoreProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        if (restoreAction.Position)
+                        {
+                            restoreRoot.LocalPosition = Vector3.Lerp(restoreFromPosition, restoreToPosition, restoreProgress);
+                        }
+
+                        if (restoreAction.Rotation)
+                        {
+                            restoreRoot.LocalOrientation = Quaternion.Slerp(restoreFromOrientation, restoreToOrientation, restoreProgress);
+                        }
+                    }
+
+                    // The exact values, never what an interpolation lands on.
+                    if (restoreAction.Position)
+                    {
+                        restoreRoot.LocalPosition = restoreToPosition;
+                    }
+
+                    if (restoreAction.Rotation)
+                    {
+                        restoreRoot.LocalOrientation = restoreToOrientation;
+                    }
+
+                    break;
+                }
+
             case SequenceCutsceneActionData sequenceAction:
                 for (int index = 0; index < sequenceAction.Actions.Count; index++)
                 {
@@ -422,7 +659,7 @@ internal static class CutsceneActionCoroutineFactory
             case AtCutsceneActionData atAction:
                 if (atAction.Seconds > 0f)
                 {
-                    yield return new WaitForSeconds(atAction.Seconds);
+                    yield return WaitFor(owner, atAction.Seconds);
                     if (owner.IsPlayAborted(playToken))
                     {
                         yield break;
@@ -452,6 +689,7 @@ internal static class CutsceneActionCoroutineFactory
                     for (int lap = 0; endless || lap < repeatCount; lap++)
                     {
                         bool framePassed = false;
+                        long lapStartStep = owner.IsManualClock ? owner.ManualStepIndex : 0;
                         for (int index = 0; index < repeatAction.Actions.Count; index++)
                         {
                             // The child is driven here, to see whether it yields to the coroutine manager: a nested
@@ -493,6 +731,13 @@ internal static class CutsceneActionCoroutineFactory
                             }
                         }
 
+                        // On a game-driven clock a lap passes a step only when the step count advanced during it: a lap whose
+                        // parallels end on the step they start yields handles yet takes no step (ADR-0306 D4).
+                        if (owner.IsManualClock)
+                        {
+                            framePassed = owner.ManualStepIndex != lapStartStep;
+                        }
+
                         if (endless && !framePassed)
                         {
                             FailPlay(owner, "Repeat: a lap of an endless repeat ended without a frame passing; add a Wait or another action that takes time.", playToken);
@@ -512,7 +757,7 @@ internal static class CutsceneActionCoroutineFactory
                 var handles = new List<CoroutineHandle>(parallelAction.Actions.Count);
                 for (int index = 0; index < parallelAction.Actions.Count; index++)
                 {
-                    CoroutineHandle handle = world.RuntimeSystems.CoroutineManager.StartCoroutine(
+                    CoroutineHandle handle = owner.Coroutines.StartCoroutine(
                         ExecuteAction(parallelAction.Actions[index], world, owner, playToken),
                         owner,
                         $"Cutscene.Parallel[{index}]");
@@ -585,6 +830,132 @@ internal static class CutsceneActionCoroutineFactory
     private static bool IsGameRequestRefused(CutsceneDirector owner, CutsceneActionData action)
         => owner.EffectHost != null && !owner.EffectHost.AllowGameRequest(action);
 
+    /// <summary>
+    /// Poses a clip on the steps of a game-driven clock from step 1 on (ADR-0304 P3, P5), until its end step, until another
+    /// caller takes the component, or until the play is no longer the one playing: a clip posed by the director stops on its
+    /// last pose when the play ends, even a looping one. <paramref name="waitFirst"/> lets a step pass before step 1, for a
+    /// routine that runs inline on step 0. An entity that leaves the world fails a play that waits for the clip.
+    /// </summary>
+    private static IEnumerator PoseClipOnSteps(ClipDrive drive, World world, Entity entity, int playToken, bool waitFirst, bool failOnLeave)
+    {
+        for (int step = 1; ; step++)
+        {
+            if (waitFirst || step > 1)
+            {
+                yield return null;
+            }
+
+            if (drive.Owner.IsPlayAborted(playToken) || !drive.Owner.IsPlayingToken(playToken))
+            {
+                yield break;
+            }
+
+            if (!IsEntityInWorld(world, entity))
+            {
+                if (failOnLeave)
+                {
+                    FailPlay(drive.Owner, $"PlayClip: entity '{drive.Action.EntityName}' left the world while clip '{drive.Action.Clip}' was playing.", playToken);
+                }
+
+                yield break;
+            }
+
+            if (!drive.Pose(step))
+            {
+                yield break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The pose of a clip at the steps of a game-driven clock (ADR-0304): step k shows start + (k + 0.5) / rate × speed (ADR-0305
+    /// D3), clamped to the duration of a clip that is not looped, and the end step, P2 applied to (duration − start) / speed,
+    /// shows the duration, which
+    /// raises the finished signal. Before the end step, the pose stays just under the duration, so that the clip ends on that
+    /// step and no sooner.
+    /// </summary>
+    private sealed class ClipDrive
+    {
+        private static AnimationClip FindClip(SkinnedMeshComponent mesh, string name)
+        {
+            IReadOnlyList<AnimationClip> clips = mesh.AnimationClips;
+            for (int index = 0; index < clips.Count; index++)
+            {
+                if (string.Equals(clips[index].Name, name, StringComparison.Ordinal))
+                {
+                    return clips[index];
+                }
+            }
+
+            return null;
+        }
+
+        private readonly int _generation;
+        private readonly int _endStep;
+        private readonly float _duration;
+        private readonly float _stepSeconds;
+        private readonly double _startSeconds;
+
+        /// <summary>
+        /// <paramref name="startSeconds"/> is the start time of the clip (ADR-0305), already brought into the clip by
+        /// <see cref="TryStartPlayClip"/>: the clip is seeked there, and its steps go on from it (D3).
+        /// </summary>
+        public ClipDrive(PlayClipCutsceneActionData action, CutsceneDirector owner, SkinnedMeshComponent mesh, int generation, float startSeconds)
+        {
+            Action = action;
+            Owner = owner;
+            Mesh = mesh;
+            _generation = generation;
+            _stepSeconds = 1f / owner.StepsPerSecond;
+            _startSeconds = startSeconds;
+            AnimationClip clip = FindClip(mesh, action.Clip);
+            _duration = clip?.DurationSeconds ?? 0f;
+            double remaining = _duration - startSeconds;
+            _endStep = action.Loop ? -1 : remaining > 0d ? owner.StepsFor(remaining / action.Speed) : 0;
+        }
+
+        public PlayClipCutsceneActionData Action { get; }
+
+        public CutsceneDirector Owner { get; }
+
+        public SkinnedMeshComponent Mesh { get; }
+
+        /// <summary>Poses step <paramref name="step"/>; false when the action is over (end step reached or component taken).</summary>
+        public bool Pose(int step)
+        {
+            if (Mesh.AnimationPlayGeneration != _generation)
+            {
+                return false;
+            }
+
+            bool end = _endStep >= 0 && step >= _endStep;
+            double time = _startSeconds + (step + 0.5d) / Owner.StepsPerSecond * Action.Speed;
+            if (!Action.Loop)
+            {
+                time = end ? _duration : Math.Min(time, MathF.BitDecrement(_duration));
+            }
+
+            Mesh.DriveAnimation((float)time, _stepSeconds);
+            return !end && Mesh.AnimationPlayGeneration == _generation;
+        }
+    }
+
+    /// <summary>
+    /// The wait of a positive duration: in seconds of the world for a director the world advances, in whole steps for a
+    /// director on a game-driven clock, so that it ends on the step P2 of ADR-0304 gives, without a float remainder.
+    /// </summary>
+    private static ICoroutineInstruction WaitFor(CutsceneDirector owner, float seconds)
+        => owner.IsManualClock ? new WaitForFrames(owner.StepsFor(seconds)) : new WaitForSeconds(seconds);
+
+    /// <summary>
+    /// The progress of an interpolated gesture: elapsed seconds over its duration for a director the world advances, elapsed
+    /// steps over its step count for a director on a game-driven clock (ADR-0304 P2). The step count is at least 1.
+    /// </summary>
+    private static float GestureProgress(CutsceneDirector owner, double startSeconds, long startStep, float seconds, int steps)
+        => steps > 0
+            ? (float)((double)(owner.PlayElapsedFrames - startStep) / steps)
+            : (float)((owner.PlayElapsedSeconds - startSeconds) / seconds);
+
     /// <summary>Fails the play and logs the reason once: the action ends here, so this runs once per play.</summary>
     private static void FailPlay(CutsceneDirector owner, string reason, int playToken)
     {
@@ -640,6 +1011,53 @@ internal static class CutsceneActionCoroutineFactory
         });
     }
 
+    /// <summary>
+    /// The same sound, with the same overrides, owner and lifetime, played at <paramref name="position"/> (ADR-0303). A sound
+    /// whose asset is not spatial plays as <see cref="PlaySound(PlaySoundCutsceneActionData, World, AudioService)"/> does: the
+    /// position only matters to a spatial asset.
+    /// </summary>
+    private static void PlaySoundAt(PlaySoundCutsceneActionData action, World world, AudioService audioService, System.Numerics.Vector3 position)
+    {
+        if (audioService == null)
+        {
+            return;
+        }
+
+        WithSoundAsset(world, action.SoundAssetId, asset =>
+        {
+            var overrides = new SoundPlaybackOverrides(
+                volume: asset.Volume * action.Volume,
+                busName: action.BusName);
+
+            audioService.PlaySoundAt(asset, position, overrides, GetVoiceOwner(action.Lifetime, world));
+        });
+    }
+
+    /// <summary>
+    /// The world position of the root component of the entity of a PlaySound action, read when the action starts. Fails, naming
+    /// the entity, when it is not in the world or has no root component.
+    /// </summary>
+    private static bool TryGetSoundPosition(PlaySoundCutsceneActionData action, World world, CutsceneDirector owner, out System.Numerics.Vector3 position, out string failure)
+    {
+        position = System.Numerics.Vector3.Zero;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"PlaySound: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"PlaySound: entity '{action.EntityName}' has no root component to play the sound at.";
+            return false;
+        }
+
+        position = AudioScenePose.GetWorldPosition(entity.RootComponent);
+        failure = null;
+        return true;
+    }
+
     private static void PlayMusic(PlayMusicCutsceneActionData action, World world, CutsceneDirector owner)
         => PlayMusic(action, world, GetAudioService(world, owner));
 
@@ -666,12 +1084,12 @@ internal static class CutsceneActionCoroutineFactory
     private static object GetVoiceOwner(CutsceneAudioLifetime lifetime, World world)
         => lifetime == CutsceneAudioLifetime.Game ? null : world;
 
-    private static bool TryStartNavigateTo(NavigateToCutsceneActionData action, World world, out NavigationAgentComponent navigationAgent, out string failureReason)
+    private static bool TryStartNavigateTo(NavigateToCutsceneActionData action, World world, CutsceneDirector owner, out NavigationAgentComponent navigationAgent, out string failureReason)
     {
         navigationAgent = null;
         failureReason = string.Empty;
 
-        Entity entity = FindEntityByName(world, action.EntityName);
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
         if (entity == null)
         {
             failureReason = $"NavigateTo action target entity '{action.EntityName}' was not found.";
@@ -720,7 +1138,7 @@ internal static class CutsceneActionCoroutineFactory
         handle = null;
         failureReason = null;
 
-        Entity entity = FindEntityByName(world, action.EntityName);
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
         if (entity == null)
         {
             failureReason = $"MoveTo action target entity '{action.EntityName}' was not found.";
@@ -747,10 +1165,10 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>Finds the entity and its root sprite component, or says why it cannot.</summary>
-    private static bool TryGetSpriteEntity(World world, string entityName, string actionName, out Entity entity, out StaticSpriteComponent sprite, out string failure)
+    private static bool TryGetSpriteEntity(World world, CutsceneDirector owner, string entityName, string actionName, out Entity entity, out StaticSpriteComponent sprite, out string failure)
     {
         sprite = null;
-        entity = FindEntityByName(world, entityName);
+        entity = ResolveEntity(world, owner, entityName);
         if (entity == null)
         {
             failure = $"{actionName}: entity '{entityName}' was not found in the world.";
@@ -769,10 +1187,10 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>Finds the entity and its root video component, or says why it cannot.</summary>
-    private static bool TryGetVideoSpriteEntity(World world, string entityName, string actionName, out Entity entity, out VideoSpriteComponent video, out string failure)
+    private static bool TryGetVideoSpriteEntity(World world, CutsceneDirector owner, string entityName, string actionName, out Entity entity, out VideoSpriteComponent video, out string failure)
     {
         video = null;
-        entity = FindEntityByName(world, entityName);
+        entity = ResolveEntity(world, owner, entityName);
         if (entity == null)
         {
             failure = $"{actionName}: entity '{entityName}' was not found in the world.";
@@ -796,10 +1214,10 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
-    private static bool TryGetCameraTrackEntity(World world, string entityName, string actionName, out Entity entity, out CameraTrackComponent track, out string failure)
+    private static bool TryGetCameraTrackEntity(World world, CutsceneDirector owner, string entityName, string actionName, out Entity entity, out CameraTrackComponent track, out string failure)
     {
         track = null;
-        entity = FindEntityByName(world, entityName);
+        entity = ResolveEntity(world, owner, entityName);
         if (entity == null)
         {
             failure = $"{actionName}: entity '{entityName}' was not found in the world.";
@@ -823,10 +1241,429 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
-    /// <summary>Applies a ShowSprite action. Everything is checked before anything changes. Returns why it failed, or null.</summary>
-    private static string ShowSprite(ShowSpriteCutsceneActionData action, World world)
+    /// <summary>
+    /// Starts the clip of a PlayClip action on the root skinned mesh of the entity, or else the first one among its components.
+    /// Everything is checked before anything changes. Says why it cannot, naming the entity and the clip.
+    /// </summary>
+    private static bool TryStartPlayClip(PlayClipCutsceneActionData action, World world, CutsceneDirector owner, out Entity entity, out SkinnedMeshComponent mesh, out float startSeconds, out string failure)
     {
-        if (!TryGetSpriteEntity(world, action.EntityName, "ShowSprite", out Entity entity, out StaticSpriteComponent sprite, out string failure))
+        mesh = null;
+        startSeconds = 0f;
+        entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"PlayClip: entity '{action.EntityName}' was not found in the world (clip '{action.Clip}').";
+            return false;
+        }
+
+        mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
+        if (mesh == null)
+        {
+            failure = $"PlayClip: entity '{action.EntityName}' has no SkinnedMeshComponent to play clip '{action.Clip}'.";
+            return false;
+        }
+
+        IReadOnlyList<AnimationClip> clips = mesh.AnimationClips;
+        int clipIndex = -1;
+        for (int index = 0; index < clips.Count; index++)
+        {
+            if (string.Equals(clips[index].Name, action.Clip, StringComparison.Ordinal))
+            {
+                clipIndex = index;
+                break;
+            }
+        }
+
+        if (clipIndex < 0)
+        {
+            failure = $"PlayClip: the skinned mesh of entity '{action.EntityName}' has no clip '{action.Clip}'.";
+            return false;
+        }
+
+        if (!TryResolveClipStart(action, owner, clips[clipIndex], out startSeconds, out failure))
+        {
+            return false;
+        }
+
+        mesh.AnimationPlaybackSpeed = action.Speed;
+        if (action.FadeSeconds > 0f)
+        {
+            mesh.CrossFadeToAnimation(clipIndex, action.FadeSeconds, action.Loop);
+        }
+        else if (!mesh.PlayAnimation(action.Clip, action.Loop))
+        {
+            failure = $"PlayClip: the skinned mesh of entity '{action.EntityName}' could not play clip '{action.Clip}'.";
+            return false;
+        }
+
+        if (startSeconds > 0f)
+        {
+            // A seek raises no event: the keyframes before the start are not raised (ADR-0305 P4), and the next update or
+            // step plays on from the start. It does not change the play counter.
+            mesh.SeekAnimation(startSeconds);
+        }
+
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// The start time of a PlayClip action (ADR-0305): <c>start_seconds</c> plus the play parameter <c>start_seconds_add</c>
+    /// names, in seconds of the clip. A looping clip starts at it modulo its cycle; a clip that is not looped starts at most at
+    /// its duration (P2). A missing parameter, or a negative or non-finite sum, fails the action, naming it.
+    /// </summary>
+    private static bool TryResolveClipStart(PlayClipCutsceneActionData action, CutsceneDirector owner, AnimationClip clip, out float startSeconds, out string failure)
+    {
+        startSeconds = action.StartSeconds;
+        if (!string.IsNullOrEmpty(action.StartSecondsAddParameter))
+        {
+            if (!owner.TryGetPlayParameter(action.StartSecondsAddParameter, out float added))
+            {
+                failure = $"PlayClip: play parameter '{action.StartSecondsAddParameter}' is not supplied, to start clip '{action.Clip}' of entity '{action.EntityName}'.";
+                return false;
+            }
+
+            startSeconds += added;
+        }
+
+        if (!(startSeconds >= 0f) || !float.IsFinite(startSeconds))
+        {
+            failure = $"PlayClip: the start time of clip '{action.Clip}' of entity '{action.EntityName}' must be a finite number of seconds, zero or more, but is {startSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}.";
+            startSeconds = 0f;
+            return false;
+        }
+
+        if (action.Loop)
+        {
+            float period = clip.LoopPeriodSeconds;
+            startSeconds = period > 0f ? startSeconds % period : 0f;
+        }
+        else
+        {
+            startSeconds = MathF.Min(startSeconds, clip.DurationSeconds);
+        }
+
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// The distance, squared, under which two positions are the same point for a turn or a move, and the planar length, squared,
+    /// under which an axis is parallel to the vertical axis.
+    /// </summary>
+    private const float PlanarEpsilonSquared = 1e-10f;
+
+    /// <summary>
+    /// The vertical axis of the world: the one of its simulation space policy, or Y-up without a physics world. The rule of
+    /// <c>CharacterControllerComponent</c> (ADR-0303).
+    /// </summary>
+    internal static Vector3 ResolveUp(World world)
+        => world.PhysicsWorld?.SpacePolicy?.Up ?? Vector3.Up;
+
+    /// <summary>
+    /// Why the transform of the entity belongs to another system, so that a gesture of the actions would not hold (P8,
+    /// ADR-0303), or null when a gesture may write it. A dynamic physics body copies its pose to the entity at each update, and a
+    /// <see cref="CharacterControllerComponent"/> writes its position and its orientation. A kinematic body follows the scene
+    /// and a static one is driven by gameplay: both are allowed. Reads the whole entity, not only its root. Allocates nothing.
+    /// </summary>
+    internal static string GetTransformDriverReason(Entity entity)
+    {
+        if (HasDynamicBody(entity.RootComponent))
+        {
+            return "it has a dynamic physics body, which writes its transform at each update";
+        }
+
+        IReadOnlyList<EntityComponent> components = entity.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            EntityComponent component = components[index];
+            if (component is CharacterControllerComponent)
+            {
+                return "it has a CharacterControllerComponent, which writes its transform";
+            }
+
+            if (component is SceneComponent sceneComponent && HasDynamicBody(sceneComponent))
+            {
+                return "it has a dynamic physics body, which writes its transform at each update";
+            }
+        }
+
+        return null;
+    }
+
+    private static bool HasDynamicBody(SceneComponent component)
+    {
+        if (component == null)
+        {
+            return false;
+        }
+
+        if (component is PhysicsBaseComponent { PhysicsType: PhysicsType.Dynamic })
+        {
+            return true;
+        }
+
+        for (int index = 0; index < component.Children.Count; index++)
+        {
+            if (HasDynamicBody(component.Children[index]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Works out the turn of a FaceEntity action when it starts. Everything is checked before anything changes, so a failure
+    /// leaves the pose as it is. The entity turns about the vertical axis only: <paramref name="to"/> is its orientation
+    /// turned by the yaw that brings its forward axis, projected on the horizontal plane, onto the direction of the target in
+    /// the same plane, then by the offset. Two positions that are the same point in the plane make no turn at all.
+    /// </summary>
+    private static bool TryStartFaceEntity(FaceEntityCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Quaternion from, out Quaternion to, out string failure)
+    {
+        root = null;
+        from = Quaternion.Identity;
+        to = Quaternion.Identity;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"FaceEntity: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        Entity toward = ResolveEntity(world, owner, action.TowardName);
+        if (toward == null)
+        {
+            failure = $"FaceEntity: entity '{action.TowardName}' (toward) was not found in the world, to turn entity '{action.EntityName}' toward it.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"FaceEntity: entity '{action.EntityName}' has no root component to turn.";
+            return false;
+        }
+
+        if (toward.RootComponent == null)
+        {
+            failure = $"FaceEntity: entity '{action.TowardName}' (toward) has no root component to aim at, to turn entity '{action.EntityName}' toward it.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"FaceEntity: entity '{action.EntityName}' cannot be turned, {driver}.";
+            return false;
+        }
+
+        root = entity.RootComponent;
+        from = root.Orientation;
+        to = from;
+        Vector3 up = ResolveUp(world);
+        Vector3 direction = toward.RootComponent.Position - root.Position;
+        direction -= up * Vector3.Dot(direction, up);
+        if (direction.LengthSquared() < PlanarEpsilonSquared)
+        {
+            failure = null;
+            return true;
+        }
+
+        Vector3 forward = Vector3.Transform(Vector3.Forward, from);
+        forward -= up * Vector3.Dot(forward, up);
+        if (forward.LengthSquared() < PlanarEpsilonSquared)
+        {
+            failure = $"FaceEntity: the forward axis of entity '{action.EntityName}' is parallel to the vertical axis of the world, so no turn about it can aim the entity.";
+            return false;
+        }
+
+        float yaw = MathF.Atan2(Vector3.Dot(up, Vector3.Cross(forward, direction)), Vector3.Dot(forward, direction))
+            + MathHelper.ToRadians(action.YawOffsetDegrees);
+        to = Quaternion.Normalize(Quaternion.Concatenate(from, Quaternion.CreateFromAxisAngle(up, yaw)));
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Works out the move of a MoveRelative action when it starts. Everything is checked before anything changes, so a failure
+    /// leaves the pose as it is. The target point is on the line from <c>toward</c> to the start position, at the stop distance
+    /// from <c>toward</c>, measured in the plane perpendicular to the vertical axis when the action keeps the height (and then
+    /// the entity keeps its height along that axis). An entity that is already as close as that, or that is at the same point
+    /// as <c>toward</c> in the measuring space, does not move: <paramref name="moves"/> is false.
+    /// </summary>
+    private static bool TryStartMoveRelative(MoveRelativeCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 from, out Vector3 to, out bool moves, out string failure)
+    {
+        root = null;
+        from = Vector3.Zero;
+        to = Vector3.Zero;
+        moves = false;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"MoveRelative: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        Entity toward = ResolveEntity(world, owner, action.TowardName);
+        if (toward == null)
+        {
+            failure = $"MoveRelative: entity '{action.TowardName}' (toward) was not found in the world, to move entity '{action.EntityName}' toward it.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"MoveRelative: entity '{action.EntityName}' has no root component to move.";
+            return false;
+        }
+
+        if (toward.RootComponent == null)
+        {
+            failure = $"MoveRelative: entity '{action.TowardName}' (toward) has no root component to move toward, for entity '{action.EntityName}'.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"MoveRelative: entity '{action.EntityName}' cannot be moved, {driver}.";
+            return false;
+        }
+
+        float distance = action.StopDistance;
+        if (!string.IsNullOrEmpty(action.StopDistanceAddParameter))
+        {
+            if (!owner.TryGetPlayParameter(action.StopDistanceAddParameter, out float added))
+            {
+                failure = $"MoveRelative: play parameter '{action.StopDistanceAddParameter}' is not supplied, to move entity '{action.EntityName}'.";
+                return false;
+            }
+
+            distance += added;
+        }
+
+        if (!float.IsFinite(distance) || distance < 0f)
+        {
+            failure = $"MoveRelative: the stop distance of entity '{action.EntityName}' is {distance.ToString(System.Globalization.CultureInfo.InvariantCulture)}, but it must be a finite number greater than or equal to zero.";
+            return false;
+        }
+
+        root = entity.RootComponent;
+        from = root.Position;
+        to = from;
+        Vector3 towardPosition = toward.RootComponent.Position;
+        Vector3 offset = from - towardPosition;
+        Vector3 up = ResolveUp(world);
+        Vector3 heightPart = Vector3.Zero;
+        if (action.KeepHeight)
+        {
+            heightPart = up * Vector3.Dot(offset, up);
+            offset -= heightPart;
+        }
+
+        float lengthSquared = offset.LengthSquared();
+        if (lengthSquared < PlanarEpsilonSquared || lengthSquared <= distance * distance)
+        {
+            failure = null;
+            return true;
+        }
+
+        to = towardPosition + offset * (distance / MathF.Sqrt(lengthSquared)) + heightPart;
+        moves = true;
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Works out the move of a MoveBy action when it starts. Everything is checked before anything changes, so a failure leaves
+    /// the pose as it is. The target is the start position plus the offset turned by the start orientation, which is the frame
+    /// of the entity at that moment: the entity keeps going the same way if it turns while it moves.
+    /// An offset of zero does not move the entity: <paramref name="moves"/> is false.
+    /// </summary>
+    private static bool TryStartMoveBy(MoveByCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 from, out Vector3 to, out bool moves, out string failure)
+    {
+        root = null;
+        from = Vector3.Zero;
+        to = Vector3.Zero;
+        moves = false;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"MoveBy: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"MoveBy: entity '{action.EntityName}' has no root component to move.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"MoveBy: entity '{action.EntityName}' cannot be moved, {driver}.";
+            return false;
+        }
+
+        root = entity.RootComponent;
+        from = root.Position;
+        to = from + Vector3.Transform(action.Offset, root.Orientation);
+        moves = action.Offset != Vector3.Zero;
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Reads what a RestoreTransform action needs when it starts: the local pose of the root component now, and the one the play
+    /// recorded for the role when it started. Everything is checked before anything changes, so a failure leaves the pose as
+    /// it is.
+    /// </summary>
+    private static bool TryStartRestoreTransform(RestoreTransformCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 fromPosition, out Quaternion fromOrientation, out Vector3 toPosition, out Quaternion toOrientation, out string failure)
+    {
+        root = null;
+        fromPosition = Vector3.Zero;
+        fromOrientation = Quaternion.Identity;
+        toPosition = Vector3.Zero;
+        toOrientation = Quaternion.Identity;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"RestoreTransform: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"RestoreTransform: entity '{action.EntityName}' has no root component to restore.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"RestoreTransform: entity '{action.EntityName}' cannot be restored, {driver}.";
+            return false;
+        }
+
+        if (!owner.TryGetRolePose(CutsceneRoles.GetRoleName(action.EntityName), out toPosition, out toOrientation))
+        {
+            failure = $"RestoreTransform: no pose was recorded for entity '{action.EntityName}' when the play started: its entity had no root component.";
+            return false;
+        }
+
+        root = entity.RootComponent;
+        fromPosition = root.LocalPosition;
+        fromOrientation = root.LocalOrientation;
+        failure = null;
+        return true;
+    }
+
+    /// <summary>Applies a ShowSprite action. Everything is checked before anything changes. Returns why it failed, or null.</summary>
+    private static string ShowSprite(ShowSpriteCutsceneActionData action, World world, CutsceneDirector owner)
+    {
+        if (!TryGetSpriteEntity(world, owner, action.EntityName, "ShowSprite", out Entity entity, out StaticSpriteComponent sprite, out string failure))
         {
             return failure;
         }
@@ -926,6 +1763,36 @@ internal static class CutsceneActionCoroutineFactory
         }
 
         return (new CutsceneInputWatch(owner, inputs, game.InputComponent.KeyboardManager, game.InputComponent.MouseManager, game.InputComponent.GamePadManager, next), null);
+    }
+
+    /// <summary>
+    /// The entity an action targets, looked up when the action starts: the entity bound to the role of a <c>$name</c>
+    /// reference, else the entity with that exact name. Null when there is none, or when the bound entity is no longer in
+    /// the world.
+    /// </summary>
+    private static Entity ResolveEntity(World world, CutsceneDirector owner, string entityReference)
+    {
+        if (CutsceneRoles.IsRoleReference(entityReference))
+        {
+            Entity bound = owner.GetBoundEntity(CutsceneRoles.GetRoleName(entityReference));
+            return bound != null && IsEntityInWorld(world, bound) ? bound : null;
+        }
+
+        return FindEntityByName(world, entityReference);
+    }
+
+    /// <summary>Whether this very entity is in the world, by reference: two entities may share a name.</summary>
+    private static bool IsEntityInWorld(World world, Entity entity)
+    {
+        for (int index = 0; index < world.Entities.Count; index++)
+        {
+            if (ReferenceEquals(world.Entities[index], entity))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static Entity FindEntityByName(World world, string entityName)

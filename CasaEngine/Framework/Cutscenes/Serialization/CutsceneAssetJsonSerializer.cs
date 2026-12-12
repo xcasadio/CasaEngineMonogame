@@ -19,6 +19,17 @@ public static class CutsceneAssetJsonSerializer
         node["version"] = asset.Version;
         node["schema_version"] = CutsceneAsset.CurrentVersion;
 
+        if (asset.Roles.Count > 0)
+        {
+            var roles = new JArray();
+            for (int index = 0; index < asset.Roles.Count; index++)
+            {
+                roles.Add(asset.Roles[index]);
+            }
+
+            node["roles"] = roles;
+        }
+
         if (asset.RootAction != null)
         {
             node["root_action"] = SaveAction(asset.RootAction);
@@ -37,9 +48,40 @@ public static class CutsceneAssetJsonSerializer
         }
 
         asset.Version = CutsceneAsset.CurrentVersion;
+        LoadRoles(asset, node);
         asset.RootAction = node["root_action"] is JObject rootActionNode
             ? LoadAction(rootActionNode)
             : null;
+    }
+
+    /// <summary>A list of strings; anything else is a format error that the validator reports with its context.</summary>
+    private static void LoadRoles(CutsceneAsset asset, JObject node)
+    {
+        asset.Roles.Clear();
+        asset.RolesFormatError = null;
+        if (node["roles"] is not { } rolesNode)
+        {
+            return;
+        }
+
+        if (rolesNode is not JArray rolesArray)
+        {
+            asset.RolesFormatError = $"roles must be a list of role names, but is {rolesNode.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return;
+        }
+
+        for (int index = 0; index < rolesArray.Count; index++)
+        {
+            JToken item = rolesArray[index];
+            if (item is { Type: JTokenType.String })
+            {
+                asset.Roles.Add(item.GetString());
+            }
+            else if (asset.RolesFormatError == null)
+            {
+                asset.RolesFormatError = $"roles[{index}] must be a role name (a string), but is {item.ToString(Newtonsoft.Json.Formatting.None)}.";
+            }
+        }
     }
 
     public static bool CanMigrate(int version)
@@ -98,6 +140,11 @@ public static class CutsceneAssetJsonSerializer
                 node["sound_asset_id"] = playSoundAction.SoundAssetId.ToString();
                 node["volume"] = playSoundAction.Volume;
                 node["bus_name"] = playSoundAction.BusName;
+                if (!string.IsNullOrEmpty(playSoundAction.EntityName))
+                {
+                    node["entity"] = playSoundAction.EntityName;
+                }
+
                 if (playSoundAction.Lifetime != CutsceneAudioLifetime.World)
                 {
                     node["lifetime"] = playSoundAction.Lifetime.ToString();
@@ -326,6 +373,104 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case EventCutsceneActionData eventAction:
+                if (eventAction.Name != null)
+                {
+                    node["name"] = eventAction.Name;
+                }
+
+                if (eventAction.Payload != null)
+                {
+                    node["payload"] = eventAction.Payload;
+                }
+
+                break;
+
+            case PlayClipCutsceneActionData playClipAction:
+                if (playClipAction.EntityName != null)
+                {
+                    node["entity"] = playClipAction.EntityName;
+                }
+
+                if (playClipAction.Clip != null)
+                {
+                    node["clip"] = playClipAction.Clip;
+                }
+
+                node["loop"] = playClipAction.Loop;
+                node["wait"] = playClipAction.Wait == PlayClipWait.None ? "none" : "end";
+                node["hold"] = playClipAction.Hold;
+                node["speed"] = playClipAction.Speed;
+                node["fade_seconds"] = playClipAction.FadeSeconds;
+                if (playClipAction.StartSeconds != 0f)
+                {
+                    node["start_seconds"] = playClipAction.StartSeconds;
+                }
+
+                if (playClipAction.StartSecondsAddParameter != null)
+                {
+                    node["start_seconds_add"] = playClipAction.StartSecondsAddParameter;
+                }
+
+                break;
+
+            case FaceEntityCutsceneActionData faceEntityAction:
+                if (faceEntityAction.EntityName != null)
+                {
+                    node["entity"] = faceEntityAction.EntityName;
+                }
+
+                if (faceEntityAction.TowardName != null)
+                {
+                    node["toward"] = faceEntityAction.TowardName;
+                }
+
+                node["seconds"] = faceEntityAction.Seconds;
+                node["yaw_offset_degrees"] = faceEntityAction.YawOffsetDegrees;
+                break;
+
+            case MoveRelativeCutsceneActionData moveRelativeAction:
+                if (moveRelativeAction.EntityName != null)
+                {
+                    node["entity"] = moveRelativeAction.EntityName;
+                }
+
+                if (moveRelativeAction.TowardName != null)
+                {
+                    node["toward"] = moveRelativeAction.TowardName;
+                }
+
+                node["stop_distance"] = moveRelativeAction.StopDistance;
+                if (moveRelativeAction.StopDistanceAddParameter != null)
+                {
+                    node["stop_distance_add"] = moveRelativeAction.StopDistanceAddParameter;
+                }
+
+                node["seconds"] = moveRelativeAction.Seconds;
+                node["keep_height"] = moveRelativeAction.KeepHeight;
+                break;
+
+            case MoveByCutsceneActionData moveByAction:
+                if (moveByAction.EntityName != null)
+                {
+                    node["entity"] = moveByAction.EntityName;
+                }
+
+                node["offset"] = SaveVector3(moveByAction.Offset);
+                node["seconds"] = moveByAction.Seconds;
+                break;
+
+            case RestoreTransformCutsceneActionData restoreTransformAction:
+                if (restoreTransformAction.EntityName != null)
+                {
+                    node["entity"] = restoreTransformAction.EntityName;
+                }
+
+                node["position"] = restoreTransformAction.Position;
+                node["rotation"] = restoreTransformAction.Rotation;
+                node["seconds"] = restoreTransformAction.Seconds;
+                break;
+
             case PlayVideoCutsceneActionData playVideoAction:
                 if (playVideoAction.Target != null)
                 {
@@ -417,6 +562,12 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.Repeat => LoadRepeat(node),
             CutsceneActionTypes.At => LoadAt(node),
             CutsceneActionTypes.ExitOnInput => LoadExitOnInput(node),
+            CutsceneActionTypes.Event => LoadEvent(node),
+            CutsceneActionTypes.PlayClip => LoadPlayClip(node),
+            CutsceneActionTypes.FaceEntity => LoadFaceEntity(node),
+            CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
+            CutsceneActionTypes.MoveBy => LoadMoveBy(node),
+            CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -429,6 +580,7 @@ public static class CutsceneAssetJsonSerializer
             Volume = node["volume"]?.GetSingle() ?? 1f,
             BusName = node["bus_name"]?.GetString() ?? string.Empty,
         };
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
         return action;
     }
@@ -530,6 +682,127 @@ public static class CutsceneAssetJsonSerializer
         action.Color = ReadColor(node, "color", action.FormatErrors);
         action.Duration = ReadNumber(node, "duration", action.FormatErrors);
         return action;
+    }
+
+    private static EventCutsceneActionData LoadEvent(JObject node)
+    {
+        var action = new EventCutsceneActionData();
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        action.Payload = ReadOptionalText(node, "payload", action.FormatErrors);
+        return action;
+    }
+
+    private static FaceEntityCutsceneActionData LoadFaceEntity(JObject node)
+    {
+        var action = new FaceEntityCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.TowardName = ReadString(node, "toward", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.YawOffsetDegrees = ReadNumber(node, "yaw_offset_degrees", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static MoveRelativeCutsceneActionData LoadMoveRelative(JObject node)
+    {
+        var action = new MoveRelativeCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.TowardName = ReadString(node, "toward", action.FormatErrors);
+        action.StopDistance = ReadNumber(node, "stop_distance", action.FormatErrors) ?? 0f;
+        action.StopDistanceAddParameter = ReadOptionalText(node, "stop_distance_add", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.KeepHeight = ReadBoolean(node, "keep_height", action.FormatErrors) ?? true;
+        return action;
+    }
+
+    private static MoveByCutsceneActionData LoadMoveBy(JObject node)
+    {
+        var action = new MoveByCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Offset = ReadVector3(node, "offset", action.FormatErrors) ?? Vector3.Zero;
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static RestoreTransformCutsceneActionData LoadRestoreTransform(JObject node)
+    {
+        var action = new RestoreTransformCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Position = ReadBoolean(node, "position", action.FormatErrors) ?? true;
+        action.Rotation = ReadBoolean(node, "rotation", action.FormatErrors) ?? true;
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static PlayClipCutsceneActionData LoadPlayClip(JObject node)
+    {
+        var action = new PlayClipCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Clip = ReadString(node, "clip", action.FormatErrors);
+        action.Loop = ReadBoolean(node, "loop", action.FormatErrors) ?? false;
+        action.Hold = ReadBoolean(node, "hold", action.FormatErrors) ?? false;
+        action.Speed = ReadNumber(node, "speed", action.FormatErrors) ?? 1f;
+        action.FadeSeconds = ReadNumber(node, "fade_seconds", action.FormatErrors) ?? 0f;
+        action.StartSeconds = ReadNumber(node, "start_seconds", action.FormatErrors) ?? 0f;
+        action.StartSecondsAddParameter = ReadOptionalText(node, "start_seconds_add", action.FormatErrors);
+        action.Wait = ReadPlayClipWait(node, action.FormatErrors) ?? PlayClipWait.End;
+        return action;
+    }
+
+    /// <summary><c>"end"</c> or <c>"none"</c>; anything else is a format error, a missing key reads as absent.</summary>
+    private static PlayClipWait? ReadPlayClipWait(JObject node, Dictionary<string, string> errors)
+    {
+        if (node["wait"] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is { Type: JTokenType.String })
+        {
+            switch (value.GetString())
+            {
+                case "end":
+                    return PlayClipWait.End;
+                case "none":
+                    return PlayClipWait.None;
+            }
+        }
+
+        errors["wait"] = $"wait must be \"end\" or \"none\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
+    /// <summary>A true or false; anything else is a format error, a missing key reads as absent.</summary>
+    private static bool? ReadBoolean(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is { Type: JTokenType.Boolean })
+        {
+            return value.GetBoolean();
+        }
+
+        errors[key] = $"{key} must be true or false, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
+    /// <summary>Any string, empty included; anything else is a format error, a missing key reads as absent.</summary>
+    private static string ReadOptionalText(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is { Type: JTokenType.String })
+        {
+            return value.GetString();
+        }
+
+        errors[key] = $"{key} must be a string, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
     }
 
     /// <summary>A non-empty string; anything else is a format error, a missing key reads as absent.</summary>
@@ -643,6 +916,41 @@ public static class CutsceneAssetJsonSerializer
 
         errors[key] = $"{key} must be [r, g, b] or [r, g, b, a], each an integer from 0 to 255, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
         return null;
+    }
+
+    /// <summary>
+    /// <c>{ "x", "y", "z" }</c>, three finite numbers: the object <see cref="SaveVector3"/> writes and
+    /// <see cref="JsonHelper.GetVector3"/> reads. A malformed value is reported as a format error, not thrown.
+    /// </summary>
+    private static Vector3? ReadVector3(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is JObject components
+            && components["x"] is { } x && TryGetFiniteNumber(x, out _)
+            && components["y"] is { } y && TryGetFiniteNumber(y, out _)
+            && components["z"] is { } z && TryGetFiniteNumber(z, out _))
+        {
+            return components.GetVector3();
+        }
+
+        errors[key] = $"{key} must be {{ \"x\", \"y\", \"z\" }}, three finite numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
+    private static bool TryGetFiniteNumber(JToken token, out float number)
+    {
+        number = 0f;
+        if (token is not { Type: JTokenType.Integer or JTokenType.Float })
+        {
+            return false;
+        }
+
+        number = token.GetSingle();
+        return float.IsFinite(number);
     }
 
     /// <summary>An integer token, whether it was parsed from text (long) or built in memory (int, byte).</summary>

@@ -1,6 +1,6 @@
 # SkinnedAnimationSample
 
-An editor sample with a rigged character and its animation clips, to see a `.skeletonAnim` document in the standard viewport (ADR-0300). It has no gameplay DLL, no screen and no camera: it is meant to be opened in the editor, not run.
+An editor sample with a rigged character and its animation clips, to see a `.skeletonAnim` document in the standard viewport (ADR-0307). It has no gameplay DLL, no screen and no camera: it is meant to be opened in the editor, not run.
 
 ## Content
 

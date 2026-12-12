@@ -1,7 +1,7 @@
 # Demos: what to check by eye
 
 > **Status:** Implemented
-> **Verified against:** `58fe0798`
+> **Verified against:** `09f78dab0`
 > **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -28,6 +28,59 @@ and the `CharacterControllerNavigationDriverComponent`.
 - Same keys as the MoveTo demo.
 - Check: the cube follows the path; a manual stop works; control returns to the player; a restart leaves nothing
   behind.
+
+## Cutscene roles demo
+
+One asset, built in code, plays on two cubes at once: it declares the role `attacker`, and its `MoveTo` targets `$attacker`.
+Each cube is bound to the role by its own play, and each play runs on its own extra director of the world
+(`WorldRuntimeSystems.CreateCutsceneDirector`). The red cube is faster than the blue one.
+
+- Same keys as the MoveTo demo; they act on both cubes. R puts both cubes back on their start marker and restarts.
+- Check: both cubes walk towards the yellow marker, the red one arrives first (its clock is its own); each cube flashes gold
+  when its `Event` action raises `arrived`, then returns to its colour 1.2 s later (`done`); a stop halts both; a restart
+  leaves nothing behind.
+- The log (`log.txt` next to the executable) holds one line per event: `[CutsceneRolesDemo] Red: event 'arrived' payload 'gold' at 2,25 s`.
+
+## Cutscene gestures demo
+
+One generic attack, built in code as a cutscene asset, plays on two pairs of skinned actors (an attacker and a target, the same
+model asset) at the same time. The asset declares the roles `attacker` and `target` and the play parameter `reach`. The front
+pair is played by the world's own director with a reach of 0; the back pair, whose target is bigger, by an extra director
+(`WorldRuntimeSystems.CreateCutsceneDirector`) with a reach of 1.5 m. The actors have no dynamic body and no character controller.
+
+- Same keys as the MoveTo demo; they act on both pairs. R puts the actors back on their start pose and restarts. Each pair also
+  starts again by itself 1.5 s after its play has completed.
+- Check, in each pair: the attacker turns towards its target (0.3 s); it walks up to it with the walk clip, and stops 1 m from
+  it in the front pair and 2.5 m from it in the back pair (the visible effect of the `reach` parameter); it plays the run clip once
+  as its attack; at the `hit` event the target jumps to a held pose (the one frame `TPose` clip, started by the demo code); the
+  attacker steps back 0.8 m and returns to its start position and rotation; a stop halts both plays where they are, and a
+  restart leaves nothing behind.
+- The click sound (`menu_click`, the one the audio demo uses) is requested when the attack lands (`PlaySound` with `entity`); the
+  asset is not spatial, so the position has no audible effect. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction.
+- The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
+  `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,6 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
+
+## Cutscene manual clock demo
+
+The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
+(ADR-0304): `WorldRuntimeSystems.CreateCutsceneDirector(15)`, advanced by the demo with `CutsceneDirector.Step()` once for each
+1/15 s of game time it accumulates. The world never advances that director.
+
+- Space restarts the play; S pauses or resumes the clock; R, while paused, advances it by one step. The play starts again by
+  itself 20 steps after it has completed.
+- Check: the attacker turns, walks up to the target, attacks, steps back and returns, as in the gestures demo; paused, the
+  actors hold their pose, and each R moves them by one step.
+- The on-screen text and the log (`log.txt` in `CasaEngine.Demos/`, the working folder of the launch) hold one line per event
+  with its step: `[CutsceneManualClockDemo] 'hit' at step 23 (1,533 s)`. The steps are the same at every play and every launch:
+  checked on 2026-12-11, after the parallel branches start on their step (ADR-0306), by two launches of 30 s (seven and
+  eight plays), all with `arrived` at step 12, `hit` at 23 and `done` at 35, and no error in the log. Before ADR-0306 they were
+  14, 25 and 37: the `Parallel` of the walk started its branches one step late and saw their end one step late.
+- Idle loops (ADR-0305): each actor idles through a director of its own, on the same clock, that plays one idle asset; its
+  looping clip starts at the phase given to the play by `start_seconds_add` (0 s for the attacker, 0,4 s for the target), so
+  the two actors do not move together. Checked on 2026-12-11, before ADR-0306, by one launch of 30 s (`arrived` 14, `hit` 25,
+  `done` 37 at each play), then on 2026-12-12 with both ADR-0305 and ADR-0306 by two launches of 30 s (seven and eight plays):
+  `arrived` 12, `hit` 23, `done` 35 at each play, no error in the log.
+
 
 ## Environment showcase
 

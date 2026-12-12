@@ -29,7 +29,8 @@ public static class CutsceneTimelineProjection
             or PlayVideoSpriteCutsceneActionData
             or PlayCameraTrackCutsceneActionData
             or PlayVideoCutsceneActionData
-            or MoveSpriteCutsceneActionData;
+            or MoveSpriteCutsceneActionData
+            or PlayClipCutsceneActionData;
     }
 
     /// <summary>True when an action of this type gets an item; false for Sequence, Parallel and At, which have none.</summary>
@@ -42,13 +43,25 @@ public static class CutsceneTimelineProjection
     /// <param name="root">The root action of the cutscene; null gives an empty layout.</param>
     /// <param name="timings">The measured duration of the actions of the last play, if any.</param>
     public static CutsceneTimelineLayout Build(CutsceneActionData? root, IReadOnlyDictionary<CutsceneActionData, double>? timings = null)
+        => Build(root, timings, null);
+
+    /// <param name="root">The root action of the cutscene; null gives an empty layout.</param>
+    /// <param name="timings">The measured duration of the actions of the last play, if any.</param>
+    /// <param name="clipDurations">
+    /// The length of a clip in the preview world, if there is one (ADR-0303, P7): a PlayClip whose entity is a plain name that
+    /// the lookup resolves is drawn at the length of the clip divided by its speed, otherwise at its measured duration.
+    /// </param>
+    public static CutsceneTimelineLayout Build(
+        CutsceneActionData? root,
+        IReadOnlyDictionary<CutsceneActionData, double>? timings,
+        CutsceneClipDurationLookup? clipDurations)
     {
         if (root == null)
         {
             return CutsceneTimelineLayout.Empty;
         }
 
-        var builder = new Builder(timings);
+        var builder = new Builder(timings, clipDurations);
         double advance = builder.Place(root, 0, true);
         return builder.Finish(advance);
     }
@@ -56,15 +69,17 @@ public static class CutsceneTimelineProjection
     private sealed class Builder
     {
         private readonly IReadOnlyDictionary<CutsceneActionData, double>? _timings;
+        private readonly CutsceneClipDurationLookup? _clipDurations;
         private readonly List<CutsceneTimelineItem> _items = [];
         private readonly List<string> _entities = [];
         private readonly Dictionary<CutsceneActionData, double> _containerStarts = new(ReferenceEqualityComparer.Instance);
         private double? _loopStart;
         private double? _loopEnd;
 
-        public Builder(IReadOnlyDictionary<CutsceneActionData, double>? timings)
+        public Builder(IReadOnlyDictionary<CutsceneActionData, double>? timings, CutsceneClipDurationLookup? clipDurations)
         {
             _timings = timings;
+            _clipDurations = clipDurations;
         }
 
         /// <summary>Places an action and returns how long it holds the sequence.</summary>
@@ -149,6 +164,22 @@ public static class CutsceneTimelineProjection
                 case PlayVideoCutsceneActionData:
                     return PlaceMeasured(action, CutsceneTimelineRowKind.Screen, null, start, true);
 
+                case PlayClipCutsceneActionData playClip:
+                    return PlacePlayClip(playClip, start);
+
+                // The gestures declare their duration, and a sequence waits for it (ADR-0303).
+                case FaceEntityCutsceneActionData faceEntity:
+                    return PlaceDeclared(action, faceEntity.EntityName, start, faceEntity.Seconds);
+
+                case MoveRelativeCutsceneActionData moveRelative:
+                    return PlaceDeclared(action, moveRelative.EntityName, start, moveRelative.Seconds);
+
+                case MoveByCutsceneActionData moveBy:
+                    return PlaceDeclared(action, moveBy.EntityName, start, moveBy.Seconds);
+
+                case RestoreTransformCutsceneActionData restoreTransform:
+                    return PlaceDeclared(action, restoreTransform.EntityName, start, restoreTransform.Seconds);
+
                 case MoveSpriteCutsceneActionData moveSprite:
                     PlaceMeasured(action, CutsceneTimelineRowKind.Entity, moveSprite.EntityName, start, false);
                     return 0;
@@ -163,6 +194,10 @@ public static class CutsceneTimelineProjection
 
                 case StopMusicCutsceneActionData stopMusic:
                     AddBar(action, CutsceneTimelineRowKind.Audio, null, start, Clamp(stopMusic.FadeOutSeconds), false, false);
+                    return 0;
+
+                case EventCutsceneActionData:
+                    AddMarker(action, CutsceneTimelineRowKind.Flow, null, start);
                     return 0;
 
                 case ExitOnInputCutsceneActionData:
@@ -291,6 +326,56 @@ public static class CutsceneTimelineProjection
             double seconds = measured ? Clamp(_timings![action]) : UnknownDurationSeconds;
             AddBar(action, kind, entity, start, seconds, !measured, measured);
             return advances ? seconds : 0;
+        }
+
+        // A duration the action declares: a bar on the row of its entity, which the sequence waits for. Zero is a marker.
+        private double PlaceDeclared(CutsceneActionData action, string? entity, double start, float declaredSeconds)
+        {
+            double seconds = Clamp(declaredSeconds);
+            AddBar(action, CutsceneTimelineRowKind.Entity, entity, start, seconds, false, false);
+            return seconds;
+        }
+
+        // The length of the clip over its speed when the preview world gives it (P7), else the measured duration. Only
+        // wait "end" holds the sequence.
+        private double PlacePlayClip(PlayClipCutsceneActionData playClip, double start)
+        {
+            bool advances = playClip.Wait == PlayClipWait.End;
+            if (TryGetClipSeconds(playClip, out double clipSeconds))
+            {
+                AddBar(playClip, CutsceneTimelineRowKind.Entity, playClip.EntityName, start, clipSeconds, false, false);
+                return advances ? clipSeconds : 0;
+            }
+
+            return PlaceMeasured(playClip, CutsceneTimelineRowKind.Entity, playClip.EntityName, start, advances);
+        }
+
+        private bool TryGetClipSeconds(PlayClipCutsceneActionData playClip, out double seconds)
+        {
+            seconds = 0;
+            if (_clipDurations == null
+                || string.IsNullOrEmpty(playClip.EntityName)
+                || CutsceneRoles.IsRoleReference(playClip.EntityName)
+                || string.IsNullOrEmpty(playClip.Clip)
+                || !float.IsFinite(playClip.Speed)
+                || playClip.Speed <= 0f)
+            {
+                return false;
+            }
+
+            if (_clipDurations(playClip.EntityName, playClip.Clip) is not { } clipSeconds || !double.IsFinite(clipSeconds) || clipSeconds < 0)
+            {
+                return false;
+            }
+
+            // A clip that is not looped plays from its fixed start (ADR-0305); a play parameter is not known in the editor.
+            if (!playClip.Loop && float.IsFinite(playClip.StartSeconds) && playClip.StartSeconds > 0f)
+            {
+                clipSeconds = Math.Max(0, clipSeconds - playClip.StartSeconds);
+            }
+
+            seconds = clipSeconds / playClip.Speed;
+            return true;
         }
 
         private void AddBar(CutsceneActionData action, CutsceneTimelineRowKind kind, string? entity, double start, double seconds, bool estimated, bool measured)

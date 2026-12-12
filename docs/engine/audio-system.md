@@ -365,7 +365,7 @@ résident l'ignore. L'inspecteur n'a pas de ligne pour ce champ (son champ numé
 le fichier `.sound` ; la copie d'aperçu de l'inspecteur le garde.
 
 Dans l'éditeur : clic droit sur un dossier → **Create Sound**, puis double-clic pour ouvrir
-le document (ADR-0300) : l'onglet montre la forme d'onde du fichier principal et les boutons Play et Stop (preview) ;
+le document (ADR-0307) : l'onglet montre la forme d'onde du fichier principal et les boutons Play et Stop (preview) ;
 les paramètres sont dans l'Inspector tant que l'onglet est le document actif (fichier, fichiers de variation, volume,
 pitch, plages de variation, priorité, groupe d'exclusion, loop, bus, mode spatial, modèle et distances, Doppler,
 nombre de liaisons, streaming, avec Save et Reload). La liste

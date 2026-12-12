@@ -95,7 +95,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
     /// <summary>
     /// The tab content (Play, Stop and the drawing of the file) with the Inspector content (the parameters, Save and Reload) under it,
-    /// as one tree: the panel puts them in two places of the editor (ADR-0300), the assertions below look at both.
+    /// as one tree: the panel puts them in two places of the editor (ADR-0307), the assertions below look at both.
     /// </summary>
     internal static MGElement CreateTabAndInspector(SoundAssetInspectorPanel panel)
     {
@@ -240,7 +240,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
         var rig = Open(asset);
 
-        // Row labels are the 110 wide text blocks, in tree order. The waveform is in the tab (ADR-0300), not a row of the Inspector.
+        // Row labels are the 110 wide text blocks, in tree order. The waveform is in the tab (ADR-0307), not a row of the Inspector.
         var rowLabels = rig.Content.TraverseVisualTree()
             .OfType<MGTextBlock>()
             .Where(text => text.PreferredWidth == 110)

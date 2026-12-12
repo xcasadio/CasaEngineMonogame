@@ -47,6 +47,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     // False until a play was launched in the current world: the measured durations belong to another world before.
     private bool _timingsValid;
+    private int _worldChanges;
+    private readonly CutsceneClipDurationLookup _clipDurations;
 
     // The asset of the last launch: an action that leaves the marked start state launches it again.
     private CutsceneAsset? _launchedAsset;
@@ -63,6 +65,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         ArgumentNullException.ThrowIfNull(editorRuntime);
 
         _editorRuntime = editorRuntime;
+        _clipDurations = (entityName, clipName) => CutsceneClipDurations.Find(_driver.World, entityName, clipName);
         _host = new CutscenePreviewEffectHost(editorRuntime.AudioSystemComponent?.Service);
         _driver = new PreviewWorldDriver(
             editorRuntime,
@@ -177,8 +180,17 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// <summary>The durations measured during the last play, by edited action.</summary>
     public CutscenePlayTimings Timings => _timings;
 
-    /// <summary>Changes each time a measure arrives or the measures are cleared.</summary>
-    public int TimingsVersion => _timings.Version;
+    /// <summary>
+    /// Changes each time a measure arrives, the measures are cleared, or the preview world is set or cleared (the clip
+    /// lengths the timeline reads come from it, <see cref="ClipDurations"/>).
+    /// </summary>
+    public int TimingsVersion => _timings.Version + _worldChanges;
+
+    /// <summary>
+    /// The clip lengths of the preview world for the timeline (ADR-0303, P7): the length of the clip of an entity of the preview
+    /// world, or null when there is no world, or it has no such entity, skinned mesh or clip.
+    /// </summary>
+    public CutsceneClipDurationLookup ClipDurations => _clipDurations;
 
     /// <summary>Forgets the measured durations: the edited cutscene no longer is the one that was played.</summary>
     public void ClearTimings()
@@ -226,6 +238,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         Stop();
         DetachDirector();
         _worldId = Guid.Empty;
+        _worldChanges++;
         Error = string.Empty;
         State = CutsceneRuntimeState.Idle;
         FailureReason = string.Empty;
@@ -524,7 +537,11 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         if (!_director.IsPlaying && State == CutsceneRuntimeState.Idle)
         {
             // An invalid asset starts nothing and raises no Ended.
-            State = _director.GetDebugSnapshot().State;
+            var snapshot = _director.GetDebugSnapshot();
+            State = snapshot.State;
+
+            // A role is not bound in a preview: the message that names it is shown instead of a bare "Invalid" (ADR-0302).
+            Error = CutscenePreviewRoleReport.Describe(snapshot.ValidationMessages);
         }
         else if (_director.IsPlaying)
         {

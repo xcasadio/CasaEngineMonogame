@@ -196,6 +196,7 @@ public class DemosGame : CasaEngineGame
 
         AddDemo(new CutsceneMoveToDemo(), ThemeCutscenes);
         AddDemo(new CutsceneNavigateToDemo(), ThemeCutscenes);
+        AddDemo(new CutsceneRolesDemo(), ThemeCutscenes);
 
         // TileMapDemo's Camera2dComponent is the only camera the above-UI screen effect quad supports
         // (ScreenEffectComponent), so it is the demo that hosts that effect.
@@ -223,6 +224,10 @@ public class DemosGame : CasaEngineGame
         AddDemo(new WorldResumeDemo(), ThemeSceneAndViews);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new SkinnedTintBlendDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CutsceneGesturesDemo(), ThemeCutscenes);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CutsceneManualClockDemo(), ThemeCutscenes);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)

@@ -39,7 +39,7 @@ Without the right button these keys do not move the camera. In the editor, lette
 
 ## Views that use these controls
 
-Every view of the editor that shows a world is a `WorldViewportPanel` and follows the controls and the grid below (ADR-0300). In 3D (orbit, F frames the selected entity or the preview entity): the world viewport, the material, entity, `.staticModel`, `.skeletonAnim` and `.particle` documents, and the glTF preview. In front 2D (pan, wheel zoom, F): the `.sprite`, `.texture` and 2D animation documents, the cutscene preview, and the image, cube map and bitmap font previews. The tile map and the UI screen designer have their own navigation ([editor-2d-viewport.md](editor-2d-viewport.md)).
+Every view of the editor that shows a world is a `WorldViewportPanel` and follows the controls and the grid below (ADR-0307). In 3D (orbit, F frames the selected entity or the preview entity): the world viewport, the material, entity, `.staticModel`, `.skeletonAnim` and `.particle` documents, and the glTF preview. In front 2D (pan, wheel zoom, F): the `.sprite`, `.texture` and 2D animation documents, the cutscene preview, and the image, cube map and bitmap font previews. The tile map and the UI screen designer have their own navigation ([editor-2d-viewport.md](editor-2d-viewport.md)).
 
 ## Fly speed and the pivot distance
 

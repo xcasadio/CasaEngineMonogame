@@ -22,7 +22,7 @@ using MonoGame.Extended;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// The preview world of one model on neutral preview lighting, for the standard viewport (ADR-0300). Reusable by any document that
+/// The preview world of one model on neutral preview lighting, for the standard viewport (ADR-0307). Reusable by any document that
 /// shows a model: <see cref="ShowModel"/> displays a <see cref="StaticModel"/> (an in-memory one is enough),
 /// <see cref="ShowSkinnedModel"/> a <see cref="RiggedModel"/> through the runtime component (ADR-0290), <see cref="Clear"/> empties
 /// the world and <see cref="Dispose"/> releases the preview world. The document reads <see cref="GetOrCreatePreviewWorld"/>,

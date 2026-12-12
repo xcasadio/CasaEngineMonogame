@@ -5,7 +5,7 @@
 > **Summary:** The component inspector of the entity panels and the material inspector show their properties in the MGUI inspector control: collapsible categories, search, one label column, a reset button, undo for every edit and saved folding; the other asset inspectors still use their own rows.
 > **Code:** `CasaEngine.Editor/Inspector/`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine/Core/Inspection/`
 
-The editor shows the properties of the selected component and of the open material in `MGInspector`, the MGUI control modelled on the Unreal Details panel and the Unity Inspector (MGUI ADR-0042). Decision: [ADR-0301](../decisions/0301-the-editor-inspector-uses-the-mgui-inspector-control.md). The control itself (tree model, rows, editors, theme values) is described in `MGUI/Docs/controls-architecture.md`.
+The editor shows the properties of the selected component and of the open material in `MGInspector`, the MGUI control modelled on the Unreal Details panel and the Unity Inspector (MGUI ADR-0042). Decision: [ADR-0308](../decisions/0308-the-editor-inspector-uses-the-mgui-inspector-control.md). The control itself (tree model, rows, editors, theme values) is described in `MGUI/Docs/controls-architecture.md`.
 
 ## What the user sees
 

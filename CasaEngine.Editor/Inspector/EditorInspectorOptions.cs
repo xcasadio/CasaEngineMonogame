@@ -9,7 +9,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.Inspector;
 
 /// <summary>
-/// How the editor shows the properties of components and assets in an <see cref="MGInspector"/> (ADR-0301): the same
+/// How the editor shows the properties of components and assets in an <see cref="MGInspector"/> (ADR-0308): the same
 /// properties as the remote commands (<see cref="EditorPropertyRules"/>), the runtime attributes of
 /// <see cref="CasaEngine.Core.Inspection"/> read into ranges, steps and the "Advanced" group, an asset picker for the
 /// <c>...AssetId</c> ids and a color picker for the color-like <see cref="Vector3"/> values.

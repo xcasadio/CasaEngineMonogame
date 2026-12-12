@@ -6,7 +6,7 @@
 - **Période** : 2026-12-11.
 - **Branches** : `chantier/asset-preview-standardization` (T0.1 à T4.1, T3.2, T3.3), `docs/adr-0300-accepted`, `chantier/asset-preview-finish` (T5.1, T5.2, correctif de T1.3).
 - **Fusion** : `1d8cd0903`, `0e6d343c3`, puis la fusion de `chantier/asset-preview-finish` dans `main` le 2026-12-12 (locales, non poussées).
-- **ADR produites** : [ADR-0300](../../decisions/0300-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) (`Accepted`).
+- **ADR produites** : [ADR-0307](../../decisions/0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) (`Accepted`).
 - **Documents** : [asset-documents.md](../../editor/asset-documents.md), [viewport-camera-controls.md](../../editor/viewport-camera-controls.md), [editor-workspace-layouts.md](../../editor/editor-workspace-layouts.md), [audio-system.md](../../engine/audio-system.md).
 
 ## Résultat
@@ -36,7 +36,7 @@ Validation finale :
 
 ## Décisions
 
-- D1 à D9 (réponses de l'auteur aux questions Q1 à Q9), D10 (calque MGUI de la vue front 2D pour le sprite), D11 (forme d'onde des `wav`/`ogg`), D12 (un seul son d'écoute) : reprises dans ADR-0300.
+- D1 à D9 (réponses de l'auteur aux questions Q1 à Q9), D10 (calque MGUI de la vue front 2D pour le sprite), D11 (forme d'onde des `wav`/`ogg`), D12 (un seul son d'écoute) : reprises dans ADR-0307.
 - Exceptions à la règle : tile map, écran d'UI, `.audioMixer`, aperçus texte et binaire.
 
 ## Restes à faire et points ouverts

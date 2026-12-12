@@ -7,7 +7,7 @@ using MGUI.Core.UI.Inspector;
 namespace CasaEngine.Editor.Inspector;
 
 /// <summary>
-/// Writes the values chosen in an <see cref="MGInspector"/> through the editor history (ADR-0301): one undoable entry per
+/// Writes the values chosen in an <see cref="MGInspector"/> through the editor history (ADR-0308): one undoable entry per
 /// committed value, none when the value does not change, and the value is refused while the history is suspended (a play
 /// session).
 /// </summary>

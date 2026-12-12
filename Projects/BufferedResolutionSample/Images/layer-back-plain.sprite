@@ -1,0 +1,17 @@
+{
+  "id": "3715d0a7-ecd1-4802-bade-c865f1b1dd9e",
+  "name": "layer-back-plain",
+  "sprite_sheet_asset_id": "4138a320-9cd6-4f59-8f99-27776a69b574",
+  "location": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 64
+  },
+  "hotspot": {
+    "x": 32,
+    "y": 32
+  },
+  "collisions": [],
+  "sockets": []
+}

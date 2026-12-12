@@ -19,7 +19,7 @@ using Thickness = MonoGame.Extended.Thickness;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// Document for a <c>.sound</c> asset (ADR-0300): the tab shows the drawing of the main audio file and the Play and Stop
+/// Document for a <c>.sound</c> asset (ADR-0307): the tab shows the drawing of the main audio file and the Play and Stop
 /// buttons (<see cref="CreateContent"/>); the parameters are in the editor's Inspector while the tab is the active document
 /// (<see cref="CreateInspectorContent"/>): audio file, variation audio files, volume, pitch, volume and pitch variation ranges,
 /// voice priority, loop, target bus, streaming, spatial mode, distance model, distances, rolloff and Doppler factor, the count

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
 
-/// <summary>The inspector settings of a project (ADR-0301): expanded groups and label column width per inspector, in <c>.casaeditor</c>.</summary>
+/// <summary>The inspector settings of a project (ADR-0308): expanded groups and label column width per inspector, in <c>.casaeditor</c>.</summary>
 public sealed class EditorInspectorSettingsTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "casa-inspector-settings-" + Guid.NewGuid().ToString("N"));

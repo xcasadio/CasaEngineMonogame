@@ -36,7 +36,7 @@ namespace CasaEngine.Editor.Controls;
 /// file, or a grayscale map for a binary file). Nothing is written to the file.
 /// </summary>
 /// <remarks>
-/// A kind shown in the standard viewport (ADR-0300, <see cref="UsesStandardViewport"/>: a 3D model, and the pictures drawn as
+/// A kind shown in the standard viewport (ADR-0307, <see cref="UsesStandardViewport"/>: a 3D model, and the pictures drawn as
 /// flat quads in the front 2D viewport) puts the file name, the lines, the status and the extra details (the sample of a bitmap
 /// font, the pages, the order of the cube faces) in <see cref="CreateInspectorContent"/> and only the viewport in
 /// <see cref="CreateContent"/>; the other kinds keep everything in the tab.
@@ -110,7 +110,7 @@ internal sealed class AssetPreviewPanel : IDisposable
     public string StatusMessage => _statusMessage;
 
     /// <summary>
-    /// True when the kind is shown in the standard viewport, with the file details in the Inspector (ADR-0300): a 3D model, an
+    /// True when the kind is shown in the standard viewport, with the file details in the Inspector (ADR-0307): a 3D model, an
     /// image, the faces of a cube map, the pages of a bitmap font and the grayscale view of a square binary map. The collision
     /// mesh view, audio, text and the other binary files keep their details in the tab.
     /// </summary>
@@ -392,7 +392,7 @@ internal sealed class AssetPreviewPanel : IDisposable
     }
 
     /// <summary>
-    /// The standard front 2D viewport (ADR-0300) over a preview world that draws <paramref name="textures"/> as flat quads, texture
+    /// The standard front 2D viewport (ADR-0307) over a preview world that draws <paramref name="textures"/> as flat quads, texture
     /// <c>i</c> with its top-left corner at <paramref name="offsets"/><c>[i]</c> in pixels, and frames them when it opens. The
     /// panel keeps the ownership of the textures (<see cref="_textures"/>). Null, with the reason in the status line, when the
     /// editor runtime or the window input is missing.
@@ -786,7 +786,7 @@ internal sealed class AssetPreviewPanel : IDisposable
             return null;
         }
 
-        // ADR-0300: the preview world of the model is shown in the standard viewport, which frames the model when it opens.
+        // ADR-0307: the preview world of the model is shown in the standard viewport, which frames the model when it opens.
         _modelViewport = new ModelPreviewViewport(_editorRuntime);
         _modelViewport.ShowSkinnedModel(_model, Path.GetFileNameWithoutExtension(_info.FullPath));
         // A click selects the model, so F frames it again as in the entity document; the model cannot be moved.

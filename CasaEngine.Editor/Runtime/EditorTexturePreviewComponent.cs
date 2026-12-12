@@ -10,7 +10,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Editor.Runtime;
 
 /// <summary>
-/// Draws one or several raw textures as flat quads, one world unit per pixel, for a front 2D preview (ADR-0300): an image, the
+/// Draws one or several raw textures as flat quads, one world unit per pixel, for a front 2D preview (ADR-0307): an image, the
 /// six faces of a cube map side by side, the pages of a bitmap font. A tile is placed by the offset of its top-left corner in
 /// pixels from the top-left corner of the picture, y growing downward, like a picture. The component does not own the
 /// textures: the document that created them disposes them, after the world that shows them.

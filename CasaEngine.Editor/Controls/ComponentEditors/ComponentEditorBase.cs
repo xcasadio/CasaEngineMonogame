@@ -18,7 +18,7 @@ using MonoGame.Extended;
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
 /// <summary>
-/// The details of one component, as sections of an <see cref="MGInspector"/> (ADR-0301): the generic sections list the
+/// The details of one component, as sections of an <see cref="MGInspector"/> (ADR-0308): the generic sections list the
 /// properties the editor edits (<see cref="EditorInspectorOptions"/>), the specialised editors add their own sections. Every
 /// change goes through the editor history.
 /// </summary>

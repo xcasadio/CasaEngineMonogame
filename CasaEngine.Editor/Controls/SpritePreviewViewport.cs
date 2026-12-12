@@ -15,7 +15,7 @@ using Thickness = MonoGame.Extended.Thickness;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// The view of the sprite document (ADR-0300): the sprite drawn by an <see cref="EditorSpritePreviewComponent"/> in a preview world,
+/// The view of the sprite document (ADR-0307): the sprite drawn by an <see cref="EditorSpritePreviewComponent"/> in a preview world,
 /// shown in the standard front 2D <see cref="WorldViewportPanel"/> (pan, zoom, F), with the collision shapes and the hotspot drawn
 /// over it by <see cref="EditorSpriteOverlayRenderer"/> on the MGUI layer of the viewport. The toolbar above the view switches the
 /// two overlays on and off. The panel creates it, loads the sprite into it and disposes it with the tab.

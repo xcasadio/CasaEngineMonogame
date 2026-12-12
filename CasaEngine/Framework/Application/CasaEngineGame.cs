@@ -102,7 +102,15 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>Takes the virtual resolution a newly loaded world declares, before its views are built (ADR-0087).</summary>
     internal void UseWorldVirtualResolution(Scene.World.World world)
-        => _worldVirtualResolution.UseWorld(RuntimeContext.ProjectSettings.VirtualResolution, world?.VirtualResolution);
+        => _worldVirtualResolution.UseWorld(
+            RuntimeContext.ProjectSettings.VirtualResolution, world?.VirtualResolution, world?.UsesWindowResolution ?? false);
+
+    /// <summary>
+    /// True when this game manages its own window and the loaded world uses the whole of it (ADR-0300): the view follows
+    /// a user resize although no virtual resolution is active.
+    /// </summary>
+    internal bool WorldFollowsWindow
+        => !ExecutionPolicy.UseExternalViewManagement && _worldVirtualResolution.UsesWindow;
 
     private readonly MaterialDependencyIndex _materialDependencyIndex = new();
 
@@ -380,15 +388,16 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>
     /// A user resize of the window only changes the back buffer and raises <c>ClientSizeChanged</c> (it never resets
-    /// the device), so the virtual resolution (ADR-0048) follows the window from here. Without a virtual resolution
-    /// nothing else happens, as before. The device scissor is refreshed first in every case (ADR-0054).
+    /// the device), so the virtual resolution (ADR-0048) follows the window from here, and so does a world that uses the
+    /// whole window (ADR-0300). Otherwise, without a virtual resolution, nothing else happens, as before. The device
+    /// scissor is refreshed first in every case (ADR-0054).
     /// </summary>
     private void OnWindowClientSizeChanged(object sender, EventArgs e)
     {
         // The device keeps the scissor of its last reset across a user resize; the first clip of the UI would intersect with it (ADR-0054).
         UiDeviceScissor.ResetToBackBuffer(GraphicsDevice);
 
-        if (ActiveVirtualResolution == null)
+        if (!VirtualResolutionRuntime.ShouldFollowUserResize(ActiveVirtualResolution != null, WorldFollowsWindow))
         {
             return;
         }

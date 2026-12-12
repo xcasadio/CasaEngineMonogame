@@ -10,7 +10,7 @@ namespace CasaEngine.Editor.Controls;
 
 /// <summary>
 /// The preview world of a picture: one entity whose <see cref="EditorTexturePreviewComponent"/> draws the textures as flat quads.
-/// A document that shows it in the standard front 2D viewport (ADR-0300) reads <see cref="GetOrCreatePreviewWorld"/> and
+/// A document that shows it in the standard front 2D viewport (ADR-0307) reads <see cref="GetOrCreatePreviewWorld"/> and
 /// <see cref="PreviewEntity"/>. The world does not own the textures; <see cref="Dispose"/> releases the world only.
 /// </summary>
 internal sealed class TexturePreviewWorld : IDisposable

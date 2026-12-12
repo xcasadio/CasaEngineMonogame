@@ -27,7 +27,7 @@ namespace CasaEngine.Editor.Controls;
 
 /// <summary>
 /// The preview world of one particle effect, with its playback state and commands. A document that shows the world in the
-/// standard viewport (ADR-0300) reads <see cref="GetOrCreatePreviewWorld"/>, <see cref="PreviewEntity"/> and
+/// standard viewport (ADR-0307) reads <see cref="GetOrCreatePreviewWorld"/>, <see cref="PreviewEntity"/> and
 /// <see cref="EnvironmentOverride"/>, puts <see cref="CreatePlaybackToolbar"/> above the view and
 /// <see cref="CreateInspectorSection"/> in the Inspector.
 /// </summary>

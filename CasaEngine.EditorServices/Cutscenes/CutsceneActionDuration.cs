@@ -16,8 +16,10 @@ public enum CutsceneDurationUnit
 
 /// <summary>
 /// The declared duration of a cutscene action (ADR-0280): which property of which action type holds it and in which unit,
-/// and the undoable command that resizes it from the timeline. Only the eight types that declare a duration have one:
-/// Wait, WaitFrames, FadeScreen, FadeScreenFrames, FadeMusic, TintSprite, PlayMusic and StopMusic.
+/// and the undoable command that resizes it from the timeline. Only the twelve types that declare a duration have one:
+/// Wait, WaitFrames, FadeScreen, FadeScreenFrames, FadeMusic, TintSprite, PlayMusic, StopMusic and, in seconds, the entity
+/// gestures FaceEntity, MoveRelative, MoveBy and RestoreTransform (ADR-0303). PlayClip has none: its bar is the length of
+/// the clip, or the measured duration of the play.
 /// </summary>
 public static class CutsceneActionDuration
 {
@@ -36,6 +38,10 @@ public static class CutsceneActionDuration
         switch (action.Type)
         {
             case CutsceneActionTypes.Wait:
+            case CutsceneActionTypes.FaceEntity:
+            case CutsceneActionTypes.MoveRelative:
+            case CutsceneActionTypes.MoveBy:
+            case CutsceneActionTypes.RestoreTransform:
                 key = "seconds";
                 unit = CutsceneDurationUnit.Seconds;
                 break;
@@ -123,7 +129,7 @@ public static class CutsceneActionDuration
 
         if (!TryGetProperty(action, out var property, out var unit))
         {
-            return "This action has no declared duration: only a Wait, a fade or a tint can be resized.";
+            return "This action has no declared duration: only a Wait, a fade, a tint or a timed entity gesture can be resized.";
         }
 
         if (!double.IsFinite(seconds))

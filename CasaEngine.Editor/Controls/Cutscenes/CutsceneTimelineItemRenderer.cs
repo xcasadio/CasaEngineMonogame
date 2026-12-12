@@ -84,6 +84,8 @@ internal sealed class CutsceneTimelineItemInfo
 internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
 {
     private const float BarInset = 5f;
+    private const float RangeInset = 3f;
+    private const float LabelVerticalPadding = 1f;
     private const float DashLength = 4f;
     private const float DashGap = 3f;
     private const float MarkerHalfSize = 6f;
@@ -162,8 +164,7 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
         bool hovered,
         float opacity)
     {
-        float top = bounds.Top + BarInset;
-        float bottom = bounds.Bottom - BarInset;
+        GetVerticalExtent(bounds.Top, bounds.Bottom, BarInset, GetLabelLineHeight(context), out float top, out float bottom);
         float left = bounds.Left;
         float right = Math.Max(bounds.Left + 3f, bounds.Right);
         float width = right - left;
@@ -249,8 +250,7 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
         bool hovered,
         float opacity)
     {
-        float top = bounds.Top + 3f;
-        float bottom = bounds.Bottom - 3f;
+        GetVerticalExtent(bounds.Top, bounds.Bottom, RangeInset, GetLabelLineHeight(context), out float top, out float bottom);
         float left = bounds.Left;
         float right = Math.Max(bounds.Left + 3f, bounds.Right);
         float fillAlpha = (selected || hovered) ? 0.36f : 0.24f;
@@ -398,11 +398,34 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
             return;
         }
 
+        // Centered on the item, so a line a little taller than it spills evenly instead of hanging below it.
         float textHeight = Math.Max(font.LineHeight, 1f);
-        float y = top + Math.Max(0f, (height - textHeight) * 0.5f);
+        float y = top + ((height - textHeight) * 0.5f);
         Vector2 position = new Vector2(left, y) + (font.DrawOrigin * context.FontScale) + origin;
         Color color = onBackground ? Color.White * (0.9f * opacity) : Color.White * opacity;
         drawArgs.DT.DrawTextViaEngine(font, text, position, color, font.DrawOrigin, context.FontScale);
+    }
+
+    /// <summary>
+    /// The top and bottom of a bar or a range inside its row: the row less <paramref name="inset"/> on each side, grown back into
+    /// the inset as far as needed for a label line and its padding to fit, but never out of the row.
+    /// </summary>
+    internal static void GetVerticalExtent(float rowTop, float rowBottom, float inset, float lineHeight, out float top, out float bottom)
+    {
+        top = rowTop + inset;
+        bottom = rowBottom - inset;
+        float missing = lineHeight + (2f * LabelVerticalPadding) - (bottom - top);
+        if (missing > 0f)
+        {
+            float grow = Math.Min(missing * 0.5f, inset);
+            top -= grow;
+            bottom += grow;
+        }
+    }
+
+    private static float GetLabelLineHeight(TimelineRenderContext context)
+    {
+        return context.TextEngine != null && context.Font.IsAvailable ? context.Font.LineHeight : 0f;
     }
 
     /// <summary>The left edge of an item that can be dragged in time (P8): a lighter strip inside the bar, so that it shows when the item is selected too.</summary>

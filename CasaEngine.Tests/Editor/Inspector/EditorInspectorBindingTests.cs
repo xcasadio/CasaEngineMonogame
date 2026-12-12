@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The editor's bindings of the MGUI inspector (ADR-0301, plan T2.1): a value committed in the inspector is one entry of the
+/// The editor's bindings of the MGUI inspector (ADR-0308, plan T2.1): a value committed in the inspector is one entry of the
 /// editor history, undo restores it, an unchanged value adds no entry and a suspended history refuses the value; the runtime
 /// inspection attributes become ranges, steps and the "Advanced" group; asset ids and color-like vectors get their editors.
 /// The editor history is global state, hence the serialized collection.

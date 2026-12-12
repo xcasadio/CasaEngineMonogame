@@ -119,7 +119,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         _root.TryAddChild(toolbar, Dock.Top);
         if (_particlePreview != null)
         {
-            // The status, metrics and playback options of the preview (ADR-0300); the view keeps only the playback buttons.
+            // The status, metrics and playback options of the preview (ADR-0307); the view keeps only the playback buttons.
             _root.TryAddChild(_particlePreview.CreateInspectorSection(), Dock.Top);
         }
 
@@ -131,7 +131,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     /// <summary>
     /// The content of the tab: the playback buttons above the preview world of the effect in the standard viewport
-    /// (ADR-0300), which frames the effect when it opens; the camera is the editor camera, framed again with F. Built on first call.
+    /// (ADR-0307), which frames the effect when it opens; the camera is the editor camera, framed again with F. Built on first call.
     /// </summary>
     public MGElement CreateDocumentContent()
     {

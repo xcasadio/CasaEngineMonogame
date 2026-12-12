@@ -21,7 +21,7 @@ namespace CasaEngine.Editor.Controls;
 
 /// <summary>
 /// Document for a <c>.texture</c> asset (plan P7): the catalogued image the texture samples, drawn as a quad in the standard
-/// front 2D viewport (ADR-0300), and in the Inspector the sampler state (filter, address modes U, V and W, maximum
+/// front 2D viewport (ADR-0307), and in the Inspector the sampler state (filter, address modes U, V and W, maximum
 /// anisotropy), Save and Reload, saved through <see cref="EditorAssetWriterService"/>.
 /// </summary>
 /// <remarks>
@@ -105,7 +105,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
 
         if (_editorRuntime != null && _graphicsDevice != null && _windowInputSource != null)
         {
-            // ADR-0300: the image is a quad of the preview world, shown in the standard front 2D viewport (pan, zoom, F).
+            // ADR-0307: the image is a quad of the preview world, shown in the standard front 2D viewport (pan, zoom, F).
             _previewWorld = new TexturePreviewWorld(_editorRuntime, "TexturePreviewWorld");
             _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)
             {

@@ -3,7 +3,7 @@ namespace CasaEngine.Core.Inspection;
 /// <summary>
 /// Range of a numeric property in the editor inspector: values typed outside it are clamped, and the inspector may show a slider.
 /// Display information only: the runtime does not read it, and the property's own setter still decides which values it accepts
-/// (ADR-0301).
+/// (ADR-0308).
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
 public sealed class InspectorRangeAttribute : Attribute

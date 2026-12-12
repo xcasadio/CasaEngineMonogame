@@ -21,7 +21,7 @@ using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// Document for a <c>.staticModel</c> asset (plan P8): the model in the standard viewport (ADR-0300), and in the Inspector the
+/// Document for a <c>.staticModel</c> asset (plan P8): the model in the standard viewport (ADR-0307), and in the Inspector the
 /// list of its meshes and sub-meshes with their material, the choice of a material among the catalogued <c>material</c>
 /// assets, Save and Reload, saved through <see cref="EditorAssetWriterService"/>.
 /// </summary>
@@ -99,7 +99,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
 
         if (_editorRuntime != null && _graphicsDevice != null && _windowInputSource != null)
         {
-            // ADR-0300: the preview world of the model is shown in the standard viewport, which frames the model when it opens.
+            // ADR-0307: the preview world of the model is shown in the standard viewport, which frames the model when it opens.
             _viewport = new ModelPreviewViewport(_editorRuntime);
             // A click selects the model, so F frames it again as in the entity document; the model cannot be moved.
             _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)

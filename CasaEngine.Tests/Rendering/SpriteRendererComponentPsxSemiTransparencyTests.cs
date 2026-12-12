@@ -133,7 +133,7 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
         var poses = InstallRecorder(component);
         SetField(component, "_effect", RuntimeHelpers.GetUninitializedObject(typeof(Effect)));
 
-        CallDeviceFacing(() => InvokePrivate(component, "Draw", Matrix.Identity, Matrix.Identity));
+        CallDeviceFacing(() => InvokePrivate(component, "Draw", Matrix.Identity, Matrix.Identity, null));
 
         Assert.Equal(new[] { (-1f, 2f) }, poses);
     }

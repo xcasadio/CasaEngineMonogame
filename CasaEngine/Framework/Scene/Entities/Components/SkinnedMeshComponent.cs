@@ -37,6 +37,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private float _footLockPendingDeltaSeconds;
     private bool _footLockApplyConstraints = true;
     private float _animationPlaybackSpeed = 1f;
+    private int _animationPlayGeneration;
     private float _tintAmount;
     private Vector3 _baseTintColor = Vector3.One;
     private float _baseTintAmount;
@@ -206,6 +207,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         get => _animationPlaybackSpeed;
         set
         {
+            if (_animationPlaybackSpeed != value)
+            {
+                _animationPlayGeneration++;
+            }
+
             _animationPlaybackSpeed = value;
             ApplyPlaybackSpeedToRuntime();
         }
@@ -236,6 +242,38 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             }
 
             return -1;
+        }
+    }
+
+    /// <summary>
+    /// Counts the calls that took this component's animation over: it rises on each <see cref="PlayAnimation(string, bool)"/>
+    /// that finds its clip, <see cref="PlayAnimation(int, bool)"/>, <see cref="CrossFadeToAnimation(int, float, bool)"/>,
+    /// <see cref="CrossFadeToAnimation(int, float, AnimationCrossFadeSettings, bool)"/> (the other overloads call these),
+    /// <see cref="PlayAnimationGraph"/>, <see cref="StopAnimation"/>, <see cref="PauseAnimation"/> and each change of
+    /// <see cref="AnimationPlaybackSpeed"/> to another value. A caller that starts an animation notes the value
+    /// after its own call, and any other value later means that another caller took the component. The component keeps the
+    /// value across the recreation of its animation runtime. Not serialized, not copied by the copy constructor.
+    /// </summary>
+    [Browsable(false)]
+    public int AnimationPlayGeneration => _animationPlayGeneration;
+
+    /// <summary>
+    /// True when the animation started by the last play call is over, so that nothing more of it will play: the current
+    /// non-looping clip reached its end and is not being cross-faded out, or no clip or graph plays any more (stopped, or the
+    /// runtime was recreated). A paused or looping animation is not over. While a cross-fade is in progress it is not over:
+    /// the end reached by the clip being faded out does not count.
+    /// </summary>
+    internal bool HasAnimationEnded
+    {
+        get
+        {
+            var controller = _animationRuntime?.AnimationController;
+            if (controller == null || controller.HasAnimationGraph || controller.CurrentState == null)
+            {
+                return true;
+            }
+
+            return controller.TargetState == null && controller.CurrentState.EndReached;
         }
     }
 
@@ -474,6 +512,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return false;
         }
 
+        _animationPlayGeneration++;
+
         ApplyPlaybackSpeedToRuntime();
         return true;
     }
@@ -491,6 +531,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.PlayAnimation(animationIndex, loop);
+        _animationPlayGeneration++;
         ApplyPlaybackSpeedToRuntime();
     }
 
@@ -509,6 +550,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.CrossFadeToAnimation(animationIndex, durationSeconds, loop);
+        _animationPlayGeneration++;
         ApplyPlaybackSpeedToRuntime();
     }
 
@@ -517,6 +559,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.CrossFadeToAnimation(animationIndex, durationSeconds, settings, loop);
+        _animationPlayGeneration++;
         ApplyPlaybackSpeedToRuntime();
     }
 
@@ -524,16 +567,19 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.PlayAnimationGraph(graphRoot);
+        _animationPlayGeneration++;
     }
 
     public void StopAnimation()
     {
         EnsureAnimationRuntime();
         _animationRuntime?.StopAnimation();
+        _animationPlayGeneration++;
     }
 
     public void PauseAnimation()
     {
+        _animationPlayGeneration++;
         EnsureAnimationRuntime();
         _animationRuntime?.PauseAnimation();
     }
@@ -548,6 +594,17 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.SeekAnimation(timeSeconds);
+    }
+
+    /// <summary>
+    /// Plays the current clip up to <paramref name="timeSeconds"/>, as one step of <paramref name="elapsedSeconds"/>, with its
+    /// event keyframes and its looped and finished signals: the pose a cutscene director on a game-driven clock gives a
+    /// paused clip at each step (ADR-0304). Does not change <see cref="AnimationPlayGeneration"/>.
+    /// </summary>
+    internal void DriveAnimation(float timeSeconds, float elapsedSeconds)
+    {
+        EnsureAnimationRuntime();
+        _animationRuntime?.DriveAnimation(timeSeconds, elapsedSeconds);
     }
 
     /// <summary>

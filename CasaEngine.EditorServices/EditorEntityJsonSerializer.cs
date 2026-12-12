@@ -68,8 +68,13 @@ internal static class EditorEntityJsonSerializer
             node.Add("startup_cutscene_asset_id", world.StartupCutsceneAssetId);
         }
 
-        // ADR-0087: written only when the world declares it, so a world without it keeps its file unchanged.
-        if (world.VirtualResolution is { } virtualResolution)
+        // ADR-0087: written only when the world declares it, so a world without it keeps its file unchanged. A world that
+        // uses the whole window (ADR-0300) writes the mode alone.
+        if (world.UsesWindowResolution)
+        {
+            node.Add("virtual_resolution", new JObject { ["mode"] = "Window" });
+        }
+        else if (world.VirtualResolution is { } virtualResolution)
         {
             node.Add("virtual_resolution", new JObject
             {
@@ -480,6 +485,11 @@ internal static class EditorEntityJsonSerializer
         if (component.ColorScale != 1f)
         {
             node.Add("color_scale", component.ColorScale);
+        }
+
+        if (component.ScreenTexelSnap)
+        {
+            node.Add("screen_texel_snap", true);
         }
     }
 

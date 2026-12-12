@@ -33,6 +33,12 @@ internal sealed class CoroutineInstance : IDisposable
 
     public string Name { get; set; }
 
+    /// <summary>The update in which this coroutine last ran from its start of update (managers that run started coroutines in the same update).</summary>
+    public int LastUpdateSerial { get; set; }
+
+    /// <summary>The update during which this coroutine was started to run from the next update only; 0 for none.</summary>
+    public int DeferredInUpdateSerial { get; set; }
+
     public void Dispose()
     {
         while (Stack.Count > 0)

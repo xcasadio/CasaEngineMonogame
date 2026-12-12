@@ -118,7 +118,7 @@ public sealed class EntityDetailsPanel
     /// <summary>The resolution message shown under the Script row; null when there is no problem.</summary>
     internal MGTextBlock ScriptMessageText => _scriptMessage;
 
-    /// <summary>The inspector that shows the selected component (ADR-0301); its tree is empty when no component is selected.</summary>
+    /// <summary>The inspector that shows the selected component (ADR-0308); its tree is empty when no component is selected.</summary>
     internal MGInspector ComponentInspector => _componentInspector;
 
     /// <summary>True while the details show the selected component in <see cref="ComponentInspector"/>.</summary>

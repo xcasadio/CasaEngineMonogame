@@ -9,23 +9,26 @@ public static class CutsceneValidator
         ArgumentNullException.ThrowIfNull(asset);
 
         var result = new CutsceneValidationResult();
+        ValidateRoles(asset, result);
         if (asset.RootAction == null)
         {
             result.AddError("root_action", "RootAction is required.");
             return result;
         }
 
-        ValidateAction(asset.RootAction, "root_action", result);
+        ValidateAction(asset.RootAction, "root_action", asset.Roles, result);
         return result;
     }
 
-    private static void ValidateAction(CutsceneActionData action, string path, CutsceneValidationResult result)
+    private static void ValidateAction(CutsceneActionData action, string path, List<string> roles, CutsceneValidationResult result)
     {
         if (action == null)
         {
             result.AddError(path, "Action is required.");
             return;
         }
+
+        ValidateRoleReference(action, path, roles, result);
 
         switch (action)
         {
@@ -84,6 +87,7 @@ public static class CutsceneValidator
                     result.AddError(path, "PlaySound.volume must be between zero and one.");
                 }
 
+                ReportFormatError("entity", playSoundAction.FormatErrors, path, "PlaySound", result);
                 ReportFormatError("lifetime", playSoundAction.FormatErrors, path, "PlaySound", result);
 
                 break;
@@ -221,11 +225,11 @@ public static class CutsceneValidator
                 break;
 
             case SequenceCutsceneActionData sequenceAction:
-                ValidateActionList(sequenceAction.Actions, path, "Sequence", result);
+                ValidateActionList(sequenceAction.Actions, path, "Sequence", roles, result);
                 break;
 
             case ParallelCutsceneActionData parallelAction:
-                ValidateActionList(parallelAction.Actions, path, "Parallel", result);
+                ValidateActionList(parallelAction.Actions, path, "Parallel", roles, result);
                 break;
 
             case RepeatCutsceneActionData repeatAction:
@@ -235,7 +239,7 @@ public static class CutsceneValidator
                     result.AddError(path, "Repeat.count must be greater than or equal to zero (0 repeats without end).");
                 }
 
-                ValidateActionList(repeatAction.Actions, path, "Repeat", result);
+                ValidateActionList(repeatAction.Actions, path, "Repeat", roles, result);
                 break;
 
             case AtCutsceneActionData atAction:
@@ -245,7 +249,7 @@ public static class CutsceneValidator
                     result.AddError(path, "At.seconds must be greater than or equal to zero.");
                 }
 
-                ValidateActionList(atAction.Actions, path, "At", result);
+                ValidateActionList(atAction.Actions, path, "At", roles, result);
                 break;
 
             case ExitOnInputCutsceneActionData exitOnInputAction:
@@ -262,6 +266,122 @@ public static class CutsceneValidator
 
                 break;
 
+            case EventCutsceneActionData eventAction:
+                if (eventAction.FormatErrors.ContainsKey("name"))
+                {
+                    ReportFormatError("name", eventAction.FormatErrors, path, "Event", result);
+                }
+                else if (string.IsNullOrWhiteSpace(eventAction.Name))
+                {
+                    result.AddError(path, "Event.name is required.");
+                }
+
+                ReportFormatError("payload", eventAction.FormatErrors, path, "Event", result);
+                break;
+
+            case PlayClipCutsceneActionData playClipAction:
+                ValidateRequiredString(playClipAction.EntityName, "entity", playClipAction.FormatErrors, path, "PlayClip", result);
+                ValidateRequiredString(playClipAction.Clip, "clip", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("loop", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("wait", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("hold", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("speed", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("fade_seconds", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("start_seconds", playClipAction.FormatErrors, path, "PlayClip", result);
+                ReportFormatError("start_seconds_add", playClipAction.FormatErrors, path, "PlayClip", result);
+                if (playClipAction.Loop && playClipAction.Wait == PlayClipWait.End && !playClipAction.FormatErrors.ContainsKey("loop") && !playClipAction.FormatErrors.ContainsKey("wait"))
+                {
+                    result.AddError(path, "PlayClip.loop with wait \"end\" would never end: use wait \"none\", or loop false.");
+                }
+
+                if (!playClipAction.FormatErrors.ContainsKey("speed") && !(playClipAction.Speed > 0f))
+                {
+                    result.AddError(path, "PlayClip.speed must be greater than zero.");
+                }
+
+                if (!playClipAction.FormatErrors.ContainsKey("fade_seconds") && playClipAction.FadeSeconds < 0f)
+                {
+                    result.AddError(path, "PlayClip.fade_seconds must be greater than or equal to zero.");
+                }
+
+                ValidatePlayClipStart(playClipAction, path, result);
+
+                break;
+
+            case FaceEntityCutsceneActionData faceEntityAction:
+                ValidateRequiredString(faceEntityAction.EntityName, "entity", faceEntityAction.FormatErrors, path, "FaceEntity", result);
+                ValidateRequiredString(faceEntityAction.TowardName, "toward", faceEntityAction.FormatErrors, path, "FaceEntity", result);
+                ReportFormatError("seconds", faceEntityAction.FormatErrors, path, "FaceEntity", result);
+                ReportFormatError("yaw_offset_degrees", faceEntityAction.FormatErrors, path, "FaceEntity", result);
+                if (!faceEntityAction.FormatErrors.ContainsKey("seconds") && faceEntityAction.Seconds < 0f)
+                {
+                    result.AddError(path, "FaceEntity.seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
+            case MoveRelativeCutsceneActionData moveRelativeAction:
+                ValidateRequiredString(moveRelativeAction.EntityName, "entity", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                ValidateRequiredString(moveRelativeAction.TowardName, "toward", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                ReportFormatError("stop_distance", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                ReportFormatError("stop_distance_add", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                ReportFormatError("seconds", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                ReportFormatError("keep_height", moveRelativeAction.FormatErrors, path, "MoveRelative", result);
+                if (!moveRelativeAction.FormatErrors.ContainsKey("stop_distance") && moveRelativeAction.StopDistance < 0f)
+                {
+                    result.AddError(path, "MoveRelative.stop_distance must be greater than or equal to zero.");
+                }
+
+                if (!moveRelativeAction.FormatErrors.ContainsKey("seconds") && moveRelativeAction.Seconds < 0f)
+                {
+                    result.AddError(path, "MoveRelative.seconds must be greater than or equal to zero.");
+                }
+
+                if (!moveRelativeAction.FormatErrors.ContainsKey("stop_distance_add")
+                    && !string.IsNullOrEmpty(moveRelativeAction.StopDistanceAddParameter)
+                    && !CutscenePlayParameters.IsValidName(moveRelativeAction.StopDistanceAddParameter))
+                {
+                    result.AddError(path, $"MoveRelative.stop_distance_add '{moveRelativeAction.StopDistanceAddParameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+                }
+
+                break;
+
+            case MoveByCutsceneActionData moveByAction:
+                ValidateRequiredString(moveByAction.EntityName, "entity", moveByAction.FormatErrors, path, "MoveBy", result);
+                ReportFormatError("offset", moveByAction.FormatErrors, path, "MoveBy", result);
+                ReportFormatError("seconds", moveByAction.FormatErrors, path, "MoveBy", result);
+                if (!moveByAction.FormatErrors.ContainsKey("seconds") && moveByAction.Seconds < 0f)
+                {
+                    result.AddError(path, "MoveBy.seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
+            case RestoreTransformCutsceneActionData restoreTransformAction:
+                ValidateRequiredString(restoreTransformAction.EntityName, "entity", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
+                ReportFormatError("position", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
+                ReportFormatError("rotation", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
+                ReportFormatError("seconds", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
+                if (restoreTransformAction.EntityName != null && !CutsceneRoles.IsRoleReference(restoreTransformAction.EntityName))
+                {
+                    result.AddError(path, $"RestoreTransform.entity '{restoreTransformAction.EntityName}' is not a role: the pose it returns to is recorded by the play for the roles it binds, so use '$' followed by a role name.");
+                }
+
+                if (!restoreTransformAction.FormatErrors.ContainsKey("position")
+                    && !restoreTransformAction.FormatErrors.ContainsKey("rotation")
+                    && !restoreTransformAction.Position
+                    && !restoreTransformAction.Rotation)
+                {
+                    result.AddError(path, "RestoreTransform.position and RestoreTransform.rotation are both false: the action would restore nothing.");
+                }
+
+                if (!restoreTransformAction.FormatErrors.ContainsKey("seconds") && restoreTransformAction.Seconds < 0f)
+                {
+                    result.AddError(path, "RestoreTransform.seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
             case UnknownCutsceneActionData unknownAction:
                 result.AddError(path, $"Unknown cutscene action type: {unknownAction.UnknownType}.");
                 break;
@@ -270,6 +390,63 @@ public static class CutsceneValidator
                 result.AddError(path, $"Unsupported cutscene action data type: {action.GetType().FullName}.");
                 break;
         }
+    }
+
+    private static void ValidateRoles(CutsceneAsset asset, CutsceneValidationResult result)
+    {
+        if (asset.RolesFormatError != null)
+        {
+            result.AddError("roles", asset.RolesFormatError);
+        }
+
+        for (int index = 0; index < asset.Roles.Count; index++)
+        {
+            string role = asset.Roles[index];
+            string path = $"roles[{index}]";
+            if (string.IsNullOrEmpty(role))
+            {
+                result.AddError(path, "A role name must not be empty.");
+            }
+            else if (!CutsceneRoles.IsValidName(role))
+            {
+                result.AddError(path, $"Role name '{role}' is not an identifier: use ASCII letters, digits, '-' and '_'.");
+            }
+
+            for (int earlier = 0; earlier < index; earlier++)
+            {
+                if (string.Equals(asset.Roles[earlier], role, StringComparison.Ordinal))
+                {
+                    result.AddError(path, $"Role '{role}' is declared more than once.");
+                    break;
+                }
+            }
+        }
+    }
+
+    /// <summary>A <c>$name</c> in an entity field (<c>entity</c>, and <c>toward</c> of the actions that have one) must be a role the asset declares.</summary>
+    private static void ValidateRoleReference(CutsceneActionData action, string path, List<string> roles, CutsceneValidationResult result)
+    {
+        ValidateRoleReference(action, CutsceneRoles.GetEntityReference(action), "entity", path, roles, result);
+        ValidateRoleReference(action, CutsceneRoles.GetTowardReference(action), "toward", path, roles, result);
+    }
+
+    private static void ValidateRoleReference(CutsceneActionData action, string reference, string field, string path, List<string> roles, CutsceneValidationResult result)
+    {
+        if (!CutsceneRoles.IsRoleReference(reference))
+        {
+            return;
+        }
+
+        string roleName = CutsceneRoles.GetRoleName(reference);
+        for (int index = 0; index < roles.Count; index++)
+        {
+            if (string.Equals(roles[index], roleName, StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+
+        result.AddError(path, $"{action.Type}.{field} '{reference}' is not a declared role of the cutscene.");
     }
 
     private static void ValidateFrames(int? frames, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
@@ -354,6 +531,34 @@ public static class CutsceneValidator
         }
     }
 
+    /// <summary>
+    /// The start time of a clip (ADR-0305): a finite number of seconds, zero or more; a valid parameter name; and no start
+    /// together with a cross-fade (P3).
+    /// </summary>
+    private static void ValidatePlayClipStart(PlayClipCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        bool startKnown = !action.FormatErrors.ContainsKey("start_seconds");
+        if (startKnown && !(action.StartSeconds >= 0f && float.IsFinite(action.StartSeconds)))
+        {
+            result.AddError(path, "PlayClip.start_seconds must be a finite number greater than or equal to zero.");
+        }
+
+        bool parameterKnown = !action.FormatErrors.ContainsKey("start_seconds_add");
+        if (parameterKnown
+            && !string.IsNullOrEmpty(action.StartSecondsAddParameter)
+            && !CutscenePlayParameters.IsValidName(action.StartSecondsAddParameter))
+        {
+            result.AddError(path, $"PlayClip.start_seconds_add '{action.StartSecondsAddParameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+        }
+
+        bool hasStart = (startKnown && action.StartSeconds > 0f)
+            || (parameterKnown && !string.IsNullOrEmpty(action.StartSecondsAddParameter));
+        if (hasStart && !action.FormatErrors.ContainsKey("fade_seconds") && action.FadeSeconds > 0f)
+        {
+            result.AddError(path, "PlayClip cannot both cross-fade (fade_seconds) and start at a given time (start_seconds, start_seconds_add).");
+        }
+    }
+
     private static void ReportFormatError(string key, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
     {
         if (formatErrors.TryGetValue(key, out string message))
@@ -369,7 +574,7 @@ public static class CutsceneValidator
             : $"{actionName}.{key} is required.");
     }
 
-    private static void ValidateActionList(List<CutsceneActionData> actions, string path, string actionName, CutsceneValidationResult result)
+    private static void ValidateActionList(List<CutsceneActionData> actions, string path, string actionName, List<string> roles, CutsceneValidationResult result)
     {
         if (actions.Count == 0)
         {
@@ -379,7 +584,7 @@ public static class CutsceneValidator
 
         for (int index = 0; index < actions.Count; index++)
         {
-            ValidateAction(actions[index], $"{path}.actions[{index}]", result);
+            ValidateAction(actions[index], $"{path}.actions[{index}]", roles, result);
         }
     }
 }

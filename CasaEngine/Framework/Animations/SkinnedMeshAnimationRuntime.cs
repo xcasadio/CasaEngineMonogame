@@ -294,6 +294,13 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
         RefreshEvaluatedPose();
     }
 
+    /// <summary>Plays the current clip up to a time a driver chose, with its events and signals (ADR-0304).</summary>
+    internal void DriveAnimation(float timeSeconds, float elapsedSeconds)
+    {
+        AnimationController.DriveCurrentState(timeSeconds, elapsedSeconds);
+        RefreshEvaluatedPose();
+    }
+
     public void SetAnimationLayer(
         int layerIndex,
         AnimationClip clip,

@@ -27,7 +27,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// Document for a <c>.skeletonAnim</c> asset: the animated character in the standard viewport (ADR-0300), on the preview world
+/// Document for a <c>.skeletonAnim</c> asset: the animated character in the standard viewport (ADR-0307), on the preview world
 /// this panel builds, with the Play, Pause, Mode and Reset commands in a toolbar above the view. The source, status, metrics
 /// and playback options are in the Inspector (<see cref="CreateInspectorContent"/>) while the tab is the active document.
 /// </summary>
@@ -139,7 +139,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         {
             EnsurePreviewSceneCreated();
 
-            // ADR-0300: the preview world of the clip is shown in the standard viewport, which frames the character when it opens.
+            // ADR-0307: the preview world of the clip is shown in the standard viewport, which frames the character when it opens.
             // A click selects the character, so F frames it again as in the entity document; it cannot be moved.
             _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)
             {

@@ -17,7 +17,7 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 - `MGPropertyGrid` existe (`MGUI/MGUI.Core/UI/MGPropertyGrid.cs`), avec un plan MGUI à 4 tâches ⚪ (`MGUI/docs/Tasks/propertygrid-tasks.md`) ; aucun inspecteur de CasaEngine ne l'utilise (`rg MGPropertyGrid` hors `MGUI/`).
 - `EntityDetailsPanel` et `ComponentEditors/` construisent des grilles 2 colonnes à libellé fixe de 160 px ; les inspecteurs d'asset ont chacun leurs lignes faites à la main (détail : analyse §2.2).
 - `VirtualizingStackPanel` impose une hauteur d'élément uniforme (`MGUI/MGUI.Core/UI/Containers/VirtualizingStackPanel.cs`, résumé de classe).
-- Branche `chantier/asset-preview-standardization` non fusionnée, worktree séparé : elle ajoute des lignes d'Inspector faites à la main (analyse §2.4). ADR-0300 y est réservée ; ce plan prévoit **ADR-0301** côté CasaEngine et **ADR-0042** dans MGUI.
+- Branche `chantier/asset-preview-standardization` non fusionnée, worktree séparé : elle ajoute des lignes d'Inspector faites à la main (analyse §2.4). ADR-0307 y est réservée ; ce plan prévoit **ADR-0308** côté CasaEngine et **ADR-0042** dans MGUI.
 
 ## Questions à l'auteur (à trancher avant approbation)
 
@@ -49,7 +49,7 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 | D8 | Q8 : largeur de libellé en pixels, bornée par un minimum et un maximum exprimés en fraction de la largeur. |
 | D9 | Q10 : phase 1 (MGUI) tout de suite ; phase 2 (éditeur) après fusion de `chantier/asset-preview-standardization`. |
 | D10 | Q11 : page dans `MGUI.Samples` et Inspector de l'éditeur. |
-| D11 | Q9 (2026-12-11) : les métadonnées absentes de `System.ComponentModel` sont des attributs du runtime CasaEngine, posés sur la propriété (comme `[Range]` d'Unity) : plage min / max, pas, section avancée. Attributs neutres, sans dépendance à MGUI ni à l'éditeur, lus par l'éditeur ; ajout d'API publique additif, consigné dans ADR-0301. |
+| D11 | Q9 (2026-12-11) : les métadonnées absentes de `System.ComponentModel` sont des attributs du runtime CasaEngine, posés sur la propriété (comme `[Range]` d'Unity) : plage min / max, pas, section avancée. Attributs neutres, sans dépendance à MGUI ni à l'éditeur, lus par l'éditeur ; ajout d'API publique additif, consigné dans ADR-0308. |
 
 ## Règles d'exécution pour l'agent
 
@@ -85,7 +85,7 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 - Fichiers : `MGUI/docs/decisions/0042-<titre>.md` + `MGUI/docs/decisions/README.md` (architecture du contrôle : modèle en arbre, éditeurs publics enregistrables, annulation chez l'hôte, virtualisation retenue) ; `docs/decisions/0301-<titre>.md` + `docs/decisions/README.md` (l'Inspector de l'éditeur adopte le contrôle, persistance, métadonnées) ; `MGUI/docs/Tasks/propertygrid-tasks.md` (statut selon Q1).
 - Validation : `bash Tools/check-docs.sh --strict` sans nouvelle erreur.
 - Commits : `docs(decisions): inspector control architecture` (MGUI) ; `docs(decisions): the editor inspector uses the MGUI inspector control` (CasaEngine).
-- Note de validation (2026-12-11) : MGUI ADR-0042 `Accepted` (0041 est prise par l'ADR non fusionnée de `fix/deferred-keyboard-focus`), ADR-0301 `Proposed` (attributs `InspectorRangeAttribute`, `InspectorStepAttribute`, `InspectorAdvancedAttribute` dans `CasaEngine/Core/Inspection/`) ; `propertygrid-tasks.md` marqué remplacé ; `check-docs.sh --strict` : code de sortie 0.
+- Note de validation (2026-12-11) : MGUI ADR-0042 `Accepted` (0041 est prise par l'ADR non fusionnée de `fix/deferred-keyboard-focus`), ADR-0308 `Proposed` (attributs `InspectorRangeAttribute`, `InspectorStepAttribute`, `InspectorAdvancedAttribute` dans `CasaEngine/Core/Inspection/`) ; `propertygrid-tasks.md` marqué remplacé ; `check-docs.sh --strict` : code de sortie 0.
 
 ---
 
@@ -136,7 +136,7 @@ Fonctionnalités de la V1 : celles notées P1 dans l'analyse (F1, F2, F4 à F7, 
 
 ### ✅ T2.0 — Attributs d'inspection dans le runtime (D11)
 
-- Objectif : attributs additifs pour la plage (min, max), le pas et la section avancée, dans le projet `CasaEngine`, dossier `CasaEngine/Core/` à côté de `Core/Serialization/SerializedPropertyAttribute.cs` (nom exact du dossier et des attributs fixé dans ADR-0301) ; aucune référence à MGUI ni à l'éditeur ; doc XML courte ; aucun changement de sérialisation.
+- Objectif : attributs additifs pour la plage (min, max), le pas et la section avancée, dans le projet `CasaEngine`, dossier `CasaEngine/Core/` à côté de `Core/Serialization/SerializedPropertyAttribute.cs` (nom exact du dossier et des attributs fixé dans ADR-0308) ; aucune référence à MGUI ni à l'éditeur ; doc XML courte ; aucun changement de sérialisation.
 - Fichiers : nouveaux fichiers d'attributs ; quelques propriétés de composants annotées pour la démonstration (Light, Camera : liste dans la note de tâche).
 - Validation : `dotnet build CasaEngine.MonoGame.sln` ; tests `CasaEngine.Tests` (attribut lu sur une propriété annotée, valeurs invalides min > max refusées à la construction).
 - Commit : `feat(engine): add inspector metadata attributes for component properties`

@@ -1,4 +1,4 @@
-# ADR-0300: A viewable asset opens in the standard viewport, with its details in the Inspector
+# ADR-0307: A viewable asset opens in the standard viewport, with its details in the Inspector
 
 - **Status**: Accepted
 - **Date**: 2026-12-11

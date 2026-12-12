@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Editor.Inspector;
 
 /// <summary>
-/// The editor-side memory of the inspectors (ADR-0301): for each inspector, named by a key ("entity", "material"...), the
+/// The editor-side memory of the inspectors (ADR-0308): for each inspector, named by a key ("entity", "material"...), the
 /// expanded state of its groups and the width of its label column. Kept per project in
 /// <c>.casaeditor/inspector.editor.json</c>; never part of an asset.
 /// </summary>

@@ -38,6 +38,7 @@ internal sealed class CutsceneDetailsPanel
 
     private readonly MGWindow _window;
     private readonly List<DetailRow> _rows = new();
+    private readonly List<RoleRow> _roleRows = new();
 
     private MGScrollViewer? _root;
     private MGStackPanel? _content;
@@ -47,6 +48,8 @@ internal sealed class CutsceneDetailsPanel
     private CutsceneActionData? _builtFor;
     private bool _isUpdating;
     private bool _isFlushing;
+    private string _builtRolesKey = string.Empty;
+    private RoleRow? _newRoleRow;
 
     public CutsceneDetailsPanel(MGWindow window)
     {
@@ -60,6 +63,12 @@ internal sealed class CutsceneDetailsPanel
     internal CutsceneActionData? BuiltFor => _builtFor;
 
     internal IReadOnlyList<DetailRow> Rows => _rows;
+
+    /// <summary>The rows of the declared roles of the cutscene view, in the order of the asset.</summary>
+    internal IReadOnlyList<RoleRow> RoleRows => _roleRows;
+
+    /// <summary>The row that declares a new role, shown in the cutscene view.</summary>
+    internal RoleRow? NewRoleRow => _newRoleRow;
 
     internal MGStackPanel? Content => _content;
 
@@ -131,6 +140,11 @@ internal sealed class CutsceneDetailsPanel
             {
                 _rows[index].Flush();
             }
+
+            for (int index = 0; index < _roleRows.Count; index++)
+            {
+                _roleRows[index].Flush();
+            }
         }
         finally
         {
@@ -159,7 +173,7 @@ internal sealed class CutsceneDetailsPanel
         }
 
         var selected = document.SelectedAction;
-        if (selected != null && ReferenceEquals(selected, _builtFor))
+        if (selected != null && ReferenceEquals(selected, _builtFor) && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal))
         {
             RefreshValues(selected);
             return;
@@ -193,10 +207,19 @@ internal sealed class CutsceneDetailsPanel
         }
 
         _rows.Clear();
+        for (int index = 0; index < _roleRows.Count; index++)
+        {
+            _roleRows[index].Detach();
+        }
+
+        _roleRows.Clear();
+        _newRoleRow?.Detach();
+        _newRoleRow = null;
         _content.TryRemoveAll();
         _messagesStack = null;
         _pathText = null;
         _builtFor = null;
+        _builtRolesKey = _document == null ? string.Empty : GetRolesKey(_document);
 
         var session = _document?.Session;
         if (_document == null || session == null)
@@ -221,6 +244,8 @@ internal sealed class CutsceneDetailsPanel
         AddTitle(readOnly?.AssetName ?? "Cutscene");
         AddSecondary(string.IsNullOrWhiteSpace(document.LoadedRelativePath) ? "No source path." : document.LoadedRelativePath!);
         AddNote("Select an action in the Hierarchy\nto edit its properties.");
+
+        AddRolesSection(document);
 
         AddSection("Validation");
         var validationStack = NewStack();
@@ -267,6 +292,31 @@ internal sealed class CutsceneDetailsPanel
         }
 
         _content.TryAddChild(grid);
+    }
+
+    private static string GetRolesKey(CutsceneAssetInspectorPanel document) => string.Join("\n", document.Roles);
+
+    /// <summary>
+    /// The roles of the cutscene (ADR-0302): one editable row per declared role, which renames it, with a button that removes
+    /// it, then a row that declares a new one. Their place is the cutscene view, which is the asset-level part of the panel.
+    /// </summary>
+    private void AddRolesSection(CutsceneAssetInspectorPanel document)
+    {
+        AddSection("Roles");
+        AddNote("An action targets a role with $name\nin its entity field.");
+        var stack = NewStack();
+        _content!.TryAddChild(stack);
+
+        var roles = document.Roles;
+        for (int index = 0; index < roles.Count; index++)
+        {
+            var row = new RoleRow(this, index, roles[index]);
+            _roleRows.Add(row);
+            stack.TryAddChild(row.Element);
+        }
+
+        _newRoleRow = new RoleRow(this, -1, string.Empty);
+        stack.TryAddChild(_newRoleRow.Element);
     }
 
     private void BuildActionView(CutsceneAssetInspectorPanel document, CutsceneEditSession session, CutsceneActionData action)
@@ -334,7 +384,7 @@ internal sealed class CutsceneDetailsPanel
             }
             else if (property.Semantic == CutsceneActionPropertySemantic.Entity && _document?.Preview?.World != null)
             {
-                var names = new List<string>(_document.GetPreviewEntityNames());
+                var names = _document.GetEntityChoices();
                 if (names.Count > 0)
                 {
                     return new ChoiceRow(this, action, property, null, names);
@@ -1448,6 +1498,148 @@ internal sealed class CutsceneDetailsPanel
             }
 
             Complete(Owner.WriteText(Action, _property, _textBox.Text ?? string.Empty));
+        }
+    }
+
+    /// <summary>
+    /// A role of the cutscene: its name in a text box, validated by Enter or by the loss of the focus, which renames it, and a
+    /// button that removes it. The row with no role (<see cref="IsNew"/>) declares a new one with Enter or its button. A
+    /// refusal is shown under the row and nothing is written.
+    /// </summary>
+    internal sealed class RoleRow
+    {
+        private readonly CutsceneDetailsPanel _owner;
+        private readonly int _index;
+        private readonly string _committedText;
+        private readonly MGStackPanel _element;
+        private readonly MGTextBox _textBox;
+        private readonly MGButton _button;
+        private readonly MGTextBlock _error;
+        private readonly CutsceneTextCommitBinding _binding;
+
+        public RoleRow(CutsceneDetailsPanel owner, int index, string name)
+        {
+            _owner = owner;
+            _index = index;
+            _committedText = name;
+
+            _textBox = new MGTextBox(owner._window, CharacterLimit: 64)
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Center,
+                HasStableTextFootprint = true,
+                AcceptsReturn = false,
+                AcceptsTab = false,
+                MinWidth = 60,
+            };
+            _textBox.SetText(name);
+            _binding = new CutsceneTextCommitBinding(owner._window, _textBox, OnCommit);
+
+            _button = new MGButton(owner._window, _ => Activate())
+            {
+                Padding = new Thickness(6, 2, 6, 2),
+                Margin = new Thickness(2, 0, 0, 0),
+                PreferredWidth = IsNew ? 44 : ClearSlotWidth,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            _button.SetContent(new MGTextBlock(owner._window, IsNew ? "Add" : "x", null, null, false)
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+            var dock = new MGDockPanel(owner._window)
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+            };
+            dock.TryAddChild(_button, Dock.Right);
+            dock.TryAddChild(_textBox, Dock.Left);
+
+            _error = new MGTextBlock(owner._window, string.Empty, Color.Orange, null, false)
+            {
+                WrapText = true,
+                Visibility = Visibility.Collapsed,
+            };
+
+            _element = new MGStackPanel(owner._window, Orientation.Vertical)
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Spacing = 2,
+            };
+            _element.TryAddChild(dock);
+            _element.TryAddChild(_error);
+        }
+
+        /// <summary>True for the row that declares a new role.</summary>
+        public bool IsNew => _index < 0;
+
+        /// <summary>The line to add to the panel.</summary>
+        public MGElement Element => _element;
+
+        public MGTextBox TextBox => _textBox;
+
+        public MGButton Button => _button;
+
+        /// <summary>The reason the last write was refused, or empty.</summary>
+        public string ErrorText => _error.Text ?? string.Empty;
+
+        public bool HasPendingText => !string.Equals(_textBox.Text ?? string.Empty, _committedText, StringComparison.Ordinal);
+
+        public void Detach() => _binding.Detach();
+
+        /// <summary>Writes a name typed and not validated, for a role that exists.</summary>
+        public void Flush()
+        {
+            if (!IsNew && HasPendingText)
+            {
+                OnCommit(false);
+            }
+        }
+
+        /// <summary>What the button does: declares the typed role, or removes this one.</summary>
+        public void Activate()
+        {
+            string? document = _owner._document == null ? "No cutscene is open." : null;
+            string? refusal = document ?? (IsNew
+                ? _owner._document!.AddRole(_textBox.Text ?? string.Empty)
+                : _owner._document!.RemoveRole(_index));
+            ShowError(refusal);
+        }
+
+        private void OnCommit(bool isEnter)
+        {
+            if (_owner._isUpdating || _owner._document == null)
+            {
+                return;
+            }
+
+            if (IsNew)
+            {
+                if (isEnter)
+                {
+                    Activate();
+                }
+
+                return;
+            }
+
+            if (HasPendingText)
+            {
+                string? refusal = _owner._document.RenameRole(_index, _textBox.Text ?? string.Empty);
+                if (refusal != null)
+                {
+                    _textBox.SetText(_committedText);
+                }
+
+                ShowError(refusal);
+            }
+        }
+
+        private void ShowError(string? message)
+        {
+            bool has = !string.IsNullOrEmpty(message);
+            _error.SetText(message ?? string.Empty);
+            _error.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 }

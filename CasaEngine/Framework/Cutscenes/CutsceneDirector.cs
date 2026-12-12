@@ -1,6 +1,8 @@
 using System.Collections;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.AI.Navigation;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -11,6 +13,9 @@ public sealed class CutsceneDirector
 {
     private readonly World _world;
     private readonly List<NavigationAgentComponent> _activeNavigationAgents = [];
+    private readonly Dictionary<string, Entity> _roleBindings = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, float> _playParameters = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, RolePose> _rolePoses = new(StringComparer.Ordinal);
     private CutsceneAsset _currentAsset;
     private CutsceneValidationResult _lastValidation = new();
     private CoroutineHandle _activeHandle = CoroutineHandle.Invalid;
@@ -24,9 +29,89 @@ public sealed class CutsceneDirector
     private int _playToken;
     private bool _endRaised = true;
 
+    private readonly CoroutineManager _manualCoroutines;
+    private long _manualStepIndex;
+    private bool _isStepping;
+
     public CutsceneDirector(World world)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
+    }
+
+    /// <summary>
+    /// A director on a clock the game advances (ADR-0304): its coroutines run on a manager of its own, which only
+    /// <see cref="Step"/> updates, <paramref name="stepsPerSecond"/> steps per second.
+    /// </summary>
+    internal CutsceneDirector(World world, int stepsPerSecond)
+        : this(world)
+    {
+        if (stepsPerSecond <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stepsPerSecond), stepsPerSecond, "A game-driven clock needs a positive number of steps per second.");
+        }
+
+        StepsPerSecond = stepsPerSecond;
+        _manualCoroutines = new CoroutineManager { RunsStartedCoroutinesInSameUpdate = true };
+    }
+
+    /// <summary>The index of the current or next step of a game-driven clock; it grows by one after each <see cref="Step"/>.</summary>
+    internal long ManualStepIndex => _manualStepIndex;
+
+    /// <summary>True for a director whose clock only <see cref="Step"/> advances (ADR-0304); the world never advances it.</summary>
+    public bool IsManualClock => _manualCoroutines != null;
+
+    /// <summary>The steps per second of a game-driven clock (ADR-0304); 0 for a director the world advances.</summary>
+    public int StepsPerSecond { get; }
+
+    /// <summary>
+    /// The steps a positive duration lasts on a game-driven clock (ADR-0304 P2): the first step at which the elapsed time
+    /// reaches it, within a thousandth of a step, and at least one, as a positive wait of the world lasts at least one update.
+    /// </summary>
+    internal int StepsFor(double seconds)
+    {
+        double steps = Math.Ceiling(seconds * StepsPerSecond - 0.001);
+        return steps < 1d ? 1 : steps >= int.MaxValue ? int.MaxValue : (int)steps;
+    }
+
+    /// <summary>
+    /// The coroutine manager the plays of this director run on: the world's, or its own for a game-driven clock (ADR-0304).
+    /// Read lazily, because the world's own director is built before the world holds its runtime systems.
+    /// </summary>
+    internal CoroutineManager Coroutines => _manualCoroutines ?? _world.RuntimeSystems.CoroutineManager;
+
+    /// <summary>
+    /// Advances a director on a game-driven clock by one step (ADR-0304): its coroutines run once with a delta of
+    /// 1 / <see cref="StepsPerSecond"/>, then the play clock counts the step, if the same play is still running. The time
+    /// of the play is the step count divided by the rate, so that it never drifts. Exceptions of the coroutines follow
+    /// <see cref="CoroutineManager.ThrowCoroutineExceptionsInDebug"/> of the world's manager.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The world advances this director, or a handler calls Step during a step.</exception>
+    public void Step()
+    {
+        if (_manualCoroutines == null)
+        {
+            throw new InvalidOperationException("Step only advances a director created with a game-driven clock (WorldRuntimeSystems.CreateCutsceneDirector(int)).");
+        }
+
+        if (_isStepping)
+        {
+            throw new InvalidOperationException("Step cannot be called while the same director is stepping.");
+        }
+
+        _isStepping = true;
+        try
+        {
+            int playToken = _playToken;
+            float delta = 1f / StepsPerSecond;
+            _manualCoroutines.ThrowCoroutineExceptionsInDebug = _world.RuntimeSystems.CoroutineManager.ThrowCoroutineExceptionsInDebug;
+            _manualCoroutines.Update(new CoroutineUpdateContext(delta, delta, 1f, _manualStepIndex));
+            _manualStepIndex++;
+            AdvancePlayClock(playToken, delta);
+        }
+        finally
+        {
+            _isStepping = false;
+        }
     }
 
     /// <summary>
@@ -74,6 +159,15 @@ public sealed class CutsceneDirector
     public event CutsceneActionNotificationHandler ActionEnded;
 
     /// <summary>
+    /// Raised when an Event action runs, with the play clock at that moment (ADR-0302). Only while the play is neither failed,
+    /// superseded nor stopped. Without a subscriber nothing is done. An exception thrown by a handler is logged and does not
+    /// interrupt the play (rethrown only when <see cref="CoroutineManager.ThrowCoroutineExceptionsInDebug"/> is set). A handler
+    /// may call <see cref="Stop"/> or <see cref="Play(CutsceneAsset)"/>: the play it ends runs nothing more, and a play it starts
+    /// stands, as when an <see cref="Ended"/> handler does so.
+    /// </summary>
+    public event CutsceneEventHandler EventRaised;
+
+    /// <summary>
     /// Seconds of the play in progress, counted by the scaled frame delta that the coroutines use. Zero at each
     /// <see cref="Play"/>, advanced after the coroutine update of every update that leaves the same play running, so that
     /// the first step of a play sees 0.
@@ -83,11 +177,54 @@ public sealed class CutsceneDirector
     /// <summary>Updates of the play in progress that advanced <see cref="PlayElapsedSeconds"/>.</summary>
     public long PlayElapsedFrames { get; private set; }
 
-    public bool IsPlaying => _activeHandle.IsValid && _world.RuntimeSystems.CoroutineManager.IsRunning(_activeHandle);
+    public bool IsPlaying => _activeHandle.IsValid && Coroutines.IsRunning(_activeHandle);
 
+    /// <summary>Plays an asset that binds no role. An asset that declares roles is invalid for this call.</summary>
     public void Play(CutsceneAsset asset)
     {
+        PlayCore(asset, null, null);
+    }
+
+    /// <summary>
+    /// Plays an asset, binding each role it declares to an entity (ADR-0302). An action that targets <c>$name</c> acts on
+    /// the entity bound to <c>name</c>, looked up when the action starts: it fails like an entity that is not found when
+    /// that entity is no longer in the world. A declared role without a bound entity starts nothing: the state is
+    /// Invalid and the validation messages name the role. Bindings of roles the asset does not declare are ignored. The
+    /// bindings are copied: they do not outlive the play, and changing <paramref name="roles"/> later changes nothing.
+    /// The play also records the local pose of the root component of each bound entity, which a RestoreTransform action
+    /// returns the entity to (ADR-0303). Everything else is as for <see cref="Play(CutsceneAsset)"/>.
+    /// </summary>
+    public void Play(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+
+        PlayCore(asset, roles, null);
+    }
+
+    /// <summary>
+    /// Plays an asset like <see cref="Play(CutsceneAsset, IReadOnlyDictionary{string, Entity})"/>, and gives it named numbers
+    /// that its actions read (ADR-0303), like the <c>stop_distance_add</c> of <c>MoveRelative</c>. An action that names a
+    /// parameter this call does not supply starts nothing: the state is Invalid and the validation messages name the
+    /// parameter and the cutscene. Parameters the asset does not name are ignored. Names compare ordinally, whatever the
+    /// comparer of <paramref name="parameters"/>. The parameters are copied: they do not outlive the play, and changing
+    /// <paramref name="parameters"/> later changes nothing.
+    /// </summary>
+    public void Play(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles, IReadOnlyDictionary<string, float> parameters)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        PlayCore(asset, roles, parameters);
+    }
+
+    private void PlayCore(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles, IReadOnlyDictionary<string, float> parameters)
+    {
         ArgumentNullException.ThrowIfNull(asset);
+
+        if (IsReleased)
+        {
+            throw new InvalidOperationException("This CutsceneDirector was released by its world and cannot play.");
+        }
 
         if (IsPlaying || IsFailureAwaitingEnd)
         {
@@ -106,17 +243,52 @@ public sealed class CutsceneDirector
         PlayElapsedFrames = 0;
         _endRaised = true;
         ResetActiveActionDebug();
+        _roleBindings.Clear();
+        _playParameters.Clear();
+        _rolePoses.Clear();
+        // Copied first, so that the check below reads the bindings the actions will read: role names compare ordinally,
+        // whatever the comparer of the caller's dictionary.
+        if (roles != null)
+        {
+            foreach (KeyValuePair<string, Entity> binding in roles)
+            {
+                _roleBindings[binding.Key] = binding.Value;
+            }
+        }
+
+        if (parameters != null)
+        {
+            foreach (KeyValuePair<string, float> parameter in parameters)
+            {
+                _playParameters[parameter.Key] = parameter.Value;
+            }
+        }
+
         _lastValidation = asset.Validate();
+        ReportUnboundRoles(asset);
+        ReportMissingParameters(asset);
+        if (_manualCoroutines != null && asset.RootAction != null)
+        {
+            ReportWorldTimeActions(asset, asset.RootAction, "root_action");
+        }
+
         if (!_lastValidation.IsValid)
         {
+            _roleBindings.Clear();
+            _playParameters.Clear();
+            _rolePoses.Clear();
             _activeHandle = CoroutineHandle.Invalid;
             _state = CutsceneRuntimeState.Invalid;
             return;
         }
 
+        RecordRolePoses();
+
         _state = CutsceneRuntimeState.Playing;
         _endRaised = false;
-        _activeHandle = _world.RuntimeSystems.CoroutineManager.StartCoroutine(RunAsset(asset, _playToken), this, $"Cutscene:{asset.Name}");
+        // A play started during a step runs from the next step (ADR-0306 P3), even on a manager that runs the coroutines
+        // started during its update.
+        _activeHandle = Coroutines.StartCoroutineOnNextUpdate(RunAsset(asset, _playToken), this, $"Cutscene:{asset.Name}");
     }
 
     public void Stop()
@@ -185,6 +357,163 @@ public sealed class CutsceneDirector
         RaiseEnded(_state);
     }
 
+    /// <summary>The entity bound to the role by the play in progress, or null when none is bound (or no play holds bindings).</summary>
+    internal Entity GetBoundEntity(string roleName)
+        => _roleBindings.TryGetValue(roleName, out Entity entity) ? entity : null;
+
+    /// <summary>The value of the play parameter given by the play in progress, false when it gave none under that name.</summary>
+    internal bool TryGetPlayParameter(string parameterName, out float value)
+        => _playParameters.TryGetValue(parameterName, out value);
+
+    /// <summary>
+    /// The local pose the root component of the entity bound to the role had when the play started, false when the play bound
+    /// no entity with a root component under that role. Read by RestoreTransform (ADR-0303).
+    /// </summary>
+    internal bool TryGetRolePose(string roleName, out Vector3 localPosition, out Quaternion localOrientation)
+    {
+        if (_rolePoses.TryGetValue(roleName, out RolePose pose))
+        {
+            localPosition = pose.LocalPosition;
+            localOrientation = pose.LocalOrientation;
+            return true;
+        }
+
+        localPosition = Vector3.Zero;
+        localOrientation = Quaternion.Identity;
+        return false;
+    }
+
+    /// <summary>
+    /// Records the local pose (relative to the parent, never the world one) of the root component of each bound entity, for
+    /// RestoreTransform. Called once per valid play, after the bindings are copied and before anything runs, in the kept
+    /// dictionary: nothing is allocated once it has grown to the number of roles the game binds.
+    /// </summary>
+    private void RecordRolePoses()
+    {
+        foreach (KeyValuePair<string, Entity> binding in _roleBindings)
+        {
+            SceneComponent root = binding.Value?.RootComponent;
+            if (root != null)
+            {
+                _rolePoses[binding.Key] = new RolePose(root.LocalPosition, root.LocalOrientation);
+            }
+        }
+    }
+
+    /// <summary>The local pose of a root component, recorded when a play starts.</summary>
+    private readonly record struct RolePose(Vector3 LocalPosition, Quaternion LocalOrientation);
+
+    /// <summary>Makes the play invalid, with a message that names the role, for each declared role without an entity.</summary>
+    private void ReportUnboundRoles(CutsceneAsset asset)
+    {
+        for (int index = 0; index < asset.Roles.Count; index++)
+        {
+            string roleName = asset.Roles[index];
+            if (roleName == null || !_roleBindings.TryGetValue(roleName, out Entity entity) || entity == null)
+            {
+                _lastValidation.AddError($"roles[{index}]", $"Role '{roleName}' of cutscene '{asset.Name}' is not bound to an entity.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Makes the play invalid, with a message that names the parameter and the cutscene, for each action that reads a play
+    /// parameter the play did not supply. The validator does not know the parameters of a play, so this is checked here, on
+    /// the ordinal copy the actions will read.
+    /// </summary>
+    private void ReportMissingParameters(CutsceneAsset asset)
+    {
+        if (asset.RootAction != null)
+        {
+            ReportMissingParameters(asset, asset.RootAction, "root_action");
+        }
+    }
+
+    private void ReportMissingParameters(CutsceneAsset asset, CutsceneActionData action, string path)
+    {
+        string parameterName = CutscenePlayParameters.GetParameterReference(action);
+        if (parameterName != null && !_playParameters.ContainsKey(parameterName))
+        {
+            _lastValidation.AddError(path, $"Play parameter '{parameterName}' of cutscene '{asset.Name}' is not supplied, and {action.Type} reads it.");
+        }
+
+        List<CutsceneActionData> children = action switch
+        {
+            SequenceCutsceneActionData sequence => sequence.Actions,
+            ParallelCutsceneActionData parallel => parallel.Actions,
+            RepeatCutsceneActionData repeat => repeat.Actions,
+            AtCutsceneActionData at => at.Actions,
+            _ => null,
+        };
+
+        if (children == null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < children.Count; index++)
+        {
+            if (children[index] != null)
+            {
+                ReportMissingParameters(asset, children[index], $"{path}.actions[{index}]");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
+    /// time or the world's frames, which the director's steps do not drive. PlaySound, PlayMusic and StopMusic only start
+    /// something at a step and are allowed; FadeMusic follows the steps of the director.
+    /// </summary>
+    internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
+    {
+        MoveToCutsceneActionData => "the character motion system moves the entity on the world's updates",
+        NavigateToCutsceneActionData => "the navigation agent moves the entity on the world's updates",
+        FadeScreenCutsceneActionData => "the screen effect service ramps the fade on the world's updates",
+        FadeScreenFramesCutsceneActionData => "the screen effect service ramps the fade on the world's frames",
+        PlayVideoCutsceneActionData => "a video plays on its own time",
+        PlayVideoSpriteCutsceneActionData => "a video plays on its own time",
+        StartVideoSpriteCutsceneActionData => "a video plays on its own time",
+        PlayCameraTrackCutsceneActionData => "the camera track advances on the world's updates",
+        StartCameraTrackCutsceneActionData => "the camera track advances on the world's updates",
+        MoveSpriteCutsceneActionData => "the sprite moves on the world's updates",
+        TintSpriteCutsceneActionData => "the sprite is tinted on the world's updates",
+        ExitOnInputCutsceneActionData => "input is read on the world's frames",
+        PlayClipCutsceneActionData { FadeSeconds: > 0f } => "a cross-fade of clips advances on the world's updates",
+        _ => null,
+    };
+
+    private void ReportWorldTimeActions(CutsceneAsset asset, CutsceneActionData action, string path)
+    {
+        string reason = GetWorldTimeReason(action);
+        if (reason != null)
+        {
+            _lastValidation.AddError(path, $"{action.Type} of cutscene '{asset.Name}' cannot play on a game-driven clock: {reason} (it follows the world's time).");
+        }
+
+        List<CutsceneActionData> children = action switch
+        {
+            SequenceCutsceneActionData sequence => sequence.Actions,
+            ParallelCutsceneActionData parallel => parallel.Actions,
+            RepeatCutsceneActionData repeat => repeat.Actions,
+            AtCutsceneActionData at => at.Actions,
+            _ => null,
+        };
+
+        if (children == null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < children.Count; index++)
+        {
+            if (children[index] != null)
+            {
+                ReportWorldTimeActions(asset, children[index], $"{path}.actions[{index}]");
+            }
+        }
+    }
+
     /// <summary>
     /// Starts the watch of an ExitOnInput action for the rest of the play, in place of the one in progress. A superseded
     /// or failed play arms nothing.
@@ -199,7 +528,7 @@ public sealed class CutsceneDirector
         }
 
         StopInputWatch();
-        _inputWatchHandle = _world.RuntimeSystems.CoroutineManager.StartCoroutine(watch.Run(), this, "CutsceneInputWatch");
+        _inputWatchHandle = Coroutines.StartCoroutine(watch.Run(), this, "CutsceneInputWatch");
     }
 
     /// <summary>Stops the watch, if any. Called before every Ended, so that no watch survives its play.</summary>
@@ -207,14 +536,14 @@ public sealed class CutsceneDirector
     {
         if (_inputWatchHandle.IsValid)
         {
-            _world.RuntimeSystems.CoroutineManager.StopCoroutine(_inputWatchHandle);
+            Coroutines.StopCoroutine(_inputWatchHandle);
             _inputWatchHandle = CoroutineHandle.Invalid;
         }
     }
 
     private void StopOwnedWork(string navigationStopReason)
     {
-        _world.RuntimeSystems.CoroutineManager.StopAllCoroutines(this);
+        Coroutines.StopAllCoroutines(this);
         _world.RuntimeSystems.CharacterMotion.CancelOwner(this);
         CancelActiveNavigationAgents(navigationStopReason);
     }
@@ -228,6 +557,11 @@ public sealed class CutsceneDirector
 
         _endRaised = true;
         StopInputWatch();
+
+        // The bindings, the parameters and the recorded poses end with their play, before a handler can start the next one with its own.
+        _roleBindings.Clear();
+        _playParameters.Clear();
+        _rolePoses.Clear();
         EventHandler<CutsceneEndedEventArgs> handler = Ended;
         if (handler == null)
         {
@@ -257,6 +591,15 @@ public sealed class CutsceneDirector
     internal int PlayToken => _playToken;
 
     /// <summary>
+    /// The value of <see cref="PlayToken"/> that the world noted at the start of its update, for an extra director (ADR-0302):
+    /// each director keeps its own, so that a director created or released during the update shifts no one else's.
+    /// </summary>
+    internal int PreUpdateToken { get; set; }
+
+    /// <summary>True once the world released this extra director: it is stopped, and it takes no new play.</summary>
+    internal bool IsReleased { get; set; }
+
+    /// <summary>
     /// Advances the play clock after a coroutine update, only when the play running now is the one that was running
     /// before the update (a play started during it, by an Ended handler or ExitOnInput, starts at 0) and is still playing.
     /// </summary>
@@ -267,8 +610,39 @@ public sealed class CutsceneDirector
             return;
         }
 
-        PlayElapsedSeconds += deltaTime;
         PlayElapsedFrames++;
+        if (_manualCoroutines != null)
+        {
+            // Computed from the step count, never accumulated, so that the time of a step never drifts (ADR-0304 D2).
+            PlayElapsedSeconds = (double)PlayElapsedFrames / StepsPerSecond;
+        }
+        else
+        {
+            PlayElapsedSeconds += deltaTime;
+        }
+    }
+
+    internal void RaiseEvent(EventCutsceneActionData action, int playToken)
+    {
+        CutsceneEventHandler handler = EventRaised;
+        if (handler == null || IsPlayAborted(playToken) || _state != CutsceneRuntimeState.Playing)
+        {
+            return;
+        }
+
+        var notification = new CutsceneEventNotification(action.Name, action.Payload, action, PlayElapsedSeconds, PlayElapsedFrames);
+        try
+        {
+            handler(in notification);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(new Exception($"A handler of CutsceneDirector.EventRaised threw for event '{action.Name}' of cutscene '{_currentAsset?.Name}'.", exception));
+            if (_world.RuntimeSystems.CoroutineManager.ThrowCoroutineExceptionsInDebug)
+            {
+                throw;
+            }
+        }
     }
 
     internal void RaiseActionStarted(CutsceneActionData action, int playToken)
@@ -299,8 +673,11 @@ public sealed class CutsceneDirector
         }
     }
 
-    /// <summary>True once the play identified by <paramref name="playToken"/> failed or was superseded by a newer play.</summary>
-    internal bool IsPlayAborted(int playToken) => playToken != _playToken || _state == CutsceneRuntimeState.Failed;
+    /// <summary>True once the play identified by <paramref name="playToken"/> failed, was stopped or was superseded by a newer play.</summary>
+    internal bool IsPlayAborted(int playToken) => playToken != _playToken || _state is CutsceneRuntimeState.Failed or CutsceneRuntimeState.Stopped;
+
+    /// <summary>True while the play identified by <paramref name="playToken"/> is the one playing (not completed, failed, stopped or superseded).</summary>
+    internal bool IsPlayingToken(int playToken) => playToken == _playToken && _state == CutsceneRuntimeState.Playing;
 
     internal void BeginNavigationAction(NavigateToCutsceneActionData action, NavigationAgentComponent navigationAgent)
     {
@@ -364,7 +741,7 @@ public sealed class CutsceneDirector
 
     private IReadOnlyList<CoroutineDebugInfo> GetActiveCutsceneCoroutines()
     {
-        IReadOnlyList<CoroutineDebugInfo> activeCoroutines = _world.RuntimeSystems.CoroutineManager.GetActiveCoroutines();
+        IReadOnlyList<CoroutineDebugInfo> activeCoroutines = Coroutines.GetActiveCoroutines();
         var cutsceneCoroutines = new List<CoroutineDebugInfo>();
         string ownerName = ToString();
 

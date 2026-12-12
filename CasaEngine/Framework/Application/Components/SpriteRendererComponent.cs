@@ -1,5 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
 
+using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Common;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Framework.Rendering;
@@ -55,6 +57,15 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // ADR-0171: factor of the red, green and blue channels of Color when it is posed on the shader, from 0 to 2. 1 for
         // every caller that gives none. Assigned on every entry, like DrawOrder.
         public float ColorScale;
+
+        // ADR-0301: the owner of an entry drawn with the screen texel snap (the component that asked for it, so a sprite without
+        // a screen grid is reported once), null for every other entry; and the source rectangle of the entry, in texels. Both
+        // are assigned on every entry, like DrawOrder.
+        public object ScreenTexelOwner;
+
+        // ADR-0301: the quad of the entry before its world transform, for the grid of an entry owned by a scene component.
+        public Matrix QuadMatrix;
+        public Rectangle SourceInTexture;
     }
 
     private const int NbSprites = 10000;
@@ -83,6 +94,9 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <summary>Content name of the effect that draws the free PSX quads (ADR-0068), loaded on the first such entry.</summary>
     internal const string PsxQuadContentName = "Shaders\\PsxQuad";
 
+    /// <summary>Content name of the effect that draws the sprites with the screen texel snap (ADR-0301), loaded on the first such entry.</summary>
+    internal const string ScreenTexelSpriteContentName = "Shaders\\ScreenTexelSprite";
+
     /// <summary>Test seam (ADR-0051): when set, receives the raw-alpha window instead of the effect parameter.</summary>
     internal Action<float, float> AlphaWindowWriter;
     private VertexPositionTexture[] _vertices = new VertexPositionTexture[NbSprites * 4];
@@ -93,6 +107,10 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     private Effect _effect;
     private Effect _alphaWindowEffect;
     private Effect _psxQuadEffect;
+    private Effect _screenTexelEffect;
+
+    // ADR-0301: the owners already reported for a sprite without a screen grid; filled once per owner, never per frame.
+    private readonly HashSet<object> _screenTexelWarnedOwners = new(ReferenceEqualityComparer.Instance);
     private bool _linearColor;
     private EffectParameter _alphaWindowParameter;
     private readonly CasaEngineGame _game;
@@ -231,7 +249,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         UpdateBuffer();
         _linearColor = frame.Environment.LinearColorActive;
-        Draw(frame.View, frame.Projection);
+        Draw(frame.View, frame.Projection, frame.Camera);
 
         graphicsDevice.DepthStencilState = previousDepthStencilState;
         graphicsDevice.RasterizerState = previousRasterizerState;
@@ -241,7 +259,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         Clear();
     }
 
-    private void Draw(Matrix view, Matrix projection)
+    private void Draw(Matrix view, Matrix projection, CameraComponent camera)
     {
         // The effect keeps its parameters from one draw to the next: start from the neutral window, whatever the last
         // draw that used the effect left behind.
@@ -291,6 +309,10 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         var currentNoCull = false;
         var psxQuadFramePosed = false;
 
+        // ADR-0301: the frame parameters of the screen texel effect are set once, on the first entry that uses it.
+        var viewProjection = view * projection;
+        var screenTexelFramePosed = false;
+
         for (var i = 0; i < _spriteDatas.Count; i++)
         {
             var spriteDisplayData = _spriteDatas[i];
@@ -313,6 +335,28 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             {
                 currentNoCull = spriteDisplayData.NoCull;
                 graphicsDevice.RasterizerState = currentNoCull ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
+            }
+
+            if (spriteDisplayData.ScreenTexelOwner != null
+                && TryComputeScreenGrid(in spriteDisplayData, camera, in view, in projection, in viewProjection, graphicsDevice.Viewport,
+                    out var gridOrigin, out var gridTexelSize))
+            {
+                var texelEffect = GetScreenTexelEffect();
+                if (!screenTexelFramePosed)
+                {
+                    texelEffect.Parameters["ViewProj"].SetValue(viewProjection);
+                    texelEffect.Parameters["ViewportSize"].SetValue(new Vector2(graphicsDevice.Viewport.Width, graphicsDevice.Viewport.Height));
+                    PoseColorPipeline(texelEffect, _linearColor);
+                    screenTexelFramePosed = true;
+                }
+
+                DrawScreenTexelEntry(texelEffect, in spriteDisplayData, gridOrigin, gridTexelSize, i, graphicsDevice);
+                continue;
+            }
+
+            if (spriteDisplayData.ScreenTexelOwner != null)
+            {
+                WarnNoScreenGrid(spriteDisplayData.ScreenTexelOwner);
             }
 
             if (spriteDisplayData.PsxQuad)
@@ -892,6 +936,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.IgnoresDepth = false;
         spriteDisplayData.NoCull = true;
         spriteDisplayData.PsxQuad = true;
+        spriteDisplayData.ScreenTexelOwner = null;
+        spriteDisplayData.SourceInTexture = sourceInTexture;
         spriteDisplayData.DrawOrder = 0;
         spriteDisplayData.Translucent = false;
         spriteDisplayData.ColorScale = 1f;
@@ -902,6 +948,65 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     private Effect GetPsxQuadEffect()
     {
         return _psxQuadEffect ??= _game.Content.Load<Effect>(PsxQuadContentName);
+    }
+
+    /// <summary>
+    /// The screen grid of a snapped entry (ADR-0301). An entry owned by a scene component is computed along its whole chain,
+    /// and the camera's, in double precision, so that layers far from the origin of the world agree; any other owner from the
+    /// world matrix of the entry.
+    /// </summary>
+    private static bool TryComputeScreenGrid(in SpriteDisplayData entry, CameraComponent camera, in Matrix view, in Matrix projection,
+        in Matrix viewProjection, Viewport viewport, out Vector2 gridOrigin, out Vector2 gridTexelSize)
+    {
+        if (entry.ScreenTexelOwner is SceneComponent owner)
+        {
+            return ScreenTexelGrid.TryCompute(owner, in entry.QuadMatrix, camera, in view, in projection, viewport.Width, viewport.Height,
+                entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
+        }
+
+        return ScreenTexelGrid.TryCompute(in entry.WorldMatrix, in viewProjection, viewport.Width, viewport.Height,
+            entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
+    }
+
+    private Effect GetScreenTexelEffect()
+    {
+        return _screenTexelEffect ??= _game.Content.Load<Effect>(ScreenTexelSpriteContentName);
+    }
+
+    /// <summary>
+    /// Draws one entry with the screen texel snap (ADR-0301): the effect picks the texel of each pixel from the grid of the
+    /// entry on the screen. Same blend, depth, culling and scissor as the plain entry; only the effect differs.
+    /// </summary>
+    private static void DrawScreenTexelEntry(Effect effect, in SpriteDisplayData entry, Vector2 gridOrigin, Vector2 gridTexelSize,
+        int index, GraphicsDevice graphicsDevice)
+    {
+        var source = entry.SourceInTexture;
+        effect.Parameters["Texture"].SetValue(entry.Texture);
+        effect.Parameters["TextureSize"].SetValue(new Vector2(entry.Texture.Width, entry.Texture.Height));
+        effect.Parameters["SourceRectangle"].SetValue(new Vector4(source.X, source.Y, source.Width, source.Height));
+        effect.Parameters["GridOrigin"].SetValue(gridOrigin);
+        effect.Parameters["GridTexelSize"].SetValue(gridTexelSize);
+        effect.Parameters["Color"].SetValue(ToShaderColor(entry.Color, entry.ColorScale));
+        effect.Parameters["World"].SetValue(entry.WorldMatrix);
+        effect.Parameters["AlphaWindow"].SetValue(new Vector2(entry.AlphaMin, entry.AlphaMax));
+        graphicsDevice.ScissorRectangle = entry.ScissorRectangle;
+
+        for (var j = 0; j < effect.CurrentTechnique.Passes.Count; j++)
+        {
+            effect.CurrentTechnique.Passes[j].Apply();
+            graphicsDevice.DrawIndexedPrimitives(PrimitiveType.TriangleList, index * 4, 0, 2);
+        }
+    }
+
+    // ADR-0301: a sprite that asks for the screen texel snap but has no screen grid (rotated about the view axis, tilted,
+    // behind the camera) is drawn on the plain path; it is reported once per owner, not on every frame.
+    private void WarnNoScreenGrid(object owner)
+    {
+        if (_screenTexelWarnedOwners.Add(owner))
+        {
+            var name = owner is ObjectBase named ? named.Name : owner.ToString();
+            Logs.WriteWarning($"Sprite '{name}': screen_texel_snap is set but the sprite does not project to an axis-aligned rectangle with a constant texel size; it is drawn without the snap.");
+        }
     }
 
     /// <summary>
@@ -1164,11 +1269,23 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     public void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, SpriteBlendMode blendMode,
         int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug)
     {
+        DrawSprite(sprite, in worldTransform, color, colorScale, blendMode, drawOrder, translucent, scissorRectangle, drawDebug,
+            screenTexelOwner: null);
+    }
+
+    /// <summary>
+    /// The overload above, drawn with the screen texel snap (ADR-0301) when <paramref name="screenTexelOwner"/> is not null:
+    /// the texel of each pixel is chosen from the grid of the sprite on the screen. The owner names the sprite in the warning
+    /// given once when it has no screen grid.
+    /// </summary>
+    internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, SpriteBlendMode blendMode,
+        int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner)
+    {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: false, RenderSortKey2D.Default,
             hasWorldTransform: true, in worldTransform, blendMode: blendMode, drawOrder: drawOrder, translucent: translucent,
-            colorScale: colorScale);
+            colorScale: colorScale, screenTexelOwner: screenTexelOwner);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1193,10 +1310,19 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     public void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, in RenderSortKey2D sortKey,
         SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug)
     {
+        DrawSprite(sprite, in worldTransform, color, colorScale, in sortKey, blendMode, scissorRectangle, drawDebug, screenTexelOwner: null);
+    }
+
+    /// <summary>
+    /// The overload above, drawn with the screen texel snap (ADR-0301) when <paramref name="screenTexelOwner"/> is not null.
+    /// </summary>
+    internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, in RenderSortKey2D sortKey,
+        SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner)
+    {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: true, in sortKey,
-            hasWorldTransform: true, in worldTransform, blendMode: blendMode, colorScale: colorScale);
+            hasWorldTransform: true, in worldTransform, blendMode: blendMode, colorScale: colorScale, screenTexelOwner: screenTexelOwner);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1255,7 +1381,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         Vector2 scale, Color color, float z, SpriteEffects effects, Rectangle scissorRectangle, bool drawDebug, bool hasSortKey, in RenderSortKey2D sortKey,
         bool hasWorldTransform = false, in Matrix worldTransform = default, SpriteBlendMode blendMode = SpriteBlendMode.Opaque, bool ignoresDepth = false,
         float alphaMin = NeutralAlphaMin, float alphaMax = NeutralAlphaMax, int drawOrder = 0, bool translucent = false,
-        float colorScale = 1f)
+        float colorScale = 1f, object screenTexelOwner = null)
     {
         if (texture2d == null)
         {
@@ -1295,6 +1421,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                 position.X - origin.X * scale.X + (sourceInTexture.Width / 2f) * scale.X,
                 position.Y + origin.Y * scale.Y - (sourceInTexture.Height / 2f) * scale.Y,
                 z));
+        spriteDisplayData.QuadMatrix = spriteDisplayData.WorldMatrix;
         if (hasWorldTransform)
         {
             spriteDisplayData.WorldMatrix *= worldTransform;
@@ -1312,6 +1439,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.DrawOrder = drawOrder;
         spriteDisplayData.Translucent = translucent;
         spriteDisplayData.ColorScale = colorScale;
+        spriteDisplayData.ScreenTexelOwner = screenTexelOwner;
+        spriteDisplayData.SourceInTexture = sourceInTexture;
         spriteDisplayData.Submission = _spriteDatas.Count;
         _spriteDatas.Add(spriteDisplayData);
 
