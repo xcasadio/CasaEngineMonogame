@@ -181,6 +181,15 @@ Constat (T4.1, sonde temporaire) : pendant la lecture, chaque `MoveSprite` est d
 - Commit : `docs(decisions): record the computed duration of sprite moves on the cutscene timeline`
 - Validation faite (2026-12-12) : ADR-0308 écrite et indexée ; `docs/editor/cutscene-editor.md` décrit la durée calculée, la règle des `Repeat` et cite l'ADR ; `bash Tools/check-docs.sh --strict` 0 violation.
 
+### ✅ T5.3 — La mesure d'un `MoveSprite` coupé s'arrête à l'action qui le coupe
+
+- Objectif : demandé par l'auteur le 2026-12-12 (« C'est possible de calculer le bon temps ? », puis « Oui »). La mesure suit la règle de D6 : un `MoveSprite` coupé par un autre `MoveSprite` du même sprite était mesuré jusqu'à la fin du second (`UpdateMoveTracks` attend `IsMoving` faux) et sa barre s'allongeait après une lecture.
+- Fichiers : `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs` ; `docs/editor/cutscene-editor.md` ; ADR-0308 (conséquences).
+- Étapes : dans `OnActionStarted`, un `ShowSprite`, `HideSprite` ou `MoveSprite` clôt le suivi du déplacement en cours de son sprite à son instant de début, avant de suivre un nouveau déplacement.
+- Validation : build ; tests ; lecture dans l'éditeur d'une copie temporaire de `SpriteCutsceneSample` (hors dépôt) où un déplacement est coupé par un autre.
+- Commit : `fix(editor): end the measure of a sprite move when the next action of its sprite starts`
+- Validation faite (2026-12-12) : la session de prévisualisation n'a pas de test unitaire (elle demande un monde qui tourne) ; copie temporaire de `loop.cutscene` avec `MoveSprite orb-left` coupé à 0,5 s par un second `MoveSprite` : mesure 0,5000 s, égale au calcul (avant : jusqu'à la fin du second, environ 1,30 s) ; le second, calculé 0,7960 s, est mesuré 0,8000 s (pas d'une frame) ; build 0 erreur ; tests complets 11774 réussis.
+
 ---
 
 ## Points ouverts

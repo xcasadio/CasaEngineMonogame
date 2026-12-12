@@ -694,6 +694,28 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     {
         _timings.OnStarted(in notification);
 
+        string? spriteName = notification.Action switch
+        {
+            MoveSpriteCutsceneActionData moveAction => moveAction.EntityName,
+            ShowSpriteCutsceneActionData showAction => showAction.EntityName,
+            HideSpriteCutsceneActionData hideAction => hideAction.EntityName,
+            _ => null,
+        };
+        if (spriteName == null)
+        {
+            return;
+        }
+
+        var sprite = FindSprite(spriteName);
+        if (sprite == null)
+        {
+            return;
+        }
+
+        // ADR-0308: the next ShowSprite, HideSprite or MoveSprite of a sprite stops its move. A new move keeps the sprite
+        // moving, so the end of the track cannot wait for IsMoving: the move ends here.
+        EndMoveTracks(sprite, notification.ElapsedSeconds);
+
         if (notification.Action is not MoveSpriteCutsceneActionData move
             || !_copyToOriginal.TryGetValue(move, out var original)
             || _timings.TryGetDuration(original, out _)
@@ -702,24 +724,41 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             return;
         }
 
+        _moveTracks.Add(new MoveTrack(sprite, original, notification.ElapsedSeconds));
+    }
+
+    private StaticSpriteComponent? FindSprite(string entityName)
+    {
         var world = _driver.World;
         if (world == null)
         {
-            return;
+            return null;
         }
 
         for (int index = 0; index < world.Entities.Count; index++)
         {
             var entity = world.Entities[index];
-            if (string.Equals(entity.Name, move.EntityName, StringComparison.Ordinal))
+            if (string.Equals(entity.Name, entityName, StringComparison.Ordinal))
             {
-                if (entity.RootComponent is StaticSpriteComponent sprite)
-                {
-                    _moveTracks.Add(new MoveTrack(sprite, original, notification.ElapsedSeconds));
-                }
-
-                return;
+                return entity.RootComponent as StaticSpriteComponent;
             }
+        }
+
+        return null;
+    }
+
+    private void EndMoveTracks(StaticSpriteComponent sprite, double elapsedSeconds)
+    {
+        for (int index = _moveTracks.Count - 1; index >= 0; index--)
+        {
+            var track = _moveTracks[index];
+            if (!ReferenceEquals(track.Sprite, sprite))
+            {
+                continue;
+            }
+
+            _timings.SetEffectDuration(track.Action, Math.Max(0d, elapsedSeconds - track.StartSeconds));
+            _moveTracks.RemoveAt(index);
         }
     }
 
