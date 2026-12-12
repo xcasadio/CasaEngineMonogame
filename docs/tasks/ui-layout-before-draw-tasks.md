@@ -146,10 +146,13 @@ le rendu (https://learn.microsoft.com/dotnet/desktop/wpf/advanced/layout).
   mise à jour suivante ; « rien pour une fenêtre valide » s'entend « aucune mise en page » ; (2) une fenêtre invalidée dans la même frame par une animation et
   par un écran est mise en page deux fois ; (3) limites hors périmètre déjà notées (popups, éditeur, survol sous une souris immobile).
 
-### ⏳ T1.3 — Recette de l'auteur
+### ✅ T1.3 — Recette de l'auteur
 
 - Objectif : l'auteur vérifie, dans son jeu, qu'un élément montré et déplacé par un écran apparaît directement à sa place.
 - Validation : accord de l'auteur noté ici.
+- Fait le 2026-12-12 : accord de l'auteur, « ok merge dans main du moteur et mets à jour le pointeur ». Mesure dans le jeu avant l'accord, relevé pris au
+  dessin de l'élément (`OnBeginDraw`), même jeu sans contournement : sans l'appel (`579a78d26`), 2 frames dessinées à l'ancienne place ; avec l'appel
+  (`c37c42f57`), 0 frame mal placée sur 1834. Fusion en avance rapide dans `main` du moteur et dans `develop` de MGUI, non poussées.
 
 ---
 
