@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-12
-- **Source**: this chantier: `docs/tasks/ui-layout-before-draw-tasks.md` (decisions D1 and D2, plan approved by the author on 2026-12-12)
+- **Source**: this chantier: `docs/tasks/archive/ui-layout-before-draw-tasks.md` (decisions D1 and D2, plan approved by the author on 2026-12-12)
 
 ## Context
 
