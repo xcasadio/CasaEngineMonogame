@@ -51,8 +51,11 @@ public sealed class CutsceneDirector
         }
 
         StepsPerSecond = stepsPerSecond;
-        _manualCoroutines = new CoroutineManager();
+        _manualCoroutines = new CoroutineManager { RunsStartedCoroutinesInSameUpdate = true };
     }
+
+    /// <summary>The index of the current or next step of a game-driven clock; it grows by one after each <see cref="Step"/>.</summary>
+    internal long ManualStepIndex => _manualStepIndex;
 
     /// <summary>True for a director whose clock only <see cref="Step"/> advances (ADR-0304); the world never advances it.</summary>
     public bool IsManualClock => _manualCoroutines != null;
@@ -283,7 +286,9 @@ public sealed class CutsceneDirector
 
         _state = CutsceneRuntimeState.Playing;
         _endRaised = false;
-        _activeHandle = Coroutines.StartCoroutine(RunAsset(asset, _playToken), this, $"Cutscene:{asset.Name}");
+        // A play started during a step runs from the next step (ADR-0306 P3), even on a manager that runs the coroutines
+        // started during its update.
+        _activeHandle = Coroutines.StartCoroutineOnNextUpdate(RunAsset(asset, _playToken), this, $"Cutscene:{asset.Name}");
     }
 
     public void Stop()

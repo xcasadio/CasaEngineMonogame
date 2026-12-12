@@ -457,8 +457,8 @@ internal static class CutsceneActionCoroutineFactory
 
                         if (playClipAction.Wait == PlayClipWait.None)
                         {
-                            // Started now, a coroutine first runs on the next step: it poses step 1 without waiting.
-                            owner.Coroutines.StartCoroutine(PoseClipOnSteps(drive, world, clipEntity, playToken, waitFirst: false, failOnLeave: false), owner, "Cutscene.PlayClip");
+                            // Started now, a coroutine first runs on this same step (ADR-0306 P2): it waits one step, then poses step 1.
+                            owner.Coroutines.StartCoroutine(PoseClipOnSteps(drive, world, clipEntity, playToken, waitFirst: true, failOnLeave: false), owner, "Cutscene.PlayClip");
                             break;
                         }
 
@@ -689,6 +689,7 @@ internal static class CutsceneActionCoroutineFactory
                     for (int lap = 0; endless || lap < repeatCount; lap++)
                     {
                         bool framePassed = false;
+                        long lapStartStep = owner.IsManualClock ? owner.ManualStepIndex : 0;
                         for (int index = 0; index < repeatAction.Actions.Count; index++)
                         {
                             // The child is driven here, to see whether it yields to the coroutine manager: a nested
@@ -728,6 +729,13 @@ internal static class CutsceneActionCoroutineFactory
                             {
                                 yield break;
                             }
+                        }
+
+                        // On a game-driven clock a lap passes a step only when the step count advanced during it: a lap whose
+                        // parallels end on the step they start yields handles yet takes no step (ADR-0306 D4).
+                        if (owner.IsManualClock)
+                        {
+                            framePassed = owner.ManualStepIndex != lapStartStep;
                         }
 
                         if (endless && !framePassed)

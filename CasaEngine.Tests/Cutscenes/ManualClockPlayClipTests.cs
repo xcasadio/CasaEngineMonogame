@@ -126,6 +126,32 @@ public sealed class ManualClockPlayClipTests
         Assert.Equal(last, mesh.AnimationTimeSeconds);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AClipThatDoesNotWait_ShowsStepKOnStepK_InASequenceOrAParallel(bool inParallel)
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        var track = new SequenceCutsceneActionData
+        {
+            Actions =
+            {
+                new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip", Wait = PlayClipWait.None },
+                new WaitFramesCutsceneActionData { Frames = 9 },
+            },
+        };
+        CutsceneActionData root = inParallel ? new ParallelCutsceneActionData { Actions = { track } } : track;
+        director.Play(new CutsceneAsset { Name = "NoWait", RootAction = root });
+
+        for (int step = 0; step < 9; step++)
+        {
+            director.Step();
+            Assert.Equal((step + 0.5f) / Rate, mesh.AnimationTimeSeconds, 5);
+        }
+    }
+
     /// <summary>Plays "Clip" for 12 steps and returns "name@step" for each clip event and end, after calling <paramref name="between"/> between steps.</summary>
     private static List<string> Run(Action<World> between)
     {

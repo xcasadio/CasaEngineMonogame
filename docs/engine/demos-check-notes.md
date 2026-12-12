@@ -71,13 +71,15 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
 - Check: the attacker turns, walks up to the target, attacks, steps back and returns, as in the gestures demo; paused, the
   actors hold their pose, and each R moves them by one step.
 - The on-screen text and the log (`log.txt` in `CasaEngine.Demos/`, the working folder of the launch) hold one line per event
-  with its step: `[CutsceneManualClockDemo] 'hit' at step 25 (1,667 s)`. The steps are the same at every play and every launch:
-  checked on 2026-12-11 by two launches of 30 s, seven plays each, all with `arrived` at step 14, `hit` at 25 and `done` at 37,
-  and no error in the log.
+  with its step: `[CutsceneManualClockDemo] 'hit' at step 23 (1,533 s)`. The steps are the same at every play and every launch:
+  checked on 2026-12-11, after the parallel branches start on their step (ADR-0306), by two launches of 30 s (seven and
+  eight plays), all with `arrived` at step 12, `hit` at 23 and `done` at 35, and no error in the log. Before ADR-0306 they were
+  14, 25 and 37: the `Parallel` of the walk started its branches one step late and saw their end one step late.
 - Idle loops (ADR-0305): each actor idles through a director of its own, on the same clock, that plays one idle asset; its
   looping clip starts at the phase given to the play by `start_seconds_add` (0 s for the attacker, 0,4 s for the target), so
-  the two actors do not move together. Checked on 2026-12-11 by one launch of 30 s: same steps as above (`arrived` 14,
-  `hit` 25, `done` 37 at each play), no error in the log.
+  the two actors do not move together. Checked on 2026-12-11, before ADR-0306, by one launch of 30 s (`arrived` 14, `hit` 25,
+  `done` 37 at each play), then on 2026-12-12 with both ADR-0305 and ADR-0306 by two launches of 30 s (seven and eight plays):
+  `arrived` 12, `hit` 23, `done` 35 at each play, no error in the log.
 
 
 ## Environment showcase
