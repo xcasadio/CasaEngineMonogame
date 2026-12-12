@@ -1,4 +1,4 @@
-# ADR-0307: A UI frame lays out the screens' changes before it is drawn
+# ADR-0309: A UI frame lays out the screens' changes before it is drawn
 
 - **Status**: Proposed
 - **Date**: 2026-12-12
@@ -13,7 +13,7 @@
   same update was drawn one frame at its former place, then jumped.
 - Games worked around it screen by screen: a window laid out by `MGWindow.ApplySizeToContent` after the screen's update, or an element shown
   one frame after it was moved.
-- MGUI ADR-0041 adds `MGDesktop.ValidateLayout()`, which lays out, at once and without input, the windows whose layout is invalid.
+- MGUI ADR-0043 adds `MGDesktop.ValidateLayout()`, which lays out, at once and without input, the windows whose layout is invalid.
 
 ## Decision
 
@@ -29,4 +29,4 @@
 - No extra layout: a window laid out after the screens is valid at the next desktop update. With nothing changed, the call walks the windows
   and allocates nothing.
 - The editor runs its own `MGDesktop.Update()` (`CasaEngine.Editor/GameEditor.cs`) and is not changed by this decision.
-- Known limit, unchanged (MGUI ADR-0041): an element moved under a still mouse is found by the hover test only at the next mouse move.
+- Known limit, unchanged (MGUI ADR-0043): an element moved under a still mouse is found by the hover test only at the next mouse move.

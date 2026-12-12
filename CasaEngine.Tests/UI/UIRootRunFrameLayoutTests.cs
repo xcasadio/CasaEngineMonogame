@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// <see cref="UIRoot.RunFrame"/> lays out what the screens changed in their update before the frame is drawn (ADR-0307): an element a screen
+/// <see cref="UIRoot.RunFrame"/> lays out what the screens changed in their update before the frame is drawn (ADR-0309): an element a screen
 /// shows and moves in its <see cref="IUIScreen.Update"/> has its layout bounds at its new place when the frame ends.
 /// </summary>
 public sealed class UIRootRunFrameLayoutTests

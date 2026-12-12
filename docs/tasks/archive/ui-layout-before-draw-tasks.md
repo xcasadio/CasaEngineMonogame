@@ -9,11 +9,11 @@ Plan terminé le 2026-12-12. Version complète : `git show 7839c7e22:docs/tasks/
   accord de fusion le 2026-12-12 (« ok merge dans main du moteur et mets à jour le pointeur »).
 - **Branche** : `chantier/layout-before-draw` depuis `main` `9c4b1b79c` (moteur) et depuis `develop` `466b7c7a` (MGUI), fusionnées en avance rapide,
   sans commit de fusion, non poussées.
-- **Commits** : MGUI `146ffa44` (`MGDesktop.ValidateLayout()`, tests, ADR-0041 de MGUI) ; moteur `f70414583` (plan), `579a78d26` (pointeur MGUI),
+- **Commits** : MGUI `146ffa44` (`MGDesktop.ValidateLayout()`, tests, ADR-0043 de MGUI) ; moteur `f70414583` (plan), `579a78d26` (pointeur MGUI),
   `c80d6bc3a` (appel en fin de `UIRoot.RunFrame`, test `CasaEngine.Tests/UI/UIRootRunFrameLayoutTests.cs`), `c37c42f57` (vérification), `7839c7e22`
   (recette).
-- **ADR produites** : [ADR-0307](../../decisions/0307-a-ui-frame-lays-out-the-screens-changes-before-it-is-drawn.md) (moteur) et ADR-0041 de MGUI
-  (`MGUI/Docs/decisions/0041-a-desktop-lays-out-invalidated-windows-between-update-and-draw.md`).
+- **ADR produites** : [ADR-0309](../../decisions/0309-a-ui-frame-lays-out-the-screens-changes-before-it-is-drawn.md) (moteur) et ADR-0043 de MGUI
+  (`MGUI/Docs/decisions/0043-a-desktop-lays-out-invalidated-windows-between-update-and-draw.md`).
 - **Résultat** : `UIRoot.RunFrame` finit par `desktop.ValidateLayout()`, qui met en page les fenêtres invalidées (racines, superposition, modales,
   imbriquées) sans traiter d'entrée et sans allocation quand rien n'est invalide. Builds des deux solutions sans erreur, `MGUI.Tests` 5309/5309,
   `CasaEngine.Tests` 11754/11754, vérification indépendante CONFIRMED, mesure dans un jeu : 2 frames mal placées sans l'appel, 0 sur 1834 avec.
