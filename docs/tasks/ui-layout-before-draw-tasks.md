@@ -80,7 +80,7 @@ le rendu (https://learn.microsoft.com/dotnet/desktop/wpf/advanced/layout).
 
 ## Phase 0 — MGUI : une passe de mise en page sans entrée
 
-### ⏳ T0.1 — `MGDesktop.ValidateLayout()`
+### ✅ T0.1 — `MGDesktop.ValidateLayout()`
 
 - Objectif : une méthode publique qui met en page, tout de suite, les fenêtres du bureau dont la mise en page est invalide, sans traiter
   d'entrée ni d'animation, pour un hôte qui change l'interface après `Update` et dessine ensuite.
@@ -100,6 +100,12 @@ le rendu (https://learn.microsoft.com/dotnet/desktop/wpf/advanced/layout).
   6. ADR MGUI 0041 (`Proposed`) : la passe, son contrat (pas d'entrée, pas d'animation, appelable entre `Update` et `Draw`), le survol.
 - Validation : `dotnet build MGUI/MGUI.sln`, `dotnet test MGUI/MGUI.Tests/MGUI.Tests.csproj` verts.
 - Commit (MGUI) : `feat(layout): lay out invalidated windows between update and draw`
+- Fait le 2026-12-12 : MGUI `146ffa44` sur `chantier/layout-before-draw` (depuis `develop` `466b7c7a`). `dotnet build MGUI/MGUI.sln` : 0 erreur, aucun
+  avertissement nouveau (les avertissements de `MGWindow.cs` et `MGDesktop.cs` existent à `466b7c7a`). `dotnet test MGUI/MGUI.Tests/MGUI.Tests.csproj` :
+  5309/5309. Nouveaux tests : `DesktopValidateLayoutTests` (4). Écarts au plan : les fenêtres modales parcourues sont celles que la mise à jour parcourt
+  (`ModalWindow`, puis `NestedWindows`) ; le test (c) vérifie la marque `LaidOutSinceLastUpdate` posée par la passe et effacée par la mise à jour, car le
+  survol se calcule sur les `ActualLayoutBounds` de la mise à jour précédente : un élément déplacé sous une souris immobile n'est pas trouvé, avec ou sans la
+  passe (limite préexistante, vérifiée par un essai, notée dans l'ADR-0041 de MGUI et dans « Hors périmètre »).
 
 ---
 
@@ -148,4 +154,5 @@ le rendu (https://learn.microsoft.com/dotnet/desktop/wpf/advanced/layout).
 - Retirer les contournements déjà écrits dans les jeux qui utilisent le moteur (appel de `ApplySizeToContent` après une mise à jour d'écran,
   curseur montré une frame plus tard) : chaque jeu le fait dans son dépôt une fois ce chantier fusionné.
 - Toute autre réorganisation de `MGDesktop.Update` (animations, focus, entrées).
+- Le survol calculé sur les `ActualLayoutBounds` de la mise à jour précédente (un élément déplacé sous une souris immobile n'est survolé qu'au prochain mouvement de la souris) : limite préexistante de MGUI, chantier à part.
 - Pousser ou fusionner : décision de l'auteur.
