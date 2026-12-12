@@ -51,6 +51,10 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     private readonly Dictionary<Guid, CutsceneActionData> _actionsByItemId = [];
     private readonly CutsceneTimelineLabelRoom _labelRoom = new();
 
+    // The tracks of the last model, and the rows (label, sub-row count) they were made for.
+    private readonly List<TimelineTrack> _tracks = new();
+    private readonly List<(string Label, int SubRowCount)> _trackRows = new();
+
     private MGDockPanel? _root;
     private MGTextBlock? _emptyText;
     private TimelineControl? _timeline;
@@ -198,6 +202,8 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
         _itemIds.Clear();
         _actionsByItemId.Clear();
+        _tracks.Clear();
+        _trackRows.Clear();
         _fitPending = _document != null;
         _fitApplied = false;
         Rebuild();
@@ -822,21 +828,46 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             FrameRate = (float)CutsceneTimelineProjection.FramesPerSecond,
         };
 
-        // One track per sub-row: the control draws one row per track.
+        // One track per sub-row: the control draws one row per track. The tracks of the previous model are kept while the
+        // rows are the same, so that their header rows are kept too (TimelineTrackHeaderPanel.RefreshRows).
+        bool sameRows = HasSameRows(layout);
+        if (!sameRows)
+        {
+            _tracks.Clear();
+            _trackRows.Clear();
+        }
+
         var trackIds = new List<Guid[]>(layout.Rows.Count);
+        int trackIndex = 0;
         for (int rowIndex = 0; rowIndex < layout.Rows.Count; rowIndex++)
         {
             var row = layout.Rows[rowIndex];
             var ids = new Guid[row.SubRowCount];
             for (int sub = 0; sub < ids.Length; sub++)
             {
-                var track = new TimelineTrack
+                TimelineTrack track;
+                if (sameRows)
                 {
-                    Label = sub == 0 ? row.Label : string.Empty,
-                    IsEditable = false,
-                };
+                    track = _tracks[trackIndex];
+                }
+                else
+                {
+                    track = new TimelineTrack
+                    {
+                        Label = sub == 0 ? row.Label : string.Empty,
+                        IsEditable = false,
+                    };
+                    _tracks.Add(track);
+                }
+
+                trackIndex++;
                 ids[sub] = track.Id;
                 model.Tracks.Add(track);
+            }
+
+            if (!sameRows)
+            {
+                _trackRows.Add((row.Label, row.SubRowCount));
             }
 
             trackIds.Add(ids);
@@ -926,6 +957,26 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         }
 
         return model;
+    }
+
+    private bool HasSameRows(CutsceneTimelineLayout layout)
+    {
+        if (layout.Rows.Count != _trackRows.Count)
+        {
+            return false;
+        }
+
+        for (int rowIndex = 0; rowIndex < layout.Rows.Count; rowIndex++)
+        {
+            var row = layout.Rows[rowIndex];
+            var previous = _trackRows[rowIndex];
+            if (row.SubRowCount != previous.SubRowCount || !string.Equals(row.Label, previous.Label, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static string GetDragToolTip(CutscenePlacementRule rule)

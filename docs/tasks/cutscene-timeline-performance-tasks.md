@@ -85,7 +85,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 - Commit : `perf(editor): place the labels of the cutscene timeline in n log n`
 - Validation faite (2026-12-12) : `CutsceneTimelineLabelRoom` (tri par piste puis par début, préfixe de la fin des barres, prochain marqueur, buffers gardés) ; test d'équivalence avec l'ancienne double boucle sur 5 tirages de 400 items (débuts égaux, marqueurs à moins de 0,05 s) ; build 0 erreur ; tests de la timeline 84 réussis.
 
-### ⏳ T1.3 — En-tête des pistes gardé quand les pistes ne changent pas
+### ✅ T1.3 — En-tête des pistes gardé quand les pistes ne changent pas
 
 - Objectif : `SetModel` ne recrée plus l'en-tête des pistes si les pistes sont les mêmes (D3).
 - Fichiers : `CutsceneTimelinePanel.cs` (identifiants de pistes gardés), `CasaEngine.Editor/Controls/Timeline/TimelineTrackHeaderPanel.cs`, `TimelineControl.cs`, tests.
@@ -94,6 +94,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
   2. `RefreshRows` ne recrée les rangées que si la liste des pistes (identifiants, libellés, édition) diffère de celle déjà affichée ; sinon il ne rafraîchit que la sélection.
 - Validation : test qu'un second `SetModel` avec les mêmes pistes garde les mêmes éléments d'en-tête et qu'un changement de pistes les recrée ; build ; tests ; mesure de `Rebuild`.
 - Commit : `perf(editor): keep the track headers of the timeline when its tracks do not change`
+- Validation faite (2026-12-12) : `BuildModel` garde ses pistes tant que les lignes (libellé, nombre de sous-lignes) sont les mêmes, et les oublie quand le document change ; `RefreshRows` garde les rangées si les pistes sont les mêmes objets, libellés et état d'édition ; tests `TimelineTrackHeaderReuseTests` ; build 0 erreur ; tests de l'éditeur 3163 réussis. Mesure : voir T4.1.
 
 ---
 

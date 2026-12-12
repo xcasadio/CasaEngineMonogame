@@ -292,6 +292,9 @@ internal class TimelineControl : MGGrid
         InvalidateViewPresentation();
     }
 
+    /// <summary>The header column that shows a row per track (tests).</summary>
+    internal TimelineTrackHeaderPanel TrackHeaderPanel => _trackHeaderPanel;
+
     /// <summary>Width of the time area in pixels, 0 before the first layout.</summary>
     public float VisibleTimeAreaWidth => _viewport.GetVisibleTimeAreaWidth();
 
