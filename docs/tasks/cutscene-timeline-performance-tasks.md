@@ -1,0 +1,156 @@
+# Plan agent IA — Performance de la timeline des cutscenes pendant la lecture
+
+Plan d'exécution demandé par l'auteur le 2026-12-12 : supprimer les micro-coupures de la timeline des cutscenes pendant la lecture de l'aperçu, et dessiner les items qui entrent par le bord droit de la vue.
+Les décisions D1 → D5 ci-dessous ont été arbitrées avec l'auteur le 2026-12-12 : **ce plan les applique, il ne les rediscute pas**. L'auteur a demandé l'exécution autonome de toutes les tâches.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+## Objectif
+
+- Pendant la lecture, une durée mesurée ne fige plus l'éditeur : la mise à jour de la timeline passe d'environ 100 ms à quelques millisecondes sur une cutscene de 1367 items.
+- La reconstruction complète (ouverture, modification du document) devient elle aussi rapide : plus aucun calcul en n² sur les items.
+- Une mesure de durée ne met à jour que les temps de la timeline ; la structure (pistes, items, règles de placement, en-tête des pistes) n'est reconstruite que quand elle change.
+- Un item qui arrive par le bord droit de la vue est dessiné dès qu'il y entre, coupé par le bord, au lieu d'apparaître d'un bloc 12 px avant.
+
+## État vérifié du dépôt (2026-12-12)
+
+- Branche `fix/cutscene-timeline-performance` créée depuis `main` = `9c4b1b79c` (intégration d'`origin/main`, après la fusion de `fix/timeline-label-height`).
+- Arbre de travail : `Projects/PixelUiSample/.casaeditor/` et `Projects/SpriteCutsceneSample/.casaeditor/` non suivis, préexistants : ne pas les indexer.
+- Mesure (sonde `CASA_EDITOR_PERF_PROBE`, chronos temporaires non committés, cutscene de 1367 items jouée par `--cutscene-preview-play`) : `CutsceneTimelinePanel.Rebuild` = 105 ms en moyenne (max 157 ms), dont `BuildModel` 52 ms (`CutscenePlacement.Resolve` 26 ms, placement des labels 23 ms), `TimelineControl.SetModel` 50 ms (max 104 ms), projection 3 ms. Le défilement qui suit la tête de lecture coûte 0,03 ms.
+- Déclencheur : `CutsceneTimelinePanel.Update` reconstruit tout dès que `CutscenePreviewSession.TimingsVersion` change (`CutsceneTimelinePanel.cs:214`) ; la version augmente à chaque action terminée (`CutscenePlayTimings.cs`, `Version++`).
+- `CutscenePlacement.Resolve` (`CutscenePlacement.cs:73`) appelle `CutsceneActionTree.TryFindParent`, qui parcourt l'arbre depuis la racine : n² sur l'ensemble des items.
+- Placement des labels (`CutsceneTimelinePanel.BuildModel`, boucle « Labels never meet ») : double boucle sur tous les items.
+- `TimelineControl.SetModel` appelle `TimelineTrackHeaderPanel.RefreshRows`, qui détruit et recrée tous les éléments MGUI de l'en-tête ; `BuildModel` crée des pistes aux `Guid` neufs à chaque reconstruction.
+- `TimelineViewport.DrawItems` écarte un item dont le début dépasse `timeAreaBounds.Right`, 12 px (`TimeAreaPaddingRight`) avant le bord de la vue.
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| D1 | Corriger la cause (complexité) avant d'ajouter une mise à jour partielle : la tranche 1 rend la reconstruction complète en n log n. |
+| D2 | Séparer la structure de la timeline (pistes, items, règles, en-tête) de ses temps (débuts, durées, place des labels, durée totale). Une mesure de durée ne recalcule que les temps ; une seule fonction calcule les temps, utilisée par la reconstruction complète et par la mise à jour des temps. Si la projection change la structure (nombre d'items, ligne, sous-ligne, forme), la reconstruction complète est faite. |
+| D3 | L'en-tête des pistes n'est recréé que si la liste des pistes change ; les pistes gardent leur identifiant d'une reconstruction à l'autre quand les lignes sont les mêmes. |
+| D4 | Les items sont dessinés jusqu'au bord réel de la vue, coupés par ce bord. |
+| D5 | La décision D2 est enregistrée en ADR (`docs/decisions/`). |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `fix/cutscene-timeline-performance`**, créée depuis `main`. Ne jamais committer sur `main`.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : sinon passer la tâche en ⚠️ Blocked, écrire la question dans « Points ouverts », et s'arrêter.
+- **Build** `dotnet build CasaEngine.Editor.MonoGame.sln` et **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` avant de passer une tâche en ✅.
+- **Mesure** : les chronos de mesure ne sont jamais committés ; ils sont appliqués le temps d'une mesure puis retirés.
+- **Ne jamais indexer** les modifications préexistantes : `git add` fichier par fichier.
+- **Langue** : ce plan en français ; code, messages de commit, docs et ADR en anglais.
+- Rappel moteur : pas d'allocation, de LINQ ni de closure dans les chemins chauds (le dessin de la timeline en est un).
+
+## Légende des statuts
+
+- ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked.
+
+## Validation globale
+
+- `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : aucun échec.
+- Mesure avant/après avec la sonde de l'éditeur sur une cutscene d'environ 1400 items jouée par `--cutscene-preview-play` : temps de mise à jour de la timeline par mesure de durée.
+- Smoke : ouvrir une cutscene, la jouer, observer que la vue défile sans à-coup et que les items entrent progressivement par le bord droit.
+
+---
+
+## Phase 1 — Reconstruction en n log n
+
+### ⏳ T1.1 — Règles de placement par une table des parents
+
+- Objectif : `CutscenePlacement.Resolve` n'a plus à chercher le parent dans tout l'arbre pendant la construction du modèle.
+- Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionTree.cs` (ou un nouveau `CutsceneActionParentIndex.cs`), `CasaEngine.EditorServices/Cutscenes/CutscenePlacement.cs`, `CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs`, tests dans `CasaEngine.Tests`.
+- Étapes :
+  1. Table enfant → (parent, indice) construite par un seul parcours de l'arbre.
+  2. Surcharge de `CutscenePlacement.Resolve` qui lit cette table ; même logique que la version existante, partagée.
+  3. `BuildModel` construit la table une fois par reconstruction.
+- Validation : tests de la table (parent et indice de chaque nœud, racine sans parent) et égalité des règles des deux surcharges sur un arbre avec `At`, `Parallel`, `Sequence`, `Repeat` ; build ; tests.
+- Commit : `perf(editor): resolve the placement rules of the cutscene timeline from a parent index`
+
+### ⏳ T1.2 — Place des labels en n log n
+
+- Objectif : le calcul de la place des labels (voisin suivant sur la piste, marqueur sur une barre, retrait et fin du label d'une barre) trie les items par piste au lieu de comparer chaque paire.
+- Fichiers : nouveau calcul pur dans `CasaEngine.Editor/Controls/Cutscenes/`, `CutsceneTimelinePanel.cs`, tests.
+- Étapes :
+  1. Extraire le calcul dans une fonction pure qui rend, pour chaque item, `NextStartSeconds`, `LabelInset` et `LabelEndSeconds`.
+  2. Tri par piste puis par début ; recherche binaire et index du prochain marqueur.
+  3. Test d'équivalence avec l'algorithme d'origine sur des données aléatoires (égalités de début, marqueurs sur des barres, marqueurs à moins de 0,05 s).
+- Validation : test d'équivalence ; build ; tests.
+- Commit : `perf(editor): place the labels of the cutscene timeline in n log n`
+
+### ⏳ T1.3 — En-tête des pistes gardé quand les pistes ne changent pas
+
+- Objectif : `SetModel` ne recrée plus l'en-tête des pistes si les pistes sont les mêmes (D3).
+- Fichiers : `CutsceneTimelinePanel.cs` (identifiants de pistes gardés), `CasaEngine.Editor/Controls/Timeline/TimelineTrackHeaderPanel.cs`, `TimelineControl.cs`, tests.
+- Étapes :
+  1. `BuildModel` réutilise les pistes de la reconstruction précédente quand les lignes (nombre, libellé, nombre de sous-lignes) sont les mêmes.
+  2. `RefreshRows` ne recrée les rangées que si la liste des pistes (identifiants, libellés, édition) diffère de celle déjà affichée ; sinon il ne rafraîchit que la sélection.
+- Validation : test qu'un second `SetModel` avec les mêmes pistes garde les mêmes éléments d'en-tête et qu'un changement de pistes les recrée ; build ; tests ; mesure de `Rebuild`.
+- Commit : `perf(editor): keep the track headers of the timeline when its tracks do not change`
+
+---
+
+## Phase 2 — Structure et temps séparés
+
+### ⏳ T2.1 — Une mesure de durée ne met à jour que les temps
+
+- Objectif : appliquer D2.
+- Fichiers : `CutsceneTimelinePanel.cs`, `CutsceneTimelineItemRenderer.cs` (`CutsceneTimelineItemInfo`), `TimelineControl.cs` (notification de temps changés sans nouveau modèle), tests.
+- Étapes :
+  1. Fonction des temps : à partir de la projection, écrit début, durée, infobulle, info de rendu (largeurs de labels gardées) et place des labels des items existants, et la durée totale du modèle.
+  2. Contrôle de structure : mêmes items dans le même ordre (action, rôle), même ligne, sous-ligne et forme ; sinon reconstruction complète.
+  3. `Update` : quand `TimingsVersion` change, projection puis mise à jour des temps si la structure est la même.
+  4. `TimelineControl` : méthode qui prend en compte des temps changés (temps courant borné, barre de défilement, présentation) sans toucher à l'en-tête.
+- Validation : tests (mêmes valeurs qu'une reconstruction complète après une mesure ; reconstruction complète quand la structure change) ; build ; tests ; mesure.
+- Commit : `perf(editor): update only the times of the cutscene timeline when a duration is measured`
+
+### ⏳ T2.2 — ADR de la séparation structure / temps
+
+- Objectif : D5.
+- Fichiers : `docs/decisions/0307-…md`, `docs/decisions/README.md`.
+- Validation : `bash Tools/check-docs.sh --strict`.
+- Commit : `docs(decisions): record the split of the cutscene timeline into structure and times`
+
+---
+
+## Phase 3 — Dessin jusqu'au bord de la vue
+
+### ⏳ T3.1 — Items dessinés jusqu'au bord réel de la vue
+
+- Objectif : D4.
+- Fichiers : `CasaEngine.Editor/Controls/Timeline/TimelineViewport.cs`.
+- Étapes :
+  1. Écarter un item seulement s'il est entièrement hors de la vue (bords de l'élément), pas de la zone du temps.
+  2. Vérifier que le dessin est coupé par le bord de l'élément.
+- Validation : build ; tests ; capture de l'éditeur pendant la lecture.
+- Commit : `fix(editor): draw the timeline items up to the edge of the view`
+
+---
+
+## Phase 4 — Vérification
+
+### ⏳ T4.1 — Mesure finale et vérification indépendante
+
+- Objectif : prouver le gain et la non-régression.
+- Étapes : mesure avec la sonde (chronos non committés) ; vérification indépendante (`verifier`) ; mise à jour de la doc de la timeline si elle décrit la reconstruction.
+- Validation : mesure notée sous la tâche ; verdict du vérificateur.
+- Commit : `docs(plan): record the verification of the cutscene timeline performance`
+
+---
+
+## Points ouverts
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| — | Aucun à l'écriture du plan. | — |
+
+## Hors périmètre
+
+- La marge de suivi de la tête de lecture (`PlayheadFollowMargin`) et la façon de suivre (défilement continu) ne changent pas.
+- Les deux pics de layout MGUI de 240 à 830 ms observés à l'ouverture d'une cutscene ne sont pas traités ici.
+- Aucun changement du format des cutscenes ni du runtime.
