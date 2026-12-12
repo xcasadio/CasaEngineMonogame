@@ -212,7 +212,7 @@ Constat (T4.1, sonde temporaire) : pendant la lecture, chaque `MoveSprite` est d
   - F2 : une action placée après un `Repeat` sans fin (dans une `Sequence`, ou après un `Parallel` dont une branche ne finit pas) ne s'exécute jamais ; elle est ignorée par le calcul et garde l'estimation ; un `Repeat` dont le tour ne finit pas ne joue qu'un tour.
   - Tests ajoutés (action juste après le dernier tour, avec et sans `ShowSprite` ; action après un `Parallel` qui ne finit pas) ; tests complets 11781 réussis ; éditeur : sample sans x, y pour `orb-left` calculé depuis le monde et inchangé à la mesure, intro 126 calculés, 25 mises à jour des temps.
 
-### 🚧 T5.6 — ADR-0308 et doc mises à jour
+### ✅ T5.6 — ADR-0308 et doc mises à jour
 
 - Fichiers : ADR-0308, `docs/editor/cutscene-editor.md`.
 - Validation : `bash Tools/check-docs.sh --strict` ; vérification indépendante (`verifier`).
@@ -231,3 +231,4 @@ Constat (T4.1, sonde temporaire) : pendant la lecture, chaque `MoveSprite` est d
 - La marge de suivi de la tête de lecture (`PlayheadFollowMargin`) et la façon de suivre (défilement continu) ne changent pas.
 - Les deux pics de layout MGUI de 240 à 830 ms observés à l'ouverture d'une cutscene ne sont pas traités ici.
 - Aucun changement du format des cutscenes ni du runtime.
+- Validation faite (2026-12-12) : ADR-0308 (position de départ lue dans le monde de prévisualisation, tours des `Repeat` déroulés, ordre du déroulement à instant égal, actions après un `Repeat` sans fin jamais exécutées) et `docs/editor/cutscene-editor.md` mis à jour ; `bash Tools/check-docs.sh --strict` : 0 violation ; vérification de clôture (`verifier`, opus) : CONFIRMED, 23 cas, aucun défaut.
