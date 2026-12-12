@@ -75,8 +75,36 @@ public static class CutscenePlacement
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(action);
 
+        return Resolve(root, null, action);
+    }
+
+    /// <summary>
+    /// Same rule as <see cref="Resolve(CutsceneActionData, CutsceneActionData)"/>, the parents read from an index of the tree
+    /// instead of searched in it: for a caller that resolves many actions of the same tree.
+    /// </summary>
+    public static CutscenePlacementRule Resolve(CutsceneActionParentIndex parents, CutsceneActionData action)
+    {
+        ArgumentNullException.ThrowIfNull(parents);
+        ArgumentNullException.ThrowIfNull(action);
+
+        return Resolve(parents.Root, parents, action);
+    }
+
+    /// <summary>
+    /// Same rule as <see cref="Resolve(CutsceneActionData, CutsceneTimelineItem)"/>, the parents read from an index of the tree.
+    /// </summary>
+    public static CutscenePlacementRule Resolve(CutsceneActionParentIndex parents, CutsceneTimelineItem item)
+    {
+        ArgumentNullException.ThrowIfNull(parents);
+        ArgumentNullException.ThrowIfNull(item);
+
+        return item.IsPrimary ? Resolve(parents.Root, parents, item.Action) : CutscenePlacementRule.None;
+    }
+
+    private static CutscenePlacementRule Resolve(CutsceneActionData root, CutsceneActionParentIndex? parents, CutsceneActionData action)
+    {
         var node = action;
-        while (CutsceneActionTree.TryFindParent(root, node, out var parent, out int index))
+        while (TryGetParent(root, parents, node, out var parent, out int index))
         {
             switch (parent)
             {
@@ -101,6 +129,13 @@ public static class CutscenePlacement
         }
 
         return CutscenePlacementRule.None;
+    }
+
+    private static bool TryGetParent(CutsceneActionData root, CutsceneActionParentIndex? parents, CutsceneActionData node, out CutsceneActionData parent, out int index)
+    {
+        return parents != null
+            ? parents.TryGetParent(node, out parent, out index)
+            : CutsceneActionTree.TryFindParent(root, node, out parent, out index);
     }
 
     /// <summary>

@@ -43,6 +43,17 @@ public sealed class CutscenePlacementTests
         var rule = CutscenePlacement.Resolve(root, action);
         Assert.Equal(CutscenePlacementKind.None, rule.Kind);
         Assert.False(rule.CanDrag);
+        AssertSameFromIndex(root, action, rule);
+    }
+
+    // The overload that reads the parents from an index gives the same rule as the one that searches the tree.
+    private static void AssertSameFromIndex(CutsceneActionData root, CutsceneActionData action, CutscenePlacementRule expected)
+    {
+        var rule = CutscenePlacement.Resolve(new CutsceneActionParentIndex(root), action);
+        Assert.Equal(expected.Kind, rule.Kind);
+        Assert.Same(expected.At, rule.At);
+        Assert.Same(expected.Node, rule.Node);
+        Assert.Same(expected.Parallel, rule.Parallel);
     }
 
     private static void AssertChangesAt(CutsceneActionData root, CutsceneActionData action, AtCutsceneActionData expected)
@@ -51,6 +62,7 @@ public sealed class CutscenePlacementTests
         Assert.Equal(CutscenePlacementKind.ChangeAt, rule.Kind);
         Assert.True(rule.CanDrag);
         Assert.Same(expected, rule.At);
+        AssertSameFromIndex(root, action, rule);
     }
 
     private static void AssertWraps(CutsceneActionData root, CutsceneActionData action, CutsceneActionData node, ParallelCutsceneActionData parallel)
@@ -60,6 +72,7 @@ public sealed class CutscenePlacementTests
         Assert.True(rule.CanDrag);
         Assert.Same(node, rule.Node);
         Assert.Same(parallel, rule.Parallel);
+        AssertSameFromIndex(root, action, rule);
     }
 
     [Fact]

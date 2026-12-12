@@ -749,7 +749,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var root = _session!.Asset.RootAction!;
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, _preview?.ClipDurations);
+        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, _preview?.ClipDurations, _preview?.SpritePositions);
         var item = FindPrimaryItem(layout, action);
         if (item == null)
         {
@@ -851,7 +851,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return "Select a Parallel, or an action inside one, to add an action at a time.";
         }
 
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, _preview?.ClipDurations);
+        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, _preview?.ClipDurations, _preview?.SpritePositions);
         if (!layout.TryGetContainerStart(target, out double start))
         {
             return "The Parallel is not shown in the timeline.";

@@ -292,6 +292,27 @@ internal class TimelineControl : MGGrid
         InvalidateViewPresentation();
     }
 
+    /// <summary>
+    /// Takes into account new times of the items of the current model (start, duration, total duration) when its tracks and
+    /// items are the same: the current time stays in the timeline, the scroll and the scroll bar follow the new duration and
+    /// the view is drawn again. The track headers and the selection are kept; a new structure goes through <see cref="SetModel"/>.
+    /// </summary>
+    public void NotifyItemTimesChanged()
+    {
+        if (_model == null)
+        {
+            return;
+        }
+
+        _currentTimeSeconds = Math.Clamp(_currentTimeSeconds, 0f, GetTimelineEndSeconds());
+        ClampScrollToViewport();
+        UpdateHorizontalScrollBarState();
+        InvalidateViewPresentation();
+    }
+
+    /// <summary>The header column that shows a row per track (tests).</summary>
+    internal TimelineTrackHeaderPanel TrackHeaderPanel => _trackHeaderPanel;
+
     /// <summary>Width of the time area in pixels, 0 before the first layout.</summary>
     public float VisibleTimeAreaWidth => _viewport.GetVisibleTimeAreaWidth();
 

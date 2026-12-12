@@ -92,7 +92,6 @@ internal sealed class TimelineViewport : MGElement
         float majorTickStep = TimelineTickCalculator.GetMajorTickStepSeconds(_owner.ViewTransform.PixelsPerSecond, TimelineControlMetrics.MajorTickTargetPixels);
         float minorTickStep = TimelineTickCalculator.GetMinorTickStepSeconds(majorTickStep);
         float contentLeft = timeAreaBounds.Left;
-        float contentRight = timeAreaBounds.Right;
         int startIndex = (int)MathF.Floor(Math.Max(0f, _owner.ViewTransform.ViewportXToTime(-TimelineControlMetrics.TimeAreaPaddingLeft)) / minorTickStep);
         int endIndex = (int)MathF.Ceiling(Math.Max(0f, _owner.ViewTransform.ViewportXToTime(timeAreaBounds.Width + TimelineControlMetrics.TimeAreaPaddingRight)) / minorTickStep) + 1;
         for (var index = startIndex; index <= endIndex; index++)
@@ -108,8 +107,9 @@ internal sealed class TimelineViewport : MGElement
                 break;
             }
 
+            // Up to the edges of the view, padding included: what scrolls in shows as soon as it enters the view.
             float x = contentLeft + _owner.ViewTransform.TimeToViewportX(timeSeconds);
-            if (x < contentLeft - TimelineControlMetrics.Epsilon || x > contentRight + TimelineControlMetrics.Epsilon)
+            if (x < layoutBounds.Left - TimelineControlMetrics.Epsilon || x > layoutBounds.Right + TimelineControlMetrics.Epsilon)
             {
                 continue;
             }
@@ -200,7 +200,9 @@ internal sealed class TimelineViewport : MGElement
             if (item.Kind == TimelineItemKind.Duration || item.Kind == TimelineItemKind.Range)
             {
                 float endX = timeAreaBounds.Left + _owner.ViewTransform.TimeToViewportX(renderedStart + Math.Max(0f, GetRenderedItemDuration(item)));
-                if (endX < timeAreaBounds.Left - TimelineControlMetrics.Epsilon || startX > timeAreaBounds.Right + TimelineControlMetrics.Epsilon)
+                // An item is skipped only when it is wholly out of the view: one that scrolls in is drawn as soon as it enters,
+                // cut by the edge of the view (ClipToBounds), not only once it reaches the time area inside the padding.
+                if (endX < layoutBounds.Left - TimelineControlMetrics.Epsilon || startX > layoutBounds.Right + TimelineControlMetrics.Epsilon)
                 {
                     continue;
                 }
@@ -209,7 +211,7 @@ internal sealed class TimelineViewport : MGElement
             }
             else
             {
-                if (startX < timeAreaBounds.Left - itemHalfSize || startX > timeAreaBounds.Right + itemHalfSize)
+                if (startX < layoutBounds.Left - itemHalfSize || startX > layoutBounds.Right + itemHalfSize)
                 {
                     continue;
                 }

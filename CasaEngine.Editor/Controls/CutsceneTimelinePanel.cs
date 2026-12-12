@@ -49,6 +49,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     private readonly MGWindow _window;
     private readonly Dictionary<CutsceneActionData, Guid[]> _itemIds = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<Guid, CutsceneActionData> _actionsByItemId = [];
+    private readonly CutsceneTimelineLabelRoom _labelRoom = new();
+    private bool _hasDraggableItem;
+
+    // The tracks of the last model, and the rows (label, sub-row count) they were made for.
+    private readonly List<TimelineTrack> _tracks = new();
+    private readonly List<(string Label, int SubRowCount)> _trackRows = new();
 
     private MGDockPanel? _root;
     private MGTextBlock? _emptyText;
@@ -197,6 +203,8 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
         _itemIds.Clear();
         _actionsByItemId.Clear();
+        _tracks.Clear();
+        _trackRows.Clear();
         _fitPending = _document != null;
         _fitApplied = false;
         Rebuild();
@@ -213,7 +221,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         var preview = _document.Preview;
         if (preview != null && preview.TimingsVersion != _lastTimingsVersion)
         {
-            Rebuild();
+            RefreshTimes();
         }
 
         // The playhead stays where the play stopped, ended or was moved; the view only follows an advancing play.
@@ -773,6 +781,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
     private void Rebuild()
     {
+        Rebuild(null);
+    }
+
+    /// <summary>Rebuilds the structure and the times of the model, from <paramref name="layout"/> when one was just projected.</summary>
+    private void Rebuild(CutsceneTimelineLayout? layout)
+    {
         if (_timeline == null)
         {
             return;
@@ -792,10 +806,137 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             return;
         }
 
-        _layout = CutsceneTimelineProjection.Build(root, preview?.Timings.Durations, preview?.ClipDurations);
+        _layout = layout ?? CutsceneTimelineProjection.Build(root, preview?.Timings.Durations, preview?.ClipDurations, preview?.SpritePositions);
         _timeline.SetModel(BuildModel(_layout, root));
         ShowEmpty(_layout.Items.Count == 0 ? "This cutscene has no action to show." : null);
         SelectDocumentActionInTimeline();
+    }
+
+    /// <summary>
+    /// A measure changed the times of the play (ADR-0310): the projection is made again, and when it keeps the structure of
+    /// the model (same items, rows and shapes) only the times of the items are written; otherwise the model is rebuilt.
+    /// </summary>
+    private void RefreshTimes()
+    {
+        var preview = _document?.Preview;
+        var root = _document?.LoadedCutsceneAsset?.RootAction;
+        var model = _timeline?.Model;
+        if (_timeline == null || preview == null || root == null || model == null)
+        {
+            Rebuild();
+            return;
+        }
+
+        _lastTimingsVersion = preview.TimingsVersion;
+        ApplyMeasuredLayout(CutsceneTimelineProjection.Build(root, preview.Timings.Durations, preview.ClipDurations, preview.SpritePositions));
+    }
+
+    /// <summary>
+    /// Shows a projection made after a measure: only the times when it keeps the structure of the model, else a rebuild.
+    /// True when only the times were written.
+    /// </summary>
+    internal bool ApplyMeasuredLayout(CutsceneTimelineLayout layout)
+    {
+        var model = _timeline?.Model;
+        if (_timeline == null || model == null || !HasSameStructure(model, layout))
+        {
+            Rebuild(layout);
+            return false;
+        }
+
+        _layout = layout;
+        ApplyTimes(model, layout);
+        _timeline.NotifyItemTimesChanged();
+        return true;
+    }
+
+    /// <summary>Rebuilds the structure and the times from a projection (tests: the reference of <see cref="ApplyMeasuredLayout"/>).</summary>
+    internal void RebuildFrom(CutsceneTimelineLayout layout)
+    {
+        Rebuild(layout);
+    }
+
+    /// <summary>True when <paramref name="layout"/> makes the same items as the model: the same rows, and item by item the same action, role, shape, row, sub-row and label.</summary>
+    private bool HasSameStructure(TimelineModel model, CutsceneTimelineLayout layout)
+    {
+        var items = layout.Items;
+        if (model.Items.Count != items.Count || !HasSameRows(layout))
+        {
+            return false;
+        }
+
+        for (int index = 0; index < items.Count; index++)
+        {
+            var source = items[index];
+            if (model.Items[index].Source is not CutsceneTimelineItemInfo info)
+            {
+                return false;
+            }
+
+            var built = info.Item;
+            if (!ReferenceEquals(built.Action, source.Action)
+                || built.Role != source.Role
+                || built.Shape != source.Shape
+                || built.RowIndex != source.RowIndex
+                || built.SubRow != source.SubRow
+                || built.IsPrimary != source.IsPrimary
+                || !string.Equals(built.Label, source.Label, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Writes the times of the items of the model from the projection, item by item in the order of the projection: start,
+    /// duration, tooltip, the projected item and the lowest instant of a drag, then the total duration and the room of
+    /// every label. The rebuild of the structure and the refresh of the times both use it.
+    /// </summary>
+    private void ApplyTimes(TimelineModel model, CutsceneTimelineLayout layout)
+    {
+        var items = layout.Items;
+        for (int index = 0; index < items.Count; index++)
+        {
+            var source = items[index];
+            var timelineItem = model.Items[index];
+            var info = (CutsceneTimelineItemInfo)timelineItem.Source!;
+            var rule = info.PlacementRule;
+
+            float duration = (float)source.DurationSeconds;
+            switch (source.Shape)
+            {
+                case CutsceneTimelineItemShape.Marker:
+                    duration = 0f;
+                    break;
+                case CutsceneTimelineItemShape.OpenBar:
+                    duration = Math.Max((float)(layout.DurationSeconds - source.StartSeconds), EmptyOpenBarSeconds);
+                    break;
+            }
+
+            timelineItem.StartTime = (float)source.StartSeconds;
+            timelineItem.Duration = duration;
+            timelineItem.ToolTipText = string.Create(CultureInfo.InvariantCulture, $"{source.Label}\nStart {source.StartSeconds:0.###} s, duration {source.DurationSeconds:0.###} s{(source.IsEstimated && !source.IsMeasured ? " (estimated)" : string.Empty)}{GetDragToolTip(rule)}");
+            info.Item = source;
+            info.LowestInstantSeconds = rule.CanDrag
+                ? (float)CutscenePlacement.LowestInstant(rule.Kind == CutscenePlacementKind.ChangeAt ? rule.At!.Seconds : 0d, source.StartSeconds)
+                : 0f;
+        }
+
+        // P7: the room after the end serves only to drag an item later than it.
+        model.DurationSeconds = (float)GetDisplayedDuration(layout.DurationSeconds, _hasDraggableItem);
+
+        // Labels never meet (CutsceneTimelineLabelRoom): a marker has room up to the next item of its track and none on a bar;
+        // a bar label starts after a marker drawn on its start and ends before a marker drawn over it.
+        _labelRoom.Compute(model.Items);
+        for (int index = 0; index < model.Items.Count; index++)
+        {
+            var info = (CutsceneTimelineItemInfo)model.Items[index].Source!;
+            info.NextStartSeconds = _labelRoom.GetNextStartSeconds(index);
+            info.LabelInset = _labelRoom.GetLabelInset(index);
+            info.LabelEndSeconds = _labelRoom.GetLabelEndSeconds(index);
+        }
     }
 
     private void ShowEmpty(string? message)
@@ -821,21 +962,46 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             FrameRate = (float)CutsceneTimelineProjection.FramesPerSecond,
         };
 
-        // One track per sub-row: the control draws one row per track.
+        // One track per sub-row: the control draws one row per track. The tracks of the previous model are kept while the
+        // rows are the same, so that their header rows are kept too (TimelineTrackHeaderPanel.RefreshRows).
+        bool sameRows = HasSameRows(layout);
+        if (!sameRows)
+        {
+            _tracks.Clear();
+            _trackRows.Clear();
+        }
+
         var trackIds = new List<Guid[]>(layout.Rows.Count);
+        int trackIndex = 0;
         for (int rowIndex = 0; rowIndex < layout.Rows.Count; rowIndex++)
         {
             var row = layout.Rows[rowIndex];
             var ids = new Guid[row.SubRowCount];
             for (int sub = 0; sub < ids.Length; sub++)
             {
-                var track = new TimelineTrack
+                TimelineTrack track;
+                if (sameRows)
                 {
-                    Label = sub == 0 ? row.Label : string.Empty,
-                    IsEditable = false,
-                };
+                    track = _tracks[trackIndex];
+                }
+                else
+                {
+                    track = new TimelineTrack
+                    {
+                        Label = sub == 0 ? row.Label : string.Empty,
+                        IsEditable = false,
+                    };
+                    _tracks.Add(track);
+                }
+
+                trackIndex++;
                 ids[sub] = track.Id;
                 model.Tracks.Add(track);
+            }
+
+            if (!sameRows)
+            {
+                _trackRows.Add((row.Label, row.SubRowCount));
             }
 
             trackIds.Add(ids);
@@ -847,35 +1013,24 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
         var items = layout.Items;
         bool hasDraggableItem = false;
+        var parents = new CutsceneActionParentIndex(root);
         for (int index = 0; index < items.Count; index++)
         {
             var source = items[index];
             var row = layout.Rows[source.RowIndex];
             int subRow = Math.Min(source.SubRow, trackIds[source.RowIndex].Length - 1);
 
-            float duration = (float)source.DurationSeconds;
-            TimelineItemKind kind = TimelineItemKind.Duration;
-            switch (source.Shape)
+            TimelineItemKind kind = source.Shape switch
             {
-                case CutsceneTimelineItemShape.Marker:
-                    kind = TimelineItemKind.Instant;
-                    duration = 0f;
-                    break;
-                case CutsceneTimelineItemShape.Range:
-                    kind = TimelineItemKind.Range;
-                    break;
-                case CutsceneTimelineItemShape.OpenBar:
-                    duration = Math.Max((float)(layout.DurationSeconds - source.StartSeconds), EmptyOpenBarSeconds);
-                    break;
-            }
+                CutsceneTimelineItemShape.Marker => TimelineItemKind.Instant,
+                CutsceneTimelineItemShape.Range => TimelineItemKind.Range,
+                _ => TimelineItemKind.Duration,
+            };
 
             // P5: only the item the placement rule allows is dragged, in time only: it does not change track.
-            var rule = CutscenePlacement.Resolve(root, source);
+            var rule = CutscenePlacement.Resolve(parents, source);
             bool canDrag = rule.CanDrag;
             hasDraggableItem |= canDrag;
-            float lowestInstant = canDrag
-                ? (float)CutscenePlacement.LowestInstant(rule.Kind == CutscenePlacementKind.ChangeAt ? rule.At!.Seconds : 0d, source.StartSeconds)
-                : 0f;
 
             // ADR-0280: every primary item is editable (the delete key and the resize reach it); CanMove and CanResizeEnd say alone
             // what is dragged and what is resized. Only the bar of an action that declares a duration is resized, by its right edge.
@@ -883,74 +1038,49 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
                 && source.Shape == CutsceneTimelineItemShape.Bar
                 && CutsceneActionDuration.HasDeclaredDuration(source.Action);
 
+            // The times (start, duration, tooltip, room of the label) are written by ApplyTimes.
             var timelineItem = new TimelineItem
             {
                 Id = GetItemId(previousIds, source),
                 TrackId = trackIds[source.RowIndex][subRow],
-                StartTime = (float)source.StartSeconds,
-                Duration = duration,
                 Kind = kind,
                 ItemType = source.Action.Type,
                 DisplayName = source.Label,
-                ToolTipText = string.Create(CultureInfo.InvariantCulture, $"{source.Label}\nStart {source.StartSeconds:0.###} s, duration {source.DurationSeconds:0.###} s{(source.IsEstimated && !source.IsMeasured ? " (estimated)" : string.Empty)}{GetDragToolTip(rule)}"),
                 IsEditable = source.IsPrimary,
                 CanMove = canDrag,
                 CanResizeEnd = canResize,
-                Source = new CutsceneTimelineItemInfo(source, row.Kind, source.Action.Type, double.PositiveInfinity, 0f, source.EndSeconds, canDrag, lowestInstant, canResize),
+                Source = new CutsceneTimelineItemInfo(source, row.Kind, source.Action.Type, double.PositiveInfinity, 0f, source.EndSeconds, canDrag, 0f, canResize)
+                {
+                    PlacementRule = rule,
+                },
             };
             model.Items.Add(timelineItem);
         }
 
-        // P7: the room after the end serves only to drag an item later than it.
-        model.DurationSeconds = (float)GetDisplayedDuration(layout.DurationSeconds, hasDraggableItem);
-
-        // Labels never meet: a marker has room up to the next item of its track and none on a bar; a bar label starts
-        // after a marker drawn on its start and ends before a marker drawn over it.
-        for (int index = 0; index < model.Items.Count; index++)
-        {
-            var current = model.Items[index];
-            var info = (CutsceneTimelineItemInfo)current.Source!;
-            bool isMarker = current.Kind == TimelineItemKind.Instant;
-            double next = double.PositiveInfinity;
-            double labelEnd = current.StartTime + current.Duration;
-            float inset = 0f;
-            for (int other = 0; other < model.Items.Count; other++)
-            {
-                var candidate = model.Items[other];
-                if (other == index || candidate.TrackId != current.TrackId)
-                {
-                    continue;
-                }
-
-                if (candidate.StartTime > current.StartTime && candidate.StartTime < next)
-                {
-                    next = candidate.StartTime;
-                }
-
-                if (isMarker && candidate.Kind == TimelineItemKind.Duration
-                    && candidate.StartTime <= current.StartTime && candidate.StartTime + candidate.Duration > current.StartTime)
-                {
-                    // Over a bar: no room for the label.
-                    next = current.StartTime;
-                }
-
-                if (!isMarker && candidate.Kind == TimelineItemKind.Instant)
-                {
-                    if (Math.Abs(candidate.StartTime - current.StartTime) < 0.05f)
-                    {
-                        inset = 14f;
-                    }
-                    else if (candidate.StartTime > current.StartTime && candidate.StartTime < labelEnd)
-                    {
-                        labelEnd = candidate.StartTime;
-                    }
-                }
-            }
-
-            current.Source = new CutsceneTimelineItemInfo(info.Item, info.RowKind, info.ShortLabel, next, inset, labelEnd, info.CanDrag, info.LowestInstantSeconds, info.CanResize);
-        }
+        _hasDraggableItem = hasDraggableItem;
+        ApplyTimes(model, layout);
 
         return model;
+    }
+
+    private bool HasSameRows(CutsceneTimelineLayout layout)
+    {
+        if (layout.Rows.Count != _trackRows.Count)
+        {
+            return false;
+        }
+
+        for (int rowIndex = 0; rowIndex < layout.Rows.Count; rowIndex++)
+        {
+            var row = layout.Rows[rowIndex];
+            var previous = _trackRows[rowIndex];
+            if (row.SubRowCount != previous.SubRowCount || !string.Equals(row.Label, previous.Label, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static string GetDragToolTip(CutscenePlacementRule rule)
