@@ -71,7 +71,7 @@ A mesh may also carry a `colors` array: one `[r, g, b, a]` entry of bytes (0-255
 `AnimationClipPreviewPanel` plays an animation clip on a `.model` of the catalogue with the same skeleton (the first that lists the clip, otherwise the first one), in the standard viewport (ADR-0300). The tab has Pause, `Mode: Clip` / `Mode: Blend` and Reset above the view; the source, the preview mesh, Loop, Apply Root Motion, Speed, Blend Weight, the status and the duration and time of the clip are in the Inspector (`EditorDocumentKind.AnimationClip`). Blend mixes the clip with the default clip of the model, or with its first other clip.
 
 - The clip is played as an animation graph on the `SkinnedMeshComponent` of the preview entity, which animates through its own runtime, not through the `AnimationController` of the rigged model.
-- The character is shown at scale 1, as an entity of a world shows it. The view frames the posed joints, with a margin, when the tab opens and on F (`WorldViewportPanel.FocusBoundsOverride`): the bounds of a skinned component come from the unskinned vertices and can be much larger than the character (a skeleton in centimetres).
+- The character is shown at scale 1, as an entity of a world shows it. The view frames the posed joints, with a margin, when the tab opens and on F (`WorldViewportPanel.FocusBoundsOverride`).
 - Sample: `Projects/SkinnedAnimationSample` (a soldier and four clips).
 
 ## Writing a world from code
