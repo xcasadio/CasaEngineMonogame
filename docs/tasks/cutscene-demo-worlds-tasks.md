@@ -1,7 +1,7 @@
 # Plan agent IA — Mondes de démonstration pour l'aperçu des cutscenes
 
 Plan d'exécution du chantier « une scène de démonstration » : l'aperçu d'une cutscene à rôles joue dans un monde de démonstration qui lie ses rôles à des entités, en 3D.
-Les décisions D1 → D6 ci-dessous ont été arbitrées avec l'auteur le 2026-12-12 : **ce plan les applique, il ne les rediscute pas**. Les choix P1 → P6 sont à trancher avant l'approbation.
+Les décisions D1 → D6 ci-dessous ont été arbitrées avec l'auteur le 2026-12-12 : **ce plan les applique, il ne les rediscute pas**. Les choix P1 → P6 ont été tranchés par l'auteur le 2026-12-12 (réponses recommandées, (a) partout), et le plan approuvé le même jour.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -45,9 +45,9 @@ Base : `main` du moteur au 2026-12-12, `1ee655585` (égal à `origin/main`). Ré
 | D5 | La cutscene reste générique : rien de la liaison n'entre dans le `.cutscene`. |
 | D6 | Le composant de liaison est une donnée de l'éditeur : le jeu ne le lit jamais pour jouer (il ne charge pas de monde de démonstration, D2). |
 
-## Choix à trancher avant l'approbation
+## Choix tranchés
 
-La réponse recommandée vient en premier.
+Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne, en gras.
 
 | Réf | Question | Réponses possibles |
 |---|---|---|
