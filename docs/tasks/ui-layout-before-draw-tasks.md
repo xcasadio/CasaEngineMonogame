@@ -132,12 +132,19 @@ le rendu (https://learn.microsoft.com/dotnet/desktop/wpf/advanced/layout).
   `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 11754/11754. ADR-0307 (`Proposed`) et ADR-0041 de MGUI : numéros libres dans toutes les
   branches locales du moteur et de MGUI (vérifié le 2026-12-12). `docs/engine/casaengine-mgui-backend.md` cite le nouvel appel.
 
-### ⏳ T1.2 — Vérification indépendante
+### ✅ T1.2 — Vérification indépendante
 
 - Objectif : une vérification `verifier` de T0.1 et T1.1 contre la validation globale, avant de rendre le chantier.
 - Fichiers : ce plan (note de résultat).
 - Validation : verdict CONFIRMED noté ici ; sinon, traitement selon les règles de vérification.
 - Commit : `docs(tasks): record the verification of the layout before draw`
+- Fait le 2026-12-12 : verdict **CONFIRMED** (rôle `verifier`) sur les sept points (cause, passe MGUI, parité du survol, appel dans `RunFrame`, builds et
+  tests 5309/5309 et 11754/11754, hôtes qui mettent déjà en page après leur mise à jour, aucun nom du jeu dans les commits). Sondes hors dépôt : fenêtres
+  imbriquées et modales (0 octet alloué), réentrance (fenêtres ajoutées ou retirées pendant la passe), fenêtre à `SizeToContent`, retrait de l'appel dans une
+  copie (seul le nouveau test échoue). Remarques P4, reportées sans changement : (1) la passe valide toujours taille et position d'une fenêtre valide
+  (`ValidateWindowSizeAndPosition`) : les événements de position et de taille d'une fenêtre déplacée par un écran partent en fin de `RunFrame` plutôt qu'à la
+  mise à jour suivante ; « rien pour une fenêtre valide » s'entend « aucune mise en page » ; (2) une fenêtre invalidée dans la même frame par une animation et
+  par un écran est mise en page deux fois ; (3) limites hors périmètre déjà notées (popups, éditeur, survol sous une souris immobile).
 
 ### ⏳ T1.3 — Recette de l'auteur
 
