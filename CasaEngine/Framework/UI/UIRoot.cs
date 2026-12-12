@@ -188,6 +188,11 @@ public sealed class UIRoot : IUIViewRuntime
         // After the screens and between two desktop updates, as MGUI asks: the next Desktop.Update acts on what they
         // left, a button held through the wait being forgotten before the tracker can repeat it (ADR-0081).
         desktop.IsNavigationInputSuspended = screenStack.IsNavigationSuspended;
+
+        // Last, because the frame is drawn next (ADR-0307): MGUI lays a window out in Desktop.Update, before the screens, and draws at
+        // that layout. What the screens changed is laid out here, so an element a screen shows and moves is drawn at its place on this
+        // frame, not one frame at its former place. Windows with nothing invalid are not laid out again.
+        desktop.ValidateLayout();
     }
 
     /// <summary>

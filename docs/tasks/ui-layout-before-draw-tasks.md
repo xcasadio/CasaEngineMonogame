@@ -111,7 +111,7 @@ le rendu (https://learn.microsoft.com/dotnet/desktop/wpf/advanced/layout).
 
 ## Phase 1 — Moteur : l'appel après les écrans
 
-### ⏳ T1.1 — `UIRoot.RunFrame` met en page avant le dessin
+### ✅ T1.1 — `UIRoot.RunFrame` met en page avant le dessin
 
 - Objectif : chaque vue et l'interface de fenêtre (`CasaEngineGame.SetWindowUI`, qui passe par `UIRoot`) dessinent l'état que leurs écrans
   viennent d'écrire.
@@ -126,6 +126,11 @@ le rendu (https://learn.microsoft.com/dotnet/desktop/wpf/advanced/layout).
   4. ADR moteur 0307 (`Proposed`) : l'ordre d'une frame d'interface (mise à jour du bureau, écrans, mise en page, dessin).
 - Validation : les deux solutions construisent ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` vert.
 - Commit : `fix(ui): lay out the screens' changes before the frame is drawn`
+- Fait le 2026-12-12 : pointeur `MGUI` sur `146ffa44` (commit `579a78d26`), appel ajouté en fin de `RunFrame`, test
+  `CasaEngine.Tests/UI/UIRootRunFrameLayoutTests.cs`. Sans l'appel, le test échoue : bordure à `{X:27 Y:37}` au lieu de `{X:77 Y:97}`, l'ancienne place ;
+  avec l'appel, il passe. `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+  `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 11754/11754. ADR-0307 (`Proposed`) et ADR-0041 de MGUI : numéros libres dans toutes les
+  branches locales du moteur et de MGUI (vérifié le 2026-12-12). `docs/engine/casaengine-mgui-backend.md` cite le nouvel appel.
 
 ### ⏳ T1.2 — Vérification indépendante
 
