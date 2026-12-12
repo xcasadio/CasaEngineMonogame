@@ -100,7 +100,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 ## Phase 2 — Structure et temps séparés
 
-### ⏳ T2.1 — Une mesure de durée ne met à jour que les temps
+### ✅ T2.1 — Une mesure de durée ne met à jour que les temps
 
 - Objectif : appliquer D2.
 - Fichiers : `CutsceneTimelinePanel.cs`, `CutsceneTimelineItemRenderer.cs` (`CutsceneTimelineItemInfo`), `TimelineControl.cs` (notification de temps changés sans nouveau modèle), tests.
@@ -111,6 +111,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
   4. `TimelineControl` : méthode qui prend en compte des temps changés (temps courant borné, barre de défilement, présentation) sans toucher à l'en-tête.
 - Validation : tests (mêmes valeurs qu'une reconstruction complète après une mesure ; reconstruction complète quand la structure change) ; build ; tests ; mesure.
 - Commit : `perf(editor): update only the times of the cutscene timeline when a duration is measured`
+- Validation faite (2026-12-12) : `BuildModel` ne construit plus que la structure (règle de placement gardée dans `CutsceneTimelineItemInfo.PlacementRule`) puis appelle `ApplyTimes`, la seule fonction des temps ; `RefreshTimes` reprojette et, si `HasSameStructure`, n'appelle que `ApplyTimes` et `TimelineControl.NotifyItemTimesChanged` ; tests : une mesure qui garde la structure garde le modèle, ses items et ses pistes, avec les mêmes valeurs qu'une reconstruction ; une structure différente reconstruit ; build 0 erreur ; tests de l'éditeur 3165 réussis. Mesure (1367 items, lecture automatique) : 25 mesures de durée, toutes en mise à jour des temps, 3,2 à 4,7 ms chacune, aucune reconstruction pendant la lecture.
 
 ### ⏳ T2.2 — ADR de la séparation structure / temps
 

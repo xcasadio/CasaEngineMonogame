@@ -166,6 +166,59 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     [Fact]
+    public void AMeasureThatKeepsTheStructure_WritesOnlyTheTimes_AsARebuildWould()
+    {
+        var (harness, panel, _, session) = OpenSample();
+        Settle(harness, panel);
+        var root = session.Asset.RootAction!;
+        var timeline = panel.Timeline!;
+        var model = timeline.Model!;
+        var items = model.Items.ToArray();
+        var tracks = model.Tracks.ToArray();
+
+        // A measure: every bar of an action lasts a quarter of a second more than projected.
+        var durations = new Dictionary<CutsceneActionData, double>(ReferenceEqualityComparer.Instance);
+        foreach (var item in CutsceneTimelineProjection.Build(root).Items)
+        {
+            if (item.Role == CutsceneTimelineItemRole.Action && item.Shape == CutsceneTimelineItemShape.Bar)
+            {
+                durations[item.Action] = item.DurationSeconds + 0.25;
+            }
+        }
+
+        var measured = CutsceneTimelineProjection.Build(root, durations);
+        Assert.True(panel.ApplyMeasuredLayout(measured));
+        Assert.Same(model, timeline.Model);
+        Assert.Equal(items, model.Items.ToArray());
+        Assert.Equal(tracks, model.Tracks.ToArray());
+
+        var times = model.Items.Select(Snapshot).ToArray();
+        float duration = model.DurationSeconds;
+
+        panel.RebuildFrom(measured);
+        Assert.NotSame(model, timeline.Model);
+        Assert.Equal(duration, timeline.Model!.DurationSeconds);
+        Assert.Equal(times, timeline.Model.Items.Select(Snapshot).ToArray());
+    }
+
+    [Fact]
+    public void AMeasureThatChangesTheStructure_RebuildsTheModel()
+    {
+        var (harness, panel, _, _) = OpenSample();
+        Settle(harness, panel);
+        var model = panel.Timeline!.Model;
+
+        Assert.False(panel.ApplyMeasuredLayout(CutsceneTimelineLayout.Empty));
+        Assert.NotSame(model, panel.Timeline.Model);
+    }
+
+    private static (float Start, float Duration, string ToolTip, double Next, float Inset, double LabelEnd, float Lowest, double SourceStart) Snapshot(TimelineItem item)
+    {
+        var info = (CutsceneTimelineItemInfo)item.Source!;
+        return (item.StartTime, item.Duration, item.ToolTipText, info.NextStartSeconds, info.LabelInset, info.LabelEndSeconds, info.LowestInstantSeconds, info.Item.StartSeconds);
+    }
+
+    [Fact]
     public void EveryItemOfTheSample_CanBePickedByThePreciseHitTest()
     {
         var (_, panel, _, _) = OpenSample();
