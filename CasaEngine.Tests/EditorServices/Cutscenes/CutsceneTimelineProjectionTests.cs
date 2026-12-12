@@ -346,6 +346,59 @@ public sealed class CutsceneTimelineProjectionTests
         Assert.Equal(2, layout.Items.Single(item => ReferenceEquals(item.Action, late)).DurationSeconds, Tolerance);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void MoveSprite_InALoopingRepeat_IsCutByTheNextLap(int count)
+    {
+        var show = new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 };
+        var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 100, Y = 0, Speed = 10 };
+        var repeat = new RepeatCutsceneActionData { Count = count };
+        repeat.Actions.Add(show);
+        repeat.Actions.Add(move);
+        repeat.Actions.Add(new WaitCutsceneActionData { Seconds = 2 });
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(repeat));
+
+        // The ShowSprite of the second lap stops the move after 2 s.
+        var bar = layout.Items.Single(item => ReferenceEquals(item.Action, move));
+        Assert.Equal(2, bar.DurationSeconds, Tolerance);
+        Assert.False(bar.IsEstimated);
+    }
+
+    [Fact]
+    public void MoveSprite_WhoseSpriteActsInsideAndAfterARepeat_KeepsTheEstimate()
+    {
+        var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 100, Y = 0, Speed = 10 };
+        var repeat = new RepeatCutsceneActionData { Count = 3 };
+        repeat.Actions.Add(new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 });
+        repeat.Actions.Add(move);
+        repeat.Actions.Add(new WaitCutsceneActionData { Seconds = 2 });
+        var after = new MoveSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0, Speed = 10 };
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(repeat, after));
+
+        Assert.All(new CutsceneActionData[] { move, after }, action =>
+        {
+            var item = layout.Items.Single(candidate => ReferenceEquals(candidate.Action, action));
+            Assert.Equal(CutsceneTimelineProjection.UnknownDurationSeconds, item.DurationSeconds, Tolerance);
+            Assert.True(item.IsEstimated);
+        });
+    }
+
+    [Fact]
+    public void MoveSprite_InARepeatOfOneLap_IsComputedAsInASequence()
+    {
+        var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 100, Y = 0, Speed = 10 };
+        var repeat = new RepeatCutsceneActionData { Count = 1 };
+        repeat.Actions.Add(move);
+        repeat.Actions.Add(new WaitCutsceneActionData { Seconds = 2 });
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 }, repeat));
+
+        Assert.Equal(10, layout.Items.Single(item => ReferenceEquals(item.Action, move)).DurationSeconds, Tolerance);
+    }
+
     [Fact]
     public void Frames_AreConvertedAtSixtyPerSecond_AndEstimated()
     {

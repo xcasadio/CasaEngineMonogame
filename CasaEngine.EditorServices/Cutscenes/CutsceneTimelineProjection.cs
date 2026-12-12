@@ -71,6 +71,8 @@ public static class CutsceneTimelineProjection
         private readonly IReadOnlyDictionary<CutsceneActionData, double>? _timings;
         private readonly CutsceneClipDurationLookup? _clipDurations;
         private readonly List<CutsceneTimelineItem> _items = [];
+        private readonly List<RepeatFrame> _repeats = [];
+        private readonly Dictionary<CutsceneTimelineItem, RepeatFrame> _spriteRepeats = new(ReferenceEqualityComparer.Instance);
         private readonly List<string> _entities = [];
         private readonly Dictionary<CutsceneActionData, double> _containerStarts = new(ReferenceEqualityComparer.Instance);
         private double? _loopStart;
@@ -273,13 +275,13 @@ public static class CutsceneTimelineProjection
         // sprite stops it where it is, as StaticSpriteComponent does. Without a known position the move keeps the estimate.
         private void ComputeSpriteMoves()
         {
-            var events = new List<int>();
+            var events = new List<SpriteEvent>();
             for (int index = 0; index < _items.Count; index++)
             {
                 var item = _items[index];
-                if (item.Role == CutsceneTimelineItemRole.Action && GetSpriteEntity(item.Action) != null)
+                if (item.Role == CutsceneTimelineItemRole.Action && GetSpriteEntity(item.Action) is { } entity)
                 {
-                    events.Add(index);
+                    events.Add(new SpriteEvent(item, entity, item.StartSeconds, index, false));
                 }
             }
 
@@ -288,38 +290,74 @@ public static class CutsceneTimelineProjection
                 return;
             }
 
-            events.Sort((left, right) =>
+            events.Sort(CompareSpriteEvents);
+            var sprite = new List<SpriteEvent>();
+            int first = 0;
+            while (first < events.Count)
             {
-                int byEntity = string.CompareOrdinal(GetSpriteEntity(_items[left].Action), GetSpriteEntity(_items[right].Action));
-                if (byEntity != 0)
+                int end = first + 1;
+                while (end < events.Count && string.Equals(events[end].Entity, events[first].Entity, StringComparison.Ordinal))
                 {
-                    return byEntity;
+                    end++;
                 }
 
-                int byStart = _items[left].StartSeconds.CompareTo(_items[right].StartSeconds);
-                return byStart != 0 ? byStart : left.CompareTo(right);
-            });
+                sprite.Clear();
+                for (int index = first; index < end; index++)
+                {
+                    sprite.Add(events[index]);
+                }
 
-            string? entity = null;
+                ComputeSpriteMoves(sprite);
+                first = end;
+            }
+        }
+
+        // The actions of one sprite. A Repeat plays them again on every lap: when they all lie in one Repeat that loops,
+        // the next lap is added (shifted by the lap, not shown) so that it cuts the moves of the first lap, which are the
+        // items drawn and the ones a play measures. Actions spread over several Repeats, or inside and outside one, keep the
+        // estimate: their order in time depends on laps the projection does not lay out.
+        private void ComputeSpriteMoves(List<SpriteEvent> sprite)
+        {
+            _spriteRepeats.TryGetValue(sprite[0].Item, out var frame);
+            for (int index = 1; index < sprite.Count; index++)
+            {
+                _spriteRepeats.TryGetValue(sprite[index].Item, out var other);
+                if (!ReferenceEquals(frame, other))
+                {
+                    return;
+                }
+            }
+
+            if (frame != null)
+            {
+                if (frame.Depth > 1 || !(frame.LapSeconds > 0))
+                {
+                    return;
+                }
+
+                int count = sprite.Count;
+                for (int index = 0; index < count; index++)
+                {
+                    var original = sprite[index];
+                    sprite.Add(new SpriteEvent(original.Item, original.Entity, original.Start + frame.LapSeconds, original.Order + _items.Count, true));
+                }
+
+                sprite.Sort(CompareSpriteEvents);
+            }
+
             bool hasPosition = false;
             double x = 0, y = 0;
             CutsceneTimelineItem? move = null;
-            double moveTargetX = 0, moveTargetY = 0, moveSpeed = 0, moveDistance = 0;
-            for (int position = 0; position < events.Count; position++)
+            bool moveShown = false;
+            double moveStart = 0, moveTargetX = 0, moveTargetY = 0, moveSpeed = 0, moveDistance = 0;
+            for (int position = 0; position < sprite.Count; position++)
             {
-                var item = _items[events[position]];
-                string itemEntity = GetSpriteEntity(item.Action)!;
-                if (!string.Equals(entity, itemEntity, StringComparison.Ordinal))
-                {
-                    entity = itemEntity;
-                    hasPosition = false;
-                    move = null;
-                }
+                var current = sprite[position];
 
                 // The motion in progress ends here: at its target when it arrived, else where it is.
                 if (move != null)
                 {
-                    double travelled = (item.StartSeconds - move.StartSeconds) * moveSpeed;
+                    double travelled = (current.Start - moveStart) * moveSpeed;
                     if (travelled >= moveDistance)
                     {
                         x = moveTargetX;
@@ -330,13 +368,16 @@ public static class CutsceneTimelineProjection
                         double ratio = travelled / moveDistance;
                         x += (moveTargetX - x) * ratio;
                         y += (moveTargetY - y) * ratio;
-                        SetComputedDuration(move, item.StartSeconds - move.StartSeconds);
+                        if (moveShown)
+                        {
+                            SetComputedDuration(move, current.Start - moveStart);
+                        }
                     }
 
                     move = null;
                 }
 
-                switch (item.Action)
+                switch (current.Item.Action)
                 {
                     case ShowSpriteCutsceneActionData show when show.X is { } showX && show.Y is { } showY:
                         x = showX;
@@ -360,11 +401,17 @@ public static class CutsceneTimelineProjection
                         double dx = targetX - x;
                         double dy = targetY - y;
                         double distance = Math.Sqrt((dx * dx) + (dy * dy));
-                        SetComputedDuration(item, distance / speed);
+                        if (!current.IsNextLap)
+                        {
+                            SetComputedDuration(current.Item, distance / speed);
+                        }
+
                         if (distance > 0)
                         {
-                            // The item is placed now; the next action of the sprite may still cut it.
-                            move = item;
+                            // The move runs now; the next action of the sprite may still cut it.
+                            move = current.Item;
+                            moveShown = !current.IsNextLap;
+                            moveStart = current.Start;
                             moveTargetX = targetX;
                             moveTargetY = targetY;
                             moveSpeed = speed;
@@ -379,6 +426,32 @@ public static class CutsceneTimelineProjection
                         break;
                 }
             }
+        }
+
+        private int GetLoopingDepth()
+        {
+            int depth = 0;
+            for (int index = 0; index < _repeats.Count; index++)
+            {
+                if (_repeats[index].Loops)
+                {
+                    depth++;
+                }
+            }
+
+            return depth;
+        }
+
+        private static int CompareSpriteEvents(SpriteEvent left, SpriteEvent right)
+        {
+            int byEntity = string.CompareOrdinal(left.Entity, right.Entity);
+            if (byEntity != 0)
+            {
+                return byEntity;
+            }
+
+            int byStart = left.Start.CompareTo(right.Start);
+            return byStart != 0 ? byStart : left.Order.CompareTo(right.Order);
         }
 
         private static string? GetSpriteEntity(CutsceneActionData action)
@@ -406,6 +479,20 @@ public static class CutsceneTimelineProjection
             item.Shape = seconds > 0 ? CutsceneTimelineItemShape.Bar : CutsceneTimelineItemShape.Marker;
         }
 
+        // A sprite action seen by ComputeSpriteMoves: Order is the place of its item (then later for the next lap).
+        private readonly record struct SpriteEvent(CutsceneTimelineItem Item, string Entity, double Start, int Order, bool IsNextLap);
+
+        // A Repeat being placed: how many Repeats that play more than one lap hold it (itself included when it does), whether
+        // it plays more than one lap, and its lap once placed.
+        private sealed class RepeatFrame(int depth, bool loops)
+        {
+            public int Depth { get; } = depth;
+
+            public bool Loops { get; } = loops;
+
+            public double LapSeconds { get; set; }
+        }
+
         private double PlaceSequence(List<CutsceneActionData> actions, double start, bool topLevel)
         {
             double cursor = start;
@@ -423,7 +510,12 @@ public static class CutsceneTimelineProjection
             int count = repeat.Count is { } value && value > 1 ? value : 1;
 
                 int rangeIndex = _items.Count;
+            bool loops = endless || count > 1;
+            var frame = new RepeatFrame(GetLoopingDepth() + (loops ? 1 : 0), loops);
+            _repeats.Add(frame);
             double lap = PlaceSequence(repeat.Actions, start, false);
+            _repeats.RemoveAt(_repeats.Count - 1);
+            frame.LapSeconds = lap;
 
             string label = endless
                 ? "Repeat forever"
@@ -551,11 +643,24 @@ public static class CutsceneTimelineProjection
                 }
             }
 
-            _items.Add(new CutsceneTimelineItem(action, role, shape, start, duration, label, estimated, measured)
+            var item = new CutsceneTimelineItem(action, role, shape, start, duration, label, estimated, measured)
             {
                 RowKind = kind,
                 EntityKey = key,
-            });
+            };
+            _items.Add(item);
+            if (role == CutsceneTimelineItemRole.Action && GetSpriteEntity(action) != null)
+            {
+                // The innermost Repeat that plays more than one lap: a single lap changes no order in time.
+                for (int index = _repeats.Count - 1; index >= 0; index--)
+                {
+                    if (_repeats[index].Loops)
+                    {
+                        _spriteRepeats[item] = _repeats[index];
+                        break;
+                    }
+                }
+            }
         }
 
         private List<CutsceneTimelineRow> BuildRows()
