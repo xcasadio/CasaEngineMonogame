@@ -8,6 +8,7 @@ Plans actifs : [../README.md](../README.md).
 |---|---|
 | [ai-guidelines-tasks.md](ai-guidelines-tasks.md) | faire d'`AGENTS.md` la source unique des règles des agents IA, créer les mécanismes Claude Code (règles, agents, skills, hooks) et introduire les ADR avec … |
 | [architecture-editor-refacto-tasks.md](architecture-editor-refacto-tasks.md) | séparer le runtime `CasaEngine` de l'authoring éditeur (`CasaEngine.EditorServices`, `CasaEngine.Editor`), sans réécriture horizontale. |
+| [asset-preview-standardization-tasks.md](asset-preview-standardization-tasks.md) | ouvrir chaque asset visualisable dans la vue standard à caméra pilotable, ses détails dans l'Inspector (ADR-0307), un seul son d'écoute à la fois, sample de clip squelettique. |
 | [asset-handles-tasks.md](asset-handles-tasks.md) | handles de ressources comptés avec libération différée, polices bitmap `.fnt` comme ressources et registre de polices du jeu, à la suite d'un défaut trouvé en jeu par le … |
 | [audio-stereo-voices-mute-tasks.md](audio-stereo-voices-mute-tasks.md) | jouer un clip mono sur une voix stéréo logicielle aux gains gauche/droite exacts, et couper le son d'un projet par un réglage du projet (partie moteur d'un plan parent … |
 | [audit-verify-editor-ingame-separation.md](audit-verify-editor-ingame-separation.md) | audit, sans refactor, de la séparation entre le code éditeur et le code runtime (usages de `#if EDITOR`, dépendances, pipeline d'assets, services), pour produire une … |

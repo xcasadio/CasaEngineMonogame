@@ -37,6 +37,10 @@ The gizmo keys (W / E / R) and the Ctrl shortcuts stay by letter.
 
 Without the right button these keys do not move the camera. In the editor, letter keys are ignored while Ctrl is held, so Ctrl shortcuts (Ctrl+S, Ctrl+D) never move the camera.
 
+## Views that use these controls
+
+Every view of the editor that shows a world is a `WorldViewportPanel` and follows the controls and the grid below (ADR-0307). In 3D (orbit, F frames the selected entity or the preview entity): the world viewport, the material, entity, `.staticModel`, `.skeletonAnim` and `.particle` documents, and the glTF preview. In front 2D (pan, wheel zoom, F): the `.sprite`, `.texture` and 2D animation documents, the cutscene preview, and the image, cube map and bitmap font previews. The tile map and the UI screen designer have their own navigation ([editor-2d-viewport.md](editor-2d-viewport.md)).
+
 ## Fly speed and the pivot distance
 
 In the editor the fly follows the distance to the pivot, as the wheel step and the pan do (ADR-0275): the camera moves by `fly speed × (distance / 10)` units per second. At the starting distance (10) the speed is the fly speed itself, at 3000 it is 300 times larger, at 1 it is ten times smaller. After F on a large object the fly is therefore at the right scale at once. The wheel with the right button still adjusts the fly speed, on top of the factor. The preference `camera_3d.fly_speed_follows_distance` switches the factor off (a fixed speed in units per second, as before); see [editor-preferences.md](editor-preferences.md).

@@ -4,6 +4,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
@@ -22,19 +23,14 @@ public sealed class StaticModelComponentEditor : TransformComponentEditor
     {
     }
 
-    protected override void AddAdditionalSections(MGStackPanel root)
+    protected override void AddAdditionalSections(InspectorBuilder builder)
     {
-        root.TryAddChild(CreateModelSection());
-        root.TryAddChild(CreateMaterialsSection());
-
-        var genericSection = CreateGenericSection(StaticModelComponent, "Properties", StaticModelExcludedPropertyNames);
-        if (genericSection != null)
-        {
-            root.TryAddChild(genericSection);
-        }
+        AddSection(builder, CreateModelSection());
+        AddSection(builder, CreateMaterialsSection());
+        AddGenericSection(builder, StaticModelComponent, "Properties", StaticModelExcludedPropertyNames);
     }
 
-    private MGExpander CreateModelSection()
+    private ComponentSection CreateModelSection()
     {
         var section = CreateSection("Model");
         var grid = CreatePropertyGrid();
@@ -69,7 +65,7 @@ public sealed class StaticModelComponentEditor : TransformComponentEditor
             RefreshRequested);
     }
 
-    private MGExpander CreateMaterialsSection()
+    private ComponentSection CreateMaterialsSection()
     {
         var section = CreateSection("Materials", false);
         if (StaticModelComponent.StaticModel == null)

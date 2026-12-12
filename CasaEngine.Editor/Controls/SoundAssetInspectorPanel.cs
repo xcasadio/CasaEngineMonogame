@@ -19,9 +19,11 @@ using Thickness = MonoGame.Extended.Thickness;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// Inspector for a <c>.sound</c> asset: audio file, variation audio files, volume, pitch, volume and
-/// pitch variation ranges, voice priority, loop, target bus, streaming, spatial mode, distance model, distances, rolloff
-/// and Doppler factor, the count of parameter bindings, plus a preview.
+/// Document for a <c>.sound</c> asset (ADR-0307): the tab shows the drawing of the main audio file and the Play and Stop
+/// buttons (<see cref="CreateContent"/>); the parameters are in the editor's Inspector while the tab is the active document
+/// (<see cref="CreateInspectorContent"/>): audio file, variation audio files, volume, pitch, volume and pitch variation ranges,
+/// voice priority, loop, target bus, streaming, spatial mode, distance model, distances, rolloff and Doppler factor, the count
+/// of parameter bindings, with Save and Reload.
 /// </summary>
 /// <remarks>
 /// The preview is routed to the Editor bus, never to the game buses: it must not be silenced by
@@ -47,9 +49,12 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
     private readonly MGWindow _window;
     private readonly HostedEditorGameAdapter _editorRuntime;
+    private readonly Action _onPreviewReplaced;
     private readonly WaveformEnvelopeSource _waveformSource = new();
 
-    private MGDockPanel _root;
+    private MGElement _root;
+    private MGElement _inspectorRoot;
+    private string _statusMessage = "Open a .sound asset from the Content Browser.";
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
@@ -66,18 +71,17 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     private AudioWaveformResult _waveformResult;
     private MGTextBlock _waveformText;
 
-    private AudioVoiceHandle _previewVoice = AudioVoiceHandle.None;
-    private MusicTrackHandle _previewTrack = MusicTrackHandle.None;
 
     public SoundAssetInspectorPanel(MGWindow window)
+        : this(window, null)
     {
-        _window = window;
     }
 
     internal SoundAssetInspectorPanel(MGWindow window, HostedEditorGameAdapter editorRuntime)
     {
         _window = window;
         _editorRuntime = editorRuntime;
+        _onPreviewReplaced = OnPreviewReplaced;
     }
 
     public SoundAsset LoadedSoundAsset => _soundAsset;
@@ -120,11 +124,57 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// The tab: the Play and Stop buttons and the drawing of the main audio file with the line about it. Built on first call and
+    /// returned afterwards; the parameters are in <see cref="CreateInspectorContent"/>.
+    /// </summary>
     public MGElement CreateContent()
     {
         if (_root != null)
         {
             return _root;
+        }
+
+        var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 4,
+            Margin = new Thickness(8, 6, 8, 8),
+        };
+        toolbar.TryAddChild(CreateButton("Play", PlayPreview));
+        toolbar.TryAddChild(CreateButton("Stop", StopPreview));
+
+        var envelope = new AudioEnvelopeControl(_window, _waveformSource)
+        {
+            ShowLevelMarks = false,
+            Tag = WaveformEnvelopeTag,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(8, 0, 8, 2),
+        };
+        _waveformText = new MGTextBlock(_window, DescribeWaveform(_waveformResult))
+        {
+            Margin = new Thickness(8, 0, 8, 8),
+            VerticalAlignment = VerticalAlignment.Top,
+            Opacity = 0.7f,
+            Tag = WaveformTextTag,
+        };
+
+        var root = new MGDockPanel(_window);
+        root.TryAddChild(toolbar, Dock.Top);
+        root.TryAddChild(envelope, Dock.Top);
+        root.TryAddChild(_waveformText, Dock.Top);
+        _root = root;
+        return _root;
+    }
+
+    /// <summary>
+    /// The Inspector content of the tab: the sound name and file, the status line, Save and Reload and the parameters. Shown by the
+    /// editor's Inspector while the tab is the active document; built on first call and returned afterwards.
+    /// </summary>
+    public MGElement CreateInspectorContent()
+    {
+        if (_inspectorRoot != null)
+        {
+            return _inspectorRoot;
         }
 
         _headerText = new MGTextBlock(_window, "[b]Sound Inspector[/b]")
@@ -140,7 +190,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             WrapText = true,
         };
 
-        _statusText = new MGTextBlock(_window, "Open a .sound asset from the Content Browser.")
+        _statusText = new MGTextBlock(_window, _statusMessage)
         {
             Margin = new Thickness(8, 0, 8, 8),
             Opacity = 0.7f,
@@ -152,8 +202,6 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             Spacing = 4,
             Margin = new Thickness(8, 0, 8, 8),
         };
-        toolbar.TryAddChild(CreateButton("Play", PlayPreview));
-        toolbar.TryAddChild(CreateButton("Stop", StopPreview));
         toolbar.TryAddChild(CreateButton("Save", SaveLoadedAsset));
         toolbar.TryAddChild(CreateButton("Reload", () => ReloadFromDisk()));
 
@@ -166,15 +214,16 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         var scrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
         scrollViewer.SetContent(_fieldStack);
 
-        _root = new MGDockPanel(_window);
-        _root.TryAddChild(_headerText, Dock.Top);
-        _root.TryAddChild(_sourceText, Dock.Top);
-        _root.TryAddChild(_statusText, Dock.Top);
-        _root.TryAddChild(toolbar, Dock.Top);
-        _root.TryAddChild(scrollViewer, Dock.Top);
+        var root = new MGDockPanel(_window);
+        root.TryAddChild(_headerText, Dock.Top);
+        root.TryAddChild(_sourceText, Dock.Top);
+        root.TryAddChild(_statusText, Dock.Top);
+        root.TryAddChild(toolbar, Dock.Top);
+        root.TryAddChild(scrollViewer, Dock.Top);
+        _inspectorRoot = root;
 
         RefreshInspector();
-        return _root;
+        return _inspectorRoot;
     }
 
     public void LoadAsset(SoundAsset soundAsset, string fullPath)
@@ -260,54 +309,41 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         }
     }
 
-    /// <summary>Plays the asset on the Editor bus, so the game mix cannot silence the preview.</summary>
+    /// <summary>
+    /// Plays the asset on the Editor bus, so the game mix cannot silence the preview. It replaces the preview of any other tab
+    /// (plan D12).
+    /// </summary>
     public void PlayPreview()
     {
-        var audioService = GetAudioService();
-        if (audioService == null || _soundAsset == null)
+        EditorAudioPreviewPlayer player = _editorRuntime?.AudioPreview;
+        if (player?.AudioService == null || _soundAsset == null)
         {
             SetStatus("No audio service available for the preview.");
             return;
         }
 
-        StopPreview();
-
         if (_soundAsset.IsStreaming)
         {
             // The Editor bus is forced here rather than on the asset, which keeps its own bus.
-            var previewAsset = CreatePreviewCopy(_soundAsset);
-            _previewTrack = audioService.Music.Play(previewAsset);
-            SetStatus(_previewTrack.IsValid ? "Previewing (streamed)" : "The stream could not be started.");
+            bool streamStarted = player.PlayStream(this, CreatePreviewCopy(_soundAsset), _onPreviewReplaced);
+            SetStatus(streamStarted ? "Previewing (streamed)" : "The stream could not be started.");
             return;
         }
 
         // Priority 0: the preview neither steals a game voice nor can be stolen by one.
-        _previewVoice = audioService.PlaySound(
-            _soundAsset,
-            new SoundPlaybackOverrides(busName: AudioBusNames.Editor) { Priority = 0 });
-
-        SetStatus(_previewVoice.IsValid ? "Previewing" : "The sound could not be played.");
+        bool started = player.PlaySound(this, _soundAsset, _onPreviewReplaced);
+        SetStatus(started ? "Previewing" : "The sound could not be played.");
     }
 
+    /// <summary>Stops the preview of this tab; one another tab started keeps playing.</summary>
     public void StopPreview()
     {
-        var audioService = GetAudioService();
-        if (audioService == null)
-        {
-            return;
-        }
+        _editorRuntime?.AudioPreview.Stop(this);
+    }
 
-        if (_previewVoice.IsValid)
-        {
-            audioService.Stop(_previewVoice);
-            _previewVoice = AudioVoiceHandle.None;
-        }
-
-        if (_previewTrack.IsValid)
-        {
-            audioService.Music.Stop(_previewTrack);
-            _previewTrack = MusicTrackHandle.None;
-        }
+    private void OnPreviewReplaced()
+    {
+        SetStatus("Stopped: another preview started.");
     }
 
     public void Dispose()
@@ -328,11 +364,6 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             LoopStartSample = source.LoopStartSample,
             BusName = AudioBusNames.Editor,
         };
-    }
-
-    private AudioService GetAudioService()
-    {
-        return _editorRuntime?.AudioSystemComponent?.Service;
     }
 
     /// <summary>
@@ -399,7 +430,6 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
         _fieldStack.TryRemoveAll();
         _busCombo = null;
-        _waveformText = null;
 
         if (_soundAsset == null)
         {
@@ -414,7 +444,6 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         _suppressControlCallbacks = true;
 
         _fieldStack.TryAddChild(CreateAudioFileRow());
-        _fieldStack.TryAddChild(CreateWaveformRow());
         for (var i = 0; i < _soundAsset.VariationAudioFileAssetIds.Count; i++)
         {
             _fieldStack.TryAddChild(CreateVariationFileRow(i));
@@ -488,32 +517,6 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
-    /// The drawing of the main audio file and a line about it: duration, sample rate and channels, or why there is no drawing. It
-    /// shows what <see cref="RecomputeWaveform"/> computed, and computes nothing itself.
-    /// </summary>
-    private MGElement CreateWaveformRow()
-    {
-        var row = CreateRow("Waveform");
-
-        var envelope = new AudioEnvelopeControl(_window, _waveformSource)
-        {
-            ShowLevelMarks = false,
-            Tag = WaveformEnvelopeTag,
-        };
-        _waveformText = new MGTextBlock(_window, DescribeWaveform(_waveformResult))
-        {
-            Opacity = 0.7f,
-            Tag = WaveformTextTag,
-        };
-
-        var content = new MGStackPanel(_window, Orientation.Vertical) { Spacing = 2 };
-        content.TryAddChild(envelope);
-        content.TryAddChild(_waveformText);
-        row.TryAddChild(content);
-        return row;
-    }
-
-    /// <summary>
     /// Decodes the main audio file once to draw it (plan P56), when the asset is loaded and when the file selector changes. The
     /// variation files are not drawn, and <c>is_streaming</c> makes no difference. Updates the Waveform row when there is one.
     /// </summary>
@@ -530,7 +533,8 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         }
     }
 
-    private static string DescribeWaveform(AudioWaveformResult result)
+    /// <summary>The line under a drawing: duration, rate and channels, or why there is no drawing.</summary>
+    internal static string DescribeWaveform(AudioWaveformResult result)
     {
         if (result == null)
         {
@@ -966,36 +970,10 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
     private void SetStatus(string status)
     {
+        _statusMessage = status ?? string.Empty;
         if (_statusText != null)
         {
             _statusText.Text = status;
-        }
-    }
-
-    /// <summary>
-    /// The columns of the drawing of a file for <see cref="AudioEnvelopeControl"/>: a linear scale, the lowest sample below the axis
-    /// and the highest above it (a column that does not cross zero is drawn from the axis), no inner band.
-    /// </summary>
-    private sealed class WaveformEnvelopeSource : IAudioEnvelopeSource
-    {
-        public AudioWaveform Waveform { get; set; }
-
-        public int ColumnCount => Waveform?.ColumnCount ?? 0;
-
-        public void GetColumn(int index, out float lower, out float upper, out float inner)
-        {
-            AudioWaveform waveform = Waveform;
-            if (waveform == null || (uint)index >= (uint)waveform.ColumnCount)
-            {
-                lower = 0f;
-                upper = 0f;
-                inner = 0f;
-                return;
-            }
-
-            lower = Math.Min(waveform.GetMinimum(index), 0f);
-            upper = Math.Max(waveform.GetMaximum(index), 0f);
-            inner = 0f;
         }
     }
 }

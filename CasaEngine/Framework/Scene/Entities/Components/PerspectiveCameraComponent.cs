@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using CasaEngine.Core.Inspection;
 using CasaEngine.Core.Serialization;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -27,6 +28,7 @@ public class PerspectiveCameraComponent : CameraComponent
     /// The vertical field of view, in radians. It is kept whatever the shape of the viewport: a wider viewport shows more
     /// on the sides, never less above and below (ADR-0095).
     /// </summary>
+    [InspectorRange(0.1, MathHelper.Pi - 0.1)]
     public float FieldOfView
     {
         get => _fieldOfView;
@@ -43,6 +45,7 @@ public class PerspectiveCameraComponent : CameraComponent
     /// The point of view does not move: the projection is off-centre.
     /// </summary>
     [SerializedProperty("picture_offset")]
+    [InspectorAdvanced]
     public Vector2 PictureOffset
     {
         get => _pictureOffset;
@@ -61,6 +64,7 @@ public class PerspectiveCameraComponent : CameraComponent
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A component is zero, negative, infinite or not a number.</exception>
     [SerializedProperty("picture_scale")]
+    [InspectorAdvanced]
     public Vector2 PictureScale
     {
         get => _pictureScale;

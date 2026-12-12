@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
+using MGUI.Core.UI.Inspector;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
@@ -28,24 +29,14 @@ public sealed class PhysicsComponentEditor : TransformComponentEditor
     {
     }
 
-    protected override void AddAdditionalSections(MGStackPanel root)
+    protected override void AddAdditionalSections(InspectorBuilder builder)
     {
-        root.TryAddChild(CreatePhysicsSection());
-
-        var shapeSection = CreateShapeSection();
-        if (shapeSection != null)
-        {
-            root.TryAddChild(shapeSection);
-        }
-
-        var genericSection = CreateGenericSection(PhysicsComponent, "Properties", PhysicsExcludedPropertyNames);
-        if (genericSection != null)
-        {
-            root.TryAddChild(genericSection);
-        }
+        AddSection(builder, CreatePhysicsSection());
+        AddSection(builder, CreateShapeSection());
+        AddGenericSection(builder, PhysicsComponent, "Properties", PhysicsExcludedPropertyNames);
     }
 
-    private MGExpander CreatePhysicsSection()
+    private ComponentSection CreatePhysicsSection()
     {
         var section = CreateSection("Physics");
         var grid = CreatePropertyGrid();
@@ -100,7 +91,7 @@ public sealed class PhysicsComponentEditor : TransformComponentEditor
         return section;
     }
 
-    private MGExpander CreateShapeSection()
+    private ComponentSection CreateShapeSection()
     {
         if (PhysicsComponent is not CollisionComponent collisionComponent)
         {

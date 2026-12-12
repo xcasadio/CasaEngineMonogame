@@ -5,8 +5,8 @@ using System.Globalization;
 using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
-using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.Materials;
@@ -14,9 +14,8 @@ using CasaEngine.Framework.Assets;
 
 using CasaEngine.Framework.Scene.World;
 using MGUI.Core.UI;
-using MGUI.Core.UI.Brushes.BorderBrushes;
-using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended;
@@ -32,11 +31,10 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private readonly MaterialPreviewViewport _materialPreview;
 
     private MGDockPanel _root;
-    private MGElement _previewContent;
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
-    private MGStackPanel _propertiesStack;
+    private MGInspector _inspector;
 
     private MaterialAsset _materialAsset;
     private string _loadedRelativePath;
@@ -44,7 +42,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private string _savedSnapshot;
     private bool _isDirty;
     private readonly Dictionary<Guid, MaterialAsset> _resolvedParentMaterials = new();
-    private readonly Dictionary<string, PropertyRowBinding> _propertyRows = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Func<Guid, MaterialAsset> _resolveMaterialAsset;
 
     public MaterialAssetInspectorPanel(MGWindow window)
         : this(window, MaterialDefinitionEditorRegistry.Default, null, null)
@@ -69,9 +67,10 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     {
         _window = window;
         _registry = registry;
+        _resolveMaterialAsset = ResolveMaterialAsset;
         if (editorRuntime != null && graphicsDevice != null)
         {
-            _materialPreview = new MaterialPreviewViewport(window, graphicsDevice, editorRuntime);
+            _materialPreview = new MaterialPreviewViewport(graphicsDevice, editorRuntime);
         }
     }
 
@@ -82,27 +81,6 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     public bool IsDirty => _isDirty;
 
     public event Action<MaterialAssetInspectorPanel> DirtyStateChanged;
-
-    public MGElement CreatePreviewContent()
-    {
-        if (_materialPreview != null)
-        {
-            return _materialPreview.CreateContent();
-        }
-
-        if (_previewContent != null)
-        {
-            return _previewContent;
-        }
-
-        _previewContent = new MGTextBlock(_window, "Material preview unavailable.")
-        {
-            Margin = new Thickness(8, 6, 8, 4),
-            Opacity = 0.75f,
-            WrapText = true,
-        };
-        return _previewContent;
-    }
 
     public MGElement CreateContent()
     {
@@ -131,20 +109,21 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             WrapText = true,
         };
 
-        _propertiesStack = new MGStackPanel(_window, Orientation.Vertical)
+        // The properties: one inspector, kept for the panel's lifetime, with its own scrolling and search.
+        _inspector = new MGInspector(_window)
         {
-            Spacing = 4,
-            Margin = new Thickness(4),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = MaterialInspectorEditors.CreateEditorRegistry(),
+            Margin = new Thickness(6, 0, 6, 6),
         };
-
-        var scrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
-        scrollViewer.SetContent(_propertiesStack);
 
         _root = new MGDockPanel(_window);
         _root.TryAddChild(_headerText, Dock.Top);
         _root.TryAddChild(_sourceText, Dock.Top);
         _root.TryAddChild(_statusText, Dock.Top);
-        _root.TryAddChild(scrollViewer, Dock.Top);
+        _root.TryAddChild(_inspector, Dock.Top);
 
         RefreshInspector();
         return _root;
@@ -155,6 +134,8 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         ArgumentNullException.ThrowIfNull(materialAsset);
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
 
+        // Text typed but not committed yet belongs to the material it was typed for, not to the one being loaded.
+        _inspector?.CommitPendingEdit();
         _materialAsset = materialAsset;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         _savedSnapshot = SerializeMaterialAsset(materialAsset);
@@ -209,11 +190,6 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         return _materialPreview?.GetOrCreatePreviewWorld();
     }
 
-    public void RefreshPreviewAfterDraw()
-    {
-        _materialPreview?.RefreshAfterDraw();
-    }
-
     public void Dispose()
     {
         _materialPreview?.Dispose();
@@ -226,6 +202,8 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             return false;
         }
 
+        // Text being typed is an unsaved change: committing it first keeps it and refuses the reload, as below.
+        _inspector?.CommitPendingEdit();
         if (IsDirty)
         {
             if (_statusText != null)
@@ -318,21 +296,22 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         return true;
     }
 
+    /// <summary>The inspector control of the panel, created by <see cref="CreateContent"/>. For tests.</summary>
+    internal MGInspector Inspector => _inspector;
+
     private void RefreshInspector()
     {
-        if (_propertiesStack == null || _headerText == null || _sourceText == null || _statusText == null)
+        if (_inspector == null || _headerText == null || _sourceText == null || _statusText == null)
         {
             return;
         }
-
-        _propertyRows.Clear();
-        _propertiesStack.TryRemoveAll();
 
         if (_materialAsset == null)
         {
             _headerText.Text = "[b]Material Inspector[/b]";
             _sourceText.Text = "No material loaded.";
             _statusText.Text = "Open a .material asset from the Content Browser.";
+            _inspector.Tree = InspectorTree.Empty;
             _materialPreview?.SetMaterialAsset(null);
             return;
         }
@@ -347,110 +326,98 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             ? string.Empty
             : $"Asset: {EscapeMarkup(_loadedRelativePath)}";
 
+        var builder = new InspectorBuilder();
         foreach (var section in _registry.GetSections(definition.Id))
         {
-            _propertiesStack.TryAddChild(BuildSectionHeader(section.DisplayName));
-
+            var category = builder.Category(section.Key, section.DisplayName);
             for (int i = 0; i < section.Properties.Count; i++)
             {
-                var propertyRow = BuildPropertyRow(section.Properties[i]);
-                _propertiesStack.TryAddChild(propertyRow.Root);
-                _propertyRows[propertyRow.Descriptor.Definition.Key] = propertyRow;
+                AddProperty(category, section.Properties[i]);
             }
         }
+
+        _inspector.Tree = builder.Build();
     }
 
-    private MGElement BuildSectionHeader(string title)
+    /// <summary>Adds the row of one property: the editor of its value type (a slider, a colour picker, a drop-down of options or an
+    /// asset selector when its definition asks for one), its range and step, and a tooltip naming what a reset returns to.</summary>
+    private void AddProperty(InspectorNodeBuilder category, MaterialPropertyDescriptor descriptor)
     {
-        return new MGTextBlock(_window, $"[b]{EscapeMarkup(title)}[/b]")
+        var definition = descriptor.Definition;
+        var metadata = new InspectorPropertyMetadata
         {
-            Margin = new Thickness(4, 8, 4, 2),
-            Opacity = 0.85f,
+            Minimum = definition.MinValue,
+            Maximum = definition.MaxValue,
+            Step = definition.Step,
         };
+        bool isSlider = string.Equals(descriptor.EditorControlHint, "Slider", StringComparison.Ordinal);
+        string sliderKey = isSlider ? MaterialInspectorEditors.SliderEditorKey : null;
+
+        IInspectorProperty property = definition.ValueType switch
+        {
+            MaterialPropertyType.Boolean => CreateProperty(definition, null, metadata,
+                value => value != null && value.TryGetBoolean(out bool booleanValue) && booleanValue, MaterialValue.FromBoolean),
+            MaterialPropertyType.Float => CreateProperty(definition, sliderKey, metadata,
+                value => value != null && value.TryGetFloat(out float floatValue) ? floatValue : 0f, MaterialValue.FromFloat),
+            MaterialPropertyType.Integer => CreateProperty(definition, sliderKey, metadata,
+                value => value != null && value.TryGetInteger(out int integerValue) ? integerValue : 0, MaterialValue.FromInteger),
+            MaterialPropertyType.Color => CreateProperty(definition, null, metadata,
+                value => value != null && value.TryGetColor(out Color color) ? color : Color.White, MaterialValue.FromColor),
+            MaterialPropertyType.Vector2 => CreateProperty(definition, null, metadata,
+                value => value != null && value.TryGetVector2(out Vector2 vector2) ? vector2 : Vector2.Zero, MaterialValue.FromVector2),
+            MaterialPropertyType.Vector3 => CreateProperty(definition,
+                string.Equals(descriptor.EditorControlHint, "ColorPicker", StringComparison.Ordinal) ? InspectorEditorRegistry.ColorEditorKey : null,
+                metadata,
+                value => value != null && value.TryGetVector3(out Vector3 vector3) ? vector3 : Vector3.Zero, MaterialValue.FromVector3),
+            MaterialPropertyType.Vector4 => CreateProperty(definition, null, metadata,
+                value => value != null && value.TryGetVector4(out Vector4 vector4) ? vector4 : Vector4.Zero, MaterialValue.FromVector4),
+            MaterialPropertyType.Texture => CreateProperty(definition, MaterialInspectorEditors.TextureEditorKey, metadata,
+                value => value != null && value.TryGetTextureId(out Guid textureId) ? textureId : Guid.Empty, MaterialValue.FromTextureId),
+            MaterialPropertyType.Enum => CreateProperty(definition, MaterialInspectorEditors.EnumEditorKey, metadata,
+                value => value != null && value.TryGetEnum(out string enumValue) ? enumValue : null, MaterialValue.FromEnum),
+            // As the text field did before: an empty text removes the override.
+            _ => CreateProperty(definition, null, metadata,
+                value => value != null && value.TryGetString(out string text) ? text ?? string.Empty : string.Empty,
+                text => string.IsNullOrWhiteSpace(text) ? null : MaterialValue.FromString(text.Trim())),
+        };
+
+        category.Property(definition.Key, property, descriptor.DisplayName, BuildPropertyToolTip(definition));
     }
 
-    private PropertyRowBinding BuildPropertyRow(MaterialPropertyDescriptor descriptor)
+    private MaterialInspectorProperty<T> CreateProperty<T>(
+        MaterialPropertyDefinition definition,
+        string editorKey,
+        InspectorPropertyMetadata metadata,
+        Func<MaterialValue, T> read,
+        Func<T, MaterialValue> write)
+        => new(
+            definition,
+            editorKey,
+            metadata,
+            () => read(GetEffectiveValue(definition)),
+            value =>
+            {
+                ApplyPropertyValue(definition, write(value));
+                return true;
+            },
+            () => _materialAsset != null && _materialAsset.HasLocalPropertyValue(definition.Key),
+            () => ApplyPropertyValue(definition, null, refreshEditorValue: true));
+
+    private MaterialValue GetEffectiveValue(MaterialPropertyDefinition definition)
+        => _materialAsset == null
+            ? definition.GetDefaultMaterialValue()
+            : _materialAsset.GetPropertyValueOrDefault(definition.Key, _resolveMaterialAsset);
+
+    /// <summary>The description of the property, then what a reset returns to: the value of the parent that sets it, else the
+    /// default of the definition.</summary>
+    private string BuildPropertyToolTip(MaterialPropertyDefinition definition)
     {
-        var propertyState = ResolvePropertyState(descriptor.Definition);
-
-        var row = new MGDockPanel(_window)
-        {
-            Margin = new Thickness(2, 2, 2, 4),
-        };
-
-        row.TryAddChild(new MGTextBlock(_window, EscapeMarkup(descriptor.DisplayName))
-        {
-            PreferredWidth = 140,
-            Margin = new Thickness(2, 0, 6, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        }, Dock.Left);
-
-        var actions = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 4,
-            Margin = new Thickness(6, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        var badgeText = new MGTextBlock(_window, propertyState.BadgeText, propertyState.ForegroundColor, 10)
-        {
-            Opacity = 0.95f,
-        };
-        var badgeBorder = new MGBorder(
-            _window,
-            new Thickness(1),
-            new MGUniformBorderBrush(new MGSolidFillBrush(propertyState.BorderColor)))
-        {
-            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(propertyState.BackgroundColor)),
-            Padding = new Thickness(6, 2, 6, 2),
-        };
-        badgeBorder.SetContent(badgeText);
-
-        var resetButton = BuildResetButton(descriptor.Definition, propertyState.HasLocalOverride);
-
-        var editorBinding = BuildEditorBinding(descriptor, propertyState);
-        row.TryAddChild(editorBinding.Element, Dock.Left);
-
-        actions.TryAddChild(badgeBorder);
-        actions.TryAddChild(resetButton);
-        row.TryAddChild(actions, Dock.Left);
-
-        var sourceText = new MGTextBlock(_window, string.Empty)
-        {
-            FontSize = 10,
-            Opacity = 0.7f,
-            VerticalAlignment = VerticalAlignment.Center,
-            Visibility = Visibility.Collapsed,
-        };
-
-        if (!string.IsNullOrWhiteSpace(propertyState.SourceText))
-        {
-            sourceText.Text = EscapeMarkup(propertyState.SourceText);
-            sourceText.Visibility = Visibility.Visible;
-        }
-
-        return new PropertyRowBinding(descriptor, row, badgeBorder, badgeText, resetButton, sourceText, editorBinding);
-    }
-
-    private IPropertyEditorBinding BuildEditorBinding(MaterialPropertyDescriptor descriptor, PropertyDisplayState propertyState)
-    {
-        var propertyDefinition = descriptor.Definition;
-        var value = propertyState.EffectiveValue;
-
-        return propertyDefinition.ValueType switch
-        {
-            MaterialPropertyType.Boolean => BuildBooleanEditor(propertyDefinition, value),
-            MaterialPropertyType.Float or MaterialPropertyType.Integer when string.Equals(descriptor.EditorControlHint, "Slider", StringComparison.Ordinal)
-                => BuildSliderEditor(propertyDefinition, value),
-            MaterialPropertyType.Float or MaterialPropertyType.Integer => BuildNumericEditor(propertyDefinition, value),
-            MaterialPropertyType.Color => BuildColorEditor(propertyDefinition, value),
-            MaterialPropertyType.Texture => BuildTextureEditor(propertyDefinition, value),
-            MaterialPropertyType.Enum => BuildEnumEditor(propertyDefinition, value),
-            MaterialPropertyType.Vector3 when string.Equals(descriptor.EditorControlHint, "ColorPicker", StringComparison.Ordinal)
-                => BuildVector3ColorEditor(propertyDefinition, value),
-            MaterialPropertyType.Vector3 => BuildVector3Editor(propertyDefinition, value),
-            _ => BuildTextEditor(propertyDefinition, value),
-        };
+        string resetText = TryGetInheritedPropertySource(definition.Key, out var sourceAsset, out _)
+            ? $"Inherited from {EscapeMarkup(sourceAsset.Name)} unless overridden."
+            : "Definition default unless overridden.";
+        return string.IsNullOrWhiteSpace(definition.Description)
+            ? resetText
+            : $"{EscapeMarkup(definition.Description)}\n{resetText}";
     }
 
     private string BuildSourceText(MaterialDefinition definition)
@@ -577,152 +544,6 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         }
     }
 
-    private MGButton BuildResetButton(MaterialPropertyDefinition propertyDefinition, bool hasLocalOverride)
-    {
-        var button = new MGButton(_window, _ => ApplyPropertyValue(propertyDefinition, null, refreshEditorValue: true))
-        {
-            IsEnabled = hasLocalOverride,
-            PreferredWidth = 54,
-        };
-        button.SetContent(new MGTextBlock(_window, "Reset")
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        return button;
-    }
-
-    private IPropertyEditorBinding BuildBooleanEditor(MaterialPropertyDefinition propertyDefinition, MaterialValue value)
-    {
-        bool isChecked = value != null && value.TryGetBoolean(out var booleanValue) && booleanValue;
-
-        var checkBox = new MGCheckBox(_window)
-        {
-            IsChecked = isChecked,
-        };
-
-        return new BooleanEditorBinding(checkBox, newValue => ApplyPropertyValue(propertyDefinition, newValue));
-    }
-
-    private IPropertyEditorBinding BuildSliderEditor(MaterialPropertyDefinition propertyDefinition, MaterialValue value)
-    {
-        float minimum = propertyDefinition.MinValue ?? 0.0f;
-        float maximum = propertyDefinition.MaxValue ?? 1.0f;
-        float currentValue = GetNumericValue(propertyDefinition, value, minimum);
-
-        var slider = new MGSlider(_window, minimum, maximum, currentValue)
-        {
-            MinWidth = 180,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            ShowValueLabel = true,
-            ValueLabelFormat = propertyDefinition.ValueType == MaterialPropertyType.Integer ? "F0" : "F2",
-        };
-
-        return new SliderEditorBinding(slider, propertyDefinition, newValue => ApplyPropertyValue(propertyDefinition, newValue));
-    }
-
-    private IPropertyEditorBinding BuildNumericEditor(MaterialPropertyDefinition propertyDefinition, MaterialValue value)
-    {
-        var numericField = new NumericField(
-            _window,
-            min: propertyDefinition.MinValue ?? float.MinValue,
-            max: propertyDefinition.MaxValue ?? float.MaxValue,
-            step: propertyDefinition.Step ?? 1.0f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        numericField.Value = GetNumericValue(propertyDefinition, value, 0.0f);
-
-        return new NumericEditorBinding(numericField, propertyDefinition, newValue => ApplyPropertyValue(propertyDefinition, newValue));
-    }
-
-    private IPropertyEditorBinding BuildColorEditor(MaterialPropertyDefinition propertyDefinition, MaterialValue value)
-    {
-        var colorEditor = new ColorEditor(_window, value != null && value.TryGetColor(out var color) ? color : Color.White);
-
-        return new ColorEditorBinding(colorEditor, newValue => ApplyPropertyValue(propertyDefinition, newValue));
-    }
-
-    private IPropertyEditorBinding BuildVector3ColorEditor(MaterialPropertyDefinition propertyDefinition, MaterialValue value)
-    {
-        var colorEditor = new Vector3ColorEditor(_window, value != null && value.TryGetVector3(out var vector3Value) ? vector3Value : Vector3.Zero);
-
-        return new Vector3ColorEditorBinding(colorEditor, newValue => ApplyPropertyValue(propertyDefinition, newValue));
-    }
-
-    private IPropertyEditorBinding BuildVector3Editor(MaterialPropertyDefinition propertyDefinition, MaterialValue value)
-    {
-        var vectorEditor = new Vector3Editor(_window, propertyDefinition.Step ?? 0.1f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        if (value != null && value.TryGetVector3(out var vector3Value))
-        {
-            vectorEditor.Value = vector3Value;
-        }
-
-        return new Vector3EditorBinding(vectorEditor, newValue => ApplyPropertyValue(propertyDefinition, newValue));
-    }
-
-    private IPropertyEditorBinding BuildTextureEditor(MaterialPropertyDefinition propertyDefinition, MaterialValue value)
-    {
-        var assetSelector = new AssetSelector(_window)
-        {
-            AssetId = value != null && value.TryGetTextureId(out var textureAssetId) ? textureAssetId : Guid.Empty,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        if (!string.IsNullOrWhiteSpace(propertyDefinition.AssetKind))
-        {
-            assetSelector.Filter = assetInfo => string.Equals(assetInfo.AssetType, propertyDefinition.AssetKind, StringComparison.OrdinalIgnoreCase);
-        }
-
-        return new TextureEditorBinding(assetSelector, newValue => ApplyPropertyValue(propertyDefinition, newValue));
-    }
-
-    private IPropertyEditorBinding BuildEnumEditor(MaterialPropertyDefinition propertyDefinition, MaterialValue value)
-    {
-        var combo = new MGComboBox<MaterialPropertyOption>(_window)
-        {
-            MinWidth = 160,
-        };
-        combo.DropdownItemTemplate = item =>
-        {
-            var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item.DisplayName);
-            return button;
-        };
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item.DisplayName)
-        {
-            Padding = new Thickness(4, 1, 4, 1),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        var options = new List<MaterialPropertyOption>(propertyDefinition.Options.Count);
-        for (int index = 0; index < propertyDefinition.Options.Count; index++)
-        {
-            options.Add(propertyDefinition.Options[index]);
-        }
-
-        combo.SetItemsSource(options);
-
-        string currentValue = value != null && value.TryGetEnum(out var enumValue) ? enumValue : null;
-        combo.SelectedItem = GetSelectedOption(options, currentValue);
-
-        return new EnumEditorBinding(combo, options, newValue => ApplyPropertyValue(propertyDefinition, newValue));
-    }
-
-    private IPropertyEditorBinding BuildTextEditor(MaterialPropertyDefinition propertyDefinition, MaterialValue value)
-    {
-        var textBox = new MGTextBox(_window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        textBox.SetText(FormatTextValue(propertyDefinition, value));
-
-        return new TextEditorBinding(textBox, propertyDefinition, newValue => ApplyPropertyValue(propertyDefinition, newValue));
-    }
-
     private void ApplyPropertyValue(MaterialPropertyDefinition propertyDefinition, MaterialValue value, bool refreshEditorValue = false)
     {
         if (_materialAsset == null)
@@ -754,23 +575,8 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private void RefreshEditedProperty(MaterialPropertyDefinition propertyDefinition, bool refreshEditorValue)
     {
         _resolvedParentMaterials.Clear();
-        RefreshPropertyRow(propertyDefinition, refreshEditorValue);
+        _inspector?.RefreshValues();
         _materialPreview?.RefreshMaterialAsset();
-    }
-
-    private void RefreshPropertyRow(MaterialPropertyDefinition propertyDefinition, bool refreshEditorValue)
-    {
-        if (!_propertyRows.TryGetValue(propertyDefinition.Key, out var propertyRow))
-        {
-            return;
-        }
-
-        var propertyState = ResolvePropertyState(propertyDefinition);
-        propertyRow.ApplyState(propertyState);
-        if (refreshEditorValue)
-        {
-            propertyRow.EditorBinding.UpdateValue(propertyState.EffectiveValue);
-        }
     }
 
     public bool TrySaveLoadedAsset(out string errorMessage)
@@ -1077,69 +883,6 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         return true;
     }
 
-    private static float GetNumericValue(MaterialPropertyDefinition propertyDefinition, MaterialValue value, float fallback)
-    {
-        if (value == null)
-        {
-            return fallback;
-        }
-
-        if (propertyDefinition.ValueType == MaterialPropertyType.Integer && value.TryGetInteger(out var integerValue))
-        {
-            return integerValue;
-        }
-
-        if (propertyDefinition.ValueType == MaterialPropertyType.Float && value.TryGetFloat(out var floatValue))
-        {
-            return floatValue;
-        }
-
-        return fallback;
-    }
-
-    private static MaterialPropertyOption GetSelectedOption(IReadOnlyList<MaterialPropertyOption> options, string currentValue)
-    {
-        for (int i = 0; i < options.Count; i++)
-        {
-            if (string.Equals(options[i].Value, currentValue, StringComparison.OrdinalIgnoreCase))
-            {
-                return options[i];
-            }
-        }
-
-        return options.Count > 0 ? options[0] : null;
-    }
-
-    private static string FormatTextValue(MaterialPropertyDefinition propertyDefinition, MaterialValue value)
-    {
-        if (value == null)
-        {
-            return string.Empty;
-        }
-
-        if (propertyDefinition.ValueType == MaterialPropertyType.String && value.TryGetString(out var stringValue))
-        {
-            return stringValue ?? string.Empty;
-        }
-
-        if (propertyDefinition.ValueType == MaterialPropertyType.Enum && value.TryGetEnum(out var enumValue))
-        {
-            return enumValue ?? string.Empty;
-        }
-
-        if (propertyDefinition.ValueType == MaterialPropertyType.Vector2 && value.TryGetVector2(out var vector2Value))
-        {
-            return string.Create(CultureInfo.InvariantCulture, $"{vector2Value.X}, {vector2Value.Y}");
-        }
-
-        if (propertyDefinition.ValueType == MaterialPropertyType.Vector4 && value.TryGetVector4(out var vector4Value))
-        {
-            return string.Create(CultureInfo.InvariantCulture, $"{vector4Value.X}, {vector4Value.Y}, {vector4Value.Z}, {vector4Value.W}");
-        }
-
-        return string.Empty;
-    }
-
     /// <summary>
     /// The text of a value as <c>material.get</c> returns it, in the form <see cref="TryApplyPropertyValue"/> parses back:
     /// invariant numbers, <c>true</c>/<c>false</c>, <c>r,g,b,a</c> bytes for a colour, comma-separated components for a
@@ -1250,401 +993,20 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private static string EscapeMarkup(string value)
         => value.Replace("[", "\\[").Replace("]", "\\]");
 
-    private interface IPropertyEditorBinding
-    {
-        MGElement Element { get; }
-
-        void UpdateValue(MaterialValue value);
-    }
-
-    private sealed class PropertyRowBinding
-    {
-        public PropertyRowBinding(
-            MaterialPropertyDescriptor descriptor,
-            MGElement root,
-            MGBorder badgeBorder,
-            MGTextBlock badgeText,
-            MGButton resetButton,
-            MGTextBlock sourceText,
-            IPropertyEditorBinding editorBinding)
-        {
-            Descriptor = descriptor;
-            Root = root;
-            BadgeBorder = badgeBorder;
-            BadgeText = badgeText;
-            ResetButton = resetButton;
-            SourceText = sourceText;
-            EditorBinding = editorBinding;
-        }
-
-        public MaterialPropertyDescriptor Descriptor { get; }
-
-        public MGElement Root { get; }
-
-        public MGBorder BadgeBorder { get; }
-
-        public MGTextBlock BadgeText { get; }
-
-        public MGButton ResetButton { get; }
-
-        public MGTextBlock SourceText { get; }
-
-        public IPropertyEditorBinding EditorBinding { get; }
-
-        public void ApplyState(PropertyDisplayState propertyState)
-        {
-            BadgeBorder.BorderBrush = new MGUniformBorderBrush(new MGSolidFillBrush(propertyState.BorderColor));
-            BadgeBorder.BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(propertyState.BackgroundColor));
-            BadgeText.Text = propertyState.BadgeText;
-            BadgeText.Foreground = new VisualStateSetting<Color?>(propertyState.ForegroundColor, propertyState.ForegroundColor, propertyState.ForegroundColor);
-            ResetButton.IsEnabled = propertyState.HasLocalOverride;
-
-            if (string.IsNullOrWhiteSpace(propertyState.SourceText))
-            {
-                SourceText.Text = string.Empty;
-                SourceText.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            SourceText.Text = EscapeMarkup(propertyState.SourceText);
-            SourceText.Visibility = Visibility.Visible;
-        }
-    }
-
-    private sealed class BooleanEditorBinding : IPropertyEditorBinding
-    {
-        private readonly MGCheckBox _checkBox;
-        private readonly Action<MaterialValue> _applyValue;
-        private bool _isUpdating;
-
-        public BooleanEditorBinding(MGCheckBox checkBox, Action<MaterialValue> applyValue)
-        {
-            _checkBox = checkBox;
-            _applyValue = applyValue;
-            _checkBox.OnCheckStateChanged += (_, args) =>
-            {
-                if (_isUpdating)
-                {
-                    return;
-                }
-
-                _applyValue(MaterialValue.FromBoolean(args.NewValue == true));
-            };
-        }
-
-        public MGElement Element => _checkBox;
-
-        public void UpdateValue(MaterialValue value)
-        {
-            bool isChecked = value != null && value.TryGetBoolean(out var booleanValue) && booleanValue;
-            _isUpdating = true;
-            _checkBox.IsChecked = isChecked;
-            _isUpdating = false;
-        }
-    }
-
-    private sealed class SliderEditorBinding : IPropertyEditorBinding
-    {
-        private readonly MGSlider _slider;
-        private readonly MaterialPropertyDefinition _propertyDefinition;
-        private readonly Action<MaterialValue> _applyValue;
-        private bool _isUpdating;
-
-        public SliderEditorBinding(MGSlider slider, MaterialPropertyDefinition propertyDefinition, Action<MaterialValue> applyValue)
-        {
-            _slider = slider;
-            _propertyDefinition = propertyDefinition;
-            _applyValue = applyValue;
-            _slider.ValueChangedNonAlloc += (_, args) =>
-            {
-                if (_isUpdating)
-                {
-                    return;
-                }
-
-                if (_propertyDefinition.ValueType == MaterialPropertyType.Integer)
-                {
-                    _applyValue(MaterialValue.FromInteger((int)Math.Round(args.NewValue)));
-                    return;
-                }
-
-                _applyValue(MaterialValue.FromFloat(args.NewValue));
-            };
-        }
-
-        public MGElement Element => _slider;
-
-        public void UpdateValue(MaterialValue value)
-        {
-            float fallback = _propertyDefinition.MinValue ?? 0.0f;
-            _isUpdating = true;
-            _slider.Value = GetNumericValue(_propertyDefinition, value, fallback);
-            _isUpdating = false;
-        }
-    }
-
-    private sealed class NumericEditorBinding : IPropertyEditorBinding
-    {
-        private readonly NumericField _numericField;
-        private readonly MaterialPropertyDefinition _propertyDefinition;
-        private readonly Action<MaterialValue> _applyValue;
-        private bool _isUpdating;
-
-        public NumericEditorBinding(NumericField numericField, MaterialPropertyDefinition propertyDefinition, Action<MaterialValue> applyValue)
-        {
-            _numericField = numericField;
-            _propertyDefinition = propertyDefinition;
-            _applyValue = applyValue;
-            _numericField.ValueChanged += (_, numericValue) =>
-            {
-                if (_isUpdating)
-                {
-                    return;
-                }
-
-                if (_propertyDefinition.ValueType == MaterialPropertyType.Integer)
-                {
-                    _applyValue(MaterialValue.FromInteger((int)Math.Round(numericValue)));
-                    return;
-                }
-
-                _applyValue(MaterialValue.FromFloat(numericValue));
-            };
-        }
-
-        public MGElement Element => _numericField;
-
-        public void UpdateValue(MaterialValue value)
-        {
-            _isUpdating = true;
-            _numericField.Value = GetNumericValue(_propertyDefinition, value, 0.0f);
-            _isUpdating = false;
-        }
-    }
-
-    private sealed class ColorEditorBinding : IPropertyEditorBinding
-    {
-        private readonly ColorEditor _colorEditor;
-        private readonly Action<MaterialValue> _applyValue;
-        private bool _isUpdating;
-
-        public ColorEditorBinding(ColorEditor colorEditor, Action<MaterialValue> applyValue)
-        {
-            _colorEditor = colorEditor;
-            _applyValue = applyValue;
-            _colorEditor.ValueChanged += (_, selectedColor) =>
-            {
-                if (_isUpdating)
-                {
-                    return;
-                }
-
-                _applyValue(MaterialValue.FromColor(selectedColor));
-            };
-        }
-
-        public MGElement Element => _colorEditor;
-
-        public void UpdateValue(MaterialValue value)
-        {
-            _isUpdating = true;
-            _colorEditor.Value = value != null && value.TryGetColor(out var color) ? color : Color.White;
-            _isUpdating = false;
-        }
-    }
-
-    private sealed class Vector3EditorBinding : IPropertyEditorBinding
-    {
-        private readonly Vector3Editor _vectorEditor;
-        private readonly Action<MaterialValue> _applyValue;
-        private bool _isUpdating;
-
-        public Vector3EditorBinding(Vector3Editor vectorEditor, Action<MaterialValue> applyValue)
-        {
-            _vectorEditor = vectorEditor;
-            _applyValue = applyValue;
-            _vectorEditor.ValueChanged += (_, updatedValue) =>
-            {
-                if (_isUpdating)
-                {
-                    return;
-                }
-
-                _applyValue(MaterialValue.FromVector3(updatedValue));
-            };
-        }
-
-        public MGElement Element => _vectorEditor;
-
-        public void UpdateValue(MaterialValue value)
-        {
-            _isUpdating = true;
-            _vectorEditor.Value = value != null && value.TryGetVector3(out var vector3Value)
-                ? vector3Value
-                : Vector3.Zero;
-            _isUpdating = false;
-        }
-    }
-
-    private sealed class Vector3ColorEditorBinding : IPropertyEditorBinding
-    {
-        private readonly Vector3ColorEditor _colorEditor;
-        private readonly Action<MaterialValue> _applyValue;
-        private bool _isUpdating;
-
-        public Vector3ColorEditorBinding(Vector3ColorEditor colorEditor, Action<MaterialValue> applyValue)
-        {
-            _colorEditor = colorEditor;
-            _applyValue = applyValue;
-            _colorEditor.ValueChanged += (_, updatedValue) =>
-            {
-                if (_isUpdating)
-                {
-                    return;
-                }
-
-                _applyValue(MaterialValue.FromVector3(updatedValue));
-            };
-        }
-
-        public MGElement Element => _colorEditor;
-
-        public void UpdateValue(MaterialValue value)
-        {
-            _isUpdating = true;
-            _colorEditor.Value = value != null && value.TryGetVector3(out var vector3Value)
-                ? vector3Value
-                : Vector3.Zero;
-            _isUpdating = false;
-        }
-    }
-
-    private sealed class TextureEditorBinding : IPropertyEditorBinding
-    {
-        private readonly AssetSelector _assetSelector;
-        private readonly Action<MaterialValue> _applyValue;
-
-        public TextureEditorBinding(AssetSelector assetSelector, Action<MaterialValue> applyValue)
-        {
-            _assetSelector = assetSelector;
-            _applyValue = applyValue;
-            _assetSelector.AssetChanged += (_, assetId) => _applyValue(MaterialValue.FromTextureId(assetId));
-        }
-
-        public MGElement Element => _assetSelector;
-
-        public void UpdateValue(MaterialValue value)
-        {
-            _assetSelector.AssetId = value != null && value.TryGetTextureId(out var textureAssetId)
-                ? textureAssetId
-                : Guid.Empty;
-        }
-    }
-
-    private sealed class EnumEditorBinding : IPropertyEditorBinding
-    {
-        private readonly MGComboBox<MaterialPropertyOption> _combo;
-        private readonly IReadOnlyList<MaterialPropertyOption> _options;
-        private readonly Action<MaterialValue> _applyValue;
-        private bool _isUpdating;
-
-        public EnumEditorBinding(
-            MGComboBox<MaterialPropertyOption> combo,
-            IReadOnlyList<MaterialPropertyOption> options,
-            Action<MaterialValue> applyValue)
-        {
-            _combo = combo;
-            _options = options;
-            _applyValue = applyValue;
-            _combo.SelectedItemChanged += (_, args) =>
-            {
-                if (_isUpdating || args.NewValue == null)
-                {
-                    return;
-                }
-
-                _applyValue(MaterialValue.FromEnum(args.NewValue.Value));
-            };
-        }
-
-        public MGElement Element => _combo;
-
-        public void UpdateValue(MaterialValue value)
-        {
-            string currentValue = value != null && value.TryGetEnum(out var enumValue) ? enumValue : null;
-            _isUpdating = true;
-            _combo.SelectedItem = GetSelectedOption(_options, currentValue);
-            _isUpdating = false;
-        }
-    }
-
-    private sealed class TextEditorBinding : IPropertyEditorBinding
-    {
-        private readonly MGTextBox _textBox;
-        private readonly MaterialPropertyDefinition _propertyDefinition;
-        private readonly Action<MaterialValue> _applyValue;
-        private bool _isUpdating;
-
-        public TextEditorBinding(MGTextBox textBox, MaterialPropertyDefinition propertyDefinition, Action<MaterialValue> applyValue)
-        {
-            _textBox = textBox;
-            _propertyDefinition = propertyDefinition;
-            _applyValue = applyValue;
-            _textBox.TextChanged += (_, args) =>
-            {
-                if (_isUpdating)
-                {
-                    return;
-                }
-
-                if (TryParseTextValue(_propertyDefinition, args.NewValue, out var parsedValue))
-                {
-                    _applyValue(parsedValue);
-                }
-            };
-        }
-
-        public MGElement Element => _textBox;
-
-        public void UpdateValue(MaterialValue value)
-        {
-            _isUpdating = true;
-            _textBox.SetText(FormatTextValue(_propertyDefinition, value));
-            _isUpdating = false;
-        }
-    }
-
+    /// <summary>Where the value of a property comes from, as the automation snapshot reports it.</summary>
     private readonly record struct PropertyDisplayState(
         MaterialValue EffectiveValue,
         bool HasLocalOverride,
         string BadgeText,
-        string SourceText,
-        Color BackgroundColor,
-        Color BorderColor,
-        Color ForegroundColor)
+        string SourceText)
     {
         public static PropertyDisplayState Local(MaterialValue effectiveValue)
-            => Create(effectiveValue, true, "Override", null, EditorThemePalette.OverrideBadge);
+            => new(effectiveValue, true, "Override", null);
 
         public static PropertyDisplayState Inherited(MaterialValue effectiveValue, string sourceText)
-            => Create(effectiveValue, false, "Inherited", sourceText, EditorThemePalette.InheritedBadge);
+            => new(effectiveValue, false, "Inherited", sourceText);
 
         public static PropertyDisplayState Default(MaterialValue effectiveValue)
-            => Create(effectiveValue, false, "Default", null, EditorThemePalette.DefaultBadge);
-
-        private static PropertyDisplayState Create(
-            MaterialValue effectiveValue,
-            bool hasLocalOverride,
-            string badgeText,
-            string sourceText,
-            EditorBadgeColors colors)
-            => new(
-                effectiveValue,
-                hasLocalOverride,
-                badgeText,
-                sourceText,
-                colors.BackgroundColor,
-                colors.BorderColor,
-                colors.ForegroundColor);
+            => new(effectiveValue, false, "Default", null);
     }
 }

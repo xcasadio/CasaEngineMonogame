@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using CasaEngine.Core.Inspection;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Rendering;
 using Microsoft.Xna.Framework;
@@ -25,10 +26,12 @@ public class LightComponent : SceneComponent, IRenderLightSource
 
     public Color Color { get; set; } = Color.White;
 
+    [InspectorAdvanced]
     public Color SpecularColor { get; set; } = Color.White;
 
     public bool CastShadows { get; set; }
 
+    [InspectorStep(0.1)]
     public float Intensity
     {
         get => _intensity;
@@ -41,12 +44,14 @@ public class LightComponent : SceneComponent, IRenderLightSource
         set => _range = MathF.Max(0.0f, value);
     }
 
+    [InspectorRange(0.0, 89.0)]
     public float InnerConeAngleDegrees
     {
         get => _innerConeAngleDegrees;
         set => _innerConeAngleDegrees = Math.Clamp(value, 0.0f, OuterConeAngleDegrees);
     }
 
+    [InspectorRange(0.0, 89.0)]
     public float OuterConeAngleDegrees
     {
         get => _outerConeAngleDegrees;

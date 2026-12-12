@@ -25,9 +25,16 @@ internal sealed class EditorSpriteOverlayRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Draws the hotspot and the collision shapes of a sprite over a view of the front 2D camera.
+    /// </summary>
+    /// <param name="viewportBounds">The bounds of the view on screen.</param>
+    /// <param name="focusWorld">The world point at the centre of the view.</param>
+    /// <param name="pixelsPerUnit">The number of pixels of the view per world unit.</param>
     public void Draw(
         IUIDrawContext drawContext,
         Rectangle viewportBounds,
+        Vector2 focusWorld,
         SpriteData spriteData,
         Vector3 spritePosition,
         Vector2 spriteScale,
@@ -47,7 +54,7 @@ internal sealed class EditorSpriteOverlayRenderer : IDisposable
             return;
         }
 
-        var mapper = ScreenSpaceMapper.Create(viewportBounds, spriteData, spritePosition, spriteScale, pixelsPerUnit);
+        var mapper = ScreenSpaceMapper.Create(viewportBounds, focusWorld, spriteScale, pixelsPerUnit);
 
         if (showHotspot)
         {
@@ -188,15 +195,11 @@ internal sealed class EditorSpriteOverlayRenderer : IDisposable
 
     private readonly record struct ScreenSpaceMapper(Vector2 ViewportCenter, Vector2 FocusWorld, float PixelsPerUnit, float PixelWidth, float PixelHeight)
     {
-        public static ScreenSpaceMapper Create(Rectangle viewportBounds, SpriteData spriteData, Vector3 spritePosition, Vector2 spriteScale, float pixelsPerUnit)
+        public static ScreenSpaceMapper Create(Rectangle viewportBounds, Vector2 focusWorld, Vector2 spriteScale, float pixelsPerUnit)
         {
-            BoundingBox localBounds = SpriteDataBoundsCalculator.CalculateLocalBounds(spriteData);
-            float focusX = spritePosition.X + ((localBounds.Min.X + localBounds.Max.X) * 0.5f * spriteScale.X);
-            float focusY = spritePosition.Y + ((localBounds.Min.Y + localBounds.Max.Y) * 0.5f * spriteScale.Y);
-
             return new ScreenSpaceMapper(
                 new Vector2(viewportBounds.Left + viewportBounds.Width * 0.5f, viewportBounds.Top + viewportBounds.Height * 0.5f),
-                new Vector2(focusX, focusY),
+                focusWorld,
                 pixelsPerUnit,
                 Math.Max(1f, MathF.Abs(spriteScale.X) * pixelsPerUnit),
                 Math.Max(1f, MathF.Abs(spriteScale.Y) * pixelsPerUnit));

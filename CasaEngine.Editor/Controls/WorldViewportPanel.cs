@@ -57,6 +57,14 @@ public class WorldViewportPanel : IDisposable
 
     public bool EnablePreviewGizmo { get; set; }
 
+    /// <summary>
+    /// Optional bounds F frames for the selected entity, for a document whose entity bounds do not fit what is drawn (the joints
+    /// of a skinned character); returns false to keep the bounds of the entity. Null by default.
+    /// </summary>
+    public TryGetFocusBoundsCallback FocusBoundsOverride { get; set; }
+
+    public delegate bool TryGetFocusBoundsCallback(Entity entity, out BoundingBox bounds);
+
     public bool ShowEditorOverlays { get; set; } = true;
 
     public bool UseFront2dCamera { get; set; }
@@ -214,6 +222,8 @@ public class WorldViewportPanel : IDisposable
     private RenderTargetSurface _surface;
     private RenderView _renderView;
     private IPostUIOverlay _postUiOverlay;
+    private Action<MGUI.Shared.Rendering.IUIDrawContext, Rectangle, float> _uiOverlayDraw;
+    private bool _uiOverlaySubscribed;
     private MguiViewportViewHost _renderViewHost;
     private GridComponent _grid;
     private AxisComponent _axis;
@@ -497,6 +507,7 @@ public class WorldViewportPanel : IDisposable
             }
         };
         _viewportHost.MouseHandler.Scrolled += OnViewportScrolled;
+        UpdateUiOverlaySubscription();
 
         _viewportImage = new MGImage(_window, new MGTextureData(EditorIcons.AsImage(_surface!.Texture!)!), Stretch: Stretch.Fill)
         {
@@ -861,7 +872,14 @@ public class WorldViewportPanel : IDisposable
             // navigation then reports no focus request.
             if (navigationResult.HasValue && navigationResult.Value.FocusRequested && _selectedEntity != null)
             {
-                FocusEntity(_selectedEntity);
+                if (FocusBoundsOverride != null && FocusBoundsOverride(_selectedEntity, out BoundingBox focusBounds))
+                {
+                    FocusBounds(focusBounds);
+                }
+                else
+                {
+                    FocusEntity(_selectedEntity);
+                }
             }
         }
 
@@ -1884,6 +1902,81 @@ public class WorldViewportPanel : IDisposable
         {
             _renderView?.RegisterPostUIOverlay(overlay);
         }
+    }
+
+    /// <summary>
+    /// Sets the MGUI layer drawn over the image of the view, in screen coordinates, or removes it with null. The draw receives the
+    /// draw context, the bounds of the view on screen and the opacity. A document uses it for what the world cannot draw (the
+    /// collision shapes and the hotspot of a sprite). The view subscribes to the draw of its host only while a layer is set,
+    /// so the other views pay nothing; the panel does not own the delegate.
+    /// </summary>
+    internal void SetUiOverlay(Action<MGUI.Shared.Rendering.IUIDrawContext, Rectangle, float> draw)
+    {
+        _uiOverlayDraw = draw;
+        UpdateUiOverlaySubscription();
+    }
+
+    /// <summary>
+    /// The state of the front 2D camera that maps the world to the view: the world point at the centre of the view and the number
+    /// of pixels of the view per world unit in the plane of that point (the zoom). False, with default values, when the view does
+    /// not use the front 2D camera or its camera does not exist yet. Read it each frame: the zoom and the pan change it.
+    /// </summary>
+    internal bool TryGetFront2dView(out Vector2 centerWorld, out float pixelsPerWorldUnit)
+    {
+        centerWorld = Vector2.Zero;
+        pixelsPerWorldUnit = 0f;
+        if (!UseFront2dCamera || UsesCamera2d || _camera == null)
+        {
+            return false;
+        }
+
+        float verticalHalfFov = Math.Max(0.01f, _camera.FieldOfView * 0.5f);
+        float distance = _cameraController.Distance;
+        if (distance <= 0f || _rtHeight <= 0)
+        {
+            return false;
+        }
+
+        Vector3 target = _cameraController.Target;
+        centerWorld = new Vector2(target.X, target.Y);
+        pixelsPerWorldUnit = (_rtHeight * 0.5f) / (distance * MathF.Tan(verticalHalfFov));
+        return true;
+    }
+
+    private void UpdateUiOverlaySubscription()
+    {
+        if (_viewportHost == null)
+        {
+            return;
+        }
+
+        bool wanted = _uiOverlayDraw != null;
+        if (wanted == _uiOverlaySubscribed)
+        {
+            return;
+        }
+
+        if (wanted)
+        {
+            _viewportHost.OnEndingDraw += OnViewportEndingDraw;
+        }
+        else
+        {
+            _viewportHost.OnEndingDraw -= OnViewportEndingDraw;
+        }
+
+        _uiOverlaySubscribed = wanted;
+    }
+
+    private void OnViewportEndingDraw(object sender, MGElement.MGElementDrawEventArgs e)
+    {
+        Rectangle bounds = !_viewportHost.ActualLayoutBounds.IsEmpty ? _viewportHost.ActualLayoutBounds : _viewportHost.LayoutBounds;
+        if (_uiOverlayDraw == null || bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            return;
+        }
+
+        _uiOverlayDraw(e.DA.Context, bounds, e.DA.Opacity);
     }
 
     private void EnsureRenderViewCreated()
@@ -3013,6 +3106,8 @@ public class WorldViewportPanel : IDisposable
         if (_viewportHost != null)
         {
             _viewportHost.MouseHandler.Scrolled -= OnViewportScrolled;
+            _uiOverlayDraw = null;
+            UpdateUiOverlaySubscription();
         }
 
         // The preview view leaves the view manager before the main view, and its surface goes back to the pool.

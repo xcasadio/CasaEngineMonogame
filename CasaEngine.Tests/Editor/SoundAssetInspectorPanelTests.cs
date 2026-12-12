@@ -93,6 +93,18 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         public SoundAsset Asset => Panel.LoadedSoundAsset;
     }
 
+    /// <summary>
+    /// The tab content (Play, Stop and the drawing of the file) with the Inspector content (the parameters, Save and Reload) under it,
+    /// as one tree: the panel puts them in two places of the editor (ADR-0307), the assertions below look at both.
+    /// </summary>
+    internal static MGElement CreateTabAndInspector(SoundAssetInspectorPanel panel)
+    {
+        var host = new MGDockPanel(panel.CreateContent().ParentWindow);
+        host.TryAddChild(panel.CreateContent(), Dock.Top);
+        host.TryAddChild(panel.CreateInspectorContent(), Dock.Top);
+        return host;
+    }
+
     private Rig Open(SoundAsset asset, bool buildContentFirst = false)
     {
         // Big enough for every row to be laid out inside the viewport, so the buttons can be clicked.
@@ -103,13 +115,13 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         MGElement content;
         if (buildContentFirst)
         {
-            content = panel.CreateContent();
+            content = CreateTabAndInspector(panel);
             panel.LoadAsset(asset, fullPath);
         }
         else
         {
             panel.LoadAsset(asset, fullPath);
-            content = panel.CreateContent();
+            content = CreateTabAndInspector(panel);
         }
 
         harness.Window.SetContent(content);
@@ -228,7 +240,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
         var rig = Open(asset);
 
-        // Row labels are the 110 wide text blocks, in tree order.
+        // Row labels are the 110 wide text blocks, in tree order. The waveform is in the tab (ADR-0307), not a row of the Inspector.
         var rowLabels = rig.Content.TraverseVisualTree()
             .OfType<MGTextBlock>()
             .Where(text => text.PreferredWidth == 110)
@@ -237,7 +249,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.Equal(
             new[]
             {
-                "Audio file", "Waveform", "Variation 1", "Variation 2", "Variations", "Volume", "Pitch",
+                "Audio file", "Variation 1", "Variation 2", "Variations", "Volume", "Pitch",
                 "Volume variation", "Pitch variation", "Priority", "Exclusion group", "Exclusion fade", "Bus", "Spatial", "Distance model",
                 "Reference distance", "Max distance", "Rolloff", "Doppler factor",
             },
@@ -379,7 +391,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     {
         var harness = ContentBrowserViewTestHarness.Create(900, 900);
         var panel = new SoundAssetInspectorPanel(harness.Window);
-        harness.Window.SetContent(panel.CreateContent());
+        harness.Window.SetContent(CreateTabAndInspector(panel));
 
         panel.AddVariationFile();
         panel.RemoveVariationFile(0);
@@ -1073,7 +1085,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         withoutContent.RefreshBusChoices();
 
         var withoutAsset = new SoundAssetInspectorPanel(harness.Window);
-        withoutAsset.CreateContent();
+        CreateTabAndInspector(withoutAsset);
         withoutAsset.RefreshBusChoices();
 
         var assetButNoContent = new SoundAssetInspectorPanel(harness.Window);
@@ -1370,5 +1382,39 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         panel.StopPreview();
         Assert.Equal(0, service.ActiveVoiceCount);
         Assert.False(panel.IsDirty);
+    }
+
+    [Fact]
+    public void APreview_StopsThePreviewOfAnotherTab_AndOnlyItsOwnerStopsIt()
+    {
+        var backend = new FakeAudioBackend(4);
+        var provider = new FakeAudioClipProvider();
+        using var service = new AudioService(backend) { ClipProvider = provider };
+        var first = new SoundAsset { Name = "first", AudioFileAssetId = provider.Register(new FakeAudioClip("first")) };
+        var second = new SoundAsset { Name = "second", AudioFileAssetId = provider.Register(new FakeAudioClip("second")) };
+
+        var harness = ContentBrowserViewTestHarness.Create(900, 900);
+        var runtime = CreateEditorRuntime(service);
+        var firstPanel = new SoundAssetInspectorPanel(harness.Window, runtime);
+        var secondPanel = new SoundAssetInspectorPanel(harness.Window, runtime);
+        firstPanel.LoadAsset(first, Path.Combine(_projectDirectory, "first.sound"));
+        secondPanel.LoadAsset(second, Path.Combine(_projectDirectory, "second.sound"));
+
+        firstPanel.PlayPreview();
+        Assert.Equal(1, service.ActiveVoiceCount);
+        Assert.True(runtime.AudioPreview.IsOwner(firstPanel));
+
+        // The second tab takes the single preview: the first one's voice stops.
+        secondPanel.PlayPreview();
+        Assert.Equal(1, service.ActiveVoiceCount);
+        Assert.True(runtime.AudioPreview.IsOwner(secondPanel));
+
+        // Stop in the first tab leaves the second tab's preview alone.
+        firstPanel.StopPreview();
+        Assert.Equal(1, service.ActiveVoiceCount);
+
+        secondPanel.StopPreview();
+        Assert.Equal(0, service.ActiveVoiceCount);
+        Assert.False(runtime.AudioPreview.IsOwner(secondPanel));
     }
 }

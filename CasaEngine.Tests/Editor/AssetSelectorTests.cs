@@ -91,7 +91,7 @@ public sealed class AssetSelectorTests : IDisposable
         var exception = Record.Exception(() =>
         {
             panel.LoadAsset(asset, Path.Combine(EngineEnvironment.ProjectPath, "step.sound"));
-            content = panel.CreateContent();
+            content = SoundAssetInspectorPanelTests.CreateTabAndInspector(panel);
             harness.Window.SetContent(content);
             harness.AdvanceFrame(0);
         });

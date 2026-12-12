@@ -18,6 +18,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private SkinnedMeshRendererComponent _skinnedMeshRendererComponent;
     private SkinnedMesh _skinnedMesh;
     private SkinnedMeshAnimationRuntime _animationRuntime;
+    private SkinnedMeshAnimationRuntime _indexedPoseRuntime;
+    private int _indexedPoseVersion;
     private RiggedModelPoseProvider _legacyPoseProvider;
     private readonly List<TwoBoneIkConstraint> _twoBoneIkConstraints = new();
     private readonly List<LookAtConstraint> _lookAtConstraints = new();
@@ -383,6 +385,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         // therefore advances the lock blends by 0 s.
         _footLockPendingDeltaSeconds = elapsedTime;
         _animationRuntime?.Update(elapsedTime);
+        MarkBoundingBoxDirtyWhenPoseChanged();
 
         base.Update(elapsedTime);
     }
@@ -417,18 +420,32 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             _baseTintAmount);
     }
 
+    /// <summary>
+    /// The world bounds of the mesh in its current pose: the skinning boxes of each mesh moved by the skinning palette
+    /// (<see cref="SkinnedMeshBounds"/>), or its bind-space extent for a mesh without vertices.
+    /// </summary>
     public override BoundingBox GetBoundingBox()
     {
-        if (SkinnedMesh?.RiggedModel != null)
+        var riggedModel = SkinnedMesh?.RiggedModel;
+        if (riggedModel?.Meshes != null)
         {
             bool hasBounds = false;
             BoundingBox bounds = default;
-            var poseProvider = GetPoseProvider(SkinnedMesh.RiggedModel);
+            var poseProvider = GetPoseProvider(riggedModel);
+            var palette = poseProvider?.SkinningPalette;
 
-            foreach (var mesh in SkinnedMesh.RiggedModel.Meshes)
+            for (var meshIndex = 0; meshIndex < riggedModel.Meshes.Length; meshIndex++)
             {
-                var meshNodeTransform = poseProvider?.GetMeshNodeTransform(mesh) ?? SkinnedMesh.RiggedModel.GetMeshNodeTransform(mesh);
+                var mesh = riggedModel.Meshes[meshIndex];
+                var meshNodeTransform = poseProvider?.GetMeshNodeTransform(mesh) ?? riggedModel.GetMeshNodeTransform(mesh);
                 var meshWorld = WorldMatrixWithScale * meshNodeTransform;
+                var jointBoxes = riggedModel.GetSkinnedJointBoxes(meshIndex);
+                if (jointBoxes != null && jointBoxes.Length > 0)
+                {
+                    SkinnedMeshBounds.Expand(jointBoxes, palette, meshWorld, ref bounds, ref hasBounds);
+                    continue;
+                }
+
                 var meshBounds = new BoundingBox(mesh.Min, mesh.Max).Transform(meshWorld);
 
                 if (!hasBounds)
@@ -869,6 +886,21 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _animationRuntime.AnimationFinished += OnAnimationRuntimeAnimationFinished;
         _animationRuntime.AnimationLooped += OnAnimationRuntimeAnimationLooped;
         _animationRuntime.PosePostProcessing += OnAnimationRuntimePosePostProcessing;
+    }
+
+    // The posed bounds (GetBoundingBox) follow the skinning palette: a world re-indexes the entity only when its bounds are
+    // marked, so a pose that changed since the last update, by playback or by a call between updates, marks them once.
+    private void MarkBoundingBoxDirtyWhenPoseChanged()
+    {
+        if (ReferenceEquals(_animationRuntime, _indexedPoseRuntime)
+            && (_animationRuntime == null || _animationRuntime.PoseVersion == _indexedPoseVersion))
+        {
+            return;
+        }
+
+        _indexedPoseRuntime = _animationRuntime;
+        _indexedPoseVersion = _animationRuntime?.PoseVersion ?? 0;
+        IsBoundingBoxDirty = true;
     }
 
     private void ApplyPlaybackSpeedToRuntime()

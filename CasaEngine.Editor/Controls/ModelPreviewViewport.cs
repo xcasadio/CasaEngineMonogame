@@ -22,98 +22,34 @@ using MonoGame.Extended;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// A 3D view of one model on neutral preview lighting, rendered into a render target and shown in an <see cref="MGImage"/>.
-/// Reusable by any document that shows a model: <see cref="ShowModel"/> displays a <see cref="StaticModel"/> (an in-memory one
-/// is enough), <see cref="ShowSkinnedModel"/> a <see cref="RiggedModel"/> through the runtime component (ADR-0290),
-/// <see cref="Clear"/> empties the view and <see cref="Dispose"/> releases the view, the render target and the preview world.
+/// The preview world of one model on neutral preview lighting, for the standard viewport (ADR-0307). Reusable by any document that
+/// shows a model: <see cref="ShowModel"/> displays a <see cref="StaticModel"/> (an in-memory one is enough),
+/// <see cref="ShowSkinnedModel"/> a <see cref="RiggedModel"/> through the runtime component (ADR-0290), <see cref="Clear"/> empties
+/// the world and <see cref="Dispose"/> releases the preview world. The document reads <see cref="GetOrCreatePreviewWorld"/>,
+/// <see cref="ModelEntity"/> and <see cref="EnvironmentOverride"/> and shows them in a <see cref="WorldViewportPanel"/>.
 /// </summary>
 /// <remarks>
 /// The viewport does not own the model: the caller releases the model's own resources. The model is scaled and centred so
-/// its bounding box fits a fixed size, and the camera looks at it from a fixed three-quarter angle; the lights of the preview
-/// rig are therefore always sized for the model whatever its units. Modeled on <see cref="MaterialPreviewViewport"/>.
+/// its bounding box fits a fixed size; the lights of the preview rig are therefore always sized for the model whatever its units.
 /// </remarks>
 internal sealed class ModelPreviewViewport : IDisposable
 {
     /// <summary>Largest side of the framed bounding box, in preview-world units (the light rig is sized for about 2).</summary>
     private const float FramedExtent = 2.0f;
 
-    private sealed class MguiPreviewViewHost : IViewHost, IViewScreenBoundsHost
-    {
-        private readonly Func<Rectangle> _getScreenBounds;
-        private bool _disposed;
-
-        public MguiPreviewViewHost(ViewId viewId, Func<Rectangle> getScreenBounds)
-        {
-            ViewId = viewId;
-            _getScreenBounds = getScreenBounds;
-        }
-
-        public ViewId ViewId { get; }
-
-        public int Width => ScreenBounds.Width;
-
-        public int Height => ScreenBounds.Height;
-
-        public bool IsVisible => ScreenBounds.Width > 0 && ScreenBounds.Height > 0;
-
-        public Rectangle ScreenBounds => _getScreenBounds();
-
-        public event Action<IViewHost, int, int> Resized;
-
-        public event Action<IViewHost> Closed;
-
-        public void NotifyResized(int newWidth, int newHeight)
-        {
-            Resized?.Invoke(this, newWidth, newHeight);
-        }
-
-        public void Dispose()
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            Closed?.Invoke(this);
-        }
-    }
-
-    private readonly MGWindow _window;
-    private readonly GraphicsDevice _graphicsDevice;
-    private readonly HostedEditorGameAdapter _editorRuntime;
-    private readonly int _minHeight;
     private readonly WorldEnvironmentSettings _environmentOverride = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
     private readonly PreviewWorldDriver _previewWorldDriver;
 
-    private MGDockPanel _viewportHost;
-    private MGImage _viewportImage;
-    private MGBorder _root;
-    private RenderTargetSurface _surface;
-    private RenderView _renderView;
-    private MguiPreviewViewHost _renderViewHost;
-    private Texture2D _boundTexture;
     private Entity _modelEntity;
     private PrimitiveComponent _modelComponent;
     private string _modelName;
-    private Entity _cameraEntity;
-    private PerspectiveCameraComponent _camera;
-    private int _rtWidth = 320;
-    private int _rtHeight = 240;
     private bool _disposed;
 
-    /// <summary>Creates the viewport; the render target and the preview world are created by <see cref="CreateContent"/>.</summary>
-    /// <param name="minHeight">Minimum height of the view, in pixels.</param>
-    public ModelPreviewViewport(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime, int minHeight = 220)
+    /// <summary>Creates the viewport; the preview world is created on first use.</summary>
+    public ModelPreviewViewport(HostedEditorGameAdapter editorRuntime)
     {
-        ArgumentNullException.ThrowIfNull(window);
-        ArgumentNullException.ThrowIfNull(graphicsDevice);
         ArgumentNullException.ThrowIfNull(editorRuntime);
 
-        _window = window;
-        _graphicsDevice = graphicsDevice;
-        _editorRuntime = editorRuntime;
-        _minHeight = minHeight;
         _previewWorldDriver = new PreviewWorldDriver(editorRuntime, new PreviewWorldDriverOptions
         {
             WorldName = "ModelPreviewWorld",
@@ -126,51 +62,18 @@ internal sealed class ModelPreviewViewport : IDisposable
     /// <summary>The rigged model currently shown, or null.</summary>
     public RiggedModel SkinnedModel { get; private set; }
 
-    /// <summary>Builds the MGUI content (a bordered image fed by the render target). Returns the same element on later calls.</summary>
-    public MGElement CreateContent()
+    /// <summary>The entity that holds the model shown, or null; a standard viewport frames it.</summary>
+    public Entity ModelEntity => _modelEntity;
+
+    /// <summary>The neutral lighting environment of the preview, for a standard viewport that shows the preview world.</summary>
+    public WorldEnvironmentSettings EnvironmentOverride => _environmentOverride;
+
+    /// <summary>Returns the preview world (with its light rig), creating it on first call. Creates no view.</summary>
+    public World GetOrCreatePreviewWorld()
     {
-        if (_root != null)
-        {
-            return _root;
-        }
-
-        EnsureRenderViewCreated();
-
-        _viewportHost = new MGDockPanel(_window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            MinHeight = _minHeight,
-        };
-        _viewportHost.OnLayoutBoundsChanged += OnViewportBoundsChanged;
-
-        _viewportImage = new MGImage(_window, new MGTextureData(EditorIcons.AsImage(_surface!.Texture!)!), Stretch: Stretch.Fill)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            IsHitTestVisible = false,
-        };
-        _viewportHost.TryAddChild(_viewportImage, Dock.Top);
-
-        _root = new MGBorder(
-            _window,
-            new Thickness(1),
-            new MGUniformBorderBrush(new MGSolidFillBrush(EditorThemePalette.PreviewSurfaceBorder)))
-        {
-            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(EditorThemePalette.PreviewSurfaceBackground)),
-            Margin = new Thickness(4, 0, 4, 4),
-            Padding = new Thickness(1),
-            MinHeight = _minHeight,
-        };
-        _root.SetContent(_viewportHost);
-
-        if (_renderView != null && _renderView.Host != null)
-        {
-            _editorRuntime.GameManager.ViewManager.HookViewHost(_renderView);
-        }
-
-        _boundTexture = _surface.Texture;
-        return _root;
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        EnsurePreviewWorldCreated();
+        return _previewWorldDriver.World!;
     }
 
     /// <summary>
@@ -183,7 +86,7 @@ internal sealed class ModelPreviewViewport : IDisposable
         ArgumentNullException.ThrowIfNull(model);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        EnsureRenderViewCreated();
+        EnsurePreviewWorldCreated();
         RemoveModelEntity();
         Model = model;
         AssignNeutralMaterials(model);
@@ -204,7 +107,7 @@ internal sealed class ModelPreviewViewport : IDisposable
         ArgumentNullException.ThrowIfNull(model);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        EnsureRenderViewCreated();
+        EnsurePreviewWorldCreated();
         RemoveModelEntity();
         SkinnedModel = model;
         AddModelEntity(GltfModelPreview.CreateComponent(model), name);
@@ -225,7 +128,6 @@ internal sealed class ModelPreviewViewport : IDisposable
         _previewWorldDriver.RefreshNow();
         FrameModel();
         _previewWorldDriver.RefreshNow();
-        _renderView?.Invalidate();
     }
 
     /// <summary>Removes the shown model; the view renders the empty preview world.</summary>
@@ -234,16 +136,9 @@ internal sealed class ModelPreviewViewport : IDisposable
         RemoveModelEntity();
         Model = null;
         SkinnedModel = null;
-        _renderView?.Invalidate();
     }
 
-    /// <summary>Re-binds the render target texture to the image when the surface recreated it. Call once per frame after the views were drawn.</summary>
-    public void RefreshAfterDraw()
-    {
-        RefreshTextureBinding();
-    }
-
-    /// <summary>Releases the render view, the render target and the preview world.</summary>
+    /// <summary>Releases the preview world.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -252,36 +147,10 @@ internal sealed class ModelPreviewViewport : IDisposable
         }
 
         _disposed = true;
-
-        if (_viewportHost != null)
-        {
-            _viewportHost.OnLayoutBoundsChanged -= OnViewportBoundsChanged;
-        }
-
-        if (_renderView != null)
-        {
-            if (_renderView.Host != null)
-            {
-                _editorRuntime.GameManager.ViewManager.UnhookViewHost(_renderView);
-                _renderView.Host = null;
-            }
-
-            _editorRuntime.GameManager.ViewManager.Remove(_renderView);
-            _renderView = null;
-        }
-
-        _renderViewHost?.Dispose();
-        _renderViewHost = null;
-
-        _surface?.Dispose();
-        _surface = null;
         _previewWorldDriver.Dispose();
 
         _modelEntity = null;
         _modelComponent = null;
-        _camera = null;
-        _cameraEntity = null;
-        _boundTexture = null;
         Model = null;
         SkinnedModel = null;
     }
@@ -346,49 +215,6 @@ internal sealed class ModelPreviewViewport : IDisposable
         _modelComponent.Position = -center * scale;
     }
 
-    private void EnsureRenderViewCreated()
-    {
-        if (_renderView != null)
-        {
-            return;
-        }
-
-        EnsurePreviewWorldCreated();
-
-        _camera = new PerspectiveCameraComponent();
-        _cameraEntity = EditorCameraFactory.CreateCameraEntity("ModelPreviewCamera", _camera, _previewWorldDriver.World!);
-        _camera.NearPlane = 0.05f;
-        _camera.SetPositionAndTarget(new Vector3(2.4f, 1.5f, 3.0f), Vector3.Zero);
-        _camera.OnScreenResized(_rtWidth, _rtHeight);
-
-        _surface = new RenderTargetSurface(
-            _graphicsDevice,
-            _rtWidth,
-            _rtHeight,
-            renderTargetPool: _editorRuntime.RenderTargetPool);
-
-        var viewId = _editorRuntime.GameManager.ViewManager.CreateView(new ViewDefinition
-        {
-            Name = "Model Preview",
-            World = _previewWorldDriver.World!,
-            Camera = _camera,
-            Surface = _surface,
-            ClearColor = EditorThemePalette.PreviewClearColor,
-            EnvironmentOverride = _environmentOverride,
-            UpdateMode = ViewUpdateMode.OnDemand,
-        });
-
-        if (!_editorRuntime.GameManager.ViewManager.TryGetView(viewId, out var renderView))
-        {
-            throw new InvalidOperationException("The model preview could not create its render view.");
-        }
-
-        _renderView = renderView;
-        _renderViewHost = new MguiPreviewViewHost(renderView.Id, GetViewportScreenBounds);
-        _renderView.Host = _renderViewHost;
-        _renderView.Invalidate();
-    }
-
     private void EnsurePreviewWorldCreated()
     {
         if (_previewWorldDriver.World != null)
@@ -397,60 +223,5 @@ internal sealed class ModelPreviewViewport : IDisposable
         }
 
         _previewWorldDriver.Rebuild(world => PreviewWorldLightRig.AddDefaultLights(world));
-    }
-
-    private Rectangle GetViewportScreenBounds()
-    {
-        if (_viewportHost == null || !IsAttachedToWindow(_viewportHost))
-        {
-            return Rectangle.Empty;
-        }
-
-        return _viewportHost.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, _viewportHost.LayoutBounds);
-    }
-
-    private static bool IsAttachedToWindow(MGElement element)
-    {
-        MGElement current = element;
-        while (current.Parent != null)
-        {
-            current = current.Parent;
-        }
-
-        return ReferenceEquals(current, current.SelfOrParentWindow);
-    }
-
-    private void OnViewportBoundsChanged(object sender, EventArgs<Rectangle> e)
-    {
-        int width = Math.Max(32, e.NewValue.Width);
-        int height = Math.Max(32, e.NewValue.Height);
-
-        if (width == _rtWidth && height == _rtHeight)
-        {
-            return;
-        }
-
-        _rtWidth = width;
-        _rtHeight = height;
-        _renderViewHost?.NotifyResized(width, height);
-        _surface?.RequestResize(width, height);
-        _camera?.OnScreenResized(width, height);
-        _renderView?.Invalidate();
-        RefreshTextureBinding();
-    }
-
-    private void RefreshTextureBinding()
-    {
-        var texture = _surface?.Texture;
-        if (texture == null || ReferenceEquals(texture, _boundTexture))
-        {
-            return;
-        }
-
-        _boundTexture = texture;
-        if (_viewportImage != null)
-        {
-            _viewportImage.Source = new MGTextureData(EditorIcons.AsImage(texture)!);
-        }
     }
 }
