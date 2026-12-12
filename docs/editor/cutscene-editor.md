@@ -5,7 +5,7 @@
 > **Summary:** The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, the roles, the `Event` action and the entity gestures of a cutscene, and a transport-driven preview in an isolated world.
 > **Code:** `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, `CutsceneDirector`
 
-Decisions: see ADR-0134, ADR-0135, ADR-0136, ADR-0137, ADR-0138, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0280, ADR-0302, ADR-0303 and ADR-0307.
+Decisions: see ADR-0134, ADR-0135, ADR-0136, ADR-0137, ADR-0138, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0280, ADR-0302, ADR-0303, ADR-0307 and ADR-0308.
 
 ## Summary
 
@@ -191,8 +191,8 @@ Rows are created only when something uses them, in this order:
 
 | Shape | Meaning |
 |---|---|
-| Solid bar | A known duration given in seconds: `Wait`, `FadeScreen`, `FadeMusic`, `TintSprite`, `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, a `PlayClip` whose clip the preview world knows, the fade of `PlayMusic` and `StopMusic`; an action whose duration was measured by a play. A zero duration gives a diamond instead |
-| Dashed outline, lighter fill | An **estimated** duration: one that only a play can measure (`MoveSprite` effect, `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`, `PlayCameraTrack`, shown as 1 s), or a duration given in frames and converted at 60 frames per second |
+| Solid bar | A known duration given in seconds: `Wait`, `FadeScreen`, `FadeMusic`, `TintSprite`, `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, a `PlayClip` whose clip the preview world knows, a `MoveSprite` whose start position the cutscene gives (see below), the fade of `PlayMusic` and `StopMusic`; an action whose duration was measured by a play. A zero duration gives a diamond instead |
+| Dashed outline, lighter fill | An **estimated** duration: one that only a play can measure (a `MoveSprite` effect from an unknown position, `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`, `PlayCameraTrack`, shown as 1 s), or a duration given in frames and converted at 60 frames per second |
 | Bar open on the right | `ExitOnInput`: it lasts until the end of the cutscene |
 | Range | The span of a `Repeat`, on the Loops row |
 | Diamond with its label | An instant: an action with no duration |
@@ -227,6 +227,7 @@ The ruler stays fixed while the row headers and the rows scroll together vertica
 
 - Items cannot be moved from a row to another, and only some of them can be resized (see "Resizing, snapping and keys"). Ctrl+D, Ctrl+C, Ctrl+X and Ctrl+V do nothing in the control itself: they act through the global shortcuts of the editor. The rest of the structure is edited in the tree and from the context menu.
 - Measured durations are those of the **first occurrence** of each action during the last play. The duration of a `MoveSprite` effect is wrong when another move, `ShowSprite` or `HideSprite` interrupts it.
+- **The duration of a `MoveSprite` before any play** ([ADR-0308](../decisions/0308-the-cutscene-timeline-computes-the-duration-of-a-sprite-move-from-its-distance.md)). The actions of each sprite are read in the order of their starts, then of the tree: a `ShowSprite` with `x` and `y` gives the position of the sprite; a `MoveSprite` lasts the distance from that position to its target divided by its `speed`, and the next `ShowSprite`, `HideSprite` or `MoveSprite` of the same sprite stops it where it is. In a `Repeat` that plays more than one lap, the actions of the next lap stop a move of the lap before, when all the actions of the sprite lie in that `Repeat` and it is not inside another looping `Repeat`; when the actions of the sprite lie both inside and outside it, or in several looping `Repeat`s, its moves keep the 1 s estimate. A move of zero distance is a marker. A move from an unknown position (no `ShowSprite` with `x` and `y` before it, or after a move from an unknown position) keeps the 1 s estimate. A measured duration replaces the computed one. The position of the sprite in the preview world is not read.
 - In the preview a `FadeMusic` waits for its duration, as in the game, whether the sound is on or off (see "Sound"): its bar and the play agree.
 - For an endless loop whose lap holds an action of unknown duration that is not yet measured, the loop-back of the playhead becomes exact only after a first lap.
 - A `MoveSprite` or a `TintSprite` notifies its end right after its start: the length of its bar is not the length of its action in the director.

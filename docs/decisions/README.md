@@ -321,6 +321,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0305](0305-cutscene-clips-may-start-at-a-given-time.md) | Cutscene clips may start at a given time | Proposed | 2026-12-11 |
 | [ADR-0306](0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md) | Parallel branches start on the step of a game-driven clock | Proposed | 2026-12-11 |
 | [ADR-0307](0307-the-cutscene-timeline-updates-its-times-apart-from-its-structure.md) | The cutscene timeline updates its times apart from its structure | Proposed | 2026-12-12 |
+| [ADR-0308](0308-the-cutscene-timeline-computes-the-duration-of-a-sprite-move-from-its-distance.md) | The cutscene timeline computes the duration of a sprite move from its distance | Proposed | 2026-12-12 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
