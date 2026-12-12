@@ -1,9 +1,9 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `9955b5d73`
-> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 32 actions, their JSON, roles that bind one asset to different entities, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, directors on a game-driven clock, failures, events and limits.
-> **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
+> **Verified against:** `95cccdf8b`
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 32 actions, their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, directors on a game-driven clock, failures, events and limits.
+> **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
 Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md), the game-driven clock in [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md), its parallel branches in [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md), the start time of a clip in [ADR-0305](../decisions/0305-cutscene-clips-may-start-at-a-given-time.md). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
 
@@ -17,6 +17,7 @@ CutsceneAsset (.cutscene)  ->  World.CutsceneDirector  ->  World.CoroutineManage
 - `WorldRuntimeSystems.Update` runs, in this order: `CoroutineManager.Update`, `CutsceneDirector.AdvancePlayClock`, `CharacterMotion.Update`. `WorldRuntimeSystems.Clear` (called by `World.Clear`) stops the director.
 - Gameplay systems that do not exist in the engine (`InputManager`, `DialogueSystem`, `CameraManager`, `QuestSystem`, `Animator`) are not addressed by any action.
 - A world can start a cutscene when it loads: key `startup_cutscene_asset_id` of the `.world` (`World.StartupCutsceneAssetId`, read by `World.Load`, played by `StartStartupCutscene` through `AssetContentManager.LoadCopy<CutsceneAsset>`). Absent means none. An invalid startup cutscene is not played and the validation messages are logged. See [ADR-0088](../decisions/0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md) and [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene).
+- A world can be a demo world: key `"demo_world": true` of the `.world`, written only when true (`World.IsDemoWorld`, `DemoWorldFlag`). The game refuses to load it; the editor opens, saves and plays it. Its entities may carry a `CutsceneBindingComponent` that binds the roles and play parameters of one cutscene for the editor preview. See "Demo worlds and bound previews" below and [ADR-0310](../decisions/0310-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md).
 
 ## Asset and format
 
@@ -116,6 +117,25 @@ A role lets one asset be played by different entities. The asset declares role n
 - **Validation.** `$name` where `name` is not a declared role is an error of the action (`MoveTo.entity '$x' is not a declared role of the cutscene.`); so are an empty, duplicated or non-identifier role name, and a `roles` value that is not a list of strings.
 - **The next cutscene of `ExitOnInput` has no bindings (O5).** The watch plays `next_cutscene` with `Play(asset)`. A next cutscene that declares a role is therefore `Invalid`: chain cutscenes that declare roles from game code with `Play(asset, roles)`, not with `ExitOnInput`.
 - **Two plays on one entity.** Nothing arbitrates: two plays may drive the same entity, and the game decides which plays run.
+
+## Demo worlds and bound previews (ADR-0310)
+
+A cutscene that declares roles cannot be previewed without entities for them. A demo world gives them: a world that exists for the editor, whose entities stand in for the actors, and that names, for a cutscene, the entity of each role and the value of each play parameter.
+
+- **The flag.** `"demo_world": true` at the top of the `.world` makes it a demo world (`World.IsDemoWorld`). The key is written only when true; any other value than a boolean fails the load with a message that names the world and the key. The editor has no field for it: like `startup_cutscene_asset_id`, it is typed in the file.
+- **Only the game refuses.** The refusal is a member of the execution policy, `GameplayExecutionPolicy.RefusesDemoWorlds`, true only in `GameplayExecutionPolicies.Runtime` (see [world-execution-policy.md](world-execution-policy.md)). Under it, `GameManager` refuses a demo world given ready-made (`SetWorldToLoad(World)`) and one asked by file name: for the latter it reads the key from the file (`DemoWorldFlag.ReadFromFile`, a streaming read of the top level) before the current world is cleared. With a current world, the refusal logs an error that names the world and the current world stays; with no current world (the first world of a game), it throws an `InvalidOperationException` that names the world. The editor policies (`EditorPreview`, `EditorSimulation`, `EditorLivePreview`) load a demo world like any other, so the editor opens it, saves it and runs it with Play.
+- **The binding.** `CutsceneBindingComponent` (shown as "Cutscene Binding") holds `cutscene_asset_id`, `roles` (role name to entity name) and `parameters` (parameter name to a finite number), both saved in ordinal order:
+
+```json
+{ "type": "CutsceneBindingComponent", "name": "Cutscene Binding", "id": "37e99eaf-76be-4ca4-b17f-6f1a04761a73",
+  "cutscene_asset_id": "7ba387d1-2e79-4f2a-849d-ab04f4df9a81",
+  "roles": { "self": "Hero", "target": "Enemy" },
+  "parameters": { "reach": 0.5 } }
+```
+
+  A role or parameter name that is not valid (the rule of `CutsceneRoles.IsValidName`), an empty entity name and a value that is not a finite number are left out at load, with a warning. One component binds one cutscene; a world may hold several, for several cutscenes. The game never reads the component: the `.cutscene` stays generic, and the game binds its roles with `Play(asset, roles, parameters)` as before.
+- **What the editor does with it.** The cutscene preview plays the cutscene with the first binding of that cutscene in the preview world (entities first, then their children, in the order of the world), each entity name resolved to the first entity of that name; see [../editor/cutscene-editor.md](../editor/cutscene-editor.md#preview).
+
 
 ## Event (ADR-0302)
 

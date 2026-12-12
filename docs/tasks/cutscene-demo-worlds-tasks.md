@@ -183,10 +183,11 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 
 ## Phase 3 — Documentation, exemple et vérification
 
-### ⏳ T3.1 — Documentation
+### ✅ T3.1 — Documentation
 
 - Objectif : `docs/editor/cutscene-editor.md` (aperçu avec liaisons, 3D, caméra du monde ; la ligne « Unverified » sur l'animation à squelette remplacée par le comportement mesuré), la doc du format `.world` et du composant, avec leurs en-têtes `Verified against`.
 - Validation : `bash Tools/check-docs.sh --strict`.
+- Note de validation (2026-12-12) : `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (clé `demo_world`, section « Demo worlds and bound previews », format du composant), `docs/engine/world-execution-policy.md` (`RefusesDemoWorlds`), `docs/editor/cutscene-editor.md` (rôles liés, ordre des mondes, boutons `View` et `World camera` ; la ligne « Unverified » sur l'animation à squelette remplacée par le comportement mesuré sur l'exemple), `docs/editor/editor-inspector.md` (l'éditeur du composant) ; la doc dit que `demo_world` se tape dans le fichier. `bash Tools/check-docs.sh --strict` : 0 violation.
 - Commit : `docs(cutscenes): document demo worlds and bound previews`
 
 ### ⏳ T3.2 — Exemple
