@@ -124,7 +124,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 ## Phase 3 — Dessin jusqu'au bord de la vue
 
-### ⏳ T3.1 — Items dessinés jusqu'au bord réel de la vue
+### ✅ T3.1 — Items dessinés jusqu'au bord réel de la vue
 
 - Objectif : D4.
 - Fichiers : `CasaEngine.Editor/Controls/Timeline/TimelineViewport.cs`.
@@ -133,6 +133,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
   2. Vérifier que le dessin est coupé par le bord de l'élément.
 - Validation : build ; tests ; capture de l'éditeur pendant la lecture.
 - Commit : `fix(editor): draw the timeline items up to the edge of the view`
+- Validation faite (2026-12-12) : `TimelineViewport` écarte un item (et un trait de la grille) seulement s'il est hors des bords de l'élément, coupé par `ClipToBounds` ; capture pendant la lecture automatique : les items qui commencent au curseur sont dessinés jusqu'au bord droit et coupés par lui ; build 0 erreur ; tests complets 11764 réussis, 1 échec hors périmètre (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, test d'allocation de la physique, qui passe seul trois fois de suite).
 
 ---
 
