@@ -78,7 +78,7 @@ son dépôt, après ce chantier).
 
 ## Phase 1 — Correctifs
 
-### ⏳ T1.1 — MGUI : le survol est testé de nouveau après une mise en page
+### ✅ T1.1 — MGUI : le survol est testé de nouveau après une mise en page
 
 - Objectif : quand une mise en page a eu lieu dans la mise à jour d'une fenêtre ou entre deux mises à jour, la mise à jour suivante refait le
   test de survol, sur les rectangles que la mise à jour d'après la mise en page a écrits.
@@ -93,6 +93,10 @@ son dépôt, après ce chantier).
   3. ADR-0044 de MGUI, ligne d'index, doc ; la limite de l'ADR-0043 renvoie à l'ADR-0044.
 - Validation : build et tests MGUI ; le nouveau test échoue sans l'étape 1.
 - Commit MGUI : `fix(input): test the hovered element again after a layout moved the elements` ; commit moteur : pointeur et plan.
+- Note de validation (2026-12-12) : MGUI `744e414b` sur `chantier/hover-after-layout`. Les deux tests de `WindowHoverAfterLayoutTests` échouaient
+  sans la correction (élément survolé : le canevas) et passent avec. Deux tests de `NavigationFrontToBackFallbackTests` supposaient « aucun
+  survol » avec la souris en (0, 0), sur le bouton de la fenêtre du fond : ils ne passaient que grâce au survol périmé ; leur souris est mise hors
+  des fenêtres, comme dans le troisième test du fichier. `dotnet build MGUI/MGUI.sln` : 0 erreur ; tests MGUI 5368/5368.
 
 ### ⏳ T1.2 — Moteur : la mise en page a lieu au moment du dessin
 
