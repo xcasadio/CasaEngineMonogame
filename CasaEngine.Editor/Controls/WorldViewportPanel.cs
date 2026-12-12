@@ -204,6 +204,7 @@ public class WorldViewportPanel : IDisposable
 
     // "Look through" the selected camera (P5, P6): the session is created with the view, the rest only wires it.
     private EditorCameraPilotSession _cameraPilot;
+    private CameraComponent _lookThroughCamera;
     private MGToggleButton _pilotToggleButton;
     private MGTextBlock _pilotToolTipText;
     private string _pilotToolTip = string.Empty;
@@ -574,6 +575,12 @@ public class WorldViewportPanel : IDisposable
             _gizmoController.Deactivate();
             RefreshTextureBinding();
             return;
+        }
+
+        // ADR-0310: a camera of the override world looked through keeps the view; the editor camera only runs behind it.
+        if (_lookThroughCamera != null && _renderView != null && !ReferenceEquals(_renderView.Camera, _lookThroughCamera))
+        {
+            _renderView.Camera = _lookThroughCamera;
         }
 
         SynchronizeCamera();
@@ -1018,6 +1025,11 @@ public class WorldViewportPanel : IDisposable
     /// <summary>The size the surface of the view must have for a panel of this size (see <see cref="EditorCameraPilotSession.GetSurfaceSize"/>).</summary>
     private Point GetSurfaceSize(int panelWidth, int panelHeight)
     {
+        if (_lookThroughCamera != null && EditorCameraPreviewRules.TryGetAspect(_lookThroughCamera.Viewport, out float aspect))
+        {
+            return EditorCameraPilotSession.FitToAspect(panelWidth, panelHeight, aspect);
+        }
+
         return _cameraPilot != null
             ? _cameraPilot.GetSurfaceSize(panelWidth, panelHeight)
             : new Point(Math.Max(1, panelWidth), Math.Max(1, panelHeight));
@@ -1263,6 +1275,9 @@ public class WorldViewportPanel : IDisposable
         }
 
         StopCameraPilot();
+
+        // A camera looked through belongs to the world it was found in: a new world drops it (the owner sets it again).
+        SetLookThroughCamera(null);
         bool enteringPreview = _renderWorldOverride == null && world != null;
         bool leavingPreview = _renderWorldOverride != null && world == null;
 
@@ -1328,6 +1343,48 @@ public class WorldViewportPanel : IDisposable
     /// asset (a seek or a stop of the cutscene preview) must not reset the view. When no preview world was shown yet there
     /// is no camera to keep, and this behaves like <see cref="SetWorldOverride"/>.
     /// </summary>
+    /// <summary>
+    /// True while the view of the override world is drawn through a camera of that world (see <see cref="SetLookThroughCamera"/>).
+    /// </summary>
+    public bool IsLookingThroughCamera => _lookThroughCamera != null;
+
+    /// <summary>
+    /// Draws the view of the override world through <paramref name="camera"/>, a camera of that world, instead of the editor
+    /// camera; null gives the view back to the editor camera (ADR-0310). The camera is only read: it is neither moved nor
+    /// resized, and the image keeps its aspect inside the panel, as in the camera pilot. Ignored without an override world.
+    /// </summary>
+    public void SetLookThroughCamera(CameraComponent camera)
+    {
+        if (!HasWorldOverride)
+        {
+            camera = null;
+        }
+
+        if (ReferenceEquals(_lookThroughCamera, camera))
+        {
+            return;
+        }
+
+        _lookThroughCamera = camera;
+        if (_renderView != null)
+        {
+            CameraComponent viewCamera = camera ?? ActiveCamera;
+            if (viewCamera != null)
+            {
+                _renderView.Camera = viewCamera;
+            }
+
+            _renderView.Invalidate();
+        }
+
+        if (_viewportImage != null)
+        {
+            _viewportImage.Stretch = camera != null ? Stretch.Uniform : Stretch.Fill;
+        }
+
+        ApplySurfaceSize();
+    }
+
     internal void SetWorldOverrideKeepingCamera(World world)
     {
         if (!HasWorldOverride || world == null || ReferenceEquals(_renderWorldOverride, world))

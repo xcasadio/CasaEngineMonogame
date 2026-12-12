@@ -57,6 +57,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private MGTextBlock? _playPauseText;
     private MGTextBlock? _soundText;
     private MGTextBlock? _viewModeText;
+    private MGTextBlock? _worldCameraText;
+    private bool _previewLookThrough;
     private MGComboBox<string>? _speedCombo;
     private float _previewSpeed = CutscenePreviewTransport.NormalSpeed;
     private MGStackPanel? _inputRow;
@@ -1240,6 +1242,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         viewModeButton.MinWidth = 40;
         _viewModeText = viewModeButton.Content as MGTextBlock;
         timeRow.TryAddChild(viewModeButton);
+
+        // ADR-0310 D1: the preview can be seen through the camera of its world, as the game would show it.
+        var worldCameraButton = CreateTransportButton(WorldCameraOffLabel, TogglePreviewWorldCamera);
+        _worldCameraText = worldCameraButton.Content as MGTextBlock;
+        timeRow.TryAddChild(worldCameraButton);
         documentRoot.TryAddChild(timeRow, Dock.Top);
         documentRoot.TryAddChild(_statusText!, Dock.Top);
 
@@ -1975,6 +1982,47 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         ApplyPreviewWorldToViewport();
     }
 
+    private const string WorldCameraOffLabel = "World camera: off";
+
+    /// <summary>Switches the preview between the editor camera and the camera of its world (ADR-0310 D1).</summary>
+    private void TogglePreviewWorldCamera()
+    {
+        _previewLookThrough = !_previewLookThrough;
+        ApplyPreviewWorldCamera(_preview?.World);
+    }
+
+    /// <summary>
+    /// Gives the viewport the camera of the preview world while the button is on: the first camera of the entities of the
+    /// world, as the game takes it in play mode. Called whenever the preview world is handed to the viewport, since a rebuilt
+    /// world has new cameras.
+    /// </summary>
+    private void ApplyPreviewWorldCamera(CasaEngine.Framework.Scene.World.World? world)
+    {
+        if (_previewViewport == null)
+        {
+            return;
+        }
+
+        CameraComponent? camera = null;
+        if (_previewLookThrough && world != null)
+        {
+            for (int index = 0; index < world.Entities.Count && camera == null; index++)
+            {
+                camera = world.Entities[index].GetComponent<CameraComponent>();
+            }
+        }
+
+        _previewViewport.SetLookThroughCamera(camera);
+        if (_worldCameraText != null)
+        {
+            _worldCameraText.Text = !_previewLookThrough
+                ? WorldCameraOffLabel
+                : camera == null
+                    ? "World camera: none"
+                    : $"World camera: {camera.Owner?.Name}";
+        }
+    }
+
     private void ApplyPreviewWorldToViewport(bool keepCamera = false)
     {
         if (_previewViewport == null || _preview == null)
@@ -1999,6 +2047,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             _previewViewport.SetWorldOverride(world);
         }
+
+        ApplyPreviewWorldCamera(world);
 
         // Without a preview world the viewport would show the world of the editor, which is not what the play runs in.
         if (_previewViewportContent != null)

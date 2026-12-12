@@ -160,7 +160,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 - Note de validation (2026-12-12) : bouton « View: 2D / View: 3D » sur la ligne du temps (la ligne de transport n'a plus de place à 1600 px) ; vue retenue par cutscene dans `cutscene-preview.editor.json` (clé `views`, écrite seulement quand un choix existe), 3D par défaut quand le monde lie la cutscene ; cadrage sur les entités liées aux rôles, toutes les entités sinon. 2 tests neufs. Builds : 0 erreur. Tests : 11849/11851 ; les deux échecs, `WalkMeshStep_DoesNotAllocate` (instable, T1.1) et `OpenAlCallbackDeviceLossTests` (mesure de durée en millisecondes, 3/3 lancé seul), sont hors du chemin de ce chantier. Éditeur sur l'exemple de T3.2 (non encore committé) : `DemoWorld.world` choisi, « Preview: Paused. Bindings: 'Bindings'. », les deux soldats en 3D, le premier en marche vers le second à 1 s ; capture prise. Les personnages sont noirs : le monde de l'exemple n'a pas de lumière (à ajouter en T3.2).
 - Commit : `feat(editor): preview a cutscene in 3D, framed on the entities its roles bind`
 
-### ⏳ T2.4 — La caméra du monde dans l'aperçu
+### ✅ T2.4 — La caméra du monde dans l'aperçu
 
 - Objectif : un bouton de la barre de transport montre l'aperçu par la caméra du monde (D1), en réutilisant ce qui rend la vue d'une caméra dans le viewport principal (ADR-0276) si sa lecture le permet.
 - Fichiers : à fixer après la lecture de `EditorCameraPreviewView` et de son appelant dans `WorldViewportPanel`.
@@ -168,6 +168,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
   1. Lire le rendu par caméra du viewport principal et dire s'il s'applique au viewport d'aperçu.
   2. S'il ne s'applique pas sans changement d'architecture : ⚠️ Blocked, question dans « Points ouverts ».
 - Validation : builds ; capture de l'aperçu par la caméra du monde de l'exemple.
+- Note de validation (2026-12-12) : lecture faite. Le rendu par caméra du viewport principal (pilote, P6 d, et vue de coin `EditorCameraPreviewView`) passe par `_renderView.Camera`, une surface à l'aspect de la caméra (`EditorCameraPilotSession.FitToAspect`) et une image en `Stretch.Uniform` ; il s'applique sans changement d'architecture. `WorldViewportPanel.SetLookThroughCamera` regarde le monde de remplacement par une de ses caméras, sans la déplacer ni la redimensionner ; un changement de monde l'abandonne. Bouton « World camera » sur la ligne du temps : la première caméra des entités du monde, comme le mode Play ; « none » sans caméra. Builds : 0 erreur. Tests : 11852/11853, le seul échec étant le compte des fichiers `.cutscene` du dépôt (21 au lieu de 20), dû à la cutscene de l'exemple, non encore committée, mis à jour en T3.2. Capture : l'aperçu de l'exemple par sa caméra, au format 16:9 avec des bandes ; pour la prendre, le bouton a été mis à « on » par défaut le temps d'un build, puis remis.
 - Commit : `feat(editor): show the cutscene preview through the camera of its world`
 
 ### ⏳ T2.5 — Éditer les liaisons dans l'Inspector
