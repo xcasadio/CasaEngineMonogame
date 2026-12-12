@@ -118,10 +118,15 @@ son dépôt, après ce chantier).
   temporaire au dessin de la fenêtre du HUD : appel en fin de `RunFrame` (ancienne place), 125 dessins sur 1380 avec une mise en page
   invalide ; appel dans `Draw`, 0 sur 1380.
 
-### ⏳ T1.3 — Vérification indépendante
+### ✅ T1.3 — Vérification indépendante
 
 - Objectif : un vérificateur neuf confirme les deux correctifs sur le diff et les tests.
 - Commit : `docs(plan): record the verification of the hover and layout at draw fixes`
+- Note de validation (2026-12-12) : vérificateur neuf, verdict CONFIRMED sur les quatre points (survol testé de nouveau après une mise en
+  page ; mise en page dans `UIRoot.Draw`, tous les chemins de dessin d'un `UIRoot` y passent, rien ne lit la mise en page entre `RunFrame` et
+  `Draw` ; retrait sûr des `ApplySizeToContent` d'un jeu, la taille de fenêtre venant de son XAML ; tests ciblés 11/11 et 2/2). Remarque P4
+  laissée en l'état : une mise en page pendant un glisser à la souris ne relance pas le test du survol après le relâchement (rattrapé au
+  mouvement ou à la mise en page suivante).
 
 ---
 
