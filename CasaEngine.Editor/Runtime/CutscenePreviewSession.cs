@@ -248,6 +248,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         Error = string.Empty;
         State = CutsceneRuntimeState.Idle;
         FailureReason = string.Empty;
+        BindingNote = string.Empty;
         EndedByWorldChange = false;
         ClearSimulatedInput();
         _host.Reset();
@@ -513,6 +514,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _host.TakeMixerSnapshot();
         _host.Reset();
         EndedByWorldChange = false;
+        // The note describes the binding of this launch only: a world that fails to load shows none.
+        BindingNote = string.Empty;
         ClearSimulatedInput();
         FailureReason = string.Empty;
         State = CutsceneRuntimeState.Idle;

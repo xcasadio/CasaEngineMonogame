@@ -202,14 +202,13 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 - Objectif : un vérificateur indépendant contre la validation globale ; puis la recette de l'auteur sur l'exemple.
 - Validation : verdict CONFIRMED ; la recette reste 🧪 jusqu'à l'auteur.
 - Note de validation (2026-12-12) : vérificateur indépendant sur `1ee655585..cbd0053f8` : **CONFIRMED**. Builds 0 erreur ; tests 11859/11859 ; les 8 affirmations (format, refus du jeu seul, composant, aperçu lié, vue et caméra du monde, Inspector, exemple, noms du dépôt public) confirmées par le code et les tests. Réserves différées (P3/P4, voir « Points ouverts ») : un paramètre absent ne peut pas être fixé à 0 dans l'Inspector, et annuler sa première valeur ne le retire pas ; la note de liaison reste affichée après un changement de monde jusqu'au lancement suivant ; la bascule 2D→3D sur un même monde garde l'angle de face ; trois commentaires XML déplacés par les insertions ; lecture complète de chaque `.world` à l'ouverture de l'aperçu ; `"demo_world": null` lu comme false. Reste la recette de l'auteur (interface : aperçu, 2D/3D, caméra du monde, listes de l'Inspector, Launcher).
+- Correctifs après vérification (2026-12-12, demande de l'auteur) : les deux P3. (1) Un paramètre de la liaison passe par une valeur `float?` dans l'historique : un paramètre absent peut être mis à 0, et annuler sa première valeur le retire (`CutsceneBindingComponentEditor.CreateParameterProperty`, 3 tests neufs dans `CutsceneBindingComponentEditorTests`). (2) `CutscenePreviewSession` vide `BindingNote` au changement de monde et au début de chaque lancement, avant le chargement du monde (vérifié par la lecture du code : la session demande le runtime de l'éditeur, sans test unitaire). Builds : 0 erreur. Tests : 11862/11862.
 - Commit : `docs(plan): record the verification of demo worlds`
 
 ---
 
 ## Points ouverts
 
-- (T3.3, P3) Paramètre absent dans l'Inspector de la liaison : saisir 0 est ignoré (le getter rend 0), et annuler la première saisie écrit 0 au lieu de retirer la clé. Correctif proposé : un getter qui distingue l'absence, ou un retrait explicite à l'annulation.
-- (T3.3, P3) `CutscenePreviewSession.SetWorld` ne remet pas `BindingNote` à vide : la note d'un monde précédent reste affichée jusqu'au lancement suivant.
 - (T3.3, P4) Bascule 2D→3D sur le même monde : l'angle 45°/30° n'est pas réappliqué ; commentaires XML déplacés (`SaveLensFlareComponent`, `SetWorldOverrideKeepingCamera`, `ApplyPreviewWorldToViewport`) ; `ReadBoundCutsceneAssetIds` pourrait tester `demo_world` avant de charger le document ; `"demo_world": null` lu comme false (documenté).
 
 À trancher pendant l'exécution, ou à remonter en ⚠️ Blocked si la réponse manque.

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
@@ -161,18 +162,42 @@ public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
 
     private void AddParameterRow(InspectorNodeBuilder category, string parameter)
     {
-        category.Property(
-            "parameter:" + parameter,
-            CreateProperty(
-                $"parameter {parameter}",
-                () => Binding.Parameters.TryGetValue(parameter, out float value) ? value : 0f,
-                value =>
+        category.Property("parameter:" + parameter, CreateParameterProperty(parameter), parameter);
+    }
+
+    /// <summary>
+    /// The number of a play parameter, written through the history. The history compares a nullable value: a parameter the
+    /// binding does not give yet is null, not 0, so typing 0 binds it, and undoing its first value removes it again.
+    /// </summary>
+    internal InspectorProperty<float> CreateParameterProperty(string parameter)
+    {
+        string description = BuildComponentCommandDescription($"parameter {parameter}");
+        return new InspectorProperty<float>(
+            () => Binding.Parameters.TryGetValue(parameter, out float value) ? value : 0f,
+            value =>
+            {
+                if (EditorHistoryService.Current.IsSuspended || !float.IsFinite(value))
                 {
-                    if (float.IsFinite(value))
-                    {
-                        Binding.SetParameter(parameter, value);
-                    }
-                }),
-            parameter);
+                    return false;
+                }
+
+                ApplyValueChange<float?>(description, () => GetParameter(parameter), next => SetParameter(parameter, next), value);
+                return true;
+            });
+    }
+
+    private float? GetParameter(string parameter)
+        => Binding.Parameters.TryGetValue(parameter, out float value) ? value : null;
+
+    private void SetParameter(string parameter, float? value)
+    {
+        if (value.HasValue)
+        {
+            Binding.SetParameter(parameter, value.Value);
+        }
+        else
+        {
+            Binding.RemoveParameter(parameter);
+        }
     }
 }
