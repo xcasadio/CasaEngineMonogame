@@ -47,6 +47,18 @@
       "name": "Soldier",
       "file_name": "Models\\Soldier.model",
       "asset_type": "model"
+    },
+    {
+      "id": "a6126d66-9d95-45d5-b6fe-88fa6a7ec15e",
+      "name": "DemoWorld",
+      "file_name": "DemoWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "7ba387d1-2e79-4f2a-849d-ab04f4df9a81",
+      "name": "Approach",
+      "file_name": "Cutscenes\\Approach.cutscene",
+      "asset_type": "cutscene"
     }
   ]
 }

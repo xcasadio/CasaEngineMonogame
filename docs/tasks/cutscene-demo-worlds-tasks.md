@@ -190,10 +190,11 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 - Note de validation (2026-12-12) : `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (clé `demo_world`, section « Demo worlds and bound previews », format du composant), `docs/engine/world-execution-policy.md` (`RefusesDemoWorlds`), `docs/editor/cutscene-editor.md` (rôles liés, ordre des mondes, boutons `View` et `World camera` ; la ligne « Unverified » sur l'animation à squelette remplacée par le comportement mesuré sur l'exemple), `docs/editor/editor-inspector.md` (l'éditeur du composant) ; la doc dit que `demo_world` se tape dans le fichier. `bash Tools/check-docs.sh --strict` : 0 violation.
 - Commit : `docs(cutscenes): document demo worlds and bound previews`
 
-### ⏳ T3.2 — Exemple
+### ✅ T3.2 — Exemple
 
 - Objectif : dans `Projects/SkinnedAnimationSample`, une cutscene à deux rôles (`self`, `target`), un monde de démonstration avec deux personnages et son composant de liaison ; le README dit quoi regarder.
 - Validation : l'éditeur ouvert sur l'exemple joue la cutscene dans l'aperçu ; le Launcher lancé sur l'exemple démarre sur son premier monde, qui n'est pas le monde de démonstration ; captures.
+- Note de validation (2026-12-12) : `DemoWorld.world` (caméra, `Hero`, `Enemy`, lumière directionnelle, `Bindings`), `Cutscenes/Approach.cutscene` (rôles `self` et `target`, paramètre `reach`), deux entrées du catalogue, README. `CutsceneSaveTests` compte 21 fichiers `.cutscene` ; `DemoWorldSampleDataTests` (2 tests) vérifie le drapeau, le premier monde du projet et la cohérence de la liaison. Builds : 0 erreur. Tests : 11858/11859, le seul échec étant `SolidInteractionTests.Query_DoesNotAllocate`, de la même famille instable qu'en T1.1 (52/52 trois fois lancé seul). Éditeur : l'aperçu de `Approach` joue dans `DemoWorld.world`, soldats éclairés ; capture. Launcher sur l'exemple : démarre sur `DefaultWorld.world` (un soldat) ; capture. Mesure en plus : avec une copie du projet dont `FirstWorldLoaded` est `DemoWorld.world` (copie supprimée), le Launcher s'arrête sur `InvalidOperationException: The world 'DemoWorld.world' is a demo world (demo_world): the game does not load it, and there is no other world to keep.`
 - Commit : `feat(samples): show a cutscene with roles previewed in a demo world`
 
 ### ⏳ T3.3 — Vérification et recette

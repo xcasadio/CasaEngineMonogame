@@ -1,12 +1,14 @@
 # SkinnedAnimationSample
 
-An editor sample with a rigged character and its animation clips, to see a `.skeletonAnim` document in the standard viewport (ADR-0307). It has no gameplay DLL, no screen and no camera: it is meant to be opened in the editor, not run.
+An editor sample with a rigged character and its animation clips, to see a `.skeletonAnim` document in the standard viewport (ADR-0307), and a cutscene with roles previewed in a demo world (ADR-0310). It has no gameplay DLL and no screen: it is meant to be opened in the editor. The Launcher starts it on `DefaultWorld.world`.
 
 ## Content
 
 - `Models/Soldier.glb`: a rigged soldier with four clips (`Idle`, `Run`, `TPose`, `Walk`), a copy of `CasaEngine.Demos/Content/SkinnedMesh/Soldier.glb`.
 - `Models/Soldier.skeleton`, `Models/Soldier.model` and `Models/Soldier_<clip>.skeletonAnim`: the assets the editor import writes for that file (`EditorAssetImportService.ImportFile`, ADR-0298), one clip asset per animation.
 - `DefaultWorld.world`: one entity, `Soldier`, whose `SkinnedMeshComponent` shows `Soldier.model` in its bind pose. The editor automation needs a world with an entity.
+- `DemoWorld.world`: a demo world (`"demo_world": true`, typed in the file: the editor has no field for it). It holds a camera, two soldiers, `Hero` and `Enemy`, a directional light, and the entity `Bindings`, whose `CutsceneBindingComponent` binds the roles of `Approach` (`self` to `Hero`, `target` to `Enemy`) and its play parameter `reach` (0.5). The game refuses to load it; the editor opens and plays it.
+- `Cutscenes/Approach.cutscene`: a cutscene with two roles, `self` and `target`: `self` turns to `target`, walks to it (`MoveRelative` with `stop_distance_add: "reach"`), `target` plays `Soldier_Run`, then `self` walks back to where it started (`RestoreTransform`) and idles. A clip is named after its clip asset (`Soldier_Walk`), not after the animation of the source file.
 
 ## Open
 
@@ -18,8 +20,22 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 
 Or open the project in the editor and double-click a `.skeletonAnim` file in `Models` in the Content Browser.
 
+The cutscene, played in its preview:
+
+```bash
+CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Projects/SkinnedAnimationSample/SkinnedAnimationSample.json --open-asset Cutscenes/Approach.cutscene --cutscene-preview-play
+```
+
 ## What to check
 
 - The soldier plays the clip in the standard viewport, framed when the tab opens; the editor camera orbits, pans and zooms during playback.
 - The toolbar above the view has Pause, `Mode: Clip` / `Mode: Blend` and Reset. Blend mixes the clip with the default clip of the model, `Soldier_Idle`; for `Soldier_Idle` itself, with the first other clip of the model.
 - The Inspector shows the source, Loop, Apply Root Motion, Speed, Blend Weight, the status and the duration and time of the clip.
+
+### The cutscene preview (ADR-0310)
+
+- The preview world is `DemoWorld.world`, offered first because it binds `Approach`. The status line reads `Bindings: 'Bindings'.`, and the play is not `Invalid`: the roles and `reach` come from the binding.
+- The preview opens in 3D (`View: 3D`), framed on `Hero` and `Enemy`. `View: 2D` switches to the front camera; the choice is remembered for the cutscene.
+- `World camera` shows the play through the camera `Camera` of the world, at its 16:9 aspect.
+- Select the entity `Bindings` of `DemoWorld.world`: the Inspector shows the cutscene, one list per role with the entities of the world, and `reach`. Bind `target` to `Hero`, or `self` to `<none>`, then play the preview again: the status line names the role.
+- In a copy of `SkinnedAnimationSample.json` whose `FirstWorldLoaded` is `DemoWorld.world`, the Launcher stops with an `InvalidOperationException` that names the world: the game does not load a demo world.
