@@ -88,6 +88,14 @@ public static class CutsceneTimelineProjection
         private readonly List<CutsceneTimelineItem> _items = [];
         private readonly List<RepeatFrame> _repeats = [];
         private readonly Dictionary<CutsceneTimelineItem, RepeatFrame[]> _spriteRepeats = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<CutsceneTimelineItem, int> _spriteOrders = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<CutsceneTimelineItem> _neverRun = new(ReferenceEqualityComparer.Instance);
+
+        // The order in which the flow reaches Repeats and sprite actions, numbered as they are placed (ADR-0308).
+        private int _placeOrder;
+
+        // True while the actions being placed come after an endless Repeat on their path: the game never runs them.
+        private bool _afterEndless;
         private readonly List<string> _entities = [];
         private readonly Dictionary<CutsceneActionData, double> _containerStarts = new(ReferenceEqualityComparer.Instance);
         private double? _loopStart;
@@ -113,11 +121,17 @@ public static class CutsceneTimelineProjection
                 {
                     _containerStarts.TryAdd(action, start);
                     double longest = 0;
+                    bool before = _afterEndless;
+                    bool after = before;
                     for (int index = 0; index < parallel.Actions.Count; index++)
                     {
+                        // Each branch starts with the flow of the Parallel; the Parallel ends only when every branch ends.
+                        _afterEndless = before;
                         longest = Math.Max(longest, Place(parallel.Actions[index], start, false));
+                        after |= _afterEndless;
                     }
 
+                    _afterEndless = after;
                     return longest;
                 }
 
@@ -296,7 +310,7 @@ public static class CutsceneTimelineProjection
             for (int index = 0; index < _items.Count; index++)
             {
                 var item = _items[index];
-                if (item.Role == CutsceneTimelineItemRole.Action && GetSpriteEntity(item.Action) != null)
+                if (item.Role == CutsceneTimelineItemRole.Action && GetSpriteEntity(item.Action) != null && !_neverRun.Contains(item))
                 {
                     events.Add(index);
                 }
@@ -384,28 +398,18 @@ public static class CutsceneTimelineProjection
                 for (int index = 0; index < sprite.Count; index++)
                 {
                     var item = _items[sprite[index]];
+                    int order = _spriteOrders[item];
                     if (!_spriteRepeats.TryGetValue(item, out var chain))
                     {
-                        occurrences.Add(new SpriteEvent(item, item.StartSeconds, 0, sprite[index]));
+                        occurrences.Add(new SpriteEvent(item, item.StartSeconds, null, null, order));
                     }
-                    else if (!AddOccurrences(item, sprite[index], chain, 0, item.StartSeconds, 0, horizon, occurrences, ref truncated))
+                    else if (!AddOccurrences(item, order, chain, new int[chain.Length], 0, item.StartSeconds, horizon, occurrences, ref truncated))
                     {
                         return;
                     }
                 }
 
-                occurrences.Sort(static (left, right) =>
-                {
-                    int byStart = left.Start.CompareTo(right.Start);
-                    if (byStart != 0)
-                    {
-                        return byStart;
-                    }
-
-                    // At the same instant, an earlier lap ends before a later one starts; then the order of the tree.
-                    int byLap = left.Laps.CompareTo(right.Laps);
-                    return byLap != 0 ? byLap : left.Order.CompareTo(right.Order);
-                });
+                occurrences.Sort(CompareOccurrences);
 
                 durations.Clear();
                 bool open = Simulate(occurrences, start, horizon, durations);
@@ -429,9 +433,9 @@ public static class CutsceneTimelineProjection
             CutsceneTimelineItem item,
             int order,
             RepeatFrame[] chain,
+            int[] laps,
             int level,
             double start,
-            int laps,
             double horizon,
             List<SpriteEvent> occurrences,
             ref bool truncated)
@@ -443,7 +447,7 @@ public static class CutsceneTimelineProjection
                     return false;
                 }
 
-                occurrences.Add(new SpriteEvent(item, start, laps, order));
+                occurrences.Add(new SpriteEvent(item, start, (int[])laps.Clone(), chain, order));
                 return true;
             }
 
@@ -457,13 +461,51 @@ public static class CutsceneTimelineProjection
                     break;
                 }
 
-                if (!AddOccurrences(item, order, chain, level + 1, lapStart, laps + lap, horizon, occurrences, ref truncated))
+                laps[level] = lap;
+                if (!AddOccurrences(item, order, chain, laps, level + 1, lapStart, horizon, occurrences, ref truncated))
                 {
                     return false;
                 }
             }
 
+            laps[level] = 0;
             return true;
+        }
+
+        // In time, then in the order the flow reaches them at the same instant: the path of an occurrence is the place of each
+        // Repeat around it and its lap, outermost first, then the place of the action. All the laps of a Repeat come before
+        // what follows it, and lap k before lap k + 1.
+        private static int CompareOccurrences(SpriteEvent left, SpriteEvent right)
+        {
+            int byStart = left.Start.CompareTo(right.Start);
+            if (byStart != 0)
+            {
+                return byStart;
+            }
+
+            int leftLength = (left.Chain?.Length ?? 0) * 2 + 1;
+            int rightLength = (right.Chain?.Length ?? 0) * 2 + 1;
+            int length = Math.Min(leftLength, rightLength);
+            for (int index = 0; index < length; index++)
+            {
+                int byPath = PathAt(left, index, leftLength).CompareTo(PathAt(right, index, rightLength));
+                if (byPath != 0)
+                {
+                    return byPath;
+                }
+            }
+
+            return leftLength.CompareTo(rightLength);
+        }
+
+        private static int PathAt(SpriteEvent occurrence, int index, int length)
+        {
+            if (index == length - 1)
+            {
+                return occurrence.Order;
+            }
+
+            return index % 2 == 0 ? occurrence.Chain![index / 2].Order : occurrence.Laps![index / 2];
         }
 
         // Follows the sprite through its occurrences and writes the duration of each drawn move (Laps 0) whose start position
@@ -526,7 +568,7 @@ public static class CutsceneTimelineProjection
                         double dx = targetX - x;
                         double dy = targetY - y;
                         double distance = Math.Sqrt((dx * dx) + (dy * dy));
-                        bool shown = current.Laps == 0;
+                        bool shown = current.IsFirstLap;
                         if (shown)
                         {
                             durations[current.Item] = distance / speed;
@@ -581,14 +623,40 @@ public static class CutsceneTimelineProjection
             item.Shape = seconds > 0 ? CutsceneTimelineItemShape.Bar : CutsceneTimelineItemShape.Marker;
         }
 
-        // An occurrence of a sprite action: its item, its instant, how many laps of Repeats before it (0 for the drawn one) and
-        // the place of its item, for the order of the tree.
-        private readonly record struct SpriteEvent(CutsceneTimelineItem Item, double Start, int Laps, int Order);
-
-        // A Repeat being placed: its number of laps (int.MaxValue for an endless one) and its lap once placed.
-        private sealed class RepeatFrame(int count)
+        // An occurrence of a sprite action: its item, its instant, its lap in each Repeat of Chain (null outside any), and the
+        // place of its action in the flow.
+        private readonly record struct SpriteEvent(CutsceneTimelineItem Item, double Start, int[]? Laps, RepeatFrame[]? Chain, int Order)
         {
-            public int Count { get; } = count;
+            // The occurrence drawn on the timeline and measured by a play.
+            public bool IsFirstLap
+            {
+                get
+                {
+                    if (Laps == null)
+                    {
+                        return true;
+                    }
+
+                    for (int index = 0; index < Laps.Length; index++)
+                    {
+                        if (Laps[index] != 0)
+                        {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }
+            }
+        }
+
+        // A Repeat being placed: its number of laps (int.MaxValue for an endless one), its place in the flow, and its lap once
+        // placed.
+        private sealed class RepeatFrame(int count, int order)
+        {
+            public int Count { get; set; } = count;
+
+            public int Order { get; } = order;
 
             public bool Loops => Count > 1;
 
@@ -612,11 +680,22 @@ public static class CutsceneTimelineProjection
             int count = repeat.Count is { } value && value > 1 ? value : 1;
 
                 int rangeIndex = _items.Count;
-            var frame = new RepeatFrame(endless ? int.MaxValue : count);
+            var frame = new RepeatFrame(endless ? int.MaxValue : count, _placeOrder++);
+            bool before = _afterEndless;
             _repeats.Add(frame);
             double lap = PlaceSequence(repeat.Actions, start, false);
             _repeats.RemoveAt(_repeats.Count - 1);
             frame.LapSeconds = lap;
+            if (_afterEndless && !before)
+            {
+                // A lap that never ends plays once.
+                frame.Count = 1;
+            }
+
+            if (endless)
+            {
+                _afterEndless = true;
+            }
 
             string label = endless
                 ? "Repeat forever"
@@ -752,6 +831,12 @@ public static class CutsceneTimelineProjection
             _items.Add(item);
             if (role == CutsceneTimelineItemRole.Action && GetSpriteEntity(action) != null)
             {
+                _spriteOrders[item] = _placeOrder++;
+                if (_afterEndless)
+                {
+                    _neverRun.Add(item);
+                }
+
                 // The Repeats that play more than one lap around the action, outermost first: a single lap changes no time.
                 int looping = 0;
                 for (int index = 0; index < _repeats.Count; index++)

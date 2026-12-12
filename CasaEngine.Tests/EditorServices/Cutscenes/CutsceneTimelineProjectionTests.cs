@@ -421,6 +421,54 @@ public sealed class CutsceneTimelineProjectionTests
         Assert.Equal(3, layout.Items.Single(item => ReferenceEquals(item.Action, move)).DurationSeconds, Tolerance);
     }
 
+    [Theory]
+    [InlineData(true, 10)]
+    [InlineData(false, 4)]
+    public void MoveSprite_RightAfterARepeat_StartsAfterItsLastLap_AtTheSameInstant(bool showAgain, double expected)
+    {
+        // The last lap starts its move at 2 s, the instant the Repeat ends: the action after it runs after that move starts.
+        var inLap = new MoveSpriteCutsceneActionData { EntityName = "a", X = 100, Y = 0, Speed = 10 };
+        var repeat = new RepeatCutsceneActionData { Count = 2 };
+        repeat.Actions.Add(new WaitCutsceneActionData { Seconds = 1 });
+        repeat.Actions.Add(inLap);
+        var after = new MoveSpriteCutsceneActionData { EntityName = "a", X = showAgain ? 100 : 50, Y = 0, Speed = 10 };
+        var actions = new List<CutsceneActionData> { new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 }, repeat };
+        if (showAgain)
+        {
+            actions.Add(new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 });
+        }
+
+        actions.Add(after);
+        var layout = CutsceneTimelineProjection.Build(Sequence(actions.ToArray()));
+
+        Assert.Equal(1, layout.Items.Single(item => ReferenceEquals(item.Action, inLap)).DurationSeconds, Tolerance);
+        var bar = layout.Items.Single(item => ReferenceEquals(item.Action, after));
+        Assert.Equal(2, bar.StartSeconds, Tolerance);
+        // Without the ShowSprite, the first lap left the sprite at x = 10: 40 units to go to x = 50.
+        Assert.Equal(expected, bar.DurationSeconds, Tolerance);
+    }
+
+    [Fact]
+    public void MoveSprite_IsNotStoppedByAnActionAfterAnEndlessRepeat_WhichNeverRuns()
+    {
+        var move = new MoveSpriteCutsceneActionData { EntityName = "a", X = 100, Y = 0, Speed = 10 };
+        var repeat = new RepeatCutsceneActionData { Count = 0 };
+        repeat.Actions.Add(new WaitCutsceneActionData { Seconds = 1 });
+        repeat.Actions.Add(move);
+        repeat.Actions.Add(new WaitCutsceneActionData { Seconds = 1 });
+        var never = new MoveSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0, Speed = 10 };
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(repeat);
+        parallel.Actions.Add(new WaitCutsceneActionData { Seconds = 1 });
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(
+            new ShowSpriteCutsceneActionData { EntityName = "a", X = 0, Y = 0 }, parallel, new HideSpriteCutsceneActionData { EntityName = "a" }, never));
+
+        // The move of the next lap, at 3 s, stops it; the HideSprite placed at 2 s waits for a Parallel that never ends.
+        Assert.Equal(2, layout.Items.Single(item => ReferenceEquals(item.Action, move)).DurationSeconds, Tolerance);
+        Assert.True(layout.Items.Single(item => ReferenceEquals(item.Action, never)).IsEstimated);
+    }
+
     [Fact]
     public void MoveSprite_InARepeatWhoseLapTakesNoTime_KeepsTheEstimate()
     {
