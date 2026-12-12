@@ -188,10 +188,18 @@ public sealed class UIRoot : IUIViewRuntime
         // After the screens and between two desktop updates, as MGUI asks: the next Desktop.Update acts on what they
         // left, a button held through the wait being forgotten before the tracker can repeat it (ADR-0081).
         desktop.IsNavigationInputSuspended = screenStack.IsNavigationSuspended;
+    }
 
-        // Last, because the frame is drawn next (ADR-0309): MGUI lays a window out in Desktop.Update, before the screens, and draws at
-        // that layout. What the screens changed is laid out here, so an element a screen shows and moves is drawn at its place on this
-        // frame, not one frame at its former place. Windows with nothing invalid are not laid out again.
+    /// <summary>
+    /// Lays out what changed since the desktop's update, just before the UI is drawn (ADR-0312). MGUI lays a window out in
+    /// <c>Desktop.Update</c>, before the screens, and draws at that layout; the screens change elements in their update, and the worlds,
+    /// updated after the views' UI, change them from the game's logic. Laying them out here, after every update of the frame, draws them at
+    /// their place on this frame, not one frame at their former place. Windows with nothing invalid are not laid out again.
+    /// Apart from <see cref="Draw"/> so that a test runs it without a graphics device.
+    /// </summary>
+    /// <param name="desktop">The view's desktop.</param>
+    internal static void LayOutBeforeDraw(MGDesktop desktop)
+    {
         desktop.ValidateLayout();
     }
 
@@ -207,6 +215,7 @@ public sealed class UIRoot : IUIViewRuntime
             return;
         }
 
+        LayOutBeforeDraw(Desktop);
         Desktop.Draw();
     }
 

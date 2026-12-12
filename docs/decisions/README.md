@@ -325,6 +325,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0309](0309-a-ui-frame-lays-out-the-screens-changes-before-it-is-drawn.md) | A UI frame lays out the screens' changes before it is drawn | Proposed | 2026-12-12 |
 | [ADR-0310](0310-the-cutscene-timeline-updates-its-times-apart-from-its-structure.md) | The cutscene timeline updates its times apart from its structure | Proposed | 2026-12-12 |
 | [ADR-0311](0311-the-cutscene-timeline-computes-the-duration-of-a-sprite-move-from-its-distance.md) | The cutscene timeline computes the duration of a sprite move from its distance | Proposed | 2026-12-12 |
+| [ADR-0312](0312-the-ui-is-laid-out-just-before-it-is-drawn.md) | The UI is laid out just before it is drawn | Proposed | 2026-12-12 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

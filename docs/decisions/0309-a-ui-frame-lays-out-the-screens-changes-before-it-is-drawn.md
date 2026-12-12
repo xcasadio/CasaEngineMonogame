@@ -1,6 +1,6 @@
 # ADR-0309: A UI frame lays out the screens' changes before it is drawn
 
-- **Status**: Proposed
+- **Status**: Proposed; the place of the call is replaced by ADR-0312 (just before the draw, after the worlds)
 - **Date**: 2026-12-12
 - **Source**: this chantier: `docs/tasks/archive/ui-layout-before-draw-tasks.md` (decisions D1 and D2, plan approved by the author on 2026-12-12)
 
@@ -29,4 +29,4 @@
 - No extra layout: a window laid out after the screens is valid at the next desktop update. With nothing changed, the call walks the windows
   and allocates nothing.
 - The editor runs its own `MGDesktop.Update()` (`CasaEngine.Editor/GameEditor.cs`) and is not changed by this decision.
-- Known limit, unchanged (MGUI ADR-0043): an element moved under a still mouse is found by the hover test only at the next mouse move.
+- Known limit, unchanged (MGUI ADR-0043): an element moved under a still mouse is found by the hover test only at the next mouse move. Lifted by MGUI ADR-0044.

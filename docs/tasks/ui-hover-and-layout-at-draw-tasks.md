@@ -98,7 +98,7 @@ son dépôt, après ce chantier).
   survol » avec la souris en (0, 0), sur le bouton de la fenêtre du fond : ils ne passaient que grâce au survol périmé ; leur souris est mise hors
   des fenêtres, comme dans le troisième test du fichier. `dotnet build MGUI/MGUI.sln` : 0 erreur ; tests MGUI 5368/5368.
 
-### ⏳ T1.2 — Moteur : la mise en page a lieu au moment du dessin
+### ✅ T1.2 — Moteur : la mise en page a lieu au moment du dessin
 
 - Objectif : `UIRoot.Draw` met en page les fenêtres invalidées juste avant de dessiner ; ce qu'un monde a changé dans les écrans après la
   frame de l'interface est dessiné à sa place dès cette frame.
@@ -112,6 +112,11 @@ son dépôt, après ce chantier).
   3. ADR-0312, qui remplace la place de l'appel décrite par l'ADR-0309 (statut de l'ADR-0309 mis à jour), ligne d'index, doc.
 - Validation : builds des deux solutions, tests du moteur ; le nouveau test échoue sans l'étape 1.
 - Commit : `fix(ui): lay out the UI just before it is drawn, after the worlds' update`
+- Note de validation (2026-12-12) : les deux tests de `UIRootRunFrameLayoutTests` échouent sans l'appel et passent avec. Builds
+  `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur ; tests du moteur 11842/11842 ; `check-docs --strict` : 0 violation.
+  Essai en jeu sur une copie hors dépôt (combat rejoué, HUD réglé par la logique du monde, sans mise en page faite par le jeu), relevé
+  temporaire au dessin de la fenêtre du HUD : appel en fin de `RunFrame` (ancienne place), 125 dessins sur 1380 avec une mise en page
+  invalide ; appel dans `Draw`, 0 sur 1380.
 
 ### ⏳ T1.3 — Vérification indépendante
 
