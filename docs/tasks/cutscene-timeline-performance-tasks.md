@@ -73,7 +73,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 - Commit : `perf(editor): resolve the placement rules of the cutscene timeline from a parent index`
 - Validation faite (2026-12-12) : `CutsceneActionParentIndex` (un parcours, même ordre que `TryFindParent`), surcharges `CutscenePlacement.Resolve(index, …)` sur la même logique ; les tests de placement vérifient les deux surcharges ; build de l'éditeur 0 erreur ; tests `Cutscene` 2034 réussis.
 
-### ⏳ T1.2 — Place des labels en n log n
+### ✅ T1.2 — Place des labels en n log n
 
 - Objectif : le calcul de la place des labels (voisin suivant sur la piste, marqueur sur une barre, retrait et fin du label d'une barre) trie les items par piste au lieu de comparer chaque paire.
 - Fichiers : nouveau calcul pur dans `CasaEngine.Editor/Controls/Cutscenes/`, `CutsceneTimelinePanel.cs`, tests.
@@ -83,6 +83,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
   3. Test d'équivalence avec l'algorithme d'origine sur des données aléatoires (égalités de début, marqueurs sur des barres, marqueurs à moins de 0,05 s).
 - Validation : test d'équivalence ; build ; tests.
 - Commit : `perf(editor): place the labels of the cutscene timeline in n log n`
+- Validation faite (2026-12-12) : `CutsceneTimelineLabelRoom` (tri par piste puis par début, préfixe de la fin des barres, prochain marqueur, buffers gardés) ; test d'équivalence avec l'ancienne double boucle sur 5 tirages de 400 items (débuts égaux, marqueurs à moins de 0,05 s) ; build 0 erreur ; tests de la timeline 84 réussis.
 
 ### ⏳ T1.3 — En-tête des pistes gardé quand les pistes ne changent pas
 

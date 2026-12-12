@@ -49,6 +49,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     private readonly MGWindow _window;
     private readonly Dictionary<CutsceneActionData, Guid[]> _itemIds = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<Guid, CutsceneActionData> _actionsByItemId = [];
+    private readonly CutsceneTimelineLabelRoom _labelRoom = new();
 
     private MGDockPanel? _root;
     private MGTextBlock? _emptyText;
@@ -905,50 +906,23 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         // P7: the room after the end serves only to drag an item later than it.
         model.DurationSeconds = (float)GetDisplayedDuration(layout.DurationSeconds, hasDraggableItem);
 
-        // Labels never meet: a marker has room up to the next item of its track and none on a bar; a bar label starts
-        // after a marker drawn on its start and ends before a marker drawn over it.
+        // Labels never meet (CutsceneTimelineLabelRoom): a marker has room up to the next item of its track and none on a bar;
+        // a bar label starts after a marker drawn on its start and ends before a marker drawn over it.
+        _labelRoom.Compute(model.Items);
         for (int index = 0; index < model.Items.Count; index++)
         {
             var current = model.Items[index];
             var info = (CutsceneTimelineItemInfo)current.Source!;
-            bool isMarker = current.Kind == TimelineItemKind.Instant;
-            double next = double.PositiveInfinity;
-            double labelEnd = current.StartTime + current.Duration;
-            float inset = 0f;
-            for (int other = 0; other < model.Items.Count; other++)
-            {
-                var candidate = model.Items[other];
-                if (other == index || candidate.TrackId != current.TrackId)
-                {
-                    continue;
-                }
-
-                if (candidate.StartTime > current.StartTime && candidate.StartTime < next)
-                {
-                    next = candidate.StartTime;
-                }
-
-                if (isMarker && candidate.Kind == TimelineItemKind.Duration
-                    && candidate.StartTime <= current.StartTime && candidate.StartTime + candidate.Duration > current.StartTime)
-                {
-                    // Over a bar: no room for the label.
-                    next = current.StartTime;
-                }
-
-                if (!isMarker && candidate.Kind == TimelineItemKind.Instant)
-                {
-                    if (Math.Abs(candidate.StartTime - current.StartTime) < 0.05f)
-                    {
-                        inset = 14f;
-                    }
-                    else if (candidate.StartTime > current.StartTime && candidate.StartTime < labelEnd)
-                    {
-                        labelEnd = candidate.StartTime;
-                    }
-                }
-            }
-
-            current.Source = new CutsceneTimelineItemInfo(info.Item, info.RowKind, info.ShortLabel, next, inset, labelEnd, info.CanDrag, info.LowestInstantSeconds, info.CanResize);
+            current.Source = new CutsceneTimelineItemInfo(
+                info.Item,
+                info.RowKind,
+                info.ShortLabel,
+                _labelRoom.GetNextStartSeconds(index),
+                _labelRoom.GetLabelInset(index),
+                _labelRoom.GetLabelEndSeconds(index),
+                info.CanDrag,
+                info.LowestInstantSeconds,
+                info.CanResize);
         }
 
         return model;
