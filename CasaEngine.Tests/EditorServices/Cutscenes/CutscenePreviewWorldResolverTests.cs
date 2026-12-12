@@ -126,4 +126,71 @@ public sealed class CutscenePreviewWorldResolverTests : IDisposable
 
         Assert.Equal(Guid.Empty, CutscenePreviewSettings.Load(_directory).GetWorldId(CutsceneId));
     }
+
+    // ---- demo worlds (ADR-0310) ----
+
+    private static readonly Guid DemoWorld = Guid.Parse("00000000-0000-0000-0000-00000000000e");
+
+    private static List<CutscenePreviewWorldCandidate> WorldsWithADemo() =>
+    [
+        new(WorldD, "d.world", Guid.Empty),
+        new(WorldC, "c.world", CutsceneId),
+        new(DemoWorld, "z-demo.world", Guid.Empty, new[] { Guid.NewGuid(), CutsceneId }),
+        new(WorldB, "b.world", Guid.Empty),
+    ];
+
+    [Fact]
+    public void ADemoWorldThatBindsTheCutscene_ComesAfterTheRememberedWorld_AndBeforeItsStartupWorld()
+    {
+        Assert.Equal(
+            [WorldD, DemoWorld, WorldC, WorldB],
+            Ids(CutscenePreviewWorldResolver.Resolve(WorldsWithADemo(), CutsceneId, "b.world", WorldD)));
+        Assert.Equal(
+            [DemoWorld, WorldC, WorldB, WorldD],
+            Ids(CutscenePreviewWorldResolver.Resolve(WorldsWithADemo(), CutsceneId, "b.world", Guid.Empty)));
+    }
+
+    [Fact]
+    public void ADemoWorldThatBindsAnotherCutscene_KeepsItsOrdinaryRank()
+    {
+        Assert.Equal(
+            [WorldB, WorldD, DemoWorld],
+            Ids(CutscenePreviewWorldResolver.Resolve(
+                [new(WorldD, "d.world", Guid.Empty), new(DemoWorld, "z-demo.world", Guid.Empty, new[] { Guid.NewGuid() }), new(WorldB, "b.world", Guid.Empty)],
+                CutsceneId,
+                "b.world",
+                Guid.Empty)));
+    }
+
+    private const string DemoWorldJson = """
+        {
+          "name": "Demo",
+          "demo_world": true,
+          "entity_references": [
+            { "asset_id": "00000000-0000-0000-0000-000000000000", "entity": { "name": "Bindings", "components": [
+              { "type": "CutsceneBindingComponent", "cutscene_asset_id": "00000000-0000-0000-0000-0000000000c1", "roles": { "self": "Hero" } },
+              { "type": "CutsceneBindingComponent", "cutscene_asset_id": "00000000-0000-0000-0000-0000000000c2" },
+              { "type": "CutsceneBindingComponent", "cutscene_asset_id": "00000000-0000-0000-0000-0000000000c1" },
+              { "type": "CutsceneBindingComponent", "cutscene_asset_id": "not a guid" },
+              { "type": "CameraTrackComponent", "cutscene_asset_id": "00000000-0000-0000-0000-0000000000c3" }
+            ] } }
+          ]
+        }
+        """;
+
+    [Fact]
+    public void ReadBoundCutsceneAssetIds_ReadsEachBindingOfADemoWorldOnce()
+    {
+        IReadOnlyList<Guid> ids = CutscenePreviewWorldResolver.ReadBoundCutsceneAssetIds(new StringReader(DemoWorldJson));
+
+        Assert.Equal([CutsceneId, Guid.Parse("00000000-0000-0000-0000-0000000000c2")], ids);
+    }
+
+    [Fact]
+    public void ReadBoundCutsceneAssetIds_ReadsNothingFromAWorldThatIsNotADemoWorld()
+    {
+        string normalWorld = DemoWorldJson.Replace("\"demo_world\": true,", string.Empty);
+
+        Assert.Empty(CutscenePreviewWorldResolver.ReadBoundCutsceneAssetIds(new StringReader(normalWorld)));
+    }
 }

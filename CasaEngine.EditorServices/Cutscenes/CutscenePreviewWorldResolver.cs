@@ -1,4 +1,7 @@
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.EditorServices.Cutscenes;
 
@@ -6,7 +9,32 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// <param name="WorldId">Id of the world asset.</param>
 /// <param name="FileName">File name of the world asset, relative to the project.</param>
 /// <param name="StartupCutsceneAssetId">Id of the cutscene the world plays when it begins, or <see cref="Guid.Empty"/>.</param>
-public readonly record struct CutscenePreviewWorldCandidate(Guid WorldId, string FileName, Guid StartupCutsceneAssetId);
+/// <param name="BoundCutsceneAssetIds">The cutscenes a demo world binds (ADR-0310), or null for none.</param>
+public readonly record struct CutscenePreviewWorldCandidate(
+    Guid WorldId,
+    string FileName,
+    Guid StartupCutsceneAssetId,
+    IReadOnlyList<Guid> BoundCutsceneAssetIds = null)
+{
+    /// <summary>True when the world is a demo world that binds <paramref name="cutsceneAssetId"/>.</summary>
+    public bool Binds(Guid cutsceneAssetId)
+    {
+        if (cutsceneAssetId == Guid.Empty || BoundCutsceneAssetIds == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < BoundCutsceneAssetIds.Count; i++)
+        {
+            if (BoundCutsceneAssetIds[i] == cutsceneAssetId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
 
 /// <summary>The ordered worlds offered for a cutscene and the one shown by default.</summary>
 /// <param name="Worlds">The candidates, the default first. Empty when the project has no world.</param>
@@ -21,7 +49,7 @@ public sealed record CutscenePreviewWorldChoice(IReadOnlyList<CutscenePreviewWor
 
 /// <summary>
 /// Chooses the world a cutscene is previewed in (ADR-0135). The order is: the world remembered for this cutscene, then the
-/// worlds whose startup cutscene it is, then the project's first world, then every other world by file name. It reads no
+/// demo worlds that bind it (ADR-0310), then the worlds whose startup cutscene it is, then the project's first world, then every other world by file name. It reads no
 /// file: the caller supplies the data.
 /// </summary>
 public static class CutscenePreviewWorldResolver
@@ -89,6 +117,39 @@ public static class CutscenePreviewWorldResolver
         return Guid.Empty;
     }
 
+    /// <summary>
+    /// The cutscenes a demo world binds (ADR-0310), read from a .world without loading it: the <c>cutscene_asset_id</c> of every
+    /// <c>CutsceneBindingComponent</c> the document holds, once each, in document order. Empty for a world that is not a demo
+    /// world. Only the entities written in the .world are read, not the entity assets it references.
+    /// </summary>
+    public static IReadOnlyList<Guid> ReadBoundCutsceneAssetIds(TextReader worldJson)
+    {
+        ArgumentNullException.ThrowIfNull(worldJson);
+
+        using var reader = new JsonTextReader(worldJson) { DateParseHandling = DateParseHandling.None, CloseInput = false };
+        var document = JObject.Load(reader);
+        if (document[DemoWorldFlag.Key] is not { Type: JTokenType.Boolean } flag || !flag.Value<bool>())
+        {
+            return Array.Empty<Guid>();
+        }
+
+        var ids = new List<Guid>();
+        foreach (var node in document.Descendants().OfType<JObject>())
+        {
+            if (node["type"] is { Type: JTokenType.String } type
+                && type.Value<string>() == nameof(CutsceneBindingComponent)
+                && node[CutsceneBindingComponent.CutsceneAssetIdKey] is { Type: JTokenType.String } idToken
+                && Guid.TryParse(idToken.Value<string>(), out Guid id)
+                && id != Guid.Empty
+                && !ids.Contains(id))
+            {
+                ids.Add(id);
+            }
+        }
+
+        return ids;
+    }
+
     private static int RankOf(CutscenePreviewWorldCandidate world, Guid cutsceneAssetId, string firstWorldLoaded, Guid rememberedWorldId)
     {
         if (rememberedWorldId != Guid.Empty && world.WorldId == rememberedWorldId)
@@ -96,18 +157,23 @@ public static class CutscenePreviewWorldResolver
             return 0;
         }
 
-        if (cutsceneAssetId != Guid.Empty && world.StartupCutsceneAssetId == cutsceneAssetId)
+        if (world.Binds(cutsceneAssetId))
         {
             return 1;
+        }
+
+        if (cutsceneAssetId != Guid.Empty && world.StartupCutsceneAssetId == cutsceneAssetId)
+        {
+            return 2;
         }
 
         if (!string.IsNullOrWhiteSpace(firstWorldLoaded)
             && string.Equals(NormalizePath(world.FileName), NormalizePath(firstWorldLoaded), StringComparison.OrdinalIgnoreCase))
         {
-            return 2;
+            return 3;
         }
 
-        return 3;
+        return 4;
     }
 
     private static string NormalizePath(string path) => (path ?? string.Empty).Replace('\\', '/');

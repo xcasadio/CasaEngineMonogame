@@ -1573,7 +1573,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
                 continue;
             }
 
-            candidates.Add(new CutscenePreviewWorldCandidate(info.Id, info.FileName, ReadStartupCutsceneId(projectDirectory, info.FileName)));
+            candidates.Add(new CutscenePreviewWorldCandidate(
+                info.Id,
+                info.FileName,
+                ReadStartupCutsceneId(projectDirectory, info.FileName),
+                ReadBoundCutsceneIds(projectDirectory, info.FileName)));
         }
 
         Guid cutsceneId = _session.Asset.AssetId;
@@ -1610,6 +1614,21 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             Logs.WriteException(exception);
             return Guid.Empty;
+        }
+    }
+
+    /// <summary>The cutscenes a demo world binds (ADR-0310); empty for another world or a file that cannot be read.</summary>
+    private static IReadOnlyList<Guid> ReadBoundCutsceneIds(string projectDirectory, string worldFileName)
+    {
+        try
+        {
+            using var reader = new StreamReader(Path.Combine(projectDirectory, worldFileName));
+            return CutscenePreviewWorldResolver.ReadBoundCutsceneAssetIds(reader);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+            return Array.Empty<Guid>();
         }
     }
 

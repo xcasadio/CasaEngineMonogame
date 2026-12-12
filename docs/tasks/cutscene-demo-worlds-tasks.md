@@ -136,11 +136,12 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 
 ## Phase 2 — Éditeur
 
-### ⏳ T2.1 — Le choix du monde d'aperçu
+### ✅ T2.1 — Le choix du monde d'aperçu
 
 - Objectif : `CutscenePreviewWorldResolver` classe les mondes de démonstration qui lient la cutscene selon P2, en lisant le `.world` sans le charger, comme il lit déjà `startup_cutscene_asset_id`.
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/CutscenePreviewWorldResolver.cs`, son appelant dans `CutsceneAssetInspectorPanel.cs`, tests du résolveur.
 - Validation : builds, tests du résolveur (ordre, monde retenu, plusieurs mondes de démonstration).
+- Note de validation (2026-12-12) : `CutscenePreviewWorldCandidate.BoundCutsceneAssetIds` et `Binds` ; rang 1 pour un monde de démonstration qui lie la cutscene, entre le monde retenu et le monde de démarrage ; `ReadBoundCutsceneAssetIds` lit les liaisons du `.world` sans le charger (seulement les entités écrites dans le monde) ; le panneau les lit pour chaque monde. 4 tests neufs. Builds : 0 erreur. Tests : 11843/11844, le seul échec étant `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, instable (noté en T1.1) ; lancés seuls, les 43 tests d'allocation nulle échouent aussi parfois, sans aucun code de ce chantier dans leur chemin.
 - Commit : `feat(editor): offer the demo worlds that bind a cutscene for its preview`
 
 ### ⏳ T2.2 — L'aperçu joue avec les liaisons
