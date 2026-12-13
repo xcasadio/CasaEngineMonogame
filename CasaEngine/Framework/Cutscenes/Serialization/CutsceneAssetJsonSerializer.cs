@@ -314,6 +314,17 @@ public static class CutsceneAssetJsonSerializer
                     node["entity"] = playCameraTrackAction.EntityName;
                 }
 
+                // ADR-0320: each key only when given, so a file without them is written back as it was.
+                if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName))
+                {
+                    node["follow"] = playCameraTrackAction.FollowName;
+                }
+
+                if (!string.IsNullOrEmpty(playCameraTrackAction.Bone))
+                {
+                    node["bone"] = playCameraTrackAction.Bone;
+                }
+
                 break;
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
@@ -708,6 +719,8 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new PlayCameraTrackCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.FollowName = ReadString(node, "follow", action.FormatErrors);
+        action.Bone = ReadString(node, "bone", action.FormatErrors);
         return action;
     }
 

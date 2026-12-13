@@ -114,12 +114,13 @@ Tout ce plan se pose **au-dessus** de la tête de E1/E2, `2b0e255f5` (E1 `bcd93f
 
 ## Phase 1 — Données, validateur, composant, fabrique
 
-### ⏳ E3.1 — Clés `follow` et `bone` de `PlayCameraTrack` (données et sérialisation)
+### ✅ E3.1 — Clés `follow` et `bone` de `PlayCameraTrack` (données et sérialisation)
 
 - Objectif : D1, D9. Les deux propriétés de l'action, écrites seulement si données, lues avec leurs erreurs de format.
 - Fichiers : `CasaEngine/Framework/Cutscenes/PlayCameraTrackCutsceneActionData.cs` (`FollowName`, `Bone`, résumés XML), `Serialization/CutsceneAssetJsonSerializer.cs` (écriture à côté de `:311-317`, lecture à côté de `:707-712`, par `ReadString`), tests dans `CasaEngine.Tests/Cutscenes/` (nouveau fichier `PlayCameraTrackFollowCutsceneActionTests`).
 - Validation : aller-retour JSON (sans les clés : rien d'écrit en plus, octets identiques ; avec elles : écrites ; valeur qui n'est pas un texte : erreur de format nommée par la clé, sans levée à la lecture) ; build des deux solutions ; tests.
 - Commit : `feat(cutscene): add follow and bone keys to PlayCameraTrack`
+- Fait (2026-12-14) : `FollowName` et `Bone` ajoutés ; écrits seulement si donnés (le JSON sans les clés est octet pour octet celui d'avant, test) ; lus par `ReadString`, une valeur qui n'est pas un texte non vide est une erreur de format nommée par sa clé, sans levée. 9 tests (`PlayCameraTrackFollowCutsceneActionTests`) ; sous-ensemble `Cutscene|CameraTrack|Interpolat|Video` : 2762 réussis, 0 échec ; build des deux solutions : 0 erreur (188 et 4 avertissements, build incrémental, non comparable à la référence).
 
 ### ⏳ E3.2 — Validateur et références de rôle de `follow`
 
