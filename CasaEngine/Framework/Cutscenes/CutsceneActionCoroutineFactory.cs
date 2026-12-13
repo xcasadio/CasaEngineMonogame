@@ -1071,10 +1071,11 @@ internal static class CutsceneActionCoroutineFactory
     /// </summary>
     private readonly struct SoundSource
     {
-        public SoundSource(Entity entity, SkinnedMeshComponent mesh, int joint)
+        public SoundSource(Entity entity, SkinnedMeshComponent mesh, SkeletonDefinition skeleton, int joint)
         {
             Entity = entity;
             Mesh = mesh;
+            Skeleton = skeleton;
             Joint = joint;
         }
 
@@ -1082,6 +1083,9 @@ internal static class CutsceneActionCoroutineFactory
 
         /// <summary>The mesh whose joint the sound is at, or null for the root of the entity.</summary>
         public SkinnedMeshComponent Mesh { get; }
+
+        /// <summary>The skeleton <see cref="Joint"/> was found in: a mesh that changes skeleton no longer has that joint.</summary>
+        public SkeletonDefinition Skeleton { get; }
 
         public int Joint { get; }
     }
@@ -1109,7 +1113,7 @@ internal static class CutsceneActionCoroutineFactory
 
         if (string.IsNullOrEmpty(action.Bone))
         {
-            source = new SoundSource(entity, null, -1);
+            source = new SoundSource(entity, null, null, -1);
             failure = null;
             return true;
         }
@@ -1135,7 +1139,7 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        source = new SoundSource(entity, mesh, joint);
+        source = new SoundSource(entity, mesh, pose.Skeleton, joint);
         failure = null;
         return true;
     }
@@ -1160,7 +1164,7 @@ internal static class CutsceneActionCoroutineFactory
         }
 
         SkeletonPoseModel pose = source.Mesh.CurrentModelPose;
-        if (pose == null || source.Joint >= pose.Count)
+        if (pose == null || !ReferenceEquals(pose.Skeleton, source.Skeleton))
         {
             position = default;
             return false;

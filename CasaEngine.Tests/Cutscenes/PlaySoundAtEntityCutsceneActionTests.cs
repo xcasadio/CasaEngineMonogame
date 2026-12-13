@@ -379,6 +379,25 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
         Assert.Equal(CutsceneRuntimeState.Playing, State(fixture.World));
     }
 
+    [Fact]
+    public void AFollow_StopsWhenTheMeshChangesSkeleton_InsteadOfFollowingAnotherJoint()
+    {
+        var fixture = new Fixture(spatial: true);
+        SkinnedMeshComponent mesh = AddSkinnedActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+        Play(fixture, FollowThenWait(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Bone = "Hand", Follow = true }));
+        Assert.Equal(1, FollowCount(fixture.World));
+
+        // A new skeleton whose second joint, at the same index as "Hand", is a foot posed four meters to the left.
+        mesh.SkinnedMesh = CreateSkinnedMesh("Foot", -4f);
+        Assert.True(mesh.PlayAnimation("Reach", false));
+        mesh.Update(1f);
+        Tick(fixture.World);
+        fixture.Service.Update(0.016f);
+
+        Assert.Equal(0, FollowCount(fixture.World));
+        AssertVoice(fixture, 0.25f, 0f);
+    }
+
     /// <summary>The sound, then a long wait, so the play outlives the action and its follow can run (ADR-0316 P4).</summary>
     private static SequenceCutsceneActionData FollowThenWait(PlaySoundCutsceneActionData sound)
     {
@@ -496,19 +515,19 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
         return mesh;
     }
 
-    private static SkinnedMesh CreateSkinnedMesh()
+    private static SkinnedMesh CreateSkinnedMesh(string secondJoint = "Hand", float reachX = 4f)
     {
         var skeleton = new SkeletonDefinition(
             new[]
             {
                 new SkeletonJointDefinition("Root", -1, BoneTransform.Identity, Matrix.Identity, 0),
-                new SkeletonJointDefinition("Hand", 0, BoneTransform.Identity, Matrix.Identity, 1),
+                new SkeletonJointDefinition(secondJoint, 0, BoneTransform.Identity, Matrix.Identity, 1),
             });
 
         // One node per joint, same names and order, as RiggedModel.OverrideRuntimeAnimationAssets requires.
         var riggedModel = new RiggedModel();
         RiggedModel.RiggedModelNode parent = null;
-        foreach (string nodeName in new[] { "Root", "Hand" })
+        foreach (string nodeName in new[] { "Root", secondJoint })
         {
             var node = new RiggedModel.RiggedModelNode
             {
@@ -552,7 +571,7 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
                                 new[]
                                 {
                                     new AnimationKeyframe<Vector3>(0f, Vector3.Zero),
-                                    new AnimationKeyframe<Vector3>(1f, new Vector3(4f, 0f, 0f)),
+                                    new AnimationKeyframe<Vector3>(1f, new Vector3(reachX, 0f, 0f)),
                                 }),
                             null,
                             null),
