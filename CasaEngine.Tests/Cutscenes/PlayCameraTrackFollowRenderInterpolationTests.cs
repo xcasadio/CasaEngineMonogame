@@ -1,11 +1,13 @@
 using System.Reflection;
 using CasaEngine.Core.Time;
 using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scripting;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -16,18 +18,24 @@ namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
 /// A camera that follows a bone (ADR-0320) against the interpolated draw (ADR-0318), measured in a render scope. The
-/// configuration, "C1" in the plan: a render interpolation clock the test advances; the model, a skinned mesh whose "Head"
-/// bone moves at a constant speed along X by a clip and whose root is moved by MoveBy at a constant speed, posed by a director on
-/// a game-driven clock that is on the render interpolation clock (it attaches the root of the model itself); a camera entity
-/// whose root the test attaches to the same clock, added after the model; the track, played by a director of the world. A frame:
-/// the clock advances, the model director steps (zero, one or two steps, the frame times are irregular), one commit if it
-/// stepped, then <c>World.Update</c> (the director of the world, then the entities, so the camera track), then the drawing:
-/// the scope is open and the drawn camera and the drawn bone are read.
+/// configuration: a render interpolation clock the test advances; the model, a skinned mesh whose "Head" bone moves at a
+/// constant speed along X by a clip and whose root is moved by MoveBy at a constant speed, posed by a director on a game-driven
+/// clock that is on the render interpolation clock (it attaches the root of the model itself); a camera entity whose root the
+/// test attaches to the same clock, added after the model; the track, played by a director of the world. A frame: the clock
+/// advances, the model director steps (zero, one or two steps, the frame times are irregular), then <c>World.Update</c> (the
+/// director of the world, then the entities, so the camera track), then the drawing: the scope is open and the drawn camera and
+/// the drawn bone are read.
+/// <para/>
+/// The supported configuration is the one where the commit of a step comes after every write of that step, the camera that
+/// follows the bone included: the bone and the camera are captured in the same step and interpolated together
+/// (<see cref="Variant.CommitAfterCameraPose"/>, and <see cref="Variant.CommitInWorldProxy"/> for the same order given by the
+/// gameplay proxy of the world, which runs at the end of <c>World.Update</c>). The measured counter-example commits before
+/// the entities are updated (<see cref="Variant.CommitBeforeEntityUpdates"/>): the camera is posed after that commit, so it is
+/// captured one commit late. The witness does not attach the camera to the clock (<see cref="Variant.CameraNotAttached"/>).
 /// <para/>
 /// <c>e</c> is the drawn position of the camera, minus the offset of the key, minus the drawn position of the bone (root
 /// matrix, then the palette of the joint, whose bind pose is neutral). The saccade is the largest change of <c>e</c> from a
-/// drawn frame to the next, from the third committed step; the bias is the constant value of <c>e</c>. Two variants that
-/// are measured and do not decide: V1, the commit after the update of the entities; V2, the camera not attached to the clock.
+/// drawn frame to the next, from the third committed step; the bias is the constant value of <c>e</c>.
 /// Runs in <see cref="ProjectEnvironmentCollection"/>: the asset catalogue is global state.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -49,13 +57,16 @@ public sealed class PlayCameraTrackFollowRenderInterpolationTests
 
     private enum Variant
     {
-        /// <summary>The configuration of the plan: the camera is attached, the commit comes before the update of the entities.</summary>
-        C1,
+        /// <summary>The commit comes after <c>World.Update</c> returns: after the camera is posed. The supported configuration ("V1").</summary>
+        CommitAfterCameraPose,
 
-        /// <summary>The commit comes after the update of the entities.</summary>
-        CommitAfterUpdate,
+        /// <summary>The commit is made by the gameplay proxy of the world, at the end of <c>World.Update</c>: the same order, by a safe point of the engine.</summary>
+        CommitInWorldProxy,
 
-        /// <summary>The camera is not attached to the clock.</summary>
+        /// <summary>The commit comes before the update of the entities: the camera is posed after it. The measured counter-example ("C1").</summary>
+        CommitBeforeEntityUpdates,
+
+        /// <summary>The camera is not attached to the clock, the commit comes before the update of the entities. The witness ("V2").</summary>
         CameraNotAttached,
     }
 
@@ -64,7 +75,7 @@ public sealed class PlayCameraTrackFollowRenderInterpolationTests
     [Fact]
     public void TheLogicOfTheModel_MovesAtAConstantSpeed_AndTheCameraTrackStartsAndFollows()
     {
-        using var scene = new Scene(Variant.C1);
+        using var scene = new Scene(Variant.CommitAfterCameraPose);
 
         for (var frame = 0; frame < 40; frame++)
         {
@@ -81,46 +92,63 @@ public sealed class PlayCameraTrackFollowRenderInterpolationTests
     }
 
     /// <summary>
-    /// The criterion of the plan (D8), on C1 only: the saccade stays under 1e-3 and the witness jitters. It is measured and it
-    /// fails (see <see cref="TheMeasure_OfTheSaccadeInC1AndTheVariants_IsRecorded"/>): the plan task is blocked on question O1.
+    /// The criterion of the plan (D8): with the commit after the camera is posed (V1), a camera that follows a bone does not
+    /// jitter against the drawn model (saccade under 1e-3), and the witness, a camera not attached to the clock, does (so the
+    /// test measures something).
     /// </summary>
-    [Fact(Skip = "Plan cutscene-camera-follow E3.5 is blocked on O1: the saccade of C1 is above 1e-3 (the camera lags the drawn model by the commit of the previous frame).")]
-    public void ACameraThatFollowsABone_DoesNotJitterAgainstTheDrawnModel_InC1()
+    [Fact]
+    public void ACameraThatFollowsABone_DoesNotJitterAgainstTheDrawnModel_WhenTheCommitComesAfterTheCameraPose()
     {
-        var c1 = Run(Variant.C1);
+        var v1 = Run(Variant.CommitAfterCameraPose);
         var witness = Run(Variant.CameraNotAttached);
 
+        _log.WriteLine($"V1 commit after the camera pose: saccade {v1.Saccade:G6}, bias {v1.Bias}, {v1.Frames} drawn frames, {v1.StepsPerFrameMin} to {v1.StepsPerFrameMax} steps per frame");
+        _log.WriteLine($"V2 witness, not attached:        saccade {witness.Saccade:G6}, bias {witness.Bias}, {witness.Frames} drawn frames");
+
+        Assert.True(v1.StepsPerFrameMin == 0 && v1.StepsPerFrameMax == 2, "The frames mix zero, one and two steps.");
         Assert.True(witness.Saccade >= 1e-3, $"The witness, a camera not attached to the clock, must jitter: {witness.Saccade}.");
-        Assert.True(c1.Saccade < 1e-3, $"C1 saccade {c1.Saccade} (bias {c1.Bias}).");
+        Assert.True(v1.Saccade < 1e-3, $"V1 saccade {v1.Saccade} (bias {v1.Bias}).");
+    }
+
+    /// <summary>The same order, given by a safe point of the engine: the commit is made by the gameplay proxy of the world, which runs at the end of <c>World.Update</c>.</summary>
+    [Fact]
+    public void ACameraThatFollowsABone_DoesNotJitterAgainstTheDrawnModel_WhenTheWorldProxyCommits()
+    {
+        var proxy = Run(Variant.CommitInWorldProxy);
+
+        _log.WriteLine($"V1 commit by the world proxy: saccade {proxy.Saccade:G6}, bias {proxy.Bias}, {proxy.Frames} drawn frames, {proxy.StepsPerFrameMin} to {proxy.StepsPerFrameMax} steps per frame");
+
+        Assert.True(proxy.StepsPerFrameMin == 0 && proxy.StepsPerFrameMax == 2, "The frames mix zero, one and two steps.");
+        Assert.True(proxy.Saccade < 1e-3, $"Proxy saccade {proxy.Saccade} (bias {proxy.Bias}).");
     }
 
     /// <summary>
     /// What was measured for the plan (E3.5), in world units, with a bone that moves at 9 units per second (0.3 per step at 30
-    /// steps per second) and frames of zero, one or two steps. C1, the order of the plan (commit before the update of the
-    /// entities): the camera shows the bone of the frame before, so its gap to the drawn bone changes by up to about a step
-    /// of travel from a frame to the next, and not at all when every frame has exactly one step. V1, the commit after the update of the entities: the camera and the model are
-    /// captured by the same commit, and the gap stays constant (a bias, no saccade). V2, the camera not attached: it jumps
-    /// at each frame.
+    /// steps per second) and frames of zero, one or two steps. The counter-example, the commit before the update of the
+    /// entities (C1): the camera is posed after the commit of the frame, so it shows the bone one commit late, and its gap to the drawn bone
+    /// changes by up to about a step of travel from a frame to the next (not at all when every frame has exactly one step,
+    /// where the lag is a constant bias). The supported order (V1): the camera and the model are captured by the same commit,
+    /// and the gap stays constant (a bias, no saccade). The witness (V2), the camera not attached: it jumps at each frame.
     /// </summary>
     [Fact]
-    public void TheMeasure_OfTheSaccadeInC1AndTheVariants_IsRecorded()
+    public void TheMeasure_OfTheSaccadeInTheCounterExampleAndTheSupportedOrder_IsRecorded()
     {
-        var c1 = Run(Variant.C1);
-        var commitAfter = Run(Variant.CommitAfterUpdate);
+        var c1 = Run(Variant.CommitBeforeEntityUpdates);
+        var v1 = Run(Variant.CommitAfterCameraPose);
         var notAttached = Run(Variant.CameraNotAttached);
 
-        _log.WriteLine($"C1:                  saccade {c1.Saccade:G6}, bias {c1.Bias}, {c1.Frames} drawn frames, {c1.StepsPerFrameMin} to {c1.StepsPerFrameMax} steps per frame");
-        _log.WriteLine($"V1 commit after:     saccade {commitAfter.Saccade:G6}, bias {commitAfter.Bias}, {commitAfter.Frames} drawn frames");
-        _log.WriteLine($"V2 not attached:     saccade {notAttached.Saccade:G6}, bias {notAttached.Bias}, {notAttached.Frames} drawn frames");
+        _log.WriteLine($"C1 commit before the entities: saccade {c1.Saccade:G6}, bias {c1.Bias}, {c1.Frames} drawn frames, {c1.StepsPerFrameMin} to {c1.StepsPerFrameMax} steps per frame");
+        _log.WriteLine($"V1 commit after the camera:    saccade {v1.Saccade:G6}, bias {v1.Bias}, {v1.Frames} drawn frames");
+        _log.WriteLine($"V2 not attached:               saccade {notAttached.Saccade:G6}, bias {notAttached.Bias}, {notAttached.Frames} drawn frames");
 
-        var regular = Run(Variant.C1, [StepSeconds]);
+        var regular = Run(Variant.CommitBeforeEntityUpdates, [StepSeconds]);
         _log.WriteLine($"C1, one step per frame: saccade {regular.Saccade:G6}, bias {regular.Bias}, {regular.Frames} drawn frames, {regular.StepsPerFrameMin} to {regular.StepsPerFrameMax} steps per frame");
 
         Assert.True(c1.StepsPerFrameMin == 0 && c1.StepsPerFrameMax == 2, "C1 mixes frames of zero, one and two steps.");
         Assert.True(notAttached.Saccade >= 1e-3, $"The witness must jitter: {notAttached.Saccade}.");
-        Assert.True(c1.Saccade >= 1e-3, $"C1 was measured above 1e-3 (blocked, O1); now {c1.Saccade}: the gate may pass, review the plan.");
+        Assert.True(c1.Saccade >= 1e-3, $"The counter-example (commit before the entities are updated) was measured above 1e-3; now {c1.Saccade}: review the rule written in ADR-0320.");
         Assert.True(regular.Saccade < 1e-3, $"C1 with one step per frame, saccade {regular.Saccade}.");
-        Assert.True(commitAfter.Saccade < 1e-3, $"V1 saccade {commitAfter.Saccade} (bias {commitAfter.Bias}).");
+        Assert.True(v1.Saccade < 1e-3, $"V1 saccade {v1.Saccade} (bias {v1.Bias}).");
     }
 
     private static Measure Run(Variant variant, double[] frameSeconds = null)
@@ -171,6 +199,7 @@ public sealed class PlayCameraTrackFollowRenderInterpolationTests
         private double _accumulator;
         private long _frameIndex;
         private int _frameInPattern;
+        private int _stepsToCommit;
 
         public Scene(Variant variant, double[] frameSeconds = null)
         {
@@ -204,6 +233,11 @@ public sealed class PlayCameraTrackFollowRenderInterpolationTests
             if (variant != Variant.CameraNotAttached)
             {
                 CameraEntity.RootComponent!.AttachRenderInterpolation(Clock);
+            }
+
+            if (variant == Variant.CommitInWorldProxy)
+            {
+                InstallWorldProxy(world);
             }
 
             world.CutsceneDirector.Play(new CutsceneAsset
@@ -243,17 +277,76 @@ public sealed class PlayCameraTrackFollowRenderInterpolationTests
 
             Steps += steps;
             StepsInLastFrame = steps;
-            if (steps > 0 && _variant != Variant.CommitAfterUpdate)
+            _stepsToCommit = steps;
+            var commitBefore = _variant is Variant.CommitBeforeEntityUpdates or Variant.CameraNotAttached;
+            if (steps > 0 && commitBefore)
             {
-                Clock.Commit(Math.Max(0d, _accumulator));
+                CommitStep();
             }
 
             _frameIndex++;
             _rig.World.Update(FrameTime.FromElapsedTime((float)seconds, _frameIndex));
-            if (steps > 0 && _variant == Variant.CommitAfterUpdate)
+            if (steps > 0 && _variant == Variant.CommitAfterCameraPose)
             {
-                Clock.Commit(Math.Max(0d, _accumulator));
+                CommitStep();
             }
+        }
+
+        /// <summary>The commit of the step, with the accumulator left after the steps of the frame.</summary>
+        private void CommitStep() => Clock.Commit(Math.Max(0d, _accumulator));
+
+        /// <summary>
+        /// The gameplay proxy of the world calls the commit at the end of <c>World.Update</c>. The camera joined the world under the
+        /// editor preview policy (it reads the screen size then); the policy that updates the scripts replaces it for the frames.
+        /// </summary>
+        private void InstallWorldProxy(World world)
+        {
+            var preview = GameplayExecutionPolicies.EditorPreview;
+            _rig.Harness.Game.ExecutionPolicy = new GameplayExecutionPolicy
+            {
+                IsEditorPreview = preview.IsEditorPreview,
+                UseExternalViewManagement = preview.UseExternalViewManagement,
+                InitializePlayerControllers = preview.InitializePlayerControllers,
+                InitializeGameplayOnLoad = preview.InitializeGameplayOnLoad,
+                RunBeginPlay = preview.RunBeginPlay,
+                UpdateGameplayScripts = true,
+                UpdateAnimatedSprites = preview.UpdateAnimatedSprites,
+                UpdatePhysicsComponents = preview.UpdatePhysicsComponents,
+                UpdatePhysicsEngine = preview.UpdatePhysicsEngine,
+                RaiseGameplayNotifications = preview.RaiseGameplayNotifications,
+                ThrowOnScriptTypeResolution = preview.ThrowOnScriptTypeResolution,
+            };
+            typeof(World).GetProperty(nameof(World.GameplayProxy), BindingFlags.Instance | BindingFlags.Public)!
+                .SetValue(world, new CommitProxy(this));
+        }
+
+        private sealed class CommitProxy : GameplayProxy
+        {
+            private readonly Scene _scene;
+
+            public CommitProxy(Scene scene) => _scene = scene;
+
+            public override void InitializeWithWorld(World world) { }
+
+            public override void Update(float elapsedTime)
+            {
+                if (_scene._stepsToCommit > 0)
+                {
+                    _scene.CommitStep();
+                }
+            }
+
+            public override void Draw() { }
+
+            public override void OnHit(CasaEngine.Framework.Physics.Collision collision) { }
+
+            public override void OnHitEnded(CasaEngine.Framework.Physics.Collision collision) { }
+
+            public override void OnBeginPlay(World world) { }
+
+            public override void OnEndPlay(World world) { }
+
+            public override IGameplayProxy Clone() => new CommitProxy(_scene);
         }
 
         /// <summary>The logic position of the bone, in the world, outside the render scope.</summary>
