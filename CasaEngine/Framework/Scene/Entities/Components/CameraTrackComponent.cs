@@ -4,6 +4,7 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Scene.Cameras;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
@@ -29,6 +30,13 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <para/>
 /// A clock that cannot be found, or an entity without a perspective camera, is reported once by <see cref="Play"/> with its
 /// context; the track then does not play and <see cref="IsEnded"/> is true. Nothing is logged by the frames.
+/// <para/>
+/// A track played with a follow source (ADR-0320, started by the cutscene action PlayCameraTrack) keeps the orientation, the
+/// field of view and the depth range of each key, and its position becomes an offset, in world axes, added to the current
+/// position of the source. The source is read each time a pose is written and in every <see cref="Update"/> while the track
+/// plays, so a step track or a track clocked by a video still follows a source that moves between two pictures. It stops
+/// being read, with one warning, when it can no longer be read: the camera then keeps the last position it added. The source
+/// ends with the track, <see cref="Stop"/> and a play without source. A track played without source behaves as before.
 /// </summary>
 [DisplayName("Camera Track")]
 public class CameraTrackComponent : EntityComponent, IDisposable
@@ -46,6 +54,11 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private bool _hasPose;
     private double _time;
     private int _ownFrame = -1;
+    private ICameraTrackFollowSource _follow;
+    private bool _followLost;
+    private bool _followPoseWritten;
+    private Vector3 _followPosition;
+    private CameraTrackPose _lastPose;
 
     /// <summary>Name or id of the catalogued <c>cameratrack</c> asset. Resolved by <see cref="InitializeWithWorld"/>.</summary>
     [SerializedProperty("track")]
@@ -113,6 +126,20 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// <exception cref="InvalidOperationException">The track is not loaded: <see cref="InitializeWithWorld"/> did not run.</exception>
     public void Play()
     {
+        PlayCore(null);
+    }
+
+    /// <summary>
+    /// <see cref="Play()"/> with a position to follow (ADR-0320): the source is set before the first pose, so the first picture
+    /// already carries the follow. A later <see cref="Play()"/> or <see cref="Stop"/> clears it.
+    /// </summary>
+    internal void Play(ICameraTrackFollowSource follow)
+    {
+        PlayCore(follow);
+    }
+
+    private void PlayCore(ICameraTrackFollowSource follow)
+    {
         if (_asset == null)
         {
             throw new InvalidOperationException(
@@ -126,10 +153,12 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         _hasPose = false;
         _time = 0.0;
         _ownFrame = 0;
+        SetFollow(follow);
 
         if (!ResolveCamera() || !ResolveClock())
         {
             _isEnded = true;
+            ClearFollow();
             return;
         }
 
@@ -152,6 +181,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         Unsubscribe();
         _isPlaying = false;
         _isEnded = false;
+        ClearFollow();
     }
 
     public override void Update(float elapsedTime)
@@ -163,6 +193,28 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             return;
         }
 
+        if (_follow == null)
+        {
+            UpdateTrack(elapsedTime);
+            return;
+        }
+
+        // ADR-0320: the track may pose the camera or not in this update; the camera follows the source either way.
+        _followPoseWritten = false;
+        UpdateTrack(elapsedTime);
+        if (!_followPoseWritten && _hasPose && !_followLost)
+        {
+            SetPose(_lastPose);
+        }
+
+        if (!_isPlaying)
+        {
+            ClearFollow();
+        }
+    }
+
+    private void UpdateTrack(float elapsedTime)
+    {
         if (_clock != null)
         {
             // The last picture may already be shown without any change of picture: the end is read from the clock.
@@ -290,7 +342,15 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private void SetPose(in CameraTrackPose pose)
     {
         var camera = _camera;
-        camera.LocalPosition = pose.Position;
+        var position = pose.Position;
+        if (_follow != null)
+        {
+            _lastPose = pose;
+            _followPoseWritten = true;
+            position += ReadFollowPosition();
+        }
+
+        camera.LocalPosition = position;
         camera.LocalOrientation = pose.Rotation;
         camera.FieldOfView = pose.FieldOfView;
         if (pose.HasDepthRange)
@@ -309,6 +369,40 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         _hasPose = true;
+    }
+
+    private void SetFollow(ICameraTrackFollowSource follow)
+    {
+        _follow = follow;
+        _followLost = false;
+        _followPoseWritten = false;
+        _followPosition = Vector3.Zero;
+    }
+
+    private void ClearFollow()
+    {
+        _follow = null;
+        _followLost = false;
+    }
+
+    // The source gone: the camera keeps the last position it added, the track goes on, and the loss is reported once.
+    private Vector3 ReadFollowPosition()
+    {
+        if (!_followLost)
+        {
+            if (_follow.TryGetWorldPosition(out var position))
+            {
+                _followPosition = position;
+            }
+            else
+            {
+                _followLost = true;
+                Logs.WriteWarning(
+                    $"{nameof(CameraTrackComponent)} '{Name}' of entity '{Owner?.Name}': the position to follow ({_follow.Description}) can no longer be read. The camera keeps the last offset it added for the rest of track '{Track}'.");
+            }
+        }
+
+        return _followPosition;
     }
 
     private bool ResolveCamera()
@@ -408,6 +502,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private void ReleaseTrack()
     {
         Unsubscribe();
+        ClearFollow();
         _clock = null;
         _camera = null;
         _isPlaying = false;
@@ -417,4 +512,17 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         _assetHandle?.Dispose();
         _assetHandle = null;
     }
+}
+
+/// <summary>
+/// A world position a <see cref="CameraTrackComponent"/> follows while a track plays (ADR-0320). Read at every pose, with
+/// nothing allocated by a read.
+/// </summary>
+internal interface ICameraTrackFollowSource
+{
+    /// <summary>What is followed, for the warning logged once when the position cannot be read any more.</summary>
+    string Description { get; }
+
+    /// <summary>The current world position, or false when it can no longer be read (the entity left the world, the pose is gone).</summary>
+    bool TryGetWorldPosition(out Vector3 position);
 }
