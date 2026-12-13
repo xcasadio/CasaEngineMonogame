@@ -192,13 +192,23 @@ internal sealed class LocalTransformRenderState : IRenderInterpolated
 
     public IRenderScope Scope { get; }
 
-    public void CaptureStep(bool keepPrevious)
+    public void CaptureStep(bool keepPrevious, float fromAlpha)
     {
         if (!keepPrevious)
         {
-            _previousPosition = _currentPosition;
-            _previousOrientation = _currentOrientation;
-            _previousScale = _currentScale;
+            if (fromAlpha >= 1f)
+            {
+                _previousPosition = _currentPosition;
+                _previousOrientation = _currentOrientation;
+                _previousScale = _currentScale;
+            }
+            else
+            {
+                // A step committed before the drawing reached the last one: draw on from where the drawing is.
+                _previousPosition = Vector3.Lerp(_previousPosition, _currentPosition, fromAlpha);
+                _previousOrientation = Quaternion.Slerp(_previousOrientation, _currentOrientation, fromAlpha);
+                _previousScale = Vector3.Lerp(_previousScale, _currentScale, fromAlpha);
+            }
         }
 
         ReadCurrent(_transform);

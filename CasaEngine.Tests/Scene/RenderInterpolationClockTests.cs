@@ -92,6 +92,50 @@ public class RenderInterpolationClockTests
     }
 
     [Fact]
+    public void Commit_GivesTheDrawnAlphaAtTheInstantOfTheStep()
+    {
+        var clock = new RenderInterpolationClock(4d * Frame);
+        var target = new RecordingTarget();
+        clock.Attach(target);
+
+        clock.Commit();
+        clock.Advance(4d * Frame);
+        clock.Commit();
+        clock.Advance(Frame);
+        clock.Commit();
+        clock.Advance(3d * Frame);
+        clock.Commit();
+        clock.IsEnabled = false;
+        clock.Advance(Frame);
+        clock.Commit();
+
+        // First step, a steady one, an early one (1 of 4 frames), a late one (3 of 1 frame, clamped), one not drawn between.
+        Assert.Equal(new[] { 1f, 1f, 0.25f, 1f, 1f }, target.FromAlpha.ToArray());
+    }
+
+    [Fact]
+    public void Commit_AtASteadyRate_KeepsTheLastStepExactly()
+    {
+        var clock = new RenderInterpolationClock(1d / 15d);
+        var target = new RecordingTarget();
+        clock.Attach(target);
+
+        double accumulated = 0d;
+        for (int frame = 0; frame < 600; frame++)
+        {
+            clock.Advance(Frame);
+            accumulated += Frame;
+            while (accumulated >= 1d / 15d)
+            {
+                accumulated -= 1d / 15d;
+                clock.Commit(accumulated);
+            }
+        }
+
+        Assert.All(target.FromAlpha, alpha => Assert.Equal(1f, alpha));
+    }
+
+    [Fact]
     public void Commit_TwiceAtTheSameInstant_KeepsTheFirstIntervalAndThePreviousState()
     {
         var clock = new RenderInterpolationClock(4d * Frame);
@@ -184,9 +228,12 @@ public class RenderInterpolationClockTests
     {
         public List<bool> KeepPrevious { get; } = [];
 
-        public void CaptureStep(bool keepPrevious)
+        public List<float> FromAlpha { get; } = [];
+
+        public void CaptureStep(bool keepPrevious, float fromAlpha)
         {
             KeepPrevious.Add(keepPrevious);
+            FromAlpha.Add(fromAlpha);
         }
     }
 }

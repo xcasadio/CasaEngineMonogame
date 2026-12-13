@@ -19,8 +19,9 @@ public interface IRenderScope
 internal interface IRenderInterpolated
 {
     /// <summary>
-    /// Takes the current state as the state of the new step. With <paramref name="keepPrevious"/>, the state to draw from
-    /// stays the one before the earlier step of the same instant.
+    /// Takes the current state as the state of the new step. The state to draw from becomes the state drawn at the instant
+    /// of the step, <paramref name="fromAlpha"/> between the two last steps (1: the last step itself). With
+    /// <paramref name="keepPrevious"/>, it stays the one before the earlier step of the same instant.
     /// </summary>
-    void CaptureStep(bool keepPrevious);
+    void CaptureStep(bool keepPrevious, float fromAlpha);
 }

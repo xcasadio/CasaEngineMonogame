@@ -62,7 +62,9 @@ public sealed class RenderInterpolationDemo : Demo
     {
         "Interpolation on: the cube and the camera move smoothly; off: they jump 15 times per second.",
         "Teleport: the cube appears at once on the other side, with no streak across the scene.",
-        "One step out of two: the measured interval doubles and the motion stays smooth, at 7.5 positions per second.",
+        "One step out of two: the measured interval doubles and the motion stays smooth, at 7.5 positions per second. At the switch " +
+        "the drawing holds for one step (to one out of two) or catches up for one step from where it is (back to every step), " +
+        "without jumping.",
     };
 
     public override string DocumentationPath => "docs/engine/demos-check-notes.md";

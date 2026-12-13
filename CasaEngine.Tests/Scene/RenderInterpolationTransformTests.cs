@@ -129,6 +129,48 @@ public sealed class RenderInterpolationTransformTests
     }
 
     [Fact]
+    public void AnEarlyStep_DrawsOnFromTheStateDrawnAtItsInstant()
+    {
+        var (clock, root) = CreateMovedRoot();
+        clock.Advance(Step / 2d);
+        root.LocalPosition = new Vector3(8f, 0f, 0f);
+        clock.Commit();
+
+        // Drawn at 2 when the step came, half way from 0 to 4: the drawing goes on from 2, not back to 4.
+        Drawn(clock, () => Assert.Equal(2f, root.Position.X, 4));
+        clock.Advance(Step / 4d);
+        Drawn(clock, () => Assert.Equal(5f, root.Position.X, 4));
+        clock.Advance(Step / 4d);
+        Drawn(clock, () => Assert.Equal(8f, root.Position.X, 4));
+    }
+
+    [Theory]
+    [InlineData(1d)]
+    [InlineData(2d)]
+    public void AStepOnTimeOrLate_DrawsFromTheLastStep(double intervals)
+    {
+        var (clock, root) = CreateMovedRoot();
+        clock.Advance(Step * intervals);
+        root.LocalPosition = new Vector3(8f, 0f, 0f);
+        clock.Commit();
+
+        Drawn(clock, () => Assert.Equal(4f, root.Position.X));
+    }
+
+    [Fact]
+    public void AnEarlyStep_WithoutInterpolation_DrawsFromTheLastStep()
+    {
+        var (clock, root) = CreateMovedRoot();
+        clock.IsEnabled = false;
+        clock.Advance(Step / 2d);
+        root.LocalPosition = new Vector3(8f, 0f, 0f);
+        clock.Commit();
+        clock.IsEnabled = true;
+
+        Drawn(clock, () => Assert.Equal(4f, root.Position.X, 4));
+    }
+
+    [Fact]
     public void DrawingRaisesNoTransformEvent()
     {
         var (clock, root) = CreateMovedRoot();

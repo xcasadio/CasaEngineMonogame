@@ -95,7 +95,9 @@ each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cub
   step or one step out of two. The on-screen text gives the step, the mode, `Alpha`, the measured interval and the commits.
 - Check: interpolation on, the cube and the camera move smoothly, one step late; off, they jump 15 times per second. A
   teleport shows the cube at once on the other side of its path, with no streak. One step out of two: the interval reads
-  about 133 ms and the motion stays smooth. The cube passes near the edges of the screen: it does not vanish there (the
+  about 133 ms and the motion stays smooth. At the switch to one step out of two the drawing holds for one step (the next
+  step is late, nothing is extrapolated); back to every step it goes on from where it is drawn, without jumping forward, and catches up for one step at double
+  speed. This one-step transient at a change of rate is expected (ADR-0317). The cube passes near the edges of the screen: it does not vanish there (the
   culling stays on the logic boxes).
 - Not yet checked by eye. On 2026-12-13 a launch of 25 s left no error in the log: in `DEBUG`, a transform written while
   the world is drawn would throw.

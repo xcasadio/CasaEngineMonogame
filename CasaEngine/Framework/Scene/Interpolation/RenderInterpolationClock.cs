@@ -15,6 +15,8 @@ namespace CasaEngine.Framework.Scene.Interpolation;
 /// </remarks>
 public sealed class RenderInterpolationClock : IRenderScope
 {
+    private const double StepRoundingTolerance = 1e-9;
+
     private readonly List<IRenderInterpolated> _targets = [];
     private double _lastCommitSeconds;
     private double _intervalSeconds;
@@ -99,7 +101,9 @@ public sealed class RenderInterpolationClock : IRenderScope
     /// Validates a step of the logic that happened <paramref name="lateSeconds"/> before the current time of the clock: a
     /// fixed-step system gives it (<c>CharacterMotionSystem.CurrentStepLateSeconds</c>), so that the interval stays exact when
     /// the screen rate is not a multiple of the step rate. A second step committed at the same time keeps the state before the
-    /// first one as the state to draw from, and the interval of the first one.
+    /// first one as the state to draw from, and the interval of the first one. A step committed before the drawing reached the
+    /// previous one (a shorter interval than the last) draws on from the state drawn at its instant, so a change of rate
+    /// does not jump.
     /// </summary>
     /// <exception cref="InvalidOperationException">A render scope is open.</exception>
     public void Commit(double lateSeconds)
@@ -111,8 +115,17 @@ public sealed class RenderInterpolationClock : IRenderScope
 
         double commitSeconds = TimeSeconds - (lateSeconds > 0d ? lateSeconds : 0d);
         bool sameInstant = _commitCount > 0 && commitSeconds <= _lastCommitSeconds;
+        float fromAlpha = 1f;
         if (!sameInstant)
         {
+            if (_commitCount > 0 && IsEnabled)
+            {
+                // Where the drawing is at the instant of the step: the step after a shorter interval starts from there.
+                double alpha = (commitSeconds - _lastCommitSeconds) / _intervalSeconds;
+                // Steps at a steady rate give 1 up to rounding: they keep the last step exactly.
+                fromAlpha = alpha >= 1d - StepRoundingTolerance ? 1f : (float)alpha;
+            }
+
             if (_commitCount > 0)
             {
                 _intervalSeconds = commitSeconds - _lastCommitSeconds;
@@ -124,7 +137,7 @@ public sealed class RenderInterpolationClock : IRenderScope
         _commitCount++;
         for (int index = 0; index < _targets.Count; index++)
         {
-            _targets[index].CaptureStep(keepPrevious: sameInstant);
+            _targets[index].CaptureStep(keepPrevious: sameInstant, fromAlpha);
         }
     }
 
