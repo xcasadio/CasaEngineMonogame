@@ -33,6 +33,13 @@ world.RuntimeSystems.ReleaseRenderInterpolationClock(clock);
 - The world advances its clocks first in `World.Update`, with its scaled time: a time scale of 0 freezes `Alpha`. Set
   `AdvancesWithWorld = false` and call `Advance` when the owner runs outside the world's update (a demo, a game loop).
 - `IsEnabled = false` draws the last committed state (`Alpha` 1).
+- A commit captures the current state of every attached component: it comes after every write of its step, including the
+  writes of a component that follows another one (a camera posed on a bone, a light on a hand). Both are then captured in
+  the same step and drawn interpolated together. A follower posed after the commit, in the same frame, is captured one
+  step late and drifts from what it follows by up to a step. Follow the logic pose (never the drawn one), and commit after
+  the follower is posed: at the end of `World.Update`, the world's gameplay script (`World.GameplayProxy`) runs after the
+  entities, their removal and the spatial index; the order of entities among themselves is not guaranteed. Or the owner
+  of the steps poses the follower itself before its commit.
 
 ## Attached components
 
