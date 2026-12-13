@@ -49,6 +49,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private readonly HostedEditorGameAdapter? _editorRuntime;
     private readonly IWindowInputSource? _windowInputSource;
     private readonly CutscenePreviewSession? _preview;
+    private CutsceneClipDurationLookup? _timelineClipDurationsForTests;
     private WorldViewportPanel? _previewViewport;
     private CutsceneScreenFadeOverlay? _screenFadeOverlay;
     private MGComboBox<string>? _worldCombo;
@@ -106,6 +107,19 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     /// <summary>The preview session, or null when the panel has no runtime.</summary>
     internal CutscenePreviewSession? Preview => _preview;
+
+    /// <summary>
+    /// The clip lengths every projection of this document reads (ADR-0314): those of the preview, whose lookup reads a role
+    /// through the binding of the preview world, so that the timeline and the placement compute the same starts. A test may give
+    /// its own (<see cref="SetTimelineClipDurationsForTests"/>).
+    /// </summary>
+    internal CutsceneClipDurationLookup? TimelineClipDurations => _timelineClipDurationsForTests ?? _preview?.ClipDurations;
+
+    /// <summary>Tests: the clip lengths of <see cref="TimelineClipDurations"/> without a preview world; null gives back the preview's.</summary>
+    internal void SetTimelineClipDurationsForTests(CutsceneClipDurationLookup? lookup)
+    {
+        _timelineClipDurationsForTests = lookup;
+    }
 
     public CutsceneAsset? LoadedCutsceneAsset => _session?.Asset;
 
@@ -752,7 +766,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var root = _session!.Asset.RootAction!;
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, _preview?.ClipDurations, _preview?.SpritePositions);
+        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
         var item = FindPrimaryItem(layout, action);
         if (item == null)
         {
@@ -854,7 +868,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return "Select a Parallel, or an action inside one, to add an action at a time.";
         }
 
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, _preview?.ClipDurations, _preview?.SpritePositions);
+        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
         if (!layout.TryGetContainerStart(target, out double start))
         {
             return "The Parallel is not shown in the timeline.";
@@ -1595,6 +1609,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         Guid cutsceneId = _session.Asset.AssetId;
+        // ADR-0314: the world resolves the binding of this cutscene as soon as it is loaded, for the timeline.
+        _preview.BoundCutsceneId = cutsceneId;
         var choice = CutscenePreviewWorldResolver.Resolve(
             candidates,
             cutsceneId,

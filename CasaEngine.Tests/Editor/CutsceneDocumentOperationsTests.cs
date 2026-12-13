@@ -1003,6 +1003,31 @@ public sealed class CutsceneDocumentOperationsTests : IDisposable
     }
 
     [Fact]
+    public void PlaceActionAt_AfterTheClipOfABoundRole_UsesTheLengthOfTheBoundClip_AsTheTimelineDoes()
+    {
+        var clip = new JObject { ["type"] = "PlayClip", ["entity"] = "$self", ["clip"] = "Swing", ["wait"] = "end" };
+        var rig = OpenRoot(Container("Sequence", clip, Container("Parallel", AtJson(0, WaitJson(1)))), "PlaceAfterRoleClip");
+        var parallel = (ParallelCutsceneActionData)((SequenceCutsceneActionData)rig.Session.Asset.RootAction!).Actions[1];
+        var at = (AtCutsceneActionData)parallel.Actions[0];
+        var wait = at.Actions[0];
+
+        // The lookup of the preview: a role reads the entity its binding gives, here 'Actor', whose clip lasts 1.5 s.
+        var hero = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Actor" };
+        var holder = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Bindings" };
+        var component = new CasaEngine.Framework.Scene.Entities.Components.CutsceneBindingComponent { CutsceneAssetId = rig.Session.Asset.AssetId };
+        component.SetRole("self", "Actor");
+        holder.AddComponent(component);
+        var binding = CutscenePreviewBindings.Resolve([hero, holder], rig.Session.Asset.AssetId);
+        rig.Panel.SetTimelineClipDurationsForTests((entity, name) => binding.ResolveEntityName(entity) == "Actor" && name == "Swing" ? 1.5 : null);
+
+        Assert.Null(rig.Panel.PlaceActionAt(wait, 2.0));
+
+        Assert.Equal(0.5f, at.Seconds, 4);
+        var layout = CutsceneTimelineProjection.Build(rig.Session.Asset.RootAction, null, rig.Panel.TimelineClipDurations);
+        Assert.Equal(2.0, layout.Items.Single(item => ReferenceEquals(item.Action, wait)).StartSeconds, 4);
+    }
+
+    [Fact]
     public void PlaceActionAt_AlignsOnFramesAndStopsAtZero()
     {
         var rig = OpenRoot(Container("Parallel", AtJson(0.5, WaitJson(1))), "PlaceAlign");

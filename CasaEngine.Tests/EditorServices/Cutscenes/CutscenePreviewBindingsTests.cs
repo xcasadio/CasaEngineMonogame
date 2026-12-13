@@ -120,4 +120,29 @@ public sealed class CutscenePreviewBindingsTests
         Assert.Contains("'target'", report, StringComparison.Ordinal);
         Assert.EndsWith("The Cutscene Binding of the preview world does not bind this role.", report, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ARoleReference_ResolvesToTheBoundEntityName_AndAnythingElseStaysAsItIs()
+    {
+        var binding = CutscenePreviewBindings.Resolve(Entities(Binding()), CutsceneId);
+
+        Assert.Equal("Hero", binding.ResolveEntityName("$self"));
+        Assert.Equal("Enemy", binding.ResolveEntityName("$target"));
+        Assert.Equal("$other", binding.ResolveEntityName("$other"));
+        Assert.Equal("Prop", binding.ResolveEntityName("Prop"));
+        Assert.Equal(new Dictionary<string, string> { ["self"] = "Hero", ["target"] = "Enemy" }, binding.EntityNames);
+    }
+
+    [Fact]
+    public void WithoutABinding_OrWithAMissingEntity_TheRoleStaysARoleReference()
+    {
+        var none = CutscenePreviewBindings.Resolve(Entities(), CutsceneId);
+        var missing = CutscenePreviewBindings.Resolve(Entities(Binding(targetEntity: "Nobody")), CutsceneId);
+
+        Assert.Equal("$self", none.ResolveEntityName("$self"));
+        Assert.Empty(none.EntityNames);
+        Assert.Equal("$target", missing.ResolveEntityName("$target"));
+        Assert.Equal("Hero", missing.ResolveEntityName("$self"));
+        Assert.False(missing.EntityNames.ContainsKey("target"));
+    }
 }

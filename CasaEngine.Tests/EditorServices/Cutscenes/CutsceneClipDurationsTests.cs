@@ -158,6 +158,29 @@ public sealed class CutsceneClipDurationsTests
     }
 
     [Fact]
+    public void ARoleClip_ReadsTheLengthOfTheClipOfTheBoundEntity_AndTheRoleRowNamesIt()
+    {
+        var world = WorldWithActor();
+        world.Entities.Add(new Entity { Name = "Bindings" });
+        var cutsceneId = Guid.NewGuid();
+        var component = new CutsceneBindingComponent { CutsceneAssetId = cutsceneId };
+        component.SetRole("self", "Actor");
+        world.Entities[1].AddComponent(component);
+        var binding = CutscenePreviewBindings.Resolve(world.Entities, cutsceneId);
+        CutsceneClipDurationLookup lookup = (entity, clip) => CutsceneClipDurations.Find(world, binding.ResolveEntityName(entity), clip);
+        var swing = Clip("$self", "Swing");
+        var wait = new WaitCutsceneActionData { Seconds = 1f };
+
+        var layout = CutsceneTimelineProjection.Build(Sequence(swing, wait), null, lookup, null, ["self", "other"], binding.EntityNames);
+
+        var bar = Assert.Single(layout.Items, item => ReferenceEquals(item.Action, swing));
+        Assert.Equal(1.5, bar.DurationSeconds, 6);
+        Assert.False(bar.IsEstimated);
+        Assert.Equal(1.5, Assert.Single(layout.Items, item => ReferenceEquals(item.Action, wait)).StartSeconds, 6);
+        Assert.Equal(["self \u2192 Actor", "other"], layout.Rows.Where(row => row.Kind == CutsceneTimelineRowKind.Role).Select(row => row.Label).ToArray());
+    }
+
+    [Fact]
     public void AClipThatNothingMeasured_IsAnEstimatedBar_LikeTheOtherMeasuredActions()
     {
         var layout = CutsceneTimelineProjection.Build(Sequence(Clip("$actor", "Swing")));

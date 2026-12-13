@@ -806,7 +806,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             return;
         }
 
-        _layout = layout ?? CutsceneTimelineProjection.Build(root, preview?.Timings.Durations, preview?.ClipDurations, preview?.SpritePositions, _document.LoadedCutsceneAsset?.Roles);
+        _layout = layout ?? CutsceneTimelineProjection.Build(root, preview?.Timings.Durations, _document.TimelineClipDurations, preview?.SpritePositions, _document.LoadedCutsceneAsset?.Roles, preview?.Binding.EntityNames);
         _timeline.SetModel(BuildModel(_layout, root));
         ShowEmpty(_layout.Items.Count == 0 ? "This cutscene has no action to show." : null);
         SelectDocumentActionInTimeline();
@@ -828,7 +828,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         }
 
         _lastTimingsVersion = preview.TimingsVersion;
-        ApplyMeasuredLayout(CutsceneTimelineProjection.Build(root, preview.Timings.Durations, preview.ClipDurations, preview.SpritePositions, _document.LoadedCutsceneAsset?.Roles));
+        ApplyMeasuredLayout(CutsceneTimelineProjection.Build(root, preview.Timings.Durations, _document!.TimelineClipDurations, preview.SpritePositions, _document.LoadedCutsceneAsset?.Roles, preview.Binding.EntityNames));
     }
 
     /// <summary>

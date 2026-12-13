@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 
@@ -40,9 +41,44 @@ public sealed record CutscenePreviewBinding(
         : BindingCount > 1
             ? $"Bindings: '{BindingEntityName}' ({BindingCount} bindings of this cutscene in the world; the first is used)."
             : $"Bindings: '{BindingEntityName}'.";
+
+    /// <summary>
+    /// The entity name bound to each role, by role name (ADR-0314): what a role row of the timeline shows. Empty when the
+    /// cutscene is not bound; a role whose entity the world lacks is not in it.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> EntityNames
+    {
+        get
+        {
+            var names = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var pair in Roles)
+            {
+                names[pair.Key] = pair.Value.Name ?? string.Empty;
+            }
+
+            return names;
+        }
+    }
+
+    /// <summary>
+    /// The entity name a clip length is looked up on (ADR-0314, P3): for a role reference ('$self'), the name of the entity bound
+    /// to the role; any other entity name as it is. A role that this binding does not resolve stays a role reference, which no
+    /// entity of the world is named, so its bar keeps its measured or estimated duration.
+    /// </summary>
+    public string ResolveEntityName(string entityName)
+    {
+        if (CutsceneRoles.IsRoleReference(entityName)
+            && Roles.TryGetValue(CutsceneRoles.GetRoleName(entityName), out var entity)
+            && !string.IsNullOrEmpty(entity.Name))
+        {
+            return entity.Name;
+        }
+
+        return entityName;
+    }
 }
 
-/// <summary>Finds and resolves the binding of a cutscene in a preview world (ADR-0313). Called once per launch, never per frame.</summary>
+/// <summary>Finds and resolves the binding of a cutscene in a preview world (ADR-0313). Called when the world is loaded and at each launch (ADR-0314), never per frame.</summary>
 public static class CutscenePreviewBindings
 {
     /// <summary>

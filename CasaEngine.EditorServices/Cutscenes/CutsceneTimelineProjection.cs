@@ -80,19 +80,24 @@ public static class CutsceneTimelineProjection
     /// action targets it, and an action on an undeclared role keeps a row of its own marked as undeclared. Null keeps the rows of
     /// before, where a role reference is a row like an entity name.
     /// </param>
+    /// <param name="boundEntities">
+    /// The entity the preview world binds to each role (ADR-0314, P2), by role name, or null: a bound role row reads
+    /// "self → Hero".
+    /// </param>
     public static CutsceneTimelineLayout Build(
         CutsceneActionData? root,
         IReadOnlyDictionary<CutsceneActionData, double>? timings,
         CutsceneClipDurationLookup? clipDurations,
         CutsceneSpritePositionLookup? spritePositions,
-        IReadOnlyList<string>? roles)
+        IReadOnlyList<string>? roles,
+        IReadOnlyDictionary<string, string>? boundEntities = null)
     {
         if (root == null)
         {
             return CutsceneTimelineLayout.Empty;
         }
 
-        var builder = new Builder(timings, clipDurations, spritePositions, roles);
+        var builder = new Builder(timings, clipDurations, spritePositions, roles, boundEntities);
         double advance = builder.Place(root, 0, true);
         return builder.Finish(advance);
     }
@@ -103,6 +108,7 @@ public static class CutsceneTimelineProjection
         private readonly CutsceneClipDurationLookup? _clipDurations;
         private readonly CutsceneSpritePositionLookup? _spritePositions;
         private readonly IReadOnlyList<string>? _roles;
+        private readonly IReadOnlyDictionary<string, string>? _boundEntities;
         private readonly List<CutsceneTimelineItem> _items = [];
         private readonly List<RepeatFrame> _repeats = [];
         private readonly Dictionary<CutsceneTimelineItem, RepeatFrame[]> _spriteRepeats = new(ReferenceEqualityComparer.Instance);
@@ -119,9 +125,10 @@ public static class CutsceneTimelineProjection
         private double? _loopStart;
         private double? _loopEnd;
 
-        public Builder(IReadOnlyDictionary<CutsceneActionData, double>? timings, CutsceneClipDurationLookup? clipDurations, CutsceneSpritePositionLookup? spritePositions, IReadOnlyList<string>? roles)
+        public Builder(IReadOnlyDictionary<CutsceneActionData, double>? timings, CutsceneClipDurationLookup? clipDurations, CutsceneSpritePositionLookup? spritePositions, IReadOnlyList<string>? roles, IReadOnlyDictionary<string, string>? boundEntities)
         {
             _roles = roles;
+            _boundEntities = boundEntities;
             _timings = timings;
             _clipDurations = clipDurations;
             _spritePositions = spritePositions;
@@ -786,7 +793,6 @@ public static class CutsceneTimelineProjection
             seconds = 0;
             if (_clipDurations == null
                 || string.IsNullOrEmpty(playClip.EntityName)
-                || CutsceneRoles.IsRoleReference(playClip.EntityName)
                 || string.IsNullOrEmpty(playClip.Clip)
                 || !float.IsFinite(playClip.Speed)
                 || playClip.Speed <= 0f)
@@ -911,7 +917,7 @@ public static class CutsceneTimelineProjection
                         continue;
                     }
 
-                    rows.Add(new CutsceneTimelineRow(CutsceneTimelineRowKind.Role, roleName, CutsceneRoles.ReferencePrefix + roleName, roleName));
+                    rows.Add(new CutsceneTimelineRow(CutsceneTimelineRowKind.Role, RoleRowLabel(roleName), CutsceneRoles.ReferencePrefix + roleName, roleName));
                 }
             }
 
@@ -952,6 +958,14 @@ public static class CutsceneTimelineProjection
             }
 
             return rows;
+        }
+
+        // ADR-0314 (P2): the entity the preview world binds to the role, when there is one.
+        private string RoleRowLabel(string roleName)
+        {
+            return _boundEntities != null && _boundEntities.TryGetValue(roleName, out string? entity) && !string.IsNullOrEmpty(entity)
+                ? roleName + " \u2192 " + entity
+                : roleName;
         }
 
         // A role reference that the cutscene does not declare is marked, when the declared roles are known (ADR-0314, P1).

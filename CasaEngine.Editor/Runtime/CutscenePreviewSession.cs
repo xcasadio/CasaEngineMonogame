@@ -49,6 +49,9 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     private bool _timingsValid;
     private int _worldChanges;
     private readonly CutsceneClipDurationLookup _clipDurations;
+
+    // The binding of the preview world for the edited cutscene, resolved at each load of the world (ADR-0314).
+    private CutscenePreviewBinding _binding = CutscenePreviewBinding.None;
     private readonly CutsceneSpritePositionLookup _spritePositions;
 
     // Where each sprite of the preview world is when it has just been loaded from its asset: the state a play from the start
@@ -70,7 +73,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         ArgumentNullException.ThrowIfNull(editorRuntime);
 
         _editorRuntime = editorRuntime;
-        _clipDurations = (entityName, clipName) => CutsceneClipDurations.Find(_driver.World, entityName, clipName);
+        _clipDurations = (entityName, clipName) => CutsceneClipDurations.Find(_driver.World, _binding.ResolveEntityName(entityName), clipName);
         _spritePositions = entityName => _spriteStarts.TryGetValue(entityName, out var position) ? position : null;
         _host = new CutscenePreviewEffectHost(editorRuntime.AudioSystemComponent?.Service);
         _driver = new PreviewWorldDriver(
@@ -200,8 +203,21 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     /// <summary>
     /// The clip lengths of the preview world for the timeline (ADR-0303, P7): the length of the clip of an entity of the preview
-    /// world, or null when there is no world, or it has no such entity, skinned mesh or clip.
+    /// world, or null when there is no world, or it has no such entity, skinned mesh or clip. A role reference reads the entity
+    /// the binding of the world gives to the role (ADR-0314).
     /// </summary>
+    /// <summary>
+    /// The cutscene whose binding the preview world gives (ADR-0314, P3): the document sets it before it sets the world, so that
+    /// the binding is resolved when the world is loaded, not only when a play is launched.
+    /// </summary>
+    public Guid BoundCutsceneId { get; set; }
+
+    /// <summary>
+    /// The binding of <see cref="BoundCutsceneId"/> in the preview world, resolved each time the world is loaded (ADR-0314, P3), or
+    /// <see cref="CutscenePreviewBinding.None"/> when there is no world or it does not bind the cutscene.
+    /// </summary>
+    public CutscenePreviewBinding Binding => _binding;
+
     public CutsceneClipDurationLookup ClipDurations => _clipDurations;
 
     /// <summary>
@@ -270,6 +286,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         {
             _driver.Clear();
             _spriteStarts.Clear();
+            _binding = CutscenePreviewBinding.None;
             return false;
         }
 
@@ -558,6 +575,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
         // ADR-0313: a demo world that binds the cutscene gives its roles and play parameters.
         var binding = CutscenePreviewBindings.Resolve(_driver.World!.Entities, asset.AssetId);
+        _binding = binding;
         BindingNote = binding.Note;
         if (binding.Error.Length > 0)
         {
@@ -675,11 +693,13 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             Logs.WriteException(exception);
             _driver.Clear();
             _spriteStarts.Clear();
+            _binding = CutscenePreviewBinding.None;
             Error = $"Cannot load the preview world: {exception.Message}";
             return false;
         }
 
         RecordSpriteStarts(_driver.World!);
+        _binding = CutscenePreviewBindings.Resolve(_driver.World!.Entities, BoundCutsceneId);
         _director = _driver.World!.CutsceneDirector;
         _director.EffectHost = _host;
         _director.Ended += OnEnded;
