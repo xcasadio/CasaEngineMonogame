@@ -230,10 +230,11 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         rig.Property<SpriteBlendMode>("blend_mode");
         Assert.Equal(3, rig.PropertyCount());
 
-        // A nullable value shows its default and is not overridden until the action holds a value.
+        // A nullable value shows its default and is not overridden until the action holds a value; a nullable number shows no value.
         rig.Add<ShowSpriteCutsceneActionData>(CutsceneActionTypes.ShowSprite);
         Assert.True(rig.Property<Color>("color").CanResetToDefault == rig.Property<Color>("color").IsOverridden);
-        Assert.False(rig.Property<float>("x").CanResetToDefault);
+        Assert.False(rig.Property<float?>("x").CanResetToDefault);
+        Assert.Null(rig.Property<float?>("x").GetValue());
         Assert.False(rig.Property<string>("sprite").CanResetToDefault);
     }
 
@@ -288,7 +289,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         var move = rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
         ClearHistory();
 
-        var property = rig.Property<float>("speed");
+        var property = rig.Property<float?>("speed");
         Assert.False(property.TrySetValue(0f));
         Assert.Contains("greater than 0", property.ErrorMessage);
         Assert.False(CanUndo());
@@ -303,7 +304,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
     {
         var rig = Open();
         var move = rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
-        var property = rig.Property<float>("x");
+        var property = rig.Property<float?>("x");
         Assert.False(property.CanResetToDefault);
 
         Assert.True(property.TrySetValue(5f));
@@ -316,9 +317,72 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
 
         Assert.Null(move.X);
         Assert.False(property.CanResetToDefault);
-        Assert.Equal(0f, property.GetValue());
+        Assert.Null(property.GetValue());
         UndoTheOnlyEntry();
         Assert.Equal(5f, move.X);
+    }
+
+    [Fact]
+    public void AnUnsetOptionalNumber_ShowsEmpty_AndAnEmptyTextClearsIt()
+    {
+        var rig = Open();
+        var move = rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
+        Assert.IsType<EditorOptionalNumberValueEditor<float>>(rig.Editor("x"));
+        Assert.Equal(string.Empty, rig.TextBox("x").Text);
+
+        ClearHistory();
+        rig.TypeAndEnter("x", "5");
+        Assert.Equal(5f, move.X);
+        Assert.Equal("5", rig.TextBox("x").Text);
+        UndoTheOnlyEntry();
+        Assert.Null(move.X);
+
+        rig.TypeAndEnter("x", "5");
+        ClearHistory();
+        rig.TypeAndEnter("x", "");
+        Assert.Null(move.X);
+        Assert.Equal(string.Empty, rig.TextBox("x").Text);
+        UndoTheOnlyEntry();
+        Assert.Equal(5f, move.X);
+    }
+
+    [Fact]
+    public void AnUnreadableOptionalNumber_IsRefused_WithAMessageUnderItsRow()
+    {
+        var rig = Open();
+        var move = rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
+        ClearHistory();
+
+        rig.TypeAndEnter("x", "abc");
+
+        Assert.Null(move.X);
+        Assert.False(CanUndo());
+        Assert.Equal(string.Empty, rig.TextBox("x").Text);
+        Assert.Equal("'abc' is not a number.", rig.Editor("x").InputErrorMessage);
+        Assert.True(rig.Inspector.Tree.TryFind("properties/x", out InspectorNode node));
+        Assert.True(rig.Inspector.TryGetRow(node, out InspectorRow row));
+        Assert.Equal("'abc' is not a number.", row.ErrorMessage);
+
+        rig.TypeAndEnter("x", "2");
+        Assert.Equal(2f, move.X);
+        Assert.Null(rig.Editor("x").InputErrorMessage);
+    }
+
+    [Fact]
+    public void LoadingAnotherCutscene_WritesTheTypedValueToTheCutsceneItWasTypedFor()
+    {
+        var rig = Open();
+        var move = rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
+        rig.Type("x", "7");
+
+        string fullPath = Path.Combine(_projectDirectory, "Details.cutscene");
+        Assert.True(CutsceneAssetInspectorPanel.TryLoadAsset(fullPath, out var next));
+        rig.Document.LoadAsset(next!, fullPath);
+
+        Assert.Equal(7f, move.X);
+        Assert.Same(next, rig.Document.Session);
+        var reloadedRoot = (SequenceCutsceneActionData)next!.Asset.RootAction!;
+        Assert.Single(reloadedRoot.Actions);
     }
 
     [Fact]

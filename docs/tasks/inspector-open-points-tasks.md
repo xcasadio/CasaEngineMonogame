@@ -157,11 +157,12 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 - Commit : `feat(editor): record a slider drag as one undo entry`
 - Validation faite : SliderGestureTests (5) ; tests d'historique et d'Inspector 205/205 ; build de l'éditeur 0 erreur. `EditorHistoryService.cs` : le refus journalisé de T1.5 est dans le commit de T1.5.
 
-### ⏳ T1.3 — Cutscene : nombre facultatif vide, validation avant chargement (O3, D3)
+### ✅ T1.3 — Cutscene : nombre facultatif vide, validation avant chargement (O3, D3)
 
 - Fichiers : nouvel éditeur de nombre facultatif dans `CasaEngine.Editor/Inspector/`, `EditorInspectorOptions.cs` (enregistrement), `CutsceneDetailsPanel.cs`, `CutsceneAssetInspectorPanel.cs`, tests.
 - Validation : tests de la table ; tests Cutscene existants verts.
 - Commit : `feat(editor): show an unset optional cutscene number as empty`
+- Validation faite : 3 tests ajoutés à CutsceneDetailsPanelTests ; filtre Cutscene 2129/2129 ; build de l'éditeur 0 erreur.
 
 ### ⏳ T1.4 — Réglages de l'Inspector écrits par l'éditeur (O4, D4)
 
