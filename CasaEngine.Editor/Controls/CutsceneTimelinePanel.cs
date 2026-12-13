@@ -9,6 +9,7 @@ using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.Controls.Timeline.Editing;
 using CasaEngine.Editor.Controls.Timeline.Menu;
 using CasaEngine.Editor.Styling;
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using MGUI.Core.UI;
@@ -74,6 +75,11 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     private int _revealDelay;
     private float? _lastPlaceRequestSeconds;
     private string? _lastPlaceRefusal;
+
+    // ADR-0314 (P6): the row of each track of the model, for a drop on another track, and the last such drop.
+    private readonly Dictionary<Guid, CutsceneTimelineRow> _rowsByTrackId = [];
+    private string? _lastRetargetRequest;
+    private string? _lastRetargetRefusal;
     private float? _lastResizeRequestSeconds;
     private string? _lastResizeRefusal;
     private CutsceneTimelineKeyRequest? _lastKeyRequest;
@@ -107,6 +113,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
     /// <summary>The message that refused the last drop of an item, or null when it was done or none was dropped.</summary>
     public string? LastPlaceRefusal => _lastPlaceRefusal;
+
+    /// <summary>The entity of the last drop on another row (ADR-0314), or null.</summary>
+    public string? LastRetargetRequest => _lastRetargetRequest;
+
+    /// <summary>Why the last drop on another row was refused, or null when it was done (or there was none).</summary>
+    public string? LastRetargetRefusal => _lastRetargetRefusal;
 
     /// <summary>The duration an item was last resized to after a drag of its right edge, or null when none was resized.</summary>
     public float? LastResizeRequestSeconds => _lastResizeRequestSeconds;
@@ -168,6 +180,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         _timeline.SnapSettings.FrameRate = (float)CutsceneTimelineProjection.FramesPerSecond;
         _timeline.ContextMenuProvider = this;
         _timeline.ItemTimeEditCommitted += OnTimelineItemTimeEditCommitted;
+        _timeline.ItemTrackChangeCommitted += OnTimelineItemTrackChangeCommitted;
         _timeline.ItemResizeCommitted += OnTimelineItemResizeCommitted;
         _timeline.DeleteRequested += OnTimelineDeleteRequested;
         _timeline.SelectedItemChanged += OnTimelineSelectedItemChanged;
@@ -352,6 +365,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"  - Last drop: {(_lastPlaceRequestSeconds.HasValue ? _lastPlaceRequestSeconds.Value.ToString("0.000", CultureInfo.InvariantCulture) + " s" : "<none>")}; refusal: {_lastPlaceRefusal ?? "<none>"}"));
+        builder.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  - Last row change: {_lastRetargetRequest ?? "<none>"}; refusal: {_lastRetargetRefusal ?? "<none>"}"));
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"  - Last resize: {(_lastResizeRequestSeconds.HasValue ? _lastResizeRequestSeconds.Value.ToString("0.000", CultureInfo.InvariantCulture) + " s" : "<none>")}; refusal: {_lastResizeRefusal ?? "<none>"}"));
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
@@ -481,6 +495,33 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
         _lastPlaceRequestSeconds = seconds;
         _lastPlaceRefusal = _document.PlaceActionAt(info.Item.Action, seconds);
+    }
+
+    private void OnTimelineItemTrackChangeCommitted(TimelineItem item, TimelineTrack track, float seconds)
+    {
+        // ADR-0314 (P6): a drop on a role row or a named entity row gives the action that role or entity, and places its time by the
+        // same entry; a drop on a row of a kind (Flow, Screen, Audio...) is refused and changes nothing.
+        if (_document == null || item.Source is not CutsceneTimelineItemInfo info)
+        {
+            return;
+        }
+
+        _lastRetargetRequest = null;
+        if (!_rowsByTrackId.TryGetValue(track.Id, out var row)
+            || row.Kind is not (CutsceneTimelineRowKind.Role or CutsceneTimelineRowKind.Entity)
+            || string.IsNullOrEmpty(row.EntityName))
+        {
+            _lastRetargetRefusal = $"Only a role row or an entity row can receive an action, not '{row?.Label ?? track.Label}'.";
+            Logs.WriteWarning(_lastRetargetRefusal);
+            return;
+        }
+
+        _lastRetargetRequest = row.EntityName;
+        _lastRetargetRefusal = _document.RetargetActionAt(info.Item.Action, row.EntityName, seconds);
+        if (_lastRetargetRefusal != null)
+        {
+            Logs.WriteWarning(_lastRetargetRefusal);
+        }
     }
 
     private void OnTimelineItemResizeCommitted(TimelineItem item, float startSeconds, float durationSeconds)
@@ -971,6 +1012,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             _trackRows.Clear();
         }
 
+        _rowsByTrackId.Clear();
         var trackIds = new List<Guid[]>(layout.Rows.Count);
         int trackIndex = 0;
         for (int rowIndex = 0; rowIndex < layout.Rows.Count; rowIndex++)
@@ -996,6 +1038,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
                 trackIndex++;
                 ids[sub] = track.Id;
+                _rowsByTrackId[track.Id] = row;
                 model.Tracks.Add(track);
             }
 

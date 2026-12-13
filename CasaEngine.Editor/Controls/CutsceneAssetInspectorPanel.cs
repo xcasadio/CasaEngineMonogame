@@ -713,6 +713,54 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
+    /// Changes the entity an action targets from the timeline (ADR-0314, P6): its <c>entity</c> becomes <paramref name="entity"/> (a
+    /// <c>$role</c> or an entity name) and its time is placed at <paramref name="timelineSeconds"/> by the same entry of the history,
+    /// when the action can be placed and the time changes. The action is selected afterwards. Returns the refusal (see
+    /// <see cref="CutsceneRetarget.TryCreate"/>), or null when it is done.
+    /// </summary>
+    public string? RetargetActionAt(CutsceneActionData action, string entity, double timelineSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(entity);
+
+        string? refusal = GetEditRefusal(action, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        if (!double.IsFinite(timelineSeconds))
+        {
+            return "The time must be a number of seconds.";
+        }
+
+        // The time converts like a placement; an action that no drag places keeps its time.
+        double? seconds = null;
+        var root = _session!.Asset.RootAction!;
+        var rule = CutscenePlacement.Resolve(root, action);
+        if (rule.CanDrag)
+        {
+            var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+            var item = FindPrimaryItem(layout, action);
+            if (item != null)
+            {
+                double currentSeconds = rule.Kind == CutscenePlacementKind.ChangeAt ? rule.At!.Seconds : 0;
+                seconds = CutscenePlacement.ConvertDrop(currentSeconds, item.StartSeconds, timelineSeconds);
+            }
+        }
+
+        var command = CutsceneRetarget.TryCreate(_session, action, entity, seconds, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        SetSelection(action);
+        return null;
+    }
+
+    /// <summary>
     /// The message that refuses <see cref="PlaceActionAt"/>, or null when it is allowed. Refused: an action that has no
     /// main bar in the timeline (a container) or that no drag moves, a time that is not a number, and the other refusals of
     /// <see cref="CutscenePlacement.GetPlaceRefusal"/>. Changes nothing.

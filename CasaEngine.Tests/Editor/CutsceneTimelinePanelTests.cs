@@ -449,6 +449,66 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.Equal("hit", FindItem(panel, hit).DisplayName);
     }
 
+    private string WriteRetargetCutscene()
+    {
+        string path = Path.Combine(_projectDirectory, "retarget.cutscene");
+        File.WriteAllText(path, """
+            {
+              "id": "8f1d6f0e-0c1b-4a8e-9d55-0b5d0c6a2e31",
+              "name": "Retarget",
+              "type": "CutsceneAsset",
+              "version": 1,
+              "schema_version": 1,
+              "roles": [ "self", "target" ],
+              "root_action": {
+                "type": "Parallel",
+                "actions": [
+                  { "type": "At", "seconds": 0.5, "actions": [ { "type": "PlayClip", "entity": "$self", "clip": "Swing", "wait": "end" } ] },
+                  { "type": "Wait", "seconds": 2 }
+                ]
+              }
+            }
+            """);
+        return path;
+    }
+
+    private static TimelineTrack TrackLabelled(CutsceneTimelinePanel panel, string label)
+        => panel.Timeline!.Model!.Tracks.Single(track => track.Label == label);
+
+    [Fact]
+    public void ADropOnAnotherRoleRow_GivesTheActionThatRole_AndOneUndoGivesItBack()
+    {
+        var (_, panel, _, session) = Open(WriteRetargetCutscene());
+        var clip = First<PlayClipCutsceneActionData>(session);
+        var at = First<AtCutsceneActionData>(session);
+        var item = FindItem(panel, clip);
+        Assert.True(panel.Timeline!.TrackChangeEnabled);
+
+        panel.Timeline.CommitDraggedItem(item.Id, 1.0f, TrackLabelled(panel, "target").Id);
+
+        Assert.Null(panel.LastRetargetRefusal);
+        Assert.Equal("$target", panel.LastRetargetRequest);
+        Assert.Equal("$target", clip.EntityName);
+        Assert.Equal(1.0f, at.Seconds, 4);
+
+        Undo();
+        Assert.Equal("$self", clip.EntityName);
+        Assert.Equal(0.5f, at.Seconds, 4);
+    }
+
+    [Fact]
+    public void ADropOnARowOfAKind_IsRefused_AndChangesNothing()
+    {
+        var (_, panel, _, session) = Open(WriteRetargetCutscene());
+        var clip = First<PlayClipCutsceneActionData>(session);
+        var item = FindItem(panel, clip);
+
+        panel.Timeline!.CommitDraggedItem(item.Id, 0.5f, TrackLabelled(panel, "Flow").Id);
+
+        Assert.Equal("Only a role row or an entity row can receive an action, not 'Flow'.", panel.LastRetargetRefusal);
+        Assert.Equal("$self", clip.EntityName);
+    }
+
     [Fact]
     public void TheProvider_GivesNoMenuForTheEmptySpace_ForATrackHeader_OrWithoutDocument()
     {

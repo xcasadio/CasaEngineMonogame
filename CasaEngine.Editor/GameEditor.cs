@@ -9797,6 +9797,25 @@ public partial class GameEditor : Game, IObservableUpdate
                     : DescribeAutomationRefusal(document.PlaceActionAt(selected, placeSeconds));
             }
 
+            case "retarget":
+            {
+                // ADR-0314 (P6): the key of the row ('$role' or an entity name), not its label, which changes with the binding.
+                // The time is the one the selected action has in the timeline: only the entity changes.
+                if (string.IsNullOrWhiteSpace(operation.Argument))
+                {
+                    return "refused: retarget needs the key of a row, as retarget:<$role or entity name>";
+                }
+
+                if (selected == null)
+                {
+                    return "refused: no action is selected to retarget";
+                }
+
+                var layout = CutsceneTimelineProjection.Build(root, document.Preview?.Timings.Durations, document.TimelineClipDurations, document.Preview?.SpritePositions);
+                var item = layout.Items.FirstOrDefault(candidate => ReferenceEquals(candidate.Action, selected) && candidate.IsPrimary);
+                return DescribeAutomationRefusal(document.RetargetActionAt(selected, operation.Argument, item?.StartSeconds ?? 0d));
+            }
+
             case "addat":
             {
                 if (string.IsNullOrWhiteSpace(operation.Argument)

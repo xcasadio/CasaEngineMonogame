@@ -141,11 +141,12 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 - Note de validation (2026-12-13) : option `trackChange` du constructeur (`TrackChangeEnabled`, désactivée par défaut), événement `ItemTrackChangeCommitted(item, piste, temps)`, ou `Adapter.MoveItem` avec la piste visée ; la piste sous le curseur est surlignée pendant le glisser ; validation (`IsEditAllowed`) sur la piste visée ; hors des pistes (`GetTrackUnderY`, sans bornage), le relâcher ne change que le temps. Tests neufs `TimelineTrackChangeTests` (6, dont le glisser tout droit au même temps et un relâcher au-dessus des pistes : sans hauteur libre sous la dernière piste dans le banc, le cas « hors des pistes » est testé au-dessus). Tests `Timeline*` existants inchangés : 127/127 avec les neufs ; tests `Cutscene` et `Animation` passent.
 - Commit : `feat(editor): let a timeline drag target another track when the control allows it`
 
-### ⏳ T2.2 — Changer le rôle d'une action en la glissant
+### ✅ T2.2 — Changer le rôle d'une action en la glissant
 
 - Objectif : selon P6, la timeline des cutscenes active l'option de T2.1 ; un relâcher sur une autre ligne de rôle ou d'entité écrit `entity` et place le temps en une seule commande composite ; les refus ont leur message. Opération d'automatisation `retarget:<$rôle ou nom d'entité>` dans `--cutscene-edit-ops`, sur le modèle de `place:` (ADR-0141 P14) : elle nomme la clé de la ligne, pas son libellé, qui change avec la liaison.
 - Fichiers : `CutsceneTimelinePanel.cs`, `CutsceneAssetInspectorPanel.cs` (préparation et refus), `CutscenePlacement.cs` si besoin, l'exécution des opérations d'automatisation, tests.
 - Validation : tests (rôle vers rôle, rôle vers entité nommée, vers une ligne de type refusé, action sans `entity` refusée, une annulation rend l'entité et le temps) ; build et tests.
+- Note de validation (2026-12-13) : `CutsceneRetarget` (EditorServices) crée la commande composite (entité, puis placement quand le temps change) ; `RetargetActionAt` du document ; la timeline des cutscenes active `trackChange`, le Panel lit la ligne de chaque piste et refuse une ligne de type, avec un avertissement dans les diagnostics ; ligne d'automatisation « Last row change » ; opération `retarget:<clé>` (le temps reste celui de l'action). Tests neufs : `CutsceneRetargetTests` (5 : rôle vers rôle et annulation, rôle vers entité nommée au même temps, action sans `entity`, même entité au même temps et entité vide, temps refusé) et 2 tests du Panel (ligne de rôle avec une annulation, ligne de type refusée). Tests `Cutscene`, `Timeline`, `Animation` : 2567/2567. Limite notée en O4.
 - Commit : `feat(editor): retarget a cutscene action by dragging it to another row`
 
 ### ⏳ T2.3 — Redimensionner un `PlayClip` change sa vitesse
@@ -197,6 +198,7 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 |---|---|---|
 | O1 | La base : `main` du moteur au moment du lancement. S'il diffère de `e53cec11e`, demander la base à l'auteur (A-15 du projet qui l'utilise). | toutes |
 | O3 | Relecture du plan (2026-12-13) : trois relectures indépendantes. La première a demandé cinq corrections (redimensionnement d'un `PlayClip` et mise à jour des seuls temps, glisser vers une autre piste au même temps, sélections dépendantes, ADR amendées, longueur des clips pour tous les appelants de la projection), faites ; la deuxième les a confirmées sauf la dépendance par un ancêtre, corrigée ; la troisième a demandé de dire sur quoi s'essaie un déplacement de groupe : corrigé par l'essai sur l'arbre vivant hors de l'historique (P8, T2.4). Cette dernière correction n'a pas été relue : la règle de revue arrête les relectures après celle de clôture. | T2.4 |
+| O4 | Une action qu'aucun glisser ne place en temps (une action qui n'est pas la première d'un groupe) ne démarre pas de glisser : elle ne change pas de ligne à la souris. L'opération `retarget:` le fait, en gardant son temps. Faut-il permettre ce glisser vertical, à temps verrouillé ? Décision de produit hors du plan, laissée à l'auteur. | T2.2 |
 | O2 | Une liaison changée dans l'Inspector du composant, sans recharger le monde d'aperçu, ne met pas à jour les lignes de rôle jusqu'au rechargement suivant (comportement de la liaison d'ADR-0313). À noter dans la doc. | T1.2, T3.1 |
 
 ## Hors périmètre
