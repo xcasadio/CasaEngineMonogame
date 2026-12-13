@@ -49,6 +49,11 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     private bool _timingsValid;
     private int _worldChanges;
     private readonly CutsceneClipDurationLookup _clipDurations;
+    private readonly CutsceneSpritePositionLookup _spritePositions;
+
+    // Where each sprite of the preview world is when it has just been loaded from its asset: the state a play from the start
+    // sees (ADR-0311). The live world moves its sprites during a play, so it is not read later.
+    private readonly Dictionary<string, (double X, double Y)> _spriteStarts = new(StringComparer.Ordinal);
 
     // The asset of the last launch: an action that leaves the marked start state launches it again.
     private CutsceneAsset? _launchedAsset;
@@ -66,6 +71,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
         _editorRuntime = editorRuntime;
         _clipDurations = (entityName, clipName) => CutsceneClipDurations.Find(_driver.World, entityName, clipName);
+        _spritePositions = entityName => _spriteStarts.TryGetValue(entityName, out var position) ? position : null;
         _host = new CutscenePreviewEffectHost(editorRuntime.AudioSystemComponent?.Service);
         _driver = new PreviewWorldDriver(
             editorRuntime,
@@ -198,6 +204,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// </summary>
     public CutsceneClipDurationLookup ClipDurations => _clipDurations;
 
+    /// <summary>
+    /// The positions of the sprites of the preview world for the timeline (ADR-0311): x and y of the entity of that exact name
+    /// whose root is a sprite, as the world asset places it, or null when there is no world or no such sprite.
+    /// </summary>
+    public CutsceneSpritePositionLookup SpritePositions => _spritePositions;
+
     /// <summary>Forgets the measured durations: the edited cutscene no longer is the one that was played.</summary>
     public void ClearTimings()
     {
@@ -257,6 +269,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         if (worldAssetId == Guid.Empty)
         {
             _driver.Clear();
+            _spriteStarts.Clear();
             return false;
         }
 
@@ -661,10 +674,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         {
             Logs.WriteException(exception);
             _driver.Clear();
+            _spriteStarts.Clear();
             Error = $"Cannot load the preview world: {exception.Message}";
             return false;
         }
 
+        RecordSpriteStarts(_driver.World!);
         _director = _driver.World!.CutsceneDirector;
         _director.EffectHost = _host;
         _director.Ended += OnEnded;
@@ -725,6 +740,28 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     {
         _timings.OnStarted(in notification);
 
+        string? spriteName = notification.Action switch
+        {
+            MoveSpriteCutsceneActionData moveAction => moveAction.EntityName,
+            ShowSpriteCutsceneActionData showAction => showAction.EntityName,
+            HideSpriteCutsceneActionData hideAction => hideAction.EntityName,
+            _ => null,
+        };
+        if (spriteName == null)
+        {
+            return;
+        }
+
+        var sprite = FindSprite(spriteName);
+        if (sprite == null)
+        {
+            return;
+        }
+
+        // ADR-0311: the next ShowSprite, HideSprite or MoveSprite of a sprite stops its move. A new move keeps the sprite
+        // moving, so the end of the track cannot wait for IsMoving: the move ends here.
+        EndMoveTracks(sprite, notification.ElapsedSeconds);
+
         if (notification.Action is not MoveSpriteCutsceneActionData move
             || !_copyToOriginal.TryGetValue(move, out var original)
             || _timings.TryGetDuration(original, out _)
@@ -733,24 +770,54 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             return;
         }
 
+        _moveTracks.Add(new MoveTrack(sprite, original, notification.ElapsedSeconds));
+    }
+
+    private void RecordSpriteStarts(World world)
+    {
+        _spriteStarts.Clear();
+        for (int index = 0; index < world.Entities.Count; index++)
+        {
+            var entity = world.Entities[index];
+            if (entity.RootComponent is StaticSpriteComponent sprite && !_spriteStarts.ContainsKey(entity.Name))
+            {
+                _spriteStarts.Add(entity.Name, (sprite.Position.X, sprite.Position.Y));
+            }
+        }
+    }
+
+    private StaticSpriteComponent? FindSprite(string entityName)
+    {
         var world = _driver.World;
         if (world == null)
         {
-            return;
+            return null;
         }
 
         for (int index = 0; index < world.Entities.Count; index++)
         {
             var entity = world.Entities[index];
-            if (string.Equals(entity.Name, move.EntityName, StringComparison.Ordinal))
+            if (string.Equals(entity.Name, entityName, StringComparison.Ordinal))
             {
-                if (entity.RootComponent is StaticSpriteComponent sprite)
-                {
-                    _moveTracks.Add(new MoveTrack(sprite, original, notification.ElapsedSeconds));
-                }
-
-                return;
+                return entity.RootComponent as StaticSpriteComponent;
             }
+        }
+
+        return null;
+    }
+
+    private void EndMoveTracks(StaticSpriteComponent sprite, double elapsedSeconds)
+    {
+        for (int index = _moveTracks.Count - 1; index >= 0; index--)
+        {
+            var track = _moveTracks[index];
+            if (!ReferenceEquals(track.Sprite, sprite))
+            {
+                continue;
+            }
+
+            _timings.SetEffectDuration(track.Action, Math.Max(0d, elapsedSeconds - track.StartSeconds));
+            _moveTracks.RemoveAt(index);
         }
     }
 

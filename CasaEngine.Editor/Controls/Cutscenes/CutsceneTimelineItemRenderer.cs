@@ -15,7 +15,9 @@ namespace CasaEngine.Editor.Controls.Cutscenes;
 
 /// <summary>
 /// What the renderer needs to know about an item of the cutscene timeline. It is the <see cref="TimelineItem.Source"/> of
-/// the item, built when the model is rebuilt: label widths are measured on first draw and kept until the next rebuild.
+/// the item, built when the structure of the model is rebuilt; its times (the projected item, the room of its label, the
+/// lowest instant of a drag) are written again when a measure changes only the times. Label widths are measured on first
+/// draw and kept until the next rebuild of the structure, which keeps the labels.
 /// </summary>
 internal sealed class CutsceneTimelineItemInfo
 {
@@ -41,7 +43,8 @@ internal sealed class CutsceneTimelineItemInfo
         CanResize = canResize;
     }
 
-    public CutsceneTimelineItem Item { get; }
+    /// <summary>The item of the last projection: same action, role, row and shape until the structure is rebuilt.</summary>
+    public CutsceneTimelineItem Item { get; set; }
 
     public CutsceneTimelineRowKind RowKind { get; }
 
@@ -49,22 +52,25 @@ internal sealed class CutsceneTimelineItemInfo
     public string ShortLabel { get; }
 
     /// <summary>Start of the next item on the same track, or infinity: the room a marker label may use.</summary>
-    public double NextStartSeconds { get; }
+    public double NextStartSeconds { get; set; }
 
     /// <summary>Space kept free at the left of a bar label, for a marker drawn on the start of the bar.</summary>
-    public float LabelInset { get; }
+    public float LabelInset { get; set; }
 
     /// <summary>Where the label of a bar must end: the end of the bar, or the first marker drawn over it.</summary>
-    public double LabelEndSeconds { get; }
+    public double LabelEndSeconds { get; set; }
 
     /// <summary>Whether the item can be dragged in time (P5): its left edge is drawn lighter (P8).</summary>
     public bool CanDrag { get; }
 
     /// <summary>For an item that can be dragged: the lowest time it can be dragged to, where the delay of its At would be 0 (P6).</summary>
-    public float LowestInstantSeconds { get; }
+    public float LowestInstantSeconds { get; set; }
 
     /// <summary>Whether the right edge of the bar can be dragged to change the declared duration of the action (ADR-0280): a handle is drawn on it.</summary>
     public bool CanResize { get; }
+
+    /// <summary>The placement rule of the item (P5): it depends only on the action tree, so it is kept with the structure.</summary>
+    public CutscenePlacementRule PlacementRule { get; init; }
 
     public float LabelWidth { get; set; } = -1f;
 

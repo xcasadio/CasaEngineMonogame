@@ -9,8 +9,9 @@ using Xunit;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// <see cref="UIRoot.RunFrame"/> lays out what the screens changed in their update before the frame is drawn (ADR-0309): an element a screen
-/// shows and moves in its <see cref="IUIScreen.Update"/> has its layout bounds at its new place when the frame ends.
+/// The UI is laid out just before it is drawn (<see cref="UIRoot.LayOutBeforeDraw"/>, ADR-0312, after ADR-0309): an element a screen shows and
+/// moves in its <see cref="IUIScreen.Update"/>, or that the game's logic moves after the frame of the UI, has its layout bounds at its new place
+/// when the frame is drawn.
 /// </summary>
 public sealed class UIRootRunFrameLayoutTests
 {
@@ -78,8 +79,7 @@ public sealed class UIRootRunFrameLayoutTests
         UIRoot.RunFrame(desktop, null, stack, new GameTime(TimeSpan.FromMilliseconds(16 * frame), TimeSpan.FromMilliseconds(16)));
     }
 
-    [Fact]
-    public void AnElementAScreenShowsAndMovesInItsUpdate_IsLaidOutAtItsNewPlace_BeforeTheFrameIsDrawn()
+    private static (MGDesktop Desktop, HeadlessUiTestHarness.HeadlessRuntime Runtime, MovingScreen Screen, ScreenStack Stack) CreateScreen()
     {
         (MGDesktop desktop, HeadlessUiTestHarness.HeadlessRuntime runtime) = HeadlessUiTestHarness.NewDesktop();
         MovingScreen screen = new(desktop);
@@ -87,13 +87,42 @@ public sealed class UIRootRunFrameLayoutTests
         ScreenStack stack = new(null);
         stack.PushBuilt(screen);
         RunFrame(runtime, desktop, stack, 1);
+        UIRoot.LayOutBeforeDraw(desktop);
         RunFrame(runtime, desktop, stack, 2);
+        UIRoot.LayOutBeforeDraw(desktop);
+        return (desktop, runtime, screen, stack);
+    }
+
+    [Fact]
+    public void AnElementAScreenShowsAndMovesInItsUpdate_IsLaidOutAtItsNewPlace_BeforeTheFrameIsDrawn()
+    {
+        (MGDesktop desktop, HeadlessUiTestHarness.HeadlessRuntime runtime, MovingScreen screen, ScreenStack stack) = CreateScreen();
         Rectangle before = screen.Border.LayoutBounds;
 
         screen.MoveTo = new Point(70, 90);
         RunFrame(runtime, desktop, stack, 3);
+        UIRoot.LayOutBeforeDraw(desktop);
 
         Assert.Equal(Visibility.Visible, screen.Border.Visibility);
+        Assert.Equal(new Rectangle(before.Left + 50, before.Top + 60, 10, 10), screen.Border.LayoutBounds);
+    }
+
+    [Fact]
+    public void AnElementTheGameMovesAfterTheFrameOfTheUI_IsLaidOutAtItsNewPlace_BeforeTheFrameIsDrawn()
+    {
+        (MGDesktop desktop, HeadlessUiTestHarness.HeadlessRuntime runtime, MovingScreen screen, ScreenStack stack) = CreateScreen();
+        Rectangle before = screen.Border.LayoutBounds;
+
+        RunFrame(runtime, desktop, stack, 3);
+
+        //  The worlds are updated after the views' UI: the game's logic sets the screen's elements here, as a scene does after its tick.
+        screen.Border.CanvasLeft = 70;
+        screen.Border.CanvasTop = 90;
+        screen.Border.Visibility = Visibility.Visible;
+        Assert.Equal(before, screen.Border.LayoutBounds);
+
+        UIRoot.LayOutBeforeDraw(desktop);
+
         Assert.Equal(new Rectangle(before.Left + 50, before.Top + 60, 10, 10), screen.Border.LayoutBounds);
     }
 }
