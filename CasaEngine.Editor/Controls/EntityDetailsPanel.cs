@@ -70,9 +70,9 @@ public sealed class EntityDetailsPanel
     // Shared by every panel (the world details and the entity asset inspector) so that neither overwrites the other's saved state.
     private static EditorInspectorSettings s_inspectorSettings;
     private static string s_inspectorSettingsDirectory;
+    private static long s_inspectorSettingsSaveDueAt;
+    private static long s_inspectorSettingsSeenRevision;
     private EditorInspectorSettings _appliedInspectorSettings;
-    private long _inspectorSettingsSaveDueAt;
-    private long _inspectorSettingsSeenRevision;
     private World _selectedWorld;
     private Entity _selectedEntity;
     private EntityComponent _selectedComponent;
@@ -244,8 +244,6 @@ public sealed class EntityDetailsPanel
 
     public void Update()
     {
-        SaveInspectorSettingsWhenDue();
-
         if (_componentInspector != null && !ReferenceEquals(_componentInspector.Tree, InspectorTree.Empty))
         {
             // The inspector reads the values of its visible rows: a gizmo, an undo or a redo shows at once (no allocation when nothing changed).
@@ -629,7 +627,6 @@ public sealed class EntityDetailsPanel
         if (!ReferenceEquals(_appliedInspectorSettings, s_inspectorSettings))
         {
             _appliedInspectorSettings = s_inspectorSettings;
-            _inspectorSettingsSaveDueAt = 0;
             if (s_inspectorSettings.TryGetLabelColumnWidth(InspectorSettingsKey, out int width))
             {
                 _componentInspector.LabelColumnWidth = width;
@@ -640,8 +637,8 @@ public sealed class EntityDetailsPanel
     }
 
     /// <summary>The inspector settings of the current project, shared by every inspector of the editor (the entity panels and the
-    /// document inspectors, see <see cref="DocumentInspectorSettings"/>), read again when the project changes. They are written by
-    /// <see cref="Update"/>.</summary>
+    /// document inspectors, see <see cref="DocumentInspectorSettings"/>), read again when the project changes. The editor writes them
+    /// (<see cref="SaveSharedInspectorSettingsWhenDue"/>, <see cref="SaveSharedInspectorSettings"/>), whether a panel is open or not.</summary>
     internal static EditorInspectorSettings GetSharedInspectorSettings()
     {
         string directory = EngineEnvironment.ProjectPath;
@@ -654,6 +651,7 @@ public sealed class EntityDetailsPanel
 
             s_inspectorSettings = string.IsNullOrWhiteSpace(directory) ? new EditorInspectorSettings() : EditorInspectorSettings.Load(directory);
             s_inspectorSettingsDirectory = directory;
+            s_inspectorSettingsSaveDueAt = 0;
         }
 
         return s_inspectorSettings;
@@ -667,29 +665,44 @@ public sealed class EntityDetailsPanel
         }
     }
 
-    // A changed setting (a group folded, the splitter dragged) is written once it has not changed for a moment.
-    private void SaveInspectorSettingsWhenDue()
+    /// <summary>
+    /// Writes the shared inspector settings once a change (a group folded, the splitter dragged) has not been followed by another
+    /// for a moment, so dragging the splitter writes the file once. Called by the editor's <c>Update</c> with
+    /// <see cref="System.Environment.TickCount64"/> (ADR-0316, D4); a few tests when nothing changed.
+    /// </summary>
+    internal static void SaveSharedInspectorSettingsWhenDue(long now)
     {
         EditorInspectorSettings settings = s_inspectorSettings;
         if (settings == null || !settings.IsDirty || string.IsNullOrWhiteSpace(s_inspectorSettingsDirectory))
         {
-            _inspectorSettingsSaveDueAt = 0;
+            s_inspectorSettingsSaveDueAt = 0;
             return;
         }
 
-        long now = System.Environment.TickCount64;
-        if (_inspectorSettingsSaveDueAt == 0 || settings.Revision != _inspectorSettingsSeenRevision)
+        if (s_inspectorSettingsSaveDueAt == 0 || settings.Revision != s_inspectorSettingsSeenRevision)
         {
-            _inspectorSettingsSeenRevision = settings.Revision;
-            _inspectorSettingsSaveDueAt = now + InspectorSettingsSaveDelayMilliseconds;
+            s_inspectorSettingsSeenRevision = settings.Revision;
+            s_inspectorSettingsSaveDueAt = now + InspectorSettingsSaveDelayMilliseconds;
             return;
         }
 
-        if (now >= _inspectorSettingsSaveDueAt)
+        if (now >= s_inspectorSettingsSaveDueAt)
         {
             settings.SaveIfDirty(s_inspectorSettingsDirectory);
-            _inspectorSettingsSaveDueAt = 0;
+            s_inspectorSettingsSaveDueAt = 0;
         }
+    }
+
+    /// <summary>Writes the shared inspector settings now if they changed: the editor calls it when it closes, before the delay of
+    /// <see cref="SaveSharedInspectorSettingsWhenDue"/> has run out.</summary>
+    internal static void SaveSharedInspectorSettings()
+    {
+        if (s_inspectorSettings != null && !string.IsNullOrWhiteSpace(s_inspectorSettingsDirectory))
+        {
+            s_inspectorSettings.SaveIfDirty(s_inspectorSettingsDirectory);
+        }
+
+        s_inspectorSettingsSaveDueAt = 0;
     }
 
     private void RefreshSelectedComponentEditor()

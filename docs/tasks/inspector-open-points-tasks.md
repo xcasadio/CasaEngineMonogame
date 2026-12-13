@@ -164,11 +164,12 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 - Commit : `feat(editor): show an unset optional cutscene number as empty`
 - Validation faite : 3 tests ajoutés à CutsceneDetailsPanelTests ; filtre Cutscene 2129/2129 ; build de l'éditeur 0 erreur.
 
-### ⏳ T1.4 — Réglages de l'Inspector écrits par l'éditeur (O4, D4)
+### ✅ T1.4 — Réglages de l'Inspector écrits par l'éditeur (O4, D4)
 
 - Fichiers : `EntityDetailsPanel.cs`, `GameEditor.cs` (`Update`, `OnExiting`), `DocumentInspectorSettings.cs` si son commentaire nomme `EntityDetailsPanel.Update`, tests.
 - Validation : tests ; build.
 - Commit : `fix(editor): save the inspector settings without the entity panel`
+- Validation faite : SharedInspectorSettingsSaveTests (2), EntityDetailsInspectorTests adaptés ; 150 tests ciblés passés ; build de l'éditeur 0 erreur. `EntityDetailsPanel.cs` : les refus de T1.5 et le registre de T1.8 sont dans leurs commits.
 
 ### ⏳ T1.5 — Refus pendant le Play journalisé (O6, D5)
 
