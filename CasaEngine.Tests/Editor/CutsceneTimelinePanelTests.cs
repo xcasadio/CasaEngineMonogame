@@ -510,6 +510,33 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     [Fact]
+    public void AClipBar_HasARightEdgeBeforeItsLengthIsKnown_AMeasureWithTheLengthWritesOnlyTheTimes_AndTheResizeWritesTheSpeed()
+    {
+        var (_, panel, document, session) = Open(WriteRetargetCutscene());
+        var clip = First<PlayClipCutsceneActionData>(session);
+        var item = FindItem(panel, clip);
+        Assert.True(item.CanResizeEnd);
+
+        // Without a length the release is refused, and nothing changes.
+        panel.Timeline!.CommitDraggedItemResize(item.Id, item.StartTime, 0.75f);
+        Assert.StartsWith("The length of the clip is not known", panel.LastResizeRefusal, StringComparison.Ordinal);
+        Assert.Equal(1f, clip.Speed);
+
+        // The clip length arrives (a world, a binding): the same rows, labels and shapes, so only the times are written.
+        document.SetTimelineClipDurationsForTests((entity, name) => entity == "$self" && name == "Swing" ? 1.5 : null);
+        var measured = CutsceneTimelineProjection.Build(session.Asset.RootAction, null, document.TimelineClipDurations, null, session.Asset.Roles);
+        Assert.True(panel.ApplyMeasuredLayout(measured));
+        item = FindItem(panel, clip);
+        Assert.True(item.CanResizeEnd);
+        Assert.Equal(1.5f, item.Duration, 3);
+
+        panel.Timeline.CommitDraggedItemResize(item.Id, item.StartTime, 0.75f);
+
+        Assert.Null(panel.LastResizeRefusal);
+        Assert.Equal(2f, clip.Speed, 4);
+    }
+
+    [Fact]
     public void TheProvider_GivesNoMenuForTheEmptySpace_ForATrackHeader_OrWithoutDocument()
     {
         var (_, panel, document, session) = OpenSample();

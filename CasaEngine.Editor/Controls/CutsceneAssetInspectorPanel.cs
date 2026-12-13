@@ -788,7 +788,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return refusal;
         }
 
-        var command = CutsceneActionDuration.TryCreateResize(_session!, action, durationSeconds, out string error);
+        // ADR-0314 (P7): the bar of a PlayClip takes its duration from the clip; resizing it writes its speed, from the length the
+        // timeline reads (the preview world, through the binding for a role).
+        string error;
+        var command = action is PlayClipCutsceneActionData playClip
+            ? CutsceneActionDuration.TryCreateClipResize(_session!, playClip, durationSeconds, FindClipSeconds(playClip), out error)
+            : CutsceneActionDuration.TryCreateResize(_session!, action, durationSeconds, out error);
         if (command == null)
         {
             return error;
@@ -797,6 +802,18 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         ExecuteCommand(historyContext, command);
         SetSelection(action);
         return null;
+    }
+
+    // The length of the clip of a PlayClip, as the timeline reads it, or null when it is not known.
+    private double? FindClipSeconds(PlayClipCutsceneActionData playClip)
+    {
+        var lookup = TimelineClipDurations;
+        if (lookup == null || string.IsNullOrEmpty(playClip.EntityName) || string.IsNullOrEmpty(playClip.Clip))
+        {
+            return null;
+        }
+
+        return lookup(playClip.EntityName, playClip.Clip);
     }
 
     private string? PreparePlace(CutsceneActionData action, double timelineSeconds, out EditorHistoryContext historyContext, out IEditorCommand? command)

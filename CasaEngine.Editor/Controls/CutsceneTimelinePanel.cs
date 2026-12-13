@@ -1077,9 +1077,11 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
             // ADR-0280: every primary item is editable (the delete key and the resize reach it); CanMove and CanResizeEnd say alone
             // what is dragged and what is resized. Only the bar of an action that declares a duration is resized, by its right edge.
+            // ADR-0314 (P7): the bar of a PlayClip that does not loop is resized too, to change its speed; the flag depends on the type
+            // and loop only, not on the clip length, so that it stays right when only the times are written (ADR-0310).
             bool canResize = source.Role == CutsceneTimelineItemRole.Action
-                && source.Shape == CutsceneTimelineItemShape.Bar
-                && CutsceneActionDuration.HasDeclaredDuration(source.Action);
+                && ((source.Shape == CutsceneTimelineItemShape.Bar && CutsceneActionDuration.HasDeclaredDuration(source.Action))
+                    || CutsceneActionDuration.ResizesClipSpeed(source.Action));
 
             // The times (start, duration, tooltip, room of the label) are written by ApplyTimes.
             var timelineItem = new TimelineItem

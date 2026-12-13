@@ -19,7 +19,7 @@ public enum CutsceneDurationUnit
 /// and the undoable command that resizes it from the timeline. Only the twelve types that declare a duration have one:
 /// Wait, WaitFrames, FadeScreen, FadeScreenFrames, FadeMusic, TintSprite, PlayMusic, StopMusic and, in seconds, the entity
 /// gestures FaceEntity, MoveRelative, MoveBy and RestoreTransform (ADR-0303). PlayClip has none: its bar is the length of
-/// the clip, or the measured duration of the play.
+/// the clip, or the measured duration of the play; resizing the bar of a PlayClip that does not loop changes its speed (ADR-0314).
 /// </summary>
 public static class CutsceneActionDuration
 {
@@ -157,6 +157,84 @@ public static class CutsceneActionDuration
         string description = $"Resize {action.Type} to {AlignSeconds(seconds).ToString("0.###", CultureInfo.InvariantCulture)} s";
         return new EditorCompositeCommand(description, new SetCutsceneActionPropertyCommand(session, action, property, AlignedValue(seconds, unit)));
     }
+
+    /// <summary>
+    /// True when the bar of <paramref name="action"/> has a right edge that changes its speed (ADR-0314, P7): a PlayClip that does
+    /// not loop. The answer depends on the type and <c>loop</c> only, never on a time, so that it stays right when only the times of
+    /// the timeline are written (ADR-0310).
+    /// </summary>
+    public static bool ResizesClipSpeed(CutsceneActionData action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return action is PlayClipCutsceneActionData { Loop: false };
+    }
+
+    /// <summary>
+    /// The reason the bar of a PlayClip cannot be resized to <paramref name="seconds"/>, or null when it can (ADR-0314, P7): an action
+    /// that is not in the cutscene, a clip that loops, a duration that is not a number, an unknown clip length, a fixed start at or
+    /// after the end of the clip, and a speed that is already the one of the action.
+    /// </summary>
+    /// <param name="clipSeconds">The length of the clip in the preview world, or null when it is not known.</param>
+    public static string? GetClipResizeRefusal(CutsceneEditSession session, PlayClipCutsceneActionData action, double seconds, double? clipSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(action);
+
+        var root = session.Asset.RootAction;
+        if (root == null || !CutsceneActionTree.Contains(root, action))
+        {
+            return "The action is not in the cutscene.";
+        }
+
+        if (action.Loop)
+        {
+            return "A clip that loops has no end: it cannot be resized.";
+        }
+
+        if (!double.IsFinite(seconds))
+        {
+            return "The duration must be a number of seconds.";
+        }
+
+        if (clipSeconds is not { } length || !double.IsFinite(length))
+        {
+            return "The length of the clip is not known: preview the cutscene in a world that has its entity, or that binds its role.";
+        }
+
+        double playable = PlayableSeconds(action, length);
+        if (!(playable > 0))
+        {
+            return "The clip starts at or after its end: there is nothing to resize.";
+        }
+
+        return ClipSpeed(playable, seconds) == action.Speed ? "The clip already has this duration." : null;
+    }
+
+    /// <summary>
+    /// Creates the command that resizes the bar of a PlayClip (ADR-0314, P7), as one history entry: the duration is aligned on 1/60 s,
+    /// at least one frame, then <c>speed</c> = (clip length − <c>start_seconds</c>) / duration. Returns null, with the reason, when the
+    /// resize is refused (<see cref="GetClipResizeRefusal"/>).
+    /// </summary>
+    public static IEditorCommand? TryCreateClipResize(CutsceneEditSession session, PlayClipCutsceneActionData action, double seconds, double? clipSeconds, out string error)
+    {
+        error = GetClipResizeRefusal(session, action, seconds, clipSeconds) ?? string.Empty;
+        if (error.Length > 0)
+        {
+            return null;
+        }
+
+        var property = CutsceneActionPropertyEditor.FindProperty(action, "speed")!;
+        float speed = ClipSpeed(PlayableSeconds(action, clipSeconds!.Value), seconds);
+        string description = $"Resize {action.Type} to {AlignSeconds(seconds).ToString("0.###", CultureInfo.InvariantCulture)} s";
+        return new EditorCompositeCommand(description, new SetCutsceneActionPropertyCommand(session, action, property, speed));
+    }
+
+    // A clip that does not loop plays from its fixed start (ADR-0305), as the projection draws it.
+    private static double PlayableSeconds(PlayClipCutsceneActionData action, double clipSeconds)
+        => float.IsFinite(action.StartSeconds) && action.StartSeconds > 0f ? clipSeconds - action.StartSeconds : clipSeconds;
+
+    private static float ClipSpeed(double playableSeconds, double seconds)
+        => (float)(playableSeconds / AlignSeconds(seconds));
 
     // The boxed value the property takes: a float of seconds, or an int of frames.
     private static object AlignedValue(double seconds, CutsceneDurationUnit unit)
