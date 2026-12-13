@@ -131,7 +131,7 @@ Aucune modification préexistante dans l'arbre de travail.
 
 ## Phase 1 — Durée d'un clip glTF
 
-### ⏳ T1.1 — Lire `extras.duration_seconds` d'une animation glTF
+### ✅ T1.1 — Lire `extras.duration_seconds` d'une animation glTF
 
 - Objectif : une animation glTF dont les `extras` donnent `duration_seconds` prend cette durée, si elle n'est pas plus courte que sa dernière clé (sinon erreur d'asset avec le nom du modèle et de l'animation) ; sans cette clé, la durée reste `animation.Duration`. En boucle, la période est cette durée : N clés bouclent N − 1 → 0 ; jouée une fois, l'animation tient la dernière clé jusqu'à la fin.
 - Fichiers : `CasaEngine/Framework/Assets/Animations/GltfRiggedModelReader.cs`, `CasaEngine/Framework/Rendering/Models/RiggedModel.cs` si la durée passe par lui, `CasaEngine.Tests/Animation/GltfRiggedModelReaderTests.cs`, `docs/engine/` (doc du lecteur glTF, section des animations).
@@ -140,6 +140,7 @@ Aucune modification préexistante dans l'arbre de travail.
   2. Porter la durée jusqu'à `AnimationClip.DurationSeconds` ; vérifier que `DurationInSecondsLooping` (`:698`) et `RiggedModel.cs:336-365` restent cohérents.
   3. Tests sur une fixture générée : sans `extras` (inchangé), avec `extras` plus longue (durée, boucle N − 1 → 0 à mi-chemin de l'écart, arrêt sur la dernière clé), plus courte (refusée).
 - Validation : build, tests.
+- Note (2026-12-13) : `GltfRiggedModelReader.DurationSecondsKey`, lecture dans `BuildOriginalAnimations` (le modèle est refusé si la valeur n'est pas un nombre fini ou si elle est plus courte que la dernière clé) ; `RiggedModel` n'a pas changé, il reçoit la durée par `DurationInSeconds`. Quatre tests dans `GltfRiggedModelReaderTests` (sans `extras`, boucle et arrêt, durée courte, valeur invalide) ; 62 tests des lecteurs et de l'horloge verts ; doc `skinned-mesh-animation.md`.
 - Commit : `feat(animation): read a glTF animation duration from its extras`
 
 ---

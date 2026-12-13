@@ -40,6 +40,12 @@ public sealed class GltfRiggedModelReader
     private readonly Effect _effectToUse;
     private const int DefaultAnimatedFramesPerSecondLod = 24;
     private const float AddedLoopingDuration = 0.5f;
+
+    /// <summary>
+    /// Key of an animation's <c>extras</c> that gives its duration in seconds (ADR-0317), when it differs from the time of
+    /// its last key: N keys sampled at a rate then loop N - 1 to 0 without a repeated end key.
+    /// </summary>
+    public const string DurationSecondsKey = "duration_seconds";
     /// <summary>The name of the root the reader adds when the scene has no single top-level node.</summary>
     internal const string SyntheticRootName = "__GltfRoot__";
 
@@ -203,7 +209,10 @@ public sealed class GltfRiggedModelReader
             ReadMaterialsWithoutPrimitive(model, root, materials, filePath);
         }
 
-        BuildOriginalAnimations(model, root, nodeMap);
+        if (!BuildOriginalAnimations(model, root, nodeMap, filePath))
+        {
+            return false;
+        }
 
         model.InitializeRuntimeAnimation();
         return true;
@@ -681,24 +690,30 @@ public sealed class GltfRiggedModelReader
     //  Animations
     // ------------------------------------------------------------------
 
-    private void BuildOriginalAnimations(
+    private bool BuildOriginalAnimations(
         RiggedModel model,
         GltfModelRoot root,
-        IReadOnlyDictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap)
+        IReadOnlyDictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap,
+        string filePath)
     {
         var cubicWarningLogged = false;
         foreach (var animation in root.LogicalAnimations)
         {
+            if (!TryReadAnimationDuration(animation, filePath, out double duration))
+            {
+                return false;
+            }
+
             var modelAnim = new RiggedModel.RiggedAnimation
             {
                 AnimationName = animation.Name ?? string.Empty,
                 TicksPerSecond = 1.0,
-                DurationInTicks = animation.Duration,
-                DurationInSeconds = animation.Duration,
-                DurationInSecondsLooping = animation.Duration + AddedLoopingDuration,
+                DurationInTicks = duration,
+                DurationInSeconds = duration,
+                DurationInSecondsLooping = duration + AddedLoopingDuration,
                 HasNodeAnimations = true,
                 HasMeshAnimations = false,
-                TotalFrames = (int)(animation.Duration * DefaultAnimatedFramesPerSecondLod),
+                TotalFrames = (int)(duration * DefaultAnimatedFramesPerSecondLod),
                 SecondsPerFrame = 1.0 / DefaultAnimatedFramesPerSecondLod,
                 AnimatedNodes = new List<RiggedModel.RiggedAnimationNodes>(),
             };
@@ -714,6 +729,39 @@ public sealed class GltfRiggedModelReader
 
             model.OriginalAnimations.Add(modelAnim);
         }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The duration of <paramref name="animation"/>: <c>extras.duration_seconds</c> when present (ADR-0317), otherwise the
+    /// time of its last key. A duration that is not a finite number, or that is shorter than the last key, is an error.
+    /// </summary>
+    private static bool TryReadAnimationDuration(GltfAnimation animation, string filePath, out double duration)
+    {
+        duration = animation.Duration;
+        if (animation.Extras is not System.Text.Json.Nodes.JsonObject extras
+            || !extras.TryGetPropertyValue(DurationSecondsKey, out System.Text.Json.Nodes.JsonNode node))
+        {
+            return true;
+        }
+
+        if (node is not System.Text.Json.Nodes.JsonValue value
+            || !value.TryGetValue(out double declared)
+            || !double.IsFinite(declared))
+        {
+            Logs.WriteError($"Rigged model '{filePath}', animation '{animation.Name}': extras.{DurationSecondsKey} '{node?.ToJsonString()}' is not a finite number.");
+            return false;
+        }
+
+        if (declared < animation.Duration)
+        {
+            Logs.WriteError($"Rigged model '{filePath}', animation '{animation.Name}': extras.{DurationSecondsKey} {declared} is shorter than its last key at {animation.Duration} s.");
+            return false;
+        }
+
+        duration = declared;
+        return true;
     }
 
     private static IEnumerable<KeyValuePair<GltfNode, RiggedModel.RiggedModelNode>> EnumerateNodeMap(
