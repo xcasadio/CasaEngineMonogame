@@ -11,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0315 on a real device: a component in <see cref="SkinnedBlendLayering.NearestLayer"/> blends only its nearest layer where it covers
+/// ADR-0316 on a real device: a component in <see cref="SkinnedBlendLayering.NearestLayer"/> blends only its nearest layer where it covers
 /// itself; <see cref="SkinnedBlendLayering.AllLayers"/> blends every layer; a transparent primitive of another component that lies behind
 /// stays visible when it is sorted before the component and is hidden where the component covers it when it is sorted after. Every case
 /// runs through the renderer's own transparent list and through the view's transparent queue. The scene of <see cref="SkinnedGpuScene"/>:
@@ -97,7 +97,7 @@ public class SkinnedMeshNearestLayerGpuTests
                 Submit(renderer, device, frame, viewQueue);
 
                 // Sorted before: the other quad is drawn first and stays under the nearest layer. Sorted after: the depth written by the
-                // layered component rejects it where the component covers it (ADR-0315, consequences).
+                // layered component rejects it where the component covers it (ADR-0316, consequences).
                 Vector4 expected = Background();
                 if (!sortedAfter)
                 {

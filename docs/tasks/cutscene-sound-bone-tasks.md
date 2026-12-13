@@ -23,7 +23,7 @@ Pourquoi : un modèle qui avance par le mouvement des os de son clip garde sa ra
 - Tests existants : `CasaEngine.Tests/Cutscenes/PlaySoundAtEntityCutsceneActionTests.cs` (voix au départ à la racine, sur un backend factice).
 - ADR-0303 P6 (`Accepted`, `docs/decisions/0303-cutscenes-drive-entity-gestures.md:45`) dit : « The sound does not follow the entity », et la doc moteur renvoie un son qui suit à `SoundEmitterComponent` (`docs/engine/cutscene_commandes_sequentielles_async_coroutine.md:247`). `SoundEmitterComponent` est un composant de scène : sa voix suit sa propre transformation (son en-tête), donc une entité, pas un os ; il est posé dans le monde d'avance, pas lancé par une action. Une décision ne se réécrit pas : un changement est un nouvel ADR qui remplace l'ancien en partie (`docs/decisions/README.md:11`, exemple `:30`).
 - La fabrique jette aujourd'hui la poignée de voix que rend `AudioService.PlaySoundAt` (`CutsceneActionCoroutineFactory.cs:1019-1034`) ; le suivi en aura besoin. Le `PlayClip` détaché s'arrête déjà de lui-même par `IsPlayAborted(playToken) || !IsPlayingToken(playToken)` (`:848`), et `StopOwnedWork` arrête toutes les coroutines du directeur (`CutsceneDirector.cs:544-549`).
-- Dernier ADR : 0314. Arbre de travail propre ; d'autres branches peuvent prendre un numéro : à revérifier à la fusion. Renuméroté 0315 → 0316 le 2026-12-13 à la demande du coordinateur (0315 est pris par une autre branche du moteur) ; les messages des commits d'avant ce renumérotage disent encore ADR-0315.
+- Dernier ADR : 0314. Arbre de travail propre ; d'autres branches peuvent prendre un numéro : à revérifier à la fusion. Renuméroté 0315 → 0316 le 2026-12-13 à la demande du coordinateur (0315 est pris par une autre branche du moteur) ; les messages des commits d'avant ce renumérotage disent encore ADR-0316.
 
 ## Propositions à faire approuver
 
@@ -66,13 +66,13 @@ P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (
 
 ## Phase 0 — Décision
 
-### ✅ T0.1 — ADR-0316 et index
+### ✅ T0.1 — ADR-0317 et index
 
 - Objectif : l'ADR `Proposed` « A cutscene sound may be placed on a bone of its entity, and may follow it », avec P1 à P5 tels qu'approuvés. Il remplace en partie l'ADR-0303 P6 : « the sound does not follow the entity » ne vaut plus que sans `follow`. Alternatives rejetées, avec leur raison : le repli silencieux sur la racine (P2) ; un `SoundEmitterComponent` (sa voix suit une transformation de scène, donc une entité et pas un os, et il est posé dans le monde avant la lecture, alors qu'un son de séquence est un tir unique lancé par une action).
-- Fichiers : `docs/decisions/0316-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md`, `docs/decisions/0303-cutscenes-drive-entity-gestures.md` (seule sa ligne `Status` change, au même texte que l'index ; le texte de la décision reste tel quel, `README.md:11`), `docs/decisions/README.md` (la ligne de 0316, et celle de 0303, dont l'état devient « Accepted (P6 no-follow superseded in part by ADR-0316) », sur le modèle de `README.md:30`), ce plan, `docs/tasks/README.md`.
-- Validation : `bash Tools/check-docs.sh --strict` sur les fichiers touchés ; la ligne `Status` de l'ADR-0303 (`0303-cutscenes-drive-entity-gestures.md:3`) et sa ligne dans l'index portent le même texte de remplacement partiel, et aucune autre ligne de l'ADR-0303 ne change ; l'ADR-0316 cite l'ADR-0303 P6 et écarte `SoundEmitterComponent` avec sa raison.
-- Commit : `docs(cutscene): decide the bone and follow of a cutscene sound (ADR-0316)`
-- Fait (2026-12-13) : ADR-0316 `Proposed`, ligne `Status` de l'ADR-0303 et sa ligne d'index au même texte de remplacement partiel ; `bash Tools/check-docs.sh --strict --only` sur les cinq fichiers touchés : code de sortie 0.
+- Fichiers : `docs/decisions/0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md`, `docs/decisions/0303-cutscenes-drive-entity-gestures.md` (seule sa ligne `Status` change, au même texte que l'index ; le texte de la décision reste tel quel, `README.md:11`), `docs/decisions/README.md` (la ligne de 0316, et celle de 0303, dont l'état devient « Accepted (P6 no-follow superseded in part by ADR-0317) », sur le modèle de `README.md:30`), ce plan, `docs/tasks/README.md`.
+- Validation : `bash Tools/check-docs.sh --strict` sur les fichiers touchés ; la ligne `Status` de l'ADR-0303 (`0303-cutscenes-drive-entity-gestures.md:3`) et sa ligne dans l'index portent le même texte de remplacement partiel, et aucune autre ligne de l'ADR-0303 ne change ; l'ADR-0317 cite l'ADR-0303 P6 et écarte `SoundEmitterComponent` avec sa raison.
+- Commit : `docs(cutscene): decide the bone and follow of a cutscene sound (ADR-0317)`
+- Fait (2026-12-13) : ADR-0317 `Proposed`, ligne `Status` de l'ADR-0303 et sa ligne d'index au même texte de remplacement partiel ; `bash Tools/check-docs.sh --strict --only` sur les cinq fichiers touchés : code de sortie 0.
 
 ## Phase 1 — Runtime
 
@@ -137,9 +137,9 @@ P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (
 
 ## Vérification indépendante (2026-12-13)
 
-- Branche rebasée sur le `main` local du moteur `655601887` (fusion de l'ADR-0315 d'un autre chantier), à la demande du coordinateur ; conflit d'index résolu en gardant les deux lignes.
+- Branche rebasée sur le `main` local du moteur `655601887` (fusion de l'ADR-0316 d'un autre chantier), à la demande du coordinateur ; conflit d'index résolu en gardant les deux lignes.
 - Trois vérificateurs en parallèle : exécution (CONFIRMED, une remarque P3), format et éditeur (CONFIRMED, deux remarques), cohérence d'ensemble (REFUTED : une P2, deux P3, deux P4).
-- Corrigé : P2, le son spatial de la démo n'était pas copié avec les démos (`Content.mgcb`), le clic ne jouait plus ; P3, un suivi gardait l'index d'un joint d'un ancien squelette après un changement de modèle (il s'arrête désormais, test ajouté) ; P3, les icônes de ce plan et la note de recette des démos ; P4, les conditions d'arrêt de la doc et de l'ADR-0316 (source illisible).
+- Corrigé : P2, le son spatial de la démo n'était pas copié avec les démos (`Content.mgcb`), le clic ne jouait plus ; P3, un suivi gardait l'index d'un joint d'un ancien squelette après un changement de modèle (il s'arrête désormais, test ajouté) ; P3, les icônes de ce plan et la note de recette des démos ; P4, les conditions d'arrêt de la doc et de l'ADR-0317 (source illisible).
 - Reporté, convention existante du format : un `"follow": false` écrit à la main est signalé comme perte au chargement par l'éditeur, comme `"lifetime": "World"` ; un `bone` fait d'espaces est refusé au rechargement, comme `entity`. Écart assumé : la démo joue un seul son (os et suivi), pas deux.
 - Commits hors tâche : `fix(demos)` (clés du `.sound` que l'éditeur réécrit), `fix(cutscene)` (changement de squelette), `fix(demos)` (déploiement du son), et ce commit de plan.
 

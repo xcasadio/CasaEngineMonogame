@@ -114,7 +114,7 @@ internal static class CutsceneActionCoroutineFactory
                     AudioVoiceHandle voice = PlaySoundAt(playSoundAction, world, soundService, soundPosition);
                     if (playSoundAction.Follow && voice != AudioVoiceHandle.None)
                     {
-                        // ADR-0316 P4: detached, so the action ends now, like a PlaySound; started now, the coroutine first runs on
+                        // ADR-0317 P4: detached, so the action ends now, like a PlaySound; started now, the coroutine first runs on
                         // this same step (ADR-0306 P2), where the voice is already at the source.
                         owner.Coroutines.StartCoroutine(FollowSoundSource(owner, world, soundService, voice, soundSource, playToken), owner, "Cutscene.PlaySound.Follow");
                     }
@@ -1024,7 +1024,7 @@ internal static class CutsceneActionCoroutineFactory
     /// <summary>
     /// The same sound, with the same overrides, owner and lifetime, played at <paramref name="position"/> (ADR-0303). A sound
     /// whose asset is not spatial plays as <see cref="PlaySound(PlaySoundCutsceneActionData, World, AudioService)"/> does: the
-    /// position only matters to a spatial asset. Returns the voice, which a follow moves (ADR-0316), or
+    /// position only matters to a spatial asset. Returns the voice, which a follow moves (ADR-0317), or
     /// <see cref="AudioVoiceHandle.None"/> when nothing started.
     /// </summary>
     private static AudioVoiceHandle PlaySoundAt(PlaySoundCutsceneActionData action, World world, AudioService audioService, System.Numerics.Vector3 position)
@@ -1048,7 +1048,7 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// ADR-0316 P4: moves a voice to its source on each update of the director, from the step it starts on. Stops, leaving the voice
+    /// ADR-0317 P4: moves a voice to its source on each update of the director, from the step it starts on. Stops, leaving the voice
     /// at its last position, at the first of: the play is aborted or no longer the one playing (as <see cref="PoseClipOnSteps"/>),
     /// the voice is gone, the entity left the world, or the source can no longer be read. Allocates nothing per update.
     /// </summary>
@@ -1066,7 +1066,7 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// What a PlaySound action with an entity is played at (ADR-0303, ADR-0316): the root component of the entity, or with a
+    /// What a PlaySound action with an entity is played at (ADR-0303, ADR-0317): the root component of the entity, or with a
     /// bone a joint of the mesh <c>PlayClip</c> would use. Read once when the action starts, again on each update when it follows.
     /// </summary>
     private readonly struct SoundSource
@@ -1093,7 +1093,7 @@ internal static class CutsceneActionCoroutineFactory
     /// <summary>
     /// The source of a PlaySound action with an entity, resolved when the action starts. Fails, naming the entity, when it is
     /// not in the world or has no root component; with a bone, also naming the bone, when the entity has no
-    /// <see cref="SkinnedMeshComponent"/>, the mesh has no pose, or its skeleton has no such joint (ADR-0316 P2).
+    /// <see cref="SkinnedMeshComponent"/>, the mesh has no pose, or its skeleton has no such joint (ADR-0317 P2).
     /// </summary>
     private static bool TryGetSoundSource(PlaySoundCutsceneActionData action, World world, CutsceneDirector owner, out SoundSource source, out string failure)
     {

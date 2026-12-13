@@ -1,4 +1,4 @@
-# ADR-0315: Skinned meshes can blend their nearest layer only
+# ADR-0316: Skinned meshes can blend their nearest layer only
 
 - **Status**: Proposed
 - **Date**: 2026-12-13

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
@@ -15,6 +16,7 @@ using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Scene.World;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended;
@@ -25,6 +27,16 @@ namespace CasaEngine.Editor.Controls;
 
 public sealed class ParticleAssetInspectorPanel : IDisposable
 {
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "particle";
+
+    /// <summary>Editor key of the texture selector of an emitter, narrowed to the texture assets.</summary>
+    internal const string TextureEditorKey = "particle-texture";
+
+    /// <summary>What a new emitter and a new burst hold: the value a row goes back to when it is reset.</summary>
+    private static readonly ParticleEmitterDefinition Defaults = new();
+    private static readonly ParticleBurst DefaultBurst = new();
+
     private readonly MGWindow _window;
     private readonly ParticlePreviewViewport _particlePreview;
     private readonly GraphicsDevice _graphicsDevice;
@@ -37,7 +49,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
-    private MGStackPanel _emitterStack;
+    private MGInspector _inspector;
 
     private ParticleEffectAsset _particleAsset;
     private string _loadedRelativePath;
@@ -67,6 +79,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     public bool IsDirty => _isDirty;
 
     public event Action<ParticleAssetInspectorPanel> DirtyStateChanged;
+
+    /// <summary>The inspector control of the panel, created by <see cref="CreateContent"/>. For tests.</summary>
+    internal MGInspector Inspector => _inspector;
 
     public MGElement CreateContent()
     {
@@ -103,14 +118,16 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         toolbar.TryAddChild(CreateButton("Save", SaveLoadedAsset));
         toolbar.TryAddChild(CreateButton("Reload", ReloadLoadedAsset));
 
-        _emitterStack = new MGStackPanel(_window, Orientation.Vertical)
+        // The asset and emitter fields: one inspector, kept for the panel's lifetime, with its own scrolling and search.
+        _inspector = new MGInspector(_window)
         {
-            Spacing = 4,
-            Margin = new Thickness(8, 0, 8, 8),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = CreateEditorRegistry(),
+            Margin = new Thickness(6, 0, 6, 6),
         };
-
-        var scrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
-        scrollViewer.SetContent(_emitterStack);
+        DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
 
         _root = new MGDockPanel(_window);
         _root.TryAddChild(_headerText, Dock.Top);
@@ -123,7 +140,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             _root.TryAddChild(_particlePreview.CreateInspectorSection(), Dock.Top);
         }
 
-        _root.TryAddChild(scrollViewer, Dock.Top);
+        _root.TryAddChild(_inspector, Dock.Top);
 
         RefreshInspector();
         return _root;
@@ -197,6 +214,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         ArgumentNullException.ThrowIfNull(particleAsset);
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
 
+        // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
+        _inspector?.CommitPendingEdit();
         _particleAsset = particleAsset;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         _savedSnapshot = SerializeParticleAsset(particleAsset);
@@ -431,18 +450,17 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     private void RefreshInspector()
     {
-        if (_emitterStack == null || _headerText == null || _sourceText == null || _statusText == null)
+        if (_inspector == null || _headerText == null || _sourceText == null || _statusText == null)
         {
             return;
         }
-
-        _emitterStack.TryRemoveAll();
 
         if (_particleAsset == null)
         {
             _headerText.Text = "[b]Particle Inspector[/b]";
             _sourceText.Text = "No particle asset loaded.";
             _statusText.Text = "Open a .particle asset from the Content Browser.";
+            _inspector.Tree = InspectorTree.Empty;
             return;
         }
 
@@ -450,94 +468,172 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         RefreshSourceText();
         RefreshStatusText();
 
-        _emitterStack.TryAddChild(BuildSectionHeader("Asset"));
-        _emitterStack.TryAddChild(BuildPropertyRow("Name", CreateTextBox(_particleAsset.Name, value => ApplyChange(() =>
-        {
-            _particleAsset.Name = string.IsNullOrWhiteSpace(value) ? "Particle Effect" : value;
-            RefreshHeaderText();
-        }, "Name"))));
+        var builder = new InspectorBuilder();
+        builder.Category("asset", "Asset").Property(
+            "name",
+            CreateProperty(
+                "Name",
+                () => _particleAsset.Name ?? string.Empty,
+                value =>
+                {
+                    _particleAsset.Name = string.IsNullOrWhiteSpace(value) ? "Particle Effect" : value;
+                    RefreshHeaderText();
+                },
+                "Particle Effect"),
+            "Name");
 
-        _emitterStack.TryAddChild(BuildSectionHeader($"Emitters ({_particleAsset.Emitters.Count})"));
-        _emitterStack.TryAddChild(BuildPropertyRow("Emitters", CreateButton("Add Emitter", AddEmitter)));
+        var emitters = builder.Category("emitters", $"Emitters ({_particleAsset.Emitters.Count})");
+        emitters.CustomRow("add", CreateButton("Add Emitter", AddEmitter), spansRow: true);
         if (_particleAsset.Emitters.Count == 0)
         {
-            _emitterStack.TryAddChild(BuildText("No emitters in asset."));
-            return;
+            emitters.Header("none", "No emitters in asset.");
         }
 
         for (int emitterIndex = 0; emitterIndex < _particleAsset.Emitters.Count; emitterIndex++)
         {
-            BuildEmitterEditor(_particleAsset.Emitters[emitterIndex], emitterIndex);
+            BuildEmitterGroup(emitters, _particleAsset.Emitters[emitterIndex], emitterIndex);
         }
+
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
     }
 
-    private void BuildEmitterEditor(ParticleEmitterDefinition emitter, int emitterIndex)
+    /// <summary>One group per emitter: its numbers, enums, colors and texture as properties, its bursts as a group each, and its
+    /// curves and gradients as custom rows. Every row writes through <see cref="ApplyChange"/>.</summary>
+    private void BuildEmitterGroup(InspectorNodeBuilder emitters, ParticleEmitterDefinition emitter, int emitterIndex)
     {
-        if (_emitterStack == null)
-        {
-            return;
-        }
-
         string sectionName = string.IsNullOrWhiteSpace(emitter.Name) ? $"Emitter {emitterIndex + 1}" : emitter.Name;
-        _emitterStack.TryAddChild(BuildSectionHeader($"{emitterIndex + 1}. {sectionName}"));
-        _emitterStack.TryAddChild(BuildPropertyRow("Emitter", CreateButton("Remove", () => RemoveEmitter(emitterIndex))));
+        var group = emitters.Group($"emitter{emitterIndex}", $"{emitterIndex + 1}. {sectionName}");
+        group.CustomRow("remove", CreateButton("Remove", () => RemoveEmitter(emitterIndex)), "Emitter", spansRow: false);
 
-        _emitterStack.TryAddChild(BuildPropertyRow("Emitter Name", CreateTextBox(emitter.Name, value => ApplyChange(() => emitter.Name = value, "Emitter Name"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Enabled", CreateCheckBox(emitter.Enabled, value => ApplyChange(() => emitter.Enabled = value, "Enabled"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Duration", CreateFloatField(emitter.Duration, 0.01f, 3600.0f, 0.1f, value => ApplyChange(() => emitter.Duration = value, "Duration"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Looping", CreateCheckBox(emitter.Looping, value => ApplyChange(() => emitter.Looping = value, "Looping"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Max Particles", CreateIntField(emitter.MaxParticles, 1, 100000, value => ApplyChange(() => emitter.MaxParticles = value, "Max Particles"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Rate", CreateFloatField(emitter.Emission.RateOverTime, 0.0f, 100000.0f, 1.0f, value => ApplyChange(() => emitter.Emission.RateOverTime = value, "Rate"))));
-        BuildBurstEditor(emitter, emitterIndex);
-        _emitterStack.TryAddChild(BuildPropertyRow("Shape", CreateEnumCombo(emitter.Shape.ShapeType, value => ApplyChange(() => emitter.Shape.ShapeType = value, "Shape"))));
+        group.Property("name", CreateProperty("Emitter Name", () => emitter.Name ?? string.Empty, value => emitter.Name = value, Defaults.Name), "Emitter Name");
+        group.Property("enabled", CreateProperty("Enabled", () => emitter.Enabled, value => emitter.Enabled = value, Defaults.Enabled), "Enabled");
+        group.Property("duration", CreateFloat("Duration", () => emitter.Duration, 0.01f, 3600f, 0.1f, value => emitter.Duration = value, Defaults.Duration), "Duration");
+        group.Property("looping", CreateProperty("Looping", () => emitter.Looping, value => emitter.Looping = value, Defaults.Looping), "Looping");
+        group.Property("maxparticles", CreateInt("Max Particles", () => emitter.MaxParticles, 1, 100000, value => emitter.MaxParticles = value, Defaults.MaxParticles), "Max Particles");
+        group.Property("rate", CreateFloat("Rate", () => emitter.Emission.RateOverTime, 0f, 100000f, 1f, value => emitter.Emission.RateOverTime = value, Defaults.Emission.RateOverTime), "Rate");
+        BuildBurstGroup(group, emitter, emitterIndex);
+        group.Property("shape", CreateProperty("Shape", () => emitter.Shape.ShapeType, value => emitter.Shape.ShapeType = value, Defaults.Shape.ShapeType), "Shape");
 
-        _emitterStack.TryAddChild(BuildPropertyRow("Lifetime Min", CreateFloatField(emitter.Initial.Lifetime.Min, 0.001f, 3600.0f, 0.1f, value => ApplyChange(() => emitter.Initial.Lifetime = new FloatRange(value, emitter.Initial.Lifetime.Max), "Lifetime Min"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Lifetime Max", CreateFloatField(emitter.Initial.Lifetime.Max, 0.001f, 3600.0f, 0.1f, value => ApplyChange(() => emitter.Initial.Lifetime = new FloatRange(emitter.Initial.Lifetime.Min, value), "Lifetime Max"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Speed Min", CreateFloatField(emitter.Initial.Speed.Min, 0.0f, 100000.0f, 0.1f, value => ApplyChange(() => emitter.Initial.Speed = new FloatRange(value, emitter.Initial.Speed.Max), "Speed Min"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Speed Max", CreateFloatField(emitter.Initial.Speed.Max, 0.0f, 100000.0f, 0.1f, value => ApplyChange(() => emitter.Initial.Speed = new FloatRange(emitter.Initial.Speed.Min, value), "Speed Max"))));
+        group.Property("lifetimemin", CreateFloat("Lifetime Min", () => emitter.Initial.Lifetime.Min, 0.001f, 3600f, 0.1f, value => emitter.Initial.Lifetime = new FloatRange(value, emitter.Initial.Lifetime.Max), Defaults.Initial.Lifetime.Min), "Lifetime Min");
+        group.Property("lifetimemax", CreateFloat("Lifetime Max", () => emitter.Initial.Lifetime.Max, 0.001f, 3600f, 0.1f, value => emitter.Initial.Lifetime = new FloatRange(emitter.Initial.Lifetime.Min, value), Defaults.Initial.Lifetime.Max), "Lifetime Max");
+        group.Property("speedmin", CreateFloat("Speed Min", () => emitter.Initial.Speed.Min, 0f, 100000f, 0.1f, value => emitter.Initial.Speed = new FloatRange(value, emitter.Initial.Speed.Max), Defaults.Initial.Speed.Min), "Speed Min");
+        group.Property("speedmax", CreateFloat("Speed Max", () => emitter.Initial.Speed.Max, 0f, 100000f, 0.1f, value => emitter.Initial.Speed = new FloatRange(emitter.Initial.Speed.Min, value), Defaults.Initial.Speed.Max), "Speed Max");
 
-        _emitterStack.TryAddChild(BuildPropertyRow("Size Min", CreateVector2RangeEditor(emitter.Initial.Size.Min, value => ApplyChange(() => emitter.Initial.Size = new Vector2Range(value, emitter.Initial.Size.Max), "Size Min"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Size Max", CreateVector2RangeEditor(emitter.Initial.Size.Max, value => ApplyChange(() => emitter.Initial.Size = new Vector2Range(emitter.Initial.Size.Min, value), "Size Max"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Color", CreateColorEditor(GetGradientPreviewColor(emitter.Initial.StartColor), value => ApplyChange(() => emitter.Initial.StartColor = ColorGradient.Constant(value), "Color"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Texture", CreateTextureSelector(emitter)));
-        _emitterStack.TryAddChild(BuildPropertyRow("Blend", CreateEnumCombo(emitter.Renderer.BlendMode, value => ApplyChange(() => emitter.Renderer.BlendMode = value, "Blend"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Flipbook Columns", CreateIntField(emitter.Renderer.Flipbook.Columns, 1, 64, value => ApplyChange(() => emitter.Renderer.Flipbook.Columns = value, "Flipbook Columns"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Flipbook Rows", CreateIntField(emitter.Renderer.Flipbook.Rows, 1, 64, value => ApplyChange(() => emitter.Renderer.Flipbook.Rows = value, "Flipbook Rows"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Flipbook Frames", CreateIntField(emitter.Renderer.Flipbook.FrameCount, 1, 4096, value => ApplyChange(() => emitter.Renderer.Flipbook.FrameCount = value, "Flipbook Frames"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Random Frame", CreateCheckBox(emitter.Renderer.Flipbook.RandomStartFrame, value => ApplyChange(() => emitter.Renderer.Flipbook.RandomStartFrame = value, "Random Frame"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Flipbook FPS", CreateFloatField(emitter.Renderer.Flipbook.FramesPerSecond, 0.0f, 240.0f, 1.0f, value => ApplyChange(() => emitter.Renderer.Flipbook.FramesPerSecond = value, "Flipbook FPS"))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Flipbook Curve", CreateCurveEditor(emitter.Renderer.Flipbook.FrameOverLifetime, (value, refresh) => ApplyChange(() => emitter.Renderer.Flipbook.FrameOverLifetime = value, "Flipbook Curve", refresh))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Start Gradient", CreateGradientEditor(emitter.Initial.StartColor, (value, refresh) => ApplyChange(() => emitter.Initial.StartColor = value, "Start Gradient", refresh))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Size Curve", CreateCurveEditor(emitter.Simulation.SizeOverLifetime, (value, refresh) => ApplyChange(() => emitter.Simulation.SizeOverLifetime = value, "Size Curve", refresh))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Alpha Curve", CreateCurveEditor(emitter.Simulation.AlphaOverLifetime, (value, refresh) => ApplyChange(() => emitter.Simulation.AlphaOverLifetime = value, "Alpha Curve", refresh))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Velocity Curve", CreateCurveEditor(emitter.Simulation.VelocityOverLifetime, (value, refresh) => ApplyChange(() => emitter.Simulation.VelocityOverLifetime = value, "Velocity Curve", refresh))));
-        _emitterStack.TryAddChild(BuildPropertyRow("Color Lifetime", CreateGradientEditor(emitter.Simulation.ColorOverLifetime, (value, refresh) => ApplyChange(() => emitter.Simulation.ColorOverLifetime = value, "Color Lifetime", refresh))));
+        group.Property("sizemin", CreateVector2("Size Min", () => emitter.Initial.Size.Min, value => emitter.Initial.Size = new Vector2Range(value, emitter.Initial.Size.Max), Defaults.Initial.Size.Min), "Size Min");
+        group.Property("sizemax", CreateVector2("Size Max", () => emitter.Initial.Size.Max, value => emitter.Initial.Size = new Vector2Range(emitter.Initial.Size.Min, value), Defaults.Initial.Size.Max), "Size Max");
+        group.Property(
+            "color",
+            CreateProperty("Color", () => GetGradientPreviewColor(emitter.Initial.StartColor), value => emitter.Initial.StartColor = ColorGradient.Constant(value), GetGradientPreviewColor(Defaults.Initial.StartColor)),
+            "Color");
+        group.Property(
+            "texture",
+            CreateProperty("Texture", () => emitter.Renderer.TextureAssetId, value => emitter.Renderer.TextureAssetId = value, Guid.Empty)
+                .WithEditorKey(TextureEditorKey),
+            "Texture");
+        group.Property("blend", CreateProperty("Blend", () => emitter.Renderer.BlendMode, value => emitter.Renderer.BlendMode = value, Defaults.Renderer.BlendMode), "Blend");
+        group.Property("flipbookcolumns", CreateInt("Flipbook Columns", () => emitter.Renderer.Flipbook.Columns, 1, 64, value => emitter.Renderer.Flipbook.Columns = value, Defaults.Renderer.Flipbook.Columns), "Flipbook Columns");
+        group.Property("flipbookrows", CreateInt("Flipbook Rows", () => emitter.Renderer.Flipbook.Rows, 1, 64, value => emitter.Renderer.Flipbook.Rows = value, Defaults.Renderer.Flipbook.Rows), "Flipbook Rows");
+        group.Property("flipbookframes", CreateInt("Flipbook Frames", () => emitter.Renderer.Flipbook.FrameCount, 1, 4096, value => emitter.Renderer.Flipbook.FrameCount = value, Defaults.Renderer.Flipbook.FrameCount), "Flipbook Frames");
+        group.Property("randomframe", CreateProperty("Random Frame", () => emitter.Renderer.Flipbook.RandomStartFrame, value => emitter.Renderer.Flipbook.RandomStartFrame = value, Defaults.Renderer.Flipbook.RandomStartFrame), "Random Frame");
+        group.Property("flipbookfps", CreateFloat("Flipbook FPS", () => emitter.Renderer.Flipbook.FramesPerSecond, 0f, 240f, 1f, value => emitter.Renderer.Flipbook.FramesPerSecond = value, Defaults.Renderer.Flipbook.FramesPerSecond), "Flipbook FPS");
+
+        AddCurveRow(group, "flipbookcurve", "Flipbook Curve", emitter.Renderer.Flipbook.FrameOverLifetime, (value, refresh) => ApplyChange(() => emitter.Renderer.Flipbook.FrameOverLifetime = value, "Flipbook Curve", refresh));
+        AddGradientRow(group, "startgradient", "Start Gradient", emitter.Initial.StartColor, (value, refresh) => ApplyChange(() => emitter.Initial.StartColor = value, "Start Gradient", refresh));
+        AddCurveRow(group, "sizecurve", "Size Curve", emitter.Simulation.SizeOverLifetime, (value, refresh) => ApplyChange(() => emitter.Simulation.SizeOverLifetime = value, "Size Curve", refresh));
+        AddCurveRow(group, "alphacurve", "Alpha Curve", emitter.Simulation.AlphaOverLifetime, (value, refresh) => ApplyChange(() => emitter.Simulation.AlphaOverLifetime = value, "Alpha Curve", refresh));
+        AddCurveRow(group, "velocitycurve", "Velocity Curve", emitter.Simulation.VelocityOverLifetime, (value, refresh) => ApplyChange(() => emitter.Simulation.VelocityOverLifetime = value, "Velocity Curve", refresh));
+        AddGradientRow(group, "colorlifetime", "Color Lifetime", emitter.Simulation.ColorOverLifetime, (value, refresh) => ApplyChange(() => emitter.Simulation.ColorOverLifetime = value, "Color Lifetime", refresh));
     }
 
-    private void BuildBurstEditor(ParticleEmitterDefinition emitter, int emitterIndex)
+    /// <summary>A curve editor in a group of its own, across the whole row: its toolbar is wider than a value column.</summary>
+    private void AddCurveRow(InspectorNodeBuilder emitterGroup, string name, string label, FloatCurve curve, Action<FloatCurve, bool> onChanged)
     {
-        if (_emitterStack == null)
-        {
-            return;
-        }
+        emitterGroup.Group(name, label).CustomRow("editor", CreateCurveEditor(curve, onChanged), spansRow: true);
+    }
 
-        _emitterStack.TryAddChild(BuildPropertyRow("Bursts", CreateButton("Add Burst", () => AddBurst(emitterIndex))));
+    private void AddGradientRow(InspectorNodeBuilder emitterGroup, string name, string label, ColorGradient gradient, Action<ColorGradient, bool> onChanged)
+    {
+        emitterGroup.Group(name, label).CustomRow("editor", CreateGradientEditor(gradient, onChanged), spansRow: true);
+    }
+
+    /// <summary>The bursts of an emitter: Add Burst, then one group per burst (time, counts, Remove).</summary>
+    private void BuildBurstGroup(InspectorNodeBuilder emitterGroup, ParticleEmitterDefinition emitter, int emitterIndex)
+    {
+        var bursts = emitterGroup.Group("bursts", $"Bursts ({emitter.Emission.Bursts.Count})");
+        bursts.CustomRow("add", CreateButton("Add Burst", () => AddBurst(emitterIndex)), spansRow: true);
         for (int burstIndex = 0; burstIndex < emitter.Emission.Bursts.Count; burstIndex++)
         {
             int capturedBurstIndex = burstIndex;
             ParticleBurst burst = emitter.Emission.Bursts[burstIndex];
             string label = $"Burst {burstIndex + 1}";
-            var row = new MGStackPanel(_window, Orientation.Horizontal)
-            {
-                Spacing = 4,
-            };
-
-            row.TryAddChild(CreateLabeledFloatField("T", burst.Time, 0.0f, MathF.Max(0.0f, emitter.Duration), 0.05f, value => ApplyChange(() => burst.Time = value, $"{label} Time")));
-            row.TryAddChild(CreateLabeledIntField("Min", burst.CountMin, 0, 100000, value => ApplyChange(() => burst.CountMin = value, $"{label} Min")));
-            row.TryAddChild(CreateLabeledIntField("Max", burst.CountMax, 0, 100000, value => ApplyChange(() => burst.CountMax = value, $"{label} Max")));
-            row.TryAddChild(CreateCompactButton("Remove", () => RemoveBurst(emitterIndex, capturedBurstIndex)));
-            _emitterStack.TryAddChild(BuildPropertyRow(label, row));
+            var group = bursts.Group($"burst{burstIndex}", label);
+            // The time stays inside the duration the emitter has now, which a row above may have changed since the tree was built.
+            group.Property(
+                "time",
+                CreateProperty(
+                        $"{label} Time",
+                        () => burst.Time,
+                        value => burst.Time = Math.Clamp(value, 0f, MathF.Max(0f, emitter.Duration)),
+                        0f)
+                    .WithMetadata(new InspectorPropertyMetadata { Minimum = 0d, Step = 0.05d }),
+                "Time");
+            group.Property("min", CreateInt($"{label} Min", () => burst.CountMin, 0, 100000, value => burst.CountMin = value, DefaultBurst.CountMin), "Min");
+            group.Property("max", CreateInt($"{label} Max", () => burst.CountMax, 0, 100000, value => burst.CountMax = value, DefaultBurst.CountMax), "Max");
+            group.CustomRow("remove", CreateCompactButton("Remove", () => RemoveBurst(emitterIndex, capturedBurstIndex)), spansRow: true);
         }
+    }
+
+    /// <summary>A property whose write is one entry of the editor history (<see cref="ApplyChange"/>): nothing is recorded when the
+    /// value does not change the serialized asset.</summary>
+    private InspectorProperty<T> CreateProperty<T>(string label, Func<T> read, Action<T> write, T defaultValue)
+    {
+        return new InspectorProperty<T>(
+                read,
+                value =>
+                {
+                    ApplyChange(() => write(value), label);
+                    return true;
+                })
+            .WithDefaultValue(defaultValue);
+    }
+
+    private InspectorProperty<float> CreateFloat(string label, Func<float> read, float minimum, float maximum, float step, Action<float> write, float defaultValue)
+    {
+        return CreateProperty(label, read, value => write(Math.Clamp(value, minimum, maximum)), defaultValue)
+            .WithMetadata(new InspectorPropertyMetadata { Minimum = minimum, Maximum = maximum, Step = step });
+    }
+
+    private InspectorProperty<int> CreateInt(string label, Func<int> read, int minimum, int maximum, Action<int> write, int defaultValue)
+    {
+        return CreateProperty(label, read, value => write(Math.Clamp(value, minimum, maximum)), defaultValue)
+            .WithMetadata(new InspectorPropertyMetadata { Minimum = minimum, Maximum = maximum, Step = 1d });
+    }
+
+    /// <summary>A <see cref="Vector2"/> whose two axes stay between 0 and 100000, as the fields of the size range did.</summary>
+    private InspectorProperty<Vector2> CreateVector2(string label, Func<Vector2> read, Action<Vector2> write, Vector2 defaultValue)
+    {
+        return CreateProperty(
+                label,
+                read,
+                value => write(new Vector2(Math.Clamp(value.X, 0f, 100000f), Math.Clamp(value.Y, 0f, 100000f))),
+                defaultValue)
+            .WithMetadata(new InspectorPropertyMetadata { Minimum = 0d, Maximum = 100000d, Step = 0.1d });
+    }
+
+    private InspectorEditorRegistry CreateEditorRegistry()
+    {
+        InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
+        registry.Register<Guid>(TextureEditorKey, CreateTextureEditor);
+        return registry;
+    }
+
+    /// <summary>The selector of the texture of an emitter, narrowed to the texture assets; resetting the row clears it.</summary>
+    private static IInspectorValueEditor CreateTextureEditor(MGWindow window)
+    {
+        var editor = new EditorAssetValueEditor(window);
+        editor.Selector.Filter = IsTextureAsset;
+        return editor;
     }
 
     private void AddEmitter()
@@ -608,95 +704,6 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             refreshInspector: true);
     }
 
-    private MGElement BuildPropertyRow(string label, MGElement editor)
-    {
-        var row = new MGDockPanel(_window)
-        {
-            Margin = new Thickness(2, 2, 2, 4),
-        };
-
-        row.TryAddChild(new MGTextBlock(_window, EscapeMarkup(label))
-        {
-            PreferredWidth = 132,
-            Margin = new Thickness(2, 0, 6, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        }, Dock.Left);
-
-        row.TryAddChild(editor, Dock.Left);
-        return row;
-    }
-
-    private MGElement CreateTextBox(string value, Action<string> onChanged)
-    {
-        var textBox = new MGTextBox(_window)
-        {
-            MinWidth = 180,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        textBox.SetText(value ?? string.Empty);
-        textBox.TextChanged += (_, args) => onChanged(args.NewValue);
-        return textBox;
-    }
-
-    private MGElement CreateCheckBox(bool value, Action<bool> onChanged)
-    {
-        var checkBox = new MGCheckBox(_window)
-        {
-            IsChecked = value,
-        };
-        checkBox.OnCheckStateChanged += (_, args) => onChanged(args.NewValue == true);
-        return checkBox;
-    }
-
-    private MGElement CreateFloatField(float value, float min, float max, float step, Action<float> onChanged)
-    {
-        var field = new NumericField(_window, min: min, max: max, step: step)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        field.Value = value;
-        field.ValueChanged += (_, nextValue) => onChanged(nextValue);
-        return field;
-    }
-
-    private MGElement CreateIntField(int value, int min, int max, Action<int> onChanged)
-    {
-        var field = new NumericField(_window, min: min, max: max, step: 1.0f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        field.Value = value;
-        field.ValueChanged += (_, nextValue) => onChanged((int)MathF.Round(nextValue));
-        return field;
-    }
-
-    private MGElement CreateVector2RangeEditor(Vector2 value, Action<Vector2> onChanged)
-    {
-        Vector2 currentValue = value;
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 4,
-        };
-        row.TryAddChild(CreateLabeledFloatField("X", value.X, 0.0f, 100000.0f, 0.1f, nextValue =>
-        {
-            currentValue = new Vector2(nextValue, currentValue.Y);
-            onChanged(currentValue);
-        }));
-        row.TryAddChild(CreateLabeledFloatField("Y", value.Y, 0.0f, 100000.0f, 0.1f, nextValue =>
-        {
-            currentValue = new Vector2(currentValue.X, nextValue);
-            onChanged(currentValue);
-        }));
-        return row;
-    }
-
-    private MGElement CreateColorEditor(Color value, Action<Color> onChanged)
-    {
-        var colorEditor = new ColorEditor(_window, value);
-        colorEditor.ValueChanged += (_, updatedValue) => onChanged(updatedValue);
-        return colorEditor;
-    }
-
     private MGElement CreateLabeledFloatField(string label, float value, float min, float max, float step, Action<float> onChanged)
     {
         var field = new NumericField(_window, label, min, max, step)
@@ -706,76 +713,6 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         field.Value = value;
         field.ValueChanged += (_, nextValue) => onChanged(nextValue);
         return field;
-    }
-
-    private MGElement CreateLabeledIntField(string label, int value, int min, int max, Action<int> onChanged)
-    {
-        var field = new NumericField(_window, label, min, max, 1.0f)
-        {
-            PreferredWidth = 120,
-        };
-        field.Value = value;
-        field.ValueChanged += (_, nextValue) => onChanged((int)MathF.Round(nextValue));
-        return field;
-    }
-
-    private MGElement CreateTextureSelector(ParticleEmitterDefinition emitter)
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 4,
-        };
-
-        var selector = new AssetSelector(_window)
-        {
-            AssetId = emitter.Renderer.TextureAssetId,
-            Filter = IsTextureAsset,
-        };
-        selector.AssetChanged += (_, value) => ApplyChange(() => emitter.Renderer.TextureAssetId = value, "Texture");
-        row.TryAddChild(selector);
-        row.TryAddChild(CreateButton("Clear", () =>
-        {
-            selector.AssetId = Guid.Empty;
-            ApplyChange(() => emitter.Renderer.TextureAssetId = Guid.Empty, "Texture");
-        }));
-        return row;
-    }
-
-    private MGElement CreateEnumCombo<TEnum>(TEnum selectedValue, Action<TEnum> onChanged)
-        where TEnum : struct, Enum
-    {
-        var combo = new MGComboBox<string>(_window)
-        {
-            MinWidth = 160,
-        };
-        combo.DropdownItemTemplate = item =>
-        {
-            var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item);
-            return button;
-        };
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item)
-        {
-            Padding = new Thickness(4, 1, 4, 1),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        var names = new List<string>(Enum.GetNames(typeof(TEnum)));
-        combo.SetItemsSource(names);
-        combo.SelectedItem = selectedValue.ToString();
-        combo.SelectedItemChanged += (_, args) =>
-        {
-            if (string.IsNullOrWhiteSpace(args.NewValue))
-            {
-                return;
-            }
-
-            if (Enum.TryParse(args.NewValue, out TEnum parsedValue))
-            {
-                onChanged(parsedValue);
-            }
-        };
-        return combo;
     }
 
     private MGElement CreateCurveEditor(FloatCurve curve, Action<FloatCurve, bool> onChanged)
@@ -1055,22 +992,6 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         });
         return button;
     }
-
-    private MGTextBlock BuildSectionHeader(string title)
-        => new(_window, $"[b]{EscapeMarkup(title)}[/b]")
-        {
-            Margin = new Thickness(4, 8, 4, 2),
-            Opacity = 0.85f,
-            WrapText = true,
-        };
-
-    private MGTextBlock BuildText(string text)
-        => new(_window, EscapeMarkup(text))
-        {
-            Margin = new Thickness(0, 0, 0, 2),
-            Opacity = 0.8f,
-            WrapText = true,
-        };
 
     private void ApplyChange(Action change, string label, bool refreshInspector = false)
     {

@@ -3,16 +3,19 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scripting;
+using CasaEngine.Tests.Editor.Inspector;
 using CasaEngine.Tests.Scripting;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -93,7 +96,15 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         return panel;
     }
 
-    private static List<string> ItemsOf(EntityDetailsPanel panel) => panel.ScriptCombo.ItemsSource.ToList();
+    // The editor a row of the inspector would hold, bound to the script property as it is now; ask again after a change or an undo.
+    private static ScriptValueEditor Script(EntityDetailsPanel panel)
+        => InspectorAdoptionAssert.BindEditor<ScriptValueEditor>(panel.ComponentInspector, "script/script");
+
+    /// <summary>The resolution message row under the Script row; null when there is none.</summary>
+    private static MGTextBlock? ScriptMessage(EntityDetailsPanel panel)
+        => panel.ComponentInspector.Tree.TryFind("script/message", out InspectorNode node) ? (MGTextBlock)node.CustomElement : null;
+
+    private static List<string> ItemsOf(EntityDetailsPanel panel) => Script(panel).Combo.ItemsSource.ToList();
 
     /// <summary>A preview world loaded from a document, as the editor opens it: the entities are in <see cref="World.Entities"/>.</summary>
     private static World LoadPreviewWorld(string worldScript, params Entity[] inlineEntities)
@@ -243,14 +254,14 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         var panel = OpenPanel();
         panel.SetSelectedEntity(entity);
 
-        Assert.NotNull(panel.ScriptCombo);
-        Assert.Equal(ScriptCreationByFullNameTests.FaultyScriptName, panel.ScriptCombo.SelectedItem);
+        Assert.NotNull(Script(panel).Combo);
+        Assert.Equal(ScriptCreationByFullNameTests.FaultyScriptName, Script(panel).Combo.SelectedItem);
         Assert.Contains(ScriptCreationByFullNameTests.FaultyScriptName, ItemsOf(panel));
-        Assert.NotNull(panel.ScriptWarningElement); // no EditorIcons.Load: the text fallback
-        Assert.Equal("!", Assert.IsType<MGTextBlock>(panel.ScriptWarningElement).Text);
-        Assert.NotNull(panel.ScriptMessageText);
-        Assert.Contains(ScriptCreationByFullNameTests.FaultyScriptName, panel.ScriptMessageText.Text);
-        Assert.Contains("script_class_name", panel.ScriptMessageText.Text);
+        Assert.NotNull(Script(panel).WarningElement); // no EditorIcons.Load: the text fallback
+        Assert.Equal("!", Assert.IsType<MGTextBlock>(Script(panel).WarningElement).Text);
+        Assert.NotNull(ScriptMessage(panel));
+        Assert.Contains(ScriptCreationByFullNameTests.FaultyScriptName, ScriptMessage(panel).Text);
+        Assert.Contains("script_class_name", ScriptMessage(panel).Text);
     }
 
     [Fact]
@@ -263,9 +274,9 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         var panel = OpenPanel();
         panel.SetSelectedEntity(entity);
 
-        Assert.Equal(ResolvedName, panel.ScriptCombo.SelectedItem);
-        Assert.Null(panel.ScriptWarningElement);
-        Assert.Null(panel.ScriptMessageText);
+        Assert.Equal(ResolvedName, Script(panel).Combo.SelectedItem);
+        Assert.Null(Script(panel).WarningElement);
+        Assert.Null(ScriptMessage(panel));
     }
 
     [Fact]
@@ -278,15 +289,15 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         panel.SetSelectedEntity(entity);
 
         // No selection, not the first item of the list (CreateStringCombo would select it).
-        Assert.NotNull(panel.ScriptCombo);
-        Assert.Null(panel.ScriptCombo.SelectedItem);
-        Assert.Equal(-1, panel.ScriptCombo.SelectedIndex);
-        Assert.Null(panel.ScriptWarningElement);
-        Assert.Null(panel.ScriptMessageText);
+        Assert.NotNull(Script(panel).Combo);
+        Assert.Null(Script(panel).Combo.SelectedItem);
+        Assert.Equal(-1, Script(panel).Combo.SelectedIndex);
+        Assert.Null(Script(panel).WarningElement);
+        Assert.Null(ScriptMessage(panel));
         Assert.True(string.IsNullOrEmpty(entity.GameplayProxyClassName));
 
         string first = ItemsOf(panel)[0];
-        panel.ScriptCombo.SelectedItem = first;
+        Script(panel).Combo.SelectedItem = first;
 
         Assert.Equal(first, entity.GameplayProxyClassName);
     }
@@ -300,10 +311,10 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         var panel = OpenPanel();
         panel.SetSelectedWorld(world);
 
-        Assert.Equal(ScriptCreationByFullNameTests.FaultyScriptName, panel.ScriptCombo.SelectedItem);
-        Assert.NotNull(panel.ScriptWarningElement);
-        Assert.NotNull(panel.ScriptMessageText);
-        Assert.Contains(ScriptCreationByFullNameTests.FaultyScriptName, panel.ScriptMessageText.Text);
+        Assert.Equal(ScriptCreationByFullNameTests.FaultyScriptName, Script(panel).Combo.SelectedItem);
+        Assert.NotNull(Script(panel).WarningElement);
+        Assert.NotNull(ScriptMessage(panel));
+        Assert.Contains(ScriptCreationByFullNameTests.FaultyScriptName, ScriptMessage(panel).Text);
     }
 
     [Fact]
@@ -315,8 +326,8 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         var panel = OpenPanel();
         panel.SetSelectedWorld(world);
 
-        Assert.Null(panel.ScriptCombo.SelectedItem);
-        Assert.Null(panel.ScriptWarningElement);
+        Assert.Null(Script(panel).Combo.SelectedItem);
+        Assert.Null(Script(panel).WarningElement);
         var worldItems = ItemsOf(panel);
 
         panel.SetSelectedEntity(entity);
@@ -324,7 +335,7 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
 
         panel.SetSelectedWorld(world);
         string first = worldItems[0];
-        panel.ScriptCombo.SelectedItem = first;
+        Script(panel).Combo.SelectedItem = first;
         Assert.Equal(first, world.GameplayProxyClassName);
     }
 
@@ -338,9 +349,9 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
 
         var panel = OpenPanel();
         panel.SetSelectedEntity(entity);
-        Assert.NotNull(panel.ScriptWarningElement);
+        Assert.NotNull(Script(panel).WarningElement);
 
-        panel.ScriptCombo.SelectedItem = SecondResolvedName;
+        Script(panel).Combo.SelectedItem = SecondResolvedName;
 
         Assert.Equal(SecondResolvedName, entity.GameplayProxyClassName);
         Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
@@ -348,16 +359,16 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         Assert.Equal("Change Entity Script", stack.UndoDescription);
 
         // The details are rebuilt: the new name resolves, no warning any more.
-        Assert.Equal(SecondResolvedName, panel.ScriptCombo.SelectedItem);
-        Assert.Null(panel.ScriptWarningElement);
-        Assert.Null(panel.ScriptMessageText);
+        Assert.Equal(SecondResolvedName, Script(panel).Combo.SelectedItem);
+        Assert.Null(Script(panel).WarningElement);
+        Assert.Null(ScriptMessage(panel));
 
         EditorHistoryService.Current.SetActiveContext(Context);
         Assert.True(EditorHistoryService.Current.Undo());
 
         Assert.Equal(ScriptCreationByFullNameTests.FaultyScriptName, entity.GameplayProxyClassName);
-        Assert.Equal(ScriptCreationByFullNameTests.FaultyScriptName, panel.ScriptCombo.SelectedItem);
-        Assert.NotNull(panel.ScriptWarningElement);
+        Assert.Equal(ScriptCreationByFullNameTests.FaultyScriptName, Script(panel).Combo.SelectedItem);
+        Assert.NotNull(Script(panel).WarningElement);
     }
 
     [Fact]
@@ -368,7 +379,7 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         var panel = OpenPanel();
         panel.SetSelectedWorld(world);
 
-        panel.ScriptCombo.SelectedItem = ResolvedName;
+        Script(panel).Combo.SelectedItem = ResolvedName;
 
         Assert.Equal(ResolvedName, world.GameplayProxyClassName);
         Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
@@ -377,13 +388,13 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         EditorHistoryService.Current.SetActiveContext(Context);
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.True(string.IsNullOrEmpty(world.GameplayProxyClassName));
-        Assert.Null(panel.ScriptCombo.SelectedItem);
+        Assert.Null(Script(panel).Combo.SelectedItem);
     }
 
     [Fact]
     public void OtherListsOfThePanel_StillHaveASelection()
     {
-        // CreateStringCombo is unchanged, and the Script list is the only one that may show no selection.
+        // The Script list is the only one that may show no selection: the policy lists of the same page always hold a value.
         var world = LoadPreviewWorld(string.Empty, ScriptCreationByFullNameTests.InlineEntity("plain", string.Empty));
         var entity = Assert.Single(world.Entities, e => e.Name == "plain");
 
@@ -391,12 +402,12 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         panel.SetSelectedEntity(entity);
 
         // The Policy Source, Mobility, Tick, Spatial and Render lists of the same page keep their selection.
-        var policyCombos = panel.CreateContent().TraverseVisualTree()
-            .OfType<MGComboBox<string>>()
-            .Where(combo => !ReferenceEquals(combo, panel.ScriptCombo))
-            .ToList();
-        Assert.NotEmpty(policyCombos);
-        Assert.All(policyCombos, combo => Assert.NotNull(combo.SelectedItem));
+        foreach (string id in new[] { "entity/policySource", "entity/mobility", "entity/tickPolicy", "entity/spatialPolicy", "entity/renderPolicy" })
+        {
+            Assert.True(panel.ComponentInspector.Tree.TryFind(id, out InspectorNode node));
+            Assert.True(node.Property.ValueType.IsEnum);
+            Assert.NotNull(node.Property.GetBoxedValue());
+        }
     }
 
     [Fact]
@@ -407,7 +418,7 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
 
         var panel = OpenPanel();
         panel.SetSelectedEntity(entity);
-        Assert.NotNull(panel.ScriptWarningElement); // the assembly is not registered yet
+        Assert.NotNull(Script(panel).WarningElement); // the assembly is not registered yet
 
         string directory = CreateTempDirectory();
         var host = new ScriptAssemblyHost();
@@ -417,9 +428,9 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
 
             panel.RefreshScriptRow();
 
-            Assert.Null(panel.ScriptWarningElement);
-            Assert.Null(panel.ScriptMessageText);
-            Assert.Equal("TestScripts.TestScriptProxy", panel.ScriptCombo.SelectedItem);
+            Assert.Null(Script(panel).WarningElement);
+            Assert.Null(ScriptMessage(panel));
+            Assert.Equal("TestScripts.TestScriptProxy", Script(panel).Combo.SelectedItem);
         }
         finally
         {

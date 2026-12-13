@@ -7,8 +7,10 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scripting.Coroutines;
 using CasaEngine.Tests.ContentBrowser;
+using CasaEngine.Tests.Editor.Inspector;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework.Input;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -91,17 +93,30 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
 
         public OpenScreenCutsceneActionData OpenScreen => (OpenScreenCutsceneActionData)((SequenceCutsceneActionData)Session.Asset.RootAction!).Actions[1];
 
+        /// <summary>The editor of the row of a property of the selected action.</summary>
+        public IInspectorValueEditor EditorOf(string key)
+        {
+            var inspector = Details.Inspector!;
+            Assert.True(inspector.Tree.TryFind("properties/" + key, out InspectorNode node), $"No property '{key}'.");
+            Assert.True(inspector.TryGetRow(node, out InspectorRow row), $"The row of '{key}' is not built.");
+            return row.Editor!;
+        }
+
         /// <summary>The text box of the field of a property of the selected action, whatever the kind of the field.</summary>
         public MGTextBox TextBoxOf(string key)
+            => InspectorAdoptionAssert.TextBoxOf(EditorOf(key));
+
+        /// <summary>The reason shown under the row of a property of the selected action, or empty.</summary>
+        public string ErrorOf(string key)
         {
-            var row = Details.Rows.Single(candidate => candidate.Key == key);
-            return row switch
-            {
-                CutsceneDetailsPanel.NumberRow number => number.NumberField.TextBox,
-                CutsceneDetailsPanel.TextRow text => text.TextBox,
-                _ => throw new InvalidOperationException($"The field of '{key}' has no text box."),
-            };
+            var inspector = Details.Inspector!;
+            Assert.True(inspector.Tree.TryFind("properties/" + key, out InspectorNode node), $"No property '{key}'.");
+            Assert.True(inspector.TryGetRow(node, out InspectorRow row), $"The row of '{key}' is not built.");
+            return row.ErrorMessage ?? string.Empty;
         }
+
+        public IInspectorProperty<T> Property<T>(string key)
+            => InspectorAdoptionAssert.Property<T>(Details.Inspector!, "properties/" + key);
     }
 
     private static JObject DefaultActions() => new()
@@ -173,10 +188,12 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         rig.Harness.AdvanceFrame(0);
         rig.Harness.AdvanceFrame(16);
         textBox.Focus();
-        rig.Harness.AdvanceFrame(32);
+        rig.Harness.AdvanceFrame(24);
         textBox.SetText(text);
-        rig.Harness.AdvanceFrame(48, pressedKeys: [Keys.Enter]);
-        rig.Harness.AdvanceFrame(64);
+        // The editor of the row validates its text as Enter does.
+        rig.Details.Inspector!.CommitPendingEdit();
+        rig.Harness.Desktop.ClearFocusedKeyboardHandler();
+        rig.Harness.AdvanceFrame(32);
     }
 
     [Fact]
@@ -185,12 +202,19 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         var rig = Open();
 
         rig.Panel.SelectAction(rig.Wait);
-        Assert.Equal("1.5", Assert.IsType<CutsceneDetailsPanel.NumberRow>(Assert.Single(rig.Details.Rows)).NumberField.Text);
+        Assert.Equal("1.5", rig.TextBoxOf("seconds").Text);
+        Assert.Equal(1.5f, rig.Property<float>("seconds").GetValue());
 
         rig.Panel.SelectAction(rig.OpenScreen);
-        Assert.Equal(CutsceneActionPropertyEditor.GetProperties(rig.OpenScreen).Count, rig.Details.Rows.Count);
+        Assert.Equal(CutsceneActionPropertyEditor.GetProperties(rig.OpenScreen).Count, PropertyCount(rig));
         Assert.Equal("title", rig.TextBoxOf("target").Text);
         Assert.False(rig.Panel.IsDirty);
+    }
+
+    private static int PropertyCount(Rig rig)
+    {
+        Assert.True(rig.Details.Inspector!.Tree.TryFind("properties", out InspectorNode category));
+        return category.Children.Count(child => child.Kind == InspectorNodeKind.Property);
     }
 
     [Fact]
@@ -252,13 +276,21 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         var rig = Open();
         rig.Panel.SelectAction(rig.Wait);
 
+        // The number editor drops a text that is not a number without a word; a number outside the limits of the property is refused
+        // with its reason under the row.
         TypeAndPressEnter(rig, rig.TextBoxOf("seconds"), "abc");
 
         Assert.Equal(1.5f, rig.Wait.Seconds);
         Assert.Equal("1.5", rig.TextBoxOf("seconds").Text);
         Assert.False(rig.Panel.IsDirty);
+
+        TypeAndPressEnter(rig, rig.TextBoxOf("seconds"), "-1");
+
+        Assert.Equal(1.5f, rig.Wait.Seconds);
+        Assert.Equal("1.5", rig.TextBoxOf("seconds").Text);
+        Assert.False(rig.Panel.IsDirty);
         Assert.False(EditorHistoryService.Current.TryGet(Context, out var stack) && stack.CanUndo);
-        Assert.Contains("seconds must be a finite number", rig.Details.Rows.Single(row => row.Key == "seconds").ErrorText);
+        Assert.Contains("seconds must be at least 0", rig.ErrorOf("seconds"));
     }
 
     [Fact]
@@ -286,8 +318,10 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         Assert.True(CutsceneSaveGuard.TryGetBlockingReason(rig.Session, out _));
         rig.Panel.SelectAction(action);
 
-        // The field shows the value the loader kept (empty): committing it as it is clears the error.
-        TypeAndPressEnter(rig, rig.TextBoxOf("x"), string.Empty);
+        // The field shows the value the loader kept (none): the reset button, which gives the property no value, clears the error.
+        var x = rig.Property<float>("x");
+        Assert.True(x.CanResetToDefault);
+        x.ResetToDefault();
 
         Assert.False(action.FormatErrors.ContainsKey("x"));
         Assert.True(rig.Panel.IsDirty);
@@ -305,7 +339,7 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         Assert.Equal(1.5f, rig.Wait.Seconds);
         Assert.False(rig.Panel.IsDirty);
         Assert.Equal("1.5", rig.TextBoxOf("seconds").Text);
-        Assert.Contains("no history context", rig.Details.Rows.Single(row => row.Key == "seconds").ErrorText);
+        Assert.Contains("no history context", rig.ErrorOf("seconds"));
     }
 
     [Fact]
@@ -320,7 +354,7 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         Assert.Equal(1.5f, rig.Wait.Seconds);
         Assert.False(rig.Panel.IsDirty);
         Assert.Equal("1.5", rig.TextBoxOf("seconds").Text);
-        Assert.Contains("play session", rig.Details.Rows.Single(row => row.Key == "seconds").ErrorText);
+        Assert.Contains("play session", rig.ErrorOf("seconds"));
     }
 
     [Fact]
@@ -409,9 +443,7 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
 
         rig.Panel.RefreshRuntimeSnapshot(RunningSnapshot());
 
-        Assert.Contains(
-            rig.Details.Content!.TraverseVisualTree().OfType<MGTextBlock>(),
-            text => text.Text == "Playing");
+        Assert.Equal("Playing", InspectorAdoptionAssert.Property<string>(rig.Details.Inspector!, "playmode/state").GetValue());
 
         rig.Panel.SelectAction(rig.Wait);
         Assert.Equal("1.5", rig.TextBoxOf("seconds").Text);

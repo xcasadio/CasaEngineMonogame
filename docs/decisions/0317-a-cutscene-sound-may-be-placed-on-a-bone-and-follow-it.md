@@ -1,4 +1,4 @@
-# ADR-0316: A cutscene sound may be placed on a bone of its entity, and may follow it
+# ADR-0317: A cutscene sound may be placed on a bone of its entity, and may follow it
 
 - **Status**: Proposed
 - **Date**: 2026-12-13

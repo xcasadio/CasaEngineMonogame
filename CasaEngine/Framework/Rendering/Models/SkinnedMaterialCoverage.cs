@@ -39,7 +39,7 @@ internal readonly struct SkinnedMaterialCoverage
     };
 
     /// <summary>
-    /// The blend state of the depth pass of a component in nearest-layer blending (ADR-0315): no colour channel is written, so only
+    /// The blend state of the depth pass of a component in nearest-layer blending (ADR-0316): no colour channel is written, so only
     /// the depth is. Cached once.
     /// </summary>
     internal static readonly BlendState DepthOnlyBlendState = new()

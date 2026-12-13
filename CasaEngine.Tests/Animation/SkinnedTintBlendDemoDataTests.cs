@@ -70,7 +70,7 @@ public class SkinnedTintBlendDemoDataTests
         Assert.Equal("B", (string)mode["key_button"]!["key"]!);
         Assert.Equal("X", (string)mode["alternative_key_button"]!["game_pad_button"]!);
 
-        // The third action switches the blended layers of the front model between all layers and the nearest layer (ADR-0315).
+        // The third action switches the blended layers of the front model between all layers and the nearest layer (ADR-0316).
         var layering = buttons.Single(button => (string)button["name"]! == "SkinnedTintBlend.Layering");
         Assert.Equal("L", (string)layering["key_button"]!["key"]!);
         Assert.Equal("Y", (string)layering["alternative_key_button"]!["game_pad_button"]!);
@@ -84,7 +84,7 @@ public class SkinnedTintBlendDemoDataTests
     [Fact]
     public void TheDemo_HasSixStates_WithTheAlphaStateBeforeTheHiddenOne()
     {
-        // The demo is not compiled in the test project: its state list is read from its source. The alpha state of ADR-0315 is the fifth,
+        // The demo is not compiled in the test project: its state list is read from its source. The alpha state of ADR-0316 is the fifth,
         // the hidden entity the sixth, as AlphaState and HiddenState say.
         string path = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Demos", "SkinnedTintBlendDemo.cs");
         string source = File.ReadAllText(path);

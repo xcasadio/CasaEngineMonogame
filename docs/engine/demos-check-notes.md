@@ -56,7 +56,7 @@ pair is played by the world's own director with a reach of 0; the back pair, who
   attacker steps back 0.8 m and returns to its start position and rotation; a stop halts both plays where they are, and a
   restart leaves nothing behind.
 - When the attack lands, a click is played on the head of the target (`PlaySound` with `entity`, `bone: "mixamorig:Head"` and
-  `follow`, ADR-0316). Its asset, `cutscene_hit_spatial`, is spatial (inverse distance clamped from 2 m) and a listener sits on
+  `follow`, ADR-0317). Its asset, `cutscene_hit_spatial`, is spatial (inverse distance clamped from 2 m) and a listener sits on
   the camera: check that the click of the front pair is louder than the one of the back pair, and that both come slightly from the right
   of the picture, where the targets stand. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction.
 - The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
@@ -188,7 +188,7 @@ a background of (20, 20, 20)). The plane carries, at run time, a 1 x 1 texture o
 texture coordinate, so every pixel reads it), so the plane is its texel times its vertex colour 0.5. The Space key (gamepad A) goes
 to the next of six states; the B key (gamepad X) switches the red tint between the tint of the final colour (`TintColor`,
 `TintAmount`) and the tint of the base colour (`BaseTintColor`, `BaseTintAmount`); the L key (gamepad Y) switches
-`BlendLayering` between all layers and the nearest layer (ADR-0315); a label at the top left names the current state, the current
+`BlendLayering` between all layers and the nearest layer (ADR-0316); a label at the top left names the current state, the current
 tint and the current layering. A second, smaller copy of the model (scale 0.5, one unit behind, a blue final tint of 1, `Alpha` at
 opacity 1) is shown in state 5 only.
 
@@ -204,7 +204,7 @@ opacity 1) is shown in state 5 only.
   64) / (64, 128, 191); state 2 (32, 64, 32) / (223, 64, 96); state 3 (128, 0, 0) / (255, 0, 0); state 4 (4, 116, 68) / (164, 116,
   164). Base colour tint: state 1 (0, 128, 64) / (64, 128, 191); state 2 (0, 64, 32) / (160, 64, 96); state 3 (0, 0, 0) / (255, 0,
   0); state 4 (0, 116, 68) / (132, 116, 164). The same capture read these values.
-- Blended layers (ADR-0315), state 4 and state 5, where a disc lies in front of the plane: with all layers both blend, with the
+- Blended layers (ADR-0316), state 4 and state 5, where a disc lies in front of the plane: with all layers both blend, with the
   nearest layer only the disc does, and the centre (the plane alone) does not change. Left / right, final colour tint, all layers /
   nearest layer: state 4 (4, 116, 68) / (164, 116, 164) and (0, 20, 20) / (52, 20, 116); state 5 (64, 0, 128) / (192, 0, 128) and
   (0, 0, 255) / (64, 0, 255): the blue copy behind, drawn before the model, stays visible under the disc. Base colour tint, state 5:

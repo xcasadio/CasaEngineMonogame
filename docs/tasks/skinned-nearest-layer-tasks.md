@@ -68,7 +68,7 @@ C'est l'option « Transparent Depth Prepass » de Unity HDRP ([Lit-Shader, HDRP 
   3. Tests : défaut, copie par le constructeur de copie, valeur reçue par `SkinnedMeshInfo`.
 - Validation : build, tests ; aucun test existant ne change.
 - Commit : `feat(rendering): add a nearest-layer blend option to skinned mesh components`
-- Note de validation (2026-12-13) : ADR-0315 `Proposed` ; `SkinnedBlendLayering` dans `CasaEngine/Framework/Rendering/Models/SkinnedBlendLayering.cs`. Build `CasaEngine.MonoGame.sln` : 0 erreur. Tests : 11 943 réussis sur 11 946 ; les 3 échecs (`CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, deux tests d'`OpenAlCallbackDeviceLossTests`) changent d'une exécution à l'autre et passent à la relance filtrée : instables, hors du périmètre. La valeur reçue par `SkinnedMeshInfo` est prouvée par les tests GPU de T1.1, qui passent par `AddMesh`.
+- Note de validation (2026-12-13) : ADR-0316 `Proposed` ; `SkinnedBlendLayering` dans `CasaEngine/Framework/Rendering/Models/SkinnedBlendLayering.cs`. Build `CasaEngine.MonoGame.sln` : 0 erreur. Tests : 11 943 réussis sur 11 946 ; les 3 échecs (`CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, deux tests d'`OpenAlCallbackDeviceLossTests`) changent d'une exécution à l'autre et passent à la relance filtrée : instables, hors du périmètre. La valeur reçue par `SkinnedMeshInfo` est prouvée par les tests GPU de T1.1, qui passent par `AddMesh`.
 
 ## Phase 1 — Rendu
 

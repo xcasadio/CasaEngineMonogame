@@ -2,6 +2,8 @@ using System;
 using System.IO;
 
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
 using CasaEngine.Editor.Styling;
@@ -18,6 +20,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using MGUI.Shared.Helpers;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -39,6 +42,14 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         Blend,
     }
 
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "animationclip";
+
+    /// <summary>The playback range of the Speed slider.</summary>
+    private const double MinimumPlaybackSpeed = 0.1;
+
+    private const double MaximumPlaybackSpeed = 2.5;
+
     private readonly MGWindow _window;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
@@ -55,10 +66,8 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private MGTextBlock _metricsText;
     private MGButton _playPauseButton;
     private MGButton _modeButton;
-    private MGCheckBox _loopCheckBox;
-    private MGCheckBox _rootMotionApplyCheckBox;
-    private MGSlider _speedSlider;
-    private MGSlider _blendWeightSlider;
+    private MGInspector _inspector;
+    private readonly DocumentInspectorHistory _history;
 
     private Entity _previewEntity;
     private SkinnedMeshComponent _skinnedMeshComponent;
@@ -89,7 +98,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private string _shownEventName;
     private string _statusMessage = "Open a .skeletonAnim asset from the Content Browser.";
     private bool _disposed;
-    private bool _suspendControlCallbacks;
 
     /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
     public AnimationClipPreviewPanel(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime, IWindowInputSource windowInputSource = null)
@@ -98,6 +106,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.AnimationClip, OnPlaybackSettingsChanged);
         _previewWorldDriver = new PreviewWorldDriver(editorRuntime, new PreviewWorldDriverOptions
         {
             WorldName = "AnimationClipPreviewWorld",
@@ -108,6 +117,20 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     public string LoadedRelativePath => _loadedRelativePath;
 
     public AnimationClipAsset LoadedAnimationClipAsset => _animationClipAsset;
+
+    /// <summary>The inspector control of the panel, created by <see cref="CreateInspectorContent"/>. For tests.</summary>
+    internal MGInspector Inspector => _inspector;
+
+    /// <summary>
+    /// Gives the panel the id of its history context (the id of its tab). From then on a playback setting validated in the
+    /// Inspector (Loop, Apply Root Motion, Speed, Blend Weight) is an entry of the editor history (ADR-0315, D7): Ctrl+Z puts the
+    /// previous value back and the preview follows. The settings are not data of the asset: nothing is saved.
+    /// </summary>
+    public void SetHistoryContextId(string historyContextId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(historyContextId);
+        _history.ContextId = historyContextId;
+    }
 
     /// <summary>
     /// Builds the content of the tab on first call; returns the same element afterwards: the playback toolbar above the
@@ -188,54 +211,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             WrapText = true,
         };
 
-        var optionsRow = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 8,
-            Margin = new Thickness(4, 0, 4, 0),
-        };
-        _loopCheckBox = CreateCheckBox("Loop", _isLooping, isChecked =>
-        {
-            _isLooping = isChecked == true;
-            ApplyPreviewPlaybackConfiguration(resetTime: false);
-        });
-        _rootMotionApplyCheckBox = CreateCheckBox("Apply Root Motion", _applyRootMotion, isChecked =>
-        {
-            _applyRootMotion = isChecked == true;
-            ApplyPreviewPlaybackConfiguration(resetTime: true);
-            ResetPreviewTransform();
-        });
-        optionsRow.TryAddChild(_loopCheckBox);
-        optionsRow.TryAddChild(_rootMotionApplyCheckBox);
-
-        var speedRow = CreateSliderRow(
-            "Speed",
-            0.1f,
-            2.5f,
-            _playbackSpeed,
-            "F2",
-            out _speedSlider,
-            value =>
-            {
-                _playbackSpeed = value;
-                ApplyPreviewPlaybackConfiguration(resetTime: false);
-            });
-
-        var blendRow = CreateSliderRow(
-            "Blend Weight",
-            0f,
-            1f,
-            _blendWeight,
-            "F2",
-            out _blendWeightSlider,
-            value =>
-            {
-                _blendWeight = value;
-                if (_linearBlendNode != null)
-                {
-                    _linearBlendNode.Weight = value;
-                }
-            });
-
         _statusText = new MGTextBlock(_window, EscapeMarkup(_statusMessage))
         {
             Margin = new Thickness(4, 0, 4, 0),
@@ -254,28 +229,28 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             HasStableTextFootprint = true,
         };
 
-        var content = new MGStackPanel(_window, Orientation.Vertical)
+        // The playback settings: one inspector, kept for the panel's lifetime, with its own scrolling and search.
+        _inspector = new MGInspector(_window)
         {
-            Spacing = 4,
-            Margin = new Thickness(4, 0, 4, 6),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = EditorInspectorOptions.CreateEditorRegistry(),
+            Margin = new Thickness(4, 4, 4, 4),
         };
-        content.TryAddChild(_titleText);
-        content.TryAddChild(_sourceText);
-        content.TryAddChild(optionsRow);
-        content.TryAddChild(speedRow);
-        content.TryAddChild(blendRow);
-        content.TryAddChild(_statusText);
-        content.TryAddChild(_metricsText);
-
-        var scrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
-        scrollViewer.SetContent(content);
+        DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
+        BuildInspectorTree();
 
         var root = new MGDockPanel(_window)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
-        root.TryAddChild(scrollViewer, Dock.Top);
+        root.TryAddChild(_titleText, Dock.Top);
+        root.TryAddChild(_sourceText, Dock.Top);
+        root.TryAddChild(_statusText, Dock.Top);
+        root.TryAddChild(_metricsText, Dock.Top);
+        root.TryAddChild(_inspector, Dock.Top);
         _inspectorRoot = root;
 
         RefreshHeaderText();
@@ -301,6 +276,87 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     public void DrawViewport(GameTime gameTime)
     {
         _viewportPanel?.DrawViewport(gameTime);
+    }
+
+    /// <summary>The Playback category: Loop and Apply Root Motion, and the Speed and Blend Weight sliders. The values are read from
+    /// the panel state; a write is an entry of the editor history. Blend Weight is enabled in the blend mode only.</summary>
+    private void BuildInspectorTree()
+    {
+        var sliderRange = new InspectorPropertyMetadata { Minimum = MinimumPlaybackSpeed, Maximum = MaximumPlaybackSpeed, Step = 0.05 };
+        var weightRange = new InspectorPropertyMetadata { Minimum = 0d, Maximum = 1d, Step = 0.05 };
+
+        var builder = new InspectorBuilder();
+        var playback = builder.Category("playback", "Playback");
+        playback.Property(
+            "loop",
+            new InspectorProperty<bool>(() => _isLooping, value => SetPlaybackSetting("Loop", _isLooping, value, SetLoop))
+                .WithDefaultValue(true),
+            "Loop");
+        playback.Property(
+            "rootmotion",
+            new InspectorProperty<bool>(() => _applyRootMotion, value => SetPlaybackSetting("Apply Root Motion", _applyRootMotion, value, SetApplyRootMotion))
+                .WithDefaultValue(false),
+            "Apply Root Motion");
+        playback.Property(
+            "speed",
+            new InspectorProperty<float>(() => _playbackSpeed, value => SetPlaybackSetting("Speed", _playbackSpeed, value, SetPlaybackSpeed))
+                .WithEditorKey(EditorInspectorOptions.SliderEditorKey)
+                .WithMetadata(sliderRange)
+                .WithDefaultValue(1f),
+            "Speed");
+        playback.Property(
+            "blendweight",
+            new InspectorProperty<float>(() => _blendWeight, value => SetPlaybackSetting("Blend Weight", _blendWeight, value, SetBlendWeight))
+                .WithEditorKey(EditorInspectorOptions.SliderEditorKey)
+                .WithMetadata(weightRange)
+                .WithDefaultValue(0.5f)
+                .WithIsEnabled(() => _previewMode == PreviewMode.Blend && _blendReferenceClip != null),
+            "Blend Weight");
+
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
+    }
+
+    /// <summary>Writes a playback setting as one entry of the editor history; the same value adds nothing.</summary>
+    private bool SetPlaybackSetting<T>(string label, T before, T after, Action<T> set)
+    {
+        _history.Apply(label, before, after, set);
+        return true;
+    }
+
+    private void SetLoop(bool value)
+    {
+        _isLooping = value;
+        ApplyPreviewPlaybackConfiguration(resetTime: false);
+    }
+
+    private void SetApplyRootMotion(bool value)
+    {
+        _applyRootMotion = value;
+        ApplyPreviewPlaybackConfiguration(resetTime: true);
+        ResetPreviewTransform();
+    }
+
+    private void SetPlaybackSpeed(float value)
+    {
+        _playbackSpeed = value;
+        ApplyPreviewPlaybackConfiguration(resetTime: false);
+    }
+
+    private void SetBlendWeight(float value)
+    {
+        _blendWeight = value;
+        if (_linearBlendNode != null)
+        {
+            _linearBlendNode.Weight = value;
+        }
+    }
+
+    /// <summary>After a setting changed, an undo or a redo: the rows show the state again (the preview was brought up to date by the
+    /// setter itself).</summary>
+    private void OnPlaybackSettingsChanged(bool rebuildInspector)
+    {
+        _inspector?.RefreshValues();
     }
 
     private void FrameCharacter()
@@ -373,6 +429,8 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         ArgumentNullException.ThrowIfNull(animationClipAsset);
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
 
+        // A value typed but not validated belongs to the clip being replaced.
+        _inspector?.CommitPendingEdit();
         _animationClipAsset = animationClipAsset;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         _resolvedPreviewMeshAssetInfo = null;
@@ -387,6 +445,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _applyRootMotion = false;
         _playbackSpeed = 1f;
         _blendWeight = 0.5f;
+        _history.ClearAndMarkSaved();
         _lastRootMotionMagnitude = 0f;
         _lastEventName = string.Empty;
 
@@ -422,7 +481,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         ApplyPreviewPlaybackConfiguration(resetTime: true);
         ResetPreviewTransform();
         RefreshHeaderText();
-        SynchronizeControlsFromState();
+        _inspector?.RefreshValues();
         RefreshMetricsText();
         FrameCharacter();
     }
@@ -485,69 +544,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             VerticalAlignment = VerticalAlignment.Center,
         });
         return button;
-    }
-
-    private MGCheckBox CreateCheckBox(string label, bool isChecked, Action<bool?> onChanged)
-    {
-        var checkBox = new MGCheckBox(_window)
-        {
-            IsChecked = isChecked,
-        };
-        checkBox.SetContent(new MGTextBlock(_window, label)
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        checkBox.OnCheckStateChanged += (_, args) =>
-        {
-            if (_suspendControlCallbacks)
-            {
-                return;
-            }
-
-            onChanged(args.NewValue);
-        };
-        return checkBox;
-    }
-
-    private MGElement CreateSliderRow(
-        string label,
-        float minimum,
-        float maximum,
-        float currentValue,
-        string valueFormat,
-        out MGSlider slider,
-        Action<float> onValueChanged)
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 8,
-            Margin = new Thickness(4, 0, 4, 0),
-        };
-
-        row.TryAddChild(new MGTextBlock(_window, label)
-        {
-            PreferredWidth = 92,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        slider = new MGSlider(_window, minimum, maximum, currentValue)
-        {
-            MinWidth = 180,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            ShowValueLabel = true,
-            ValueLabelFormat = valueFormat,
-        };
-        slider.ValueChangedNonAlloc += (_, args) =>
-        {
-            if (_suspendControlCallbacks)
-            {
-                return;
-            }
-
-            onValueChanged(args.NewValue);
-        };
-        row.TryAddChild(slider);
-        return row;
     }
 
     private void EnsurePreviewSceneCreated()
@@ -910,37 +906,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         return time;
     }
 
-    private void SynchronizeControlsFromState()
-    {
-        _suspendControlCallbacks = true;
-        try
-        {
-            if (_loopCheckBox != null)
-            {
-                _loopCheckBox.IsChecked = _isLooping;
-            }
-
-            if (_rootMotionApplyCheckBox != null)
-            {
-                _rootMotionApplyCheckBox.IsChecked = _applyRootMotion;
-            }
-
-            if (_speedSlider != null)
-            {
-                _speedSlider.Value = _playbackSpeed;
-            }
-
-            if (_blendWeightSlider != null)
-            {
-                _blendWeightSlider.Value = _blendWeight;
-            }
-        }
-        finally
-        {
-            _suspendControlCallbacks = false;
-        }
-    }
-
     private void UpdateModeButton()
     {
         if (_modeButton == null)
@@ -973,10 +938,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
     private void UpdateBlendControlsEnabledState()
     {
-        if (_blendWeightSlider != null)
-        {
-            _blendWeightSlider.IsEnabled = _previewMode == PreviewMode.Blend && _blendReferenceClip != null;
-        }
+        _inspector?.RefreshValues();
     }
 
     private void OnAnimationEventTriggered(AnimationEventKeyframe eventKeyframe)

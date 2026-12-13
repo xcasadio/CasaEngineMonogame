@@ -19,6 +19,9 @@ public static class EditorInspectorOptions
     /// <summary>Editor key of the asset picker (<see cref="EditorAssetValueEditor"/>).</summary>
     public const string AssetEditorKey = "asset";
 
+    /// <summary>Editor key of the slider (<see cref="EditorSliderValueEditor{T}"/>) for a <see cref="float"/> or <see cref="int"/> that carries a range (D6 of the inspector adoption plan).</summary>
+    public const string SliderEditorKey = "slider";
+
     /// <summary>
     /// Options for one inspector. Keep the instance: it caches what it reads per type, so <paramref name="include"/> must give the
     /// same answer for a property every time.
@@ -94,6 +97,8 @@ public static class EditorInspectorOptions
     {
         InspectorEditorRegistry registry = InspectorEditorRegistry.CreateDefault();
         registry.Register<Guid>(AssetEditorKey, EditorAssetValueEditor.Create);
+        registry.Register<float>(SliderEditorKey, window => new EditorSliderValueEditor<float>(window));
+        registry.Register<int>(SliderEditorKey, window => new EditorSliderValueEditor<int>(window));
         return registry;
     }
 

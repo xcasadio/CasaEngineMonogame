@@ -17,7 +17,7 @@ namespace CasaEngine.Demos.Demos;
 /// <summary>
 /// A generic attack played as one cutscene asset on two pairs of skinned actors, "attacker" and "target", at the same time.
 /// The asset declares the roles <c>attacker</c> and <c>target</c> and the play parameter <c>reach</c>, and its actions are the
-/// entity gestures: <c>FaceEntity</c>, <c>MoveRelative</c>, <c>PlayClip</c>, <c>Event</c>, <c>PlaySound</c> on a bone of an entity, following it (ADR-0316),
+/// entity gestures: <c>FaceEntity</c>, <c>MoveRelative</c>, <c>PlayClip</c>, <c>Event</c>, <c>PlaySound</c> on a bone of an entity, following it (ADR-0317),
 /// <c>MoveBy</c> and <c>RestoreTransform</c>. Each pair is played by its own director (the world one, and one from
 /// <see cref="WorldRuntimeSystems.CreateCutsceneDirector"/>), with its own roles and its own <c>reach</c>.
 /// <para/>
@@ -49,7 +49,7 @@ public sealed class CutsceneGesturesDemo : Demo
     private const int TraceLineCount = 9;
 
     // A spatial click (Spatial3D, inverse distance clamped from 2 m), played on the head of the target and following it
-    // (ADR-0316), and heard by the listener of the camera: the front pair is heard nearer and louder than the back one.
+    // (ADR-0317), and heard by the listener of the camera: the front pair is heard nearer and louder than the back one.
     private static readonly Guid HitSoundAssetId = new("6d2e9a41-7c35-4f08-b1d6-93a5e0c47f12");
     private const string HitBone = "mixamorig:Head";
 

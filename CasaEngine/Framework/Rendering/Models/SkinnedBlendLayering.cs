@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Rendering.Models;
 
 /// <summary>
-/// Which layers of a skinned mesh component's blended primitives reach the target (ADR-0315). A blended primitive does not write
+/// Which layers of a skinned mesh component's blended primitives reach the target (ADR-0316). A blended primitive does not write
 /// depth, so where the component covers itself on screen (an arm in front of the body) every layer is blended.
 /// </summary>
 public enum SkinnedBlendLayering

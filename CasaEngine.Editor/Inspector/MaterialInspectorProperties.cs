@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Framework.Materials.Definitions;
 using MGUI.Core.UI;
@@ -72,17 +71,12 @@ internal static class MaterialInspectorEditors
     /// <summary>A texture property: an asset selector narrowed to the asset kind of its definition.</summary>
     public const string TextureEditorKey = "material-texture";
 
-    /// <summary>A number whose definition asks for a slider (editor hint <c>Slider</c>).</summary>
-    public const string SliderEditorKey = "material-slider";
-
     /// <summary>The editor registry of the editor inspector with the material editors added.</summary>
     public static InspectorEditorRegistry CreateEditorRegistry()
     {
         var registry = EditorInspectorOptions.CreateEditorRegistry();
         registry.Register<string>(EnumEditorKey, window => new MaterialEnumValueEditor(window));
         registry.Register<Guid>(TextureEditorKey, window => new MaterialTextureValueEditor(window));
-        registry.Register<float>(SliderEditorKey, window => new MaterialSliderValueEditor<float>(window));
-        registry.Register<int>(SliderEditorKey, window => new MaterialSliderValueEditor<int>(window));
         return registry;
     }
 
@@ -212,57 +206,5 @@ internal static class MaterialInspectorEditors
         protected override void ShowMixed() => Show(Guid.Empty);
 
         public override void SetReadOnly(bool isReadOnly) => _selector.IsEnabled = !isReadOnly;
-    }
-
-    /// <summary>A slider between the minimum and maximum of the property (0 and 1 when unset); every move is written.</summary>
-    private sealed class MaterialSliderValueEditor<T> : InspectorValueEditor<T>
-        where T : struct, INumber<T>
-    {
-        private readonly MGSlider _slider;
-        private bool _isShowing;
-
-        public MaterialSliderValueEditor(MGWindow window)
-            : base(window)
-        {
-            _slider = new MGSlider(window, 0f, 1f, 0f)
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Center,
-                ShowValueLabel = true,
-                ValueLabelFormat = typeof(T) == typeof(int) ? "F0" : "F2",
-            };
-            _slider.ValueChangedNonAlloc += (_, change) =>
-            {
-                if (!_isShowing)
-                {
-                    Commit(T.CreateSaturating(typeof(T) == typeof(int) ? MathF.Round(change.NewValue) : change.NewValue));
-                }
-            };
-        }
-
-        public override MGElement Element => _slider;
-
-        protected override void OnBound(IInspectorProperty<T> property)
-        {
-            var metadata = property.Metadata;
-            float minimum = (float)(metadata.Minimum ?? 0d);
-            float maximum = (float)(metadata.Maximum ?? 1d);
-            _isShowing = true;
-            _slider.SetRange(minimum, Math.Max(minimum, maximum));
-            _isShowing = false;
-        }
-
-        protected override void Show(T value)
-        {
-            _isShowing = true;
-            _slider.Value = float.CreateSaturating(value);
-            _isShowing = false;
-        }
-
-        protected override void ShowMixed()
-        {
-        }
-
-        public override void SetReadOnly(bool isReadOnly) => _slider.IsEnabled = !isReadOnly;
     }
 }

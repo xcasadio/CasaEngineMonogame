@@ -86,7 +86,7 @@ public sealed class MaterialInspectorPanelTests : IDisposable
         Assert.Contains(panel.Inspector.VisibleNodes, node => node.Kind == InspectorNodeKind.Category);
 
         var registry = panel.Inspector.EditorRegistry;
-        Assert.Equal("MaterialSliderValueEditor`1", registry.Resolve(FindProperty<float>(panel, "alpha_cutoff"))(window).GetType().Name);
+        Assert.Equal("EditorSliderValueEditor`1", registry.Resolve(FindProperty<float>(panel, "alpha_cutoff"))(window).GetType().Name);
         Assert.Equal("MaterialTextureValueEditor", registry.Resolve(FindProperty<Guid>(panel, "base_color_texture"))(window).GetType().Name);
 
         var detailTiling = FindProperty<float>(panel, "detail_tiling");

@@ -20,11 +20,14 @@ public class AssetDocumentHistoryContextTests
     }
 
     [Fact]
-    public void FromDocument_WithTheSoundDocument_ReturnsTheEmptyContext()
+    public void FromDocument_WithTheSoundDocument_ReturnsTheSoundContext()
     {
-        // There is no EditorHistoryContextKind for a sound: its dirty state is the one of its panel.
+        // ADR-0315: a sound document has its own history context, like the other assets.
         var document = new EditorDocumentContext(EditorDocumentKind.Sound, "panel_sound_deadbeef", "Sound", null);
 
-        Assert.Equal(EditorHistoryContext.Empty, EditorHistoryContext.FromDocument(document));
+        var context = EditorHistoryContext.FromDocument(document);
+
+        Assert.Equal(EditorHistoryContextKind.Sound, context.Kind);
+        Assert.Equal("panel_sound_deadbeef", context.Id);
     }
 }

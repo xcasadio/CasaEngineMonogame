@@ -11,7 +11,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Per-component tint, blend mode and blended layers of a skinned mesh (ADR-0295, ADR-0296, ADR-0315). The model is the one of the mesh blend modes demo: an
+/// Per-component tint, blend mode and blended layers of a skinned mesh (ADR-0295, ADR-0296, ADR-0316). The model is the one of the mesh blend modes demo: an
 /// opaque grey plane (0.5) and two discs that the asset itself blends, one subtractive on the left, one additive on the right. The
 /// plane gets, at run time, a 1 x 1 texture of the texel <see cref="Texel"/>, so that the two tints differ on it. The game code
 /// changes <see cref="SkinnedMeshComponent.TintColor"/> and <see cref="SkinnedMeshComponent.TintAmount"/> (the tint of the final
@@ -25,7 +25,7 @@ namespace CasaEngine.Demos.Demos;
 /// fades from 1 to 0.25 in two seconds and stays there; an alpha blend of opacity 0.5 with a red tint of 1, in front of a second,
 /// smaller copy of the model, blended in alpha at opacity 1 with a blue final tint and shown in this state only; the entity hidden.
 /// A second action switches the red tint between the final colour tint and the base colour tint. A third action switches
-/// <see cref="SkinnedMeshComponent.BlendLayering"/> of the front model between all layers and the nearest layer (ADR-0315): in the
+/// <see cref="SkinnedMeshComponent.BlendLayering"/> of the front model between all layers and the nearest layer (ADR-0316): in the
 /// additive and alpha states, where a disc lies in front of the plane, all layers blend both, the nearest layer only the disc. The copy
 /// behind is drawn before the front model, so it stays visible through it in both cases.
 /// </summary>
@@ -107,7 +107,7 @@ public class SkinnedTintBlendDemo : Demo
         "State 4: BlendModeOverride = Additive draws the plane in the transparent queue and adds its colour to the background; the tint fades.",
         "The discs are blended by their asset: they keep their own mode in every state, and only take the tint and the opacity.",
         "State 5: BlendModeOverride = Alpha at opacity 0.5; the blue copy behind shows through. At the centre: (128, 0, 128) with the final colour tint, (64, 0, 128) with the base colour tint.",
-        "Blended layers (ADR-0315): in states 4 and 5, all layers blend the plane and the disc in front of it; the nearest layer blends only the disc, so the model has one intensity where it covers itself. The copy behind is drawn first and stays visible.",
+        "Blended layers (ADR-0316): in states 4 and 5, all layers blend the plane and the disc in front of it; the nearest layer blends only the disc, so the model has one intensity where it covers itself. The copy behind is drawn first and stays visible.",
     };
 
     public override string DocumentationPath => "docs/engine/demos-check-notes.md";

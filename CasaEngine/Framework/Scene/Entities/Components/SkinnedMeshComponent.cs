@@ -167,7 +167,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     }
 
     /// <summary>
-    /// Which layers of the blended primitives of this component are blended (ADR-0315). <see cref="SkinnedBlendLayering.NearestLayer"/>
+    /// Which layers of the blended primitives of this component are blended (ADR-0316). <see cref="SkinnedBlendLayering.NearestLayer"/>
     /// writes the depth of the component's blended primitives before their colour, so only the nearest surface is blended: a
     /// translucent model has the same intensity everywhere instead of being stronger where it covers itself. Default
     /// <see cref="SkinnedBlendLayering.AllLayers"/>: no effect. Has no effect on a component without blended primitives. Not
