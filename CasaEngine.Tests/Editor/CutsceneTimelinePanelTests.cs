@@ -2047,6 +2047,45 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.False(EditorHistoryService.Current.CanUndo);
     }
 
+    private static float RenderedTimeOf(DragRig rig, TimelineItem item)
+    {
+        var method = ViewportOf(rig.Timeline).GetType().GetMethod("GetRenderedItemTime", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        return (float)method!.Invoke(ViewportOf(rig.Timeline), [item])!;
+    }
+
+    [Fact]
+    public void WhileTwoSelectedActionsAreDragged_BothAreDrawnMovedByTheSameOffset_AndAnUnselectedOneStays()
+    {
+        var rig = OpenDragTree();
+        SelectAAndB(rig);
+        var a = FindItem(rig.Panel, rig.A);
+        var bAction = rig.B;
+        var b = FindItem(rig.Panel, rig.B);
+        var c1 = FindItem(rig.Panel, rig.C1);
+
+        // Press on a and move half a second to the right, without releasing.
+        Point from = ScreenPoint(rig, a, 1.6f);
+        Point to = ScreenPoint(rig, a, 2.1f);
+        rig.Harness.AdvanceFrame(rig.Time += 16, from, MGUI.Shared.Input.Mouse.MouseButton.Left);
+        for (int step = 1; step <= 8; step++)
+        {
+            rig.Harness.AdvanceFrame(rig.Time += 16, new Point(from.X + ((to.X - from.X) * step / 8), from.Y), MGUI.Shared.Input.Mouse.MouseButton.Left);
+        }
+
+        float offset = RenderedTimeOf(rig, a) - a.StartTime;
+        Assert.InRange(offset, 0.4f, 0.6f);
+        Assert.Equal(b.StartTime + offset, RenderedTimeOf(rig, b), 4);
+        Assert.Equal(c1.StartTime, RenderedTimeOf(rig, c1));
+
+        // The release moves both, as drawn.
+        rig.Harness.AdvanceFrame(rig.Time += 16, to, null);
+        rig.Harness.AdvanceFrame(rig.Time += 16, to);
+        rig.Panel.Update();
+        Assert.Null(rig.Panel.LastGroupMoveRefusal);
+        Assert.Equal(1.0f + offset, FindItem(rig.Panel, bAction).StartTime, 3);
+        Assert.Equal(FindItem(rig.Panel, bAction).StartTime, RenderedTimeOf(rig, FindItem(rig.Panel, bAction)));
+    }
+
     [Fact]
     public void AGroupMoveWithAnActionThatCannotMove_IsRefusedByName_AndTheTreeAndTheHistoryAreUnchanged()
     {

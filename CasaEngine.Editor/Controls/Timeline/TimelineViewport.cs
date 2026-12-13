@@ -244,7 +244,7 @@ internal sealed class TimelineViewport : MGElement
             state |= TimelineItemVisualState.Hovered;
         }
 
-        if (_draggedItem != null && _draggedItem.Id == item.Id)
+        if (_draggedItem != null && (_draggedItem.Id == item.Id || IsGroupDragMember(item)))
         {
             state |= TimelineItemVisualState.Dragging;
         }
@@ -695,7 +695,23 @@ internal sealed class TimelineViewport : MGElement
             return _dragStartTime;
         }
 
+        if (IsGroupDragMember(item))
+        {
+            // The other selected items follow the dragged one by the same offset, as the release will move them.
+            return MathF.Max(0f, item.StartTime + (_dragStartTime - _draggedItem!.StartTime));
+        }
+
         return item.StartTime;
+    }
+
+    // An item that a group move carries along with the dragged item (MultiSelectEnabled): selected, not the dragged one.
+    private bool IsGroupDragMember(TimelineItem item)
+    {
+        return _draggedItem != null
+            && _dragMode == DragMode.Move
+            && _draggedItem.Id != item.Id
+            && _owner.MovesGroup(_draggedItem.Id)
+            && _owner.IsItemSelected(item.Id);
     }
 
     private float GetRenderedItemDuration(TimelineItem item)
