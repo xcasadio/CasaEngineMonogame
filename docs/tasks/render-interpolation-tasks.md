@@ -252,10 +252,21 @@ Aucune modification préexistante dans l'arbre de travail.
 - Commit : `feat(animation): let a driver give a render time to a skinned mesh clip`
 - Note (2026-12-13) : `SkinnedMeshComponent.SetRenderAnimationTime` passe le temps à la pose de rendu, qui l'applique au prochain pas capturé (capture différée de T3.1), puis l'oublie ; sans horloge sur la racine, rien. `SkinnedMeshAnimationRuntime.TrySampleRenderPose` (interne) échantillonne le clip de l'état courant avec la boucle de l'état (`LoopPeriodSeconds`, ou borné à la durée) dans un tampon alloué une fois. Pose logique (P2) pendant un fondu enchaîné, avec un graphe d'animation, et aussi avec une couche activée de poids non nul : échantillonner le seul clip de base perdrait la couche. Le post-traitement (contraintes, verrouillage des pieds) n'est pas appliqué à une pose échantillonnée. 5 tests ajoutés (11 `SkinnedMeshRenderPoseTests`) : clé et milieu, boucle ramenée dans la période, clip joué une fois borné, état et palette logiques inchangés, un seul pas, fondu enchaîné ignoré, composant sans horloge.
 
-### ⏳ T3.3 — Vérification de la phase 3
+### ✅ T3.3 — Vérification de la phase 3
 
 - Objectif : `verifier` indépendant sur T3.1 et T3.2 (neutralité de l'état, ADR-0316 intacte : `NearestLayer` dessiné avec la palette de rendu).
 - Commit : seulement si une correction est demandée.
+- Note (2026-12-13) : workflow `wf_eb4d3df0-00b`, trois relecteurs (neutralité de l'état, capture et cycle de vie, chemin de dessin), un contre-vérificateur par relecteur, un critique de complétude. Dispositions :
+  - FIX (P2, confirmé) : sous `RootMotionMode.Apply`, la pose échantillonnée au temps de rendu gardait le mouvement de racine que la pose logique retire, et le modèle avançait deux fois. `TrySampleRenderPose` remet l'os racine à sa pose de liaison, comme la pose logique.
+  - FIX (P2, confirmé deux fois) : un temps donné avant le `Commit` de son pas allait au pas précédent quand aucun dessin n'était venu entre les deux. Le temps est maintenant pris par le pas qui le suit (`CaptureStep`, après la capture du pas en attente).
+  - FIX (P3, confirmé) : `ResetInterpolation` ne remettait pas la pose du squelette à zéro. Sur la racine d'une entité, elle remet aussi à zéro la pose de rendu des `SkinnedMeshComponent` de l'entité. La remise à zéro est différée comme un pas : une téléportation faite avant la mise à jour du modèle prend la pose de son image.
+  - FIX (P4, confirmé) : un temps donné avant le remplacement de l'état courant (`PlayAnimation` sans fondu) échantillonnait le nouveau clip. Le temps est lié à l'état pour lequel il a été donné ; il est ignoré si l'état a changé.
+  - FIX (P4) : le tampon d'échantillonnage du temps de rendu est alloué à la création de la pose de rendu, plus au premier dessin.
+  - FIX (P4) : documentation : les sommets morphés dessinés sont ceux du runtime au moment du dessin (pas ceux du dernier pas) ; un temps de rendu ne vaut que pour les os, les morphs restent au temps logique ; résumé XML de `DriveAnimation` remis à sa place.
+  - FIX (P2, critique) : tests ajoutés pour le repli sur la pose logique avec un graphe et avec une couche activée, et pour les événements d'animation dans le test de neutralité (avec des temps de rendu).
+  - DEFER (P2, critique) : aucun test automatique ne montre que `SkinnedMeshComponent.Draw` donne la pose de rendu au renderer, couche `NearestLayer` d'ADR-0316 comprise : `Draw` demande un `GraphicsDevice`. Le code (`poseProvider` unique passé au renderer, qui le lit pour toutes ses passes) a été relu par le relecteur du chemin de dessin sans constat ; la preuve visible reste la recette T6.1.
+  - REJECT (P4, réfuté) : la pose d'un modèle hors de la vue, capturée au `Commit` suivant, ne fige pas l'animation à l'entrée dans la vue.
+  - 16 tests `SkinnedMeshRenderPoseTests`.
 
 ---
 

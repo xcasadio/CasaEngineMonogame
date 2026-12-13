@@ -64,8 +64,10 @@ Releasing a clock while it is drawn closes its scope.
   two last steps; the animation state is never changed. The pose of a step is read once its frame is over (first drawing
   after the commit, or next commit). Morph weights are not blended. Bounds stay on the logic palette.
   `SetRenderAnimationTime(seconds)` gives the time at which the next captured step samples the clip of the current state
-  (looped or clamped as it plays), for a driver whose logic time is not the time to draw; ignored during a cross-fade,
-  with an animation graph or an enabled layer, and without post-processing (constraints, foot lock).
+  (looped or clamped as it plays), for a driver whose logic time is not the time to draw. Call it before the commit of the
+  step it is for. Ignored once the current state is replaced, during a cross-fade, with an animation graph or an enabled
+  layer. Joints only, without post-processing (constraints, foot lock); under applied root motion the root stays at its
+  bind. `ResetInterpolation` on the entity root also resets the skeletons of the entity.
 - Step systems and manual-clock cutscene directors are not interpolated yet (later phases of ADR-0318).
 
 ## Demo

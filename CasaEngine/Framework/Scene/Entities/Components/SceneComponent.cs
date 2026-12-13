@@ -490,11 +490,32 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// Draws this component at its current logic state until the next step, without interpolating from the state before:
-    /// for a teleport or an entry in the world (ADR-0318). Does nothing for a component without a clock.
+    /// for a teleport or an entry in the world (ADR-0318). On the root of an entity, the skeletons of its components are reset
+    /// too, since their render pose follows the root's clock. Does nothing for a component without a clock.
     /// </summary>
     public void ResetInterpolation()
     {
         _localTransform?.ResetRenderInterpolation();
+
+        var owner = Owner;
+        if (owner == null || !ReferenceEquals(owner.RootComponent, this))
+        {
+            return;
+        }
+
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is SkinnedMeshComponent skinnedMesh)
+            {
+                skinnedMesh.ResetRenderPose();
+            }
+        }
+
+        if (this is SkinnedMeshComponent rootSkinnedMesh)
+        {
+            rootSkinnedMesh.ResetRenderPose();
+        }
     }
 
     private void OnLocalTransformChanged(object sender, EventArgs e)

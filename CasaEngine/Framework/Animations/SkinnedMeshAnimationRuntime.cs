@@ -356,25 +356,41 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
         return false;
     }
 
-    /// <summary>
-    /// Samples the clip of the current state at <paramref name="timeSeconds"/> (looped or clamped as the state plays it) into
-    /// <paramref name="destination"/>, for a render pose (ADR-0318). Nothing of the playback state changes. False, and nothing
-    /// written, during a cross-fade, with an animation graph or an enabled layer, or without a playing clip: the logic pose is
-    /// then the one to draw. The pose post-processing (constraints, foot lock) is not applied.
-    /// </summary>
-    internal bool TrySampleRenderPose(float timeSeconds, BoneTransform[] destination)
+    /// <summary>Allocates what <see cref="TrySampleRenderPose"/> samples into, so that drawing allocates nothing.</summary>
+    internal void PrepareRenderPoseSampling()
     {
-        var state = AnimationController.CurrentState;
-        if (state?.Clip == null || AnimationController.HasAnimationGraph || AnimationController.IsCrossFading || HasEnabledLayer())
+        _renderTimePose ??= new SkeletonPoseLocal(SkeletonDefinition);
+    }
+
+    /// <summary>
+    /// Samples the clip of <paramref name="expectedState"/> at <paramref name="timeSeconds"/> (looped or clamped as the state
+    /// plays it) into <paramref name="destination"/>, for a render pose (ADR-0318). Nothing of the playback state changes. The
+    /// root joint is set to its bind transform under <see cref="RootMotionMode.Apply"/>, as the logic pose is. False, and
+    /// nothing written, when <paramref name="expectedState"/> is no longer the current state, during a cross-fade, with an
+    /// animation graph or an enabled layer, or without a clip: the logic pose is then the one to draw. The pose
+    /// post-processing (constraints, foot lock) is not applied, and morph weights stay at the logic time.
+    /// </summary>
+    internal bool TrySampleRenderPose(AnimationState expectedState, float timeSeconds, BoneTransform[] destination)
+    {
+        var controller = AnimationController;
+        var state = controller.CurrentState;
+        if (state?.Clip == null || !ReferenceEquals(state, expectedState) || controller.HasAnimationGraph
+            || controller.IsCrossFading || HasEnabledLayer())
         {
             return false;
         }
 
-        _renderTimePose ??= new SkeletonPoseLocal(SkeletonDefinition);
+        PrepareRenderPoseSampling();
         _renderTimeSampler.Sample(state.Clip, timeSeconds, _renderTimePose, state.Loop);
         for (var index = 0; index < destination.Length; index++)
         {
             destination[index] = _renderTimePose.GetTransform(index);
+        }
+
+        var rootJointIndex = controller.RootJointIndex;
+        if (controller.RootMotionMode == RootMotionMode.Apply && rootJointIndex >= 0 && rootJointIndex < destination.Length)
+        {
+            destination[rootJointIndex] = SkeletonDefinition.GetBindLocalTransform(rootJointIndex);
         }
 
         return true;

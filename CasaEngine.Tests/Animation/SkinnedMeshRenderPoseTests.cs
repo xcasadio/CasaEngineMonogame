@@ -115,8 +115,11 @@ public sealed class SkinnedMeshRenderPoseTests
         var plain = CreateRuntime();
         var drawn = CreateRuntime();
         int plainLoops = 0, drawnLoops = 0;
+        int plainEvents = 0, drawnEvents = 0;
         plain.AnimationLooped += _ => plainLoops++;
         drawn.AnimationLooped += _ => drawnLoops++;
+        plain.AnimationEventTriggered += _ => plainEvents++;
+        drawn.AnimationEventTriggered += _ => drawnEvents++;
         var clock = new RenderInterpolationClock(Step);
         var pose = new SkinnedMeshRenderPose(drawn, clock);
         clock.Attach(pose);
@@ -152,9 +155,15 @@ public sealed class SkinnedMeshRenderPoseTests
             Assert.Equal(plain.ConsumeRootMotionDelta(), drawn.ConsumeRootMotionDelta());
             Assert.Equal(plain.SkinningPalette, drawn.SkinningPalette);
             Assert.Equal(plainLoops, drawnLoops);
+            Assert.Equal(plainEvents, drawnEvents);
+            if (frame % 4 == 0)
+            {
+                pose.SetRenderAnimationTime(frame * 0.05f);
+            }
         }
 
         Assert.True(plainLoops > 0);
+        Assert.True(plainEvents > 0);
     }
 
     [Fact]
@@ -244,6 +253,117 @@ public sealed class SkinnedMeshRenderPoseTests
     }
 
     [Fact]
+    public void ARenderTime_UnderAppliedRootMotion_KeepsTheRootAtItsBind()
+    {
+        var runtime = CreateRuntime();
+        runtime.RootMotionMode = RootMotionMode.Apply;
+        runtime.Update(0.3f);
+        var clock = new RenderInterpolationClock(Step);
+        var pose = new SkinnedMeshRenderPose(runtime, clock);
+        clock.Attach(pose);
+        Assert.Equal(0f, runtime.SkinningPalette[0].Translation.X, 4);
+
+        pose.SetRenderAnimationTime(0.5f);
+        clock.Commit();
+        clock.Advance(Step);
+
+        Assert.Equal(0f, DrawnX(clock, pose), 4);
+    }
+
+    [Fact]
+    public void TwoStepsWithoutADrawing_EachKeepTheirRenderTime()
+    {
+        var runtime = CreateRuntime();
+        var clock = new RenderInterpolationClock(Step);
+        var pose = new SkinnedMeshRenderPose(runtime, clock);
+        clock.Attach(pose);
+
+        pose.SetRenderAnimationTime(0.25f);
+        clock.Commit();
+        clock.Advance(Step);
+        pose.SetRenderAnimationTime(0.5f);
+        clock.Commit();
+
+        Assert.Equal(1f, DrawnX(clock, pose), 4);
+        clock.Advance(Step / 2f);
+        Assert.Equal(1.5f, DrawnX(clock, pose), 4);
+        clock.Advance(Step / 2f);
+        Assert.Equal(2f, DrawnX(clock, pose), 4);
+    }
+
+    [Fact]
+    public void ARenderTime_GivenBeforeTheStateIsReplaced_IsIgnored()
+    {
+        var runtime = CreateRuntime();
+        runtime.Update(0.3f);
+        var clock = new RenderInterpolationClock(Step);
+        var pose = new SkinnedMeshRenderPose(runtime, clock);
+        clock.Attach(pose);
+
+        pose.SetRenderAnimationTime(0.75f);
+        runtime.PlayAnimation(0, true);
+        clock.Commit();
+        clock.Advance(Step);
+
+        Assert.Equal(runtime.SkinningPalette[0].Translation.X, DrawnX(clock, pose), 4);
+        Assert.Equal(0f, DrawnX(clock, pose), 4);
+    }
+
+    [Fact]
+    public void ARenderTime_WithAGraphOrAnEnabledLayer_IsIgnored()
+    {
+        var graphed = CreateRuntime();
+        graphed.PlayAnimationGraph(new AnimationClipNode(graphed.AnimationClips[0], loop: true) { TimeSeconds = 0.25f });
+        AssertRenderTimeIgnored(graphed);
+
+        var layered = CreateRuntime();
+        layered.Update(0.3f);
+        layered.SetAnimationLayer(1, layered.AnimationClips[0], weight: 1f);
+        layered.Update(0.1f);
+        AssertRenderTimeIgnored(layered);
+    }
+
+    private static void AssertRenderTimeIgnored(SkinnedMeshAnimationRuntime runtime)
+    {
+        var clock = new RenderInterpolationClock(Step);
+        var pose = new SkinnedMeshRenderPose(runtime, clock);
+        clock.Attach(pose);
+        float logicX = runtime.SkinningPalette[0].Translation.X;
+
+        pose.SetRenderAnimationTime(0.9f);
+        clock.Commit();
+        clock.Advance(Step);
+
+        Assert.Equal(logicX, DrawnX(clock, pose), 4);
+        Assert.NotEqual(3.6f, logicX, 2);
+    }
+
+    [Fact]
+    public void ResettingTheRoot_DrawsTheSkeletonAtThePoseOfTheFrame()
+    {
+        var component = CreateEnteredComponent();
+        var clock = new RenderInterpolationClock(Step);
+        component.AttachRenderInterpolation(clock);
+        component.PlayAnimation(0, true);
+        component.Update(Step);
+        var pose = GetRenderPose(component);
+        clock.Commit();
+        DrawnX(clock, pose);
+
+        clock.Advance(Step);
+        component.Update(Step);
+        clock.Commit();
+        DrawnX(clock, pose);
+
+        // A teleport before the mesh is updated: the reset takes the pose of this frame, at any alpha.
+        component.ResetInterpolation();
+        component.Update(Step);
+        Assert.Equal(0.75f * 4f, DrawnX(clock, pose), 4);
+        clock.Advance(Step / 2f);
+        Assert.Equal(0.75f * 4f, DrawnX(clock, pose), 4);
+    }
+
+    [Fact]
     public void ASkinnedMeshComponent_KeepsARenderPoseWhileItsRootIsAttached()
     {
         var component = CreateEnteredComponent();
@@ -323,6 +443,7 @@ public sealed class SkinnedMeshRenderPoseTests
 
     private static AnimationClip CreateClip(SkeletonDefinition skeleton)
     {
+        var events = new AnimationEventTrack(new[] { new AnimationEventKeyframe(0.2f, "Step"), new AnimationEventKeyframe(0.7f, "Step") });
         return new AnimationClip(
             "Move",
             skeleton,
@@ -339,6 +460,7 @@ public sealed class SkinnedMeshRenderPoseTests
                     null,
                     null),
             },
-            1f);
+            1f,
+            events);
     }
 }

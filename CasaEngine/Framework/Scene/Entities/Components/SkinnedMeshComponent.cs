@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
@@ -651,16 +651,12 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     }
 
     /// <summary>
-    /// Plays the current clip up to <paramref name="timeSeconds"/>, as one step of <paramref name="elapsedSeconds"/>, with its
-    /// event keyframes and its looped and finished signals: the pose a cutscene director on a game-driven clock gives a
-    /// paused clip at each step (ADR-0304). Does not change <see cref="AnimationPlayGeneration"/>.
-    /// </summary>
-    /// <summary>
     /// Gives the time at which the pose of the next step committed on the clock of the entity root is sampled, on the clip of
     /// the current state (looped or clamped as it plays), instead of the logic pose (ADR-0318). For a driver whose logic time
-    /// is not the time to draw, such as a director on a game-driven clock. Used for one step only; the animation state does
-    /// not change. Ignored when the root is not attached to a clock, and during a cross-fade, with an animation graph or an
-    /// enabled layer, where the logic pose is drawn.
+    /// is not the time to draw, such as a director on a game-driven clock. Set before the commit of its step; used for that
+    /// step only; the animation state does not change. Ignored when the root is not attached to a clock, when the current
+    /// state is replaced before the step is captured, during a cross-fade, with an animation graph or an enabled layer, where
+    /// the logic pose is drawn. Joints only: morph weights stay at the logic time.
     /// </summary>
     public void SetRenderAnimationTime(float seconds)
     {
@@ -668,6 +664,17 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _renderPose?.SetRenderAnimationTime(seconds);
     }
 
+    /// <summary>Draws the skeleton at the pose of the current frame until the next step (ADR-0318); called on a reset of the root.</summary>
+    internal void ResetRenderPose()
+    {
+        _renderPose?.Reset();
+    }
+
+    /// <summary>
+    /// Plays the current clip up to <paramref name="timeSeconds"/>, as one step of <paramref name="elapsedSeconds"/>, with its
+    /// event keyframes and its looped and finished signals: the pose a cutscene director on a game-driven clock gives a
+    /// paused clip at each step (ADR-0304). Does not change <see cref="AnimationPlayGeneration"/>.
+    /// </summary>
     internal void DriveAnimation(float timeSeconds, float elapsedSeconds)
     {
         EnsureAnimationRuntime();

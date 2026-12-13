@@ -15,7 +15,7 @@ namespace CasaEngine.Framework.Animations;
 /// A step is captured once the pose of its frame is final: at the first drawing after the commit, or at the next commit when
 /// no drawing came between them. A commit made before the mesh is updated in the same frame (a gameplay mode, a system)
 /// therefore takes the pose of that frame, as the transforms do. Morph weights are not blended: the morphed vertices of the
-/// last step are drawn. Outside a render scope the provider gives the logic palettes.
+/// logic pose are drawn, as the runtime has them now. Outside a render scope the provider gives the logic palettes.
 /// </remarks>
 internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderInterpolated
 {
@@ -31,6 +31,10 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     private bool _pending;
     private bool _pendingKeepPrevious;
     private float? _renderTime;
+    private AnimationState _renderTimeState;
+    private float? _pendingRenderTime;
+    private AnimationState _pendingRenderTimeState;
+    private bool _pendingReset;
     private float _pendingFromAlpha = 1f;
     private int _drawnVersion = -1;
     private float _drawnAlpha;
@@ -47,7 +51,9 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         _palette = new Matrix[runtime.SkinningPalette.Length];
         _dualQuaternionPalette = new Vector4[runtime.DualQuaternionSkinningPalette.Length];
         Array.Copy(runtime.SkinningPalette, _palette, _palette.Length);
-        Reset();
+        runtime.PrepareRenderPoseSampling();
+        ReadPose(_current);
+        Array.Copy(_current, _previous, _current.Length);
     }
 
     /// <summary>The render scope of the clock this pose is attached to.</summary>
@@ -113,13 +119,15 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     }
 
     /// <summary>
-    /// Gives the time at which the pose of the next captured step is sampled on the clip of the current state, instead of the
-    /// logic pose (ADR-0318). Used for one step only; ignored during a cross-fade, with an animation graph or an enabled
-    /// layer, where the logic pose is drawn.
+    /// Gives the time at which the pose of the next committed step is sampled on the clip of the current state, instead of
+    /// the logic pose (ADR-0318). Set before the commit of its step; used for that step only. Ignored when the current state
+    /// has been replaced by the time the step is captured, during a cross-fade, with an animation graph or an enabled layer,
+    /// where the logic pose is drawn.
     /// </summary>
     public void SetRenderAnimationTime(float seconds)
     {
         _renderTime = seconds;
+        _renderTimeState = _runtime.AnimationController.CurrentState;
     }
 
     public void CaptureStep(bool keepPrevious, float fromAlpha)
@@ -130,16 +138,29 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         _pending = true;
         _pendingKeepPrevious = keepPrevious;
         _pendingFromAlpha = fromAlpha;
+        _pendingRenderTime = _renderTime;
+        _pendingRenderTimeState = _renderTimeState;
+        _renderTime = null;
+        _renderTimeState = null;
         _drawnVersion = -1;
     }
 
-    /// <summary>Draws the current logic pose without interpolating from the state before, until the next step.</summary>
+    /// <summary>
+    /// Draws the pose of the current frame without interpolating from the state before, until the next step: the pose is
+    /// taken once the frame is over, as a step is (a teleport made before the mesh is updated takes the pose of its frame).
+    /// </summary>
     public void Reset()
     {
-        ReadPose(_current);
-        Array.Copy(_current, _previous, _current.Length);
-        _pending = false;
-        _renderTime = null;
+        if (!_pending)
+        {
+            _pending = true;
+            _pendingKeepPrevious = true;
+            _pendingFromAlpha = 1f;
+            _pendingRenderTime = null;
+            _pendingRenderTimeState = null;
+        }
+
+        _pendingReset = true;
         _drawnVersion = -1;
     }
 
@@ -167,14 +188,19 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
             }
         }
 
-        float? renderTime = _renderTime;
-        _renderTime = null;
-        if (renderTime is float seconds && _runtime.TrySampleRenderPose(seconds, _current))
+        float? renderTime = _pendingRenderTime;
+        _pendingRenderTime = null;
+        if (renderTime is not float seconds || !_runtime.TrySampleRenderPose(_pendingRenderTimeState, seconds, _current))
         {
-            return;
+            ReadPose(_current);
         }
 
-        ReadPose(_current);
+        _pendingRenderTimeState = null;
+        if (_pendingReset)
+        {
+            _pendingReset = false;
+            Array.Copy(_current, _previous, _current.Length);
+        }
     }
 
     private void ReadPose(BoneTransform[] destination)
