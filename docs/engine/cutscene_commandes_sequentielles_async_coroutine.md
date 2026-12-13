@@ -1,11 +1,11 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `95cccdf8b`
-> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 32 actions, their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, directors on a game-driven clock, failures, events and limits.
-> **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
+> **Verified against:** `791d51426`
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 34 actions, their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), extra directors, directors on a game-driven clock, failures, events and limits.
+> **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`, `SetVisibleCutsceneActionData`, `FadeEntityCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
-Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md), the game-driven clock in [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md), its parallel branches in [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md), the start time of a clip in [ADR-0305](../decisions/0305-cutscene-clips-may-start-at-a-given-time.md). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
+Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md), the game-driven clock in [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md), its parallel branches in [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md), the start time of a clip in [ADR-0305](../decisions/0305-cutscene-clips-may-start-at-a-given-time.md), the presence of an entity in [ADR-0319](../decisions/0319-a-cutscene-may-show-hide-and-fade-an-entity.md). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
 
 ## Architecture
 
@@ -72,6 +72,8 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `MoveRelative` | `entity`, `toward` (both required), `stop_distance` (0), `stop_distance_add` (optional parameter name), `seconds` (0), `keep_height` (true) | yes, `seconds` | moves an entity in a straight line toward another, up to a stop distance |
 | `MoveBy` | `entity` (required), `offset` {x,y,z} (zero), `seconds` (0) | yes, `seconds` | moves an entity by an offset in its own frame |
 | `RestoreTransform` | `entity` (a `$role`), `position` (true), `rotation` (true), `seconds` (0) | yes, `seconds` | returns an entity to the pose it had when the play started |
+| `SetVisible` | `entity`, `visible` (both required) | no | shows or hides an entity at once; see "Presence of an entity" |
+| `FadeEntity` | `entity`, `opacity` (both required), `seconds` (0), `blend` (`Alpha`), `layering` (`NearestLayer`) | yes, `seconds` | fades the skinned mesh of an entity to an opacity; see "Presence of an entity" |
 | `ChangeWorld` | `target` (world file name) | no | asks the game to load another world at the next update |
 | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `Repeat`, `ExitOnInput` | see "Sprite, repeat and exit-on-input actions" | | |
 | `PlayVideoSprite`, `StartVideoSprite` | `entity` | see their sections | |
@@ -248,6 +250,29 @@ director.Play(asset,
 - A gesture that takes `seconds` follows the play clock (`PlayElapsedSeconds`) and writes the exact final value when it ends. Because that clock advances after the coroutines, a gesture lags `Wait` by one update (D5).
 - A gesture fails when it starts, naming the entity and the reason, if the entity has a dynamic physics body or a `CharacterControllerComponent`: those systems write the transform every update, and the engine has no rule to suspend them. A kinematic or static body is allowed. A gesture needs a root component: an entity without one fails the action. A play that is stopped leaves the entity where it is.
 - The calculations use the vertical axis of the world: `world.PhysicsWorld?.SpacePolicy?.Up`, else `Vector3.Up`.
+
+### Presence of an entity (ADR-0319)
+
+Two actions show, hide and fade an entity. Like the gestures, they name an entity or a `$role`, and they fail with a message that names the entity when it is not in the world.
+
+| Action | Fields (default) | What it does |
+|---|---|---|
+| `SetVisible` | `entity`, `visible` (both required) | Sets `Entity.IsVisible` at once and ends. A hidden entity, its children, its shadow and its lights are not drawn (`Entity.Draw` skips it). Visibility only affects rendering (ADR-0256): the entity still updates, animates its clips and plays its sounds, and other actions can still target it. |
+| `FadeEntity` | `entity`, `opacity` (0 to 1, both required), `seconds` (0), `blend` (`Alpha`, `Additive` or `Subtractive`; `Alpha`), `layering` (`AllLayers` or `NearestLayer`; `NearestLayer`) | Moves `SkinnedMeshComponent.Opacity` linearly from its value when the action starts to `opacity`, over `seconds` of the play clock, and writes the exact final value. The mesh is the one `PlayClip` would use: the root `SkinnedMeshComponent`, or else the first one; an entity without one fails the action. `seconds` of 0 applies the opacity at once. |
+
+```json
+{ "type": "Sequence", "actions": [
+    { "type": "SetVisible", "entity": "$actor", "visible": false },
+    { "type": "Wait", "seconds": 1 },
+    { "type": "SetVisible", "entity": "$actor", "visible": true },
+    { "type": "FadeEntity", "entity": "$actor", "opacity": 0, "seconds": 2 },
+    { "type": "FadeEntity", "entity": "$actor", "opacity": 1, "seconds": 2, "blend": "Additive", "layering": "AllLayers" } ] }
+```
+
+- **Blending during a fade.** While a fade is in progress, and after one that ends below 1, the component is blended: `BlendModeOverride` is `blend` and `BlendLayering` is `layering` (ADR-0295, ADR-0316). `Opacity` has no effect on an opaque primitive without a blend mode, which is why the action sets one. `NearestLayer` keeps one intensity where the model covers itself; `AllLayers` stacks the layers, which an additive fade shows as a glow. A blended component casts no shadow and leaves the depth prepass (ADR-0295): the shadow of the entity goes when its first fade starts, not progressively.
+- **A fade that ends at 1 gives back the blending.** The blend mode override and the layering that the component had before its first fade are kept, and a fade whose `opacity` is exactly 1 puts them back and forgets them, so no blend remains, the shadow is back and the entity draws as before. A fade that ends below 1 leaves the blend in place; a later fade, even a separate play, still finds what to give back. A play that is stopped mid-fade leaves the component blended at the opacity it reached.
+- **Not arbitrated.** Two fades on the same entity are not arbitrated: the last writer wins, like the gestures. A fade does not hide the entity: at an opacity of 0 it is still drawn, invisibly; add a `SetVisible` to stop drawing it. The editor draws hidden entities in its world view; the preview of the game view hides them.
+- **Demo.** `CutsceneEntityPresenceDemo` ([demos-check-notes.md](demos-check-notes.md)).
 
 ### Limits of the entity gestures
 

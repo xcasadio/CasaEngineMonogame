@@ -62,6 +62,23 @@ pair is played by the world's own director with a reach of 0; the back pair, who
 - The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
   `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,6 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
 
+## Cutscene entity presence demo
+
+Two skinned entities, hidden at the start, appear, fade out and come back, driven by one cutscene asset built in code on the
+world's director (ADR-0319): `SetVisible` hides both for 0.8 s, then shows them in the same frame; after 1 s a `Parallel` fades
+both to 0 over 2 s with `FadeEntity`, 0.5 s later another one fades both back to 1 over 2 s. The left entity uses the defaults
+(`Alpha`, `NearestLayer`); the right one `Additive` with `AllLayers`.
+
+- R or Space restarts the play, S stops it where it is, and it starts again by itself 1.5 s after it has completed. A restart puts
+  both entities back to their normal look first.
+- Check: nothing is drawn for the first 0.8 s; both entities appear in the same frame, already moving (their idle clip runs while
+  they are hidden); the left one fades evenly, its body keeping one intensity where an arm crosses it; the right one glows more
+  where it covers itself, and its additive fade dims it to nothing; when both are back at 1 they look and cast their shadow as
+  before the fade (no lingering transparency). The shadow of an entity goes as soon as its first fade starts and returns at the end.
+- The on-screen text shows the events `appeared`, `faded out` and `faded in` with the clock of the play, and the opacity and
+  blend mode of both entities; the log holds the same events (`[CutsceneEntityPresenceDemo] 'faded out' at about 3,8 s`).
+- Not checked by a launch: the demo is built with the solution; the author's view of it is still to do.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
