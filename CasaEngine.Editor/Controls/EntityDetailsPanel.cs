@@ -657,6 +657,26 @@ public sealed class EntityDetailsPanel
     /// <summary>The inspector settings of the current project, read again when the project changes.</summary>
     private EditorInspectorSettings GetInspectorSettings()
     {
+        GetSharedInspectorSettings();
+
+        if (!ReferenceEquals(_appliedInspectorSettings, s_inspectorSettings))
+        {
+            _appliedInspectorSettings = s_inspectorSettings;
+            _inspectorSettingsSaveDueAt = 0;
+            if (s_inspectorSettings.TryGetLabelColumnWidth(InspectorSettingsKey, out int width))
+            {
+                _componentInspector.LabelColumnWidth = width;
+            }
+        }
+
+        return s_inspectorSettings;
+    }
+
+    /// <summary>The inspector settings of the current project, shared by every inspector of the editor (the entity panels and the
+    /// document inspectors, see <see cref="DocumentInspectorSettings"/>), read again when the project changes. They are written by
+    /// <see cref="Update"/>.</summary>
+    internal static EditorInspectorSettings GetSharedInspectorSettings()
+    {
         string directory = EngineEnvironment.ProjectPath;
         if (s_inspectorSettings == null || !string.Equals(directory, s_inspectorSettingsDirectory, StringComparison.OrdinalIgnoreCase))
         {
@@ -667,16 +687,6 @@ public sealed class EntityDetailsPanel
 
             s_inspectorSettings = string.IsNullOrWhiteSpace(directory) ? new EditorInspectorSettings() : EditorInspectorSettings.Load(directory);
             s_inspectorSettingsDirectory = directory;
-        }
-
-        if (!ReferenceEquals(_appliedInspectorSettings, s_inspectorSettings))
-        {
-            _appliedInspectorSettings = s_inspectorSettings;
-            _inspectorSettingsSaveDueAt = 0;
-            if (s_inspectorSettings.TryGetLabelColumnWidth(InspectorSettingsKey, out int width))
-            {
-                _componentInspector.LabelColumnWidth = width;
-            }
         }
 
         return s_inspectorSettings;

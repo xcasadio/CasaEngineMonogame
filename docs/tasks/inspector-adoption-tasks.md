@@ -180,7 +180,7 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
     - Fichiers en plus : `CasaEngine.Editor/EditorAutomationOptions.cs` (drapeau) et `CasaEngine.Editor/GameEditor.cs` (ou un fichier partiel `GameEditor.DocumentUndoSmoke.cs`).
     - Fonctionnement :
       - Le smoke agit sur le document ouvert par l'option existante `--open-asset`, dans le projet donné par `--project`.
-      - Il fait une modification fixe par sorte, par `DocumentInspectorHistory` : volume du son +0,1 ; filtre de la texture changé ; matériau du maillage 0 du static model remis à aucun ; origine X du sprite +1.
+      - Il fait une modification fixe par sorte, par `DocumentInspectorHistory` : volume du son +0,1 (−0,1 au maximum) ; filtre de la texture changé ; matériau du maillage 0 du static model mis au premier matériau du catalogue puis remis ; origine X du sprite +1.
       - Il enchaîne : modification, `Undo`, `Redo`, enregistrement pour le son seulement, modification, rechargement depuis le disque, fermeture.
       - Il écrit une ligne de diagnostic par étape dans `--diagnostics-out`.
     - Entrées :
@@ -205,17 +205,23 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
   - Smoke `--document-undo-smoke` (fichier `GameEditor.DocumentUndoSmoke.cs`, drapeau dans `EditorAutomationOptions.cs`), sur des copies jetables des projets, un lancement par asset, code de sortie 0. Mondes de départ : `TitleWorld.world` (PixelUiSample) et `CameraWorld.world` (PerspectiveCameraSample), aucun blocage d'automatisation. Lignes obtenues, toutes en niveau Info :
     - Sound : `edit dirty=True`, `undo restored=True dirty=False`, `redo dirty=True`, `save dirty=False`, `reload undo=False dirty=False`, `close context=False`.
     - Texture, StaticModel, Sprite : les mêmes sans `save`.
-  - Écarts de l'asset par rapport au texte du plan, pour que l'édition change vraiment quelque chose : (1) le volume de `cursor_move.sound` vaut déjà 1, le maximum : +0,1 est borné, donc le smoke fait +0,1, ou −0,1 quand il dépasserait 1 ; (2) le maillage 0 de `box.staticModel` n'a aucun matériau : « remis à aucun » ne changerait rien, le smoke le règle donc sur le premier matériau du catalogue (`box-material`), puis la seconde modification le remet à son état d'origine ; (3) le filtre de la texture passe de `Point` à `Linear`.
+  - Écarts de l'asset par rapport au texte du plan, pour que l'édition change vraiment quelque chose : (1) le volume de `cursor_move.sound` vaut déjà 1, le maximum : +0,1 est borné, donc le smoke fait +0,1, ou −0,1 quand il dépasserait 1 ; (2) le maillage 0 de `box.staticModel` n'a aucun matériau : le smoke le règle sur le premier matériau du catalogue (`box-material`), puis la seconde modification le remet à son état d'origine ; (3) le filtre de la texture passe de `Point` à `Linear`.
 
 ## Phase 1 — Vues des assets
 
 Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuilder` et affiché dans un `MGInspector`, avec la recherche et l'état replié sous la clé `<sorte>`. Les écritures passent par `DocumentInspectorHistory` (D2). Les tests du panneau couvrent l'affichage, une écriture, l'annulation et la reprise, et la commande à distance quand elle existe. Les éléments qui ne sont pas des propriétés suivent D4.
 
-### ⏳ T1.1 — TileMap et AssetPreview (lecture seule)
+### 🧪 T1.1 — TileMap et AssetPreview (lecture seule)
 
 - Fichiers : `TileMapInspectorPanel.cs`, `AssetPreviewPanel.cs` (`CreateInspectorContent`, détails ajoutés par les aperçus), tests nouveaux.
 - Validation : tests du panneau ; build ; ouverture d'un `.tilemap` et d'un `.glb` dans l'éditeur.
 - Commit : `refactor(editor): show the tile map and asset preview details in the inspector control`
+- Note de validation (2026-12-13) :
+  - Pièce commune ajoutée : `DocumentInspectorSettings` (`Attach` pose l'état replié et la largeur de la colonne des libellés d'une clé, `RememberLabelColumnWidth` retient la largeur). Elle utilise les réglages partagés du projet, qui sont ceux d'`EntityDetailsPanel` (nouvelle méthode statique `GetSharedInspectorSettings`, extraite de `GetInspectorSettings`) : un seul objet écrit `.casaeditor/inspector.editor.json`, `EntityDetailsPanel.Update` l'enregistre. Clés : `tilemap`, `assetpreview`, `texture`, `staticmodel`, `animationclip`.
+  - TileMap : `TileMapInspectorPanel` affiche catégories « Tile map » et « Selected Layer » en propriétés en lecture seule ; une note au-dessus dit « No TileMap layer selected. » ou « Select a layer in Hierarchy. ». Les comptes sont lus à chaque reconstruction (`LayersChanged`, `SelectedLayerChanged`), comme avant. La construction passe par `Show(...)` (interne) pour que le test n'ait pas besoin d'un `TileMapEditorPanel` (GPU).
+  - AssetPreview : pour les sortes affichées dans l'Inspector, en-tête au-dessus, puis catégories « File » (lignes lues, statut) et « Details » (page de police, faces du cube, échantillon de texte en ligne libre). Le statut se relit par `RefreshValues` ; l'arbre est reconstruit à la fin de `CreateContent` (les détails y sont ajoutés). Les sortes dont les détails restent dans l'onglet (audio exclu : texte, binaire, maillage de collision) gardent leurs lignes dans l'onglet et une note dans l'Inspector.
+  - Tests : `TileMapInspectorPanelTests` (3), `AssetPreviewInspectorTests` (2), assistant `InspectorAdoptionAssert`. Build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
+  - Reste (🧪) : ouvrir un `.tilemap` et un `.glb` dans l'éditeur et vérifier à l'œil l'affichage de l'Inspector (non fait : l'agent ne peut pas juger le rendu).
 
 ### ⏳ T1.2 — Texture
 
