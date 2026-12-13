@@ -145,6 +145,17 @@ public static class CutsceneAssetJsonSerializer
                     node["entity"] = playSoundAction.EntityName;
                 }
 
+                // ADR-0315: each key only when given, so a file without them is written back as it was.
+                if (!string.IsNullOrEmpty(playSoundAction.Bone))
+                {
+                    node["bone"] = playSoundAction.Bone;
+                }
+
+                if (playSoundAction.Follow)
+                {
+                    node["follow"] = true;
+                }
+
                 if (playSoundAction.Lifetime != CutsceneAudioLifetime.World)
                 {
                     node["lifetime"] = playSoundAction.Lifetime.ToString();
@@ -581,6 +592,8 @@ public static class CutsceneAssetJsonSerializer
             BusName = node["bus_name"]?.GetString() ?? string.Empty,
         };
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Bone = ReadString(node, "bone", action.FormatErrors);
+        action.Follow = ReadBoolean(node, "follow", action.FormatErrors) ?? false;
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
         return action;
     }

@@ -76,12 +76,13 @@ P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (
 
 ## Phase 1 — Runtime
 
-### ⏳ T1.1 — Données, JSON et validation
+### ✅ T1.1 — Données, JSON et validation
 
 - Objectif : `Bone` (string, null par défaut) et `Follow` (bool) sur `PlaySoundCutsceneActionData` ; lecture et écriture de `bone` et `follow` ; erreurs de format (texte attendu, booléen attendu) ; le validateur refuse `bone` ou `follow` sans `entity`.
 - Fichiers : `PlaySoundCutsceneActionData.cs`, `Serialization/CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, tests de sérialisation et de validation.
 - Validation : aller-retour JSON avec et sans les clés (un fichier sans elles est réécrit à l'identique) ; tests du validateur.
 - Commit : `feat(cutscene): add an optional bone and follow to a cutscene sound`
+- Fait (2026-12-13) : tests `CutsceneAudioActionsTests` (aller-retour, clés absentes réécrites à l'identique, valeurs mal formées refusées par leur nom, `bone` et `follow` sans `entity` refusés) ; `dotnet test --filter Cutscene` : 2133 réussis, 0 échec. Les sous-modules `MGUI` et `NvgSharp` de ce worktree ont été initialisés depuis les clones locaux, aux commits épinglés.
 
 ### ⏳ T1.2 — Le son part à l'os
 

@@ -88,7 +88,23 @@ public static class CutsceneValidator
                 }
 
                 ReportFormatError("entity", playSoundAction.FormatErrors, path, "PlaySound", result);
+                ReportFormatError("bone", playSoundAction.FormatErrors, path, "PlaySound", result);
+                ReportFormatError("follow", playSoundAction.FormatErrors, path, "PlaySound", result);
                 ReportFormatError("lifetime", playSoundAction.FormatErrors, path, "PlaySound", result);
+
+                // ADR-0315: a bone and a follow are relative to the entity the sound plays at.
+                if (string.IsNullOrEmpty(playSoundAction.EntityName) && !playSoundAction.FormatErrors.ContainsKey("entity"))
+                {
+                    if (!string.IsNullOrEmpty(playSoundAction.Bone))
+                    {
+                        result.AddError(path, "PlaySound.bone needs an entity.");
+                    }
+
+                    if (playSoundAction.Follow)
+                    {
+                        result.AddError(path, "PlaySound.follow needs an entity.");
+                    }
+                }
 
                 break;
 

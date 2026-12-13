@@ -109,6 +109,77 @@ public class CutsceneAudioActionsTests
     }
 
     [Fact]
+    public void PlaySound_ABoneAndAFollow_AreSavedAndLoadedBack()
+    {
+        var reloaded = RoundTrip(new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = "$actor", Bone = "hand_r", Follow = true });
+
+        var action = Assert.IsType<PlaySoundCutsceneActionData>(reloaded.RootAction);
+        Assert.Equal("hand_r", action.Bone);
+        Assert.True(action.Follow);
+        Assert.Empty(action.FormatErrors);
+
+        var document = new JObject();
+        CutsceneAssetJsonSerializer.Save(reloaded, document);
+        Assert.Equal("hand_r", (string?)document["root_action"]!["bone"]);
+        Assert.True((bool)document["root_action"]!["follow"]!);
+    }
+
+    [Fact]
+    public void PlaySound_WithoutABoneOrAFollow_IsSavedWithoutTheKeys()
+    {
+        var document = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = "Actor", Bone = string.Empty } }, document);
+
+        Assert.Null(document["root_action"]!["bone"]);
+        Assert.Null(document["root_action"]!["follow"]);
+
+        var reloaded = new CutsceneAsset();
+        reloaded.Load(document);
+        var action = Assert.IsType<PlaySoundCutsceneActionData>(reloaded.RootAction);
+        Assert.Null(action.Bone);
+        Assert.False(action.Follow);
+
+        var saveAgain = new JObject();
+        CutsceneAssetJsonSerializer.Save(reloaded, saveAgain);
+        Assert.True(JToken.DeepEquals(document, saveAgain));
+    }
+
+    [Theory]
+    [InlineData("bone", "")]
+    [InlineData("bone", 4)]
+    [InlineData("follow", "yes")]
+    [InlineData("follow", 1)]
+    public void PlaySound_AMalformedBoneOrFollow_IsRefusedByName(string key, object value)
+    {
+        var action = new JObject
+        {
+            ["type"] = CutsceneActionTypes.PlaySound,
+            ["sound_asset_id"] = Guid.NewGuid().ToString(),
+            ["entity"] = "Actor",
+            [key] = JToken.FromObject(value),
+        };
+        var asset = new CutsceneAsset();
+        asset.Load(new JObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "c", ["root_action"] = action });
+
+        var result = CutsceneValidator.Validate(asset);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Messages, x => x.Message.StartsWith($"PlaySound.{key} must be", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Validate_RefusesABoneOrAFollowWithoutAnEntity()
+    {
+        var bone = new CutsceneAsset { RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), Bone = "hand_r" } };
+        var follow = new CutsceneAsset { RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), Follow = true } };
+        var both = new CutsceneAsset { RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = "Actor", Bone = "hand_r", Follow = true } };
+
+        Assert.Equal("PlaySound.bone needs an entity.", Assert.Single(CutsceneValidator.Validate(bone).Messages).Message);
+        Assert.Equal("PlaySound.follow needs an entity.", Assert.Single(CutsceneValidator.Validate(follow).Messages).Message);
+        Assert.True(CutsceneValidator.Validate(both).IsValid);
+    }
+
+    [Fact]
     public void PlayMusic_SurvivesARoundTrip()
     {
         var soundAssetId = Guid.NewGuid();
