@@ -189,10 +189,11 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 - Note de validation (2026-12-13) : `Approach.cutscene` gagne `{ "type": "Event", "name": "contact" }` après la marche de `self` ; README : l'événement et une section « The rows of the timeline (ADR-0314) ». Éditeur lancé sur l'exemple (`--activate-panel cutscenetimeline --cutscene-preview-play`, capture hors dépôt) : lignes `Flow` (marqueur `contact` à 1,5 s), `self → Hero`, `target → Enemy`, barres nommées par leur clip, bord droit de `Soldier_Run` étirable. `CutsceneSaveTests`, `DemoWorldSampleDataTests` et la validation : 67/67. La recette visuelle par l'auteur reste à faire (T3.3).
 - Commit : `feat(samples): show role rows and a named event in the cutscene sample`
 
-### ⏳ T3.3 — Vérification et recette
+### 🧪 T3.3 — Vérification et recette
 
 - Objectif : un vérificateur indépendant contre la validation globale ; puis la recette de l'auteur sur l'exemple.
 - Validation : verdict CONFIRMED ; la recette reste 🧪 jusqu'à l'auteur.
+- Note de validation (2026-12-13) : build de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln` sans erreur ; suite complète : un seul échec, un test d'allocation de la physique (`CharacterControllerSolidTests` puis `CharacterControllerWalkMeshTests`, `*_DoesNotAllocate`), qui change de test d'un lancement à l'autre et passe seul ; la branche ne touche aucun code d'exécution (seulement Editor, EditorServices, Tests, docs et Projects), donc l'échec ne vient pas d'elle. Contrôle D-23 commit par commit : propre. Vérificateur neuf : **CONFIRMED**, avec cinq avis. A1 (P3, introduit : changer de ligne au même instant enveloppait un enfant de `Parallel` dans un `At(0)`, contre la doc) : corrigé en `0bb3ac678`, test ajouté, tests `Cutscene`, `Timeline`, `Animation`, `EditorAutomationOptions` 2627/2627. A2 (O2 absent de la doc) : corrigé dans le même commit. A3 et A4 (P4 : deux commentaires de doc déplacés, une liste du README) : corrigés dans le même commit. A5 (O4) : décision de produit laissée à l'auteur. Non revu après le correctif : le contrôle strict de la doc (une phrase sans lien ajoutée) et un second vérificateur (correctif borné, rejoué par son test). Reste la recette visuelle de l'auteur sur `SkinnedAnimationSample` (README, section « The rows of the timeline »).
 - Commit : `docs(plan): record the verification of role rows`
 
 ---
@@ -204,7 +205,7 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 | O1 | La base : `main` du moteur au moment du lancement. S'il diffère de `e53cec11e`, demander la base à l'auteur (A-15 du projet qui l'utilise). | toutes |
 | O3 | Relecture du plan (2026-12-13) : trois relectures indépendantes. La première a demandé cinq corrections (redimensionnement d'un `PlayClip` et mise à jour des seuls temps, glisser vers une autre piste au même temps, sélections dépendantes, ADR amendées, longueur des clips pour tous les appelants de la projection), faites ; la deuxième les a confirmées sauf la dépendance par un ancêtre, corrigée ; la troisième a demandé de dire sur quoi s'essaie un déplacement de groupe : corrigé par l'essai sur l'arbre vivant hors de l'historique (P8, T2.4). Cette dernière correction n'a pas été relue : la règle de revue arrête les relectures après celle de clôture. | T2.4 |
 | O4 | Une action qu'aucun glisser ne place en temps (une action qui n'est pas la première d'un groupe) ne démarre pas de glisser : elle ne change pas de ligne à la souris. L'opération `retarget:` le fait, en gardant son temps. Faut-il permettre ce glisser vertical, à temps verrouillé ? Décision de produit hors du plan, laissée à l'auteur. | T2.2 |
-| O2 | Une liaison changée dans l'Inspector du composant, sans recharger le monde d'aperçu, ne met pas à jour les lignes de rôle jusqu'au rechargement suivant (comportement de la liaison d'ADR-0313). À noter dans la doc. | T1.2, T3.1 |
+| O2 | Une liaison changée dans l'Inspector du composant, sans recharger le monde d'aperçu, ne met pas à jour les lignes de rôle jusqu'au rechargement suivant (comportement de la liaison d'ADR-0313). Noté dans la doc le 2026-12-13 (`docs/editor/cutscene-editor.md`, « Rows »). | T1.2, T3.1 |
 
 ## Hors périmètre
 
