@@ -150,11 +150,12 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 - Commit MGUI : `feat(inspector): show a message for an unreadable number` ; ici : `chore(mgui): bump to the inspector input error message`
 - Validation faite : MGUI b46d7d64 sur feature/inspector-input-error ; tests Inspector MGUI 67/67, suite MGUI 5379/5379 ; build de l'éditeur 0 erreur.
 
-### ⏳ T1.2 — Un glissement de curseur, une entrée d'annulation (O2, D1)
+### ✅ T1.2 — Un glissement de curseur, une entrée d'annulation (O2, D1)
 
 - Fichiers : `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.Editor/Inspector/EditorSliderValueEditor.cs` ; MGUI seulement si `MGSlider` n'expose pas le début et la fin du glissement (alors un événement public additif sur la même branche MGUI, `feat(slider): raise the start and end of a thumb drag`) ; tests.
 - Validation : tests de la table ; tests d'historique existants verts.
 - Commit : `feat(editor): record a slider drag as one undo entry`
+- Validation faite : SliderGestureTests (5) ; tests d'historique et d'Inspector 205/205 ; build de l'éditeur 0 erreur. `EditorHistoryService.cs` : le refus journalisé de T1.5 est dans le commit de T1.5.
 
 ### ⏳ T1.3 — Cutscene : nombre facultatif vide, validation avant chargement (O3, D3)
 

@@ -1,21 +1,32 @@
 using System;
 using System.Numerics;
+using CasaEngine.Editor.History;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 
 namespace CasaEngine.Editor.Inspector;
 
-/// <summary>A slider between the minimum and maximum of the property (0 and 1 when unset); every move is written.
+/// <summary>A slider between the minimum and maximum of the property (0 and 1 when unset); every move is written. A thumb drag is
+/// one gesture of the editor history, so the whole drag is one undo entry (ADR-0316); a click on the track is a single write.
 /// Registered under <see cref="EditorInspectorOptions.SliderEditorKey"/> for <see cref="float"/> and <see cref="int"/>: any property that carries a range can use it.</summary>
 internal sealed class EditorSliderValueEditor<T> : InspectorValueEditor<T>
     where T : struct, INumber<T>
 {
     private readonly MGSlider _slider;
+    private readonly EditorHistoryService _history;
     private bool _isShowing;
+    private bool _isGestureOpen;
 
     public EditorSliderValueEditor(MGWindow window)
+        : this(window, EditorHistoryService.Current)
+    {
+    }
+
+    /// <param name="history">The history whose gesture a drag opens; the editor's outside the tests.</param>
+    internal EditorSliderValueEditor(MGWindow window, EditorHistoryService history)
         : base(window)
     {
+        _history = history ?? throw new ArgumentNullException(nameof(history));
         _slider = new MGSlider(window, 0f, 1f, 0f)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -30,7 +41,53 @@ internal sealed class EditorSliderValueEditor<T> : InspectorValueEditor<T>
                 Commit(T.CreateSaturating(typeof(T) == typeof(int) ? MathF.Round(change.NewValue) : change.NewValue));
             }
         };
+
+        // The slider sets IsDraggingThumb in its own DragStart handler, subscribed first. Every DragStart is followed by a DragEnd,
+        // also when the button is released outside the slider.
+        _slider.MouseHandler.DragStart += (_, e) =>
+        {
+            if (e.IsLMB && _slider.IsDraggingThumb)
+            {
+                BeginDrag();
+            }
+        };
+        _slider.MouseHandler.DragEnd += (_, e) =>
+        {
+            if (e.IsLMB)
+            {
+                EndDrag();
+            }
+        };
     }
+
+    internal MGSlider Slider => _slider;
+
+    /// <summary>Opens the gesture of a thumb drag, when a writable property is bound.</summary>
+    internal void BeginDrag()
+    {
+        if (_isGestureOpen || TypedProperty == null || TypedProperty.IsReadOnly)
+        {
+            return;
+        }
+
+        _history.BeginGesture("Drag slider");
+        _isGestureOpen = true;
+    }
+
+    /// <summary>Closes the gesture opened by <see cref="BeginDrag"/>, if any: the drag becomes one undo entry.</summary>
+    internal void EndDrag()
+    {
+        if (!_isGestureOpen)
+        {
+            return;
+        }
+
+        _isGestureOpen = false;
+        _history.EndGesture();
+    }
+
+    // A slider unbound during a drag (the selection changed) must not leave a transaction open: it would block undo.
+    protected override void OnUnbinding() => EndDrag();
 
     public override MGElement Element => _slider;
 
