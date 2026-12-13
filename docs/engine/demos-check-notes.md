@@ -84,6 +84,22 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
   `arrived` 12, `hit` 23, `done` 35 at each play, no error in the log.
 
 
+## Render interpolation demo
+
+A cube and its camera moved by a logic at 15 steps per second, drawn at the rate of the screen between their two last steps
+(ADR-0317): `WorldRuntimeSystems.CreateRenderInterpolationClock(1/15)`, advanced by the demo before the steps of the frame,
+each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cube and the camera attached with
+`SceneComponent.AttachRenderInterpolation`.
+
+- Space turns the interpolation on or off; S teleports the cube half a turn ahead with `ResetInterpolation`; R commits every
+  step or one step out of two. The on-screen text gives the step, the mode, `Alpha`, the measured interval and the commits.
+- Check: interpolation on, the cube and the camera move smoothly, one step late; off, they jump 15 times per second. A
+  teleport shows the cube at once on the other side of its path, with no streak. One step out of two: the interval reads
+  about 133 ms and the motion stays smooth. The cube passes near the edges of the screen: it does not vanish there (the
+  culling stays on the logic boxes).
+- Not yet checked by eye. On 2026-12-13 a launch of 25 s left no error in the log: in `DEBUG`, a transform written while
+  the world is drawn would throw.
+
 ## Environment showcase
 
 One world uses a global environment cubemap for its ambient and specular light while the visible background of the

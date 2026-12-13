@@ -193,11 +193,12 @@ Aucune modification préexistante dans l'arbre de travail.
   - 28 tests `RenderInterpolation*` verts ; suite complète : 11 981 sur 11 982, l'échec étant `AudioServiceStereoVoiceTests.PlayClipStereo_IsRefusedWhenTheBackendCannotStream`, vert seul trois fois de suite et vert dans la suite de T2.2 (instable sous la charge parallèle, hors de ce plan).
 - Commit : `test(rendering): prove draw paths and cameras read the interpolated transform`
 
-### ⏳ T2.4 — `RenderInterpolationDemo`
+### 🧪 T2.4 — `RenderInterpolationDemo`
 
 - Objectif : une démo, thème Scène : un cube et une caméra posés par une logique à 15 pas par seconde (accumulateur de la démo), une horloge validée à chaque pas ; touche pour activer l'interpolation, touche pour téléporter (reset), touche pour un pas validé sur deux ; texte à l'écran : `Alpha`, pas, mode.
 - Fichiers : `CasaEngine.Demos/Demos/RenderInterpolationDemo.cs`, `CasaEngine.Demos/DemosGame.cs`, `docs/engine/demos-check-notes.md`.
 - Validation : build ; lancement ; 🧪 jusqu'à la vue de l'auteur.
+- Note (2026-12-13) : démo écrite (thème « Scene and views ») ; elle reprend les actions `Cutscene.Restart` (Space, interpolation), `Cutscene.Stop` (S, téléportation) et `Cutscene.Reset` (R, un pas validé sur deux) au lieu d'en ajouter au mappage. La démo avance l'horloge elle-même (`AdvancesWithWorld = false`), parce qu'elle tourne avant le monde dans une image, et date chaque pas par le reste de son accumulateur. Build de `CasaEngine.Demos` sans erreur ; lancement de 25 s sans erreur dans le journal. **En attente de la vue de l'auteur** (dont la culture au bord de l'écran, T2.3 étape 6).
 - Commit : `feat(demos): add a render interpolation demo`
 
 ### ⏳ T2.5 — Vérification de la phase 2
