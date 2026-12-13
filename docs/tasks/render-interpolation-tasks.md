@@ -219,6 +219,7 @@ Aucune modification préexistante dans l'arbre de travail.
   - P4 corrigé : pas de page `docs/engine` pour l'API d'interpolation ; `docs/engine/render-interpolation.md` écrite (statut `Partial` jusqu'aux phases suivantes) et indexée.
   - P3 écarté : « la physique ne reçoit rien de la portée » est couvert par `DrawingRaisesNoTransformEvent` : `PhysicsBaseComponent` ne lit la transform que sur `PositionChanged`/`OrientationChanged` (`PhysicsBaseComponent.cs:114-115`, `:406-433`).
   - 41 tests `RenderInterpolation*` verts.
+  - Contre-vérification de `ddcdb31d0` (`verifier`) : corrections 1 à 5 confirmées ; un test (`ReplacingTheTransformOfAnAttachedComponent_KeepsItAttached`) passait aussi sans la correction du rattachement. Ajouté : `ReplacingTheTransform_DoesNotRunTheRefusalAgain`, qui échoue sans elle (racine attachée, puis projection ajoutée sous une politique qui la refuse, puis transform remplacée). Avis P3 : un ré-apparentement, ou l'annulation d'une suppression, sort l'entité du monde et la détache de l'horloge (ADR-0248) ; écrit dans l'ADR et la doc, le propriétaire rattache. Avis P4 reporté : un composant attaché avant l'entrée de son entité, puis `ClearEntities` avant l'entrée, reste dans l'horloge jusqu'à sa libération. Avis P4 écarté : la libération ferme aussi une portée ouverte à la main par le propriétaire, cas qu'aucun code n'emploie.
 
 ---
 

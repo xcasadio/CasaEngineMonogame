@@ -183,6 +183,23 @@ public sealed class RenderInterpolationDrawPathTests
     }
 
     [Fact]
+    public void ReplacingTheTransform_DoesNotRunTheRefusalAgain()
+    {
+        // Attached without a projection, then given one under a policy that refuses it: the attachment, already validated,
+        // survives a new transform instead of throwing half way and leaving the root detached.
+        using var physicsWorld = new PhysicsWorld(true, new TopDownElevationSimulationSpacePolicy());
+        var entity = new Entity { Name = "Mover" };
+        SetProperty(entity, nameof(Entity.World), CreateWorld(physicsWorld));
+        var root = new CasaEngine.Tests.Scene.RenderInterpolationWorldTests.ReplaceableTransformComponent();
+        entity.RootComponent = root;
+        var clock = new RenderInterpolationClock(Step);
+        root.AttachRenderInterpolation(clock);
+        root.AddChildComponent(new RenderProjectionComponent());
+
+        CasaEngine.Tests.Scene.RenderInterpolationWorldTests.AssertReplacingKeepsTheAttachment(clock, root);
+    }
+
+    [Fact]
     public void AnEntityWithARenderProjectionOutsideAWorld_IsRefused()
     {
         var (root, _) = CreateEntityWithProjection(null, false);

@@ -119,6 +119,12 @@ public sealed class RenderInterpolationWorldTests
         var clock = new RenderInterpolationClock(Step);
         var root = new ReplaceableTransformComponent();
         root.AttachRenderInterpolation(clock);
+        AssertReplacingKeepsTheAttachment(clock, root);
+    }
+
+    /// <summary>Replaces the transform of an attached root and checks that it is still drawn interpolated.</summary>
+    internal static void AssertReplacingKeepsTheAttachment(RenderInterpolationClock clock, ReplaceableTransformComponent root)
+    {
 
         root.Replace(new LocalTransform());
         clock.Commit();
@@ -140,7 +146,7 @@ public sealed class RenderInterpolationWorldTests
         }
     }
 
-    private sealed class ReplaceableTransformComponent : TransformComponent
+    internal sealed class ReplaceableTransformComponent : TransformComponent
     {
         public void Replace(LocalTransform transform)
         {
