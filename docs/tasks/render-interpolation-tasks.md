@@ -343,7 +343,7 @@ Aucune modification préexistante dans l'arbre de travail.
   - Suite complète : 12 172 sur 12 173 ; l'échec, `OpenAlCallbackDeviceLossTests` (audio, minuté, sans lien avec les pistes caméra), passe trois fois sur trois seul.
   - Sample : `Projects/VideoCameraTrackSample` lancé 15 s, aucune erreur. Sa piste est `step` : rien n'y change ; la piste Hermite de T5.2 y montrera le lissage.
 
-### ⏳ T5.2 — Clés Hermite
+### ✅ T5.2 — Clés Hermite
 
 - Objectif : `"interpolation": "hermite"` dans `.cameratrack` : chaque clé porte, en plus de sa pose, des tangentes d'entrée et de sortie facultatives (absentes : tangentes de Catmull-Rom calculées au chargement) pour la position, le champ de vision et les plans ; la rotation suit P5. Format additif : une piste `step` ou `linear` se lit comme avant. ADR (numéro libre suivant, D10).
 - Fichiers : `CameraTrackAsset.cs`, ADR `docs/decisions/<n>-camera-tracks-can-use-hermite-keys.md`, `docs/decisions/README.md`, doc des pistes caméra dans `docs/engine/`, tests du parseur et de l'échantillonneur, une piste Hermite dans `Projects/VideoCameraTrackSample`.
@@ -353,6 +353,13 @@ Aucune modification préexistante dans l'arbre de travail.
   3. Tests : valeur et tangente aux clés, piste à tangentes de Catmull-Rom égale à la référence calculée, rotation normée, aucun saut de signe.
 - Validation : build (deux solutions), tests, sample.
 - Commit : `feat(camera-track): add Hermite keys to camera tracks`
+- Note (2026-12-13) : ADR-0321 (`Proposed`, numéro réservé par la coordination), indexé.
+  - Format : champs de tangente plats sur la clé, en unités par image de la piste : `position_in_tangent`/`position_out_tangent`, `field_of_view_*_tangent`, `near_plane_*_tangent` et `far_plane_*_tangent` (avec plans seulement), `rotation_in_tangent`/`rotation_out_tangent` (quaternions de contrôle SQUAD, P5 (a)). Chacun facultatif ; absent : Catmull-Rom espacé par les images des clés (pente au seul voisin aux bouts, 0 pour une clé unique) ou point de contrôle SQUAD classique. Refusés sur `step`/`linear` et sans plans, erreurs nommant la piste, la clé et le champ.
+  - Choix d'exécution, écrits dans l'ADR : champ de vision borné aux limites de la caméra ; plans bornés entre ceux des deux clés, repli linéaire si le lointain passerait devant le proche ; positions non bornées. Rotations des clés mises à la lecture sur l'hémisphère de la clé précédente (une clé lue rend ce quaternion, même rotation) : aucun saut de signe. SQUAD espace ses contrôles par indice de clé, pas par image (limite écrite dans l'ADR).
+  - `TrySample(int)` et `TrySample(double)` passent par un même `Blend` ; le chemin `linear` calcule comme avant.
+  - Tests : 11 nouveaux (16 cas) de l'échantillonneur et du lecteur (lecture, liste des trois genres, tangente refusée hors Hermite, tangente de plans sans plans, cinq tangentes invalides, passage par les clés avec dérivées données à gauche et à droite, référence Catmull-Rom calculée à part sur trois segments et pente égale des deux côtés d'une clé, rotation unitaire sans saut ni changement de signe avec une clé écrite sur l'autre hémisphère, bornes du champ de vision et des plans, clé unique, sans allocation) ; image entière égale entre les deux surcharges étendue à Hermite. Mutations : sans les tangentes, les tests de dérivées et de Catmull-Rom échouent ; sans l'alignement des hémisphères, le test de signe échoue.
+  - Sample : `Tracks/orbit-smooth.cameratrack` (cinq clés sur l'arc, Hermite sans tangente, nouvel asset du catalogue), générée par `VideoCameraTrackSampleTrack.BuildSmooth()` ; la caméra du monde l'utilise, `orbit` reste en référence. Tests de données : octets égaux au générateur, et à quatre échantillons par image la caméra regarde la cible à moins d'un degré et reste à 0,25 de l'arc (la courbe passe environ 0,11 à l'intérieur entre deux clés). Lancé 15 s avec le lanceur : piste chargée, aucune erreur. Le lissage reste à voir à l'œil à la recette.
+  - Suite complète : 12 192 sur 12 192.
 
 ### ⏳ T5.3 — Vérification de la phase 5
 

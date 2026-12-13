@@ -31,6 +31,12 @@ internal static class VideoCameraTrackSampleTrack
     /// <summary>One key per picture of the clip.</summary>
     public const int KeyCount = VideoSampleClip.FrameCount;
 
+    /// <summary>
+    /// The pictures that carry a key in the smooth track (ADR-0321): five keys on the same arc, a Hermite track whose tangents
+    /// are computed (Catmull-Rom), sampled between its keys at the played time of the clip.
+    /// </summary>
+    public static readonly int[] SmoothKeyFrames = { 0, 15, 30, 45, 59 };
+
     /// <summary>Angle of the camera around the vertical axis at the given key, in radians.</summary>
     public static double Angle(int key)
         => (ArcStartDegrees + (ArcEndDegrees - ArcStartDegrees) * key / (KeyCount - 1)) * Math.PI / 180.0;
@@ -55,20 +61,26 @@ internal static class VideoCameraTrackSampleTrack
     }
 
     /// <summary>The whole <c>.cameratrack</c> file, in UTF-8 with no byte order mark and a line feed after each line.</summary>
-    public static byte[] Build()
+    public static byte[] Build() => Build(Enumerable.Range(0, KeyCount).ToArray(), "step");
+
+    /// <summary>The smooth track: the keys of <see cref="SmoothKeyFrames"/>, Hermite, with no tangent given.</summary>
+    public static byte[] BuildSmooth() => Build(SmoothKeyFrames, "hermite");
+
+    private static byte[] Build(int[] frames, string interpolation)
     {
         var text = new StringBuilder();
         text.Append("{\n");
         text.Append(CultureInfo.InvariantCulture, $"  \"frame_rate\": {{ \"numerator\": {VideoSampleClip.FramesPerSecond}, \"denominator\": 1 }},\n");
-        text.Append("  \"interpolation\": \"step\",\n");
+        text.Append(CultureInfo.InvariantCulture, $"  \"interpolation\": \"{interpolation}\",\n");
         text.Append("  \"keys\": [\n");
-        for (var key = 0; key < KeyCount; key++)
+        for (var index = 0; index < frames.Length; index++)
         {
+            var key = frames[index];
             var position = Position(key);
             var rotation = Rotation(key);
             text.Append(CultureInfo.InvariantCulture,
                 $"    {{ \"frame\": {key}, \"position\": [{F(position.X)}, {F(position.Y)}, {F(position.Z)}], \"rotation\": [{F(rotation.X)}, {F(rotation.Y)}, {F(rotation.Z)}, {F(rotation.W)}], \"field_of_view\": {F(FieldOfView)}, \"near_plane\": {F(NearPlane)}, \"far_plane\": {F(FarPlane)} }}");
-            text.Append(key < KeyCount - 1 ? ",\n" : "\n");
+            text.Append(index < frames.Length - 1 ? ",\n" : "\n");
         }
 
         text.Append("  ]\n}\n");

@@ -95,11 +95,31 @@ JSON, asset type `cameratrack`. One pose per key frame; `frame` is the zero-base
 }
 ```
 
-- `interpolation`: `step` (the default) keeps the last key at or before the frame; `linear` blends position, field of view and depth range, and the rotation along the shortest arc. `CameraTrackAsset.TrySample(double frame, …)` samples at a fractional frame (a whole frame gives what `TrySample(int, …)` gives; a `step` track keeps the key of the whole part); it allocates nothing.
+- `interpolation`: `step` (the default) keeps the last key at or before the frame; `linear` blends position, field of view and depth range, and the rotation along the shortest arc. `hermite` (ADR-0321) follows cubic curves through the keys, smooth through them: see below. `CameraTrackAsset.TrySample(double frame, …)` samples at a fractional frame (a whole frame gives what `TrySample(int, …)` gives; a `step` track keeps the key of the whole part); it allocates nothing.
 - `rotation` is a quaternion (x, y, z, w), not zero, normalised on load; the camera looks down its local -Z axis. `field_of_view` is vertical, in radians, in the bounds of `PerspectiveCameraComponent.FieldOfView`.
 - `near_plane` and `far_plane` are optional, but all the keys or none (`near > 0`, `far > near`).
 - Keys are in strictly increasing `frame` order. After the last key the track keeps the last pose.
 - A load error is an `InvalidDataException` that names the asset, the key index and the field.
+
+#### Hermite keys (ADR-0321)
+
+With `"interpolation": "hermite"` a key may give tangents, per frame of the track: `position_in_tangent` and `position_out_tangent` ([x, y, z]), `field_of_view_in_tangent` and `field_of_view_out_tangent`, and with a depth range `near_plane_in_tangent`, `near_plane_out_tangent`, `far_plane_in_tangent` and `far_plane_out_tangent`. The rotation takes control quaternions, `rotation_in_tangent` and `rotation_out_tangent` ([x, y, z, w]), and follows a spherical cubic (SQUAD). Every one is optional: a missing tangent is computed (Catmull-Rom, spaced by the frames of the keys), a missing control too (the SQUAD control point), so a track with no tangent is smooth through its keys. In and out tangents that differ make a corner on purpose.
+
+```json
+{
+  "frame_rate": { "numerator": 15, "denominator": 1 },
+  "interpolation": "hermite",
+  "keys": [
+    { "frame": 0, "position": [0, 2, 8], "rotation": [0, 0, 0, 1], "field_of_view": 0.8, "position_out_tangent": [0.2, 0, 0] },
+    { "frame": 30, "position": [4, 2, 6], "rotation": [0, 0.1, 0, 0.995], "field_of_view": 0.8 },
+    { "frame": 60, "position": [6, 3, 2], "rotation": [0, 0.3, 0, 0.954], "field_of_view": 0.7 }
+  ]
+}
+```
+
+- The field of view stays in the bounds of the camera; the depth range between the planes of its two keys. Positions follow the tangents, overshoot included.
+- Rotations are put on the hemisphere of the key before them at load: the track turns the short way and never changes sign.
+- Tangents on a `step` or `linear` track, or depth range tangents without a depth range, are load errors naming the key and the field.
 
 ### Cut-scene actions
 

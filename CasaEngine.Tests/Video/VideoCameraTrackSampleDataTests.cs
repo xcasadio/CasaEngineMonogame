@@ -43,6 +43,38 @@ public class VideoCameraTrackSampleDataTests
     }
 
     [Fact]
+    public void TheCommittedSmoothTrack_IsByteForByteTheOutputOfTheGenerator()
+    {
+        var committed = File.ReadAllBytes(Path.Combine(ProjectPath(), "Tracks", "orbit-smooth.cameratrack")).Where(value => value != 13).ToArray();
+
+        Assert.True(VideoCameraTrackSampleTrack.BuildSmooth().AsSpan().SequenceEqual(committed), "Tracks/orbit-smooth.cameratrack differs from VideoCameraTrackSampleTrack.BuildSmooth().");
+    }
+
+    [Fact]
+    public void TheSmoothTrack_IsHermite_AndBetweenItsKeysStillLooksAtTheTargetFromAboutTheSameDistance()
+    {
+        var track = LoadTrack("orbit-smooth");
+        var target = Target();
+        var distance = MathF.Sqrt((float)(VideoCameraTrackSampleTrack.Radius * VideoCameraTrackSampleTrack.Radius
+            + VideoCameraTrackSampleTrack.Height * VideoCameraTrackSampleTrack.Height));
+
+        Assert.Equal(CameraTrackInterpolation.Hermite, track.Interpolation);
+        Assert.Equal(VideoCameraTrackSampleTrack.SmoothKeyFrames, Enumerable.Range(0, track.KeyCount).Select(index => track.GetKey(index).Frame));
+
+        // Four samples per picture: the camera faces the target within a degree and stays within 0.25 of the arc (the curve
+        // through five keys cuts slightly inside the circle between them).
+        for (var frame = 0.0; frame <= VideoSampleClip.FrameCount - 1; frame += 0.25)
+        {
+            Assert.True(track.TrySample(frame, out var pose));
+            var forward = Vector3.Transform(Vector3.Forward, pose.Rotation);
+            var toTarget = Vector3.Normalize(target - pose.Position);
+
+            Assert.True(Vector3.Dot(forward, toTarget) > MathF.Cos(MathHelper.ToRadians(1f)), $"frame {frame} does not face the target.");
+            Assert.InRange(Vector3.Distance(pose.Position, target), distance - 0.25f, distance + 0.25f);
+        }
+    }
+
+    [Fact]
     public void TheCommittedBoxTexture_HoldsThePixelsOfTheGenerator()
     {
         using var bitmap = new Bitmap(Path.Combine(ProjectPath(), "Images", "box.png"));
@@ -126,7 +158,7 @@ public class VideoCameraTrackSampleDataTests
         var component = Assert.IsType<CameraTrackComponent>(camera.GetComponent<CameraTrackComponent>());
         var first = LoadTrack().GetKey(0).Pose;
 
-        Assert.Equal("orbit", component.Track);
+        Assert.Equal("orbit-smooth", component.Track);
         Assert.Equal(VideoEntity, component.Clock);
         Assert.True(Vector3.Distance(first.Position, perspective.LocalPosition) < 1e-3f);
         Assert.True(Quaternion.Dot(first.Rotation, perspective.LocalOrientation) > 0.99999f);
@@ -212,7 +244,7 @@ public class VideoCameraTrackSampleDataTests
         var track = Assert.IsType<CameraTrackComponent>(LoadEntity(CameraEntity).GetComponent<CameraTrackComponent>());
         var trackInfo = Assert.Single(catalog, info => (string?)info["name"] == track.Track);
         Assert.Equal("cameratrack", (string?)trackInfo["asset_type"]);
-        Assert.Equal("Tracks\\orbit.cameratrack", (string?)trackInfo["file_name"]);
+        Assert.Equal("Tracks\\orbit-smooth.cameratrack", (string?)trackInfo["file_name"]);
     }
 
     [Fact]
@@ -242,7 +274,7 @@ public class VideoCameraTrackSampleDataTests
     private static Vector3 Target()
         => new((float)VideoCameraTrackSampleTrack.TargetX, (float)VideoCameraTrackSampleTrack.TargetY, (float)VideoCameraTrackSampleTrack.TargetZ);
 
-    private static CameraTrackAsset LoadTrack() => CameraTrackAsset.Load(Path.Combine(ProjectPath(), "Tracks", "orbit.cameratrack"));
+    private static CameraTrackAsset LoadTrack(string name = "orbit") => CameraTrackAsset.Load(Path.Combine(ProjectPath(), "Tracks", name + ".cameratrack"));
 
     private static CutsceneAsset LoadCutscene()
     {

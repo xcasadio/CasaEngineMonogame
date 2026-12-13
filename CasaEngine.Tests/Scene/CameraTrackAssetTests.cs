@@ -260,6 +260,7 @@ public sealed class CameraTrackAssetTests
     [Theory]
     [InlineData("")]
     [InlineData("\"interpolation\": \"linear\", ")]
+    [InlineData("\"interpolation\": \"hermite\", ")]
     public void TrySampleAtAWholeFrame_IsTheSampleOfThatFrame(string interpolation)
     {
         var asset = Parse(Track(Key(0, 0f, rotation: "[0, 0, 0, 1]") + "," + Key(3, 6f, 1.1f, rotation: "[0, 0.6, 0, 0.8]") + "," + Key(7, -2f, 0.4f, rotation: "[0.6, 0, 0, 0.8]"), interpolation));
@@ -324,6 +325,168 @@ public sealed class CameraTrackAssetTests
         {
             asset.TrySample(frame, out var pose);
             sum += pose.Position.X;
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+        Assert.True(sum > 0f);
+    }
+
+    // ---- Hermite keys (ADR-0321) ----
+
+    private const string Hermite = "\"interpolation\": \"hermite\", ";
+
+    private static float Fraction(CameraTrackAsset asset, double frame)
+    {
+        Assert.True(asset.TrySample(frame, out var pose));
+        return pose.Position.X;
+    }
+
+    [Fact]
+    public void Parse_Hermite_IsRead()
+        => Assert.Equal(CameraTrackInterpolation.Hermite, Parse(Track(Key(0) + "," + Key(3, 1f), Hermite)).Interpolation);
+
+    [Fact]
+    public void Parse_Interpolation_Unknown_NamesTheThreeKinds()
+        => AssertError(Track(Key(0), "\"interpolation\": \"cubic\", "), "\"hermite\"");
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"interpolation\": \"linear\", ")]
+    public void Parse_ATangentOnATrackThatIsNotHermite_IsRefused(string interpolation)
+        => AssertError(Track(Key(0) + "," + Key(3, extra: "\"position_out_tangent\": [1, 0, 0]"), interpolation), "key 1: invalid position_out_tangent");
+
+    [Fact]
+    public void Parse_ADepthRangeTangentWithoutADepthRange_IsRefused()
+        => AssertError(Track(Key(0, extra: "\"near_plane_in_tangent\": 1") + "," + Key(3), Hermite), "key 0: invalid near_plane_in_tangent");
+
+    [Theory]
+    [InlineData("\"position_in_tangent\": [1, 0]", "position_in_tangent")]
+    [InlineData("\"position_out_tangent\": [1, \"a\", 0]", "position_out_tangent")]
+    [InlineData("\"field_of_view_out_tangent\": \"x\"", "field_of_view_out_tangent")]
+    [InlineData("\"rotation_in_tangent\": [0, 0, 0, 0]", "rotation_in_tangent")]
+    [InlineData("\"rotation_out_tangent\": [0, 0, 1]", "rotation_out_tangent")]
+    public void Parse_AnInvalidTangent_NamesTheKeyAndTheField(string tangent, string field)
+        => AssertError(Track(Key(0) + "," + Key(3, extra: tangent), Hermite), $"key 1: invalid {field}");
+
+    [Fact]
+    public void Hermite_GoesThroughTheKeys_WithTheirGivenTangents()
+    {
+        // Keys at frames 0 and 4; out tangent 3 per frame at the first, in tangent -1 per frame at the second.
+        var asset = Parse(Track(
+            Key(0, 0f, extra: "\"position_out_tangent\": [3, 0, 0]") + "," + Key(4, 8f, extra: "\"position_in_tangent\": [-1, 0, 0]"),
+            Hermite));
+
+        const double h = 1e-3;
+        Assert.Equal(0f, Fraction(asset, 0.0), 5);
+        Assert.Equal(8f, Fraction(asset, 4.0), 5);
+        Assert.Equal(3f, (Fraction(asset, h) - Fraction(asset, 0.0)) / h, 1);
+        Assert.Equal(-1f, (Fraction(asset, 4.0) - Fraction(asset, 4.0 - h)) / h, 1);
+    }
+
+    [Fact]
+    public void Hermite_WithoutTangents_IsTheCatmullRomCurveOfTheKeys()
+    {
+        int[] frames = { 0, 2, 5, 9 };
+        float[] x = { 0f, 4f, 1f, 7f };
+        var asset = Parse(Track(string.Join(",", frames.Select((frame, i) => Key(frame, x[i]))), Hermite));
+
+        // Reference: non-uniform Catmull-Rom slopes per frame, one-sided at the ends, and the cubic Hermite basis.
+        float Slope(int i)
+        {
+            var before = Math.Max(i - 1, 0);
+            var after = Math.Min(i + 1, frames.Length - 1);
+            return (x[after] - x[before]) / (frames[after] - frames[before]);
+        }
+
+        for (var segment = 0; segment < frames.Length - 1; segment++)
+        {
+            for (var step = 1; step < 8; step++)
+            {
+                double t = step / 8.0;
+                double span = frames[segment + 1] - frames[segment];
+                double expected = (2 * t * t * t - 3 * t * t + 1) * x[segment] + (t * t * t - 2 * t * t + t) * span * Slope(segment)
+                    + (-2 * t * t * t + 3 * t * t) * x[segment + 1] + (t * t * t - t * t) * span * Slope(segment + 1);
+                Assert.Equal((float)expected, Fraction(asset, frames[segment] + t * span), 4);
+            }
+        }
+
+        // The slope is the same on both sides of an inner key.
+        const double h = 1e-3;
+        var left = (Fraction(asset, 5.0) - Fraction(asset, 5.0 - h)) / h;
+        var right = (Fraction(asset, 5.0 + h) - Fraction(asset, 5.0)) / h;
+        Assert.Equal(left, right, 1);
+    }
+
+    [Fact]
+    public void Hermite_TheRotationStaysUnit_TurnsTheShortWay_AndNeverChangesSign()
+    {
+        // The third key is written on the other hemisphere: the same rotation as its neighbour's side, with the opposite sign.
+        var q1 = Quaternion.CreateFromAxisAngle(Vector3.Up, 0.9f);
+        var q2 = -Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(1f, 1f, 0f)), 1.4f);
+        var asset = Parse(Track(
+            Key(0) + "," + Key(3, 1f, rotation: Format(q1)) + "," + Key(7, 2f, rotation: Format(q2)) + "," + Key(10, 3f, rotation: Format(Quaternion.Identity)),
+            Hermite));
+
+        Assert.True(asset.TrySample(0.0, out var previous));
+        for (var frame = 0.05; frame <= 10.0; frame += 0.05)
+        {
+            Assert.True(asset.TrySample(frame, out var pose));
+            Assert.Equal(1f, pose.Rotation.Length(), 4);
+            Assert.True(Quaternion.Dot(previous.Rotation, pose.Rotation) > 0.99f, $"Sign jump or jump at frame {frame}.");
+            previous = pose;
+        }
+
+        // The key is the rotation it gives, on the hemisphere of the key before it.
+        Assert.True(asset.TrySample(7, out var key));
+        Assert.True(MathF.Abs(Quaternion.Dot(key.Rotation, q2)) > 0.99999f);
+        Assert.True(Quaternion.Dot(key.Rotation, q2) < 0f);
+    }
+
+    [Fact]
+    public void Hermite_TheFieldOfViewAndTheDepthRangeStayInTheirBounds()
+    {
+        // Steep given tangents would overshoot: the field of view is clamped to the bounds of the camera, the depth range to
+        // the planes of its two keys, far beyond near.
+        var asset = Parse(Track(
+            Key(0, fov: 0.2f, extra: "\"near_plane\": 1, \"far_plane\": 2, \"field_of_view_out_tangent\": -5, \"near_plane_out_tangent\": 40, \"far_plane_out_tangent\": -40")
+            + "," + Key(4, fov: 3f, extra: "\"near_plane\": 1.5, \"far_plane\": 3, \"field_of_view_in_tangent\": 5"),
+            Hermite));
+
+        for (var frame = 0.0; frame <= 4.0; frame += 0.1)
+        {
+            Assert.True(asset.TrySample(frame, out var pose));
+            Assert.InRange(pose.FieldOfView, CameraTrackAsset.MinFieldOfView, CameraTrackAsset.MaxFieldOfView);
+            Assert.InRange(pose.NearPlane, 1f, 1.5f);
+            Assert.InRange(pose.FarPlane, 2f, 3f);
+            Assert.True(pose.FarPlane > pose.NearPlane);
+        }
+    }
+
+    [Fact]
+    public void Hermite_ASingleKey_IsItsPose()
+    {
+        var asset = Parse(Track(Key(2, 5f), Hermite));
+
+        Assert.True(asset.TrySample(2.5, out var pose));
+        Assert.Equal(5f, pose.Position.X);
+    }
+
+    [Fact]
+    public void Hermite_TrySample_AllocatesNothing()
+    {
+        var asset = Parse(Track(Key(0, 0f) + "," + Key(10, 5f, rotation: "[0, 0.6, 0, 0.8]") + "," + Key(20, 9f), Hermite));
+        asset.TrySample(5.5, out _);
+        asset.TrySample(5, out _);
+        var sum = 0f;
+
+        var before = AllocationWindow.Start();
+        for (var frame = -2.0; frame < 30.0; frame += 0.3)
+        {
+            asset.TrySample(frame, out var pose);
+            asset.TrySample((int)frame, out var whole);
+            sum += pose.Position.X + whole.Position.X;
         }
 
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
