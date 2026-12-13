@@ -17,7 +17,7 @@ namespace CasaEngine.Demos.Demos;
 /// <summary>
 /// A generic attack played as one cutscene asset on two pairs of skinned actors, "attacker" and "target", at the same time.
 /// The asset declares the roles <c>attacker</c> and <c>target</c> and the play parameter <c>reach</c>, and its actions are the
-/// entity gestures: <c>FaceEntity</c>, <c>MoveRelative</c>, <c>PlayClip</c>, <c>Event</c>, <c>PlaySound</c> at an entity,
+/// entity gestures: <c>FaceEntity</c>, <c>MoveRelative</c>, <c>PlayClip</c>, <c>Event</c>, <c>PlaySound</c> on a bone of an entity, following it (ADR-0316),
 /// <c>MoveBy</c> and <c>RestoreTransform</c>. Each pair is played by its own director (the world one, and one from
 /// <see cref="WorldRuntimeSystems.CreateCutsceneDirector"/>), with its own roles and its own <c>reach</c>.
 /// <para/>
@@ -48,7 +48,10 @@ public sealed class CutsceneGesturesDemo : Demo
     private const float RestartDelaySeconds = 1.5f;
     private const int TraceLineCount = 9;
 
-    private static readonly Guid HitSoundAssetId = new("b41f0a6c-2d58-4a19-9f73-0c5e8a91d2b4");
+    // A spatial click (Spatial3D, inverse distance clamped from 2 m), played on the head of the target and following it
+    // (ADR-0316), and heard by the listener of the camera: the front pair is heard nearer and louder than the back one.
+    private static readonly Guid HitSoundAssetId = new("6d2e9a41-7c35-4f08-b1d6-93a5e0c47f12");
+    private const string HitBone = "mixamorig:Head";
 
     private readonly List<Lane> _lanes = [];
     private readonly List<string> _trace = [];
@@ -78,6 +81,7 @@ public sealed class CutsceneGesturesDemo : Demo
         "The asset names the roles attacker and target, not entities: the same data drives the front pair and the back pair.",
         "The front attacker stops one metre from its target; the back pair gives a reach of 1.5 m, so its attacker stops 2.5 m away.",
         "The attacker restores its own start pose at the end; the target holds the reaction pose the game started on the hit event.",
+        "The hit sound starts on the head of the target and follows it; the listener is on the camera, so the front hit is louder.",
         "Each pair starts again by itself after its play has ended.",
     };
 
@@ -115,6 +119,9 @@ public sealed class CutsceneGesturesDemo : Demo
         var entity = new Entity { Name = "CutsceneGesturesDemoCamera" };
         var camera = new PerspectiveCameraComponent();
         entity.RootComponent = camera;
+
+        // The ears of the demo: a listener under the camera, so the spatial hit sound is heard from where the scene is seen.
+        camera.AddChildComponent(new AudioListenerComponent());
         entity.Initialize();
         game.GameManager.CurrentWorld.AddEntity(entity);
         return camera;
@@ -232,8 +239,8 @@ public sealed class CutsceneGesturesDemo : Demo
                     // 4. The impact: the game answers with a reaction of the target.
                     new EventCutsceneActionData { Name = "hit" },
 
-                    // 5. The impact sound, played at the position of the target.
-                    new PlaySoundCutsceneActionData { SoundAssetId = HitSoundAssetId, EntityName = target },
+                    // 5. The impact sound, played on the head of the target, and following it while the play lasts.
+                    new PlaySoundCutsceneActionData { SoundAssetId = HitSoundAssetId, EntityName = target, Bone = HitBone, Follow = true },
 
                     // 6. A step back, in the frame of the attacker: its back is +Z, because its front is -Z.
                     new MoveByCutsceneActionData { EntityName = attacker, Offset = new Vector3(0f, 0f, 0.8f), Seconds = 0.4f },
