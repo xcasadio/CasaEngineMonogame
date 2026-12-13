@@ -249,10 +249,18 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
   - Écarts connus : (1) un curseur écrit à chaque déplacement, donc une entrée d'historique par valeur intermédiaire pendant un glissement (comme le matériau ; pas de fusion d'entrées dans `EditorHistoryService`) ; (2) ces réglages ne sont pas enregistrés : l'état « modifié » du contexte `AnimationClip` change mais aucun titre ni invite de fermeture ne le lit (le titre de l'onglet n'est pas décoré, comme avant).
   - Tests : `AnimationClipPreviewPanelTests` (3 : contenu, un réglage = une entrée avec annulation et reprise des 4 réglages, valeur identique), sans clip ni runtime. Non exercé dans l'éditeur : aucun `.skeletonAnim` n'est dans les copies jetables, la lecture réelle n'a pas été lancée.
 
-### ⏳ T1.5 — Sound
+### ✅ T1.5 — Sound
 
 - Fichiers : `SoundAssetInspectorPanel.cs` (le fichier audio et les variations en groupes, le bus en choix, les enums, les nombres, les textes d'aide en lignes libres ; `ApplyChange` et les écritures à distance avec historique), `SoundAssetInspectorPanelTests`, tests à distance du son.
 - Commit : `refactor(editor): show the sound inspector in the inspector control with undo`
+- Note de validation (2026-12-13) :
+  - Titre, source, statut, Save / Reload et l'aperçu restent comme avant. Dans le `MGInspector` (clé `sound`) : « Audio » (groupe « Audio file » ; groupe « Variations » avec un groupe par variation portant son fichier et sa ligne libre Remove, puis la ligne libre Add), « Mix » (volume, pitch, groupes de plages de variation, priorité, groupe d'exclusion, fondu, textes d'aide en lignes libres), « Playback » (Looped, Streaming, Bus), « Spatial » (mode, modèle de distance, distances, rolloff, Doppler, textes d'aide). Bornes, pas et arrondis à deux décimales gardés ; la priorité est un entier (plus d'arrondi d'un nombre flottant). Le `MGScrollViewer` et la pile de lignes à la main, tous les `CreateXxxRow`, `CreateNumericField` et `CreateEnumRow` sont supprimés.
+  - Écritures : chaque ligne passe par `Edit` (donc `DocumentInspectorHistory`, instantané), une valeur inchangée n'ajoute rien ; `ApplyChange`, `AddVariationFile` et `RemoveVariationFile` sont inchangés. Chaque propriété a pour réinitialisation la valeur d'un `SoundAsset` neuf, sauf « Max distance » (la valeur de départ, sans limite, n'est pas un nombre que la ligne peut tenir ; la ligne montre 100000 tant que l'asset garde `float.MaxValue`, avec la note « no limit »).
+  - Bus : propriété `SoundBusChoice` avec l'éditeur `SoundBusValueEditor` (clé `sound-bus`, nouveau fichier), qui lit la liste résolue à la construction de l'arbre ; le choix « inconnu » (orange) est refusé par la propriété, la ligne montre alors le vrai bus. Écart : `RefreshBusChoices` reconstruit l'arbre au lieu de remplacer la liste du même combo (les lignes sont recréées), l'asset n'est pas touché.
+  - Fichiers audio : éditeur `sound-audio-file` (sélecteur d'asset limité à .wav et .ogg). Le titre de l'entrée d'historique d'une variation est « Set Variation N ».
+  - Tests : `SoundAssetInspectorPanelTests` réécrit sur les propriétés (72 tests avec `AssetSelectorTests` : contenu, une seule `MGInspector`, catégories, lignes libres, une entrée par sorte de ligne avec annulation et reprise, réinitialisation, bus, sauvegarde) ; le harnais `ContentBrowserViewTestHarness` accepte une hauteur d'écran (le clic sur un bouton de ligne libre en bas du panneau tombait hors de l'écran de 480 px). Filtre Inspector, Sound, Remote, History : 1225/1225. Build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
+  - Smoke `--document-undo-smoke` Sound (copie jetable de `PixelUiSample`, code de sortie 0) : `edit dirty=True`, `undo restored=True dirty=False`, `redo dirty=True`, `save dirty=False`, `reload undo=False dirty=False`, `close context=False`.
+  - Non jugé par l'agent : le rendu (colonne des libellés, liste déroulante du bus).
 
 ### ⏳ T1.6 — Sprite
 
