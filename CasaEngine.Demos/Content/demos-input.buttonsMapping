@@ -2292,6 +2292,27 @@
       }
     },
     {
+      "id": "fcda89cd-28ee-4f28-9a9a-a03101a4d82c",
+      "name": "SkinnedTintBlend.Layering",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "L",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "Y",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
       "id": "5b0e6c2a-7f3d-4e19-9a61-0c8d2f4b7e35",
       "name": "TileMap.GradientOverlay",
       "game_pad_number": "One",

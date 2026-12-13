@@ -69,5 +69,33 @@ public class SkinnedTintBlendDemoDataTests
         var mode = buttons.Single(button => (string)button["name"]! == "SkinnedTintBlend.Mode");
         Assert.Equal("B", (string)mode["key_button"]!["key"]!);
         Assert.Equal("X", (string)mode["alternative_key_button"]!["game_pad_button"]!);
+
+        // The third action switches the blended layers of the front model between all layers and the nearest layer (ADR-0315).
+        var layering = buttons.Single(button => (string)button["name"]! == "SkinnedTintBlend.Layering");
+        Assert.Equal("L", (string)layering["key_button"]!["key"]!);
+        Assert.Equal("Y", (string)layering["alternative_key_button"]!["game_pad_button"]!);
+
+        // Every action of the demo has its own keyboard key and its own game pad button.
+        var actions = new[] { next, mode, layering };
+        Assert.Equal(actions.Length, actions.Select(button => (string)button["key_button"]!["key"]!).Distinct().Count());
+        Assert.Equal(actions.Length, actions.Select(button => (string)button["alternative_key_button"]!["game_pad_button"]!).Distinct().Count());
+    }
+
+    [Fact]
+    public void TheDemo_HasSixStates_WithTheAlphaStateBeforeTheHiddenOne()
+    {
+        // The demo is not compiled in the test project: its state list is read from its source. The alpha state of ADR-0315 is the fifth,
+        // the hidden entity the sixth, as AlphaState and HiddenState say.
+        string path = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Demos", "SkinnedTintBlendDemo.cs");
+        string source = File.ReadAllText(path);
+        int start = source.IndexOf("StateLabels =", StringComparison.Ordinal);
+        int end = source.IndexOf("};", start, StringComparison.Ordinal);
+        string[] labels = source[start..end].Split('\n').Select(line => line.Trim()).Where(line => line.StartsWith('"')).ToArray();
+
+        Assert.Equal(6, labels.Length);
+        Assert.StartsWith("\"5/6  alpha, opacity 0.5", labels[4]);
+        Assert.StartsWith("\"6/6  hidden", labels[5]);
+        Assert.Contains("private const int AlphaState = 4;", source);
+        Assert.Contains("private const int HiddenState = 5;", source);
     }
 }
