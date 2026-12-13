@@ -65,15 +65,22 @@ public sealed class CutsceneDirector
     public int StepsPerSecond { get; }
 
     private RenderInterpolationClock _renderInterpolationClock;
+    private readonly List<SceneComponent> _renderAttachedRoots = [];
+    private readonly HashSet<SceneComponent> _renderRefusedRoots = [];
+    private bool _renderDetachPending;
 
     /// <summary>
     /// The clock on which the entities this director poses are drawn interpolated (ADR-0318), or null (the default) to draw
     /// them at their steps. The root of an entity is attached to it before the director first writes its transform or poses
-    /// its clip, unless it is already attached to a clock or cannot be drawn interpolated (a warning is logged then). A clip
-    /// driven on the steps gives its meshes the render time of the step, so that the pose drawn at step k is key k; the
-    /// state of the clip is posed as without a clock. The director does not validate the steps: the game commits the clock
-    /// once per frame of its logic, after all the <see cref="Step"/> calls of that frame. A gesture of no duration is a
-    /// placement: the entity is drawn at its new place without interpolating the jump.
+    /// its clip, unless it is already attached to a clock or cannot be drawn interpolated (a warning is logged once per
+    /// play then). The roots the director attached are detached at the first <see cref="Step"/> after the end of a play
+    /// that no other play follows, so that the last step of the play is still drawn between its steps; at once when the
+    /// clock is changed and when the world releases the director. A play that starts before that step keeps them attached
+    /// until its own end. Once detached they are drawn at their logic state. A clip driven on the
+    /// steps gives its meshes the render time of the step, so that the pose drawn at step k is key k; the state of the clip
+    /// is posed as without a clock. The director does not validate the steps: the game commits the clock once per frame of
+    /// its logic in which steps ran, after all the <see cref="Step"/> calls of that frame. A gesture of no duration on an
+    /// entity of this clock is a placement: its transform is drawn at the new place without interpolating the jump.
     /// </summary>
     /// <exception cref="InvalidOperationException">Set on a director the world advances.</exception>
     public RenderInterpolationClock RenderInterpolationClock
@@ -86,8 +93,31 @@ public sealed class CutsceneDirector
                 throw new InvalidOperationException("Only a director on a game-driven clock (WorldRuntimeSystems.CreateCutsceneDirector(int)) draws its entities on a render interpolation clock.");
             }
 
+            if (!ReferenceEquals(value, _renderInterpolationClock))
+            {
+                DetachRenderAttachedRoots();
+            }
+
             _renderInterpolationClock = value;
         }
+    }
+
+    // Detaches the roots this director attached and that are still on its clock (ADR-0318); also called by the world when
+    // it releases the director, whose play may have ended before.
+    internal void DetachRenderAttachedRoots()
+    {
+        for (int index = 0; index < _renderAttachedRoots.Count; index++)
+        {
+            SceneComponent root = _renderAttachedRoots[index];
+            if (ReferenceEquals(root.RenderInterpolationClock, _renderInterpolationClock))
+            {
+                root.DetachRenderInterpolation();
+            }
+        }
+
+        _renderAttachedRoots.Clear();
+        _renderRefusedRoots.Clear();
+        _renderDetachPending = false;
     }
 
     /// <summary>Attaches the root of an entity this director is about to pose to its render interpolation clock, if any.</summary>
@@ -99,7 +129,11 @@ public sealed class CutsceneDirector
             return;
         }
 
-        if (!root.TryAttachRenderInterpolation(clock, out string refusal) && refusal != null)
+        if (root.TryAttachRenderInterpolation(clock, out string refusal))
+        {
+            _renderAttachedRoots.Add(root);
+        }
+        else if (refusal != null && _renderRefusedRoots.Add(root))
         {
             Logs.WriteWarning($"Cutscene '{_currentAsset?.Name}': {refusal} It is drawn at its steps.");
         }
@@ -138,6 +172,11 @@ public sealed class CutsceneDirector
         if (_isStepping)
         {
             throw new InvalidOperationException("Step cannot be called while the same director is stepping.");
+        }
+
+        if (_renderDetachPending && !IsPlaying)
+        {
+            DetachRenderAttachedRoots();
         }
 
         _isStepping = true;
@@ -328,6 +367,8 @@ public sealed class CutsceneDirector
 
         _state = CutsceneRuntimeState.Playing;
         _endRaised = false;
+        _renderDetachPending = false;
+        _renderRefusedRoots.Clear();
         // A play started during a step runs from the next step (ADR-0306 P3), even on a manager that runs the coroutines
         // started during its update.
         _activeHandle = Coroutines.StartCoroutineOnNextUpdate(RunAsset(asset, _playToken), this, $"Cutscene:{asset.Name}");
@@ -599,6 +640,14 @@ public sealed class CutsceneDirector
 
         _endRaised = true;
         StopInputWatch();
+        if (IsReleased)
+        {
+            DetachRenderAttachedRoots();
+        }
+        else
+        {
+            _renderDetachPending = true;
+        }
 
         // The bindings, the parameters and the recorded poses end with their play, before a handler can start the next one with its own.
         _roleBindings.Clear();

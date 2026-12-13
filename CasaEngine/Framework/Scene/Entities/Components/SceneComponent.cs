@@ -567,6 +567,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
+    /// <summary>Draws this component's transform at its current logic state until the next step; its skeletons are left as they are.</summary>
+    internal void ResetTransformInterpolation()
+    {
+        _localTransform?.ResetRenderInterpolation();
+    }
+
     private void OnLocalTransformChanged(object sender, EventArgs e)
     {
         IsBoundingBoxDirty = true;

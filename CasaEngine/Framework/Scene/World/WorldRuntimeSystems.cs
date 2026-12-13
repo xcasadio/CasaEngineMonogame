@@ -71,6 +71,7 @@ public sealed class WorldRuntimeSystems
 
         director.IsReleased = true;
         director.Stop();
+        director.DetachRenderAttachedRoots();
         if (_walkDepth == 0)
         {
             _extraCutsceneDirectors.Remove(director);

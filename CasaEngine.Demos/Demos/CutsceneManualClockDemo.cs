@@ -123,6 +123,8 @@ public sealed class CutsceneManualClockDemo : Demo
 
         // The clock the actors are drawn on: committed by the demo once per frame, after the steps of that frame.
         _clock = _world.RuntimeSystems.CreateRenderInterpolationClock(1d / StepsPerSecond);
+        // Advanced by the demo with the time of its frame, before the steps that commit it, and not while paused.
+        _clock.AdvancesWithWorld = false;
         _director = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
         _director.RenderInterpolationClock = _clock;
         _director.EventRaised += OnEvent;
@@ -185,8 +187,11 @@ public sealed class CutsceneManualClockDemo : Demo
         {
             if (DemoInput.WasPressed(_game, "Cutscene.Reset"))
             {
+                // One step while paused is drawn where it lands: the clock does not run during a pause.
                 StepOnce();
                 _clock?.Commit();
+                _attackerMesh?.ResetInterpolation();
+                _targetMesh?.ResetInterpolation();
             }
 
             return;
@@ -194,6 +199,7 @@ public sealed class CutsceneManualClockDemo : Demo
 
         // The game's own clock: whole steps of 1/15 s, the remainder kept for the next frame.
         _accumulatedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+        _clock?.Advance(gameTime.ElapsedGameTime.TotalSeconds);
         double stepSeconds = 1d / StepsPerSecond;
         bool stepped = false;
         while (_accumulatedSeconds >= stepSeconds)

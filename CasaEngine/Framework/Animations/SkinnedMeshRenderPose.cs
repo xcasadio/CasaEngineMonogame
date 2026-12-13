@@ -54,6 +54,11 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         runtime.PrepareRenderPoseSampling();
         ReadPose(_current);
         Array.Copy(_current, _previous, _current.Length);
+
+        // The first pose is taken like a reset, once the frame is over: with the render time of its step when one is given.
+        _pending = true;
+        _pendingKeepPrevious = true;
+        _pendingReset = true;
     }
 
     /// <summary>The render scope of the clock this pose is attached to.</summary>
@@ -147,7 +152,8 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
 
     /// <summary>
     /// Draws the pose of the current frame without interpolating from the state before, until the next step: the pose is
-    /// taken once the frame is over, as a step is (a teleport made before the mesh is updated takes the pose of its frame).
+    /// taken once the frame is over, as a step is (a teleport made before the mesh is updated takes the pose of its frame),
+    /// at the render time given for that step if there is one.
     /// </summary>
     public void Reset()
     {
@@ -189,13 +195,21 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         }
 
         float? renderTime = _pendingRenderTime;
+        AnimationState renderTimeState = _pendingRenderTimeState;
+        if (renderTime == null && _pendingReset && _renderTime != null)
+        {
+            // A reset in a step whose render time is given (before its commit): the reset pose is that of the step too.
+            renderTime = _renderTime;
+            renderTimeState = _renderTimeState;
+        }
+
         _pendingRenderTime = null;
-        if (renderTime is not float seconds || !_runtime.TrySampleRenderPose(_pendingRenderTimeState, seconds, _current))
+        _pendingRenderTimeState = null;
+        if (renderTime is not float seconds || !_runtime.TrySampleRenderPose(renderTimeState, seconds, _current))
         {
             ReadPose(_current);
         }
 
-        _pendingRenderTimeState = null;
         if (_pendingReset)
         {
             _pendingReset = false;

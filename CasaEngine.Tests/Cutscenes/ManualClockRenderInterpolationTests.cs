@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.Cutscenes;
 /// A director on a game-driven clock drawn on a render interpolation clock (ADR-0318 D5): the state of its clips and the
 /// trace of its plays stay what they are without the clock, the pose drawn at step k is key k, and its gestures are drawn
 /// interpolated. At 15 steps per second, "Clip" lasts 10 steps (its joint goes from 0 to 8) with an event "hit" at 3 steps,
-/// and "Loop" lasts 4 steps.
+/// "Loop" lasts 4 steps, and "Period" is "Loop" with a loop period of 5 steps (from 8 back to 0 over the fifth).
 /// </summary>
 public sealed class ManualClockRenderInterpolationTests
 {
@@ -30,6 +30,8 @@ public sealed class ManualClockRenderInterpolationTests
         { "Loop", true, 0f, 1f },
         { "Loop", true, 1f / Rate, 1f },
         { "Loop", true, 0f, 0.75f },
+        { "Clip", false, 12f / Rate, 1f },
+        { "Period", true, 0f, 1f },
     };
 
     [Theory]
@@ -49,15 +51,134 @@ public sealed class ManualClockRenderInterpolationTests
     {
         RunClip(clip, loop, start, speed, withClock: true, out List<(int Step, float DrawnX)> drawn);
 
-        float duration = clip == "Clip" ? 10f / Rate : 4f / Rate;
-        Assert.NotEmpty(drawn);
-        foreach ((int step, float drawnX) in drawn)
+        AssertKeys(clip, loop, start, speed, drawn);
+    }
+
+    [Fact]
+    public void AMeshThatIsNotTheRootOfItsEntity_IsDrawnAtItsKeys()
+    {
+        RunClip("Clip", false, 0f, 1f, withClock: true, out List<(int Step, float DrawnX)> drawn, meshAsChild: true);
+
+        AssertKeys("Clip", false, 0f, 1f, drawn);
+    }
+
+    [Fact]
+    public void TheFirstStep_IsDrawnAtTheFirstKey()
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        var clock = new RenderInterpolationClock(StepSeconds);
+        director.RenderInterpolationClock = clock;
+        director.Play(new CutsceneAsset { Name = "Clip", RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip" } });
+
+        // Step 0 shows key 0 and step 1 key 1: halfway through step 1 the drawing is halfway between them, never ahead.
+        director.Step();
+        clock.Commit();
+        clock.Advance(StepSeconds / 2d);
+        Assert.Equal(0f, DrawnX(clock, mesh), 3);
+        clock.Advance(StepSeconds / 2d);
+        director.Step();
+        clock.Commit();
+        clock.Advance(StepSeconds / 2d);
+        Assert.Equal(0.4f, DrawnX(clock, mesh), 3);
+    }
+
+    [Fact]
+    public void ThePlayEnd_DetachesTheEntitiesTheDirectorAttached()
+    {
+        var world = new World();
+        Entity actor = AddEntity(world, "Actor", Vector3.Zero);
+        Entity other = AddEntity(world, "Other", Vector3.Zero);
+        var own = new RenderInterpolationClock(StepSeconds);
+        other.RootComponent!.AttachRenderInterpolation(own);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        var clock = new RenderInterpolationClock(StepSeconds);
+        director.RenderInterpolationClock = clock;
+        director.Play(new CutsceneAsset
         {
-            // The time the director gives, wrapped or clamped in float as the sampler does.
-            float time = (float)(start + (double)step / Rate * speed);
-            time = loop ? time % duration : MathF.Min(time, duration);
-            Assert.Equal(8f * time / duration, drawnX, 3);
+            Name = "Move",
+            RootAction = new ParallelCutsceneActionData
+            {
+                Actions =
+                {
+                    new MoveByCutsceneActionData { EntityName = "Actor", Offset = Vector3.UnitX, Seconds = 0.2f },
+                    new MoveByCutsceneActionData { EntityName = "Other", Offset = Vector3.UnitX, Seconds = 0.2f },
+                },
+            },
+        });
+        director.Step();
+        Assert.Same(clock, actor.RootComponent!.RenderInterpolationClock);
+        for (int step = 0; step < 10 && director.IsPlaying; step++)
+        {
+            director.Step();
+            clock.Commit();
         }
+
+        // The last step is still drawn between its steps; from the next step the entity is drawn at its logic state,
+        // wherever it is moved. The other one keeps its own clock.
+        Assert.False(director.IsPlaying);
+        Assert.Same(clock, actor.RootComponent.RenderInterpolationClock);
+        director.Step();
+        Assert.Null(actor.RootComponent.RenderInterpolationClock);
+        Assert.Same(own, other.RootComponent.RenderInterpolationClock);
+        actor.RootComponent.Position = new Vector3(9f, 0f, 0f);
+        Assert.Equal(9f, Drawn(clock, actor).Position.X);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReleasingTheDirector_DetachesTheEntitiesAtOnce(bool afterTheEnd)
+    {
+        var world = new World();
+        Entity actor = AddEntity(world, "Actor", Vector3.Zero);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        director.RenderInterpolationClock = new RenderInterpolationClock(StepSeconds);
+        director.Play(new CutsceneAsset { Name = "Move", RootAction = new MoveByCutsceneActionData { EntityName = "Actor", Offset = Vector3.UnitX, Seconds = 0.2f } });
+        director.Step();
+        for (int step = 0; afterTheEnd && step < 10 && director.IsPlaying; step++)
+        {
+            director.Step();
+        }
+
+        Assert.NotNull(actor.RootComponent!.RenderInterpolationClock);
+        world.RuntimeSystems.ReleaseCutsceneDirector(director);
+
+        Assert.Null(actor.RootComponent.RenderInterpolationClock);
+    }
+
+    [Fact]
+    public void ChangingTheClock_DetachesTheEntitiesFromTheOldOne()
+    {
+        var world = new World();
+        Entity actor = AddEntity(world, "Actor", Vector3.Zero);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        director.RenderInterpolationClock = new RenderInterpolationClock(StepSeconds);
+        director.Play(new CutsceneAsset
+        {
+            Name = "Move",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new MoveByCutsceneActionData { EntityName = "Actor", Offset = Vector3.UnitX, Seconds = 0.2f },
+                    new MoveByCutsceneActionData { EntityName = "Actor", Offset = Vector3.UnitX, Seconds = 0.2f },
+                },
+            },
+        });
+        director.Step();
+        var next = new RenderInterpolationClock(StepSeconds);
+        director.RenderInterpolationClock = next;
+
+        // The gesture under way is drawn at its steps; the next one attaches the entity to the new clock.
+        Assert.Null(actor.RootComponent!.RenderInterpolationClock);
+        for (int step = 0; step < 4; step++)
+        {
+            director.Step();
+        }
+
+        Assert.Same(next, actor.RootComponent.RenderInterpolationClock);
     }
 
     [Fact]
@@ -145,7 +266,6 @@ public sealed class ManualClockRenderInterpolationTests
                 continue;
             }
 
-            Assert.Same(clock, actor.RootComponent.RenderInterpolationClock);
             moving++;
             Vector3 expectedPosition = Vector3.Lerp(previousPosition, position, 0.5f);
             Quaternion expectedOrientation = Quaternion.Slerp(previousOrientation, orientation, 0.5f);
@@ -238,10 +358,10 @@ public sealed class ManualClockRenderInterpolationTests
 
     // Plays one clip, a step per frame, and records per step: the step of the state time, the events, the end and the loops.
     // With the clock, each step is committed and drawn at the end of its interval.
-    private static List<string> RunClip(string clip, bool loop, float start, float speed, bool withClock, out List<(int Step, float DrawnX)> drawn)
+    private static List<string> RunClip(string clip, bool loop, float start, float speed, bool withClock, out List<(int Step, float DrawnX)> drawn, bool meshAsChild = false)
     {
         var world = new World();
-        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        SkinnedMeshComponent mesh = AddActor(world, "Actor", meshAsChild);
         CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
         RenderInterpolationClock clock = null;
         if (withClock)
@@ -286,6 +406,22 @@ public sealed class ManualClockRenderInterpolationTests
         return trace;
     }
 
+    // The key the director's render time samples: wrapped in the loop period or clamped to the duration, in float as the
+    // sampler does. "Period" goes back from 8 to 0 over its fifth step.
+    private static void AssertKeys(string clip, bool loop, float start, float speed, List<(int Step, float DrawnX)> drawn)
+    {
+        float duration = clip == "Clip" ? 10f / Rate : 4f / Rate;
+        float period = clip == "Period" ? 5f / Rate : duration;
+        Assert.NotEmpty(drawn);
+        foreach ((int step, float drawnX) in drawn)
+        {
+            float time = (float)(start + (double)step / Rate * speed);
+            time = loop ? time % period : MathF.Min(time, duration);
+            float expected = time <= duration ? 8f * time / duration : 8f * (period - time) / (period - duration);
+            Assert.Equal(expected, drawnX, 3);
+        }
+    }
+
     private static float DrawnX(RenderInterpolationClock clock, SkinnedMeshComponent mesh)
     {
         var field = typeof(SkinnedMeshComponent).GetField("_renderPose", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -323,10 +459,20 @@ public sealed class ManualClockRenderInterpolationTests
         return entity;
     }
 
-    private static SkinnedMeshComponent AddActor(World world, string name)
+    private static SkinnedMeshComponent AddActor(World world, string name, bool meshAsChild = false)
     {
         var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh() };
-        world.Entities.Add(new Entity { Name = name, RootComponent = mesh });
+        if (meshAsChild)
+        {
+            var root = new TestSceneComponent();
+            root.AddChildComponent(mesh);
+            world.Entities.Add(new Entity { Name = name, RootComponent = root });
+        }
+        else
+        {
+            world.Entities.Add(new Entity { Name = name, RootComponent = mesh });
+        }
+
         return mesh;
     }
 
@@ -360,6 +506,7 @@ public sealed class ManualClockRenderInterpolationTests
                 CreateClip(skeleton, "Idle", 1f, null),
                 CreateClip(skeleton, "Clip", 10f / Rate, new AnimationEventTrack([new AnimationEventKeyframe(3f / Rate, "hit")])),
                 CreateClip(skeleton, "Loop", 4f / Rate, new AnimationEventTrack([new AnimationEventKeyframe(1f / Rate, "step")])),
+                CreateClip(skeleton, "Period", 4f / Rate, null).WithLoopPeriod(5f / Rate),
             });
 
         var skinnedMesh = new SkinnedMesh();
