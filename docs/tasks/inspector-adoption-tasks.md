@@ -339,11 +339,18 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
   - Écarts : les valeurs numériques et les textes se valident à Entrée ou à la perte du focus (éditeurs MGUI), au lieu de chaque frappe ; une écriture refusée pendant le Play laisse la valeur affichée telle quelle.
   - Tests : `ComponentEditorSectionsTests` (12 : adoption des trois éditeurs, écriture et annulation Physics, couleur de debug, fixtures, asset du modèle, remplacement de matériau avec réinitialisation, remplacement orphelin, sous-maillage). Rendu à juger par l'auteur.
 
-### ⏳ T2.3 — Documentation et vérification
+### ✅ T2.3 — Documentation et vérification
 
 - Objectif : mettre `docs/editor/editor-inspector.md` à jour (vues, historique, limites). Passer ADR-0314 et MGUI ADR-0045 dans leur statut final. Lancer la validation globale et la revue `verifier`.
 - Commit : `docs(editor): document the inspector control adoption by every view`
 - Revue verifier 2026-12-13 : REFUTED, F1 (P1) et F2, F3 (P2) corrigés : F1, la ligne Script ne lève plus sans classe de script (`ScriptValueEditor` lie toujours sa liste, même vide ; cassait l'inspecteur monde et entité des projets sans assembly gameplay) ; F2, `UIScreenInspectorPanel.SetDocument` valide l'édition en cours avant de changer de document, tant que la pile de commandes de l'ancien est attachée ; F3, `EntityDetailsPanel` valide l'édition en cours avant de changer de monde, d'entité ou de composant ; audit des autres vues : `AnimationClipPreviewPanel.LoadAsset` ne validait rien, corrigé, les autres `LoadAsset` et `ReloadFromDisk` le faisaient déjà. Tests : `InspectorPendingEditTests` (4). Différés : voir O2 à O9.
+- Relecture ciblée (`verifier`, 2026-12-13) : CONFIRMED.
+  - F1 refait dans l'éditeur réel sur des copies de BufferedResolutionSample et PixelUiSample : ni `selection.set failed` ni exception, et l'inspecteur montre la ligne Script et la catégorie Entity.
+  - F2 et F3 : les sondes d'origine donnent le bon document et la bonne pile.
+  - Suite complète : 11971/11973 ; les 2 échecs sont les instabilités connues (allocation WalkMesh, temporisation OpenAL), vertes en relance seule.
+  - Remarque P4 différée : l'assertion finale du test F3 accepte aussi une valeur perdue.
+- Documentation : `docs/editor/editor-inspector.md` réécrite (Implemented) : tableau des 14 vues, chemin d'historique, clés de réglages, limites.
+- ADR-0314 et MGUI ADR-0045 restent `Proposed` jusqu'à la recette de l'auteur (T2.4).
 
 ### ⏳ T2.4 — Recette de l'auteur
 
@@ -359,14 +366,14 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
 |---|---|---|
 | P1 | ~~D7 : réglages de lecture d'AnimationClip avec ou sans historique~~ Tranché le 2026-12-13 : (b), avec historique | T1.4 |
 | O1 | Les points ouverts du plan précédent (O1 fonctionnalités P2, O8, O10 à O13) restent hors de ce chantier | — |
-| O2 | Revue verifier (b) : les curseurs (slider) de l'inspecteur ne valident pas leur valeur au changement de cible (P3) | T2.3 |
-| O3 | Revue verifier (e) : `CutsceneAssetInspectorPanel.LoadAsset` remplace la session avant que `CutsceneDetailsPanel` valide son texte en attente (P3) | T2.3 |
-| O4 | Revue verifier (a) : point P4 de la revue, sans effet utilisateur, à reprendre avec la recette | T2.3 |
-| O5 | Revue verifier (d) : point P4 de la revue, idem | T2.3 |
-| O6 | Revue verifier (f) : point P4 de la revue, idem | T2.3 |
-| O7 | Revue verifier (g) : point P4 de la revue, idem | T2.3 |
-| O8 | Revue verifier (h) : point P4 de la revue, idem | T2.3 |
-| O9 | Les listes de `CutsceneBindingComponentEditor` (combos) sont des contrôles faits main, antérieurs à la branche (P3) | T2.3 |
+| O2 | Revue verifier (b), P3 : un glissement de curseur (`EditorSliderValueEditor`) écrit à chaque position, donc une entrée d'historique par valeur intermédiaire ; déjà le cas pour le matériau, nouveau pour AnimationClip. Piste : une transaction d'historique pendant le glissement | suite |
+| O3 | Revue verifier (e), P3 : Cutscene, un nombre illisible est annulé sans message ; les boutons +/- et « texte vide = pas de valeur » ont disparu (remplacés par la réinitialisation) ; une valeur nullable non définie affiche sa valeur par défaut. Aussi : `CutsceneAssetInspectorPanel.LoadAsset` remplace la session avant que `CutsceneDetailsPanel` valide un texte en attente (cas rare, un panneau par document) | suite |
+| O4 | Revue verifier (a), P4 : les réglages d'Inspector (état replié, largeur) de toutes les vues ne sont enregistrés que par `EntityDetailsPanel.Update` (`GameEditor.cs:8104-8105`), panneau normalement créé au démarrage ; une modification dans la dernière seconde avant fermeture n'est pas enregistrée | suite |
+| O5 | Revue verifier (d), P4 : UIScreen, choisir l'asset que le nom désigne déjà n'écrit rien (même sens) | — |
+| O6 | Revue verifier (f), P4 : panneau d'entité, les catégories du monde et de l'entité ne s'affichent que sans composant sélectionné (comme avant) ; une écriture refusée pendant le Play ne journalise plus d'avertissement | suite |
+| O7 | Revue verifier (g), P4 : Sound, Max distance n'a pas de réinitialisation (valeur « sans limite » non affichable) ; enregistrer le mixeur reconstruit l'arbre et fait perdre le focus | — |
+| O8 | Revue verifier (h), P4, antérieur : Animation2d garde `IsDirty` dans ses instantanés d'historique ; refaire au-delà d'un enregistrement peut laisser la marque « modifié » | suite |
+| O9 | Revue verifier, P3, antérieur à la branche : `CutsceneBindingComponentEditor.cs:131` et `:160` mettent des `MGComboBox` faits main dans des lignes libres | suite |
 
 ## Hors périmètre
 
