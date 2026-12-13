@@ -285,10 +285,17 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
   - Smoke `--particle-undo-redo-smoke --set-particle-property emitter0.duration=3 --open-asset Particles/Sparks.particle` (copie jetable de `SpriteCutsceneSample`, seul projet sous `Projects/` hors `SampleProject` qui contient un `.particle`) : code de sortie 0, `Particle undo/redo smoke undo=True redo=True`, durée 3 après la reprise, fichier du disque inchangé. `--document-undo-smoke` ne gère pas le particle (aucune cible), il n'a pas été utilisé.
   - Les lignes hors de la fenêtre du contrôle ne sont pas construites (virtualisation) : le test des boutons utilise l'émetteur 0, le plus haut. Non jugé par l'agent : le rendu.
 
-### ⏳ T1.8 — Animation2d
+### ✅ T1.8 — Animation2d
 
 - Fichiers : `Animation2dAssetInspectorPanel.cs` (`CreateInspectorContent`, garde `ExecuteHistoryMutation`), `Animation2dInspectorView.cs`, tests nouveaux.
 - Commit : `refactor(editor): show the 2D animation inspector in the inspector control`
+- Note de validation (2026-12-13) :
+  - Dans le `MGInspector` (clé `animation2d`, recherche visible) : catégorie « Animation » (Type, énumération), puis selon la sélection de la timeline : « part » (voie sélectionnée : nom, sprite, Position X et Y, Rotation, Draw Order, Visible, Flip X et Y, plus l'identifiant et `index=` en lignes libres de texte), ou « event » (élément sélectionné : Time borné à 0 ou plus, puis Type et Sprite pour un événement, Sprite, Pos X et Y, ou Value pour un keyframe selon sa propriété), ou « selection » (texte d'aide et ligne libre Add track quand la timeline est vide). Le sprite d'une partie ou d'un élément est une propriété d'asset (clé d'éditeur `animation2d-sprite`, sélecteur limité aux sprites) : le GUID n'est plus saisi en texte.
+  - `ExecuteHistoryMutation` est gardé tel quel. Écart voulu (D2) : les valeurs de la partie (nom, sprite, position, rotation, draw order, visible, flips) n'étaient pas dans l'historique ; chacune y entre maintenant (« Update part ... »). Les écritures de keyframe et d'événement y étaient déjà. Les valeurs numériques sont typées (`float`, `int`) : plus de message « Invalid ... » par parsing ; un temps négatif reste refusé (statut « Invalid event time. », ligne remise à sa valeur).
+  - Supprimés : `CreateAnimationTypeRow`, `AddEditablePart`, `CreateTextBoxRow`, `CreateCommittedTextBoxRow`, `CreateCheckBoxRow`, `CreateSelectedEventTypeBox`, `CreateSpriteSelectorRow`, `AddSection`, `AddText`, `AddProperty`, `AddButton`, `TryParseFloat`, et le code mort qui seul les appelait (`AddTrack`, `AddEditable*Keyframes`, `GetTrackKeyCount`, `ApplyXxxKeyframeTime/Value/X/Y`, `ApplyEventTime`). `AddAnimationEvent` (sans appelant déjà avant) est laissé. `Animation2dInspectorView` n'a pas changé : le contenu de l'Inspector vient de `CreateInspectorContent`, la vue garde seulement son texte « No Animation2D selected. ».
+  - Pour que le panneau se teste sans runtime, `Animation2dAssetInspectorPanel` accepte un `HostedEditorGameAdapter` nul : il n'y a alors pas de monde d'aperçu (le pilote d'aperçu est nul et `RebuildPreviewState` s'arrête après la timeline). Aucun changement avec un runtime.
+  - Tests : `Animation2dInspectorPanelTests` (4 : contenu et absence de ligne faite à la main, chaque valeur de partie = une entrée avec annulation et reprise, keyframe sélectionné avec temps négatif refusé, timeline vide avec Add track annulable). Filtre Inspector, Animation2d, Remote, History, Timeline : 1134/1134. Build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
+  - Non jugé par l'agent : le rendu (🧪 non retenu : aucune validation manuelle bloquante, la recette de T2.4 couvre l'œil).
 
 ### ⏳ T1.9 — Cutscene
 
