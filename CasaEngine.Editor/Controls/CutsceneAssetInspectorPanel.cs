@@ -1237,13 +1237,13 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         timeRow.TryAddChild(_timeText);
         timeRow.TryAddChild(CreateSpeedCombo());
 
-        // ADR-0310: the preview of a cutscene whose world binds its roles opens in 3D; the button switches, per cutscene.
+        // ADR-0313: the preview of a cutscene whose world binds its roles opens in 3D; the button switches, per cutscene.
         var viewModeButton = CreateTransportButton(View2dLabel, TogglePreviewViewMode);
         viewModeButton.MinWidth = 40;
         _viewModeText = viewModeButton.Content as MGTextBlock;
         timeRow.TryAddChild(viewModeButton);
 
-        // ADR-0310 D1: the preview can be seen through the camera of its world, as the game would show it.
+        // ADR-0313 D1: the preview can be seen through the camera of its world, as the game would show it.
         var worldCameraButton = CreateTransportButton(WorldCameraOffLabel, TogglePreviewWorldCamera);
         _worldCameraText = worldCameraButton.Content as MGTextBlock;
         timeRow.TryAddChild(worldCameraButton);
@@ -1631,7 +1631,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
     }
 
-    /// <summary>The cutscenes a demo world binds (ADR-0310); empty for another world or a file that cannot be read.</summary>
+    /// <summary>The cutscenes a demo world binds (ADR-0313); empty for another world or a file that cannot be read.</summary>
     private static IReadOnlyList<Guid> ReadBoundCutsceneIds(string projectDirectory, string worldFileName)
     {
         try
@@ -1929,7 +1929,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private const string View3dLabel = "View: 3D";
 
     /// <summary>
-    /// The view of the preview (ADR-0310): the one remembered for the cutscene, otherwise 3D when the world binds the cutscene
+    /// The view of the preview (ADR-0313): the one remembered for the cutscene, otherwise 3D when the world binds the cutscene
     /// and 2D for any other world.
     /// </summary>
     private bool IsPreview3d(CasaEngine.Framework.Scene.World.World? world)
@@ -1984,7 +1984,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     private const string WorldCameraOffLabel = "World camera: off";
 
-    /// <summary>Switches the preview between the editor camera and the camera of its world (ADR-0310 D1).</summary>
+    /// <summary>Switches the preview between the editor camera and the camera of its world (ADR-0313 D1).</summary>
     private void TogglePreviewWorldCamera()
     {
         _previewLookThrough = !_previewLookThrough;
@@ -2069,7 +2069,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         bool hasBounds = false;
         BoundingBox bounds = default;
 
-        // ADR-0310: the entities bound to the roles of the cutscene are framed; without a binding, every entity.
+        // ADR-0313: the entities bound to the roles of the cutscene are framed; without a binding, every entity.
         var binding = _session == null ? CutscenePreviewBinding.None : CutscenePreviewBindings.Resolve(world.Entities, _session.Asset.AssetId);
         foreach (var bound in binding.Roles.Values)
         {
@@ -2176,7 +2176,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             }
         }
 
-        // ADR-0310: which entity of the world binds the roles and parameters, and that the first is used among several.
+        // ADR-0313: which entity of the world binds the roles and parameters, and that the first is used among several.
         if (_preview.BindingNote.Length > 0)
         {
             text.Append(' ').Append(_preview.BindingNote);

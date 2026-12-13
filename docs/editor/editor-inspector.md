@@ -23,7 +23,7 @@ The editor shows the properties of the selected component and of the open materi
 - Edits go through `EditorInspectorValueWriter`, which executes one `EditorDelegateCommand` in the panel's history context.
 - `EditorInspectorOptions` chooses the properties shown (same rules as before), reads their metadata and picks the editor: an asset selector for a `Guid` named `…AssetId`, a colour picker for a `Vector3` whose name contains `color` or `tint`.
 - The values are refreshed every frame (`MGInspector.RefreshValues`, no allocation when nothing changed), so an undo or a change made elsewhere shows at once.
-- `CutsceneBindingComponentEditor` (ADR-0310) edits a `CutsceneBindingComponent`: a `Cutscene` list of the cutscenes of the catalog, then a `Roles` category with one list per role the cutscene declares (the entity names of the world, children included, each once), then a `Play parameters` category with one number per parameter its actions read. Each change is one history entry; choosing another cutscene rebuilds the rows. Roles and parameters the cutscene no longer uses stay in the file and are listed, not removed.
+- `CutsceneBindingComponentEditor` (ADR-0313) edits a `CutsceneBindingComponent`: a `Cutscene` list of the cutscenes of the catalog, then a `Roles` category with one list per role the cutscene declares (the entity names of the world, children included, each once), then a `Play parameters` category with one number per parameter its actions read. Each change is one history entry; choosing another cutscene rebuilds the rows. Roles and parameters the cutscene no longer uses stay in the file and are listed, not removed.
 
 ## Material inspector
 

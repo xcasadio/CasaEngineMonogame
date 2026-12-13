@@ -162,7 +162,7 @@ public sealed class World : ObjectBase
     public Guid StartupCutsceneAssetId { get; set; } = Guid.Empty;
 
     /// <summary>
-    /// True for a demo world (ADR-0310): a world made for the editor, which opens, edits and plays it, and which the game
+    /// True for a demo world (ADR-0313): a world made for the editor, which opens, edits and plays it, and which the game
     /// refuses to load (<see cref="GameplayExecutionPolicy.RefusesDemoWorlds"/>). Read from the <c>demo_world</c> key of the
     /// .world; absent means false, also on a reload.
     /// </summary>

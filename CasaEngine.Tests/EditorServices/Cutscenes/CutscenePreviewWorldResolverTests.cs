@@ -127,7 +127,7 @@ public sealed class CutscenePreviewWorldResolverTests : IDisposable
         Assert.Equal(Guid.Empty, CutscenePreviewSettings.Load(_directory).GetWorldId(CutsceneId));
     }
 
-    // ---- demo worlds (ADR-0310) ----
+    // ---- demo worlds (ADR-0313) ----
 
     private static readonly Guid DemoWorld = Guid.Parse("00000000-0000-0000-0000-00000000000e");
 
@@ -194,7 +194,7 @@ public sealed class CutscenePreviewWorldResolverTests : IDisposable
         Assert.Empty(CutscenePreviewWorldResolver.ReadBoundCutsceneAssetIds(new StringReader(normalWorld)));
     }
 
-    // ---- the view of the preview (ADR-0310) ----
+    // ---- the view of the preview (ADR-0313) ----
 
     [Fact]
     public void TheViewOfACutscene_RoundTrips_AndNullForgetsIt()

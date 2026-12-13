@@ -577,7 +577,7 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        // ADR-0310: a camera of the override world looked through keeps the view; the editor camera only runs behind it.
+        // ADR-0313: a camera of the override world looked through keeps the view; the editor camera only runs behind it.
         if (_lookThroughCamera != null && _renderView != null && !ReferenceEquals(_renderView.Camera, _lookThroughCamera))
         {
             _renderView.Camera = _lookThroughCamera;
@@ -1350,7 +1350,7 @@ public class WorldViewportPanel : IDisposable
 
     /// <summary>
     /// Draws the view of the override world through <paramref name="camera"/>, a camera of that world, instead of the editor
-    /// camera; null gives the view back to the editor camera (ADR-0310). The camera is only read: it is neither moved nor
+    /// camera; null gives the view back to the editor camera (ADR-0313). The camera is only read: it is neither moved nor
     /// resized, and the image keeps its aspect inside the panel, as in the camera pilot. Ignored without an override world.
     /// </summary>
     public void SetLookThroughCamera(CameraComponent camera)

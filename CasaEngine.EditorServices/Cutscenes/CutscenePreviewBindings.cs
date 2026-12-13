@@ -4,7 +4,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
-/// What the preview plays a cutscene with in its world (ADR-0310): the roles and parameters of the first
+/// What the preview plays a cutscene with in its world (ADR-0313): the roles and parameters of the first
 /// <see cref="CutsceneBindingComponent"/> of the world that binds the cutscene, entities first, then their children, in the
 /// order of the world.
 /// </summary>
@@ -42,7 +42,7 @@ public sealed record CutscenePreviewBinding(
             : $"Bindings: '{BindingEntityName}'.";
 }
 
-/// <summary>Finds and resolves the binding of a cutscene in a preview world (ADR-0310). Called once per launch, never per frame.</summary>
+/// <summary>Finds and resolves the binding of a cutscene in a preview world (ADR-0313). Called once per launch, never per frame.</summary>
 public static class CutscenePreviewBindings
 {
     /// <summary>

@@ -68,7 +68,7 @@ internal static class EditorEntityJsonSerializer
             node.Add("startup_cutscene_asset_id", world.StartupCutsceneAssetId);
         }
 
-        // ADR-0310: written only for a demo world, so a normal world keeps its file unchanged.
+        // ADR-0313: written only for a demo world, so a normal world keeps its file unchanged.
         if (world.IsDemoWorld)
         {
             node.Add(CasaEngine.Framework.Scene.World.DemoWorldFlag.Key, true);
@@ -556,7 +556,7 @@ internal static class EditorEntityJsonSerializer
     /// elements, always written; the four keys that place and paint an element are always written, its intensity and its
     /// fade only when they differ from their default. <see cref="LensFlareComponent.Load"/> reads them back.
     /// </summary>
-    /// <summary>ADR-0310: the bound cutscene, its roles and its parameters, read back by CutsceneBindingComponent.Load. The
+    /// <summary>ADR-0313: the bound cutscene, its roles and its parameters, read back by CutsceneBindingComponent.Load. The
     /// maps are written in ordinal order of their names, so a save gives the same file.</summary>
     private static void SaveCutsceneBindingComponent(CutsceneBindingComponent component, JObject node)
     {

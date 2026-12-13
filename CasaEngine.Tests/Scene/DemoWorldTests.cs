@@ -16,7 +16,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// The optional <c>demo_world</c> key of a <c>.world</c> (ADR-0310): written only when true, read back, and refused by
+/// The optional <c>demo_world</c> key of a <c>.world</c> (ADR-0313): written only when true, read back, and refused by
 /// <see cref="GameManager"/> under the game's policy only. A load by name reads the key before the current world is cleared;
 /// a refused world leaves the current world as it is, and with no current world the refusal throws and names the world.
 /// </summary>
@@ -24,7 +24,7 @@ namespace CasaEngine.Tests.Scene;
 public class DemoWorldTests
 {
     private static readonly Guid DemoWorldId = Guid.Parse("00000000-0000-0000-0000-00000000d310");
-    private const string DemoWorldFile = "Worlds\\Demo-0310.world";
+    private const string DemoWorldFile = "Worlds\\Demo-0313.world";
 
     // ---- the key ----
 
@@ -215,8 +215,8 @@ public class DemoWorldTests
         {
             Root = Path.Combine(Path.GetTempPath(), "casa-demo-world-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path.Combine(Root, "Worlds"));
-            File.WriteAllText(Path.Combine(Root, DemoWorldFile), "{ \"name\": \"Demo-0310\", \"demo_world\": true }");
-            AssetCatalog.AddInternal(DemoWorldId, "Demo-0310", DemoWorldFile);
+            File.WriteAllText(Path.Combine(Root, DemoWorldFile), "{ \"name\": \"Demo-0313\", \"demo_world\": true }");
+            AssetCatalog.AddInternal(DemoWorldId, "Demo-0313", DemoWorldFile);
             Assets = new AssetContentManager
             {
                 RuntimeContext = new EngineRuntimeContext(null, Root, id => id == DemoWorldId ? AssetCatalog.Get(id) : null),

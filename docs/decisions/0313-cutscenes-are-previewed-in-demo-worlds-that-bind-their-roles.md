@@ -1,4 +1,4 @@
-# ADR-0310: Cutscenes are previewed in demo worlds that bind their roles
+# ADR-0313: Cutscenes are previewed in demo worlds that bind their roles
 
 - **Status**: Proposed
 - **Date**: 2026-12-12

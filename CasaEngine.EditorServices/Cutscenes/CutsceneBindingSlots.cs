@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
-/// What the Inspector of a <c>CutsceneBindingComponent</c> offers to bind (ADR-0310): the roles the cutscene declares and the
+/// What the Inspector of a <c>CutsceneBindingComponent</c> offers to bind (ADR-0313): the roles the cutscene declares and the
 /// play parameters its actions read, each once, in the order of the asset; and the names of the entities of the world.
 /// </summary>
 public static class CutsceneBindingSlots

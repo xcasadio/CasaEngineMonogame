@@ -9,7 +9,7 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// <param name="WorldId">Id of the world asset.</param>
 /// <param name="FileName">File name of the world asset, relative to the project.</param>
 /// <param name="StartupCutsceneAssetId">Id of the cutscene the world plays when it begins, or <see cref="Guid.Empty"/>.</param>
-/// <param name="BoundCutsceneAssetIds">The cutscenes a demo world binds (ADR-0310), or null for none.</param>
+/// <param name="BoundCutsceneAssetIds">The cutscenes a demo world binds (ADR-0313), or null for none.</param>
 public readonly record struct CutscenePreviewWorldCandidate(
     Guid WorldId,
     string FileName,
@@ -49,7 +49,7 @@ public sealed record CutscenePreviewWorldChoice(IReadOnlyList<CutscenePreviewWor
 
 /// <summary>
 /// Chooses the world a cutscene is previewed in (ADR-0135). The order is: the world remembered for this cutscene, then the
-/// demo worlds that bind it (ADR-0310), then the worlds whose startup cutscene it is, then the project's first world, then every other world by file name. It reads no
+/// demo worlds that bind it (ADR-0313), then the worlds whose startup cutscene it is, then the project's first world, then every other world by file name. It reads no
 /// file: the caller supplies the data.
 /// </summary>
 public static class CutscenePreviewWorldResolver
@@ -118,7 +118,7 @@ public static class CutscenePreviewWorldResolver
     }
 
     /// <summary>
-    /// The cutscenes a demo world binds (ADR-0310), read from a .world without loading it: the <c>cutscene_asset_id</c> of every
+    /// The cutscenes a demo world binds (ADR-0313), read from a .world without loading it: the <c>cutscene_asset_id</c> of every
     /// <c>CutsceneBindingComponent</c> the document holds, once each, in document order. Empty for a world that is not a demo
     /// world. Only the entities written in the .world are read, not the entity assets it references.
     /// </summary>

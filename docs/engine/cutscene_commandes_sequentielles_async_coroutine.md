@@ -17,7 +17,7 @@ CutsceneAsset (.cutscene)  ->  World.CutsceneDirector  ->  World.CoroutineManage
 - `WorldRuntimeSystems.Update` runs, in this order: `CoroutineManager.Update`, `CutsceneDirector.AdvancePlayClock`, `CharacterMotion.Update`. `WorldRuntimeSystems.Clear` (called by `World.Clear`) stops the director.
 - Gameplay systems that do not exist in the engine (`InputManager`, `DialogueSystem`, `CameraManager`, `QuestSystem`, `Animator`) are not addressed by any action.
 - A world can start a cutscene when it loads: key `startup_cutscene_asset_id` of the `.world` (`World.StartupCutsceneAssetId`, read by `World.Load`, played by `StartStartupCutscene` through `AssetContentManager.LoadCopy<CutsceneAsset>`). Absent means none. An invalid startup cutscene is not played and the validation messages are logged. See [ADR-0088](../decisions/0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md) and [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene).
-- A world can be a demo world: key `"demo_world": true` of the `.world`, written only when true (`World.IsDemoWorld`, `DemoWorldFlag`). The game refuses to load it; the editor opens, saves and plays it. Its entities may carry a `CutsceneBindingComponent` that binds the roles and play parameters of one cutscene for the editor preview. See "Demo worlds and bound previews" below and [ADR-0310](../decisions/0310-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md).
+- A world can be a demo world: key `"demo_world": true` of the `.world`, written only when true (`World.IsDemoWorld`, `DemoWorldFlag`). The game refuses to load it; the editor opens, saves and plays it. Its entities may carry a `CutsceneBindingComponent` that binds the roles and play parameters of one cutscene for the editor preview. See "Demo worlds and bound previews" below and [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md).
 
 ## Asset and format
 
@@ -118,7 +118,7 @@ A role lets one asset be played by different entities. The asset declares role n
 - **The next cutscene of `ExitOnInput` has no bindings (O5).** The watch plays `next_cutscene` with `Play(asset)`. A next cutscene that declares a role is therefore `Invalid`: chain cutscenes that declare roles from game code with `Play(asset, roles)`, not with `ExitOnInput`.
 - **Two plays on one entity.** Nothing arbitrates: two plays may drive the same entity, and the game decides which plays run.
 
-## Demo worlds and bound previews (ADR-0310)
+## Demo worlds and bound previews (ADR-0313)
 
 A cutscene that declares roles cannot be previewed without entities for them. A demo world gives them: a world that exists for the editor, whose entities stand in for the actors, and that names, for a cutscene, the entity of each role and the value of each play parameter.
 

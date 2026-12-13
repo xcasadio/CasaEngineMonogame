@@ -6,7 +6,7 @@ namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
 /// The editor-side memory of the cutscene preview: the world chosen for each cutscene, kept per project in
-/// <c>.casaeditor/cutscene-preview.editor.json</c> (ADR-0135), and the 2D or 3D view chosen for it (ADR-0310). It is never part of an asset.
+/// <c>.casaeditor/cutscene-preview.editor.json</c> (ADR-0135), and the 2D or 3D view chosen for it (ADR-0313). It is never part of an asset.
 /// </summary>
 public sealed class CutscenePreviewSettings
 {
@@ -22,7 +22,7 @@ public sealed class CutscenePreviewSettings
     private readonly Dictionary<Guid, bool> _view3dByCutscene = [];
 
     /// <summary>
-    /// The view remembered for a cutscene (ADR-0310): true for 3D, false for 2D, null when the user never chose, so the preview
+    /// The view remembered for a cutscene (ADR-0313): true for 3D, false for 2D, null when the user never chose, so the preview
     /// takes its default (3D when the world binds the cutscene).
     /// </summary>
     public bool? GetView3d(Guid cutsceneAssetId)

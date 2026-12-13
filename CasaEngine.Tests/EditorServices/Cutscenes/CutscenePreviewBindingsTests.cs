@@ -8,7 +8,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
 /// <summary>
-/// What the editor preview plays a cutscene with in a demo world (ADR-0310): the first binding of the cutscene in the world,
+/// What the editor preview plays a cutscene with in a demo world (ADR-0313): the first binding of the cutscene in the world,
 /// its entity names resolved in the world; a name the world lacks names the role and the entity; several bindings use the
 /// first and say so; a world without a binding plays as before.
 /// </summary>

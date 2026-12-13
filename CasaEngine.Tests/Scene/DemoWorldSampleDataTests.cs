@@ -6,7 +6,7 @@ using Xunit;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// The demo world of <c>Projects/SkinnedAnimationSample</c> (ADR-0310): it is marked, the project does not start on it, and its
+/// The demo world of <c>Projects/SkinnedAnimationSample</c> (ADR-0313): it is marked, the project does not start on it, and its
 /// binding names entities of the world and the roles and parameter of its cutscene.
 /// </summary>
 public sealed class DemoWorldSampleDataTests

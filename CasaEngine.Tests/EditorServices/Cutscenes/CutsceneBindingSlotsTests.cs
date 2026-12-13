@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
-/// <summary>What the Inspector of a Cutscene Binding offers to bind (ADR-0310): roles, play parameters, entity names.</summary>
+/// <summary>What the Inspector of a Cutscene Binding offers to bind (ADR-0313): roles, play parameters, entity names.</summary>
 public sealed class CutsceneBindingSlotsTests
 {
     [Fact]

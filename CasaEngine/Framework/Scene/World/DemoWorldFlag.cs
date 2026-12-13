@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Scene.World;
 
 /// <summary>
-/// The optional <c>demo_world</c> key of a <c>.world</c> (ADR-0310): <c>true</c> marks a world made for the editor, which
+/// The optional <c>demo_world</c> key of a <c>.world</c> (ADR-0313): <c>true</c> marks a world made for the editor, which
 /// opens, edits and plays it, and which the game refuses to load. Absent means a normal world; any value other than a
 /// boolean fails at load, naming the world.
 /// </summary>

@@ -1,6 +1,6 @@
 # SkinnedAnimationSample
 
-An editor sample with a rigged character and its animation clips, to see a `.skeletonAnim` document in the standard viewport (ADR-0307), and a cutscene with roles previewed in a demo world (ADR-0310). It has no gameplay DLL and no screen: it is meant to be opened in the editor. The Launcher starts it on `DefaultWorld.world`.
+An editor sample with a rigged character and its animation clips, to see a `.skeletonAnim` document in the standard viewport (ADR-0307), and a cutscene with roles previewed in a demo world (ADR-0313). It has no gameplay DLL and no screen: it is meant to be opened in the editor. The Launcher starts it on `DefaultWorld.world`.
 
 ## Content
 
@@ -32,7 +32,7 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 - The toolbar above the view has Pause, `Mode: Clip` / `Mode: Blend` and Reset. Blend mixes the clip with the default clip of the model, `Soldier_Idle`; for `Soldier_Idle` itself, with the first other clip of the model.
 - The Inspector shows the source, Loop, Apply Root Motion, Speed, Blend Weight, the status and the duration and time of the clip.
 
-### The cutscene preview (ADR-0310)
+### The cutscene preview (ADR-0313)
 
 - The preview world is `DemoWorld.world`, offered first because it binds `Approach`. The status line reads `Bindings: 'Bindings'.`, and the play is not `Invalid`: the roles and `reach` come from the binding.
 - The preview opens in 3D (`View: 3D`), framed on `Hero` and `Enemy`. `View: 2D` switches to the front camera; the choice is remembered for the cutscene.

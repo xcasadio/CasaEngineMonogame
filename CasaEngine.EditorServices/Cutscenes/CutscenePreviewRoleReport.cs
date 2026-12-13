@@ -26,7 +26,7 @@ public static class CutscenePreviewRoleReport
 
     /// <summary>
     /// As <see cref="Describe(IReadOnlyList{CutsceneValidationMessage})"/>; when <paramref name="bindingUsed"/> is true, the play
-    /// used the binding of a demo world (ADR-0310), and the reasons say that this binding lacks the role or the parameter.
+    /// used the binding of a demo world (ADR-0313), and the reasons say that this binding lacks the role or the parameter.
     /// </summary>
     public static string Describe(IReadOnlyList<CutsceneValidationMessage> messages, bool bindingUsed)
     {

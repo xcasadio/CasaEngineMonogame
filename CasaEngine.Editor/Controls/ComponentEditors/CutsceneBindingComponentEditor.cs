@@ -16,7 +16,7 @@ using MGUI.Core.UI.Inspector;
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
 /// <summary>
-/// The Inspector of a <see cref="CutsceneBindingComponent"/> (ADR-0310): the cutscene, picked among the cutscenes of the
+/// The Inspector of a <see cref="CutsceneBindingComponent"/> (ADR-0313): the cutscene, picked among the cutscenes of the
 /// catalog; one row per role the cutscene declares, with the entities of the world; one row per play parameter its actions
 /// read. Each change is one history entry. Entries the cutscene no longer declares are listed and kept, as in the file.
 /// </summary>
@@ -138,7 +138,7 @@ public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
         string selected = Binding.Roles.TryGetValue(role, out string entityName) ? entityName : NoneItem;
         if (!items.Contains(selected, StringComparer.Ordinal))
         {
-            // A name the world lacks stays visible: the preview reports it (ADR-0310 P5).
+            // A name the world lacks stays visible: the preview reports it (ADR-0313 P5).
             items.Add(selected);
         }
 

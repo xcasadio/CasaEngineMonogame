@@ -98,7 +98,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 - Objectif : une ADR (`Proposed`) qui fixe D1 à D7 et les réponses P1 à P6, avec les références d'Unity et d'Unreal de D3. Prochain numéro libre de `docs/decisions/README.md` au moment de l'écrire.
 - Fichiers : `docs/decisions/<n>-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md`, `docs/decisions/README.md`, ce plan.
 - Validation : `bash Tools/check-docs.sh --strict` sans violation.
-- Note de validation (2026-12-12) : ADR-0310 écrite et indexée ; `check-docs --strict` sans violation.
+- Note de validation (2026-12-12) : ADR-0313 écrite et indexée ; `check-docs --strict` sans violation.
 - Commit : `docs(decisions): record demo worlds that bind the roles of a previewed cutscene`
 
 ---

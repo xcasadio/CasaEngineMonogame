@@ -150,7 +150,7 @@ public class GameManager
         {
             var assetInfo = AssetCatalog.GetByFileName(_worldToLoad);
 
-            // ADR-0310: read before the current world is cleared, so a refused demo world leaves it as it is.
+            // ADR-0313: read before the current world is cleared, so a refused demo world leaves it as it is.
             if (assetInfo != null && RefusesDemoWorlds && IsDemoWorldFile(assetInfo))
             {
                 string refusedWorld = _worldToLoad;
@@ -561,7 +561,7 @@ public class GameManager
     /// <see cref="UpdateWorld"/>, and the current world is cleared first. A request made after
     /// <see cref="ResumeWorld"/> cancels the resume (the last request wins; the world to resume stays its caller's).
     /// Under a policy that refuses demo worlds (<see cref="GameplayExecutionPolicy.RefusesDemoWorlds"/>, the game), the
-    /// <c>demo_world</c> key of the file is read before the current world is cleared: a demo world (ADR-0310) is not loaded,
+    /// <c>demo_world</c> key of the file is read before the current world is cleared: a demo world (ADR-0313) is not loaded,
     /// an error names it and the current world stays; with no current world, <see cref="UpdateWorld"/> throws.
     /// </summary>
     /// <exception cref="InvalidOperationException">The current world is asleep (<see cref="Scene.World.World.Sleep"/>):
@@ -588,7 +588,7 @@ public class GameManager
     /// <see cref="ResumeWorld"/> cancels the resume (the last request wins).
     /// <para/>
     /// Under a policy that refuses demo worlds (<see cref="GameplayExecutionPolicy.RefusesDemoWorlds"/>, the game), a demo
-    /// world (ADR-0310) is not installed: an error names it, nothing else changes and the caller keeps the world.
+    /// world (ADR-0313) is not installed: an error names it, nothing else changes and the caller keeps the world.
     /// </summary>
     /// <exception cref="InvalidOperationException">A refused demo world while there is no current world.</exception>
     public void SetWorldToLoad(Scene.World.World world)
@@ -605,7 +605,7 @@ public class GameManager
     }
 
     /// <summary>
-    /// True when the game refuses demo worlds (ADR-0310): the policy of the game says so. A manager without a game (tests) is
+    /// True when the game refuses demo worlds (ADR-0313): the policy of the game says so. A manager without a game (tests) is
     /// the game.
     /// </summary>
     private bool RefusesDemoWorlds => _game?.ExecutionPolicy?.RefusesDemoWorlds ?? true;
@@ -638,7 +638,7 @@ public class GameManager
     }
 
     /// <summary>
-    /// ADR-0310: refuses a demo world under the game's policy. With a current world, an error names the refused world and the
+    /// ADR-0313: refuses a demo world under the game's policy. With a current world, an error names the refused world and the
     /// current world stays as it is. With none (the project's first world is a demo world), there is nothing to keep.
     /// </summary>
     /// <exception cref="InvalidOperationException">There is no current world.</exception>

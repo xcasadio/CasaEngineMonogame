@@ -31,7 +31,7 @@ public sealed class GameplayExecutionPolicy
     public required bool ThrowOnScriptTypeResolution { get; init; }
 
     /// <summary>
-    /// True when <see cref="GameManager"/> refuses to install a demo world (ADR-0310,
+    /// True when <see cref="GameManager"/> refuses to install a demo world (ADR-0313,
     /// <see cref="CasaEngine.Framework.Scene.World.World.IsDemoWorld"/>). Only <see cref="GameplayExecutionPolicies.Runtime"/>,
     /// the game, sets it: the editor opens, reloads and plays demo worlds. False when not set.
     /// </summary>

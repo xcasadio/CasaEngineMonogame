@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// The bindings of one cutscene in a demo world (ADR-0310): the cutscene, the entity that plays each of its roles and the
+/// The bindings of one cutscene in a demo world (ADR-0313): the cutscene, the entity that plays each of its roles and the
 /// value of each play parameter. The editor previews the cutscene with them; the game never reads them to play anything,
 /// and the cutscene asset keeps no trace of them. A world may hold one component per bound cutscene.
 /// <para/>

@@ -11,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// The bindings of a cutscene in a demo world (ADR-0310): the cutscene id, role to entity name, parameter to value; saved in
+/// The bindings of a cutscene in a demo world (ADR-0313): the cutscene id, role to entity name, parameter to value; saved in
 /// ordinal order, read back, cloned, and invalid entries reported at load and left out.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

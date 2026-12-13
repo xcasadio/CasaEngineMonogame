@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The play parameters of a Cutscene Binding in the Inspector (ADR-0310): a parameter the binding does not give yet can be set
+/// The play parameters of a Cutscene Binding in the Inspector (ADR-0313): a parameter the binding does not give yet can be set
 /// to 0, and undoing its first value removes it. The editor history is global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

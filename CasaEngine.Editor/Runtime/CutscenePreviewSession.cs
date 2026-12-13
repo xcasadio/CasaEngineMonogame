@@ -93,7 +93,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     public string Error { get; private set; } = string.Empty;
 
     /// <summary>
-    /// The line about the binding of the last launch (ADR-0310): the entity of the world that binds the cutscene's roles and
+    /// The line about the binding of the last launch (ADR-0313): the entity of the world that binds the cutscene's roles and
     /// parameters, and that the first is used when there are several. Empty when the world does not bind the cutscene.
     /// </summary>
     public string BindingNote { get; private set; } = string.Empty;
@@ -543,7 +543,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _launchedAsset = asset;
         _transport.Start();
 
-        // ADR-0310: a demo world that binds the cutscene gives its roles and play parameters.
+        // ADR-0313: a demo world that binds the cutscene gives its roles and play parameters.
         var binding = CutscenePreviewBindings.Resolve(_driver.World!.Entities, asset.AssetId);
         BindingNote = binding.Note;
         if (binding.Error.Length > 0)
