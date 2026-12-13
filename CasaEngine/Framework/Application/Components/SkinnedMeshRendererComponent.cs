@@ -125,6 +125,26 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         float opacity,
         Vector3 baseTintColor,
         float baseTintAmount)
+        => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial,
+            tintColor, tintAmount, blendModeOverride, opacity, baseTintColor, baseTintAmount, SkinnedBlendLayering.AllLayers);
+
+    /// <param name="blendLayering">Which layers of the blended primitives are blended (ADR-0315); <see cref="SkinnedBlendLayering.AllLayers"/> changes nothing.</param>
+    public void AddMesh(
+        RiggedModel mesh,
+        Matrix world,
+        ISkinnedMeshPoseProvider poseProvider,
+        SkinningModeSelection skinningModeSelection,
+        bool castShadows,
+        bool receiveShadows,
+        LitDiffuseMaterial material,
+        LitPbrMaterial pbrMaterial,
+        Vector3 tintColor,
+        float tintAmount,
+        RiggedMaterialBlendMode? blendModeOverride,
+        float opacity,
+        Vector3 baseTintColor,
+        float baseTintAmount,
+        SkinnedBlendLayering blendLayering)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -145,6 +165,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             Opacity = opacity,
             BaseTintColor = baseTintColor,
             BaseTintAmount = baseTintAmount,
+            BlendLayering = blendLayering,
             SubmissionOrder = _submissionOrder.Next(),
         });
     }
@@ -1031,5 +1052,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
         /// <summary>Per-component opacity, 0 to 1.</summary>
         public float Opacity { get; set; } = 1f;
+
+        /// <summary>Per-component layering of the blended primitives (ADR-0315).</summary>
+        public SkinnedBlendLayering BlendLayering { get; set; }
     }
 }

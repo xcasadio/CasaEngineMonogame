@@ -166,6 +166,16 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         set => _opacity = Math.Clamp(value, 0f, 1f);
     }
 
+    /// <summary>
+    /// Which layers of the blended primitives of this component are blended (ADR-0315). <see cref="SkinnedBlendLayering.NearestLayer"/>
+    /// writes the depth of the component's blended primitives before their colour, so only the nearest surface is blended: a
+    /// translucent model has the same intensity everywhere instead of being stronger where it covers itself. Default
+    /// <see cref="SkinnedBlendLayering.AllLayers"/>: no effect. Has no effect on a component without blended primitives. Not
+    /// serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public SkinnedBlendLayering BlendLayering { get; set; }
+
     public SkeletonDefinition SkeletonDefinition => _animationRuntime?.SkeletonDefinition ?? SkinnedMesh?.RiggedModel?.SkeletonDefinition;
 
     public SkeletonPoseModel CurrentModelPose => _animationRuntime?.ModelPose;
@@ -317,6 +327,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _baseTintAmount = other._baseTintAmount;
         BlendModeOverride = other.BlendModeOverride;
         _opacity = other._opacity;
+        BlendLayering = other.BlendLayering;
         _animationPlaybackSpeed = other._animationPlaybackSpeed;
 
         for (var constraintIndex = 0; constraintIndex < other._twoBoneIkConstraints.Count; constraintIndex++)
@@ -417,7 +428,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             BlendModeOverride,
             _opacity,
             _baseTintColor,
-            _baseTintAmount);
+            _baseTintAmount,
+            BlendLayering);
     }
 
     /// <summary>

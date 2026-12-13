@@ -93,6 +93,37 @@ public class SkinnedMeshComponentTintBlendTests
         Assert.Equal(1f, component.Opacity);
     }
 
+    [Fact]
+    public void BlendLayering_DefaultsToAllLayers()
+    {
+        Assert.Equal(SkinnedBlendLayering.AllLayers, new SkinnedMeshComponent().BlendLayering);
+    }
+
+    [Fact]
+    public void CopyConstructor_CopiesTheBlendLayering()
+    {
+        var source = new SkinnedMeshComponent { BlendLayering = SkinnedBlendLayering.NearestLayer };
+
+        Assert.Equal(SkinnedBlendLayering.NearestLayer, source.Clone().BlendLayering);
+    }
+
+    [Fact]
+    public void EditorSerializer_WritesNothingForTheBlendLayering()
+    {
+        var plain = SaveComponentNode(new SkinnedMeshComponent());
+        var layered = SaveComponentNode(new SkinnedMeshComponent { BlendLayering = SkinnedBlendLayering.NearestLayer });
+
+        Assert.Equal(PropertyNames(plain), PropertyNames(layered));
+        foreach (var name in PropertyNames(layered))
+        {
+            Assert.DoesNotContain("layer", name, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var loaded = new SkinnedMeshComponent();
+        loaded.Load(layered);
+        Assert.Equal(SkinnedBlendLayering.AllLayers, loaded.BlendLayering);
+    }
+
     private static JObject SaveComponentNode(SkinnedMeshComponent component)
     {
         var entity = new Entity { Name = "Tinted", RootComponent = component };
