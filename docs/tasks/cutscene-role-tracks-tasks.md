@@ -115,11 +115,12 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 
 ## Phase 1 — La projection
 
-### ⏳ T1.1 — Les lignes de rôle et les libellés
+### ✅ T1.1 — Les lignes de rôle et les libellés
 
 - Objectif : `CutsceneTimelineProjection.Build` reçoit les rôles déclarés de l'asset. Lignes de rôle selon P1, d'un nouveau type de ligne `Role` qui porte le nom du rôle ; libellés des `PlayClip` et des `Event` selon P4 et P5 ; infobulles avec le résumé complet.
 - Fichiers : `CutsceneTimelineProjection.cs`, `CutsceneTimelineLayout.cs`, `CutsceneTimelinePanel.cs` (passage des rôles, libellé des pistes), tests de projection et du Panel.
 - Validation : tests neufs (rôles déclarés dans l'ordre, rôle sans action, rôle non déclaré, entités nommées après les rôles, libellés et infobulles) ; les tests existants qui affirment l'ancien libellé « PlayClip  x: y » ou l'ordre des lignes changent, et seulement eux (la note les nomme) ; build et tests.
+- Note de validation (2026-12-13) : type de ligne `Role` (`RoleName`, `EntityName` = `$rôle`), lignes des rôles déclarés dans l'ordre avant les entités nommées, rôle non déclaré « $x (undeclared) », libellé = clip ou nom d'événement, `Summary` dans l'infobulle. Tests neufs : `CutsceneRoleRowsTests` (6) et `CutsceneTimelinePanelTests.ADeclaredRole_HasItsOwnTrack_…`. Aucun test existant n'a changé : aucun n'affirmait l'ancien libellé ni l'ordre de lignes avec rôles. Build des deux solutions et des tests : 0 erreur ; tests `Cutscene` : 2093/2093.
 - Commit : `feat(editor): give each cutscene role its own timeline row`
 
 ### ⏳ T1.2 — La liaison de l'aperçu pour la timeline

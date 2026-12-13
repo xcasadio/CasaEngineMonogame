@@ -83,12 +83,14 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     private (ContentBrowserViewTestHarness Harness, CutsceneTimelinePanel Panel, CutsceneAssetInspectorPanel Document, CutsceneEditSession Session) OpenSample()
+        => Open(FindSampleCutscene());
+
+    private (ContentBrowserViewTestHarness Harness, CutsceneTimelinePanel Panel, CutsceneAssetInspectorPanel Document, CutsceneEditSession Session) Open(string path)
     {
         var harness = ContentBrowserViewTestHarness.Create(900, 400);
         var panel = new CutsceneTimelinePanel(harness.Window);
         harness.Window.SetContent(panel.CreateContent());
 
-        string path = FindSampleCutscene();
         Assert.True(CutsceneAssetInspectorPanel.TryLoadAsset(path, out var session));
         var document = new CutsceneAssetInspectorPanel(harness.Window);
         _panels.Add(document);
@@ -403,6 +405,48 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         CutsceneMenuProbe.Trigger(CutsceneMenuProbe.Button(menu!, "Delete"));
         Assert.Equal(before - 1, CutsceneActionTree.CountActions(session.Asset.RootAction!));
         Assert.False(CutsceneActionTree.Contains(session.Asset.RootAction!, wait));
+    }
+
+    private string WriteRoleCutscene()
+    {
+        string path = Path.Combine(_projectDirectory, "roles.cutscene");
+        File.WriteAllText(path, """
+            {
+              "id": "5d0c3c8e-7e64-4e43-9a51-2a3f2f7f6b10",
+              "name": "Roles",
+              "type": "CutsceneAsset",
+              "version": 1,
+              "schema_version": 1,
+              "roles": [ "self", "target", "idle" ],
+              "root_action": {
+                "type": "Sequence",
+                "actions": [
+                  { "type": "PlayClip", "entity": "$target", "clip": "Hurt", "wait": "end" },
+                  { "type": "Event", "name": "hit" },
+                  { "type": "PlayClip", "entity": "Prop", "clip": "Spin", "wait": "end" }
+                ]
+              }
+            }
+            """);
+        return path;
+    }
+
+    [Fact]
+    public void ADeclaredRole_HasItsOwnTrack_AndAClipIsNamedByItsClip_WithTheSummaryInTheTooltip()
+    {
+        var (_, panel, _, session) = Open(WriteRoleCutscene());
+        var model = panel.Timeline!.Model!;
+        var hurt = First<PlayClipCutsceneActionData>(session);
+        var hit = First<EventCutsceneActionData>(session);
+
+        var labels = model.Tracks.Select(track => track.Label).Where(label => label.Length > 0).ToArray();
+        Assert.Equal(["Flow", "self", "target", "idle", "Prop"], labels);
+
+        var hurtItem = FindItem(panel, hurt);
+        Assert.Equal("Hurt", hurtItem.DisplayName);
+        Assert.StartsWith(CutsceneActionSummary.Describe(hurt), hurtItem.ToolTipText, StringComparison.Ordinal);
+        Assert.Equal("target", model.Tracks.Single(track => track.Id == hurtItem.TrackId).Label);
+        Assert.Equal("hit", FindItem(panel, hit).DisplayName);
     }
 
     [Fact]

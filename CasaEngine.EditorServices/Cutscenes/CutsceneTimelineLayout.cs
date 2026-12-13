@@ -11,6 +11,9 @@ public enum CutsceneTimelineRowKind
     /// <summary>The actions that only make the sequence wait.</summary>
     Flow,
 
+    /// <summary>The actions that target a role the cutscene declares (ADR-0314); one row per declared role.</summary>
+    Role,
+
     /// <summary>The actions that target one entity; one row per entity.</summary>
     Entity,
 
@@ -54,18 +57,25 @@ public enum CutsceneTimelineItemRole
 /// <summary>A row of the timeline.</summary>
 public sealed class CutsceneTimelineRow
 {
-    public CutsceneTimelineRow(CutsceneTimelineRowKind kind, string label, string? entityName)
+    public CutsceneTimelineRow(CutsceneTimelineRowKind kind, string label, string? entityName, string? roleName = null)
     {
         Kind = kind;
         Label = label;
         EntityName = entityName;
+        RoleName = roleName;
     }
+
+    /// <summary>The role of a <see cref="CutsceneTimelineRowKind.Role"/> row, without its '$'; null for other rows (ADR-0314).</summary>
+    public string? RoleName { get; }
 
     public CutsceneTimelineRowKind Kind { get; }
 
     public string Label { get; }
 
-    /// <summary>The entity of an <see cref="CutsceneTimelineRowKind.Entity"/> row; empty for the row of unnamed targets.</summary>
+    /// <summary>
+    /// The entity text of an <see cref="CutsceneTimelineRowKind.Entity"/> row, empty for the row of unnamed targets; the role reference
+    /// ('$self') of a <see cref="CutsceneTimelineRowKind.Role"/> row.
+    /// </summary>
     public string? EntityName { get; }
 
     /// <summary>The number of sub-rows that hold overlapping bars; at least 1.</summary>
@@ -91,6 +101,7 @@ public sealed class CutsceneTimelineItem
         StartSeconds = start;
         DurationSeconds = duration;
         Label = label;
+        Summary = label;
         IsEstimated = isEstimated;
         IsMeasured = isMeasured;
     }
@@ -113,8 +124,11 @@ public sealed class CutsceneTimelineItem
     /// <summary>Zero for a marker.</summary>
     public double DurationSeconds { get; internal set; }
 
-    /// <summary>The label, taken from <see cref="CutsceneActionSummary"/> for an action.</summary>
+    /// <summary>The label drawn on the item: the clip of a PlayClip, the name of an Event (ADR-0314), else <see cref="CutsceneActionSummary"/>.</summary>
     public string Label { get; }
+
+    /// <summary>The full summary of the action (<see cref="CutsceneActionSummary"/>), shown in the tooltip.</summary>
+    public string Summary { get; internal init; }
 
     /// <summary>True when the duration is a guess (frames converted at 60 per second, or an unmeasured duration).</summary>
     public bool IsEstimated { get; internal set; }

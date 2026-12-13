@@ -806,7 +806,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             return;
         }
 
-        _layout = layout ?? CutsceneTimelineProjection.Build(root, preview?.Timings.Durations, preview?.ClipDurations, preview?.SpritePositions);
+        _layout = layout ?? CutsceneTimelineProjection.Build(root, preview?.Timings.Durations, preview?.ClipDurations, preview?.SpritePositions, _document.LoadedCutsceneAsset?.Roles);
         _timeline.SetModel(BuildModel(_layout, root));
         ShowEmpty(_layout.Items.Count == 0 ? "This cutscene has no action to show." : null);
         SelectDocumentActionInTimeline();
@@ -828,7 +828,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         }
 
         _lastTimingsVersion = preview.TimingsVersion;
-        ApplyMeasuredLayout(CutsceneTimelineProjection.Build(root, preview.Timings.Durations, preview.ClipDurations, preview.SpritePositions));
+        ApplyMeasuredLayout(CutsceneTimelineProjection.Build(root, preview.Timings.Durations, preview.ClipDurations, preview.SpritePositions, _document.LoadedCutsceneAsset?.Roles));
     }
 
     /// <summary>
@@ -917,7 +917,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
             timelineItem.StartTime = (float)source.StartSeconds;
             timelineItem.Duration = duration;
-            timelineItem.ToolTipText = string.Create(CultureInfo.InvariantCulture, $"{source.Label}\nStart {source.StartSeconds:0.###} s, duration {source.DurationSeconds:0.###} s{(source.IsEstimated && !source.IsMeasured ? " (estimated)" : string.Empty)}{GetDragToolTip(rule)}");
+            timelineItem.ToolTipText = string.Create(CultureInfo.InvariantCulture, $"{source.Summary}\nStart {source.StartSeconds:0.###} s, duration {source.DurationSeconds:0.###} s{(source.IsEstimated && !source.IsMeasured ? " (estimated)" : string.Empty)}{GetDragToolTip(rule)}");
             info.Item = source;
             info.LowestInstantSeconds = rule.CanDrag
                 ? (float)CutscenePlacement.LowestInstant(rule.Kind == CutscenePlacementKind.ChangeAt ? rule.At!.Seconds : 0d, source.StartSeconds)

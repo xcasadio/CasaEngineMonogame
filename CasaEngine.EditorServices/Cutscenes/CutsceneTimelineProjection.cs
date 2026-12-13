@@ -69,13 +69,30 @@ public static class CutsceneTimelineProjection
         IReadOnlyDictionary<CutsceneActionData, double>? timings,
         CutsceneClipDurationLookup? clipDurations,
         CutsceneSpritePositionLookup? spritePositions)
+        => Build(root, timings, clipDurations, spritePositions, null);
+
+    /// <param name="root">The root action of the cutscene; null gives an empty layout.</param>
+    /// <param name="timings">The measured duration of the actions of the last play, if any.</param>
+    /// <param name="clipDurations">The length of a clip in the preview world, if there is one (ADR-0303, P7).</param>
+    /// <param name="spritePositions">The position of a sprite in the preview world when a play starts, if there is one (ADR-0311).</param>
+    /// <param name="roles">
+    /// The roles the cutscene declares (ADR-0314), or null: each gets a row, in this order, before the named entity rows, even when no
+    /// action targets it, and an action on an undeclared role keeps a row of its own marked as undeclared. Null keeps the rows of
+    /// before, where a role reference is a row like an entity name.
+    /// </param>
+    public static CutsceneTimelineLayout Build(
+        CutsceneActionData? root,
+        IReadOnlyDictionary<CutsceneActionData, double>? timings,
+        CutsceneClipDurationLookup? clipDurations,
+        CutsceneSpritePositionLookup? spritePositions,
+        IReadOnlyList<string>? roles)
     {
         if (root == null)
         {
             return CutsceneTimelineLayout.Empty;
         }
 
-        var builder = new Builder(timings, clipDurations, spritePositions);
+        var builder = new Builder(timings, clipDurations, spritePositions, roles);
         double advance = builder.Place(root, 0, true);
         return builder.Finish(advance);
     }
@@ -85,6 +102,7 @@ public static class CutsceneTimelineProjection
         private readonly IReadOnlyDictionary<CutsceneActionData, double>? _timings;
         private readonly CutsceneClipDurationLookup? _clipDurations;
         private readonly CutsceneSpritePositionLookup? _spritePositions;
+        private readonly IReadOnlyList<string>? _roles;
         private readonly List<CutsceneTimelineItem> _items = [];
         private readonly List<RepeatFrame> _repeats = [];
         private readonly Dictionary<CutsceneTimelineItem, RepeatFrame[]> _spriteRepeats = new(ReferenceEqualityComparer.Instance);
@@ -101,8 +119,9 @@ public static class CutsceneTimelineProjection
         private double? _loopStart;
         private double? _loopEnd;
 
-        public Builder(IReadOnlyDictionary<CutsceneActionData, double>? timings, CutsceneClipDurationLookup? clipDurations, CutsceneSpritePositionLookup? spritePositions)
+        public Builder(IReadOnlyDictionary<CutsceneActionData, double>? timings, CutsceneClipDurationLookup? clipDurations, CutsceneSpritePositionLookup? spritePositions, IReadOnlyList<string>? roles)
         {
+            _roles = roles;
             _timings = timings;
             _clipDurations = clipDurations;
             _spritePositions = spritePositions;
@@ -793,12 +812,23 @@ public static class CutsceneTimelineProjection
         private void AddBar(CutsceneActionData action, CutsceneTimelineRowKind kind, string? entity, double start, double seconds, bool estimated, bool measured)
         {
             var shape = seconds > 0 ? CutsceneTimelineItemShape.Bar : CutsceneTimelineItemShape.Marker;
-            Add(action, CutsceneTimelineItemRole.Action, shape, kind, entity, start, seconds, CutsceneActionSummary.Describe(action), estimated, measured);
+            Add(action, CutsceneTimelineItemRole.Action, shape, kind, entity, start, seconds, ItemLabel(action), estimated, measured, CutsceneActionSummary.Describe(action));
         }
 
         private void AddMarker(CutsceneActionData action, CutsceneTimelineRowKind kind, string? entity, double start)
         {
-            Add(action, CutsceneTimelineItemRole.Action, CutsceneTimelineItemShape.Marker, kind, entity, start, 0, CutsceneActionSummary.Describe(action), false, false);
+            Add(action, CutsceneTimelineItemRole.Action, CutsceneTimelineItemShape.Marker, kind, entity, start, 0, ItemLabel(action), false, false, CutsceneActionSummary.Describe(action));
+        }
+
+        // ADR-0314 (P4, P5): a PlayClip is named by its clip and an Event by its name; the row already names the entity or role.
+        private static string ItemLabel(CutsceneActionData action)
+        {
+            return action switch
+            {
+                PlayClipCutsceneActionData { Clip.Length: > 0 } playClip => playClip.Clip,
+                EventCutsceneActionData { Name.Length: > 0 } eventAction => eventAction.Name,
+                _ => CutsceneActionSummary.Describe(action),
+            };
         }
 
         private void Add(
@@ -811,7 +841,8 @@ public static class CutsceneTimelineProjection
             double duration,
             string label,
             bool estimated,
-            bool measured)
+            bool measured,
+            string? summary = null)
         {
             string? key = null;
             if (kind == CutsceneTimelineRowKind.Entity)
@@ -827,6 +858,7 @@ public static class CutsceneTimelineProjection
             {
                 RowKind = kind,
                 EntityKey = key,
+                Summary = summary ?? label,
             };
             _items.Add(item);
             if (role == CutsceneTimelineItemRole.Action && GetSpriteEntity(action) != null)
@@ -866,12 +898,34 @@ public static class CutsceneTimelineProjection
             var rows = new List<CutsceneTimelineRow>();
             AddRowIfUsed(rows, CutsceneTimelineRowKind.Loops, "Loops");
             AddRowIfUsed(rows, CutsceneTimelineRowKind.Flow, "Flow");
+
+            // ADR-0314 (P1): one row per declared role, in declaration order, even when no action targets it.
+            var declared = new HashSet<string>(StringComparer.Ordinal);
+            if (_roles != null)
+            {
+                for (int index = 0; index < _roles.Count; index++)
+                {
+                    string roleName = _roles[index];
+                    if (string.IsNullOrWhiteSpace(roleName) || !declared.Add(CutsceneRoles.ReferencePrefix + roleName))
+                    {
+                        continue;
+                    }
+
+                    rows.Add(new CutsceneTimelineRow(CutsceneTimelineRowKind.Role, roleName, CutsceneRoles.ReferencePrefix + roleName, roleName));
+                }
+            }
+
             if (HasKind(CutsceneTimelineRowKind.Entity))
             {
                 for (int index = 0; index < _entities.Count; index++)
                 {
                     string name = _entities[index];
-                    rows.Add(new CutsceneTimelineRow(CutsceneTimelineRowKind.Entity, name.Length == 0 ? NoEntityLabel : name, name));
+                    if (declared.Contains(name))
+                    {
+                        continue;
+                    }
+
+                    rows.Add(new CutsceneTimelineRow(CutsceneTimelineRowKind.Entity, EntityRowLabel(name), name));
                 }
             }
 
@@ -885,7 +939,10 @@ public static class CutsceneTimelineProjection
                 var item = _items[index];
                 for (int row = 0; row < rows.Count; row++)
                 {
-                    if (rows[row].Kind == item.RowKind
+                    // An entity action on a declared role goes to the role's row (ADR-0314).
+                    bool sameKind = rows[row].Kind == item.RowKind
+                        || (rows[row].Kind == CutsceneTimelineRowKind.Role && item.RowKind == CutsceneTimelineRowKind.Entity);
+                    if (sameKind
                         && (item.RowKind != CutsceneTimelineRowKind.Entity || rows[row].EntityName == item.EntityKey))
                     {
                         item.RowIndex = row;
@@ -895,6 +952,17 @@ public static class CutsceneTimelineProjection
             }
 
             return rows;
+        }
+
+        // A role reference that the cutscene does not declare is marked, when the declared roles are known (ADR-0314, P1).
+        private string EntityRowLabel(string name)
+        {
+            if (name.Length == 0)
+            {
+                return NoEntityLabel;
+            }
+
+            return _roles != null && CutsceneRoles.IsRoleReference(name) ? name + " (undeclared)" : name;
         }
 
         private void AddRowIfUsed(List<CutsceneTimelineRow> rows, CutsceneTimelineRowKind kind, string label)
