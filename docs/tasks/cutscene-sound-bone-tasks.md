@@ -119,12 +119,12 @@ P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (
 
 ## Phase 3 — Démo et recette
 
-### 🧪 T3.1 — Démo
+### ✅ T3.1 — Démo
 
 - Objectif : dans une démo de cutscene qui a un modèle animé (à choisir parmi celles qui en ont un, `CutsceneGesturesDemo` d'abord), un son sur un os qui s'écarte de la racine, avec un écouteur ; un second avec `follow`.
 - Validation : build des démos ; lancement ; ce qu'on doit entendre est écrit dans la note de la tâche. Recette de l'auteur : 🧪 jusqu'à son accord.
 - Commit : `feat(demos): play a cutscene sound on a bone`
-- Fait (2026-12-13), en attente de la recette : `CutsceneGesturesDemo` joue le son d'impact sur `mixamorig:Head` de la cible, avec `follow`, un seul son au lieu des deux prévus (l'os et le suivi sur la même action). Son nouvel asset `cutscene_hit_spatial` est spatial (atténuation de 2 m à 50 m) ; un écouteur est posé sous la caméra. L'ancien son, `menu_click`, n'était pas spatial : la position ne s'entendait pas. Ce qu'on doit entendre est écrit dans `docs/engine/demos-check-notes.md` : le clic de la paire avant plus fort que celui de la paire arrière, un peu à droite de l'image. Lancement non fait par l'agent (recette de l'auteur).
+- Fait (2026-12-13), recette de l'auteur OK le 2026-12-13 (« Recette OK ») : `CutsceneGesturesDemo` joue le son d'impact sur `mixamorig:Head` de la cible, avec `follow`, un seul son au lieu des deux prévus (l'os et le suivi sur la même action). Son nouvel asset `cutscene_hit_spatial` est spatial (atténuation de 2 m à 50 m) ; un écouteur est posé sous la caméra. L'ancien son, `menu_click`, n'était pas spatial : la position ne s'entendait pas. Ce qu'on doit entendre est écrit dans `docs/engine/demos-check-notes.md` : le clic de la paire avant plus fort que celui de la paire arrière, un peu à droite de l'image. Recette de l'auteur faite le 2026-12-13 : « Recette OK ».
 
 ---
 
