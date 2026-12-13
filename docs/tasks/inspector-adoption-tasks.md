@@ -262,10 +262,16 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
   - Smoke `--document-undo-smoke` Sound (copie jetable de `PixelUiSample`, code de sortie 0) : `edit dirty=True`, `undo restored=True dirty=False`, `redo dirty=True`, `save dirty=False`, `reload undo=False dirty=False`, `close context=False`.
   - Non jugé par l'agent : le rendu (colonne des libellés, liste déroulante du bus).
 
-### ⏳ T1.6 — Sprite
+### ✅ T1.6 — Sprite
 
 - Fichiers : `SpriteAssetInspectorPanel.cs` (rectangle et origine, sockets et collisions en groupes, ajout et retrait en lignes libres, avec historique), tests nouveaux.
 - Commit : `refactor(editor): show the sprite inspector in the inspector control with undo`
+- Note de validation (2026-12-13) :
+  - Dans le `MGInspector` (clé `sprite`, sans en-tête ni barre, comme avant) : « Texture Rectangle » (X, Y, Width, Height en entiers, largeur et hauteur au moins 1), « Origin » (X, Y), « Sockets (n) » (ligne libre Add Socket, puis un groupe par socket : nom, X, Y, ligne libre Remove Socket), « Collisions (n) » (ligne libre avec Add Rectangle et Add Circle, puis un groupe par forme : profil, tag, X, Y, largeur et hauteur ou rayon, forme en lecture seule, rotation, ligne libre Remove Collision). Les bornes des anciens champs sont gardées, aussi à l'écriture (une valeur hors bornes est ramenée dedans). Réinitialisation : seulement pour les textes (vide) et la rotation (0). Le `MGScrollViewer`, la pile de lignes et les assistants `BuildPropertyRow`, `CreateIntField`, `CreateFloatField`, `CreateTextBox`, `CreateEnumCombo`, `BuildSectionHeader`, `BuildText`, `IsTextureAsset`, `EscapeMarkup` sont supprimés (aucun n'avait d'autre appelant). Le rectangle et l'origine sont des entiers, sans éditeur `Rectangle` ou `Point` dans MGUI.
+  - Écritures : chaque propriété passe par `ApplyChange` (instantané de `DocumentInspectorHistory`) ; `TryMoveOriginX` du smoke inchangé. Écart de comportement : le titre de l'entrée d'historique d'une origine est « Set Origin X » dans le smoke (inchangé) et « Set X » depuis une ligne (le libellé d'avant). Le panneau tolère un `HostedEditorGameAdapter` nul (`_editorRuntime?.AssetContentManager`), pour les tests sans runtime.
+  - Tests : `SpriteAssetInspectorPanelTests` (6 : contenu et absence de ligne faite à la main, écriture + annulation + reprise, tous les genres de ligne avec bornes et 7 annulations, ajout et retrait par les boutons avec annulation et reprise, sprite vide, rechargement). Filtre Inspector, Sprite, Remote, History, Sound : 1836/1836. Build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
+  - Smoke `--document-undo-smoke` Sprite (copie jetable de `PixelUiSample`, code de sortie 0) : `edit dirty=True`, `undo restored=True dirty=False`, `redo dirty=True`, `reload undo=False dirty=False`, `close context=False`.
+  - Non jugé par l'agent : le rendu.
 
 ### ⏳ T1.7 — Particle
 
