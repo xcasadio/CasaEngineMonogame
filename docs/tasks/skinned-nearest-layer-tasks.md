@@ -104,7 +104,7 @@ C'est l'option « Transparent Depth Prepass » de Unity HDRP ([Lit-Shader, HDRP 
 
 - Fichiers : `docs/engine/pbr-rendering.md` (section `Transparency`), `docs/engine/skinned-mesh-animation.md`, `docs/engine/demos-check-notes.md` ; en-têtes `Verified against` à jour.
 - Commit : `docs(rendering): document nearest-layer blending of skinned meshes`
-- Note de validation (2026-12-13) : section `Transparency` de `pbr-rendering.md`, section du teint de `skinned-mesh-animation.md`, fiche de la démo dans `demos-check-notes.md` (six états, touche L, valeurs relevées sur les captures du 2026-12-13, teinte de base de l'état 5 comprise) ; en-têtes `Verified against` à `225eafe42`.
+- Note de validation (2026-12-13) : section `Transparency` de `pbr-rendering.md`, section du teint de `skinned-mesh-animation.md`, fiche de la démo dans `demos-check-notes.md` (six états, touche L, valeurs relevées sur les captures du 2026-12-13, teinte de base de l'état 5 comprise) ; en-têtes `Verified against` à `225eafe42`. Après la vérification indépendante (CONFIRMED, trois avis non bloquants) : limites ajoutées dans l'ADR et la doc (la profondeur reste jusqu'à la fin de l'image et cache aussi les particules et les lignes 3D placées derrière ; les texels d'alpha 0 écrivent la profondeur) ; point de relevé de la démo déplacé loin des bords des régions, ce qui corrige la valeur de la teinte de base de l'état 5, toutes couches, à gauche : (0, 0, 128).
 
 ### ⏳ T2.3 — Recette de l'auteur
 

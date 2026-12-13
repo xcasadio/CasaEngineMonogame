@@ -206,8 +206,9 @@ opacity 1) is shown in state 5 only.
   nearest layer only the disc does, and the centre (the plane alone) does not change. Left / right, final colour tint, all layers /
   nearest layer: state 4 (4, 116, 68) / (164, 116, 164) and (0, 20, 20) / (52, 20, 116); state 5 (64, 0, 128) / (192, 0, 128) and
   (0, 0, 255) / (64, 0, 255): the blue copy behind, drawn before the model, stays visible under the disc. Base colour tint, state 5:
-  (0, 0, 64) / (128, 0, 128) and (0, 0, 255) / (64, 0, 255). A capture of 2026-12-13 (1024 x 768, at x = 0.32 and 0.68 of the width,
-  mid-height) read these values.
+  (0, 0, 128) / (128, 0, 128) and (0, 0, 255) / (64, 0, 255). Captures of 2026-12-13 (1024 x 768) read these values at x = 0.38 and
+  0.62 of the width, y = 0.37 of the height: inside the front disc and the blue copy, away from the discs of the copy and from the
+  region edges, where the value depends on the framing.
 
 Start it with `CASAENGINE_START_DEMO=Skinned tint and blend`; `CASAENGINE_SKINNED_TINT_STATE=<0 to 5>` starts it in a given state
 (0 is the first), `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the base colour tint, `CASAENGINE_SKINNED_TINT_LAYERING=1` with

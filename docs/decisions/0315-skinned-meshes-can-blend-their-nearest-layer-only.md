@@ -23,5 +23,7 @@ Common engines offer an option that keeps only the nearest surface of a transpar
 - A translucent skinned model can be faded out with one opacity and keep the same intensity everywhere; the additive and alpha modes are both covered.
 - Cost: one more draw per blended primitive of a component in `NearestLayer`, without colour writes.
 - The depth is written into the main depth buffer. Transparent primitives of other components drawn **before** the depth pass (sorted behind the component) stay visible through it. A transparent primitive of another component that lies behind the component but is sorted **after** its first blended primitive (the queue sorts each primitive by the view depth of its centroid) fails the depth test and is hidden where the component covers it.
+- The depth stays in the buffer for the rest of the frame: the renderers drawn after the meshes that test the depth (particles with `DepthTest`, 3D lines) are hidden where the component covers them, whatever their order.
+- The depth covers the whole blended primitive, texels of alpha 0 included, because the blend path does not clip: fully transparent regions of a blended primitive (a hair card, a decal) hide what lies behind them. A clip in the depth pass is left out until a need appears.
 - Opaque and masked primitives of the same component already write their depth; the depth pass only covers the blended ones.
 - Static meshes are not covered.
