@@ -1,0 +1,343 @@
+using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.History;
+using CasaEngine.EditorServices.History;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Tests.ContentBrowser;
+using MGUI.Core.UI;
+using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
+using Microsoft.Xna.Framework;
+using Xunit;
+
+namespace CasaEngine.Tests.Editor.Inspector;
+
+/// <summary>
+/// The Inspector of a <c>.particle</c> document shows the asset and one group per emitter in one <see cref="MGInspector"/>
+/// (ADR-0314, plan T1.7); every row writes through the snapshot history of the panel, so each edit, add and remove is one entry
+/// that undo and redo put back. Undo replaces the asset by one rebuilt from the snapshot, hence <c>Panel.LoadedAsset</c> is read
+/// again after each. The project path and the editor history are global state, hence the serialized collection.
+/// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class ParticleAssetInspectorPanelTests : IDisposable
+{
+    private const string HistoryId = "particle-panel-tests";
+    private static readonly EditorHistoryContext Context = new(EditorHistoryContextKind.Particle, HistoryId);
+
+    private readonly string _previousProjectPath = EngineEnvironment.ProjectPath;
+    private readonly string _projectDirectory = Path.Combine(Path.GetTempPath(), "casa-particle-panel-" + Guid.NewGuid().ToString("N"));
+
+    public ParticleAssetInspectorPanelTests()
+    {
+        Directory.CreateDirectory(_projectDirectory);
+        EngineEnvironment.ProjectPath = _projectDirectory;
+        EditorHistoryService.Current.Remove(Context);
+        EditorDirtyStateService.Current.Remove(Context);
+    }
+
+    public void Dispose()
+    {
+        EngineEnvironment.ProjectPath = _previousProjectPath;
+        EditorHistoryService.Current.Remove(Context);
+        EditorDirtyStateService.Current.Remove(Context);
+        EditorHistoryService.Current.Deactivate();
+        if (Directory.Exists(_projectDirectory))
+        {
+            Directory.Delete(_projectDirectory, recursive: true);
+        }
+    }
+
+    private sealed class Rig
+    {
+        public ContentBrowserViewTestHarness Harness { get; init; } = null!;
+
+        public ParticleAssetInspectorPanel Panel { get; init; } = null!;
+
+        public MGElement Content { get; init; } = null!;
+
+        public ParticleEffectAsset Asset => Panel.LoadedAsset!;
+
+        public ParticleEmitterDefinition Emitter(int index) => Asset.Emitters[index];
+    }
+
+    private Rig Open(int emitterCount = 2)
+    {
+        var harness = ContentBrowserViewTestHarness.Create(900, 3000, surfaceHeight: 3000);
+        var asset = new ParticleEffectAsset { Name = "Fire" };
+        for (int index = 0; index < emitterCount; index++)
+        {
+            var emitter = new ParticleEmitterDefinition { Name = $"Flame{index}" };
+            emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.5f, CountMin = 2, CountMax = 4 });
+            asset.Emitters.Add(emitter);
+        }
+
+        var panel = new ParticleAssetInspectorPanel(harness.Window);
+        panel.SetHistoryContextId(HistoryId);
+        MGElement content = panel.CreateContent();
+        harness.Window.SetContent(content);
+        panel.LoadAsset(asset, Path.Combine(_projectDirectory, "fire.particle"));
+        return new Rig { Harness = harness, Panel = panel, Content = content };
+    }
+
+    private static IInspectorProperty<T> Prop<T>(Rig rig, string id) => InspectorAdoptionAssert.Property<T>(rig.Panel.Inspector!, id);
+
+    private static InspectorNode FindNode(Rig rig, string id)
+    {
+        Assert.True(rig.Panel.Inspector!.Tree.TryFind(id, out InspectorNode node), $"No node '{id}'.");
+        return node;
+    }
+
+    private static MGElement CustomRow(Rig rig, string id)
+    {
+        InspectorNode node = FindNode(rig, id);
+        Assert.Equal(InspectorNodeKind.CustomRow, node.Kind);
+        return node.CustomElement;
+    }
+
+    private static IEnumerable<MGButton> Buttons(MGElement element)
+    {
+        foreach (MGElement child in element.GetVisualTreeChildren(true, true))
+        {
+            if (child is MGButton button)
+            {
+                yield return button;
+            }
+
+            foreach (MGButton nested in Buttons(child))
+            {
+                yield return nested;
+            }
+        }
+    }
+
+    private static void Layout(Rig rig)
+    {
+        for (int frame = 0; frame < 4; frame++)
+        {
+            rig.Harness.AdvanceFrame(frame * 2);
+        }
+    }
+
+    private static void Click(Rig rig, MGElement element)
+    {
+        // A frame to lay out the tree, one to hover the element, then press and release on it.
+        Layout(rig);
+        var bounds = element.ActualLayoutBounds;
+        Assert.False(bounds.IsEmpty, $"bounds={bounds} visible={element.Visibility} parent={element.Parent?.GetType().Name}");
+        rig.Harness.AdvanceFrame(32, bounds.Center);
+        rig.Harness.Click(48, bounds.Center);
+    }
+
+    private static EditorHistoryStack Stack()
+    {
+        Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
+        return stack;
+    }
+
+    private static int UndoAll()
+    {
+        var stack = Stack();
+        var undone = 0;
+        while (stack.CanUndo)
+        {
+            stack.Undo();
+            undone++;
+        }
+
+        return undone;
+    }
+
+    [Fact]
+    public void The_Inspector_Shows_The_Asset_And_A_Group_Per_Emitter_In_An_Inspector_Control()
+    {
+        var rig = Open();
+
+        MGInspector inspector = InspectorAdoptionAssert.SingleInspector(rig.Content);
+        Assert.Same(rig.Panel.Inspector, inspector);
+        InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(rig.Content);
+        Assert.True(inspector.IsSearchBoxVisible);
+        Assert.Equal(new[] { "asset", "emitters" }, InspectorAdoptionAssert.CategoryIds(inspector));
+
+        Assert.Equal("Fire", Prop<string>(rig, "asset/name").GetValue());
+        Assert.IsType<MGButton>(CustomRow(rig, "emitters/add"));
+
+        Assert.Equal(InspectorNodeKind.Group, FindNode(rig, "emitters/emitter1").Kind);
+        Assert.Equal("2. Flame1", FindNode(rig, "emitters/emitter1").DisplayName);
+        Assert.IsType<MGButton>(CustomRow(rig, "emitters/emitter1/remove"));
+        Assert.Equal("Flame1", Prop<string>(rig, "emitters/emitter1/name").GetValue());
+        Assert.True(Prop<bool>(rig, "emitters/emitter1/enabled").GetValue());
+        Assert.Equal(100000d, Prop<int>(rig, "emitters/emitter1/maxparticles").Metadata.Maximum);
+        Assert.Equal(0.01f, (float)Prop<float>(rig, "emitters/emitter1/duration").Metadata.Minimum!);
+        Assert.Equal(Guid.Empty, Prop<Guid>(rig, "emitters/emitter1/texture").GetValue());
+        Assert.Equal(ParticleShapeType.Point, Prop<ParticleShapeType>(rig, "emitters/emitter1/shape").GetValue());
+        Assert.IsType<Vector2>(Prop<Vector2>(rig, "emitters/emitter1/sizemin").GetValue());
+        Assert.IsType<Color>(Prop<Color>(rig, "emitters/emitter1/color").GetValue());
+
+        // Curves and gradients are custom editors across the whole row; each burst is a group.
+        Assert.NotNull(CustomRow(rig, "emitters/emitter1/sizecurve/editor"));
+        Assert.NotNull(CustomRow(rig, "emitters/emitter1/colorlifetime/editor"));
+        Assert.Equal(0.5f, Prop<float>(rig, "emitters/emitter1/bursts/burst0/time").GetValue());
+        Assert.Equal(4, Prop<int>(rig, "emitters/emitter1/bursts/burst0/max").GetValue());
+        Assert.IsType<MGButton>(CustomRow(rig, "emitters/emitter1/bursts/add"));
+        Assert.False(rig.Panel.IsDirty);
+    }
+
+    [Fact]
+    public void A_Value_Edit_Is_One_History_Entry_That_Undo_And_Redo_Put_Back()
+    {
+        var rig = Open();
+        Assert.True(Prop<float>(rig, "emitters/emitter0/duration").TrySetValue(7f));
+
+        Assert.Equal(7f, rig.Emitter(0).Duration);
+        Assert.True(rig.Panel.IsDirty);
+        Assert.Equal("Set Duration", Stack().UndoDescription);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(new ParticleEmitterDefinition().Duration, rig.Emitter(0).Duration);
+        Assert.False(rig.Panel.IsDirty);
+        Assert.Equal(rig.Emitter(0).Duration, Prop<float>(rig, "emitters/emitter0/duration").GetValue());
+
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(7f, rig.Emitter(0).Duration);
+        Assert.Equal(7f, Prop<float>(rig, "emitters/emitter0/duration").GetValue());
+        Assert.True(rig.Panel.IsDirty);
+    }
+
+    [Fact]
+    public void Every_Kind_Of_Row_Writes_The_Asset_And_The_Same_Value_Adds_Nothing()
+    {
+        var rig = Open();
+
+        Assert.True(Prop<float>(rig, "emitters/emitter0/duration").TrySetValue(rig.Emitter(0).Duration));
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out _));
+
+        Assert.True(Prop<string>(rig, "asset/name").TrySetValue("Torch"));
+        Assert.True(Prop<string>(rig, "emitters/emitter0/name").TrySetValue("Core"));
+        Assert.True(Prop<bool>(rig, "emitters/emitter0/looping").TrySetValue(!rig.Emitter(0).Looping));
+        Assert.True(Prop<int>(rig, "emitters/emitter0/maxparticles").TrySetValue(-4));
+        Assert.True(Prop<float>(rig, "emitters/emitter0/rate").TrySetValue(33f));
+        Assert.True(Prop<ParticleShapeType>(rig, "emitters/emitter0/shape").TrySetValue(ParticleShapeType.Sphere));
+        Assert.True(Prop<float>(rig, "emitters/emitter0/lifetimemin").TrySetValue(0.4f));
+        Assert.True(Prop<Vector2>(rig, "emitters/emitter0/sizemax").TrySetValue(new Vector2(3f, 5f)));
+        Assert.True(Prop<Color>(rig, "emitters/emitter0/color").TrySetValue(new Color(10, 20, 30, 255)));
+        Guid texture = Guid.NewGuid();
+        Assert.True(Prop<Guid>(rig, "emitters/emitter0/texture").TrySetValue(texture));
+        Assert.True(Prop<int>(rig, "emitters/emitter0/flipbookcolumns").TrySetValue(4));
+        Assert.True(Prop<float>(rig, "emitters/emitter0/bursts/burst0/time").TrySetValue(0.25f));
+
+        Assert.Equal("Torch", rig.Asset.Name);
+        Assert.Equal("Core", rig.Emitter(0).Name);
+        // The validation of the old fields stays: at least one particle.
+        Assert.Equal(1, rig.Emitter(0).MaxParticles);
+        Assert.Equal(33f, rig.Emitter(0).Emission.RateOverTime);
+        Assert.Equal(ParticleShapeType.Sphere, rig.Emitter(0).Shape.ShapeType);
+        Assert.Equal(0.4f, rig.Emitter(0).Initial.Lifetime.Min);
+        Assert.Equal(new Vector2(3f, 5f), rig.Emitter(0).Initial.Size.Max);
+        Assert.Equal(texture, rig.Emitter(0).Renderer.TextureAssetId);
+        Assert.Equal(4, rig.Emitter(0).Renderer.Flipbook.Columns);
+        Assert.Equal(0.25f, rig.Emitter(0).Emission.Bursts[0].Time);
+        Assert.Equal("Torch", rig.Panel.LoadedAsset!.Name);
+
+        Assert.Equal(12, UndoAll());
+        Assert.Equal("Fire", rig.Asset.Name);
+        Assert.Equal("Flame0", rig.Emitter(0).Name);
+        Assert.Equal(Guid.Empty, rig.Emitter(0).Renderer.TextureAssetId);
+        Assert.Equal(0.5f, rig.Emitter(0).Emission.Bursts[0].Time);
+        Assert.False(rig.Panel.IsDirty);
+    }
+
+    [Fact]
+    public void Curves_And_Gradients_Edit_Through_The_History_Too()
+    {
+        var rig = Open();
+        Layout(rig);
+        MGElement curveEditor = CustomRow(rig, "emitters/emitter0/sizecurve/editor");
+        // Add Key, Constant, Fade In, Fade Out, ...
+        MGButton fadeOut = Buttons(curveEditor).ElementAt(3);
+        Click(rig, fadeOut);
+
+        Assert.Equal("Set Size Curve", Stack().UndoDescription);
+        var curveAfter = rig.Emitter(0).Simulation.SizeOverLifetime;
+        Assert.Equal(FloatCurve.FadeOut().Keys.Count, curveAfter.Keys.Count);
+
+        Layout(rig);
+        MGElement gradientEditor = CustomRow(rig, "emitters/emitter0/colorlifetime/editor");
+        // White, Fire, ...
+        MGButton fire = Buttons(gradientEditor).ElementAt(1);
+        Click(rig, fire);
+        Assert.Equal("Set Color Lifetime", Stack().UndoDescription);
+        Assert.Equal(ColorGradient.Fire().ColorKeys.Count, rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys.Count);
+
+        Assert.Equal(2, UndoAll());
+        Assert.False(rig.Panel.IsDirty);
+    }
+
+    [Fact]
+    public void Adding_And_Removing_Emitters_And_Bursts_With_The_Buttons_Are_Entries_To_Undo()
+    {
+        var rig = Open();
+
+        Click(rig, CustomRow(rig, "emitters/add"));
+        Assert.Equal(3, rig.Asset.Emitters.Count);
+        Assert.Equal("Emitter 3", rig.Emitter(2).Name);
+        Assert.Equal("3. Emitter 3", FindNode(rig, "emitters/emitter2").DisplayName);
+
+        Click(rig, CustomRow(rig, "emitters/emitter0/bursts/add"));
+        Assert.Equal(2, rig.Emitter(0).Emission.Bursts.Count);
+        Assert.Equal("Burst 2", FindNode(rig, "emitters/emitter0/bursts/burst1").DisplayName);
+
+        Click(rig, CustomRow(rig, "emitters/emitter0/bursts/burst0/remove"));
+        Assert.Single(rig.Emitter(0).Emission.Bursts);
+        Assert.Equal(0f, rig.Emitter(0).Emission.Bursts[0].Time);
+
+        Click(rig, CustomRow(rig, "emitters/emitter0/remove"));
+        Assert.Equal(new[] { "Flame1", "Emitter 3" }, rig.Asset.Emitters.Select(emitter => emitter.Name));
+        Assert.False(rig.Panel.Inspector!.Tree.TryFind("emitters/emitter2", out _));
+
+        Assert.Equal(4, UndoAll());
+        Assert.Equal(new[] { "Flame0", "Flame1" }, rig.Asset.Emitters.Select(emitter => emitter.Name));
+        Assert.Single(rig.Emitter(0).Emission.Bursts);
+        Assert.Single(rig.Emitter(1).Emission.Bursts);
+        Assert.True(rig.Panel.Inspector.Tree.TryFind("emitters/emitter1", out _));
+        Assert.False(rig.Panel.Inspector.Tree.TryFind("emitters/emitter2", out _));
+        Assert.False(rig.Panel.IsDirty);
+
+        var stack = Stack();
+        while (stack.CanRedo)
+        {
+            stack.Redo();
+        }
+
+        Assert.Equal(new[] { "Flame1", "Emitter 3" }, rig.Asset.Emitters.Select(emitter => emitter.Name));
+    }
+
+    [Fact]
+    public void An_Asset_Without_Emitters_Says_So_And_Offers_Add_Emitter()
+    {
+        var rig = Open(emitterCount: 0);
+
+        Assert.Equal("No emitters in asset.", FindNode(rig, "emitters/none").DisplayName);
+        Assert.IsType<MGButton>(CustomRow(rig, "emitters/add"));
+    }
+
+    [Fact]
+    public void Reloading_From_Disk_Forgets_The_History_And_Leaves_The_Document_Unmodified()
+    {
+        var rig = Open();
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out string? error, force: true), error);
+        Assert.True(Prop<string>(rig, "asset/name").TrySetValue("Other"));
+        Assert.True(rig.Panel.IsDirty);
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out error), error);
+        Assert.False(rig.Panel.IsDirty);
+
+        Assert.True(Prop<string>(rig, "asset/name").TrySetValue("Third"));
+        Assert.Equal("Third", rig.Asset.Name);
+        Assert.True(Stack().CanUndo);
+        Stack().Undo();
+        Assert.Equal("Other", rig.Asset.Name);
+        Assert.Equal("Other", Prop<string>(rig, "asset/name").GetValue());
+        Assert.False(rig.Panel.IsDirty);
+    }
+}
