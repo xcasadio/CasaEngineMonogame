@@ -154,6 +154,9 @@ public sealed class MdecVideoPlayer : IUIVideo
     /// <summary>Index of the frame currently in the texture.</summary>
     public int CurrentFrameIndex => _currentFrame;
 
+    /// <summary>Played time of the video, in seconds: the clock that chooses the frame (paced by the sound when it plays).</summary>
+    public double PositionSeconds => (double)_elapsedTicks / TimeSpan.TicksPerSecond;
+
     /// <summary>Number of frames decoded since construction (a late frame that was skipped is not counted).</summary>
     public int DecodedFrameCount { get; private set; }
 

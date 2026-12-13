@@ -163,6 +163,13 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             if (!_clock.HasPlayer || _clock.IsEnded)
             {
                 End();
+                return;
+            }
+
+            // Trial: a linear track follows the played time of the film at every update, between its pictures.
+            if (_asset.Interpolation == CameraTrackInterpolation.Linear)
+            {
+                ApplyTime(_clock.PositionSeconds);
             }
 
             return;
@@ -216,7 +223,23 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     {
         if (_isPlaying)
         {
-            ApplyFrame(frame);
+            if (_asset.Interpolation == CameraTrackInterpolation.Linear)
+            {
+                ApplyTime(_clock.PositionSeconds);
+            }
+            else
+            {
+                ApplyFrame(frame);
+            }
+        }
+    }
+
+    private void ApplyTime(double seconds)
+    {
+        var frame = seconds * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
+        if (_asset.TrySample(frame, out var pose))
+        {
+            ApplyPose(pose);
         }
     }
 
@@ -242,6 +265,11 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             return;
         }
 
+        ApplyPose(pose);
+    }
+
+    private void ApplyPose(CameraTrackPose pose)
+    {
         var camera = _camera;
         camera.LocalPosition = pose.Position;
         camera.LocalOrientation = pose.Rotation;

@@ -182,6 +182,42 @@ public sealed class CameraTrackAsset
     /// <summary>
     /// Gives the pose at <paramref name="frame"/>. False, with a default pose, before the first key. Allocates nothing.
     /// </summary>
+    /// <summary>
+    /// Samples the track at a fractional frame. A <see cref="CameraTrackInterpolation.Linear"/> track interpolates between
+    /// the two keys around it; a step track gives the key at or before the frame.
+    /// </summary>
+    public bool TrySample(double frame, out CameraTrackPose pose)
+    {
+        if (Interpolation == CameraTrackInterpolation.Step || double.IsNaN(frame))
+        {
+            return TrySample((int)Math.Floor(frame), out pose);
+        }
+
+        var whole = (int)Math.Floor(frame);
+        if (!TrySample(whole, out var from))
+        {
+            pose = default;
+            return false;
+        }
+
+        var fraction = frame - whole;
+        if (fraction <= 0.0 || whole >= LastFrame || !TrySample(whole + 1, out var to))
+        {
+            pose = from;
+            return true;
+        }
+
+        var amount = (float)fraction;
+        pose = new CameraTrackPose(
+            Vector3.Lerp(from.Position, to.Position, amount),
+            Quaternion.Slerp(from.Rotation, to.Rotation, amount),
+            MathHelper.Lerp(from.FieldOfView, to.FieldOfView, amount),
+            from.HasDepthRange,
+            MathHelper.Lerp(from.NearPlane, to.NearPlane, amount),
+            MathHelper.Lerp(from.FarPlane, to.FarPlane, amount));
+        return true;
+    }
+
     public bool TrySample(int frame, out CameraTrackPose pose)
     {
         if (frame < _keys[0].Frame)

@@ -121,6 +121,9 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// <summary>Index of the picture in the texture (0 is the first picture), -1 without a player.</summary>
     public int CurrentFrameIndex => _player?.CurrentFrameIndex ?? -1;
 
+    /// <summary>Played time of the film, in seconds, between two pictures included; 0 without a player.</summary>
+    public double PositionSeconds => _player?.PositionSeconds ?? 0.0;
+
     /// <summary>
     /// Raised with the new <see cref="CurrentFrameIndex"/> when the picture changes in <see cref="Update"/>, and by each
     /// <see cref="Play()"/> once the film is back to its first picture (whatever picture it showed before), so a subscriber sees
