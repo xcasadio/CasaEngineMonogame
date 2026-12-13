@@ -84,12 +84,13 @@ P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (
 - Commit : `feat(cutscene): add an optional bone and follow to a cutscene sound`
 - Fait (2026-12-13) : tests `CutsceneAudioActionsTests` (aller-retour, clés absentes réécrites à l'identique, valeurs mal formées refusées par leur nom, `bone` et `follow` sans `entity` refusés) ; `dotnet test --filter Cutscene` : 2133 réussis, 0 échec. Les sous-modules `MGUI` et `NvgSharp` de ce worktree ont été initialisés depuis les clones locaux, aux commits épinglés.
 
-### ⏳ T1.2 — Le son part à l'os
+### ✅ T1.2 — Le son part à l'os
 
 - Objectif : avec `bone`, la position de départ est l'origine de l'os (P2, P3) ; sans `bone`, rien ne change.
 - Fichiers : `CutsceneActionCoroutineFactory.cs` (`TryGetSoundPosition`), `PlaySoundAtEntityCutsceneActionTests.cs`.
 - Validation : tests : un os déplacé par la pose donne la position de l'os, pas celle de la racine ; un os absent fait échouer la lecture avec le message attendu ; une entité sans maillage aussi, et un maillage sans pose (`CurrentModelPose` nul). Le test fixe aussi quelle pose est lue quand un `PlayClip` part dans la même image (directeur à horloge manuelle et directeur du monde), et P3 est écrit comme le test le montre.
 - Commit : `feat(cutscene): play a cutscene sound at a bone of its entity`
+- Fait (2026-12-13) : `TryGetSoundSource` et `TryGetSoundSourcePosition` (origine du joint dans `CurrentModelPose`, placée par `WorldMatrixWithScale` comme le rendu skinné). Sept tests dans `PlaySoundAtEntityCutsceneActionTests` : départ à l'os et pas à la racine ; os lu dans la pose du départ, sans suivi ; après un `PlayClip` attendu dans la même lecture, l'os est lu dans la pose atteinte par le clip ; os absent, entité sans maillage, maillage sans pose : échec avec le message attendu. Directeur du monde seulement : un directeur à horloge manuelle passe par le même code, et lit la pose que son `ClipDrive` a posée à ce pas ; T1.3 le teste avec le suivi. `dotnet test --filter Cutscene|Audio` : 4027 réussis, 0 échec.
 
 ### ⏳ T1.3 — Le son suit
 

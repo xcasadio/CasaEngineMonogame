@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Core.Time;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
@@ -8,6 +9,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Audio;
@@ -220,7 +222,112 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
         Assert.Equal("$actor", CutsceneRoles.GetEntityReference(declared.RootAction!));
     }
 
-    private void Play(Fixture fixture, PlaySoundCutsceneActionData action)
+    [Fact]
+    public void AtABone_TheVoiceStartsAtTheBone_NotAtTheRoot()
+    {
+        var fixture = new Fixture(spatial: true);
+        // The root of the entity is four meters in front of the listener; the clip moves the hand four meters to its right.
+        SkinnedMeshComponent mesh = AddSkinnedActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+        Assert.True(mesh.PlayAnimation("Reach", false));
+        mesh.Update(1f);
+
+        Play(fixture, new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Bone = "Hand" });
+
+        Assert.Equal(1, fixture.Backend.PlayCount);
+        // At (4, 0, -4): a distance of 4 * sqrt(2), so a gain of 0.177 instead of the root's 0.25, and heard on the right.
+        AudioVoiceParameters received = fixture.Backend.GetParameters(FirstVoice);
+        Assert.Equal(0.177f, received.Volume, 0.01f);
+        Assert.True(received.Pan > 0.5f);
+    }
+
+    [Fact]
+    public void AtABone_TheBoneIsReadInThePoseOfTheStart_AndTheSoundDoesNotFollowWithoutFollow()
+    {
+        var fixture = new Fixture(spatial: true);
+        SkinnedMeshComponent mesh = AddSkinnedActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+        Assert.True(mesh.PlayAnimation("Reach", false));
+
+        // The hand is still on the root when the action starts: the sound starts there and stays there.
+        Play(fixture, new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Bone = "Hand" });
+        mesh.Update(1f);
+        for (int index = 0; index < 3; index++)
+        {
+            fixture.Service.Update(0.016f);
+            Tick(fixture.World);
+        }
+
+        AssertVoice(fixture, 0.25f, 0f);
+    }
+
+    [Fact]
+    public void AfterAPlayClipInTheSamePlay_TheBoneIsReadInThePoseTheClipReached()
+    {
+        var fixture = new Fixture(spatial: true);
+        SkinnedMeshComponent mesh = AddSkinnedActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+        var sequence = new SequenceCutsceneActionData();
+        sequence.Actions.Add(new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Reach", Hold = true });
+        sequence.Actions.Add(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Bone = "Hand" });
+
+        Play(fixture, sequence);
+        for (int index = 0; index < 8 && fixture.Backend.PlayCount == 0; index++)
+        {
+            mesh.Update(0.25f);
+            Tick(fixture.World);
+        }
+
+        // The clip waited for (wait "end") has posed its last key, so the sound starts at the hand, not at the root.
+        Assert.Equal(1, fixture.Backend.PlayCount);
+        AudioVoiceParameters received = fixture.Backend.GetParameters(FirstVoice);
+        Assert.Equal(0.177f, received.Volume, 0.01f);
+        Assert.True(received.Pan > 0.5f);
+    }
+
+    [Fact]
+    public void AMissingBone_FailsTheActionNamingIt_AndNothingPlays()
+    {
+        var fixture = new Fixture(spatial: true);
+        AddSkinnedActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+
+        Play(fixture, new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Bone = "Tail" });
+        Tick(fixture.World);
+
+        CutsceneDebugSnapshot snapshot = fixture.World.CutsceneDirector.GetDebugSnapshot();
+        Assert.Equal(CutsceneRuntimeState.Failed, snapshot.State);
+        Assert.Equal("PlaySound: bone 'Tail' was not found in the skeleton of entity 'Actor'.", snapshot.ActiveActionStopReason);
+        Assert.Equal(0, fixture.Backend.PlayCount);
+    }
+
+    [Fact]
+    public void ABoneOnAnEntityWithoutAMesh_FailsTheAction()
+    {
+        var fixture = new Fixture(spatial: true);
+        AddActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+
+        Play(fixture, new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Bone = "Hand" });
+        Tick(fixture.World);
+
+        CutsceneDebugSnapshot snapshot = fixture.World.CutsceneDirector.GetDebugSnapshot();
+        Assert.Equal(CutsceneRuntimeState.Failed, snapshot.State);
+        Assert.Equal("PlaySound: entity 'Actor' has no SkinnedMeshComponent to find bone 'Hand'.", snapshot.ActiveActionStopReason);
+        Assert.Equal(0, fixture.Backend.PlayCount);
+    }
+
+    [Fact]
+    public void ABoneOnAMeshWithoutAPose_FailsTheAction()
+    {
+        var fixture = new Fixture(spatial: true);
+        fixture.World.Entities.Add(new Entity { Name = "Actor", RootComponent = new SkinnedMeshComponent() });
+
+        Play(fixture, new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Bone = "Hand" });
+        Tick(fixture.World);
+
+        CutsceneDebugSnapshot snapshot = fixture.World.CutsceneDirector.GetDebugSnapshot();
+        Assert.Equal(CutsceneRuntimeState.Failed, snapshot.State);
+        Assert.Equal("PlaySound: entity 'Actor' has no animated pose to find bone 'Hand'.", snapshot.ActiveActionStopReason);
+        Assert.Equal(0, fixture.Backend.PlayCount);
+    }
+
+    private void Play(Fixture fixture, CutsceneActionData action)
     {
         fixture.World.CutsceneDirector.Play(new CutsceneAsset { Name = "Sound", RootAction = action });
         Start(fixture.World);
@@ -257,6 +364,87 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
         var entity = new Entity { Name = name, RootComponent = root };
         world.Entities.Add(entity);
         return entity;
+    }
+
+    /// <summary>
+    /// An entity whose root is a CPU-only skinned mesh (as in <c>PlayClipCutsceneActionTests</c>) with two joints: "Root", and
+    /// "Hand" under it, both on the root at bind. "Reach" moves the hand from the root to four meters along X in one second.
+    /// </summary>
+    private static SkinnedMeshComponent AddSkinnedActor(World world, string name, Vector3 position)
+    {
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh() };
+        mesh.LocalPosition = position;
+        world.Entities.Add(new Entity { Name = name, RootComponent = mesh });
+        return mesh;
+    }
+
+    private static SkinnedMesh CreateSkinnedMesh()
+    {
+        var skeleton = new SkeletonDefinition(
+            new[]
+            {
+                new SkeletonJointDefinition("Root", -1, BoneTransform.Identity, Matrix.Identity, 0),
+                new SkeletonJointDefinition("Hand", 0, BoneTransform.Identity, Matrix.Identity, 1),
+            });
+
+        // One node per joint, same names and order, as RiggedModel.OverrideRuntimeAnimationAssets requires.
+        var riggedModel = new RiggedModel();
+        RiggedModel.RiggedModelNode parent = null;
+        foreach (string nodeName in new[] { "Root", "Hand" })
+        {
+            var node = new RiggedModel.RiggedModelNode
+            {
+                Name = nodeName,
+                IsTheRootNode = parent == null,
+                IsThisARealBone = true,
+                BoneShaderFinalTransformIndex = riggedModel.FlatListToAllNodes.Count,
+                BindLocalTransformMg = Matrix.Identity,
+                LocalTransformMg = Matrix.Identity,
+                CombinedTransformMg = Matrix.Identity,
+                OffsetMatrixMg = Matrix.Identity,
+                Parent = parent,
+            };
+            parent?.Children.Add(node);
+            riggedModel.FlatListToAllNodes.Add(node);
+            riggedModel.FlatListToBoneNodes.Add(node);
+            if (parent == null)
+            {
+                riggedModel.RootNodeOfTree = node;
+                riggedModel.FirstRealBoneInTree = node;
+            }
+
+            parent = node;
+        }
+
+        riggedModel.Meshes = Array.Empty<RiggedModel.RiggedModelMesh>();
+        riggedModel.NumberOfBonesInUse = 2;
+        riggedModel.NumberOfNodesInUse = 2;
+        riggedModel.OverrideRuntimeAnimationAssets(
+            skeleton,
+            new[]
+            {
+                new AnimationClip(
+                    "Reach",
+                    skeleton,
+                    new[]
+                    {
+                        new JointAnimationTrack(
+                            1,
+                            new Vector3AnimationTrack(
+                                new[]
+                                {
+                                    new AnimationKeyframe<Vector3>(0f, Vector3.Zero),
+                                    new AnimationKeyframe<Vector3>(1f, new Vector3(4f, 0f, 0f)),
+                                }),
+                            null,
+                            null),
+                    },
+                    1f),
+            });
+
+        var skinnedMesh = new SkinnedMesh();
+        skinnedMesh.SetRiggedModel(riggedModel);
+        return skinnedMesh;
     }
 
     private sealed class TestSceneComponent : SceneComponent

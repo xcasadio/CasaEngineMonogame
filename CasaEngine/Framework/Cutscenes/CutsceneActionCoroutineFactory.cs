@@ -102,7 +102,9 @@ internal static class CutsceneActionCoroutineFactory
                         break;
                     }
 
-                    if (!TryGetSoundPosition(playSoundAction, world, owner, out System.Numerics.Vector3 soundPosition, out string soundFailure))
+                    // The source was just checked, so its position can be read: the mesh has a pose and the joint is in it.
+                    if (!TryGetSoundSource(playSoundAction, world, owner, out SoundSource soundSource, out string soundFailure)
+                        || !TryGetSoundSourcePosition(soundSource, out System.Numerics.Vector3 soundPosition))
                     {
                         FailPlay(owner, soundFailure, playToken);
                         yield break;
@@ -1034,12 +1036,34 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// The world position of the root component of the entity of a PlaySound action, read when the action starts. Fails, naming
-    /// the entity, when it is not in the world or has no root component.
+    /// What a PlaySound action with an entity is played at (ADR-0303, ADR-0315): the root component of the entity, or with a
+    /// bone a joint of the mesh <c>PlayClip</c> would use. Read once when the action starts, again on each update when it follows.
     /// </summary>
-    private static bool TryGetSoundPosition(PlaySoundCutsceneActionData action, World world, CutsceneDirector owner, out System.Numerics.Vector3 position, out string failure)
+    private readonly struct SoundSource
     {
-        position = System.Numerics.Vector3.Zero;
+        public SoundSource(Entity entity, SkinnedMeshComponent mesh, int joint)
+        {
+            Entity = entity;
+            Mesh = mesh;
+            Joint = joint;
+        }
+
+        public Entity Entity { get; }
+
+        /// <summary>The mesh whose joint the sound is at, or null for the root of the entity.</summary>
+        public SkinnedMeshComponent Mesh { get; }
+
+        public int Joint { get; }
+    }
+
+    /// <summary>
+    /// The source of a PlaySound action with an entity, resolved when the action starts. Fails, naming the entity, when it is
+    /// not in the world or has no root component; with a bone, also naming the bone, when the entity has no
+    /// <see cref="SkinnedMeshComponent"/>, the mesh has no pose, or its skeleton has no such joint (ADR-0315 P2).
+    /// </summary>
+    private static bool TryGetSoundSource(PlaySoundCutsceneActionData action, World world, CutsceneDirector owner, out SoundSource source, out string failure)
+    {
+        source = default;
         Entity entity = ResolveEntity(world, owner, action.EntityName);
         if (entity == null)
         {
@@ -1053,8 +1077,67 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        position = AudioScenePose.GetWorldPosition(entity.RootComponent);
+        if (string.IsNullOrEmpty(action.Bone))
+        {
+            source = new SoundSource(entity, null, -1);
+            failure = null;
+            return true;
+        }
+
+        // The mesh PlayClip would animate (ADR-0303 P1), so a sound placed on a bone follows the clip a sequence plays.
+        SkinnedMeshComponent mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
+        if (mesh == null)
+        {
+            failure = $"PlaySound: entity '{action.EntityName}' has no SkinnedMeshComponent to find bone '{action.Bone}'.";
+            return false;
+        }
+
+        SkeletonPoseModel pose = mesh.CurrentModelPose;
+        if (pose == null)
+        {
+            failure = $"PlaySound: entity '{action.EntityName}' has no animated pose to find bone '{action.Bone}'.";
+            return false;
+        }
+
+        if (!pose.Skeleton.TryGetJointIndex(action.Bone, out int joint))
+        {
+            failure = $"PlaySound: bone '{action.Bone}' was not found in the skeleton of entity '{action.EntityName}'.";
+            return false;
+        }
+
+        source = new SoundSource(entity, mesh, joint);
         failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// The world position of a sound source now: the root component's, or the origin of the joint in the mesh's current pose,
+    /// placed by the mesh's world matrix as the skinned renderer places it. False when the joint can no longer be read (the
+    /// mesh lost its pose or changed skeleton), which a follow takes as its end.
+    /// </summary>
+    private static bool TryGetSoundSourcePosition(in SoundSource source, out System.Numerics.Vector3 position)
+    {
+        if (source.Mesh == null)
+        {
+            if (source.Entity.RootComponent == null)
+            {
+                position = default;
+                return false;
+            }
+
+            position = AudioScenePose.GetWorldPosition(source.Entity.RootComponent);
+            return true;
+        }
+
+        SkeletonPoseModel pose = source.Mesh.CurrentModelPose;
+        if (pose == null || source.Joint >= pose.Count)
+        {
+            position = default;
+            return false;
+        }
+
+        Vector3 world = Vector3.Transform(pose.GetTransform(source.Joint).Translation, source.Mesh.WorldMatrixWithScale);
+        position = new System.Numerics.Vector3(world.X, world.Y, world.Z);
         return true;
     }
 
