@@ -1,7 +1,7 @@
 # Skinned mesh: vertex colours, meshes without texture, step animation and playback control
 
 > **Status:** Implemented
-> **Verified against:** `58fe0798`
+> **Verified against:** `225eafe42`
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`
 
@@ -57,12 +57,14 @@ mesh.BlendModeOverride = RiggedMaterialBlendMode.Additive; // null (default): th
 mesh.Opacity = 0.5f;                                      // multiplies the coverage of the blended primitives; clamped to [0, 1]
 mesh.BaseTintColor = new Vector3(1.5f, 0.5f, 0.5f);       // the colour the modulation colour tends to; 0 or more, no upper bound
 mesh.BaseTintAmount = 0.5f;                               // 0 = no effect, 1 = the target; clamped to [0, 1]
+mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;   // AllLayers (default): every blended layer; NearestLayer: the nearest only
 ```
 
 - The four properties are runtime-only (ADR-0295): not serialized, hidden from the editor grid, copied by `Clone`. They change the look of one component without touching the shared asset, so a game can flash, freeze or fade a character frame by frame.
 - `TintAmount` moves the final colour of every pixel towards `TintColor` (`lerp`), after lighting and before the alpha is applied; `BlendModeOverride` draws the opaque and masked primitives of the component in the transparent sequence, in the requested mode. A primitive that the asset already blends keeps its own mode. A blended component has no depth pre-pass and casts no shadow. Details and limits: [pbr-rendering.md](pbr-rendering.md), section Transparency. Demo: Skinned tint and blend.
 - `BaseTintColor` and `BaseTintAmount` (ADR-0296) are two more runtime-only properties, with the same status. They steer the colour the texture is multiplied by, before the product: `texel * lerp(m, BaseTintColor, BaseTintAmount)`, where `m` is the vertex colour (diffuse shader) or `BaseColor * vertex colour` (PBR shader). The texture stays visible at an amount of 1, and a target above 1 brightens it. A NaN or infinite component of the target, and a NaN amount, become 0.
 - The target is a display colour, mixed before the decoding: pass the same value in the `Legacy` and the `LinearHdr` colour pipelines (in `LinearHdr` the tone mapping and the exposure of the view then apply). It can be used with `TintColor` and `TintAmount`: the base tint is applied first, the tint of the final colour last. At a `BaseTintAmount` of 0 the image is the one of a component without the property. Not covered: static models, serialization, a tint per primitive or per bone.
+- `BlendLayering` (ADR-0315), runtime-only with the same status, decides what happens where the blended primitives of the component cover each other: `AllLayers` blends them all (they add up), `NearestLayer` blends only the nearest one, so the component has one opacity or one intensity everywhere. Limit: a transparent primitive of another component behind it, sorted after it, is hidden where it covers it. Details: [pbr-rendering.md](pbr-rendering.md), section Transparency.
 
 ## Bounds
 

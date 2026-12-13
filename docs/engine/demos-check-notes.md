@@ -1,7 +1,7 @@
 # Demos: what to check by eye
 
 > **Status:** Implemented
-> **Verified against:** `09f78dab0`
+> **Verified against:** `225eafe42`
 > **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -184,24 +184,34 @@ frame by the game code through the per-component properties of `SkinnedMeshCompo
 ADR-0296), registered last and shown in the Rendering theme. Same lighting as the Mesh blend modes demo (a white ambient light and
 a background of (20, 20, 20)). The plane carries, at run time, a 1 x 1 texture of the texel (128, 255, 128) (the plane has no
 texture coordinate, so every pixel reads it), so the plane is its texel times its vertex colour 0.5. The Space key (gamepad A) goes
-to the next of five states; the B key (gamepad X) switches the red tint between the tint of the final colour (`TintColor`,
-`TintAmount`) and the tint of the base colour (`BaseTintColor`, `BaseTintAmount`); a label at the top left names the current state
-and the current tint.
+to the next of six states; the B key (gamepad X) switches the red tint between the tint of the final colour (`TintColor`,
+`TintAmount`) and the tint of the base colour (`BaseTintColor`, `BaseTintAmount`); the L key (gamepad Y) switches
+`BlendLayering` between all layers and the nearest layer (ADR-0315); a label at the top left names the current state, the current
+tint and the current layering. A second, smaller copy of the model (scale 0.5, one unit behind, a blue final tint of 1, `Alpha` at
+opacity 1) is shown in state 5 only.
 
 - Check, at the centre of the image (the plane alone, the discs stop 0.3 units from the middle), final colour tint / base colour
   tint: state 1, no effect, (64, 128, 64) in both; state 2, an amount of 0.5 towards red, (159, 64, 32) / (96, 64, 32); state 3, an
   amount of 1, (255, 0, 0) / (128, 0, 0) (the final tint erases the texture, the base tint keeps it: texel times red);
   state 4, `BlendModeOverride` = `Additive` with a red tint that fades from 1 to 0.25 in two seconds and stays there, (132, 116, 68)
-  / (100, 116, 68) once settled; state 5, the entity hidden, (20, 20, 20). They are the values computed from the texel (0.502, 1,
+  / (100, 116, 68) once settled; state 5, `BlendModeOverride` = `Alpha` at opacity 0.5 with a red tint of 1, over the blue copy,
+  (128, 0, 128) / (64, 0, 128); state 6, the entity hidden, (20, 20, 20). They are the values computed from the texel (0.502, 1,
   0.502), the grey 0.5 and a white ambient light. A capture of 2026-12-08 read exactly these values.
 - The discs are blended by their asset and keep their mode in every state (ADR-0295): they only take the tint and the opacity, and
   they are drawn over the plane, so their colour includes the plane behind them. Left / right, final colour tint: state 1 (0, 128,
   64) / (64, 128, 191); state 2 (32, 64, 32) / (223, 64, 96); state 3 (128, 0, 0) / (255, 0, 0); state 4 (4, 116, 68) / (164, 116,
   164). Base colour tint: state 1 (0, 128, 64) / (64, 128, 191); state 2 (0, 64, 32) / (160, 64, 96); state 3 (0, 0, 0) / (255, 0,
   0); state 4 (0, 116, 68) / (132, 116, 164). The same capture read these values.
+- Blended layers (ADR-0315), state 4 and state 5, where a disc lies in front of the plane: with all layers both blend, with the
+  nearest layer only the disc does, and the centre (the plane alone) does not change. Left / right, final colour tint, all layers /
+  nearest layer: state 4 (4, 116, 68) / (164, 116, 164) and (0, 20, 20) / (52, 20, 116); state 5 (64, 0, 128) / (192, 0, 128) and
+  (0, 0, 255) / (64, 0, 255): the blue copy behind, drawn before the model, stays visible under the disc. Base colour tint, state 5:
+  (0, 0, 64) / (128, 0, 128) and (0, 0, 255) / (64, 0, 255). A capture of 2026-12-13 (1024 x 768, at x = 0.32 and 0.68 of the width,
+  mid-height) read these values.
 
-Start it with `CASAENGINE_START_DEMO=Skinned tint and blend`; `CASAENGINE_SKINNED_TINT_STATE=<0 to 4>` starts it in a given state
-(0 is the first), `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the base colour tint, and `CASAENGINE_CAPTURE_SCREENSHOT_PATH`
+Start it with `CASAENGINE_START_DEMO=Skinned tint and blend`; `CASAENGINE_SKINNED_TINT_STATE=<0 to 5>` starts it in a given state
+(0 is the first), `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the base colour tint, `CASAENGINE_SKINNED_TINT_LAYERING=1` with
+the nearest layer, and `CASAENGINE_CAPTURE_SCREENSHOT_PATH`
 with `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS=5000` captures the settled frame and exits.
 
 ## PBR material demo
