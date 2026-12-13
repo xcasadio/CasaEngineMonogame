@@ -2,6 +2,8 @@
 
 Plan d'exécution du chantier « animations, déplacements et caméras lissés » demandé par l'auteur le 2026-12-13 pour un jeu dont la logique pose les transforms, les poses et les caméras par pas fixes (15 ou 30 pas par seconde) alors que l'écran affiche 60 images par seconde ou plus. Le plan du jeu qui l'utilise a été approuvé par l'auteur le 2026-12-13 (« Approuvé, Hermite ») et lancé le même jour ; ses décisions sont recopiées ci-dessous : **ce plan les applique, il ne les rediscute pas**.
 
+**Plan approuvé par l'auteur le 2026-12-13 : « Approuvé, tout (a) » (P1 à P6 = (a)). Exécution en mode AUTO.**
+
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
 > **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
@@ -113,7 +115,7 @@ Aucune modification préexistante dans l'arbre de travail.
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR-0317 : rendu interpolé et durée des clips
+### ✅ T0.1 — ADR-0317 : rendu interpolé et durée des clips
 
 - Objectif : écrire la décision D1 à D7, D10 et D12 (horloge d'interpolation validée par le propriétaire, portée de rendu, transform et pose de rendu, temps de rendu des directeurs, durée glTF dans les `extras`), statut `Proposed`.
 - Fichiers : `docs/decisions/0317-logic-steps-are-drawn-interpolated.md`, `docs/decisions/README.md`.
@@ -122,6 +124,7 @@ Aucune modification préexistante dans l'arbre de travail.
   2. Décision : D1 à D7, la portée de rendu de T2.2 et le nom de la clé `extras` (`duration_seconds`).
   3. Conséquences : un pas de retard ; les lecteurs logiques gardés sur l'état exact ; **le code qui tourne dans la portée voit la transform de rendu** : `GameplayProxy.Draw`, les composants de jeu dessinés, `AfterRenderPipeline`, l'interface de la fenêtre, l'éditeur hébergé, et toute écriture de transform y est interdite (garde en `DEBUG`) ; `RenderProjectionComponent` à dérivation non identité exclu (T2.3) ; la culture sur les boîtes logiques (P3) ; les particules émises à la position logique (P4) ; D12.
 - Validation : `bash Tools/check-docs.sh --strict`.
+- Note (2026-12-13) : ADR écrite, statut `Proposed`, index mis à jour ; `check-docs` lancé.
 - Commit : `docs(decisions): record interpolated drawing of logic steps (ADR-0317)`
 
 ---
@@ -315,12 +318,12 @@ Aucune modification préexistante dans l'arbre de travail.
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| P1 | **Où interpoler.** (a) **Recommandé** : dans `LocalTransform` des racines attachées, pendant une portée de rendu ouverte autour de tout le dessin ; tout lecteur passe par `LocalTransform`, donc les chemins de dessin suivent sans être touchés, sauf `RenderProjectionComponent` à dérivation non identité, refusé (T2.3). Le code de jeu qui tourne dans le dessin (`GameplayProxy.Draw`, composants dessinés, `AfterRenderPipeline`, interface) voit la transform de rendu, et une garde en `DEBUG` interdit d'y écrire une transform. (b) À chaque lecteur de dessin, par une nouvelle propriété `RenderWorldMatrix` : plus explicite, mais une vingtaine de fichiers à toucher et un chemin oublié reste saccadé. | T2.2 |
-| P2 | Pendant un fondu enchaîné ou avec un graphe d'animation, le temps de rendu donné est ignoré et la pose logique sert : (a) **recommandé**, (b) échantillonner aussi les deux clips du fondu au temps de rendu. | T3.2 |
-| P3 | La culture reste sur les boîtes logiques (un pas d'écart au plus) : (a) **recommandé**, (b) élargir les boîtes des entités attachées. | T2.3 |
-| P4 | Les particules émettent à la position logique, à la mise à jour : (a) **recommandé**, (b) les émettre à la position interpolée. | T0.1 |
-| P5 | **Rotation des clés Hermite.** (a) **Recommandé** : quaternion par clé, interpolation sphérique cubique (SQUAD) avec tangentes calculées, ou données en quaternions facultatifs ; garde le roulis et le format de clé actuel. (b) Point visé et vecteur haut par clé, Hermite par composante : plus lisible, sans roulis. | T5.2 |
-| P6 | Plafond de cadence en pas variable : MonoGame n'en a pas. (a) **Recommandé** : attente dans la boucle du jeu jusqu'à l'échéance (`Thread.Sleep` puis attente active courte) ; (b) pas de plafond, seulement la VSync. | T6.1 |
+| P1 | **Réglé : (a).** **Où interpoler.** (a) **Recommandé** : dans `LocalTransform` des racines attachées, pendant une portée de rendu ouverte autour de tout le dessin ; tout lecteur passe par `LocalTransform`, donc les chemins de dessin suivent sans être touchés, sauf `RenderProjectionComponent` à dérivation non identité, refusé (T2.3). Le code de jeu qui tourne dans le dessin (`GameplayProxy.Draw`, composants dessinés, `AfterRenderPipeline`, interface) voit la transform de rendu, et une garde en `DEBUG` interdit d'y écrire une transform. (b) À chaque lecteur de dessin, par une nouvelle propriété `RenderWorldMatrix` : plus explicite, mais une vingtaine de fichiers à toucher et un chemin oublié reste saccadé. | T2.2 |
+| P2 | **Réglé : (a).** Pendant un fondu enchaîné ou avec un graphe d'animation, le temps de rendu donné est ignoré et la pose logique sert : (a) **recommandé**, (b) échantillonner aussi les deux clips du fondu au temps de rendu. | T3.2 |
+| P3 | **Réglé : (a).** La culture reste sur les boîtes logiques (un pas d'écart au plus) : (a) **recommandé**, (b) élargir les boîtes des entités attachées. | T2.3 |
+| P4 | **Réglé : (a).** Les particules émettent à la position logique, à la mise à jour : (a) **recommandé**, (b) les émettre à la position interpolée. | T0.1 |
+| P5 | **Réglé : (a).** **Rotation des clés Hermite.** (a) **Recommandé** : quaternion par clé, interpolation sphérique cubique (SQUAD) avec tangentes calculées, ou données en quaternions facultatifs ; garde le roulis et le format de clé actuel. (b) Point visé et vecteur haut par clé, Hermite par composante : plus lisible, sans roulis. | T5.2 |
+| P6 | **Réglé : (a).** Plafond de cadence en pas variable : MonoGame n'en a pas. (a) **Recommandé** : attente dans la boucle du jeu jusqu'à l'échéance (`Thread.Sleep` puis attente active courte) ; (b) pas de plafond, seulement la VSync. | T6.1 |
 
 ## Hors périmètre
 
