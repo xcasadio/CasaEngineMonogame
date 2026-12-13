@@ -202,11 +202,6 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     public int TimingsVersion => _timings.Version + _worldChanges;
 
     /// <summary>
-    /// The clip lengths of the preview world for the timeline (ADR-0303, P7): the length of the clip of an entity of the preview
-    /// world, or null when there is no world, or it has no such entity, skinned mesh or clip. A role reference reads the entity
-    /// the binding of the world gives to the role (ADR-0314).
-    /// </summary>
-    /// <summary>
     /// The cutscene whose binding the preview world gives (ADR-0314, P3): the document sets it before it sets the world, so that
     /// the binding is resolved when the world is loaded, not only when a play is launched.
     /// </summary>
@@ -218,6 +213,11 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// </summary>
     public CutscenePreviewBinding Binding => _binding;
 
+    /// <summary>
+    /// The clip lengths of the preview world for the timeline (ADR-0303, P7): the length of the clip of an entity of the preview
+    /// world, or null when there is no world, or it has no such entity, skinned mesh or clip. A role reference reads the entity
+    /// the binding of the world gives to the role (ADR-0314).
+    /// </summary>
     public CutsceneClipDurationLookup ClipDurations => _clipDurations;
 
     /// <summary>

@@ -552,6 +552,42 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     [Fact]
+    public void ARowChangeAtTheSameInstant_OfAChildOfAParallel_ChangesTheEntityOnly_WithoutWrappingItInAnAt()
+    {
+        string path = Path.Combine(_projectDirectory, "samerow.cutscene");
+        File.WriteAllText(path, """
+            {
+              "id": "c3e8a1f4-6b2d-4d7e-9a10-5f2e8b3c1d77",
+              "name": "SameInstant",
+              "type": "CutsceneAsset",
+              "version": 1,
+              "schema_version": 1,
+              "roles": [ "self", "target" ],
+              "root_action": {
+                "type": "Parallel",
+                "actions": [
+                  { "type": "PlayClip", "entity": "$self", "clip": "Swing" },
+                  { "type": "Wait", "seconds": 2 }
+                ]
+              }
+            }
+            """);
+        var (_, panel, document, session) = Open(path);
+        var root = (ParallelCutsceneActionData)session.Asset.RootAction!;
+        var clip = (PlayClipCutsceneActionData)root.Actions[0];
+        var item = FindItem(panel, clip);
+
+        panel.Timeline!.CommitDraggedItem(item.Id, item.StartTime, TrackLabelled(panel, "target").Id);
+
+        Assert.Null(panel.LastRetargetRefusal);
+        Assert.Equal("$target", clip.EntityName);
+        Assert.Same(clip, root.Actions[0]);
+        Assert.Null(document.RetargetActionAt(clip, "$self", 0));
+        Assert.Same(clip, root.Actions[0]);
+        Assert.Equal("$self", clip.EntityName);
+    }
+
+    [Fact]
     public void ADropOnARowOfAKind_IsRefused_AndChangesNothing()
     {
         var (_, panel, _, session) = Open(WriteRetargetCutscene());

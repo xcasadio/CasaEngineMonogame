@@ -38,11 +38,11 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 - The preview opens in 3D (`View: 3D`), framed on `Hero` and `Enemy`. `View: 2D` switches to the front camera; the choice is remembered for the cutscene.
 - `World camera` shows the play through the camera `Camera` of the world, at its 16:9 aspect.
 - Select the entity `Bindings` of `DemoWorld.world`: the Inspector shows the cutscene, one list per role with the entities of the world, and `reach`. Bind `target` to `Hero`, or `self` to `<none>`, then play the preview again: the status line names the role.
+- In a copy of `SkinnedAnimationSample.json` whose `FirstWorldLoaded` is `DemoWorld.world`, the Launcher stops with an `InvalidOperationException` that names the world: the game does not load a demo world.
+
 ### The rows of the timeline (ADR-0314)
 
 - The Cutscene Timeline has a `Flow` row with the marker `contact`, then one row per role: `self → Hero` and `target → Enemy` once the preview world `DemoWorld.world` is loaded (`self` and `target` before). The clips are labelled by their clip (`Soldier_Run`); the tooltip gives the summary of the action.
 - The bar of `Soldier_Run` has its clip length; stretching its right edge writes the `speed` of the clip. Dragging the bar of the first `Soldier_Walk` to the `target` row gives that clip to `$target` (wrapped in an `At` at the instant of the drop); Undo gives it back.
 - Ctrl+click on two bars selects both; a drag moves them together when neither start depends on the other, and Delete removes both in one history entry.
 - A right click in the empty space of the `target` row, with the `Parallel` selected, offers `Add here`: a `PlayClip` added there targets `$target`.
-
-- In a copy of `SkinnedAnimationSample.json` whose `FirstWorldLoaded` is `DemoWorld.world`, the Launcher stops with an `InvalidOperationException` that names the world: the game does not load a demo world.

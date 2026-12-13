@@ -186,7 +186,7 @@ Rows are created only when something uses them, in this order:
 | World and input | `ChangeWorld`, `ExitOnInput` |
 | Other | Actions of an unknown type, as markers |
 
-`Sequence`, `Parallel` and `At` have no item of their own. Two bars or ranges of a row that overlap are spread over sub-rows (only the first sub-row carries the row label); a marker stays on the first sub-row.
+The `role → Entity` name of a role row, and the clip lengths of the actions of a role, come from the binding of the preview world, read when the world is loaded: after a binding is edited in the Inspector, they follow once the preview world is chosen again or reloaded (a play launched before that uses the new binding). `Sequence`, `Parallel` and `At` have no item of their own. Two bars or ranges of a row that overlap are spread over sub-rows (only the first sub-row carries the row label); a marker stays on the first sub-row.
 
 ### Reading the shapes
 

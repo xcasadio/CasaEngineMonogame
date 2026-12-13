@@ -401,7 +401,6 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return null;
     }
 
-    /// <summary>Removes the selected action and its children; the selection is empty afterwards.</summary>
     /// <summary>
     /// Moves several actions in time by the same offset, as one entry of the history (ADR-0314, P8): see
     /// <see cref="CutsceneGroupEdit.TryCreateMove"/>, tried on the tree with the measures of the timeline before it is recorded.
@@ -473,6 +472,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return null;
     }
 
+    /// <summary>Removes the selected action and its children; the selection is empty afterwards.</summary>
     public string? RemoveSelectedAction()
     {
         var selected = _selectedAction;
@@ -813,7 +813,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
             var item = FindPrimaryItem(layout, action);
-            if (item != null)
+            // A drop at the same instant (within half a frame) changes the row only: no wrap in an At(0), no placement.
+            if (item != null && Math.Abs(timelineSeconds - item.StartSeconds) >= 0.5 / CutscenePlacement.FramesPerSecond)
             {
                 double currentSeconds = rule.Kind == CutscenePlacementKind.ChangeAt ? rule.At!.Seconds : 0;
                 seconds = CutscenePlacement.ConvertDrop(currentSeconds, item.StartSeconds, timelineSeconds);
