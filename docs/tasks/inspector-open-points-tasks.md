@@ -192,11 +192,12 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 - Commit : `fix(editor): keep the modified mark of an animation 2d in step with its history`
 - Validation faite : test The_Modified_Mark_Follows_The_History_And_Its_Save_Point (3 cas de D7) ; filtre Animation2d 68/68 ; build de l'éditeur 0 erreur.
 
-### ⏳ T1.8 — Composant de liaison de cutscene en propriétés (O9, D8)
+### ✅ T1.8 — Composant de liaison de cutscene en propriétés (O9, D8)
 
 - Fichiers : `CutsceneBindingComponentEditor.cs`, éditeur de choix si un nouveau est nécessaire, tests.
 - Validation : tests ; tests du composant existants verts.
 - Commit : `refactor(editor): show the cutscene binding choices as inspector properties`
+- Validation faite : 2 tests ajoutés à CutsceneBindingComponentEditorTests (5/5) ; filtre CutsceneBinding 16/16 ; build de l'éditeur 0 erreur ; suite complète 12042/12044 (WalkMesh et OpenAL, instabilités connues, vertes en relance).
 
 ---
 

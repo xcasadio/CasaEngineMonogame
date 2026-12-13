@@ -768,6 +768,7 @@ public sealed class EntityDetailsPanel
     {
         InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
         registry.Register<string>(ScriptValueEditor.EditorKey, window => new ScriptValueEditor(window));
+        registry.Register<CutsceneChoice>(CutsceneChoiceValueEditor.EditorKey, window => new CutsceneChoiceValueEditor(window));
         registry.Register<int>(ShadowResolutionEditorKey, window => new IntChoiceValueEditor(window, ShadowResolutions));
         registry.Register<int>(ShadowFilterTapsEditorKey, window => new IntChoiceValueEditor(window, ShadowFilterTaps));
         foreach (string assetType in FilteredAssetTypes)
