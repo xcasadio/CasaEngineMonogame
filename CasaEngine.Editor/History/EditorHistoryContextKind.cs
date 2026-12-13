@@ -17,4 +17,5 @@ public enum EditorHistoryContextKind
     Texture,
     StaticModel,
     Cutscene,
+    Sound,
 }

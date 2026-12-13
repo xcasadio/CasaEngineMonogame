@@ -151,7 +151,7 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
   - Chaque ligne de propriété enveloppe maintenant sa ligne de mise en page dans une pile verticale, avec une hauteur minimale de 22 px.
   - 7 tests `InspectorErrorMessageTests` ; suite MGUI 5375/5375 ; build de l'éditeur sans erreur.
 
-### ⏳ T0.3 — Câblage de l'historique et de l'état « modifié » des documents
+### 🧪 T0.3 — Câblage de l'historique et de l'état « modifié » des documents
 
 - Objectif : que Ctrl+Z atteigne chaque document de l'Inspector et que la marque « modifié » suive l'annulation (D2). La tâche corrige les manques relevés dans « État vérifié ».
 - Fichiers : `CasaEngine.Editor/History/EditorHistoryContextKind.cs` (`Sound` en fin d'énumération), `History/EditorHistoryContext.cs` (cas Sound), `GameEditor.cs` (état « modifié » du son par `_editorDirtyState` avec `MarkSaved` à l'enregistrement et au rechargement ; `Remove` de l'historique à la fermeture et `Clear` au rechargement pour Sound, Texture et StaticModel ; cas de `RefreshViewsAfterHistoryCommand` pour Sprite, Particle, Sound, Texture, StaticModel, Cutscene et Animation2d quand l'Inspector doit être relu), tests.
@@ -160,6 +160,11 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
   2. Règle : une écriture qui passe par l'historique ne met plus la marque locale du panneau. La marque locale ne reste que pour ce qui n'est pas dans l'historique (fichier absent, erreur de chargement), et chaque exception est notée.
 - Validation : build ; tests existants des documents verts. La preuve au niveau de l'éditeur est le smoke `--document-undo-smoke` de T0.4 : T0.3 reste 🧪 jusqu'à ce qu'il passe, puis passe ✅ dans le commit de T0.4.
 - Commit : `fix(editor): route sound, texture and static model documents through the editor history`
+- Note de validation (2026-12-13) :
+  - Fait : `EditorHistoryContextKind.Sound` (en fin d'énumération) et son cas dans `FromDocument` ; état « modifié » du son par `_editorDirtyState` (`IsSoundDocumentModified(panelId, panel)`, `MarkSaved` à l'enregistrement, y compris par le contrôle à distance) ; `Remove` de l'historique à la fermeture pour Sound, Texture et StaticModel ; `Clear` de l'historique aux deux rechargements d'automatisation de Texture et StaticModel (`ReloadRestoredAutomationAsset`) ; titre de l'onglet du son suivi par l'historique.
+  - `RefreshViewsAfterHistoryCommand` : aucun cas ajouté. Les commandes de T0.4 relisent elles-mêmes l'Inspector et l'aperçu de leur panneau dans `Undo` et `Execute` (patron de Particle), et le titre suit déjà `DirtyStateChanged`.
+  - La règle « une écriture qui passe par l'historique ne met plus la marque locale » et la pose du contexte sur les panneaux (`SetHistoryContextId`) sont dans T0.4 : sans elles aucun panneau n'écrit encore dans l'historique, donc rien n'est observable avant le smoke. Le `Clear` du bouton Reload des panneaux est aussi dans T0.4.
+  - Test mis à jour : `AssetDocumentHistoryContextTests` (le son a maintenant un contexte). Build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
 
 ### ⏳ T0.4 — Briques communes de l'éditeur
 
