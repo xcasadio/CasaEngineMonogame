@@ -49,6 +49,13 @@ internal class TimelineControl : MGGrid
     /// (between 0 and its duration); otherwise the start of the item goes under the cursor.</summary>
     public bool KeepGrabOffsetEnabled { get; }
 
+    /// <summary>
+    /// True when an item dragged in time may also be dropped on another track: the track under the cursor is highlighted during the
+    /// drag, and a release on another track raises <see cref="ItemTrackChangeCommitted"/> (or moves the item through the adapter),
+    /// even at an unchanged time; otherwise a drag changes only the time. Off by default.
+    /// </summary>
+    public bool TrackChangeEnabled { get; }
+
     /// <summary>Height of one track row in pixels; <see cref="TimelineControlMetrics.TrackRowHeight"/> unless a compact height was requested.</summary>
     public int TrackRowHeight { get; }
 
@@ -104,6 +111,9 @@ internal class TimelineControl : MGGrid
 
     public event Action<TimelineItem, float>? ItemTimeEditCommitted;
 
+    /// <summary>An item dropped on another track, with <see cref="TrackChangeEnabled"/>: the item, the target track and the start time.</summary>
+    public event Action<TimelineItem, TimelineTrack, float>? ItemTrackChangeCommitted;
+
     public event Action<TimelineItem, float, float>? ItemResizeCommitted;
 
     public event Action<TimelineTrack, float>? InsertRequested;
@@ -131,7 +141,8 @@ internal class TimelineControl : MGGrid
     /// <param name="trackRowHeight">Height of a track row in pixels; the default keeps the height of every existing timeline.</param>
     /// <param name="rulerDragScrub">Makes dragging in the ruler scrub the playhead continuously instead of only a click; off by default.</param>
     /// <param name="keepGrabOffset">Makes a dragged item keep the place where it was grabbed instead of jumping so that its start is under the cursor; off by default.</param>
-    public TimelineControl(MGWindow window, bool verticalScroll, bool preciseHitTest, int trackRowHeight = TimelineControlMetrics.TrackRowHeight, bool rulerDragScrub = false, bool keepGrabOffset = false)
+    /// <param name="trackChange">Lets a dragged item be dropped on another track (<see cref="TrackChangeEnabled"/>); off by default.</param>
+    public TimelineControl(MGWindow window, bool verticalScroll, bool preciseHitTest, int trackRowHeight = TimelineControlMetrics.TrackRowHeight, bool rulerDragScrub = false, bool keepGrabOffset = false, bool trackChange = false)
         : base(window)
     {
         if (trackRowHeight <= 0)
@@ -143,6 +154,7 @@ internal class TimelineControl : MGGrid
         PreciseHitTestEnabled = preciseHitTest;
         RulerDragScrubEnabled = rulerDragScrub;
         KeepGrabOffsetEnabled = keepGrabOffset;
+        TrackChangeEnabled = trackChange;
         TrackRowHeight = trackRowHeight;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
@@ -622,6 +634,25 @@ internal class TimelineControl : MGGrid
         return _model.Tracks[laneIndex];
     }
 
+    /// <summary>The track whose row holds <paramref name="y"/>, or null above the first row or below the last one (no clamping).</summary>
+    internal TimelineTrack? GetTrackUnderY(Rectangle layoutBounds, int y)
+    {
+        if (_model == null || _model.Tracks.Count == 0)
+        {
+            return null;
+        }
+
+        Rectangle contentBounds = GetTrackContentBounds(layoutBounds);
+        int offset = y - contentBounds.Top;
+        if (offset < 0 || y >= contentBounds.Bottom)
+        {
+            return null;
+        }
+
+        int laneIndex = offset / TrackRowHeight;
+        return laneIndex < _model.Tracks.Count ? _model.Tracks[laneIndex] : null;
+    }
+
     internal int GetTrackIndex(Guid laneId)
     {
         if (_model == null)
@@ -724,6 +755,43 @@ internal class TimelineControl : MGGrid
         }
     }
 
+    /// <summary>
+    /// Commits a move: with <see cref="TrackChangeEnabled"/> and a target track other than the item's, a track change, validated
+    /// against the target track and committed even at an unchanged time; otherwise a change of time on the item's own track.
+    /// </summary>
+    internal void CommitDraggedItem(Guid itemId, float timeSeconds, Guid? targetTrackId)
+    {
+        TimelineItem? item = FindItem(itemId);
+        TimelineTrack? target = TrackChangeEnabled && targetTrackId is { } trackId && item != null && trackId != item.TrackId
+            ? GetTrack(trackId)
+            : null;
+        if (target == null)
+        {
+            CommitDraggedItemTime(itemId, timeSeconds);
+            return;
+        }
+
+        if (!item!.IsEditable)
+        {
+            return;
+        }
+
+        float actualTime = Math.Clamp(timeSeconds, 0f, GetTimelineEndSeconds());
+        if (!IsEditAllowed(item, actualTime, item.Duration, isResize: false, target))
+        {
+            return;
+        }
+
+        if (Adapter != null)
+        {
+            Adapter.MoveItem(item.Id, target.Id, actualTime);
+        }
+        else
+        {
+            ItemTrackChangeCommitted?.Invoke(item, target, actualTime);
+        }
+    }
+
     internal void CommitDraggedItemResize(Guid itemId, float newStartTime, float newDuration)
     {
         TimelineItem? item = FindItem(itemId);
@@ -755,14 +823,14 @@ internal class TimelineControl : MGGrid
         }
     }
 
-    private bool IsEditAllowed(TimelineItem item, float newStartTime, float newDuration, bool isResize)
+    private bool IsEditAllowed(TimelineItem item, float newStartTime, float newDuration, bool isResize, TimelineTrack? targetTrack = null)
     {
         if (EditPolicy == null || _model == null)
         {
             return true;
         }
 
-        TimelineTrack? track = GetTrack(item.TrackId);
+        TimelineTrack? track = targetTrack ?? GetTrack(item.TrackId);
         if (track == null)
         {
             return true;

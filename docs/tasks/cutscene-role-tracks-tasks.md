@@ -133,11 +133,12 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 
 ## Phase 2 — Les gestes
 
-### ⏳ T2.1 — Le changement de ligne dans le contrôle générique
+### ✅ T2.1 — Le changement de ligne dans le contrôle générique
 
 - Objectif : une option du contrôle générique (désactivée par défaut) qui, pendant un glisser, lit aussi l'ordonnée, surligne la piste visée, et au relâcher lève un événement avec l'élément, le temps et la piste visée. Avec l'option, un relâcher sur une autre piste est levé **même quand le temps n'a pas changé** (aujourd'hui, `CommitDraggedItemTime` s'arrête sur un temps inchangé, `TimelineControl.cs:706-715`), et la validation (`IsEditAllowed`, `ValidateMove`, `:783`) reçoit la piste visée. Sans l'option, le comportement est celui d'aujourd'hui, pour l'éditeur Animation2D et pour la timeline des cutscenes.
 - Fichiers : `CasaEngine.Editor/Controls/Timeline/` (`TimelineViewport.cs`, `TimelineControl.cs`, l'état de vue si besoin), tests du contrôle.
 - Validation : tests (option désactivée : même événement qu'aujourd'hui ; option activée : piste visée juste, même piste, hors des pistes, et **un glisser tout droit vers une autre piste au même temps** lève l'événement avec cet élément, cette piste et ce temps) ; les classes `Timeline*Tests` existantes (`TimelineEditingTests`, `TimelineGrabOffsetTests`, `TimelineEndGrabTests`…) passent sans modification ; build et tests.
+- Note de validation (2026-12-13) : option `trackChange` du constructeur (`TrackChangeEnabled`, désactivée par défaut), événement `ItemTrackChangeCommitted(item, piste, temps)`, ou `Adapter.MoveItem` avec la piste visée ; la piste sous le curseur est surlignée pendant le glisser ; validation (`IsEditAllowed`) sur la piste visée ; hors des pistes (`GetTrackUnderY`, sans bornage), le relâcher ne change que le temps. Tests neufs `TimelineTrackChangeTests` (6, dont le glisser tout droit au même temps et un relâcher au-dessus des pistes : sans hauteur libre sous la dernière piste dans le banc, le cas « hors des pistes » est testé au-dessus). Tests `Timeline*` existants inchangés : 127/127 avec les neufs ; tests `Cutscene` et `Animation` passent.
 - Commit : `feat(editor): let a timeline drag target another track when the control allows it`
 
 ### ⏳ T2.2 — Changer le rôle d'une action en la glissant

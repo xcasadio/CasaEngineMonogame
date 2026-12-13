@@ -24,6 +24,9 @@ internal sealed class TimelineViewport : MGElement
     private TimelineItem? _draggedItem;
     private DragMode _dragMode = DragMode.None;
     private float _dragStartTime;
+
+    // The track under the cursor during a move, when the control lets an item change track (TrackChangeEnabled); else null.
+    private Guid? _dragTargetTrackId;
     private float _dragDuration;
     private float _dragGrabOffset;
     private bool _ignoreNextRelease;
@@ -134,7 +137,9 @@ internal sealed class TimelineViewport : MGElement
             TimelineTrack lane = _owner.Model.Tracks[laneIndex];
             Rectangle laneBounds = _owner.GetTrackBounds(layoutBounds, laneIndex);
             bool isSelected = _owner.ViewState.SelectedTrackId == lane.Id;
-            Color laneColor = isSelected
+            Color laneColor = _draggedItem != null && _dragTargetTrackId == lane.Id && lane.Id != _draggedItem.TrackId
+                ? EditorThemePalette.AccentSelection * (0.35f * DA.Opacity)
+                : isSelected
                 ? EditorThemePalette.AccentSelection * (0.18f * DA.Opacity)
                 : (laneIndex % 2 == 0 ? Color.Transparent : Color.Black * (0.08f * DA.Opacity));
 
@@ -402,6 +407,7 @@ internal sealed class TimelineViewport : MGElement
         _draggedItem = _pressedItem;
         _dragMode = mode;
         _dragStartTime = _pressedItem.StartTime;
+        _dragTargetTrackId = null;
         _dragDuration = _pressedItem.Duration;
         _dragGrabOffset = 0f;
         if (mode == DragMode.Move && _owner.KeepGrabOffsetEnabled)
@@ -464,6 +470,9 @@ internal sealed class TimelineViewport : MGElement
             {
                 _dragStartTime = cursorTime;
                 _dragDuration = _draggedItem.Duration;
+                _dragTargetTrackId = _owner.TrackChangeEnabled && _dragMode == DragMode.Move
+                    ? _owner.GetTrackUnderY(layoutBounds, layoutPosition.Y)?.Id
+                    : null;
                 break;
             }
         }
@@ -489,13 +498,14 @@ internal sealed class TimelineViewport : MGElement
         }
         else
         {
-            _owner.CommitDraggedItemTime(_draggedItem.Id, _dragStartTime);
+            _owner.CommitDraggedItem(_draggedItem.Id, _dragStartTime, _dragTargetTrackId);
         }
 
         _draggedItem = null;
         _pressedItem = null;
         _dragMode = DragMode.None;
         _dragGrabOffset = 0f;
+        _dragTargetTrackId = null;
         _ignoreNextRelease = true;
         _owner.InvalidateViewPresentation();
     }
