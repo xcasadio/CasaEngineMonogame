@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scene.Transform;
 using Quaternion = Microsoft.Xna.Framework.Quaternion;
 using Vector3 = Microsoft.Xna.Framework.Vector3;
@@ -351,6 +352,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return;
         }
 
+        RenderInterpolationClock clock = RenderInterpolationClock;
+        if (clock != null)
+        {
+            DetachRenderInterpolation();
+        }
+
         if (_localTransform != null)
         {
             _localTransform.PositionChanged -= OnLocalTransformChanged;
@@ -363,6 +370,65 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         _localTransform.OrientationChanged += OnLocalTransformChanged;
         _localTransform.ScaleChanged += OnLocalTransformChanged;
         IsBoundingBoxDirty = true;
+
+        if (clock != null)
+        {
+            AttachRenderInterpolation(clock);
+        }
+    }
+
+    /// <summary>The render interpolation clock this component is attached to (ADR-0317), or null.</summary>
+    public RenderInterpolationClock RenderInterpolationClock { get; private set; }
+
+    /// <summary>
+    /// Attaches this component to <paramref name="clock"/> (ADR-0317): at each step the clock's owner commits, the component
+    /// keeps its local transform before and after the step, and while the clock's render scope is open its transform, and so
+    /// its world matrices, return their interpolation. Outside the scope they return the logic state. Children and child
+    /// entities follow through their parent, without being attached. Attaching starts without interpolation.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The component is attached to another clock.</exception>
+    public void AttachRenderInterpolation(RenderInterpolationClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (ReferenceEquals(RenderInterpolationClock, clock))
+        {
+            ResetInterpolation();
+            return;
+        }
+
+        if (RenderInterpolationClock != null)
+        {
+            throw new InvalidOperationException($"The component '{Name}' is already attached to another render interpolation clock.");
+        }
+
+        clock.Attach(_localTransform.AttachRenderScope(clock));
+        RenderInterpolationClock = clock;
+    }
+
+    /// <summary>Detaches this component from its render interpolation clock: it is drawn at its logic state again.</summary>
+    public void DetachRenderInterpolation()
+    {
+        if (RenderInterpolationClock == null)
+        {
+            return;
+        }
+
+        var state = _localTransform.DetachRenderScope();
+        if (state != null)
+        {
+            RenderInterpolationClock.Detach(state);
+        }
+
+        RenderInterpolationClock = null;
+    }
+
+    /// <summary>
+    /// Draws this component at its current logic state until the next step, without interpolating from the state before:
+    /// for a teleport or an entry in the world (ADR-0317). Does nothing for a component without a clock.
+    /// </summary>
+    public void ResetInterpolation()
+    {
+        _localTransform?.ResetRenderInterpolation();
     }
 
     private void OnLocalTransformChanged(object sender, EventArgs e)

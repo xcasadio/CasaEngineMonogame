@@ -113,6 +113,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         => !ExecutionPolicy.UseExternalViewManagement && _worldVirtualResolution.UsesWindow;
 
     private readonly MaterialDependencyIndex _materialDependencyIndex = new();
+    private readonly List<Scene.World.World> _renderScopeWorlds = [];
 
     // ---- Multi-view render pipeline ----
     private RenderPipeline _renderPipeline;
@@ -695,12 +696,45 @@ public class CasaEngineGame : Game, IObservableUpdate
     }
     */
 
+    private void OpenRenderScopes()
+    {
+        var views = GameManager?.ViewManager?.Views;
+        if (views == null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < views.Count; index++)
+        {
+            var world = views[index].World;
+            if (world != null && !_renderScopeWorlds.Contains(world))
+            {
+                _renderScopeWorlds.Add(world);
+                world.RuntimeSystems.OpenRenderScopes();
+            }
+        }
+    }
+
+    private void CloseRenderScopes()
+    {
+        for (int index = 0; index < _renderScopeWorlds.Count; index++)
+        {
+            _renderScopeWorlds[index].RuntimeSystems.CloseRenderScopes();
+        }
+
+        _renderScopeWorlds.Clear();
+    }
+
     protected override void Draw(GameTime gameTime)
     {
         long drawStartTimestamp = Stopwatch.GetTimestamp();
 
         try
         {
+            // ADR-0317: the whole drawing, from the first component to the window UI, sees the drawn state of the entities
+            // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
+            // are built, so the cameras follow too.
+            OpenRenderScopes();
             if (_renderPipeline != null)
             {
                 // ---- Multi-view pipeline path ----
@@ -775,6 +809,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
         finally
         {
+            CloseRenderScopes();
             var debugOverlay = _renderPipeline?.DebugOverlay;
             if (debugOverlay != null)
             {
