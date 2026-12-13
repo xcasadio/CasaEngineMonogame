@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.CharacterMotion;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scripting.Coroutines;
 
 namespace CasaEngine.Framework.Scene.World;
@@ -8,6 +9,7 @@ public sealed class WorldRuntimeSystems
 {
     private readonly World _world;
     private readonly List<CutsceneDirector> _extraCutsceneDirectors = [];
+    private readonly List<RenderInterpolationClock> _renderInterpolationClocks = [];
     private int _walkDepth;
 
     public WorldRuntimeSystems(World world)
@@ -75,8 +77,67 @@ public sealed class WorldRuntimeSystems
         }
     }
 
+    /// <summary>
+    /// Creates a render interpolation clock for a logic that steps every <paramref name="nominalStepSeconds"/> seconds
+    /// (ADR-0317). The world advances it with the time of each of its updates unless its
+    /// <see cref="RenderInterpolationClock.AdvancesWithWorld"/> is false; the game opens its render scope around drawing.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="nominalStepSeconds"/> is not a positive finite number.</exception>
+    public RenderInterpolationClock CreateRenderInterpolationClock(double nominalStepSeconds)
+    {
+        var clock = new RenderInterpolationClock(nominalStepSeconds);
+        _renderInterpolationClocks.Add(clock);
+        return clock;
+    }
+
+    /// <summary>Unregisters a clock created by <see cref="CreateRenderInterpolationClock"/>: the world no longer advances nor draws it.</summary>
+    /// <exception cref="ArgumentException">The clock was not created by this world, or was already released.</exception>
+    public void ReleaseRenderInterpolationClock(RenderInterpolationClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (!_renderInterpolationClocks.Remove(clock))
+        {
+            throw new ArgumentException("This render interpolation clock was not created by this world, or was already released.", nameof(clock));
+        }
+    }
+
+    /// <summary>The render interpolation clocks of the world, in creation order.</summary>
+    public IReadOnlyList<RenderInterpolationClock> RenderInterpolationClocks => _renderInterpolationClocks;
+
+    /// <summary>Opens the render scope of every clock of the world (ADR-0317); <see cref="CloseRenderScopes"/> closes them.</summary>
+    public void OpenRenderScopes()
+    {
+        for (int index = 0; index < _renderInterpolationClocks.Count; index++)
+        {
+            _renderInterpolationClocks[index].OpenRenderScope();
+        }
+    }
+
+    /// <summary>Closes the scopes opened by <see cref="OpenRenderScopes"/>.</summary>
+    public void CloseRenderScopes()
+    {
+        for (int index = 0; index < _renderInterpolationClocks.Count; index++)
+        {
+            RenderInterpolationClock clock = _renderInterpolationClocks[index];
+            if (clock.IsRenderScopeOpen)
+            {
+                clock.CloseRenderScope();
+            }
+        }
+    }
+
     public void Update(FrameTime frameTime)
     {
+        // The render interpolation clocks advance first, so that a step committed during this update is dated at its time.
+        for (int index = 0; index < _renderInterpolationClocks.Count; index++)
+        {
+            RenderInterpolationClock clock = _renderInterpolationClocks[index];
+            if (clock.AdvancesWithWorld)
+            {
+                clock.Advance(frameTime.DeltaTime);
+            }
+        }
+
         // Coroutines issue the motion requests that CharacterMotion consumes, so they must run
         // first: in the reverse order a request issued on frame N only takes effect on frame N+1.
         int playToken = CutsceneDirector.PlayToken;

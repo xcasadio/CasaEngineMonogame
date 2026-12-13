@@ -147,7 +147,7 @@ Aucune modification préexistante dans l'arbre de travail.
 
 ## Phase 2 — Horloge d'interpolation et transform de rendu
 
-### ⏳ T2.1 — `RenderInterpolationClock`
+### ✅ T2.1 — `RenderInterpolationClock`
 
 - Objectif : la classe générique de D2. `Commit()` valide un pas ; `Commit(double lateSeconds)` le date de `lateSeconds` avant l'instant courant de l'horloge (D12) ; `Advance(elapsedSeconds)` avance le temps écoulé depuis ce pas ; `Alpha` = écoulé / dernier intervalle mesuré, borné à [0, 1] ; `NominalStepSeconds` sert d'intervalle avant le deuxième pas ; `IsEnabled` (faux : `Alpha` = 1, rendu = état courant). Le monde tient la liste de ses horloges et les avance à chaque mise à jour avec son temps (échelle de temps comprise) ; une horloge peut aussi être avancée par son propriétaire (`AdvancesWithWorld = false`).
 - Fichiers : `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs` (nouveau), `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs` (création et avance), `CasaEngine.Tests/Scene/RenderInterpolationClockTests.cs`.
@@ -156,6 +156,7 @@ Aucune modification préexistante dans l'arbre de travail.
   2. `World.RuntimeSystems.CreateRenderInterpolationClock(double nominalStepSeconds)`.
   3. Tests : `Alpha` dans [0, 1] ; pas réguliers à 4 images (0, ¼, ½, ¾) ; **un pas validé sur deux** : l'intervalle mesuré double et `Alpha` reste continu sur le cycle ; temps arrêté (échelle 0) : `Alpha` figé ; deux `Commit` dans la même image : l'intervalle est celui du premier ; pas à 30 Hz sous des images variables autour de 144 Hz, `Commit` daté : la valeur interpolée d'une grandeur linéaire en temps reste linéaire en temps, à 1e-4 près de l'intervalle.
 - Validation : build, tests.
+- Note (2026-12-13) : `RenderInterpolationClock` (`CasaEngine/Framework/Scene/Interpolation/`), `IRenderScope` et `IRenderInterpolated` (`CasaEngine/Core/Math/IRenderScope.cs`, pour que `LocalTransform` ne dépende pas de `Framework`), `TransformWriteGuard` (compteur `[ThreadStatic]` en `DEBUG`, utilisé par T2.2), création, libération, avance et portées dans `WorldRuntimeSystems` (les horloges avancent en tête de `Update`, avant tout `Commit`). Un `Commit` dans une portée ouverte lève une exception. Huit tests dans `RenderInterpolationClockTests`, dont le pas daté à 30 Hz sous des images autour de 144 Hz ; verts.
 - Commit : `feat(scene): add a render interpolation clock validated by its owner`
 
 ### ⏳ T2.2 — Transform de rendu et portée de rendu
