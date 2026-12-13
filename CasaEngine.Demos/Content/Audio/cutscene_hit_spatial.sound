@@ -8,7 +8,6 @@
   "bus_name": "Sfx",
   "is_streaming": false,
   "spatial_mode": "Spatial3D",
-  "distance_model": "InverseDistanceClamped",
   "reference_distance": 2.0,
   "max_distance": 50.0
 }
