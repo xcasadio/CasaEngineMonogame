@@ -1,7 +1,7 @@
 # Base générique réutilisable pour les timelines CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `400d3b82`
+> **Verified against:** `37f17913f`
 > **Summary:** The generic timeline control (tracks, items with a duration and a kind, edit policy, adapter, renderer, playback hook) used by the Animation2D editor and the Cutscene Timeline panel; the unbuilt parts are in the design notes.
 > **Code:** `CasaEngine.Editor/Controls/Timeline/` (`TimelineControl`, `TimelineModel`), `Animation2dTimelineControl`, `CutsceneTimelinePanel`
 
@@ -126,7 +126,7 @@ Il n'y a pas d'événement `ItemEditCommitted` ni de type `TimelineItemEdit` (vo
 
 ### Options de construction
 
-`TimelineControl(window, verticalScroll, preciseHitTest, trackRowHeight, rulerDragScrub, keepGrabOffset)` ; le constructeur `TimelineControl(window)` met `verticalScroll`, `preciseHitTest`, `rulerDragScrub` et `keepGrabOffset` à faux et `trackRowHeight` à 34. La timeline Animation2D utilise ce constructeur. Un `trackRowHeight` qui n'est pas strictement positif lève `ArgumentOutOfRangeException`.
+`TimelineControl(window, verticalScroll, preciseHitTest, trackRowHeight, rulerDragScrub, keepGrabOffset, trackChange, multiSelect)` ; le constructeur `TimelineControl(window)` met `verticalScroll`, `preciseHitTest`, `rulerDragScrub`, `keepGrabOffset`, `trackChange` et `multiSelect` à faux et `trackRowHeight` à 34. La timeline Animation2D utilise ce constructeur. Un `trackRowHeight` qui n'est pas strictement positif lève `ArgumentOutOfRangeException`.
 
 - **Défilement vertical** (`verticalScroll`, propriété `VerticalScrollEnabled`) : la règle et le coin restent fixes ; les en-têtes de pistes et la zone des pistes défilent ensemble dans un `MGScrollViewer` vertical, qui n'affiche sa barre que si les pistes dépassent. Le contrôle occupe alors la hauteur que son parent lui donne, au lieu d'exiger celle de son contenu : le parent doit la borner (un `MGDockPanel` dont le contrôle est le dernier enfant, pas un `MGStackPanel` vertical). La molette au-dessus de la zone du temps zoome ; ailleurs elle est traitée par le `MGScrollViewer`. API : `EnsureTrackVisible(trackId)`, `ScrollY`, `TrackAreaViewportHeight`, `TrackAreaContentHeight`, `IsVerticalScrollBarVisible`.
 - **Clic précis** (`preciseHitTest`, `PreciseHitTestEnabled`) : sous le curseur, un élément instantané ou un marqueur à portée gagne sur une barre ; parmi les barres et les plages, la plus courte gagne (à durée égale, un `Duration` l'emporte sur un `Range`, puis le dernier item). Sans l'option, le premier item `Duration` ou `Range` touché de la piste est retenu ; à défaut, l'item instantané le plus proche dans le rayon de clic.
@@ -134,8 +134,10 @@ Il n'y a pas d'événement `ItemEditCommitted` ni de type `TimelineItemEdit` (vo
 - **Hauteur de rangée** (`trackRowHeight`, propriété `TrackRowHeight`) : 34 px par défaut ; le panneau cutscene demande 23 px (`CompactTrackRowHeight`). `TimelineVerticalScroll.GetOffsetToReveal` prend la même hauteur. `FitTimeToWidth(seconds, marginFraction)` règle le zoom pour faire tenir une durée dans la zone du temps (renvoie faux avant le premier layout ou pour une durée non positive), `ClearSelectedTrack()` retire la piste sélectionnée.
 - **Glisser dans la règle** (`rulerDragScrub`, `RulerDragScrubEnabled`) : tenir le bouton gauche dans la règle et bouger la souris déplace la tête de lecture en continu ; chaque déplacement qui change l'instant lève `TimeScrubbed` (ou appelle `Adapter.OnCurrentTimeChanged`), et le relâchement qui suit le glisser ne lève pas de seconde notification. Sans l'option, seul le clic déplace la tête de lecture.
 - **Garder l'endroit saisi** (`keepGrabOffset`, `KeepGrabOffsetEnabled`) : par défaut, le début de l'item va sous le curseur dès le premier mouvement. Avec l'option, le contrôle retient, au début du glisser, l'écart entre l'instant du point d'appui et le début de l'item, borné entre 0 et la durée de l'item, et donne au magnétisme l'instant du curseur moins cet écart (pas moins de 0). Un item instantané a une durée nulle : son comportement ne change pas ; les étirements non plus. Le panneau cutscene active l'option, l'éditeur Animation2D non.
+- **Changer de piste** (`trackChange`, `TrackChangeEnabled`, ADR-0314) : pendant le déplacement d'un item, la piste sous le curseur est surlignée ; au relâchement sur une autre piste, le contrôle lève `ItemTrackChangeCommitted(item, piste, instant)`, même à instant inchangé (ou appelle `Adapter.MoveItem` avec la nouvelle piste). Hors des pistes, ou sur la piste de départ, c'est un déplacement dans le temps ordinaire. La politique d'édition est vérifiée sur la piste visée.
+- **Sélection multiple** (`multiSelect`, `MultiSelectEnabled`, ADR-0314) : Ctrl+clic ajoute un item à la sélection ou l'en retire au relâchement ; le dernier cliqué reste `SelectedItemId` et lève `SelectedItemChanged`, et `SelectedItemsChanged` donne tous les items. Un appui sur un item d'un groupe garde le groupe ; un clic simple revient à un item. Glisser un item du groupe lève `ItemsMoveCommitted(items, écart)` avec tous les items sélectionnés (pas de changement de piste) ; Suppr lève `ItemsDeleteRequested(items)`. Avec un adapter, chaque item éditable est déplacé ou supprimé. La sélection est gardée à travers `SetModel` pour les items encore présents ; `SetSelectedItemIds(principal, autres)` la rétablit sans événement. API : `IsItemSelected`, `GetSelectedItems`, `ToggleItemSelection`.
 
-Le panneau Cutscene Timeline construit son contrôle avec `verticalScroll`, `preciseHitTest`, `rulerDragScrub` et `keepGrabOffset` à vrai et la hauteur de rangée compacte.
+Le panneau Cutscene Timeline construit son contrôle avec `verticalScroll`, `preciseHitTest`, `rulerDragScrub`, `keepGrabOffset`, `trackChange` et `multiSelect` à vrai et la hauteur de rangée compacte.
 
 ## Intégration Animation2D
 

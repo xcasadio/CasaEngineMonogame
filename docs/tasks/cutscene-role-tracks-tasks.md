@@ -175,10 +175,11 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 
 ## Phase 3 — Documentation, exemple et vérification
 
-### ⏳ T3.1 — Documentation
+### ✅ T3.1 — Documentation
 
 - Objectif : `docs/editor/cutscene-editor.md` (lignes de rôle, libellés, changement de ligne, redimensionnement d'un clip, sélection multiple, `Add here`), et la doc du contrôle générique si elle existe ; en-têtes « Verified against ».
 - Validation : `bash Tools/check-docs.sh --strict` sans violation.
+- Note de validation (2026-12-13) : `docs/editor/cutscene-editor.md` (en-tête vérifié contre `37f17913f`, ADR-0314 ; lignes de rôle et `(undeclared)`, libellés et infobulle, sélection multiple, changement de ligne, redimensionnement d'un clip, `Add here` dirigé, limites, opérations `retarget:` et `addat:<Type>@<entité>:<s>`, `resize:` sur un `PlayClip`, lignes de diagnostic) et `docs/editor/timeline-generic.md` (options `trackChange` et `multiSelect`). `bash Tools/check-docs.sh --strict` : 0 violation.
 - Commit : `docs(editor): describe the role rows of the cutscene timeline`
 
 ### ⏳ T3.2 — Exemple
