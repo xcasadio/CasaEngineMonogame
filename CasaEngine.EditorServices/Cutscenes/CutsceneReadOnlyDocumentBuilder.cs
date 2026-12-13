@@ -189,6 +189,11 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("seconds", FormatNumber(restoreTransformAction.Seconds));
                 break;
 
+            case SetVisibleCutsceneActionData setVisibleAction:
+                node.AddProperty("entity", setVisibleAction.EntityName ?? string.Empty);
+                node.AddProperty("visible", setVisibleAction.Visible is { } visible ? FormatBool(visible) : string.Empty);
+                break;
+
             case PlaySoundCutsceneActionData playSoundAction:
                 // The type name stays, as for the actions that have no case here; the entity only when the sound is played at one.
                 node.AddProperty("runtime_type", action.GetType().FullName ?? action.GetType().Name);

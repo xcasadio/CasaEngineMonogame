@@ -482,6 +482,19 @@ public static class CutsceneAssetJsonSerializer
                 node["seconds"] = restoreTransformAction.Seconds;
                 break;
 
+            case SetVisibleCutsceneActionData setVisibleAction:
+                if (setVisibleAction.EntityName != null)
+                {
+                    node["entity"] = setVisibleAction.EntityName;
+                }
+
+                if (setVisibleAction.Visible is { } visible)
+                {
+                    node["visible"] = visible;
+                }
+
+                break;
+
             case PlayVideoCutsceneActionData playVideoAction:
                 if (playVideoAction.Target != null)
                 {
@@ -579,6 +592,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
             CutsceneActionTypes.MoveBy => LoadMoveBy(node),
             CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
+            CutsceneActionTypes.SetVisible => LoadSetVisible(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -743,6 +757,14 @@ public static class CutsceneAssetJsonSerializer
         action.Position = ReadBoolean(node, "position", action.FormatErrors) ?? true;
         action.Rotation = ReadBoolean(node, "rotation", action.FormatErrors) ?? true;
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static SetVisibleCutsceneActionData LoadSetVisible(JObject node)
+    {
+        var action = new SetVisibleCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Visible = ReadBoolean(node, "visible", action.FormatErrors);
         return action;
     }
 

@@ -373,6 +373,11 @@ public static class CutsceneValidator
 
                 break;
 
+            case SetVisibleCutsceneActionData setVisibleAction:
+                ValidateRequiredString(setVisibleAction.EntityName, "entity", setVisibleAction.FormatErrors, path, "SetVisible", result);
+                ValidateRequired(setVisibleAction.Visible, "visible", setVisibleAction.FormatErrors, path, "SetVisible", result);
+                break;
+
             case RestoreTransformCutsceneActionData restoreTransformAction:
                 ValidateRequiredString(restoreTransformAction.EntityName, "entity", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
                 ReportFormatError("position", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);

@@ -87,6 +87,7 @@ public static class CutsceneActionPropertyEditor
             MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
             MoveByCutsceneActionData moveBy => moveBy.FormatErrors,
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.FormatErrors,
+            SetVisibleCutsceneActionData setVisible => setVisible.FormatErrors,
             _ => null,
         };
     }
@@ -270,6 +271,11 @@ public static class CutsceneActionPropertyEditor
                 Flag<RestoreTransformCutsceneActionData>("rotation", a => a.Rotation, (a, v) => a.Rotation = v),
                 Number<RestoreTransformCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
             ],
+            [CutsceneActionTypes.SetVisible] =
+            [
+                Text<SetVisibleCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                NullableFlag<SetVisibleCutsceneActionData>("visible", a => a.Visible, (a, v) => a.Visible = v),
+            ],
             [CutsceneActionTypes.ExitOnInput] =
             [
                 Text<ExitOnInputCutsceneActionData>("mapping", a => a.Mapping, (a, v) => a.Mapping = v).Means(CutsceneActionPropertySemantic.ButtonsMapping),
@@ -298,6 +304,10 @@ public static class CutsceneActionPropertyEditor
     private static CutsceneActionProperty Flag<TAction>(string key, Func<TAction, bool> get, Action<TAction, bool> set)
         where TAction : CutsceneActionData
         => new(key, CutsceneActionPropertyKind.Boolean, false, typeof(bool), a => get((TAction)a), (a, v) => set((TAction)a, (bool)v!));
+
+    private static CutsceneActionProperty NullableFlag<TAction>(string key, Func<TAction, bool?> get, Action<TAction, bool?> set)
+        where TAction : CutsceneActionData
+        => new(key, CutsceneActionPropertyKind.Boolean, true, typeof(bool), a => get((TAction)a), (a, v) => set((TAction)a, (bool?)v));
 
     private static CutsceneActionProperty Identifier<TAction>(string key, Func<TAction, Guid> get, Action<TAction, Guid> set)
         where TAction : CutsceneActionData

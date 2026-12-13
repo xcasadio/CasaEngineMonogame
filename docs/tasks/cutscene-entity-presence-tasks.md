@@ -92,12 +92,13 @@ Tout ce qui suit a été lu dans le code de `80c28a241`, rien n'est supposé.
 
 ## Phase 1 — Visibilité
 
-### ⏳ E1 — Action `SetVisible`
+### ✅ E1 — Action `SetVisible`
 
 - Objectif : D1. Données, type, JSON, validateur, rôle, coroutine, éditeur, tests.
 - Fichiers : `CasaEngine/Framework/Cutscenes/SetVisibleCutsceneActionData.cs` (nouveau), `CutsceneActionTypes.cs`, `Serialization/CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutsceneRoles.cs`, `CutsceneActionCoroutineFactory.cs` (un `case` ajouté) ; `CasaEngine.EditorServices/Cutscenes/` : `CutsceneActionCatalog.cs`, `CutsceneActionPropertyEditor.cs`, `CutsceneActionSummary.cs`, `CutsceneReadOnlyDocumentBuilder.cs`, `CutsceneTimelineProjection.cs` (instantané comme les autres actions sans durée) ; tests dans `CasaEngine.Tests`.
 - Validation : aller-retour JSON (clés non données absentes à la réécriture, valeurs mal formées refusées par leur nom) ; validateur (`entity` ou `visible` absent refusé avec un message qui nomme la clé, `$rôle` non déclaré refusé) ; la coroutine change `IsVisible` (nom et `$rôle`, entité absente fait échouer la lecture avec son nom) ; build des deux solutions ; tests.
 - Commit : `feat(cutscene): add a SetVisible action`
+- Fait (2026-12-13) : `SetVisibleCutsceneActionData` (`Visible` nullable : une clé absente est refusée par le validateur, `SetVisible.visible is required.`), clés écrites seulement quand elles sont données, `case` ajouté à la fabrique (seul ajout ; entité absente ou `$rôle` sorti du monde : échec qui la nomme), éditeur : catégorie `Entity` du catalogue, deux lignes de propriétés (`visible` est une case nullable, `NullableFlag`), résumé `SetVisible  Actor → hidden`, document en lecture seule, marqueur sur la ligne de l'entité de la timeline, `CutsceneRoles.GetEntityReference` (renommage de rôle suivi). 12 méthodes de test dans `SetVisibleCutsceneActionTests` plus 4 tests existants complétés (métadonnées, erreurs de format, résumés, renommage de rôle) ; `dotnet test --filter Cutscene` : 2174 réussis, 0 échec ; builds des deux solutions : 0 erreur. `CutsceneDirector.cs` n'est pas touché.
 
 ## Phase 2 — Fondu
 

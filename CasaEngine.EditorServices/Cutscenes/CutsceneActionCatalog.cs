@@ -20,6 +20,7 @@ public static class CutsceneActionCatalog
     public const string TimingCategory = "Timing";
     public const string MovementCategory = "Movement";
     public const string AnimationCategory = "Animation";
+    public const string EntityCategory = "Entity";
     public const string SpritesCategory = "Sprites";
     public const string CameraCategory = "Camera";
     public const string AudioCategory = "Audio";
@@ -42,6 +43,7 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.MoveBy, MovementCategory),
         new(CutsceneActionTypes.RestoreTransform, MovementCategory),
         new(CutsceneActionTypes.PlayClip, AnimationCategory),
+        new(CutsceneActionTypes.SetVisible, EntityCategory),
         new(CutsceneActionTypes.ShowSprite, SpritesCategory),
         new(CutsceneActionTypes.HideSprite, SpritesCategory),
         new(CutsceneActionTypes.MoveSprite, SpritesCategory),
@@ -106,6 +108,7 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.MoveRelative => new MoveRelativeCutsceneActionData(),
             CutsceneActionTypes.MoveBy => new MoveByCutsceneActionData(),
             CutsceneActionTypes.RestoreTransform => new RestoreTransformCutsceneActionData(),
+            CutsceneActionTypes.SetVisible => new SetVisibleCutsceneActionData(),
             CutsceneActionTypes.ExitOnInput => new ExitOnInputCutsceneActionData(),
             _ => throw new ArgumentException($"'{type}' is not an action type of the catalogue.", nameof(type)),
         };

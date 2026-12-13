@@ -35,4 +35,5 @@ public static class CutsceneActionTypes
     public const string MoveRelative = "MoveRelative";
     public const string MoveBy = "MoveBy";
     public const string RestoreTransform = "RestoreTransform";
+    public const string SetVisible = "SetVisible";
 }

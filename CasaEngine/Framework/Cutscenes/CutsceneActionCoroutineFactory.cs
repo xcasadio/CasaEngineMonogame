@@ -663,6 +663,26 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case SetVisibleCutsceneActionData setVisibleAction:
+                {
+                    // ADR-0319: instantaneous. Visibility only affects rendering (ADR-0256), so the entity goes on updating.
+                    Entity visibleEntity = ResolveEntity(world, owner, setVisibleAction.EntityName);
+                    if (visibleEntity == null)
+                    {
+                        FailPlay(owner, $"SetVisible: entity '{setVisibleAction.EntityName}' was not found in the world.", playToken);
+                        yield break;
+                    }
+
+                    if (setVisibleAction.Visible is not { } visible)
+                    {
+                        FailPlay(owner, $"SetVisible: the action on entity '{setVisibleAction.EntityName}' has no visible value.", playToken);
+                        yield break;
+                    }
+
+                    visibleEntity.IsVisible = visible;
+                    break;
+                }
+
             case SequenceCutsceneActionData sequenceAction:
                 for (int index = 0; index < sequenceAction.Actions.Count; index++)
                 {
