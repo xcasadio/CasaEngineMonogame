@@ -231,10 +231,13 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
   - En-tête, source, statut et barre Save / Reload restent au-dessus. Dans le `MGInspector` (clé `texture`) : catégorie « Image » (fichier image, lecture seule) et « Sampler » : Filter, Address U, V, W en énumérations (liste déroulante par défaut de MGUI) et Max anisotropy en nombre borné 1 à 16 (c'était une liste de 16 textes). Chaque écriture appelle `TryApplySamplerEdit`, donc l'entrée d'historique de T0.4 ; le même texte ne crée rien. L'annulation reconstruit l'arbre. `LoadAsset` valide le texte en cours de saisie avant de changer de document. `CreateChoiceRow` et les anciens champs sont supprimés.
   - Tests : `TextureAssetDocumentPanelTests` (4 : contenu et absence de ligne faite à la main, écriture + annulation + reprise, valeur identique, anisotropie). Smoke `--document-undo-smoke` Texture sur la copie jetable de `PixelUiSample` : `edit dirty=True`, `undo restored=True dirty=False`, `redo dirty=True`, `reload undo=False dirty=False`, `close context=False`. `--set-texture-sampler texture_filter=Anisotropic` : « Updated texture sampler … (saved file: texture_filter=Anisotropic) ».
 
-### ⏳ T1.3 — StaticModel (document)
+### ✅ T1.3 — StaticModel (document)
 
 - Fichiers : `StaticModelAssetDocumentPanel.cs` (un groupe par maillage, matériau en propriété d'asset avec « None » = réinitialisation, avec historique), tests nouveaux.
 - Commit : `refactor(editor): show the static model inspector in the inspector control with undo`
+- Note de validation (2026-12-13) :
+  - Dans le `MGInspector` (clé `staticmodel`) : catégorie « Meshes », un groupe par maillage (sommets et indices en lecture seule, matériau), un sous-groupe par sous-maillage (primitives en lecture seule, matériau). Le matériau est une propriété d'asset avec une clé d'éditeur propre (`static-model-material`, sélecteur d'asset réduit aux assets `material`, sur `EditorAssetValueEditor`) ; la réinitialisation vaut « None » (`Guid.Empty`). Chaque écriture appelle `TryApplyMaterial` (historique de T0.4). Les lignes faites à la main (`CreateMaterialRow`, bouton « None », texte de l'identifiant) sont supprimées : l'identifiant brut n'est plus affiché, le sélecteur montre le nom de l'asset.
+  - Tests : `StaticModelAssetDocumentPanelTests` (4 : contenu, écriture + annulation + reprise, réinitialisation annulable, même matériau). Smoke `--document-undo-smoke` StaticModel sur la copie jetable de `PerspectiveCameraSample` : les 5 lignes attendues sans `save`. `--set-static-model-material 0=<box-material>` : « Updated static model material … (saved file: mesh 0 material_asset_id=…) ».
 
 ### ⏳ T1.4 — AnimationClip
 

@@ -12,6 +12,7 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Models;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using MGUI.Core.UI.Text;
 using MGUI.Shared.Text;
 using Microsoft.Xna.Framework;
@@ -36,6 +37,12 @@ namespace CasaEngine.Editor.Controls;
 /// </remarks>
 internal sealed class StaticModelAssetDocumentPanel : IDisposable
 {
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "staticmodel";
+
+    /// <summary>Editor key of a material property: an asset selector narrowed to the catalogued <c>material</c> assets.</summary>
+    internal const string MaterialEditorKey = "static-model-material";
+
     private readonly MGWindow _window;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
@@ -46,7 +53,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
-    private MGStackPanel _meshStack;
+    private MGInspector _inspector;
     private ModelPreviewViewport _viewport;
     private WorldViewportPanel _viewportPanel;
     private string _statusMessage = string.Empty;
@@ -145,9 +152,12 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         return _viewportContent;
     }
 
+    /// <summary>The inspector control of the panel, created by <see cref="CreateInspectorContent"/>. For tests.</summary>
+    internal MGInspector Inspector => _inspector;
+
     /// <summary>
-    /// The Inspector content of the tab: the model name and file, the status line, Save and Reload, and the meshes with their
-    /// material pickers. Shown by the editor's Inspector while the tab is the active document; built on first call.
+    /// The Inspector content of the tab: the model name and file, the status line, Save and Reload, and in an
+    /// <see cref="MGInspector"/> the meshes and sub-meshes with their material pickers. Shown by the editor's Inspector while the tab is the active document; built on first call.
     /// </summary>
     public MGElement CreateInspectorContent()
     {
@@ -184,28 +194,29 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         toolbar.TryAddChild(CreateButton("Save", () => TrySaveLoadedAsset(out _)));
         toolbar.TryAddChild(CreateButton("Reload", () => ReloadFromDisk()));
 
-        _meshStack = new MGStackPanel(_window, Orientation.Vertical)
+        // The meshes: one inspector, kept for the panel's lifetime, with its own scrolling and search.
+        InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
+        registry.Register<Guid>(MaterialEditorKey, CreateMaterialEditor);
+        _inspector = new MGInspector(_window)
         {
-            Spacing = 6,
-            Margin = new Thickness(8, 0, 8, 8),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = registry,
+            Margin = new Thickness(6, 0, 6, 6),
         };
-
-        var content = new MGStackPanel(_window, Orientation.Vertical);
-        content.TryAddChild(_headerText);
-        content.TryAddChild(_sourceText);
-        content.TryAddChild(_statusText);
-        content.TryAddChild(toolbar);
-        content.TryAddChild(_meshStack);
-
-        var scrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
-        scrollViewer.SetContent(content);
+        DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
 
         var root = new MGDockPanel(_window)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
-        root.TryAddChild(scrollViewer, Dock.Top);
+        root.TryAddChild(_headerText, Dock.Top);
+        root.TryAddChild(_sourceText, Dock.Top);
+        root.TryAddChild(_statusText, Dock.Top);
+        root.TryAddChild(toolbar, Dock.Top);
+        root.TryAddChild(_inspector, Dock.Top);
         _inspectorRoot = root;
 
         RefreshInspectorRows();
@@ -237,6 +248,9 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
 
         StaticModel previousModel = _document?.Model;
+
+        // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
+        _inspector?.CommitPendingEdit();
         _document = document;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
@@ -406,17 +420,16 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
 
     private void RefreshInspectorRows()
     {
-        if (_meshStack == null)
+        if (_inspector == null)
         {
             return;
         }
-
-        _meshStack.TryRemoveAll();
 
         if (_document == null)
         {
             _headerText.Text = "[b]Static model[/b]";
             _sourceText.Text = "No static model asset loaded.";
+            _inspector.Tree = InspectorTree.Empty;
             return;
         }
 
@@ -424,33 +437,58 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         _headerText.Text = "[b]" + FTTokenizer.EscapeMarkdown(model.Name ?? string.Empty) + "[/b]";
         _sourceText.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
+        var builder = new InspectorBuilder();
+        var meshes = builder.Category("meshes", "Meshes");
         if (model.Meshes.Count == 0)
         {
-            _meshStack.TryAddChild(new MGTextBlock(_window, "This model has no mesh."));
+            meshes.Header("none", "This model has no mesh.");
         }
 
         for (int meshIndex = 0; meshIndex < model.Meshes.Count; meshIndex++)
         {
             StaticModelMesh mesh = model.Meshes[meshIndex];
-            _meshStack.TryAddChild(new MGTextBlock(_window,
-                $"[b]Mesh {meshIndex}[/b]  {FTTokenizer.EscapeMarkdown(mesh.Name ?? string.Empty)}  [opacity=0.65]{mesh.GetVertices().Count} vertices, {mesh.GetIndices().Count} indices[/opacity]")
-            {
-                WrapText = true,
-            });
-            _meshStack.TryAddChild(CreateMaterialRow(meshIndex, StaticModelAssetDocument.WholeMesh, 0));
+            var meshGroup = meshes.Group($"mesh{meshIndex}", string.IsNullOrWhiteSpace(mesh.Name) ? $"Mesh {meshIndex}" : $"Mesh {meshIndex}  {mesh.Name}");
+            int vertexCount = mesh.GetVertices().Count;
+            int indexCount = mesh.GetIndices().Count;
+            meshGroup.Property("vertices", new InspectorProperty<int>(() => vertexCount), "Vertices");
+            meshGroup.Property("indices", new InspectorProperty<int>(() => indexCount), "Indices");
+            AddMaterialProperty(meshGroup, meshIndex, StaticModelAssetDocument.WholeMesh);
 
             for (int subMeshIndex = 0; subMeshIndex < mesh.SubMeshes.Count; subMeshIndex++)
             {
                 SubMesh subMesh = mesh.SubMeshes[subMeshIndex];
-                _meshStack.TryAddChild(new MGTextBlock(_window,
-                    $"Sub-mesh {subMeshIndex}  {FTTokenizer.EscapeMarkdown(subMesh.SlotName ?? string.Empty)}  [opacity=0.65]{subMesh.PrimitiveCount} primitives[/opacity]")
-                {
-                    Margin = new Thickness(16, 0, 0, 0),
-                    WrapText = true,
-                });
-                _meshStack.TryAddChild(CreateMaterialRow(meshIndex, subMeshIndex, 16));
+                var subMeshGroup = meshGroup.Group(
+                    $"submesh{subMeshIndex}",
+                    string.IsNullOrWhiteSpace(subMesh.SlotName) ? $"Sub-mesh {subMeshIndex}" : $"Sub-mesh {subMeshIndex}  {subMesh.SlotName}");
+                int primitiveCount = subMesh.PrimitiveCount;
+                subMeshGroup.Property("primitives", new InspectorProperty<int>(() => primitiveCount), "Primitives");
+                AddMaterialProperty(subMeshGroup, meshIndex, subMeshIndex);
             }
         }
+
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
+    }
+
+    /// <summary>The material of a mesh or sub-mesh: an asset selector narrowed to the materials, written by
+    /// <see cref="TryApplyMaterial"/> (an entry of the editor history); resetting it sets no material.</summary>
+    private void AddMaterialProperty(InspectorNodeBuilder parent, int meshIndex, int subMeshIndex)
+    {
+        parent.Property(
+            "material",
+            new InspectorProperty<Guid>(
+                    () => _document != null ? _document.GetMaterialAssetId(meshIndex, subMeshIndex) : Guid.Empty,
+                    materialId => TryApplyMaterial(meshIndex, subMeshIndex, materialId, out _))
+                .WithEditorKey(MaterialEditorKey)
+                .WithDefaultValue(Guid.Empty),
+            "Material");
+    }
+
+    private static IInspectorValueEditor CreateMaterialEditor(MGWindow window)
+    {
+        var editor = new EditorAssetValueEditor(window);
+        editor.Selector.Filter = static assetInfo => string.Equals(assetInfo.AssetType, StaticModelAssetDocument.MaterialAssetType, StringComparison.OrdinalIgnoreCase);
+        return editor;
     }
 
     /// <summary>Shows the model of the document in the preview world, or empties the world when there is none to show.</summary>
@@ -494,69 +532,6 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         _viewport.ShowModel(_document.Model);
         _viewportPanel?.SetSelectedEntity(null);
         _document.Model.RefreshResolvedMaterials(_editorRuntime.AssetContentManager);
-    }
-
-    private MGElement CreateMaterialRow(int meshIndex, int subMeshIndex, int indent)
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 6,
-            Margin = new Thickness(indent, 0, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        Guid current = _document.GetMaterialAssetId(meshIndex, subMeshIndex);
-        var idText = new MGTextBlock(_window, FormatMaterialId(current))
-        {
-            Opacity = 0.7f,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        var selector = new AssetSelector(_window)
-        {
-            AssetId = current,
-            MinWidth = 200,
-            Filter = static assetInfo => string.Equals(assetInfo.AssetType, StaticModelAssetDocument.MaterialAssetType, StringComparison.OrdinalIgnoreCase),
-        };
-        selector.AssetChanged += (_, materialId) =>
-        {
-            if (TryApplyMaterial(meshIndex, subMeshIndex, materialId, out string _))
-            {
-                idText.Text = FormatMaterialId(materialId);
-            }
-        };
-
-        var clearButton = new MGButton(_window, _ =>
-        {
-            if (TryApplyMaterial(meshIndex, subMeshIndex, Guid.Empty, out string _))
-            {
-                selector.AssetId = Guid.Empty;
-                idText.Text = FormatMaterialId(Guid.Empty);
-            }
-        })
-        {
-            PreferredWidth = 60,
-        };
-        clearButton.SetContent(new MGTextBlock(_window, "None")
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        row.TryAddChild(new MGTextBlock(_window, "Material")
-        {
-            PreferredWidth = 60,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        row.TryAddChild(selector);
-        row.TryAddChild(clearButton);
-        row.TryAddChild(idText);
-        return row;
-    }
-
-    private static string FormatMaterialId(Guid materialId)
-    {
-        return materialId == Guid.Empty ? "none" : materialId.ToString("D");
     }
 
     private static string DescribeMaterial(Guid materialId)
