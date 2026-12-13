@@ -68,7 +68,10 @@ Releasing a clock while it is drawn closes its scope.
   step it is for. Ignored once the current state is replaced, during a cross-fade, with an animation graph or an enabled
   layer. Joints only, without post-processing (constraints, foot lock); under applied root motion the root stays at its
   bind. `ResetInterpolation` on the entity root also resets the skeletons of the entity.
-- Step systems and manual-clock cutscene directors are not interpolated yet (later phases of ADR-0318).
+- Character motion: commit in `CharacterMotionSystem.AfterStep` with `CurrentStepLateSeconds`, so that steps run late in
+  an update are dated at their own time ([walk-mesh.md](walk-mesh.md)); `CharacterControllerComponent.Teleport` resets the
+  interpolation of its entity.
+- Manual-clock cutscene directors are not interpolated yet (later phases of ADR-0318).
 
 ## Demo
 

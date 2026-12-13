@@ -273,7 +273,7 @@ Aucune modification préexistante dans l'arbre de travail.
 
 ## Phase 4 — Horloges des systèmes à pas
 
-### ⏳ T4.1 — Téléportation et pas des personnages
+### ✅ T4.1 — Téléportation et pas des personnages
 
 - Objectif : `CharacterControllerComponent.Teleport` remet à zéro l'interpolation de son entité (D3). `CharacterMotionSystem` expose `CurrentStepLateSeconds`, valide pendant `BeforeStep`/`AfterStep` : le reste de l'accumulateur après ce pas, c'est-à-dire le retard du pas sur la fin de la mise à jour (D12, exigence M4 du plan du jeu). C'est le jeu qui valide le pas de son horloge, dans `AfterStep`, quand un cycle a tourné, par `Commit(CurrentStepLateSeconds)` (D2). La doc du système montre ce branchement.
 - Fichiers : `CharacterMotionSystem.cs`, `CharacterControllerComponent.WalkMesh.cs` (ou `CharacterControllerComponent.cs`), `docs/engine/` (doc du mouvement des personnages), `CasaEngine.Tests/Scene/CharacterMotionRenderInterpolationTests.cs`.
@@ -282,6 +282,7 @@ Aucune modification préexistante dans l'arbre de travail.
   2. Tests : même nombre de pas, mêmes positions qu'avant pour une même suite de mises à jour ; une horloge validée dans `AfterStep` un pas sur deux (cycle à deux pas) : la position dessinée avance à chaque image, sans palier ; pas à 30 Hz sous des images variables autour de 144 Hz : position dessinée linéaire en temps (tolérance de T2.1) ; **gel** : `TimeScale` à 0 ou `FixedTimeStep` immense, `Alpha` et la position dessinée figés ; téléportation : pas d'interpolation sur le saut.
 - Validation : build, tests.
 - Commit : `feat(character): reset render interpolation on teleport`
+- Note (2026-12-13) : `Teleport(position, triangleId)` (que `Teleport(position)` appelle) remet l'interpolation de la racine à zéro après la pose sur le triangle, squelettes de l'entité compris (T3.3). `CurrentStepLateSeconds` vaut, pendant un pas, ce que l'accumulateur garde après lui ; quand `MaxStepsPerFrame` est atteint, le reste est abandonné et seuls les pas encore à faire comptent (le dernier pas finit la mise à jour). Hors d'un pas et à pas variable : 0. Doc : `docs/engine/walk-mesh.md` (branchement), `docs/engine/render-interpolation.md`. Limite : en mode cap, si le triangle d'une téléportation n'est connu qu'à la première mise à jour (pas de champ encore), la remise sur le plan du triangle se fait à ce pas et est dessinée interpolée. 8 tests (`CharacterMotionRenderInterpolationTests`) ; mutations : sans `CurrentStepLateSeconds` dans le `Commit`, les tests de linéarité à 30 Hz et du cycle à deux pas échouent ; sans la remise à zéro, celui de la téléportation échoue. Suite complète : 12 131 sur 12 132, l'échec étant un test d'allocation instable de T3.3 (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`). Les tests d'allocation lancés ensemble (filtre `DoesNotAllocate|NoAllocation`) échouent aussi par intermittence sur `main` (`0ca12b91d`, worktree temporaire : un passage sur trois, avec `SolidInteractionTests.Query_DoesNotAllocate`, qui ne touche pas ce plan) ; chaque classe passe seule sur cette branche. Hors du périmètre.
 
 ### ⏳ T4.2 — Directeur à horloge manuelle
 

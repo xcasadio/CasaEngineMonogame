@@ -87,6 +87,15 @@ controller.SetMoveIntent(new Vector2(0f, 1f), MoveIntentSource.Player);
 
 - `World.CharacterMotionFixedTimeStep` (saved as `character_motion_fixed_step` when above 0) sets `CharacterMotionSystem.FixedTimeStep`. With 0 a step is the whole frame.
 - `CharacterMotionSystem.BeforeStep` and `AfterStep` (`Action<float>`, the duration of the step) run once per step, the first before the commands and the controllers, the second after them, without allocation.
+- `CharacterMotionSystem.CurrentStepLateSeconds`, during a step, is how late that step is on the end of the update: what the accumulator still holds after it (0 in the variable-step mode, and only the steps still to run when `MaxStepsPerFrame` drops the remainder). A game that draws its characters interpolated (ADR-0318, [render-interpolation.md](render-interpolation.md)) validates the step of its clock there:
+
+```csharp
+var clock = world.RuntimeSystems.CreateRenderInterpolationClock(fixedStep);
+character.RootComponent.AttachRenderInterpolation(clock);
+world.CharacterMotion.AfterStep += _ => clock.Commit(world.CharacterMotion.CurrentStepLateSeconds);
+```
+
+  `Teleport` resets the interpolation of the character's entity: the jump is not drawn as a movement.
 - The simulation space `identity_3d_z_up` has Z up and an identity render. `MoveTo` follows the horizontal axes of the controller, so it works with Z up as with Y up.
 
 ## `MoveTo`
