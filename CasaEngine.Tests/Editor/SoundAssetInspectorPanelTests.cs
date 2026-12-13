@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.Audio;
 using CasaEngine.Engine.Environment;
@@ -280,6 +281,129 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         // The png is filtered out, wav and ogg stay (case-insensitively).
         Assert.All(selectors, selector =>
             Assert.Equal(new[] { FileA, FileB, FileC }, selector.GetPickableAssets().Select(info => info.Id)));
+    }
+
+    // ───────────────────────── editor history (ADR-0314) ─────────────────────────
+
+    private string UseAHistoryContext(Rig rig)
+    {
+        string contextId = "panel_sound_" + Guid.NewGuid().ToString("N");
+        rig.Panel.SetHistoryContextId(contextId);
+        return contextId;
+    }
+
+    private static void RemoveHistory(string contextId)
+    {
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        EditorHistoryService.Current.Remove(context);
+        EditorDirtyStateService.Current.Remove(context);
+    }
+
+    [Fact]
+    public void AnEditWithAHistoryContext_IsOneEntryOfTheHistory_NotAFlagOfThePanel_AndUndoAndRedoFollowIt()
+    {
+        var rig = Open(CreateAsset());
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            FieldsOfRow(rig.Content, "Volume")[0].Value = 0.5f;
+
+            Assert.Equal(0.5f, rig.Asset.Volume);
+            Assert.False(rig.Panel.IsDirty);
+            Assert.True(rig.Panel.IsModified);
+            Assert.True(EditorDirtyStateService.Current.IsDirty(context));
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+            Assert.Equal("Set Volume", stack.UndoDescription);
+
+            stack.Undo();
+            Assert.Equal(1f, rig.Asset.Volume);
+            Assert.False(rig.Panel.IsModified);
+            Assert.Equal(1f, FieldsOfRow(rig.Content, "Volume")[0].Value);
+
+            stack.Redo();
+            Assert.Equal(0.5f, rig.Asset.Volume);
+            Assert.True(rig.Panel.IsModified);
+            Assert.Equal(0.5f, FieldsOfRow(rig.Content, "Volume")[0].Value);
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
+    }
+
+    [Fact]
+    public void AnEditThatChangesNothing_AddsNoEntry_AndTheRemoteApplyChangeUsesTheSameHistory()
+    {
+        var rig = Open(CreateAsset());
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            Assert.True(rig.Panel.ApplyChange(asset => asset.Volume = asset.Volume));
+            Assert.False(EditorHistoryService.Current.TryGet(context, out _));
+
+            Assert.True(rig.Panel.ApplyChange(asset => asset.Pitch = 0.25f));
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+            Assert.True(stack.CanUndo);
+            Assert.False(rig.Panel.IsDirty);
+
+            stack.Undo();
+            Assert.Equal(0f, rig.Asset.Pitch);
+            Assert.False(rig.Panel.IsModified);
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
+    }
+
+    [Fact]
+    public void AddingAndRemovingAnEmptyVariationEntry_AreEntriesToUndo()
+    {
+        var rig = Open(CreateAsset());
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            rig.Panel.AddVariationFile();
+            Assert.Single(rig.Asset.VariationAudioFileAssetIds);
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+
+            stack.Undo();
+            Assert.Empty(rig.Asset.VariationAudioFileAssetIds);
+            Assert.Single(Selectors(rig.Content));
+            Assert.False(rig.Panel.IsModified);
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
+    }
+
+    [Fact]
+    public void ReloadingFromDisk_ForgetsTheHistory_AndLeavesTheDocumentUnmodified()
+    {
+        var rig = Open(CreateAsset());
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out var error), error);
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            FieldsOfRow(rig.Content, "Volume")[0].Value = 0.5f;
+            Assert.True(rig.Panel.IsModified);
+
+            Assert.True(rig.Panel.ReloadFromDisk());
+
+            Assert.Equal(1f, rig.Asset.Volume);
+            Assert.False(rig.Panel.IsModified);
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+            Assert.False(stack.CanUndo);
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
     }
 
     // ───────────────────────── variation files ─────────────────────────

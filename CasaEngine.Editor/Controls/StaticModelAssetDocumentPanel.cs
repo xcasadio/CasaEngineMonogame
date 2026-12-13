@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.StaticModels;
@@ -53,6 +55,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
     private string _loadedRelativePath;
     private bool _isDirty;
     private bool _disposed;
+    private readonly DocumentInspectorHistory _history;
 
     /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
     public StaticModelAssetDocumentPanel(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime, IWindowInputSource windowInputSource = null)
@@ -63,6 +66,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.StaticModel, OnDocumentChanged);
     }
 
     public StaticModelAssetDocument Document => _document;
@@ -75,6 +79,20 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
     public string StatusMessage => _statusMessage;
 
     public event Action<StaticModelAssetDocumentPanel> DirtyStateChanged;
+
+    /// <summary>
+    /// Gives the panel the id of its history context (the id of its tab). From then on a material edit is an entry of the editor
+    /// history (ADR-0314, D2) and the modified state of the document is the history's, not the panel's own flag; without it an
+    /// edit only marks the panel modified.
+    /// </summary>
+    public void SetHistoryContextId(string historyContextId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(historyContextId);
+        _history.ContextId = historyContextId;
+    }
+
+    /// <summary>True when the document is modified: its history says so, or an edit that no history holds marked the panel.</summary>
+    public bool IsModified => _isDirty || _history.IsModified;
 
     public static bool TryLoadAsset(string fullPath, out StaticModelAssetDocument document, out string error)
     {
@@ -222,6 +240,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         _document = document;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
+        _history.MarkSaved();
         RefreshInspector();
         FrameModel();
 
@@ -246,6 +265,8 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
             return false;
         }
 
+        // The file replaces the document: what the history holds no longer applies to it.
+        _history.Clear();
         LoadAsset(document, fullPath);
         SetStatus($"Reloaded {_loadedRelativePath}");
         return true;
@@ -296,6 +317,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         {
             EditorAssetWriterService.SaveAsset(_loadedRelativePath, _document.Model, EditorAssetSaveSource.StaticModelEditorPanel);
             SetDirty(false);
+            _history.MarkSaved();
             SetStatus($"Saved {_loadedRelativePath}");
             return true;
         }
@@ -329,18 +351,51 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         }
     }
 
-    private bool TryApplyMaterial(int meshIndex, int subMeshIndex, Guid materialId, out string error)
+    /// <summary>Sets the material of a mesh or sub-mesh as an entry of the editor history (the panel is marked modified when no
+    /// history holds it); nothing is recorded when it already has that material, and nothing changes on failure.</summary>
+    internal bool TryApplyMaterial(int meshIndex, int subMeshIndex, Guid materialId, out string error)
     {
-        if (!_document.TrySetMaterial(meshIndex, subMeshIndex, materialId, out error))
+        StaticModelAssetDocument document = _document;
+        Guid before = document.GetMaterialAssetId(meshIndex, subMeshIndex);
+
+        // Writing the current material back checks the indices before anything is recorded.
+        if (!document.TrySetMaterial(meshIndex, subMeshIndex, before, out error))
         {
             SetStatus($"Cannot set the material: {error}");
             return false;
         }
 
-        RefreshPreviewMaterials();
-        SetDirty(true);
+        var outcome = _history.Apply(
+            $"Material of mesh {meshIndex}",
+            before,
+            materialId,
+            id => document.TrySetMaterial(meshIndex, subMeshIndex, id, out _));
+        if (outcome == DocumentChangeOutcome.Untracked)
+        {
+            SetDirty(true);
+        }
+
+        if (outcome == DocumentChangeOutcome.Unchanged)
+        {
+            // The check above dropped the resolved material of the mesh: resolve it again.
+            RefreshPreviewMaterials();
+            SetStatus($"Mesh {meshIndex} material = {DescribeMaterial(materialId)}");
+            return true;
+        }
+
         SetStatus($"Mesh {meshIndex} material = {DescribeMaterial(materialId)} (not saved)");
         return true;
+    }
+
+    /// <summary>After a change, an undo or a redo: the preview shows the materials again, and after an undo or a redo the rows show them too.</summary>
+    private void OnDocumentChanged(bool rebuildInspector)
+    {
+        RefreshPreviewMaterials();
+        if (rebuildInspector)
+        {
+            RefreshInspectorRows();
+            SetStatus(IsModified ? "Materials changed (not saved)" : "Materials are as saved");
+        }
     }
 
     private void RefreshInspector()

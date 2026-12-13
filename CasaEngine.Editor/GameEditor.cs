@@ -774,6 +774,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationParticleEditAttempted = false;
         _automationParticleEdited = false;
         _automationParticleUndoRedoAttempted = false;
+        _automationDocumentUndoAttempted = false;
+        _automationDocumentUndoAt = TimeSpan.Zero;
         _automationParticleUndoSucceeded = false;
         _automationParticleRedoSucceeded = false;
         _automationParticleDropAttempted = false;
@@ -5733,6 +5735,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             inspectorPanel = new SoundAssetInspectorPanel(_mainWindow, _editorRuntime);
             inspectorPanel.DirtyStateChanged += OnSoundInspectorDirtyStateChanged;
+            inspectorPanel.SetHistoryContextId(panelId);
             _soundInspectorPanels.Add(panelId, inspectorPanel);
         }
 
@@ -5801,6 +5804,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             texturePanel = new TextureAssetDocumentPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             texturePanel.DirtyStateChanged += OnTextureDocumentDirtyStateChanged;
+            texturePanel.SetHistoryContextId(panelId);
             _textureDocumentPanels.Add(panelId, texturePanel);
             createdPanel = true;
         }
@@ -5914,6 +5918,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             staticModelPanel = new StaticModelAssetDocumentPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             staticModelPanel.DirtyStateChanged += OnStaticModelDocumentDirtyStateChanged;
+            staticModelPanel.SetHistoryContextId(panelId);
             _staticModelDocumentPanels.Add(panelId, staticModelPanel);
             createdPanel = true;
         }
@@ -8702,6 +8707,12 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        TryApplyAutomationDocumentUndoSmoke(totalGameTime);
+        if (_automationOptions.DocumentUndoSmoke && !_automationDocumentUndoAttempted)
+        {
+            return;
+        }
+
         TryApplyAutomationMaterialEdit(totalGameTime);
         if (!string.IsNullOrWhiteSpace(_automationOptions.SetMaterialPropertyKey)
             && !_automationMaterialEditAttempted)
@@ -8805,6 +8816,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (_automationParticleUndoRedoAttempted && _automationParticleUndoRedoAt > readyAt)
         {
             readyAt = _automationParticleUndoRedoAt;
+        }
+
+        if (_automationDocumentUndoAttempted && _automationDocumentUndoAt > readyAt)
+        {
+            readyAt = _automationDocumentUndoAt;
         }
 
         if (_automationParticleDropped && _automationParticleDroppedAt > readyAt)
@@ -11352,6 +11368,7 @@ public partial class GameEditor : Game, IObservableUpdate
         builder.AppendLine($"Drop particle asset: {_automationOptions.DropParticleAssetPath ?? "<none>"}");
         builder.AppendLine($"Set particle property: {FormatAutomationParticleEdit()}");
         builder.AppendLine($"Particle undo/redo smoke: {_automationOptions.ParticleUndoRedoSmoke} undo={_automationParticleUndoSucceeded} redo={_automationParticleRedoSucceeded}");
+        builder.AppendLine($"Document undo smoke: {_automationOptions.DocumentUndoSmoke} done={_automationDocumentUndoAttempted}");
         builder.AppendLine($"Set material property: {FormatAutomationMaterialEdit()}");
         builder.AppendLine($"Automation texture edit: {FormatAutomationTextureEdit()}");
         builder.AppendLine($"Automation static model edit: {FormatAutomationStaticModelEdit()}");

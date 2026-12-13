@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Textures;
@@ -58,6 +60,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
     private bool _isDirty;
     private bool _suppressControlCallbacks;
     private bool _disposed;
+    private readonly DocumentInspectorHistory _history;
 
     /// <param name="editorRuntime">The editor runtime that hosts the preview world; null shows no image.</param>
     /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no image.</param>
@@ -69,6 +72,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.Texture, OnDocumentChanged);
     }
 
     public TextureAssetDocument Document => _document;
@@ -81,6 +85,20 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
     public string StatusMessage => _statusMessage;
 
     public event Action<TextureAssetDocumentPanel> DirtyStateChanged;
+
+    /// <summary>
+    /// Gives the panel the id of its history context (the id of its tab). From then on a sampler edit is an entry of the editor
+    /// history (ADR-0314, D2) and the modified state of the document is the history's, not the panel's own flag; without it an
+    /// edit only marks the panel modified.
+    /// </summary>
+    public void SetHistoryContextId(string historyContextId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(historyContextId);
+        _history.ContextId = historyContextId;
+    }
+
+    /// <summary>True when the document is modified: its history says so, or an edit that no history holds marked the panel.</summary>
+    public bool IsModified => _isDirty || _history.IsModified;
 
     public static bool TryLoadAsset(string fullPath, out TextureAssetDocument document, out string error)
     {
@@ -222,6 +240,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         _document = document;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
+        _history.MarkSaved();
         RefreshInspector();
         RefreshImage();
     }
@@ -240,12 +259,15 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
             return false;
         }
 
+        // The file replaces the document: what the history holds no longer applies to it.
+        _history.Clear();
         LoadAsset(document, fullPath);
         SetStatus($"Reloaded {_loadedRelativePath}");
         return true;
     }
 
-    /// <summary>Changes one sampler field and marks the document modified; nothing changes on failure.</summary>
+    /// <summary>Changes one sampler field as an entry of the editor history (the panel is marked modified when no history holds
+    /// it); nothing changes on failure, and nothing is recorded when the field already has the value.</summary>
     public bool TryApplySamplerEdit(string key, string value, out string error)
     {
         if (_document == null)
@@ -254,14 +276,24 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
             return false;
         }
 
-        if (!_document.TryApply(key, value, out error))
+        if (!TextureAssetDocument.TryApply(_document.Sampler, key, value, out SamplerState updated, out error))
         {
             SetStatus($"Cannot set {key}: {error}");
             return false;
         }
 
-        SetDirty(true);
-        SetStatus($"{key} = {TextureAssetDocument.Format(_document.Sampler, key)} (not saved)");
+        string before = TextureAssetDocument.Format(_document.Sampler, key);
+        string after = TextureAssetDocument.Format(updated, key);
+        TextureAssetDocument document = _document;
+        var outcome = _history.Apply($"Texture {key}", before, after, text => document.TryApply(key, text, out _));
+        if (outcome == DocumentChangeOutcome.Untracked)
+        {
+            SetDirty(true);
+        }
+
+        SetStatus(outcome == DocumentChangeOutcome.Unchanged
+            ? $"{key} = {after}"
+            : $"{key} = {after} (not saved)");
         return true;
     }
 
@@ -279,6 +311,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         {
             EditorAssetWriterService.SaveAsset(_loadedRelativePath, _document.Texture, EditorAssetSaveSource.TextureEditorPanel);
             SetDirty(false);
+            _history.MarkSaved();
             SetStatus($"Saved {_loadedRelativePath}");
             return true;
         }
@@ -458,6 +491,16 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
     {
         _previewTexture?.Dispose();
         _previewTexture = null;
+    }
+
+    /// <summary>After an undo or a redo the combos show the sampler again; the first run of an edit leaves them as the user set them.</summary>
+    private void OnDocumentChanged(bool rebuildInspector)
+    {
+        if (rebuildInspector)
+        {
+            RefreshInspector();
+            SetStatus(IsModified ? "Sampler changed (not saved)" : "Sampler is as saved");
+        }
     }
 
     private void SetDirty(bool isDirty)

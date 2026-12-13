@@ -151,7 +151,7 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
   - Chaque ligne de propriété enveloppe maintenant sa ligne de mise en page dans une pile verticale, avec une hauteur minimale de 22 px.
   - 7 tests `InspectorErrorMessageTests` ; suite MGUI 5375/5375 ; build de l'éditeur sans erreur.
 
-### 🧪 T0.3 — Câblage de l'historique et de l'état « modifié » des documents
+### ✅ T0.3 — Câblage de l'historique et de l'état « modifié » des documents
 
 - Objectif : que Ctrl+Z atteigne chaque document de l'Inspector et que la marque « modifié » suive l'annulation (D2). La tâche corrige les manques relevés dans « État vérifié ».
 - Fichiers : `CasaEngine.Editor/History/EditorHistoryContextKind.cs` (`Sound` en fin d'énumération), `History/EditorHistoryContext.cs` (cas Sound), `GameEditor.cs` (état « modifié » du son par `_editorDirtyState` avec `MarkSaved` à l'enregistrement et au rechargement ; `Remove` de l'historique à la fermeture et `Clear` au rechargement pour Sound, Texture et StaticModel ; cas de `RefreshViewsAfterHistoryCommand` pour Sprite, Particle, Sound, Texture, StaticModel, Cutscene et Animation2d quand l'Inspector doit être relu), tests.
@@ -165,8 +165,9 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
   - `RefreshViewsAfterHistoryCommand` : aucun cas ajouté. Les commandes de T0.4 relisent elles-mêmes l'Inspector et l'aperçu de leur panneau dans `Undo` et `Execute` (patron de Particle), et le titre suit déjà `DirtyStateChanged`.
   - La règle « une écriture qui passe par l'historique ne met plus la marque locale » et la pose du contexte sur les panneaux (`SetHistoryContextId`) sont dans T0.4 : sans elles aucun panneau n'écrit encore dans l'historique, donc rien n'est observable avant le smoke. Le `Clear` du bouton Reload des panneaux est aussi dans T0.4.
   - Test mis à jour : `AssetDocumentHistoryContextTests` (le son a maintenant un contexte). Build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
+  - Preuve au niveau de l'éditeur : le smoke `--document-undo-smoke` de T0.4 passe pour les 4 sortes (voir la note de T0.4). T0.3 passe ✅ dans le commit de T0.4.
 
-### ⏳ T0.4 — Briques communes de l'éditeur
+### ✅ T0.4 — Briques communes de l'éditeur
 
 - Objectif : les pièces que chaque vue réutilise, pour ne pas écrire une solution par vue.
 - Fichiers : `CasaEngine.Editor/Inspector/` :
@@ -196,6 +197,15 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
       - Toute autre valeur est un échec.
   - Tests matériau inchangés et verts ; build.
 - Commit : `feat(editor): add shared pieces for document inspectors`
+- Note de validation (2026-12-13) :
+  - Pièces : `DocumentInspectorHistory` (formes instantané et valeur avant / après ; résultat `Recorded`, `Unchanged` ou `Untracked` ; `Clear`, `MarkSaved`), `EditorSliderValueEditor<T>` enregistré sous `EditorInspectorOptions.SliderEditorKey` (`"slider"`, float et int ; le matériau l'utilise, comportement inchangé), `EditorAssetWriterService.TrySerializeAsset` (API publique additive : l'éditeur ne peut pas appeler le sérialiseur interne pour prendre ses instantanés).
+  - Panneaux routés : Sound (`ApplyChange`, ajout et retrait de variation, tous les champs ; instantané du fichier plus les variations vides, que le fichier n'écrit pas), Texture (`TryApplySamplerEdit`, forme valeur), StaticModel (`TryApplyMaterial`, forme valeur), Sprite (`ApplyChange`, instantané). Chacun reçoit `SetHistoryContextId` ; sans contexte (tests, usage isolé) l'ancien comportement reste : la marque du panneau. `ReloadFromDisk` efface l'historique du document ; celui du Sprite refuse toujours de recharger un document modifié, sauf `ReloadFromDisk(discardChanges: true)` (utilisé par le smoke). Les lignes d'interface sont inchangées.
+  - Effet voulu : une valeur inchangée ne marque plus le panneau modifié (D2). Pendant une session Play, l'historique est suspendu : le changement est fait et le panneau se marque lui-même (`Untracked`).
+  - Tests : suite complète 11905 réussis, 1 échec connu d'horloge audio (`OpenAlCallbackDeviceLossTests`), vert une fois relancé seul ; filtre Inspector, Material, Sound, Particle, Remote, History, Sprite, Texture, StaticModel : 2429/2429. 11 tests `DocumentInspectorHistoryTests` (dont la clé du curseur), 4 tests d'historique ajoutés à `SoundAssetInspectorPanelTests`. Deux tests existants adaptés : `AssetDocumentHistoryContextTests` (T0.3) et `MaterialInspectorPanelTests` (le type de l'éditeur curseur s'appelle `EditorSliderValueEditor`).
+  - Smoke `--document-undo-smoke` (fichier `GameEditor.DocumentUndoSmoke.cs`, drapeau dans `EditorAutomationOptions.cs`), sur des copies jetables des projets, un lancement par asset, code de sortie 0. Mondes de départ : `TitleWorld.world` (PixelUiSample) et `CameraWorld.world` (PerspectiveCameraSample), aucun blocage d'automatisation. Lignes obtenues, toutes en niveau Info :
+    - Sound : `edit dirty=True`, `undo restored=True dirty=False`, `redo dirty=True`, `save dirty=False`, `reload undo=False dirty=False`, `close context=False`.
+    - Texture, StaticModel, Sprite : les mêmes sans `save`.
+  - Écarts de l'asset par rapport au texte du plan, pour que l'édition change vraiment quelque chose : (1) le volume de `cursor_move.sound` vaut déjà 1, le maximum : +0,1 est borné, donc le smoke fait +0,1, ou −0,1 quand il dépasserait 1 ; (2) le maillage 0 de `box.staticModel` n'a aucun matériau : « remis à aucun » ne changerait rien, le smoke le règle donc sur le premier matériau du catalogue (`box-material`), puis la seconde modification le remet à son état d'origine ; (3) le filtre de la texture passe de `Point` à `Linear`.
 
 ## Phase 1 — Vues des assets
 

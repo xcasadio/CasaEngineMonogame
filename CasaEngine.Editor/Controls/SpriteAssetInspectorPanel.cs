@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
@@ -38,6 +39,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
     private string? _historyContextId;
     private bool _isDirty;
     private bool _disposed;
+    private readonly DocumentInspectorHistory _history;
 
     public SpriteAssetInspectorPanel(
         MGWindow window,
@@ -49,6 +51,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.Sprite, OnDocumentChanged, CaptureSnapshot, RestoreSnapshot);
     }
 
     public SpriteData? LoadedSpriteData => _spriteData;
@@ -56,6 +59,9 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
     public string? LoadedRelativePath => _loadedRelativePath;
 
     public bool IsDirty => _isDirty;
+
+    /// <summary>True when the document is modified: its history says so (ADR-0314, D2), or a change that no history holds marked the panel.</summary>
+    public bool IsModified => _isDirty || _history.IsModified;
 
     public event Action<SpriteAssetInspectorPanel>? DirtyStateChanged;
 
@@ -107,6 +113,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(historyContextId);
         _historyContextId = historyContextId;
+        _history.ContextId = historyContextId;
     }
 
     public void LoadAsset(SpriteData spriteData, string fullPath)
@@ -128,14 +135,19 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         RefreshInspector();
     }
 
-    public bool ReloadFromDisk()
+    /// <summary>Reads the file again unless the document is modified (its changes are kept).</summary>
+    public bool ReloadFromDisk() => ReloadFromDisk(discardChanges: false);
+
+    /// <summary>Reads the file again; with <paramref name="discardChanges"/> a modified document is replaced too, and its
+    /// history is forgotten.</summary>
+    public bool ReloadFromDisk(bool discardChanges)
     {
         if (string.IsNullOrWhiteSpace(_loadedRelativePath))
         {
             return false;
         }
 
-        if (IsDirty)
+        if (IsModified && !discardChanges)
         {
             return false;
         }
@@ -146,6 +158,8 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
             return false;
         }
 
+        // The file replaces the document: what the history holds no longer applies to it.
+        _history.Clear();
         LoadAsset(spriteData, fullPath);
         return true;
     }
@@ -166,7 +180,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
             return false;
         }
 
-        if (!force && !IsDirty)
+        if (!force && !IsModified)
         {
             return true;
         }
@@ -225,7 +239,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         {
             $"Name: {_spriteData.Name}",
             $"Path: {_loadedRelativePath ?? "<none>"}",
-            $"Dirty: {IsDirty}",
+            $"Dirty: {IsModified}",
             $"Sprite sheet: {FormatAssetReference(_spriteData.SpriteSheetAssetId)}",
             $"Location: {_spriteData.PositionInTexture.X},{_spriteData.PositionInTexture.Y},{_spriteData.PositionInTexture.Width},{_spriteData.PositionInTexture.Height}",
             $"Origin: {_spriteData.Origin.X},{_spriteData.Origin.Y}",
@@ -330,20 +344,16 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         };
         textureRectanglePanel.TryAddChild(BuildPropertyRow("X", CreateIntField(_spriteData.PositionInTexture.X, -32768, 32768, value => ApplyChange(() =>
                 _spriteData.PositionInTexture = new Rectangle(value, _spriteData.PositionInTexture.Y, _spriteData.PositionInTexture.Width, _spriteData.PositionInTexture.Height),
-            "Location X",
-            RefreshPreviewState))));
+            "Location X"))));
         textureRectanglePanel.TryAddChild(BuildPropertyRow("Y", CreateIntField(_spriteData.PositionInTexture.Y, -32768, 32768, value => ApplyChange(() =>
                 _spriteData.PositionInTexture = new Rectangle(_spriteData.PositionInTexture.X, value, _spriteData.PositionInTexture.Width, _spriteData.PositionInTexture.Height),
-            "Location Y",
-            RefreshPreviewState))));
+            "Location Y"))));
         textureRectanglePanel.TryAddChild(BuildPropertyRow("W", CreateIntField(_spriteData.PositionInTexture.Width, 1, 32768, value => ApplyChange(() =>
                 _spriteData.PositionInTexture = new Rectangle(_spriteData.PositionInTexture.X, _spriteData.PositionInTexture.Y, value, _spriteData.PositionInTexture.Height),
-            "Location Width",
-            RefreshPreviewState))));
+            "Location Width"))));
         textureRectanglePanel.TryAddChild(BuildPropertyRow("H", CreateIntField(_spriteData.PositionInTexture.Height, 1, 32768, value => ApplyChange(() =>
                 _spriteData.PositionInTexture = new Rectangle(_spriteData.PositionInTexture.X, _spriteData.PositionInTexture.Y, _spriteData.PositionInTexture.Width, value),
-            "Location Height",
-            RefreshPreviewState))));
+            "Location Height"))));
 
         _contentStack.TryAddChild(BuildPropertyRow("", textureRectanglePanel));
 
@@ -354,12 +364,10 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         };
         originPanel.TryAddChild(BuildPropertyRow("X", CreateIntField(_spriteData.Origin.X, -32768, 32768, value => ApplyChange(() =>
                 _spriteData.Origin = new Point(value, _spriteData.Origin.Y),
-            "X",
-            RefreshPreviewState))));
+            "X"))));
         originPanel.TryAddChild(BuildPropertyRow("Y", CreateIntField(_spriteData.Origin.Y, -32768, 32768, value => ApplyChange(() =>
                 _spriteData.Origin = new Point(_spriteData.Origin.X, value),
-            "Y",
-            RefreshPreviewState))));
+            "Y"))));
         _contentStack.TryAddChild(BuildPropertyRow("", originPanel));
 
         _contentStack.TryAddChild(BuildSectionHeader($"Sockets ({_spriteData.Sockets.Count})"));
@@ -466,7 +474,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         {
             Name = $"Socket{_spriteData.Sockets.Count + 1}",
             Position = Point.Zero,
-        }), "Add Socket", RefreshInspector);
+        }), "Add Socket", rebuildInspector: true);
     }
 
     private void RemoveSocket(Socket socket)
@@ -476,7 +484,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
             return;
         }
 
-        ApplyChange(() => _spriteData.Sockets.Remove(socket), "Remove Socket", RefreshInspector);
+        ApplyChange(() => _spriteData.Sockets.Remove(socket), "Remove Socket", rebuildInspector: true);
     }
 
     private void AddRectangleCollision()
@@ -489,7 +497,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         ApplyChange(() => _spriteData.CollisionShapes.Add(new Collision2d
         {
             Shape = new ShapeRectangle(16f, 16f),
-        }), "Add Rectangle Collision", RefreshInspector);
+        }), "Add Rectangle Collision", rebuildInspector: true);
     }
 
     private void AddCircleCollision()
@@ -502,7 +510,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         ApplyChange(() => _spriteData.CollisionShapes.Add(new Collision2d
         {
             Shape = new ShapeCircle { Radius = 8f },
-        }), "Add Circle Collision", RefreshInspector);
+        }), "Add Circle Collision", rebuildInspector: true);
     }
 
     private void RemoveCollision(Collision2d collision)
@@ -512,7 +520,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
             return;
         }
 
-        ApplyChange(() => _spriteData.CollisionShapes.Remove(collision), "Remove Collision", RefreshInspector);
+        ApplyChange(() => _spriteData.CollisionShapes.Remove(collision), "Remove Collision", rebuildInspector: true);
     }
 
     private void RefreshPreviewState()
@@ -555,18 +563,68 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
     private Guid GetLoadedSpriteAssetId()
         => _spriteData?.AssetId != Guid.Empty ? _spriteData.AssetId : _spriteData?.Id ?? Guid.Empty;
 
-    private void ApplyChange(Action applyChange, string label, Action? afterApply = null)
+    private void ApplyChange(Action applyChange, string label, bool rebuildInspector = false)
     {
         if (_spriteData == null)
         {
             return;
         }
 
-        applyChange();
-        SetDirty(true);
-        RefreshPreviewState();
-        afterApply?.Invoke();
+        // One entry of the editor history (nothing when the sprite ends up the same); the panel flag only marks a change no history holds.
+        if (_history.Apply(label, applyChange, rebuildInspector) == DocumentChangeOutcome.Untracked)
+        {
+            SetDirty(true);
+        }
     }
+
+    /// <summary>After a change, an undo or a redo: the preview shows the sprite again, and the rows are rebuilt when asked.</summary>
+    private void OnDocumentChanged(bool rebuildInspector)
+    {
+        RefreshPreviewState();
+        if (rebuildInspector)
+        {
+            RefreshInspector();
+        }
+    }
+
+    private string CaptureSnapshot()
+    {
+        return EditorAssetWriterService.TrySerializeAsset(_spriteData, out JObject document)
+            ? document.ToString(Newtonsoft.Json.Formatting.None)
+            : string.Empty;
+    }
+
+    /// <summary>Replaces the sprite by a snapshot of itself, keeping what the file does not hold (its catalog id, name and file name).</summary>
+    private void RestoreSnapshot(string snapshot)
+    {
+        if (_spriteData == null)
+        {
+            return;
+        }
+
+        var restored = new SpriteData();
+        restored.Load(JObject.Parse(snapshot));
+        restored.FileName = _spriteData.FileName;
+        restored.AssetId = _spriteData.AssetId;
+        restored.Name = _spriteData.Name;
+        _spriteData = restored;
+    }
+
+    /// <summary>Moves the origin along X by <paramref name="delta"/>, as the origin X field does (automation, <c>--document-undo-smoke</c>).
+    /// False when no sprite is loaded.</summary>
+    internal bool TryMoveOriginX(int delta)
+    {
+        if (_spriteData == null)
+        {
+            return false;
+        }
+
+        ApplyChange(() => _spriteData.Origin = new Point(_spriteData.Origin.X + delta, _spriteData.Origin.Y), "Origin X");
+        return true;
+    }
+
+    /// <summary>The origin of the loaded sprite, for automation.</summary>
+    internal Point? OriginForAutomation => _spriteData?.Origin;
 
     private bool TryGetHistoryContext(out EditorHistoryContext historyContext)
     {

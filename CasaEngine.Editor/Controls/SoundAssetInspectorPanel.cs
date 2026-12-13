@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Audio;
@@ -34,6 +36,7 @@ namespace CasaEngine.Editor.Controls;
 /// </remarks>
 public sealed class SoundAssetInspectorPanel : IDisposable
 {
+    private const string VariationSnapshotKey = "__variation_entries";
     private const float MaxDistanceRange = 100000f;
     private const float MaxRolloffRange = 10f;
     private const float MaxDopplerRange = 10f;
@@ -64,6 +67,9 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     private string _loadedRelativePath;
     private bool _isDirty;
     private bool _suppressControlCallbacks;
+    private string _rowLabel = string.Empty;
+    private Guid _waveformAudioFileId;
+    private readonly DocumentInspectorHistory _history;
 
     private MGComboBox<SoundBusChoice> _busCombo;
     private List<SoundBusChoice> _busChoices = new();
@@ -82,6 +88,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         _window = window;
         _editorRuntime = editorRuntime;
         _onPreviewReplaced = OnPreviewReplaced;
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.Sound, OnDocumentChanged, CaptureSnapshot, RestoreSnapshot);
     }
 
     public SoundAsset LoadedSoundAsset => _soundAsset;
@@ -91,6 +98,20 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     public bool IsDirty => _isDirty;
 
     public event Action<SoundAssetInspectorPanel> DirtyStateChanged;
+
+    /// <summary>
+    /// Gives the panel the id of its history context (the id of its tab). From then on every change made from the Inspector
+    /// is an entry of the editor history (ADR-0314, D2) and the modified state of the document is the history's, not the panel's
+    /// own flag; without it a change only marks the panel modified.
+    /// </summary>
+    public void SetHistoryContextId(string historyContextId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(historyContextId);
+        _history.ContextId = historyContextId;
+    }
+
+    /// <summary>True when the document is modified: its history says so, or a change that no history holds marked the panel.</summary>
+    public bool IsModified => _isDirty || _history.IsModified;
 
     public static bool TryLoadAsset(string fullPath, out SoundAsset soundAsset)
     {
@@ -236,6 +257,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         _soundAsset = soundAsset;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
+        _history.MarkSaved();
         RecomputeWaveform();
         RefreshInspector();
     }
@@ -278,6 +300,8 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return false;
         }
 
+        // The file replaces the document: what the history holds no longer applies to it.
+        _history.Clear();
         LoadAsset(soundAsset, fullPath);
         SetStatus($"Reloaded {_loadedRelativePath}");
         return true;
@@ -297,6 +321,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         {
             EditorAssetWriterService.SaveAsset(_loadedRelativePath, _soundAsset, EditorAssetSaveSource.SoundEditorPanel);
             SetDirty(false);
+            _history.MarkSaved();
             SetStatus($"Saved {_loadedRelativePath}");
             return true;
         }
@@ -367,10 +392,11 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
-    /// Applies an already validated change to the loaded sound the way an inspector field does: no history, the panel
-    /// marked dirty, the fields rebuilt (remote control, ADR-0093). False when no sound is loaded.
+    /// Applies an already validated change to the loaded sound the way an inspector field does: one entry of the editor history
+    /// (nothing when the sound ends up the same), the fields rebuilt (remote control, ADR-0093). Without a history context the
+    /// panel is marked dirty instead. False when no sound is loaded.
     /// </summary>
-    internal bool ApplyChange(Action<SoundAsset> change)
+    internal bool ApplyChange(Action<SoundAsset> change, string label = "Sound property")
     {
         ArgumentNullException.ThrowIfNull(change);
         if (_soundAsset == null)
@@ -378,15 +404,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return false;
         }
 
-        Guid audioFile = _soundAsset.AudioFileAssetId;
-        change(_soundAsset);
-        SetDirty(true);
-        if (_soundAsset.AudioFileAssetId != audioFile)
-        {
-            RecomputeWaveform();
-        }
-
-        RefreshInspector();
+        Edit(label, () => change(_soundAsset), rebuildInspector: true);
         return true;
     }
 
@@ -398,9 +416,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return;
         }
 
-        _soundAsset.VariationAudioFileAssetIds.Add(Guid.Empty);
-        SetDirty(true);
-        RefreshInspector();
+        Edit("Add variation file", () => _soundAsset.VariationAudioFileAssetIds.Add(Guid.Empty), rebuildInspector: true);
     }
 
     /// <summary>Removes the variation file entry at <paramref name="index"/> (ignored when out of range) and rebuilds the inspector.</summary>
@@ -411,9 +427,77 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return;
         }
 
-        _soundAsset.VariationAudioFileAssetIds.RemoveAt(index);
-        SetDirty(true);
-        RefreshInspector();
+        Edit("Remove variation file", () => _soundAsset.VariationAudioFileAssetIds.RemoveAt(index), rebuildInspector: true);
+    }
+
+    /// <summary>Runs a change of the sound as an entry of the editor history; marks the panel modified when no history holds it.</summary>
+    private void Edit(string label, Action change, bool rebuildInspector = false)
+    {
+        if (_history.Apply(label, change, rebuildInspector) == DocumentChangeOutcome.Untracked)
+        {
+            SetDirty(true);
+        }
+    }
+
+    /// <summary>After a change, an undo or a redo: the waveform follows the audio file, the fields follow the asset.</summary>
+    private void OnDocumentChanged(bool rebuildInspector)
+    {
+        if (_soundAsset == null)
+        {
+            return;
+        }
+
+        if (_soundAsset.AudioFileAssetId != _waveformAudioFileId)
+        {
+            RecomputeWaveform();
+        }
+
+        if (rebuildInspector)
+        {
+            RefreshInspector();
+        }
+    }
+
+    /// <summary>The sound as the file holds it, plus the variation entries that are still empty: the file leaves them out, and
+    /// adding or removing one is an edit.</summary>
+    private string CaptureSnapshot()
+    {
+        if (!EditorAssetWriterService.TrySerializeAsset(_soundAsset, out JObject document))
+        {
+            return string.Empty;
+        }
+
+        var variations = new JArray();
+        foreach (Guid variation in _soundAsset.VariationAudioFileAssetIds)
+        {
+            variations.Add(variation.ToString("D"));
+        }
+
+        document[VariationSnapshotKey] = variations;
+        return document.ToString(Newtonsoft.Json.Formatting.None);
+    }
+
+    /// <summary>Replaces the sound by a snapshot of itself, keeping what the file does not hold (its catalog id and file name).</summary>
+    private void RestoreSnapshot(string snapshot)
+    {
+        JObject document = JObject.Parse(snapshot);
+        JToken variations = document[VariationSnapshotKey];
+        document.Remove(VariationSnapshotKey);
+
+        var restored = new SoundAsset();
+        restored.Load(document);
+        if (variations is JArray array)
+        {
+            restored.VariationAudioFileAssetIds.Clear();
+            foreach (JToken variation in array)
+            {
+                restored.VariationAudioFileAssetIds.Add(Guid.Parse((string)variation));
+            }
+        }
+
+        restored.FileName = _soundAsset.FileName;
+        restored.AssetId = _soundAsset.AssetId;
+        _soundAsset = restored;
     }
 
     private void SaveLoadedAsset()
@@ -461,18 +545,11 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         _fieldStack.TryAddChild(CreateHelpText("A sound stops the voices of its group when it starts. Empty = no group."));
         _fieldStack.TryAddChild(CreateHelpText("Variations, priority and exclusion group are ignored for a streaming asset."));
         _fieldStack.TryAddChild(CreateCheckBoxRow("Looped", _soundAsset.IsLooped, value =>
-        {
-            _soundAsset.IsLooped = value;
-            SetDirty(true);
-        }));
+            Edit("Looped", () => _soundAsset.IsLooped = value)));
         _fieldStack.TryAddChild(CreateCheckBoxRow(
             "Streaming (decoded on the fly, for music)",
             _soundAsset.IsStreaming,
-            value =>
-            {
-                _soundAsset.IsStreaming = value;
-                SetDirty(true);
-            }));
+            value => Edit("Streaming", () => _soundAsset.IsStreaming = value)));
         _fieldStack.TryAddChild(CreateBusRow());
         _fieldStack.TryAddChild(CreateEnumRow(
             "Spatial", _soundAsset.SpatialMode, value => _soundAsset.SpatialMode = value));
@@ -508,11 +585,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         var row = CreateRow("Audio file");
         row.TryAddChild(CreateAudioFileSelector(
             _soundAsset.AudioFileAssetId,
-            assetId =>
-            {
-                _soundAsset.AudioFileAssetId = assetId;
-                RecomputeWaveform();
-            }));
+            assetId => _soundAsset.AudioFileAssetId = assetId));
         return row;
     }
 
@@ -526,6 +599,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             ? null
             : AudioWaveformBuilder.BuildFromAsset(_soundAsset.AudioFileAssetId, AudioWaveformBuilder.DefaultColumnCount);
 
+        _waveformAudioFileId = _soundAsset?.AudioFileAssetId ?? Guid.Empty;
         _waveformSource.Waveform = _waveformResult?.Waveform;
         if (_waveformText != null)
         {
@@ -585,6 +659,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     /// </summary>
     private AssetSelector CreateAudioFileSelector(Guid assetId, Action<Guid> onChanged)
     {
+        string editLabel = _rowLabel;
         var selector = new AssetSelector(_window)
         {
             AssetId = assetId,
@@ -599,8 +674,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
                 return;
             }
 
-            onChanged(selectedAssetId);
-            SetDirty(true);
+            Edit(editLabel, () => onChanged(selectedAssetId));
         };
 
         return selector;
@@ -620,8 +694,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
                 return;
             }
 
-            _soundAsset.Volume = value;
-            SetDirty(true);
+            Edit("Volume", () => _soundAsset.Volume = value);
         };
 
         row.TryAddChild(field);
@@ -642,8 +715,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
                 return;
             }
 
-            _soundAsset.Pitch = value;
-            SetDirty(true);
+            Edit("Pitch", () => _soundAsset.Pitch = value);
         };
 
         row.TryAddChild(field);
@@ -721,8 +793,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
                 return;
             }
 
-            _soundAsset.ExclusionGroup = args.NewValue;
-            SetDirty(true);
+            Edit("Exclusion group", () => _soundAsset.ExclusionGroup = args.NewValue);
         };
         textBox.SetText(_soundAsset.ExclusionGroup);
         row.TryAddChild(textBox);
@@ -735,6 +806,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     /// </summary>
     private NumericField CreateNumericField(string label, float min, float max, float step, float value, Action<float> applyValue)
     {
+        string editLabel = string.IsNullOrEmpty(label) ? _rowLabel : $"{_rowLabel} {label}";
         var field = new NumericField(_window, label, min, max, step)
         {
             Value = value,
@@ -746,8 +818,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
                 return;
             }
 
-            applyValue(newValue);
-            SetDirty(true);
+            Edit(editLabel, () => applyValue(newValue));
         };
 
         return field;
@@ -852,8 +923,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return;
         }
 
-        _soundAsset.BusName = choice.Name;
-        SetDirty(true);
+        Edit("Bus", () => _soundAsset.BusName = choice.Name);
     }
 
     private MGElement CreateNumericRow(string label, float max, float step, float value, Action<float> applyValue)
@@ -866,6 +936,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     private MGElement CreateEnumRow<T>(string label, T value, Action<T> applyValue) where T : struct, Enum
     {
         var row = CreateRow(label);
+        string editLabel = label;
 
         var combo = new MGComboBox<T>(_window)
         {
@@ -891,8 +962,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
                 return;
             }
 
-            applyValue(args.NewValue);
-            SetDirty(true);
+            Edit(editLabel, () => applyValue(args.NewValue));
         };
 
         row.TryAddChild(combo);
@@ -901,6 +971,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
     private MGStackPanel CreateRow(string label)
     {
+        _rowLabel = label;
         var row = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 6 };
         row.TryAddChild(new MGTextBlock(_window, label)
         {

@@ -24,6 +24,10 @@ public sealed class EditorAutomationOptions
     public string SetParticlePropertyKey { get; private set; }
     public string SetParticlePropertyValue { get; private set; }
     public bool ParticleUndoRedoSmoke { get; private set; }
+
+    /// <summary>The undo smoke of a document opened by <c>--open-asset</c> (<c>--document-undo-smoke</c>, ADR-0314): a sound, a texture, a
+    /// static model or a sprite is edited, undone, redone, reloaded and closed, and each step is reported in the diagnostics.</summary>
+    public bool DocumentUndoSmoke { get; private set; }
     public string SetMaterialPropertyKey { get; private set; }
     public string SetMaterialPropertyValue { get; private set; }
     /// <summary>Sampler field of a <c>.texture</c> asset to change (<c>--set-texture-sampler &lt;key&gt;=&lt;value&gt;</c>), by its JSON key.</summary>
@@ -117,6 +121,7 @@ public sealed class EditorAutomationOptions
         || !string.IsNullOrWhiteSpace(DropParticleAssetPath)
         || !string.IsNullOrWhiteSpace(SetParticlePropertyKey)
         || ParticleUndoRedoSmoke
+        || DocumentUndoSmoke
         || !string.IsNullOrWhiteSpace(SetMaterialPropertyKey)
         || !string.IsNullOrWhiteSpace(SetTextureSamplerKey)
         || !string.IsNullOrWhiteSpace(SetStaticModelMaterialMeshIndex)
@@ -257,6 +262,10 @@ public sealed class EditorAutomationOptions
 
                 case "--particle-undo-redo-smoke":
                     options.ParticleUndoRedoSmoke = true;
+                    break;
+
+                case "--document-undo-smoke":
+                    options.DocumentUndoSmoke = true;
                     break;
 
                 case "--set-screen-property":
