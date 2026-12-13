@@ -1,6 +1,6 @@
 # ADR-0303: Cutscenes drive entity gestures
 
-- **Status**: Accepted
+- **Status**: Accepted (P6 no-follow superseded in part by ADR-0315)
 - **Date**: 2026-12-11
 - **Source**: this chantier: `docs/tasks/archive/sequence-entity-gestures-tasks.md` (decisions D1 to D5, choices P1 to P8 approved by the author on 2026-12-11)
 

@@ -37,7 +37,7 @@ Pourquoi : un modèle qui avance par le mouvement des os de son clip garde sa ra
 
 ## Décisions verrouillées
 
-Aucune avant la réponse de l'auteur à P1 à P5.
+P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (a) partout ». Elles valent D1 à D5 de ce plan.
 
 ## Règles d'exécution pour l'agent
 
@@ -66,12 +66,13 @@ Aucune avant la réponse de l'auteur à P1 à P5.
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR-0315 et index
+### ✅ T0.1 — ADR-0315 et index
 
 - Objectif : l'ADR `Proposed` « A cutscene sound may be placed on a bone of its entity, and may follow it », avec P1 à P5 tels qu'approuvés. Il remplace en partie l'ADR-0303 P6 : « the sound does not follow the entity » ne vaut plus que sans `follow`. Alternatives rejetées, avec leur raison : le repli silencieux sur la racine (P2) ; un `SoundEmitterComponent` (sa voix suit une transformation de scène, donc une entité et pas un os, et il est posé dans le monde avant la lecture, alors qu'un son de séquence est un tir unique lancé par une action).
 - Fichiers : `docs/decisions/0315-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md`, `docs/decisions/0303-cutscenes-drive-entity-gestures.md` (seule sa ligne `Status` change, au même texte que l'index ; le texte de la décision reste tel quel, `README.md:11`), `docs/decisions/README.md` (la ligne de 0315, et celle de 0303, dont l'état devient « Accepted (P6 no-follow superseded in part by ADR-0315) », sur le modèle de `README.md:30`), ce plan, `docs/tasks/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict` sur les fichiers touchés ; la ligne `Status` de l'ADR-0303 (`0303-cutscenes-drive-entity-gestures.md:3`) et sa ligne dans l'index portent le même texte de remplacement partiel, et aucune autre ligne de l'ADR-0303 ne change ; l'ADR-0315 cite l'ADR-0303 P6 et écarte `SoundEmitterComponent` avec sa raison.
 - Commit : `docs(cutscene): decide the bone and follow of a cutscene sound (ADR-0315)`
+- Fait (2026-12-13) : ADR-0315 `Proposed`, ligne `Status` de l'ADR-0303 et sa ligne d'index au même texte de remplacement partiel ; `bash Tools/check-docs.sh --strict --only` sur les cinq fichiers touchés : code de sortie 0.
 
 ## Phase 1 — Runtime
 
