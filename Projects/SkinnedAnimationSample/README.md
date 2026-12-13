@@ -8,7 +8,7 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `Models/Soldier.skeleton`, `Models/Soldier.model` and `Models/Soldier_<clip>.skeletonAnim`: the assets the editor import writes for that file (`EditorAssetImportService.ImportFile`, ADR-0298), one clip asset per animation.
 - `DefaultWorld.world`: one entity, `Soldier`, whose `SkinnedMeshComponent` shows `Soldier.model` in its bind pose. The editor automation needs a world with an entity.
 - `DemoWorld.world`: a demo world (`"demo_world": true`, typed in the file: the editor has no field for it). It holds a camera, two soldiers, `Hero` and `Enemy`, a directional light, and the entity `Bindings`, whose `CutsceneBindingComponent` binds the roles of `Approach` (`self` to `Hero`, `target` to `Enemy`) and its play parameter `reach` (0.5). The game refuses to load it; the editor opens and plays it.
-- `Cutscenes/Approach.cutscene`: a cutscene with two roles, `self` and `target`: `self` turns to `target`, walks to it (`MoveRelative` with `stop_distance_add: "reach"`), `target` plays `Soldier_Run`, then `self` walks back to where it started (`RestoreTransform`) and idles. A clip is named after its clip asset (`Soldier_Walk`), not after the animation of the source file.
+- `Cutscenes/Approach.cutscene`: a cutscene with two roles, `self` and `target`: `self` turns to `target`, walks to it (`MoveRelative` with `stop_distance_add: "reach"`), an `Event` named `contact` marks the arrival, `target` plays `Soldier_Run`, then `self` walks back to where it started (`RestoreTransform`) and idles. A clip is named after its clip asset (`Soldier_Walk`), not after the animation of the source file.
 
 ## Open
 
@@ -38,4 +38,11 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 - The preview opens in 3D (`View: 3D`), framed on `Hero` and `Enemy`. `View: 2D` switches to the front camera; the choice is remembered for the cutscene.
 - `World camera` shows the play through the camera `Camera` of the world, at its 16:9 aspect.
 - Select the entity `Bindings` of `DemoWorld.world`: the Inspector shows the cutscene, one list per role with the entities of the world, and `reach`. Bind `target` to `Hero`, or `self` to `<none>`, then play the preview again: the status line names the role.
+### The rows of the timeline (ADR-0314)
+
+- The Cutscene Timeline has a `Flow` row with the marker `contact`, then one row per role: `self → Hero` and `target → Enemy` once the preview world `DemoWorld.world` is loaded (`self` and `target` before). The clips are labelled by their clip (`Soldier_Run`); the tooltip gives the summary of the action.
+- The bar of `Soldier_Run` has its clip length; stretching its right edge writes the `speed` of the clip. Dragging the bar of the first `Soldier_Walk` to the `target` row gives that clip to `$target` (wrapped in an `At` at the instant of the drop); Undo gives it back.
+- Ctrl+click on two bars selects both; a drag moves them together when neither start depends on the other, and Delete removes both in one history entry.
+- A right click in the empty space of the `target` row, with the `Parallel` selected, offers `Add here`: a `PlayClip` added there targets `$target`.
+
 - In a copy of `SkinnedAnimationSample.json` whose `FirstWorldLoaded` is `DemoWorld.world`, the Launcher stops with an `InvalidOperationException` that names the world: the game does not load a demo world.

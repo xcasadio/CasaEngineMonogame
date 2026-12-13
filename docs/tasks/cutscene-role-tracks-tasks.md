@@ -182,10 +182,11 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 - Note de validation (2026-12-13) : `docs/editor/cutscene-editor.md` (en-tête vérifié contre `37f17913f`, ADR-0314 ; lignes de rôle et `(undeclared)`, libellés et infobulle, sélection multiple, changement de ligne, redimensionnement d'un clip, `Add here` dirigé, limites, opérations `retarget:` et `addat:<Type>@<entité>:<s>`, `resize:` sur un `PlayClip`, lignes de diagnostic) et `docs/editor/timeline-generic.md` (options `trackChange` et `multiSelect`). `bash Tools/check-docs.sh --strict` : 0 violation.
 - Commit : `docs(editor): describe the role rows of the cutscene timeline`
 
-### ⏳ T3.2 — Exemple
+### ✅ T3.2 — Exemple
 
 - Objectif : `Projects/SkinnedAnimationSample/Cutscenes/Approach.cutscene` gagne un `Event` nommé, pour que l'exemple montre un marqueur ; README mis à jour. `CutsceneSaveTests` et `DemoWorldSampleDataTests` restent justes.
 - Validation : l'éditeur ouvert sur l'exemple montre ce que décrit la validation globale ; captures ; build et tests.
+- Note de validation (2026-12-13) : `Approach.cutscene` gagne `{ "type": "Event", "name": "contact" }` après la marche de `self` ; README : l'événement et une section « The rows of the timeline (ADR-0314) ». Éditeur lancé sur l'exemple (`--activate-panel cutscenetimeline --cutscene-preview-play`, capture hors dépôt) : lignes `Flow` (marqueur `contact` à 1,5 s), `self → Hero`, `target → Enemy`, barres nommées par leur clip, bord droit de `Soldier_Run` étirable. `CutsceneSaveTests`, `DemoWorldSampleDataTests` et la validation : 67/67. La recette visuelle par l'auteur reste à faire (T3.3).
 - Commit : `feat(samples): show role rows and a named event in the cutscene sample`
 
 ### ⏳ T3.3 — Vérification et recette

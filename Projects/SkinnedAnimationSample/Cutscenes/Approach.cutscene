@@ -12,6 +12,7 @@
       { "type": "Parallel", "actions": [
         { "type": "MoveRelative", "entity": "$self", "toward": "$target", "stop_distance": 1.0, "stop_distance_add": "reach", "seconds": 1.2 },
         { "type": "PlayClip", "entity": "$self", "clip": "Soldier_Walk", "loop": true, "wait": "none" } ] },
+      { "type": "Event", "name": "contact" },
       { "type": "PlayClip", "entity": "$target", "clip": "Soldier_Run", "wait": "end" },
       { "type": "Parallel", "actions": [
         { "type": "RestoreTransform", "entity": "$self", "seconds": 1.2 },
