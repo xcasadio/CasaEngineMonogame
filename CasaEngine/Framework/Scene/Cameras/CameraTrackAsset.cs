@@ -190,22 +190,7 @@ public sealed class CameraTrackAsset
             return false;
         }
 
-        //  Index of the last key whose frame is at or before the frame.
-        var low = 0;
-        var high = _keys.Length - 1;
-        while (low < high)
-        {
-            var middle = (low + high + 1) >> 1;
-            if (_keys[middle].Frame <= frame)
-            {
-                low = middle;
-            }
-            else
-            {
-                high = middle - 1;
-            }
-        }
-
+        var low = FindKeyAtOrBefore(frame);
         var key = _keys[low];
         if (Interpolation == CameraTrackInterpolation.Step || low == _keys.Length - 1 || key.Frame == frame)
         {
@@ -225,6 +210,69 @@ public sealed class CameraTrackAsset
             MathHelper.Lerp(from.NearPlane, to.NearPlane, amount),
             MathHelper.Lerp(from.FarPlane, to.FarPlane, amount));
         return true;
+    }
+
+    /// <summary>
+    /// Gives the pose at a fractional <paramref name="frame"/>, a time between two pictures (ADR-0318 D7): a
+    /// <see cref="CameraTrackInterpolation.Step"/> track gives the last key at or before it, as
+    /// <see cref="TrySample(int, out CameraTrackPose)"/> does for its whole part; a linear track blends the two keys around it
+    /// at the exact fraction. On a whole frame it gives what <see cref="TrySample(int, out CameraTrackPose)"/> gives. False,
+    /// with a default pose, before the first key or for NaN. Allocates nothing.
+    /// </summary>
+    public bool TrySample(double frame, out CameraTrackPose pose)
+    {
+        if (!(frame >= _keys[0].Frame))
+        {
+            pose = default;
+            return false;
+        }
+
+        if (frame == Math.Floor(frame) && frame <= int.MaxValue)
+        {
+            return TrySample((int)frame, out pose);
+        }
+
+        var low = FindKeyAtOrBefore(frame);
+        var key = _keys[low];
+        if (Interpolation == CameraTrackInterpolation.Step || low == _keys.Length - 1)
+        {
+            pose = key.Pose;
+            return true;
+        }
+
+        var next = _keys[low + 1];
+        var amount = (float)((frame - key.Frame) / (next.Frame - key.Frame));
+        var from = key.Pose;
+        var to = next.Pose;
+        pose = new CameraTrackPose(
+            Vector3.Lerp(from.Position, to.Position, amount),
+            Quaternion.Slerp(from.Rotation, to.Rotation, amount),
+            MathHelper.Lerp(from.FieldOfView, to.FieldOfView, amount),
+            from.HasDepthRange,
+            MathHelper.Lerp(from.NearPlane, to.NearPlane, amount),
+            MathHelper.Lerp(from.FarPlane, to.FarPlane, amount));
+        return true;
+    }
+
+    // Index of the last key whose frame is at or before the frame; the frame is at or after the first key.
+    private int FindKeyAtOrBefore(double frame)
+    {
+        var low = 0;
+        var high = _keys.Length - 1;
+        while (low < high)
+        {
+            var middle = (low + high + 1) >> 1;
+            if (_keys[middle].Frame <= frame)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        return low;
     }
 
     private static CameraTrackKey ReadKey(JObject element, string name, int index)

@@ -112,6 +112,33 @@ public sealed class CameraTrackComponentTests
     }
 
     [Fact]
+    public void WithoutAClock_ALinearTrackFollowsTheExactTime_AndEndsAsAStepTrackDoes()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }, "linear"));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        track.Play();
+        Assert.Equal(new Vector3(10f, 0f, 0f), camera.LocalPosition);
+
+        // 10 frames per second: 0.05 s is half of the first frame, 0.125 s a quarter into the second.
+        entity.Update(0.05f);
+        Assert.Equal(15f, camera.LocalPosition.X, 3);
+        Assert.Equal(0.505f, camera.FieldOfView, 4);
+        entity.Update(0.075f);
+        Assert.Equal(22.5f, camera.LocalPosition.X, 3);
+
+        // Past the last key the pose stays on it; the track ends once it was shown a whole frame.
+        entity.Update(0.1f);
+        Assert.Equal(30f, camera.LocalPosition.X, 3);
+        Assert.True(track.IsPlaying);
+        entity.Update(0.1f);
+        Assert.False(track.IsPlaying);
+        Assert.True(track.IsEnded);
+        Assert.Equal(new Vector3(30f, 0f, 0f), camera.LocalPosition);
+    }
+
+    [Fact]
     public void WithoutAClock_TheTrackEndsOnceTheLastKeyWasShownAWholeFrame_AndTheCameraKeepsItsPose()
     {
         using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));

@@ -19,10 +19,12 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <see cref="VideoSpriteComponent"/>. The clock is looked up by <see cref="Play"/>, not at initialisation: an entity is
 /// listed by its world only once it is initialised, so a video declared after the camera is still found.
 /// <para/>
-/// With a clock, <see cref="Play"/> poses the camera at once for the picture the video shows, then each change of picture of
-/// the video poses it again, in the update that changes it, with no delay. The track ends when the video ends. Without a
-/// clock the track counts its own time, scaled like the time of a <see cref="VideoSpriteComponent"/>, at the frame rate of
-/// the track, and ends once the last key has been shown for a whole frame. At its end the camera keeps the pose of the
+/// With a clock, <see cref="Play"/> poses the camera at once for the picture the video shows, then the video poses it again
+/// in each of its updates, with no delay: a step track at each change of picture, a linear track at the played time of the
+/// video between its pictures (<see cref="VideoSpriteComponent.PositionSeconds"/>, ADR-0318 D7). The track ends when the
+/// video ends, on the key of its last picture. Without a clock the track counts its own time, scaled like the time of a
+/// <see cref="VideoSpriteComponent"/>, at the frame rate of the track: a step track at each whole frame, a linear track at
+/// the exact time; it ends once the last key has been shown for a whole frame. At its end the camera keeps the pose of the
 /// last key. Before the first key the track has no pose: the camera keeps the one it has (<see cref="HasPose"/>).
 /// <para/>
 /// A clock that cannot be found, or an entity without a perspective camera, is reported once by <see cref="Play"/> with its
@@ -34,6 +36,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private static readonly string CameraTrackAssetType = Constants.FileNameExtensions.CameraTrack.TrimStart('.');
 
     private readonly Action<int> _onFrameChanged;
+    private readonly Action _onAdvanced;
     private AssetHandle<CameraTrackAsset> _assetHandle;
     private CameraTrackAsset _asset;
     private VideoSpriteComponent _clock;
@@ -79,11 +82,13 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     public CameraTrackComponent()
     {
         _onFrameChanged = OnFrameChanged;
+        _onAdvanced = OnAdvanced;
     }
 
     public CameraTrackComponent(CameraTrackComponent other) : base(other)
     {
         _onFrameChanged = OnFrameChanged;
+        _onAdvanced = OnAdvanced;
         Track = other.Track;
         Clock = other.Clock;
     }
@@ -132,7 +137,8 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         if (_clock != null)
         {
             _clock.FrameChanged += _onFrameChanged;
-            ApplyFrame(_clock.CurrentFrameIndex);
+            _clock.Advanced += _onAdvanced;
+            ApplyClock(_clock.CurrentFrameIndex);
         }
         else
         {
@@ -174,7 +180,8 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         _time += elapsedTime;
-        var frame = (long)(_time * _asset.FrameRateNumerator / _asset.FrameRateDenominator);
+        var position = _time * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
+        var frame = (long)position;
         if (frame > _asset.LastFrame)
         {
             ApplyFrame(_asset.LastFrame);
@@ -182,7 +189,13 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             return;
         }
 
-        if (frame != _ownFrame)
+        if (_asset.Interpolation != CameraTrackInterpolation.Step)
+        {
+            // A linear track follows the exact time between its frames.
+            _ownFrame = (int)frame;
+            ApplyPose(position);
+        }
+        else if (frame != _ownFrame)
         {
             _ownFrame = (int)frame;
             ApplyFrame(_ownFrame);
@@ -216,7 +229,29 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     {
         if (_isPlaying)
         {
+            ApplyClock(frame);
+        }
+    }
+
+    private void OnAdvanced()
+    {
+        if (_isPlaying && _asset.Interpolation != CameraTrackInterpolation.Step)
+        {
+            ApplyClock(_clock.CurrentFrameIndex);
+        }
+    }
+
+    // A step track takes the key of the picture; a linear track the played time of the video between its pictures, and the
+    // key of the last picture once the video ended.
+    private void ApplyClock(int frame)
+    {
+        if (_asset.Interpolation == CameraTrackInterpolation.Step || _clock.IsEnded)
+        {
             ApplyFrame(frame);
+        }
+        else
+        {
+            ApplyPose(_clock.PositionFrames);
         }
     }
 
@@ -232,16 +267,28 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         if (_clock != null)
         {
             _clock.FrameChanged -= _onFrameChanged;
+            _clock.Advanced -= _onAdvanced;
         }
     }
 
     private void ApplyFrame(int frame)
     {
-        if (!_asset.TrySample(frame, out var pose))
+        if (_asset.TrySample(frame, out var pose))
         {
-            return;
+            SetPose(pose);
         }
+    }
 
+    private void ApplyPose(double frame)
+    {
+        if (_asset.TrySample(frame, out var pose))
+        {
+            SetPose(pose);
+        }
+    }
+
+    private void SetPose(in CameraTrackPose pose)
+    {
         var camera = _camera;
         camera.LocalPosition = pose.Position;
         camera.LocalOrientation = pose.Rotation;

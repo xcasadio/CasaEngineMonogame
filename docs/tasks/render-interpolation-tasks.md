@@ -325,7 +325,7 @@ Aucune modification préexistante dans l'arbre de travail.
 
 ## Phase 5 — Pistes caméra continues et Hermite
 
-### ⏳ T5.1 — Échantillonnage au temps continu
+### ✅ T5.1 — Échantillonnage au temps continu
 
 - Objectif : `CameraTrackAsset.TrySample(double frame, out CameraTrackPose pose)` ; `CameraTrackComponent` lié à une vidéo s'échantillonne au temps de lecture de la vidéo (`VideoSpriteComponent.PositionSeconds`, nouveau, depuis `_elapsedTicks`) à chaque `Update`, et plus seulement au changement d'image ; sans vidéo, à `_time` sans troncature. Une piste `step` garde exactement le comportement d'aujourd'hui.
 - Fichiers : `CameraTrackAsset.cs`, `CameraTrackComponent.cs`, `VideoSpriteComponent.cs`, `MdecVideoPlayer.cs`, `CasaEngine.Tests/Scene/CameraTrackAssetTests.cs`, `CasaEngine.Tests/Video/CameraTrackComponentTests.cs`.
@@ -334,6 +334,14 @@ Aucune modification préexistante dans l'arbre de travail.
   2. Tests : entre deux clés, exacte sur une clé, fin de piste et fin de vidéo comme aujourd'hui, `step` inchangé, sans allocation.
 - Validation : build, tests, `Projects/VideoCameraTrackSample` lancé.
 - Commit : `feat(camera-track): sample camera tracks at continuous time`
+- Note (2026-12-13) : idée de l'essai reprise et réécrite, sans en copier le code ; l'essai reste non fusionné.
+  - `CameraTrackAsset.TrySample(double frame, out CameraTrackPose pose)` : recherche commune avec `TrySample(int)` ; une image entière rend exactement ce que rend `TrySample(int)` ; `step` garde la clé de la partie entière ; faux avant la première clé et pour NaN ; après la dernière clé et à +∞, la dernière pose.
+  - Lié à une vidéo, la piste est échantillonnée en images de la **vidéo** (une clé par image, comme aujourd'hui) : `MdecVideoPlayer.PositionFrames` est calculé en entiers exacts depuis `_elapsedTicks`, sa partie entière est l'image que `Advance` a choisie au même temps. `MdecVideoPlayer.PositionSeconds` et `VideoSpriteComponent.PositionSeconds` (publics) donnent le temps de lecture.
+  - Choix d'exécution : la piste ne lit pas ce temps dans son propre `Update` (l'ordre des entités l'aurait mise une image en retard ou en avance selon les images) mais à l'événement interne `VideoSpriteComponent.Advanced`, levé à chaque `Update` qui avance la vidéo, après `FrameChanged` : la caméra est posée dans la même mise à jour que l'image, comme aujourd'hui. Une piste `step` n'y répond pas : son comportement est exactement celui d'avant. À la fin de la vidéo, la clé de la dernière image.
+  - Sans vidéo, une piste `linear` suit `_time` sans troncature ; la fin reste celle d'aujourd'hui (dernière clé montrée une image entière).
+  - Tests : 6 de l'échantillonneur (fraction exacte avec champ de vision et plans, image entière égale à `TrySample(int)` pour `step` et `linear`, `step` sur fractions, continuité à une clé, avant la première clé, NaN, après la fin et +∞, sans allocation) ; 1 sans vidéo (temps exact, fin inchangée) ; 2 GPU (piste `linear` entre deux images dans la même mise à jour que la vidéo, fin sur la dernière clé ; piste `step` sur la clé de l'image entre deux images). Mutation : sans le temps de la vidéo, le test GPU `linear` échoue. 276 tests caméra et vidéo verts, dont les GPU existants inchangés (le test d'allocation d'une piste `linear` sur un film passe).
+  - Suite complète : 12 172 sur 12 173 ; l'échec, `OpenAlCallbackDeviceLossTests` (audio, minuté, sans lien avec les pistes caméra), passe trois fois sur trois seul.
+  - Sample : `Projects/VideoCameraTrackSample` lancé 15 s, aucune erreur. Sa piste est `step` : rien n'y change ; la piste Hermite de T5.2 y montrera le lissage.
 
 ### ⏳ T5.2 — Clés Hermite
 

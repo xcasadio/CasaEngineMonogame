@@ -122,6 +122,24 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     public int CurrentFrameIndex => _player?.CurrentFrameIndex ?? -1;
 
     /// <summary>
+    /// Played time of the film, in seconds, between two pictures included (paced by its sound when it plays); 0 without a
+    /// player.
+    /// </summary>
+    public double PositionSeconds => _player?.PositionSeconds ?? 0.0;
+
+    /// <summary>
+    /// Played time of the film in pictures: while it plays, its whole part is <see cref="CurrentFrameIndex"/> and its fraction
+    /// how far the time is through that picture. 0 without a player.
+    /// </summary>
+    internal double PositionFrames => _player?.PositionFrames ?? 0.0;
+
+    /// <summary>
+    /// Raised by each <see cref="Update"/> that advances the time of the film, after <see cref="FrameChanged"/> when the
+    /// picture changes, so a subscriber reads the time a frame is drawn with in the same update.
+    /// </summary>
+    internal event Action Advanced;
+
+    /// <summary>
     /// Raised with the new <see cref="CurrentFrameIndex"/> when the picture changes in <see cref="Update"/>, and by each
     /// <see cref="Play()"/> once the film is back to its first picture (whatever picture it showed before), so a subscriber sees
     /// the picture a frame is drawn with in the same update. Not raised by <see cref="Stop"/>.
@@ -400,6 +418,8 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
             _notifiedFrame = frameIndex;
             FrameChanged?.Invoke(frameIndex);
         }
+
+        Advanced?.Invoke();
 
         if (_player.IsEnded)
         {

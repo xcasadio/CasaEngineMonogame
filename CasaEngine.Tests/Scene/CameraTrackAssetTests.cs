@@ -240,6 +240,98 @@ public sealed class CameraTrackAssetTests
     private static string Format(Quaternion q)
         => string.Create(CultureInfo.InvariantCulture, $"[{q.X:R}, {q.Y:R}, {q.Z:R}, {q.W:R}]");
 
+    // ---- Continuous time (ADR-0318 D7) ----
+
+    [Fact]
+    public void TrySampleAtAFraction_Linear_BlendsAtTheExactFraction()
+    {
+        var asset = Parse(Track(
+            Key(0, 0f, 0.5f, extra: "\"near_plane\": 1, \"far_plane\": 10") + "," + Key(4, 8f, 0.9f, extra: "\"near_plane\": 3, \"far_plane\": 50"),
+            "\"interpolation\": \"linear\", "));
+
+        Assert.True(asset.TrySample(1.5, out var pose));
+
+        Assert.Equal(3f, pose.Position.X, 5);
+        Assert.Equal(0.65f, pose.FieldOfView, 5);
+        Assert.Equal(1.75f, pose.NearPlane, 5);
+        Assert.Equal(25f, pose.FarPlane, 5);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"interpolation\": \"linear\", ")]
+    public void TrySampleAtAWholeFrame_IsTheSampleOfThatFrame(string interpolation)
+    {
+        var asset = Parse(Track(Key(0, 0f, rotation: "[0, 0, 0, 1]") + "," + Key(3, 6f, 1.1f, rotation: "[0, 0.6, 0, 0.8]") + "," + Key(7, -2f, 0.4f, rotation: "[0.6, 0, 0, 0.8]"), interpolation));
+
+        for (var frame = 0; frame < 10; frame++)
+        {
+            Assert.True(asset.TrySample(frame, out var whole));
+            Assert.True(asset.TrySample((double)frame, out var continuous));
+            Assert.Equal(whole, continuous);
+        }
+    }
+
+    [Fact]
+    public void TrySampleAtAFraction_Step_KeepsTheKeyOfTheWholeFrame()
+    {
+        var asset = Parse(Track(Key(0, 1f) + "," + Key(4, 2f) + "," + Key(8, 3f)));
+
+        for (var frame = 0.0; frame < 12.0; frame += 0.25)
+        {
+            Assert.True(asset.TrySample(frame, out var continuous));
+            Assert.True(asset.TrySample((int)Math.Floor(frame), out var whole));
+            Assert.Equal(whole, continuous);
+        }
+    }
+
+    [Fact]
+    public void TrySampleAtAFraction_LeavesNoGapAtAKey()
+    {
+        var asset = Parse(Track(Key(0, 0f) + "," + Key(4, 8f) + "," + Key(6, 0f), "\"interpolation\": \"linear\", "));
+
+        Assert.True(asset.TrySample(4.0 - 1e-6, out var before));
+        Assert.True(asset.TrySample(4.0, out var at));
+        Assert.True(asset.TrySample(4.0 + 1e-6, out var after));
+
+        Assert.Equal(at.Position.X, before.Position.X, 3);
+        Assert.Equal(at.Position.X, after.Position.X, 3);
+    }
+
+    [Fact]
+    public void TrySampleAtAFraction_BeforeTheFirstKey_NaN_AndPastTheEnd()
+    {
+        var asset = Parse(Track(Key(2, 1f) + "," + Key(6, 5f), "\"interpolation\": \"linear\", "));
+
+        Assert.False(asset.TrySample(1.999, out var none));
+        Assert.Equal(default, none);
+        Assert.False(asset.TrySample(double.NaN, out _));
+        Assert.True(asset.TrySample(6.5, out var past));
+        Assert.Equal(5f, past.Position.X);
+        Assert.True(asset.TrySample(double.PositiveInfinity, out var infinite));
+        Assert.Equal(5f, infinite.Position.X);
+    }
+
+    [Fact]
+    public void TrySampleAtAFraction_AllocatesNothing()
+    {
+        var asset = Parse(Track(Key(0, 0f) + "," + Key(10, 5f) + "," + Key(20, 9f), "\"interpolation\": \"linear\", "));
+        asset.TrySample(5.5, out _);
+        var sum = 0f;
+
+        var before = AllocationWindow.Start();
+        for (var frame = -2.0; frame < 30.0; frame += 0.3)
+        {
+            asset.TrySample(frame, out var pose);
+            sum += pose.Position.X;
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+        Assert.True(sum > 0f);
+    }
+
     [Fact]
     public void TrySample_AllocatesNothing()
     {
