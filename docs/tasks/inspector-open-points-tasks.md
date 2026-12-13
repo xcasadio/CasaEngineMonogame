@@ -185,11 +185,12 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 - Commit : `feat(editor): edit the no-limit max distance of a sound with a check box`
 - Validation faite : 2 tests ajoutés à SoundAssetInspectorPanelTests ; filtre Sound 502/502 ; build de l'éditeur 0 erreur.
 
-### ⏳ T1.7 — Animation2d : marque « modifié » après refaire (O8, D7)
+### ✅ T1.7 — Animation2d : marque « modifié » après refaire (O8, D7)
 
 - Fichiers : `Animation2dAssetInspectorPanel.cs`, tests.
 - Validation : les trois cas de D7 ; tests Animation2d existants verts.
 - Commit : `fix(editor): keep the modified mark of an animation 2d in step with its history`
+- Validation faite : test The_Modified_Mark_Follows_The_History_And_Its_Save_Point (3 cas de D7) ; filtre Animation2d 68/68 ; build de l'éditeur 0 erreur.
 
 ### ⏳ T1.8 — Composant de liaison de cutscene en propriétés (O9, D8)
 
