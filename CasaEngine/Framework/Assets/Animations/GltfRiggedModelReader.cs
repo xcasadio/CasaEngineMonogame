@@ -42,7 +42,7 @@ public sealed class GltfRiggedModelReader
     private const float AddedLoopingDuration = 0.5f;
 
     /// <summary>
-    /// Key of an animation's <c>extras</c> that gives its duration in seconds (ADR-0317), when it differs from the time of
+    /// Key of an animation's <c>extras</c> that gives its duration in seconds (ADR-0318), when it differs from the time of
     /// its last key: N keys sampled at a rate then loop N - 1 to 0 without a repeated end key.
     /// </summary>
     public const string DurationSecondsKey = "duration_seconds";
@@ -734,7 +734,7 @@ public sealed class GltfRiggedModelReader
     }
 
     /// <summary>
-    /// The duration of <paramref name="animation"/>: <c>extras.duration_seconds</c> when present (ADR-0317), otherwise the
+    /// The duration of <paramref name="animation"/>: <c>extras.duration_seconds</c> when present (ADR-0318), otherwise the
     /// time of its last key. A duration that is not a finite number, or that is shorter than the last key, is an error.
     /// </summary>
     private static bool TryReadAnimationDuration(GltfAnimation animation, string filePath, out double duration)

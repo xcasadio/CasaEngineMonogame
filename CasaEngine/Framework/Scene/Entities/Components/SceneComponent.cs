@@ -379,11 +379,11 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    /// <summary>The render interpolation clock this component is attached to (ADR-0317), or null.</summary>
+    /// <summary>The render interpolation clock this component is attached to (ADR-0318), or null.</summary>
     public RenderInterpolationClock RenderInterpolationClock { get; private set; }
 
     /// <summary>
-    /// Attaches this component to <paramref name="clock"/> (ADR-0317): at each step the clock's owner commits, the component
+    /// Attaches this component to <paramref name="clock"/> (ADR-0318): at each step the clock's owner commits, the component
     /// keeps its local transform before and after the step, and while the clock's render scope is open its transform, and so
     /// its world matrices, return their interpolation. Outside the scope they return the logic state. Children and child
     /// entities follow through their parent, without being attached. Attaching starts without interpolation.
@@ -410,7 +410,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     // A render projection that derives or snaps its place does it in Update from the logic position of the root: drawn under
-    // an interpolated root, it would be off by the interpolation (ADR-0317). Under a policy that renders where it simulates,
+    // an interpolated root, it would be off by the interpolation (ADR-0318). Under a policy that renders where it simulates,
     // it stays on its root and follows it.
     private void ThrowIfARenderProjectionMovesAway()
     {
@@ -426,12 +426,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         var policy = Owner?.World?.PhysicsWorld?.SpacePolicy;
         if (policy == null)
         {
-            throw new InvalidOperationException($"The entity '{entityName}' carries a {nameof(RenderProjectionComponent)}: attach it to a render interpolation clock once it is in a world with physics, whose space policy decides whether the projection follows its root (ADR-0317).");
+            throw new InvalidOperationException($"The entity '{entityName}' carries a {nameof(RenderProjectionComponent)}: attach it to a render interpolation clock once it is in a world with physics, whose space policy decides whether the projection follows its root (ADR-0318).");
         }
 
         if (projection.MovesAwayFromItsRoot(policy))
         {
-            throw new InvalidOperationException($"The entity '{entityName}' cannot be drawn interpolated: its {nameof(RenderProjectionComponent)} places itself from the logic position of its root (space policy '{policy.Name}', snap to pixel {projection.SnapToPixel}) (ADR-0317).");
+            throw new InvalidOperationException($"The entity '{entityName}' cannot be drawn interpolated: its {nameof(RenderProjectionComponent)} places itself from the logic position of its root (space policy '{policy.Name}', snap to pixel {projection.SnapToPixel}) (ADR-0318).");
         }
     }
 
@@ -490,7 +490,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// Draws this component at its current logic state until the next step, without interpolating from the state before:
-    /// for a teleport or an entry in the world (ADR-0317). Does nothing for a component without a clock.
+    /// for a teleport or an entry in the world (ADR-0318). Does nothing for a component without a clock.
     /// </summary>
     public void ResetInterpolation()
     {

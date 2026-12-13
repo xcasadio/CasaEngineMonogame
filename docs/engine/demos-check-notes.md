@@ -87,7 +87,7 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
 ## Render interpolation demo
 
 A cube and its camera moved by a logic at 15 steps per second, drawn at the rate of the screen between their two last steps
-(ADR-0317): `WorldRuntimeSystems.CreateRenderInterpolationClock(1/15)`, advanced by the demo before the steps of the frame,
+(ADR-0318): `WorldRuntimeSystems.CreateRenderInterpolationClock(1/15)`, advanced by the demo before the steps of the frame,
 each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cube and the camera attached with
 `SceneComponent.AttachRenderInterpolation`.
 
@@ -97,7 +97,7 @@ each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cub
   teleport shows the cube at once on the other side of its path, with no streak. One step out of two: the interval reads
   about 133 ms and the motion stays smooth. At the switch to one step out of two the drawing holds for one step (the next
   step is late, nothing is extrapolated); back to every step it goes on from where it is drawn, without jumping forward, and catches up for one step at double
-  speed. This one-step transient at a change of rate is expected (ADR-0317). The cube passes near the edges of the screen: it does not vanish there (the
+  speed. This one-step transient at a change of rate is expected (ADR-0318). The cube passes near the edges of the screen: it does not vanish there (the
   culling stays on the logic boxes).
 - Checked by eye on 2026-12-13: smooth motion, teleport without streak, one step out of two with the expected one-step
   transient at the switch, no culling at the screen edges. A launch of 25 s left no error in the log: in `DEBUG`, a
