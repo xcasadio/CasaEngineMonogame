@@ -414,25 +414,59 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     // it stays on its root and follows it.
     private void ThrowIfARenderProjectionMovesAway()
     {
+        string refusal = FindRenderInterpolationRefusal();
+        if (refusal != null)
+        {
+            throw new InvalidOperationException(refusal);
+        }
+    }
+
+    /// <summary>
+    /// Attaches this root to <paramref name="clock"/> when it can be drawn interpolated and is not attached to a clock yet
+    /// (ADR-0318); otherwise leaves it as it is and gives why in <paramref name="refusal"/> (null when it is already attached).
+    /// </summary>
+    internal bool TryAttachRenderInterpolation(RenderInterpolationClock clock, out string refusal)
+    {
+        refusal = null;
+        if (RenderInterpolationClock != null)
+        {
+            return false;
+        }
+
+        refusal = FindRenderInterpolationRefusal();
+        if (refusal != null)
+        {
+            return false;
+        }
+
+        clock.Attach(_localTransform.AttachRenderScope(clock));
+        RenderInterpolationClock = clock;
+        return true;
+    }
+
+    private string FindRenderInterpolationRefusal()
+    {
         // The child entities follow the root too, so a projection anywhere under the entity counts.
         var projection = FindRenderProjection(this) ?? (Owner != null ? FindRenderProjection(Owner) : null);
 
         if (projection == null)
         {
-            return;
+            return null;
         }
 
         string entityName = Owner?.Name ?? Name;
         var policy = Owner?.World?.PhysicsWorld?.SpacePolicy;
         if (policy == null)
         {
-            throw new InvalidOperationException($"The entity '{entityName}' carries a {nameof(RenderProjectionComponent)}: attach it to a render interpolation clock once it is in a world with physics, whose space policy decides whether the projection follows its root (ADR-0318).");
+            return $"The entity '{entityName}' carries a {nameof(RenderProjectionComponent)}: attach it to a render interpolation clock once it is in a world with physics, whose space policy decides whether the projection follows its root (ADR-0318).";
         }
 
         if (projection.MovesAwayFromItsRoot(policy))
         {
-            throw new InvalidOperationException($"The entity '{entityName}' cannot be drawn interpolated: its {nameof(RenderProjectionComponent)} places itself from the logic position of its root (space policy '{policy.Name}', snap to pixel {projection.SnapToPixel}) (ADR-0318).");
+            return $"The entity '{entityName}' cannot be drawn interpolated: its {nameof(RenderProjectionComponent)} places itself from the logic position of its root (space policy '{policy.Name}', snap to pixel {projection.SnapToPixel}) (ADR-0318).";
         }
+
+        return null;
     }
 
     private static RenderProjectionComponent FindRenderProjection(Entity entity)

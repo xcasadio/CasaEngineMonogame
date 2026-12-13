@@ -3,6 +3,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -62,6 +63,47 @@ public sealed class CutsceneDirector
 
     /// <summary>The steps per second of a game-driven clock (ADR-0304); 0 for a director the world advances.</summary>
     public int StepsPerSecond { get; }
+
+    private RenderInterpolationClock _renderInterpolationClock;
+
+    /// <summary>
+    /// The clock on which the entities this director poses are drawn interpolated (ADR-0318), or null (the default) to draw
+    /// them at their steps. The root of an entity is attached to it before the director first writes its transform or poses
+    /// its clip, unless it is already attached to a clock or cannot be drawn interpolated (a warning is logged then). A clip
+    /// driven on the steps gives its meshes the render time of the step, so that the pose drawn at step k is key k; the
+    /// state of the clip is posed as without a clock. The director does not validate the steps: the game commits the clock
+    /// once per frame of its logic, after all the <see cref="Step"/> calls of that frame. A gesture of no duration is a
+    /// placement: the entity is drawn at its new place without interpolating the jump.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Set on a director the world advances.</exception>
+    public RenderInterpolationClock RenderInterpolationClock
+    {
+        get => _renderInterpolationClock;
+        set
+        {
+            if (value != null && _manualCoroutines == null)
+            {
+                throw new InvalidOperationException("Only a director on a game-driven clock (WorldRuntimeSystems.CreateCutsceneDirector(int)) draws its entities on a render interpolation clock.");
+            }
+
+            _renderInterpolationClock = value;
+        }
+    }
+
+    /// <summary>Attaches the root of an entity this director is about to pose to its render interpolation clock, if any.</summary>
+    internal void AttachForRendering(SceneComponent root)
+    {
+        var clock = _renderInterpolationClock;
+        if (clock == null || root == null || root.RenderInterpolationClock != null)
+        {
+            return;
+        }
+
+        if (!root.TryAttachRenderInterpolation(clock, out string refusal) && refusal != null)
+        {
+            Logs.WriteWarning($"Cutscene '{_currentAsset?.Name}': {refusal} It is drawn at its steps.");
+        }
+    }
 
     /// <summary>
     /// The steps a positive duration lasts on a game-driven clock (ADR-0304 P2): the first step at which the elapsed time

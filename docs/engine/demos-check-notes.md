@@ -82,6 +82,13 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
   the two actors do not move together. Checked on 2026-12-11, before ADR-0306, by one launch of 30 s (`arrived` 14, `hit` 25,
   `done` 37 at each play), then on 2026-12-12 with both ADR-0305 and ADR-0306 by two launches of 30 s (seven and eight plays):
   `arrived` 12, `hit` 23, `done` 35 at each play, no error in the log.
+- Render interpolation (ADR-0318): the three directors draw the actors on one `RenderInterpolationClock` of 1/15 s, which
+  the demo commits once per frame after its steps, dated by the remainder of its accumulator; `Ik.Toggle` (I) turns the
+  interpolation off and on, and the header of the trace says `interpolated` or `by steps`. Restarting resets the
+  interpolation of both actors. Checked on 2026-12-13 by one launch of 30 s with the interpolation on (seven plays):
+  `arrived` 12, `hit` 23, `done` 35 at each play, no error in the log. Without the key (no input in that launch), the trace
+  with the interpolation off is proven by the tests (`ManualClockRenderInterpolationTests`); the smoothness, on and off,
+  is still to be seen by eye.
 
 
 ## Render interpolation demo

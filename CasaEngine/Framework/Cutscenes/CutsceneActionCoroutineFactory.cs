@@ -456,6 +456,7 @@ internal static class CutsceneActionCoroutineFactory
                         // A game-driven clock poses the clip itself at each step (ADR-0304 P3, P5): the clip is paused, so
                         // that the world never advances it, and the counter is read after this action's own calls.
                         clipMesh.PauseAnimation();
+                        owner.AttachForRendering(clipEntity.RootComponent);
                         int drivenGeneration = clipMesh.AnimationPlayGeneration;
                         var drive = new ClipDrive(playClipAction, owner, clipMesh, drivenGeneration, clipStartSeconds);
 
@@ -513,6 +514,7 @@ internal static class CutsceneActionCoroutineFactory
 
                     // Followed on the play clock, which is advanced after the coroutines: the reading of the next update is
                     // the time that has passed since the start. A stopped play leaves the entity where it is (ADR-0303).
+                    owner.AttachForRendering(faceRoot);
                     double faceStart = owner.PlayElapsedSeconds;
                     long faceStartStep = owner.PlayElapsedFrames;
                     int faceSteps = owner.IsManualClock ? owner.StepsFor(faceEntityAction.Seconds) : 0;
@@ -530,6 +532,7 @@ internal static class CutsceneActionCoroutineFactory
 
                     // The exact value, never what an interpolation lands on.
                     faceRoot.Orientation = faceTo;
+                    ResetIfPlacement(owner, faceRoot, faceEntityAction.Seconds);
                     break;
                 }
 
@@ -543,6 +546,7 @@ internal static class CutsceneActionCoroutineFactory
 
                     // Followed on the play clock, like FaceEntity: the reading of the next update is the time that has passed
                     // since the start. An entity that does not move still waits. A stopped play leaves the entity where it is.
+                    owner.AttachForRendering(moveRoot);
                     double moveStart = owner.PlayElapsedSeconds;
                     long moveStartStep = owner.PlayElapsedFrames;
                     int moveSteps = owner.IsManualClock ? owner.StepsFor(moveRelativeAction.Seconds) : 0;
@@ -565,6 +569,7 @@ internal static class CutsceneActionCoroutineFactory
                     if (moves)
                     {
                         moveRoot.Position = moveTo;
+                        ResetIfPlacement(owner, moveRoot, moveRelativeAction.Seconds);
                     }
 
                     break;
@@ -579,6 +584,7 @@ internal static class CutsceneActionCoroutineFactory
                     }
 
                     // Followed on the play clock, like MoveRelative. A stopped play leaves the entity where it is.
+                    owner.AttachForRendering(byRoot);
                     double byStart = owner.PlayElapsedSeconds;
                     long byStartStep = owner.PlayElapsedFrames;
                     int bySteps = owner.IsManualClock ? owner.StepsFor(moveByAction.Seconds) : 0;
@@ -601,6 +607,7 @@ internal static class CutsceneActionCoroutineFactory
                     if (moves)
                     {
                         byRoot.Position = byTo;
+                        ResetIfPlacement(owner, byRoot, moveByAction.Seconds);
                     }
 
                     break;
@@ -617,6 +624,7 @@ internal static class CutsceneActionCoroutineFactory
                     // Followed on the play clock, like FaceEntity. The local pose is written, so that a parent that has moved
                     // since the play started does not shift the pose the entity returns to. A stopped play leaves the
                     // entity where it is.
+                    owner.AttachForRendering(restoreRoot);
                     double restoreStart = owner.PlayElapsedSeconds;
                     long restoreStartStep = owner.PlayElapsedFrames;
                     int restoreSteps = owner.IsManualClock ? owner.StepsFor(restoreAction.Seconds) : 0;
@@ -651,6 +659,7 @@ internal static class CutsceneActionCoroutineFactory
                         restoreRoot.LocalOrientation = restoreToOrientation;
                     }
 
+                    ResetIfPlacement(owner, restoreRoot, restoreAction.Seconds);
                     break;
                 }
 
@@ -946,6 +955,13 @@ internal static class CutsceneActionCoroutineFactory
             }
 
             Mesh.DriveAnimation((float)time, _stepSeconds);
+            if (Owner.RenderInterpolationClock != null && Mesh.AnimationPlayGeneration == _generation)
+            {
+                // Drawn interpolated, step k shows key k (ADR-0318 D5): the state keeps the middle of the step.
+                double renderTime = _startSeconds + (double)step / Owner.StepsPerSecond * Action.Speed;
+                Mesh.SetRenderAnimationTime((float)(Action.Loop ? renderTime : Math.Min(renderTime, _duration)));
+            }
+
             return !end && Mesh.AnimationPlayGeneration == _generation;
         }
     }
@@ -954,6 +970,15 @@ internal static class CutsceneActionCoroutineFactory
     /// The wait of a positive duration: in seconds of the world for a director the world advances, in whole steps for a
     /// director on a game-driven clock, so that it ends on the step P2 of ADR-0304 gives, without a float remainder.
     /// </summary>
+    private static void ResetIfPlacement(CutsceneDirector owner, SceneComponent root, float seconds)
+    {
+        // A gesture of no duration places the entity: drawn interpolated, the jump is not drawn as a movement.
+        if (seconds <= 0f && owner.RenderInterpolationClock != null && ReferenceEquals(root.RenderInterpolationClock, owner.RenderInterpolationClock))
+        {
+            root.ResetInterpolation();
+        }
+    }
+
     private static ICoroutineInstruction WaitFor(CutsceneDirector owner, float seconds)
         => owner.IsManualClock ? new WaitForFrames(owner.StepsFor(seconds)) : new WaitForSeconds(seconds);
 

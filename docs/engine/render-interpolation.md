@@ -71,7 +71,9 @@ Releasing a clock while it is drawn closes its scope.
 - Character motion: commit in `CharacterMotionSystem.AfterStep` with `CurrentStepLateSeconds`, so that steps run late in
   an update are dated at their own time ([walk-mesh.md](walk-mesh.md)); `CharacterControllerComponent.Teleport` resets the
   interpolation of its entity.
-- Manual-clock cutscene directors are not interpolated yet (later phases of ADR-0318).
+- Cutscene directors on a game-driven clock: `CutsceneDirector.RenderInterpolationClock` attaches the entities they pose
+  and gives their clips the render time of D5 (pose drawn at step k = key k); the game commits after all the steps of a
+  frame ([cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md)).
 
 ## Demo
 

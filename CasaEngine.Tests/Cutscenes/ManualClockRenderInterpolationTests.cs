@@ -1,0 +1,396 @@
+using System.Reflection;
+using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
+using Microsoft.Xna.Framework;
+using Xunit;
+using World = CasaEngine.Framework.Scene.World.World;
+
+namespace CasaEngine.Tests.Cutscenes;
+
+/// <summary>
+/// A director on a game-driven clock drawn on a render interpolation clock (ADR-0318 D5): the state of its clips and the
+/// trace of its plays stay what they are without the clock, the pose drawn at step k is key k, and its gestures are drawn
+/// interpolated. At 15 steps per second, "Clip" lasts 10 steps (its joint goes from 0 to 8) with an event "hit" at 3 steps,
+/// and "Loop" lasts 4 steps.
+/// </summary>
+public sealed class ManualClockRenderInterpolationTests
+{
+    private const int Rate = 15;
+    private const double StepSeconds = 1d / Rate;
+
+    public static TheoryData<string, bool, float, float> Clips => new()
+    {
+        { "Clip", false, 0f, 1f },
+        { "Clip", false, 2f / Rate, 1.5f },
+        { "Clip", false, 1f / Rate, 0.5f },
+        { "Loop", true, 0f, 1f },
+        { "Loop", true, 1f / Rate, 1f },
+        { "Loop", true, 0f, 0.75f },
+    };
+
+    [Theory]
+    [MemberData(nameof(Clips))]
+    public void TheTraceOfAClip_IsTheSameWithAndWithoutTheClock(string clip, bool loop, float start, float speed)
+    {
+        List<string> plain = RunClip(clip, loop, start, speed, withClock: false, out _);
+        List<string> drawn = RunClip(clip, loop, start, speed, withClock: true, out _);
+
+        Assert.Equal(plain, drawn);
+        Assert.Contains(plain, line => loop ? line.Contains("loop", StringComparison.Ordinal) : line.Contains("finished", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(Clips))]
+    public void ThePoseDrawnAtStepK_IsKeyK(string clip, bool loop, float start, float speed)
+    {
+        RunClip(clip, loop, start, speed, withClock: true, out List<(int Step, float DrawnX)> drawn);
+
+        float duration = clip == "Clip" ? 10f / Rate : 4f / Rate;
+        Assert.NotEmpty(drawn);
+        foreach ((int step, float drawnX) in drawn)
+        {
+            // The time the director gives, wrapped or clamped in float as the sampler does.
+            float time = (float)(start + (double)step / Rate * speed);
+            time = loop ? time % duration : MathF.Min(time, duration);
+            Assert.Equal(8f * time / duration, drawnX, 3);
+        }
+    }
+
+    [Fact]
+    public void TwoStepsInAFrame_DrawTheKeyOfTheLastOne()
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        var clock = new RenderInterpolationClock(2d * StepSeconds);
+        director.RenderInterpolationClock = clock;
+        director.Play(new CutsceneAsset { Name = "Clip", RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip" } });
+
+        float previousKey = float.NaN;
+        for (int frame = 0; frame < 4; frame++)
+        {
+            director.Step();
+            director.Step();
+            clock.Commit();
+            float key = 8f * (2 * frame + 1) / 10f;
+            clock.Advance(StepSeconds);
+            if (frame > 0)
+            {
+                Assert.Equal((previousKey + key) / 2f, DrawnX(clock, mesh), 3);
+            }
+
+            clock.Advance(StepSeconds);
+            Assert.Equal(key, DrawnX(clock, mesh), 3);
+            previousKey = key;
+        }
+    }
+
+    public static TheoryData<string> Gestures => new() { "MoveBy", "MoveRelative", "FaceEntity", "RestoreTransform" };
+
+    [Theory]
+    [MemberData(nameof(Gestures))]
+    public void AGesture_IsDrawnBetweenItsSteps(string gesture)
+    {
+        var world = new World();
+        Entity actor = AddEntity(world, "Actor", Vector3.Zero);
+        AddEntity(world, "Target", new Vector3(30f, 0f, 30f));
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        var clock = new RenderInterpolationClock(StepSeconds);
+        director.RenderInterpolationClock = clock;
+        CutsceneActionData action = gesture switch
+        {
+            "MoveBy" => new MoveByCutsceneActionData { EntityName = "Actor", Offset = new Vector3(15f, 0f, 0f), Seconds = 1f },
+            "MoveRelative" => new MoveRelativeCutsceneActionData { EntityName = "Actor", TowardName = "Target", Seconds = 1f },
+            "FaceEntity" => new FaceEntityCutsceneActionData { EntityName = "Actor", TowardName = "Target", Seconds = 1f },
+            _ => new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new MoveByCutsceneActionData { EntityName = "$actor", Offset = new Vector3(0f, 0f, 15f), Seconds = 0.2f },
+                    new FaceEntityCutsceneActionData { EntityName = "$actor", TowardName = "Target", Seconds = 0.2f },
+                    new RestoreTransformCutsceneActionData { EntityName = "$actor", Seconds = 1f },
+                },
+            },
+        };
+        var asset = new CutsceneAsset { Name = gesture, RootAction = action };
+        if (gesture == "RestoreTransform")
+        {
+            asset.Roles.Add("actor");
+            director.Play(asset, new Dictionary<string, Entity> { ["actor"] = actor });
+        }
+        else
+        {
+            director.Play(asset);
+        }
+
+        int moving = 0;
+        for (int frame = 0; frame < 40 && director.IsPlaying; frame++)
+        {
+            Vector3 previousPosition = actor.RootComponent!.Position;
+            Quaternion previousOrientation = actor.RootComponent.Orientation;
+            director.Step();
+            clock.Commit();
+            clock.Advance(StepSeconds / 2d);
+            Vector3 position = actor.RootComponent.Position;
+            Quaternion orientation = actor.RootComponent.Orientation;
+            (Vector3 drawnPosition, Quaternion drawnOrientation) = Drawn(clock, actor);
+            clock.Advance(StepSeconds / 2d);
+
+            if (frame == 0 || (previousPosition == position && previousOrientation == orientation))
+            {
+                continue;
+            }
+
+            Assert.Same(clock, actor.RootComponent.RenderInterpolationClock);
+            moving++;
+            Vector3 expectedPosition = Vector3.Lerp(previousPosition, position, 0.5f);
+            Quaternion expectedOrientation = Quaternion.Slerp(previousOrientation, orientation, 0.5f);
+            Assert.Equal(expectedPosition.X, drawnPosition.X, 3);
+            Assert.Equal(expectedPosition.Z, drawnPosition.Z, 3);
+            Assert.True(MathF.Abs(Quaternion.Dot(expectedOrientation, drawnOrientation)) > 0.99999f, $"{gesture}, frame {frame}: {drawnOrientation} drawn, {expectedOrientation} expected.");
+        }
+
+        Assert.True(moving >= 10, $"{gesture}: {moving} moving frames.");
+        Assert.Equal(CutsceneRuntimeState.Completed, director.GetDebugSnapshot().State);
+    }
+
+    [Fact]
+    public void AGestureOfNoDuration_IsDrawnAtItsNewPlace()
+    {
+        var world = new World();
+        Entity actor = AddEntity(world, "Actor", Vector3.Zero);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        var clock = new RenderInterpolationClock(StepSeconds);
+        director.RenderInterpolationClock = clock;
+        director.Play(new CutsceneAsset
+        {
+            Name = "Place",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new MoveByCutsceneActionData { EntityName = "Actor", Offset = new Vector3(1f, 0f, 0f), Seconds = 0.2f },
+                    new MoveByCutsceneActionData { EntityName = "Actor", Offset = new Vector3(50f, 0f, 0f) },
+                },
+            },
+        });
+
+        bool placed = false;
+        for (int frame = 0; frame < 10 && director.IsPlaying; frame++)
+        {
+            float before = actor.RootComponent!.Position.X;
+            director.Step();
+            clock.Commit();
+            clock.Advance(StepSeconds / 2d);
+            float after = actor.RootComponent.Position.X;
+            if (after - before > 40f)
+            {
+                placed = true;
+                Assert.Equal(after, Drawn(clock, actor).Position.X, 4);
+            }
+
+            clock.Advance(StepSeconds / 2d);
+        }
+
+        Assert.True(placed);
+    }
+
+    [Fact]
+    public void WithoutAClock_NothingIsAttached()
+    {
+        var world = new World();
+        Entity actor = AddEntity(world, "Actor", Vector3.Zero);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        director.Play(new CutsceneAsset { Name = "Move", RootAction = new MoveByCutsceneActionData { EntityName = "Actor", Offset = Vector3.UnitX, Seconds = 0.2f } });
+        director.Step();
+        director.Step();
+
+        Assert.Null(actor.RootComponent!.RenderInterpolationClock);
+    }
+
+    [Fact]
+    public void AnEntityAlreadyOnAnotherClock_StaysOnIt()
+    {
+        var world = new World();
+        Entity actor = AddEntity(world, "Actor", Vector3.Zero);
+        var own = new RenderInterpolationClock(StepSeconds);
+        actor.RootComponent!.AttachRenderInterpolation(own);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        director.RenderInterpolationClock = new RenderInterpolationClock(StepSeconds);
+        director.Play(new CutsceneAsset { Name = "Move", RootAction = new MoveByCutsceneActionData { EntityName = "Actor", Offset = Vector3.UnitX, Seconds = 0.2f } });
+        director.Step();
+        director.Step();
+
+        Assert.Same(own, actor.RootComponent.RenderInterpolationClock);
+    }
+
+    [Fact]
+    public void ADirectorTheWorldAdvances_RefusesAClock()
+    {
+        var world = new World();
+
+        Assert.Throws<InvalidOperationException>(() => world.CutsceneDirector.RenderInterpolationClock = new RenderInterpolationClock(StepSeconds));
+    }
+
+    // Plays one clip, a step per frame, and records per step: the step of the state time, the events, the end and the loops.
+    // With the clock, each step is committed and drawn at the end of its interval.
+    private static List<string> RunClip(string clip, bool loop, float start, float speed, bool withClock, out List<(int Step, float DrawnX)> drawn)
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        RenderInterpolationClock clock = null;
+        if (withClock)
+        {
+            clock = new RenderInterpolationClock(StepSeconds);
+            director.RenderInterpolationClock = clock;
+        }
+
+        var trace = new List<string>();
+        drawn = new List<(int, float)>();
+        int step = 0;
+        mesh.AnimationEventTriggered += e => trace.Add($"{e.EventName}@{step}");
+        mesh.AnimationFinished += _ => trace.Add($"finished@{step}");
+        mesh.AnimationLooped += _ => trace.Add($"loop@{step}");
+        director.ActionEnded += (in CutsceneActionNotification n) => trace.Add($"ended@{step}");
+        var play = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = clip, Loop = loop, StartSeconds = start, Speed = speed, Wait = loop ? PlayClipWait.None : PlayClipWait.End };
+        CutsceneActionData root = loop
+            ? new SequenceCutsceneActionData { Actions = { play, new WaitFramesCutsceneActionData { Frames = 12 } } }
+            : play;
+        director.Play(new CutsceneAsset { Name = clip, RootAction = root });
+
+        bool clipEnded = false;
+        director.ActionEnded += (in CutsceneActionNotification n) => clipEnded |= ReferenceEquals(n.Action, play);
+        for (step = 0; step < 40 && director.IsPlaying; step++)
+        {
+            // A step the clip poses: every step until its end, the end step included.
+            bool posed = !clipEnded;
+            director.Step();
+            trace.Add($"{step}:{Math.Floor(mesh.AnimationTimeSeconds * Rate + 0.001)}");
+            if (clock != null)
+            {
+                clock.Commit();
+                clock.Advance(StepSeconds);
+                float x = DrawnX(clock, mesh);
+                if (posed && (!loop || director.IsPlaying))
+                {
+                    drawn.Add((step, x));
+                }
+            }
+        }
+
+        return trace;
+    }
+
+    private static float DrawnX(RenderInterpolationClock clock, SkinnedMeshComponent mesh)
+    {
+        var field = typeof(SkinnedMeshComponent).GetField("_renderPose", BindingFlags.Instance | BindingFlags.NonPublic);
+        var pose = (ISkinnedMeshPoseProvider)field!.GetValue(mesh);
+        Assert.NotNull(pose);
+        clock.OpenRenderScope();
+        try
+        {
+            return pose.SkinningPalette[0].Translation.X;
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+    }
+
+    private static (Vector3 Position, Quaternion Orientation) Drawn(RenderInterpolationClock clock, Entity entity)
+    {
+        clock.OpenRenderScope();
+        try
+        {
+            return (entity.RootComponent!.Position, entity.RootComponent.Orientation);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+    }
+
+    private static Entity AddEntity(World world, string name, Vector3 position)
+    {
+        var entity = new Entity { Name = name, RootComponent = new TestSceneComponent() };
+        entity.RootComponent.Position = position;
+        world.Entities.Add(entity);
+        return entity;
+    }
+
+    private static SkinnedMeshComponent AddActor(World world, string name)
+    {
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh() };
+        world.Entities.Add(new Entity { Name = name, RootComponent = mesh });
+        return mesh;
+    }
+
+    private static SkinnedMesh CreateSkinnedMesh()
+    {
+        var skeleton = new SkeletonDefinition(new[] { new SkeletonJointDefinition("Root", -1, BoneTransform.Identity, Matrix.Identity, 0) });
+        var riggedModel = new RiggedModel();
+        var rootNode = new RiggedModel.RiggedModelNode
+        {
+            Name = "Root",
+            IsTheRootNode = true,
+            IsThisARealBone = true,
+            BoneShaderFinalTransformIndex = 0,
+            BindLocalTransformMg = Matrix.Identity,
+            LocalTransformMg = Matrix.Identity,
+            CombinedTransformMg = Matrix.Identity,
+            OffsetMatrixMg = Matrix.Identity,
+        };
+
+        riggedModel.RootNodeOfTree = rootNode;
+        riggedModel.FirstRealBoneInTree = rootNode;
+        riggedModel.Meshes = Array.Empty<RiggedModel.RiggedModelMesh>();
+        riggedModel.FlatListToAllNodes.Add(rootNode);
+        riggedModel.FlatListToBoneNodes.Add(rootNode);
+        riggedModel.NumberOfBonesInUse = 1;
+        riggedModel.NumberOfNodesInUse = 1;
+        riggedModel.OverrideRuntimeAnimationAssets(
+            skeleton,
+            new[]
+            {
+                CreateClip(skeleton, "Idle", 1f, null),
+                CreateClip(skeleton, "Clip", 10f / Rate, new AnimationEventTrack([new AnimationEventKeyframe(3f / Rate, "hit")])),
+                CreateClip(skeleton, "Loop", 4f / Rate, new AnimationEventTrack([new AnimationEventKeyframe(1f / Rate, "step")])),
+            });
+
+        var skinnedMesh = new SkinnedMesh();
+        skinnedMesh.SetRiggedModel(riggedModel);
+        return skinnedMesh;
+    }
+
+    private static AnimationClip CreateClip(SkeletonDefinition skeleton, string name, float duration, AnimationEventTrack events)
+    {
+        return new AnimationClip(
+            name,
+            skeleton,
+            new[]
+            {
+                new JointAnimationTrack(
+                    0,
+                    new Vector3AnimationTrack(
+                        new[]
+                        {
+                            new AnimationKeyframe<Vector3>(0f, Vector3.Zero),
+                            new AnimationKeyframe<Vector3>(duration, new Vector3(8f, 0f, 0f)),
+                        }),
+                    null,
+                    null),
+            },
+            duration,
+            events);
+    }
+
+    private sealed class TestSceneComponent : SceneComponent
+    {
+        public override EntityComponent Clone() => new TestSceneComponent();
+    }
+}
