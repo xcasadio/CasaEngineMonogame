@@ -889,6 +889,9 @@ public sealed class World : ObjectBase
         UpdateSequence++;
 
         float elapsedTime = frameTime.DeltaTime;
+
+        // ADR-0317: the render interpolation clocks advance before anything of the update can commit a step.
+        RuntimeSystems.AdvanceRenderInterpolationClocks(frameTime);
         GameplayModeRunner.Update(frameTime);
 
         var toRemove = new List<Entity>();

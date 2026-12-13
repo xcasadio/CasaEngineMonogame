@@ -99,8 +99,9 @@ each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cub
   step is late, nothing is extrapolated); back to every step it goes on from where it is drawn, without jumping forward, and catches up for one step at double
   speed. This one-step transient at a change of rate is expected (ADR-0317). The cube passes near the edges of the screen: it does not vanish there (the
   culling stays on the logic boxes).
-- Not yet checked by eye. On 2026-12-13 a launch of 25 s left no error in the log: in `DEBUG`, a transform written while
-  the world is drawn would throw.
+- Checked by eye on 2026-12-13: smooth motion, teleport without streak, one step out of two with the expected one-step
+  transient at the switch, no culling at the screen edges. A launch of 25 s left no error in the log: in `DEBUG`, a
+  transform written while the world is drawn would throw.
 
 ## Environment showcase
 

@@ -163,6 +163,26 @@ public sealed class RenderInterpolationDrawPathTests
     }
 
     [Fact]
+    public void ARenderProjectionOnAChildEntity_IsRefusedToo()
+    {
+        using var physicsWorld = new PhysicsWorld(true, new TopDownElevationSimulationSpacePolicy());
+        var parent = new Entity { Name = "Parent" };
+        SetProperty(parent, nameof(Entity.World), CreateWorld(physicsWorld));
+        var root = new TransformComponent();
+        parent.RootComponent = root;
+        var child = new Entity { Name = "Child" };
+        var childRoot = new TransformComponent();
+        child.RootComponent = childRoot;
+        childRoot.AddChildComponent(new RenderProjectionComponent());
+        parent.AddChild(child);
+        var clock = new RenderInterpolationClock(Step);
+
+        var error = Assert.Throws<InvalidOperationException>(() => root.AttachRenderInterpolation(clock));
+        Assert.Contains("'Parent'", error.Message);
+        Assert.Equal(0, clock.AttachedCount);
+    }
+
+    [Fact]
     public void AnEntityWithARenderProjectionOutsideAWorld_IsRefused()
     {
         var (root, _) = CreateEntityWithProjection(null, false);

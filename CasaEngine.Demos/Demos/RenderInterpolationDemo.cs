@@ -109,6 +109,9 @@ public sealed class RenderInterpolationDemo : Demo
     {
         _camera = camera;
         PoseCamera();
+
+        // Posed at its start: drawn there from the first frame, not slid from where it was.
+        _camera.ResetInterpolation();
     }
 
     public override void Update(GameTime gameTime)
@@ -120,6 +123,7 @@ public sealed class RenderInterpolationDemo : Demo
 
         if (_camera != null && _camera.RenderInterpolationClock == null)
         {
+            // Attached once its entity is in the world, at its current pose: attaching starts without interpolation.
             _camera.AttachRenderInterpolation(_clock);
         }
 
@@ -141,7 +145,9 @@ public sealed class RenderInterpolationDemo : Demo
             // Half a turn ahead at once: the cube is drawn at its new place from the next frame, not slid there.
             _step += (long)(StepsPerSecond / PathTurnsPerSecond / 2f);
             PoseCube();
+            PoseCamera();
             _cube.ResetInterpolation();
+            _camera?.ResetInterpolation();
         }
 
         // The logic: whole steps of 1/15 s, the remainder kept for the next frame and given as the lateness of the step.

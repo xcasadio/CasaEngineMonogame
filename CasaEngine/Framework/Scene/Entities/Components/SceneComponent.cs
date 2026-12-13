@@ -373,7 +373,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
         if (clock != null)
         {
-            AttachRenderInterpolation(clock);
+            // Already validated when it was attached: the new transform takes the attachment over as it is.
+            clock.Attach(_localTransform.AttachRenderScope(clock));
+            RenderInterpolationClock = clock;
         }
     }
 
@@ -412,16 +414,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     // it stays on its root and follows it.
     private void ThrowIfARenderProjectionMovesAway()
     {
-        var projection = FindRenderProjection(this);
-        if (projection == null && Owner != null)
-        {
-            foreach (var component in Owner.Components)
-            {
-                projection ??= component is SceneComponent sceneComponent ? FindRenderProjection(sceneComponent) : null;
-            }
-
-            projection ??= Owner.RootComponent != null ? FindRenderProjection(Owner.RootComponent) : null;
-        }
+        // The child entities follow the root too, so a projection anywhere under the entity counts.
+        var projection = FindRenderProjection(this) ?? (Owner != null ? FindRenderProjection(Owner) : null);
 
         if (projection == null)
         {
@@ -439,6 +433,23 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         {
             throw new InvalidOperationException($"The entity '{entityName}' cannot be drawn interpolated: its {nameof(RenderProjectionComponent)} places itself from the logic position of its root (space policy '{policy.Name}', snap to pixel {projection.SnapToPixel}) (ADR-0317).");
         }
+    }
+
+    private static RenderProjectionComponent FindRenderProjection(Entity entity)
+    {
+        RenderProjectionComponent projection = entity.RootComponent != null ? FindRenderProjection(entity.RootComponent) : null;
+        foreach (var component in entity.Components)
+        {
+            projection ??= component is SceneComponent sceneComponent ? FindRenderProjection(sceneComponent) : null;
+        }
+
+        var children = entity.ChildList;
+        for (int index = 0; projection == null && index < children.Count; index++)
+        {
+            projection = FindRenderProjection(children[index]);
+        }
+
+        return projection;
     }
 
     private static RenderProjectionComponent FindRenderProjection(SceneComponent component)
@@ -517,6 +528,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     public override void Detach()
     {
+        // An entity that leaves its world leaves the clock of that world: the clock no longer keeps it nor captures it.
+        DetachRenderInterpolation();
         base.Detach();
         IsBoundingBoxDirty = true;
 

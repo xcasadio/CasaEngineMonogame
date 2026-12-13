@@ -90,7 +90,10 @@ public sealed class WorldRuntimeSystems
         return clock;
     }
 
-    /// <summary>Unregisters a clock created by <see cref="CreateRenderInterpolationClock"/>: the world no longer advances nor draws it.</summary>
+    /// <summary>
+    /// Unregisters a clock created by <see cref="CreateRenderInterpolationClock"/>: the world no longer advances nor draws it.
+    /// Released while it is drawn, its render scope is closed at once, so it never stays open for the logic.
+    /// </summary>
     /// <exception cref="ArgumentException">The clock was not created by this world, or was already released.</exception>
     public void ReleaseRenderInterpolationClock(RenderInterpolationClock clock)
     {
@@ -98,6 +101,11 @@ public sealed class WorldRuntimeSystems
         if (!_renderInterpolationClocks.Remove(clock))
         {
             throw new ArgumentException("This render interpolation clock was not created by this world, or was already released.", nameof(clock));
+        }
+
+        while (clock.IsRenderScopeOpen)
+        {
+            clock.CloseRenderScope();
         }
     }
 
@@ -126,9 +134,13 @@ public sealed class WorldRuntimeSystems
         }
     }
 
-    public void Update(FrameTime frameTime)
+    /// <summary>
+    /// Advances the clocks whose <see cref="RenderInterpolationClock.AdvancesWithWorld"/> is true by the time of the frame.
+    /// The world calls it first in its update, before its gameplay mode, its systems and its entities, so that a step any of
+    /// them commits during the update is dated at its time.
+    /// </summary>
+    public void AdvanceRenderInterpolationClocks(FrameTime frameTime)
     {
-        // The render interpolation clocks advance first, so that a step committed during this update is dated at its time.
         for (int index = 0; index < _renderInterpolationClocks.Count; index++)
         {
             RenderInterpolationClock clock = _renderInterpolationClocks[index];
@@ -137,6 +149,10 @@ public sealed class WorldRuntimeSystems
                 clock.Advance(frameTime.DeltaTime);
             }
         }
+    }
+
+    public void Update(FrameTime frameTime)
+    {
 
         // Coroutines issue the motion requests that CharacterMotion consumes, so they must run
         // first: in the reverse order a request issued on frame N only takes effect on frame N+1.

@@ -214,7 +214,7 @@ public class RenderInterpolationClockTests
         var manual = world.RuntimeSystems.CreateRenderInterpolationClock(Frame);
         manual.AdvancesWithWorld = false;
 
-        world.RuntimeSystems.Update(CasaEngine.Core.Time.FrameTime.FromElapsedTime(0.5f));
+        world.RuntimeSystems.AdvanceRenderInterpolationClocks(CasaEngine.Core.Time.FrameTime.FromElapsedTime(0.5f));
 
         Assert.Equal(0.5d, advanced.TimeSeconds, 6);
         Assert.Equal(0d, manual.TimeSeconds);

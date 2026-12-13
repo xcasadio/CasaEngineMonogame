@@ -203,10 +203,22 @@ Aucune modification préexistante dans l'arbre de travail.
 - Recette (2026-12-13) : « Démo OK, continue » (auteur), culture au bord de l'écran comprise.
 - Commit : `feat(demos): add a render interpolation demo`
 
-### ⏳ T2.5 — Vérification de la phase 2
+### ✅ T2.5 — Vérification de la phase 2
 
 - Objectif : un `verifier` indépendant sur T2.1 à T2.4 (logique jamais interpolée, enfants, caméra, allocations).
 - Commit : seulement si la vérification demande une correction, dans la tâche concernée.
+- Note (2026-12-13) : vérification en workflow : quatre relecteurs (isolation de la logique, chemins de dessin, horloge, coût et livrables), un vérificateur contradictoire par relecteur, un critique de complétude. Constats confirmés et suite donnée :
+  - P2 corrigé : une entité qui quitte son monde restait attachée à l'horloge (fuite, capture à chaque pas). `SceneComponent.Detach` détache l'horloge ; toutes les sorties du monde passent par `Detach` (ADR-0248).
+  - P2 corrigé : un pas validé par un mode de jeu était daté d'une image trop tôt (l'horloge avançait après `GameplayModeRunner.Update`). Le monde avance ses horloges en tête de `World.Update` (`WorldRuntimeSystems.AdvanceRenderInterpolationClocks`) ; `WorldRuntimeSystems.Update` ne les avance plus.
+  - P2 corrigé : une horloge libérée pendant le dessin gardait sa portée ouverte (garde `DEBUG` et état dessiné restés actifs pour la logique). La libération ferme la portée.
+  - P2 corrigé : une `RenderProjectionComponent` sur une entité enfant n'était pas refusée. La recherche couvre les entités enfants.
+  - P3 corrigé : pas de test de l'ouverture et de la fermeture des portées par le monde ; ajoutés (`RenderInterpolationWorldTests`), avec le gel d'`Alpha` sous un `TimeScale` nul. La déduplication par vue de `CasaEngineGame` reste sans test (GPU) : lue, correcte.
+  - P4 corrigé : remplacer le `LocalTransform` d'un composant attaché refaisait le contrôle de projection après le détachement ; le rattachement reprend l'attache telle quelle.
+  - P3 reporté (écrit dans l'ADR) : le refus de projection n'est contrôlé qu'à l'attache ; une projection ajoutée ensuite, ou une politique changée, est à la charge du développeur.
+  - Démo corrigée : caméra remise à zéro après sa pose de départ et à la téléportation ; démo enregistrée en dernier (indices de `CASAENGINE_START_DEMO` inchangés) ; note de recette à jour.
+  - P4 corrigé : pas de page `docs/engine` pour l'API d'interpolation ; `docs/engine/render-interpolation.md` écrite (statut `Partial` jusqu'aux phases suivantes) et indexée.
+  - P3 écarté : « la physique ne reçoit rien de la portée » est couvert par `DrawingRaisesNoTransformEvent` : `PhysicsBaseComponent` ne lit la transform que sur `PositionChanged`/`OrientationChanged` (`PhysicsBaseComponent.cs:114-115`, `:406-433`).
+  - 41 tests `RenderInterpolation*` verts.
 
 ---
 
