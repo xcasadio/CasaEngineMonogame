@@ -283,6 +283,114 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
     }
 
     [Fact]
+    public void ManualClock_AFollowedSound_MovesWithTheBoneStepByStep()
+    {
+        var fixture = new Fixture(spatial: true);
+        AddSkinnedActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+        CutsceneDirector director = fixture.World.RuntimeSystems.CreateCutsceneDirector(4);
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Reach", Hold = true });
+        parallel.Actions.Add(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Bone = "Hand", Follow = true });
+
+        director.Play(new CutsceneAsset { Name = "Follow", RootAction = parallel });
+        var volumes = new List<float>();
+        var pans = new List<float>();
+        for (int step = 0; step < 4; step++)
+        {
+            director.Step();
+            fixture.Service.Update(0.016f);
+            volumes.Add(fixture.Backend.GetParameters(FirstVoice).Volume);
+            pans.Add(fixture.Backend.GetParameters(FirstVoice).Pan);
+        }
+
+        // The clip moves the hand away to the right on each step: the voice gets quieter and more to the right with it.
+        Assert.Equal(1, fixture.Backend.PlayCount);
+        for (int step = 1; step < 4; step++)
+        {
+            Assert.True(volumes[step] < volumes[step - 1], $"step {step}: {volumes[step]} after {volumes[step - 1]}");
+            Assert.True(pans[step] > pans[step - 1], $"step {step}: {pans[step]} after {pans[step - 1]}");
+        }
+
+        Assert.True(volumes[0] < 0.25f);
+    }
+
+    [Fact]
+    public void AFollowedSoundWithoutABone_FollowsTheRootOfItsEntity()
+    {
+        var fixture = new Fixture(spatial: true);
+        Entity actor = AddActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+
+        Play(fixture, FollowThenWait(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Follow = true }));
+        actor.RootComponent!.LocalPosition = new Vector3(0f, 0f, -2f);
+        Tick(fixture.World);
+        fixture.Service.Update(0.016f);
+
+        AssertVoice(fixture, 0.5f, 0f);
+    }
+
+    [Fact]
+    public void AFollow_StopsWhenThePlayStops_AndTheVoiceKeepsItsLastPosition()
+    {
+        var fixture = new Fixture(spatial: true);
+        Entity actor = AddActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+        Play(fixture, FollowThenWait(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Follow = true }));
+        Assert.Equal(1, FollowCount(fixture.World));
+
+        fixture.World.CutsceneDirector.Stop();
+        actor.RootComponent!.LocalPosition = new Vector3(0f, 0f, -2f);
+        Tick(fixture.World);
+        fixture.Service.Update(0.016f);
+
+        Assert.Equal(0, FollowCount(fixture.World));
+        AssertVoice(fixture, 0.25f, 0f);
+    }
+
+    [Fact]
+    public void AFollow_StopsWhenTheEntityLeavesTheWorld()
+    {
+        var fixture = new Fixture(spatial: true);
+        Entity actor = AddActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+        Play(fixture, FollowThenWait(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Follow = true }));
+
+        fixture.World.Entities.Remove(actor);
+        actor.RootComponent!.LocalPosition = new Vector3(0f, 0f, -2f);
+        Tick(fixture.World);
+        fixture.Service.Update(0.016f);
+
+        Assert.Equal(0, FollowCount(fixture.World));
+        Assert.Equal(CutsceneRuntimeState.Playing, State(fixture.World));
+        AssertVoice(fixture, 0.25f, 0f);
+    }
+
+    [Fact]
+    public void AFollow_StopsWhenItsVoiceEnds()
+    {
+        var fixture = new Fixture(spatial: true);
+        AddActor(fixture.World, "Actor", new Vector3(0f, 0f, -4f));
+        Play(fixture, FollowThenWait(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Follow = true }));
+        Assert.Equal(1, FollowCount(fixture.World));
+
+        fixture.Service.StopVoicesOwnedBy(fixture.World);
+        fixture.Service.Update(0.016f);
+        Tick(fixture.World);
+
+        Assert.Equal(0, FollowCount(fixture.World));
+        Assert.Equal(CutsceneRuntimeState.Playing, State(fixture.World));
+    }
+
+    /// <summary>The sound, then a long wait, so the play outlives the action and its follow can run (ADR-0315 P4).</summary>
+    private static SequenceCutsceneActionData FollowThenWait(PlaySoundCutsceneActionData sound)
+    {
+        var sequence = new SequenceCutsceneActionData();
+        sequence.Actions.Add(sound);
+        sequence.Actions.Add(new WaitCutsceneActionData { Seconds = 100f });
+        return sequence;
+    }
+
+    private static int FollowCount(World world)
+        => world.CoroutineManager.GetActiveCoroutines().Count(info => info.Name == "Cutscene.PlaySound.Follow");
+
+    [Fact]
     public void AMissingBone_FailsTheActionNamingIt_AndNothingPlays()
     {
         var fixture = new Fixture(spatial: true);

@@ -92,12 +92,13 @@ P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (
 - Commit : `feat(cutscene): play a cutscene sound at a bone of its entity`
 - Fait (2026-12-13) : `TryGetSoundSource` et `TryGetSoundSourcePosition` (origine du joint dans `CurrentModelPose`, placée par `WorldMatrixWithScale` comme le rendu skinné). Sept tests dans `PlaySoundAtEntityCutsceneActionTests` : départ à l'os et pas à la racine ; os lu dans la pose du départ, sans suivi ; après un `PlayClip` attendu dans la même lecture, l'os est lu dans la pose atteinte par le clip ; os absent, entité sans maillage, maillage sans pose : échec avec le message attendu. Directeur du monde seulement : un directeur à horloge manuelle passe par le même code, et lit la pose que son `ClipDrive` a posée à ce pas ; T1.3 le teste avec le suivi. `dotnet test --filter Cutscene|Audio` : 4027 réussis, 0 échec.
 
-### ⏳ T1.3 — Le son suit
+### ✅ T1.3 — Le son suit
 
 - Objectif : `follow` (P4). La fabrique garde la poignée de voix que rend `AudioService.PlaySoundAt` (aujourd'hui jetée, `:1019-1034`) ; une voix refusée (`AudioVoiceHandle.None`) ne lance pas de suivi. La coroutine de suivi n'alloue rien par image et, pour P4 (a), s'arrête comme le `PlayClip` détaché (`IsPlayAborted(playToken) || !IsPlayingToken(playToken)`, `:848`).
 - Fichiers : `CutsceneActionCoroutineFactory.cs` ; tests. `CutsceneDirector.cs` n'est touché que si les tests montrent qu'il le faut (alors O2 d'abord).
 - Validation : tests : la voix suit l'os pas à pas (directeur à horloge manuelle) ; le suivi s'arrête quand la voix finit, quand l'entité est retirée, et à la fin de la lecture (P4 a) ; sans `follow`, la voix ne bouge plus après le départ.
 - Commit : `feat(cutscene): let a cutscene sound follow its entity or bone`
+- Fait (2026-12-13) : `PlaySoundAt` rend la voix ; `FollowSoundSource`, coroutine détachée nommée `Cutscene.PlaySound.Follow`, lancée seulement si la voix a démarré. `CutsceneDirector.cs` n'est pas touché (O2 sans objet). Cinq tests : directeur à horloge manuelle, la voix suit l'os pas à pas (gain qui baisse, pan qui monte) ; sans os, elle suit la racine ; le suivi s'arrête à l'arrêt de la lecture, au retrait de l'entité et à la fin de la voix, la voix gardant sa dernière position. `dotnet test --filter Cutscene|Audio` : 4032 réussis, 0 échec.
 
 ## Phase 2 — Éditeur et docs
 

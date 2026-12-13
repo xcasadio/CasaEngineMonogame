@@ -110,7 +110,15 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
-                    PlaySoundAt(playSoundAction, world, GetAudioService(world, owner), soundPosition);
+                    AudioService soundService = GetAudioService(world, owner);
+                    AudioVoiceHandle voice = PlaySoundAt(playSoundAction, world, soundService, soundPosition);
+                    if (playSoundAction.Follow && voice != AudioVoiceHandle.None)
+                    {
+                        // ADR-0315 P4: detached, so the action ends now, like a PlaySound; started now, the coroutine first runs on
+                        // this same step (ADR-0306 P2), where the voice is already at the source.
+                        owner.Coroutines.StartCoroutine(FollowSoundSource(owner, world, soundService, voice, soundSource, playToken), owner, "Cutscene.PlaySound.Follow");
+                    }
+
                     break;
                 }
 
@@ -1016,23 +1024,45 @@ internal static class CutsceneActionCoroutineFactory
     /// <summary>
     /// The same sound, with the same overrides, owner and lifetime, played at <paramref name="position"/> (ADR-0303). A sound
     /// whose asset is not spatial plays as <see cref="PlaySound(PlaySoundCutsceneActionData, World, AudioService)"/> does: the
-    /// position only matters to a spatial asset.
+    /// position only matters to a spatial asset. Returns the voice, which a follow moves (ADR-0315), or
+    /// <see cref="AudioVoiceHandle.None"/> when nothing started.
     /// </summary>
-    private static void PlaySoundAt(PlaySoundCutsceneActionData action, World world, AudioService audioService, System.Numerics.Vector3 position)
+    private static AudioVoiceHandle PlaySoundAt(PlaySoundCutsceneActionData action, World world, AudioService audioService, System.Numerics.Vector3 position)
     {
         if (audioService == null)
         {
-            return;
+            return AudioVoiceHandle.None;
         }
 
+        AudioVoiceHandle voice = AudioVoiceHandle.None;
         WithSoundAsset(world, action.SoundAssetId, asset =>
         {
             var overrides = new SoundPlaybackOverrides(
                 volume: asset.Volume * action.Volume,
                 busName: action.BusName);
 
-            audioService.PlaySoundAt(asset, position, overrides, GetVoiceOwner(action.Lifetime, world));
+            voice = audioService.PlaySoundAt(asset, position, overrides, GetVoiceOwner(action.Lifetime, world));
         });
+
+        return voice;
+    }
+
+    /// <summary>
+    /// ADR-0315 P4: moves a voice to its source on each update of the director, from the step it starts on. Stops, leaving the voice
+    /// at its last position, at the first of: the play is aborted or no longer the one playing (as <see cref="PoseClipOnSteps"/>),
+    /// the voice is gone, the entity left the world, or the source can no longer be read. Allocates nothing per update.
+    /// </summary>
+    private static IEnumerator FollowSoundSource(CutsceneDirector owner, World world, AudioService audioService, AudioVoiceHandle voice, SoundSource source, int playToken)
+    {
+        while (!owner.IsPlayAborted(playToken)
+               && owner.IsPlayingToken(playToken)
+               && audioService.IsAlive(voice)
+               && IsEntityInWorld(world, source.Entity)
+               && TryGetSoundSourcePosition(source, out System.Numerics.Vector3 position))
+        {
+            audioService.SetVoicePosition(voice, position);
+            yield return null;
+        }
     }
 
     /// <summary>
