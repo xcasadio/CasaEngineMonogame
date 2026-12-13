@@ -99,7 +99,7 @@ public abstract class ComponentEditorBase
         string description = BuildComponentCommandDescription(subject);
         return new InspectorProperty<T>(getter, value =>
         {
-            if (EditorHistoryService.Current.IsSuspended)
+            if (EditorHistoryService.Current.RefuseWhileSuspended(description))
             {
                 return false;
             }

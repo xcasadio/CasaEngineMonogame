@@ -171,11 +171,12 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 - Commit : `fix(editor): save the inspector settings without the entity panel`
 - Validation faite : SharedInspectorSettingsSaveTests (2), EntityDetailsInspectorTests adaptés ; 150 tests ciblés passés ; build de l'éditeur 0 erreur. `EntityDetailsPanel.cs` : les refus de T1.5 et le registre de T1.8 sont dans leurs commits.
 
-### ⏳ T1.5 — Refus pendant le Play journalisé (O6, D5)
+### ✅ T1.5 — Refus pendant le Play journalisé (O6, D5)
 
 - Fichiers : `EditorHistoryService.cs`, `EditorInspectorValueWriter.cs`, `ComponentEditorBase.cs`, `PhysicsComponentEditor.cs`, `EntityDetailsPanel.cs`, `CutsceneBindingComponentEditor.cs`, tests. `DocumentInspectorHistory.cs` n'est pas touché.
 - Validation : tests ; build.
 - Commit : `fix(editor): log an inspector edit refused during play`
+- Validation faite : PlayRefusalLogTests (4) ; 256 tests ciblés passés ; build de l'éditeur 0 erreur.
 
 ### ⏳ T1.6 — Sound : « No limit » et liste des bus sans reconstruction (O7, D6)
 

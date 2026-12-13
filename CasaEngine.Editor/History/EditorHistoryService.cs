@@ -115,9 +115,8 @@ public sealed class EditorHistoryService
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (IsSuspended)
+        if (RefuseWhileSuspended(command.Description))
         {
-            Logs.WriteWarning($"Edit command '{command.Description}' ignored: the editor history is suspended during a play session.");
             return;
         }
 
@@ -130,6 +129,22 @@ public sealed class EditorHistoryService
         }
 
         stack.Execute(command);
+    }
+
+    /// <summary>
+    /// True, after a warning in the log, when the history is suspended by a play session: the caller then refuses the edit described
+    /// by <paramref name="description"/>. For an Inspector write that is refused before it reaches <see cref="Execute"/>, so that
+    /// every refusal tells the user why (ADR-0316, D5). Called for a user action, never once per frame.
+    /// </summary>
+    public bool RefuseWhileSuspended(string description)
+    {
+        if (!IsSuspended)
+        {
+            return false;
+        }
+
+        Logs.WriteWarning($"Edit command '{description}' ignored: the editor history is suspended during a play session.");
+        return true;
     }
 
     /// <summary>True between <see cref="BeginGesture"/> and <see cref="EndGesture"/>.</summary>

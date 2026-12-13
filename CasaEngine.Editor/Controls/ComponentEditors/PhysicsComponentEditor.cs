@@ -84,7 +84,7 @@ public sealed class PhysicsComponentEditor : TransformComponentEditor
                 () => PhysicsComponent.PhysicsDefinition.DebugColor ?? Color.White,
                 value =>
                 {
-                    if (EditorHistoryService.Current.IsSuspended)
+                    if (EditorHistoryService.Current.RefuseWhileSuspended(description))
                     {
                         return false;
                     }
@@ -182,7 +182,7 @@ public sealed class PhysicsComponentEditor : TransformComponentEditor
             () => getter() ?? string.Empty,
             value =>
             {
-                if (EditorHistoryService.Current.IsSuspended)
+                if (EditorHistoryService.Current.RefuseWhileSuspended(description))
                 {
                     return false;
                 }

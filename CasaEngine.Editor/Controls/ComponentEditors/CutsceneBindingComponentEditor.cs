@@ -176,7 +176,7 @@ public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
             () => Binding.Parameters.TryGetValue(parameter, out float value) ? value : 0f,
             value =>
             {
-                if (EditorHistoryService.Current.IsSuspended || !float.IsFinite(value))
+                if (EditorHistoryService.Current.RefuseWhileSuspended(description) || !float.IsFinite(value))
                 {
                     return false;
                 }

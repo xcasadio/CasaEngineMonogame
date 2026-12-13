@@ -826,7 +826,7 @@ public sealed class EntityDetailsPanel
                 () => entity.IsVisible,
                 value =>
                 {
-                    if (EditorHistoryService.Current.IsSuspended)
+                    if (EditorHistoryService.Current.RefuseWhileSuspended("Set Visible In Game"))
                     {
                         return false;
                     }
@@ -905,7 +905,7 @@ public sealed class EntityDetailsPanel
             () => getter(entity),
             value =>
             {
-                if (EditorHistoryService.Current.IsSuspended)
+                if (EditorHistoryService.Current.RefuseWhileSuspended(description))
                 {
                     return false;
                 }
@@ -928,7 +928,7 @@ public sealed class EntityDetailsPanel
                     () => getName() ?? string.Empty,
                     value =>
                     {
-                        if (EditorHistoryService.Current.IsSuspended)
+                        if (EditorHistoryService.Current.RefuseWhileSuspended(description))
                         {
                             return false;
                         }
@@ -1029,7 +1029,7 @@ public sealed class EntityDetailsPanel
                 getId,
                 value =>
                 {
-                    if (EditorHistoryService.Current.IsSuspended || (isAvailable != null && !isAvailable()))
+                    if (EditorHistoryService.Current.RefuseWhileSuspended(description) || (isAvailable != null && !isAvailable()))
                     {
                         return false;
                     }
@@ -1083,7 +1083,7 @@ public sealed class EntityDetailsPanel
                 () => getter(world.EnvironmentSettings),
                 value =>
                 {
-                    if (EditorHistoryService.Current.IsSuspended)
+                    if (EditorHistoryService.Current.RefuseWhileSuspended(description))
                     {
                         return false;
                     }
