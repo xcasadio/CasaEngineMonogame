@@ -503,18 +503,33 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return;
         }
 
+        ResetSkinnedRenderPoses(this);
         var components = owner.ComponentList;
         for (int index = 0; index < components.Count; index++)
         {
-            if (components[index] is SkinnedMeshComponent skinnedMesh)
+            if (components[index] is SceneComponent sceneComponent)
+            {
+                ResetSkinnedRenderPoses(sceneComponent);
+            }
+            else if (components[index] is SkinnedMeshComponent skinnedMesh)
             {
                 skinnedMesh.ResetRenderPose();
             }
         }
+    }
 
-        if (this is SkinnedMeshComponent rootSkinnedMesh)
+    // A skinned mesh of the entity, its component list or the scene children of the root, draws on the root's clock.
+    private static void ResetSkinnedRenderPoses(SceneComponent component)
+    {
+        if (component is SkinnedMeshComponent skinnedMesh)
         {
-            rootSkinnedMesh.ResetRenderPose();
+            skinnedMesh.ResetRenderPose();
+        }
+
+        var children = component.Children;
+        for (int index = 0; index < children.Count; index++)
+        {
+            ResetSkinnedRenderPoses(children[index]);
         }
     }
 

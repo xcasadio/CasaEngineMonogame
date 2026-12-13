@@ -363,6 +363,52 @@ public sealed class SkinnedMeshRenderPoseTests
         Assert.Equal(0.75f * 4f, DrawnX(clock, pose), 4);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ResettingTheRoot_ResetsASkeletonOfTheEntityThatIsNotTheRoot(bool asSceneChild)
+    {
+        var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+        typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, new GameComponentCollection());
+        var world = new World();
+        typeof(World).GetField($"<{nameof(World.Game)}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(world, game);
+        var riggedModel = CreateRiggedModel();
+        var skeleton = new SkeletonDefinition(new[] { new SkeletonJointDefinition("Root", -1, BoneTransform.Identity, Matrix.Identity, 0) });
+        riggedModel.OverrideRuntimeAnimationAssets(skeleton, new[] { CreateClip(skeleton) });
+        var skinnedMesh = new SkinnedMesh();
+        skinnedMesh.SetRiggedModel(riggedModel);
+        var component = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh };
+        var root = new PlayerStartComponent();
+        var entity = new Entity { Name = "Dancer", RootComponent = root };
+        if (asSceneChild)
+        {
+            root.AddChildComponent(component);
+        }
+        else
+        {
+            entity.AddComponent(component);
+        }
+
+        entity.InitializeWithWorld(world);
+        var clock = new RenderInterpolationClock(Step);
+        root.AttachRenderInterpolation(clock);
+        component.PlayAnimation(0, true);
+        component.Update(Step);
+        var pose = GetRenderPose(component);
+        Assert.NotNull(pose);
+        clock.Commit();
+        DrawnX(clock, pose);
+        clock.Advance(Step);
+        component.Update(Step);
+        clock.Commit();
+        DrawnX(clock, pose);
+
+        root.ResetInterpolation();
+        component.Update(Step);
+
+        Assert.Equal(0.75f * 4f, DrawnX(clock, pose), 4);
+    }
+
     [Fact]
     public void ASkinnedMeshComponent_KeepsARenderPoseWhileItsRootIsAttached()
     {
