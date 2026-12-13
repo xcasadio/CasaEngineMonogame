@@ -22,7 +22,8 @@ internal sealed class ScriptValueEditor : InspectorValueEditor<string>
 
     private readonly MGStackPanel _host;
     private readonly MGComboBox<string> _combo;
-    private List<string> _shownChoices = new();
+    // Null until the items source has been set once: an empty list must still be bound, or the template items stay null.
+    private List<string> _shownChoices;
     private MGElement _warning;
     private bool _isShowing;
 
@@ -75,7 +76,7 @@ internal sealed class ScriptValueEditor : InspectorValueEditor<string>
         List<string> choices = EntityDetailsPanel.GetScriptChoices(current);
 
         _isShowing = true;
-        if (!choices.SequenceEqual(_shownChoices))
+        if (_shownChoices == null || !choices.SequenceEqual(_shownChoices))
         {
             if (_combo.IsDropdownOpen)
             {
@@ -96,6 +97,12 @@ internal sealed class ScriptValueEditor : InspectorValueEditor<string>
     protected override void ShowMixed()
     {
         _isShowing = true;
+        if (_shownChoices == null)
+        {
+            _shownChoices = new List<string>();
+            _combo.SetItemsSource(_shownChoices);
+        }
+
         _combo.SelectedItem = null;
         _isShowing = false;
         SetWarningShown(false);

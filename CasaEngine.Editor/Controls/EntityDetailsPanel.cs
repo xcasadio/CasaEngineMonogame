@@ -210,6 +210,9 @@ public sealed class EntityDetailsPanel
             return;
         }
 
+        // A value typed but not validated belongs to the current world, entity or component: commit it before the target changes.
+        _componentInspector?.CommitPendingEdit();
+
         Trace($"SyncSelection world={DescribeWorld(world)} entity={DescribeEntity(entity)} component={DescribeComponent(component)} worldChanged={worldChanged} entityChanged={entityChanged} componentChanged={componentChanged}");
 
         if (entityChanged)
@@ -702,6 +705,7 @@ public sealed class EntityDetailsPanel
             return;
         }
 
+        _componentInspector?.CommitPendingEdit();
         DetachSelectedComponentObservers();
         _selectedComponent = component;
         _activeComponentEditor = null;

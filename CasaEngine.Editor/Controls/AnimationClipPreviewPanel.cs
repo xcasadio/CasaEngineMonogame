@@ -429,6 +429,8 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         ArgumentNullException.ThrowIfNull(animationClipAsset);
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
 
+        // A value typed but not validated belongs to the clip being replaced.
+        _inspector?.CommitPendingEdit();
         _animationClipAsset = animationClipAsset;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         _resolvedPreviewMeshAssetInfo = null;

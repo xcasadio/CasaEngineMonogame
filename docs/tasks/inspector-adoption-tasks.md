@@ -343,6 +343,7 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
 
 - Objectif : mettre `docs/editor/editor-inspector.md` à jour (vues, historique, limites). Passer ADR-0314 et MGUI ADR-0045 dans leur statut final. Lancer la validation globale et la revue `verifier`.
 - Commit : `docs(editor): document the inspector control adoption by every view`
+- Revue verifier 2026-12-13 : REFUTED, F1 (P1) et F2, F3 (P2) corrigés : F1, la ligne Script ne lève plus sans classe de script (`ScriptValueEditor` lie toujours sa liste, même vide ; cassait l'inspecteur monde et entité des projets sans assembly gameplay) ; F2, `UIScreenInspectorPanel.SetDocument` valide l'édition en cours avant de changer de document, tant que la pile de commandes de l'ancien est attachée ; F3, `EntityDetailsPanel` valide l'édition en cours avant de changer de monde, d'entité ou de composant ; audit des autres vues : `AnimationClipPreviewPanel.LoadAsset` ne validait rien, corrigé, les autres `LoadAsset` et `ReloadFromDisk` le faisaient déjà. Tests : `InspectorPendingEditTests` (4). Différés : voir O2 à O9.
 
 ### ⏳ T2.4 — Recette de l'auteur
 
@@ -358,6 +359,14 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
 |---|---|---|
 | P1 | ~~D7 : réglages de lecture d'AnimationClip avec ou sans historique~~ Tranché le 2026-12-13 : (b), avec historique | T1.4 |
 | O1 | Les points ouverts du plan précédent (O1 fonctionnalités P2, O8, O10 à O13) restent hors de ce chantier | — |
+| O2 | Revue verifier (b) : les curseurs (slider) de l'inspecteur ne valident pas leur valeur au changement de cible (P3) | T2.3 |
+| O3 | Revue verifier (e) : `CutsceneAssetInspectorPanel.LoadAsset` remplace la session avant que `CutsceneDetailsPanel` valide son texte en attente (P3) | T2.3 |
+| O4 | Revue verifier (a) : point P4 de la revue, sans effet utilisateur, à reprendre avec la recette | T2.3 |
+| O5 | Revue verifier (d) : point P4 de la revue, idem | T2.3 |
+| O6 | Revue verifier (f) : point P4 de la revue, idem | T2.3 |
+| O7 | Revue verifier (g) : point P4 de la revue, idem | T2.3 |
+| O8 | Revue verifier (h) : point P4 de la revue, idem | T2.3 |
+| O9 | Les listes de `CutsceneBindingComponentEditor` (combos) sont des contrôles faits main, antérieurs à la branche (P3) | T2.3 |
 
 ## Hors périmètre
 

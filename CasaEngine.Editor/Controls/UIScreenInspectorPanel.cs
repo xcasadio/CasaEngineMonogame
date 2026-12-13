@@ -107,6 +107,8 @@ public sealed class UIScreenInspectorPanel
 
     public void SetDocument(UIScreenDocument document)
     {
+        // Commit the typed text to the old document while its command stack is still attached.
+        _inspector?.CommitPendingEdit();
         FinalizeActiveTextTransaction();
         _document = document;
         ScheduleRefreshInspector();
