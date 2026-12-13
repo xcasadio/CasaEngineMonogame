@@ -835,7 +835,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
         Assert.Equal(new[] { "looped", "streaming", "bus" }, roots.Single(root => root.Name == "playback").Children.Select(node => node.Name));
         Assert.Equal(
-            new[] { "mode", "distancemodel", "referencedistance", "maxdistance", "maxdistancehelp", "rolloff", "doppler", "spatialhelp", "bindingshelp" },
+            new[] { "mode", "distancemodel", "referencedistance", "nolimit", "maxdistance", "rolloff", "doppler", "spatialhelp", "bindingshelp" },
             roots.Single(root => root.Name == "spatial").Children.Select(node => node.Name));
     }
 
@@ -852,14 +852,69 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.Equal(float.MaxValue, asset.MaxDistance);
         Assert.False(rig.Panel.IsDirty);
         Assert.Equal(0, rig.DirtyEvents);
-        // The row shows its own maximum, with a note, and no reset: no limit is not a number it could go back to.
+        // No limit is the check box (ADR-0316, D6); the number shows its own maximum, disabled, and has no reset.
+        Assert.True(Prop<bool>(rig, "spatial/nolimit").GetValue());
+        Assert.False(Prop<bool>(rig, "spatial/nolimit").CanResetToDefault);
         var maxDistance = Prop<float>(rig, "spatial/maxdistance");
         Assert.Equal(100000f, maxDistance.GetValue());
+        Assert.False(maxDistance.IsEnabled);
         Assert.False(maxDistance.CanResetToDefault);
-        Assert.Equal("Max distance: no limit.", HelpText(rig, "spatial/maxdistancehelp"));
+        Assert.False(rig.Panel.Inspector.Tree.TryFind("spatial/maxdistancehelp", out _));
 
         Assert.True(rig.Panel.TrySaveLoadedAsset(out var error), error);
         Assert.Equal(OriginalKeys, KeysOf(rig.FullPath));
+    }
+
+    [Fact]
+    public void TheNoLimitCheckBox_WritesNoLimitOrTheMaximum_AsOneUndoableEntryEach()
+    {
+        var asset = CreateAsset();
+        asset.MaxDistance = 250f;
+        var rig = Open(asset);
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            var noLimit = Prop<bool>(rig, "spatial/nolimit");
+            Assert.False(noLimit.GetValue());
+            Assert.True(Prop<float>(rig, "spatial/maxdistance").IsEnabled);
+
+            Assert.True(noLimit.TrySetValue(true));
+            Assert.Equal(float.MaxValue, rig.Asset.MaxDistance);
+            Assert.False(Prop<float>(rig, "spatial/maxdistance").IsEnabled);
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+            stack.Undo();
+            Assert.Equal(250f, rig.Asset.MaxDistance);
+            Assert.False(stack.CanUndo);
+
+            stack.Redo();
+            Assert.True(Prop<bool>(rig, "spatial/nolimit").TrySetValue(false));
+            Assert.Equal(100000f, rig.Asset.MaxDistance);
+            Assert.True(Prop<float>(rig, "spatial/maxdistance").IsEnabled);
+            stack.Undo();
+            Assert.Equal(float.MaxValue, rig.Asset.MaxDistance);
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
+    }
+
+    [Fact]
+    public void RefreshBusChoices_KeepsTheTreeOfTheInspector_AndListsTheBusesInTheBoundEditor()
+    {
+        var rig = Open(CreateAsset());
+        var tree = rig.Panel.Inspector.Tree;
+        SoundBusValueEditor bound = BusEditor(rig);
+
+        SetProjectMixer("Ambience");
+        rig.Panel.RefreshBusChoices();
+
+        // No new tree: the rows, and the focus, stay (ADR-0316, D6).
+        Assert.Same(tree, rig.Panel.Inspector.Tree);
+        Assert.Equal(new[] { "Sfx", "Music", "Voice", "Ui", "Ambience" }, BusNames(bound.Combo));
+        Assert.Equal(new SoundBusChoice("Sfx", false), bound.Combo.SelectedItem);
+        Assert.Equal(0, rig.DirtyEvents);
     }
 
     [Fact]

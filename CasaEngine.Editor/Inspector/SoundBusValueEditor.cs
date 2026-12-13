@@ -68,7 +68,9 @@ internal sealed class SoundBusValueEditor : InspectorValueEditor<SoundBusChoice>
     /// <summary>The text of an entry: the bus name, with a note when no list has it.</summary>
     internal static string Describe(SoundBusChoice choice) => choice.IsUnknown ? $"{choice.Name} (unknown bus)" : choice.Name;
 
-    protected override void OnBound(IInspectorProperty<SoundBusChoice> property)
+    protected override void OnBound(IInspectorProperty<SoundBusChoice> property) => LoadChoices();
+
+    private void LoadChoices()
     {
         if (_combo.IsDropdownOpen)
         {
@@ -79,6 +81,19 @@ internal sealed class SoundBusValueEditor : InspectorValueEditor<SoundBusChoice>
         _isShowing = true;
         _combo.SetItemsSource(_choices());
         _isShowing = false;
+    }
+
+    /// <summary>Lists the choices again (the project mixer was saved) and shows the bus of the property among them, without the
+    /// inspector rebuilding its tree: the focus stays where it is (ADR-0316, D6). Does nothing while unbound.</summary>
+    internal void ReloadChoices()
+    {
+        if (Property == null)
+        {
+            return;
+        }
+
+        LoadChoices();
+        Refresh(true);
     }
 
     protected override void Show(SoundBusChoice value)

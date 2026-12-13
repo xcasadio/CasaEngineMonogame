@@ -80,6 +80,8 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     private readonly DocumentInspectorHistory _history;
 
     private List<SoundBusChoice> _busChoices = new();
+    // The bus editors the inspector created (it keeps them in its pool): RefreshBusChoices lists the buses again in the one bound.
+    private readonly List<SoundBusValueEditor> _busEditors = new();
 
     private AudioWaveformResult _waveformResult;
     private MGTextBlock _waveformText;
@@ -288,8 +290,16 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return;
         }
 
-        // The tree is built again: the bus row lists the buses read again, and keeps the selection (the asset is not touched).
-        RefreshInspector();
+        // The tree is kept, so the focus stays where it is (ADR-0316, D6): the bus row lists the buses read again and keeps the
+        // selection (the asset is not touched).
+        SoundBusChoices.TryLoadProjectMixer(out AudioMixerAsset projectMixer);
+        _busChoices = SoundBusChoices.Resolve(projectMixer, _soundAsset.BusName);
+        for (var i = 0; i < _busEditors.Count; i++)
+        {
+            _busEditors[i].ReloadChoices();
+        }
+
+        _inspector.RefreshValues();
     }
 
     public bool ReloadFromDisk()
@@ -666,18 +676,23 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             CreateNumber("Reference distance", () => _soundAsset.ReferenceDistance, value => _soundAsset.ReferenceDistance = value, 0f, MaxDistanceRange, 1f, Defaults.ReferenceDistance),
             "Reference distance");
         spatial.Property(
+            "nolimit",
+            // No limit is float.MaxValue, the default of a sound (ADR-0316, D6). Unchecking it gives the number its own maximum,
+            // the value the row showed while there was no limit.
+            new InspectorProperty<bool>(
+                    () => _soundAsset.MaxDistance == float.MaxValue,
+                    value => TryEdit("Max distance", () => _soundAsset.MaxDistance = value ? float.MaxValue : MaxDistanceRange))
+                .WithDefaultValue(Defaults.MaxDistance == float.MaxValue),
+            "No limit");
+        spatial.Property(
             "maxdistance",
-            // The row shows its own maximum: the asset keeps float.MaxValue (no limit) until the user edits the row. It has no
-            // reset: the value it would go back to, no limit, is not a number the row can hold.
+            // The number is edited only with a limit; it has no reset: the default, no limit, is the check box above.
             new InspectorProperty<float>(
                     () => MathF.Min(_soundAsset.MaxDistance, MaxDistanceRange),
                     value => TryEdit("Max distance", () => _soundAsset.MaxDistance = MathF.Round(value, 2)))
-                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0d, Maximum = MaxDistanceRange, Step = 1d }),
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0d, Maximum = MaxDistanceRange, Step = 1d })
+                .WithIsEnabled(() => _soundAsset.MaxDistance != float.MaxValue),
             "Max distance");
-        if (_soundAsset.MaxDistance == float.MaxValue)
-        {
-            spatial.CustomRow("maxdistancehelp", CreateHelpText("Max distance: no limit."));
-        }
 
         spatial.Property(
             "rolloff",
@@ -745,7 +760,12 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     {
         InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
         registry.Register<Guid>(AudioFileEditorKey, CreateAudioFileEditor);
-        registry.Register<SoundBusChoice>(BusEditorKey, window => new SoundBusValueEditor(window, () => _busChoices));
+        registry.Register<SoundBusChoice>(BusEditorKey, window =>
+        {
+            var editor = new SoundBusValueEditor(window, () => _busChoices);
+            _busEditors.Add(editor);
+            return editor;
+        });
         return registry;
     }
 

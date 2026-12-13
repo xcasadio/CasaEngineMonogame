@@ -178,11 +178,12 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 - Commit : `fix(editor): log an inspector edit refused during play`
 - Validation faite : PlayRefusalLogTests (4) ; 256 tests ciblés passés ; build de l'éditeur 0 erreur.
 
-### ⏳ T1.6 — Sound : « No limit » et liste des bus sans reconstruction (O7, D6)
+### ✅ T1.6 — Sound : « No limit » et liste des bus sans reconstruction (O7, D6)
 
 - Fichiers : `SoundAssetInspectorPanel.cs`, `SoundBusValueEditor` si la liste doit se relire à `RefreshValues`, tests.
 - Validation : tests ; build.
 - Commit : `feat(editor): edit the no-limit max distance of a sound with a check box`
+- Validation faite : 2 tests ajoutés à SoundAssetInspectorPanelTests ; filtre Sound 502/502 ; build de l'éditeur 0 erreur.
 
 ### ⏳ T1.7 — Animation2d : marque « modifié » après refaire (O8, D7)
 
