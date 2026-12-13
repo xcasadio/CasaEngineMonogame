@@ -72,9 +72,20 @@ internal sealed class CutsceneTimelineEditPolicy : ITimelineEditPolicy
     }
 
     // The tracks of the cutscene timeline are not editable (nothing is inserted on them): only the item says whether it moves.
+    // ADR-0314 (O4): an item that no drag places in time may still change track, at its own time.
     public bool CanMoveItem(TimelineItem item, TimelineTrack targetTrack, float newStartTime)
     {
-        return item.IsEditable && item.CanMove && item.Source is CutsceneTimelineItemInfo { CanDrag: true };
+        if (!item.IsEditable || item.Source is not CutsceneTimelineItemInfo info)
+        {
+            return false;
+        }
+
+        if (item.CanMove && info.CanDrag)
+        {
+            return true;
+        }
+
+        return item.CanChangeTrack && targetTrack.Id != item.TrackId && newStartTime == item.StartTime;
     }
 
     // Only the right edge of the bar of an action that declares a duration is resized (the other edge never is).

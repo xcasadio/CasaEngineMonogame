@@ -173,6 +173,14 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 - Note de validation (2026-12-13) : `AddActionAt(type, seconds, entity)` ajoute, dans la même entrée, un `SetCutsceneActionPropertyCommand` sur l'`entity` de l'action créée quand son type a ce champ ; le menu `Add here` reçoit l'entité de la ligne sous le curseur (`CutsceneTimelinePanel.GetRowEntity` : rôle → `$rôle`, entité → son nom, autre ligne → rien). L'opération d'automatisation devient `addat:<Type>[@<entité>]:<secondes>` (`CutsceneEditOperation.SplitAddAtArgument`). Tests neufs : un test du Panel (ligne de rôle, ligne d'entité, ligne de type, type sans `entity`, une seule entrée) et une théorie de 4 cas sur le découpage. Tests `Cutscene`, `Timeline`, `Animation`, `EditorAutomationOptions` : 2626/2626.
 - Commit : `feat(editor): add a cutscene action aimed at the row under the cursor`
 
+### ✅ T2.6 — Changer de ligne une action non placée, à temps verrouillé (O4)
+
+- Objectif : selon la réponse de l'auteur à O4 (option b, 2026-12-13), une action qu'aucun glisser ne place en temps mais qui a un champ `entity` change de ligne par un glisser vertical : son temps ne suit pas le curseur, le relâchement sur une ligne de rôle ou d'entité change son `entity` seul, en une entrée.
+- Fichiers : `TimelineModel.cs` (`TimelineItem.CanChangeTrack`), `TimelineViewport.cs`, `TimelineControl.cs` (commentaire), `CutsceneTimelineEditPolicy.cs`, `CutsceneTimelinePanel.cs`, tests, `docs/editor/cutscene-editor.md`, `docs/editor/timeline-generic.md`, ADR-0314.
+- Validation : tests (glisser vertical réel à la souris vers une ligne de rôle, une annulation ; ligne de type refusée ; temps différent refusé par la politique ; action sans `entity` et action déplaçable sans ce drapeau) ; build et tests.
+- Note de validation (2026-12-13) : `TimelineItem.CanChangeTrack` (faux par défaut) ; avec `trackChange`, le viewport démarre pour un tel item un glisser `ChangeTrack` (pas pour un item d'un groupe sélectionné) qui garde le temps de l'item et suit seulement la piste sous le curseur ; au relâchement sur une autre piste, `CommitDraggedItem` à l'instant de l'item, sans duplication par Ctrl. La politique des cutscenes accepte ce déplacement seulement vers une autre piste et à l'instant de l'item. Le Panel met le drapeau sur une action principale non déplaçable qui a un champ `entity`, et l'infobulle le dit. Le document gardait déjà le temps d'une action non placée (`RetargetActionAt`). Tests neufs : 3 du Panel. Tests `Cutscene`, `Timeline`, `Animation`, `EditorAutomationOptions` : 2630/2630.
+- Commit : `feat(editor): change the row of a cutscene action that no drag places, with its time locked`
+
 ## Phase 3 — Documentation, exemple et vérification
 
 ### ✅ T3.1 — Documentation
@@ -204,7 +212,7 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 |---|---|---|
 | O1 | La base : `main` du moteur au moment du lancement. S'il diffère de `e53cec11e`, demander la base à l'auteur (A-15 du projet qui l'utilise). | toutes |
 | O3 | Relecture du plan (2026-12-13) : trois relectures indépendantes. La première a demandé cinq corrections (redimensionnement d'un `PlayClip` et mise à jour des seuls temps, glisser vers une autre piste au même temps, sélections dépendantes, ADR amendées, longueur des clips pour tous les appelants de la projection), faites ; la deuxième les a confirmées sauf la dépendance par un ancêtre, corrigée ; la troisième a demandé de dire sur quoi s'essaie un déplacement de groupe : corrigé par l'essai sur l'arbre vivant hors de l'historique (P8, T2.4). Cette dernière correction n'a pas été relue : la règle de revue arrête les relectures après celle de clôture. | T2.4 |
-| O4 | Une action qu'aucun glisser ne place en temps (une action qui n'est pas la première d'un groupe) ne démarre pas de glisser : elle ne change pas de ligne à la souris. L'opération `retarget:` le fait, en gardant son temps. Faut-il permettre ce glisser vertical, à temps verrouillé ? Décision de produit hors du plan, laissée à l'auteur. | T2.2 |
+| O4 | **Répondu (b) par l'auteur le 2026-12-13.** Une action qu'aucun glisser ne place en temps (une action qui n'est pas la première d'un groupe) ne démarrait pas de glisser et ne changeait de ligne que par l'opération `retarget:`. Elle change désormais de ligne par un glisser vertical, à temps verrouillé : T2.6. | T2.2, T2.6 |
 | O2 | Une liaison changée dans l'Inspector du composant, sans recharger le monde d'aperçu, ne met pas à jour les lignes de rôle jusqu'au rechargement suivant (comportement de la liaison d'ADR-0313). Noté dans la doc le 2026-12-13 (`docs/editor/cutscene-editor.md`, « Rows »). | T1.2, T3.1 |
 
 ## Hors périmètre

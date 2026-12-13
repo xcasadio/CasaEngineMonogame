@@ -54,7 +54,8 @@ internal class TimelineControl : MGGrid
     /// <summary>
     /// True when an item dragged in time may also be dropped on another track: the track under the cursor is highlighted during the
     /// drag, and a release on another track raises <see cref="ItemTrackChangeCommitted"/> (or moves the item through the adapter),
-    /// even at an unchanged time; otherwise a drag changes only the time. Off by default.
+    /// even at an unchanged time; otherwise a drag changes only the time. An item that does not move in time but has
+    /// <see cref="TimelineItem.CanChangeTrack"/> is dragged to another track with its time locked. Off by default.
     /// </summary>
     public bool TrackChangeEnabled { get; }
 

@@ -36,7 +36,10 @@ internal sealed class TimelineViewport : MGElement
         None,
         Move,
         ResizeStart,
-        ResizeEnd
+        ResizeEnd,
+
+        // A drag to another track with the time locked (TimelineItem.CanChangeTrack).
+        ChangeTrack
     }
 
     public TimelineViewport(MGWindow window, TimelineControl owner)
@@ -410,6 +413,7 @@ internal sealed class TimelineViewport : MGElement
             TimelineHitTestArea.ResizeStart when _pressedItem.CanResizeStart => DragMode.ResizeStart,
             TimelineHitTestArea.ResizeEnd when _pressedItem.CanResizeEnd => DragMode.ResizeEnd,
             _ when _pressedItem.CanMove => DragMode.Move,
+            _ when _pressedItem.CanChangeTrack && _owner.TrackChangeEnabled && !_owner.MovesGroup(_pressedItem.Id) => DragMode.ChangeTrack,
             _ => DragMode.None,
         };
 
@@ -480,6 +484,15 @@ internal sealed class TimelineViewport : MGElement
                 break;
             }
 
+            case DragMode.ChangeTrack:
+            {
+                // The time stays: only the track under the cursor follows.
+                _dragStartTime = _draggedItem.StartTime;
+                _dragDuration = _draggedItem.Duration;
+                _dragTargetTrackId = _owner.GetTrackUnderY(layoutBounds, layoutPosition.Y)?.Id;
+                break;
+            }
+
             default:
             {
                 _dragStartTime = cursorTime;
@@ -505,6 +518,14 @@ internal sealed class TimelineViewport : MGElement
         if (_dragMode == DragMode.ResizeStart || _dragMode == DragMode.ResizeEnd)
         {
             _owner.CommitDraggedItemResize(_draggedItem.Id, _dragStartTime, _dragDuration);
+        }
+        else if (_dragMode == DragMode.ChangeTrack)
+        {
+            // Only a release on another track commits, at the time of the item; no duplicate.
+            if (_dragTargetTrackId is { } targetTrackId && targetTrackId != _draggedItem.TrackId)
+            {
+                _owner.CommitDraggedItem(_draggedItem.Id, _draggedItem.StartTime, targetTrackId);
+            }
         }
         else if (controlDown)
         {

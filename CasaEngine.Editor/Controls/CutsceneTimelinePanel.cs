@@ -1074,7 +1074,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
             timelineItem.StartTime = (float)source.StartSeconds;
             timelineItem.Duration = duration;
-            timelineItem.ToolTipText = string.Create(CultureInfo.InvariantCulture, $"{source.Summary}\nStart {source.StartSeconds:0.###} s, duration {source.DurationSeconds:0.###} s{(source.IsEstimated && !source.IsMeasured ? " (estimated)" : string.Empty)}{GetDragToolTip(rule)}");
+            timelineItem.ToolTipText = string.Create(CultureInfo.InvariantCulture, $"{source.Summary}\nStart {source.StartSeconds:0.###} s, duration {source.DurationSeconds:0.###} s{(source.IsEstimated && !source.IsMeasured ? " (estimated)" : string.Empty)}{GetDragToolTip(rule)}{(timelineItem.CanChangeTrack ? "\nDrag to another row: changes its entity, keeps its time." : string.Empty)}");
             info.Item = source;
             info.LowestInstantSeconds = rule.CanDrag
                 ? (float)CutscenePlacement.LowestInstant(rule.Kind == CutscenePlacementKind.ChangeAt ? rule.At!.Seconds : 0d, source.StartSeconds)
@@ -1209,6 +1209,11 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
                 DisplayName = source.Label,
                 IsEditable = source.IsPrimary,
                 CanMove = canDrag,
+
+                // ADR-0314 (O4): an action that no drag places in time, but that has an entity, still changes row by a vertical
+                // drag that keeps its time.
+                CanChangeTrack = !canDrag && source.IsPrimary && source.Role == CutsceneTimelineItemRole.Action
+                    && CutsceneRetarget.FindEntityProperty(source.Action) != null,
                 CanResizeEnd = canResize,
                 Source = new CutsceneTimelineItemInfo(source, row.Kind, source.Action.Type, double.PositiveInfinity, 0f, source.EndSeconds, canDrag, 0f, canResize)
                 {

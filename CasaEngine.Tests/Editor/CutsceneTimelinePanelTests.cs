@@ -842,9 +842,9 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         public int Time { get; set; } = 100;
     }
 
-    private DragRig OpenDragTree(bool historyContext = true, bool focusableNeighbours = false)
+    private DragRig OpenDragTree(bool historyContext = true, bool focusableNeighbours = false, JObject? rootNode = null, string[]? roles = null)
     {
-        var root = Node("Sequence",
+        var root = rootNode ?? Node("Sequence",
             WaitNode(1),
             Node("Parallel",
                 AtNode(0.5, WaitNode(1)),
@@ -859,6 +859,11 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
             ["schema_version"] = 1,
             ["root_action"] = root,
         };
+        if (roles != null)
+        {
+            document["roles"] = new JArray(roles);
+        }
+
         string path = Path.Combine(_projectDirectory, "Drag-" + Guid.NewGuid().ToString("N") + ".cutscene");
         File.WriteAllText(path, document.ToString());
         Assert.True(CutsceneAssetInspectorPanel.TryLoadAsset(path, out var session));
@@ -928,6 +933,99 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         harness.AdvanceFrame(rig.Time += 16, to, MGUI.Shared.Input.Mouse.MouseButton.Left, keys);
         harness.AdvanceFrame(rig.Time += 16, to, null, keys);
         harness.AdvanceFrame(rig.Time += 16, to);
+    }
+
+    /// <summary>Presses the item at <paramref name="grabSeconds"/>, moves down or up to the row of <paramref name="target"/> (and
+    /// 40 pixels to the right) in steps and releases there.</summary>
+    private static void DragToRow(DragRig rig, TimelineItem item, float grabSeconds, TimelineTrack target)
+    {
+        var viewport = ViewportOf(rig.Timeline);
+        Point from = ScreenPoint(rig, item, grabSeconds);
+        Rectangle row = rig.Timeline.GetTrackBounds(viewport.LayoutBounds, rig.Timeline.GetTrackIndex(target.Id));
+        Point rowCenter = viewport.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, new Point(0, row.Center.Y));
+        var to = new Point(from.X + 40, rowCenter.Y);
+        var harness = rig.Harness;
+
+        harness.AdvanceFrame(rig.Time += 16, from, MGUI.Shared.Input.Mouse.MouseButton.Left);
+        const int steps = 8;
+        for (int step = 1; step <= steps; step++)
+        {
+            var position = new Point(from.X + ((to.X - from.X) * step / steps), from.Y + ((to.Y - from.Y) * step / steps));
+            harness.AdvanceFrame(rig.Time += 16, position, MGUI.Shared.Input.Mouse.MouseButton.Left);
+        }
+
+        harness.AdvanceFrame(rig.Time += 16, to, MGUI.Shared.Input.Mouse.MouseButton.Left);
+        harness.AdvanceFrame(rig.Time += 16, to, null);
+        harness.AdvanceFrame(rig.Time += 16, to);
+    }
+
+    // Parallel[ Sequence[ PlayClip $self Swing, second: PlayClip $self Slash ], Wait 2 ]: the second clip is not the first of its
+    // Sequence, so no drag places it in time.
+    private DragRig OpenTimeLockedClip()
+    {
+        static JObject Clip(string name) => new() { ["type"] = "PlayClip", ["entity"] = "$self", ["clip"] = name, ["wait"] = "end" };
+        var root = Node("Parallel", Node("Sequence", Clip("Swing"), Clip("Slash")), WaitNode(2));
+        return OpenDragTree(rootNode: root, roles: ["self", "target"]);
+    }
+
+    private static float GrabSecondsOf(TimelineItem item) => item.StartTime + (item.Duration / 2f);
+
+    [Fact]
+    public void AnActionThatNoDragPlacesInTime_WithAnEntity_ChangesRowByAVerticalDrag_AtItsOwnTime_AndOneUndoGivesItBack()
+    {
+        var rig = OpenTimeLockedClip();
+        var sequence = (SequenceCutsceneActionData)((ParallelCutsceneActionData)rig.Session.Asset.RootAction!).Actions[0];
+        var second = (PlayClipCutsceneActionData)sequence.Actions[1];
+        var item = FindItem(rig.Panel, second);
+        Assert.False(item.CanMove);
+        Assert.True(item.CanChangeTrack);
+        Assert.Contains("Drag to another row: changes its entity, keeps its time.", item.ToolTipText, StringComparison.Ordinal);
+        float start = item.StartTime;
+
+        DragToRow(rig, item, GrabSecondsOf(item), TrackLabelled(rig.Panel, "target"));
+
+        Assert.Null(rig.Panel.LastRetargetRefusal);
+        Assert.Equal("$target", second.EntityName);
+        Assert.Same(second, sequence.Actions[1]);
+        Assert.Equal(2, sequence.Actions.Count);
+        var moved = FindItem(rig.Panel, second);
+        Assert.Equal(start, moved.StartTime, 4);
+        Assert.Equal(TrackLabelled(rig.Panel, "target").Id, moved.TrackId);
+
+        Undo();
+        Assert.Equal("$self", second.EntityName);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
+    public void ATimeLockedAction_DroppedOnARowOfAKind_IsRefused_AndAnotherTimeIsNeverWritten()
+    {
+        var rig = OpenTimeLockedClip();
+        var sequence = (SequenceCutsceneActionData)((ParallelCutsceneActionData)rig.Session.Asset.RootAction!).Actions[0];
+        var second = (PlayClipCutsceneActionData)sequence.Actions[1];
+        var item = FindItem(rig.Panel, second);
+
+        DragToRow(rig, item, GrabSecondsOf(item), TrackLabelled(rig.Panel, "Flow"));
+        Assert.Equal("Only a role row or an entity row can receive an action, not 'Flow'.", rig.Panel.LastRetargetRefusal);
+        Assert.Equal("$self", second.EntityName);
+
+        // A release at another time than its own is refused by the policy: nothing reaches the document.
+        item = FindItem(rig.Panel, second);
+        rig.Timeline.CommitDraggedItem(item.Id, item.StartTime + 0.5f, TrackLabelled(rig.Panel, "target").Id);
+        Assert.Equal("$self", second.EntityName);
+        Assert.Same(second, sequence.Actions[1]);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
+    public void OnlyATimeLockedActionWithAnEntity_ChangesTrackWithItsTimeLocked()
+    {
+        var rig = OpenDragTree();
+
+        // c2 has no entity; a has a drag in time, which already changes row.
+        Assert.False(FindItem(rig.Panel, rig.C2).CanChangeTrack);
+        Assert.False(FindItem(rig.Panel, rig.A).CanChangeTrack);
+        Assert.DoesNotContain("Drag to another row", FindItem(rig.Panel, rig.C2).ToolTipText, StringComparison.Ordinal);
     }
 
     private static CutsceneTimelineItemInfo InfoOf(TimelineItem item) => (CutsceneTimelineItemInfo)item.Source!;
