@@ -761,6 +761,16 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         return null;
     }
 
+    /// <summary>The entity of a role or entity row, the one an action added on it gets (ADR-0314, P9); null for any other row.</summary>
+    internal string? GetRowEntity(TimelineTrack? track)
+    {
+        return track != null
+               && _rowsByTrackId.TryGetValue(track.Id, out var row)
+               && row.Kind is CutsceneTimelineRowKind.Role or CutsceneTimelineRowKind.Entity
+            ? row.EntityName
+            : null;
+    }
+
     MGContextMenu? ITimelineContextMenuProvider.CreateContextMenu(TimelineControl timeline, TimelineTrack? track, TimelineItem? item, float cursorTime)
     {
         if (_document == null)
@@ -769,10 +779,10 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         }
 
         // The empty space offers "Add here" at the time of the cursor (ADR-0141), when the selection gives a Parallel to receive
-        // the action; otherwise it has no menu.
+        // the action; otherwise it has no menu. On a role or entity row the action is aimed at it (ADR-0314, P9).
         if (item == null)
         {
-            return CutsceneActionMenu.CreateAddHere(_window, _document, cursorTime, null);
+            return CutsceneActionMenu.CreateAddHere(_window, _document, cursorTime, null, GetRowEntity(track));
         }
 
         // The structure operations act on an action, which an item stands for.

@@ -553,6 +553,18 @@ public class EditorAutomationOptionsTests
     }
 
     [Theory]
+    [InlineData("PlayClip", "PlayClip", null)]
+    [InlineData("PlayClip@$target", "PlayClip", "$target")]
+    [InlineData(" PlayClip @ Guard ", "PlayClip", "Guard")]
+    [InlineData("PlayClip@", "PlayClip", null)]
+    public void TheArgumentOfAddAt_GivesTheTypeAndTheOptionalRow(string argument, string type, string? entity)
+    {
+        Assert.Equal((type, entity), CutsceneEditOperation.SplitAddAtArgument(argument));
+        var options = EditorAutomationOptions.Parse(["--cutscene-edit-ops", "addat:PlayClip@$target:1.5"]);
+        Assert.Equal(("PlayClip@$target", "1.5"), (options.CutsceneEditOperations[0].Argument, options.CutsceneEditOperations[0].Detail));
+    }
+
+    [Theory]
     [InlineData("1.6", 1.6)]
     [InlineData("0", 0)]
     [InlineData(" 2 ", 2)]

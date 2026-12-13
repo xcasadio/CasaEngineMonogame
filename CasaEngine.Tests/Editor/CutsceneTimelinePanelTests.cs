@@ -497,6 +497,61 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     [Fact]
+    public void AddHere_OnARoleOrAnEntityRow_FillsTheEntity_AndOnARowOfAKindOrForATypeWithoutEntity_AddsAsBefore()
+    {
+        string path = Path.Combine(_projectDirectory, "addhere.cutscene");
+        File.WriteAllText(path, """
+            {
+              "id": "5b7c0d2e-4f1a-4c3b-8e6d-2a9f1b0c7d44",
+              "name": "AddHere",
+              "type": "CutsceneAsset",
+              "version": 1,
+              "schema_version": 1,
+              "roles": [ "self", "target" ],
+              "root_action": {
+                "type": "Parallel",
+                "actions": [
+                  { "type": "At", "seconds": 0.5, "actions": [ { "type": "PlayClip", "entity": "$self", "clip": "Swing", "wait": "end" } ] },
+                  { "type": "PlayClip", "entity": "Guard", "clip": "Idle" },
+                  { "type": "Wait", "seconds": 2 }
+                ]
+              }
+            }
+            """);
+        var (_, panel, document, session) = Open(path);
+        var root = (ParallelCutsceneActionData)session.Asset.RootAction!;
+
+        Assert.Equal("$target", panel.GetRowEntity(TrackLabelled(panel, "target")));
+        Assert.Equal("Guard", panel.GetRowEntity(TrackLabelled(panel, "Guard")));
+        Assert.Null(panel.GetRowEntity(TrackLabelled(panel, "Flow")));
+        Assert.Null(panel.GetRowEntity(null));
+
+        PlayClipCutsceneActionData Added() => (PlayClipCutsceneActionData)((AtCutsceneActionData)root.Actions[^1]).Actions[0];
+
+        document.SelectAction(root);
+        Assert.Null(document.AddActionAt(CutsceneActionTypes.PlayClip, 1.0, panel.GetRowEntity(TrackLabelled(panel, "target"))));
+        Assert.Equal("$target", Added().EntityName);
+
+        // One entry: one undo takes the new action out.
+        int count = root.Actions.Count;
+        Undo();
+        Assert.Equal(count - 1, root.Actions.Count);
+
+        document.SelectAction(root);
+        Assert.Null(document.AddActionAt(CutsceneActionTypes.PlayClip, 1.0, panel.GetRowEntity(TrackLabelled(panel, "Guard"))));
+        Assert.Equal("Guard", Added().EntityName);
+
+        string defaultEntity = new PlayClipCutsceneActionData().EntityName;
+        document.SelectAction(root);
+        Assert.Null(document.AddActionAt(CutsceneActionTypes.PlayClip, 1.0, panel.GetRowEntity(TrackLabelled(panel, "Flow"))));
+        Assert.Equal(defaultEntity, Added().EntityName);
+
+        document.SelectAction(root);
+        Assert.Null(document.AddActionAt(CutsceneActionTypes.Wait, 1.0, "$target"));
+        Assert.IsType<WaitCutsceneActionData>(((AtCutsceneActionData)root.Actions[^1]).Actions[0]);
+    }
+
+    [Fact]
     public void ADropOnARowOfAKind_IsRefused_AndChangesNothing()
     {
         var (_, panel, _, session) = Open(WriteRetargetCutscene());

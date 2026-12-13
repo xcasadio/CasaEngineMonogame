@@ -124,7 +124,8 @@ internal static class CutsceneActionMenu
     /// to receive it, no history, a play session), so that the empty space then has no menu.
     /// </summary>
     /// <param name="onResult">Told the refusal message of the addition after it ran, or null when it was done.</param>
-    internal static MGContextMenu? CreateAddHere(MGWindow window, CutsceneAssetInspectorPanel document, double timelineSeconds, Action<string?>? onResult)
+    /// <param name="entity">The entity of the row under the cursor, given to the new action when its type has an <c>entity</c> (ADR-0314, P9).</param>
+    internal static MGContextMenu? CreateAddHere(MGWindow window, CutsceneAssetInspectorPanel document, double timelineSeconds, Action<string?>? onResult, string? entity = null)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(document);
@@ -136,7 +137,7 @@ internal static class CutsceneActionMenu
 
         var menu = new MGContextMenu(window, null);
         var addButton = menu.AddButton("Add here", _ => { });
-        addButton.Submenu = CreateCatalogueMenu(menu, type => Report(onResult, document.AddActionAt(type, timelineSeconds)));
+        addButton.Submenu = CreateCatalogueMenu(menu, type => Report(onResult, document.AddActionAt(type, timelineSeconds, entity)));
         return menu;
     }
 

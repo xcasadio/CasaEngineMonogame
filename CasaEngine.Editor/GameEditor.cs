@@ -9821,10 +9821,17 @@ public partial class GameEditor : Game, IObservableUpdate
                 if (string.IsNullOrWhiteSpace(operation.Argument)
                     || !CutsceneEditOperation.TryParseSeconds(operation.Detail, out double addSeconds))
                 {
-                    return "refused: addat needs a type and a time in seconds, as addat:<Type>:<seconds>";
+                    return "refused: addat needs a type and a time in seconds, as addat:<Type>:<seconds> or addat:<Type>@<entity>:<seconds>";
                 }
 
-                return DescribeAutomationRefusal(document.AddActionAt(operation.Argument, addSeconds));
+                // An optional row (ADR-0314, P9): addat:<Type>@<entity>:<seconds> aims the action at a role or an entity.
+                var (addType, addEntity) = CutsceneEditOperation.SplitAddAtArgument(operation.Argument);
+                if (addType.Length == 0)
+                {
+                    return "refused: addat needs a type and a time in seconds, as addat:<Type>:<seconds> or addat:<Type>@<entity>:<seconds>";
+                }
+
+                return DescribeAutomationRefusal(document.AddActionAt(addType, addSeconds, addEntity));
             }
 
             case "resize":

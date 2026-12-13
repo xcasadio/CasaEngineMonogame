@@ -939,11 +939,23 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     /// entry of the history. Returns a message when the addition is refused (see <see cref="GetAddActionAtRefusal(string, double)"/>),
     /// and null when it is done.
     /// </summary>
-    public string? AddActionAt(string type, double timelineSeconds)
+    /// <param name="entity">
+    /// The entity of the row the action is added on (ADR-0314, P9): a role reference or an entity name, written in the <c>entity</c> of
+    /// the new action, in the same entry, when its type has that field. Null or empty, or a type without it: the action keeps its
+    /// default entity.
+    /// </param>
+    public string? AddActionAt(string type, double timelineSeconds, string? entity = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(type);
 
         string? refusal = PrepareAddAt(type, timelineSeconds, out var historyContext, out var command, out var created);
+        if (refusal == null && !string.IsNullOrWhiteSpace(entity) && CutsceneRetarget.FindEntityProperty(created!) is { } entityProperty)
+        {
+            command = new EditorCompositeCommand(
+                command!.Description,
+                [command, new SetCutsceneActionPropertyCommand(_session!, created!, entityProperty, entity)]);
+        }
+
         if (refusal != null)
         {
             return refusal;
