@@ -22,6 +22,9 @@
 #begin Audio/menu_click.sound
 /copy:Audio/menu_click.sound
 
+#begin Audio/cutscene_hit_spatial.sound
+/copy:Audio/cutscene_hit_spatial.sound
+
 #begin Audio/loop_point_demo.sound
 /copy:Audio/loop_point_demo.sound
 

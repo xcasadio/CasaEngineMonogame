@@ -55,8 +55,10 @@ pair is played by the world's own director with a reach of 0; the back pair, who
   as its attack; at the `hit` event the target jumps to a held pose (the one frame `TPose` clip, started by the demo code); the
   attacker steps back 0.8 m and returns to its start position and rotation; a stop halts both plays where they are, and a
   restart leaves nothing behind.
-- The click sound (`menu_click`, the one the audio demo uses) is requested when the attack lands (`PlaySound` with `entity`); the
-  asset is not spatial, so the position has no audible effect. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction.
+- When the attack lands, a click is played on the head of the target (`PlaySound` with `entity`, `bone: "mixamorig:Head"` and
+  `follow`, ADR-0316). Its asset, `cutscene_hit_spatial`, is spatial (inverse distance clamped from 2 m) and a listener sits on
+  the camera: check that the click of the front pair is louder than the one of the back pair, and that both come slightly from the right
+  of the picture, where the targets stand. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction.
 - The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
   `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,6 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
 
