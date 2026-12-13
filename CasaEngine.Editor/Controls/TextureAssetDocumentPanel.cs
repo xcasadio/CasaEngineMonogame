@@ -11,6 +11,7 @@ using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Input;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using MGUI.Core.UI.Text;
 using MGUI.Shared.Text;
 using Microsoft.Xna.Framework;
@@ -35,9 +36,8 @@ namespace CasaEngine.Editor.Controls;
 /// </remarks>
 internal sealed class TextureAssetDocumentPanel : IDisposable
 {
-    private static readonly string[] FilterNames = Enum.GetNames<TextureFilter>();
-    private static readonly string[] AddressNames = Enum.GetNames<TextureAddressMode>();
-    private static readonly string[] AnisotropyNames = CreateAnisotropyNames();
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "texture";
 
     private readonly MGWindow _window;
     private readonly GraphicsDevice _graphicsDevice;
@@ -53,12 +53,11 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
-    private MGStackPanel _fieldStack;
+    private MGInspector _inspector;
 
     private TextureAssetDocument _document;
     private string _loadedRelativePath;
     private bool _isDirty;
-    private bool _suppressControlCallbacks;
     private bool _disposed;
     private readonly DocumentInspectorHistory _history;
 
@@ -150,9 +149,12 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         return _viewportContent;
     }
 
+    /// <summary>The inspector control of the panel, created by <see cref="CreateInspectorContent"/>. For tests.</summary>
+    internal MGInspector Inspector => _inspector;
+
     /// <summary>
-    /// The Inspector content of the tab: the texture name and file, the status line, Save and Reload, the image file and the
-    /// sampler fields. Shown by the editor's Inspector while the tab is the active document; built on first call.
+    /// The Inspector content of the tab: the texture name and file, the status line, Save and Reload, and in an
+    /// <see cref="MGInspector"/> the image file (read-only) and the sampler fields. Shown by the editor's Inspector while the tab is the active document; built on first call.
     /// </summary>
     public MGElement CreateInspectorContent()
     {
@@ -189,14 +191,16 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         toolbar.TryAddChild(CreateButton("Save", () => TrySaveLoadedAsset(out _)));
         toolbar.TryAddChild(CreateButton("Reload", () => ReloadFromDisk()));
 
-        _fieldStack = new MGStackPanel(_window, Orientation.Vertical)
+        // The sampler fields: one inspector, kept for the panel's lifetime, with its own scrolling and search.
+        _inspector = new MGInspector(_window)
         {
-            Spacing = 6,
-            Margin = new Thickness(8, 0, 8, 8),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = EditorInspectorOptions.CreateEditorRegistry(),
+            Margin = new Thickness(6, 0, 6, 6),
         };
-
-        var scrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
-        scrollViewer.SetContent(_fieldStack);
+        DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
 
         var root = new MGDockPanel(_window)
         {
@@ -207,7 +211,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         root.TryAddChild(_sourceText, Dock.Top);
         root.TryAddChild(_statusText, Dock.Top);
         root.TryAddChild(toolbar, Dock.Top);
-        root.TryAddChild(scrollViewer, Dock.Top);
+        root.TryAddChild(_inspector, Dock.Top);
         _inspectorRoot = root;
 
         RefreshInspector();
@@ -237,6 +241,8 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
 
+        // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
+        _inspector?.CommitPendingEdit();
         _document = document;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
@@ -343,45 +349,56 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
 
     private void RefreshInspector()
     {
-        if (_fieldStack == null)
+        if (_inspector == null)
         {
             return;
         }
-
-        _fieldStack.TryRemoveAll();
 
         if (_document == null)
         {
             _headerText.Text = "[b]Texture[/b]";
             _sourceText.Text = "No texture asset loaded.";
+            _inspector.Tree = InspectorTree.Empty;
             return;
         }
 
         _headerText.Text = "[b]" + FTTokenizer.EscapeMarkdown(_document.Texture.Name ?? string.Empty) + "[/b]";
         _sourceText.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
+        var builder = new InspectorBuilder();
         AssetInfo imageInfo = GetImageInfo();
-        _fieldStack.TryAddChild(new MGTextBlock(_window,
-            "[opacity=0.65]Image:[/opacity]  " + FTTokenizer.EscapeMarkdown(imageInfo?.FileName ?? $"{_document.ImageAssetId} (not in the asset catalog)"))
-        {
-            WrapText = true,
-        });
+        string imageText = imageInfo?.FileName ?? $"{_document.ImageAssetId} (not in the asset catalog)";
+        builder.Category("image", "Image")
+            .Property("image", new InspectorProperty<string>(() => imageText), "Image");
 
-        _suppressControlCallbacks = true;
-        try
-        {
-            SamplerState sampler = _document.Sampler;
-            _fieldStack.TryAddChild(CreateChoiceRow("Filter", TextureAssetDocument.FilterKey, FilterNames, sampler.Filter.ToString()));
-            _fieldStack.TryAddChild(CreateChoiceRow("Address U", TextureAssetDocument.AddressUKey, AddressNames, sampler.AddressU.ToString()));
-            _fieldStack.TryAddChild(CreateChoiceRow("Address V", TextureAssetDocument.AddressVKey, AddressNames, sampler.AddressV.ToString()));
-            _fieldStack.TryAddChild(CreateChoiceRow("Address W", TextureAssetDocument.AddressWKey, AddressNames, sampler.AddressW.ToString()));
-            _fieldStack.TryAddChild(CreateChoiceRow("Max anisotropy", TextureAssetDocument.MaxAnisotropyKey, AnisotropyNames,
-                TextureAssetDocument.Format(sampler, TextureAssetDocument.MaxAnisotropyKey)));
-        }
-        finally
-        {
-            _suppressControlCallbacks = false;
-        }
+        var sampler = builder.Category("sampler", "Sampler");
+        sampler.Property(TextureAssetDocument.FilterKey, CreateSamplerProperty(TextureAssetDocument.FilterKey, s => s.Filter), "Filter");
+        sampler.Property(TextureAssetDocument.AddressUKey, CreateSamplerProperty(TextureAssetDocument.AddressUKey, s => s.AddressU), "Address U");
+        sampler.Property(TextureAssetDocument.AddressVKey, CreateSamplerProperty(TextureAssetDocument.AddressVKey, s => s.AddressV), "Address V");
+        sampler.Property(TextureAssetDocument.AddressWKey, CreateSamplerProperty(TextureAssetDocument.AddressWKey, s => s.AddressW), "Address W");
+        sampler.Property(
+            TextureAssetDocument.MaxAnisotropyKey,
+            CreateSamplerProperty(TextureAssetDocument.MaxAnisotropyKey, s => s.MaxAnisotropy)
+                .WithMetadata(new InspectorPropertyMetadata
+                {
+                    Minimum = TextureAssetDocument.MinMaxAnisotropy,
+                    Maximum = TextureAssetDocument.MaxMaxAnisotropy,
+                    Step = 1,
+                }),
+            "Max anisotropy");
+
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
+    }
+
+    /// <summary>The row of one sampler field: its value is read from the document, and written by
+    /// <see cref="TryApplySamplerEdit"/> (an entry of the editor history). The editor is the one of the value type: a
+    /// drop-down for an enum, a number for the anisotropy.</summary>
+    private InspectorProperty<T> CreateSamplerProperty<T>(string key, Func<SamplerState, T> read)
+    {
+        return new InspectorProperty<T>(
+            () => _document != null ? read(_document.Sampler) : default,
+            value => TryApplySamplerEdit(key, Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture), out _));
     }
 
     private AssetInfo GetImageInfo()
@@ -426,51 +443,6 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         {
             _viewportPanel?.FocusEntity(_previewWorld.PreviewEntity);
         }
-    }
-
-    private MGElement CreateChoiceRow(string label, string key, string[] choices, string selected)
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 6,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        row.TryAddChild(new MGTextBlock(_window, label)
-        {
-            PreferredWidth = 110,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        var combo = new MGComboBox<string>(_window)
-        {
-            MinWidth = 180,
-        };
-        combo.DropdownItemTemplate = item =>
-        {
-            var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item);
-            return button;
-        };
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item)
-        {
-            Padding = new Thickness(4, 1, 4, 1),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        combo.SetItemsSource(choices);
-        combo.SelectedItem = selected;
-        combo.SelectedItemChanged += (_, args) =>
-        {
-            if (_suppressControlCallbacks || string.IsNullOrWhiteSpace(args.NewValue))
-            {
-                return;
-            }
-
-            TryApplySamplerEdit(key, args.NewValue, out string _);
-        };
-
-        row.TryAddChild(combo);
-        return row;
     }
 
     private MGButton CreateButton(string label, Action onClick)
@@ -521,16 +493,5 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         {
             _statusText.Text = status;
         }
-    }
-
-    private static string[] CreateAnisotropyNames()
-    {
-        var names = new string[TextureAssetDocument.MaxMaxAnisotropy - TextureAssetDocument.MinMaxAnisotropy + 1];
-        for (int index = 0; index < names.Length; index++)
-        {
-            names[index] = (TextureAssetDocument.MinMaxAnisotropy + index).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        }
-
-        return names;
     }
 }

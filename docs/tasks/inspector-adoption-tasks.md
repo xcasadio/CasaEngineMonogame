@@ -223,10 +223,13 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
   - Tests : `TileMapInspectorPanelTests` (3), `AssetPreviewInspectorTests` (2), assistant `InspectorAdoptionAssert`. Build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
   - Reste (🧪) : ouvrir un `.tilemap` et un `.glb` dans l'éditeur et vérifier à l'œil l'affichage de l'Inspector (non fait : l'agent ne peut pas juger le rendu).
 
-### ⏳ T1.2 — Texture
+### ✅ T1.2 — Texture
 
 - Fichiers : `TextureAssetDocumentPanel.cs` (choix d'échantillonneur en propriétés à options, avec historique), tests nouveaux.
 - Commit : `refactor(editor): show the texture inspector in the inspector control with undo`
+- Note de validation (2026-12-13) :
+  - En-tête, source, statut et barre Save / Reload restent au-dessus. Dans le `MGInspector` (clé `texture`) : catégorie « Image » (fichier image, lecture seule) et « Sampler » : Filter, Address U, V, W en énumérations (liste déroulante par défaut de MGUI) et Max anisotropy en nombre borné 1 à 16 (c'était une liste de 16 textes). Chaque écriture appelle `TryApplySamplerEdit`, donc l'entrée d'historique de T0.4 ; le même texte ne crée rien. L'annulation reconstruit l'arbre. `LoadAsset` valide le texte en cours de saisie avant de changer de document. `CreateChoiceRow` et les anciens champs sont supprimés.
+  - Tests : `TextureAssetDocumentPanelTests` (4 : contenu et absence de ligne faite à la main, écriture + annulation + reprise, valeur identique, anisotropie). Smoke `--document-undo-smoke` Texture sur la copie jetable de `PixelUiSample` : `edit dirty=True`, `undo restored=True dirty=False`, `redo dirty=True`, `reload undo=False dirty=False`, `close context=False`. `--set-texture-sampler texture_filter=Anisotropic` : « Updated texture sampler … (saved file: texture_filter=Anisotropic) ».
 
 ### ⏳ T1.3 — StaticModel (document)
 
