@@ -73,8 +73,20 @@ public sealed class UIScreenImageSourcePickerTests : IDisposable
         Assert.Equal(SpriteId, selector.AssetId);
     }
 
+    [Fact]
+    public void PickingTheAssetTheNameAlreadyDesignates_WritesNothing()
+    {
+        // The Inspector control does not write a value that is the one it shows (ADR-0314): the name "cursor" already is the sprite.
+        var commandStack = new UICommandStack();
+        var (_, node, selector, _) = OpenInspectorOnImage(commandStack);
+
+        selector.SelectAsset(AssetCatalog.Get(SpriteId));
+
+        Assert.Equal("cursor", node.Properties["SourceName"].SerializedValue);
+        Assert.False(commandStack.CanUndo);
+    }
+
     [Theory]
-    [InlineData("a1000000-0000-0000-0000-000000000001")]
     [InlineData("a2000000-0000-0000-0000-000000000002")]
     public void PickingAnAsset_WritesItsIdIntoTheDocument_AsOneUndoableStep(string pickedId)
     {

@@ -306,10 +306,11 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
 - Commit : `refactor(editor): show the cutscene details in the inspector control`
 - Note de validation (2026-12-13) : build `CasaEngine.Editor.MonoGame.sln` 0 erreur ; tests filtrés Cutscene, Inspector, Remote, History : 2888 verts. Une propriété par genre (choix par éditeur `CutsceneChoiceValueEditor`, nombre, booléen, énumération, couleur, RVB du fondu en une couleur, vecteur, texte), erreur par `ErrorMessage`, effacement d'une valeur nullable = réinitialisation, mode Play en lecture seule, rôles et messages en lignes libres. Écarts : un texte non numérique est refusé sans message par l'éditeur numérique (les bornes gardent leur message), les boutons +/- et le texte vide « sans valeur » disparaissent (la réinitialisation les remplace), une valeur nullable absente montre sa valeur par défaut. Rendu à juger par l'auteur.
 
-### ⏳ T1.10 — UIScreen
+### ✅ T1.10 — UIScreen
 
 - Fichiers : `UIScreenInspectorPanel.cs` (garde `UICommandStack` et ses transactions de texte ; erreurs par T0.2), tests UIScreen.
 - Commit : `refactor(editor): show the UI screen inspector in the inspector control`
+- Note de validation (2026-12-13) : build `CasaEngine.Editor.MonoGame.sln` 0 erreur ; tests filtrés UIScreen, ScreenEditor, Inspector, Remote, History, Cutscene : 3151 verts. Nom, textes, booléens et références d'asset sont des propriétés d'un seul `MGInspector` (clé `uiscreen`), erreurs par `WithErrorMessage`, écritures par `UICommandStack` (transaction de texte gardée, fermée au changement de focus), aperçu patché par `PropertyModified`. La référence d'asset garde son texte (nom ou binding) et ajoute une propriété asset « Source asset ». Écarts : un texte s'écrit à la validation (Entrée ou perte du focus), plus à chaque frappe ; choisir l'asset que le nom désigne déjà n'écrit rien (l'éditeur ne réécrit pas la valeur affichée). Rendu à juger par l'auteur.
 
 ## Phase 2 — Panneaux d'entité et sections restantes
 
