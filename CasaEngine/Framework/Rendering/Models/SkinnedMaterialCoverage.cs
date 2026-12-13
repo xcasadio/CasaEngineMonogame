@@ -38,6 +38,16 @@ internal readonly struct SkinnedMaterialCoverage
         AlphaDestinationBlend = XnaBlend.One,
     };
 
+    /// <summary>
+    /// The blend state of the depth pass of a component in nearest-layer blending (ADR-0315): no colour channel is written, so only
+    /// the depth is. Cached once.
+    /// </summary>
+    internal static readonly BlendState DepthOnlyBlendState = new()
+    {
+        Name = "SkinnedMesh.DepthOnly",
+        ColorWriteChannels = ColorWriteChannels.None,
+    };
+
     private readonly Vector4 _source;
     private readonly Vector4 _override;
     private readonly Texture2D _sourceTexture;

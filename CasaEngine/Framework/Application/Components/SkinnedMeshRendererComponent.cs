@@ -336,6 +336,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 _transparentMeshes.Sort(TransparentOrder);
                 foreach (var item in _transparentMeshes)
                 {
+                    DrawNearestLayerDepth(item.Info, item.SkinningMode, in context);
                     DrawRiggedMesh(
                         item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
                         item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
@@ -396,6 +397,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             SceneDepth = frame.SceneDepth,
             Stats = stats,
         };
+        DrawNearestLayerDepth(item.Info, item.SkinningMode, in context);
         DrawRiggedMesh(
             item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
             item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
@@ -645,6 +647,41 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         }
     }
 
+    /// <summary>
+    /// For a component in <see cref="SkinnedBlendLayering.NearestLayer"/> (ADR-0315), writes the depth of all its blended primitives
+    /// without colour, once per frame, before the first colour draw of one of them; does nothing otherwise. The states go through the
+    /// state cache.
+    /// </summary>
+    private void DrawNearestLayerDepth(SkinnedMeshInfo info, SkinningMode skinningMode, in RenderContext context)
+    {
+        if (info.BlendLayering != SkinnedBlendLayering.NearestLayer || info.NearestLayerDepthWritten)
+        {
+            return;
+        }
+
+        info.NearestLayerDepthWritten = true;
+        var riggedModel = info.SkinnedMesh;
+        for (int meshIndex = 0; meshIndex < riggedModel.Meshes.Length; meshIndex++)
+        {
+            var mesh = riggedModel.Meshes[meshIndex];
+            var texture = RiggedModel.ResolveMeshTexture(mesh, _whiteTexture, context.Device);
+            if (texture == null)
+            {
+                continue;
+            }
+
+            var coverage = SkinnedMaterialCoverage.Resolve(mesh, info.Material, info.PbrMaterial, info.BlendModeOverride, info.Opacity);
+            if (!coverage.IsBlend)
+            {
+                continue;
+            }
+
+            DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, skinningMode,
+                info.ReceiveShadows, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount,
+                info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, in context, depthOnly: true);
+        }
+    }
+
     private void DrawRiggedModel(SkinnedMeshInfo info, SkinningMode skinningMode, in RenderContext context)
     {
         var riggedModel = info.SkinnedMesh;
@@ -730,7 +767,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         float opacity,
         Vector3 baseTintColor,
         float baseTintAmount,
-        in RenderContext context)
+        in RenderContext context,
+        bool depthOnly = false)
     {
         var vertexDeclaration = SkinningModeShaderResolver.ResolveVertexDeclaration(skinningMode);
         mesh.Initialize(context.Device, vertexDeclaration);
@@ -793,6 +831,14 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         }
 
         DepthStencilState depthOverride = !supportsCoverage || coverage.IsLegacy ? null : coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
+        if (depthOnly)
+        {
+            // The depth pass of a component in NearestLayer (ADR-0315): the same technique and parameters as the colour pass, so the
+            // depth is the same, without colour writes. The colour pass keeps DepthRead, whose LessEqual test lets the nearest layer through.
+            blendOverride = SkinnedMaterialCoverage.DepthOnlyBlendState;
+            depthOverride = DepthStencilState.Default;
+        }
+
         _stateCache.Apply(context.Device, material, blendOverride, depthOverride, rasterizerOverride, samplerOverride, context.Stats);
         if (supportsCoverage)
         {
@@ -1055,5 +1101,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
         /// <summary>Per-component layering of the blended primitives (ADR-0315).</summary>
         public SkinnedBlendLayering BlendLayering { get; set; }
+
+        /// <summary>Set once the depth of the blended primitives of a component in NearestLayer is written for this frame.</summary>
+        public bool NearestLayerDepthWritten { get; set; }
     }
 }

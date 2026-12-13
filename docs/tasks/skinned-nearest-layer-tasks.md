@@ -72,7 +72,7 @@ C'est l'option « Transparent Depth Prepass » de Unity HDRP ([Lit-Shader, HDRP 
 
 ## Phase 1 — Rendu
 
-### ⏳ T1.1 — Pré-passe de profondeur du composant et test de profondeur de la couleur
+### ✅ T1.1 — Pré-passe de profondeur du composant et test de profondeur de la couleur
 
 - Objectif : en `NearestLayer`, une seule couche par pixel.
 - Fichiers : `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` (dans `Flush` `:313-323` et `DrawTransparent` `:365-383`, avant la couleur du premier élément d'un `SkinnedMeshInfo` en `NearestLayer`, dessin de profondeur de toutes ses primitives en mélange ; un drapeau par `SkinnedMeshInfo` pour ne le faire qu'une fois par image ; état de profondeur de la couleur à `:774`) ; un état `DepthStencilState` en cache, `LessEqual` sans écriture, et un `BlendState` en cache avec `ColorWriteChannels.None`, à côté des états de `CasaEngine/Framework/Rendering/Models/SkinnedMaterialCoverage.cs:18-39` ; nouveau `CasaEngine.Tests/Rendering/SkinnedMeshNearestLayerGpuTests.cs`.
@@ -88,6 +88,7 @@ C'est l'option « Transparent Depth Prepass » de Unity HDRP ([Lit-Shader, HDRP 
      - le même trié **après** : caché là où le composant le couvre (fond + c en `Additive`), comme l'écrit la limite de P2 (a).
 - Validation : build, tests ; tests existants de `SkinnedMeshBlendOverrideGpuTests` et `SceneDepthPrepassGpuTests` inchangés.
 - Commit : `feat(rendering): draw only the nearest blended layer of a skinned mesh on request`
+- Note de validation (2026-12-13) : `DrawNearestLayerDepth` écrit la profondeur des primitives en mélange du composant avant la couleur du premier de ses éléments, sur les deux chemins (`Flush`, `DrawTransparent`), par `DrawRiggedMesh(..., depthOnly: true)` : même technique et mêmes paramètres, `SkinnedMaterialCoverage.DepthOnlyBlendState` (`ColorWriteChannels.None`) et `DepthStencilState.Default`, par `_stateCache.Apply`. Écart à l'étape 2, sans effet sur le résultat : aucun état de profondeur nouveau pour la couleur, car `DepthStencilState.DepthRead` teste déjà en `LessEqual` sans écrire (test `TheColourPassDepthState_TestsLessEqual_WithoutWritingDepth`). Tests GPU `SkinnedMeshNearestLayerGpuTests` : `Additive` et `Alpha`, opacité 1 et 0,5, `AllLayers` et `NearestLayer`, chacun par `Flush` et par `FlushForView` + `queue.Draw` ; autre composant derrière trié avant (visible) et après (caché). Contre-essai : pré-passe désactivée, les deux tests GPU échouent. Build : 0 erreur. Tests : 11 947 réussis sur 11 949 ; les 2 échecs (`SegmentTriggerTests.EvaluatingTheSegments_AllocatesNothing`, `OpenAlCallbackDeviceLossTests`) passent à la relance filtrée : instables, hors du périmètre.
 
 ## Phase 2 — Démo et documentation
 
