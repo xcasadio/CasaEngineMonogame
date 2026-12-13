@@ -6528,6 +6528,7 @@ public partial class GameEditor : Game, IObservableUpdate
         if (!_animationClipPreviewPanels.TryGetValue(panelId, out var previewPanel))
         {
             previewPanel = new AnimationClipPreviewPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
+            previewPanel.SetHistoryContextId(panelId);
             _animationClipPreviewPanels.Add(panelId, previewPanel);
         }
 

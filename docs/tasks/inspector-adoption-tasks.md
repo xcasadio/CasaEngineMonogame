@@ -239,10 +239,15 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
   - Dans le `MGInspector` (clé `staticmodel`) : catégorie « Meshes », un groupe par maillage (sommets et indices en lecture seule, matériau), un sous-groupe par sous-maillage (primitives en lecture seule, matériau). Le matériau est une propriété d'asset avec une clé d'éditeur propre (`static-model-material`, sélecteur d'asset réduit aux assets `material`, sur `EditorAssetValueEditor`) ; la réinitialisation vaut « None » (`Guid.Empty`). Chaque écriture appelle `TryApplyMaterial` (historique de T0.4). Les lignes faites à la main (`CreateMaterialRow`, bouton « None », texte de l'identifiant) sont supprimées : l'identifiant brut n'est plus affiché, le sélecteur montre le nom de l'asset.
   - Tests : `StaticModelAssetDocumentPanelTests` (4 : contenu, écriture + annulation + reprise, réinitialisation annulable, même matériau). Smoke `--document-undo-smoke` StaticModel sur la copie jetable de `PerspectiveCameraSample` : les 5 lignes attendues sans `save`. `--set-static-model-material 0=<box-material>` : « Updated static model material … (saved file: mesh 0 material_asset_id=…) ».
 
-### ⏳ T1.4 — AnimationClip
+### ✅ T1.4 — AnimationClip
 
 - Fichiers : `AnimationClipPreviewPanel.cs` (cases et curseurs, avec historique dans le contexte `AnimationClip`, D7), `GameEditor.cs` si `RefreshViewsAfterHistoryCommand` doit relire l'aperçu, tests nouveaux.
 - Commit : `refactor(editor): show the animation clip options in the inspector control`
+- Note de validation (2026-12-13) :
+  - Titre, source, statut et métriques restent au-dessus. Dans le `MGInspector` (clé `animationclip`), catégorie « Playback » : Loop et Apply Root Motion (cases), Speed (curseur 0,1 à 2,5) et Blend Weight (curseur 0 à 1, actif seulement en mode Blend avec un second clip) ; curseurs par la clé `"slider"` de D6, réinitialisation à 1 / 0,5 / vrai / faux. Les cases, curseurs et `SynchronizeControlsFromState` sont supprimés.
+  - D7 / P1 = (b) : chaque valeur validée passe par `DocumentInspectorHistory` (forme valeur, contexte `AnimationClip` du document). `GameEditor` pose maintenant `SetHistoryContextId(panelId)` à la création du panneau (il n'était pas câblé). Annuler ou refaire remet la valeur, applique la configuration de lecture (l'aperçu suit) et relit l'Inspector par `RefreshValues` ; `RefreshViewsAfterHistoryCommand` n'a pas besoin de cas. `LoadAsset` remet les valeurs par défaut et efface l'historique du document.
+  - Écarts connus : (1) un curseur écrit à chaque déplacement, donc une entrée d'historique par valeur intermédiaire pendant un glissement (comme le matériau ; pas de fusion d'entrées dans `EditorHistoryService`) ; (2) ces réglages ne sont pas enregistrés : l'état « modifié » du contexte `AnimationClip` change mais aucun titre ni invite de fermeture ne le lit (le titre de l'onglet n'est pas décoré, comme avant).
+  - Tests : `AnimationClipPreviewPanelTests` (3 : contenu, un réglage = une entrée avec annulation et reprise des 4 réglages, valeur identique), sans clip ni runtime. Non exercé dans l'éditeur : aucun `.skeletonAnim` n'est dans les copies jetables, la lecture réelle n'a pas été lancée.
 
 ### ⏳ T1.5 — Sound
 
