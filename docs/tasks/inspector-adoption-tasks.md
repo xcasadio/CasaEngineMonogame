@@ -135,7 +135,7 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
 - Commit : `docs(editor): plan the inspector control adoption by every inspector view`
 - Note de validation (2026-12-13) : ADR-0314 écrite et indexée, plan inscrit dans `docs/tasks/README.md`, P1 = (b) reporté dans D7.
 
-### ⏳ T0.2 — Erreur par propriété dans MGUI
+### ✅ T0.2 — Erreur par propriété dans MGUI
 
 - Objectif : D3.
 - Étape préalable faite à l'écriture du plan : sous-modules initialisés, MGUI à `744e414b`, branche `feature/inspector-row-errors` créée. Build de référence de la branche propre (2026-12-13) : `dotnet build CasaEngine.Editor.MonoGame.sln` réussi, code de sortie 0.
@@ -145,6 +145,11 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
   2. Implémenter, mettre à jour la doc et l'ADR.
 - Validation : suite MGUI verte ; build de l'éditeur.
 - Commit : MGUI `feat(inspector): show an error message under a property`, puis CasaEngine `chore(mgui): bump to the inspector error message`.
+- Note de validation (2026-12-13) :
+  - MGUI `780645c4`. La ligne d'erreur est dans la colonne des valeurs, sous le libellé et l'éditeur, entre le séparateur et la colonne de réinitialisation. Elle passe à la ligne et ne s'affiche que pour une ligne de propriété.
+  - Couleur de thème `PropertyGrid.InspectorErrorColor`, posée dans Dark, Dark_Blue et Light_Gray. MGUI n'avait pas de couleur de texte d'erreur à réutiliser.
+  - Chaque ligne de propriété enveloppe maintenant sa ligne de mise en page dans une pile verticale, avec une hauteur minimale de 22 px.
+  - 7 tests `InspectorErrorMessageTests` ; suite MGUI 5375/5375 ; build de l'éditeur sans erreur.
 
 ### ⏳ T0.3 — Câblage de l'historique et de l'état « modifié » des documents
 
