@@ -112,6 +112,62 @@ public sealed class CameraTrackComponentGpuTests : IDisposable
     }
 
     [GpuFact]
+    public void ATrackKeyedPastTheLastPicture_NeverMovesBackAtTheEndOfTheFilm()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            // Three pictures, keys at 0 and 3: during the last picture the camera stops at the pose of picture 2.
+            using var rig = NewRig(CameraTrackTestRig.TrackJson(new[] { 0, 3 }, "linear"));
+            var film = rig.AddFilm();
+            var cameraEntity = rig.AddCamera("Film");
+            var camera = CameraTrackTestRig.Camera(cameraEntity);
+            var track = CameraTrackTestRig.Track(cameraEntity);
+            track.Play();
+            CameraTrackTestRig.Film(film).Play();
+
+            var previous = camera.LocalPosition.X;
+            for (var i = 0; i < 40 && !CameraTrackTestRig.Film(film).IsEnded; i++)
+            {
+                film.Update(0.01f);
+                Assert.True(camera.LocalPosition.X >= previous - 1e-4f, $"update {i}: {camera.LocalPosition.X} after {previous}");
+                previous = camera.LocalPosition.X;
+            }
+
+            Assert.True(CameraTrackTestRig.Film(film).IsEnded);
+            Assert.Equal(30f, camera.LocalPosition.X, 3);
+        });
+    }
+
+    [GpuFact]
+    public void ALinearTrackFollowingAFilm_AllocatesNothingAtEachUpdateOfTheFilm()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = NewRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }, "linear"));
+            var film = rig.AddFilm();
+            var cameraEntity = rig.AddCamera("Film");
+            var camera = CameraTrackTestRig.Camera(cameraEntity);
+            var track = CameraTrackTestRig.Track(cameraEntity);
+            track.Play();
+            CameraTrackTestRig.Film(film).Play();
+            film.Update(0.001f);
+
+            // Small steps between the pictures: the film advances, raises its advance and the track poses the camera.
+            var before = AllocationWindow.Start();
+            for (var i = 0; i < 30; i++)
+            {
+                film.Update(0.003f);
+            }
+
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.Equal(0, allocated);
+            Assert.True(track.IsPlaying);
+            Assert.True(camera.LocalPosition.X > 10f);
+        });
+    }
+
+    [GpuFact]
     public void AStepTrackStaysOnTheKeyOfThePicture_BetweenItsPictures()
     {
         GpuDeviceHost.Instance.Invoke(() =>

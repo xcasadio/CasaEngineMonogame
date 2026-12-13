@@ -133,6 +133,9 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// </summary>
     internal double PositionFrames => _player?.PositionFrames ?? 0.0;
 
+    /// <summary>Number of pictures of the film; 0 without a player.</summary>
+    internal int FrameCount => _player?.FrameCount ?? 0;
+
     /// <summary>
     /// Raised by each <see cref="Update"/> that advances the time of the film, after <see cref="FrameChanged"/> when the
     /// picture changes, so a subscriber reads the time a frame is drawn with in the same update.

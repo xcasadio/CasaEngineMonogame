@@ -509,8 +509,19 @@ public sealed class CameraTrackAsset
         var h01 = -2f * t3 + 3f * t2;
         var h11 = t3 - t2;
 
+        // A value the tangents make infinite or not a number (huge finite tangents) blends linearly instead.
         var position = h00 * from.Position + h10 * span * out0.PositionOut + h01 * to.Position + h11 * span * in1.PositionIn;
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
+        {
+            position = Vector3.Lerp(from.Position, to.Position, amount);
+        }
+
         var fieldOfView = h00 * from.FieldOfView + h10 * span * out0.FieldOfViewOut + h01 * to.FieldOfView + h11 * span * in1.FieldOfViewIn;
+        if (!float.IsFinite(fieldOfView))
+        {
+            fieldOfView = MathHelper.Lerp(from.FieldOfView, to.FieldOfView, amount);
+        }
+
         fieldOfView = MathHelper.Clamp(fieldOfView, MinFieldOfView, MaxFieldOfView);
 
         // The depth range stays between the planes of its two keys; where the two curves would cross, it blends linearly.
@@ -518,20 +529,38 @@ public sealed class CameraTrackAsset
         var far = h00 * from.FarPlane + h10 * span * out0.FarOut + h01 * to.FarPlane + h11 * span * in1.FarIn;
         near = MathHelper.Clamp(near, MathF.Min(from.NearPlane, to.NearPlane), MathF.Max(from.NearPlane, to.NearPlane));
         far = MathHelper.Clamp(far, MathF.Min(from.FarPlane, to.FarPlane), MathF.Max(from.FarPlane, to.FarPlane));
-        if (!(far > near))
+        if (!(far > near) || !float.IsFinite(near) || !float.IsFinite(far))
         {
             near = linearNear;
             far = linearFar;
         }
 
-        // SQUAD: slerp(slerp(q0, q1, t), slerp(a0, b1, t), 2t(1 - t)).
-        var rotation = Quaternion.Slerp(
-            Quaternion.Slerp(from.Rotation, to.Rotation, t),
-            Quaternion.Slerp(out0.RotationOut, in1.RotationIn, t),
+        // SQUAD: slerp(slerp(q0, q1, t), slerp(a0, b1, t), 2t(1 - t)), with slerps that never change hemisphere, so that the
+        // curve stays continuous whatever the angle between the two inner curves (the keys and the controls are aligned at load).
+        var rotation = SlerpNoFlip(
+            SlerpNoFlip(from.Rotation, to.Rotation, t),
+            SlerpNoFlip(out0.RotationOut, in1.RotationIn, t),
             2f * t * (1f - t));
         rotation.Normalize();
 
         return new CameraTrackPose(position, rotation, fieldOfView, from.HasDepthRange, near, far);
+    }
+
+    // Spherical interpolation along the arc from a to b as given, without taking the other hemisphere when the dot is negative.
+    private static Quaternion SlerpNoFlip(Quaternion a, Quaternion b, float amount)
+    {
+        var dot = Math.Clamp(Quaternion.Dot(a, b), -1f, 1f);
+        if (MathF.Abs(dot) > 0.9995f)
+        {
+            // Nearly the same rotation (b or -b): a straight blend, toward -b when b is on the other side, never through 0.
+            var linear = a * (1f - amount) + (dot < 0f ? -b : b) * amount;
+            linear.Normalize();
+            return linear;
+        }
+
+        var angle = MathF.Acos(dot);
+        var sine = MathF.Sin(angle);
+        return a * (MathF.Sin((1f - amount) * angle) / sine) + b * (MathF.Sin(amount * angle) / sine);
     }
 
     // Index of the last key whose frame is at or before the frame; the frame is at or after the first key.

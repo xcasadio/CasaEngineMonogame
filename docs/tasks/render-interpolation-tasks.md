@@ -361,10 +361,19 @@ Aucune modification préexistante dans l'arbre de travail.
   - Sample : `Tracks/orbit-smooth.cameratrack` (cinq clés sur l'arc, Hermite sans tangente, nouvel asset du catalogue), générée par `VideoCameraTrackSampleTrack.BuildSmooth()` ; la caméra du monde l'utilise, `orbit` reste en référence. Tests de données : octets égaux au générateur, et à quatre échantillons par image la caméra regarde la cible à moins d'un degré et reste à 0,25 de l'arc (la courbe passe environ 0,11 à l'intérieur entre deux clés). Lancé 15 s avec le lanceur : piste chargée, aucune erreur. Le lissage reste à voir à l'œil à la recette.
   - Suite complète : 12 192 sur 12 192.
 
-### ⏳ T5.3 — Vérification de la phase 5
+### ✅ T5.3 — Vérification de la phase 5
 
 - Objectif : `verifier` indépendant sur T5.1 et T5.2.
 - Commit : seulement si une correction est demandée.
+- Note (2026-12-13) : revue par workflow (trois dimensions : horloge vidéo, calcul Hermite, format et sample ; chaque constat contre-vérifié par un agent neuf ; puis un critique de complétude). Dispositions :
+  - P3, corrigé : une piste `linear` ou Hermite dont les clés dépassent la dernière image reculait d'une image de mouvement à la fin de la vidéo. Pendant la lecture, l'échantillon est borné à la dernière image (`VideoSpriteComponent.FrameCount`, interne) ; test GPU, la mutation le fait échouer.
+  - P3, corrigé : le SQUAD par `Quaternion.Slerp`, qui change d'hémisphère quand le produit scalaire est négatif, faisait sauter la rotation d'un demi-tour au milieu d'un segment avec des contrôles éloignés. Les trois mélanges suivent l'arc tel quel ; test de continuité, la mutation (les trois `Slerp` d'origine) le fait échouer.
+  - P4, corrigé : des tangentes finies mais énormes donnaient NaN (infini moins infini) en position et en champ de vision. Repli linéaire d'une valeur non finie ; test, chacune des deux mutations le fait échouer.
+  - P2, corrigé (tests manquants) : repli linéaire des plans quand le lointain passerait devant le proche ; quaternions de contrôle donnés (normalisés, ramenés sur l'hémisphère de leur clé, utilisés, entrée et sortie pas inversées), comparés à un SQUAD de référence en double ; valeurs du champ de vision et du plan proche contre une référence Hermite, tangentes données et Catmull-Rom.
+  - P3, corrigé : doc du composant et commentaires (« `linear` ou `hermite` »), test d'une piste Hermite sans horloge ; tests de données du sample : la piste Hermite reste dans la plage de profondeur et la vidéo hors du frustum à quatre échantillons par image, la caméra part de la première clé d'`orbit-smooth`.
+  - P4, corrigé : le chemin par image d'une piste qui suit un film (événement `Advanced`, `PositionFrames`, `TrySample(double)`, `SetPose`) est mesuré sans allocation (test GPU).
+  - P4, corrigé dans la doc : la continuité de pente promise vaut pour la position et la rotation ; le champ de vision et les plans peuvent plier là où leurs bornes les coupent (ADR-0321 et doc).
+  - P4, reporté (contre-vérification non concluante) : un entier plus grand que `long` dans un champ de tangente lèverait une `InvalidCastException` au lieu d'une erreur nommée. Sans effet sur une piste écrite à la main ou générée ; à reprendre avec la lecture des nombres des autres champs.
 
 ---
 

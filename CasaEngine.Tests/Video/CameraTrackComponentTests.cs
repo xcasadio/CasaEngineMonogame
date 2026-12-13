@@ -139,6 +139,21 @@ public sealed class CameraTrackComponentTests
     }
 
     [Fact]
+    public void WithoutAClock_AHermiteTrackFollowsTheExactTime()
+    {
+        // Evenly spaced keys on a line: the Catmull-Rom curve is that line, so the time maps to the same place as linear.
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }, "hermite"));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        CameraTrackTestRig.Track(entity).Play();
+
+        entity.Update(0.05f);
+        Assert.Equal(15f, camera.LocalPosition.X, 3);
+        entity.Update(0.075f);
+        Assert.Equal(22.5f, camera.LocalPosition.X, 3);
+    }
+
+    [Fact]
     public void WithoutAClock_TheTrackEndsOnceTheLastKeyWasShownAWholeFrame_AndTheCameraKeepsItsPose()
     {
         using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));

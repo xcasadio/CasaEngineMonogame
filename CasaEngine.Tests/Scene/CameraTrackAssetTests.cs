@@ -464,6 +464,137 @@ public sealed class CameraTrackAssetTests
         }
     }
 
+    // Reference SQUAD in double, with slerps that stay on the arc they are given.
+    private static Quaternion ReferenceSquad(Quaternion q0, Quaternion q1, Quaternion a0, Quaternion b1, double t)
+    {
+        static double[] Slerp(double[] a, double[] b, double u)
+        {
+            var dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+            var angle = Math.Acos(Math.Clamp(dot, -1.0, 1.0));
+            if (angle < 1e-9)
+            {
+                return a;
+            }
+
+            double wa = Math.Sin((1 - u) * angle) / Math.Sin(angle), wb = Math.Sin(u * angle) / Math.Sin(angle);
+            return new[] { wa * a[0] + wb * b[0], wa * a[1] + wb * b[1], wa * a[2] + wb * b[2], wa * a[3] + wb * b[3] };
+        }
+
+        static double[] D(Quaternion q) => new double[] { q.X, q.Y, q.Z, q.W };
+        var r = Slerp(Slerp(D(q0), D(q1), t), Slerp(D(a0), D(b1), t), 2 * t * (1 - t));
+        var length = Math.Sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2] + r[3] * r[3]);
+        return new Quaternion((float)(r[0] / length), (float)(r[1] / length), (float)(r[2] / length), (float)(r[3] / length));
+    }
+
+    [Fact]
+    public void Hermite_GivenRotationControls_AreNormalisedPutOnTheHemisphereOfTheirKey_AndUsed()
+    {
+        var q1 = Quaternion.CreateFromAxisAngle(Vector3.Up, 1.2f);
+        var a0 = Quaternion.CreateFromAxisAngle(Vector3.Right, 0.5f);
+        var b1 = Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(0f, 1f, 1f)), 0.8f);
+        // a0 is written scaled by 3 and with the opposite sign: the track normalises it and puts it back near its key.
+        var asset = Parse(Track(
+            Key(0, extra: $"\"rotation_out_tangent\": {Format(a0 * -3f)}") + "," + Key(4, 1f, rotation: Format(q1), extra: $"\"rotation_in_tangent\": {Format(b1)}"),
+            Hermite));
+
+        for (var step = 1; step < 8; step++)
+        {
+            var t = step / 8.0;
+            Assert.True(asset.TrySample(4 * t, out var pose));
+            var expected = ReferenceSquad(Quaternion.Identity, q1, a0, b1, t);
+            var swapped = ReferenceSquad(Quaternion.Identity, q1, b1, a0, t);
+            Assert.True(Quaternion.Dot(expected, pose.Rotation) > 0.99999f, $"t = {t}: {pose.Rotation} drawn, {expected} expected.");
+            // Halfway the two controls weigh the same: swapping them changes nothing there.
+            Assert.True(step == 4 || Quaternion.Dot(swapped, pose.Rotation) < 0.9999f, $"t = {t}: in and out controls look swapped.");
+        }
+    }
+
+    [Fact]
+    public void Hermite_ControlsFarFromEachOther_KeepTheRotationContinuous()
+    {
+        // Same key rotation at both ends, controls 170 degrees about opposite axes: the arc between the controls goes the long
+        // way, and the curve of the keys and the curve of the controls end up more than 90 degrees apart in the middle. A slerp
+        // that takes the other hemisphere there would snap the camera half a turn; the rotation must stay continuous.
+        var a0 = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(170f));
+        var b1 = Quaternion.CreateFromAxisAngle(Vector3.Down, MathHelper.ToRadians(170f));
+        var asset = Parse(Track(
+            Key(0, extra: $"\"rotation_out_tangent\": {Format(a0)}") + "," + Key(4, 1f, extra: $"\"rotation_in_tangent\": {Format(b1)}"),
+            Hermite));
+
+        Assert.True(asset.TrySample(0.0, out var previous));
+        for (var frame = 0.01; frame <= 4.0; frame += 0.01)
+        {
+            Assert.True(asset.TrySample(frame, out var pose));
+            Assert.Equal(1f, pose.Rotation.Length(), 4);
+            Assert.True(Quaternion.Dot(previous.Rotation, pose.Rotation) > 0.99f, $"Jump at frame {frame}.");
+            previous = pose;
+        }
+    }
+
+    [Fact]
+    public void Hermite_WhereTheTwoPlanesWouldCross_TheDepthRangeBlendsLinearly()
+    {
+        // The near plane overshoots up to the 5 of its next key, the far plane down to the 2 of its first: clamped, far would
+        // be before near, so both blend linearly.
+        var asset = Parse(Track(
+            Key(0, extra: "\"near_plane\": 1, \"far_plane\": 2, \"near_plane_out_tangent\": 40, \"far_plane_out_tangent\": -40")
+            + "," + Key(4, extra: "\"near_plane\": 5, \"far_plane\": 10"),
+            Hermite));
+
+        Assert.True(asset.TrySample(1.0, out var pose));
+        Assert.Equal(2f, pose.NearPlane, 4);
+        Assert.Equal(4f, pose.FarPlane, 4);
+        for (var frame = 0.0; frame <= 4.0; frame += 0.1)
+        {
+            Assert.True(asset.TrySample(frame, out pose));
+            Assert.True(pose.FarPlane > pose.NearPlane, $"frame {frame}");
+        }
+    }
+
+    [Fact]
+    public void Hermite_TheFieldOfViewAndTheDepthRange_FollowTheirTangents()
+    {
+        // Field of view: Catmull-Rom through three keys; near plane: given tangents at both keys of the first segment.
+        var asset = Parse(Track(
+            Key(0, fov: 0.5f, extra: "\"near_plane\": 1, \"far_plane\": 50, \"near_plane_out_tangent\": 0.5")
+            + "," + Key(2, fov: 0.9f, extra: "\"near_plane\": 2, \"far_plane\": 50, \"near_plane_in_tangent\": 0")
+            + "," + Key(6, fov: 0.7f, extra: "\"near_plane\": 2, \"far_plane\": 50"),
+            Hermite));
+
+        static double Curve(double p0, double m0, double p1, double m1, double span, double t)
+            => (2 * t * t * t - 3 * t * t + 1) * p0 + (t * t * t - 2 * t * t + t) * span * m0 + (-2 * t * t * t + 3 * t * t) * p1 + (t * t * t - t * t) * span * m1;
+
+        var slope0 = (0.9 - 0.5) / 2.0;
+        var slope1 = (0.7 - 0.5) / 6.0;
+        var slope2 = (0.7 - 0.9) / 4.0;
+        for (var step = 1; step < 8; step++)
+        {
+            var t = step / 8.0;
+            Assert.True(asset.TrySample(2 * t, out var first));
+            Assert.Equal((float)Curve(0.5, slope0, 0.9, slope1, 2, t), first.FieldOfView, 4);
+            Assert.Equal((float)Curve(1, 0.5, 2, 0, 2, t), first.NearPlane, 4);
+            Assert.True(asset.TrySample(2 + 4 * t, out var second));
+            Assert.Equal((float)Curve(0.9, slope1, 0.7, slope2, 4, t), second.FieldOfView, 4);
+        }
+    }
+
+    [Fact]
+    public void Hermite_HugeTangents_NeverGiveNaN()
+    {
+        var asset = Parse(Track(
+            Key(0, fov: 0.5f, extra: "\"position_out_tangent\": [3.4e38, 0, 0], \"field_of_view_out_tangent\": 3.4e38")
+            + "," + Key(40, 8f, fov: 0.9f, extra: "\"position_in_tangent\": [3.4e38, 0, 0], \"field_of_view_in_tangent\": 3.4e38"),
+            Hermite));
+
+        // Over 40 frames each tangent term overflows to infinity, of opposite signs: their sum is not a number.
+        for (var frame = 0.0; frame <= 40.0; frame += 2.5)
+        {
+            Assert.True(asset.TrySample(frame, out var pose));
+            Assert.True(float.IsFinite(pose.Position.X), $"frame {frame}");
+            Assert.True(float.IsFinite(pose.FieldOfView), $"frame {frame}");
+        }
+    }
+
     [Fact]
     public void Hermite_ASingleKey_IsItsPose()
     {

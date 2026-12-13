@@ -71,6 +71,11 @@ public class VideoCameraTrackSampleDataTests
 
             Assert.True(Vector3.Dot(forward, toTarget) > MathF.Cos(MathHelper.ToRadians(1f)), $"frame {frame} does not face the target.");
             Assert.InRange(Vector3.Distance(pose.Position, target), distance - 0.25f, distance + 0.25f);
+
+            // The meshes (within 6 units of the target) stay inside the depth range, and the video entity beyond it.
+            Assert.InRange(Vector3.Distance(pose.Position, target) - 6f, pose.NearPlane, pose.FarPlane);
+            Assert.InRange(Vector3.Distance(pose.Position, target) + 6f, pose.NearPlane, pose.FarPlane);
+            Assert.True(Vector3.Distance(pose.Position, VideoEntityPosition()) > pose.FarPlane, $"frame {frame}");
         }
     }
 
@@ -156,7 +161,7 @@ public class VideoCameraTrackSampleDataTests
         var camera = LoadEntity(CameraEntity);
         var perspective = Assert.IsType<PerspectiveCameraComponent>(camera.RootComponent);
         var component = Assert.IsType<CameraTrackComponent>(camera.GetComponent<CameraTrackComponent>());
-        var first = LoadTrack().GetKey(0).Pose;
+        var first = LoadTrack("orbit-smooth").GetKey(0).Pose;
 
         Assert.Equal("orbit-smooth", component.Track);
         Assert.Equal(VideoEntity, component.Clock);
@@ -270,6 +275,8 @@ public class VideoCameraTrackSampleDataTests
         Assert.Equal(catalog.Count(), catalog.Select(info => (string?)info["id"]).Distinct().Count());
         Assert.Equal(catalog.Count(), catalog.Select(info => (string?)info["name"]).Distinct().Count());
     }
+
+    private static Vector3 VideoEntityPosition() => LoadEntity(VideoEntity).RootComponent!.LocalPosition;
 
     private static Vector3 Target()
         => new((float)VideoCameraTrackSampleTrack.TargetX, (float)VideoCameraTrackSampleTrack.TargetY, (float)VideoCameraTrackSampleTrack.TargetZ);
