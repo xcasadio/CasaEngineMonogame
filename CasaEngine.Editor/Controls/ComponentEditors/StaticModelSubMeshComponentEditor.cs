@@ -6,6 +6,7 @@ using MGUI.Core.UI.Inspector;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
+/// <summary>The Inspector of a static model sub-mesh component: the mesh it renders, as read-only properties.</summary>
 public sealed class StaticModelSubMeshComponentEditor : TransformComponentEditor
 {
     private static readonly HashSet<string> StaticModelSubMeshExcludedPropertyNames = new(TransformExcludedPropertyNames, StringComparer.OrdinalIgnoreCase)
@@ -23,33 +24,35 @@ public sealed class StaticModelSubMeshComponentEditor : TransformComponentEditor
 
     protected override void AddAdditionalSections(InspectorBuilder builder)
     {
-        AddSection(builder, CreateMeshSection());
+        AddMeshCategory(builder);
         AddGenericSection(builder, StaticModelSubMeshComponent, "Properties", StaticModelSubMeshExcludedPropertyNames);
     }
 
-    private ComponentSection CreateMeshSection()
+    private void AddMeshCategory(InspectorBuilder builder)
     {
-        var section = CreateSection("Mesh");
+        var category = builder.Category("Mesh");
         var modelMesh = StaticModelSubMeshComponent.ModelMesh;
         if (modelMesh == null)
         {
-            section.SetContent(CreateMessage("Mesh and material metadata become available once the static model is loaded in the world."));
-            return section;
+            category.CustomRow("Message", CreateMessage("Mesh and material metadata become available once the static model is loaded in the world."), spansRow: true);
+            return;
         }
 
-        var grid = CreatePropertyGrid();
-        int rowIndex = 0;
-        rowIndex = AddPropertyRow(grid, rowIndex, "Mesh", CreateReadOnlyValue(string.IsNullOrWhiteSpace(modelMesh.Name) ? "<unnamed>" : modelMesh.Name));
-        rowIndex = AddPropertyRow(grid, rowIndex, "Material", CreateReadOnlyValue(FormatAssetReference(modelMesh.MaterialAssetId)));
-        rowIndex = AddPropertyRow(grid, rowIndex, "Texture", CreateReadOnlyValue(FormatAssetReference(modelMesh.TextureAssetId)));
-        rowIndex = AddPropertyRow(grid, rowIndex, "Material Index", CreateReadOnlyValue(modelMesh.MaterialIndex.ToString()));
+        // Read when the tree is built, as the former rows were: nothing is formatted again at each refresh.
+        string name = string.IsNullOrWhiteSpace(modelMesh.Name) ? "<unnamed>" : modelMesh.Name;
+        string material = FormatAssetReference(modelMesh.MaterialAssetId);
+        string texture = FormatAssetReference(modelMesh.TextureAssetId);
+        int materialIndex = modelMesh.MaterialIndex;
+        int subMaterialCount = modelMesh.SubMeshes.Count;
 
-        if (modelMesh.SubMeshes.Count > 0)
+        category.Property("Mesh", new InspectorProperty<string>(() => name), "Mesh");
+        category.Property("Material", new InspectorProperty<string>(() => material), "Material");
+        category.Property("Texture", new InspectorProperty<string>(() => texture), "Texture");
+        category.Property("MaterialIndex", new InspectorProperty<int>(() => materialIndex), "Material Index");
+
+        if (subMaterialCount > 0)
         {
-            AddPropertyRow(grid, rowIndex, "Sub Material Count", CreateReadOnlyValue(modelMesh.SubMeshes.Count.ToString()));
+            category.Property("SubMaterialCount", new InspectorProperty<int>(() => subMaterialCount), "Sub Material Count");
         }
-
-        section.SetContent(grid);
-        return section;
     }
 }

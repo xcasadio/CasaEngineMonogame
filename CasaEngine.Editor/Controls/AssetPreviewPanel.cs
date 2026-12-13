@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.AssetPreview;
 using CasaEngine.EditorServices.Audio;
@@ -17,6 +18,7 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Models;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using MGUI.Core.UI.Text;
 using MGUI.FontStashSharp;
 using MGUI.Shared.Text;
@@ -38,8 +40,8 @@ namespace CasaEngine.Editor.Controls;
 /// <remarks>
 /// A kind shown in the standard viewport (ADR-0307, <see cref="UsesStandardViewport"/>: a 3D model, and the pictures drawn as
 /// flat quads in the front 2D viewport) puts the file name, the lines, the status and the extra details (the sample of a bitmap
-/// font, the pages, the order of the cube faces) in <see cref="CreateInspectorContent"/> and only the viewport in
-/// <see cref="CreateContent"/>; the other kinds keep everything in the tab.
+/// font, the pages, the order of the cube faces) in <see cref="CreateInspectorContent"/>, as read-only properties of an
+/// <see cref="MGInspector"/> (ADR-0315, D5), and only the viewport in <see cref="CreateContent"/>; the other kinds keep everything in the tab.
 /// </remarks>
 /// <remarks>
 /// The GPU textures and the model of the preview are created when the content is built and released by
@@ -49,6 +51,9 @@ namespace CasaEngine.Editor.Controls;
 internal sealed class AssetPreviewPanel : IDisposable
 {
     private const int PageGap = 8;
+
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "assetpreview";
 
     private static readonly string[] CubeFaceNames = { "+X", "-X", "+Y", "-Y", "+Z", "-Z" };
 
@@ -74,9 +79,11 @@ internal sealed class AssetPreviewPanel : IDisposable
     private MGTextBlock _statusText;
     private MGElement _header;
     private MGStackPanel _lines;
-    private MGStackPanel _inspectorRoot;
+    private MGDockPanel _inspectorRoot;
+    private MGInspector _inspector;
     private string _statusMessage = string.Empty;
-    private MGStackPanel _extraDetails;
+    private readonly List<AssetPreviewLine> _extraLines = new();
+    private MGTextBlock _sampleText;
     private ModelPreviewViewport _modelViewport;
     private TexturePreviewWorld _texturePreviewWorld;
     private WorldViewportPanel _viewportPanel;
@@ -159,13 +166,18 @@ internal sealed class AssetPreviewPanel : IDisposable
             _root.TryAddChild(preview, Dock.Top);
         }
 
+        // The preview builders added their details (font sample, pages, cube faces): the Inspector shows them.
+        RefreshInspectorTree();
         return _root;
     }
 
+    /// <summary>The inspector control of the panel, created by <see cref="CreateInspectorContent"/>; null for a kind that keeps its details in the tab. For tests.</summary>
+    internal MGInspector Inspector => _inspector;
+
     /// <summary>
-    /// The Inspector content of the tab: the file name, the lines read from the file and the status line, as read-only rows.
-    /// Shown by the editor's Inspector while the tab is the active document; built on first call and returned afterwards.
-    /// A kind that keeps its details in the tab gets a short note instead.
+    /// The Inspector content of the tab: the file name above, then in an <see cref="MGInspector"/> the lines read from the file, the
+    /// status and the extra details of the preview, as read-only properties. Shown by the editor's Inspector while the tab is the
+    /// active document; built on first call and returned afterwards. A kind that keeps its details in the tab gets a short note instead.
     /// </summary>
     public MGElement CreateInspectorContent()
     {
@@ -175,17 +187,26 @@ internal sealed class AssetPreviewPanel : IDisposable
         }
 
         EnsureInfoElements();
-        _inspectorRoot = new MGStackPanel(_window, Orientation.Vertical)
+        _inspectorRoot = new MGDockPanel(_window)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
         };
 
         if (ShowsDetailsInInspector)
         {
-            _inspectorRoot.TryAddChild(_header);
-            _inspectorRoot.TryAddChild(_lines);
-            _inspectorRoot.TryAddChild(_statusText);
-            _inspectorRoot.TryAddChild(_extraDetails);
+            _inspector = new MGInspector(_window)
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                IsSearchBoxVisible = true,
+                EditorRegistry = EditorInspectorOptions.CreateEditorRegistry(),
+                Margin = new Thickness(6, 0, 6, 6),
+            };
+            DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
+            _inspectorRoot.TryAddChild(_header, Dock.Top);
+            _inspectorRoot.TryAddChild(_inspector, Dock.Top);
+            RefreshInspectorTree();
         }
         else
         {
@@ -194,10 +215,47 @@ internal sealed class AssetPreviewPanel : IDisposable
                 Margin = new Thickness(8, 6, 8, 4),
                 Opacity = 0.75f,
                 WrapText = true,
-            });
+            }, Dock.Top);
         }
 
         return _inspectorRoot;
+    }
+
+    /// <summary>Builds the rows of the Inspector from the lines of the file, the status and the details added by the preview.</summary>
+    private void RefreshInspectorTree()
+    {
+        if (_inspector == null)
+        {
+            return;
+        }
+
+        var builder = new InspectorBuilder();
+        var file = builder.Category("file", "File");
+        for (int index = 0; index < _info.Lines.Count; index++)
+        {
+            AssetPreviewLine line = _info.Lines[index];
+            file.Property($"line{index}", new InspectorProperty<string>(() => line.Value), line.Label);
+        }
+
+        file.Property("status", new InspectorProperty<string>(() => _statusMessage), "Status");
+
+        if (_extraLines.Count > 0 || _sampleText != null)
+        {
+            var details = builder.Category("details", "Details");
+            if (_sampleText != null)
+            {
+                details.CustomRow("sample", _sampleText, "Sample");
+            }
+
+            for (int index = 0; index < _extraLines.Count; index++)
+            {
+                AssetPreviewLine line = _extraLines[index];
+                details.Property($"detail{index}", new InspectorProperty<string>(() => line.Value), line.Label);
+            }
+        }
+
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
     }
 
     /// <summary>Routes the input of the frame to the standard viewport; no-op for the other kinds.</summary>
@@ -231,6 +289,7 @@ internal sealed class AssetPreviewPanel : IDisposable
             WrapText = true,
         };
 
+        // The lines and the status are drawn in the tab by the kinds that keep their details there; the others show them in the Inspector.
         _lines = new MGStackPanel(_window, Orientation.Vertical)
         {
             Spacing = 1,
@@ -249,13 +308,6 @@ internal sealed class AssetPreviewPanel : IDisposable
             Margin = new Thickness(8, 0, 8, 6),
             Opacity = 0.75f,
             WrapText = true,
-        };
-
-        // Filled by the preview builders (font sample, pages, cube faces) when the tab content is built.
-        _extraDetails = new MGStackPanel(_window, Orientation.Vertical)
-        {
-            Spacing = 2,
-            Margin = new Thickness(8, 0, 8, 6),
         };
     }
 
@@ -524,10 +576,7 @@ internal sealed class AssetPreviewPanel : IDisposable
             cube.Dispose();
         }
 
-        _extraDetails?.TryAddChild(new MGTextBlock(_window, "[opacity=0.65]Faces, left to right then top to bottom:[/opacity]  " + string.Join(", ", CubeFaceNames))
-        {
-            WrapText = true,
-        });
+        _extraLines.Add(new AssetPreviewLine("Faces (left to right, then top to bottom)", string.Join(", ", CubeFaceNames)));
         return CreateTextureViewport(faceTextures, faceOffsets);
     }
 
@@ -664,11 +713,9 @@ internal sealed class AssetPreviewPanel : IDisposable
                 continue;
             }
 
-            _extraDetails?.TryAddChild(new MGTextBlock(_window, "[opacity=0.65]" + FTTokenizer.EscapeMarkdown(pageFile) + "  "
-                + texture.Width.ToString(CultureInfo.InvariantCulture) + " x " + texture.Height.ToString(CultureInfo.InvariantCulture) + "[/opacity]")
-            {
-                WrapText = true,
-            });
+            _extraLines.Add(new AssetPreviewLine(
+                "Page " + (_extraLines.Count + 1).ToString(CultureInfo.InvariantCulture),
+                pageFile + "  " + texture.Width.ToString(CultureInfo.InvariantCulture) + " x " + texture.Height.ToString(CultureInfo.InvariantCulture)));
 
             // The pages are stacked, top to bottom, in the order of the descriptor.
             pageTextures.Add(texture);
@@ -682,10 +729,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         }
 
         // The sample text is drawn by MGUI with the font, so it goes in the Inspector with the page list.
-        if (sample != null)
-        {
-            _extraDetails?.TryInsertChild(0, sample);
-        }
+        _sampleText = sample;
 
         if (pageTextures.Count == 0)
         {
@@ -882,5 +926,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         {
             _statusText.Text = FTTokenizer.EscapeMarkdown(message);
         }
+
+        _inspector?.RefreshValues();
     }
 }

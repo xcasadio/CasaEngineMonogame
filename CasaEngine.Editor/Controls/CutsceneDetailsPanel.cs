@@ -3,7 +3,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
 using CasaEngine.Editor.Controls.Cutscenes;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Assets;
@@ -11,7 +13,7 @@ using CasaEngine.Framework.Cutscenes;
 using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
-using MGUI.Core.UI.Containers.Grids;
+using MGUI.Core.UI.Inspector;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
@@ -19,34 +21,42 @@ using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// The Inspector view of a cutscene document (ADR-0136): the properties of the selected action in typed fields, laid out in
-/// a two-column form, with the messages that concern the action under them. Without a selection it shows the cutscene: its
-/// file, its validation and the state of the editor play mode. It never edits the asset itself: every write goes through
+/// The Inspector view of a cutscene document (ADR-0136, ADR-0315): the properties of the selected action in one
+/// <see cref="MGInspector"/>, one property per field of the action by its kind (a choice, a number, a flag, an enumeration, a colour, a
+/// vector, a text), each with the reason of its last refusal under it. Without a selection it shows the cutscene: its
+/// file, its roles, its validation and the state of the editor play mode. It never edits the asset itself: every write goes through
 /// <see cref="CutsceneAssetInspectorPanel.SetProperty"/> or <see cref="CutsceneAssetInspectorPanel.SetProperties"/>.
 /// </summary>
 /// <remarks>
-/// The fields are built when the selection changes and refilled in place when the document changes, so that a field being
+/// The tree is built when the selection changes and refilled in place when the document changes, so that a field being
 /// edited keeps the focus; nothing is rebuilt per frame. The text typed in a field and not yet validated is written before
-/// the fields are replaced, for the action they were built for.
+/// the tree is replaced, for the action it was built for. The title, the path and the notes stay above the control; the roles, the
+/// validation and the messages are rows of the host in their category.
 /// </remarks>
 internal sealed class CutsceneDetailsPanel
 {
-    private const int LabelWidth = 132;
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "cutscene";
+
     private const int ClearSlotWidth = 28;
-    private const int ColumnSpacing = 8;
-    private const string NoneItem = "(none)";
+
+    private const string NoneLabel = "(none)";
+    private const string RgbKey = "r,g,b";
+
+    private static readonly MethodInfo CreateEnumPropertyMethod =
+        typeof(CutsceneDetailsPanel).GetMethod(nameof(CreateEnumProperty), BindingFlags.Instance | BindingFlags.NonPublic)!;
 
     private readonly MGWindow _window;
-    private readonly List<DetailRow> _rows = new();
     private readonly List<RoleRow> _roleRows = new();
+    private readonly Dictionary<string, string> _errors = new(StringComparer.Ordinal);
 
-    private MGScrollViewer? _root;
-    private MGStackPanel? _content;
+    private MGDockPanel? _root;
+    private MGStackPanel? _header;
+    private MGInspector? _inspector;
     private MGStackPanel? _messagesStack;
     private MGTextBlock? _pathText;
     private CutsceneAssetInspectorPanel? _document;
     private CutsceneActionData? _builtFor;
-    private bool _isUpdating;
     private bool _isFlushing;
     private string _builtRolesKey = string.Empty;
     private RoleRow? _newRoleRow;
@@ -59,10 +69,11 @@ internal sealed class CutsceneDetailsPanel
     /// <summary>The document the details show, or null.</summary>
     internal CutsceneAssetInspectorPanel? Document => _document;
 
-    /// <summary>The action the fields were built for, or null in the cutscene view.</summary>
+    /// <summary>The action the tree was built for, or null in the cutscene view.</summary>
     internal CutsceneActionData? BuiltFor => _builtFor;
 
-    internal IReadOnlyList<DetailRow> Rows => _rows;
+    /// <summary>The inspector control, created by <see cref="CreateContent"/>. For tests.</summary>
+    internal MGInspector? Inspector => _inspector;
 
     /// <summary>The rows of the declared roles of the cutscene view, in the order of the asset.</summary>
     internal IReadOnlyList<RoleRow> RoleRows => _roleRows;
@@ -70,7 +81,8 @@ internal sealed class CutsceneDetailsPanel
     /// <summary>The row that declares a new role, shown in the cutscene view.</summary>
     internal RoleRow? NewRoleRow => _newRoleRow;
 
-    internal MGStackPanel? Content => _content;
+    /// <summary>The whole view: the title above, then the inspector.</summary>
+    internal MGElement? Content => _root;
 
     internal MGStackPanel? MessagesStack => _messagesStack;
 
@@ -81,22 +93,42 @@ internal sealed class CutsceneDetailsPanel
             return _root;
         }
 
-        _content = new MGStackPanel(_window, Orientation.Vertical)
+        _header = new MGStackPanel(_window, Orientation.Vertical)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(10, 8, 10, 10),
-            Spacing = 6,
+            Margin = new Thickness(10, 8, 10, 4),
+            Spacing = 4,
         };
 
-        _root = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Disabled)
+        // The properties of the action and the rows of the cutscene: one inspector, kept for the panel's lifetime, with its own
+        // scrolling and search.
+        _inspector = new MGInspector(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = CreateEditorRegistry(),
+            Margin = new Thickness(6, 0, 6, 6),
+        };
+        DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
+
+        _root = new MGDockPanel(_window)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
-        _root.SetContent(_content);
+        _root.TryAddChild(_header, Dock.Top);
+        _root.TryAddChild(_inspector, Dock.Top);
 
         Rebuild();
         return _root;
+    }
+
+    private static InspectorEditorRegistry CreateEditorRegistry()
+    {
+        InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
+        registry.Register<CutsceneChoice>(CutsceneChoiceValueEditor.EditorKey, window => new CutsceneChoiceValueEditor(window));
+        return registry;
     }
 
     /// <summary>
@@ -136,11 +168,7 @@ internal sealed class CutsceneDetailsPanel
         _isFlushing = true;
         try
         {
-            for (int index = 0; index < _rows.Count; index++)
-            {
-                _rows[index].Flush();
-            }
-
+            _inspector?.CommitPendingEdit();
             for (int index = 0; index < _roleRows.Count; index++)
             {
                 _roleRows[index].Flush();
@@ -168,7 +196,7 @@ internal sealed class CutsceneDetailsPanel
     {
         if (_isFlushing)
         {
-            // The caller rebuilds the fields once everything pending is written.
+            // The caller rebuilds the tree once everything pending is written.
             return;
         }
 
@@ -196,17 +224,11 @@ internal sealed class CutsceneDetailsPanel
 
     private void Rebuild()
     {
-        if (_content == null)
+        if (_header == null || _inspector == null)
         {
             return;
         }
 
-        for (int index = 0; index < _rows.Count; index++)
-        {
-            _rows[index].Detach();
-        }
-
-        _rows.Clear();
         for (int index = 0; index < _roleRows.Count; index++)
         {
             _roleRows[index].Detach();
@@ -215,41 +237,48 @@ internal sealed class CutsceneDetailsPanel
         _roleRows.Clear();
         _newRoleRow?.Detach();
         _newRoleRow = null;
-        _content.TryRemoveAll();
+        _header.TryRemoveAll();
         _messagesStack = null;
         _pathText = null;
         _builtFor = null;
+        _errors.Clear();
         _builtRolesKey = _document == null ? string.Empty : GetRolesKey(_document);
 
         var session = _document?.Session;
         if (_document == null || session == null)
         {
             AddNote("No cutscene is open.");
+            _inspector.Tree = InspectorTree.Empty;
             return;
         }
 
+        var builder = new InspectorBuilder();
         var selected = _document.SelectedAction;
         if (selected == null)
         {
-            BuildCutsceneView(_document, session);
-            return;
+            BuildCutsceneView(_document, session, builder);
+        }
+        else
+        {
+            BuildActionView(session, selected, builder);
         }
 
-        BuildActionView(_document, session, selected);
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
     }
 
-    private void BuildCutsceneView(CutsceneAssetInspectorPanel document, CutsceneEditSession session)
+    private void BuildCutsceneView(CutsceneAssetInspectorPanel document, CutsceneEditSession session, InspectorBuilder builder)
     {
         var readOnly = document.ReadOnlyDocument;
         AddTitle(readOnly?.AssetName ?? "Cutscene");
         AddSecondary(string.IsNullOrWhiteSpace(document.LoadedRelativePath) ? "No source path." : document.LoadedRelativePath!);
         AddNote("Select an action in the Hierarchy\nto edit its properties.");
 
-        AddRolesSection(document);
+        AddRolesCategory(document, builder);
 
-        AddSection("Validation");
+        var validation = builder.Category("validation", "Validation");
         var validationStack = NewStack();
-        _content!.TryAddChild(validationStack);
+        validation.CustomRow("messages", validationStack, spansRow: true);
         bool any = false;
         if (readOnly != null)
         {
@@ -273,26 +302,27 @@ internal sealed class CutsceneDetailsPanel
             AddMessage(validationStack, "No validation warnings or errors.", isProblem: false);
         }
 
-        AddSection("Editor play mode");
+        // The state of the editor play mode: read-only properties, read again with the values.
+        var playMode = builder.Category("playmode", "Editor play mode");
         if (readOnly == null)
         {
             return;
         }
 
-        var grid = NewFormGrid();
-        int row = 0;
-        row = AddInfoRow(grid, row, "Runtime state", readOnly.RuntimeState.ToString());
-        row = AddInfoRow(grid, row, "Coroutines", readOnly.ActiveCoroutines.Count.ToString(CultureInfo.InvariantCulture));
+        playMode.Property("state", ReadOnlyText(() => document.ReadOnlyDocument?.RuntimeState.ToString() ?? string.Empty), "Runtime state");
+        playMode.Property("coroutines", ReadOnlyText(() => (document.ReadOnlyDocument?.ActiveCoroutines.Count ?? 0).ToString(CultureInfo.InvariantCulture)), "Coroutines");
         if (!string.IsNullOrWhiteSpace(readOnly.ActiveActionType))
         {
-            row = AddInfoRow(grid, row, "Active action", readOnly.ActiveActionType!);
-            row = AddInfoRow(grid, row, "Action entity", string.IsNullOrWhiteSpace(readOnly.ActiveActionEntityName) ? "(none)" : readOnly.ActiveActionEntityName!);
-            row = AddInfoRow(grid, row, "Action state", string.IsNullOrWhiteSpace(readOnly.ActiveActionState) ? "(none)" : readOnly.ActiveActionState!);
-            AddInfoRow(grid, row, "Stop reason", string.IsNullOrWhiteSpace(readOnly.ActiveActionStopReason) ? "(none)" : readOnly.ActiveActionStopReason!);
+            playMode.Property("activeaction", ReadOnlyText(() => document.ReadOnlyDocument?.ActiveActionType ?? string.Empty), "Active action");
+            playMode.Property("actionentity", ReadOnlyText(() => OrNone(document.ReadOnlyDocument?.ActiveActionEntityName)), "Action entity");
+            playMode.Property("actionstate", ReadOnlyText(() => OrNone(document.ReadOnlyDocument?.ActiveActionState)), "Action state");
+            playMode.Property("stopreason", ReadOnlyText(() => OrNone(document.ReadOnlyDocument?.ActiveActionStopReason)), "Stop reason");
         }
-
-        _content.TryAddChild(grid);
     }
+
+    private static string OrNone(string? text) => string.IsNullOrWhiteSpace(text) ? "(none)" : text!;
+
+    private static InspectorProperty<string> ReadOnlyText(Func<string> read) => new(read);
 
     private static string GetRolesKey(CutsceneAssetInspectorPanel document) => string.Join("\n", document.Roles);
 
@@ -300,26 +330,24 @@ internal sealed class CutsceneDetailsPanel
     /// The roles of the cutscene (ADR-0302): one editable row per declared role, which renames it, with a button that removes
     /// it, then a row that declares a new one. Their place is the cutscene view, which is the asset-level part of the panel.
     /// </summary>
-    private void AddRolesSection(CutsceneAssetInspectorPanel document)
+    private void AddRolesCategory(CutsceneAssetInspectorPanel document, InspectorBuilder builder)
     {
-        AddSection("Roles");
-        AddNote("An action targets a role with $name\nin its entity field.");
-        var stack = NewStack();
-        _content!.TryAddChild(stack);
+        var category = builder.Category("roles", "Roles");
+        AddHint(category, "note", "An action targets a role with $name\nin its entity field.");
 
         var roles = document.Roles;
         for (int index = 0; index < roles.Count; index++)
         {
             var row = new RoleRow(this, index, roles[index]);
             _roleRows.Add(row);
-            stack.TryAddChild(row.Element);
+            category.CustomRow($"role{index}", row.Element, spansRow: true);
         }
 
         _newRoleRow = new RoleRow(this, -1, string.Empty);
-        stack.TryAddChild(_newRoleRow.Element);
+        category.CustomRow("newrole", _newRoleRow.Element, spansRow: true);
     }
 
-    private void BuildActionView(CutsceneAssetInspectorPanel document, CutsceneEditSession session, CutsceneActionData action)
+    private void BuildActionView(CutsceneEditSession session, CutsceneActionData action, InspectorBuilder builder)
     {
         _builtFor = action;
 
@@ -337,81 +365,221 @@ internal sealed class CutsceneDetailsPanel
             AddNote("This action has no property of its own.");
         }
 
-        AddSection("Properties");
-        var form = NewStack();
-        form.Spacing = 8;
-        _content!.TryAddChild(form);
-
-        for (int index = 0; index < properties.Count; index++)
+        if (properties.Count > 0)
         {
-            var property = properties[index];
-            DetailRow? row;
-            if (action is FadeScreenCutsceneActionData && property.Key == "r")
+            var category = builder.Category("properties", "Properties");
+            for (int index = 0; index < properties.Count; index++)
             {
-                row = new RgbColorRow(this, action);
+                var property = properties[index];
+                if (action is FadeScreenCutsceneActionData && property.Key == "r")
+                {
+                    category.Property(RgbKey, CreateRgbProperty(action), "Color");
+                }
+                else if (action is FadeScreenCutsceneActionData && property.Key is "g" or "b")
+                {
+                    continue;
+                }
+                else
+                {
+                    category.Property(property.Key, CreateActionProperty(action, property), GetLabel(property.Key));
+                }
             }
-            else if (action is FadeScreenCutsceneActionData && property.Key is "g" or "b")
-            {
-                continue;
-            }
-            else
-            {
-                row = CreateRow(action, property);
-            }
-
-            _rows.Add(row);
-            form.TryAddChild(row.Element);
         }
 
-        AddSection("Messages");
+        var messages = builder.Category("messages", "Messages");
         _messagesStack = NewStack();
-        _content.TryAddChild(_messagesStack);
+        messages.CustomRow("list", _messagesStack, spansRow: true);
         FillMessages(session, action);
     }
 
-    private DetailRow CreateRow(CutsceneActionData action, CutsceneActionProperty property)
+    private IInspectorProperty CreateActionProperty(CutsceneActionData action, CutsceneActionProperty property)
     {
         if (property.Kind is CutsceneActionPropertyKind.String or CutsceneActionPropertyKind.Guid)
         {
             // A list with nothing to choose from is of no use: the reference then stays a text field (ADR-0136).
-            if (CutsceneReferenceOptions.IsAssetReference(property.Semantic))
+            var choice = CreateChoiceProperty(action, property);
+            if (choice != null)
             {
-                var options = CutsceneReferenceOptions.Build(property.Semantic, AssetCatalog.AssetInfos);
-                if (options.Count > 0)
-                {
-                    return new ChoiceRow(this, action, property, options, null);
-                }
-            }
-            else if (property.Semantic == CutsceneActionPropertySemantic.Entity && _document?.Preview?.World != null)
-            {
-                var names = _document.GetEntityChoices();
-                if (names.Count > 0)
-                {
-                    return new ChoiceRow(this, action, property, null, names);
-                }
+                return choice;
             }
         }
 
         switch (property.Kind)
         {
             case CutsceneActionPropertyKind.Number:
+                return CreateValueProperty<float>(action, property, 0f);
             case CutsceneActionPropertyKind.Integer:
+                return CreateValueProperty<int>(action, property, 0);
             case CutsceneActionPropertyKind.Byte:
-                return new NumberRow(this, action, property);
+                return CreateValueProperty<byte>(action, property, 0);
             case CutsceneActionPropertyKind.Boolean:
-                return new BooleanRow(this, action, property);
+                return CreateValueProperty<bool>(action, property, false);
             case CutsceneActionPropertyKind.Enum:
-                return new EnumRow(this, action, property);
+                return (IInspectorProperty)CreateEnumPropertyMethod.MakeGenericMethod(property.ValueType).Invoke(this, new object[] { action, property })!;
             case CutsceneActionPropertyKind.Color:
-                return new ColorRow(this, action, property);
+                return CreateValueProperty<Color>(action, property, Color.White);
             case CutsceneActionPropertyKind.Vector3:
-                return new VectorRow(this, action, property);
+                return CreateValueProperty<Vector3>(action, property, Vector3.Zero);
             default:
-                return new TextRow(this, action, property);
+                return new ActionProperty<string>(
+                    this,
+                    action,
+                    property,
+                    property.Key,
+                    () => property.GetText(action),
+                    text => WriteText(action, property, text));
         }
     }
 
-    /// <summary>Fills the fields from the asset, without writing anything, and refreshes the texts that depend on the asset.</summary>
+    /// <summary>A property of a value type. A nullable property shows its default while it holds no value, and its reset button clears it.</summary>
+    private ActionProperty<T> CreateValueProperty<T>(CutsceneActionData action, CutsceneActionProperty property, T defaultValue)
+        where T : struct
+    {
+        return new ActionProperty<T>(
+            this,
+            action,
+            property,
+            property.Key,
+            () => property.GetValue(action) is T value ? value : defaultValue,
+            value => WriteChecked(action, property, value),
+            isClearable: property.IsNullable);
+    }
+
+    private IInspectorProperty CreateEnumProperty<TEnum>(CutsceneActionData action, CutsceneActionProperty property)
+        where TEnum : struct, Enum
+        => CreateValueProperty(action, property, default(TEnum));
+
+    /// <summary>The three channels of a screen fade as one colour (ADR-0136): a validation writes the three bytes as one entry.</summary>
+    private ActionProperty<Color> CreateRgbProperty(CutsceneActionData action)
+    {
+        var red = CutsceneActionPropertyEditor.FindProperty(action, "r")!;
+        var green = CutsceneActionPropertyEditor.FindProperty(action, "g")!;
+        var blue = CutsceneActionPropertyEditor.FindProperty(action, "b")!;
+        return new ActionProperty<Color>(
+            this,
+            action,
+            red,
+            RgbKey,
+            () => new Color((byte)red.GetValue(action)!, (byte)green.GetValue(action)!, (byte)blue.GetValue(action)!, (byte)255),
+            color =>
+            {
+                if (_document == null)
+                {
+                    return "No cutscene is open.";
+                }
+
+                var changes = new[]
+                {
+                    new CutscenePropertyChange(red, color.R),
+                    new CutscenePropertyChange(green, color.G),
+                    new CutscenePropertyChange(blue, color.B),
+                };
+                return _document.SetProperties(action, "Set the fade color", changes);
+            });
+    }
+
+    /// <summary>
+    /// A reference chosen in a drop-down list: an entity of the preview world, or an asset of the catalogue. The list holds
+    /// "(none)" and the choices; the stored value that is none of them is shown marked "(missing)": it is kept, never dropped.
+    /// Null when there is nothing to choose from.
+    /// </summary>
+    private ActionProperty<CutsceneChoice>? CreateChoiceProperty(CutsceneActionData action, CutsceneActionProperty property)
+    {
+        IReadOnlyList<CutsceneReferenceOption>? options = null;
+        List<string>? names = null;
+
+        if (CutsceneReferenceOptions.IsAssetReference(property.Semantic))
+        {
+            options = CutsceneReferenceOptions.Build(property.Semantic, AssetCatalog.AssetInfos);
+            if (options.Count == 0)
+            {
+                return null;
+            }
+        }
+        else if (property.Semantic == CutsceneActionPropertySemantic.Entity && _document?.Preview?.World != null)
+        {
+            names = _document.GetEntityChoices();
+            if (names.Count == 0)
+            {
+                return null;
+            }
+        }
+        else
+        {
+            return null;
+        }
+
+        return CreateChoiceProperty(action, property, options, names);
+    }
+
+    /// <summary>A choice property over the entity names of a world, for tests.</summary>
+    internal ActionProperty<CutsceneChoice> CreateEntityChoiceProperty(CutsceneActionData action, IReadOnlyList<string> names)
+        => CreateChoiceProperty(action, CutsceneActionPropertyEditor.FindProperty(action, "entity")!, null, names);
+
+    private ActionProperty<CutsceneChoice> CreateChoiceProperty(
+        CutsceneActionData action,
+        CutsceneActionProperty property,
+        IReadOnlyList<CutsceneReferenceOption>? options,
+        IReadOnlyList<string>? names)
+    {
+        string noneValue = property.Kind == CutsceneActionPropertyKind.Guid ? Guid.Empty.ToString() : string.Empty;
+        var choices = new List<CutsceneChoice> { new(NoneLabel, noneValue) };
+        if (options != null)
+        {
+            for (int index = 0; index < options.Count; index++)
+            {
+                choices.Add(new CutsceneChoice(options[index].Label, options[index].Value));
+            }
+        }
+        else
+        {
+            for (int index = 0; index < names!.Count; index++)
+            {
+                choices.Add(new CutsceneChoice(names[index], names[index]));
+            }
+        }
+
+        CutsceneChoice Read()
+        {
+            string text = property.GetText(action);
+            if (property.Kind == CutsceneActionPropertyKind.Guid && Guid.TryParse(text, out Guid id) && id == Guid.Empty)
+            {
+                text = string.Empty;
+            }
+
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return choices[0];
+            }
+
+            if (options != null)
+            {
+                var found = CutsceneReferenceOptions.Find(property.Semantic, options, text);
+                if (found != null)
+                {
+                    return new CutsceneChoice(found.Label, found.Value);
+                }
+            }
+            else if (System.Linq.Enumerable.Contains(names!, text))
+            {
+                return new CutsceneChoice(text, text);
+            }
+
+            return new CutsceneChoice(text + " (missing)", text);
+        }
+
+        return new ActionProperty<CutsceneChoice>(
+            this,
+            action,
+            property,
+            property.Key,
+            Read,
+            choice => WriteText(action, property, choice.Value),
+            editorKey: CutsceneChoiceValueEditor.EditorKey,
+            choices: choices);
+    }
+
+    /// <summary>Fills the values from the asset, without writing anything, and refreshes the texts that depend on the asset.</summary>
     private void RefreshValues(CutsceneActionData action)
     {
         var session = _document?.Session;
@@ -420,18 +588,9 @@ internal sealed class CutsceneDetailsPanel
             return;
         }
 
-        _isUpdating = true;
-        try
-        {
-            for (int index = 0; index < _rows.Count; index++)
-            {
-                _rows[index].Refresh();
-            }
-        }
-        finally
-        {
-            _isUpdating = false;
-        }
+        // The reasons of the refusals go with the values they were about.
+        _errors.Clear();
+        _inspector?.RefreshValues();
 
         _pathText?.SetText(GetPathText(session, action));
         FillMessages(session, action);
@@ -535,12 +694,72 @@ internal sealed class CutsceneDetailsPanel
             return error;
         }
 
-        return CutsceneNumberField.GetBoundsError(property, value) ?? _document.SetProperty(action, property, value);
+        return GetBoundsError(property, value) ?? _document.SetProperty(action, property, value);
+    }
+
+    /// <summary>Checks the limits and writes the typed value. Returns the reason when it is refused, otherwise null.</summary>
+    private string? WriteChecked(CutsceneActionData action, CutsceneActionProperty property, object value)
+    {
+        return GetBoundsError(property, value) ?? WriteValue(action, property, value);
     }
 
     private string? WriteValue(CutsceneActionData action, CutsceneActionProperty property, object? value)
     {
         return _document == null ? "No cutscene is open." : _document.SetProperty(action, property, value);
+    }
+
+    /// <summary>
+    /// Checks the limits declared by the metadata of a property on a value (a number, an integer or a byte). Returns a
+    /// message when the value is outside them, and null otherwise.
+    /// </summary>
+    internal static string? GetBoundsError(CutsceneActionProperty property, object? value)
+    {
+        if (value == null || property.Kind is not (CutsceneActionPropertyKind.Number or CutsceneActionPropertyKind.Integer or CutsceneActionPropertyKind.Byte))
+        {
+            return null;
+        }
+
+        double number = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+        if (property.Minimum.HasValue)
+        {
+            double minimum = property.Minimum.Value;
+            if (property.IsMinimumExclusive ? number <= minimum : number < minimum)
+            {
+                string how = property.IsMinimumExclusive ? "greater than" : "at least";
+                return string.Create(CultureInfo.InvariantCulture, $"{property.Key} must be {how} {minimum:0.###}.");
+            }
+        }
+
+        if (property.Maximum.HasValue && number > property.Maximum.Value)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{property.Key} must be at most {property.Maximum.Value:0.###}.");
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Keeps the reason of a refusal under the property it was about, or forgets it after a write that went through, and shows the
+    /// change. Returns whether the write was accepted.
+    /// </summary>
+    private bool Report(string key, string? refusal)
+    {
+        bool hadError = _errors.ContainsKey(key);
+        if (string.IsNullOrEmpty(refusal))
+        {
+            _errors.Remove(key);
+        }
+        else
+        {
+            _errors[key] = refusal;
+        }
+
+        if (hadError || !string.IsNullOrEmpty(refusal))
+        {
+            _inspector?.RefreshValues();
+        }
+
+        return string.IsNullOrEmpty(refusal);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -553,23 +772,9 @@ internal sealed class CutsceneDetailsPanel
         Spacing = 3,
     };
 
-    private MGGrid NewFormGrid()
-    {
-        var grid = new MGGrid(_window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Top,
-            ColumnSpacing = ColumnSpacing,
-            RowSpacing = 4,
-        };
-        grid.AddColumn(GridLength.CreatePixelLength(LabelWidth));
-        grid.AddColumn(GridLength.CreateWeightedLength(1));
-        return grid;
-    }
-
     private void AddTitle(string text)
     {
-        _content!.TryAddChild(new MGTextBlock(_window, "[b]" + Escape(text) + "[/b]")
+        _header!.TryAddChild(new MGTextBlock(_window, "[b]" + Escape(text) + "[/b]")
         {
             FontSize = 16,
             WrapText = true,
@@ -584,28 +789,27 @@ internal sealed class CutsceneDetailsPanel
             WrapText = true,
             Opacity = EditorThemePalette.SecondaryTextOpacity,
         };
-        _content!.TryAddChild(block);
+        _header!.TryAddChild(block);
         return block;
     }
 
     private void AddNote(string text)
     {
-        _content!.TryAddChild(new MGTextBlock(_window, text, null, null, false)
-        {
-            WrapText = true,
-            Margin = new Thickness(0, 2, 0, 2),
-            Opacity = EditorThemePalette.SecondaryTextOpacity,
-        });
+        _header!.TryAddChild(CreateNote(text));
     }
 
-    private void AddSection(string title)
+    /// <summary>A line of dimmed explanatory text in a category: not a property, so a row of the host.</summary>
+    private void AddHint(InspectorNodeBuilder category, string name, string text)
     {
-        _content!.TryAddChild(new MGTextBlock(_window, "[b]" + Escape(title) + "[/b]")
-        {
-            Margin = new Thickness(0, 10, 0, 2),
-            Opacity = EditorThemePalette.SectionHeaderOpacity,
-        });
+        category.CustomRow(name, CreateNote(text), spansRow: true);
     }
+
+    private MGTextBlock CreateNote(string text) => new(_window, text, null, null, false)
+    {
+        WrapText = true,
+        Margin = new Thickness(0, 2, 0, 2),
+        Opacity = EditorThemePalette.SecondaryTextOpacity,
+    };
 
     private void AddMessage(MGStackPanel stack, string text, bool isProblem = true)
     {
@@ -614,22 +818,6 @@ internal sealed class CutsceneDetailsPanel
             WrapText = true,
             Opacity = isProblem ? 1f : EditorThemePalette.SecondaryTextOpacity,
         });
-    }
-
-    private int AddInfoRow(MGGrid grid, int rowIndex, string label, string value)
-    {
-        grid.AddRow(GridLength.Auto);
-        grid.TryAddChild(rowIndex, 0, new MGTextBlock(_window, label, null, null, false)
-        {
-            Opacity = EditorThemePalette.SectionLabelOpacity,
-            VerticalAlignment = VerticalAlignment.Top,
-        });
-        grid.TryAddChild(rowIndex, 1, new MGTextBlock(_window, value, null, null, false)
-        {
-            WrapText = true,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        });
-        return rowIndex + 1;
     }
 
     private static string Escape(string value) => value.Replace("[", "[[").Replace("]", "]]");
@@ -658,846 +846,84 @@ internal sealed class CutsceneDetailsPanel
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
-    // Rows
+    // Properties
     // ---------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>One line of the form: a label, a field, a button that clears a nullable value, and the reason of a refusal.</summary>
-    internal abstract class DetailRow
-    {
-        private readonly MGStackPanel _element;
-        private readonly MGTextBlock _error;
-
-        protected DetailRow(CutsceneDetailsPanel owner, CutsceneActionData action, string label)
-        {
-            Owner = owner;
-            Action = action;
-
-            _element = new MGStackPanel(owner._window, Orientation.Vertical)
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Spacing = 2,
-            };
-            Grid = owner.NewFormGrid();
-            Grid.AddRow(GridLength.Auto);
-            Grid.TryAddChild(0, 0, new MGTextBlock(owner._window, label, null, null, false)
-            {
-                Opacity = EditorThemePalette.SectionLabelOpacity,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-
-            _error = new MGTextBlock(owner._window, string.Empty, Color.Orange, null, false)
-            {
-                WrapText = true,
-                Margin = new Thickness(LabelWidth + ColumnSpacing, 0, 0, 0),
-                Visibility = Visibility.Collapsed,
-            };
-
-            _element.TryAddChild(Grid);
-            _element.TryAddChild(_error);
-        }
-
-        protected CutsceneDetailsPanel Owner { get; }
-
-        protected CutsceneActionData Action { get; }
-
-        protected MGGrid Grid { get; }
-
-        /// <summary>The line to add to the form.</summary>
-        public MGElement Element => _element;
-
-        /// <summary>The reason the last write was refused, or empty.</summary>
-        public string ErrorText => _error.Text ?? string.Empty;
-
-        /// <summary>The property the row edits.</summary>
-        public abstract string Key { get; }
-
-        /// <summary>The primary control of the row, for tests.</summary>
-        public abstract MGElement Field { get; }
-
-        /// <summary>Shows the value of the asset in the field, without writing.</summary>
-        public void Refresh()
-        {
-            ShowError(null);
-            RefreshField();
-        }
-
-        protected abstract void RefreshField();
-
-        /// <summary>Writes the text typed and not yet validated, if any.</summary>
-        public virtual void Flush()
-        {
-        }
-
-        public virtual void Detach()
-        {
-        }
-
-        protected void SetField(MGElement field)
-        {
-            field.HorizontalAlignment = HorizontalAlignment.Stretch;
-            Grid.TryAddChild(0, 1, field);
-        }
-
-        /// <summary>After a write: the field shows the asset again, with the reason when the write was refused.</summary>
-        protected void Complete(string? refusal)
-        {
-            Owner._isUpdating = true;
-            try
-            {
-                RefreshField();
-            }
-            finally
-            {
-                Owner._isUpdating = false;
-            }
-
-            ShowError(refusal);
-        }
-
-        protected void ShowError(string? message)
-        {
-            bool has = !string.IsNullOrEmpty(message);
-            _error.SetText(message ?? string.Empty);
-            _error.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        /// <summary>A small button that sets a nullable property to "no value".</summary>
-        protected MGButton CreateClearButton(Action onClick)
-        {
-            var button = new MGButton(Owner._window, _ => onClick())
-            {
-                Padding = new Thickness(6, 2, 6, 2),
-                Margin = new Thickness(2, 0, 0, 0),
-                PreferredWidth = ClearSlotWidth,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            var toolTip = new MGToolTip(Owner._window, button, 0, 0)
-            {
-                ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-            };
-            toolTip.SetContent(new MGTextBlock(Owner._window, "Clear value", null, null, false)
-            {
-                Margin = new Thickness(6, 4, 6, 4),
-            });
-            // Sized to the text: a fixed size clipped it once the theme font and the tooltip chrome were counted.
-            toolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 520, 360, false);
-            button.ToolTip = toolTip;
-            button.SetContent(new MGTextBlock(Owner._window, "x", null, null, false)
-            {
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            return button;
-        }
-
-        /// <summary>The field with the clear button of a nullable property, or a blank of the same width when it has none.</summary>
-        protected MGElement WithClearButton(CutsceneActionProperty property, MGElement field, Action onClear)
-        {
-            if (property.Kind is CutsceneActionPropertyKind.String or CutsceneActionPropertyKind.StringList)
-            {
-                return field;
-            }
-
-            var dock = new MGDockPanel(Owner._window)
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-            };
-            if (property.IsNullable)
-            {
-                ClearButton = CreateClearButton(onClear);
-                dock.TryAddChild(ClearButton, Dock.Right);
-            }
-            else
-            {
-                // A hidden clear button keeps its width, so that the fields and the buttons of all the rows share their columns.
-                var blank = CreateClearButton(() => { });
-                blank.ToolTip = null;
-                blank.Visibility = Visibility.Hidden;
-                dock.TryAddChild(blank, Dock.Right);
-            }
-
-            dock.TryAddChild(field, Dock.Left);
-            return dock;
-        }
-
-        /// <summary>The button that clears a nullable value, or null.</summary>
-        public MGButton? ClearButton { get; private set; }
-    }
-
-    /// <summary>A number, an integer or a byte: a field with minus and plus buttons within the limits of the validator.</summary>
-    internal sealed class NumberRow : DetailRow
-    {
-        private readonly CutsceneActionProperty _property;
-        private readonly CutsceneNumberField _field;
-
-        public NumberRow(CutsceneDetailsPanel owner, CutsceneActionData action, CutsceneActionProperty property)
-            : base(owner, action, GetLabel(property.Key))
-        {
-            _property = property;
-
-            bool isWhole = property.Kind != CutsceneActionPropertyKind.Number;
-            double? minimum = property.Minimum ?? (property.Kind == CutsceneActionPropertyKind.Byte ? 0 : null);
-            double? maximum = property.Maximum ?? (property.Kind == CutsceneActionPropertyKind.Byte ? 255 : null);
-            double step = isWhole ? 1 : maximum is <= 1 ? 0.1 : 1;
-            _field = new CutsceneNumberField(owner._window, isWhole, minimum, maximum, property.IsMinimumExclusive, step, showButtons: true);
-            _field.CommitRequested += OnCommitRequested;
-            _field.SetText(property.GetText(action));
-            SetField(WithClearButton(property, _field.Element, Clear));
-        }
-
-        public override string Key => _property.Key;
-
-        public override MGElement Field => _field.Element;
-
-        public CutsceneNumberField NumberField => _field;
-
-        public override void Flush() => _field.Flush();
-
-        public override void Detach()
-        {
-            _field.CommitRequested -= OnCommitRequested;
-            _field.Detach();
-        }
-
-        protected override void RefreshField() => _field.SetText(_property.GetText(Action));
-
-        private void OnCommitRequested(CutsceneNumberField field, bool isEnter)
-        {
-            if (Owner._isUpdating)
-            {
-                return;
-            }
-
-            // Enter writes a field with a problem even when its text is unchanged: that is how the problem is cleared.
-            if (!field.HasPendingText && !(isEnter && Owner.HasProblem(Action, _property.Key)))
-            {
-                return;
-            }
-
-            Complete(Owner.WriteText(Action, _property, field.Text));
-        }
-
-        public void Clear() => Complete(Owner.WriteValue(Action, _property, null));
-    }
-
-    /// <summary>A flag: a check box.</summary>
-    internal sealed class BooleanRow : DetailRow
-    {
-        private readonly CutsceneActionProperty _property;
-        private readonly MGCheckBox _checkBox;
-
-        public BooleanRow(CutsceneDetailsPanel owner, CutsceneActionData action, CutsceneActionProperty property)
-            : base(owner, action, GetLabel(property.Key))
-        {
-            _property = property;
-            _checkBox = new MGCheckBox(owner._window)
-            {
-                IsChecked = (bool?)property.GetValue(action) ?? false,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            _checkBox.OnCheckStateChanged += OnCheckStateChanged;
-            SetField(_checkBox);
-            _checkBox.HorizontalAlignment = HorizontalAlignment.Left;
-        }
-
-        public override string Key => _property.Key;
-
-        public override MGElement Field => _checkBox;
-
-        public MGCheckBox CheckBox => _checkBox;
-
-        public override void Detach() => _checkBox.OnCheckStateChanged -= OnCheckStateChanged;
-
-        protected override void RefreshField() => _checkBox.IsChecked = (bool?)_property.GetValue(Action) ?? false;
-
-        private void OnCheckStateChanged(object? sender, MGUI.Shared.Helpers.EventArgs<bool?> args)
-        {
-            if (Owner._isUpdating)
-            {
-                return;
-            }
-
-            Complete(Owner.WriteValue(Action, _property, args.NewValue == true));
-        }
-    }
-
-    /// <summary>An enumeration: a drop-down list of its names, with "(none)" when the property can be empty.</summary>
-    internal sealed class EnumRow : DetailRow
-    {
-        private readonly CutsceneActionProperty _property;
-        private readonly MGComboBox<string> _combo;
-
-        public EnumRow(CutsceneDetailsPanel owner, CutsceneActionData action, CutsceneActionProperty property)
-            : base(owner, action, GetLabel(property.Key))
-        {
-            _property = property;
-
-            var names = new List<string>();
-            if (property.IsNullable)
-            {
-                names.Add(NoneItem);
-            }
-
-            names.AddRange(Enum.GetNames(property.ValueType));
-
-            _combo = new MGComboBox<string>(owner._window)
-            {
-                MinWidth = 100,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            _combo.DropdownItemTemplate = item =>
-            {
-                var button = _combo.CreateDefaultDropdownButton();
-                button.SetContent(item);
-                return button;
-            };
-            _combo.SelectedItemTemplate = item => new MGTextBlock(owner._window, item, null, null, false)
-            {
-                Padding = new Thickness(4, 1, 4, 1),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            _combo.SetItemsSource(names);
-            _combo.SelectedItem = GetItemName();
-            _combo.SelectedItemChanged += OnSelectedItemChanged;
-            SetField(_combo);
-        }
-
-        public override string Key => _property.Key;
-
-        public override MGElement Field => _combo;
-
-        public MGComboBox<string> Combo => _combo;
-
-        public override void Detach() => _combo.SelectedItemChanged -= OnSelectedItemChanged;
-
-        protected override void RefreshField() => _combo.SelectedItem = GetItemName();
-
-        private string GetItemName()
-        {
-            object? value = _property.GetValue(Action);
-            return value == null ? NoneItem : value.ToString() ?? NoneItem;
-        }
-
-        private void OnSelectedItemChanged(object? sender, MGUI.Shared.Helpers.EventArgs<string> args)
-        {
-            if (Owner._isUpdating || args.NewValue == null)
-            {
-                return;
-            }
-
-            string text = args.NewValue == NoneItem ? string.Empty : args.NewValue;
-            Complete(Owner.WriteText(Action, _property, text));
-        }
-    }
-
-    /// <summary>A colour: a swatch that opens the colour window, with its value as text.</summary>
-    internal sealed class ColorRow : DetailRow
-    {
-        private readonly CutsceneActionProperty _property;
-        private readonly ColorEditor _editor;
-        private readonly MGTextBlock _valueText;
-
-        public ColorRow(CutsceneDetailsPanel owner, CutsceneActionData action, CutsceneActionProperty property)
-            : base(owner, action, GetLabel(property.Key))
-        {
-            _property = property;
-            _editor = new ColorEditor(owner._window, (Color?)property.GetValue(action));
-            _editor.ValueChanged += OnValueChanged;
-            _valueText = new MGTextBlock(owner._window, string.Empty, null, null, false)
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 0, 0, 0),
-                Opacity = EditorThemePalette.SecondaryTextOpacity,
-            };
-
-            var line = new MGStackPanel(owner._window, Orientation.Horizontal)
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            line.TryAddChild(_editor);
-            line.TryAddChild(_valueText);
-
-            SetField(WithClearButton(property, line, Clear));
-            line.HorizontalAlignment = HorizontalAlignment.Stretch;
-            ShowValueText();
-        }
-
-        public override string Key => _property.Key;
-
-        public override MGElement Field => _editor;
-
-        public ColorEditor Editor => _editor;
-
-        public override void Detach() => _editor.ValueChanged -= OnValueChanged;
-
-        protected override void RefreshField()
-        {
-            _editor.Value = (Color?)_property.GetValue(Action) ?? Color.White;
-            ShowValueText();
-        }
-
-        private void ShowValueText()
-        {
-            object? value = _property.GetValue(Action);
-            _valueText.SetText(value == null ? "(not set)" : _property.FormatValue(value));
-        }
-
-        private void OnValueChanged(object? sender, Color color)
-        {
-            if (Owner._isUpdating)
-            {
-                return;
-            }
-
-            Complete(Owner.WriteValue(Action, _property, color));
-        }
-
-        public void Clear() => Complete(Owner.WriteValue(Action, _property, null));
-    }
-
-    /// <summary>The three channels of a screen fade as one colour (ADR-0136): a validation writes the three bytes as one entry.</summary>
-    internal sealed class RgbColorRow : DetailRow
-    {
-        private readonly CutsceneActionProperty _red;
-        private readonly CutsceneActionProperty _green;
-        private readonly CutsceneActionProperty _blue;
-        private readonly ColorEditor _editor;
-        private readonly MGTextBlock _valueText;
-
-        public RgbColorRow(CutsceneDetailsPanel owner, CutsceneActionData action)
-            : base(owner, action, "Color")
-        {
-            _red = CutsceneActionPropertyEditor.FindProperty(action, "r")!;
-            _green = CutsceneActionPropertyEditor.FindProperty(action, "g")!;
-            _blue = CutsceneActionPropertyEditor.FindProperty(action, "b")!;
-
-            _editor = new ColorEditor(owner._window, GetColor());
-            _editor.ValueChanged += OnValueChanged;
-            _valueText = new MGTextBlock(owner._window, string.Empty, null, null, false)
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 0, 0, 0),
-                Opacity = EditorThemePalette.SecondaryTextOpacity,
-            };
-
-            var line = new MGStackPanel(owner._window, Orientation.Horizontal)
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            line.TryAddChild(_editor);
-            line.TryAddChild(_valueText);
-            SetField(line);
-            line.HorizontalAlignment = HorizontalAlignment.Stretch;
-            ShowValueText();
-        }
-
-        public override string Key => "r,g,b";
-
-        public override MGElement Field => _editor;
-
-        public ColorEditor Editor => _editor;
-
-        public override void Detach() => _editor.ValueChanged -= OnValueChanged;
-
-        protected override void RefreshField()
-        {
-            _editor.Value = GetColor();
-            ShowValueText();
-        }
-
-        private Color GetColor() => new((byte)_red.GetValue(Action)!, (byte)_green.GetValue(Action)!, (byte)_blue.GetValue(Action)!, (byte)255);
-
-        private void ShowValueText()
-        {
-            var color = GetColor();
-            _valueText.SetText(string.Create(CultureInfo.InvariantCulture, $"{color.R}, {color.G}, {color.B}"));
-        }
-
-        private void OnValueChanged(object? sender, Color color)
-        {
-            if (Owner._isUpdating || Owner._document == null)
-            {
-                return;
-            }
-
-            var changes = new[]
-            {
-                new CutscenePropertyChange(_red, color.R),
-                new CutscenePropertyChange(_green, color.G),
-                new CutscenePropertyChange(_blue, color.B),
-            };
-            Complete(Owner._document.SetProperties(Action, "Set the fade color", changes));
-        }
-    }
-
-    /// <summary>A vector: three number fields that validate the whole vector.</summary>
-    internal sealed class VectorRow : DetailRow
-    {
-        private static readonly string[] AxisNames = { "X", "Y", "Z" };
-
-        private readonly CutsceneActionProperty _property;
-        private readonly CutsceneNumberField[] _fields = new CutsceneNumberField[3];
-
-        public VectorRow(CutsceneDetailsPanel owner, CutsceneActionData action, CutsceneActionProperty property)
-            : base(owner, action, GetLabel(property.Key))
-        {
-            _property = property;
-
-            var grid = new MGGrid(owner._window)
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                ColumnSpacing = 4,
-            };
-            grid.AddRow(GridLength.Auto);
-            for (int axis = 0; axis < 3; axis++)
-            {
-                grid.AddColumn(GridLength.CreatePixelLength(14));
-                grid.AddColumn(GridLength.CreateWeightedLength(1));
-            }
-
-            for (int axis = 0; axis < 3; axis++)
-            {
-                var field = new CutsceneNumberField(owner._window, false, null, null, false, 1, showButtons: false);
-                field.CommitRequested += OnCommitRequested;
-                _fields[axis] = field;
-                grid.TryAddChild(0, axis * 2, new MGTextBlock(owner._window, AxisNames[axis], null, null, false)
-                {
-                    Opacity = EditorThemePalette.SectionLabelOpacity,
-                    VerticalAlignment = VerticalAlignment.Center,
-                });
-                grid.TryAddChild(0, axis * 2 + 1, field.Element);
-            }
-
-            FillFields();
-            SetField(grid);
-        }
-
-        public override string Key => _property.Key;
-
-        public override MGElement Field => _fields[0].Element;
-
-        public IReadOnlyList<CutsceneNumberField> Fields => _fields;
-
-        public override void Flush()
-        {
-            for (int axis = 0; axis < _fields.Length; axis++)
-            {
-                _fields[axis].Flush();
-            }
-        }
-
-        public override void Detach()
-        {
-            for (int axis = 0; axis < _fields.Length; axis++)
-            {
-                _fields[axis].CommitRequested -= OnCommitRequested;
-                _fields[axis].Detach();
-            }
-        }
-
-        protected override void RefreshField() => FillFields();
-
-        private void FillFields()
-        {
-            var vector = (Vector3)_property.GetValue(Action)!;
-            _fields[0].SetText(vector.X.ToString("R", CultureInfo.InvariantCulture));
-            _fields[1].SetText(vector.Y.ToString("R", CultureInfo.InvariantCulture));
-            _fields[2].SetText(vector.Z.ToString("R", CultureInfo.InvariantCulture));
-        }
-
-        private void OnCommitRequested(CutsceneNumberField field, bool isEnter)
-        {
-            if (Owner._isUpdating)
-            {
-                return;
-            }
-
-            bool pending = false;
-            for (int axis = 0; axis < _fields.Length; axis++)
-            {
-                pending |= _fields[axis].HasPendingText;
-            }
-
-            if (!pending && !(isEnter && Owner.HasProblem(Action, _property.Key)))
-            {
-                return;
-            }
-
-            string text = string.Concat(_fields[0].Text, ", ", _fields[1].Text, ", ", _fields[2].Text);
-            Complete(Owner.WriteText(Action, _property, text));
-        }
-    }
-
     /// <summary>
-    /// A reference chosen in a drop-down list: an entity of the preview world, or an asset of the catalogue. The list holds
-    /// "(none)", the choices, and the stored value marked "(missing)" when it is not among them: it is kept, never dropped.
+    /// One field of the selected action as a property of the inspector, written through the document (the write gives the reason
+    /// when it refuses the value). A nullable property that holds a value, or a format error, can be reset: the reset clears it, which
+    /// replaces the clear button of the old form. The reason of a refusal is the error message of the property.
     /// </summary>
-    internal sealed class ChoiceRow : DetailRow
+    internal sealed class ActionProperty<T> : IInspectorProperty<T>, ICutsceneChoiceSource
     {
+        private readonly CutsceneDetailsPanel _owner;
+        private readonly CutsceneActionData _action;
         private readonly CutsceneActionProperty _property;
-        private readonly IReadOnlyList<CutsceneReferenceOption>? _options;
-        private readonly List<string>? _entityNames;
-        private readonly MGComboBox<string> _combo;
-        private readonly List<string> _labels = new();
-        private readonly List<string> _values = new();
-        private string? _missingValue;
+        private readonly string _key;
+        private readonly Func<T> _get;
+        private readonly Func<T, string?> _write;
+        private readonly bool _isClearable;
+        private readonly IReadOnlyList<CutsceneChoice>? _choices;
 
-        public ChoiceRow(
+        public ActionProperty(
             CutsceneDetailsPanel owner,
             CutsceneActionData action,
             CutsceneActionProperty property,
-            IReadOnlyList<CutsceneReferenceOption>? options,
-            List<string>? entityNames)
-            : base(owner, action, GetLabel(property.Key))
+            string key,
+            Func<T> get,
+            Func<T, string?> write,
+            bool isClearable = false,
+            string? editorKey = null,
+            IReadOnlyList<CutsceneChoice>? choices = null)
         {
+            _owner = owner;
+            _action = action;
             _property = property;
-            _options = options;
-            _entityNames = entityNames;
-
-            _combo = new MGComboBox<string>(owner._window)
-            {
-                MinWidth = 100,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            _combo.DropdownItemTemplate = item =>
-            {
-                var button = _combo.CreateDefaultDropdownButton();
-                button.SetContent(item);
-                return button;
-            };
-            _combo.SelectedItemTemplate = item => new MGTextBlock(owner._window, item, null, null, false)
-            {
-                Padding = new Thickness(4, 1, 4, 1),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-
-            BuildItems();
-            _combo.SelectedItemChanged += OnSelectedItemChanged;
-            SetField(_combo);
+            _key = key;
+            _get = get;
+            _write = write;
+            _isClearable = isClearable && property.Kind is not (CutsceneActionPropertyKind.String or CutsceneActionPropertyKind.StringList);
+            EditorKey = editorKey;
+            _choices = choices;
         }
 
-        public override string Key => _property.Key;
+        /// <summary>The JSON key of the field, or "r,g,b" for the colour of a fade.</summary>
+        public string Key => _key;
 
-        public override MGElement Field => _combo;
+        public Type ValueType => typeof(T);
 
-        public MGComboBox<string> Combo => _combo;
+        public string? EditorKey { get; }
 
-        /// <summary>The labels of the list, in order: "(none)", the choices, then the missing value if any.</summary>
-        public IReadOnlyList<string> Labels => _labels;
+        public bool IsReadOnly => false;
 
-        /// <summary>The text each label writes, in the order of <see cref="Labels"/>.</summary>
-        public IReadOnlyList<string> Values => _values;
+        public bool IsEnabled => true;
 
-        public override void Detach() => _combo.SelectedItemChanged -= OnSelectedItemChanged;
+        public bool HasMixedValues => false;
 
-        protected override void RefreshField()
+        public bool CanResetToDefault => _isClearable && (_property.GetValue(_action) != null || _owner.HasProblem(_action, _property.Key));
+
+        /// <summary>True when the object sets the value itself: the label is then bold.</summary>
+        public bool IsOverridden => CanResetToDefault;
+
+        public string? ErrorMessage => _owner._errors.TryGetValue(_key, out string? message) ? message : null;
+
+        public InspectorPropertyMetadata Metadata => InspectorPropertyMetadata.None;
+
+        public IReadOnlyList<CutsceneChoice> Choices => _choices ?? Array.Empty<CutsceneChoice>();
+
+        public T GetValue() => _get();
+
+        public object? GetBoxedValue() => _get();
+
+        public bool TrySetValue(T value) => _owner.Report(_key, _write(value));
+
+        /// <summary>Gives the property no value.</summary>
+        public void ResetToDefault()
         {
-            if (!string.Equals(GetMissingValue(), _missingValue, StringComparison.Ordinal))
+            if (CanResetToDefault)
             {
-                BuildItems();
-                return;
+                _owner.Report(_key, _owner.WriteValue(_action, _property, null));
             }
-
-            _combo.SelectedItem = _labels[GetCurrentIndex()];
-        }
-
-        private string NoneValue => _property.Kind == CutsceneActionPropertyKind.Guid ? Guid.Empty.ToString() : string.Empty;
-
-        private string GetCurrentText()
-        {
-            string text = _property.GetText(Action);
-            return _property.Kind == CutsceneActionPropertyKind.Guid && Guid.TryParse(text, out Guid id) && id == Guid.Empty
-                ? string.Empty
-                : text;
-        }
-
-        /// <summary>The stored value when it designates nothing of the list, otherwise null.</summary>
-        private string? GetMissingValue()
-        {
-            string text = GetCurrentText();
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return null;
-            }
-
-            if (_options != null)
-            {
-                return CutsceneReferenceOptions.Find(_property.Semantic, _options, text) == null ? text : null;
-            }
-
-            return _entityNames!.Contains(text) ? null : text;
-        }
-
-        private void BuildItems()
-        {
-            _labels.Clear();
-            _values.Clear();
-            _labels.Add(NoneItem);
-            _values.Add(NoneValue);
-
-            if (_options != null)
-            {
-                for (int index = 0; index < _options.Count; index++)
-                {
-                    _labels.Add(_options[index].Label);
-                    _values.Add(_options[index].Value);
-                }
-            }
-            else
-            {
-                for (int index = 0; index < _entityNames!.Count; index++)
-                {
-                    _labels.Add(_entityNames[index]);
-                    _values.Add(_entityNames[index]);
-                }
-            }
-
-            _missingValue = GetMissingValue();
-            if (_missingValue != null)
-            {
-                _labels.Add(_missingValue + " (missing)");
-                _values.Add(_missingValue);
-            }
-
-            bool wasUpdating = Owner._isUpdating;
-            Owner._isUpdating = true;
-            try
-            {
-                _combo.SetItemsSource(_labels.ToArray());
-                _combo.SelectedItem = _labels[GetCurrentIndex()];
-            }
-            finally
-            {
-                Owner._isUpdating = wasUpdating;
-            }
-        }
-
-        private int GetCurrentIndex()
-        {
-            if (_missingValue != null)
-            {
-                return _labels.Count - 1;
-            }
-
-            string text = GetCurrentText();
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return 0;
-            }
-
-            if (_options != null)
-            {
-                var found = CutsceneReferenceOptions.Find(_property.Semantic, _options, text);
-                for (int index = 0; found != null && index < _options.Count; index++)
-                {
-                    if (ReferenceEquals(_options[index], found))
-                    {
-                        return index + 1;
-                    }
-                }
-
-                return 0;
-            }
-
-            int position = _entityNames!.IndexOf(text);
-            return position < 0 ? 0 : position + 1;
-        }
-
-        private void OnSelectedItemChanged(object? sender, MGUI.Shared.Helpers.EventArgs<string> args)
-        {
-            if (Owner._isUpdating || args.NewValue == null)
-            {
-                return;
-            }
-
-            int index = _labels.IndexOf(args.NewValue);
-            if (index < 0)
-            {
-                return;
-            }
-
-            Complete(Owner.WriteText(Action, _property, _values[index]));
-        }
-    }
-
-    /// <summary>Free text, a list of names, an identifier: a text box validated by Enter or by the loss of the focus.</summary>
-    internal sealed class TextRow : DetailRow
-    {
-        private readonly CutsceneActionProperty _property;
-        private readonly MGTextBox _textBox;
-        private readonly CutsceneTextCommitBinding _binding;
-        private string _committedText;
-        private bool _isFilling;
-
-        public TextRow(CutsceneDetailsPanel owner, CutsceneActionData action, CutsceneActionProperty property)
-            : base(owner, action, GetLabel(property.Key))
-        {
-            _property = property;
-            _textBox = new MGTextBox(owner._window, CharacterLimit: 256)
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Center,
-                HasStableTextFootprint = true,
-                AcceptsReturn = false,
-                AcceptsTab = false,
-                MinWidth = 60,
-            };
-
-            _committedText = property.GetText(action);
-            _isFilling = true;
-            _textBox.SetText(_committedText);
-            _isFilling = false;
-
-            _binding = new CutsceneTextCommitBinding(owner._window, _textBox, OnCommit);
-            SetField(_textBox);
-        }
-
-        public override string Key => _property.Key;
-
-        public override MGElement Field => _textBox;
-
-        public MGTextBox TextBox => _textBox;
-
-        public bool HasPendingText => !string.Equals(_textBox.Text ?? string.Empty, _committedText, StringComparison.Ordinal);
-
-        public override void Flush()
-        {
-            if (HasPendingText)
-            {
-                OnCommit(false);
-            }
-        }
-
-        public override void Detach() => _binding.Detach();
-
-        protected override void RefreshField()
-        {
-            _committedText = _property.GetText(Action);
-            if (string.Equals(_textBox.Text ?? string.Empty, _committedText, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _isFilling = true;
-            _textBox.SetText(_committedText);
-            _isFilling = false;
-        }
-
-        private void OnCommit(bool isEnter)
-        {
-            if (_isFilling || Owner._isUpdating)
-            {
-                return;
-            }
-
-            // Enter writes a field with a problem even when its text is unchanged: that is how the problem is cleared.
-            if (!HasPendingText && !(isEnter && Owner.HasProblem(Action, _property.Key)))
-            {
-                return;
-            }
-
-            Complete(Owner.WriteText(Action, _property, _textBox.Text ?? string.Empty));
         }
     }
 
@@ -1608,7 +1034,7 @@ internal sealed class CutsceneDetailsPanel
 
         private void OnCommit(bool isEnter)
         {
-            if (_owner._isUpdating || _owner._document == null)
+            if (_owner._document == null)
             {
                 return;
             }

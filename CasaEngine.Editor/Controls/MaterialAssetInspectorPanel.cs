@@ -351,7 +351,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             Step = definition.Step,
         };
         bool isSlider = string.Equals(descriptor.EditorControlHint, "Slider", StringComparison.Ordinal);
-        string sliderKey = isSlider ? MaterialInspectorEditors.SliderEditorKey : null;
+        string sliderKey = isSlider ? EditorInspectorOptions.SliderEditorKey : null;
 
         IInspectorProperty property = definition.ValueType switch
         {

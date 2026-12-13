@@ -774,6 +774,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationParticleEditAttempted = false;
         _automationParticleEdited = false;
         _automationParticleUndoRedoAttempted = false;
+        _automationDocumentUndoAttempted = false;
+        _automationDocumentUndoAt = TimeSpan.Zero;
         _automationParticleUndoSucceeded = false;
         _automationParticleRedoSucceeded = false;
         _automationParticleDropAttempted = false;
@@ -3654,6 +3656,8 @@ public partial class GameEditor : Game, IObservableUpdate
             soundInspectorPanel.Dispose();
             _soundInspectorPanels.Remove(panelId);
             _soundInspectorPanelTitles.Remove(panelId);
+            _editorHistory.Remove(new EditorHistoryContext(EditorHistoryContextKind.Sound, panelId));
+            _editorDirtyState.Remove(new EditorHistoryContext(EditorHistoryContextKind.Sound, panelId));
         }
 
         if (_textureDocumentPanels.TryGetValue(panelId, out var textureDocumentPanel))
@@ -5731,10 +5735,11 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             inspectorPanel = new SoundAssetInspectorPanel(_mainWindow, _editorRuntime);
             inspectorPanel.DirtyStateChanged += OnSoundInspectorDirtyStateChanged;
+            inspectorPanel.SetHistoryContextId(panelId);
             _soundInspectorPanels.Add(panelId, inspectorPanel);
         }
 
-        if (inspectorPanel.IsDirty)
+        if (IsSoundDocumentModified(panelId, inspectorPanel))
         {
             // Reopening a modified sound keeps its unsaved changes, like the other asset documents. Its tab is still
             // docked again below when the layout no longer holds it.
@@ -5799,6 +5804,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             texturePanel = new TextureAssetDocumentPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             texturePanel.DirtyStateChanged += OnTextureDocumentDirtyStateChanged;
+            texturePanel.SetHistoryContextId(panelId);
             _textureDocumentPanels.Add(panelId, texturePanel);
             createdPanel = true;
         }
@@ -5853,6 +5859,7 @@ public partial class GameEditor : Game, IObservableUpdate
         texturePanel.Dispose();
         _textureDocumentPanels.Remove(panelId);
         _textureDocumentPanelTitles.Remove(panelId);
+        _editorHistory.Remove(new EditorHistoryContext(EditorHistoryContextKind.Texture, panelId));
         _editorDirtyState.Remove(new EditorHistoryContext(EditorHistoryContextKind.Texture, panelId));
     }
 
@@ -5911,6 +5918,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             staticModelPanel = new StaticModelAssetDocumentPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             staticModelPanel.DirtyStateChanged += OnStaticModelDocumentDirtyStateChanged;
+            staticModelPanel.SetHistoryContextId(panelId);
             _staticModelDocumentPanels.Add(panelId, staticModelPanel);
             createdPanel = true;
         }
@@ -5965,6 +5973,7 @@ public partial class GameEditor : Game, IObservableUpdate
         staticModelPanel.Dispose();
         _staticModelDocumentPanels.Remove(panelId);
         _staticModelDocumentPanelTitles.Remove(panelId);
+        _editorHistory.Remove(new EditorHistoryContext(EditorHistoryContextKind.StaticModel, panelId));
         _editorDirtyState.Remove(new EditorHistoryContext(EditorHistoryContextKind.StaticModel, panelId));
     }
 
@@ -6519,6 +6528,7 @@ public partial class GameEditor : Game, IObservableUpdate
         if (!_animationClipPreviewPanels.TryGetValue(panelId, out var previewPanel))
         {
             previewPanel = new AnimationClipPreviewPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
+            previewPanel.SetHistoryContextId(panelId);
             _animationClipPreviewPanels.Add(panelId, previewPanel);
         }
 
@@ -6811,8 +6821,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private bool TrySaveSoundDocument(string panelId, SoundAssetInspectorPanel inspectorPanel)
     {
-        // The sound panel writes the file at every call: the modified test must come first. The sound has no history context.
-        if (!IsSoundDocumentModified(inspectorPanel))
+        // The sound panel writes the file at every call: the modified test must come first.
+        if (!IsSoundDocumentModified(panelId, inspectorPanel))
         {
             return true;
         }
@@ -6823,9 +6833,10 @@ public partial class GameEditor : Game, IObservableUpdate
             return false;
         }
 
+        _editorDirtyState.MarkSaved(new EditorHistoryContext(EditorHistoryContextKind.Sound, panelId));
         UpdateDockPanelTitle(panelId, GetSoundDocumentTitle(panelId));
         Logs.WriteInfo($"Sound asset saved: {inspectorPanel.LoadedRelativePath}");
-        return !IsSoundDocumentModified(inspectorPanel);
+        return !IsSoundDocumentModified(panelId, inspectorPanel);
     }
 
     private bool TrySaveSpriteDocument(string panelId, SpriteAssetInspectorPanel inspectorPanel)
@@ -7164,7 +7175,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private EditorSavableDocument CreateSoundSavableDocument(string panelId, SoundAssetInspectorPanel inspectorPanel)
         => new(panelId, "Sound", GetTableTitle(_soundInspectorPanelTitles, panelId, "Sound"),
-            () => IsSoundDocumentModified(inspectorPanel),
+            () => IsSoundDocumentModified(panelId, inspectorPanel),
             () => TrySaveSoundDocument(panelId, inspectorPanel));
 
     private EditorSavableDocument CreateTextureSavableDocument(string panelId, TextureAssetDocumentPanel texturePanel)
@@ -7311,6 +7322,14 @@ public partial class GameEditor : Game, IObservableUpdate
 
                 break;
 
+            case EditorHistoryContextKind.Sound:
+                if (_soundInspectorPanelTitles.ContainsKey(context.Id))
+                {
+                    UpdateDockPanelTitle(context.Id, GetSoundDocumentTitle(context.Id));
+                }
+
+                break;
+
             case EditorHistoryContextKind.Texture:
                 if (_textureDocumentPanelTitles.ContainsKey(context.Id))
                 {
@@ -7362,9 +7381,9 @@ public partial class GameEditor : Game, IObservableUpdate
         => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.Material, panelId))
            || (inspectorPanel != null && inspectorPanel.IsDirty);
 
-    // The sound has no history context: its panel flag is the whole state.
-    private static bool IsSoundDocumentModified(SoundAssetInspectorPanel inspectorPanel)
-        => inspectorPanel != null && inspectorPanel.IsDirty;
+    private bool IsSoundDocumentModified(string panelId, SoundAssetInspectorPanel inspectorPanel)
+        => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.Sound, panelId))
+           || (inspectorPanel != null && inspectorPanel.IsDirty);
 
     private bool IsSpriteDocumentModified(string panelId, SpriteAssetInspectorPanel inspectorPanel)
         => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.Sprite, panelId))
@@ -7409,7 +7428,7 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         var title = _soundInspectorPanelTitles.TryGetValue(panelId, out var value) ? value : "Sound";
         TryGetSoundAssetInspectorPanel(panelId, out var inspectorPanel);
-        return IsSoundDocumentModified(inspectorPanel) ? $"{title} *" : title;
+        return IsSoundDocumentModified(panelId, inspectorPanel) ? $"{title} *" : title;
     }
 
     private string GetSpriteDocumentTitle(string panelId)
@@ -8689,6 +8708,12 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        TryApplyAutomationDocumentUndoSmoke(totalGameTime);
+        if (_automationOptions.DocumentUndoSmoke && !_automationDocumentUndoAttempted)
+        {
+            return;
+        }
+
         TryApplyAutomationMaterialEdit(totalGameTime);
         if (!string.IsNullOrWhiteSpace(_automationOptions.SetMaterialPropertyKey)
             && !_automationMaterialEditAttempted)
@@ -8792,6 +8817,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (_automationParticleUndoRedoAttempted && _automationParticleUndoRedoAt > readyAt)
         {
             readyAt = _automationParticleUndoRedoAt;
+        }
+
+        if (_automationDocumentUndoAttempted && _automationDocumentUndoAt > readyAt)
+        {
+            readyAt = _automationDocumentUndoAt;
         }
 
         if (_automationParticleDropped && _automationParticleDroppedAt > readyAt)
@@ -11083,6 +11113,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
                 if (staticModelPanel.ReloadFromDisk())
                 {
+                    _editorHistory.Clear(new EditorHistoryContext(EditorHistoryContextKind.StaticModel, pair.Key));
                     _editorDirtyState.MarkSaved(new EditorHistoryContext(EditorHistoryContextKind.StaticModel, pair.Key));
                     UpdateDockPanelTitle(pair.Key, GetStaticModelDocumentTitle(pair.Key));
                 }
@@ -11105,6 +11136,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
                 if (texturePanel.ReloadFromDisk())
                 {
+                    _editorHistory.Clear(new EditorHistoryContext(EditorHistoryContextKind.Texture, pair.Key));
                     _editorDirtyState.MarkSaved(new EditorHistoryContext(EditorHistoryContextKind.Texture, pair.Key));
                     UpdateDockPanelTitle(pair.Key, GetTextureDocumentTitle(pair.Key));
                 }
@@ -11363,6 +11395,7 @@ public partial class GameEditor : Game, IObservableUpdate
         builder.AppendLine($"Drop particle asset: {_automationOptions.DropParticleAssetPath ?? "<none>"}");
         builder.AppendLine($"Set particle property: {FormatAutomationParticleEdit()}");
         builder.AppendLine($"Particle undo/redo smoke: {_automationOptions.ParticleUndoRedoSmoke} undo={_automationParticleUndoSucceeded} redo={_automationParticleRedoSucceeded}");
+        builder.AppendLine($"Document undo smoke: {_automationOptions.DocumentUndoSmoke} done={_automationDocumentUndoAttempted}");
         builder.AppendLine($"Set material property: {FormatAutomationMaterialEdit()}");
         builder.AppendLine($"Automation texture edit: {FormatAutomationTextureEdit()}");
         builder.AppendLine($"Automation static model edit: {FormatAutomationStaticModelEdit()}");

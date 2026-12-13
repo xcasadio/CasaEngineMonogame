@@ -328,6 +328,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0312](0312-the-ui-is-laid-out-just-before-it-is-drawn.md) | The UI is laid out just before it is drawn | Proposed | 2026-12-12 |
 | [ADR-0313](0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) | Cutscenes are previewed in demo worlds that bind their roles | Proposed | 2026-12-12 |
 | [ADR-0314](0314-the-cutscene-timeline-has-a-row-per-role.md) | The cutscene timeline has a row per role | Proposed | 2026-12-13 |
+| [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md) | Every inspector view uses the inspector control and the editor history | Accepted | 2026-12-13 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -341,3 +342,6 @@ Renumbering of 2026-12-09: origin/main published other decisions under ADR-0284 
 Renumbering of 2026-12-12: origin/main published other decisions under ADR-0300 to ADR-0306 (whole-window worlds, screen texel snap, cutscene roles, gestures, game-driven clock, clip start time, parallel steps); the two local records ADR-0300 (viewable assets in the standard viewport) and ADR-0301 (editor inspector on the MGUI inspector control) became ADR-0307 and ADR-0308 when origin/main was merged.
 
 Renumbering of 2026-12-12 (second): origin/main published ADR-0307 and ADR-0308 (viewable assets in the viewport, MGUI inspector control); the local record of the UI layout before draw, numbered ADR-0307 before it was published, became ADR-0309 when origin/main was merged, and its MGUI counterpart became MGUI ADR-0043.
+
+Renumbering of 2026-12-13: the inspector adoption record was numbered ADR-0314 until origin/main, which had published the cutscene role rows under that number, was merged; it is ADR-0315.
+

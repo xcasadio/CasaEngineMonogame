@@ -2,12 +2,15 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Gameplay;
+using CasaEngine.Tests.Editor.Inspector;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -104,6 +107,18 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
         return (panel, content);
     }
 
+    private const string PawnRow = "modes/defaultPawn";
+
+    // The picker a row of the inspector would hold, bound to the property as it is now; ask again after a change or an undo.
+    private static AssetSelector Pawn(EntityDetailsPanel panel)
+        => InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(panel.ComponentInspector, PawnRow).Selector;
+
+    private static bool IsPawnRowEnabled(EntityDetailsPanel panel)
+    {
+        Assert.True(panel.ComponentInspector.Tree.TryFind(PawnRow, out InspectorNode node));
+        return node.Property.IsEnabled;
+    }
+
     // The name block comes before the Browse button in the selector's tree.
     private static string DisplayedName(AssetSelector selector)
         => selector.TraverseVisualTree().OfType<MGTextBlock>().First().Text;
@@ -120,20 +135,21 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
     public void WorldWithAMode_ShowsTheDefaultPawnRow_WithTheModesPawn_AndATextNamingTheMode()
     {
         var world = NewWorldWithGame(ModeA);
-        var (panel, content) = OpenPanel(new PendingGameModeEdits());
+        var (panel, _) = OpenPanel(new PendingGameModeEdits());
 
         panel.SetSelectedWorld(world);
 
-        Assert.NotNull(panel.DefaultPawnSelector);
-        Assert.True(panel.DefaultPawnSelector.IsEnabled);
-        Assert.Equal(PawnA, panel.DefaultPawnSelector.AssetId);
-        Assert.Equal("pawn_a", DisplayedName(panel.DefaultPawnSelector));
-        Assert.Contains(
-            content.TraverseVisualTree().OfType<MGTextBlock>(),
-            text => text.Text != null && text.Text.Contains("mode_a") && text.Text.Contains("every world that uses this game mode"));
-        Assert.Contains(
-            content.TraverseVisualTree().OfType<MGTextBlock>(),
-            text => text.Text == "Default Pawn");
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.ComponentInspector, PawnRow));
+        Assert.True(IsPawnRowEnabled(panel));
+        Assert.Equal(PawnA, Pawn(panel).AssetId);
+        Assert.Equal("pawn_a", DisplayedName(Pawn(panel)));
+        // The note and the label are rows of the inspector tree (the rows themselves are built on demand, in the viewport only).
+        Assert.True(panel.ComponentInspector.Tree.TryFind("modes/defaultPawnNote", out InspectorNode note));
+        var noteText = Assert.IsType<MGTextBlock>(note.CustomElement).Text;
+        Assert.Contains("mode_a", noteText);
+        Assert.Contains("every world that uses this game mode", noteText);
+        Assert.True(panel.ComponentInspector.Tree.TryFind(PawnRow, out InspectorNode pawnRow));
+        Assert.Equal("Default Pawn", pawnRow.DisplayName);
     }
 
     [Fact]
@@ -144,8 +160,8 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
 
         panel.SetSelectedWorld(world);
 
-        Assert.NotNull(panel.DefaultPawnSelector);
-        Assert.False(panel.DefaultPawnSelector.IsEnabled);
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.ComponentInspector, PawnRow));
+        Assert.False(IsPawnRowEnabled(panel));
     }
 
     [Fact]
@@ -156,8 +172,8 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
 
         panel.SetSelectedWorld(world);
 
-        Assert.NotNull(panel.DefaultPawnSelector);
-        Assert.False(panel.DefaultPawnSelector.IsEnabled);
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.ComponentInspector, PawnRow));
+        Assert.False(IsPawnRowEnabled(panel));
     }
 
     [Fact]
@@ -167,7 +183,7 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
 
         panel.SetSelectedWorld(new World { PlayerStartupSettingsAssetId = ModeA });
 
-        Assert.False(panel.DefaultPawnSelector.IsEnabled);
+        Assert.False(IsPawnRowEnabled(panel));
     }
 
     // ---- (ii) the filter ----
@@ -178,7 +194,7 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
         var (panel, _) = OpenPanel(new PendingGameModeEdits());
         panel.SetSelectedWorld(NewWorldWithGame(ModeA));
 
-        Assert.Equal(new[] { PawnA, PawnB }, panel.DefaultPawnSelector.GetPickableAssets().Select(a => a.Id));
+        Assert.Equal(new[] { PawnA, PawnB }, Pawn(panel).GetPickableAssets().Select(a => a.Id));
     }
 
     // ---- (iii) the change ----
@@ -192,19 +208,19 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
         panel.SetSelectedWorld(world);
         var instance = world.PlayerStartupSettings;
 
-        panel.DefaultPawnSelector.SelectAsset(AssetCatalog.Get(PawnB)!);
+        Pawn(panel).SelectAsset(AssetCatalog.Get(PawnB)!);
 
         Assert.Equal(PawnB, instance.DefaultPawnAssetId);
         Assert.Same(instance, world.PlayerStartupSettings);
         Assert.True(edits.IsPending(ModeA));
-        Assert.Equal(PawnB, panel.DefaultPawnSelector.AssetId);
+        Assert.Equal(PawnB, Pawn(panel).AssetId);
         Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
         Assert.Equal("Change Game Mode Default Pawn", stack.UndoDescription);
 
         Undo();
 
         Assert.Equal(PawnA, instance.DefaultPawnAssetId);
-        Assert.Equal(PawnA, panel.DefaultPawnSelector.AssetId);
+        Assert.Equal(PawnA, Pawn(panel).AssetId);
     }
 
     [Fact]
@@ -214,7 +230,7 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
         var (panel, _) = OpenPanel(edits);
         panel.SetSelectedWorld(NewWorldWithGame(ModeA));
 
-        panel.DefaultPawnSelector.SelectAsset(AssetCatalog.Get(PawnA)!);
+        Pawn(panel).SelectAsset(AssetCatalog.Get(PawnA)!);
 
         Assert.False(EditorHistoryService.Current.TryGet(Context, out var stack) && stack.CanUndo);
         Assert.Equal(0, edits.Count);
@@ -227,7 +243,7 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
         var world = NewWorldWithGame(ModeA);
         var (panel, _) = OpenPanel(edits);
         panel.SetSelectedWorld(world);
-        panel.DefaultPawnSelector.SelectAsset(AssetCatalog.Get(PawnB)!);
+        Pawn(panel).SelectAsset(AssetCatalog.Get(PawnB)!);
 
         // A save empties the registry (the written entry is released) without writing here: the registry is emptied directly.
         edits.DiscardAll();
@@ -250,7 +266,7 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
         var (panel, _) = OpenPanel(edits);
         panel.SetSelectedWorld(world);
         var instance = world.PlayerStartupSettings;
-        panel.DefaultPawnSelector.SelectAsset(AssetCatalog.Get(PawnB)!);
+        Pawn(panel).SelectAsset(AssetCatalog.Get(PawnB)!);
 
         world.ReleasePlayerStartupSettings();
         int freed = _manager.CollectUnreferenced();
@@ -280,10 +296,10 @@ public sealed class EntityDetailsDefaultPawnRowTests : IDisposable
     {
         var (panel, _) = OpenPanel(new PendingGameModeEdits());
         panel.SetSelectedWorld(NewWorldWithGame(ModeA));
-        Assert.NotNull(panel.DefaultPawnSelector);
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.ComponentInspector, PawnRow));
 
         panel.SetSelectedEntity(new CasaEngine.Framework.Scene.Entities.Entity { Name = "e" });
 
-        Assert.Null(panel.DefaultPawnSelector);
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.ComponentInspector, PawnRow));
     }
 }
