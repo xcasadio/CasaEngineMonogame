@@ -250,6 +250,7 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
                     new RestoreTransformCutsceneActionData { EntityName = "$actor", Position = true, Rotation = false, Seconds = 1f },
                     new PlaySoundCutsceneActionData { EntityName = "$target" },
                     new PlaySoundCutsceneActionData(),
+                    new PlaySoundCutsceneActionData { EntityName = "$target", Bone = "hand_r", Follow = true },
                 },
             },
         };
@@ -270,5 +271,6 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
         // PlaySound shows its entity only when it is set, and keeps what it showed before.
         Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName, "entity=$target"], Lines(children[6]));
         Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName], Lines(children[7]));
+        Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName, "entity=$target", "bone=hand_r", "follow=true"], Lines(children[8]));
     }
 }

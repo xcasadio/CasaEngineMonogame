@@ -197,6 +197,17 @@ public static class CutsceneReadOnlyDocumentBuilder
                     node.AddProperty("entity", playSoundAction.EntityName);
                 }
 
+                // ADR-0315: the bone and the follow, each only when given, as they are saved.
+                if (!string.IsNullOrEmpty(playSoundAction.Bone))
+                {
+                    node.AddProperty("bone", playSoundAction.Bone);
+                }
+
+                if (playSoundAction.Follow)
+                {
+                    node.AddProperty("follow", FormatBool(true));
+                }
+
                 break;
 
             case UnknownCutsceneActionData unknownAction:

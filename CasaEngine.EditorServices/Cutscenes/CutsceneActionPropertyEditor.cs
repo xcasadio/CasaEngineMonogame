@@ -127,6 +127,8 @@ public static class CutsceneActionPropertyEditor
                 Number<PlaySoundCutsceneActionData>("volume", a => a.Volume, (a, v) => a.Volume = v).Within(0, 1),
                 Text<PlaySoundCutsceneActionData>("bus_name", a => a.BusName, (a, v) => a.BusName = v),
                 Text<PlaySoundCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<PlaySoundCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v),
+                Flag<PlaySoundCutsceneActionData>("follow", a => a.Follow, (a, v) => a.Follow = v),
                 Choice<PlaySoundCutsceneActionData, CutsceneAudioLifetime>("lifetime", a => a.Lifetime, (a, v) => a.Lifetime = v),
             ],
             [CutsceneActionTypes.PlayMusic] =

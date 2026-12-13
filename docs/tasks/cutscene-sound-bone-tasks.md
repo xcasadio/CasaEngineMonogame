@@ -102,12 +102,13 @@ P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (
 
 ## Phase 2 — Éditeur et docs
 
-### ⏳ T2.1 — Éditeur des cutscenes
+### ✅ T2.1 — Éditeur des cutscenes
 
 - Objectif : P5 : lignes de propriétés, résumé, document en lecture seule, fidélité de chargement (une valeur de mauvais type est une perte au chargement).
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionPropertyEditor.cs`, `CutsceneActionSummary.cs`, `CutsceneReadOnlyDocumentBuilder.cs`, leurs tests.
 - Validation : tests de l'éditeur ; build de l'éditeur.
 - Commit : `feat(editor): edit the bone and follow of a cutscene sound`
+- Fait (2026-12-13) : lignes `bone` (texte) et `follow` (case) après `entity` ; résumé `... at entity:bone  (follow)` ; document en lecture seule avec `bone` et `follow` quand ils sont donnés ; fidélité de chargement : `bone` et `follow` mal formés sont des pertes au chargement, un aller-retour garde les deux clés. `dotnet test --filter Cutscene` : 2152 réussis, 0 échec ; build de `CasaEngine.Editor` : 0 avertissement, 0 erreur.
 
 ### ⏳ T2.2 — Docs
 

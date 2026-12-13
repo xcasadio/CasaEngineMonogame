@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Core.Time;
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
@@ -389,6 +390,15 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
 
     private static int FollowCount(World world)
         => world.CoroutineManager.GetActiveCoroutines().Count(info => info.Name == "Cutscene.PlaySound.Follow");
+
+    [Fact]
+    public void TheSummary_NamesTheBoneAfterTheEntity_AndTheFollow()
+    {
+        Assert.EndsWith("  at $actor", CutsceneActionSummary.Describe(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "$actor" }));
+        Assert.EndsWith("  at $actor:hand_r", CutsceneActionSummary.Describe(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "$actor", Bone = "hand_r" }));
+        Assert.EndsWith("  at $actor:hand_r  (follow)", CutsceneActionSummary.Describe(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "$actor", Bone = "hand_r", Follow = true }));
+        Assert.EndsWith("  at Actor  (follow)", CutsceneActionSummary.Describe(new PlaySoundCutsceneActionData { SoundAssetId = SoundAssetId, EntityName = "Actor", Follow = true }));
+    }
 
     [Fact]
     public void AMissingBone_FailsTheActionNamingIt_AndNothingPlays()

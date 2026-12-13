@@ -33,7 +33,7 @@ public sealed class CutsceneEntityGestureFidelityTests
             new JObject { ["type"] = "MoveRelative", ["entity"] = "$actor", ["toward"] = "$target", ["stop_distance"] = 1.25, ["stop_distance_add"] = "reach", ["seconds"] = 2, ["keep_height"] = false },
             new JObject { ["type"] = "MoveBy", ["entity"] = "$actor", ["offset"] = Vector(0, 0.5f, -1.5f), ["seconds"] = 0.25 },
             new JObject { ["type"] = "RestoreTransform", ["entity"] = "$actor", ["position"] = true, ["rotation"] = false, ["seconds"] = 1 },
-            new JObject { ["type"] = "PlaySound", ["sound_asset_id"] = Guid.NewGuid().ToString(), ["entity"] = "$target" });
+            new JObject { ["type"] = "PlaySound", ["sound_asset_id"] = Guid.NewGuid().ToString(), ["entity"] = "$target", ["bone"] = "hand_r", ["follow"] = true });
 
         var session = CutsceneEditSession.Load(source);
 
@@ -48,6 +48,8 @@ public sealed class CutsceneEntityGestureFidelityTests
         Assert.Equal(-1.5f, (float?)actions[3]["offset"]!["z"]);
         Assert.False((bool?)actions[4]["rotation"]);
         Assert.Equal("$target", (string?)actions[5]["entity"]);
+        Assert.Equal("hand_r", (string?)actions[5]["bone"]);
+        Assert.True((bool?)actions[5]["follow"]);
     }
 
     public static TheoryData<string, string, object?> LossyFields => new()
@@ -80,6 +82,9 @@ public sealed class CutsceneEntityGestureFidelityTests
         { "RestoreTransform", "seconds", "soon" },
         { "PlaySound", "entity", 5 },
         { "PlaySound", "entity", "" },
+        { "PlaySound", "bone", 5 },
+        { "PlaySound", "bone", "" },
+        { "PlaySound", "follow", "yes" },
     };
 
     [Theory]
