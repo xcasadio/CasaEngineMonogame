@@ -21,6 +21,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private SkinnedMeshAnimationRuntime _indexedPoseRuntime;
     private int _indexedPoseVersion;
     private RiggedModelPoseProvider _legacyPoseProvider;
+    private SkinnedMeshRenderPose _renderPose;
+    private Interpolation.RenderInterpolationClock _renderPoseClock;
     private readonly List<TwoBoneIkConstraint> _twoBoneIkConstraints = new();
     private readonly List<LookAtConstraint> _lookAtConstraints = new();
     private readonly List<BoneRotationConstraint> _boneRotationConstraints = new();
@@ -377,6 +379,39 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         base.Detach();
     }
 
+    // ADR-0318: while the root of the entity is attached to a render interpolation clock, the mesh keeps a render pose on that
+    // clock and is drawn from it. Followed at each update and drawing, so attaching or detaching the root is seen at once.
+    private void SyncRenderPose()
+    {
+        var clock = Owner?.RootComponent?.RenderInterpolationClock;
+        if (ReferenceEquals(clock, _renderPoseClock)
+            && (_renderPose == null ? clock == null || _animationRuntime == null : ReferenceEquals(_renderPose.Runtime, _animationRuntime)))
+        {
+            return;
+        }
+
+        ReleaseRenderPose();
+        if (clock == null || _animationRuntime == null)
+        {
+            return;
+        }
+
+        _renderPose = new SkinnedMeshRenderPose(_animationRuntime, clock);
+        _renderPoseClock = clock;
+        clock.Attach(_renderPose);
+    }
+
+    private void ReleaseRenderPose()
+    {
+        if (_renderPose != null)
+        {
+            _renderPoseClock?.Detach(_renderPose);
+        }
+
+        _renderPose = null;
+        _renderPoseClock = null;
+    }
+
     private void ReleaseSkinnedMeshHandle()
     {
         _skinnedMeshHandle?.Dispose();
@@ -396,6 +431,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         // therefore advances the lock blends by 0 s.
         _footLockPendingDeltaSeconds = elapsedTime;
         _animationRuntime?.Update(elapsedTime);
+        SyncRenderPose();
         MarkBoundingBoxDirtyWhenPoseChanged();
 
         base.Update(elapsedTime);
@@ -408,7 +444,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
-        var poseProvider = GetPoseProvider(SkinnedMesh.RiggedModel);
+        SyncRenderPose();
+        ISkinnedMeshPoseProvider poseProvider = _renderPose != null && ReferenceEquals(_renderPose.Runtime.RiggedModel, SkinnedMesh.RiggedModel)
+            ? _renderPose
+            : GetPoseProvider(SkinnedMesh.RiggedModel);
         if (poseProvider == null)
         {
             return;
@@ -925,6 +964,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     private void ReleaseAnimationRuntime()
     {
+        ReleaseRenderPose();
         if (_animationRuntime == null)
         {
             return;

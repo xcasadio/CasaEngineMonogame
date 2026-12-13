@@ -60,7 +60,10 @@ Releasing a clock while it is drawn closes its scope.
 
 - Culling stays on the logic bounding boxes, at most one step away from what is drawn.
 - Only transforms are interpolated: opacity, colours and material parameters change at the logic rate.
-- Skinned poses, step systems and manual-clock cutscene directors are not interpolated yet (later phases of ADR-0318).
+- Skinned meshes: a `SkinnedMeshComponent` whose entity root is attached draws a palette blended between the poses of its
+  two last steps; the animation state is never changed. The pose of a step is read once its frame is over (first drawing
+  after the commit, or next commit). Morph weights are not blended. Bounds stay on the logic palette.
+- Step systems and manual-clock cutscene directors are not interpolated yet (later phases of ADR-0318).
 
 ## Demo
 

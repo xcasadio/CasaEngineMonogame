@@ -225,7 +225,7 @@ Aucune modification préexistante dans l'arbre de travail.
 
 ## Phase 3 — Pose de rendu des modèles à squelette
 
-### ⏳ T3.1 — Pose instantanée au pas et palette de rendu
+### ✅ T3.1 — Pose instantanée au pas et palette de rendu
 
 - Objectif : un `SkinnedMeshComponent` dont l'entité est attachée à une horloge garde, à chaque `Commit`, une **pose de rendu instantanée** (poses locales par os, après post-traitement), et calcule dans la portée de rendu une **palette de rendu** (mélange par os des deux dernières poses : lerp de la translation et de l'échelle, slerp de la rotation, `ModelPose`, palette et palette double quaternion) que `SkinnedMeshRendererComponent` lit à la place de `SkinningPalette`. L'état du contrôleur n'est jamais touché (D4).
 - Fichiers : `SkinnedMeshComponent.cs`, `SkinnedMeshAnimationRuntime.cs`, `SkinnedMeshRendererComponent.cs` (choix de la palette, à côté du code d'ADR-0316), `CasaEngine.Tests/Animation/SkinnedMeshRenderPoseTests.cs`.
@@ -235,6 +235,11 @@ Aucune modification préexistante dans l'arbre de travail.
   3. Tests : à chaque pas, `AnimationTimeSeconds`, les événements, les signaux, le mouvement de racine sont identiques avec et sans horloge (même suite de `Update`, `SeekAnimation`, `DriveAnimation`) ; palette de rendu à `Alpha` 1 = palette logique ; entre deux pas, entre les deux poses ; aucun allocation par image.
 - Validation : build, tests.
 - Commit : `feat(animation): draw skinned meshes from an interpolated render pose`
+- Note (2026-12-13) : `SkinnedMeshRenderPose` (interne, `CasaEngine/Framework/Animations/`) est un `ISkinnedMeshPoseProvider` attaché à l'horloge de la racine de l'entité ; `SkinnedMeshComponent` le suit à chaque `Update` et `Draw` (racine attachée, détachée, runtime remplacé) et le donne au renderer, couche la plus proche d'ADR-0316 comprise. Les boîtes (`GetBoundingBox`) gardent la palette logique (P3). Hors portée, le fournisseur rend les palettes logiques.
+  - **Capture différée** : un `Commit` marque le pas ; sa pose est lue au premier dessin qui suit, ou au `Commit` suivant si aucun dessin n'est venu entre les deux. Un pas validé avant la mise à jour du modèle dans la même image (mode de jeu, système) prend donc la pose de son image, comme les transforms. Le plan disait « à chaque `Commit` » : lire la pose au `Commit` même aurait pris celle de l'image d'avant dans ce cas. Quand des dessins sont sautés, le pas prend la pose du moment du `Commit` suivant.
+  - Étape 2, morphs : poids **non** interpolés, les sommets morphés du dernier pas sont dessinés (les réappliquer par image coûte un passage CPU sur tous les sommets).
+  - Seule l'horloge de la racine de l'entité du modèle compte : un modèle dans une entité enfant d'une racine attachée suit la transform, pas la pose.
+  - 6 tests (`SkinnedMeshRenderPoseTests`) : entre deux pas, palette à `Alpha` 1 égale à la palette logique (et double quaternion), capture différée, palettes logiques hors portée, état du runtime identique avec et sans pose de rendu (`Update`, `SeekAnimation`, `DriveAnimation`, temps, mouvement de racine, boucles, palette), aucune allocation, suivi de l'attache par le composant.
 
 ### ⏳ T3.2 — Temps de rendu d'un clip
 

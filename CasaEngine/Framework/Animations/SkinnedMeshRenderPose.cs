@@ -1,0 +1,211 @@
+using CasaEngine.Core.Math;
+using CasaEngine.Framework.Rendering.Models;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace CasaEngine.Framework.Animations;
+
+/// <summary>
+/// The render pose of a skinned mesh whose entity is drawn interpolated (ADR-0318): the local pose of each joint kept at the
+/// two last committed steps, blended at the clock's <see cref="IRenderScope.Alpha"/> while its render scope is open, and
+/// turned into the skinning palettes the renderer reads. The animation runtime is only read, never changed: its time, events,
+/// signals, root motion and pose stay what the logic posed.
+/// </summary>
+/// <remarks>
+/// A step is captured once the pose of its frame is final: at the first drawing after the commit, or at the next commit when
+/// no drawing came between them. A commit made before the mesh is updated in the same frame (a gameplay mode, a system)
+/// therefore takes the pose of that frame, as the transforms do. Morph weights are not blended: the morphed vertices of the
+/// last step are drawn. Outside a render scope the provider gives the logic palettes.
+/// </remarks>
+internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderInterpolated
+{
+    private readonly SkinnedMeshAnimationRuntime _runtime;
+    private readonly SkeletonDefinition _skeleton;
+    private readonly BoneTransform[] _previous;
+    private readonly BoneTransform[] _current;
+    private readonly SkeletonPoseLocal _drawnLocal;
+    private readonly SkeletonPoseModel _drawnModel;
+    private readonly Matrix[] _palette;
+    private readonly Vector4[] _dualQuaternionPalette;
+    private bool _canUseDualQuaternion;
+    private bool _pending;
+    private bool _pendingKeepPrevious;
+    private float _pendingFromAlpha = 1f;
+    private int _drawnVersion = -1;
+    private float _drawnAlpha;
+
+    public SkinnedMeshRenderPose(SkinnedMeshAnimationRuntime runtime, IRenderScope scope)
+    {
+        _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+        Scope = scope ?? throw new ArgumentNullException(nameof(scope));
+        _skeleton = runtime.SkeletonDefinition;
+        _previous = new BoneTransform[_skeleton.Count];
+        _current = new BoneTransform[_skeleton.Count];
+        _drawnLocal = new SkeletonPoseLocal(_skeleton);
+        _drawnModel = new SkeletonPoseModel(_skeleton);
+        _palette = new Matrix[runtime.SkinningPalette.Length];
+        _dualQuaternionPalette = new Vector4[runtime.DualQuaternionSkinningPalette.Length];
+        Array.Copy(runtime.SkinningPalette, _palette, _palette.Length);
+        Reset();
+    }
+
+    /// <summary>The render scope of the clock this pose is attached to.</summary>
+    public IRenderScope Scope { get; }
+
+    /// <summary>The runtime whose pose this render pose follows.</summary>
+    public SkinnedMeshAnimationRuntime Runtime => _runtime;
+
+    /// <summary>The skinning palette: interpolated inside the render scope, the logic one outside.</summary>
+    public Matrix[] SkinningPalette
+    {
+        get
+        {
+            if (!Scope.IsRenderScopeOpen)
+            {
+                return _runtime.SkinningPalette;
+            }
+
+            RefreshDrawn();
+            return _palette;
+        }
+    }
+
+    /// <summary>The dual quaternion palette: interpolated inside the render scope, the logic one outside.</summary>
+    public Vector4[] DualQuaternionSkinningPalette
+    {
+        get
+        {
+            if (!Scope.IsRenderScopeOpen)
+            {
+                return _runtime.DualQuaternionSkinningPalette;
+            }
+
+            RefreshDrawn();
+            return _dualQuaternionPalette;
+        }
+    }
+
+    /// <summary>Whether the drawn palette can be written as dual quaternions.</summary>
+    public bool CanUseDualQuaternionSkinning
+    {
+        get
+        {
+            if (!Scope.IsRenderScopeOpen)
+            {
+                return _runtime.CanUseDualQuaternionSkinning;
+            }
+
+            RefreshDrawn();
+            return _canUseDualQuaternion;
+        }
+    }
+
+    /// <summary>The morphed vertices of the last step: morph weights are not interpolated.</summary>
+    public VertexBuffer GetVertexBufferOverride(RiggedModel.RiggedModelMesh mesh, GraphicsDevice graphicsDevice, VertexDeclaration vertexDeclaration)
+    {
+        return _runtime.GetVertexBufferOverride(mesh, graphicsDevice, vertexDeclaration);
+    }
+
+    public Matrix GetMeshNodeTransform(RiggedModel.RiggedModelMesh mesh)
+    {
+        return _runtime.GetMeshNodeTransform(mesh);
+    }
+
+    public void CaptureStep(bool keepPrevious, float fromAlpha)
+    {
+        // A step still waiting for its pose takes the pose as it is now: no drawing came since it was committed.
+        Flush();
+
+        _pending = true;
+        _pendingKeepPrevious = keepPrevious;
+        _pendingFromAlpha = fromAlpha;
+        _drawnVersion = -1;
+    }
+
+    /// <summary>Draws the current logic pose without interpolating from the state before, until the next step.</summary>
+    public void Reset()
+    {
+        ReadPose(_current);
+        Array.Copy(_current, _previous, _current.Length);
+        _pending = false;
+        _drawnVersion = -1;
+    }
+
+    // Takes the pose of a committed step, now that the frame that committed it is over.
+    private void Flush()
+    {
+        if (!_pending)
+        {
+            return;
+        }
+
+        _pending = false;
+        if (!_pendingKeepPrevious)
+        {
+            if (_pendingFromAlpha >= 1f)
+            {
+                Array.Copy(_current, _previous, _current.Length);
+            }
+            else
+            {
+                for (int index = 0; index < _current.Length; index++)
+                {
+                    _previous[index] = Blend(_previous[index], _current[index], _pendingFromAlpha);
+                }
+            }
+        }
+
+        ReadPose(_current);
+    }
+
+    private void ReadPose(BoneTransform[] destination)
+    {
+        var pose = _runtime.LocalPose;
+        for (int index = 0; index < destination.Length; index++)
+        {
+            destination[index] = pose.GetTransform(index);
+        }
+    }
+
+    private void RefreshDrawn()
+    {
+        Flush();
+
+        float alpha = Scope.Alpha;
+        if (_drawnVersion == Scope.RenderScopeVersion && _drawnAlpha == alpha)
+        {
+            return;
+        }
+
+        _drawnVersion = Scope.RenderScopeVersion;
+        _drawnAlpha = alpha;
+
+        for (int index = 0; index < _current.Length; index++)
+        {
+            var drawn = alpha >= 1f ? _current[index] : alpha <= 0f ? _previous[index] : Blend(_previous[index], _current[index], alpha);
+            _drawnLocal.SetTransformDirect(index, drawn);
+        }
+
+        _drawnLocal.MarkDirtyFrom(0);
+        _drawnModel.UpdateFromLocalPose(_drawnLocal);
+
+        for (int jointIndex = 0; jointIndex < _skeleton.Count; jointIndex++)
+        {
+            int paletteIndex = _skeleton.GetJoint(jointIndex).SkinPaletteIndex;
+            if ((uint)paletteIndex < (uint)_palette.Length)
+            {
+                _palette[paletteIndex] = _drawnModel.GetSkinningTransform(jointIndex);
+            }
+        }
+
+        _canUseDualQuaternion = DualQuaternion.TryWriteSkinningPalette(_palette, _dualQuaternionPalette);
+    }
+
+    private static BoneTransform Blend(in BoneTransform from, in BoneTransform to, float amount)
+    {
+        return new BoneTransform(
+            Vector3.Lerp(from.Translation, to.Translation, amount),
+            Quaternion.Slerp(from.Rotation, to.Rotation, amount),
+            Vector3.Lerp(from.Scale, to.Scale, amount));
+    }
+}
