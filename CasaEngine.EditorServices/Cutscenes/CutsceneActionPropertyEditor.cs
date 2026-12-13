@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using Microsoft.Xna.Framework;
 
@@ -88,6 +89,7 @@ public static class CutsceneActionPropertyEditor
             MoveByCutsceneActionData moveBy => moveBy.FormatErrors,
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.FormatErrors,
             SetVisibleCutsceneActionData setVisible => setVisible.FormatErrors,
+            FadeEntityCutsceneActionData fadeEntity => fadeEntity.FormatErrors,
             _ => null,
         };
     }
@@ -275,6 +277,14 @@ public static class CutsceneActionPropertyEditor
             [
                 Text<SetVisibleCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 NullableFlag<SetVisibleCutsceneActionData>("visible", a => a.Visible, (a, v) => a.Visible = v),
+            ],
+            [CutsceneActionTypes.FadeEntity] =
+            [
+                Text<FadeEntityCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                NullableNumber<FadeEntityCutsceneActionData>("opacity", a => a.Opacity, (a, v) => a.Opacity = v).Within(0, 1),
+                Number<FadeEntityCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                NullableChoice<FadeEntityCutsceneActionData, RiggedMaterialBlendMode>("blend", a => a.Blend, (a, v) => a.Blend = v),
+                NullableChoice<FadeEntityCutsceneActionData, SkinnedBlendLayering>("layering", a => a.Layering, (a, v) => a.Layering = v),
             ],
             [CutsceneActionTypes.ExitOnInput] =
             [

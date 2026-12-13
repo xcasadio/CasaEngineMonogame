@@ -102,12 +102,13 @@ Tout ce qui suit a été lu dans le code de `80c28a241`, rien n'est supposé.
 
 ## Phase 2 — Fondu
 
-### ⏳ E2 — Action `FadeEntity`
+### ✅ E2 — Action `FadeEntity`
 
 - Objectif : D2 à D6. Mêmes points de contact que E1, plus la durée déclarée de l'action (`CutsceneActionDuration`, comme `MoveBy`) et la table de l'état d'avant le fondu.
 - Fichiers : `FadeEntityCutsceneActionData.cs` (nouveau) et les fichiers de E1 ; `CutsceneActionDuration.cs`.
 - Validation : tests de la valeur à mi-parcours et à la fin (exacte), `seconds = 0` à l'instant, mode et superposition posés pendant le fondu, retour à l'état d'avant à 1 (y compris un fondu vers 0 puis un second vers 1), aucun retour sous 1, entité sans maillage, `blend` et `layering` mal formés ; build des deux solutions ; tests.
 - Commit : `feat(cutscene): add a FadeEntity action`
+- Fait (2026-12-13) : `FadeEntityCutsceneActionData` (`Opacity` nullable, donc refusée si absente ; `Blend` et `Layering` nullables, écrits seulement s'ils sont donnés ; `seconds` toujours écrit comme pour `MoveBy`) ; `case` ajouté à la fabrique avec ses aides privées `TryStartFadeEntity` et `EndFadeEntity` et la table faible `FadeRestoreStates` (état d'avant le premier fondu, vidée par un fondu qui arrive à 1) ; validateur (`opacity` hors de 0 à 1, `seconds` négatif, `blend` et `layering` inconnus, tous nommés par leur clé) ; éditeur : catalogue (catégorie `Entity`), lignes de propriétés (`blend` et `layering` sont des choix nullables), résumé, document en lecture seule, durée déclarée (`seconds` redimensionnable, treizième type), barre de la timeline. 20 méthodes de test dans `FadeEntityCutsceneActionTests` (valeurs à mi-parcours et valeur finale exacte, `seconds = 0`, mode et superposition par défaut et donnés, retour à l'état d'avant à 1 sur deux lectures, aucun retour sous 1, un fondu jamais commencé qui arrive à 1, maillage racine puis premier trouvé, entité sans maillage, rôle, lecture arrêtée, aucune allocation par mise à jour) et les tests d'éditeur existants complétés. `dotnet test --filter Cutscene` : 2217 réussis, 0 échec ; builds des deux solutions : 0 erreur, mêmes nombres d'avertissements qu'avant (182 et 4) ; suite complète : 12123 réussis, 1 échec (`CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, un test d'allocation sans rapport avec ce chantier, qui réussit seul). `CutsceneDirector.cs` n'est pas touché.
 
 ## Phase 3 — Démo et docs
 

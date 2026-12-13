@@ -12,6 +12,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scripting.Coroutines;
@@ -660,6 +661,37 @@ internal static class CutsceneActionCoroutineFactory
                     }
 
                     ResetIfPlacement(owner, restoreRoot, restoreAction.Seconds);
+                    break;
+                }
+
+            case FadeEntityCutsceneActionData fadeEntityAction:
+                {
+                    if (!TryStartFadeEntity(fadeEntityAction, world, owner, out SkinnedMeshComponent fadeMesh, out float fadeFrom, out float fadeTo, out string fadeEntityFailure))
+                    {
+                        FailPlay(owner, fadeEntityFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like MoveBy. A stopped play leaves the component where it is, blended at the
+                    // opacity it reached (ADR-0303); a later fade that ends at 1 still finds what to give back.
+                    double fadeStart = owner.PlayElapsedSeconds;
+                    long fadeStartStep = owner.PlayElapsedFrames;
+                    int fadeSteps = owner.IsManualClock ? owner.StepsFor(fadeEntityAction.Seconds) : 0;
+                    while (fadeEntityAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float fadeProgress = GestureProgress(owner, fadeStart, fadeStartStep, fadeEntityAction.Seconds, fadeSteps);
+                        if (fadeProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        fadeMesh.Opacity = fadeFrom + ((fadeTo - fadeFrom) * fadeProgress);
+                    }
+
+                    // The exact value, never what an interpolation lands on.
+                    fadeMesh.Opacity = fadeTo;
+                    EndFadeEntity(fadeMesh, fadeTo);
                     break;
                 }
 
@@ -1575,6 +1607,87 @@ internal static class CutsceneActionCoroutineFactory
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// What a skinned mesh had before its first fade (ADR-0319): the blend mode override and the layering that a fade ending
+    /// at 1 gives back. Weakly keyed by the component, so that it keeps nothing alive and outlives no play of its own: the entry
+    /// is added when a fade starts on a component that has none, and removed when a fade ends at 1. Read only when a fade
+    /// starts or ends, never per update.
+    /// </summary>
+    private sealed class FadeRestoreState
+    {
+        public FadeRestoreState(RiggedMaterialBlendMode? blendModeOverride, SkinnedBlendLayering blendLayering)
+        {
+            BlendModeOverride = blendModeOverride;
+            BlendLayering = blendLayering;
+        }
+
+        public RiggedMaterialBlendMode? BlendModeOverride { get; }
+
+        public SkinnedBlendLayering BlendLayering { get; }
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SkinnedMeshComponent, FadeRestoreState> FadeRestoreStates = new();
+
+    /// <summary>
+    /// Works out a FadeEntity action when it starts and puts the component in its blended state: the mesh is the one PlayClip
+    /// would use, the fade starts at its current opacity, and its blend mode and layering are set for the fade, after the ones it
+    /// has now are kept (unless a fade already kept them). Everything is checked before anything changes, so a failure leaves
+    /// the component as it is.
+    /// </summary>
+    private static bool TryStartFadeEntity(FadeEntityCutsceneActionData action, World world, CutsceneDirector owner, out SkinnedMeshComponent mesh, out float from, out float to, out string failure)
+    {
+        mesh = null;
+        from = 0f;
+        to = 0f;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"FadeEntity: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (action.Opacity is not { } opacity)
+        {
+            failure = $"FadeEntity: the action on entity '{action.EntityName}' has no opacity.";
+            return false;
+        }
+
+        mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
+        if (mesh == null)
+        {
+            failure = $"FadeEntity: entity '{action.EntityName}' has no SkinnedMeshComponent to fade.";
+            return false;
+        }
+
+        if (!FadeRestoreStates.TryGetValue(mesh, out _))
+        {
+            FadeRestoreStates.Add(mesh, new FadeRestoreState(mesh.BlendModeOverride, mesh.BlendLayering));
+        }
+
+        mesh.BlendModeOverride = action.Blend ?? RiggedMaterialBlendMode.Alpha;
+        mesh.BlendLayering = action.Layering ?? SkinnedBlendLayering.NearestLayer;
+        from = mesh.Opacity;
+        to = Math.Clamp(opacity, 0f, 1f);
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Ends a fade: at an opacity of 1 the component gets back the blend mode override and the layering it had before its first
+    /// fade, so that no blending remains; below 1 the fade stays in place.
+    /// </summary>
+    private static void EndFadeEntity(SkinnedMeshComponent mesh, float opacity)
+    {
+        if (opacity < 1f || !FadeRestoreStates.TryGetValue(mesh, out FadeRestoreState before))
+        {
+            return;
+        }
+
+        mesh.BlendModeOverride = before.BlendModeOverride;
+        mesh.BlendLayering = before.BlendLayering;
+        FadeRestoreStates.Remove(mesh);
     }
 
     /// <summary>

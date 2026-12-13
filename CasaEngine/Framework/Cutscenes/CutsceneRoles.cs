@@ -75,6 +75,7 @@ public static class CutsceneRoles
             MoveByCutsceneActionData moveBy => moveBy.EntityName,
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.EntityName,
             SetVisibleCutsceneActionData setVisible => setVisible.EntityName,
+            FadeEntityCutsceneActionData fadeEntity => fadeEntity.EntityName,
             PlaySoundCutsceneActionData playSound => playSound.EntityName,
             _ => null,
         };

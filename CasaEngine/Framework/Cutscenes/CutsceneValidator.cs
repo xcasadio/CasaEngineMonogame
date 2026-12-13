@@ -373,6 +373,24 @@ public static class CutsceneValidator
 
                 break;
 
+            case FadeEntityCutsceneActionData fadeEntityAction:
+                ValidateRequiredString(fadeEntityAction.EntityName, "entity", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
+                ValidateRequiredNumber(fadeEntityAction.Opacity, "opacity", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
+                ReportFormatError("seconds", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
+                ReportFormatError("blend", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
+                ReportFormatError("layering", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
+                if (fadeEntityAction.Opacity is < 0f or > 1f)
+                {
+                    result.AddError(path, "FadeEntity.opacity must be between zero and one.");
+                }
+
+                if (!fadeEntityAction.FormatErrors.ContainsKey("seconds") && fadeEntityAction.Seconds < 0f)
+                {
+                    result.AddError(path, "FadeEntity.seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
             case SetVisibleCutsceneActionData setVisibleAction:
                 ValidateRequiredString(setVisibleAction.EntityName, "entity", setVisibleAction.FormatErrors, path, "SetVisible", result);
                 ValidateRequired(setVisibleAction.Visible, "visible", setVisibleAction.FormatErrors, path, "SetVisible", result);
