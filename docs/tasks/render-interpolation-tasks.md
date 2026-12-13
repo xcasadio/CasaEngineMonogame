@@ -1,0 +1,330 @@
+# Plan agent IA — Rendu interpolé, clips continus et pistes caméra courbes
+
+Plan d'exécution du chantier « animations, déplacements et caméras lissés » demandé par l'auteur le 2026-12-13 pour un jeu dont la logique pose les transforms, les poses et les caméras par pas fixes (15 ou 30 pas par seconde) alors que l'écran affiche 60 images par seconde ou plus. Le plan du jeu qui l'utilise a été approuvé par l'auteur le 2026-12-13 (« Approuvé, Hermite ») et lancé le même jour ; ses décisions sont recopiées ci-dessous : **ce plan les applique, il ne les rediscute pas**.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+> **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
+> **Avant d'écrire le plan** : poser toutes les questions en une seule fois ; ne rien inventer, ne rien supposer.
+> **Après approbation** : exécution autonome, tâche par tâche ; arrêt uniquement sur ⚠️ Blocked.
+
+## Objectif
+
+Le moteur sait dessiner lissé ce que la logique d'un jeu pose par pas, sans que la logique voie jamais une valeur interpolée :
+
+- une **horloge d'interpolation** générique : le jeu valide un pas quand son état a changé, le moteur garde l'état d'avant et l'état d'après de chaque entité suivie, et le rendu dessine leur interpolation au facteur `alpha` de l'horloge ;
+- la **pose de rendu** des modèles à squelette suit la même horloge, sans toucher l'état du contrôleur d'animation (temps, événements, signaux, mouvement de racine) ;
+- un **clip glTF** peut déclarer sa durée dans les `extras` de son animation, pour boucler N clés sans clé de fin répétée ;
+- les **pistes caméra** s'échantillonnent au temps continu (temps de lecture de la vidéo, ou temps propre) et gagnent des clés à tangentes (Hermite) ;
+- la **cadence d'affichage** (pas fixe ou variable, cadence du pas fixe, VSync) se règle en cours de partie.
+
+Chaque partie a sa démo et ses tests. Le comportement d'aujourd'hui est gardé pour une entité sans horloge, un clip sans `extras` et une piste caméra `step` ou `linear`.
+
+## État vérifié du dépôt (2026-12-13)
+
+Base : `main` local `655601887` (contient ADR-0315), départ autorisé avant la fusion d'ADR-0316 (D11). Branche `chantier/render-interpolation`, worktree `D:\development\repo\CasaEngineMonogame-render-interp`. ADR-0316 (`chantier/cutscene-sound-bone`) n'est pas encore dans `main` : elle touche `PlaySound`, son sérialiseur, son validateur et l'éditeur, pas `CutsceneDirector.cs` ; ce plan se rebase dessus quand elle est fusionnée (conflits attendus : les index `docs/decisions/README.md` et `docs/tasks/README.md`, et `CutsceneActionCoroutineFactory.cs` si les deux touchent des lignes voisines).
+
+Transforms :
+- La transform vit dans `SceneComponent` (`CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs`) sur un `LocalTransform` (`CasaEngine/Core/Math/LocalTransform.cs`). `WorldMatrixWithScale`, `WorldMatrixNoParentScale` et `WorldMatrixNoScale` (`SceneComponent.cs:33-91`) sont recalculées à chaque lecture depuis `LocalTransform.LocalMatrixWithScale`/`LocalMatrixNoScale` et la chaîne des parents (composant parent et `Owner.Parent.RootComponent`). `Position`, `Orientation` et `Scale` (`:113-219`) composent `LocalPosition`, `LocalOrientation`, `LocalScale` (`:95-111`) avec les parents.
+- Les setters de `LocalTransform` lèvent `PositionChanged`, `OrientationChanged`, `ScaleChanged` (`LocalTransform.cs:35-77`, `:119-121`) ; `PhysicsBaseComponent.cs:406-433` y pousse la transform vers le corps physique.
+- Aucune transform précédente, aucun `alpha`, aucun `ResetInterpolation` n'existe dans le moteur (recherche `PreviousPosition|RenderAlpha|interpolat|_previous` dans `CasaEngine/`).
+- Les `WorldMatrix*` lisent `LocalTransform.LocalMatrixWithScale`/`LocalMatrixNoScale` directement (`SceneComponent.cs:37`, `:57`, `:77`), sans passer par `LocalPosition`/`LocalOrientation`/`LocalScale`. `ScreenTexelGrid.AppendWorld`/`AppendWorldNoScale` (`ScreenTexelGrid.cs:88-118`) lisent aussi `LocalTransform.LocalMatrix*` du composant, de ses parents, de la racine de l'entité parente et de la caméra ; `SpriteRendererComponent.cs:963` les appelle pour les sprites d'ADR-0301 (`:967` est le repli). **Tout lecteur passe donc par `LocalTransform`**, et c'est là que l'interpolation se place (T2.2).
+- Écritures qui contournent les setters de `SceneComponent` : `LocalTransform.Position`/`Orientation` écrits directement, `LocalTransform.CopyFrom` (`World.cs:753`), `CopyLocalTransformFrom` (`SceneComponent.cs:555-559`, `EntityReference.cs:66`, `:79`). Les setters monde `Position`/`Orientation`/`Scale` d'un enfant calculent sa valeur locale depuis le getter du parent (`SceneComponent.cs:131-146`, `:167-182`, `:203-218`).
+- `RenderProjectionComponent.UpdateProjection` (`RenderProjectionComponent.cs:66-112`), appelé en `Update`, écrit une position locale dérivée de `root.WorldMatrixNoScale` par `SpacePolicy.DeriveRenderPosition` (et `SnapRenderPosition`) : la position dessinée d'une entité qui en porte un ne suit pas la racine quand la dérivation n'est pas l'identité.
+- Code de jeu et d'éditeur qui tourne pendant le dessin (`CasaEngineGame.cs:698-770`) : `GameplayProxy.Draw()` (appelé par `Entity.Draw`, `Entity.cs:1280`), les composants de jeu des phases 1 et 3 (`CasaEngineGame.cs:724-730`, `:764-769`), `AfterRenderPipeline` (`:749`, `:753-759`), l'interface de la fenêtre ; dans l'éditeur, `HostedEditorGameAdapter.DrawHost` (`CasaEngine.Editor/Runtime/HostedEditorGameAdapter.cs:46-49`) passe par le même `Draw`.
+- Lecteurs au dessin, tous par `LocalTransform` (directement ou par les getters de `SceneComponent`) : `StaticModelSubMeshComponent.cs:87-88`, `SkinnedMeshComponent.cs:419`, `StaticSpriteComponent.cs:371-374`, `SpriteRendererComponent.cs:967`, `:1417-1427`, `TileMapComponent.cs:421-424`, `:1298-1299`, `:1362-1363`, `TileMapSurfaceComponent.cs:320-328`, `LensFlareRendererComponent.cs:239`, `:434`, `ScreenEffectComponent.cs:247`, `LightComponent.cs:66`, `:190`, `:206-207`, `ForwardLightBinder.cs:293`, `:310`, `LightingContext.cs:93`, `:110`, `RenderPipeline.cs:504`, `ReflectionProbeSelector.cs:44`, `:66`, `:146`, `DebugOverlay.cs:89`, `ParticleSystemComponent.cs:252`.
+- Caméra : `PerspectiveCameraComponent.cs:111-120` recalcule la vue quand `WorldMatrixNoScale` diffère de sa copie `_viewWorldMatrix` ; `Camera2dComponent.cs:91-106` de même ; `RenderFrameFactory.cs:15-21` construit le `RenderFrame` depuis `ViewMatrix` et `Position` de la caméra **avant** `World.Draw`.
+- Ordre d'une image : `CasaEngineGame.cs:656` → `GameManager.UpdateWorld` (`GameManager.cs:212-217`) → `World.Update` (`World.cs:887-931`) ; dessin `CasaEngineGame.cs:698-770`, `World.Draw` (`World.cs:1315-1344`), files vidées par `DefaultViewPipeline.FlushRenderers` (`DefaultViewPipeline.cs:86`). Aucune écriture de transform de scène pendant le dessin (recherche dans `Framework/Application` et `Framework/Rendering`).
+- Lecteurs logiques des mêmes getters, qui doivent garder l'état exact : particules à la mise à jour (`ParticleSystemComponent.cs:223`), pieds et IK (`SkinnedMeshComponent.cs:708`, `:780-790`), physique (`PhysicsBaseComponent.cs:425`), pilotage (`SteeringAgentComponent.cs:417`, `:762`, `SteeringPhysicsBridgeComponent.cs:133`, `SteeringWallComponent.cs:74`), audio (`AudioScenePose.cs:28-47`).
+
+Animation des modèles à squelette :
+- Chaîne : `SkinnedMeshComponent.Update` (`:391-402`) → `SkinnedMeshAnimationRuntime.Update` (`:179-183`) → `AnimationController.Update` (`:362-396`) → `RefreshEvaluatedPose` (`SkinnedMeshAnimationRuntime.cs:376-391` : `ModelPose`, post-traitement pieds/IK, morphs, `UpdateSkinningPalette` `:609-639`). Le moteur de rendu lit `SkinningPalette` ou `DualQuaternionSkinningPalette` au dessin (`SkinnedMeshRendererComponent.cs:621-625`, `:931-935`, `:1026-1030`).
+- `SeekAnimation` (`SkinnedMeshComponent.cs:608-612` → `AnimationController.Seek` `:314-331`) pose `TimeSeconds` sans événement ; `DriveAnimation` (`:619-623`, interne → `DriveCurrentState` `AnimationController.cs:289-312`) lève les événements de `(précédent, nouveau]`, les signaux, le mouvement de racine et l'historique. Aucune évaluation sans effet de bord au niveau du runtime ; `AnimationClipSampler.Sample` (`AnimationClipSampler.cs:7-42`) n'écrit que dans la pose qu'on lui donne.
+- `AnimationTimeSeconds` (`SkinnedMeshAnimationRuntime.cs:101-122`) : `TimeSeconds % LoopPeriodSeconds` en boucle, le temps brut sinon. `LoopPeriodSeconds` (`AnimationClip.cs:85`, `:104`) vaut la période donnée ou `DurationSeconds` ; l'échantillonneur interpole de la dernière clé vers la première sur l'écart (`AnimationClipSampler.cs:92-96`).
+- ADR-0315 : `SkinnedMeshComponent.BlendLayering` (`:177`, `:330`, `:432`), `SkinnedMeshRendererComponent.AddMesh` (`:147`, `:168`), `DrawNearestLayerDepth` (`:655-662`).
+
+Horloges :
+- `CharacterMotionSystem` (`CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`) : accumulateur (`:17`), `FixedTimeStep` (`:49`), `BeforeStep`/`AfterStep` (`:76`, `:83`), `Update` (`:171-205`), `RunStep` (`:239-261`, `AfterStep` en dernier `:260`). `CharacterControllerComponent.Teleport` (`CharacterControllerComponent.cs:662`, `CharacterControllerComponent.WalkMesh.cs:88-102`) écrit `rootComponent.Position`.
+- Directeur à horloge manuelle (ADR-0304) : `CutsceneDirector(World, int stepsPerSecond)` (`CutsceneDirector.cs:45-55`), `Step()` (`:89-115`), `StepsFor` (`:70-74`). `ClipDrive.Pose` (`CutsceneActionCoroutineFactory.cs:924-940`) : temps `start + (step + 0,5) / cadence × vitesse` (`:932`), borné pour un clip joué une fois (`:933-936`), écrit par `Mesh.DriveAnimation` (`:938`). Les gestes écrivent `Position`, `Orientation`, `LocalPosition`, `LocalOrientation` à chaque pas (`:518`, `:550`, `:586`, `:624`, `:629`).
+- `CutsceneManualClockDemo` (`CasaEngine.Demos/Demos/CutsceneManualClockDemo.cs`, 15 pas par seconde, `:30`) : depuis ADR-0306, `arrived` au pas 12, `hit` au 23, `done` au 35 (`docs/engine/demos-check-notes.md:76`, `:82`).
+
+Pistes caméra et vidéo :
+- `.cameratrack` (`CameraTrackAsset.cs:62-71`, `Parse` `:121-180`, clés `:230-293`) : `frame_rate`, `interpolation` `step`/`linear`, clés `frame` entier, `position`, `rotation`, `field_of_view`, `near_plane`/`far_plane` facultatifs ; pas de champ de version ; pas d'éditeur des clés (ADR-0266).
+- `TrySample(int frame, …)` (`:185-228`) est la seule surcharge. `CameraTrackComponent` (`CameraTrackComponent.cs`) pose la caméra à `FrameChanged` de la vidéo (`:134`, `:215-221`) ou, sans vidéo, à `(long)(_time × num / den)` (`:177`).
+- `MdecVideoPlayer._elapsedTicks` (`MdecVideoPlayer.cs:59`, `Advance` `:232-264`, `PaceOnAudio` `:394-419`) ; `VideoSpriteComponent.Update` (`:368-413`).
+- Tests : `CasaEngine.Tests/Scene/CameraTrackAssetTests.cs`, `CasaEngine.Tests/Video/CameraTrackComponentTests.cs`, sample `Projects/VideoCameraTrackSample/`.
+
+glTF et affichage :
+- `GltfRiggedModelReader.BuildOriginalAnimations` (`:684-701`) : durée = `animation.Duration` ; les `extras` d'une animation ne sont pas lus (seuls ceux des matériaux, `GltfRiggedMaterialReader.cs:14`, `:205-229`). `RiggedModel.BuildAnimationClip` (`:967-1000`). Tests `CasaEngine.Tests/Animation/GltfRiggedModelReaderTests.cs` (fixtures générées `:1477`, `:1817`).
+- `CasaEngineGame.cs:203` VSync, `:548` `IsFixedTimeStep` (au démarrage seulement), `ApplyDisplaySettings` (`:231-278`, VSync, taille, plein écran, `ApplyChanges` `:268`). Aucun `TargetElapsedTime` dans le moteur. `ProjectSettings.IsFixedTimeStep` (`ProjectSettings.cs:20`), `VSyncEnabled` (`:102`, `#if !FINAL`), chargés et écrits par `ProjectSettingsHelper.cs:25`, `:55`, `:143`, `:206` ; persistance par utilisateur `DisplaySettingsPersistence.cs`.
+
+Aucune modification préexistante dans l'arbre de travail.
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| D1 | Logique à pas fixe, rendu interpolé entre l'état d'avant et l'état d'après, avec **un pas de retard** à l'affichage (accepté par l'auteur). La logique, la physique, l'audio et les traces ne lisent jamais une valeur interpolée. |
+| D2 | **Le propriétaire valide le pas** (`Commit`) quand son état a vraiment changé ; `alpha` = temps écoulé depuis le dernier pas validé / durée du dernier intervalle mesuré entre deux pas validés, borné à [0, 1]. Un cycle qui ne tourne pas (un pas sur deux) ne valide rien. |
+| D3 | Une téléportation ou une entrée dans le monde remet l'interpolation de l'entité à zéro (`ResetInterpolation`). |
+| D4 | La pose de rendu d'un modèle à squelette n'est pas l'état du contrôleur : temps de l'état, événements, signaux, mouvement de racine, historique et `AnimationTimeSeconds` restent ce que la logique a posé. Un pilote peut donner un **temps de rendu** distinct du temps de l'état. |
+| D5 | Sous un directeur à horloge manuelle, le temps de l'état reste `start + (k + 0,5) / cadence × vitesse` (ADR-0304, inchangé) ; le temps de rendu est `start + k / cadence × vitesse`, ramené dans la période en boucle, borné à la durée sinon. |
+| D6 | La durée d'un clip glTF peut être donnée dans les `extras` de l'animation ; sans elle, rien ne change. |
+| D7 | Une piste caméra liée à une vidéo s'échantillonne au temps de lecture de la vidéo ; sans vidéo, à son temps propre, sans troncature à une image. Une piste posée par la logique d'un jeu sur une horloge d'interpolation est interpolée comme toute entité (même temps de rendu que les modèles). |
+| D8 | Les pistes caméra gagnent des **clés à tangentes (Hermite)**, éditables, en plus de `step` et `linear` (choix de l'auteur, 2026-12-13). |
+| D9 | La cadence d'affichage (pas fixe ou variable, cadence du pas fixe, VSync, plafond) devient un réglage changeable en cours de partie ; une future option de menu du jeu l'exposera. Les valeurs par défaut restent celles d'aujourd'hui. |
+| D11 | Départ de ce plan sur `main` local `655601887`, avant la fusion d'ADR-0316 : accord de l'auteur du 2026-12-13, « oui, lance M0 maintenant sur le main local » (transmis par la session de coordination). T4.2, qui touche `CutsceneActionCoroutineFactory.cs` comme 0316, attend la fusion de 0316 et le rebase de cette branche. |
+| D12 | Un système à pas fixe donne le moment de son pas : `CharacterMotionSystem` expose, pendant `BeforeStep`/`AfterStep`, le retard du pas courant sur la fin de la mise à jour (reste de l'accumulateur), et l'horloge accepte un `Commit` daté de ce retard, pour que `alpha` reste exact quand la cadence de l'écran n'est pas un multiple de celle du pas (exigence M4 du plan du jeu approuvé). |
+| D10 | Numéro réservé par la coordination : **ADR-0317** (rendu interpolé et durée des clips). Les ADR des pistes Hermite et de la cadence prennent les numéros libres suivants au moment de leur tâche, vérifiés dans `docs/decisions/README.md` et auprès de l'auteur. |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/render-interpolation`**, créée depuis `main` `655601887`. Ne jamais committer sur `main`. Rebase sur `main` quand ADR-0316 y est fusionnée.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : sinon ⚠️ Blocked, question dans « Points ouverts », arrêt.
+- **Build obligatoire** (`dotnet build CasaEngine.MonoGame.sln`, et `CasaEngine.Editor.MonoGame.sln` pour les tâches qui touchent l'éditeur ou les formats) ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` dès qu'une tâche touche du code testé.
+- `🧪 Needs testing` si une vue de l'auteur ou une vérification manuelle manque.
+- **Ne jamais laisser une tâche en 🚧** à la fin d'une session.
+- **`git add` fichier par fichier.**
+- **Langue** : ce plan en français ; code, commits, docs de `docs/` et ADR en anglais. **Aucun nom de jeu ni de projet de jeu** dans le code, les docs, les ADR ou les commits de ce dépôt.
+- Rappel moteur : pas d'allocation, de LINQ ni de closure dans les chemins chauds (le getter de transform en fait partie) ; restaurer tout état GPU modifié ; le runtime ne dépend pas de l'éditeur ; sérialisation additive.
+- Vérification indépendante (`verifier`) à la fin des phases 2, 3, 4 et 5, avant de les déclarer faites.
+
+## Légende des statuts
+
+- ⏳ Todo : pas encore commencé.
+- 🚧 In progress : en cours de modification locale.
+- 🧪 Needs testing : code écrit, validation incomplète ou en attente.
+- ✅ Done : code validé, build/tests OK, commit effectué.
+- ⚠️ Blocked : bloqué par une erreur non résolue ou une décision manquante.
+
+## Validation globale
+
+- `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous verts, y compris les tests existants des animations, des cutscenes à horloge manuelle et des pistes caméra, inchangés.
+- `CutsceneManualClockDemo` : `arrived` 12, `hit` 23, `done` 35, comme avant.
+- Démo `RenderInterpolationDemo` (phase 2) : une entité et un modèle à squelette avancés à 15 pas par seconde, dessinés lissés, interrupteur pour comparer avec et sans interpolation ; recette de l'auteur.
+- `Projects/VideoCameraTrackSample` : la caméra suit la vidéo sans palier ; recette de l'auteur.
+- `bash Tools/check-docs.sh --strict` : sans erreur.
+
+---
+
+## Phase 0 — Décision
+
+### ⏳ T0.1 — ADR-0317 : rendu interpolé et durée des clips
+
+- Objectif : écrire la décision D1 à D7, D10 et D12 (horloge d'interpolation validée par le propriétaire, portée de rendu, transform et pose de rendu, temps de rendu des directeurs, durée glTF dans les `extras`), statut `Proposed`.
+- Fichiers : `docs/decisions/0317-logic-steps-are-drawn-interpolated.md`, `docs/decisions/README.md`.
+- Étapes :
+  1. Contexte : faits de « État vérifié » (getters recalculés, lecteurs logiques et de dessin, `DriveAnimation`, `ClipDrive`).
+  2. Décision : D1 à D7, la portée de rendu de T2.2 et le nom de la clé `extras` (`duration_seconds`).
+  3. Conséquences : un pas de retard ; les lecteurs logiques gardés sur l'état exact ; **le code qui tourne dans la portée voit la transform de rendu** : `GameplayProxy.Draw`, les composants de jeu dessinés, `AfterRenderPipeline`, l'interface de la fenêtre, l'éditeur hébergé, et toute écriture de transform y est interdite (garde en `DEBUG`) ; `RenderProjectionComponent` à dérivation non identité exclu (T2.3) ; la culture sur les boîtes logiques (P3) ; les particules émises à la position logique (P4) ; D12.
+- Validation : `bash Tools/check-docs.sh --strict`.
+- Commit : `docs(decisions): record interpolated drawing of logic steps (ADR-0317)`
+
+---
+
+## Phase 1 — Durée d'un clip glTF
+
+### ⏳ T1.1 — Lire `extras.duration_seconds` d'une animation glTF
+
+- Objectif : une animation glTF dont les `extras` donnent `duration_seconds` prend cette durée, si elle n'est pas plus courte que sa dernière clé (sinon erreur d'asset avec le nom du modèle et de l'animation) ; sans cette clé, la durée reste `animation.Duration`. En boucle, la période est cette durée : N clés bouclent N − 1 → 0 ; jouée une fois, l'animation tient la dernière clé jusqu'à la fin.
+- Fichiers : `CasaEngine/Framework/Assets/Animations/GltfRiggedModelReader.cs`, `CasaEngine/Framework/Rendering/Models/RiggedModel.cs` si la durée passe par lui, `CasaEngine.Tests/Animation/GltfRiggedModelReaderTests.cs`, `docs/engine/` (doc du lecteur glTF, section des animations).
+- Étapes :
+  1. Lire les `extras` de l'animation au même endroit que la durée (`BuildOriginalAnimations`, `:684-701`), par le même accès que `GltfRiggedMaterialReader` (`:205-229`).
+  2. Porter la durée jusqu'à `AnimationClip.DurationSeconds` ; vérifier que `DurationInSecondsLooping` (`:698`) et `RiggedModel.cs:336-365` restent cohérents.
+  3. Tests sur une fixture générée : sans `extras` (inchangé), avec `extras` plus longue (durée, boucle N − 1 → 0 à mi-chemin de l'écart, arrêt sur la dernière clé), plus courte (refusée).
+- Validation : build, tests.
+- Commit : `feat(animation): read a glTF animation duration from its extras`
+
+---
+
+## Phase 2 — Horloge d'interpolation et transform de rendu
+
+### ⏳ T2.1 — `RenderInterpolationClock`
+
+- Objectif : la classe générique de D2. `Commit()` valide un pas ; `Commit(double lateSeconds)` le date de `lateSeconds` avant l'instant courant de l'horloge (D12) ; `Advance(elapsedSeconds)` avance le temps écoulé depuis ce pas ; `Alpha` = écoulé / dernier intervalle mesuré, borné à [0, 1] ; `NominalStepSeconds` sert d'intervalle avant le deuxième pas ; `IsEnabled` (faux : `Alpha` = 1, rendu = état courant). Le monde tient la liste de ses horloges et les avance à chaque mise à jour avec son temps (échelle de temps comprise) ; une horloge peut aussi être avancée par son propriétaire (`AdvancesWithWorld = false`).
+- Fichiers : `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs` (nouveau), `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs` (création et avance), `CasaEngine.Tests/Scene/RenderInterpolationClockTests.cs`.
+- Étapes :
+  1. La classe, sans allocation par image.
+  2. `World.RuntimeSystems.CreateRenderInterpolationClock(double nominalStepSeconds)`.
+  3. Tests : `Alpha` dans [0, 1] ; pas réguliers à 4 images (0, ¼, ½, ¾) ; **un pas validé sur deux** : l'intervalle mesuré double et `Alpha` reste continu sur le cycle ; temps arrêté (échelle 0) : `Alpha` figé ; deux `Commit` dans la même image : l'intervalle est celui du premier ; pas à 30 Hz sous des images variables autour de 144 Hz, `Commit` daté : la valeur interpolée d'une grandeur linéaire en temps reste linéaire en temps, à 1e-4 près de l'intervalle.
+- Validation : build, tests.
+- Commit : `feat(scene): add a render interpolation clock validated by its owner`
+
+### ⏳ T2.2 — Transform de rendu et portée de rendu
+
+- Objectif : un `SceneComponent` racine attaché à une horloge (`AttachRenderInterpolation(clock)`) garde, à chaque `Commit` de l'horloge, sa transform locale d'avant et d'après. Pendant la **portée de rendu** (P1, recommandé (a)), **son `LocalTransform`** rend l'interpolation (lerp de la position et de l'échelle, slerp de l'orientation) par `Position`, `Orientation`, `Scale`, `LocalMatrixWithScale` et `LocalMatrixNoScale` ; tout lecteur en dépend (getters de `SceneComponent`, `WorldMatrix*`, `ScreenTexelGrid`) ; hors de la portée, l'état exact. Les enfants et les entités enfants suivent par la chaîne des parents, sans être attachés eux-mêmes. `ResetInterpolation()` pose avant = après = état courant ; l'attachement l'appelle.
+- Fichiers : `CasaEngine/Core/Math/LocalTransform.cs`, `SceneComponent.cs`, `CasaEngine/Framework/Scene/Interpolation/` (état par composant), `CasaEngine/Framework/Application/CasaEngineGame.cs` (ouverture de la portée autour de tout `Draw`, avant la construction du `RenderFrame`), `CasaEngine.Tests/Scene/RenderInterpolationTransformTests.cs`.
+- Étapes :
+  1. État par composant attaché : deux `LocalTransform` instantanés (position, orientation, échelle), sans allocation au pas.
+  2. Le `Commit` de l'horloge parcourt sa liste de composants attachés (liste gardée, `for`).
+  3. Portée : un compteur sur l'horloge, ouvert par `CasaEngineGame.Draw` pour les horloges du monde courant et fermé dans un `finally` ; les getters de `LocalTransform` testent une référence à l'état d'interpolation qu'il porte, pas le monde.
+  4. **Garde d'écriture, en `DEBUG`** : toute écriture d'un `LocalTransform`, quel qu'il soit (setters, `CopyFrom`, setters monde d'un enfant non attaché), pendant qu'une portée est ouverte lève une exception. Le compteur des portées ouvertes est un champ statique `[ThreadStatic]` compilé en `DEBUG` seulement, propre au thread qui dessine (les tests xUnit tournent en parallèle sur plusieurs threads) ; rien en `FINAL`.
+  5. Tests : hors portée, les getters rendent l'état exact quel que soit `Alpha` ; dans la portée, à `Alpha` 0 l'état d'avant, à 1 l'état courant, entre les deux l'interpolation ; un enfant et une entité enfant suivent ; reset sans interpolation ; aucun événement `PositionChanged` levé par la portée ; la physique (`PhysicsBaseComponent`) ne reçoit rien de la portée ; en `DEBUG`, dans la portée, écrire `Position` d'un enfant d'une racine attachée et écrire `LocalTransform.Position` d'une racine attachée lèvent une exception ; une portée ouverte sur le thread du test n'empêche pas l'écriture d'un `LocalTransform` sur un autre thread.
+- Validation : build, tests ; mesure d'allocation par image nulle (`GC.GetAllocatedBytesForCurrentThread` autour d'une boucle de dessin factice, comme les tests d'allocation existants).
+- Commit : `feat(scene): draw attached scene components at their interpolated transform`
+
+### ⏳ T2.3 — Chemins de dessin, caméra et culture
+
+- Objectif : prouver que chaque lecteur de dessin d'« État vérifié » passe par les getters et voit la transform de rendu, et que la caméra suit : `PerspectiveCameraComponent` et `Camera2dComponent` recalculent leur vue dans la portée et de nouveau hors de la portée (copie `_viewWorldMatrix`), sans garder une vue interpolée pour la logique.
+- Fichiers : tests `CasaEngine.Tests/Rendering/RenderInterpolationDrawPathTests.cs` (sans GPU quand le composant le permet, sinon test GPU sur le modèle de `SkinnedMeshNearestLayerGpuTests.cs`) ; corrections dans les composants seulement si un lecteur garde une copie (cache) de la transform.
+- Étapes :
+  1. Pour chaque lecteur listé : test ou preuve par lecture du code, écrite dans la note de la tâche.
+  2. Caméra : vue dans la portée = inverse de la transform de rendu ; `ViewMatrix` lue hors de la portée = inverse de l'état exact.
+  3. `ScreenTexelGrid` : test d'un sprite à grille de texels (ADR-0301) sous une racine attachée, dans la portée : l'origine de la grille est celle que donne la matrice monde interpolée.
+  4. `RenderProjectionComponent` : `AttachRenderInterpolation` refuse (erreur de développeur nommant l'entité) une entité qui en porte un quand la politique d'espace du monde dérive ou aimante la position (`DeriveRenderPosition` non identité ou `SnapToPixel`) ; test du refus et test du cas identité, qui suit la racine.
+  5. Recherche `\.LocalTransform\b` et des transforms dérivées en `Update` dans `CasaEngine/Framework` : chaque résultat a sa disposition dans la note de la tâche.
+  6. Culture (`World.Draw`, index spatial mis à jour en `Update`) : elle reste sur les boîtes logiques (P3) ; mesurer qu'un objet ne disparaît pas au bord d'écran dans la démo.
+- Validation : build, tests.
+- Commit : `test(rendering): prove draw paths and cameras read the interpolated transform`
+
+### ⏳ T2.4 — `RenderInterpolationDemo`
+
+- Objectif : une démo, thème Scène : un cube et une caméra posés par une logique à 15 pas par seconde (accumulateur de la démo), une horloge validée à chaque pas ; touche pour activer l'interpolation, touche pour téléporter (reset), touche pour un pas validé sur deux ; texte à l'écran : `Alpha`, pas, mode.
+- Fichiers : `CasaEngine.Demos/Demos/RenderInterpolationDemo.cs`, `CasaEngine.Demos/DemosGame.cs`, `docs/engine/demos-check-notes.md`.
+- Validation : build ; lancement ; 🧪 jusqu'à la vue de l'auteur.
+- Commit : `feat(demos): add a render interpolation demo`
+
+### ⏳ T2.5 — Vérification de la phase 2
+
+- Objectif : un `verifier` indépendant sur T2.1 à T2.4 (logique jamais interpolée, enfants, caméra, allocations).
+- Commit : seulement si la vérification demande une correction, dans la tâche concernée.
+
+---
+
+## Phase 3 — Pose de rendu des modèles à squelette
+
+### ⏳ T3.1 — Pose instantanée au pas et palette de rendu
+
+- Objectif : un `SkinnedMeshComponent` dont l'entité est attachée à une horloge garde, à chaque `Commit`, une **pose de rendu instantanée** (poses locales par os, après post-traitement), et calcule dans la portée de rendu une **palette de rendu** (mélange par os des deux dernières poses : lerp de la translation et de l'échelle, slerp de la rotation, `ModelPose`, palette et palette double quaternion) que `SkinnedMeshRendererComponent` lit à la place de `SkinningPalette`. L'état du contrôleur n'est jamais touché (D4).
+- Fichiers : `SkinnedMeshComponent.cs`, `SkinnedMeshAnimationRuntime.cs`, `SkinnedMeshRendererComponent.cs` (choix de la palette, à côté du code d'ADR-0315), `CasaEngine.Tests/Animation/SkinnedMeshRenderPoseTests.cs`.
+- Étapes :
+  1. Tampons alloués une fois, à l'attachement.
+  2. Morphs : poids interpolés de la même façon, ou gardés au pas courant si le coût le demande (noté dans la tâche).
+  3. Tests : à chaque pas, `AnimationTimeSeconds`, les événements, les signaux, le mouvement de racine sont identiques avec et sans horloge (même suite de `Update`, `SeekAnimation`, `DriveAnimation`) ; palette de rendu à `Alpha` 1 = palette logique ; entre deux pas, entre les deux poses ; aucun allocation par image.
+- Validation : build, tests.
+- Commit : `feat(animation): draw skinned meshes from an interpolated render pose`
+
+### ⏳ T3.2 — Temps de rendu d'un clip
+
+- Objectif : `SkinnedMeshComponent.SetRenderAnimationTime(float seconds)` (public) : au prochain `Commit`, la pose instantanée est échantillonnée par `AnimationClipSampler` sur le clip de l'état courant à ce temps (boucle selon l'état), et non prise dans la pose logique ; sans appel, la pose logique sert. Aucun effet sur l'état (D4). Pendant un fondu enchaîné, la pose logique sert (P2).
+- Fichiers : `SkinnedMeshComponent.cs`, `SkinnedMeshAnimationRuntime.cs`, tests du même fichier que T3.1.
+- Étapes :
+  1. Le temps donné vaut pour un seul `Commit`.
+  2. Tests : temps de rendu sur une clé = pose exacte de la clé ; boucle : temps ramené dans la période ; état inchangé ; graphe d'animation ou fondu : pose logique.
+- Validation : build, tests.
+- Commit : `feat(animation): let a driver give a render time to a skinned mesh clip`
+
+### ⏳ T3.3 — Vérification de la phase 3
+
+- Objectif : `verifier` indépendant sur T3.1 et T3.2 (neutralité de l'état, ADR-0315 intacte : `NearestLayer` dessiné avec la palette de rendu).
+- Commit : seulement si une correction est demandée.
+
+---
+
+## Phase 4 — Horloges des systèmes à pas
+
+### ⏳ T4.1 — Téléportation et pas des personnages
+
+- Objectif : `CharacterControllerComponent.Teleport` remet à zéro l'interpolation de son entité (D3). `CharacterMotionSystem` expose `CurrentStepLateSeconds`, valide pendant `BeforeStep`/`AfterStep` : le reste de l'accumulateur après ce pas, c'est-à-dire le retard du pas sur la fin de la mise à jour (D12, exigence M4 du plan du jeu). C'est le jeu qui valide le pas de son horloge, dans `AfterStep`, quand un cycle a tourné, par `Commit(CurrentStepLateSeconds)` (D2). La doc du système montre ce branchement.
+- Fichiers : `CharacterMotionSystem.cs`, `CharacterControllerComponent.WalkMesh.cs` (ou `CharacterControllerComponent.cs`), `docs/engine/` (doc du mouvement des personnages), `CasaEngine.Tests/Scene/CharacterMotionRenderInterpolationTests.cs`.
+- Étapes :
+  1. Reset à la téléportation ; `CurrentStepLateSeconds` (0 hors d'un pas, 0 sans pas fixe).
+  2. Tests : même nombre de pas, mêmes positions qu'avant pour une même suite de mises à jour ; une horloge validée dans `AfterStep` un pas sur deux (cycle à deux pas) : la position dessinée avance à chaque image, sans palier ; pas à 30 Hz sous des images variables autour de 144 Hz : position dessinée linéaire en temps (tolérance de T2.1) ; **gel** : `TimeScale` à 0 ou `FixedTimeStep` immense, `Alpha` et la position dessinée figés ; téléportation : pas d'interpolation sur le saut.
+- Validation : build, tests.
+- Commit : `feat(character): reset render interpolation on teleport`
+
+### ⏳ T4.2 — Directeur à horloge manuelle
+
+- Prérequis : ADR-0316 fusionnée dans `main` du moteur et cette branche rebasée dessus avant de commencer (D11).
+- Objectif : `CutsceneDirector.RenderInterpolationClock` (facultatif) : les entités qu'il pose (rôles et entités des actions) sont attachées à l'horloge à la première écriture ; `ClipDrive.Pose` donne le temps de rendu de D5 par `SetRenderAnimationTime`, et garde l'état exactement comme aujourd'hui. Le directeur ne valide pas le pas : le jeu le fait, une fois par image de sa logique, après tous les `Step()`.
+- Fichiers : `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`, `CutsceneActionCoroutineFactory.cs`, `CasaEngine.Tests/Cutscenes/ManualClockRenderInterpolationTests.cs`, `CutsceneManualClockDemo.cs` (interrupteur d'interpolation).
+- Étapes :
+  1. Temps de rendu : `start + k / cadence × vitesse`, ramené dans `LoopPeriodSeconds` en boucle, borné à la durée sinon.
+  2. Tests de neutralité, à chaque pas : `floor(AnimationTimeSeconds × cadence + 0,001)`, les événements et les signaux identiques à ceux d'aujourd'hui, au raccord de boucle, avec une phase de départ non nulle et avec une vitesse différente de 1 ; double `Step()` dans une image ; gestes (`FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`) dessinés interpolés.
+  3. Démo : `arrived` 12, `hit` 23, `done` 35 avec et sans interpolation.
+- Validation : build, tests, démo.
+- Commit : `feat(cutscene): draw manual clock cutscenes interpolated`
+
+### ⏳ T4.3 — Vérification de la phase 4
+
+- Objectif : `verifier` indépendant sur T4.1 et T4.2 (neutralité des traces et des événements, cycle à deux pas).
+- Commit : seulement si une correction est demandée.
+
+---
+
+## Phase 5 — Pistes caméra continues et Hermite
+
+### ⏳ T5.1 — Échantillonnage au temps continu
+
+- Objectif : `CameraTrackAsset.TrySample(double frame, out CameraTrackPose pose)` ; `CameraTrackComponent` lié à une vidéo s'échantillonne au temps de lecture de la vidéo (`VideoSpriteComponent.PositionSeconds`, nouveau, depuis `_elapsedTicks`) à chaque `Update`, et plus seulement au changement d'image ; sans vidéo, à `_time` sans troncature. Une piste `step` garde exactement le comportement d'aujourd'hui.
+- Fichiers : `CameraTrackAsset.cs`, `CameraTrackComponent.cs`, `VideoSpriteComponent.cs`, `MdecVideoPlayer.cs`, `CasaEngine.Tests/Scene/CameraTrackAssetTests.cs`, `CasaEngine.Tests/Video/CameraTrackComponentTests.cs`.
+- Étapes :
+  1. Reprendre l'idée de l'essai `essai/camera-track-smooth` (`eb62f86c8`, jamais fusionné), réécrite et testée.
+  2. Tests : entre deux clés, exacte sur une clé, fin de piste et fin de vidéo comme aujourd'hui, `step` inchangé, sans allocation.
+- Validation : build, tests, `Projects/VideoCameraTrackSample` lancé.
+- Commit : `feat(camera-track): sample camera tracks at continuous time`
+
+### ⏳ T5.2 — Clés Hermite
+
+- Objectif : `"interpolation": "hermite"` dans `.cameratrack` : chaque clé porte, en plus de sa pose, des tangentes d'entrée et de sortie facultatives (absentes : tangentes de Catmull-Rom calculées au chargement) pour la position, le champ de vision et les plans ; la rotation suit P5. Format additif : une piste `step` ou `linear` se lit comme avant. ADR (numéro libre suivant, D10).
+- Fichiers : `CameraTrackAsset.cs`, ADR `docs/decisions/<n>-camera-tracks-can-use-hermite-keys.md`, `docs/decisions/README.md`, doc des pistes caméra dans `docs/engine/`, tests du parseur et de l'échantillonneur, une piste Hermite dans `Projects/VideoCameraTrackSample`.
+- Étapes :
+  1. Lecture et validation (tangentes finies, même nombre de composantes, erreurs nommant la piste, la clé, le champ).
+  2. Échantillonnage Hermite cubique entre deux clés ; continuité aux clés.
+  3. Tests : valeur et tangente aux clés, piste à tangentes de Catmull-Rom égale à la référence calculée, rotation normée, aucun saut de signe.
+- Validation : build (deux solutions), tests, sample.
+- Commit : `feat(camera-track): add Hermite keys to camera tracks`
+
+### ⏳ T5.3 — Vérification de la phase 5
+
+- Objectif : `verifier` indépendant sur T5.1 et T5.2.
+- Commit : seulement si une correction est demandée.
+
+---
+
+## Phase 6 — Cadence d'affichage
+
+### ⏳ T6.1 — Réglages modifiables en cours de partie
+
+- Objectif : `DisplaySettings` et `ApplyDisplaySettings` portent aussi le pas fixe ou variable, la cadence du pas fixe (`TargetElapsedTime`) et un plafond facultatif en pas variable (P6) ; appliqués sans redémarrage, persistés comme la VSync. Les valeurs par défaut restent celles d'aujourd'hui. ADR (numéro libre suivant, D10).
+- Fichiers : `CasaEngineGame.cs`, `DisplaySettings.cs`, `DisplaySettingsPersistence.cs`, `ProjectSettings.cs` et `ProjectSettingsHelper.cs` si un champ de projet est ajouté (additif), ADR, `docs/engine/`, tests, démo (touche pour changer de mode dans `RenderInterpolationDemo`).
+- Étapes :
+  1. Lire ce que `DemosGame.cs:659-677` fait déjà du pas fixe pour ne pas le casser.
+  2. Tests des réglages (lecture, écriture, valeurs par défaut).
+  3. Démo : passer de pas fixe 60 Hz à 120 Hz, puis à pas variable avec et sans VSync, en cours de route, l'interpolation restant lisse.
+- Validation : build, tests, démo ; 🧪 jusqu'à la vue de l'auteur.
+- Commit : `feat(application): change the display rate settings at run time`
+
+---
+
+## Phase 7 — Recette et fin
+
+### ⏳ T7.1 — Recette de l'auteur
+
+- Objectif : l'auteur regarde `RenderInterpolationDemo`, `CutsceneManualClockDemo` et `Projects/VideoCameraTrackSample`, avec et sans interpolation, dans les modes de cadence.
+- Validation : accord de l'auteur ; ADR-0317 et les deux autres restent `Proposed` jusqu'à sa décision.
+- Commit : `docs(plan): record the acceptance of render interpolation`
+
+---
+
+## Points ouverts
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| P1 | **Où interpoler.** (a) **Recommandé** : dans `LocalTransform` des racines attachées, pendant une portée de rendu ouverte autour de tout le dessin ; tout lecteur passe par `LocalTransform`, donc les chemins de dessin suivent sans être touchés, sauf `RenderProjectionComponent` à dérivation non identité, refusé (T2.3). Le code de jeu qui tourne dans le dessin (`GameplayProxy.Draw`, composants dessinés, `AfterRenderPipeline`, interface) voit la transform de rendu, et une garde en `DEBUG` interdit d'y écrire une transform. (b) À chaque lecteur de dessin, par une nouvelle propriété `RenderWorldMatrix` : plus explicite, mais une vingtaine de fichiers à toucher et un chemin oublié reste saccadé. | T2.2 |
+| P2 | Pendant un fondu enchaîné ou avec un graphe d'animation, le temps de rendu donné est ignoré et la pose logique sert : (a) **recommandé**, (b) échantillonner aussi les deux clips du fondu au temps de rendu. | T3.2 |
+| P3 | La culture reste sur les boîtes logiques (un pas d'écart au plus) : (a) **recommandé**, (b) élargir les boîtes des entités attachées. | T2.3 |
+| P4 | Les particules émettent à la position logique, à la mise à jour : (a) **recommandé**, (b) les émettre à la position interpolée. | T0.1 |
+| P5 | **Rotation des clés Hermite.** (a) **Recommandé** : quaternion par clé, interpolation sphérique cubique (SQUAD) avec tangentes calculées, ou données en quaternions facultatifs ; garde le roulis et le format de clé actuel. (b) Point visé et vecteur haut par clé, Hermite par composante : plus lisible, sans roulis. | T5.2 |
+| P6 | Plafond de cadence en pas variable : MonoGame n'en a pas. (a) **Recommandé** : attente dans la boucle du jeu jusqu'à l'échéance (`Thread.Sleep` puis attente active courte) ; (b) pas de plafond, seulement la VSync. | T6.1 |
+
+## Hors périmètre
+
+- Le menu d'options d'un jeu qui exposera la cadence.
+- Un éditeur des clés de piste caméra (ADR-0266) ; une piste Hermite s'édite en texte.
+- L'interpolation des sprites animés 2D et des tilemaps animées (aucune demande).
+- Les fondus et effets plein écran, qui ne sont pas des transformations.
