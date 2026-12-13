@@ -118,7 +118,7 @@ With `"interpolation": "hermite"` a key may give tangents, per frame of the trac
 ```
 
 - The field of view stays in the bounds of the camera; the depth range between the planes of its two keys. Positions follow the tangents, overshoot included.
-- Rotations are put on the hemisphere of the key before them at load: the track turns the short way and never changes sign. The spherical blends of SQUAD follow the arcs as given, so the rotation stays continuous whatever the controls.
+- Rotations are put on the hemisphere of the key before them at load: the track turns the short way and never changes sign. A given control must be within 90 degrees of rotation of its key, as the computed ones are (else a load error): the rotation then stays continuous.
 - A value that huge tangents would make infinite or not a number blends linearly instead.
 - Tangents on a `step` or `linear` track, or depth range tangents without a depth range, are load errors naming the key and the field.
 

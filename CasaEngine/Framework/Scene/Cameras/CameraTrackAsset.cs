@@ -420,8 +420,21 @@ public sealed class CameraTrackAsset
         }
 
         control.Normalize();
-        return Quaternion.Dot(control, key) < 0f ? -control : control;
+        control = Quaternion.Dot(control, key) < 0f ? -control : control;
+
+        // Within a quarter turn of rotation of its key, as every computed control is: farther, the curve of the keys and the
+        // curve of the controls of SQUAD can come to opposite rotations, where their blend has no direction and the camera
+        // would turn half a turn at once.
+        if (Quaternion.Dot(control, key) < MaxControlDot)
+        {
+            throw Invalid(name, index, field, "must be within 90 degrees of rotation of the rotation of its key");
+        }
+
+        return control;
     }
+
+    // Cosine of 45 degrees between two unit quaternions: 90 degrees between the rotations they stand for.
+    private const float MaxControlDot = 0.70710677f;
 
     /// <summary>
     /// Gives the pose at <paramref name="frame"/>. False, with a default pose, before the first key. Allocates nothing.

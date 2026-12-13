@@ -510,24 +510,62 @@ public sealed class CameraTrackAssetTests
     }
 
     [Fact]
-    public void Hermite_ControlsFarFromEachOther_KeepTheRotationContinuous()
+    public void Hermite_AControlMoreThanAQuarterTurnFromItsKey_IsRefused()
     {
-        // Same key rotation at both ends, controls 170 degrees about opposite axes: the arc between the controls goes the long
-        // way, and the curve of the keys and the curve of the controls end up more than 90 degrees apart in the middle. A slerp
-        // that takes the other hemisphere there would snap the camera half a turn; the rotation must stay continuous.
-        var a0 = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(170f));
-        var b1 = Quaternion.CreateFromAxisAngle(Vector3.Down, MathHelper.ToRadians(170f));
-        var asset = Parse(Track(
-            Key(0, extra: $"\"rotation_out_tangent\": {Format(a0)}") + "," + Key(4, 1f, extra: $"\"rotation_in_tangent\": {Format(b1)}"),
-            Hermite));
+        // Controls this far let the curve of the keys and the curve of the controls reach opposite rotations, where SQUAD
+        // turns the camera half a turn at once (a key at identity with an out control at -178 degrees, a key at 170 degrees
+        // with an in control at 348 degrees, about the same axis).
+        var a0 = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(-178f));
+        AssertError(Track(Key(0, extra: $"\"rotation_out_tangent\": {Format(a0)}") + "," + Key(4), Hermite),
+            "key 0: invalid rotation_out_tangent");
 
-        Assert.True(asset.TrySample(0.0, out var previous));
-        for (var frame = 0.01; frame <= 4.0; frame += 0.01)
+        var q1 = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(170f));
+        var b1 = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(348f));
+        AssertError(Track(Key(0) + "," + Key(4, rotation: Format(q1), extra: $"\"rotation_in_tangent\": {Format(b1)}"), Hermite),
+            "key 1: invalid rotation_in_tangent");
+
+        // 91 degrees of rotation is refused, 89 is read.
+        AssertError(Track(Key(0, extra: $"\"rotation_out_tangent\": {Format(Quaternion.CreateFromAxisAngle(Vector3.Right, MathHelper.ToRadians(91f)))}") + "," + Key(4), Hermite),
+            "key 0: invalid rotation_out_tangent");
+        Parse(Track(Key(0, extra: $"\"rotation_out_tangent\": {Format(Quaternion.CreateFromAxisAngle(Vector3.Right, MathHelper.ToRadians(89f)))}") + "," + Key(4), Hermite));
+    }
+
+    [Fact]
+    public void Hermite_ControlsAsFarAsAllowed_KeepTheRotationContinuous()
+    {
+        // Keys up to 179 degrees apart, given controls 89 degrees of rotation from their keys in seeded random directions: the
+        // rotation moves continuously, without a half-turn snap, on every track.
+        var random = new Random(1234);
+        Quaternion RandomUnit()
         {
-            Assert.True(asset.TrySample(frame, out var pose));
-            Assert.Equal(1f, pose.Rotation.Length(), 4);
-            Assert.True(Quaternion.Dot(previous.Rotation, pose.Rotation) > 0.99f, $"Jump at frame {frame}.");
-            previous = pose;
+            var q = new Quaternion((float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f,
+                (float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f);
+            return Quaternion.Normalize(q);
+        }
+
+        Quaternion Turned(Quaternion key, float degrees)
+        {
+            var axis = Vector3.Normalize(new Vector3((float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f));
+            return Quaternion.Normalize(key * Quaternion.CreateFromAxisAngle(axis, MathHelper.ToRadians(degrees)));
+        }
+
+        for (var track = 0; track < 200; track++)
+        {
+            var q0 = RandomUnit();
+            var q1 = Turned(q0, track % 2 == 0 ? 179f : (float)random.NextDouble() * 179f);
+            var asset = Parse(Track(
+                Key(0, rotation: Format(q0), extra: $"\"rotation_out_tangent\": {Format(Turned(q0, 89f))}")
+                + "," + Key(4, 1f, rotation: Format(q1), extra: $"\"rotation_in_tangent\": {Format(Turned(q1, 89f))}"),
+                Hermite));
+
+            Assert.True(asset.TrySample(0.0, out var previous));
+            for (var frame = 0.005; frame <= 4.0; frame += 0.005)
+            {
+                Assert.True(asset.TrySample(frame, out var pose));
+                Assert.Equal(1f, pose.Rotation.Length(), 4);
+                Assert.True(Quaternion.Dot(previous.Rotation, pose.Rotation) > 0.99f, $"Track {track}: jump at frame {frame}.");
+                previous = pose;
+            }
         }
     }
 
