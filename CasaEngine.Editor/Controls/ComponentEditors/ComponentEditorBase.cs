@@ -63,61 +63,6 @@ public abstract class ComponentEditorBase
         };
     }
 
-    protected MGTextBlock CreateReadOnlyValue(string text)
-    {
-        return new MGTextBlock(Window, string.IsNullOrWhiteSpace(text) ? "<none>" : text)
-        {
-            WrapText = true,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-    }
-
-    /// <summary>A section whose content is built by hand; <see cref="AddSection"/> shows it as one row of its category.</summary>
-    protected ComponentSection CreateSection(string headerText, bool isExpanded = true) => new(headerText, isExpanded);
-
-    /// <summary>Adds a section built by hand as a category holding one row across both columns.</summary>
-    protected static void AddSection(InspectorBuilder builder, ComponentSection section)
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-        if (section?.Content == null)
-        {
-            return;
-        }
-
-        builder.Category(section.HeaderText)
-            .ExpandedByDefault(section.IsExpanded)
-            .CustomRow("Content", section.Content, spansRow: true);
-    }
-
-    protected MGGrid CreatePropertyGrid()
-    {
-        var grid = new MGGrid(Window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Top,
-            ColumnSpacing = 8,
-            RowSpacing = 6,
-        };
-
-        grid.AddColumn(GridLength.CreatePixelLength(160));
-        grid.AddColumn(GridLength.CreateWeightedLength(1));
-        return grid;
-    }
-
-    protected int AddPropertyRow(MGGrid grid, int rowIndex, string label, MGElement editor)
-    {
-        grid.AddRow(GridLength.Auto);
-
-        grid.TryAddChild(rowIndex, 0, new MGTextBlock(Window, label)
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        editor.HorizontalAlignment = HorizontalAlignment.Stretch;
-        grid.TryAddChild(rowIndex, 1, editor);
-        return rowIndex + 1;
-    }
-
     /// <summary>
     /// Adds the category <paramref name="headerText"/> with the properties of <paramref name="target"/> the editor edits, less
     /// <paramref name="excludedPropertyNames"/> and those <paramref name="includeProperty"/> refuses. Returns false, adding
@@ -288,23 +233,4 @@ public abstract class ComponentEditorBase
             EffectiveHistoryContext,
             new EditorDelegateCommand(description, execute, undo));
     }
-}
-
-/// <summary>A section of a component editor whose content is built by hand (a grid, a list of fixtures...).</summary>
-public sealed class ComponentSection
-{
-    internal ComponentSection(string headerText, bool isExpanded)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(headerText);
-        HeaderText = headerText;
-        IsExpanded = isExpanded;
-    }
-
-    public string HeaderText { get; }
-
-    public bool IsExpanded { get; }
-
-    public MGElement Content { get; private set; }
-
-    public void SetContent(MGElement content) => Content = content;
 }
