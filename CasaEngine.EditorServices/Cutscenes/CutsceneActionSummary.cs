@@ -57,7 +57,7 @@ public static class CutsceneActionSummary
 
     private static string EntitySuffix(string entity) => string.IsNullOrEmpty(entity) ? string.Empty : $"  at {entity}";
 
-    /// <summary>Where a sound plays (ADR-0303, ADR-0315): "  at entity", "  at entity:bone", then "  (follow)" when it follows.</summary>
+    /// <summary>Where a sound plays (ADR-0303, ADR-0316): "  at entity", "  at entity:bone", then "  (follow)" when it follows.</summary>
     private static string SoundSourceSuffix(PlaySoundCutsceneActionData playSound)
         => EntitySuffix(playSound.EntityName)
            + (string.IsNullOrEmpty(playSound.EntityName) || string.IsNullOrEmpty(playSound.Bone) ? string.Empty : $":{playSound.Bone}")

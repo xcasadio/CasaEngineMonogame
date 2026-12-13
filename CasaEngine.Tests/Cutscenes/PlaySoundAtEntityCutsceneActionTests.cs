@@ -379,7 +379,7 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
         Assert.Equal(CutsceneRuntimeState.Playing, State(fixture.World));
     }
 
-    /// <summary>The sound, then a long wait, so the play outlives the action and its follow can run (ADR-0315 P4).</summary>
+    /// <summary>The sound, then a long wait, so the play outlives the action and its follow can run (ADR-0316 P4).</summary>
     private static SequenceCutsceneActionData FollowThenWait(PlaySoundCutsceneActionData sound)
     {
         var sequence = new SequenceCutsceneActionData();

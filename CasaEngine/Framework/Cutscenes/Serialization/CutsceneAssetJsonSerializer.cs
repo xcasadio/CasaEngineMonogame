@@ -145,7 +145,7 @@ public static class CutsceneAssetJsonSerializer
                     node["entity"] = playSoundAction.EntityName;
                 }
 
-                // ADR-0315: each key only when given, so a file without them is written back as it was.
+                // ADR-0316: each key only when given, so a file without them is written back as it was.
                 if (!string.IsNullOrEmpty(playSoundAction.Bone))
                 {
                     node["bone"] = playSoundAction.Bone;
