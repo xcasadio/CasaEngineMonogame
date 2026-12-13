@@ -11,7 +11,7 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
 
 ## État vérifié du dépôt (2026-12-13)
 
-- Branche créée depuis `origin/main` (`e53cec11e`) : le `main` local avait 50 commits de retard. Les ADR publiées vont jusqu'à 0313 : ce chantier écrit **ADR-0314**.
+- Branche créée depuis `origin/main` (`e53cec11e`) : le `main` local avait 50 commits de retard. Les ADR publiées vont jusqu'à 0313 : ce chantier écrit **ADR-0315**.
 - Sous-modules initialisés dans le worktree (`git submodule update --init MGUI NvgSharp`). MGUI est à `744e414b`, le commit de `origin/main`, égal à `origin/develop`, qui contient `38bc6a8e`, la fusion du chantier précédent. La branche MGUI `feature/inspector-row-errors` est créée à ce commit. Les ADR MGUI vont jusqu'à 0044 : ce chantier écrit **MGUI ADR-0045**. `MGUI/MGUI.Core/UI/Inspector/` contient bien `IInspectorProperty.cs`, `InspectorProperty.cs`, `InspectorRow.cs` et `MGInspector.cs`.
 - 14 vues sont enregistrées dans le dock Inspector (`GameEditor.GetOrCreateInspectorContent`, `GameEditor.cs:1807` et suivantes) : World, UIScreen, Material, Entity, Sprite, Particle, TileMap, Animation2d, Cutscene, AssetPreview, StaticModel, AnimationClip, Texture, Sound.
 - Déjà dans `MGInspector` : le matériau en entier et les composants des panneaux d'entité, à part les sections Physics, StaticModel et SubMesh, qui restent chacune une ligne libre (`ComponentEditorBase.AddSection`).
@@ -129,11 +129,11 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
 
 ### ✅ T0.1 — ADR et plan
 
-- Objectif : enregistrer D1 à D7 dans ADR-0314, qui cite ADR-0307 et ADR-0308, et inscrire ce plan dans l'index.
-- Fichiers : `docs/decisions/0314-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md`, `docs/decisions/README.md`, `docs/tasks/README.md`, ce plan.
+- Objectif : enregistrer D1 à D7 dans ADR-0315, qui cite ADR-0307 et ADR-0308, et inscrire ce plan dans l'index.
+- Fichiers : `docs/decisions/0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md`, `docs/decisions/README.md`, `docs/tasks/README.md`, ce plan.
 - Validation : `bash Tools/check-docs.sh --strict` donne 0 violation.
 - Commit : `docs(editor): plan the inspector control adoption by every inspector view`
-- Note de validation (2026-12-13) : ADR-0314 écrite et indexée, plan inscrit dans `docs/tasks/README.md`, P1 = (b) reporté dans D7.
+- Note de validation (2026-12-13) : ADR-0315 écrite et indexée, plan inscrit dans `docs/tasks/README.md`, P1 = (b) reporté dans D7.
 
 ### ✅ T0.2 — Erreur par propriété dans MGUI
 
@@ -211,7 +211,7 @@ Toute vue affichée dans le dock Inspector contextuel de l'éditeur présente se
 
 Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuilder` et affiché dans un `MGInspector`, avec la recherche et l'état replié sous la clé `<sorte>`. Les écritures passent par `DocumentInspectorHistory` (D2). Les tests du panneau couvrent l'affichage, une écriture, l'annulation et la reprise, et la commande à distance quand elle existe. Les éléments qui ne sont pas des propriétés suivent D4.
 
-### 🧪 T1.1 — TileMap et AssetPreview (lecture seule)
+### ✅ T1.1 — TileMap et AssetPreview (lecture seule)
 
 - Fichiers : `TileMapInspectorPanel.cs`, `AssetPreviewPanel.cs` (`CreateInspectorContent`, détails ajoutés par les aperçus), tests nouveaux.
 - Validation : tests du panneau ; build ; ouverture d'un `.tilemap` et d'un `.glb` dans l'éditeur.
@@ -222,6 +222,7 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
   - AssetPreview : pour les sortes affichées dans l'Inspector, en-tête au-dessus, puis catégories « File » (lignes lues, statut) et « Details » (page de police, faces du cube, échantillon de texte en ligne libre). Le statut se relit par `RefreshValues` ; l'arbre est reconstruit à la fin de `CreateContent` (les détails y sont ajoutés). Les sortes dont les détails restent dans l'onglet (audio exclu : texte, binaire, maillage de collision) gardent leurs lignes dans l'onglet et une note dans l'Inspector.
   - Tests : `TileMapInspectorPanelTests` (3), `AssetPreviewInspectorTests` (2), assistant `InspectorAdoptionAssert`. Build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
   - Reste (🧪) : ouvrir un `.tilemap` et un `.glb` dans l'éditeur et vérifier à l'œil l'affichage de l'Inspector (non fait : l'agent ne peut pas juger le rendu).
+  - Clos le 2026-12-13 avec T2.4 : l'auteur a demandé la fusion après avoir lancé l'éditeur de la branche.
 
 ### ✅ T1.2 — Texture
 
@@ -341,7 +342,7 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
 
 ### ✅ T2.3 — Documentation et vérification
 
-- Objectif : mettre `docs/editor/editor-inspector.md` à jour (vues, historique, limites). Passer ADR-0314 et MGUI ADR-0045 dans leur statut final. Lancer la validation globale et la revue `verifier`.
+- Objectif : mettre `docs/editor/editor-inspector.md` à jour (vues, historique, limites). Passer ADR-0315 et MGUI ADR-0045 dans leur statut final. Lancer la validation globale et la revue `verifier`.
 - Commit : `docs(editor): document the inspector control adoption by every view`
 - Revue verifier 2026-12-13 : REFUTED, F1 (P1) et F2, F3 (P2) corrigés : F1, la ligne Script ne lève plus sans classe de script (`ScriptValueEditor` lie toujours sa liste, même vide ; cassait l'inspecteur monde et entité des projets sans assembly gameplay) ; F2, `UIScreenInspectorPanel.SetDocument` valide l'édition en cours avant de changer de document, tant que la pile de commandes de l'ancien est attachée ; F3, `EntityDetailsPanel` valide l'édition en cours avant de changer de monde, d'entité ou de composant ; audit des autres vues : `AnimationClipPreviewPanel.LoadAsset` ne validait rien, corrigé, les autres `LoadAsset` et `ReloadFromDisk` le faisaient déjà. Tests : `InspectorPendingEditTests` (4). Différés : voir O2 à O9.
 - Relecture ciblée (`verifier`, 2026-12-13) : CONFIRMED.
@@ -350,13 +351,14 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
   - Suite complète : 11971/11973 ; les 2 échecs sont les instabilités connues (allocation WalkMesh, temporisation OpenAL), vertes en relance seule.
   - Remarque P4 différée : l'assertion finale du test F3 accepte aussi une valeur perdue.
 - Documentation : `docs/editor/editor-inspector.md` réécrite (Implemented) : tableau des 14 vues, chemin d'historique, clés de réglages, limites.
-- ADR-0314 et MGUI ADR-0045 restent `Proposed` jusqu'à la recette de l'auteur (T2.4).
+- ADR-0315 et MGUI ADR-0045 restent `Proposed` jusqu'à la recette de l'auteur (T2.4) ; acceptées le 2026-12-13 avec la fusion.
 
-### ⏳ T2.4 — Recette de l'auteur
+### ✅ T2.4 — Recette de l'auteur
 
 - Validation : la recette ci-dessus, vue par vue, selon le tableau de la validation globale.
 
 - Objectif : la recette de la validation globale, faite par l'auteur dans l'éditeur.
+- Note (2026-12-13) : l'auteur a lancé l'éditeur de la branche puis a demandé « fusionne et pousse », sans défaut signalé. ADR-0315 (renumérotée : 0314 était prise sur `origin/main`) et MGUI ADR-0045 passent `Accepted`. Branche fusionnée dans `main` et poussée, MGUI `feature/inspector-row-errors` dans `develop`.
 
 ---
 

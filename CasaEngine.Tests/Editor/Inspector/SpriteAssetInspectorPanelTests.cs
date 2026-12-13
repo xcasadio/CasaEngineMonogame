@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The Inspector of a <c>.sprite</c> document shows the texture rectangle, the origin, and one group per socket and per collision
-/// shape in one <see cref="MGInspector"/> (ADR-0314, plan T1.6); every value, and every add or remove, is an entry of the editor history,
+/// shape in one <see cref="MGInspector"/> (ADR-0315, plan T1.6); every value, and every add or remove, is an entry of the editor history,
 /// and undo and redo put it back. The project path and the editor history are global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

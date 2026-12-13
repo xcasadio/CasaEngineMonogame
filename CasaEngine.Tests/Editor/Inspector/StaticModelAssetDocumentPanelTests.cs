@@ -18,7 +18,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The Inspector of a <c>.staticModel</c> document shows one group per mesh, and per sub-mesh, with the material as an asset property
-/// in one <see cref="MGInspector"/> (ADR-0314, plan T1.3); a material edit or a reset is an entry of the editor history. The project path
+/// in one <see cref="MGInspector"/> (ADR-0315, plan T1.3); a material edit or a reset is an entry of the editor history. The project path
 /// and the editor history are global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

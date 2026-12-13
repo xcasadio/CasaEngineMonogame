@@ -64,7 +64,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
 
     public bool IsDirty => _isDirty;
 
-    /// <summary>True when the document is modified: its history says so (ADR-0314, D2), or a change that no history holds marked the panel.</summary>
+    /// <summary>True when the document is modified: its history says so (ADR-0315, D2), or a change that no history holds marked the panel.</summary>
     public bool IsModified => _isDirty || _history.IsModified;
 
     public event Action<SpriteAssetInspectorPanel>? DirtyStateChanged;

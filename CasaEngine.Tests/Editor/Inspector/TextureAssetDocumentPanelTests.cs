@@ -12,7 +12,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The Inspector of a <c>.texture</c> document shows the image and the sampler fields in one <see cref="MGInspector"/> (ADR-0314, plan
+/// The Inspector of a <c>.texture</c> document shows the image and the sampler fields in one <see cref="MGInspector"/> (ADR-0315, plan
 /// T1.2), and a sampler edit is an entry of the editor history: undo and redo put the sampler back and the modified state follows.
 /// The project path and the editor history are global state, hence the serialized collection.
 /// </summary>

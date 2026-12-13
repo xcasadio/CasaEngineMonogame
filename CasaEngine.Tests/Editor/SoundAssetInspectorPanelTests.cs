@@ -297,7 +297,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         }
     }
 
-    // ───────────────────────── editor history (ADR-0314) ─────────────────────────
+    // ───────────────────────── editor history (ADR-0315) ─────────────────────────
 
     private string UseAHistoryContext(Rig rig)
     {

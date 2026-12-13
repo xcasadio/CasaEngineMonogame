@@ -22,7 +22,7 @@ public class AssetDocumentHistoryContextTests
     [Fact]
     public void FromDocument_WithTheSoundDocument_ReturnsTheSoundContext()
     {
-        // ADR-0314: a sound document has its own history context, like the other assets.
+        // ADR-0315: a sound document has its own history context, like the other assets.
         var document = new EditorDocumentContext(EditorDocumentKind.Sound, "panel_sound_deadbeef", "Sound", null);
 
         var context = EditorHistoryContext.FromDocument(document);

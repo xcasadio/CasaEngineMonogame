@@ -18,7 +18,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The Physics, StaticModel and StaticModel sub-mesh components show their sections as categories of the panel inspector, not as
-/// hand-made grids (ADR-0314, plan T2.2): the fixtures are groups, every value is a property, and a write is one entry of the editor
+/// hand-made grids (ADR-0315, plan T2.2): the fixtures are groups, every value is a property, and a write is one entry of the editor
 /// history. The project path, the asset catalog and the editor history are global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

@@ -19,7 +19,7 @@ namespace CasaEngine.Editor.Controls;
 /// <summary>
 /// Dockable panel that shows and edits the properties of the currently
 /// selected <see cref="UIScreenNode"/> via the shared
-/// <see cref="UIScreenSelectionService"/>, in one <see cref="MGInspector"/> (ADR-0314): the name, then one property per
+/// <see cref="UIScreenSelectionService"/>, in one <see cref="MGInspector"/> (ADR-0315): the name, then one property per
 /// descriptor of the control type, by category. Every value is written through the <see cref="UICommandStack"/>, which is the
 /// editor history of the document; a text typed in a field is validated by Enter or when the field loses the focus, and the
 /// edits of a field that keeps the focus are one undo step (the text transaction). The reason a text is refused is the error

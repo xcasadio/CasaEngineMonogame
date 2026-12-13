@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The Inspector of a <c>.particle</c> document shows the asset and one group per emitter in one <see cref="MGInspector"/>
-/// (ADR-0314, plan T1.7); every row writes through the snapshot history of the panel, so each edit, add and remove is one entry
+/// (ADR-0315, plan T1.7); every row writes through the snapshot history of the panel, so each edit, add and remove is one entry
 /// that undo and redo put back. Undo replaces the asset by one rebuilt from the snapshot, hence <c>Panel.LoadedAsset</c> is read
 /// again after each. The project path and the editor history are global state, hence the serialized collection.
 /// </summary>

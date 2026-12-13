@@ -12,7 +12,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The Inspector of a UI screen shows the name and the properties of the selected node in one <see cref="MGInspector"/> (ADR-0314, plan T1.10):
+/// The Inspector of a UI screen shows the name and the properties of the selected node in one <see cref="MGInspector"/> (ADR-0315, plan T1.10):
 /// every value goes through the <see cref="UICommandStack"/>, a refused text is explained as the error message of its row, the
 /// preview is patched through <c>PropertyModified</c>, and a field that keeps the focus is one undo step. The asset catalogue is
 /// global state, hence the serialized collection.

@@ -12,7 +12,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The Inspector of an animation clip shows the playback settings (Loop, Apply Root Motion, Speed, Blend Weight) in one
-/// <see cref="MGInspector"/> (ADR-0314, plan T1.4, D7); each validated value is an entry of the editor history, in the history context of the
+/// <see cref="MGInspector"/> (ADR-0315, plan T1.4, D7); each validated value is an entry of the editor history, in the history context of the
 /// document, and undo and redo put it back. The panel is built without a clip and without a runtime: only the settings are exercised.
 /// The editor history is global state, hence the serialized collection.
 /// </summary>

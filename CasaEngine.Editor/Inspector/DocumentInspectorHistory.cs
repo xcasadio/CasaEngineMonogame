@@ -21,7 +21,7 @@ internal enum DocumentChangeOutcome
 
 /// <summary>
 /// Runs a change made from the Inspector of a document as one entry of the editor history, in the history context of that
-/// document (ADR-0314, D2). It is the pattern of <c>ParticleAssetInspectorPanel.ApplyChange</c> made shared: a serialized
+/// document (ADR-0315, D2). It is the pattern of <c>ParticleAssetInspectorPanel.ApplyChange</c> made shared: a serialized
 /// snapshot of the document before and after the change, no entry when both are equal, and a command that puts the snapshot
 /// back; or, when a snapshot costs too much, the value before and after.
 /// </summary>

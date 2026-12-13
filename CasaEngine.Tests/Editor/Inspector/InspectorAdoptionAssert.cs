@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
 
-/// <summary>Checks shared by the adoption tests of the Inspector views (ADR-0314): the content holds one <see cref="MGInspector"/>,
+/// <summary>Checks shared by the adoption tests of the Inspector views (ADR-0315): the content holds one <see cref="MGInspector"/>,
 /// and no editing control of a property row sits outside it.</summary>
 internal static class InspectorAdoptionAssert
 {

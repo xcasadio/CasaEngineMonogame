@@ -11,7 +11,7 @@ namespace CasaEngine.Editor.Controls;
 
 /// <summary>
 /// The Inspector content of a TileMap document: the map and its selected layer as read-only properties of an
-/// <see cref="MGInspector"/> (ADR-0314, D1 and D5). Nothing is edited from here, so nothing is written to the history.
+/// <see cref="MGInspector"/> (ADR-0315, D1 and D5). Nothing is edited from here, so nothing is written to the history.
 /// </summary>
 internal sealed class TileMapInspectorPanel
 {

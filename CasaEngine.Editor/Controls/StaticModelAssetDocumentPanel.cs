@@ -89,7 +89,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
 
     /// <summary>
     /// Gives the panel the id of its history context (the id of its tab). From then on a material edit is an entry of the editor
-    /// history (ADR-0314, D2) and the modified state of the document is the history's, not the panel's own flag; without it an
+    /// history (ADR-0315, D2) and the modified state of the document is the history's, not the panel's own flag; without it an
     /// edit only marks the panel modified.
     /// </summary>
     public void SetHistoryContextId(string historyContextId)

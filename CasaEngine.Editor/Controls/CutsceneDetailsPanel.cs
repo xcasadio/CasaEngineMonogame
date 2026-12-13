@@ -21,7 +21,7 @@ using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// The Inspector view of a cutscene document (ADR-0136, ADR-0314): the properties of the selected action in one
+/// The Inspector view of a cutscene document (ADR-0136, ADR-0315): the properties of the selected action in one
 /// <see cref="MGInspector"/>, one property per field of the action by its kind (a choice, a number, a flag, an enumeration, a colour, a
 /// vector, a text), each with the reason of its last refusal under it. Without a selection it shows the cutscene: its
 /// file, its roles, its validation and the state of the editor play mode. It never edits the asset itself: every write goes through

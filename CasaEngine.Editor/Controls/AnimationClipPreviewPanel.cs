@@ -123,7 +123,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
     /// <summary>
     /// Gives the panel the id of its history context (the id of its tab). From then on a playback setting validated in the
-    /// Inspector (Loop, Apply Root Motion, Speed, Blend Weight) is an entry of the editor history (ADR-0314, D7): Ctrl+Z puts the
+    /// Inspector (Loop, Apply Root Motion, Speed, Blend Weight) is an entry of the editor history (ADR-0315, D7): Ctrl+Z puts the
     /// previous value back and the preview follows. The settings are not data of the asset: nothing is saved.
     /// </summary>
     public void SetHistoryContextId(string historyContextId)

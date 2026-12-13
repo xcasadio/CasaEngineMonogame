@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The Inspector of a <c>.anim2d</c> document shows the animation type, then the part of the selected lane or the selected timeline item,
-/// in one <see cref="MGInspector"/> (ADR-0314, plan T1.8); every value is an entry of the editor history, and undo and redo put it back.
+/// in one <see cref="MGInspector"/> (ADR-0315, plan T1.8); every value is an entry of the editor history, and undo and redo put it back.
 /// The panel runs without a runtime here: there is no preview world, only the document and the Inspector. The project path and the
 /// editor history are global state, hence the serialized collection.
 /// </summary>

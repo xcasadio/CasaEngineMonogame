@@ -25,7 +25,7 @@ public sealed class EditorAutomationOptions
     public string SetParticlePropertyValue { get; private set; }
     public bool ParticleUndoRedoSmoke { get; private set; }
 
-    /// <summary>The undo smoke of a document opened by <c>--open-asset</c> (<c>--document-undo-smoke</c>, ADR-0314): a sound, a texture, a
+    /// <summary>The undo smoke of a document opened by <c>--open-asset</c> (<c>--document-undo-smoke</c>, ADR-0315): a sound, a texture, a
     /// static model or a sprite is edited, undone, redone, reloaded and closed, and each step is reported in the diagnostics.</summary>
     public bool DocumentUndoSmoke { get; private set; }
     public string SetMaterialPropertyKey { get; private set; }

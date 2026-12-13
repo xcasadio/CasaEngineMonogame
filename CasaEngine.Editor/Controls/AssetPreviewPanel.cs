@@ -41,7 +41,7 @@ namespace CasaEngine.Editor.Controls;
 /// A kind shown in the standard viewport (ADR-0307, <see cref="UsesStandardViewport"/>: a 3D model, and the pictures drawn as
 /// flat quads in the front 2D viewport) puts the file name, the lines, the status and the extra details (the sample of a bitmap
 /// font, the pages, the order of the cube faces) in <see cref="CreateInspectorContent"/>, as read-only properties of an
-/// <see cref="MGInspector"/> (ADR-0314, D5), and only the viewport in <see cref="CreateContent"/>; the other kinds keep everything in the tab.
+/// <see cref="MGInspector"/> (ADR-0315, D5), and only the viewport in <see cref="CreateContent"/>; the other kinds keep everything in the tab.
 /// </remarks>
 /// <remarks>
 /// The GPU textures and the model of the preview are created when the content is built and released by

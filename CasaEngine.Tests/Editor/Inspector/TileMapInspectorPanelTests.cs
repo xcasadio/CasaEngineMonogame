@@ -10,7 +10,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The Inspector of a TileMap document shows the map and its selected layer as read-only properties of one <see cref="MGInspector"/>
-/// (ADR-0314, plan T1.1, D5); there is nothing to write, so nothing goes to the history.
+/// (ADR-0315, plan T1.1, D5); there is nothing to write, so nothing goes to the history.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class TileMapInspectorPanelTests

@@ -13,7 +13,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The Inspector of a read-only file preview shows the lines read from the file and the status as read-only properties of one
-/// <see cref="MGInspector"/> (ADR-0314, plan T1.1, D5). A kind that keeps its details in its tab shows a note instead. No GPU is needed:
+/// <see cref="MGInspector"/> (ADR-0315, plan T1.1, D5). A kind that keeps its details in its tab shows a note instead. No GPU is needed:
 /// only the Inspector content is built, never the viewport.
 /// </summary>
 public sealed class AssetPreviewInspectorTests : IDisposable

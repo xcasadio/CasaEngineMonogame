@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// <see cref="DocumentInspectorHistory"/> (ADR-0314, D2): a change made from the Inspector of a document is one entry of the editor history,
+/// <see cref="DocumentInspectorHistory"/> (ADR-0315, D2): a change made from the Inspector of a document is one entry of the editor history,
 /// in the context of the document; an unchanged value adds nothing; undo and redo put the document back and the modified state follows.
 /// </summary>
 public sealed class DocumentInspectorHistoryTests : IDisposable
