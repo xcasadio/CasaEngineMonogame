@@ -401,8 +401,63 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             throw new InvalidOperationException($"The component '{Name}' is already attached to another render interpolation clock.");
         }
 
+        ThrowIfARenderProjectionMovesAway();
+
         clock.Attach(_localTransform.AttachRenderScope(clock));
         RenderInterpolationClock = clock;
+    }
+
+    // A render projection that derives or snaps its place does it in Update from the logic position of the root: drawn under
+    // an interpolated root, it would be off by the interpolation (ADR-0317). Under a policy that renders where it simulates,
+    // it stays on its root and follows it.
+    private void ThrowIfARenderProjectionMovesAway()
+    {
+        var projection = FindRenderProjection(this);
+        if (projection == null && Owner != null)
+        {
+            foreach (var component in Owner.Components)
+            {
+                projection ??= component is SceneComponent sceneComponent ? FindRenderProjection(sceneComponent) : null;
+            }
+
+            projection ??= Owner.RootComponent != null ? FindRenderProjection(Owner.RootComponent) : null;
+        }
+
+        if (projection == null)
+        {
+            return;
+        }
+
+        string entityName = Owner?.Name ?? Name;
+        var policy = Owner?.World?.PhysicsWorld?.SpacePolicy;
+        if (policy == null)
+        {
+            throw new InvalidOperationException($"The entity '{entityName}' carries a {nameof(RenderProjectionComponent)}: attach it to a render interpolation clock once it is in a world with physics, whose space policy decides whether the projection follows its root (ADR-0317).");
+        }
+
+        if (projection.MovesAwayFromItsRoot(policy))
+        {
+            throw new InvalidOperationException($"The entity '{entityName}' cannot be drawn interpolated: its {nameof(RenderProjectionComponent)} places itself from the logic position of its root (space policy '{policy.Name}', snap to pixel {projection.SnapToPixel}) (ADR-0317).");
+        }
+    }
+
+    private static RenderProjectionComponent FindRenderProjection(SceneComponent component)
+    {
+        if (component is RenderProjectionComponent projection)
+        {
+            return projection;
+        }
+
+        for (int index = 0; index < component.Children.Count; index++)
+        {
+            var found = FindRenderProjection(component.Children[index]);
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Detaches this component from its render interpolation clock: it is drawn at its logic state again.</summary>
