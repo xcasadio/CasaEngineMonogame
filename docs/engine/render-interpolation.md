@@ -63,6 +63,9 @@ Releasing a clock while it is drawn closes its scope.
 - Skinned meshes: a `SkinnedMeshComponent` whose entity root is attached draws a palette blended between the poses of its
   two last steps; the animation state is never changed. The pose of a step is read once its frame is over (first drawing
   after the commit, or next commit). Morph weights are not blended. Bounds stay on the logic palette.
+  `SetRenderAnimationTime(seconds)` gives the time at which the next captured step samples the clip of the current state
+  (looped or clamped as it plays), for a driver whose logic time is not the time to draw; ignored during a cross-fade,
+  with an animation graph or an enabled layer, and without post-processing (constraints, foot lock).
 - Step systems and manual-clock cutscene directors are not interpolated yet (later phases of ADR-0318).
 
 ## Demo

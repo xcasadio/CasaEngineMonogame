@@ -16,6 +16,8 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     private readonly Dictionary<string, MorphRuntimeMesh> _morphRuntimeMeshesByName = new(StringComparer.Ordinal);
     private readonly Dictionary<RiggedModel.RiggedModelMesh, MorphRuntimeMesh> _morphRuntimeMeshesByMesh = new();
     private readonly MorphChannelSampler _morphChannelSampler = new();
+    private readonly AnimationClipSampler _renderTimeSampler = new();
+    private SkeletonPoseLocal _renderTimePose;
     private int _currentAnimationIndex;
 
     public SkinnedMeshAnimationRuntime(RiggedModel riggedModel)
@@ -347,6 +349,44 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
             if (string.Equals(_animationClips[clipIndex].Name, animationName, StringComparison.Ordinal))
             {
                 animationIndex = clipIndex;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Samples the clip of the current state at <paramref name="timeSeconds"/> (looped or clamped as the state plays it) into
+    /// <paramref name="destination"/>, for a render pose (ADR-0318). Nothing of the playback state changes. False, and nothing
+    /// written, during a cross-fade, with an animation graph or an enabled layer, or without a playing clip: the logic pose is
+    /// then the one to draw. The pose post-processing (constraints, foot lock) is not applied.
+    /// </summary>
+    internal bool TrySampleRenderPose(float timeSeconds, BoneTransform[] destination)
+    {
+        var state = AnimationController.CurrentState;
+        if (state?.Clip == null || AnimationController.HasAnimationGraph || AnimationController.IsCrossFading || HasEnabledLayer())
+        {
+            return false;
+        }
+
+        _renderTimePose ??= new SkeletonPoseLocal(SkeletonDefinition);
+        _renderTimeSampler.Sample(state.Clip, timeSeconds, _renderTimePose, state.Loop);
+        for (var index = 0; index < destination.Length; index++)
+        {
+            destination[index] = _renderTimePose.GetTransform(index);
+        }
+
+        return true;
+    }
+
+    private bool HasEnabledLayer()
+    {
+        var layers = AnimationController.Layers;
+        for (var index = 0; index < layers.Count; index++)
+        {
+            if (layers[index].Enabled && layers[index].Weight > 0f)
+            {
                 return true;
             }
         }

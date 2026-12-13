@@ -655,6 +655,19 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// event keyframes and its looped and finished signals: the pose a cutscene director on a game-driven clock gives a
     /// paused clip at each step (ADR-0304). Does not change <see cref="AnimationPlayGeneration"/>.
     /// </summary>
+    /// <summary>
+    /// Gives the time at which the pose of the next step committed on the clock of the entity root is sampled, on the clip of
+    /// the current state (looped or clamped as it plays), instead of the logic pose (ADR-0318). For a driver whose logic time
+    /// is not the time to draw, such as a director on a game-driven clock. Used for one step only; the animation state does
+    /// not change. Ignored when the root is not attached to a clock, and during a cross-fade, with an animation graph or an
+    /// enabled layer, where the logic pose is drawn.
+    /// </summary>
+    public void SetRenderAnimationTime(float seconds)
+    {
+        SyncRenderPose();
+        _renderPose?.SetRenderAnimationTime(seconds);
+    }
+
     internal void DriveAnimation(float timeSeconds, float elapsedSeconds)
     {
         EnsureAnimationRuntime();

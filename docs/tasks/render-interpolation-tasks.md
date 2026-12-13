@@ -241,7 +241,7 @@ Aucune modification préexistante dans l'arbre de travail.
   - Seule l'horloge de la racine de l'entité du modèle compte : un modèle dans une entité enfant d'une racine attachée suit la transform, pas la pose.
   - 6 tests (`SkinnedMeshRenderPoseTests`) : entre deux pas, palette à `Alpha` 1 égale à la palette logique (et double quaternion), capture différée, palettes logiques hors portée, état du runtime identique avec et sans pose de rendu (`Update`, `SeekAnimation`, `DriveAnimation`, temps, mouvement de racine, boucles, palette), aucune allocation, suivi de l'attache par le composant.
 
-### ⏳ T3.2 — Temps de rendu d'un clip
+### ✅ T3.2 — Temps de rendu d'un clip
 
 - Objectif : `SkinnedMeshComponent.SetRenderAnimationTime(float seconds)` (public) : au prochain `Commit`, la pose instantanée est échantillonnée par `AnimationClipSampler` sur le clip de l'état courant à ce temps (boucle selon l'état), et non prise dans la pose logique ; sans appel, la pose logique sert. Aucun effet sur l'état (D4). Pendant un fondu enchaîné, la pose logique sert (P2).
 - Fichiers : `SkinnedMeshComponent.cs`, `SkinnedMeshAnimationRuntime.cs`, tests du même fichier que T3.1.
@@ -250,6 +250,7 @@ Aucune modification préexistante dans l'arbre de travail.
   2. Tests : temps de rendu sur une clé = pose exacte de la clé ; boucle : temps ramené dans la période ; état inchangé ; graphe d'animation ou fondu : pose logique.
 - Validation : build, tests.
 - Commit : `feat(animation): let a driver give a render time to a skinned mesh clip`
+- Note (2026-12-13) : `SkinnedMeshComponent.SetRenderAnimationTime` passe le temps à la pose de rendu, qui l'applique au prochain pas capturé (capture différée de T3.1), puis l'oublie ; sans horloge sur la racine, rien. `SkinnedMeshAnimationRuntime.TrySampleRenderPose` (interne) échantillonne le clip de l'état courant avec la boucle de l'état (`LoopPeriodSeconds`, ou borné à la durée) dans un tampon alloué une fois. Pose logique (P2) pendant un fondu enchaîné, avec un graphe d'animation, et aussi avec une couche activée de poids non nul : échantillonner le seul clip de base perdrait la couche. Le post-traitement (contraintes, verrouillage des pieds) n'est pas appliqué à une pose échantillonnée. 5 tests ajoutés (11 `SkinnedMeshRenderPoseTests`) : clé et milieu, boucle ramenée dans la période, clip joué une fois borné, état et palette logiques inchangés, un seul pas, fondu enchaîné ignoré, composant sans horloge.
 
 ### ⏳ T3.3 — Vérification de la phase 3
 

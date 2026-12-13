@@ -183,6 +183,66 @@ public sealed class SkinnedMeshRenderPoseTests
         Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
     }
 
+    [Theory]
+    [InlineData(true, 0.5f, 2f)]
+    [InlineData(true, 1.25f, 1f)]
+    [InlineData(false, 3f, 4f)]
+    public void ARenderTime_SamplesTheClipOfTheStateForOneStep_WithoutChangingTheState(bool loop, float renderTime, float expectedX)
+    {
+        var runtime = CreateRuntime();
+        runtime.PlayAnimation(0, loop);
+        var clock = new RenderInterpolationClock(Step);
+        var pose = new SkinnedMeshRenderPose(runtime, clock);
+        clock.Attach(pose);
+        runtime.Update(0.3f);
+        float logicTime = runtime.AnimationTimeSeconds;
+        var logicPalette = (Matrix[])runtime.SkinningPalette.Clone();
+
+        pose.SetRenderAnimationTime(renderTime);
+        clock.Commit();
+        clock.Advance(Step);
+        Assert.Equal(expectedX, DrawnX(clock, pose), 4);
+        Assert.Equal(logicTime, runtime.AnimationTimeSeconds);
+        Assert.Equal(logicPalette, runtime.SkinningPalette);
+
+        // The time was for one step: the next one draws the logic pose.
+        clock.Commit();
+        clock.Advance(Step);
+        Assert.Equal(1.2f, DrawnX(clock, pose), 4);
+    }
+
+    [Fact]
+    public void ARenderTime_DuringACrossFade_IsIgnored()
+    {
+        var runtime = CreateRuntime();
+        runtime.Update(0.3f);
+        runtime.CrossFadeToAnimation(0, 0.5f, true);
+        var clock = new RenderInterpolationClock(Step);
+        var pose = new SkinnedMeshRenderPose(runtime, clock);
+        clock.Attach(pose);
+        float logicX = runtime.SkinningPalette[0].Translation.X;
+
+        pose.SetRenderAnimationTime(0.75f);
+        clock.Commit();
+        clock.Advance(Step);
+
+        Assert.True(runtime.IsAnimationTransitioning);
+        Assert.Equal(logicX, DrawnX(clock, pose), 4);
+    }
+
+    [Fact]
+    public void SetRenderAnimationTime_OnAComponentWithoutAClock_DoesNothing()
+    {
+        var component = CreateEnteredComponent();
+        component.Update(Step);
+        float time = component.AnimationTimeSeconds;
+
+        component.SetRenderAnimationTime(0.5f);
+
+        Assert.Null(GetRenderPose(component));
+        Assert.Equal(time, component.AnimationTimeSeconds);
+    }
+
     [Fact]
     public void ASkinnedMeshComponent_KeepsARenderPoseWhileItsRootIsAttached()
     {

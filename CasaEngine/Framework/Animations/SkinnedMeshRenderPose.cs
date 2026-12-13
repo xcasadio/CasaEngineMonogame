@@ -30,6 +30,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     private bool _canUseDualQuaternion;
     private bool _pending;
     private bool _pendingKeepPrevious;
+    private float? _renderTime;
     private float _pendingFromAlpha = 1f;
     private int _drawnVersion = -1;
     private float _drawnAlpha;
@@ -111,6 +112,16 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         return _runtime.GetMeshNodeTransform(mesh);
     }
 
+    /// <summary>
+    /// Gives the time at which the pose of the next captured step is sampled on the clip of the current state, instead of the
+    /// logic pose (ADR-0318). Used for one step only; ignored during a cross-fade, with an animation graph or an enabled
+    /// layer, where the logic pose is drawn.
+    /// </summary>
+    public void SetRenderAnimationTime(float seconds)
+    {
+        _renderTime = seconds;
+    }
+
     public void CaptureStep(bool keepPrevious, float fromAlpha)
     {
         // A step still waiting for its pose takes the pose as it is now: no drawing came since it was committed.
@@ -128,6 +139,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         ReadPose(_current);
         Array.Copy(_current, _previous, _current.Length);
         _pending = false;
+        _renderTime = null;
         _drawnVersion = -1;
     }
 
@@ -153,6 +165,13 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
                     _previous[index] = Blend(_previous[index], _current[index], _pendingFromAlpha);
                 }
             }
+        }
+
+        float? renderTime = _renderTime;
+        _renderTime = null;
+        if (renderTime is float seconds && _runtime.TrySampleRenderPose(seconds, _current))
+        {
+            return;
         }
 
         ReadPose(_current);
