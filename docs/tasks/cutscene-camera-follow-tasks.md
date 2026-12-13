@@ -1,6 +1,6 @@
 # Plan agent IA — Une piste caméra qui suit une entité ou un os (`PlayCameraTrack` : `follow`, `bone`)
 
-Plan approuvé par l'auteur le 2026-12-13 (« fais toute les taches de maniere autonome ») : le choix du plan aval Q-I7 = A est approuvé (une piste caméra est découpée en morceaux en amont, `PlayCameraTrack` gagne `follow` et `bone`, le format `.cameratrack` ne change pas), l'ADR est réservée sous le numéro 0320, et l'exécution est autonome, sans push ni fusion.
+Plan approuvé par l'auteur le 2026-12-13 (« fais toute les taches de maniere autonome ») : le choix du plan aval Q-I7 = A est approuvé (une piste caméra est découpée en morceaux en amont, `PlayCameraTrack` gagne `follow` et `bone`, le format `.cameratrack` ne change pas), l'ADR est réservée sous le numéro 0320, et l'exécution est autonome, sans push ni fusion. Le 2026-12-14, l'auteur confirme que cet accord couvre ce plan : « Oui, E3 couverte ».
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
