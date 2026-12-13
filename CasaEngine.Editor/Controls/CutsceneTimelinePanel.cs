@@ -80,6 +80,10 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     private readonly Dictionary<Guid, CutsceneTimelineRow> _rowsByTrackId = [];
     private string? _lastRetargetRequest;
     private string? _lastRetargetRefusal;
+
+    // ADR-0314 (P8): the selected actions other than the one of the document, kept by action across a rebuild, and the last group move.
+    private readonly List<CutsceneActionData> _extraSelectedActions = [];
+    private string? _lastGroupMoveRefusal;
     private float? _lastResizeRequestSeconds;
     private string? _lastResizeRefusal;
     private CutsceneTimelineKeyRequest? _lastKeyRequest;
@@ -119,6 +123,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
     /// <summary>Why the last drop on another row was refused, or null when it was done (or there was none).</summary>
     public string? LastRetargetRefusal => _lastRetargetRefusal;
+
+    /// <summary>The selected actions other than the one of the document (ADR-0314), in the order they were added.</summary>
+    public IReadOnlyList<CutsceneActionData> ExtraSelectedActions => _extraSelectedActions;
+
+    /// <summary>Why the last move of several actions was refused, or null when it was done (or there was none).</summary>
+    public string? LastGroupMoveRefusal => _lastGroupMoveRefusal;
 
     /// <summary>The duration an item was last resized to after a drag of its right edge, or null when none was resized.</summary>
     public float? LastResizeRequestSeconds => _lastResizeRequestSeconds;
@@ -181,6 +191,9 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         _timeline.ContextMenuProvider = this;
         _timeline.ItemTimeEditCommitted += OnTimelineItemTimeEditCommitted;
         _timeline.ItemTrackChangeCommitted += OnTimelineItemTrackChangeCommitted;
+        _timeline.SelectedItemsChanged += OnTimelineSelectedItemsChanged;
+        _timeline.ItemsMoveCommitted += OnTimelineItemsMoveCommitted;
+        _timeline.ItemsDeleteRequested += OnTimelineItemsDeleteRequested;
         _timeline.ItemResizeCommitted += OnTimelineItemResizeCommitted;
         _timeline.DeleteRequested += OnTimelineDeleteRequested;
         _timeline.SelectedItemChanged += OnTimelineSelectedItemChanged;
@@ -366,6 +379,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"  - Last drop: {(_lastPlaceRequestSeconds.HasValue ? _lastPlaceRequestSeconds.Value.ToString("0.000", CultureInfo.InvariantCulture) + " s" : "<none>")}; refusal: {_lastPlaceRefusal ?? "<none>"}"));
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  - Last row change: {_lastRetargetRequest ?? "<none>"}; refusal: {_lastRetargetRefusal ?? "<none>"}"));
+        builder.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  - Other selected actions: {_extraSelectedActions.Count}; last group move refusal: {_lastGroupMoveRefusal ?? "<none>"}"));
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"  - Last resize: {(_lastResizeRequestSeconds.HasValue ? _lastResizeRequestSeconds.Value.ToString("0.000", CultureInfo.InvariantCulture) + " s" : "<none>")}; refusal: {_lastResizeRefusal ?? "<none>"}"));
         builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
@@ -462,7 +476,76 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             return;
         }
 
+        // ADR-0314 (P8): a selection made elsewhere (the tree, the Inspector) leaves the group, unless it picks one of its actions.
+        var selected = document.SelectedAction;
+        if (selected == null || !_extraSelectedActions.Remove(selected))
+        {
+            _extraSelectedActions.Clear();
+        }
+
         SelectDocumentActionInTimeline();
+    }
+
+    private void OnTimelineSelectedItemsChanged(IReadOnlyList<TimelineItem> items)
+    {
+        // The first item is the one of the document (OnTimelineSelectedItemChanged selects it); the others are kept here, by action.
+        if (_syncingSelection)
+        {
+            return;
+        }
+
+        _extraSelectedActions.Clear();
+        for (int index = 1; index < items.Count; index++)
+        {
+            if (items[index].Source is CutsceneTimelineItemInfo info && !_extraSelectedActions.Contains(info.Item.Action))
+            {
+                _extraSelectedActions.Add(info.Item.Action);
+            }
+        }
+    }
+
+    private List<CutsceneActionData> GetActions(IReadOnlyList<TimelineItem> items)
+    {
+        var actions = new List<CutsceneActionData>(items.Count);
+        foreach (var item in items)
+        {
+            if (item.Source is CutsceneTimelineItemInfo info && !actions.Contains(info.Item.Action))
+            {
+                actions.Add(info.Item.Action);
+            }
+        }
+
+        return actions;
+    }
+
+    private void OnTimelineItemsMoveCommitted(IReadOnlyList<TimelineItem> items, float offsetSeconds)
+    {
+        // ADR-0314 (P8): every selected action moves by the same offset, as one entry, or nothing moves and the refusal names the action.
+        if (_document == null)
+        {
+            return;
+        }
+
+        _lastGroupMoveRefusal = _document.MoveActionsBy(GetActions(items), offsetSeconds);
+        if (_lastGroupMoveRefusal != null)
+        {
+            Logs.WriteWarning(_lastGroupMoveRefusal);
+        }
+    }
+
+    private void OnTimelineItemsDeleteRequested(IReadOnlyList<TimelineItem> items)
+    {
+        if (_document == null)
+        {
+            _lastDeleteRefusal = "No cutscene is open.";
+            return;
+        }
+
+        _lastDeleteRefusal = _document.RemoveActions(GetActions(items));
+        if (_lastDeleteRefusal == null)
+        {
+            _extraSelectedActions.Clear();
+        }
     }
 
     private void OnTimelineSelectedItemChanged(TimelineItem? item)
@@ -786,10 +869,33 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             }
         }
 
+        // ADR-0314 (P8): the other selected actions keep their items while they are still in the timeline.
+        var extraIds = new List<Guid>(_extraSelectedActions.Count);
+        if (itemId.HasValue)
+        {
+            _extraSelectedActions.RemoveAll(extra => !_itemIds.ContainsKey(extra) || ReferenceEquals(extra, action));
+            foreach (var extra in _extraSelectedActions)
+            {
+                var extraItemIds = _itemIds[extra];
+                for (int index = 0; index < extraItemIds.Length; index++)
+                {
+                    if (extraItemIds[index] != Guid.Empty && _actionsByItemId.ContainsKey(extraItemIds[index]))
+                    {
+                        extraIds.Add(extraItemIds[index]);
+                        break;
+                    }
+                }
+            }
+        }
+        else
+        {
+            _extraSelectedActions.Clear();
+        }
+
         _syncingSelection = true;
         try
         {
-            _timeline.SetSelectedItemId(itemId, notify: false);
+            _timeline.SetSelectedItemIds(itemId, extraIds);
         }
         finally
         {

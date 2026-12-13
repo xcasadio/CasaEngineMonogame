@@ -1786,6 +1786,114 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
 
     private static MGElement? FocusedElement(DragRig rig) => rig.Harness.Desktop.FocusedKeyboardHandler;
 
+    // ---- Several selected actions (ADR-0314, P8). ----
+
+    /// <summary>A click with Ctrl held from the frame before the press to the frame after the release.</summary>
+    private static void CtrlClick(DragRig rig, CutsceneActionData action, float timeSeconds)
+    {
+        Point point = ScreenPoint(rig, FindItem(rig.Panel, action), timeSeconds);
+        Keys[] ctrl = [Keys.LeftControl];
+        var harness = rig.Harness;
+        harness.AdvanceFrame(rig.Time += 16, point, null, ctrl);
+        harness.AdvanceFrame(rig.Time += 16, point, MGUI.Shared.Input.Mouse.MouseButton.Left, ctrl);
+        harness.AdvanceFrame(rig.Time += 16, point, null, ctrl);
+        harness.AdvanceFrame(rig.Time += 16, point);
+    }
+
+    private static void SelectAAndB(DragRig rig)
+    {
+        ClickAt(rig, FindItem(rig.Panel, rig.A), 1.6f);
+        CtrlClick(rig, rig.B, 1.2f);
+        Assert.Same(rig.B, rig.Document.SelectedAction);
+        Assert.Equal([rig.A], rig.Panel.ExtraSelectedActions);
+    }
+
+    [Fact]
+    public void CtrlClick_AddsAnActionAndTakesItOut_AndAClickWithoutCtrl_LeavesOneAction()
+    {
+        var rig = OpenDragTree();
+        SelectAAndB(rig);
+        Assert.True(rig.Timeline.IsItemSelected(FindItem(rig.Panel, rig.A).Id));
+        Assert.True(rig.Timeline.IsItemSelected(FindItem(rig.Panel, rig.B).Id));
+
+        // The last clicked leaves: the one added before it becomes the action of the document.
+        CtrlClick(rig, rig.B, 1.2f);
+        Assert.Same(rig.A, rig.Document.SelectedAction);
+        Assert.Empty(rig.Panel.ExtraSelectedActions);
+        Assert.False(rig.Timeline.IsItemSelected(FindItem(rig.Panel, rig.B).Id));
+
+        CtrlClick(rig, rig.B, 1.2f);
+        Assert.Equal([rig.A], rig.Panel.ExtraSelectedActions);
+        ClickAt(rig, FindItem(rig.Panel, rig.B), 1.2f);
+        Assert.Same(rig.B, rig.Document.SelectedAction);
+        Assert.Empty(rig.Panel.ExtraSelectedActions);
+        Assert.False(rig.Timeline.IsItemSelected(FindItem(rig.Panel, rig.A).Id));
+    }
+
+    [Fact]
+    public void DraggingOneOfTwoSelectedActions_MovesBothByTheSameOffset_InOneEntry_AndTheSelectionSurvivesTheRebuild()
+    {
+        var rig = OpenDragTree();
+        SelectAAndB(rig);
+        var at = rig.At;
+        var b = rig.B;
+        Assert.Equal(1.5f, FindItem(rig.Panel, rig.A).StartTime, 3);
+        Assert.Equal(1.0f, FindItem(rig.Panel, b).StartTime, 3);
+
+        Drag(rig, FindItem(rig.Panel, rig.A), 1.6f, 2.1f);
+        rig.Panel.Update();
+
+        Assert.Null(rig.Panel.LastGroupMoveRefusal);
+        float offset = FindItem(rig.Panel, at.Actions[0]).StartTime - 1.5f;
+        Assert.InRange(offset, 0.4f, 0.6f);
+        Assert.Equal(1.0f + offset, FindItem(rig.Panel, b).StartTime, 3);
+        Assert.Same(b, rig.Document.SelectedAction);
+        Assert.Equal([at.Actions[0]], rig.Panel.ExtraSelectedActions);
+        Assert.True(rig.Timeline.IsItemSelected(FindItem(rig.Panel, at.Actions[0]).Id));
+
+        Undo();
+        rig.Panel.Update();
+        Assert.Equal(0.5f, at.Seconds);
+        Assert.Same(b, rig.Parallel.Actions[1]);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
+    public void AGroupMoveWithAnActionThatCannotMove_IsRefusedByName_AndTheTreeAndTheHistoryAreUnchanged()
+    {
+        var rig = OpenDragTree();
+        ClickAt(rig, FindItem(rig.Panel, rig.A), 1.6f);
+        var c2 = rig.C2;
+        CtrlClick(rig, c2, 2.5f);
+        Assert.Equal([rig.A], rig.Panel.ExtraSelectedActions);
+
+        Drag(rig, FindItem(rig.Panel, rig.A), 1.6f, 2.1f);
+
+        Assert.StartsWith($"'{CutsceneActionSummary.Describe(c2)}' cannot be placed in time", rig.Panel.LastGroupMoveRefusal, StringComparison.Ordinal);
+        Assert.Equal(0.5f, rig.At.Seconds);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
+    public void Delete_RemovesEverySelectedAction_InOneEntry()
+    {
+        var rig = OpenDragTree();
+        SelectAAndB(rig);
+        var a = rig.A;
+        var b = rig.B;
+        Point mouse = ScreenPoint(rig, FindItem(rig.Panel, b), 1.2f);
+
+        PressKey(rig, mouse, Keys.Delete);
+
+        Assert.Null(rig.Panel.LastDeleteRefusal);
+        Assert.False(CutsceneActionTree.Contains(rig.Root, a));
+        Assert.False(CutsceneActionTree.Contains(rig.Root, b));
+        Undo();
+        Assert.True(CutsceneActionTree.Contains(rig.Root, a));
+        Assert.True(CutsceneActionTree.Contains(rig.Root, b));
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
     [Fact]
     public void APressInTheTrackArea_GivesTheKeyboardFocusToTheTimeline()
     {

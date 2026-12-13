@@ -1,6 +1,8 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using MGUI.Core.UI;
@@ -55,6 +57,12 @@ internal class TimelineControl : MGGrid
     /// even at an unchanged time; otherwise a drag changes only the time. Off by default.
     /// </summary>
     public bool TrackChangeEnabled { get; }
+
+    /// <summary>
+    /// True when Ctrl+click adds an item to the selection or takes it out (the last clicked is <see cref="SelectedItemId"/>); a drag of a
+    /// selected item then raises <see cref="ItemsMoveCommitted"/> for all of them, and Delete <see cref="ItemsDeleteRequested"/>. Off by default.
+    /// </summary>
+    public bool MultiSelectEnabled { get; }
 
     /// <summary>Height of one track row in pixels; <see cref="TimelineControlMetrics.TrackRowHeight"/> unless a compact height was requested.</summary>
     public int TrackRowHeight { get; }
@@ -114,6 +122,15 @@ internal class TimelineControl : MGGrid
     /// <summary>An item dropped on another track, with <see cref="TrackChangeEnabled"/>: the item, the target track and the start time.</summary>
     public event Action<TimelineItem, TimelineTrack, float>? ItemTrackChangeCommitted;
 
+    /// <summary>The selected items changed, with <see cref="MultiSelectEnabled"/>: all of them, the last clicked first.</summary>
+    public event Action<IReadOnlyList<TimelineItem>>? SelectedItemsChanged;
+
+    /// <summary>Several selected items dragged in time together, with <see cref="MultiSelectEnabled"/>: the items and the offset in seconds.</summary>
+    public event Action<IReadOnlyList<TimelineItem>, float>? ItemsMoveCommitted;
+
+    /// <summary>Delete with several selected items, with <see cref="MultiSelectEnabled"/>: the items, the last clicked first.</summary>
+    public event Action<IReadOnlyList<TimelineItem>>? ItemsDeleteRequested;
+
     public event Action<TimelineItem, float, float>? ItemResizeCommitted;
 
     public event Action<TimelineTrack, float>? InsertRequested;
@@ -141,8 +158,9 @@ internal class TimelineControl : MGGrid
     /// <param name="trackRowHeight">Height of a track row in pixels; the default keeps the height of every existing timeline.</param>
     /// <param name="rulerDragScrub">Makes dragging in the ruler scrub the playhead continuously instead of only a click; off by default.</param>
     /// <param name="keepGrabOffset">Makes a dragged item keep the place where it was grabbed instead of jumping so that its start is under the cursor; off by default.</param>
+    /// <param name="multiSelect">Lets Ctrl+click select several items, moved and deleted together (<see cref="MultiSelectEnabled"/>); off by default.</param>
     /// <param name="trackChange">Lets a dragged item be dropped on another track (<see cref="TrackChangeEnabled"/>); off by default.</param>
-    public TimelineControl(MGWindow window, bool verticalScroll, bool preciseHitTest, int trackRowHeight = TimelineControlMetrics.TrackRowHeight, bool rulerDragScrub = false, bool keepGrabOffset = false, bool trackChange = false)
+    public TimelineControl(MGWindow window, bool verticalScroll, bool preciseHitTest, int trackRowHeight = TimelineControlMetrics.TrackRowHeight, bool rulerDragScrub = false, bool keepGrabOffset = false, bool trackChange = false, bool multiSelect = false)
         : base(window)
     {
         if (trackRowHeight <= 0)
@@ -155,6 +173,7 @@ internal class TimelineControl : MGGrid
         RulerDragScrubEnabled = rulerDragScrub;
         KeepGrabOffsetEnabled = keepGrabOffset;
         TrackChangeEnabled = trackChange;
+        MultiSelectEnabled = multiSelect;
         TrackRowHeight = trackRowHeight;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
@@ -272,6 +291,7 @@ internal class TimelineControl : MGGrid
         {
             _currentTimeSeconds = 0f;
             ViewState.SelectedItemId = null;
+            ViewState.ExtraSelectedItemIds.Clear();
             ViewState.SelectedTrackId = null;
         }
         else
@@ -281,6 +301,12 @@ internal class TimelineControl : MGGrid
             if (ViewState.SelectedItemId.HasValue && selectedEvent == null)
             {
                 ViewState.SelectedItemId = null;
+            }
+
+            ViewState.ExtraSelectedItemIds.RemoveAll(id => FindItem(id) == null);
+            if (ViewState.SelectedItemId == null)
+            {
+                ViewState.ExtraSelectedItemIds.Clear();
             }
 
             if (selectedEvent != null)
@@ -476,11 +502,23 @@ internal class TimelineControl : MGGrid
             }
         }
 
+        // One item selected this way: the other items of a multiple selection are left.
+        bool hadExtras = ViewState.ExtraSelectedItemIds.Count > 0;
+        ViewState.ExtraSelectedItemIds.Clear();
         if (ViewState.SelectedItemId == actualSelectedEventId)
         {
             if (selectedEvent != null && ViewState.SelectedTrackId != selectedEvent.TrackId)
             {
                 SetSelectedTrackId(selectedEvent.TrackId, notify);
+            }
+
+            if (hadExtras)
+            {
+                InvalidateViewPresentation();
+                if (notify)
+                {
+                    SelectedItemsChanged?.Invoke(GetSelectedItems());
+                }
             }
 
             return;
@@ -496,7 +534,109 @@ internal class TimelineControl : MGGrid
         if (notify)
         {
             SelectedItemChanged?.Invoke(selectedEvent);
+            if (MultiSelectEnabled)
+            {
+                SelectedItemsChanged?.Invoke(GetSelectedItems());
+            }
         }
+    }
+
+    /// <summary>True when the item is selected: the last clicked one or, with <see cref="MultiSelectEnabled"/>, one of the others.</summary>
+    public bool IsItemSelected(Guid itemId)
+    {
+        return ViewState.SelectedItemId == itemId || ViewState.ExtraSelectedItemIds.Contains(itemId);
+    }
+
+    /// <summary>The selected items of the model: the last clicked first, then the others in the order they were added.</summary>
+    public IReadOnlyList<TimelineItem> GetSelectedItems()
+    {
+        var items = new List<TimelineItem>(1 + ViewState.ExtraSelectedItemIds.Count);
+        if (GetSelectedItem() is { } primary)
+        {
+            items.Add(primary);
+        }
+
+        for (int index = 0; index < ViewState.ExtraSelectedItemIds.Count; index++)
+        {
+            if (FindItem(ViewState.ExtraSelectedItemIds[index]) is { } item)
+            {
+                items.Add(item);
+            }
+        }
+
+        return items;
+    }
+
+    /// <summary>
+    /// Ctrl+click (<see cref="MultiSelectEnabled"/>): a selected item leaves the selection, another one joins it and becomes the last
+    /// clicked. Without the option, the item becomes the only selected one.
+    /// </summary>
+    public void ToggleItemSelection(Guid itemId, bool notify)
+    {
+        if (!MultiSelectEnabled)
+        {
+            SetSelectedItemId(itemId, notify);
+            return;
+        }
+
+        TimelineItem? item = FindItem(itemId);
+        if (item == null)
+        {
+            return;
+        }
+
+        var extras = ViewState.ExtraSelectedItemIds;
+        if (ViewState.SelectedItemId == itemId)
+        {
+            // The last clicked leaves: the last one added before it takes its place.
+            ViewState.SelectedItemId = null;
+            if (extras.Count > 0)
+            {
+                ViewState.SelectedItemId = extras[^1];
+                extras.RemoveAt(extras.Count - 1);
+            }
+        }
+        else if (!extras.Remove(itemId))
+        {
+            if (ViewState.SelectedItemId is { } previous)
+            {
+                extras.Add(previous);
+            }
+
+            ViewState.SelectedItemId = itemId;
+        }
+
+        InvalidateViewPresentation();
+        if (notify)
+        {
+            SelectedItemChanged?.Invoke(GetSelectedItem());
+            SelectedItemsChanged?.Invoke(GetSelectedItems());
+        }
+    }
+
+    /// <summary>
+    /// Selects these items, <paramref name="primaryId"/> as the last clicked (with <see cref="MultiSelectEnabled"/>; without it, only
+    /// <paramref name="primaryId"/>). Ids that the model does not hold are left out. Raises no event: for an owner that restores its
+    /// selection after a rebuild.
+    /// </summary>
+    public void SetSelectedItemIds(Guid? primaryId, IEnumerable<Guid> otherIds)
+    {
+        ArgumentNullException.ThrowIfNull(otherIds);
+        SetSelectedItemId(primaryId, false);
+        if (!MultiSelectEnabled || ViewState.SelectedItemId == null)
+        {
+            return;
+        }
+
+        foreach (Guid id in otherIds)
+        {
+            if (id != ViewState.SelectedItemId && !ViewState.ExtraSelectedItemIds.Contains(id) && FindItem(id) != null)
+            {
+                ViewState.ExtraSelectedItemIds.Add(id);
+            }
+        }
+
+        InvalidateViewPresentation();
     }
 
     public void SetSelectedTrackId(Guid? selectedLaneId)
@@ -792,6 +932,45 @@ internal class TimelineControl : MGGrid
         }
     }
 
+    /// <summary>
+    /// Commits the move of a group (<see cref="MultiSelectEnabled"/>): the dragged item moved to <paramref name="timeSeconds"/>, every
+    /// selected item moves by the same offset. No track change with several items. An unchanged time commits nothing.
+    /// </summary>
+    internal void CommitDraggedItems(Guid itemId, float timeSeconds)
+    {
+        TimelineItem? dragged = FindItem(itemId);
+        if (dragged == null || !dragged.IsEditable)
+        {
+            return;
+        }
+
+        float offset = Math.Clamp(timeSeconds, 0f, GetTimelineEndSeconds()) - dragged.StartTime;
+        if (Math.Abs(offset) < TimelineControlMetrics.Epsilon)
+        {
+            return;
+        }
+
+        // The owner gets every selected item, so that it can name the one that cannot move; an adapter moves the editable ones.
+        var selected = GetSelectedItems();
+        if (Adapter != null)
+        {
+            foreach (var item in selected.Where(item => item.IsEditable))
+            {
+                Adapter.MoveItem(item.Id, item.TrackId, Math.Max(0f, item.StartTime + offset));
+            }
+        }
+        else
+        {
+            ItemsMoveCommitted?.Invoke(selected, offset);
+        }
+    }
+
+    /// <summary>True when a drag of <paramref name="itemId"/> moves a group: several items are selected and it is one of them.</summary>
+    internal bool MovesGroup(Guid itemId)
+    {
+        return MultiSelectEnabled && ViewState.ExtraSelectedItemIds.Count > 0 && IsItemSelected(itemId);
+    }
+
     internal void CommitDraggedItemResize(Guid itemId, float newStartTime, float newDuration)
     {
         TimelineItem? item = FindItem(itemId);
@@ -914,6 +1093,29 @@ internal class TimelineControl : MGGrid
 
     internal bool TryDeleteSelectedItem()
     {
+        if (MultiSelectEnabled && ViewState.ExtraSelectedItemIds.Count > 0)
+        {
+            var selected = GetSelectedItems().Where(item => item.IsEditable).ToList();
+            if (selected.Count == 0)
+            {
+                return false;
+            }
+
+            if (Adapter != null)
+            {
+                foreach (var item in selected)
+                {
+                    Adapter.DeleteItem(item.Id);
+                }
+            }
+            else
+            {
+                ItemsDeleteRequested?.Invoke(selected);
+            }
+
+            return true;
+        }
+
         TimelineItem? selectedEvent = GetSelectedItem();
         if (selectedEvent == null || !selectedEvent.IsEditable)
         {

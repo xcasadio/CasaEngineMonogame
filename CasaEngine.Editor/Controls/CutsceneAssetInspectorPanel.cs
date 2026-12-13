@@ -402,6 +402,77 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     }
 
     /// <summary>Removes the selected action and its children; the selection is empty afterwards.</summary>
+    /// <summary>
+    /// Moves several actions in time by the same offset, as one entry of the history (ADR-0314, P8): see
+    /// <see cref="CutsceneGroupEdit.TryCreateMove"/>, tried on the tree with the measures of the timeline before it is recorded.
+    /// Returns the refusal, which names the action, or null when it is done. The selection does not change.
+    /// </summary>
+    public string? MoveActionsBy(IReadOnlyList<CutsceneActionData> actions, double offsetSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        if (actions.Count == 0)
+        {
+            return "No action is selected.";
+        }
+
+        var historyContext = EditorHistoryContext.Empty;
+        foreach (var action in actions)
+        {
+            string? refusal = GetEditRefusal(action, out historyContext);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+        }
+
+        var root = _session!.Asset.RootAction!;
+        var command = CutsceneGroupEdit.TryCreateMove(
+            _session,
+            actions,
+            offsetSeconds,
+            () => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions),
+            out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        return null;
+    }
+
+    /// <summary>
+    /// Removes several actions, as one entry of the history (ADR-0314, P8); an action inside another of them goes with it. Returns the
+    /// refusal, or null when it is done.
+    /// </summary>
+    public string? RemoveActions(IReadOnlyList<CutsceneActionData> actions)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        if (actions.Count == 0)
+        {
+            return "No action is selected.";
+        }
+
+        var historyContext = EditorHistoryContext.Empty;
+        foreach (var action in actions)
+        {
+            string? refusal = GetEditRefusal(action, out historyContext);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+        }
+
+        var command = CutsceneGroupEdit.TryCreateRemove(_session!, actions, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        return null;
+    }
+
     public string? RemoveSelectedAction()
     {
         var selected = _selectedAction;

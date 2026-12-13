@@ -231,7 +231,7 @@ internal sealed class TimelineViewport : MGElement
     private TimelineItemVisualState GetVisualState(TimelineItem item)
     {
         TimelineItemVisualState state = TimelineItemVisualState.None;
-        if (_owner.ViewState.SelectedItemId == item.Id)
+        if (_owner.IsItemSelected(item.Id))
         {
             state |= TimelineItemVisualState.Selected;
         }
@@ -291,7 +291,14 @@ internal sealed class TimelineViewport : MGElement
         }
 
         TimelineItem? hitEvent = lane != null ? HitTestAt(layoutPosition, layoutBounds, timeAreaBounds, lane).Item : null;
-        _owner.SetSelectedItemId(hitEvent?.Id, true);
+        if (hitEvent != null && _owner.MultiSelectEnabled && _owner.KeyboardHandler.Tracker.IsControlDown)
+        {
+            _owner.ToggleItemSelection(hitEvent.Id, true);
+        }
+        else
+        {
+            _owner.SetSelectedItemId(hitEvent?.Id, true);
+        }
 
         if (hitEvent == null)
         {
@@ -332,11 +339,18 @@ internal sealed class TimelineViewport : MGElement
             : new TimelineHitTestResult { Area = TimelineHitTestArea.None };
         _pressedItem = pressed.Item;
         _pressedArea = pressed.Area;
+
+        // With several items selectable, Ctrl+click changes the selection on release, and a press on an item of a group keeps the
+        // group so that a drag moves it all; a click without a drag then leaves that item alone selected, on release.
+        bool toggles = _owner.MultiSelectEnabled && _owner.KeyboardHandler.Tracker.IsControlDown;
         if (_pressedItem != null)
         {
-            _owner.SetSelectedItemId(_pressedItem.Id, true);
+            if (!toggles && !_owner.MovesGroup(_pressedItem.Id))
+            {
+                _owner.SetSelectedItemId(_pressedItem.Id, true);
+            }
         }
-        else
+        else if (!toggles)
         {
             _owner.SetSelectedItemId(null, true);
         }
@@ -470,7 +484,7 @@ internal sealed class TimelineViewport : MGElement
             {
                 _dragStartTime = cursorTime;
                 _dragDuration = _draggedItem.Duration;
-                _dragTargetTrackId = _owner.TrackChangeEnabled && _dragMode == DragMode.Move
+                _dragTargetTrackId = _owner.TrackChangeEnabled && _dragMode == DragMode.Move && !_owner.MovesGroup(_draggedItem.Id)
                     ? _owner.GetTrackUnderY(layoutBounds, layoutPosition.Y)?.Id
                     : null;
                 break;
@@ -498,7 +512,14 @@ internal sealed class TimelineViewport : MGElement
         }
         else
         {
-            _owner.CommitDraggedItem(_draggedItem.Id, _dragStartTime, _dragTargetTrackId);
+            if (_owner.MovesGroup(_draggedItem.Id))
+            {
+                _owner.CommitDraggedItems(_draggedItem.Id, _dragStartTime);
+            }
+            else
+            {
+                _owner.CommitDraggedItem(_draggedItem.Id, _dragStartTime, _dragTargetTrackId);
+            }
         }
 
         _draggedItem = null;

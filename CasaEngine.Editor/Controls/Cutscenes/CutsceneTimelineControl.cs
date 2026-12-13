@@ -38,7 +38,7 @@ internal sealed class CutsceneTimelineControl : TimelineControl
 
     /// <param name="handleKey">Receives a key and whether Alt is down, and returns true when the key is taken.</param>
     internal CutsceneTimelineControl(MGWindow window, int trackRowHeight, Func<Keys, bool, bool> handleKey)
-        : base(window, verticalScroll: true, preciseHitTest: true, trackRowHeight: trackRowHeight, rulerDragScrub: true, keepGrabOffset: true, trackChange: true)
+        : base(window, verticalScroll: true, preciseHitTest: true, trackRowHeight: trackRowHeight, rulerDragScrub: true, keepGrabOffset: true, trackChange: true, multiSelect: true)
     {
         ArgumentNullException.ThrowIfNull(handleKey);
         _handleKey = handleKey;
