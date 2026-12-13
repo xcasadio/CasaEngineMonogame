@@ -314,12 +314,18 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
 
 ## Phase 2 — Panneaux d'entité et sections restantes
 
-### ⏳ T2.1 — Lignes du monde et de l'entité
+### ✅ T2.1 — Lignes du monde et de l'entité
 
 - Fichiers : `EntityDetailsPanel.cs` :
   - Le script, l'environnement du monde et ses ombres, les modes du monde, la visibilité, les politiques et la politique effective deviennent des catégories du même `MGInspector`, au-dessus des composants.
   - Tests : `EntityDetails*Tests`.
 - Commit : `refactor(editor): show the world and entity rows in the inspector control`
+- Note de validation (2026-12-13) : build `CasaEngine.Editor.MonoGame.sln` 0 erreur ; tests filtrés EntityDetails, Inspector, ComponentEditor, Physics, StaticModel, Remote, History, AddComponent, EditorComponentNames : 1745 dont 1 échec connu (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, allocation sous charge), vert relancé seul.
+  - Le panneau n'a plus de zone à défilement faite à la main : le même `MGInspector` montre, selon la sélection, les catégories du monde (`script`, `modes`, `environment`, `shadows`), de l'entité (`script`, `entity`) ou du composant. Quand un composant est sélectionné, seules ses catégories sont montrées (comme avant : les lignes d'entité n'étaient pas affichées avec un composant) ; « au-dessus des composants » est lu comme la place de ces vues dans le panneau, au-dessus de la liste des composants. Clés de réglages : `entity:world` et `entity:entity` (état replié), `entity` (largeur de colonne, partagée).
+  - Chaînes d'écriture gardées : `ApplyWorldEnvironmentChange`, `ApplyEntityPolicyChange`, `ApplyScriptChange`, `GameModeEdits.Record`, `EditorWorldOperations.SetEntityVisibleInGame`, tous annulables. Une reconstruction de l'arbre n'a lieu que là où sa forme change (script : ligne de message ; mode de jeu : note du pion) ; les autres écritures relisent les valeurs (`RefreshValues`). Politiques de Mobility, Tick, Spatial et Render : activées seulement en source Explicit (`WithIsEnabled`). Politique effective : propriété texte en lecture seule, reformatée seulement quand elle change.
+  - Nouveaux éditeurs : `ScriptValueEditor` (liste des scripts, élément d'avertissement, recalculés à chaque affichage), `IntChoiceValueEditor` (résolution et taps des ombres, comme avant : valeur hors liste ajoutée). Sélecteurs d'asset filtrés par clé `asset:<type>` (gamemode, gameplaymode, entity, environment, dds, material).
+  - Écarts : une écriture refusée pendant le Play (historique suspendu) laisse la valeur affichée telle quelle au lieu d'un avertissement au journal ; les propriétés d'environnement et d'ombres ont la réinitialisation (valeurs d'un `WorldEnvironmentSettings` neuf), que les anciennes lignes n'avaient pas ; l'état replié des catégories s'enregistre. `OtherListsOfThePanel_StillHaveASelection` : les listes de politique n'étant plus des combos faits à la main, il vérifie que chaque propriété de politique est une énumération avec une valeur.
+  - Tests : `EntityDetailsInspectorTests` étendu (6 : catégories du monde et de l'entité, aucun contrôle de propriété fait à la main hors la zone de nom de l'entité de la barre, écriture + annulation de l'environnement, listes d'ombres, politiques activées en Explicit, Visible in game, état replié par vue) ; `EntityDetailsScriptRowTests`, `EntityDetailsDefaultPawnRowTests`, `EntityDetailsGameModeRowsTests` : seules les recherches changent (éditeur lié à la propriété par `InspectorAdoptionAssert.BindEditor`). Rendu à juger par l'auteur.
 
 ### ⏳ T2.2 — Sections Physics, StaticModel et SubMesh
 
