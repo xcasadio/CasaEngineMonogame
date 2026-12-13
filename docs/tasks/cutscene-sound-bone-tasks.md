@@ -110,19 +110,21 @@ P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (
 - Commit : `feat(editor): edit the bone and follow of a cutscene sound`
 - Fait (2026-12-13) : lignes `bone` (texte) et `follow` (case) après `entity` ; résumé `... at entity:bone  (follow)` ; document en lecture seule avec `bone` et `follow` quand ils sont donnés ; fidélité de chargement : `bone` et `follow` mal formés sont des pertes au chargement, un aller-retour garde les deux clés. `dotnet test --filter Cutscene` : 2152 réussis, 0 échec ; build de `CasaEngine.Editor` : 0 avertissement, 0 erreur.
 
-### ⏳ T2.2 — Docs
+### ✅ T2.2 — Docs
 
 - Objectif : la table des actions (`:61`) et la section « Entity gestures » de `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, dont le paragraphe « The sound does not follow the entity (P6) » (`:247`), réécrit pour dire ce qui vaut sans et avec `follow` ; et `docs/editor/cutscene-editor.md`.
 - Validation : `bash Tools/check-docs.sh --strict` ; dans ce fichier, plus aucune phrase « does not follow the entity » sans la mention de `follow`.
 - Commit : `docs(cutscene): document the bone and follow of a cutscene sound`
+- Fait (2026-12-13) : table des actions, liste du validateur, ligne `PlaySound` et paragraphe P6 réécrit (sans et avec `follow`, toutes les conditions d'arrêt) ; doc de l'éditeur (lignes, champ texte `bone`, résumé, document en lecture seule). Le statut de cette tâche n'a pas été mis à jour dans son commit ; il l'est ici, avec la vérification.
 
 ## Phase 3 — Démo et recette
 
-### ⏳ T3.1 — Démo
+### 🧪 T3.1 — Démo
 
 - Objectif : dans une démo de cutscene qui a un modèle animé (à choisir parmi celles qui en ont un, `CutsceneGesturesDemo` d'abord), un son sur un os qui s'écarte de la racine, avec un écouteur ; un second avec `follow`.
 - Validation : build des démos ; lancement ; ce qu'on doit entendre est écrit dans la note de la tâche. Recette de l'auteur : 🧪 jusqu'à son accord.
 - Commit : `feat(demos): play a cutscene sound on a bone`
+- Fait (2026-12-13), en attente de la recette : `CutsceneGesturesDemo` joue le son d'impact sur `mixamorig:Head` de la cible, avec `follow`, un seul son au lieu des deux prévus (l'os et le suivi sur la même action). Son nouvel asset `cutscene_hit_spatial` est spatial (atténuation de 2 m à 50 m) ; un écouteur est posé sous la caméra. L'ancien son, `menu_click`, n'était pas spatial : la position ne s'entendait pas. Ce qu'on doit entendre est écrit dans `docs/engine/demos-check-notes.md` : le clic de la paire avant plus fort que celui de la paire arrière, un peu à droite de l'image. Lancement non fait par l'agent (recette de l'auteur).
 
 ---
 
@@ -130,8 +132,16 @@ P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | La démo T3.1 a-t-elle un modèle dont un os s'écarte assez de la racine pour s'entendre ? Sinon, laquelle prendre. | T3.1 |
-| O2 | Chevauchement : un autre chantier peut toucher les directeurs à horloge manuelle. Ordre à fixer avant T1.3 si `CutsceneDirector.cs` change. | T1.3 |
+| O1 | Résolu : le modèle de `CutsceneGesturesDemo` a `mixamorig:Head`, à environ 1,7 m au-dessus de la racine ; l'écart s'entend surtout par la distance entre les deux paires, peu par le côté. | T3.1 |
+| O2 | Sans objet : `CutsceneDirector.cs` n'est pas touché. | T1.3 |
+
+## Vérification indépendante (2026-12-13)
+
+- Branche rebasée sur le `main` local du moteur `655601887` (fusion de l'ADR-0315 d'un autre chantier), à la demande du coordinateur ; conflit d'index résolu en gardant les deux lignes.
+- Trois vérificateurs en parallèle : exécution (CONFIRMED, une remarque P3), format et éditeur (CONFIRMED, deux remarques), cohérence d'ensemble (REFUTED : une P2, deux P3, deux P4).
+- Corrigé : P2, le son spatial de la démo n'était pas copié avec les démos (`Content.mgcb`), le clic ne jouait plus ; P3, un suivi gardait l'index d'un joint d'un ancien squelette après un changement de modèle (il s'arrête désormais, test ajouté) ; P3, les icônes de ce plan et la note de recette des démos ; P4, les conditions d'arrêt de la doc et de l'ADR-0316 (source illisible).
+- Reporté, convention existante du format : un `"follow": false` écrit à la main est signalé comme perte au chargement par l'éditeur, comme `"lifetime": "World"` ; un `bone` fait d'espaces est refusé au rechargement, comme `entity`. Écart assumé : la démo joue un seul son (os et suivi), pas deux.
+- Commits hors tâche : `fix(demos)` (clés du `.sound` que l'éditeur réécrit), `fix(cutscene)` (changement de squelette), `fix(demos)` (déploiement du son), et ce commit de plan.
 
 ## Hors périmètre
 

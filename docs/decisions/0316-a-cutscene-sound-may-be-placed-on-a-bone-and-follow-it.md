@@ -32,7 +32,8 @@ Engines in wide use do this with an animation event that plays a sound at a bone
 - **P4. Follow, within the play.** With `follow`, a coroutine detached from the director reads the position again on each update of the director: the bone's origin, or the entity's root without `bone`. It pushes that position to the voice with `SetVoicePosition`. It allocates nothing per update. It stops at the first of these:
   - the voice no longer exists;
   - the entity has left the world;
-  - its play is aborted or replaced, as the detached `PlayClip` stops.
+  - its play is aborted or replaced, as the detached `PlayClip` stops;
+  - the source can no longer be read: the mesh lost its pose or changed skeleton, or the entity lost its root component.
 
   The voice keeps playing at its last position.
 - **P5. Editor.**
