@@ -122,12 +122,13 @@ Tout ce plan se pose **au-dessus** de la tête de E1/E2, `2b0e255f5` (E1 `bcd93f
 - Commit : `feat(cutscene): add follow and bone keys to PlayCameraTrack`
 - Fait (2026-12-14) : `FollowName` et `Bone` ajoutés ; écrits seulement si donnés (le JSON sans les clés est octet pour octet celui d'avant, test) ; lus par `ReadString`, une valeur qui n'est pas un texte non vide est une erreur de format nommée par sa clé, sans levée. 9 tests (`PlayCameraTrackFollowCutsceneActionTests`) ; sous-ensemble `Cutscene|CameraTrack|Interpolat|Video` : 2762 réussis, 0 échec ; build des deux solutions : 0 erreur (188 et 4 avertissements, build incrémental, non comparable à la référence).
 
-### ⏳ E3.2 — Validateur et références de rôle de `follow`
+### ✅ E3.2 — Validateur et références de rôle de `follow`
 
 - Objectif : D1 (refus de `bone` sans `follow`, erreurs de format), D6 (rôle).
 - Fichiers : `CutsceneValidator.cs` (`case PlayCameraTrack` `:208-210` : `ReportFormatError("follow")`, `("bone")`, `bone` sans `follow` ; `ValidateRoleReference` `:466-470` : une ligne pour `follow`), `CutsceneRoles.cs` (`GetFollowReference`, à côté de `GetTowardReference`), tests.
 - Validation : `bone` sans `follow` refusé avec un message qui nomme la clé ; `follow` `$rôle` non déclaré refusé, déclaré accepté ; erreurs de format de `follow` et `bone` rapportées par leur clé ; une action sans les clés se valide comme avant ; `GetFollowReference` rend `null` pour les autres actions ; build ; tests.
 - Commit : `feat(cutscene): validate the follow and bone of PlayCameraTrack`
+- Fait (2026-12-14) : `bone` sans `follow` refusé (`PlayCameraTrack.bone needs follow.`, pas rapporté en plus quand `follow` est lui-même mal formé) ; erreurs de format de `follow` et de `bone` rapportées par leur clé ; `follow` `$rôle` non déclaré refusé, déclaré accepté (`CutsceneRoles.GetFollowReference`, `null` pour toute autre action, `StartCameraTrack` compris). 17 tests au total dans `PlayCameraTrackFollowCutsceneActionTests` ; sous-ensemble `Cutscene|CameraTrack|Interpolat|Video` : 2770 réussis, 0 échec ; build des deux solutions : 0 erreur.
 
 ### ⏳ E3.3 — Suivi dans `CameraTrackComponent`
 

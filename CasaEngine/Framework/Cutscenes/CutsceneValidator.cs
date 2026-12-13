@@ -207,6 +207,17 @@ public static class CutsceneValidator
 
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 ValidateRequiredString(playCameraTrackAction.EntityName, "entity", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
+                ReportFormatError("follow", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
+                ReportFormatError("bone", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
+
+                // ADR-0320: a bone is a bone of the followed entity.
+                if (string.IsNullOrEmpty(playCameraTrackAction.FollowName)
+                    && !playCameraTrackAction.FormatErrors.ContainsKey("follow")
+                    && !string.IsNullOrEmpty(playCameraTrackAction.Bone))
+                {
+                    result.AddError(path, "PlayCameraTrack.bone needs follow.");
+                }
+
                 break;
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
@@ -462,11 +473,12 @@ public static class CutsceneValidator
         }
     }
 
-    /// <summary>A <c>$name</c> in an entity field (<c>entity</c>, and <c>toward</c> of the actions that have one) must be a role the asset declares.</summary>
+    /// <summary>A <c>$name</c> in an entity field (<c>entity</c>, and <c>toward</c> or <c>follow</c> of the actions that have one) must be a role the asset declares.</summary>
     private static void ValidateRoleReference(CutsceneActionData action, string path, List<string> roles, CutsceneValidationResult result)
     {
         ValidateRoleReference(action, CutsceneRoles.GetEntityReference(action), "entity", path, roles, result);
         ValidateRoleReference(action, CutsceneRoles.GetTowardReference(action), "toward", path, roles, result);
+        ValidateRoleReference(action, CutsceneRoles.GetFollowReference(action), "follow", path, roles, result);
     }
 
     private static void ValidateRoleReference(CutsceneActionData action, string reference, string field, string path, List<string> roles, CutsceneValidationResult result)

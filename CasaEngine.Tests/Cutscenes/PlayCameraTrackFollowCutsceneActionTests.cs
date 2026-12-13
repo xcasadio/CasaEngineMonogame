@@ -97,4 +97,81 @@ public sealed class PlayCameraTrackFollowCutsceneActionTests
         Assert.Null(action.FollowName);
         Assert.Null(action.Bone);
     }
+
+    [Fact]
+    public void Validate_ABoneWithoutFollow_IsRefused_NamingTheKey()
+    {
+        var error = Assert.Single(ValidateAction(JObject.Parse("""{ "type": "PlayCameraTrack", "entity": "Camera", "bone": "head" }""")));
+
+        Assert.Equal("PlayCameraTrack.bone needs follow.", error.Message);
+    }
+
+    [Fact]
+    public void Validate_AMalformedFollow_ReportsOnlyItsFormatError_NotAlsoABoneWithoutFollow()
+    {
+        var messages = ValidateAction(JObject.Parse("""{ "type": "PlayCameraTrack", "entity": "Camera", "follow": 3, "bone": "head" }"""));
+
+        var error = Assert.Single(messages);
+        Assert.StartsWith("PlayCameraTrack.follow must be a non-empty string", error.Message);
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "PlayCameraTrack", "entity": "Camera", "follow": 3 }""", "PlayCameraTrack.follow must be a non-empty string")]
+    [InlineData("""{ "type": "PlayCameraTrack", "entity": "Camera", "follow": "Actor", "bone": [] }""", "PlayCameraTrack.bone must be a non-empty string")]
+    [InlineData("""{ "type": "PlayCameraTrack", "follow": "Actor" }""", "PlayCameraTrack.entity is required.")]
+    public void Validate_NamesTheKeyThatIsMissingOrWrong(string json, string message)
+    {
+        var error = Assert.Single(ValidateAction(JObject.Parse(json)));
+
+        Assert.StartsWith(message, error.Message);
+    }
+
+    [Fact]
+    public void Validate_AFollowAndABone_AreAccepted_AndAnActionWithoutThemValidatesAsBefore()
+    {
+        Assert.Empty(ValidateAction(JObject.Parse("""{ "type": "PlayCameraTrack", "entity": "Camera", "follow": "Actor" }""")));
+        Assert.Empty(ValidateAction(JObject.Parse("""{ "type": "PlayCameraTrack", "entity": "Camera", "follow": "Actor", "bone": "head" }""")));
+        Assert.Empty(ValidateAction(JObject.Parse("""{ "type": "PlayCameraTrack", "entity": "Camera" }""")));
+    }
+
+    [Fact]
+    public void Validate_AFollowRole_IsAcceptedWhenDeclared_AndRefusedOtherwise()
+    {
+        var declared = new CutsceneAsset
+        {
+            Roles = { "target" },
+            RootAction = new PlayCameraTrackCutsceneActionData { EntityName = "Camera", FollowName = "$target" },
+        };
+        var undeclared = new CutsceneAsset
+        {
+            Roles = { "target" },
+            RootAction = new PlayCameraTrackCutsceneActionData { EntityName = "Camera", FollowName = "$other" },
+        };
+
+        Assert.True(declared.Validate().IsValid);
+        Assert.Equal(
+            "PlayCameraTrack.follow '$other' is not a declared role of the cutscene.",
+            Assert.Single(undeclared.Validate().Messages).Message);
+    }
+
+    [Fact]
+    public void TheRoleReferences_AreTheEntityAndTheFollowFields_AndOnlyPlayCameraTrackHasFollow()
+    {
+        var action = new PlayCameraTrackCutsceneActionData { EntityName = "$camera", FollowName = "$target" };
+
+        Assert.Equal("$camera", CutsceneRoles.GetEntityReference(action));
+        Assert.Equal("$target", CutsceneRoles.GetFollowReference(action));
+        Assert.Null(CutsceneRoles.GetFollowReference(new PlayCameraTrackCutsceneActionData { EntityName = "$camera" }));
+        Assert.Null(CutsceneRoles.GetFollowReference(new StartCameraTrackCutsceneActionData { EntityName = "$camera" }));
+        Assert.Null(CutsceneRoles.GetFollowReference(new FaceEntityCutsceneActionData { EntityName = "$a", TowardName = "$b" }));
+        Assert.Null(CutsceneRoles.GetFollowReference(new PlayClipCutsceneActionData { EntityName = "$a" }));
+    }
+
+    private static IReadOnlyList<CutsceneValidationMessage> ValidateAction(JObject action)
+    {
+        var node = new JObject { ["version"] = 1, ["root_action"] = action };
+        var asset = new CutsceneAsset();
+        CutsceneAssetJsonSerializer.Load(asset, node);
+        return asset.Validate().Messages;
+    }
 }
