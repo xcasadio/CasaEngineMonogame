@@ -35,6 +35,19 @@ internal static class InspectorAdoptionAssert
         return Assert.IsAssignableFrom<IInspectorProperty<T>>(node.Property);
     }
 
+    /// <summary>The text box inside an editor (a number, a string, a vector axis...): its element, or the first one below it.</summary>
+    public static MGTextBox TextBoxOf(IInspectorValueEditor editor)
+        => editor.Element as MGTextBox ?? editor.Element.TraverseVisualTree().OfType<MGTextBox>().First();
+
+    /// <summary>Gives the keyboard to the text box of <paramref name="editor"/> and types <paramref name="text"/> without validating it.</summary>
+    public static void TypeWithoutEnter(IInspectorValueEditor editor, string text)
+    {
+        var box = TextBoxOf(editor);
+        box.Focus();
+        box.SetText(text);
+        Assert.True(editor.IsEditing);
+    }
+
     public static IReadOnlyList<string> CategoryIds(MGInspector inspector)
         => inspector.Tree.Roots.Where(node => node.Kind == InspectorNodeKind.Category).Select(node => node.Id).ToList();
 

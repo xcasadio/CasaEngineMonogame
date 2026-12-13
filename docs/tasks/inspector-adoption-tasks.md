@@ -297,13 +297,14 @@ Pour chaque tâche : le contenu de l'Inspector est construit avec `InspectorBuil
   - Tests : `Animation2dInspectorPanelTests` (4 : contenu et absence de ligne faite à la main, chaque valeur de partie = une entrée avec annulation et reprise, keyframe sélectionné avec temps négatif refusé, timeline vide avec Add track annulable). Filtre Inspector, Animation2d, Remote, History, Timeline : 1134/1134. Build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
   - Non jugé par l'agent : le rendu (🧪 non retenu : aucune validation manuelle bloquante, la recette de T2.4 couvre l'œil).
 
-### ⏳ T1.9 — Cutscene
+### ✅ T1.9 — Cutscene
 
 - Fichiers : `CutsceneDetailsPanel.cs` :
   - Les propriétés de l'action deviennent des propriétés, avec leur erreur (T0.2). L'effacement d'une valeur nullable devient la réinitialisation.
   - Les rôles, la validation et les messages deviennent des lignes libres ; l'état du mode Play passe en lecture seule.
   - Tests : `CutsceneDetailsPanelTests`.
 - Commit : `refactor(editor): show the cutscene details in the inspector control`
+- Note de validation (2026-12-13) : build `CasaEngine.Editor.MonoGame.sln` 0 erreur ; tests filtrés Cutscene, Inspector, Remote, History : 2888 verts. Une propriété par genre (choix par éditeur `CutsceneChoiceValueEditor`, nombre, booléen, énumération, couleur, RVB du fondu en une couleur, vecteur, texte), erreur par `ErrorMessage`, effacement d'une valeur nullable = réinitialisation, mode Play en lecture seule, rôles et messages en lignes libres. Écarts : un texte non numérique est refusé sans message par l'éditeur numérique (les bornes gardent leur message), les boutons +/- et le texte vide « sans valeur » disparaissent (la réinitialisation les remplace), une valeur nullable absente montre sa valeur par défaut. Rendu à juger par l'auteur.
 
 ### ⏳ T1.10 — UIScreen
 
