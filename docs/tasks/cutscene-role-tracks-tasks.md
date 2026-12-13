@@ -198,11 +198,12 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 - Note de validation (2026-12-13) : `Approach.cutscene` gagne `{ "type": "Event", "name": "contact" }` après la marche de `self` ; README : l'événement et une section « The rows of the timeline (ADR-0314) ». Éditeur lancé sur l'exemple (`--activate-panel cutscenetimeline --cutscene-preview-play`, capture hors dépôt) : lignes `Flow` (marqueur `contact` à 1,5 s), `self → Hero`, `target → Enemy`, barres nommées par leur clip, bord droit de `Soldier_Run` étirable. `CutsceneSaveTests`, `DemoWorldSampleDataTests` et la validation : 67/67. La recette visuelle par l'auteur reste à faire (T3.3).
 - Commit : `feat(samples): show role rows and a named event in the cutscene sample`
 
-### 🧪 T3.3 — Vérification et recette
+### ✅ T3.3 — Vérification et recette
 
 - Objectif : un vérificateur indépendant contre la validation globale ; puis la recette de l'auteur sur l'exemple.
 - Validation : verdict CONFIRMED ; la recette reste 🧪 jusqu'à l'auteur.
 - Note de validation (2026-12-13) : build de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln` sans erreur ; suite complète : un seul échec, un test d'allocation de la physique (`CharacterControllerSolidTests` puis `CharacterControllerWalkMeshTests`, `*_DoesNotAllocate`), qui change de test d'un lancement à l'autre et passe seul ; la branche ne touche aucun code d'exécution (seulement Editor, EditorServices, Tests, docs et Projects), donc l'échec ne vient pas d'elle. Contrôle D-23 commit par commit : propre. Vérificateur neuf : **CONFIRMED**, avec cinq avis. A1 (P3, introduit : changer de ligne au même instant enveloppait un enfant de `Parallel` dans un `At(0)`, contre la doc) : corrigé en `0bb3ac678`, test ajouté, tests `Cutscene`, `Timeline`, `Animation`, `EditorAutomationOptions` 2627/2627. A2 (O2 absent de la doc) : corrigé dans le même commit. A3 et A4 (P4 : deux commentaires de doc déplacés, une liste du README) : corrigés dans le même commit. A5 (O4) : décision de produit laissée à l'auteur. Non revu après le correctif : le contrôle strict de la doc (une phrase sans lien ajoutée) et un second vérificateur (correctif borné, rejoué par son test). Reste la recette visuelle de l'auteur sur `SkinnedAnimationSample` (README, section « The rows of the timeline »).
+- Recette de l'auteur (2026-12-13) : acceptée sur `SkinnedAnimationSample` (`Approach.cutscene`), après le correctif de l'aperçu du glisser de groupe (`734965659`) et le glisser vertical à temps verrouillé (T2.6, `81d5bdfc8`).
 - Commit : `docs(plan): record the verification of role rows`
 
 ---
