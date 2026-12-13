@@ -139,7 +139,7 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 
 ## Phase 1 — Points ouverts
 
-### ⏳ T1.1 — MGUI : message d'une saisie illisible (O3, D2)
+### ✅ T1.1 — MGUI : message d'une saisie illisible (O3, D2)
 
 - Fichiers : MGUI `InspectorValueEditors.cs` (`InspectorValueEditor<T>`, `InspectorNumberEditor<T>`, `InspectorVectorEditor<T>`), `IInspectorValueEditor.cs`, `InspectorRow.cs`, tests MGUI, `Docs/decisions/0046-…md`, `Docs/decisions/README.md` ; dans ce dépôt, le pointeur MGUI.
 - Étapes :
@@ -148,6 +148,7 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
   3. Tests : texte illisible, message affiché ; saisie valide, message effacé ; déliage, message effacé.
 - Validation : suite MGUI verte ; build de l'éditeur.
 - Commit MGUI : `feat(inspector): show a message for an unreadable number` ; ici : `chore(mgui): bump to the inspector input error message`
+- Validation faite : MGUI b46d7d64 sur feature/inspector-input-error ; tests Inspector MGUI 67/67, suite MGUI 5379/5379 ; build de l'éditeur 0 erreur.
 
 ### ⏳ T1.2 — Un glissement de curseur, une entrée d'annulation (O2, D1)
 
