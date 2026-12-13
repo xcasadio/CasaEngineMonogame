@@ -92,13 +92,13 @@ C'est l'option « Transparent Depth Prepass » de Unity HDRP ([Lit-Shader, HDRP 
 
 ## Phase 2 — Démo et documentation
 
-### 🧪 T2.1 — Démo
+### ✅ T2.1 — Démo
 
 - Objectif : voir la différence.
 - Fichiers : `CasaEngine.Demos/Demos/SkinnedTintBlendDemo.cs` (un état `Alpha` à opacité unique dans `StateLabels`, `:50-57` ; une touche de bascule `AllLayers` / `NearestLayer` ; le libellé à l'écran ; un quad transparent d'une seconde entité, placé derrière le modèle) ; `CasaEngine.Demos/Content/demos-input.buttonsMapping` (nouvelle action `SkinnedTintBlend.Layering`, à côté de `SkinnedTintBlend.Next` et `SkinnedTintBlend.Mode`) ; `CasaEngine.Tests/Animation/SkinnedTintBlendDemoDataTests.cs` (obligatoire : nouvel état, nouvelle action).
 - Validation : tests ; lancer la démo ; capture avant et après la bascule, en `Additive` et en `Alpha`, le quad de derrière visible.
 - Commit : `feat(demos): toggle nearest-layer blending in the skinned tint and blend demo`
-- Note de validation (2026-12-13) : sixième état « alpha, opacité 0,5, teinte rouge 1 » avant l'entité cachée ; copie du modèle à l'échelle 0,5, un mètre derrière, teinte finale bleue, `Alpha` à opacité 1, visible dans cet état seulement ; action `SkinnedTintBlend.Layering` (L, manette Y), libellé à l'écran ; variable de capture `CASAENGINE_SKINNED_TINT_LAYERING=1`. Tests de données : 4 réussis. Captures dans le dossier de travail hors dépôt (1024 × 768), pixels relevés au centre, sur le disque de gauche (x = 0,32) et sur celui de droite (x = 0,68) : `Additive`, toutes les couches (132, 116, 68), (4, 116, 68), (164, 116, 164) ; couche la plus proche (132, 116, 68), (0, 20, 20), (52, 20, 116). `Alpha`, toutes les couches (128, 0, 128), (64, 0, 128), (192, 0, 128) ; couche la plus proche (128, 0, 128), (0, 0, 255), (64, 0, 255) : la copie bleue reste visible sous le disque. Reste 🧪 : la vue de la démo par l'auteur, à la recette T2.3.
+- Note de validation (2026-12-13) : sixième état « alpha, opacité 0,5, teinte rouge 1 » avant l'entité cachée ; copie du modèle à l'échelle 0,5, un mètre derrière, teinte finale bleue, `Alpha` à opacité 1, visible dans cet état seulement ; action `SkinnedTintBlend.Layering` (L, manette Y), libellé à l'écran ; variable de capture `CASAENGINE_SKINNED_TINT_LAYERING=1`. Tests de données : 4 réussis. Captures dans le dossier de travail hors dépôt (1024 × 768), pixels relevés au centre, sur le disque de gauche (x = 0,32) et sur celui de droite (x = 0,68) : `Additive`, toutes les couches (132, 116, 68), (4, 116, 68), (164, 116, 164) ; couche la plus proche (132, 116, 68), (0, 20, 20), (52, 20, 116). `Alpha`, toutes les couches (128, 0, 128), (64, 0, 128), (192, 0, 128) ; couche la plus proche (128, 0, 128), (0, 0, 255), (64, 0, 255) : la copie bleue reste visible sous le disque. Vue par l'auteur et acceptée à la recette T2.3 (2026-12-13).
 
 ### ✅ T2.2 — Documentation
 
@@ -106,9 +106,10 @@ C'est l'option « Transparent Depth Prepass » de Unity HDRP ([Lit-Shader, HDRP 
 - Commit : `docs(rendering): document nearest-layer blending of skinned meshes`
 - Note de validation (2026-12-13) : section `Transparency` de `pbr-rendering.md`, section du teint de `skinned-mesh-animation.md`, fiche de la démo dans `demos-check-notes.md` (six états, touche L, valeurs relevées sur les captures du 2026-12-13, teinte de base de l'état 5 comprise) ; en-têtes `Verified against` à `225eafe42`. Après la vérification indépendante (CONFIRMED, trois avis non bloquants) : limites ajoutées dans l'ADR et la doc (la profondeur reste jusqu'à la fin de l'image et cache aussi les particules et les lignes 3D placées derrière ; les texels d'alpha 0 écrivent la profondeur) ; point de relevé de la démo déplacé loin des bords des régions, ce qui corrige la valeur de la teinte de base de l'état 5, toutes couches, à gauche : (0, 0, 128).
 
-### ⏳ T2.3 — Recette de l'auteur
+### ✅ T2.3 — Recette de l'auteur
 
 - Objectif : l'auteur voit la démo et accepte. Vérification indépendante avant (vérificateur neuf, contre la phrase « en `NearestLayer` une seule couche par pixel, `AllLayers` sans changement »).
+- Note de validation (2026-12-13) : vérification indépendante CONFIRMED sur `d20b494d5` ; ses trois avis non bloquants sont repris dans `c860c4027`. Recette de l'auteur : « recette ok ». Pendant la recette, l'auteur a vu qu'en `AllLayers` la couleur du disque soustractif change avec l'angle de la caméra. Cause : le tri des transparents par le centre de chaque primitive (`TransparentOrder`, inchangé par ce chantier) inverse l'ordre disque/plan vu de biais, et une soustraction suivie d'une addition, bornées, ne commutent pas. Comportement existant avant ce chantier, hors périmètre ; `NearestLayer` n'en dépend pas.
 
 ---
 
