@@ -1,7 +1,7 @@
 # Plan agent IA — Pistes par rôle dans la timeline des cutscenes
 
 Plan d'exécution du chantier « pistes par rôle » : la timeline d'une cutscene montre une ligne par rôle, les clips à leur durée et les événements par leur nom, et se modifie à la souris comme celle d'un moteur moderne.
-Les décisions D1 → D6 ci-dessous ont été arbitrées avec l'auteur le 2026-12-11 et le 2026-12-12 : **ce plan les applique, il ne les rediscute pas**. Les choix P1 → P9 sont proposés par l'agent, avec une recommandation, et attendent la réponse de l'auteur.
+Les décisions D1 → D6 ci-dessous ont été arbitrées avec l'auteur le 2026-12-11 et le 2026-12-12 : **ce plan les applique, il ne les rediscute pas**. Les choix P1 → P9 ont été tranchés par l'auteur le 2026-12-13 (réponses recommandées, (a) partout ; « Oui soit autonome », relayé par la session parente), et le plan approuvé le même jour.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -55,9 +55,9 @@ Base : `main` du moteur au 2026-12-13, `e53cec11e` (égal à `origin/main`). Ré
 - Redimensionner un clip pour changer sa vitesse : choix de l'auteur (D5).
 - Écart assumé : il n'y a pas de piste par type de propriété ni de courbes (prévues avec R4, ADR-0141 « curves and keyframes per property », différées).
 
-## Choix proposés à l'auteur
+## Choix tranchés
 
-Recommandation de l'agent : (a), la première de chaque ligne, en gras.
+Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne, en gras.
 
 | Réf | Question | Réponses possibles |
 |---|---|---|
@@ -105,11 +105,12 @@ Recommandation de l'agent : (a), la première de chaque ligne, en gras.
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR des pistes par rôle
+### ✅ T0.1 — ADR des pistes par rôle
 
 - Objectif : une ADR (`Proposed`) qui fixe D1 à D6 et les réponses P1 à P9. Elle amende, sans les réécrire, en citant chaque phrase amendée : ADR-0141 P16 et sa liste « Deferred » (changement de ligne, sélection multiple) ; ADR-0280 P1 à P3 (un `PlayClip` se redimensionne et écrit `speed`, sans durée déclarée) et P21 (changement de ligne, sélection multiple) ; ADR-0313 « Preview » (la liaison est résolue au chargement du monde, plus seulement à chaque lancement) et sa liste différée (« a timeline row per role », faite ici). Prochain numéro libre de `docs/decisions/README.md` au moment de l'écrire.
 - Fichiers : `docs/decisions/<n>-the-cutscene-timeline-has-a-row-per-role.md`, `docs/decisions/README.md`, ce plan.
 - Validation : `bash Tools/check-docs.sh --strict` sans violation.
+- Note de validation (2026-12-13) : ADR-0314 (`Proposed`), qui cite chaque phrase amendée d'ADR-0141, ADR-0280 et ADR-0313 ; index des ADR à jour ; approbation de l'auteur notée en tête du plan. Vérification de la documentation en fin de chantier (T3.3).
 - Commit : `docs(decisions): record role rows on the cutscene timeline`
 
 ## Phase 1 — La projection
