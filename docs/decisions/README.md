@@ -316,7 +316,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0300](0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) | A world may use the whole window, or render at the presented size | Proposed | 2026-12-10 |
 | [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Proposed | 2026-12-11 |
 | [ADR-0302](0302-cutscenes-take-roles-run-concurrently-and-raise-events.md) | Cutscenes take roles, run concurrently and raise events | Proposed | 2026-12-11 |
-| [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0316) | 2026-12-11 |
+| [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0317) | 2026-12-11 |
 | [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed | 2026-12-11 |
 | [ADR-0305](0305-cutscene-clips-may-start-at-a-given-time.md) | Cutscene clips may start at a given time | Proposed | 2026-12-11 |
 | [ADR-0306](0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md) | Parallel branches start on the step of a game-driven clock | Proposed | 2026-12-11 |
