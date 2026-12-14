@@ -110,7 +110,7 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
 - Commit : `feat(cutscenes): add camera shot blend laws and look-at orientation`
 - Validation faite (2026-12-14) : `CameraShotBlend` (enum `CameraShotCurve`, `EaseWeight`, `Timed`, `Damp`, `TryLookAt`) ; `Damp` garde l'état courant (la cible bouge) ; build 0 erreur, tests 12510 réussis, 0 échec (dont 12 nouveaux dans `CameraShotBlendTests`).
 
-### ⏳ T1.2 — Données, sérialisation et validation de `CameraShot`
+### ⚠️ T1.2 — Données, sérialisation et validation de `CameraShot`
 
 - Objectif : l'action `CameraShot` (`entity`, `eye`, `focus`, `wait`), ses ancres (`position`, `target`, `targets`, `bone`, `offset`, `follow`) et ses transitions (`blend`: `curve`, `seconds`, `half_life_seconds`, `tolerance`), lues et écrites de façon additive, validées.
 - Fichiers : `CasaEngine/Framework/Cutscenes/CutsceneActionTypes.cs`, `CasaEngine/Framework/Cutscenes/CameraShotCutsceneActionData.cs` (nouveau), `CasaEngine/Framework/Cutscenes/Serialization/CutsceneAssetJsonSerializer.cs`, `CasaEngine/Framework/Cutscenes/CutsceneValidator.cs`, `CasaEngine.Tests/Cutscenes/CameraShotSerializationTests.cs` (nouveau).
@@ -119,6 +119,7 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
   2. Validation : `entity` requis ; noms de paramètres de P11 non vides ; au moins un de `eye` et `focus` ; une ancre a exactement une source (`position`, `target` ou `targets`) ; `bone` seulement avec `target` ; `seconds` ≥ 0 ; `half_life_seconds` > 0 pour `damp` ; nombres finis.
 - Validation : aller-retour JSON, cas d'erreur nommés.
 - Commit : `feat(cutscenes): add the CameraShot action data, serializer and validator`
+- Blocage (2026-12-14) : code écrit et testé, **non commité** (arbre de travail : `CameraShotCutsceneActionData.cs`, `CutsceneActionTypes.cs`, `CutsceneRoles.cs`, `CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CameraShotSerializationTests.cs`). Build 0 erreur ; `CameraShotSerializationTests` 19 tests verts (aller-retour, fichier existant relu et réécrit à l'identique, 16 erreurs nommées). Mais `dotnet test` complet : 4 tests de garde de l'éditeur échouent dès que la constante `CutsceneActionTypes.CameraShot` existe (`CutsceneActionCatalogTests` : `Kinds_ContainEveryActionTypeOnceWithACategory`, `Create_GivesAnActionThatSavesAndLoadsBackWithoutFormatError`, `Describe_GivesAShortLineForEveryType` ; `CutsceneActionPropertyEditorTests.EveryActionType_HasEditablePropertiesOrANamedExemption`), car ils énumèrent toutes les constantes et exigent catalogue, résumé et propriétés de l'Inspector, travail de T2.1. Question en O4.
 
 ### ⏳ T1.3 — Plans vivants et pose
 
@@ -169,6 +170,7 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
 |---|---|---|
 | O1 | Mouvements en orbite (angle, rayon et hauteur qui varient à chaque pas autour d'un point) : à ajouter seulement si un cas d'usage les demande. Le premier cas d'usage est décodé avant T1.2 (règle « Arrêt avant T1.2 »). | T1.2 |
 | O2 | Le centre de plusieurs entités est la moyenne des positions de leurs racines (P2) ; un autre centre (boîte englobante) se décidera avec un cas d'usage. | T1.3 |
+| O4 | Les tests de garde de l'éditeur (catalogue, résumé, propriétés) exigent qu'un type d'action déclaré dans `CutsceneActionTypes` soit aussi dans l'éditeur : T1.2 ne peut pas être ✅ (tests verts) sans une partie de T2.1. Choix (a) avancer dans T1.2 l'enregistrement minimal côté `CasaEngine.EditorServices` (catalogue, résumé, durée, propriétés plates) et garder les lignes d'Inspector d'œil et de cible pour T2.1 ; (b) commiter T1.2 avec ces 4 tests rouges jusqu'à T2.1 ; (c) autre. Recommandation : (a). | T1.2 |
 | O3 | Champ de vision et roulis animés par un plan : non prévus ; à ajouter seulement sur demande. | hors périmètre |
 
 ## Hors périmètre
