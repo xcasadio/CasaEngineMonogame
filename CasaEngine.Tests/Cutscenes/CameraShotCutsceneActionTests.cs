@@ -1,0 +1,459 @@
+using CasaEngine.Core.Time;
+using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Video;
+using Microsoft.Xna.Framework;
+using Xunit;
+using World = CasaEngine.Framework.Scene.World.World;
+
+namespace CasaEngine.Tests.Cutscenes;
+
+/// <summary>
+/// The camera shots (ADR-0328) on a director on a clock the game advances, 30 steps per second, in exact steps. The camera has
+/// no track of its own unless a test needs one. Runs in <see cref="ProjectEnvironmentCollection"/>: the asset catalogue and the
+/// log are global state.
+/// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class CameraShotCutsceneActionTests
+{
+    private const int StepsPerSecond = 30;
+    private const float StepSeconds = 1f / StepsPerSecond;
+    private const float Reach = 4f;
+    private static readonly Vector3 ModelStart = new(0f, 0f, -4f);
+    private static readonly Vector3 Far = new(0f, 0f, -10f);
+
+    private static readonly WarningLogger Warnings = CreateLogger();
+
+    private static WarningLogger CreateLogger()
+    {
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        return logger;
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Messages { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Messages.Add(msg);
+        public void WriteError(string msg) { }
+    }
+
+    private static CameraShotPointData At(Vector3 position, CameraShotCurve curve = CameraShotCurve.Cut, float seconds = 0f)
+    {
+        var point = new CameraShotPointData { Position = position };
+        point.Transition.Curve = curve;
+        point.Transition.Seconds = seconds;
+        return point;
+    }
+
+    private static CameraShotPointData OnBone(string offsetEntity, string bone, Vector3 offset, bool follow)
+    {
+        var point = new CameraShotPointData { Target = offsetEntity, Bone = bone, Offset = offset, Follow = follow };
+        return point;
+    }
+
+    private static CameraShotCutsceneActionData Shot(CameraShotPointData eye, CameraShotPointData focus, bool wait = true)
+        => new() { EntityName = "Camera", Eye = eye, Focus = focus, Wait = wait };
+
+    private static SequenceCutsceneActionData Sequence(params CutsceneActionData[] actions)
+    {
+        var sequence = new SequenceCutsceneActionData();
+        sequence.Actions.AddRange(actions);
+        return sequence;
+    }
+
+    private static CutsceneAsset Asset(CutsceneActionData root) => new() { Name = "Shots", RootAction = root };
+
+    private sealed class Scene : IDisposable
+    {
+        private readonly CameraTrackTestRig _rig;
+
+        public Scene(bool withTrack = false)
+        {
+            _rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson([0, 1, 2]));
+            Mesh = PlaySoundAtEntityCutsceneActionTests.AddSkinnedActor(_rig.World, "Model", ModelStart);
+            CameraEntity = _rig.AddCamera(null, "Camera", withTrack ? CameraTrackTestRig.TrackName : string.Empty);
+            Camera = CameraTrackTestRig.Camera(CameraEntity);
+            Director = _rig.World.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
+        }
+
+        public World World => _rig.World;
+
+        public CutsceneDirector Director { get; }
+
+        public SkinnedMeshComponent Mesh { get; }
+
+        public Entity CameraEntity { get; }
+
+        public PerspectiveCameraComponent Camera { get; }
+
+        public void Dispose() => _rig.Dispose();
+
+        public void Play(CutsceneActionData root)
+        {
+            Director.Play(Asset(root));
+            Assert.Equal(CutsceneRuntimeState.Playing, Director.GetDebugSnapshot().State);
+        }
+
+        public void Step() => Director.Step();
+
+        public Vector3 Bone() => Vector3.Transform(Mesh.CurrentModelPose!.GetTransform(1).Translation, Mesh.WorldMatrixWithScale);
+
+        public Vector3 Forward() => Vector3.Transform(Vector3.Forward, Camera.LocalOrientation);
+    }
+
+    private static void AssertNear(Vector3 expected, Vector3 actual, string label, float tolerance = 1e-5f)
+        => Assert.True(Vector3.Distance(expected, actual) < tolerance, $"{label}: expected {expected}, got {actual}");
+
+    [Fact]
+    public void Cut_PosesTheEyeAndTheFocusOnTheFirstStep_AndTheCameraLooksAtTheFocus()
+    {
+        using var scene = new Scene();
+        scene.Play(Shot(At(new Vector3(1f, 2f, 3f)), At(Vector3.Zero)));
+
+        scene.Step();
+
+        Assert.Equal(new Vector3(1f, 2f, 3f), scene.Camera.LocalPosition);
+        Assert.Equal(Vector3.Zero, scene.Camera.KeptTarget);
+        AssertNear(Vector3.Normalize(new Vector3(-1f, -2f, -3f)), scene.Forward(), "forward");
+    }
+
+    [Fact]
+    public void Linear_GoesFromTheCameraPositionToTheTargetInExactSteps_AndEndsExactlyOnIt()
+    {
+        using var scene = new Scene();
+        scene.Camera.LocalPosition = Vector3.Zero;
+        scene.Play(Shot(At(new Vector3(3f, 0f, 0f), CameraShotCurve.Linear, 3 * StepSeconds), At(Far)));
+
+        float[] expected = [0f, 1f, 2f, 3f, 3f, 3f];
+        for (int step = 0; step < expected.Length; step++)
+        {
+            scene.Step();
+            Assert.Equal(expected[step], scene.Camera.LocalPosition.X, 1e-5f);
+        }
+
+        Assert.Equal(new Vector3(3f, 0f, 0f), scene.Camera.LocalPosition);
+    }
+
+    [Fact]
+    public void Ease_FollowsTheHalfCosineInExactSteps_AndEndsExactlyOnTheTarget()
+    {
+        using var scene = new Scene();
+        scene.Camera.LocalPosition = Vector3.Zero;
+        scene.Play(Shot(At(new Vector3(8f, 0f, 0f), CameraShotCurve.Ease, 4 * StepSeconds), At(Far)));
+
+        for (int step = 0; step < 6; step++)
+        {
+            scene.Step();
+            float expected = step >= 4 ? 8f : 8f * CameraShotBlend.EaseWeight(step / 4f);
+            Assert.Equal(expected, scene.Camera.LocalPosition.X, 1e-4f);
+        }
+
+        Assert.Equal(8f, scene.Camera.LocalPosition.X);
+    }
+
+    [Fact]
+    public void Damp_WithAHalfLifeOfOneStep_HalvesTheGapAtEachStep_AndLandsExactly()
+    {
+        using var scene = new Scene();
+        scene.Camera.LocalPosition = Vector3.Zero;
+        var eye = At(new Vector3(8f, 0f, 0f));
+        eye.Transition.Curve = CameraShotCurve.Damp;
+        eye.Transition.HalfLifeSeconds = StepSeconds;
+        scene.Play(Shot(eye, At(Far)));
+
+        float[] expected = [0f, 4f, 6f, 7f, 7.5f, 7.75f];
+        for (int step = 0; step < expected.Length; step++)
+        {
+            scene.Step();
+            Assert.Equal(expected[step], scene.Camera.LocalPosition.X, 1e-5f);
+        }
+
+        for (int step = 0; step < 20; step++)
+        {
+            scene.Step();
+        }
+
+        Assert.Equal(8f, scene.Camera.LocalPosition.X);
+    }
+
+    [Fact]
+    public void AFollowedBone_IsReadAtEachStep_AfterTheActionsOfTheStep()
+    {
+        using var scene = new Scene();
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(new PlayClipCutsceneActionData { EntityName = "Model", Clip = "Reach", Wait = PlayClipWait.None });
+        parallel.Actions.Add(new WaitCutsceneActionData { Seconds = 2f });
+        parallel.Actions.Add(Shot(OnBone("Model", "Hand", new Vector3(0f, 1f, 0f), follow: true), At(Far)));
+        scene.Play(parallel);
+
+        var previous = float.MinValue;
+        for (int step = 0; step < 10; step++)
+        {
+            scene.Step();
+            Vector3 bone = scene.Bone();
+            AssertNear(bone + new Vector3(0f, 1f, 0f), scene.Camera.LocalPosition, $"step {step}");
+            Assert.True(bone.X > previous, "the bone moves");
+            previous = bone.X;
+        }
+
+        Assert.Equal(ModelStart.X + Reach * 9.5f * StepSeconds, scene.Bone().X, 1e-4f);
+    }
+
+    [Fact]
+    public void AReadOnceAnchor_IsReadAtTheFirstStepOfTheShot_AndNeverAgain()
+    {
+        using var scene = new Scene();
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(new PlayClipCutsceneActionData { EntityName = "Model", Clip = "Reach", Wait = PlayClipWait.None });
+        parallel.Actions.Add(new WaitCutsceneActionData { Seconds = 2f });
+        parallel.Actions.Add(Shot(OnBone("Model", "Hand", Vector3.Zero, follow: false), At(Far)));
+        scene.Play(parallel);
+
+        scene.Step();
+        Vector3 first = scene.Bone();
+        for (int step = 0; step < 6; step++)
+        {
+            AssertNear(first, scene.Camera.LocalPosition, $"step {step}");
+            scene.Step();
+        }
+
+        Assert.True(scene.Bone().X > first.X + 0.5f, "the bone went on moving");
+    }
+
+    [Fact]
+    public void AFollowedPoint_ThenAReadOnceShotOnTheSameAnchor_HoldsTheLastFollowedValueExactly()
+    {
+        using var scene = new Scene();
+        var offset = new Vector3(0f, 1f, 0f);
+        var sequence = Sequence(
+            Shot(OnBone("Model", "Hand", offset, follow: true), At(Far)),
+            new WaitCutsceneActionData { Seconds = 3 * StepSeconds },
+            Shot(OnBone("Model", "Hand", offset, follow: false), null));
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(new PlayClipCutsceneActionData { EntityName = "Model", Clip = "Reach", Wait = PlayClipWait.None });
+        parallel.Actions.Add(new WaitCutsceneActionData { Seconds = 2f });
+        parallel.Actions.Add(sequence);
+        scene.Play(parallel);
+
+        Vector3 held = default;
+        for (int step = 0; step < 10; step++)
+        {
+            scene.Step();
+            if (step == 3)
+            {
+                // The second shot starts on this step: it reads the anchor the first one followed up to here.
+                held = scene.Bone() + offset;
+            }
+
+            AssertNear(step < 3 ? scene.Bone() + offset : held, scene.Camera.LocalPosition, $"step {step}");
+        }
+
+        Assert.True(scene.Bone().X > held.X + 0.5f);
+    }
+
+    [Fact]
+    public void AShotThatReplacesAPointMidTransition_StartsFromItsLiveValue_AndTheOtherPointKeepsGoing()
+    {
+        using var scene = new Scene();
+        scene.Camera.LocalPosition = Vector3.Zero;
+        var first = Shot(At(new Vector3(6f, 0f, 0f), CameraShotCurve.Linear, 6 * StepSeconds), At(Far), wait: false);
+        scene.Play(Sequence(
+            first,
+            new WaitCutsceneActionData { Seconds = 3 * StepSeconds },
+            Shot(At(new Vector3(3f, 6f, 0f), CameraShotCurve.Linear, 3 * StepSeconds), null)));
+
+        for (int step = 0; step < 8; step++)
+        {
+            scene.Step();
+            Vector3 expected = step < 3
+                ? new Vector3(step, 0f, 0f)
+                : new Vector3(3f, 2f * MathF.Min(step - 3, 3), 0f);
+            AssertNear(expected, scene.Camera.LocalPosition, $"step {step}");
+            Assert.Equal(Far, scene.Camera.KeptTarget);
+        }
+    }
+
+    [Fact]
+    public void ATrackPlay_TakesTheCameraOver_AndClearsTheKeptTarget()
+    {
+        using var scene = new Scene(withTrack: true);
+        scene.Play(Sequence(
+            Shot(At(new Vector3(1f, 2f, 3f)), At(Vector3.Zero), wait: false),
+            new WaitCutsceneActionData { Seconds = 1f }));
+        scene.Step();
+        Assert.NotNull(scene.Camera.KeptTarget);
+
+        CameraTrackTestRig.Track(scene.CameraEntity).Play();
+
+        Assert.Null(scene.Camera.KeptTarget);
+        Vector3 trackPose = scene.Camera.LocalPosition;
+        Assert.Equal(10f, trackPose.X);
+        scene.Step();
+        scene.Step();
+        Assert.Equal(trackPose, scene.Camera.LocalPosition);
+        Assert.Null(scene.Camera.KeptTarget);
+    }
+
+    [Fact]
+    public void AShotStopsATrackThatPlaysOnTheSameCamera()
+    {
+        using var scene = new Scene(withTrack: true);
+        CameraTrackTestRig.Track(scene.CameraEntity).Play();
+        Assert.True(CameraTrackTestRig.Track(scene.CameraEntity).IsPlaying);
+
+        scene.Play(Shot(At(new Vector3(1f, 2f, 3f)), At(Vector3.Zero)));
+        scene.Step();
+
+        Assert.False(CameraTrackTestRig.Track(scene.CameraEntity).IsPlaying);
+        Assert.Equal(new Vector3(1f, 2f, 3f), scene.Camera.LocalPosition);
+    }
+
+    [Fact]
+    public void ALostSource_KeepsTheLastValue_AndWritesOneWarning()
+    {
+        using var scene = new Scene();
+        scene.Play(Sequence(
+            Shot(OnBone("Model", null, new Vector3(0f, 1f, 0f), follow: true), At(Far), wait: false),
+            new WaitCutsceneActionData { Seconds = 1f }));
+        scene.Step();
+        scene.Step();
+        Vector3 last = scene.Camera.LocalPosition;
+        AssertNear(ModelStart + new Vector3(0f, 1f, 0f), last, "followed");
+        int before = Warnings.Messages.Count;
+
+        scene.World.Entities.Remove(scene.Mesh.Owner!);
+        for (int step = 0; step < 5; step++)
+        {
+            scene.Step();
+            Assert.Equal(last, scene.Camera.LocalPosition);
+        }
+
+        Assert.Equal(1, Warnings.Messages.Skip(before).Count(message => message.Contains("cannot be read any more", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void PlayParameters_ScaleTurnAndAddTheOffset_InThatOrder()
+    {
+        using var scene = new Scene();
+        var eye = At(new Vector3(10f, 0f, 0f));
+        eye.Offset = new Vector3(1f, 0f, 0f);
+        eye.OffsetScaleParameters.AddRange(["sx", "sy", "sz"]);
+        eye.OffsetTurnParameter = "turn";
+        eye.OffsetAddParameters.AddRange(["ax", "ay", "az"]);
+        var parameters = new Dictionary<string, float>
+        {
+            ["sx"] = 2f, ["sy"] = 1f, ["sz"] = 1f, ["turn"] = 90f, ["ax"] = 0f, ["ay"] = 0.5f, ["az"] = 0f,
+        };
+
+        scene.Director.Play(Asset(Shot(eye, At(Far))), new Dictionary<string, Entity>(), parameters);
+        scene.Step();
+
+        // (1,0,0) scaled to (2,0,0), turned 90 degrees about the up axis to (0,0,-2), plus (0,0.5,0).
+        AssertNear(new Vector3(10f, 0.5f, -2f), scene.Camera.LocalPosition, "eye");
+    }
+
+    [Fact]
+    public void AMissingPlayParameter_IsANamedError_AndStartsNothing()
+    {
+        using var scene = new Scene();
+        var eye = At(Vector3.Zero);
+        eye.OffsetTurnParameter = "turn";
+
+        scene.Director.Play(Asset(Shot(eye, At(Far))), new Dictionary<string, Entity>(), new Dictionary<string, float>());
+
+        CutsceneDebugSnapshot snapshot = scene.Director.GetDebugSnapshot();
+        Assert.Equal(CutsceneRuntimeState.Invalid, snapshot.State);
+        Assert.Contains(snapshot.ValidationMessages, message => message.Message.Contains("'turn'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AShotOfANewPlay_StartsFromTheTargetKeptByThePreviousPlay_AndThePreviousPlayKeepsItsLastPose()
+    {
+        using var scene = new Scene();
+        scene.Play(Shot(At(new Vector3(0f, 0f, 5f)), At(Vector3.Zero)));
+        scene.Step();
+
+        // The play completed on its first step, and its last pose is still on the camera.
+        Assert.Equal(CutsceneRuntimeState.Completed, scene.Director.GetDebugSnapshot().State);
+        Assert.Equal(new Vector3(0f, 0f, 5f), scene.Camera.LocalPosition);
+        Assert.Equal(Vector3.Zero, scene.Camera.KeptTarget);
+
+        scene.Director.Play(Asset(Shot(null, At(new Vector3(10f, 0f, 0f), CameraShotCurve.Linear, 2 * StepSeconds))));
+        float[] expected = [0f, 5f, 10f, 10f];
+        for (int step = 0; step < expected.Length; step++)
+        {
+            scene.Step();
+            Assert.Equal(new Vector3(expected[step], 0f, 0f), scene.Camera.KeptTarget);
+            Assert.Equal(new Vector3(0f, 0f, 5f), scene.Camera.LocalPosition);
+        }
+    }
+
+    [Fact]
+    public void UnderTheDirectorOfTheWorld_TheShotIsPosedAtTheEndOfEachWorldUpdate()
+    {
+        using var scene = new Scene();
+        scene.Camera.LocalPosition = Vector3.Zero;
+        scene.World.CutsceneDirector.Play(Asset(Shot(At(new Vector3(4f, 0f, 0f), CameraShotCurve.Linear, 4 * StepSeconds), At(Far))));
+
+        var frames = new List<float>();
+        for (int frame = 1; frame <= 7; frame++)
+        {
+            scene.World.Update(FrameTime.FromElapsedTime(StepSeconds, frame));
+            frames.Add(scene.Camera.LocalPosition.X);
+        }
+
+        Assert.Equal(4f, frames[^1]);
+        Assert.Equal(0f, frames[0], 1e-5f);
+        for (int index = 1; index < frames.Count; index++)
+        {
+            Assert.True(frames[index] >= frames[index - 1]);
+        }
+
+        Assert.Equal(Far, scene.Camera.KeptTarget);
+    }
+
+    [Fact]
+    public void ACameraWithAParent_IsRefused_NamingTheEntity()
+    {
+        using var scene = new Scene();
+        scene.Camera.Parent = scene.Mesh;
+
+        scene.Play(Shot(At(Vector3.Zero), At(Far)));
+        scene.Step();
+
+        CutsceneDebugSnapshot snapshot = scene.Director.GetDebugSnapshot();
+        Assert.Equal(CutsceneRuntimeState.Failed, snapshot.State);
+        Assert.Contains("'Camera' has a parent", snapshot.ActiveActionStopReason ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThePose_DoesNotAllocate()
+    {
+        using var scene = new Scene();
+        var damped = At(new Vector3(8f, 0f, 0f));
+        damped.Transition.Curve = CameraShotCurve.Damp;
+        damped.Transition.HalfLifeSeconds = 1f;
+        var focus = new CameraShotPointData { Target = "Model", Follow = true };
+        scene.Play(Sequence(Shot(damped, focus, wait: false), new WaitCutsceneActionData { Seconds = 100f }));
+        for (int step = 0; step < 5; step++)
+        {
+            scene.Step();
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int pass = 0; pass < 200; pass++)
+        {
+            scene.Director.PoseCameraShots(StepSeconds);
+        }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+}

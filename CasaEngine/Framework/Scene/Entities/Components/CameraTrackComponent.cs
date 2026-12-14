@@ -464,6 +464,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
         camera.LocalPosition = position;
         camera.LocalOrientation = pose.Rotation;
+        camera.ClearKeptTarget();
         camera.FieldOfView = pose.FieldOfView;
         if (pose.HasDepthRange)
         {

@@ -190,6 +190,24 @@ public sealed class WorldRuntimeSystems
         CharacterMotion.Update(frameTime);
     }
 
+    /// <summary>
+    /// Poses the camera shots of the directors the world advances (ADR-0328 P7). The world calls it at the end of its update,
+    /// after its entities, so that a camera that follows a bone reads the bone of this update. A director on a game-driven clock
+    /// poses its shots in its own <see cref="Cutscenes.CutsceneDirector.Step"/>.
+    /// </summary>
+    public void PoseCameraShots(FrameTime frameTime)
+    {
+        CutsceneDirector.PoseCameraShots(frameTime.DeltaTime);
+        for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
+        {
+            CutsceneDirector extra = _extraCutsceneDirectors[index];
+            if (!extra.IsReleased && !extra.IsManualClock)
+            {
+                extra.PoseCameraShots(frameTime.DeltaTime);
+            }
+        }
+    }
+
     public void Clear()
     {
         CharacterMotion.Clear();

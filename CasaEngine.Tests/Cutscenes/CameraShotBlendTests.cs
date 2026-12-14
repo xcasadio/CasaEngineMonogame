@@ -161,4 +161,14 @@ public sealed class CameraShotBlendTests
         Assert.False(CameraShotBlend.TryLookAt(eye, new Vector3(float.NaN, 0f, 0f), Vector3.Up, out _));
         Assert.False(CameraShotBlend.TryLookAt(eye, eye + Vector3.Right, Vector3.Zero, out _));
     }
+
+    [Theory]
+    [InlineData(float.NaN, 1f, 0f)]
+    [InlineData(0f, float.PositiveInfinity, 0f)]
+    [InlineData(0f, 1f, float.NegativeInfinity)]
+    public void TryLookAt_ANonFiniteUp_IsDegenerate(float x, float y, float z)
+    {
+        Assert.False(CameraShotBlend.TryLookAt(Vector3.Zero, new Vector3(5f, 0f, 0f), new Vector3(x, y, z), out Quaternion orientation));
+        Assert.Equal(Quaternion.Identity, orientation);
+    }
 }

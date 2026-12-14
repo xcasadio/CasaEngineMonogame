@@ -39,6 +39,11 @@ public sealed class CutsceneDirector
     // The camera tracks this director poses at its steps (ADR-0325): one entry per driven play, kept and reused.
     private readonly List<DrivenCameraTrack> _drivenCameraTracks = [];
 
+    // The camera shots this director poses (ADR-0328): one per camera, kept and reused. A pass is one pose of all of them.
+    private readonly List<CameraShotRuntime> _cameraShots = [];
+    private long _shotTick;
+    private float _lastShotDelta;
+
     public CutsceneDirector(World world)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -197,6 +202,7 @@ public sealed class CutsceneDirector
             _manualCoroutines.Update(new CoroutineUpdateContext(delta, delta, 1f, _manualStepIndex));
             _manualStepIndex++;
             PoseDrivenCameraTracks();
+            PoseCameraShots(delta);
             AdvancePlayClock(playToken, delta);
         }
         finally
@@ -454,6 +460,9 @@ public sealed class CutsceneDirector
     internal Entity GetBoundEntity(string roleName)
         => _roleBindings.TryGetValue(roleName, out Entity entity) ? entity : null;
 
+    /// <summary>The name of the cutscene in progress, for messages.</summary>
+    internal string CurrentCutsceneName => _currentAsset?.Name;
+
     /// <summary>The value of the play parameter given by the play in progress, false when it gave none under that name.</summary>
     internal bool TryGetPlayParameter(string parameterName, out float value)
         => _playParameters.TryGetValue(parameterName, out value);
@@ -522,12 +531,45 @@ public sealed class CutsceneDirector
         }
     }
 
+    private void ReportMissingShotParameters(CutsceneAsset asset, CameraShotPointData point, string path)
+    {
+        if (point == null)
+        {
+            return;
+        }
+
+        ReportMissingShotParameter(asset, point.OffsetTurnParameter, path);
+        for (int index = 0; index < point.OffsetScaleParameters.Count; index++)
+        {
+            ReportMissingShotParameter(asset, point.OffsetScaleParameters[index], path);
+        }
+
+        for (int index = 0; index < point.OffsetAddParameters.Count; index++)
+        {
+            ReportMissingShotParameter(asset, point.OffsetAddParameters[index], path);
+        }
+    }
+
+    private void ReportMissingShotParameter(CutsceneAsset asset, string parameterName, string path)
+    {
+        if (!string.IsNullOrEmpty(parameterName) && !_playParameters.ContainsKey(parameterName))
+        {
+            _lastValidation.AddError(path, $"Play parameter '{parameterName}' of cutscene '{asset.Name}' is not supplied, and {CutsceneActionTypes.CameraShot} reads it.");
+        }
+    }
+
     private void ReportMissingParameters(CutsceneAsset asset, CutsceneActionData action, string path)
     {
         string parameterName = CutscenePlayParameters.GetParameterReference(action);
         if (parameterName != null && !_playParameters.ContainsKey(parameterName))
         {
             _lastValidation.AddError(path, $"Play parameter '{parameterName}' of cutscene '{asset.Name}' is not supplied, and {action.Type} reads it.");
+        }
+
+        if (action is CameraShotCutsceneActionData cameraShot)
+        {
+            ReportMissingShotParameters(asset, cameraShot.Eye, path);
+            ReportMissingShotParameters(asset, cameraShot.Focus, path);
         }
 
         List<CutsceneActionData> children = action switch
@@ -663,6 +705,14 @@ public sealed class CutsceneDirector
         // So do the camera tracks it drives: nothing of a stopped or ended play poses the camera (the coroutines of those plays
         // give the tracks back as they finish).
         _drivenCameraTracks.Clear();
+        if (state == CutsceneRuntimeState.Completed && _cameraShots.Count > 0)
+        {
+            // The last pose of a play that completed: the actions of its last step are done, and a play that an Ended handler
+            // starts next would not pose it. A stopped or failed play poses nothing more.
+            PoseCameraShots(ShotDelta);
+        }
+
+        EndCameraShots();
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
@@ -755,6 +805,103 @@ public sealed class CutsceneDirector
         }
 
         _drivenCameraTracks.RemoveRange(kept, _drivenCameraTracks.Count - kept);
+    }
+
+    private float ShotDelta => IsManualClock ? 1f / StepsPerSecond : _lastShotDelta;
+
+    /// <summary>
+    /// Starts the points of a camera shot (ADR-0328) for the action of the play identified by <paramref name="playToken"/>: they
+    /// replace the live points of the camera, starting from their values at this step, or join the shot of the camera. A track
+    /// that plays on the camera is stopped (P8); a later play of a track on it ends the shot.
+    /// </summary>
+    internal void StartCameraShot(PerspectiveCameraComponent camera, CameraTrackComponent track, CameraShotPointState eye, CameraShotPointState focus, int playToken)
+    {
+        if (track != null && track.IsPlaying)
+        {
+            track.Stop();
+        }
+
+        CameraShotRuntime shot = null;
+        for (int index = 0; index < _cameraShots.Count; index++)
+        {
+            CameraShotRuntime candidate = _cameraShots[index];
+            if (!ReferenceEquals(candidate.Camera, camera))
+            {
+                continue;
+            }
+
+            if (candidate.PlayToken == playToken && candidate.OwnsCamera)
+            {
+                shot = candidate;
+            }
+            else
+            {
+                candidate.Kill();
+                _cameraShots.RemoveAt(index);
+            }
+
+            break;
+        }
+
+        if (shot == null)
+        {
+            shot = new CameraShotRuntime(camera, track, playToken);
+            _cameraShots.Add(shot);
+        }
+
+        shot.Install(eye, focus, camera, this, _shotTick + 1, ShotDelta);
+    }
+
+    /// <summary>
+    /// The phase that poses the camera shots (ADR-0328 P7): at the end of <see cref="Step"/> after the camera tracks, and for a
+    /// director the world advances at the end of the update of the world, by <c>WorldRuntimeSystems.PoseCameraShots</c>. A shot
+    /// whose play ended, was stopped or replaced, whose camera left the world, or that a camera track took over, is dropped
+    /// without a pose. Allocates nothing.
+    /// </summary>
+    internal void PoseCameraShots(float delta)
+    {
+        if (_cameraShots.Count == 0)
+        {
+            return;
+        }
+
+        _lastShotDelta = delta;
+        long tick = ++_shotTick;
+        Vector3 up = CutsceneActionCoroutineFactory.ResolveUp(_world);
+        string cutsceneName = _currentAsset?.Name;
+        int kept = 0;
+        for (int index = 0; index < _cameraShots.Count; index++)
+        {
+            CameraShotRuntime shot = _cameraShots[index];
+            bool playing = shot.PlayToken == _playToken && _state is CutsceneRuntimeState.Playing or CutsceneRuntimeState.Completed;
+            if (!playing || !shot.OwnsCamera || !CutsceneActionCoroutineFactory.IsEntityInWorld(_world, shot.Camera.Owner))
+            {
+                shot.Kill();
+                continue;
+            }
+
+            if (shot.Pose(this, tick, delta, up, cutsceneName)
+                && _renderInterpolationClock != null
+                && ReferenceEquals(shot.Camera.RenderInterpolationClock, _renderInterpolationClock))
+            {
+                // A cut is drawn as a cut: the camera does not travel from its previous place.
+                shot.Camera.ResetTransformInterpolation();
+            }
+
+            _cameraShots[kept++] = shot;
+        }
+
+        _cameraShots.RemoveRange(kept, _cameraShots.Count - kept);
+    }
+
+    private void EndCameraShots()
+    {
+        for (int index = 0; index < _cameraShots.Count; index++)
+        {
+            _cameraShots[index].Kill();
+        }
+
+        _cameraShots.Clear();
     }
 
     /// <summary>A camera track played by this director: the play it started, and the step of the play it started on.</summary>

@@ -953,6 +953,9 @@ public sealed class World : ObjectBase
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
 
+        // ADR-0328 P7: the camera shots are posed after every entity of this update.
+        RuntimeSystems.PoseCameraShots(frameTime);
+
         if (invalidateOnDemandViews)
         {
             InvalidateOnDemandViews();

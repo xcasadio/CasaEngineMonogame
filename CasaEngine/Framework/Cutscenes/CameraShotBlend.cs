@@ -96,7 +96,8 @@ public static class CameraShotBlend
         orientation = Quaternion.Identity;
         Vector3 direction = target - eye;
         if (!float.IsFinite(direction.X) || !float.IsFinite(direction.Y) || !float.IsFinite(direction.Z)
-            || direction.LengthSquared() < 1e-12f || up.LengthSquared() < 1e-12f)
+            || direction.LengthSquared() < 1e-12f
+            || !float.IsFinite(up.X) || !float.IsFinite(up.Y) || !float.IsFinite(up.Z) || up.LengthSquared() < 1e-12f)
         {
             return false;
         }

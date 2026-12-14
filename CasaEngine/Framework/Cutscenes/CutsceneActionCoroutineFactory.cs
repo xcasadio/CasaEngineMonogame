@@ -412,6 +412,34 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case CameraShotCutsceneActionData cameraShotAction:
+                {
+                    if (!TryStartCameraShot(cameraShotAction, world, owner, playToken, out CameraShotPointState eyePoint, out CameraShotPointState focusPoint, out string cameraShotFailure))
+                    {
+                        FailPlay(owner, cameraShotFailure, playToken);
+                        yield break;
+                    }
+
+                    if (!cameraShotAction.Wait)
+                    {
+                        break;
+                    }
+
+                    // The timed laws last their duration, like a Wait; a damped point is done when its gap fell under the tolerance.
+                    float timedSeconds = Math.Max(TimedSeconds(eyePoint), TimedSeconds(focusPoint));
+                    if (timedSeconds > 0f)
+                    {
+                        yield return WaitFor(owner, timedSeconds);
+                    }
+
+                    while (IsDampPending(eyePoint) || IsDampPending(focusPoint))
+                    {
+                        yield return null;
+                    }
+
+                    break;
+                }
+
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 {
                     if (!TryGetCameraTrackEntity(world, owner, startCameraTrackAction.EntityName, "StartCameraTrack", !string.IsNullOrEmpty(startCameraTrackAction.TrackName), out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
@@ -1207,7 +1235,7 @@ internal static class CutsceneActionCoroutineFactory
     /// What a PlaySound action with an entity is played at (ADR-0303, ADR-0317): the root component of the entity, or with a
     /// bone a joint of the mesh <c>PlayClip</c> would use. Read once when the action starts, again on each update when it follows.
     /// </summary>
-    private readonly struct SoundSource
+    internal readonly struct SoundSource
     {
         public SoundSource(Entity entity, SkinnedMeshComponent mesh, SkeletonDefinition skeleton, int joint)
         {
@@ -1293,6 +1321,185 @@ internal static class CutsceneActionCoroutineFactory
         failure = null;
         return true;
     }
+
+    private static float TimedSeconds(CameraShotPointState point)
+        => point != null && point.Curve is CameraShotCurve.Linear or CameraShotCurve.Ease ? point.Seconds : 0f;
+
+    private static bool IsDampPending(CameraShotPointState point)
+        => point != null && point.Curve == CameraShotCurve.Damp && !point.Finished && !point.Dead;
+
+    /// <summary>
+    /// Resolves the points of a CameraShot action and starts them on the camera (ADR-0328). Everything is checked before
+    /// anything changes. Says why it cannot, naming the entity, the point and what is missing.
+    /// </summary>
+    private static bool TryStartCameraShot(CameraShotCutsceneActionData action, World world, CutsceneDirector owner, int playToken, out CameraShotPointState eye, out CameraShotPointState focus, out string failure)
+    {
+        eye = null;
+        focus = null;
+        Entity cameraEntity = ResolveEntity(world, owner, action.EntityName);
+        if (cameraEntity == null)
+        {
+            failure = $"CameraShot: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        PerspectiveCameraComponent camera = cameraEntity.GetComponent<PerspectiveCameraComponent>();
+        if (camera == null)
+        {
+            failure = $"CameraShot: entity '{action.EntityName}' has no PerspectiveCameraComponent.";
+            return false;
+        }
+
+        if (camera.Parent != null || cameraEntity.Parent != null)
+        {
+            failure = $"CameraShot: the camera of entity '{action.EntityName}' has a parent; a camera shot poses a camera that has none (its position and its target are world coordinates).";
+            return false;
+        }
+
+        string cutsceneName = owner.CurrentCutsceneName;
+        if (action.Eye != null && !TryBuildShotPoint(action.Eye, true, "eye", action, cameraEntity, world, owner, cutsceneName, out eye, out failure))
+        {
+            return false;
+        }
+
+        if (action.Focus != null && !TryBuildShotPoint(action.Focus, false, "focus", action, cameraEntity, world, owner, cutsceneName, out focus, out failure))
+        {
+            return false;
+        }
+
+        owner.StartCameraShot(camera, cameraEntity.GetComponent<CameraTrackComponent>(), eye, focus, playToken);
+        failure = null;
+        return true;
+    }
+
+    private static bool TryBuildShotPoint(CameraShotPointData data, bool isEye, string pointName, CameraShotCutsceneActionData action, Entity cameraEntity, World world, CutsceneDirector owner, string cutsceneName, out CameraShotPointState point, out string failure)
+    {
+        point = null;
+        if (!TryResolveShotOffset(data, pointName, world, owner, cutsceneName, out Vector3 offset, out failure))
+        {
+            return false;
+        }
+
+        Vector3? fixedPosition = data.Position;
+        SoundSource[] sources = null;
+        string description = null;
+        if (!fixedPosition.HasValue)
+        {
+            int count = data.Targets.Count > 0 ? data.Targets.Count : 1;
+            sources = new SoundSource[count];
+            for (int index = 0; index < count; index++)
+            {
+                string name = data.Targets.Count > 0 ? data.Targets[index] : data.Target;
+                Entity entity = ResolveEntity(world, owner, name);
+                if (entity == null)
+                {
+                    failure = $"CameraShot: {pointName} entity '{name}' was not found in the world.";
+                    return false;
+                }
+
+                if (ReferenceEquals(entity, cameraEntity))
+                {
+                    failure = $"CameraShot: {pointName} entity '{name}' is the camera itself and cannot be its own anchor.";
+                    return false;
+                }
+
+                if (entity.RootComponent == null)
+                {
+                    failure = $"CameraShot: {pointName} entity '{name}' has no root component to read.";
+                    return false;
+                }
+
+                if (string.IsNullOrEmpty(data.Bone))
+                {
+                    sources[index] = new SoundSource(entity, null, null, -1);
+                }
+                else if (!TryGetJointSource("CameraShot", entity, name, data.Bone, out sources[index], out failure))
+                {
+                    return false;
+                }
+            }
+
+            description = data.Targets.Count > 0
+                ? $"the {pointName} anchor of the centre of {count} entities"
+                : string.IsNullOrEmpty(data.Bone) ? $"the {pointName} anchor entity '{data.Target}'" : $"the {pointName} anchor bone '{data.Bone}' of entity '{data.Target}'";
+        }
+
+        point = new CameraShotPointState(world, isEye, fixedPosition, sources, data.Follow, offset, data.Transition, description, cutsceneName);
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// The offset of an anchor for this play (ADR-0328 P11): the offset of the file multiplied axis by axis by the three scale
+    /// parameters, turned about the up axis of the world by the turn parameter in degrees, then added the three add
+    /// parameters. A parameter the play does not supply is a named error.
+    /// </summary>
+    private static bool TryResolveShotOffset(CameraShotPointData data, string pointName, World world, CutsceneDirector owner, string cutsceneName, out Vector3 offset, out string failure)
+    {
+        offset = data.Offset;
+        failure = null;
+        if (data.OffsetScaleParameters.Count == 3)
+        {
+            if (!TryReadShotParameters(data.OffsetScaleParameters, pointName, owner, cutsceneName, out Vector3 scale, out failure))
+            {
+                return false;
+            }
+
+            offset = new Vector3(offset.X * scale.X, offset.Y * scale.Y, offset.Z * scale.Z);
+        }
+
+        if (!string.IsNullOrEmpty(data.OffsetTurnParameter))
+        {
+            if (!owner.TryGetPlayParameter(data.OffsetTurnParameter, out float degrees))
+            {
+                failure = MissingShotParameter(data.OffsetTurnParameter, cutsceneName);
+                return false;
+            }
+
+            offset = Vector3.Transform(offset, Quaternion.CreateFromAxisAngle(ResolveUp(world), MathHelper.ToRadians(degrees)));
+        }
+
+        if (data.OffsetAddParameters.Count == 3)
+        {
+            if (!TryReadShotParameters(data.OffsetAddParameters, pointName, owner, cutsceneName, out Vector3 add, out failure))
+            {
+                return false;
+            }
+
+            offset += add;
+        }
+
+        return true;
+    }
+
+    private static bool TryReadShotParameters(List<string> names, string pointName, CutsceneDirector owner, string cutsceneName, out Vector3 value, out string failure)
+    {
+        value = default;
+        failure = null;
+        if (!owner.TryGetPlayParameter(names[0], out float x))
+        {
+            failure = MissingShotParameter(names[0], cutsceneName);
+            return false;
+        }
+
+        if (!owner.TryGetPlayParameter(names[1], out float y))
+        {
+            failure = MissingShotParameter(names[1], cutsceneName);
+            return false;
+        }
+
+        if (!owner.TryGetPlayParameter(names[2], out float z))
+        {
+            failure = MissingShotParameter(names[2], cutsceneName);
+            return false;
+        }
+
+        value = new Vector3(x, y, z);
+        return true;
+    }
+
+    private static string MissingShotParameter(string name, string cutsceneName)
+        => $"CameraShot: play parameter '{name}' of cutscene '{cutsceneName}' is not supplied.";
 
     /// <summary>
     /// The position a PlayCameraTrack action follows (ADR-0320), resolved when the action starts. Fails, with a message that starts
@@ -1381,7 +1588,7 @@ internal static class CutsceneActionCoroutineFactory
     /// placed by the mesh's world matrix as the skinned renderer places it. False when the joint can no longer be read (the
     /// mesh lost its pose or changed skeleton), which a follow takes as its end.
     /// </summary>
-    private static bool TryGetSoundSourcePosition(in SoundSource source, out System.Numerics.Vector3 position)
+    internal static bool TryGetSoundSourcePosition(in SoundSource source, out System.Numerics.Vector3 position)
     {
         if (source.Mesh == null)
         {
@@ -2258,7 +2465,7 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>Whether this very entity is in the world, by reference: two entities may share a name.</summary>
-    private static bool IsEntityInWorld(World world, Entity entity)
+    internal static bool IsEntityInWorld(World world, Entity entity)
     {
         for (int index = 0; index < world.Entities.Count; index++)
         {
