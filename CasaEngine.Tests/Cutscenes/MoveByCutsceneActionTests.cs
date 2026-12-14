@@ -124,8 +124,9 @@ public sealed class MoveByCutsceneActionTests
 
         var properties = CutsceneActionPropertyEditor.GetProperties(action);
 
-        Assert.Equal(["entity", "offset", "seconds"], properties.Select(property => property.Key).ToArray());
+        Assert.Equal(["entity", "offset", "seconds", "turn_degrees"], properties.Select(property => property.Key).ToArray());
         Assert.Equal(CutsceneActionPropertyKind.Vector3, CutsceneActionPropertyEditor.FindProperty(action, "offset")!.Kind);
+        Assert.Equal(CutsceneActionPropertyKind.Number, CutsceneActionPropertyEditor.FindProperty(action, "turn_degrees")!.Kind);
         Assert.NotNull(CutsceneActionPropertyEditor.GetFormatErrors(action));
     }
 

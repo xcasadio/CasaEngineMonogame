@@ -267,6 +267,7 @@ public static class CutsceneActionPropertyEditor
                 Text<MoveByCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 Vector<MoveByCutsceneActionData>("offset", a => a.Offset, (a, v) => a.Offset = v),
                 Number<MoveByCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                Number<MoveByCutsceneActionData>("turn_degrees", a => a.TurnDegrees, (a, v) => a.TurnDegrees = v),
             ],
             [CutsceneActionTypes.RestoreTransform] =
             [

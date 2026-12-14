@@ -251,6 +251,7 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
                     new PlaySoundCutsceneActionData { EntityName = "$target" },
                     new PlaySoundCutsceneActionData(),
                     new PlaySoundCutsceneActionData { EntityName = "$target", Bone = "hand_r", Follow = true },
+                    new MoveByCutsceneActionData { EntityName = "$actor", Offset = Vector3.Zero, Seconds = 1f, TurnDegrees = -450f },
                 },
             },
         };
@@ -272,5 +273,8 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
         Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName, "entity=$target"], Lines(children[6]));
         Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName], Lines(children[7]));
         Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName, "entity=$target", "bone=hand_r", "follow=true"], Lines(children[8]));
+
+        // MoveBy shows its turn only when it is not zero, as it saves it (ADR-0327).
+        Assert.Equal(["entity=$actor", "offset=0, 0, 0", "seconds=1", "turn_degrees=-450"], Lines(children[9]));
     }
 }

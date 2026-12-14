@@ -192,6 +192,13 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("entity", moveByAction.EntityName ?? string.Empty);
                 node.AddProperty("offset", FormatVector3(moveByAction.Offset));
                 node.AddProperty("seconds", FormatNumber(moveByAction.Seconds));
+
+                // ADR-0327: the turn, only when it is not zero, as it is saved.
+                if (moveByAction.TurnDegrees != 0f)
+                {
+                    node.AddProperty("turn_degrees", FormatNumber(moveByAction.TurnDegrees));
+                }
+
                 break;
 
             case RestoreTransformCutsceneActionData restoreTransformAction:
