@@ -197,12 +197,14 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 
 ## Phase 4 — Démo, docs, vérification
 
-### ⏳ T4.1 — Démo
+### 🧪 T4.1 — Démo
 
 - Objectif : une démo nouvelle : un directeur à pas du jeu joue une séquence où un modèle animé court puis bondit avec un quart de tour (`turn_degrees`), et où une même caméra enchaîne trois pistes (`track`), la deuxième suivant un os. La démo existante `CutsceneCameraFollowDemo` ne change pas.
 - Fichiers : `CasaEngine.Demos/Demos/CutsceneDrivenCameraDemo.cs`, `CasaEngine.Demos/DemosGame.cs`, ses assets (`Content/AssetInfos.json`, `Content.mgcb`), `docs/engine/demos-check-notes.md`.
 - Validation : construite et lancée ; captures ; reste 🧪 jusqu'à ce que l'auteur l'ait vue.
 - Commit : `feat(demos): show a driven camera, chained tracks and a turning move`.
+
+- Fait (2026-12-14) : démo nouvelle `CutsceneDrivenCameraDemo` (titre « Cutscene driven camera demo », enregistrée en dernier sous le thème Cutscenes de `DemosGame.cs`, `CutsceneCameraFollowDemo` inchangée). Un directeur à pas (`CreateCutsceneDirector(15)`, `Step()` par la démo, `RenderInterpolationClock` posée sur le modèle par le directeur et sur la caméra par la démo, validée juste après les pas, sans dépendre de la mise à jour du monde) joue une seule cutscene construite en code : un `Parallel` d'une branche modèle (`PlayClip` « Run » en boucle, `MoveBy` de 6 m en 3 s, évènement `jump`, `MoveBy` instantané de 3 m sur le côté avec `turn_degrees` −90, `MoveBy` de 4 m en 3 s) et d'une branche caméra (trois `PlayCameraTrack` de la caméra sans piste propre, chacun avec `track` : `driven_side_tracking` 31 clés, `driven_follow_orbit` 46 clés avec `follow` et `bone` = tête, `driven_front_hold` 15 clés ; trois évènements nomment les pièces). Assets : trois fichiers `Content/Cameras/driven_*.cameratrack` (15 images/s, `linear`), leurs entrées de `AssetInfos.json` et de `Content.mgcb` ; modèle `SkinnedMesh/Soldier.glb` existant. Section ajoutée à `docs/engine/demos-check-notes.md` (lancement par `CASAENGINE_START_DEMO`, ce qu'il faut regarder). Mesures : `dotnet build CasaEngine.Demos` reconstruit : 0 erreur, aucun avertissement dans le nouveau fichier ; `CasaEngine.MonoGame.sln` 0 erreur, `CasaEngine.Editor.MonoGame.sln` 0 erreur (builds incrémentaux, aucun avertissement dans les fichiers touchés) ; aucun code de moteur ni de test n'est changé, la suite n'est pas relancée. Lancée cinq fois depuis `CasaEngine.Demos/` (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH` et `_DELAY_MS`, le jeu sort après la capture) : le journal donne `'piece 1: tracking shot'` au pas 0, `'piece 2: follows the head'` au pas 31 (aucun pas perdu : la pièce 1 montre ses 31 clés aux pas 0 à 30), `'jump'` au pas 45, `'piece 3: from in front'` au pas 77, aucun avertissement ni erreur ; captures aux pas 15, 45, 57, 69 et 85 : le modèle de côté puis de dos, le modèle tourné de −90° (texte « turned -90 ») à x = 3,98 après le saut, la caméra derrière sa tête qui pivote, puis le modèle de face. Reste 🧪 : la fluidité (interpolation allumée et éteinte) et les coupures sont à voir par l'auteur.
 
 ### ⏳ T4.2 — Docs
 

@@ -49,6 +49,15 @@
 #begin Cameras/follow_dolly.cameratrack
 /copy:Cameras/follow_dolly.cameratrack
 
+#begin Cameras/driven_follow_orbit.cameratrack
+/copy:Cameras/driven_follow_orbit.cameratrack
+
+#begin Cameras/driven_front_hold.cameratrack
+/copy:Cameras/driven_front_hold.cameratrack
+
+#begin Cameras/driven_side_tracking.cameratrack
+/copy:Cameras/driven_side_tracking.cameratrack
+
 #begin checkboard.png
 /copy:checkboard.png
 

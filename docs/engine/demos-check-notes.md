@@ -103,6 +103,33 @@ in and out over 8 s.
   at each play. Checked on 2026-12-14 by two launches (one of 18 s, one of 17 s, two plays each; screen captures of the
   interpolated view), no warning or error in the log. The smoothness, on and off, is still to be seen by eye.
 
+## Cutscene driven camera demo
+
+Launch it with `CASAENGINE_START_DEMO="Cutscene driven camera demo"`, from `CasaEngine.Demos/`. One cutscene, built in code, is
+played by a director on a game-driven clock (`WorldRuntimeSystems.CreateCutsceneDirector(15)`, advanced by the demo with
+`CutsceneDirector.Step()`): the model runs three metres per second along -Z while a looping `Run` clip plays (`MoveBy`), an
+instant `MoveBy` (`seconds` 0) jumps it three metres to its right and turns it by -90 degrees (`turn_degrees`, ADR-0327), and it
+runs four metres on in its new direction. One camera, with no track of its own, plays three `PlayCameraTrack` pieces back to
+back, each naming its track with `track` (ADR-0326): `driven_side_tracking` (a tracking shot beside the model),
+`driven_follow_orbit` (offsets from the head bone, with `follow` and `bone`, that swing a quarter turn around the model after its
+jump) and `driven_front_hold` (a shot from in front). The director poses the camera at its own steps, after the model of the
+same step (ADR-0325). The three tracks are `Content/Cameras/driven_*.cameratrack`, catalogued by name.
+
+- Space restarts the play, S stops it where it is, I (`Ik.Toggle`) turns the render interpolation off and on. The play starts
+  again by itself 20 steps after it has completed. The demo attaches the camera root to the render interpolation clock (the
+  director attaches the model), advances the clock with the time of its frame and commits it right after its steps, with no
+  dependency on the update of the world.
+- Check: the three pieces follow each other with no pause and no repeated or missing frame at the cuts (steps 0, 31 and 77); in
+  piece 2 the camera stays behind the head and does not shake against the model, including at the jump (the model lands to its
+  right and faces that way at once, and the camera, which follows its head, goes with it, then swings round to stay behind it);
+  piece 3 shows the model run toward the camera. Interpolation on: smooth motion, the cuts stay cuts (no slide at the start of a
+  piece or at the jump). Interpolation off (I): whole steps, 15 per second.
+- The on-screen text gives the step, the logic position of the model, its turn in degrees (0, then -90 after the jump) and the
+  position of the camera; the log holds `[CutsceneDrivenCameraDemo]` lines: `'piece 1: tracking shot'` at step 0,
+  `'piece 2: follows the head'` at step 31, `'jump'` at step 45 and `'piece 3: from in front'` at step 77, at each play.
+  Checked on 2026-12-14 by five launches of 3 s to 6 s with a screen capture each (steps 15, 45, 57, 69 and 85), no warning or
+  error in the log. The smoothness, on and off, and the cuts are still to be seen by eye.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock

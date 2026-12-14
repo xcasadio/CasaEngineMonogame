@@ -1163,6 +1163,24 @@
       "asset_type": "cameratrack"
     },
     {
+      "id": "b3a7c1d4-52e8-4f69-8a10-3d7e9f2c6b41",
+      "name": "driven_side_tracking",
+      "file_name": "Cameras\\driven_side_tracking.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
+      "id": "e81f4a96-0c3d-4b27-9d5e-6a2b7c18f093",
+      "name": "driven_follow_orbit",
+      "file_name": "Cameras\\driven_follow_orbit.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
+      "id": "5d2c9e70-a4b1-48f3-b6e7-1c0a8d3f5927",
+      "name": "driven_front_hold",
+      "file_name": "Cameras\\driven_front_hold.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
       "id": "4668ca19-9ff1-4d91-9b4c-64522888d3f1",
       "name": "soft_particle",
       "file_name": "Textures\\soft_particle.png",
