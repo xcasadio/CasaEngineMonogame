@@ -99,6 +99,9 @@ public static class EditorInspectorOptions
         registry.Register<Guid>(AssetEditorKey, EditorAssetValueEditor.Create);
         registry.Register<float>(SliderEditorKey, window => new EditorSliderValueEditor<float>(window));
         registry.Register<int>(SliderEditorKey, window => new EditorSliderValueEditor<int>(window));
+        registry.Register<float?>(window => new EditorOptionalNumberValueEditor<float>(window));
+        registry.Register<int?>(window => new EditorOptionalNumberValueEditor<int>(window));
+        registry.Register<byte?>(window => new EditorOptionalNumberValueEditor<byte>(window));
         return registry;
     }
 

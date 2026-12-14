@@ -131,7 +131,8 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
 
         Assert.True(Prop<float>(rig, "part/positionx").TrySetValue(9f));
         Assert.Equal(new Vector2(9f, 2f), rig.Animation.Parts[0].DefaultPosition);
-        Assert.True(rig.Panel.IsDirty);
+        Assert.True(rig.Panel.IsModified);
+        Assert.False(rig.Panel.IsDirty);
         Assert.Equal("Update part X position", Stack().UndoDescription);
 
         Assert.True(Prop<string>(rig, "part/name").TrySetValue(" Knight "));
@@ -157,14 +158,39 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
         Assert.False(rig.Animation.Parts[0].DefaultFlipX);
         Assert.Equal(3, rig.Animation.Parts[0].DefaultDrawOrder);
         Assert.Equal(AnimationType.Once, rig.Animation.AnimationType);
-        Assert.False(rig.Panel.IsDirty);
+        Assert.False(rig.Panel.IsModified);
         Assert.Equal(1f, Prop<float>(rig, "part/positionx").GetValue());
 
         EditorHistoryService.Current.SetActiveContext(Context);
         Assert.True(EditorHistoryService.Current.Redo());
         Assert.Equal(new Vector2(9f, 2f), rig.Animation.Parts[0].DefaultPosition);
         Assert.Equal(9f, Prop<float>(rig, "part/positionx").GetValue());
-        Assert.True(rig.Panel.IsDirty);
+        Assert.True(rig.Panel.IsModified);
+    }
+
+    [Fact]
+    public void The_Modified_Mark_Follows_The_History_And_Its_Save_Point()
+    {
+        var rig = Open();
+        var stack = () => Stack();
+
+        // Edit, then undo: back to the file.
+        Assert.True(Prop<float>(rig, "part/positionx").TrySetValue(9f));
+        Assert.True(rig.Panel.IsModified);
+        stack().Undo();
+        Assert.False(rig.Panel.IsModified);
+
+        // Edit, save, undo: the document differs from the file.
+        stack().Redo();
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out string error), error);
+        Assert.False(rig.Panel.IsModified);
+        stack().Undo();
+        Assert.True(rig.Panel.IsModified);
+
+        // Then redo: back to what was saved.
+        stack().Redo();
+        Assert.False(rig.Panel.IsModified);
+        Assert.False(rig.Panel.IsDirty);
     }
 
     [Fact]
@@ -196,7 +222,7 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
         Assert.Equal(1f, rig.Animation.Tracks[0].PositionKeyframes[1].TimeSeconds);
         stack.Undo();
         Assert.Equal(40f, rig.Animation.Tracks[0].PositionKeyframes[1].Value.Y);
-        Assert.False(rig.Panel.IsDirty);
+        Assert.False(rig.Panel.IsModified);
     }
 
     [Fact]

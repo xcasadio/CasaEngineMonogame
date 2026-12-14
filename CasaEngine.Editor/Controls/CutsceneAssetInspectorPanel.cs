@@ -152,6 +152,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     internal event Action<CutsceneAssetInspectorPanel>? RuntimeDisplayChanged;
 
     /// <summary>
+    /// Raised by <see cref="LoadAsset"/> before the session is replaced: a view that holds a value typed and not validated writes it
+    /// now, to the session it was typed for, instead of to the next one (ADR-0318, D3).
+    /// </summary>
+    internal event Action<CutsceneAssetInspectorPanel>? SessionReplacing;
+
+    /// <summary>
     /// The names of the entities of the preview world; empty without a preview. The list is reused by every call:
     /// see <see cref="CutscenePreviewSession.GetEntityNames"/>.
     /// </summary>
@@ -1172,6 +1178,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
+
+        if (_session != null)
+        {
+            SessionReplacing?.Invoke(this);
+        }
 
         _session = session;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
