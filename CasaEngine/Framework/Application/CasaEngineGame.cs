@@ -30,6 +30,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 {
     private readonly string _projectFileName;
     private readonly GraphicsDeviceManager _graphicsDeviceManager;
+    private readonly DisplayRateController _displayRate;
     public GameManager GameManager { get; }
 
     // ---- IObservableUpdate (required by MGUI's GameRenderHost/ViewRenderHost) ----
@@ -184,6 +185,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         MaterialCache = RuntimeContext.MaterialCache ?? new MaterialCache();
         RuntimeContext.MaterialCache = MaterialCache;
         RuntimeContext.MaterialAuthoringCache ??= new MaterialAuthoringAssetCache();
+        _displayRate = new DisplayRateController(new GameLoop(this), new FrameRateLimiter());
         LoadTimeDiscard = new LoadTimeDiscard(ResetElapsedTime);
         GameManager = new GameManager(this);
         UIViewRuntimeFactory = RuntimeContext.UIViewRuntimeFactory;
@@ -220,36 +222,74 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
     }
 
+    /// <summary>The current display settings, with the update and draw rate (<see cref="DisplaySettings.Rate"/>).</summary>
     public DisplaySettings GetDisplaySettings()
     {
         bool isFullScreen = _graphicsDeviceManager?.IsFullScreen
             ?? RuntimeContext.ProjectSettings.DebugIsFullScreen;
         bool isVSyncEnabled = _graphicsDeviceManager?.SynchronizeWithVerticalRetrace
             ?? RuntimeContext.ProjectSettings.VSyncEnabled;
-        return new DisplaySettings(ScreenSizeWidth, ScreenSizeHeight, isFullScreen, isVSyncEnabled);
+        return new DisplaySettings(ScreenSizeWidth, ScreenSizeHeight, isFullScreen, isVSyncEnabled, GetDisplayRate());
     }
 
+    private DisplayRateSettings GetDisplayRate() => _displayRate.HasRate ? _displayRate.Rate : ProjectDisplayRate();
+
+    // The timing of this game, for the display rate controller.
+    private sealed class GameLoop : DisplayRateController.ILoop
+    {
+        private readonly Game _game;
+
+        public GameLoop(Game game) => _game = game;
+
+        public bool IsFixedTimeStep
+        {
+            get => _game.IsFixedTimeStep;
+            set => _game.IsFixedTimeStep = value;
+        }
+
+        public TimeSpan TargetElapsedTime
+        {
+            get => _game.TargetElapsedTime;
+            set => _game.TargetElapsedTime = value;
+        }
+
+        public TimeSpan MaxElapsedTime => _game.MaxElapsedTime;
+    }
+
+    /// <summary>
+    /// Applies the settings; with a <see cref="DisplaySettings.Rate"/>, also the fixed or variable step, the rate of the fixed
+    /// step and the frame rate cap, at once and without a restart (ADR-0322). Returns true when something changed.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The fixed step of the rate, or the frame of its cap, is longer than <c>MaxElapsedTime</c>; nothing changes.
+    /// </exception>
     public bool ApplyDisplaySettings(DisplaySettings displaySettings, bool persistToProjectSettings = true)
     {
+        if (displaySettings.Rate is { } checkedRate)
+        {
+            _displayRate.EnsureFits(checkedRate, nameof(displaySettings));
+        }
+
         if (persistToProjectSettings)
         {
-            RuntimeContext.ProjectSettings.DebugWidth = displaySettings.Width;
-            RuntimeContext.ProjectSettings.DebugHeight = displaySettings.Height;
-            RuntimeContext.ProjectSettings.DebugIsFullScreen = displaySettings.IsFullScreen;
-            RuntimeContext.ProjectSettings.VSyncEnabled = displaySettings.IsVSyncEnabled;
+            StoreInProjectSettings(RuntimeContext.ProjectSettings, displaySettings);
 
             if (!ReferenceEquals(RuntimeContext.ProjectSettings, GameSettings.ProjectSettings))
             {
-                GameSettings.ProjectSettings.DebugWidth = displaySettings.Width;
-                GameSettings.ProjectSettings.DebugHeight = displaySettings.Height;
-                GameSettings.ProjectSettings.DebugIsFullScreen = displaySettings.IsFullScreen;
-                GameSettings.ProjectSettings.VSyncEnabled = displaySettings.IsVSyncEnabled;
+                StoreInProjectSettings(GameSettings.ProjectSettings, displaySettings);
             }
         }
 
-        if (_graphicsDeviceManager == null || ExecutionPolicy.UseExternalViewManagement)
+        if (ExecutionPolicy.UseExternalViewManagement)
         {
             return false;
+        }
+
+        bool rateChanged = displaySettings.Rate is { } rate && _displayRate.Apply(rate);
+
+        if (_graphicsDeviceManager == null)
+        {
+            return rateChanged;
         }
 
         bool settingsChanged = _graphicsDeviceManager.PreferredBackBufferWidth != displaySettings.Width
@@ -259,7 +299,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         if (!settingsChanged)
         {
-            return false;
+            return rateChanged;
         }
 
         _graphicsDeviceManager.PreferredBackBufferWidth = displaySettings.Width;
@@ -283,19 +323,57 @@ public class CasaEngineGame : Game, IObservableUpdate
         DisplaySettings currentSettings = GetDisplaySettings();
         DisplaySettings persistedSettings = DisplaySettingsPersistence.Load(fileName, currentSettings);
 
+        // A rate the loop cannot run is replaced by the current one, as an invalid file falls back to the current settings.
+        if (persistedSettings.Rate is { } persistedRate && !_displayRate.Fits(persistedRate))
+        {
+            Logs.WriteWarning($"Display settings '{fileName}': the rate is slower than the longest step of the game; the current rate is kept.");
+            persistedSettings = new DisplaySettings(persistedSettings.Width, persistedSettings.Height, persistedSettings.IsFullScreen,
+                persistedSettings.IsVSyncEnabled, currentSettings.Rate);
+        }
+
         if (applyToGraphicsDevice)
         {
             ApplyDisplaySettings(persistedSettings);
         }
         else
         {
-            RuntimeContext.ProjectSettings.DebugWidth = persistedSettings.Width;
-            RuntimeContext.ProjectSettings.DebugHeight = persistedSettings.Height;
-            RuntimeContext.ProjectSettings.DebugIsFullScreen = persistedSettings.IsFullScreen;
-            RuntimeContext.ProjectSettings.VSyncEnabled = persistedSettings.IsVSyncEnabled;
+            StoreInProjectSettings(RuntimeContext.ProjectSettings, persistedSettings);
         }
 
         return persistedSettings;
+    }
+
+    private static void StoreInProjectSettings(ProjectSettings projectSettings, DisplaySettings displaySettings)
+    {
+        projectSettings.DebugWidth = displaySettings.Width;
+        projectSettings.DebugHeight = displaySettings.Height;
+        projectSettings.DebugIsFullScreen = displaySettings.IsFullScreen;
+        projectSettings.VSyncEnabled = displaySettings.IsVSyncEnabled;
+        if (displaySettings.Rate is { } rate)
+        {
+            projectSettings.IsFixedTimeStep = rate.IsFixedTimeStep;
+            projectSettings.FixedStepsPerSecond = rate.FixedStepsPerSecond;
+            projectSettings.MaxFramesPerSecond = rate.MaxFramesPerSecond;
+        }
+    }
+
+    // The rate the project settings give; a value out of range, or one the loop cannot run, is reported and replaced by the
+    // default rate.
+    private DisplayRateSettings ProjectDisplayRate()
+    {
+        var projectSettings = RuntimeContext.ProjectSettings;
+        DisplayRateSettings rate;
+        try
+        {
+            rate = new DisplayRateSettings(projectSettings.IsFixedTimeStep, projectSettings.FixedStepsPerSecond, projectSettings.MaxFramesPerSecond);
+        }
+        catch (ArgumentOutOfRangeException exception)
+        {
+            Logs.WriteWarning($"Project display rate ignored, the default rate is used: {exception.Message}");
+            return new DisplayRateSettings(projectSettings.IsFixedTimeStep, DisplayRateSettings.DefaultFixedStepsPerSecond);
+        }
+
+        return _displayRate.FittingOrDefault(rate, "Project display rate");
     }
 
     public void SaveDisplaySettings(string fileName)
@@ -546,7 +624,7 @@ public class CasaEngineGame : Game, IObservableUpdate
             Window.Title = RuntimeContext.ProjectSettings.WindowTitle;
             Window.AllowUserResizing = RuntimeContext.ProjectSettings.AllowUserResizing;
             Window.ClientSizeChanged += OnWindowClientSizeChanged;
-            IsFixedTimeStep = RuntimeContext.ProjectSettings.IsFixedTimeStep;
+            _displayRate.Apply(ProjectDisplayRate());
             IsMouseVisible = RuntimeContext.ProjectSettings.IsMouseVisible;
         }
 
@@ -825,6 +903,9 @@ public class CasaEngineGame : Game, IObservableUpdate
     {
         base.EndDraw();
         LoadTimeDiscard.FramePresented();
+
+        // After the presentation and its measure: the wait of the cap is not part of what the frame costs.
+        _displayRate.EndFrame();
     }
 
     /// <summary>

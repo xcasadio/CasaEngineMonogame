@@ -25,6 +25,10 @@ public static class ProjectSettingsHelper
         projectSettings.IsFixedTimeStep = rootElement["IsFixedTimeStep"]?.GetBoolean() ?? projectSettings.IsFixedTimeStep;
         projectSettings.IsMouseVisible = rootElement["IsMouseVisible"]?.GetBoolean() ?? projectSettings.IsMouseVisible;
 
+        // Absent means the default rate (60 steps, no cap), never the previous project's (ADR-0322).
+        projectSettings.FixedStepsPerSecond = rootElement["FixedStepsPerSecond"]?.Value<double>() ?? DisplayRateSettings.DefaultFixedStepsPerSecond;
+        projectSettings.MaxFramesPerSecond = rootElement["MaxFramesPerSecond"]?.Value<double>() ?? 0d;
+
         projectSettings.FirstWorldLoaded = rootElement["FirstWorldLoaded"].GetString();
         projectSettings.GameplayDllName = rootElement["GameplayDllName"].GetString();
         projectSettings.GameplayCsprojName = rootElement["GameplayCsprojName"]?.GetString() ?? string.Empty;
@@ -146,6 +150,17 @@ public static class ProjectSettingsHelper
             ["GameplayDllName"] = settings.GameplayDllName,
             ["ExternalToolsDirectory"] = settings.ExternalToolsDirectory,
         };
+
+        // Written only when they differ from the default, so that a project that never set them keeps the same file.
+        if (settings.FixedStepsPerSecond != DisplayRateSettings.DefaultFixedStepsPerSecond)
+        {
+            rootElement["FixedStepsPerSecond"] = settings.FixedStepsPerSecond;
+        }
+
+        if (settings.MaxFramesPerSecond != 0d)
+        {
+            rootElement["MaxFramesPerSecond"] = settings.MaxFramesPerSecond;
+        }
 
         if (!string.IsNullOrWhiteSpace(settings.GameplayCsprojName))
         {

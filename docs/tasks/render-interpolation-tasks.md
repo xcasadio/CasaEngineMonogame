@@ -381,7 +381,7 @@ Aucune modification préexistante dans l'arbre de travail.
 
 ## Phase 6 — Cadence d'affichage
 
-### ⏳ T6.1 — Réglages modifiables en cours de partie
+### 🧪 T6.1 — Réglages modifiables en cours de partie
 
 - Objectif : `DisplaySettings` et `ApplyDisplaySettings` portent aussi le pas fixe ou variable, la cadence du pas fixe (`TargetElapsedTime`) et un plafond facultatif en pas variable (P6) ; appliqués sans redémarrage, persistés comme la VSync. Les valeurs par défaut restent celles d'aujourd'hui. ADR (numéro libre suivant, D10).
 - Fichiers : `CasaEngineGame.cs`, `DisplaySettings.cs`, `DisplaySettingsPersistence.cs`, `ProjectSettings.cs` et `ProjectSettingsHelper.cs` si un champ de projet est ajouté (additif), ADR, `docs/engine/`, tests, démo (touche pour changer de mode dans `RenderInterpolationDemo`).
@@ -391,6 +391,22 @@ Aucune modification préexistante dans l'arbre de travail.
   3. Démo : passer de pas fixe 60 Hz à 120 Hz, puis à pas variable avec et sans VSync, en cours de route, l'interpolation restant lisse.
 - Validation : build, tests, démo ; 🧪 jusqu'à la vue de l'auteur.
 - Commit : `feat(application): change the display rate settings at run time`
+- Note (2026-12-14) : ADR-0322 (`Proposed`), indexé ; numéro demandé à la coordination, à confirmer.
+  - Lu dans MonoGame 3.8.5.1 (`Game.Tick`, `TargetElapsedTime`, décompilé) : le pas fixe attend son pas par `Thread.Sleep(1)` tant qu'il reste 2 ms ou plus, puis boucle ; `TargetElapsedTime` doit être positif et au plus `MaxElapsedTime` (500 ms), sinon il lève. Le plafond (P6 (a)) suit la même règle.
+  - `DemosGame.cs` (étape 1) : en mode mesure (`_frameStats`), il force `IsFixedTimeStep = false` à chaque mise à jour et note la VSync et le pas ; rien d'autre ne touche au pas. Inchangé.
+  - API : `DisplayRateSettings` (pas fixe ou variable, `FixedStepsPerSecond`, `MaxFramesPerSecond`, validés) ; `DisplaySettings.Rate` facultatif (`null` avec l'ancien constructeur à quatre valeurs : appliquer ne touche pas la cadence, les appelants existants gardent leur comportement), `WithRate`, `WithVSync`. `ApplyDisplaySettings` applique la cadence sans redémarrage ni remise à zéro du périphérique, refuse un pas fixe plus long que `MaxElapsedTime` avant tout changement, et rend vrai si quelque chose a changé. Plafond : `FrameRateLimiter` (interne), appelé dans `EndDraw` après la présentation et sa mesure ; sans allocation.
+  - Persistance : `ProjectSettings.FixedStepsPerSecond` et `MaxFramesPerSecond`, écrits seulement hors défaut, absents = défaut (jamais la valeur du projet précédent) ; le fichier des réglages d'affichage écrit les trois champs quand il y a une cadence, un champ absent vient du repli. Valeurs par défaut : celles d'aujourd'hui (pas du projet, 60, pas de plafond).
+  - Tests : `DisplayRateSettingsTests` (valeurs, arrondi au tick, refus, fichier aller-retour, ancien fichier inchangé, champs partiels, fichier invalide, fichier de projet) et `FrameRateLimiterTests` (horloge factice : sans plafond, cadence tenue avec sommeil puis attente courte, réveil tardif rattrapé, retard de moins ou de plus d'une image, nouveau plafond, refus, sans allocation).
+  - Revue par workflow (trois dimensions, contre-vérification, critique de complétude) avant le commit. Corrigé :
+    - P2 : une cadence de projet ou de fichier sous 2 par seconde passait la validation puis faisait lever `Initialize` ou `LoadDisplaySettings` (MonoGame refuse un pas plus long que `MaxElapsedTime`). Un plafond sous 2 images par seconde ralentissait le temps du jeu (MonoGame borne l'écart d'une image à `MaxElapsedTime`). Le pas fixe et l'image du plafond doivent tenir dans `MaxElapsedTime` : refus dans `ApplyDisplaySettings` avant tout changement, remplacement signalé pour le projet (cadence par défaut) et pour le fichier (cadence courante).
+    - P3 : `GetDisplaySettings().Rate` était reconstruite depuis `TargetElapsedTime` (60 relu 59,99988 : chaque nouvelle application signalait un changement, et le fichier de projet aurait gardé 59,99988) et perdait le plafond en pas fixe. La cadence appliquée est gardée telle quelle.
+    - P2 (critique) : rien ne testait ce que fait `ApplyDisplaySettings` de la cadence. La logique passe dans `DisplayRateController` (interne), sur une interface de la boucle du jeu, testée sur une boucle factice qui valide comme MonoGame (`DisplayRateControllerTests` : application, relecture, aucun changement signalé à la seconde application, refus sans aucun changement, borne de 500 ms admise, remplacement). Les tests ne peuvent pas créer de `CasaEngineGame` (un seul `Game` par processus, pris par l'hôte GPU).
+    - P3 : le test du réveil tardif n'en provoquait aucun ; il en provoque et vérifie que l'image suivante rattrape et que les échéances ne dérivent pas.
+    - P4 : allocation par image dans le texte de la démo (cadence mesurée écrite en entier).
+    - Mutations : échéance recalculée depuis le réveil, changement toujours signalé, plafond non vérifié : chacune fait échouer au moins un test.
+    - Reporté (P4) : `display-rate.md` cite comme vérifié un commit d'avant le code, comme les autres pages d'un chantier en cours ; à reprendre à la recette.
+  - Démo : M dans `RenderInterpolationDemo` (pas fixe 60, 120, variable avec VSync, sans, sans plafonné à 75) ; `CASAENGINE_DEMO_DISPLAY_RATE_CYCLE` change de mode seul et note la cadence mesurée. Mesuré sur un écran à 100 Hz, 3 s par mode : 60,0 / 99,9 (pas fixe 120 avec VSync : dessin à la cadence de l'écran) / 100,4 / 2 198,7 / 75,0 images par seconde, 15 pas de logique par seconde dans chaque mode, aucune erreur. Le lissage dans chaque mode reste à voir par l'auteur.
+  - Suite complète : 12 235 sur 12 237, les deux échecs étant des tests instables connus (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `OpenAlCallbackDeviceLossTests`), qui passent seuls. Les deux solutions compilent ; contrôle de la doc : 0 violation.
 
 ---
 

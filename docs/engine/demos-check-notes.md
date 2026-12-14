@@ -110,6 +110,15 @@ each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cub
 - Checked by eye on 2026-12-13: smooth motion, teleport without streak, one step out of two with the expected one-step
   transient at the switch, no culling at the screen edges. A launch of 25 s left no error in the log: in `DEBUG`, a
   transform written while the world is drawn would throw.
+- M changes the display rate at once (ADR-0322, [display-rate.md](display-rate.md)): fixed step at 60, then 120 per second,
+  variable step with vertical sync, without it, without it capped at 75 frames per second, then round again. The on-screen
+  text gives the mode and the measured frames per second; the demo puts back the settings it found when it ends.
+- Check: in every mode the interpolated cube moves smoothly and the logic stays at 15 steps per second; the measured rate
+  follows the mode. With `CASAENGINE_DEMO_DISPLAY_RATE_CYCLE` set to a number of seconds the demo changes mode on its own
+  and logs the measured rate of each. Logged on 2026-12-14 on a 100 Hz screen, 3 s per mode: as found 99.9, fixed 60:
+  60.0, fixed 120 with vertical sync: 99.9 (drawn at the screen rate, the steps catch up), variable with vertical sync:
+  100.4, without: 2198.7, capped at 75: 75.0 frames per second; 45 logic steps every 3 s in each mode, no error. The
+  smoothness in each mode is to be seen by eye.
 
 ## Environment showcase
 
