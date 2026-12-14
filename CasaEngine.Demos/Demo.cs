@@ -70,6 +70,15 @@ public abstract class Demo
     public abstract void Update(GameTime gameTime);
 
     /// <summary>
+    /// Called after the update of the game, so after <c>World.Update</c> and the gameplay scripts of the world. A demo whose logic
+    /// steps before the update of its world and commits a render interpolation clock here (ADR-0318) commits after every write
+    /// of the step, the entities updated by the world included. The default is a no-op.
+    /// </summary>
+    public virtual void PostUpdate(GameTime gameTime)
+    {
+    }
+
+    /// <summary>
     /// Called after the render pipeline has run, before the frame is presented.
     /// Override to draw 2D overlays (SpriteBatch, render-to-texture thumbnails, etc.).
     /// The graphics device viewport is the scene area (the layout area of the views, ADR-0070), so an overlay placed

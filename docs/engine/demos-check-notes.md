@@ -79,6 +79,30 @@ both to 0 over 2 s with `FadeEntity`, 0.5 s later another one fades both back to
   blend mode of both entities; the log holds the same events (`[CutsceneEntityPresenceDemo] 'faded out' at about 3,8 s`).
 - Not checked by a launch: the demo is built with the solution; the author's view of it is still to do.
 
+## Cutscene camera follow demo
+
+A skinned model walks six metres away along a line, posed by a director on a game-driven clock at 15 steps per second
+(`WorldRuntimeSystems.CreateCutsceneDirector(15)`, advanced by the demo with `CutsceneDirector.Step()`), and the camera plays a
+track of offsets from the head bone of the model (`PlayCameraTrack` with `follow` and `bone`, ADR-0320), played by the director of
+the world. The track (`Content/Cameras/follow_dolly.cameratrack`) keeps the camera behind the head, in world axes, and dollies it
+in and out over 8 s.
+
+- Space restarts the play, S stops it where it is, I (`Ik.Toggle`) turns the render interpolation off and on. The play starts
+  again by itself 20 steps after the model has walked its line.
+- The demo builds the supported order of the commit (ADR-0318, ADR-0320): the model steps before `World.Update`, the world updates
+  the camera entity (which poses the camera from the logic pose of the bone), and the demo commits the clock in
+  `Demo.PostUpdate`, after `World.Update`. The bone, the model and the camera are captured by the same commit. The camera root is
+  attached to the clock by the demo (a director attaches the models it poses, never a camera).
+- Check, interpolation on: the model stays at the same place on the screen and the scenery (pillars, ground) slides past
+  smoothly; the camera does not shake against the model while it dollies. Interpolation off (I): the scenery and the model
+  move by whole steps, 15 times per second, and the model stays at the same place on the screen (the camera follows the same
+  step). A camera that stayed one commit late would shake against the model by up to a step of travel when the frame time
+  is irregular; that is the counter-example the tests measure, not what this demo shows.
+- The on-screen text gives the logic positions of the bone and of the camera and their difference (the offset of the key,
+  in world axes: its z moves from 3.4 to 2.4 and back); the log holds `[CutsceneCameraFollowDemo] 'walked' at step 90 (6,000 s)`
+  at each play. Checked on 2026-12-14 by two launches (one of 18 s, one of 17 s, two plays each; screen captures of the
+  interpolated view), no warning or error in the log. The smoothness, on and off, is still to be seen by eye.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock

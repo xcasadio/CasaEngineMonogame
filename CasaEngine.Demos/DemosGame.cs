@@ -232,6 +232,8 @@ public class DemosGame : CasaEngineGame
         AddDemo(new RenderInterpolationDemo(), ThemeSceneAndViews);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new CutsceneEntityPresenceDemo(), ThemeCutscenes);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CutsceneCameraFollowDemo(), ThemeCutscenes);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)
@@ -718,6 +720,8 @@ public class DemosGame : CasaEngineGame
         _currentDemo?.Update(gameTime);
 
         base.Update(gameTime);
+
+        _currentDemo?.PostUpdate(gameTime);
     }
 
     /// <summary>Harness of <c>CASAENGINE_THEN_DEMO</c>: one switch to the named demo once the first one has run its frames.</summary>

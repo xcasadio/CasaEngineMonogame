@@ -1157,6 +1157,12 @@
       "file_name": "Cutscenes\\navigate_to_grid.cutscene"
     },
     {
+      "id": "9c4e1d27-6b83-4f50-a2d9-7e31b8c05a46",
+      "name": "follow_dolly",
+      "file_name": "Cameras\\follow_dolly.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
       "id": "4668ca19-9ff1-4d91-9b4c-64522888d3f1",
       "name": "soft_particle",
       "file_name": "Textures\\soft_particle.png",
