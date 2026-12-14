@@ -22,7 +22,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <para/>
 /// With a clock, <see cref="Play"/> poses the camera at once for the picture the video shows, then the video poses it again
 /// in each of its updates, with no delay: a step track at each change of picture, a linear or Hermite track at the played time of the
-/// video between its pictures (<see cref="VideoSpriteComponent.PositionSeconds"/>, ADR-0318 D7). The track ends when the
+/// video between its pictures (<see cref="VideoSpriteComponent.PositionSeconds"/>, ADR-0323 D7). The track ends when the
 /// video ends, on the key of its last picture. Without a clock the track counts its own time, scaled like the time of a
 /// <see cref="VideoSpriteComponent"/>, at the frame rate of the track: a step track at each whole frame, a linear or Hermite track at
 /// the exact time; it ends once the last key has been shown for a whole frame. At its end the camera keeps the pose of the

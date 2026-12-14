@@ -809,7 +809,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         try
         {
-            // ADR-0318: the whole drawing, from the first component to the window UI, sees the drawn state of the entities
+            // ADR-0323: the whole drawing, from the first component to the window UI, sees the drawn state of the entities
             // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
             // are built, so the cameras follow too.
             OpenRenderScopes();

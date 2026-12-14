@@ -80,7 +80,7 @@ public sealed class WorldRuntimeSystems
 
     /// <summary>
     /// Creates a render interpolation clock for a logic that steps every <paramref name="nominalStepSeconds"/> seconds
-    /// (ADR-0318). The world advances it with the time of each of its updates unless its
+    /// (ADR-0323). The world advances it with the time of each of its updates unless its
     /// <see cref="RenderInterpolationClock.AdvancesWithWorld"/> is false; the game opens its render scope around drawing.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="nominalStepSeconds"/> is not a positive finite number.</exception>
@@ -113,7 +113,7 @@ public sealed class WorldRuntimeSystems
     /// <summary>The render interpolation clocks of the world, in creation order.</summary>
     public IReadOnlyList<RenderInterpolationClock> RenderInterpolationClocks => _renderInterpolationClocks;
 
-    /// <summary>Opens the render scope of every clock of the world (ADR-0318); <see cref="CloseRenderScopes"/> closes them.</summary>
+    /// <summary>Opens the render scope of every clock of the world (ADR-0323); <see cref="CloseRenderScopes"/> closes them.</summary>
     public void OpenRenderScopes()
     {
         for (int index = 0; index < _renderInterpolationClocks.Count; index++)

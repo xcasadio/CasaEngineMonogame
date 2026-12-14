@@ -1,4 +1,4 @@
-# ADR-0318: Logic steps are drawn interpolated
+# ADR-0323: Logic steps are drawn interpolated
 
 - **Status**: Accepted
 - **Date**: 2026-12-13

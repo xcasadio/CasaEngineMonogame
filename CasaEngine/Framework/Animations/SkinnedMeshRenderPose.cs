@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Animations;
 
 /// <summary>
-/// The render pose of a skinned mesh whose entity is drawn interpolated (ADR-0318): the local pose of each joint kept at the
+/// The render pose of a skinned mesh whose entity is drawn interpolated (ADR-0323): the local pose of each joint kept at the
 /// two last committed steps, blended at the clock's <see cref="IRenderScope.Alpha"/> while its render scope is open, and
 /// turned into the skinning palettes the renderer reads. The animation runtime is only read, never changed: its time, events,
 /// signals, root motion and pose stay what the logic posed.
@@ -125,7 +125,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
 
     /// <summary>
     /// Gives the time at which the pose of the next committed step is sampled on the clip of the current state, instead of
-    /// the logic pose (ADR-0318). Set before the commit of its step; used for that step only. Ignored when the current state
+    /// the logic pose (ADR-0323). Set before the commit of its step; used for that step only. Ignored when the current state
     /// has been replaced by the time the step is captured, during a cross-fade, with an animation graph or an enabled layer,
     /// where the logic pose is drawn.
     /// </summary>

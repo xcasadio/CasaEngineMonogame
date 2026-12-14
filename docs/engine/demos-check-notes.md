@@ -89,7 +89,7 @@ in and out over 8 s.
 
 - Space restarts the play, S stops it where it is, I (`Ik.Toggle`) turns the render interpolation off and on. The play starts
   again by itself 20 steps after the model has walked its line.
-- The demo builds the supported order of the commit (ADR-0318, ADR-0320): the model steps before `World.Update`, the world updates
+- The demo builds the supported order of the commit (ADR-0323, ADR-0320): the model steps before `World.Update`, the world updates
   the camera entity (which poses the camera from the logic pose of the bone), and the demo commits the clock in
   `Demo.PostUpdate`, after `World.Update`. The bone, the model and the camera are captured by the same commit. The camera root is
   attached to the clock by the demo (a director attaches the models it poses, never a camera).
@@ -123,7 +123,7 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
   the two actors do not move together. Checked on 2026-12-11, before ADR-0306, by one launch of 30 s (`arrived` 14, `hit` 25,
   `done` 37 at each play), then on 2026-12-12 with both ADR-0305 and ADR-0306 by two launches of 30 s (seven and eight plays):
   `arrived` 12, `hit` 23, `done` 35 at each play, no error in the log.
-- Render interpolation (ADR-0318): the three directors draw the actors on one `RenderInterpolationClock` of 1/15 s, which
+- Render interpolation (ADR-0323): the three directors draw the actors on one `RenderInterpolationClock` of 1/15 s, which
   the demo advances with the time of its frame (not while paused) and commits once per frame after its steps, dated by
   the remainder of its accumulator; a step made while paused is drawn where it lands; `Ik.Toggle` (I) turns the
   interpolation off and on, and the header of the trace says `interpolated` or `by steps`. Restarting resets the
@@ -136,7 +136,7 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
 ## Render interpolation demo
 
 A cube and its camera moved by a logic at 15 steps per second, drawn at the rate of the screen between their two last steps
-(ADR-0318): `WorldRuntimeSystems.CreateRenderInterpolationClock(1/15)`, advanced by the demo before the steps of the frame,
+(ADR-0323): `WorldRuntimeSystems.CreateRenderInterpolationClock(1/15)`, advanced by the demo before the steps of the frame,
 each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cube and the camera attached with
 `SceneComponent.AttachRenderInterpolation`.
 
@@ -146,7 +146,7 @@ each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cub
   teleport shows the cube at once on the other side of its path, with no streak. One step out of two: the interval reads
   about 133 ms and the motion stays smooth. At the switch to one step out of two the drawing holds for one step (the next
   step is late, nothing is extrapolated); back to every step it goes on from where it is drawn, without jumping forward, and catches up for one step at double
-  speed. This one-step transient at a change of rate is expected (ADR-0318). The cube passes near the edges of the screen: it does not vanish there (the
+  speed. This one-step transient at a change of rate is expected (ADR-0323). The cube passes near the edges of the screen: it does not vanish there (the
   culling stays on the logic boxes).
 - Checked by eye on 2026-12-13: smooth motion, teleport without streak, one step out of two with the expected one-step
   transient at the switch, no culling at the screen edges. A launch of 25 s left no error in the log: in `DEBUG`, a

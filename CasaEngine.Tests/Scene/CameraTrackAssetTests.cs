@@ -240,7 +240,7 @@ public sealed class CameraTrackAssetTests
     private static string Format(Quaternion q)
         => string.Create(CultureInfo.InvariantCulture, $"[{q.X:R}, {q.Y:R}, {q.Z:R}, {q.W:R}]");
 
-    // ---- Continuous time (ADR-0318 D7) ----
+    // ---- Continuous time (ADR-0323 D7) ----
 
     [Fact]
     public void TrySampleAtAFraction_Linear_BlendsAtTheExactFraction()

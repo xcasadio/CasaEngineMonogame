@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-14
-- **Source**: this chantier: `docs/tasks/cutscene-camera-follow-tasks.md` (decisions D1 to D10; plan approved by the author on 2026-12-13, execution confirmed on 2026-12-14); the rule on the commit order is the answer to open point O1, given on 2026-12-14 by the designer of `RenderInterpolationClock.Commit` and [ADR-0318](0318-logic-steps-are-drawn-interpolated.md). Extends [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) and [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md).
+- **Source**: this chantier: `docs/tasks/cutscene-camera-follow-tasks.md` (decisions D1 to D10; plan approved by the author on 2026-12-13, execution confirmed on 2026-12-14); the rule on the commit order is the answer to open point O1, given on 2026-12-14 by the designer of `RenderInterpolationClock.Commit` and [ADR-0323](0323-logic-steps-are-drawn-interpolated.md). Extends [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) and [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md).
 
 ## Context
 
@@ -14,7 +14,7 @@ Facts of the code, read before this decision:
 - ADR-0317 P2 defines how a bone is found: in the mesh that `PlayClip` would use, with three named failures. `CutsceneActionCoroutineFactory` already reads the origin of a joint in the current pose.
 - `follow` is a third entity field of an action, after `entity` and `toward`: the validator, the role editing of the editor and `SetCutsceneRolesCommand` each know the two others by key.
 - The loader checks no unknown key: an engine without `follow` and `bone` ignores them and plays the track without following.
-- With render interpolation (ADR-0318) the drawn state exists only in an open render scope, where writing a `LocalTransform` is forbidden (`DEBUG` guard). A camera that follows therefore reads the logic pose, not the drawn one. A step is captured by `Commit`, which reads the transforms at that moment; the pose of a skinned mesh is taken once the image is over.
+- With render interpolation (ADR-0323) the drawn state exists only in an open render scope, where writing a `LocalTransform` is forbidden (`DEBUG` guard). A camera that follows therefore reads the logic pose, not the drawn one. A step is captured by `Commit`, which reads the transforms at that moment; the pose of a skinned mesh is taken once the image is over.
 - A director on a clock driven by the game refuses `PlayCameraTrack` (`CutsceneDirector`), and a director of the world refuses a render interpolation clock. A followed track drawn interpolated is therefore played by a director of the world, while the model is posed by a director of steps; both roots are attached to one clock by their owners (a director attaches the roots it poses, never a camera).
 
 ## Decision

@@ -1026,7 +1026,7 @@ internal static class CutsceneActionCoroutineFactory
             Mesh.DriveAnimation((float)time, _stepSeconds);
             if (Owner.RenderInterpolationClock != null && Mesh.AnimationPlayGeneration == _generation)
             {
-                // Drawn interpolated, step k shows key k (ADR-0318 D5): the state keeps the middle of the step.
+                // Drawn interpolated, step k shows key k (ADR-0323 D5): the state keeps the middle of the step.
                 double renderTime = _startSeconds + (double)step / Owner.StepsPerSecond * Action.Speed;
                 Mesh.SetRenderAnimationTime((float)(Action.Loop ? renderTime : Math.Min(renderTime, _duration)));
             }

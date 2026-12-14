@@ -3,7 +3,7 @@ using CasaEngine.Core.Math;
 namespace CasaEngine.Framework.Scene.Interpolation;
 
 /// <summary>
-/// The clock of a logic that poses its entities at steps (ADR-0318). Its owner validates a step with <see cref="Commit()"/>
+/// The clock of a logic that poses its entities at steps (ADR-0323). Its owner validates a step with <see cref="Commit()"/>
 /// when the state it poses really changed; the entities attached to the clock then keep their state before and after the
 /// step, and are drawn between the two at <see cref="Alpha"/>, one step late at most. A cycle of the logic that does not run
 /// commits nothing, so the measured interval covers it.

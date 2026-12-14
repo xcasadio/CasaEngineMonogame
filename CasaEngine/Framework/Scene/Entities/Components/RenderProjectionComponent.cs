@@ -120,7 +120,7 @@ public class RenderProjectionComponent : SceneComponent, IEntityPolicyDefaultsPr
     ];
 
     /// <summary>
-    /// True when this component would place its children somewhere else than where its entity root is (ADR-0318): the
+    /// True when this component would place its children somewhere else than where its entity root is (ADR-0323): the
     /// policy derives a render position that differs from the logical one, or <see cref="SnapToPixel"/> snaps it. Such a
     /// component places itself in Update from the logic position of the root, so it cannot follow an interpolated root.
     /// The policy is probed on a few positions: a translation-only mapping that differs from the identity differs on them.

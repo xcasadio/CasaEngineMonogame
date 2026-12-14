@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// A director on a game-driven clock drawn on a render interpolation clock (ADR-0318 D5): the state of its clips and the
+/// A director on a game-driven clock drawn on a render interpolation clock (ADR-0323 D5): the state of its clips and the
 /// trace of its plays stay what they are without the clock, the pose drawn at step k is key k, and its gestures are drawn
 /// interpolated. At 15 steps per second, "Clip" lasts 10 steps (its joint goes from 0 to 8) with an event "hit" at 3 steps,
 /// "Loop" lasts 4 steps, and "Period" is "Loop" with a loop period of 5 steps (from 8 back to 0 over the fifth).

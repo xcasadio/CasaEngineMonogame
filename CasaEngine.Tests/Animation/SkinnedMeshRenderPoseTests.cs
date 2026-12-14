@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// ADR-0318: a skinned mesh whose entity is drawn interpolated keeps a render pose per committed step and draws a palette
+/// ADR-0323: a skinned mesh whose entity is drawn interpolated keeps a render pose per committed step and draws a palette
 /// blended between its two last steps; the animation runtime is never changed.
 /// </summary>
 public sealed class SkinnedMeshRenderPoseTests

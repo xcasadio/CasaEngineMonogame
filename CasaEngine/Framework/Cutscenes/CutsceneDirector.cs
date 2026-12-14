@@ -70,7 +70,7 @@ public sealed class CutsceneDirector
     private bool _renderDetachPending;
 
     /// <summary>
-    /// The clock on which the entities this director poses are drawn interpolated (ADR-0318), or null (the default) to draw
+    /// The clock on which the entities this director poses are drawn interpolated (ADR-0323), or null (the default) to draw
     /// them at their steps. The root of an entity is attached to it before the director first writes its transform or poses
     /// its clip, unless it is already attached to a clock or cannot be drawn interpolated (a warning is logged once per
     /// play then). The roots the director attached are detached at the first <see cref="Step"/> after the end of a play
@@ -102,7 +102,7 @@ public sealed class CutsceneDirector
         }
     }
 
-    // Detaches the roots this director attached and that are still on its clock (ADR-0318); also called by the world when
+    // Detaches the roots this director attached and that are still on its clock (ADR-0323); also called by the world when
     // it releases the director, whose play may have ended before.
     internal void DetachRenderAttachedRoots()
     {

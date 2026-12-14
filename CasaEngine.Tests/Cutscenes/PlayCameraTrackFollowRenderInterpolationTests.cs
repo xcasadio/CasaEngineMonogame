@@ -17,7 +17,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// A camera that follows a bone (ADR-0320) against the interpolated draw (ADR-0318), measured in a render scope. The
+/// A camera that follows a bone (ADR-0320) against the interpolated draw (ADR-0323), measured in a render scope. The
 /// configuration: a render interpolation clock the test advances; the model, a skinned mesh whose "Head" bone moves at a
 /// constant speed along X by a clip and whose root is moved by MoveBy at a constant speed, posed by a director on a game-driven
 /// clock that is on the render interpolation clock (it attaches the root of the model itself); a camera entity whose root the

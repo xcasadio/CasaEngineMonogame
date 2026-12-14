@@ -2,11 +2,11 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-14
-- **Source**: [render-interpolation-tasks.md](../tasks/render-interpolation-tasks.md), task T6.1, decisions D10 and open point P6 settled as (a); the author approved the plan on 2026-12-13. Extends [ADR-0318](0318-logic-steps-are-drawn-interpolated.md).
+- **Source**: [render-interpolation-tasks.md](../tasks/render-interpolation-tasks.md), task T6.1, decisions D10 and open point P6 settled as (a); the author approved the plan on 2026-12-13. Extends [ADR-0323](0323-logic-steps-are-drawn-interpolated.md).
 
 ## Context
 
-With render interpolation (ADR-0318) a game draws smoothly whatever its screen rate, so players expect to choose that rate, as games offer it in their options: a fixed update rate, or as fast as the screen allows, with or without vertical sync, sometimes capped. `CasaEngineGame` let a game change its size, full screen and vertical sync at run time (`DisplaySettings`, `ApplyDisplaySettings`, `DisplaySettingsPersistence`), but the step was read once from the project (`ProjectSettings.IsFixedTimeStep`), its rate was MonoGame's default (`TargetElapsedTime`, 1/60 s), and a variable step had no cap.
+With render interpolation (ADR-0323) a game draws smoothly whatever its screen rate, so players expect to choose that rate, as games offer it in their options: a fixed update rate, or as fast as the screen allows, with or without vertical sync, sometimes capped. `CasaEngineGame` let a game change its size, full screen and vertical sync at run time (`DisplaySettings`, `ApplyDisplaySettings`, `DisplaySettingsPersistence`), but the step was read once from the project (`ProjectSettings.IsFixedTimeStep`), its rate was MonoGame's default (`TargetElapsedTime`, 1/60 s), and a variable step had no cap.
 
 Read in MonoGame 3.8.5.1 (`Game.Tick`, `Game.TargetElapsedTime`): a fixed step waits for its next step by `Thread.Sleep(1)` while 2 ms or more remain, then spins; `TargetElapsedTime` must be above zero and not above `MaxElapsedTime` (500 ms by default), else it throws. A variable step never waits.
 

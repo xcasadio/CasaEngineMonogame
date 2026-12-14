@@ -1,7 +1,7 @@
 namespace CasaEngine.Core.Math;
 
 /// <summary>
-/// Counts the render scopes open on the current thread (ADR-0318). In <c>DEBUG</c>, a <see cref="LocalTransform"/> written
+/// Counts the render scopes open on the current thread (ADR-0323). In <c>DEBUG</c>, a <see cref="LocalTransform"/> written
 /// while one is open is a developer error: drawing reads the drawn state and must not change the logic state. The count is
 /// per thread, so tests running in parallel do not see each other's scopes. Nothing is counted or checked in other builds.
 /// </summary>
@@ -49,7 +49,7 @@ public static class TransformWriteGuard
 #if DEBUG
         if (_openScopes > 0)
         {
-            throw new InvalidOperationException("A transform was written while the world is drawn (ADR-0318): drawing must not change the logic state.");
+            throw new InvalidOperationException("A transform was written while the world is drawn (ADR-0323): drawing must not change the logic state.");
         }
 #endif
     }

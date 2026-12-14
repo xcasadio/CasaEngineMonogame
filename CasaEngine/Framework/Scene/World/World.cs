@@ -890,7 +890,7 @@ public sealed class World : ObjectBase
 
         float elapsedTime = frameTime.DeltaTime;
 
-        // ADR-0318: the render interpolation clocks advance before anything of the update can commit a step.
+        // ADR-0323: the render interpolation clocks advance before anything of the update can commit a step.
         RuntimeSystems.AdvanceRenderInterpolationClocks(frameTime);
         GameplayModeRunner.Update(frameTime);
 

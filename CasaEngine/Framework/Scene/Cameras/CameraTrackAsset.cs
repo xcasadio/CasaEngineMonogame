@@ -461,7 +461,7 @@ public sealed class CameraTrackAsset
     }
 
     /// <summary>
-    /// Gives the pose at a fractional <paramref name="frame"/>, a time between two pictures (ADR-0318 D7): a
+    /// Gives the pose at a fractional <paramref name="frame"/>, a time between two pictures (ADR-0323 D7): a
     /// <see cref="CameraTrackInterpolation.Step"/> track gives the last key at or before it, as
     /// <see cref="TrySample(int, out CameraTrackPose)"/> does for its whole part; a linear track blends the two keys around it
     /// at the exact fraction. On a whole frame it gives what <see cref="TrySample(int, out CameraTrackPose)"/> gives. False,

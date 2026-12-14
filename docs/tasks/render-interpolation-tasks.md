@@ -77,7 +77,7 @@ Aucune modification préexistante dans l'arbre de travail.
 | D9 | La cadence d'affichage (pas fixe ou variable, cadence du pas fixe, VSync, plafond) devient un réglage changeable en cours de partie ; une future option de menu du jeu l'exposera. Les valeurs par défaut restent celles d'aujourd'hui. |
 | D11 | Départ de ce plan sur `main` local `655601887`, avant la fusion d'ADR-0317 : accord de l'auteur du 2026-12-13, « oui, lance M0 maintenant sur le main local » (transmis par la session de coordination). T4.2, qui touche `CutsceneActionCoroutineFactory.cs` comme 0317, attend la fusion de 0317 et le rebase de cette branche. |
 | D12 | Un système à pas fixe donne le moment de son pas : `CharacterMotionSystem` expose, pendant `BeforeStep`/`AfterStep`, le retard du pas courant sur la fin de la mise à jour (reste de l'accumulateur), et l'horloge accepte un `Commit` daté de ce retard, pour que `alpha` reste exact quand la cadence de l'écran n'est pas un multiple de celle du pas (exigence M4 du plan du jeu approuvé). |
-| D10 | Numéro réservé par la coordination : **ADR-0318** (rendu interpolé et durée des clips). Les ADR des pistes Hermite et de la cadence prennent les numéros libres suivants au moment de leur tâche, vérifiés dans `docs/decisions/README.md` et auprès de l'auteur. La coordination a réservé **ADR-0321** pour les clés Hermite (T5.2) le 2026-12-13 ; 0319 et 0320 vont à un autre chantier. Renumérotation du 2026-12-13 (intégration d'`origin/main` dans `main` local `80c28a241`, qui a publié son propre ADR-0315) : ce plan cite partout les nouveaux numéros, BlendLayering 0315 → 0316, son sur un os 0316 → 0317, rendu interpolé 0317 → 0318, clés Hermite 0320 → 0321 ; les commits d'avant le rebase gardent les anciens. |
+| D10 | Numéro réservé par la coordination : **ADR-0323** (rendu interpolé et durée des clips). Les ADR des pistes Hermite et de la cadence prennent les numéros libres suivants au moment de leur tâche, vérifiés dans `docs/decisions/README.md` et auprès de l'auteur. La coordination a réservé **ADR-0321** pour les clés Hermite (T5.2) le 2026-12-13 ; 0319 et 0320 vont à un autre chantier. Renumérotation du 2026-12-13 (intégration d'`origin/main` dans `main` local `80c28a241`, qui a publié son propre ADR-0315) : ce plan cite partout les nouveaux numéros, BlendLayering 0315 → 0316, son sur un os 0316 → 0317, rendu interpolé 0317 → 0318, clés Hermite 0320 → 0321 ; les commits d'avant le rebase gardent les anciens. |
 
 ## Règles d'exécution pour l'agent
 
@@ -115,17 +115,17 @@ Aucune modification préexistante dans l'arbre de travail.
 
 ## Phase 0 — Décision
 
-### ✅ T0.1 — ADR-0318 : rendu interpolé et durée des clips
+### ✅ T0.1 — ADR-0323 : rendu interpolé et durée des clips
 
 - Objectif : écrire la décision D1 à D7, D10 et D12 (horloge d'interpolation validée par le propriétaire, portée de rendu, transform et pose de rendu, temps de rendu des directeurs, durée glTF dans les `extras`), statut `Proposed`.
-- Fichiers : `docs/decisions/0318-logic-steps-are-drawn-interpolated.md`, `docs/decisions/README.md`.
+- Fichiers : `docs/decisions/0323-logic-steps-are-drawn-interpolated.md`, `docs/decisions/README.md`.
 - Étapes :
   1. Contexte : faits de « État vérifié » (getters recalculés, lecteurs logiques et de dessin, `DriveAnimation`, `ClipDrive`).
   2. Décision : D1 à D7, la portée de rendu de T2.2 et le nom de la clé `extras` (`duration_seconds`).
   3. Conséquences : un pas de retard ; les lecteurs logiques gardés sur l'état exact ; **le code qui tourne dans la portée voit la transform de rendu** : `GameplayProxy.Draw`, les composants de jeu dessinés, `AfterRenderPipeline`, l'interface de la fenêtre, l'éditeur hébergé, et toute écriture de transform y est interdite (garde en `DEBUG`) ; `RenderProjectionComponent` à dérivation non identité exclu (T2.3) ; la culture sur les boîtes logiques (P3) ; les particules émises à la position logique (P4) ; D12.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Note (2026-12-13) : ADR écrite, statut `Proposed`, index mis à jour ; `check-docs` lancé.
-- Commit : `docs(decisions): record interpolated drawing of logic steps (ADR-0318)`
+- Commit : `docs(decisions): record interpolated drawing of logic steps (ADR-0323)`
 
 ---
 
@@ -199,7 +199,7 @@ Aucune modification préexistante dans l'arbre de travail.
 - Fichiers : `CasaEngine.Demos/Demos/RenderInterpolationDemo.cs`, `CasaEngine.Demos/DemosGame.cs`, `docs/engine/demos-check-notes.md`.
 - Validation : build ; lancement ; 🧪 jusqu'à la vue de l'auteur.
 - Note (2026-12-13) : démo écrite (thème « Scene and views ») ; elle reprend les actions `Cutscene.Restart` (Space, interpolation), `Cutscene.Stop` (S, téléportation) et `Cutscene.Reset` (R, un pas validé sur deux) au lieu d'en ajouter au mappage. La démo avance l'horloge elle-même (`AdvancesWithWorld = false`), parce qu'elle tourne avant le monde dans une image, et date chaque pas par le reste de son accumulateur. Build de `CasaEngine.Demos` sans erreur ; lancement de 25 s sans erreur dans le journal. **En attente de la vue de l'auteur** (dont la culture au bord de l'écran, T2.3 étape 6).
-- Note (2026-12-13, recette) : l'auteur voit un à-coup à l'appui de R, et seulement à l'appui. Cause : au changement de cadence, l'horloge ne connaît le nouvel intervalle qu'au pas suivant ; en passant à un pas sur deux, le dessin reste une étape sur le dernier pas (pas en retard) ; au retour à chaque pas, le pas arrive à mi-chemin et le dessin sautait en avant d'un pas. Correction choisie par l'auteur (« Partir de l'état dessiné ») : un pas validé avant que le dessin ait atteint le précédent repart de l'état dessiné à son instant (`IRenderInterpolated.CaptureStep(keepPrevious, fromAlpha)`) ; à cadence régulière, `fromAlpha` vaut 1 (tolérance d'arrondi 1e-9) et rien ne change. La pause d'un pas au passage à un sur deux reste, faute d'extrapolation, et le retour rattrape le retard en un pas, à double vitesse : l'auteur voit encore « un petit à-coup » et l'accepte (choix « Accepter » du 2026-12-13 : transitoire d'un pas attendu à un changement de cadence, la logique d'un jeu garde sa cadence hors ralentissement). ADR-0318, la note de la démo et le texte de la démo le disent ; 6 tests ajoutés (34 `RenderInterpolation*` verts).
+- Note (2026-12-13, recette) : l'auteur voit un à-coup à l'appui de R, et seulement à l'appui. Cause : au changement de cadence, l'horloge ne connaît le nouvel intervalle qu'au pas suivant ; en passant à un pas sur deux, le dessin reste une étape sur le dernier pas (pas en retard) ; au retour à chaque pas, le pas arrive à mi-chemin et le dessin sautait en avant d'un pas. Correction choisie par l'auteur (« Partir de l'état dessiné ») : un pas validé avant que le dessin ait atteint le précédent repart de l'état dessiné à son instant (`IRenderInterpolated.CaptureStep(keepPrevious, fromAlpha)`) ; à cadence régulière, `fromAlpha` vaut 1 (tolérance d'arrondi 1e-9) et rien ne change. La pause d'un pas au passage à un sur deux reste, faute d'extrapolation, et le retour rattrape le retard en un pas, à double vitesse : l'auteur voit encore « un petit à-coup » et l'accepte (choix « Accepter » du 2026-12-13 : transitoire d'un pas attendu à un changement de cadence, la logique d'un jeu garde sa cadence hors ralentissement). ADR-0323, la note de la démo et le texte de la démo le disent ; 6 tests ajoutés (34 `RenderInterpolation*` verts).
 - Recette (2026-12-13) : « Démo OK, continue » (auteur), culture au bord de l'écran comprise.
 - Commit : `feat(demos): add a render interpolation demo`
 
@@ -416,9 +416,9 @@ Aucune modification préexistante dans l'arbre de travail.
 ### ✅ T7.1 — Recette de l'auteur
 
 - Objectif : l'auteur regarde `RenderInterpolationDemo`, `CutsceneManualClockDemo` et `Projects/VideoCameraTrackSample`, avec et sans interpolation, dans les modes de cadence.
-- Validation : accord de l'auteur ; ADR-0318 et les deux autres restent `Proposed` jusqu'à sa décision.
+- Validation : accord de l'auteur ; ADR-0323 et les deux autres restent `Proposed` jusqu'à sa décision.
 - Commit : `docs(plan): record the acceptance of render interpolation`
-- Note (2026-12-14) : l'auteur a vu `RenderInterpolationDemo` dans les six modes de cadence (« Fluide partout »), puis `CutsceneManualClockDemo` et `Projects/VideoCameraTrackSample`, lancés sans erreur, et a accepté la recette (« Recette acceptée »). ADR-0318, ADR-0321 et ADR-0322 passent `Accepted`. `display-rate.md` est vérifiée contre `17034bc61` (le report P4 de T6.1 est levé).
+- Note (2026-12-14) : l'auteur a vu `RenderInterpolationDemo` dans les six modes de cadence (« Fluide partout »), puis `CutsceneManualClockDemo` et `Projects/VideoCameraTrackSample`, lancés sans erreur, et a accepté la recette (« Recette acceptée »). ADR-0323, ADR-0321 et ADR-0322 passent `Accepted`. `display-rate.md` est vérifiée contre `17034bc61` (le report P4 de T6.1 est levé).
 
 ---
 

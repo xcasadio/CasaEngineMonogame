@@ -1,8 +1,8 @@
-# Render interpolation (ADR-0318)
+# Render interpolation (ADR-0323)
 
 > **Status:** Partial
 > **Verified against:** `22a5a1c59`
-> **Summary:** `RenderInterpolationClock` lets a logic that poses its entities at steps be drawn between its two last steps at the screen rate, one step late; the document covers the clock, attaching a component, the render scope, the write guard and the limits. Skinned poses, step systems, manual-clock directors and continuous camera tracks are later phases of ADR-0318.
+> **Summary:** `RenderInterpolationClock` lets a logic that poses its entities at steps be drawn between its two last steps at the screen rate, one step late; the document covers the clock, attaching a component, the render scope, the write guard and the limits. Skinned poses, step systems, manual-clock directors and continuous camera tracks are later phases of ADR-0323.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
 
 A logic that moves its entities at a fixed rate lower than the screen (a step of 1/15 s, a fixed physics step) is drawn
@@ -26,7 +26,7 @@ world.RuntimeSystems.ReleaseRenderInterpolationClock(clock);
 - `Alpha` = time since the last commit / last measured interval between two commits, clamped to [0, 1]. A cycle that does
   not run commits nothing: the interval covers it.
 - `Commit(lateSeconds)` dates the step `lateSeconds` before the clock's time: give the accumulator left after a fixed step
-  (the demo does; `CharacterMotionSystem.CurrentStepLateSeconds` is a later phase of ADR-0318) so the interval stays exact when the screen rate is not a multiple of
+  (the demo does; `CharacterMotionSystem.CurrentStepLateSeconds` is a later phase of ADR-0323) so the interval stays exact when the screen rate is not a multiple of
   the step rate. Two commits at the same instant keep the state before the first one.
 - A commit that comes before the drawing reached the previous step draws on from the state drawn at its instant; a late
   one holds the drawing at the previous step. A change of rate shows a one-step transient; nothing is extrapolated.
