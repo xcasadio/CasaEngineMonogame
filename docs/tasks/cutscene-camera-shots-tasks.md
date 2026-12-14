@@ -1,0 +1,172 @@
+# Plan agent IA — Plans de caméra virtuels dans les cutscenes
+
+Plan d'exécution d'une caméra virtuelle pilotée par les cutscenes : un plan de caméra (« shot ») pose l'œil et la cible d'une caméra à partir de points liés à des rôles, à des os ou à des positions fixes, et passe d'un plan au suivant par une loi de transition.
+La décision de forme a été arbitrée avec l'auteur le 2026-12-14 : **une caméra « comme dans les moteurs modernes »**, c'est-à-dire des plans de caméra virtuels, comme les caméras virtuelles de Cinemachine (Unity) : un point suivi pour l'œil, un point visé pour la cible, un amortissement. Les pistes `.cameratrack` ne changent pas. **Ce plan applique cette décision, il ne la rediscute pas.** Les choix P1 à P10 ci-dessous sont proposés par l'agent : l'auteur les confirme ou les change à l'approbation.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+> **Statut : plan soumis à l'auteur le 2026-12-14, non approuvé. Aucun code avant son approbation et le signal de lancement (règle de l'auteur : un plan approuvé ne vaut pas lancement).** ADR réservée : **ADR-0328**.
+
+## Objectif
+
+Un jeu peut, depuis une cutscene, cadrer une scène comme un réalisateur :
+
+- une action `CameraShot` pose l'œil (la position de la caméra) et la cible (le point visé) d'une caméra ;
+- chacun des deux points est lié à une position fixe, à une entité, au centre de plusieurs entités ou à un os d'une entité à squelette, avec un décalage ;
+- chacun passe de sa valeur courante à sa nouvelle valeur par une loi de transition : coupe, linéaire, en cosinus (lent au départ et à l'arrivée) sur une durée, ou amortie (une fraction de l'écart restant par pas, définie par une demi-vie) ;
+- un point lié à une entité ou à un os peut être suivi à chaque pas ou lu une seule fois au début du plan ;
+- le plan reste vivant après sa transition : la caméra suit ses points jusqu'au plan suivant, jusqu'à une piste caméra ou jusqu'à la fin de la cutscene ;
+- un retour à une pose de repos est un plan à points fixes et à transition amortie : aucune action à part.
+
+Le plan livre le format, le runtime (horloge du monde et horloge avancée par le jeu), la validation, l'édition dans l'Inspector, une démo et la documentation. Ce qu'il ne livre pas est dans « Hors périmètre ».
+
+## État vérifié du dépôt (2026-12-14)
+
+Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera` à `112b5d3b4` (en recette, non fusionnée).
+
+- Une caméra se pose par `PerspectiveCameraComponent.SetPositionAndTarget(position, target)`, haut `Vector3.Up`, sans roulis ; la méthode lève une exception si la cible est à la position ou à la verticale (`CasaEngine/Framework/Scene/Entities/Components/PerspectiveCameraComponent.cs:162-179`).
+- Une piste `.cameratrack` est une liste de clés absolues (position, rotation en quaternion, champ de vision, plans facultatifs), lues en marches, en linéaire ou en Hermite ; aucune clé ne porte de cible visée ni d'ancre (`CasaEngine/Framework/Scene/Cameras/CameraTrackAsset.cs`, ADR-0266, ADR-0321).
+- `PlayCameraTrack` peut suivre une entité ou un os : la position de la clé devient un décalage en axes du monde ajouté à la position de la source (ADR-0320) ; l'os se lit par `TryGetJointSource` (`CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs:1224`), privé à la fabrique.
+- Les rôles d'une cutscene se lient à des entités par `CutsceneDirector.Play(asset, roles)` et se nomment `$rôle` dans le champ `entity` (ADR-0302) ; les poses des rôles sont enregistrées au début de la lecture (`CutsceneDirector.cs:455`, `:474`).
+- Un directeur peut avancer sur une horloge du jeu (`CreateCutsceneDirector(rate)`, `Step()`, ADR-0304) ; le rendu dessine les pas de logique interpolés (ADR-0323) et une pose écrite dans une portée de rendu ouverte est interdite.
+- Branche `chantier/cutscene-driven-camera` (ADR-0325 à ADR-0327, `Proposed`) : un directeur à horloge du jeu pose les pistes caméra dans une phase de `Step()` après les coroutines (`PoseDrivenCameraTracks`) ; chaque `Play` d'une `CameraTrackComponent` incrémente `PlayGeneration` ; clé `track` des actions caméra. **Ce plan part de son résultat : sa base est `main` après la fusion de cette branche.**
+- Aucune action ne vise un point, n'amortit vers une cible mobile ou ne ramène une caméra au repos : la liste des actions (`CutsceneActionTypes.cs:5-39`) n'en a pas.
+- `AnimationTransitionEasing` (`CasaEngine/Framework/Animations/AnimationTransitionEasing.cs`) sert aux fondus d'animation, pas aux cutscenes.
+- Tests des cutscenes dans `CasaEngine.Tests/Cutscenes/` (dont `ManualClockRenderInterpolationTests.cs`, `PlayCameraTrackFollowCutsceneActionTests.cs`) ; démos `CutsceneCameraFollowDemo.cs`, `CutsceneManualClockDemo.cs`.
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| D1 | Caméra « comme dans les moteurs modernes » (réponse de l'auteur, 2026-12-14) : plans de caméra virtuels à œil suivi, cible visée et amortissement, comme Cinemachine. Les pistes `.cameratrack` restent telles quelles. |
+| D2 | Le plan part du résultat de `chantier/cutscene-driven-camera` : sa branche est créée depuis `main` après la fusion de celle-ci, et elle ne touche pas aux fichiers de cette branche avant cette fusion. |
+| D3 | ADR-0328 pour cette décision (numéro réservé le 2026-12-14). |
+
+## Choix proposés (à confirmer par l'auteur)
+
+| Réf | Choix proposé (a) | Autre choix (b) |
+|---|---|---|
+| P1 | Une seule action `CameraShot` ; `eye` et `focus` facultatifs, chacun avec sa transition : un point absent garde sa valeur vivante. Deux suites de plans en `Parallel` font bouger l'œil et la cible à des rythmes différents. | Deux actions, `CameraEye` et `CameraFocus`. |
+| P2 | Un point (« ancre ») est : `position` absolue ; ou `target` (nom ou `$rôle`) avec `bone` facultatif ; ou `targets` (liste), dont il prend le centre des positions des racines ; plus `offset` en axes du monde. `follow: true` (défaut) relit l'ancre à chaque pas, `false` la lit une fois au début du plan. | Décalage dans les axes de l'entité (sa rotation). |
+| P3 | Transitions : `cut`, `linear` et `ease` (demi-cosinus, `0.5 − 0.5·cos(π·t)`) sur `seconds` ; `damp` sur `half_life_seconds`, avec la valeur finale posée exactement quand l'écart passe sous `tolerance` (défaut 0,001 unité). Sur une horloge du jeu, la demi-vie égale à un pas donne exactement « la moitié de l'écart par pas ». | Amortissement en fraction par pas, dépendant de la cadence. |
+| P4 | Le plan reste vivant après sa transition, avec ses ancres suivies, tant que la cutscene joue ; à la fin de la lecture, la caméra garde sa dernière pose. `wait: true` (défaut) fait finir l'action à la fin de la transition, `wait: false` tout de suite. | Le plan meurt à la fin de l'action. |
+| P5 | Point de départ : la valeur vivante du plan précédent sur la même caméra. Sans plan vivant, l'œil part de la position de la caméra et la cible d'un point devant elle, à la distance de la nouvelle cible. | Refuser une transition sans plan vivant (coupe obligatoire). |
+| P6 | Orientation : regard de l'œil vers la cible, haut de `ResolveUp(world)`, sans roulis ; champ de vision inchangé. Une cible à l'œil ou à la verticale garde l'orientation précédente et écrit un seul avertissement par plan. | Exception, comme `SetPositionAndTarget`. |
+| P7 | Pose dans la même phase que les pistes caméra : sur une horloge du jeu, dans `Step()` après les coroutines (ADR-0325 P1) ; sous le directeur du monde, après la mise à jour du monde (ADR-0320 D8). Le rendu interpolé repart à la coupe. | Pose dans la coroutine de l'action. |
+| P8 | Un plan arrête une piste qui joue sur la même caméra ; un `Play` de piste sur cette caméra (nouvelle `PlayGeneration`) met fin au plan vivant. | Refuser un plan sur une caméra qui joue une piste. |
+| P9 | La caméra doit être sans parent et porter une `PerspectiveCameraComponent` (même règle que les pistes, ADR-0266). | Accepter un parent et poser en local. |
+| P10 | La lecture d'un os passe par une aide commune tirée de `TryGetJointSource` (même message d'échec nommé) ; une source perdue en cours de suivi garde la dernière valeur et écrit un seul avertissement (règle de l'ADR-0320). | Arrêter le plan à la perte. |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/cutscene-camera-shots`**, créée depuis `main` **après la fusion de `chantier/cutscene-driven-camera`**. Si `main` diffère du commit attendu, s'arrêter et demander la base à l'auteur. Ne jamais committer sur `main`.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : toute API, tout fichier, toute règle utilisée existe dans le dépôt ou vient d'une réponse de l'auteur. Sinon : ⚠️ Blocked, question dans « Points ouverts », arrêt.
+- **Build** `dotnet build CasaEngine.MonoGame.sln` (et `CasaEngine.Editor.MonoGame.sln` pour l'éditeur) avant tout ✅ ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+- **Ne jamais indexer** les modifications préexistantes : `git add` fichier par fichier.
+- **Langue** : ce plan en français ; code, commits, docs de `docs/` et ADR en anglais.
+- Chemins chauds : la pose des plans vivants (`Step()` et mise à jour du monde) n'alloue pas, n'utilise ni LINQ ni closure ; liste des plans vivants conservée avec `Clear()`.
+
+## Légende des statuts
+
+- ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked.
+
+## Validation globale
+
+- `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, dont les nouveaux tests des plans de caméra.
+- Démo `CutsceneCameraShotDemo` : deux personnages à squelette ; un plan coupe sur le premier, un plan en cosinus passe au second, un plan suit un os qui bouge, un plan amorti revient au repos ; sur l'horloge du jeu, l'écart au repos est divisé par deux à chaque pas.
+
+---
+
+## Phase 0 — Décision
+
+### ⏳ T0.1 — ADR-0328 et index
+
+- Objectif : écrire l'ADR-0328 (`Proposed`) avec D1 à D3 et les choix confirmés, et inscrire ce plan au tableau de `docs/tasks/README.md`.
+- Fichiers : `docs/decisions/0328-cutscenes-drive-virtual-camera-shots.md`, `docs/decisions/README.md`, `docs/tasks/README.md`, ce plan.
+- Validation : relecture ; les liens des index s'ouvrent.
+- Commit : `docs(decisions): propose ADR-0328, virtual camera shots in cutscenes`
+
+## Phase 1 — Format et runtime
+
+### ⏳ T1.1 — Lois de transition et orientation (logique pure)
+
+- Objectif : un type sans état qui donne, pour une loi (`cut`, `linear`, `ease`, `damp`), la valeur d'un point à un temps donné depuis une valeur de départ, et une fonction d'orientation « regarder vers » avec haut donné et repli de P6.
+- Fichiers : `CasaEngine/Framework/Cutscenes/CameraShotBlend.cs` (nouveau), `CasaEngine.Tests/Cutscenes/CameraShotBlendTests.cs` (nouveau).
+- Étapes :
+  1. `ease` : `0.5 − 0.5·cos(π·t)`, valeur finale exacte à `t = 1`.
+  2. `damp` : écart multiplié par `0.5^(dt / half_life)` ; valeur finale exacte sous `tolerance`.
+  3. Orientation : base orthonormée œil → cible, haut donné ; cas dégénérés signalés au lieu d'une exception.
+- Validation : tests unitaires (bornes, valeur finale exacte, demi-vie d'un pas = moitié par pas, cas dégénérés).
+- Commit : `feat(cutscenes): add camera shot blend laws and look-at orientation`
+
+### ⏳ T1.2 — Données, sérialisation et validation de `CameraShot`
+
+- Objectif : l'action `CameraShot` (`entity`, `eye`, `focus`, `wait`), ses ancres (`position`, `target`, `targets`, `bone`, `offset`, `follow`) et ses transitions (`blend`: `curve`, `seconds`, `half_life_seconds`, `tolerance`), lues et écrites de façon additive, validées.
+- Fichiers : `CasaEngine/Framework/Cutscenes/CutsceneActionTypes.cs`, `CasaEngine/Framework/Cutscenes/CameraShotCutsceneActionData.cs` (nouveau), `CasaEngine/Framework/Cutscenes/Serialization/CutsceneAssetJsonSerializer.cs`, `CasaEngine/Framework/Cutscenes/CutsceneValidator.cs`, `CasaEngine.Tests/Cutscenes/CameraShotSerializationTests.cs` (nouveau).
+- Étapes :
+  1. Valeurs par défaut non écrites (`follow: true`, `wait: true`, `tolerance`).
+  2. Validation : `entity` requis ; au moins un de `eye` et `focus` ; une ancre a exactement une source (`position`, `target` ou `targets`) ; `bone` seulement avec `target` ; `seconds` ≥ 0 ; `half_life_seconds` > 0 pour `damp` ; nombres finis.
+- Validation : aller-retour JSON, cas d'erreur nommés.
+- Commit : `feat(cutscenes): add the CameraShot action data, serializer and validator`
+
+### ⏳ T1.3 — Plans vivants et pose
+
+- Objectif : jouer un `CameraShot` sous le directeur du monde et sous une horloge du jeu, avec les plans vivants tenus par le directeur et posés dans la phase de P7.
+- Fichiers : `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`, `CasaEngine/Framework/Cutscenes/CameraShotRuntime.cs` (nouveau), `CasaEngine.Tests/Cutscenes/CameraShotCutsceneActionTests.cs` (nouveau).
+- Étapes :
+  1. Résolution des ancres (P2) et de l'os par l'aide commune (P10).
+  2. Un plan vivant par caméra : un nouveau plan remplace l'ancien en partant de ses valeurs vivantes (P5) ; P8 avec `PlayGeneration`.
+  3. Pose après les coroutines du pas (horloge du jeu) ou après la mise à jour du monde ; rendu interpolé remis à zéro à la coupe.
+  4. Fin de lecture : la caméra garde sa dernière pose (P4).
+- Validation : tests sur horloge du jeu en pas exacts (coupe, linéaire, cosinus, amorti par moitiés, suivi d'un os qui bouge, lecture unique, remplacement en cours de transition, piste qui reprend la main, source perdue) ; aucune allocation dans la pose (test existant du même type s'il y en a un, sinon revue).
+- Commit : `feat(cutscenes): play live camera shots on world and game clocks`
+
+## Phase 2 — Édition, démo, documentation
+
+### ⏳ T2.1 — Édition dans l'Inspector
+
+- Objectif : `CameraShot` au catalogue des actions, lignes de l'Inspector pour l'œil, la cible et les transitions, rôles reconnus par la commande de rôles, résumé dans la timeline.
+- Fichiers : fichiers d'édition des actions de `CasaEngine.EditorServices/Cutscenes/` (catalogue, `CutsceneActionPropertyEditor.cs`, commande de rôles), tests d'édition s'il en existe pour ces fichiers.
+- Validation : build de l'éditeur ; tests ; ouverture d'une cutscene avec un `CameraShot` dans l'éditeur.
+- Commit : `feat(editor): edit CameraShot actions in the cutscene inspector`
+
+### ⏳ T2.2 — Démo
+
+- Objectif : `CutsceneCameraShotDemo` (scénario de la validation globale).
+- Fichiers : `CasaEngine.Demos/Demos/CutsceneCameraShotDemo.cs` (nouveau) et son inscription.
+- Validation : lancement ; 🧪 jusqu'à la vue de l'auteur.
+- Commit : `feat(demos): add the camera shot cutscene demo`
+
+### ⏳ T2.3 — Documentation
+
+- Objectif : section des plans de caméra dans la documentation des cutscenes (format, exemples, limites) et ADR-0328 mise à jour.
+- Fichiers : `docs/engine/` (document des cutscenes), `docs/decisions/0328-…`.
+- Validation : relecture.
+- Commit : `docs(cutscenes): document virtual camera shots`
+
+### ⏳ T2.4 — Vérification indépendante et recette
+
+- Objectif : un vérificateur indépendant rejoue la validation globale (CONFIRMED attendu), puis recette de l'auteur sur la démo.
+- Validation : verdict écrit sous la tâche ; 🧪 jusqu'à la recette.
+- Commit : `docs(plan): record the camera shot verification`
+
+---
+
+## Points ouverts
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| O1 | Mouvements en orbite (angle, rayon et hauteur qui varient à chaque pas autour d'un point) : à ajouter seulement si un cas d'usage les demande ; le premier cas d'usage n'est pas encore décodé. | hors T1.x |
+| O2 | Le centre de plusieurs entités est la moyenne des positions de leurs racines (P2) ; un autre centre (boîte englobante) se décidera avec un cas d'usage. | T1.3 |
+| O3 | Champ de vision et roulis animés par un plan : non prévus ; à ajouter seulement sur demande. | hors périmètre |
+
+## Hors périmètre
+
+- Changer le format `.cameratrack` ou les actions `PlayCameraTrack` et `StartCameraTrack`.
+- Un mélangeur de caméras à priorités (plusieurs caméras virtuelles actives à la fois).
+- Les collisions de la caméra avec le décor.
+- Les orbites (O1), le champ de vision et le roulis animés (O3).
