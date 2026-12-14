@@ -130,6 +130,23 @@ same step (ADR-0325). The three tracks are `Content/Cameras/driven_*.cameratrack
   Checked on 2026-12-14 by five launches of 3 s to 6 s with a screen capture each (steps 15, 45, 57, 69 and 85), no warning or
   error in the log. The smoothness, on and off, and the cuts are still to be seen by eye.
 
+## Cutscene camera shot demo
+
+Launch it with `CASAENGINE_START_DEMO="Cutscene camera shot demo"`, from `CasaEngine.Demos/`. Two skinned characters (one idle, one
+running in place) are framed by `CameraShot` actions (ADR-0328) in one cutscene built in code, played by a director on a
+game-driven clock (15 steps per second, advanced by the demo with `CutsceneDirector.Step()`). Shot 1 is a cut on the first character
+(step 0), shot 2 an ease of 2 s to the second character (step 23), shot 3 follows the right hand of the second character with the
+focus while the eye moves in a line and reads its anchor once (step 68), and shot 4 is a damped return to a fixed rest pose whose
+half-life is one step, so the gap to the rest eye is halved at every step (step 128). The play starts again by itself 20 steps
+after it has completed.
+
+- Space restarts the play, S stops it where it is, I (`Ik.Toggle`) turns the render interpolation off and on.
+- Check: the cut at step 0 is a cut (no slide); the ease starts and ends slowly; in shot 3 the focus follows the swinging hand;
+  in shot 4 the on-screen gap to the rest eye halves from step to step (interpolation off, I, shows it step by step) until the camera
+  lands on the rest pose. The log holds `[CutsceneCameraShotDemo]` lines for the four shots and `'at rest'`.
+- Checked on 2026-12-14 by one launch with a screen capture at about 9 s (step 135, shot 4 in progress, gap 0.09), nothing on
+  stdout. The smoothness and the halving by eye are still to be seen by the author.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
