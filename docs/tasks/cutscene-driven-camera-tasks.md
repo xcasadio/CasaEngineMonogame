@@ -70,7 +70,7 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 | D2 | Le code du moteur ne nomme ni jeu ni projet aval (règle du dépôt public). |
 | D3 | Aucune allocation par pas dans la phase de pose des pistes pilotées ni dans la boucle de `MoveBy` ; tests d'allocation à l'appui. |
 | D4 | La caméra pilotée passe par `SetPose`, l'entrée unique de l'ADR-0320, et par `TrySample` de `CameraTrackAsset` : aucun second échantillonnage. |
-| D5 | Le directeur du monde garde son comportement actuel pour `PlayCameraTrack` et `StartCameraTrack` ; seule la clé `track` s'y ajoute. Les tests existants de la piste sur le monde restent verts sans changement. |
+| D5 | Le directeur du monde garde son comportement actuel pour `PlayCameraTrack` et `StartCameraTrack` ; seule la clé `track` s'y ajoute. Les tests existants de la lecture d'une piste sur le monde restent verts sans changement. **Seule exception voulue** : la ligne `""` de `CameraTrackComponentTests.cs:417` (`InitializeWithWorld_WithAnInvalidTrack_ThrowsWithItsContext`), qui exige qu'un `track` vide lève à l'initialisation ; P9 la remplace (T2.1). La théorie des actions refusées de `ManualClockCutsceneDirectorTests.cs:206-225` change aussi, en T3.1. |
 | D6 | La caméra lit la source suivie à la phase de pose du directeur qui la pilote. Un modèle posé par un autre directeur à pas doit être avancé avant : c'est l'ordre des `Step()` du jeu. La doc le dit. |
 
 ## Chevauchements
@@ -142,6 +142,7 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 
 - Objectif : P8 et P9. `track` vide permis à l'initialisation ; une entrée interne `Play(trackAsset, follow)` qui tient une seconde poignée pour la lecture, rendue au `Play` suivant, à `Stop`, à `ReleaseTrack` ; un `Play` sans aucune piste échoue avec un message.
 - Fichiers : `CameraTrackComponent.cs`, `CasaEngine.Tests/Video/CameraTrackComponentTests.cs`.
+- Changement voulu d'un test existant : la ligne `[InlineData("", "no track is named")]` de `CameraTrackComponentTests.cs:417` est retirée et remplacée par un test qui montre qu'un `track` vide est accepté à l'initialisation ; les deux autres lignes (absente du catalogue, mauvais type) restent telles quelles.
 - Tests : `track` vide accepté ; poignée rendue dans chaque cas (compte du cache) ; reprise par une lecture plus récente ; piste propre rejouée après une piste donnée ; échec sans piste.
 - Validation : builds et tests.
 - Commit : `feat(camera): let a camera track component play a given track`.
@@ -165,7 +166,7 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 
 ### ⏳ T3.1 — Lecture pilotée et phase de pose du directeur
 
-- Objectif : P1 à P7. Le composant gagne une lecture pilotée (interne) où `Update` ne fait rien et où une méthode interne pose la position donnée, avec la règle de fin de P3. Le directeur à pas garde une liste réutilisée des lectures qu'il pilote et les pose dans une phase de `Step()` entre les coroutines et `AdvancePlayClock`, à la position calculée du compte de pas. `PlayCameraTrack` n'est plus refusé au pas du jeu ; `StartCameraTrack` le reste avec la raison de P5 ; une horloge vidéo fait échouer l'action (P6) ; remise à zéro de l'interpolation au départ d'un morceau (P7).
+- Objectif : P1 à P7. Le composant gagne une lecture pilotée (interne) où `Update` ne fait rien et où une méthode interne pose la position donnée, avec la règle de fin de P3. Le directeur à pas garde une liste réutilisée des lectures qu'il pilote et les pose dans une phase de `Step()` entre les coroutines et `AdvancePlayClock`, à la position calculée du compte de pas (k = `PlayElapsedFrames` au moment de la phase moins sa valeur au pas du `Play` ; la phase vient après `_manualStepIndex++` et avant `AdvancePlayClock`, `CutsceneDirector.cs:188-190`). `PlayCameraTrack` n'est plus refusé au pas du jeu ; `StartCameraTrack` le reste avec la raison de P5 ; une horloge vidéo fait échouer l'action (P6) ; remise à zéro de l'interpolation au départ d'un morceau (P7).
 - Fichiers : `CutsceneDirector.cs`, `CameraTrackComponent.cs`, `CutsceneActionCoroutineFactory.cs`, `CasaEngine.Tests/Cutscenes/ManualClockCutsceneDirectorTests.cs` (la théorie qui liste les actions refusées), un nouveau fichier `ManualClockCameraTrackTests.cs`.
 - Tests : clé k au pas k (`step`, `linear`, `hermite`) ; piste à une autre cadence que le directeur ; fin au pas de la dernière clé et morceau suivant au pas suivant ; arrêt et reprise par une autre lecture ; directeur arrêté ou rejoué ; `StartCameraTrack` refusé ; horloge vidéo refusée ; aucune mise à jour du monde ne bouge la caméra pilotée ; aucune allocation par pas.
 - Validation : builds et tests.
