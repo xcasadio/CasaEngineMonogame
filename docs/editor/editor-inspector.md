@@ -1,11 +1,11 @@
 # Editor inspector
 
 > **Status:** Implemented
-> **Verified against:** `25266f447`
+> **Verified against:** `5e5463e02`
 > **Summary:** Every view of the contextual Inspector dock (14 views) shows its properties in the MGUI inspector control: collapsible categories, search, one label column, a reset button, an error message under a row and saved folding. Every value committed from the Inspector of a document is one entry of the editor history.
 > **Code:** `CasaEngine.Editor/Inspector/`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/TileMapInspectorPanel.cs`, `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/StaticModelAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `CasaEngine.Editor/Controls/UIScreenInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.DocumentUndoSmoke.cs`, `CasaEngine/Core/Inspection/`
 
-The editor shows the properties of the selected object in `MGInspector`, the MGUI control modelled on the Unreal Details panel and the Unity Inspector (MGUI ADR-0042). Decisions: [ADR-0308](../decisions/0308-the-editor-inspector-uses-the-mgui-inspector-control.md) and [ADR-0315](../decisions/0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md); the error message of a row is MGUI ADR-0045 (`MGUI/Docs/decisions/0045-a-property-row-shows-an-error-message-under-its-value.md`). The control itself (tree model, rows, editors, theme values) is described in `MGUI/Docs/controls-architecture.md`.
+The editor shows the properties of the selected object in `MGInspector`, the MGUI control modelled on the Unreal Details panel and the Unity Inspector (MGUI ADR-0042). Decisions: [ADR-0308](../decisions/0308-the-editor-inspector-uses-the-mgui-inspector-control.md) and [ADR-0315](../decisions/0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md), with its open points in [ADR-0316](../decisions/0316-inspector-open-points-of-the-adoption.md); the error message of a row is MGUI ADR-0045 (`MGUI/Docs/decisions/0045-a-property-row-shows-an-error-message-under-its-value.md`), the message of an unreadable number MGUI ADR-0046 (`MGUI/Docs/decisions/0046-a-row-shows-why-a-typed-number-was-not-applied.md`). The control itself (tree model, rows, editors, theme values) is described in `MGUI/Docs/controls-architecture.md`.
 
 ## What the user sees
 
@@ -13,8 +13,8 @@ The editor shows the properties of the selected object in `MGInspector`, the MGU
 - A search field above the rows: only the properties whose name contains the text stay, with their categories.
 - One label column for every row, resized by dragging the splitter between labels and values.
 - A reset button at the end of a row whose value differs from its default. In the material inspector, the button removes the material's own value, and the label of a value that the material sets itself is shown in bold.
-- An error message under a property when its value is refused (for example the cutscene and UI screen rows).
-- Every Inspector view uses the control. Document headers (title, source path, status) and the Save / Reload bars stay above it; content that is not a property (curve and gradient editors, add and remove buttons, cutscene roles, messages) is an element of the host in a custom row of its category.
+- An error message under a property when its value is refused (for example the cutscene and UI screen rows), and "'<text>' is not a number." under a number or vector row whose typed text is not a number (MGUI ADR-0046).
+- Every Inspector view uses the control. Document headers (title, source path, status) and the Save / Reload bars stay above it; content that is not a property (curve and gradient editors, add and remove buttons, the role rows of the cutscene document, messages) is an element of the host in a custom row of its category.
 - Every committed value is one entry of the editor history; a value that does not change adds no entry.
 
 ## The 14 views
@@ -37,12 +37,14 @@ The editor shows the properties of the selected object in `MGInspector`, the MGU
 | Cutscene | `CutsceneDetailsPanel` (history in `CutsceneAssetInspectorPanel`) | `cutscene` | cutscene document `SetProperty`, recorded by the cutscene panel |
 | UIScreen | `UIScreenInspectorPanel` | `uiscreen` | `UICommandStack` |
 
-Notes: the Physics, StaticModel and SubMesh component sections are rows of the control, not a separate grid. `CutsceneBindingComponentEditor` (ADR-0313) edits the cutscene of a `CutsceneBindingComponent` with a list of cutscenes, one list per role and one number per play parameter.
+Notes: the Physics, StaticModel and SubMesh component sections are rows of the control, not a separate grid. `CutsceneBindingComponentEditor` (ADR-0313) edits the cutscene of a `CutsceneBindingComponent` and its roles as properties shown by `CutsceneChoiceValueEditor` ("(none)", the choices, a stored value that is none of them marked "(missing)" and kept), and one number per play parameter.
 
 ## Undo and redo
 
 - One entry per committed value, none when the value is unchanged. Adding, removing or reordering a list item is one entry.
-- The modified mark of a document follows its history and its save point (`EditorDirtyStateService`): an undo back to the saved state leaves the document unmodified. A write that goes through the history sets no panel-local flag; only an untracked change (no history context, or the history suspended by Play) marks the flag of the panel as before.
+- A slider drag is one gesture of the history (`EditorHistoryService.BeginGesture` / `EndGesture`, opened by `EditorSliderValueEditor` on a thumb drag): the whole drag is one entry per context. A click on the track is one entry. A transaction stays open during the drag, so undo waits for its end.
+- The modified mark of a document follows its history and its save point (`EditorDirtyStateService`): an undo back to the saved state leaves the document unmodified. The Animation2D history snapshots do not carry the panel's own flag: edit, save, undo then redo leaves the document unmodified (`Animation2dAssetInspectorPanel.IsModified` is the flag or the history).
+- During Play the history is suspended. An Inspector write refused for that reason logs `Edit command '<description>' ignored: the editor history is suspended during a play session.`, whether the history or the property refuses it (`EditorHistoryService.RefuseWhileSuspended`). A document written through `DocumentInspectorHistory` (Sound, Sprite, StaticModel, Texture) is changed without an entry and logs nothing. A write that goes through the history sets no panel-local flag; only an untracked change (no history context, or the history suspended by Play) marks the flag of the panel as before.
 - The Sound document has its own history context kind, `EditorHistoryContextKind.Sound`, and a modified state in the dirty-state service.
 - The AnimationClip playback settings (loop, root motion, speed, blend weight) are recorded although they are not saved in the asset: the modified state of the `AnimationClip` context changes, but no tab title or close prompt reads it.
 - Remote control writes on these documents take the same path as the panel (for example `EditorRemoteParticleCommands`, `--set-texture-sampler`, `--set-static-model-material`).
@@ -53,7 +55,8 @@ Notes: the Physics, StaticModel and SubMesh component sections are rows of the c
 
 - `DocumentInspectorHistory` (`CasaEngine.Editor/Inspector/`): runs a change as one entry of the history in the context of the document. Snapshot form (serialized document before and after, no entry when equal) or value form (value before and after). It reports `DocumentChangeOutcome` (`Unchanged`, recorded, `Untracked`) and calls the owner's `changed` callback after a change, an undo and a redo.
 - `DocumentInspectorSettings`: `Attach` applies the remembered folding and label column width of a key, `RememberLabelColumnWidth` stores the width.
-- `EditorSliderValueEditor`: editor chosen by the key `slider` (`EditorInspectorOptions.SliderEditorKey`), used by the material inspector and the AnimationClip speed and blend weight.
+- `EditorSliderValueEditor`: editor chosen by the key `slider` (`EditorInspectorOptions.SliderEditorKey`), used by the material inspector and the AnimationClip speed and blend weight. A thumb drag is one history gesture.
+- `EditorOptionalNumberValueEditor<T>`: registered for `float?`, `int?` and `byte?`. It shows empty while the value is null; an empty text validated clears it, a text that is not a number shows MGUI ADR-0046's message. Used by the optional Number, Integer and Byte properties of a cutscene action.
 - Asset editors, chosen by key: `asset` (a `Guid` named `...AssetId`), `asset:<type>` (`EntityDetailsPanel.GetAssetEditorKey`), `particle-texture`, `static-model-material`, `sound-audio-file`, `animation2d-sprite`, `material-texture`.
 - Other value editors: `script` (`ScriptValueEditor`), `IntChoiceValueEditor` (an `int` in a short list, for the shadow resolution and filter taps), `cutscene-choice` (`CutsceneChoiceValueEditor`), `sound-bus` (`SoundBusValueEditor`), `material-enum`.
 
@@ -71,15 +74,16 @@ Three attributes of `CasaEngine.Core.Inspection` describe how a component proper
 
 ## Saved state
 
-`.casaeditor/inspector.editor.json` in the project folder keeps, per inspector key, the label column width and the folded categories and groups. The material inspector saves nothing. The keys are: `entity` (width shared by the component rows), `entity:world`, `entity:entity`, `entity:<component type>`, `tilemap`, `assetpreview`, `texture`, `staticmodel`, `animationclip`, `sound`, `sprite`, `particle`, `animation2d`, `cutscene` and `uiscreen`. It is written one second after the last change.
+`.casaeditor/inspector.editor.json` in the project folder keeps, per inspector key, the label column width and the folded categories and groups. The material inspector saves nothing. The keys are: `entity` (width shared by the component rows), `entity:world`, `entity:entity`, `entity:<component type>`, `tilemap`, `assetpreview`, `texture`, `staticmodel`, `animationclip`, `sound`, `sprite`, `particle`, `animation2d`, `cutscene` and `uiscreen`. It is written by the editor one second after the last change (`EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue`, called by `GameEditor.Update`, whether an entity panel is open or not), and when the editor closes (`OnExiting`).
 
 ## Limits
 
-- Numbers and texts are committed on Enter or when the field loses focus, not on each keystroke; a write refused during Play leaves the displayed value as it is.
-- A slider writes on each move, so a drag records one history entry per intermediate value (the history does not merge entries).
-- Cutscene: the `+` / `-` buttons and the empty "no value" text are gone (the reset button replaces them); a non-numeric text is refused without message by the number editor; a nullable value that is absent shows its default value.
-- UI screen: choosing the asset that the name already designates writes nothing.
-- Sound: "Max distance" has no reset to its start value (no limit); the row shows 100000 with the note "no limit" while the asset keeps `float.MaxValue`. `RefreshBusChoices` rebuilds the tree.
+- Numbers and texts are committed on Enter or when the field loses focus, not on each keystroke; a write refused during Play leaves the displayed value as it is. The message of an unreadable number stays until the next applied value, also when the user types the shown value again.
+- Only the slider has a gesture: dragging a colour or a vector records one entry per committed value.
+- Cutscene: no `+` / `-` buttons (the reset button clears a value); an optional number without value shows empty; the other optional kinds (flag, enumeration, colour, vector) show their default value while unset. Loading another cutscene first writes the value being typed, to the cutscene it was typed for.
+- UI screen: choosing the asset that the name already designates writes nothing (intended: the value does not change).
+- Entity panel: the world and entity categories are shown only while no component is selected (intended: the component takes the panel).
+- Sound: "Max distance" has a "No limit" check box (`float.MaxValue`, the default of a sound); unchecking it writes 100000, and the number is enabled only without "No limit". `RefreshBusChoices` lists the buses again in the bound bus editor without rebuilding the tree.
 - Sprite: the history title of an origin edit from a row is "Set X", from the smoke "Set Origin X".
 - Animation2D: the part values (name, sprite, position, rotation, draw order, visible, flips) are now history entries ("Update part ..."); a negative event time is refused with the status "Invalid event time.".
 - Particle: a burst time is bounded by the emitter duration at write time.

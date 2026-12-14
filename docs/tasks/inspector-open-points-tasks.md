@@ -1,6 +1,6 @@
 # Plan agent IA — Points ouverts O2 à O9 de l'adoption de l'Inspector
 
-Plan d'exécution des points ouverts O2 à O9 de [inspector-adoption-tasks.md](inspector-adoption-tasks.md) (chantier fusionné dans `main` le 2026-12-13, `a88f16457`).
+Plan d'exécution des points ouverts O2 à O9 de [inspector-adoption-tasks.md](archive/inspector-adoption-tasks.md) (chantier fusionné dans `main` le 2026-12-13, `a88f16457`).
 Les décisions D1 → D9 ci-dessous ont été arbitrées avec l'auteur le 2026-12-13 : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
@@ -203,15 +203,19 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 
 ## Phase 2 — Vérification et recette
 
-### ⏳ T2.1 — Documentation, vérification, clôture du plan précédent
+### ✅ T2.1 — Documentation, vérification, clôture du plan précédent
 
 - Objectif :
   - `docs/editor/editor-inspector.md` : geste du curseur, nombres facultatifs, « No limit », comportements voulus de D9, « Verified against » mis à jour.
   - Dans `inspector-adoption-tasks.md`, O2 à O9 marqués traités par ce plan, puis le plan réduit à son résumé, déplacé dans `docs/tasks/archive/` avec O1 recopié dans ses restes, et `docs/tasks/README.md` et `archive/README.md` mis à jour.
   - Build, suite complète, check-docs, revue `verifier`.
 - Commit : `docs(editor): document the inspector open points and archive the adoption plan`
+- Validation faite (2026-12-14) :
+  - chaque commit de T1.2 à T1.7 compile (`CasaEngine.Tests.csproj` construit commit par commit dans un worktree détaché, 0 erreur) ;
+  - build `CasaEngine.Editor.MonoGame.sln` 0 erreur ; suite complète 12044/12044 (relance du verifier) ; MGUI 5379/5379 ; check-docs `--strict` 0 violation ;
+  - revue `verifier` : CONFIRMED, aucun constat P0 à P2. Avis P4 : A1 le refus de `CutsceneAssetInspectorPanel` pendant le Play garde son message de ligne sans journal (hors inventaire du plan, voulu) ; A2 un geste ouvert couvre tout le service, une autre transaction ouverte pendant un glissement lèverait (aucun appelant aujourd'hui), O3 ; A3 formulation de `editor-inspector.md` sur les rôles de cutscene, corrigée.
 
-### ⏳ T2.2 — Recette de l'auteur
+### 🧪 T2.2 — Recette de l'auteur
 
 - Objectif : la recette de la validation globale, faite par l'auteur dans l'éditeur. ADR-0316 et MGUI ADR-0046 passent `Accepted` à la fusion.
 
@@ -222,6 +226,8 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
 | O1 | Les points ouverts O1 du plan précédent (fonctionnalités P2, O8, O10 à O13 du plan inspector-control) restent hors de ce chantier | — |
+| O2 | Numéro d'ADR : `origin/main` a pris ADR-0316 et ADR-0317 depuis le début du chantier ; ADR-0316 de ce plan est à renuméroter à la fusion (fichier, index, références dans le code et les docs), comme ADR-0315 l'a été. MGUI ADR-0046 reste libre sur `origin/develop` | T2.2 |
+| O3 | Avis P4 du verifier (A2) : un geste ouvert (`EditorHistoryService.BeginGesture`) couvre tous les contextes ; ouvrir une autre transaction sur une pile déjà prise par le geste lèverait « A history transaction is already open. ». Aucun appelant ne le fait pendant un glissement | suite |
 
 ## Hors périmètre
 

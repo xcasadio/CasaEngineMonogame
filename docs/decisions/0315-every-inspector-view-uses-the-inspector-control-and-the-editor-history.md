@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-13
-- **Source**: this chantier: [inspector-adoption-tasks.md](../tasks/inspector-adoption-tasks.md) (decisions D1 to D7, answers of the author of 2026-12-13); follows [ADR-0307](0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) and [ADR-0308](0308-the-editor-inspector-uses-the-mgui-inspector-control.md); MGUI ADR-0045.
+- **Source**: this chantier: [inspector-adoption-tasks.md](../tasks/archive/inspector-adoption-tasks.md) (decisions D1 to D7, answers of the author of 2026-12-13); follows [ADR-0307](0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) and [ADR-0308](0308-the-editor-inspector-uses-the-mgui-inspector-control.md); MGUI ADR-0045.
 
 ## Context
 
