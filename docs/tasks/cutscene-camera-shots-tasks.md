@@ -5,7 +5,9 @@ La décision de forme a été arbitrée avec l'auteur le 2026-12-14 : **une cam�
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
-> **Statut : plan soumis à l'auteur le 2026-12-14, non approuvé. Aucun code avant son approbation et le signal de lancement (règle de l'auteur : un plan approuvé ne vaut pas lancement).** ADR réservée : **ADR-0328**.
+> **Statut : plan approuvé par l'auteur le 2026-12-14, choix P1 à P11 compris ; non lancé. Aucun code avant le signal de lancement (un plan approuvé ne vaut pas lancement).** ADR réservée : **ADR-0328**.
+>
+> **Premier cas d'usage décodé le 2026-12-14** (règle « Arrêt avant T1.2 ») : il n'emploie que des points liés à un os avec décalage, lus une fois ou suivis pendant un nombre de pas puis figés, des transitions coupe, linéaire et cosinus, des attentes et un retour amorti, avec une échelle par axe et un ajout en y réglés par la lecture (P11). Aucune orbite (O1) ni rotation du décalage. P2, P3 et P11 sont confirmés tels quels. Un point « suivi puis figé » s'écrit avec deux plans : un plan suivi, puis un plan lu une fois sur la même ancre, qui commence au dernier pas suivi.
 
 ## Objectif
 
