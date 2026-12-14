@@ -197,7 +197,7 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 
 ## Phase 4 — Démo, docs, vérification
 
-### 🧪 T4.1 — Démo
+### ✅ T4.1 — Démo
 
 - Objectif : une démo nouvelle : un directeur à pas du jeu joue une séquence où un modèle animé court puis bondit avec un quart de tour (`turn_degrees`), et où une même caméra enchaîne trois pistes (`track`), la deuxième suivant un os. La démo existante `CutsceneCameraFollowDemo` ne change pas.
 - Fichiers : `CasaEngine.Demos/Demos/CutsceneDrivenCameraDemo.cs`, `CasaEngine.Demos/DemosGame.cs`, ses assets (`Content/AssetInfos.json`, `Content.mgcb`), `docs/engine/demos-check-notes.md`.
@@ -214,11 +214,11 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 
 - Fait (2026-12-14) : `cutscene_commandes_sequentielles_async_coroutine.md` : table des actions (ligne `MoveBy` avec `turn_degrees`, nouvelle ligne `PlayCameraTrack`, `StartCameraTrack`), paragraphe `turn_degrees` (axe, signe, forme écrite, exactitude, rotation nulle, `seconds` 0, format), section « Game-driven clock » (nouvelle puce « Camera tracks (ADR-0325) » avec P1 à P7, liste des actions refusées sans `PlayCameraTrack` et avec `StartCameraTrack` et sa raison nouvelle, ligne des différences avec le directeur du monde), section `PlayCameraTrack` et `StartCameraTrack` (clé `track`, durée de vie de la piste donnée, lecture sur directeur à pas, règle de validation de l'ADR-0320 qui disait que le directeur à pas refusait `PlayCameraTrack` corrigée, démos, éditeur) ; `camera-behaviour-components.md` (piste propre facultative, piste donnée pour une lecture et sa poignée, lecture pilotée, renvoi des actions) ; `cutscene-editor.md` (lignes `track` et `turn_degrees`, résumé, document en lecture seule, liste des types d'asset du catalogue). Les en-têtes « Verified against » des trois documents sont remis sur `c8089e264`, un ancêtre de `HEAD` (celui du premier document était `791d51426`, qui n'en est pas un). Contrôle des docs : exemplaire du script sans la boucle « sizes » (`check-docs-nosize.sh --strict --root <moteur> --only`) sur les cinq fichiers touchés : 0 violation.
 
-### 🧪 T4.3 — Vérification indépendante et recette
+### ✅ T4.3 — Vérification indépendante et recette
 
 - Objectif : un `verifier` neuf contre la « Validation globale » (CONFIRMED attendu), puis la recette de l'auteur sur la démo. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
 - Commit : la note de vérification dans ce plan.
-- Fait (2026-12-14) : `verifier` neuf sur `afaf20e31` : **CONFIRMED**. Builds complets 310 et 563 avertissements, 0 erreur, égaux à la référence ; tests : sous-ensemble 517 réussis ; suite complète 12 497, 12 496 réussis, 1 échec connu instable (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`), réussi seul. Gates des ajouts 1 et 3 jugés non vides (un os du pas précédent manquerait de 0,233 ; le sens de 225° est contrôlé). Contrôle des noms interdits : 0. Une remarque P3, reportée en O1. Reste la recette de l'auteur sur la démo (T4.1).
+- Fait (2026-12-14) : `verifier` neuf sur `afaf20e31` : **CONFIRMED**. Builds complets 310 et 563 avertissements, 0 erreur, égaux à la référence ; tests : sous-ensemble 517 réussis ; suite complète 12 497, 12 496 réussis, 1 échec connu instable (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`), réussi seul. Gates des ajouts 1 et 3 jugés non vides (un os du pas précédent manquerait de 0,233 ; le sens de 225° est contrôlé). Contrôle des noms interdits : 0. Une remarque P3, reportée en O1. Recette de l'auteur le 2026-12-14 : « recette ok ». Restent la fusion dans `main` (décision de l'auteur) et le passage des ADR-0325 à 0327 en `Accepted` s'il le décide.
 
 ## Points ouverts
 
