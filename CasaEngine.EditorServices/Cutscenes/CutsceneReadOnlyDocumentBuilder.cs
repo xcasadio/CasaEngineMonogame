@@ -232,6 +232,18 @@ public static class CutsceneReadOnlyDocumentBuilder
             case CameraShotCutsceneActionData cameraShotAction:
                 node.AddProperty("entity", cameraShotAction.EntityName ?? string.Empty);
                 node.AddProperty("wait", FormatBool(cameraShotAction.Wait));
+
+                // ADR-0328: every row of a point the shot has, under its path (eye.target, focus.blend.curve).
+                foreach (var row in CutsceneActionPropertyEditor.GetProperties(cameraShotAction))
+                {
+                    bool inEye = cameraShotAction.Eye != null && row.Key.StartsWith("eye.", StringComparison.Ordinal);
+                    bool inFocus = cameraShotAction.Focus != null && row.Key.StartsWith("focus.", StringComparison.Ordinal);
+                    if (inEye || inFocus)
+                    {
+                        node.AddProperty(row.Key, row.GetText(cameraShotAction));
+                    }
+                }
+
                 break;
 
             case SetVisibleCutsceneActionData setVisibleAction:

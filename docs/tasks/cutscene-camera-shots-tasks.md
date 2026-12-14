@@ -137,12 +137,13 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
 
 ## Phase 2 — Édition, démo, documentation
 
-### ⏳ T2.1 — Édition dans l'Inspector
+### 🧪 T2.1 — Édition dans l'Inspector
 
 - Objectif : `CameraShot` au catalogue des actions, lignes de l'Inspector pour l'œil, la cible et les transitions, rôles reconnus par la commande de rôles, résumé dans la timeline.
 - Fichiers : fichiers d'édition des actions de `CasaEngine.EditorServices/Cutscenes/` (catalogue, `CutsceneActionPropertyEditor.cs`, commande de rôles), tests d'édition s'il en existe pour ces fichiers.
 - Validation : build de l'éditeur ; tests ; ouverture d'une cutscene avec un `CameraShot` dans l'éditeur.
 - Commit : `feat(editor): edit CameraShot actions in the cutscene inspector`
+- Validation faite (2026-12-14) : lignes d'Inspector `eye.*`, `focus.*` (position, target, targets, bone, offset, follow, offset_scale, offset_turn_degrees, offset_add, blend.curve, blend.seconds, blend.half_life_seconds, blend.tolerance) et `wait`, nommées par le chemin de leur clé JSON ; une ligne crée son point à l'écriture et un point ramené aux valeurs par défaut est retiré (c'est ainsi qu'on supprime l'œil ou la cible). Les erreurs de format d'un point sont lues par le validateur dans `FormatErrors` de l'action (clé `eye.follow`), donc effacées par l'écriture de la ligne et rétablies par l'annulation. Un fichier qui écrit une valeur par défaut (`"follow": true`) n'est plus une perte au chargement (`OmitsDefault`, clé à chemin pointé dans `CutsceneLoadFidelity`). Le renommage et le retrait d'un rôle couvrent `target` et `targets` de l'œil et de la cible visée ; résumé de la timeline et document en lecture seule étendus. Build des deux solutions 0 erreur ; `dotnet test` 12620 réussis, 0 échec (dont 10 `CameraShotEditorTests`). 🧪 reste l'ouverture d'une cutscene avec un `CameraShot` dans l'éditeur (non faite : pas d'interface graphique ici).
 
 ### ⏳ T2.2 — Démo
 

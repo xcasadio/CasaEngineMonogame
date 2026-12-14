@@ -105,7 +105,10 @@ public sealed class CutsceneActionProperty
         _set = set;
     }
 
-    /// <summary>The JSON key the serializer writes the field under.</summary>
+    /// <summary>
+    /// The JSON key the serializer writes the field under. A field of a nested object is the path of its keys joined by
+    /// <c>.</c>, as in <c>eye.blend.curve</c>; the format errors of the action use the same path.
+    /// </summary>
     public string Key { get; }
 
     /// <summary>What the value designates; <see cref="CutsceneActionPropertySemantic.Plain"/> unless stated.</summary>
@@ -119,6 +122,18 @@ public sealed class CutsceneActionProperty
 
     /// <summary>True when <see cref="Minimum"/> itself is refused (the value must be greater than it).</summary>
     public bool IsMinimumExclusive { get; private set; }
+
+    /// <summary>
+    /// True when a save leaves the key out while the value is its default (ADR-0328): a file that spells the default out is no
+    /// load loss.
+    /// </summary>
+    public bool OmitsDefault { get; private set; }
+
+    internal CutsceneActionProperty OmittedAtDefault()
+    {
+        OmitsDefault = true;
+        return this;
+    }
 
     internal CutsceneActionProperty Means(CutsceneActionPropertySemantic semantic)
     {

@@ -284,11 +284,7 @@ public static class CutsceneActionPropertyEditor
                 Text<SetVisibleCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 NullableFlag<SetVisibleCutsceneActionData>("visible", a => a.Visible, (a, v) => a.Visible = v),
             ],
-            // The wait, eye and focus rows (anchor, offset, transition) come with the camera shot Inspector rows (plan T2.1).
-            [CutsceneActionTypes.CameraShot] =
-            [
-                Text<CameraShotCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
-            ],
+            [CutsceneActionTypes.CameraShot] = BuildCameraShotProperties(),
             [CutsceneActionTypes.FadeEntity] =
             [
                 Text<FadeEntityCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
@@ -305,6 +301,110 @@ public static class CutsceneActionPropertyEditor
             ],
         };
     }
+
+    /// <summary>The point of a camera shot a group of rows edits: its name in the JSON and how to read and replace it.</summary>
+    private sealed record CameraShotPointSlot(
+        string Name,
+        Func<CameraShotCutsceneActionData, CameraShotPointData?> Get,
+        Action<CameraShotCutsceneActionData, CameraShotPointData?> Set);
+
+    /// <summary>What a row reads while its point is absent: the defaults of a new point. Never written.</summary>
+    private static readonly CameraShotPointData AbsentCameraShotPoint = new();
+
+    /// <summary>
+    /// The rows of a camera shot (ADR-0328): the entity, then one row per field of the eye and of the focus under the path of its
+    /// JSON key (<c>eye.target</c>, <c>eye.blend.curve</c>), then <c>wait</c>. A row writes into its point, which it creates when
+    /// the point is absent; a point left with only default values is removed, which is how the eye or the focus is dropped.
+    /// </summary>
+    private static CutsceneActionProperty[] BuildCameraShotProperties()
+    {
+        var rows = new List<CutsceneActionProperty>
+        {
+            Text<CameraShotCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+        };
+        AddCameraShotPointRows(rows, new CameraShotPointSlot("eye", a => a.Eye, (a, point) => a.Eye = point));
+        AddCameraShotPointRows(rows, new CameraShotPointSlot("focus", a => a.Focus, (a, point) => a.Focus = point));
+        rows.Add(Flag<CameraShotCutsceneActionData>("wait", a => a.Wait, (a, v) => a.Wait = v).OmittedAtDefault());
+        return rows.ToArray();
+    }
+
+    private static void AddCameraShotPointRows(List<CutsceneActionProperty> rows, CameraShotPointSlot slot)
+    {
+        rows.Add(PointRow(slot, "position", CutsceneActionPropertyKind.Vector3, true, typeof(Vector3), point => point.Position, (point, v) => point.Position = (Vector3?)v));
+        rows.Add(PointRow(slot, "target", CutsceneActionPropertyKind.String, true, typeof(string), point => point.Target ?? string.Empty, (point, v) => point.Target = NullIfEmpty(v)).Means(CutsceneActionPropertySemantic.Entity));
+        rows.Add(PointListRow(slot, "targets", point => point.Targets));
+        rows.Add(PointRow(slot, "bone", CutsceneActionPropertyKind.String, true, typeof(string), point => point.Bone ?? string.Empty, (point, v) => point.Bone = NullIfEmpty(v)));
+        rows.Add(PointRow(slot, "offset", CutsceneActionPropertyKind.Vector3, false, typeof(Vector3), point => point.Offset, (point, v) => point.Offset = (Vector3)v!));
+        rows.Add(PointRow(slot, "follow", CutsceneActionPropertyKind.Boolean, false, typeof(bool), point => point.Follow, (point, v) => point.Follow = (bool)v!));
+        rows.Add(PointListRow(slot, "offset_scale", point => point.OffsetScaleParameters));
+        rows.Add(PointRow(slot, "offset_turn_degrees", CutsceneActionPropertyKind.String, true, typeof(string), point => point.OffsetTurnParameter ?? string.Empty, (point, v) => point.OffsetTurnParameter = NullIfEmpty(v)));
+        rows.Add(PointListRow(slot, "offset_add", point => point.OffsetAddParameters));
+        rows.Add(PointRow(slot, "blend.curve", CutsceneActionPropertyKind.Enum, false, typeof(CameraShotCurve), point => point.Transition.Curve, (point, v) => point.Transition.Curve = (CameraShotCurve)v!));
+        rows.Add(PointRow(slot, "blend.seconds", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Transition.Seconds, (point, v) => point.Transition.Seconds = (float)v!).Within(0));
+        rows.Add(PointRow(slot, "blend.half_life_seconds", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Transition.HalfLifeSeconds, (point, v) => point.Transition.HalfLifeSeconds = (float)v!));
+        rows.Add(PointRow(slot, "blend.tolerance", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Transition.Tolerance, (point, v) => point.Transition.Tolerance = (float)v!).Within(0));
+    }
+
+    private static CutsceneActionProperty PointRow(
+        CameraShotPointSlot slot,
+        string field,
+        CutsceneActionPropertyKind kind,
+        bool isNullable,
+        Type valueType,
+        Func<CameraShotPointData, object?> read,
+        Action<CameraShotPointData, object?> write)
+        => new CutsceneActionProperty(
+            $"{slot.Name}.{field}",
+            kind,
+            isNullable,
+            valueType,
+            a => read(slot.Get((CameraShotCutsceneActionData)a) ?? AbsentCameraShotPoint),
+            (a, v) => WriteCameraShotPoint((CameraShotCutsceneActionData)a, slot, point => write(point, v)))
+            .OmittedAtDefault();
+
+    /// <summary>A list row: reading copies the list, writing replaces its content from a copy.</summary>
+    private static CutsceneActionProperty PointListRow(CameraShotPointSlot slot, string field, Func<CameraShotPointData, List<string>> list)
+        => new CutsceneActionProperty(
+            $"{slot.Name}.{field}",
+            CutsceneActionPropertyKind.StringList,
+            false,
+            typeof(List<string>),
+            a => new List<string>(list(slot.Get((CameraShotCutsceneActionData)a) ?? AbsentCameraShotPoint)),
+            (a, v) =>
+            {
+                var copy = new List<string>((IEnumerable<string>)v!);
+                WriteCameraShotPoint((CameraShotCutsceneActionData)a, slot, point =>
+                {
+                    var target = list(point);
+                    target.Clear();
+                    target.AddRange(copy);
+                });
+            })
+            .OmittedAtDefault();
+
+    private static string? NullIfEmpty(object? value) => value is string { Length: > 0 } text ? text : null;
+
+    private static void WriteCameraShotPoint(CameraShotCutsceneActionData action, CameraShotPointSlot slot, Action<CameraShotPointData> write)
+    {
+        var point = slot.Get(action) ?? new CameraShotPointData();
+        write(point);
+        slot.Set(action, IsDefaultCameraShotPoint(point) ? null : point);
+    }
+
+    private static bool IsDefaultCameraShotPoint(CameraShotPointData point)
+        => point.Position == null
+           && point.Target == null
+           && point.Bone == null
+           && point.Targets.Count == 0
+           && point.Offset == Vector3.Zero
+           && point.Follow
+           && point.OffsetScaleParameters.Count == 0
+           && point.OffsetTurnParameter == null
+           && point.OffsetAddParameters.Count == 0
+           && point.Transition.Curve == CameraShotCurve.Cut
+           && point.Transition.Seconds == 0f
+           && point.Transition.HalfLifeSeconds == 0f
+           && point.Transition.Tolerance == CameraShotBlend.DefaultTolerance;
 
     private static CutsceneActionProperty Number<TAction>(string key, Func<TAction, float> get, Action<TAction, float> set)
         where TAction : CutsceneActionData

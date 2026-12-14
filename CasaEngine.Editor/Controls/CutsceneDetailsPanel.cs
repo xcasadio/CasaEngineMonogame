@@ -862,8 +862,8 @@ internal sealed class CutsceneDetailsPanel
 
         const string SecondsSuffix = "_seconds";
         string spaced = key.EndsWith(SecondsSuffix, StringComparison.Ordinal) && key.Length > SecondsSuffix.Length
-            ? key.Substring(0, key.Length - SecondsSuffix.Length).Replace('_', ' ') + " (s)"
-            : key.Replace('_', ' ');
+            ? key.Substring(0, key.Length - SecondsSuffix.Length).Replace('_', ' ').Replace('.', ' ') + " (s)"
+            : key.Replace('_', ' ').Replace('.', ' ');
         return char.ToUpperInvariant(spaced[0]) + spaced.Substring(1);
     }
 

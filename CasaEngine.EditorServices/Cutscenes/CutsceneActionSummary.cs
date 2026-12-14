@@ -51,7 +51,7 @@ public static class CutsceneActionSummary
             MoveByCutsceneActionData moveBy => $"{action.Type}  {Text(moveBy.EntityName)}",
             RestoreTransformCutsceneActionData restoreTransform => $"{action.Type}  {Text(restoreTransform.EntityName)}",
             FadeEntityCutsceneActionData fadeEntity => $"{action.Type}  {Text(fadeEntity.EntityName)} → {Number(fadeEntity.Opacity)} over {Number(fadeEntity.Seconds)} s",
-            CameraShotCutsceneActionData cameraShot => $"{action.Type}  {Text(cameraShot.EntityName)}",
+            CameraShotCutsceneActionData cameraShot => $"{action.Type}  {Text(cameraShot.EntityName)}{CameraShotPointSuffix("eye", cameraShot.Eye)}{CameraShotPointSuffix("focus", cameraShot.Focus)}",
             SetVisibleCutsceneActionData setVisible => $"{action.Type}  {Text(setVisible.EntityName)} → {(setVisible.Visible is { } visible ? (visible ? "visible" : "hidden") : Unknown)}",
             UnknownCutsceneActionData => $"{action.Type}  (unknown type)",
             _ => action.Type,
@@ -74,6 +74,33 @@ public static class CutsceneActionSummary
         => string.IsNullOrEmpty(playCameraTrack.FollowName)
             ? string.Empty
             : $"  follows {playCameraTrack.FollowName}" + (string.IsNullOrEmpty(playCameraTrack.Bone) ? string.Empty : $":{playCameraTrack.Bone}");
+
+    /// <summary>
+    /// A point of a camera shot (ADR-0328): "  eye A:head", "  focus (1, 2, 3)", "  eye centre of 2", then its transition
+    /// ("  ease 2 s", "  damp 0.5 s") unless it cuts; nothing when the shot has no such point.
+    /// </summary>
+    private static string CameraShotPointSuffix(string name, CameraShotPointData? point)
+    {
+        if (point == null)
+        {
+            return string.Empty;
+        }
+
+        string source = point.Position is { } position
+            ? Vector(position)
+            : !string.IsNullOrEmpty(point.Target)
+                ? point.Target + (string.IsNullOrEmpty(point.Bone) ? string.Empty : $":{point.Bone}")
+                : point.Targets.Count > 0 ? $"centre of {point.Targets.Count.ToString(CultureInfo.InvariantCulture)}" : Unknown;
+        CameraShotTransitionData transition = point.Transition;
+        string blend = transition.Curve switch
+        {
+            CameraShotCurve.Linear => $"  linear {Number(transition.Seconds)} s",
+            CameraShotCurve.Ease => $"  ease {Number(transition.Seconds)} s",
+            CameraShotCurve.Damp => $"  damp {Number(transition.HalfLifeSeconds)} s",
+            _ => string.Empty,
+        };
+        return $"  {name} {source}{blend}";
+    }
 
     private static string LifetimeSuffix(CutsceneAudioLifetime lifetime) => lifetime == CutsceneAudioLifetime.World ? string.Empty : "  (game)";
 

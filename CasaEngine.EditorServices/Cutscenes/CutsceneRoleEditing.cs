@@ -6,7 +6,8 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// <summary>
 /// The edits of the role list of a cutscene (ADR-0302): add, rename and remove, each as one undoable command, and the
 /// <c>$role</c> values the entity choice offers. A name is trimmed, then must be a valid role name that no other role of the
-/// cutscene has. A rename rewrites the <c>$</c> references of the actions, in <c>entity</c>, in <c>toward</c> and in <c>follow</c>. A
+/// cutscene has. A rename rewrites the <c>$</c> references of the actions, in <c>entity</c>, in <c>toward</c> and in <c>follow</c>, and in the
+/// <c>target</c> and <c>targets</c> of the eye and the focus of a camera shot. A
 /// role cannot be removed while an action targets it by any of these fields.
 /// </summary>
 public static class CutsceneRoleEditing
@@ -204,7 +205,8 @@ public static class CutsceneRoleEditing
         bool byEntity = string.Equals(CutsceneRoles.GetEntityReference(action), reference, StringComparison.Ordinal);
         bool byToward = string.Equals(CutsceneRoles.GetTowardReference(action), reference, StringComparison.Ordinal);
         bool byFollow = string.Equals(CutsceneRoles.GetFollowReference(action), reference, StringComparison.Ordinal);
-        if (byEntity || byToward || byFollow)
+        bool counted = byEntity || byToward || byFollow;
+        if (counted)
         {
             users?.Add(action);
         }
@@ -224,10 +226,53 @@ public static class CutsceneRoleEditing
             references?.Add((action, FollowKey));
         }
 
+        if (action is CameraShotCutsceneActionData cameraShot)
+        {
+            CollectCameraShotPoint(cameraShot, cameraShot.Eye, "eye", reference, users, references, ref counted);
+            CollectCameraShotPoint(cameraShot, cameraShot.Focus, "focus", reference, users, references, ref counted);
+        }
+
         var children = CutsceneLoadFidelity.GetChildren(action);
         for (int index = 0; children != null && index < children.Count; index++)
         {
             Collect(children[index], reference, users, references);
+        }
+    }
+
+    /// <summary>
+    /// The <c>target</c> and <c>targets</c> fields of a point of a camera shot that hold the role (ADR-0328). The action is listed
+    /// once as a user, however many fields hold the role.
+    /// </summary>
+    private static void CollectCameraShotPoint(
+        CameraShotCutsceneActionData action,
+        CameraShotPointData? point,
+        string name,
+        string reference,
+        List<CutsceneActionData>? users,
+        List<(CutsceneActionData Action, string Key)>? references,
+        ref bool counted)
+    {
+        if (point == null)
+        {
+            return;
+        }
+
+        bool byTarget = string.Equals(point.Target, reference, StringComparison.Ordinal);
+        bool byTargets = point.Targets.Contains(reference);
+        if ((byTarget || byTargets) && !counted)
+        {
+            users?.Add(action);
+            counted = true;
+        }
+
+        if (byTarget)
+        {
+            references?.Add((action, $"{name}.target"));
+        }
+
+        if (byTargets)
+        {
+            references?.Add((action, $"{name}.targets"));
         }
     }
 }

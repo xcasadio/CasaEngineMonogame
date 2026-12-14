@@ -397,8 +397,8 @@ public static class CutsceneValidator
                     result.AddError(path, "CameraShot needs an eye, a focus, or both.");
                 }
 
-                ValidateCameraShotPoint(cameraShotAction.Eye, "eye", path, roles, result);
-                ValidateCameraShotPoint(cameraShotAction.Focus, "focus", path, roles, result);
+                ValidateCameraShotPoint(cameraShotAction.Eye, "eye", cameraShotAction.FormatErrors, path, roles, result);
+                ValidateCameraShotPoint(cameraShotAction.Focus, "focus", cameraShotAction.FormatErrors, path, roles, result);
                 break;
 
             case FadeEntityCutsceneActionData fadeEntityAction:
@@ -519,9 +519,10 @@ public static class CutsceneValidator
 
     /// <summary>
     /// One point of a CameraShot (ADR-0328): exactly one source, a bone only with a target, valid role references and parameter
-    /// names, and a transition whose numbers fit its curve.
+    /// names, and a transition whose numbers fit its curve. The format errors of the point are the entries of
+    /// <paramref name="actionErrors"/> under <c>name.</c>: the editor clears them there, one key at a time.
     /// </summary>
-    private static void ValidateCameraShotPoint(CameraShotPointData point, string name, string path, List<string> roles, CutsceneValidationResult result)
+    private static void ValidateCameraShotPoint(CameraShotPointData point, string name, Dictionary<string, string> actionErrors, string path, List<string> roles, CutsceneValidationResult result)
     {
         if (point == null)
         {
@@ -529,20 +530,25 @@ public static class CutsceneValidator
         }
 
         const string actionName = "CameraShot";
-        Dictionary<string, string> errors = point.FormatErrors;
-        foreach (KeyValuePair<string, string> error in errors)
+        string errorPrefix = name + ".";
+        foreach (KeyValuePair<string, string> error in actionErrors)
         {
-            result.AddError(path, $"{actionName}.{name}.{error.Value}");
+            if (error.Key.StartsWith(errorPrefix, StringComparison.Ordinal))
+            {
+                result.AddError(path, $"{actionName}.{error.Value}");
+            }
         }
 
-        bool sourceKnown = errors.ContainsKey("position") || errors.ContainsKey("target") || errors.ContainsKey("targets");
+        bool Has(string key) => actionErrors.ContainsKey(errorPrefix + key);
+
+        bool sourceKnown = Has("position") || Has("target") || Has("targets");
         int sources = (point.Position.HasValue ? 1 : 0) + (point.Target != null ? 1 : 0) + (point.Targets.Count > 0 ? 1 : 0);
         if (sources > 1 || (sources == 0 && !sourceKnown))
         {
             result.AddError(path, $"{actionName}.{name} needs exactly one of position, target and targets.");
         }
 
-        if (point.Bone != null && point.Target == null && !errors.ContainsKey("target"))
+        if (point.Bone != null && point.Target == null && !Has("target"))
         {
             result.AddError(path, $"{actionName}.{name}.bone needs target.");
         }
@@ -553,26 +559,26 @@ public static class CutsceneValidator
             ValidateCameraShotRole(point.Targets[index], $"{name}.targets[{index}]", path, roles, result);
         }
 
-        ValidateCameraShotParameterList(point.OffsetScaleParameters, $"{name}.offset_scale", errors.ContainsKey("offset_scale"), path, result);
-        ValidateCameraShotParameterList(point.OffsetAddParameters, $"{name}.offset_add", errors.ContainsKey("offset_add"), path, result);
+        ValidateCameraShotParameterList(point.OffsetScaleParameters, $"{name}.offset_scale", Has("offset_scale"), path, result);
+        ValidateCameraShotParameterList(point.OffsetAddParameters, $"{name}.offset_add", Has("offset_add"), path, result);
         if (point.OffsetTurnParameter != null && !CutscenePlayParameters.IsValidName(point.OffsetTurnParameter))
         {
             result.AddError(path, $"{actionName}.{name}.offset_turn_degrees '{point.OffsetTurnParameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
         }
 
         CameraShotTransitionData transition = point.Transition;
-        if (!errors.ContainsKey("blend.seconds") && !(transition.Seconds >= 0f))
+        if (!Has("blend.seconds") && !(transition.Seconds >= 0f))
         {
             result.AddError(path, $"{actionName}.{name}.blend.seconds must be greater than or equal to zero.");
         }
 
-        if (!errors.ContainsKey("blend.tolerance") && !(transition.Tolerance >= 0f))
+        if (!Has("blend.tolerance") && !(transition.Tolerance >= 0f))
         {
             result.AddError(path, $"{actionName}.{name}.blend.tolerance must be greater than or equal to zero.");
         }
 
         if (transition.Curve == CameraShotCurve.Damp
-            && !errors.ContainsKey("blend.half_life_seconds")
+            && !Has("blend.half_life_seconds")
             && !(transition.HalfLifeSeconds > 0f))
         {
             result.AddError(path, $"{actionName}.{name}.blend.half_life_seconds must be greater than zero for the damp curve.");
