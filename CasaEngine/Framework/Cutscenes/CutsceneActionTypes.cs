@@ -37,4 +37,5 @@ public static class CutsceneActionTypes
     public const string RestoreTransform = "RestoreTransform";
     public const string SetVisible = "SetVisible";
     public const string FadeEntity = "FadeEntity";
+    public const string CameraShot = "CameraShot";
 }

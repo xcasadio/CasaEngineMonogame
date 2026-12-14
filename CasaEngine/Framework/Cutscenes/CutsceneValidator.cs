@@ -387,6 +387,20 @@ public static class CutsceneValidator
 
                 break;
 
+            case CameraShotCutsceneActionData cameraShotAction:
+                ValidateRequiredString(cameraShotAction.EntityName, "entity", cameraShotAction.FormatErrors, path, "CameraShot", result);
+                ReportFormatError("wait", cameraShotAction.FormatErrors, path, "CameraShot", result);
+                ReportFormatError("eye", cameraShotAction.FormatErrors, path, "CameraShot", result);
+                ReportFormatError("focus", cameraShotAction.FormatErrors, path, "CameraShot", result);
+                if (cameraShotAction.Eye == null && cameraShotAction.Focus == null)
+                {
+                    result.AddError(path, "CameraShot needs an eye, a focus, or both.");
+                }
+
+                ValidateCameraShotPoint(cameraShotAction.Eye, "eye", path, roles, result);
+                ValidateCameraShotPoint(cameraShotAction.Focus, "focus", path, roles, result);
+                break;
+
             case FadeEntityCutsceneActionData fadeEntityAction:
                 ValidateRequiredString(fadeEntityAction.EntityName, "entity", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
                 ValidateRequiredNumber(fadeEntityAction.Opacity, "opacity", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
@@ -501,6 +515,109 @@ public static class CutsceneValidator
         }
 
         result.AddError(path, $"{action.Type}.{field} '{reference}' is not a declared role of the cutscene.");
+    }
+
+    /// <summary>
+    /// One point of a CameraShot (ADR-0328): exactly one source, a bone only with a target, valid role references and parameter
+    /// names, and a transition whose numbers fit its curve.
+    /// </summary>
+    private static void ValidateCameraShotPoint(CameraShotPointData point, string name, string path, List<string> roles, CutsceneValidationResult result)
+    {
+        if (point == null)
+        {
+            return;
+        }
+
+        const string actionName = "CameraShot";
+        Dictionary<string, string> errors = point.FormatErrors;
+        foreach (KeyValuePair<string, string> error in errors)
+        {
+            result.AddError(path, $"{actionName}.{name}.{error.Value}");
+        }
+
+        bool sourceKnown = errors.ContainsKey("position") || errors.ContainsKey("target") || errors.ContainsKey("targets");
+        int sources = (point.Position.HasValue ? 1 : 0) + (point.Target != null ? 1 : 0) + (point.Targets.Count > 0 ? 1 : 0);
+        if (sources > 1 || (sources == 0 && !sourceKnown))
+        {
+            result.AddError(path, $"{actionName}.{name} needs exactly one of position, target and targets.");
+        }
+
+        if (point.Bone != null && point.Target == null && !errors.ContainsKey("target"))
+        {
+            result.AddError(path, $"{actionName}.{name}.bone needs target.");
+        }
+
+        ValidateCameraShotRole(point.Target, $"{name}.target", path, roles, result);
+        for (int index = 0; index < point.Targets.Count; index++)
+        {
+            ValidateCameraShotRole(point.Targets[index], $"{name}.targets[{index}]", path, roles, result);
+        }
+
+        ValidateCameraShotParameterList(point.OffsetScaleParameters, $"{name}.offset_scale", errors.ContainsKey("offset_scale"), path, result);
+        ValidateCameraShotParameterList(point.OffsetAddParameters, $"{name}.offset_add", errors.ContainsKey("offset_add"), path, result);
+        if (point.OffsetTurnParameter != null && !CutscenePlayParameters.IsValidName(point.OffsetTurnParameter))
+        {
+            result.AddError(path, $"{actionName}.{name}.offset_turn_degrees '{point.OffsetTurnParameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+        }
+
+        CameraShotTransitionData transition = point.Transition;
+        if (!errors.ContainsKey("blend.seconds") && !(transition.Seconds >= 0f))
+        {
+            result.AddError(path, $"{actionName}.{name}.blend.seconds must be greater than or equal to zero.");
+        }
+
+        if (!errors.ContainsKey("blend.tolerance") && !(transition.Tolerance >= 0f))
+        {
+            result.AddError(path, $"{actionName}.{name}.blend.tolerance must be greater than or equal to zero.");
+        }
+
+        if (transition.Curve == CameraShotCurve.Damp
+            && !errors.ContainsKey("blend.half_life_seconds")
+            && !(transition.HalfLifeSeconds > 0f))
+        {
+            result.AddError(path, $"{actionName}.{name}.blend.half_life_seconds must be greater than zero for the damp curve.");
+        }
+    }
+
+    private static void ValidateCameraShotRole(string reference, string field, string path, List<string> roles, CutsceneValidationResult result)
+    {
+        if (!CutsceneRoles.IsRoleReference(reference))
+        {
+            return;
+        }
+
+        string roleName = CutsceneRoles.GetRoleName(reference);
+        for (int index = 0; index < roles.Count; index++)
+        {
+            if (string.Equals(roles[index], roleName, StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+
+        result.AddError(path, $"CameraShot.{field} '{reference}' is not a declared role of the cutscene.");
+    }
+
+    private static void ValidateCameraShotParameterList(List<string> names, string field, bool hasFormatError, string path, CutsceneValidationResult result)
+    {
+        if (hasFormatError || names.Count == 0)
+        {
+            return;
+        }
+
+        if (names.Count != 3)
+        {
+            result.AddError(path, $"CameraShot.{field} must list three parameter names (x, y, z), but lists {names.Count}.");
+            return;
+        }
+
+        for (int index = 0; index < names.Count; index++)
+        {
+            if (!CutscenePlayParameters.IsValidName(names[index]))
+            {
+                result.AddError(path, $"CameraShot.{field}[{index}] '{names[index]}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+            }
+        }
     }
 
     private static void ValidateFrames(int? frames, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)

@@ -90,6 +90,7 @@ public static class CutsceneActionPropertyEditor
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.FormatErrors,
             SetVisibleCutsceneActionData setVisible => setVisible.FormatErrors,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.FormatErrors,
+            CameraShotCutsceneActionData cameraShot => cameraShot.FormatErrors,
             _ => null,
         };
     }
@@ -282,6 +283,11 @@ public static class CutsceneActionPropertyEditor
             [
                 Text<SetVisibleCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 NullableFlag<SetVisibleCutsceneActionData>("visible", a => a.Visible, (a, v) => a.Visible = v),
+            ],
+            // The wait, eye and focus rows (anchor, offset, transition) come with the camera shot Inspector rows (plan T2.1).
+            [CutsceneActionTypes.CameraShot] =
+            [
+                Text<CameraShotCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
             ],
             [CutsceneActionTypes.FadeEntity] =
             [

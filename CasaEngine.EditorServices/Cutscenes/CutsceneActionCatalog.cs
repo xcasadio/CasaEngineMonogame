@@ -53,6 +53,7 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.StartVideoSprite, SpritesCategory),
         new(CutsceneActionTypes.PlayCameraTrack, CameraCategory),
         new(CutsceneActionTypes.StartCameraTrack, CameraCategory),
+        new(CutsceneActionTypes.CameraShot, CameraCategory),
         new(CutsceneActionTypes.PlaySound, AudioCategory),
         new(CutsceneActionTypes.PlayMusic, AudioCategory),
         new(CutsceneActionTypes.StopMusic, AudioCategory),
@@ -111,6 +112,7 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.RestoreTransform => new RestoreTransformCutsceneActionData(),
             CutsceneActionTypes.SetVisible => new SetVisibleCutsceneActionData(),
             CutsceneActionTypes.FadeEntity => new FadeEntityCutsceneActionData(),
+            CutsceneActionTypes.CameraShot => new CameraShotCutsceneActionData(),
             CutsceneActionTypes.ExitOnInput => new ExitOnInputCutsceneActionData(),
             _ => throw new ArgumentException($"'{type}' is not an action type of the catalogue.", nameof(type)),
         };

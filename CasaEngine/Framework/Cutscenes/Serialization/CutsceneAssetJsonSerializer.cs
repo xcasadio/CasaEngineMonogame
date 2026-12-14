@@ -534,6 +534,29 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case CameraShotCutsceneActionData cameraShotAction:
+                if (cameraShotAction.EntityName != null)
+                {
+                    node["entity"] = cameraShotAction.EntityName;
+                }
+
+                if (cameraShotAction.Eye != null)
+                {
+                    node["eye"] = SaveCameraShotPoint(cameraShotAction.Eye);
+                }
+
+                if (cameraShotAction.Focus != null)
+                {
+                    node["focus"] = SaveCameraShotPoint(cameraShotAction.Focus);
+                }
+
+                if (!cameraShotAction.Wait)
+                {
+                    node["wait"] = false;
+                }
+
+                break;
+
             case SetVisibleCutsceneActionData setVisibleAction:
                 if (setVisibleAction.EntityName != null)
                 {
@@ -646,6 +669,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
             CutsceneActionTypes.SetVisible => LoadSetVisible(node),
             CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
+            CutsceneActionTypes.CameraShot => LoadCameraShot(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -796,6 +820,191 @@ public static class CutsceneAssetJsonSerializer
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         action.KeepHeight = ReadBoolean(node, "keep_height", action.FormatErrors) ?? true;
         return action;
+    }
+
+    private static JObject SaveCameraShotPoint(CameraShotPointData point)
+    {
+        // ADR-0328: each key only when it differs from its default, so a point is written back as it was read.
+        var node = new JObject();
+        if (point.Position is { } position)
+        {
+            node["position"] = SaveVector3(position);
+        }
+
+        if (point.Target != null)
+        {
+            node["target"] = point.Target;
+        }
+
+        if (point.Targets.Count > 0)
+        {
+            node["targets"] = new JArray(point.Targets);
+        }
+
+        if (point.Bone != null)
+        {
+            node["bone"] = point.Bone;
+        }
+
+        if (point.Offset != Vector3.Zero)
+        {
+            node["offset"] = SaveVector3(point.Offset);
+        }
+
+        if (!point.Follow)
+        {
+            node["follow"] = false;
+        }
+
+        if (point.OffsetScaleParameters.Count > 0)
+        {
+            node["offset_scale"] = new JArray(point.OffsetScaleParameters);
+        }
+
+        if (point.OffsetTurnParameter != null)
+        {
+            node["offset_turn_degrees"] = point.OffsetTurnParameter;
+        }
+
+        if (point.OffsetAddParameters.Count > 0)
+        {
+            node["offset_add"] = new JArray(point.OffsetAddParameters);
+        }
+
+        var blend = new JObject();
+        CameraShotTransitionData transition = point.Transition;
+        if (transition.Curve != CameraShotCurve.Cut)
+        {
+            blend["curve"] = SaveCameraShotCurve(transition.Curve);
+        }
+
+        if (transition.Seconds != 0f)
+        {
+            blend["seconds"] = transition.Seconds;
+        }
+
+        if (transition.HalfLifeSeconds != 0f)
+        {
+            blend["half_life_seconds"] = transition.HalfLifeSeconds;
+        }
+
+        if (transition.Tolerance != CameraShotBlend.DefaultTolerance)
+        {
+            blend["tolerance"] = transition.Tolerance;
+        }
+
+        if (blend.Count > 0)
+        {
+            node["blend"] = blend;
+        }
+
+        return node;
+    }
+
+    private static string SaveCameraShotCurve(CameraShotCurve curve)
+    {
+        return curve switch
+        {
+            CameraShotCurve.Linear => "linear",
+            CameraShotCurve.Ease => "ease",
+            CameraShotCurve.Damp => "damp",
+            _ => "cut",
+        };
+    }
+
+    private static CameraShotCutsceneActionData LoadCameraShot(JObject node)
+    {
+        var action = new CameraShotCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Eye = ReadCameraShotPoint(node, "eye", action.FormatErrors);
+        action.Focus = ReadCameraShotPoint(node, "focus", action.FormatErrors);
+        action.Wait = ReadBoolean(node, "wait", action.FormatErrors) ?? true;
+        return action;
+    }
+
+    /// <summary>
+    /// An object with the keys of <see cref="CameraShotPointData"/>; anything else is a format error. Format errors of the
+    /// point are copied to <paramref name="errors"/> under <c>key.name</c>, with the message starting by that same name.
+    /// </summary>
+    private static CameraShotPointData ReadCameraShotPoint(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is not JObject pointNode)
+        {
+            errors[key] = $"{key} must be an object, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return new CameraShotPointData();
+        }
+
+        var point = new CameraShotPointData();
+        Dictionary<string, string> local = point.FormatErrors;
+        point.Position = ReadVector3(pointNode, "position", local);
+        point.Target = ReadString(pointNode, "target", local);
+        point.Bone = ReadString(pointNode, "bone", local);
+        ReadStringList(pointNode, "targets", point.Targets, local);
+        point.Offset = ReadVector3(pointNode, "offset", local) ?? Vector3.Zero;
+        point.Follow = ReadBoolean(pointNode, "follow", local) ?? true;
+        ReadStringList(pointNode, "offset_scale", point.OffsetScaleParameters, local);
+        point.OffsetTurnParameter = ReadString(pointNode, "offset_turn_degrees", local);
+        ReadStringList(pointNode, "offset_add", point.OffsetAddParameters, local);
+        ReadCameraShotTransition(pointNode, point.Transition, local);
+
+        foreach (KeyValuePair<string, string> error in local)
+        {
+            errors[$"{key}.{error.Key}"] = $"{key}.{error.Value}";
+        }
+
+        return point;
+    }
+
+    private static void ReadCameraShotTransition(JObject pointNode, CameraShotTransitionData transition, Dictionary<string, string> errors)
+    {
+        if (pointNode["blend"] is not { } value)
+        {
+            return;
+        }
+
+        if (value is not JObject blendNode)
+        {
+            errors["blend"] = $"blend must be an object, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return;
+        }
+
+        var blendErrors = new Dictionary<string, string>();
+        if (blendNode["curve"] is { } curveValue)
+        {
+            string curveName = curveValue.Type == JTokenType.String ? curveValue.GetString() : null;
+            switch (curveName)
+            {
+                case "cut":
+                    transition.Curve = CameraShotCurve.Cut;
+                    break;
+                case "linear":
+                    transition.Curve = CameraShotCurve.Linear;
+                    break;
+                case "ease":
+                    transition.Curve = CameraShotCurve.Ease;
+                    break;
+                case "damp":
+                    transition.Curve = CameraShotCurve.Damp;
+                    break;
+                default:
+                    blendErrors["curve"] = $"curve must be one of cut, linear, ease, damp, but is {curveValue.ToString(Newtonsoft.Json.Formatting.None)}.";
+                    break;
+            }
+        }
+
+        transition.Seconds = ReadNumber(blendNode, "seconds", blendErrors) ?? 0f;
+        transition.HalfLifeSeconds = ReadNumber(blendNode, "half_life_seconds", blendErrors) ?? 0f;
+        transition.Tolerance = ReadNumber(blendNode, "tolerance", blendErrors) ?? CameraShotBlend.DefaultTolerance;
+
+        foreach (KeyValuePair<string, string> error in blendErrors)
+        {
+            errors[$"blend.{error.Key}"] = $"blend.{error.Value}";
+        }
     }
 
     private static MoveByCutsceneActionData LoadMoveBy(JObject node)

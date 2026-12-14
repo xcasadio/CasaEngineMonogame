@@ -145,6 +145,7 @@ public sealed class CutsceneActionCatalogTests
             ["StartVideoSprite"] = "StartVideoSprite  (none)",
             ["PlayCameraTrack"] = "PlayCameraTrack  (none)",
             ["StartCameraTrack"] = "StartCameraTrack  (none)",
+            ["CameraShot"] = "CameraShot  (none)",
             ["ExitOnInput"] = "ExitOnInput  (none): (none) → (none)",
             ["Event"] = "Event  (none)",
             ["PlayClip"] = "PlayClip  (none): (none)",

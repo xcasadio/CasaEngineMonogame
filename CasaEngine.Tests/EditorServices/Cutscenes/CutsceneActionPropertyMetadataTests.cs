@@ -76,6 +76,7 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["RestoreTransform.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["RestoreTransform.seconds"] = new(Minimum: 0),
         ["SetVisible.entity"] = new(CutsceneActionPropertySemantic.Entity),
+        ["CameraShot.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["FadeEntity.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["FadeEntity.opacity"] = new(Minimum: 0, Maximum: 1),
         ["FadeEntity.seconds"] = new(Minimum: 0),

@@ -51,6 +51,7 @@ public static class CutsceneActionSummary
             MoveByCutsceneActionData moveBy => $"{action.Type}  {Text(moveBy.EntityName)}",
             RestoreTransformCutsceneActionData restoreTransform => $"{action.Type}  {Text(restoreTransform.EntityName)}",
             FadeEntityCutsceneActionData fadeEntity => $"{action.Type}  {Text(fadeEntity.EntityName)} → {Number(fadeEntity.Opacity)} over {Number(fadeEntity.Seconds)} s",
+            CameraShotCutsceneActionData cameraShot => $"{action.Type}  {Text(cameraShot.EntityName)}",
             SetVisibleCutsceneActionData setVisible => $"{action.Type}  {Text(setVisible.EntityName)} → {(setVisible.Visible is { } visible ? (visible ? "visible" : "hidden") : Unknown)}",
             UnknownCutsceneActionData => $"{action.Type}  (unknown type)",
             _ => action.Type,

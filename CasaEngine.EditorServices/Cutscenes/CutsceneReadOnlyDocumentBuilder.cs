@@ -229,6 +229,11 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("layering", fadeEntityAction.Layering?.ToString() ?? string.Empty);
                 break;
 
+            case CameraShotCutsceneActionData cameraShotAction:
+                node.AddProperty("entity", cameraShotAction.EntityName ?? string.Empty);
+                node.AddProperty("wait", FormatBool(cameraShotAction.Wait));
+                break;
+
             case SetVisibleCutsceneActionData setVisibleAction:
                 node.AddProperty("entity", setVisibleAction.EntityName ?? string.Empty);
                 node.AddProperty("visible", setVisibleAction.Visible is { } visible ? FormatBool(visible) : string.Empty);
