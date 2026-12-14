@@ -47,4 +47,12 @@ Rejected alternatives:
 - `PerspectiveCameraComponent` gains a read-only kept target; `CameraTrackComponent` clears it when it poses.
 - The live shot list is held by the director and posed without allocation, LINQ or closure.
 - Known limits: no orbit (open point O1), no animated field of view or roll (O3), no priority mixer of several virtual cameras, no camera collision. The centre of several entities is the mean of their roots (O2).
-- The editor gains `CameraShot` rows in the cutscene inspector; a demo and the documentation of the cutscene format follow in the same plan.
+- The editor gains `CameraShot` rows in the cutscene inspector, a demo (`CutsceneCameraShotDemo`) and the documentation of the format ("CameraShot" in `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`) follow in the same plan.
+
+Refinements found while implementing (the choices above stand):
+
+- The last shot of a play that ends is posed one more time at that end, so a play chained by `Ended` does not lose it (P4).
+- An action with `wait: true` ends after the timed laws last their `seconds`, and a damped law when it is within its `tolerance`.
+- A shot that replaces a live one advances the old one to the current step before starting from its live value, so no step is repeated (P5).
+- A play parameter that a point names and that is not supplied makes the play `Invalid` before anything starts, with a message that names the parameter and the cutscene (P11).
+- A direct write of the camera orientation by the game does not clear the kept target (P5); this is documented as a limit.

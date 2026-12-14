@@ -78,6 +78,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `Repeat`, `ExitOnInput` | see "Sprite, repeat and exit-on-input actions" | | |
 | `PlayVideoSprite`, `StartVideoSprite` | `entity` | see their sections | |
 | `PlayCameraTrack`, `StartCameraTrack` | `entity` (required), `track` (optional), `follow` and `bone` (`PlayCameraTrack` only, optional) | `PlayCameraTrack`, until the track ends | play a camera track; see "PlayCameraTrack and StartCameraTrack" |
+| `CameraShot` | `entity` (required), `eye`, `focus` (points, at least one), `wait` (true) | with `wait: true`, until the longest transition ends | aims a virtual camera: an eye and a focus point, each with its own transition; see "CameraShot" |
 
 `OpenScreen`, `PlayVideo`, `ChangeWorld` and `ExitOnInput` address the running game: without a running game (`World.Game` null) the play fails, and the effect host (below) can refuse them. Their details are in [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene). Under external view management (the editor) `OpenScreen` and `PlayVideo` open nothing and end at once. The colours of `FadeScreenFrames` use the array form described under "Fields".
 
@@ -473,6 +474,68 @@ Example, the sprite actions of one lap:
 - **No schema change.** `schema_version` stays 1; an engine without these actions reads them as unknown types and the validator refuses the cut-scene.
 - **In the editor.** Category `Camera` of the add list; the summary shows the type and the entity, then `plays <track>` when `track` is given and `follows entity` or `follows entity:bone` when `follow` is given; the `entity`, `track` (a list of the `.cameratrack` of the catalogue), `follow` (an entity field, like `toward`) and `bone` fields are edited in the Inspector. On the timeline, `PlayCameraTrack` is a bar on the row of its entity, measured by a play (1 s estimated until then), and `StartCameraTrack` a marker on the same row ([cutscene-editor.md](../editor/cutscene-editor.md)). The keys of a track are not edited in the editor.
 - **Limits.** The preview of the editor replays by steps of 1/60 s without sound and draws with its own 2D camera: the pose of the track is not seen there.
+
+## CameraShot (ADR-0328)
+
+`CameraShot` poses the eye (the camera position) and the focus (the point looked at) of the camera of a named entity, the way the virtual cameras of modern engines do. A point is anchored to a fixed position, an entity, a bone or the centre of several entities, with an offset, and reaches its new value through a transition law. The shot stays live after its transition: the camera follows its anchors until another shot, a camera track or the end of the play. The decision is [ADR-0328](../decisions/0328-cutscenes-drive-virtual-camera-shots.md). `.cameratrack` files and `PlayCameraTrack` do not change.
+
+```json
+{ "type": "CameraShot", "entity": "camera",
+  "eye":   { "target": "$hero", "bone": "Head", "offset": { "x": 0.8, "y": 1.5, "z": 3.2 }, "follow": false,
+             "blend": { "curve": "ease", "seconds": 2.0 } },
+  "focus": { "target": "$hero", "bone": "Head", "blend": { "curve": "ease", "seconds": 2.0 } } }
+```
+
+| Field | Meaning |
+|---|---|
+| `entity` | Required. The camera entity, by name or `$role`. It has no parent and carries a `PerspectiveCameraComponent` (as for camera tracks). |
+| `eye`, `focus` | Points. At least one is required; a point that is absent keeps its live value, so two sequences in a `Parallel` can move the eye and the focus at different rhythms. |
+| `wait` | Default true: the action ends when the transitions are done (timed laws last their `seconds`; a damped law lasts until it is within its `tolerance`). `false` ends the action at once; the shot stays live. Not written when true. |
+
+A point has exactly one source and optional adjustments:
+
+| Key | Meaning |
+|---|---|
+| `position` | A fixed position `{x,y,z}` in world coordinates. |
+| `target` | An entity, by name or `$role`; its root position is read. Optional `bone` reads the origin of that joint instead (same lookup and failures as `PlaySound` and `PlayCameraTrack.follow`; `bone` needs `target`). |
+| `targets` | A list of entities; the point is the mean of their root positions. |
+| `offset` | `{x,y,z}` added to the source, in world axes (not turned with the entity). |
+| `follow` | Default true: the source is read at every step. `false` reads it once when the shot starts. Not written when true. A point that follows an entity for some steps and is then frozen is two shots: a followed one, then a read-once one on the same anchor. |
+| `offset_scale` | Three play parameter names that multiply the offset axis by axis. |
+| `offset_turn_degrees` | One play parameter name: degrees that turn the (scaled) offset about the world up axis. |
+| `offset_add` | Three play parameter names whose values are added to the offset last. |
+| `blend` | The transition: `curve`, `seconds`, `half_life_seconds`, `tolerance`. |
+
+The three `offset_*` keys read [play parameters](#play-parameters) and apply in that order: scale, turn, add. The game computes them for the entities it binds to the roles. A parameter that is not supplied makes the play `Invalid` before anything starts, with a message that names the parameter and the cutscene.
+
+**Transitions.** `curve` is one of:
+
+- `cut` (default): the new value at once.
+- `linear`: straight line over `seconds`.
+- `ease`: half cosine, `0.5 - 0.5*cos(pi*t)`, slow at both ends, over `seconds`.
+- `damp`: the gap to the (possibly moving) target is multiplied by `0.5^(dt / half_life_seconds)` at each step, so `half_life_seconds` is the time to halve it; the exact target is posed once the gap is under `tolerance` (default 0.001 unit). On a game-driven clock, a half-life of one step halves the gap exactly at each step. `half_life_seconds` must be above zero.
+
+A transition goes from the live value of the point to its new value; a followed target that moves is chased by every law. Only non-default keys are written, so a file is saved back as it was read.
+
+**Starting point.** The eye starts from the camera position. The focus starts from the last target posed on that camera, kept by `PerspectiveCameraComponent.KeptTarget` (see [perspective-camera-component.md](perspective-camera-component.md)), so a shot of a new play continues the target of the previous play. Without a kept target the focus starts from a point in front of the camera, at the distance of the new target. A shot that replaces a live shot starts from the live values, without repeating a step.
+
+**Orientation.** The camera looks from the eye to the focus with the world up (`ResolveUp(world)`), no roll; the field of view is unchanged. A focus at the eye or straight above or below it keeps the previous orientation and logs a single warning for the shot.
+
+**When it is posed.** Like camera tracks: on a director on a game-driven clock, in `Step()` after the coroutines (so the pose of step k uses the bones of step k); under the director of the world, at the end of `World.Update`. The render interpolation restarts at a cut. A shot allocates nothing when it is posed. At the end of a play the camera keeps its last pose and last target; the last shot is posed one more time at that end, so a play chained by `Ended` does not lose it.
+
+**Tracks.** A shot stops a camera track that plays on the same camera, and a `Play` of a track on that camera ends the live shot.
+
+**Failures.** The play ends `Failed`, with a message that begins with `CameraShot:`, when the entity is missing, has no `PerspectiveCameraComponent` or has a parent, or when an anchor entity is missing, is the camera itself, has no root component or has no usable bone. A source that is lost while following (entity removed, bone no longer readable) keeps the last value of the point, with one warning. The validator refuses a missing `entity`, no `eye` and no `focus`, a point without exactly one of `position`, `target` and `targets`, `bone` without `target`, a negative `seconds`, a `damp` without a positive `half_life_seconds`, empty parameter names, values that are not finite, and an undeclared `$role`. Format errors (a value of the wrong type) are named by their key, for example `eye.follow`.
+
+**In the editor.** Category `Camera`; the Inspector has one row per key (`eye.target`, `eye.bone`, `eye.offset`, `eye.blend.curve`, ..., `focus.*`, `wait`). A row creates its point when written, and a point set back to its defaults is removed, which is how the eye or the focus is deleted. Renaming or removing a role covers `target` and `targets`.
+
+**Limits.**
+
+- A direct write of the camera orientation by the game (`LocalOrientation`, or any code that turns the camera without `SetPositionAndTarget`) does not clear the kept target: the next shot starts its focus from the old target, not from where the camera now looks. Aim the camera with `SetPositionAndTarget` or play a camera track to reset it.
+- No orbit (angle, radius and height varying around a point), no animated field of view or roll, no priority mixer of several virtual cameras, no camera collision.
+- The centre of `targets` is the mean of the roots, not a bounding box.
+- The offset is in world axes; it follows the rotation of an entity only through the play parameters.
+- Demo: `CutsceneCameraShotDemo` (cut, ease, a followed bone, a damped return to rest, on a clock the demo advances at 15 steps per second). Tests: `CameraShotBlendTests`, `CameraShotSerializationTests`, `CameraShotCutsceneActionTests` and `CameraShotEditorTests`.
 
 ---
 

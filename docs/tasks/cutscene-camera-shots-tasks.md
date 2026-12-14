@@ -153,12 +153,13 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
 - Commit : `feat(demos): add the camera shot cutscene demo`
 - Validation faite (2026-12-14) : `CutsceneCameraShotDemo` (« Cutscene camera shot demo », enregistrée en dernier sous le thème Cutscenes de `DemosGame.cs`) : deux personnages `Soldier.glb` (Idle et Run en boucle), un directeur à pas du jeu (15 pas/s, horloge d'interpolation attachée à la caméra par la démo), quatre plans : coupe sur le premier, cosinus 2 s vers le second, focus sur la main droite du second (œil linéaire lu une fois), retour amorti à une pose fixe de demi-vie un pas (écart au repos affiché à l'écran). Section ajoutée à `docs/engine/demos-check-notes.md`. `dotnet build CasaEngine.Demos` reconstruit : 0 erreur, aucun avertissement dans les nouveaux fichiers. Un lancement (`CASAENGINE_START_DEMO`, capture à 9 s, le jeu sort après la capture) : les quatre plans s'enchaînent (événements aux pas 0, 23, 68, 128), caméra presque au repos au pas 135 (écart 0,090), captures d'écran lue ; journal vide (stdout). 🧪 reste à voir par l'auteur : fluidité avec et sans interpolation, coupe, cosinus, suivi de la main, division par deux de l'écart à chaque pas (touche I pour voir les pas). Lancer : depuis `CasaEngine.Demos/`, `CASAENGINE_START_DEMO="Cutscene camera shot demo" dotnet bin/Debug/net9.0-windows/CasaEngine.Demos.exe` ou choisir la démo dans le menu (thème Cutscenes). Tests non relancés : aucun code de moteur ni de test n'est changé.
 
-### ⏳ T2.3 — Documentation
+### ✅ T2.3 — Documentation
 
 - Objectif : section des plans de caméra dans la documentation des cutscenes (format, exemples, limites) et ADR-0328 mise à jour.
 - Fichiers : `docs/engine/` (document des cutscenes), `docs/decisions/0328-…`.
 - Validation : relecture.
 - Commit : `docs(cutscenes): document virtual camera shots`
+- Validation faite (2026-12-14) : section « CameraShot » ajoutée au document des cutscenes (`docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` : ligne du tableau des actions, format, lois, point de départ, orientation, pose, échecs, éditeur, limites dont « une écriture directe de l'orientation par le jeu n'efface pas la cible gardée »), note `KeptTarget` dans `perspective-camera-component.md`, ADR-0328 complétée par les précisions d'implémentation (reste `Proposed`). Relecture faite ; `bash Tools/check-docs.sh --strict` : 0 violation ; recherche des noms interdits dans le diff : aucune occurrence. Aucun code touché (pas de build ni de test).
 
 ### ⏳ T2.4 — Vérification indépendante et recette
 
