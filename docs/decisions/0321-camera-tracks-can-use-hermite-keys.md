@@ -1,6 +1,6 @@
 # ADR-0321: Camera tracks can use Hermite keys
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-13
 - **Source**: [render-interpolation-tasks.md](../tasks/render-interpolation-tasks.md), decisions D7, D8 and D10, open point P5 settled as (a); the author chose Hermite keys on 2026-12-13. Extends [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md).
 

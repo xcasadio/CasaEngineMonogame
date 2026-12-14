@@ -331,9 +331,9 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md) | Every inspector view uses the inspector control and the editor history | Accepted | 2026-12-13 |
 | [ADR-0316](0316-skinned-meshes-can-blend-their-nearest-layer-only.md) | Skinned meshes can blend their nearest layer only | Proposed | 2026-12-13 |
 | [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md) | A cutscene sound may be placed on a bone of its entity, and may follow it | Proposed | 2026-12-13 |
-| [ADR-0318](0318-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Proposed | 2026-12-13 |
-| [ADR-0321](0321-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Proposed | 2026-12-13 |
-| [ADR-0322](0322-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Proposed | 2026-12-14 |
+| [ADR-0318](0318-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted | 2026-12-13 |
+| [ADR-0321](0321-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted | 2026-12-13 |
+| [ADR-0322](0322-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Accepted | 2026-12-14 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

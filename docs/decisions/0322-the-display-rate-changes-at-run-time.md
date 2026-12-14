@@ -1,6 +1,6 @@
 # ADR-0322: The display rate changes at run time
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-14
 - **Source**: [render-interpolation-tasks.md](../tasks/render-interpolation-tasks.md), task T6.1, decisions D10 and open point P6 settled as (a); the author approved the plan on 2026-12-13. Extends [ADR-0318](0318-logic-steps-are-drawn-interpolated.md).
 

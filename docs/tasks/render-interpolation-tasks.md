@@ -413,11 +413,12 @@ Aucune modification préexistante dans l'arbre de travail.
 
 ## Phase 7 — Recette et fin
 
-### ⏳ T7.1 — Recette de l'auteur
+### ✅ T7.1 — Recette de l'auteur
 
 - Objectif : l'auteur regarde `RenderInterpolationDemo`, `CutsceneManualClockDemo` et `Projects/VideoCameraTrackSample`, avec et sans interpolation, dans les modes de cadence.
 - Validation : accord de l'auteur ; ADR-0318 et les deux autres restent `Proposed` jusqu'à sa décision.
 - Commit : `docs(plan): record the acceptance of render interpolation`
+- Note (2026-12-14) : l'auteur a vu `RenderInterpolationDemo` dans les six modes de cadence (« Fluide partout »), puis `CutsceneManualClockDemo` et `Projects/VideoCameraTrackSample`, lancés sans erreur, et a accepté la recette (« Recette acceptée »). ADR-0318, ADR-0321 et ADR-0322 passent `Accepted`. `display-rate.md` est vérifiée contre `17034bc61` (le report P4 de T6.1 est levé).
 
 ---
 

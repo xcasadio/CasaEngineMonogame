@@ -1,6 +1,6 @@
 # ADR-0318: Logic steps are drawn interpolated
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-13
 - **Source**: this chantier: [render-interpolation-tasks.md](../tasks/render-interpolation-tasks.md), decisions D1 to D7, D10 and D12; the author approved the plan on 2026-12-13 with options (a) for P1 to P6.
 
