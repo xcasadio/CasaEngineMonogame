@@ -15,7 +15,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <see cref="PerspectiveCameraComponent.FieldOfView"/> and, when the track gives one, its depth range. The camera is
 /// expected to have no parent. Without a depth range in the track the camera keeps the one it has.
 /// <para/>
-/// JSON: <c>track</c>, the name or the id of a catalogued <c>cameratrack</c> asset, resolved by
+/// JSON: <c>track</c> (optional), the name or the id of a catalogued <c>cameratrack</c> asset, resolved by
 /// <see cref="InitializeWithWorld"/>; <c>clock</c> (optional), the name of an entity of the world whose root component is a
 /// <see cref="VideoSpriteComponent"/>. The clock is looked up by <see cref="Play"/>, not at initialisation: an entity is
 /// listed by its world only once it is initialised, so a video declared after the camera is still found.
@@ -31,6 +31,12 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// A clock that cannot be found, or an entity without a perspective camera, is reported once by <see cref="Play"/> with its
 /// context; the track then does not play and <see cref="IsEnded"/> is true. Nothing is logged by the frames.
 /// <para/>
+/// The own track is optional (ADR-0326 P9): a blank <c>track</c> is accepted, and the component then plays only a track a
+/// cutscene action gives it. A <c>track</c> that is given is still checked by <see cref="InitializeWithWorld"/>. A track
+/// given to a play (ADR-0326 P8, the internal <c>Play</c> with a handle) is valid for that play alone: the component holds
+/// it, and gives it back at the next play, at <see cref="Stop"/>, at <see cref="Detach"/> and at <see cref="Dispose"/>. A
+/// play without a given track plays the own track again.
+/// <para/>
 /// A track played with a follow source (ADR-0320, started by the cutscene action PlayCameraTrack) keeps the orientation, the
 /// field of view and the depth range of each key, and its position becomes an offset, in world axes, added to the current
 /// position of the source. The source is read each time a pose is written and in every <see cref="Update"/> while the track
@@ -45,8 +51,10 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
     private readonly Action<int> _onFrameChanged;
     private readonly Action _onAdvanced;
-    private AssetHandle<CameraTrackAsset> _assetHandle;
-    private CameraTrackAsset _asset;
+    private AssetHandle<CameraTrackAsset> _ownHandle;
+    private CameraTrackAsset _ownAsset;
+    private AssetHandle<CameraTrackAsset> _givenHandle;
+    private CameraTrackAsset _asset; // the track of the current play: the given one, or else the own one
     private VideoSpriteComponent _clock;
     private PerspectiveCameraComponent _camera;
     private bool _isPlaying;
@@ -60,7 +68,10 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private Vector3 _followPosition;
     private CameraTrackPose _lastPose;
 
-    /// <summary>Name or id of the catalogued <c>cameratrack</c> asset. Resolved by <see cref="InitializeWithWorld"/>.</summary>
+    /// <summary>
+    /// Name or id of the catalogued <c>cameratrack</c> asset. Resolved by <see cref="InitializeWithWorld"/>. Blank: the
+    /// component has no track of its own and plays only a track a cutscene action gives it (ADR-0326 P9).
+    /// </summary>
     [SerializedProperty("track")]
     public string Track { get; set; } = string.Empty;
 
@@ -86,8 +97,11 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// </summary>
     internal int PlayGeneration { get; private set; }
 
-    /// <summary>True once <see cref="InitializeWithWorld"/> loaded the track; false before it and after <see cref="Detach"/>.</summary>
-    internal bool IsLoaded => _asset != null;
+    /// <summary>
+    /// True once <see cref="InitializeWithWorld"/> loaded the own track; false before it, after <see cref="Detach"/> and when
+    /// <see cref="Track"/> is blank.
+    /// </summary>
+    internal bool IsLoaded => _ownAsset != null;
 
     /// <summary>True once the track gave a pose to the camera since the last <see cref="Play"/>.</summary>
     public bool HasPose => _hasPose;
@@ -123,10 +137,11 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// Starts the track from its first picture. The camera is posed at once for the picture the clock shows, or for the first
     /// frame of the track without a clock. Playing again restarts it.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The track is not loaded: <see cref="InitializeWithWorld"/> did not run.</exception>
+    /// <exception cref="InvalidOperationException">The component has no track to play: its own track is not loaded
+    /// (<see cref="Track"/> is blank, or <see cref="InitializeWithWorld"/> did not run).</exception>
     public void Play()
     {
-        PlayCore(null);
+        PlayCore(null, null);
     }
 
     /// <summary>
@@ -135,17 +150,34 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// </summary>
     internal void Play(ICameraTrackFollowSource follow)
     {
-        PlayCore(follow);
+        PlayCore(null, follow);
     }
 
-    private void PlayCore(ICameraTrackFollowSource follow)
+    /// <summary>
+    /// <see cref="Play(ICameraTrackFollowSource)"/> of a track a cutscene action names (ADR-0326 P8). The component takes the
+    /// hold: it gives it back at the next play, at <see cref="Stop"/>, at <see cref="Detach"/> and at <see cref="Dispose"/>,
+    /// whatever happens to the play. A null <paramref name="track"/> plays the own track.
+    /// </summary>
+    internal void Play(AssetHandle<CameraTrackAsset> track, ICameraTrackFollowSource follow)
     {
-        if (_asset == null)
+        PlayCore(track, follow);
+    }
+
+    private void PlayCore(AssetHandle<CameraTrackAsset> given, ICameraTrackFollowSource follow)
+    {
+        if (given == null && _ownAsset == null)
         {
             throw new InvalidOperationException(
-                $"{nameof(CameraTrackComponent)}: the track '{Track}' is not loaded; the component is not initialized in a world.");
+                $"{nameof(CameraTrackComponent)}: no track to play. Its own track '{Track}' is "
+                + (string.IsNullOrEmpty(Track) ? "blank" : "not loaded (the component is not initialized in a world)")
+                + ", and none was given to this play.");
         }
 
+        // The component holds the given track before anything else can fail: it is given back at the next play, at Stop, at
+        // Detach and at Dispose.
+        ReleaseGiven();
+        _givenHandle = given;
+        _asset = given != null ? given.Asset : _ownAsset;
         PlayGeneration++;
         Unsubscribe();
         _isPlaying = false;
@@ -182,6 +214,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         _isPlaying = false;
         _isEnded = false;
         ClearFollow();
+        ReleaseGiven();
     }
 
     public override void Update(float elapsedTime)
@@ -398,12 +431,15 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             {
                 _followLost = true;
                 Logs.WriteWarning(
-                    $"{nameof(CameraTrackComponent)} '{Name}' of entity '{Owner?.Name}': the position to follow ({_follow.Description}) can no longer be read. The camera keeps the last offset it added for the rest of track '{Track}'.");
+                    $"{nameof(CameraTrackComponent)} '{Name}' of entity '{Owner?.Name}': the position to follow ({_follow.Description}) can no longer be read. The camera keeps the last offset it added for the rest of track '{PlayedTrackLabel}'.");
             }
         }
 
         return _followPosition;
     }
+
+    // The own track is named by Track; a track given to the play only has its id.
+    private string PlayedTrackLabel => _givenHandle != null ? _givenHandle.Id.ToString() : Track;
 
     private bool ResolveCamera()
     {
@@ -414,7 +450,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         Logs.WriteError(
-            $"{nameof(CameraTrackComponent)} '{Name}' of entity '{Owner?.Name}': the entity has no perspective camera to pose with track '{Track}'. The track does not play.");
+            $"{nameof(CameraTrackComponent)} '{Name}' of entity '{Owner?.Name}': the entity has no perspective camera to pose with track '{PlayedTrackLabel}'. The track does not play.");
         return false;
     }
 
@@ -467,30 +503,60 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     {
         if (string.IsNullOrEmpty(Track))
         {
-            throw CreateFailure("no track is named.", null);
+            // ADR-0326 P9: the component may have no track of its own.
+            return;
         }
 
-        var assetInfo = Guid.TryParse(Track, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(Track);
+        _ownHandle = TryAcquire(Track, assetContentManager, out var failure, out var cause);
+        if (_ownHandle == null)
+        {
+            throw CreateFailure(failure, cause);
+        }
+
+        _ownAsset = _ownHandle.Asset;
+        _asset = _ownAsset;
+    }
+
+    /// <summary>
+    /// Resolves a catalogued <c>cameratrack</c> by id or by name, checks its type, and takes a hold on it (ADR-0326): the rule
+    /// of <see cref="Track"/>, for the component and for the cutscene actions that name a track. Returns null and says why in
+    /// <paramref name="failure"/> when it cannot; nothing is held then.
+    /// </summary>
+    internal static AssetHandle<CameraTrackAsset> TryAcquire(
+        string track, AssetContentManager assetContentManager, out string failure, out Exception cause)
+    {
+        cause = null;
+        if (string.IsNullOrEmpty(track))
+        {
+            failure = "no track is named.";
+            return null;
+        }
+
+        var assetInfo = Guid.TryParse(track, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(track);
         if (assetInfo == null)
         {
-            throw CreateFailure("it is not in the asset catalog.", null);
+            failure = "it is not in the asset catalog.";
+            return null;
         }
 
         if (!string.Equals(assetInfo.AssetType, CameraTrackAssetType, StringComparison.OrdinalIgnoreCase))
         {
-            throw CreateFailure($"asset '{assetInfo.Name}' ({assetInfo.Id}) is a '{assetInfo.AssetType}' asset, not a camera track.", null);
+            failure = $"asset '{assetInfo.Name}' ({assetInfo.Id}) is a '{assetInfo.AssetType}' asset, not a camera track.";
+            return null;
         }
 
         try
         {
-            _assetHandle = assetContentManager.Acquire<CameraTrackAsset>(assetInfo.Id);
+            var handle = assetContentManager.Acquire<CameraTrackAsset>(assetInfo.Id);
+            failure = null;
+            return handle;
         }
         catch (Exception exception)
         {
-            throw CreateFailure($"the asset '{assetInfo.Name}' ({assetInfo.Id}) cannot be loaded: {exception.Message}", exception);
+            cause = exception;
+            failure = $"the asset '{assetInfo.Name}' ({assetInfo.Id}) cannot be loaded: {exception.Message}";
+            return null;
         }
-
-        _asset = _assetHandle.Asset;
     }
 
     private InvalidDataException CreateFailure(string reason, Exception innerException)
@@ -509,8 +575,24 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         _isEnded = false;
         _hasPose = false;
         _asset = null;
-        _assetHandle?.Dispose();
-        _assetHandle = null;
+        _ownAsset = null;
+        _ownHandle?.Dispose();
+        _ownHandle = null;
+        _givenHandle?.Dispose();
+        _givenHandle = null;
+    }
+
+    // Gives back the track of the last play, if it was given (ADR-0326 P8); the own track, if any, is the track again.
+    private void ReleaseGiven()
+    {
+        if (_givenHandle == null)
+        {
+            return;
+        }
+
+        _givenHandle.Dispose();
+        _givenHandle = null;
+        _asset = _ownAsset;
     }
 }
 

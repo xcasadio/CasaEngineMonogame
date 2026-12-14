@@ -144,7 +144,7 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 
 ## Phase 2 — La clé `track` (ADR-0326)
 
-### ⏳ T2.1 — Composant : piste propre facultative, piste donnée pour une lecture
+### ✅ T2.1 — Composant : piste propre facultative, piste donnée pour une lecture
 
 - Objectif : P8 et P9. `track` vide permis à l'initialisation ; une entrée interne `Play(trackAsset, follow)` qui tient une seconde poignée pour la lecture, rendue au `Play` suivant, à `Stop`, à `ReleaseTrack` ; un `Play` sans aucune piste échoue avec un message.
 - Fichiers : `CameraTrackComponent.cs`, `CasaEngine.Tests/Video/CameraTrackComponentTests.cs`.
@@ -152,6 +152,8 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 - Tests : `track` vide accepté ; poignée rendue dans chaque cas (compte du cache) ; reprise par une lecture plus récente ; piste propre rejouée après une piste donnée ; échec sans piste.
 - Validation : builds et tests.
 - Commit : `feat(camera): let a camera track component play a given track`.
+
+- Fait (2026-12-14) : `CameraTrackComponent` sépare la piste propre (`_ownAsset` et sa poignée, acquises à l'initialisation seulement si `track` n'est pas vide) de la piste de la lecture (`_asset`, lue par `Update` comme avant). Un `track` vide est accepté à l'initialisation ; un `track` donné reste contrôlé comme avant (absent du catalogue, mauvais type). Nouvelle entrée interne `Play(AssetHandle<CameraTrackAsset>, ICameraTrackFollowSource)` : le composant prend la poignée avant toute autre chose, la rend au `Play` suivant, à `Stop` (donc `OnDisable`) et dans `ReleaseTrack` (donc `Detach` et `Dispose`) ; un `Play` sans piste donnée rejoue la piste propre ; sans aucune piste, `InvalidOperationException` (« no track to play », qui dit si `track` est vide ou non chargé), sans rien changer à l'état. `PlayGeneration` et le suivi (ADR-0320) passent par le même `PlayCore`. La résolution (GUID ou nom, catalogue, type, acquisition) devient `CameraTrackComponent.TryAcquire`, interne et statique, que l'action de T2.2 réutilisera ; `AcquireTrack` la rappelle avec les mêmes messages. `IsLoaded` désigne maintenant la piste propre. Le banc `CameraTrackTestRig` gagne `AddTrack`, `HandleCount` (lecture du compteur du cache) et le paramètre `track` de `AddCamera`. Test existant modifié comme prévu : la ligne `""` de `InitializeWithWorld_WithAnInvalidTrack_ThrowsWithItsContext` est retirée (les deux autres restent) et remplacée par `InitializeWithWorld_WithABlankTrack_IsAccepted_AndAPlayWithNoTrackFails`. 13 tests ajoutés (`CameraTrackComponentTests`) : piste donnée pour une lecture puis piste propre rejouée, caméra sans piste propre, poignée rendue dans six cas (prochain `Play` donné ou non, `Stop`, entité désactivée, `Detach`, `Dispose`, et un second `Dispose` sans effet), piste donnée qui est aussi la piste propre (deux prises, une rendue), lecture qui n'a pas pu démarrer (rendue au `Stop`), reprise par une lecture plus récente, suivi avec une piste donnée. Mesures : 310 et 563 avertissements (reconstruction complète, comme au départ), 0 erreur, aucun avertissement dans les fichiers touchés ; filtre `CameraTrack` 228 réussis ; suite complète 12419 réussis sur 12419 hors 2 échecs de minutage et d'allocation sans lien (`OpenAlCallbackDeviceLossTests...beyond_the_ring_capacity...`, `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`), réussis seuls. Contrôle des docs : exemplaire du script sans la boucle « sizes » (`check-docs-nosize.sh --strict --only`).
 
 ### ⏳ T2.2 — Action : clé `track`
 

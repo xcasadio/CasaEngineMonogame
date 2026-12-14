@@ -1,6 +1,8 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -414,7 +416,6 @@ public sealed class CameraTrackComponentTests
     }
 
     [Theory]
-    [InlineData("", "no track is named")]
     [InlineData("missing-track", "not in the asset catalog")]
     [InlineData(CameraTrackTestRig.FilmName, "not a camera track")]
     public void InitializeWithWorld_WithAnInvalidTrack_ThrowsWithItsContext(string track, string expected)
@@ -428,6 +429,233 @@ public sealed class CameraTrackComponentTests
 
         Assert.Contains(nameof(CameraTrackComponent), exception.Message);
         Assert.Contains(expected, exception.Message);
+    }
+
+    // ---- A track given to a play (ADR-0326) ----
+
+    // The own track: 3 keys at 10 frames per second. The given track: 10 keys at 1 frame per second, so that the two tell apart
+    // by the key they show after a few seconds.
+    private static string GivenTrackJson() => CameraTrackTestRig.TrackJson(new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 }, rateNumerator: 1);
+
+    private static AssetHandle<CameraTrackAsset> Give(CameraTrackTestRig rig, Guid id) => rig.Harness.Manager.Acquire<CameraTrackAsset>(id);
+
+    private sealed class FixedSource : ICameraTrackFollowSource
+    {
+        public Vector3 Position { get; set; }
+
+        public string Description => "a fixed point";
+
+        public bool TryGetWorldPosition(out Vector3 position)
+        {
+            position = Position;
+            return true;
+        }
+    }
+
+    [Fact]
+    public void InitializeWithWorld_WithABlankTrack_IsAccepted_AndAPlayWithNoTrackFails()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0 }));
+        var entity = rig.AddCamera(null, track: string.Empty);
+        var track = CameraTrackTestRig.Track(entity);
+
+        Assert.False(track.IsLoaded);
+        Assert.Equal(0, rig.HandleCount(CameraTrackTestRig.TrackId));
+        var exception = Assert.Throws<InvalidOperationException>(() => track.Play());
+        Assert.Contains("no track to play", exception.Message);
+        Assert.Contains("blank", exception.Message);
+        Assert.False(track.IsPlaying);
+        Assert.Equal(0, track.PlayGeneration);
+    }
+
+    [Fact]
+    public void AGivenTrack_PlaysForThatPlayAlone_AndAPlayWithoutOneReplaysTheOwnTrack()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var givenId = rig.AddTrack("given-track", GivenTrackJson());
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        Assert.Equal(1, rig.HandleCount(CameraTrackTestRig.TrackId));
+
+        track.Play(Give(rig, givenId), null);
+
+        Assert.Equal(1, rig.HandleCount(givenId));
+        Assert.True(track.IsPlaying);
+        entity.Update(3.05f);
+        Assert.Equal(new Vector3(40f, 0f, 0f), camera.LocalPosition); // key 3 of the given track at 1 frame per second
+        Assert.True(track.IsPlaying);
+
+        track.Play();
+
+        Assert.Equal(0, rig.HandleCount(givenId));
+        Assert.Equal(new Vector3(10f, 0f, 0f), camera.LocalPosition);
+        entity.Update(0.5f);
+        Assert.Equal(new Vector3(30f, 0f, 0f), camera.LocalPosition); // the own track, at 10 frames per second: it ended
+        Assert.True(track.IsEnded);
+        Assert.Equal(1, rig.HandleCount(CameraTrackTestRig.TrackId));
+    }
+
+    [Fact]
+    public void ACameraWithoutAnOwnTrack_PlaysAGivenTrack_AndHasNothingToPlayAfterwards()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0 }));
+        var givenId = rig.AddTrack("given-track", GivenTrackJson());
+        var entity = rig.AddCamera(null, track: string.Empty);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+
+        track.Play(Give(rig, givenId), null);
+        entity.Update(2.05f);
+
+        Assert.Equal(new Vector3(30f, 0f, 0f), camera.LocalPosition);
+        Assert.Equal(1, rig.HandleCount(givenId));
+
+        track.Stop();
+
+        Assert.Equal(0, rig.HandleCount(givenId));
+        Assert.False(track.IsPlaying);
+        Assert.Throws<InvalidOperationException>(() => track.Play());
+        entity.Update(1f); // a stopped track does not read the track it gave back
+        Assert.Equal(new Vector3(30f, 0f, 0f), camera.LocalPosition);
+    }
+
+    [Theory]
+    [InlineData("next play with another given track")]
+    [InlineData("next play without a given track")]
+    [InlineData("stop")]
+    [InlineData("a disabled entity")]
+    [InlineData("detach")]
+    [InlineData("dispose")]
+    public void AGivenTrack_IsGivenBack_InEveryCase(string how)
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var givenId = rig.AddTrack("given-track", GivenTrackJson());
+        var otherId = rig.AddTrack("other-track", GivenTrackJson());
+        var entity = rig.AddCamera(null);
+        var track = CameraTrackTestRig.Track(entity);
+        track.Play(Give(rig, givenId), null);
+        Assert.Equal(1, rig.HandleCount(givenId));
+
+        switch (how)
+        {
+            case "next play with another given track":
+                track.Play(Give(rig, otherId), null);
+                Assert.Equal(1, rig.HandleCount(otherId));
+                break;
+            case "next play without a given track":
+                track.Play();
+                break;
+            case "stop":
+                track.Stop();
+                break;
+            case "a disabled entity":
+                entity.IsEnabled = false;
+                break;
+            case "detach":
+                track.Detach();
+                break;
+            case "dispose":
+                track.Dispose();
+                break;
+            default:
+                throw new ArgumentException(how);
+        }
+
+        Assert.Equal(0, rig.HandleCount(givenId));
+        var ownHolds = how is "detach" or "dispose" ? 0 : 1;
+        Assert.Equal(ownHolds, rig.HandleCount(CameraTrackTestRig.TrackId));
+
+        // Giving back twice counts once.
+        track.Dispose();
+        Assert.Equal(0, rig.HandleCount(givenId));
+        Assert.Equal(0, rig.HandleCount(CameraTrackTestRig.TrackId));
+        Assert.Equal(0, rig.HandleCount(otherId));
+    }
+
+    [Fact]
+    public void AGivenTrack_ThatIsTheOwnTrackToo_IsHeldTwice_AndGivenBackOnce()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var entity = rig.AddCamera(null);
+        var track = CameraTrackTestRig.Track(entity);
+
+        track.Play(Give(rig, CameraTrackTestRig.TrackId), null);
+        Assert.Equal(2, rig.HandleCount(CameraTrackTestRig.TrackId));
+
+        track.Stop();
+        Assert.Equal(1, rig.HandleCount(CameraTrackTestRig.TrackId));
+    }
+
+    [Fact]
+    public void AGivenTrack_OfAPlayThatCannotStart_IsStillHeldByTheComponent_AndGivenBackAtStop()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0 }));
+        var givenId = rig.AddTrack("given-track", GivenTrackJson());
+        var entity = rig.AddCamera("No such clock");
+        var track = CameraTrackTestRig.Track(entity);
+        var logger = new CapturingLogger();
+
+        Logs.AddLogger(logger);
+        try
+        {
+            track.Play(Give(rig, givenId), null);
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Single(logger.Errors);
+        Assert.True(track.IsEnded);
+        Assert.Equal(1, rig.HandleCount(givenId));
+
+        track.Stop();
+
+        Assert.Equal(0, rig.HandleCount(givenId));
+    }
+
+    [Fact]
+    public void ANewerPlay_TakesTheTrackOver_AndTheOlderGivenTrackIsGivenBack()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var firstId = rig.AddTrack("first-track", GivenTrackJson());
+        var secondId = rig.AddTrack("second-track", GivenTrackJson());
+        var entity = rig.AddCamera(null);
+        var track = CameraTrackTestRig.Track(entity);
+
+        track.Play(Give(rig, firstId), null);
+        var first = track.PlayGeneration;
+        track.Play(Give(rig, secondId), null);
+
+        Assert.Equal(first + 1, track.PlayGeneration);
+        Assert.True(track.IsPlaying);
+        Assert.Equal(0, rig.HandleCount(firstId));
+        Assert.Equal(1, rig.HandleCount(secondId));
+    }
+
+    [Fact]
+    public void AGivenTrack_IsFollowedLikeTheOwnTrack_AndTheFollowEndsWithThePlay()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }));
+        var givenId = rig.AddTrack("given-track", GivenTrackJson());
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var source = new FixedSource { Position = new Vector3(0f, 100f, 0f) };
+
+        track.Play(Give(rig, givenId), source);
+
+        Assert.Equal(new Vector3(10f, 100f, 0f), camera.LocalPosition);
+        source.Position = new Vector3(0f, 200f, 0f);
+        entity.Update(1.05f); // key 1 of the given track
+        Assert.Equal(new Vector3(20f, 200f, 0f), camera.LocalPosition);
+
+        track.Stop();
+        source.Position = new Vector3(0f, 300f, 0f);
+        track.Play(Give(rig, givenId), null);
+
+        Assert.Equal(new Vector3(10f, 0f, 0f), camera.LocalPosition);
     }
 
     [Fact]
