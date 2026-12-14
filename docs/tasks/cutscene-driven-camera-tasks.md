@@ -1,6 +1,6 @@
 # Plan agent IA — Caméra posée au pas d'une séquence, piste choisie par l'action, quart de tour de `MoveBy`
 
-Plan à faire approuver par l'auteur. Les numéros d'ADR sont réservés par le coordinateur le 2026-12-14 : ADR-0325, ADR-0326 et ADR-0327, `Proposed`. Rien n'est codé avant l'accord de l'auteur sur ce plan et sur les choix P1 à P10.
+Plan approuvé par l'auteur le 2026-12-14 : « Oui, P1 à P10 = (a) ». Les numéros d'ADR sont réservés par le coordinateur le 2026-12-14 : ADR-0325, ADR-0326 et ADR-0327, `Proposed`.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -21,7 +21,7 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 ## État vérifié du dépôt (2026-12-14)
 
 - **Base** : `main` local `2336c4484` (ADR-0319 et ADR-0320 `Accepted`, rendu interpolé ADR-0323, Hermite ADR-0321), égal au commit épinglé par le projet aval (règle A-15). Branche `chantier/cutscene-driven-camera` créée depuis ce commit.
-- Avertissements et nombre de tests de départ : à mesurer en T0.1 (ceux de `cutscene-camera-follow-tasks.md`, 224 et 449, valaient pour une autre base).
+- Avertissements et nombre de tests de départ, mesurés en T0.1 au commit de base `2336c4484`, avant tout changement de code (compte de la ligne de résumé de `dotnet build`, reconstruction complète `--no-incremental`) : **310** avertissements pour `CasaEngine.MonoGame.sln`, **563** pour `CasaEngine.Editor.MonoGame.sln`, 0 erreur dans les deux ; suite complète `CasaEngine.Tests` : **12390** tests, 12390 réussis, 0 échec, 0 ignoré (1 min 44 s). Ceux de `cutscene-camera-follow-tasks.md` (224, 449 et 12255) valaient pour une autre base.
 - Les faits ci-dessous viennent d'une lecture de ce commit, contre-vérifiée par une seconde lecture indépendante. Chemins relatifs à `CasaEngine/` sauf mention.
 
 **Directeur à pas du jeu.**
@@ -112,12 +112,14 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 
 ## Phase 0 — Base et décisions
 
-### ⏳ T0.1 — Mesures de départ et ADR `Proposed`
+### ✅ T0.1 — Mesures de départ et ADR `Proposed`
 
 - Objectif : mesurer les avertissements des deux solutions et le nombre de tests au commit de base ; écrire ADR-0325, ADR-0326 et ADR-0327 en `Proposed` (Context, Decision avec les réponses à P1 à P10, Consequences, Rejected alternatives), leurs lignes d'index, et les mentions « amended by » sur ADR-0266, ADR-0303, ADR-0304 et ADR-0320.
 - Fichiers : `docs/decisions/0325-…md`, `0326-…md`, `0327-…md`, `docs/decisions/README.md`, ce plan, `docs/tasks/README.md`.
 - Validation : `check-docs --strict` ; mesures écrites sous la tâche.
 - Commit : `docs(cutscene): propose driven camera tracks, the track key and turn_degrees`.
+
+- Fait (2026-12-14) : les trois ADR sont écrites en `Proposed` (ADR-0325 : P1 à P7 ; ADR-0326 : P8 et P9 ; ADR-0327 : P10), avec leurs lignes d'index, et les mentions « amended by » sont posées sur ADR-0266 (par 0325 et 0326), ADR-0303 (par 0327), ADR-0304 et ADR-0320 (par 0325). Mesures de départ au commit `2336c4484`, reconstruction complète : **310** avertissements (`CasaEngine.MonoGame.sln`), **563** (`CasaEngine.Editor.MonoGame.sln`), 0 erreur ; suite complète **12390** tests, 0 échec, 0 ignoré. La ligne de l'index `docs/tasks/README.md` est mise à jour. `check-docs --strict` sur les fichiers touchés (`--only`) : 0 violation. La section « sizes » du script, informative, est sautée dans un exemplaire temporaire du script : sur cette machine le script complet n'a pas fini en 40 min.
 
 ## Phase 1 — `turn_degrees` de `MoveBy` (ADR-0327)
 
