@@ -331,6 +331,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md) | Every inspector view uses the inspector control and the editor history | Accepted | 2026-12-13 |
 | [ADR-0316](0316-skinned-meshes-can-blend-their-nearest-layer-only.md) | Skinned meshes can blend their nearest layer only | Proposed | 2026-12-13 |
 | [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md) | A cutscene sound may be placed on a bone of its entity, and may follow it | Proposed | 2026-12-13 |
+| [ADR-0318](0318-inspector-open-points-of-the-adoption.md) | The open points of the inspector adoption | Accepted | 2026-12-13 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -348,3 +349,6 @@ Renumbering of 2026-12-12 (second): origin/main published ADR-0307 and ADR-0308 
 Renumbering of 2026-12-13: the inspector adoption record was numbered ADR-0314 until origin/main, which had published the cutscene role rows under that number, was merged; it is ADR-0315.
 
 Renumbering of 2026-12-13 (second): origin/main published the inspector adoption record under ADR-0315; the two local records ADR-0315 (skinned meshes blend their nearest layer only) and ADR-0316 (a cutscene sound placed on a bone) became ADR-0316 and ADR-0317 when origin/main was merged. A record still written on an unmerged branch under ADR-0317 or a later number follows the same shift of one.
+
+Renumbering of 2026-12-14: the inspector open points record was numbered ADR-0316 until origin/main, which had published the nearest-layer blending of skinned meshes under that number and the bone of a cutscene sound under ADR-0317, was merged; it is ADR-0318.
+

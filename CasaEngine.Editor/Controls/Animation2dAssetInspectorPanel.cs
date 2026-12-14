@@ -142,8 +142,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         public required string FileName { get; init; }
 
-        public required bool IsDirty { get; init; }
-
         public required float PreviewTimeSeconds { get; init; }
 
         public required int SelectedLaneIndex { get; init; }
@@ -258,7 +256,12 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     public string LoadedRelativePath => _loadedRelativePath;
 
+    /// <summary>The panel's own flag: changes made without the history (no history context). Changes made through the history are
+    /// counted by <see cref="EditorDirtyStateService"/>; <see cref="IsModified"/> is both (ADR-0318, D7).</summary>
     public bool IsDirty => _isDirty;
+
+    /// <summary>True when the document differs from its file: the panel's own flag, or the history since the last save.</summary>
+    internal bool IsModified => _isDirty || (TryGetHistoryContext(out EditorHistoryContext context) && EditorDirtyStateService.Current.IsDirty(context));
 
     public event Action<Animation2dAssetInspectorPanel> DirtyStateChanged;
 
@@ -392,9 +395,9 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     public bool ReloadFromDisk()
     {
-        if (string.IsNullOrWhiteSpace(_loadedRelativePath) || IsDirty)
+        if (string.IsNullOrWhiteSpace(_loadedRelativePath) || IsModified)
         {
-            SetStatus(IsDirty ? $"Unsaved changes kept for {_loadedRelativePath}" : "No Animation2D asset is loaded.");
+            SetStatus(IsModified ? $"Unsaved changes kept for {_loadedRelativePath}" : "No Animation2D asset is loaded.");
             return false;
         }
 
@@ -424,7 +427,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return false;
         }
 
-        if (!force && !IsDirty)
+        if (!force && !IsModified)
         {
             SetStatus($"Already saved {_loadedRelativePath}");
             return true;
@@ -3266,9 +3269,13 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
+        // A change made through the history leaves the panel's own flag as it was: the modified mark follows the history and its
+        // save point (ADR-0318, D7). The mutation marks the panel edited, as it does without a history context.
+        bool wasDirty = _isDirty;
         AnimationHistorySnapshot before = CaptureHistorySnapshot();
         mutation();
         AnimationHistorySnapshot after = CaptureHistorySnapshot();
+        SetDirty(wasDirty);
         if (HistorySnapshotsEqual(before, after))
         {
             return;
@@ -3292,7 +3299,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             Document = SerializeAnimationData(_animationData),
             AssetId = _animationData.AssetId,
             FileName = _animationData.FileName ?? string.Empty,
-            IsDirty = _isDirty,
             PreviewTimeSeconds = _previewTimeSeconds,
             SelectedLaneIndex = _selectedLaneIndex,
             SelectedEventLocator = TryGetSelectedEventLocator(out TimelineDisplayEventLocator locator) ? locator : null,
@@ -3323,7 +3329,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             }
 
             RefreshInspector();
-            SetDirty(snapshot.IsDirty);
         }
         finally
         {
@@ -3354,7 +3359,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     {
         return left.AssetId == right.AssetId
             && string.Equals(left.FileName, right.FileName, StringComparison.Ordinal)
-            && left.IsDirty == right.IsDirty
             && Math.Abs(left.PreviewTimeSeconds - right.PreviewTimeSeconds) < 0.0001f
             && left.SelectedLaneIndex == right.SelectedLaneIndex
             && Nullable.Equals(left.SelectedEventLocator, right.SelectedEventLocator)

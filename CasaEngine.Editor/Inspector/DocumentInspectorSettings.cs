@@ -7,7 +7,7 @@ namespace CasaEngine.Editor.Inspector;
 /// <summary>
 /// Gives the <see cref="MGInspector"/> of a document view its remembered state: the expanded groups and the label column width
 /// kept under a key (the kind of the document, "texture", "staticmodel"...) in <see cref="EditorInspectorSettings"/>. The settings
-/// are the ones shared by every inspector of the editor, written by <see cref="EntityDetailsPanel.Update"/>.
+/// are the ones shared by every inspector of the editor, written by the editor (<see cref="EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue"/>).
 /// </summary>
 internal static class DocumentInspectorSettings
 {

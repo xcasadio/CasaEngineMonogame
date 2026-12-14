@@ -145,6 +145,7 @@ internal sealed class CutsceneDetailsPanel
         if (_document != null)
         {
             FlushPendingText();
+            _document.SessionReplacing -= OnSessionReplacing;
             _document.DocumentChanged -= OnDocumentChanged;
             _document.SelectionChanged -= OnSelectionChanged;
             _document.RuntimeDisplayChanged -= OnRuntimeDisplayChanged;
@@ -154,6 +155,7 @@ internal sealed class CutsceneDetailsPanel
 
         if (_document != null)
         {
+            _document.SessionReplacing += OnSessionReplacing;
             _document.DocumentChanged += OnDocumentChanged;
             _document.SelectionChanged += OnSelectionChanged;
             _document.RuntimeDisplayChanged += OnRuntimeDisplayChanged;
@@ -186,6 +188,9 @@ internal sealed class CutsceneDetailsPanel
         FlushPendingText();
         Rebuild();
     }
+
+    // The tree is rebuilt by the DocumentChanged that ends the load.
+    private void OnSessionReplacing(CutsceneAssetInspectorPanel document) => FlushPendingText();
 
     private void OnSelectionChanged(CutsceneAssetInspectorPanel document)
     {
@@ -407,11 +412,11 @@ internal sealed class CutsceneDetailsPanel
         switch (property.Kind)
         {
             case CutsceneActionPropertyKind.Number:
-                return CreateValueProperty<float>(action, property, 0f);
+                return property.IsNullable ? CreateOptionalNumberProperty<float>(action, property) : CreateValueProperty<float>(action, property, 0f);
             case CutsceneActionPropertyKind.Integer:
-                return CreateValueProperty<int>(action, property, 0);
+                return property.IsNullable ? CreateOptionalNumberProperty<int>(action, property) : CreateValueProperty<int>(action, property, 0);
             case CutsceneActionPropertyKind.Byte:
-                return CreateValueProperty<byte>(action, property, 0);
+                return property.IsNullable ? CreateOptionalNumberProperty<byte>(action, property) : CreateValueProperty<byte>(action, property, 0);
             case CutsceneActionPropertyKind.Boolean:
                 return CreateValueProperty<bool>(action, property, false);
             case CutsceneActionPropertyKind.Enum:
@@ -443,6 +448,23 @@ internal sealed class CutsceneDetailsPanel
             () => property.GetValue(action) is T value ? value : defaultValue,
             value => WriteChecked(action, property, value),
             isClearable: property.IsNullable);
+    }
+
+    /// <summary>
+    /// A number that may have no value (ADR-0318, D3): it shows empty while unset, and an empty text or the reset button clears it.
+    /// Its editor is <see cref="EditorOptionalNumberValueEditor{T}"/>.
+    /// </summary>
+    private ActionProperty<T?> CreateOptionalNumberProperty<T>(CutsceneActionData action, CutsceneActionProperty property)
+        where T : struct
+    {
+        return new ActionProperty<T?>(
+            this,
+            action,
+            property,
+            property.Key,
+            () => property.GetValue(action) is T value ? value : null,
+            value => value.HasValue ? WriteChecked(action, property, value.Value) : WriteValue(action, property, null),
+            isClearable: true);
     }
 
     private IInspectorProperty CreateEnumProperty<TEnum>(CutsceneActionData action, CutsceneActionProperty property)

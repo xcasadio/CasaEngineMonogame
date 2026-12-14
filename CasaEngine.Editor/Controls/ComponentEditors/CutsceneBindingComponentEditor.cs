@@ -10,6 +10,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Editor.Inspector;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 
@@ -18,12 +19,15 @@ namespace CasaEngine.Editor.Controls.ComponentEditors;
 /// <summary>
 /// The Inspector of a <see cref="CutsceneBindingComponent"/> (ADR-0313): the cutscene, picked among the cutscenes of the
 /// catalog; one row per role the cutscene declares, with the entities of the world; one row per play parameter its actions
-/// read. Each change is one history entry. Entries the cutscene no longer declares are listed and kept, as in the file.
+/// read. Each change is one history entry. Entries the cutscene no longer declares are listed and kept, as in the file. The cutscene and
+/// the roles are properties shown by <see cref="CutsceneChoiceValueEditor"/> (ADR-0318, D8): "(none)", the choices, and a stored value
+/// that is none of them marked "(missing)" and kept.
 /// </summary>
 public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
 {
     private const string CutsceneAssetType = "cutscene";
-    private const string NoneItem = "<none>";
+    private const string NoneLabel = "(none)";
+    private const string MissingSuffix = " (missing)";
 
     private CutsceneBindingComponent Binding => (CutsceneBindingComponent)Component;
 
@@ -106,58 +110,79 @@ public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
             .Where(info => string.Equals(info.AssetType, CutsceneAssetType, StringComparison.OrdinalIgnoreCase))
             .OrderBy(info => info.Name, StringComparer.Ordinal)
             .ToList();
-        var items = new List<string> { NoneItem };
-        items.AddRange(cutscenes.Select(info => info.Name));
-
-        string selected = cutscenes.FirstOrDefault(info => info.Id == Binding.CutsceneAssetId)?.Name
-            ?? (Binding.CutsceneAssetId == Guid.Empty ? NoneItem : FormatAssetReference(Binding.CutsceneAssetId));
-        if (!items.Contains(selected, StringComparer.Ordinal))
+        var choices = new List<CutsceneChoice> { new(NoneLabel, string.Empty) };
+        var ids = new List<Guid> { Guid.Empty };
+        foreach (var info in cutscenes)
         {
-            items.Add(selected);
+            choices.Add(new CutsceneChoice(info.Name, info.Id.ToString()));
+            ids.Add(info.Id);
         }
 
-        var combo = CreateStringCombo(items, selected, value =>
-        {
-            Guid id = value == NoneItem
-                ? Guid.Empty
-                : cutscenes.FirstOrDefault(info => info.Name == value)?.Id ?? Binding.CutsceneAssetId;
-            ApplyValueChange(
-                BuildComponentCommandDescription("Cutscene"),
+        string description = BuildComponentCommandDescription("Cutscene");
+        category.Property(
+            "Cutscene",
+            new BindingChoiceProperty<Guid>(
+                choices,
+                ids,
                 () => Binding.CutsceneAssetId,
-                next => Binding.CutsceneAssetId = next,
-                id,
-                RefreshRequested);
-        });
-        category.CustomRow("Cutscene", combo, "Cutscene", spansRow: false);
+                id => new CutsceneChoice(FormatAssetReference(id) + MissingSuffix, id.ToString()),
+                id =>
+                {
+                    if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+                    {
+                        return false;
+                    }
+
+                    ApplyValueChange(description, () => Binding.CutsceneAssetId, next => Binding.CutsceneAssetId = next, id, RefreshRequested);
+                    return true;
+                }),
+            "Cutscene");
     }
 
     private void AddRoleRow(InspectorNodeBuilder category, string role, IReadOnlyList<string> entityNames)
     {
-        var items = new List<string> { NoneItem };
-        items.AddRange(entityNames);
-        string selected = Binding.Roles.TryGetValue(role, out string entityName) ? entityName : NoneItem;
-        if (!items.Contains(selected, StringComparer.Ordinal))
+        var choices = new List<CutsceneChoice>(entityNames.Count + 1) { new(NoneLabel, string.Empty) };
+        var names = new List<string>(entityNames.Count + 1) { null };
+        foreach (string entityName in entityNames)
         {
-            // A name the world lacks stays visible: the preview reports it (ADR-0313 P5).
-            items.Add(selected);
+            choices.Add(new CutsceneChoice(entityName, entityName));
+            names.Add(entityName);
         }
 
-        var combo = CreateStringCombo(items, selected, value => ApplyValueChange(
-            BuildComponentCommandDescription($"role {role}"),
-            () => Binding.Roles.TryGetValue(role, out string current) ? current : null,
-            next =>
-            {
-                if (next == null)
+        // A name the world lacks stays visible, marked: the preview reports it (ADR-0313 P5).
+        string description = BuildComponentCommandDescription($"role {role}");
+        category.Property(
+            "role:" + role,
+            new BindingChoiceProperty<string>(
+                choices,
+                names,
+                () => Binding.Roles.TryGetValue(role, out string current) ? current : null,
+                name => new CutsceneChoice(name + MissingSuffix, name),
+                name =>
                 {
-                    Binding.RemoveRole(role);
-                }
-                else
-                {
-                    Binding.SetRole(role, next);
-                }
-            },
-            value == NoneItem ? null : value));
-        category.CustomRow("role:" + role, combo, role, spansRow: false);
+                    if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+                    {
+                        return false;
+                    }
+
+                    ApplyValueChange(
+                        description,
+                        () => Binding.Roles.TryGetValue(role, out string current) ? current : null,
+                        next =>
+                        {
+                            if (next == null)
+                            {
+                                Binding.RemoveRole(role);
+                            }
+                            else
+                            {
+                                Binding.SetRole(role, next);
+                            }
+                        },
+                        name);
+                    return true;
+                }),
+            role);
     }
 
     private void AddParameterRow(InspectorNodeBuilder category, string parameter)
@@ -176,7 +201,7 @@ public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
             () => Binding.Parameters.TryGetValue(parameter, out float value) ? value : 0f,
             value =>
             {
-                if (EditorHistoryService.Current.IsSuspended || !float.IsFinite(value))
+                if (EditorHistoryService.Current.RefuseWhileSuspended(description) || !float.IsFinite(value))
                 {
                     return false;
                 }
@@ -198,6 +223,93 @@ public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
         else
         {
             Binding.RemoveParameter(parameter);
+        }
+    }
+
+    /// <summary>
+    /// A choice of the binding (the cutscene, the entity of a role) for <see cref="CutsceneChoiceValueEditor"/>: one key per choice, "(none)"
+    /// first. A stored key that no choice has is shown marked missing and kept; picking it again writes nothing. Reading the value
+    /// allocates only when the stored key changes, since the component inspector reads its values every frame.
+    /// </summary>
+    private sealed class BindingChoiceProperty<TKey> : IInspectorProperty<CutsceneChoice>, ICutsceneChoiceSource
+    {
+        private readonly List<CutsceneChoice> _choices;
+        private readonly List<TKey> _keys;
+        private readonly Func<TKey> _read;
+        private readonly Func<TKey, CutsceneChoice> _describeMissing;
+        private readonly Func<TKey, bool> _write;
+        private bool _hasMissing;
+        private TKey _missingKey;
+        private CutsceneChoice _missingChoice;
+
+        public BindingChoiceProperty(List<CutsceneChoice> choices, List<TKey> keys, Func<TKey> read, Func<TKey, CutsceneChoice> describeMissing, Func<TKey, bool> write)
+        {
+            _choices = choices;
+            _keys = keys;
+            _read = read;
+            _describeMissing = describeMissing;
+            _write = write;
+        }
+
+        public IReadOnlyList<CutsceneChoice> Choices => _choices;
+
+        public Type ValueType => typeof(CutsceneChoice);
+
+        public string EditorKey => CutsceneChoiceValueEditor.EditorKey;
+
+        public bool IsReadOnly => false;
+
+        public bool IsEnabled => true;
+
+        public bool HasMixedValues => false;
+
+        public bool CanResetToDefault => false;
+
+        public InspectorPropertyMetadata Metadata => InspectorPropertyMetadata.None;
+
+        public void ResetToDefault()
+        {
+        }
+
+        public object GetBoxedValue() => GetValue();
+
+        public CutsceneChoice GetValue()
+        {
+            TKey key = _read();
+            int index = IndexOf(key);
+            if (index >= 0)
+            {
+                return _choices[index];
+            }
+
+            if (!_hasMissing || !EqualityComparer<TKey>.Default.Equals(_missingKey, key))
+            {
+                _missingKey = key;
+                _missingChoice = _describeMissing(key);
+                _hasMissing = true;
+            }
+
+            return _missingChoice;
+        }
+
+        public bool TrySetValue(CutsceneChoice value)
+        {
+            int index = _choices.IndexOf(value);
+            // The missing entry is the value already stored: nothing to write.
+            return index < 0 || _write(_keys[index]);
+        }
+
+        private int IndexOf(TKey key)
+        {
+            for (int index = 0; index < _keys.Count; index++)
+            {
+                if (EqualityComparer<TKey>.Default.Equals(_keys[index], key))
+                {
+                    return index;
+                }
+            }
+
+            return -1;
         }
     }
 }

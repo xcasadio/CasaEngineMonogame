@@ -108,9 +108,9 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         Assert.False(inspector.IsExpanded(lightTransform));
 
         // Written once the settings have not changed for a moment.
-        panel.Update();
-        Thread.Sleep(1100);
-        panel.Update();
+        // The editor writes them (ADR-0318, D4), whether a panel is open or not.
+        EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(1_000);
+        EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(2_100);
 
         EditorInspectorSettings saved = EditorInspectorSettings.Load(_projectDirectory);
         Assert.True(saved.GetExpansionStore(EntityDetailsPanel.GetInspectorSettingsKey(light)).TryGetIsExpanded("Transform", out bool isExpanded));
@@ -126,9 +126,9 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         panel.SyncSelection(entity, light);
 
         panel.ComponentInspector.LabelColumnWidth = 230;
-        panel.Update();
-        Thread.Sleep(1100);
-        panel.Update();
+        // The editor writes them (ADR-0318, D4), whether a panel is open or not.
+        EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(1_000);
+        EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(2_100);
 
         EntityDetailsPanel reopened = OpenPanel();
         reopened.SyncSelection(entity, light);
@@ -168,9 +168,9 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         Assert.True(assetInspector.ComponentInspector.Tree.TryFind("Transform", out InspectorNode cameraTransform));
         assetInspector.ComponentInspector.SetExpanded(cameraTransform, false);
 
-        assetInspector.Update();
-        Thread.Sleep(1100);
-        assetInspector.Update();
+        // The editor writes them (ADR-0318, D4), whether a panel is open or not.
+        EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(1_000);
+        EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(2_100);
 
         EditorInspectorSettings saved = EditorInspectorSettings.Load(_projectDirectory);
         Assert.True(saved.GetExpansionStore(EntityDetailsPanel.GetInspectorSettingsKey(light)).TryGetIsExpanded("Transform", out bool lightExpanded));

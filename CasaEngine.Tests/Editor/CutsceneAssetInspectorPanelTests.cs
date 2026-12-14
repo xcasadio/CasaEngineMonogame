@@ -319,7 +319,7 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         rig.Panel.SelectAction(action);
 
         // The field shows the value the loader kept (none): the reset button, which gives the property no value, clears the error.
-        var x = rig.Property<float>("x");
+        var x = rig.Property<float?>("x");
         Assert.True(x.CanResetToDefault);
         x.ResetToDefault();
 

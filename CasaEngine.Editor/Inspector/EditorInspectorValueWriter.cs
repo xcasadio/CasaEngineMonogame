@@ -52,12 +52,12 @@ public sealed class EditorInspectorValueWriter : IInspectorValueWriter
         }
 
         EditorHistoryService history = EditorHistoryService.Current;
-        if (history.IsSuspended)
+        string description = Describe?.Invoke(target, propertyName) ?? $"Edit {propertyName}";
+        if (history.RefuseWhileSuspended(description))
         {
             return false;
         }
 
-        string description = Describe?.Invoke(target, propertyName) ?? $"Edit {propertyName}";
         Action<object, string> afterApply = AfterApply;
         history.Execute(
             _context,
