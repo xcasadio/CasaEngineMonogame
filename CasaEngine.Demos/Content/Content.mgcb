@@ -46,6 +46,9 @@
 #begin Audio/racing_game_music.sound
 /copy:Audio/racing_game_music.sound
 
+#begin Cameras/follow_dolly.cameratrack
+/copy:Cameras/follow_dolly.cameratrack
+
 #begin checkboard.png
 /copy:checkboard.png
 

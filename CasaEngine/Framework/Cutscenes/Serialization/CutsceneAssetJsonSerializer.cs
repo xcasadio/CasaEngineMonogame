@@ -1,5 +1,6 @@
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -313,6 +314,17 @@ public static class CutsceneAssetJsonSerializer
                     node["entity"] = playCameraTrackAction.EntityName;
                 }
 
+                // ADR-0320: each key only when given, so a file without them is written back as it was.
+                if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName))
+                {
+                    node["follow"] = playCameraTrackAction.FollowName;
+                }
+
+                if (!string.IsNullOrEmpty(playCameraTrackAction.Bone))
+                {
+                    node["bone"] = playCameraTrackAction.Bone;
+                }
+
                 break;
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
@@ -482,6 +494,43 @@ public static class CutsceneAssetJsonSerializer
                 node["seconds"] = restoreTransformAction.Seconds;
                 break;
 
+            case FadeEntityCutsceneActionData fadeEntityAction:
+                if (fadeEntityAction.EntityName != null)
+                {
+                    node["entity"] = fadeEntityAction.EntityName;
+                }
+
+                if (fadeEntityAction.Opacity is { } fadeOpacity)
+                {
+                    node["opacity"] = fadeOpacity;
+                }
+
+                node["seconds"] = fadeEntityAction.Seconds;
+                if (fadeEntityAction.Blend is { } fadeBlend)
+                {
+                    node["blend"] = fadeBlend.ToString();
+                }
+
+                if (fadeEntityAction.Layering is { } fadeLayering)
+                {
+                    node["layering"] = fadeLayering.ToString();
+                }
+
+                break;
+
+            case SetVisibleCutsceneActionData setVisibleAction:
+                if (setVisibleAction.EntityName != null)
+                {
+                    node["entity"] = setVisibleAction.EntityName;
+                }
+
+                if (setVisibleAction.Visible is { } visible)
+                {
+                    node["visible"] = visible;
+                }
+
+                break;
+
             case PlayVideoCutsceneActionData playVideoAction:
                 if (playVideoAction.Target != null)
                 {
@@ -579,6 +628,8 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
             CutsceneActionTypes.MoveBy => LoadMoveBy(node),
             CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
+            CutsceneActionTypes.SetVisible => LoadSetVisible(node),
+            CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -668,6 +719,8 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new PlayCameraTrackCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.FollowName = ReadString(node, "follow", action.FormatErrors);
+        action.Bone = ReadString(node, "bone", action.FormatErrors);
         return action;
     }
 
@@ -743,6 +796,25 @@ public static class CutsceneAssetJsonSerializer
         action.Position = ReadBoolean(node, "position", action.FormatErrors) ?? true;
         action.Rotation = ReadBoolean(node, "rotation", action.FormatErrors) ?? true;
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static SetVisibleCutsceneActionData LoadSetVisible(JObject node)
+    {
+        var action = new SetVisibleCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Visible = ReadBoolean(node, "visible", action.FormatErrors);
+        return action;
+    }
+
+    private static FadeEntityCutsceneActionData LoadFadeEntity(JObject node)
+    {
+        var action = new FadeEntityCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Opacity = ReadNumber(node, "opacity", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.Blend = ReadEnum<RiggedMaterialBlendMode>(node, "blend", action.FormatErrors);
+        action.Layering = ReadEnum<SkinnedBlendLayering>(node, "layering", action.FormatErrors);
         return action;
     }
 

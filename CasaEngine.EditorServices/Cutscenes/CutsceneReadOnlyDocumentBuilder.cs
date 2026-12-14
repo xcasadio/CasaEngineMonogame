@@ -118,6 +118,18 @@ public static class CutsceneReadOnlyDocumentBuilder
 
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 node.AddProperty("entity", playCameraTrackAction.EntityName ?? string.Empty);
+
+                // ADR-0320: the entity and the bone that the camera follows, each only when given, as they are saved.
+                if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName))
+                {
+                    node.AddProperty("follow", playCameraTrackAction.FollowName);
+                }
+
+                if (!string.IsNullOrEmpty(playCameraTrackAction.Bone))
+                {
+                    node.AddProperty("bone", playCameraTrackAction.Bone);
+                }
+
                 break;
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
@@ -187,6 +199,19 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("position", FormatBool(restoreTransformAction.Position));
                 node.AddProperty("rotation", FormatBool(restoreTransformAction.Rotation));
                 node.AddProperty("seconds", FormatNumber(restoreTransformAction.Seconds));
+                break;
+
+            case FadeEntityCutsceneActionData fadeEntityAction:
+                node.AddProperty("entity", fadeEntityAction.EntityName ?? string.Empty);
+                node.AddProperty("opacity", fadeEntityAction.Opacity is { } opacity ? FormatNumber(opacity) : string.Empty);
+                node.AddProperty("seconds", FormatNumber(fadeEntityAction.Seconds));
+                node.AddProperty("blend", fadeEntityAction.Blend?.ToString() ?? string.Empty);
+                node.AddProperty("layering", fadeEntityAction.Layering?.ToString() ?? string.Empty);
+                break;
+
+            case SetVisibleCutsceneActionData setVisibleAction:
+                node.AddProperty("entity", setVisibleAction.EntityName ?? string.Empty);
+                node.AddProperty("visible", setVisibleAction.Visible is { } visible ? FormatBool(visible) : string.Empty);
                 break;
 
             case PlaySoundCutsceneActionData playSoundAction:

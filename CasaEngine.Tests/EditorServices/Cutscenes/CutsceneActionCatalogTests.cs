@@ -152,6 +152,8 @@ public sealed class CutsceneActionCatalogTests
             ["MoveRelative"] = "MoveRelative  (none) → (none)",
             ["MoveBy"] = "MoveBy  (none)",
             ["RestoreTransform"] = "RestoreTransform  (none)",
+            ["SetVisible"] = "SetVisible  (none) → ?",
+            ["FadeEntity"] = "FadeEntity  (none) → ? over 0 s",
         };
 
         foreach (string type in AllTypes)

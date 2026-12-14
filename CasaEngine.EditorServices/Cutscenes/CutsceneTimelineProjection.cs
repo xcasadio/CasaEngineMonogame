@@ -282,6 +282,13 @@ public static class CutsceneTimelineProjection
                     AddMarker(action, CutsceneTimelineRowKind.Entity, hideSprite.EntityName, start);
                     return 0;
 
+                case FadeEntityCutsceneActionData fadeEntity:
+                    return PlaceDeclared(action, fadeEntity.EntityName, start, fadeEntity.Seconds);
+
+                case SetVisibleCutsceneActionData setVisible:
+                    AddMarker(action, CutsceneTimelineRowKind.Entity, setVisible.EntityName, start);
+                    return 0;
+
                 case StartVideoSpriteCutsceneActionData startVideoSprite:
                     AddMarker(action, CutsceneTimelineRowKind.Entity, startVideoSprite.EntityName, start);
                     return 0;

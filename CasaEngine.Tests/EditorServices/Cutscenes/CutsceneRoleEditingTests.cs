@@ -325,15 +325,17 @@ public sealed class CutsceneRoleEditingTests
         var sound = new PlaySoundCutsceneActionData { EntityName = "$actor" };
         var clip = new PlayClipCutsceneActionData { EntityName = "$actor", Clip = "Swing" };
         var by = new MoveByCutsceneActionData { EntityName = "$actor" };
-        var session = Session(["actor"], restore, sound, clip, by);
+        var visible = new SetVisibleCutsceneActionData { EntityName = "$actor", Visible = true };
+        var fade = new FadeEntityCutsceneActionData { EntityName = "$actor", Opacity = 0f };
+        var session = Session(["actor"], restore, sound, clip, by, visible, fade);
 
-        Assert.Equal([restore, sound, clip, by], CutsceneRoleEditing.FindUsers(session.Asset, "actor"));
-        Assert.Equal("Role 'actor' is used by 4 action(s), the first at root_action.actions[0]: target another entity first.", CutsceneRoleEditing.GetRemoveRefusal(session, 0));
+        Assert.Equal([restore, sound, clip, by, visible, fade], CutsceneRoleEditing.FindUsers(session.Asset, "actor"));
+        Assert.Equal("Role 'actor' is used by 6 action(s), the first at root_action.actions[0]: target another entity first.", CutsceneRoleEditing.GetRemoveRefusal(session, 0));
 
         history.Execute(CutsceneRoleEditing.TryCreateRename(session, 0, "hero", out _)!);
 
-        Assert.All(new CutsceneActionData[] { restore, sound, clip, by }, action => Assert.Equal("$hero", CutsceneRoles.GetEntityReference(action)));
+        Assert.All(new CutsceneActionData[] { restore, sound, clip, by, visible, fade }, action => Assert.Equal("$hero", CutsceneRoles.GetEntityReference(action)));
         history.Undo();
-        Assert.All(new CutsceneActionData[] { restore, sound, clip, by }, action => Assert.Equal("$actor", CutsceneRoles.GetEntityReference(action)));
+        Assert.All(new CutsceneActionData[] { restore, sound, clip, by, visible, fade }, action => Assert.Equal("$actor", CutsceneRoles.GetEntityReference(action)));
     }
 }

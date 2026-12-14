@@ -12,6 +12,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scripting.Coroutines;
@@ -348,8 +349,25 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
+                    // ADR-0320: with a follow, the position of the entity or of its bone is resolved before the track starts.
+                    CameraTrackFollowSource follow = null;
+                    if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName)
+                        && !TryGetCameraTrackFollow(world, owner, playCameraTrackAction, trackEntity, out follow, out string followFailure))
+                    {
+                        FailPlay(owner, followFailure, playToken);
+                        yield break;
+                    }
+
                     // A track that cannot start (clock or camera not found) is reported by the component and is already ended.
-                    cameraTrack.Play();
+                    if (follow == null)
+                    {
+                        cameraTrack.Play();
+                    }
+                    else
+                    {
+                        cameraTrack.Play(follow);
+                    }
+
                     int trackGeneration = cameraTrack.PlayGeneration;
                     try
                     {
@@ -660,6 +678,57 @@ internal static class CutsceneActionCoroutineFactory
                     }
 
                     ResetIfPlacement(owner, restoreRoot, restoreAction.Seconds);
+                    break;
+                }
+
+            case FadeEntityCutsceneActionData fadeEntityAction:
+                {
+                    if (!TryStartFadeEntity(fadeEntityAction, world, owner, out SkinnedMeshComponent fadeMesh, out float fadeFrom, out float fadeTo, out string fadeEntityFailure))
+                    {
+                        FailPlay(owner, fadeEntityFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like MoveBy. A stopped play leaves the component where it is, blended at the
+                    // opacity it reached (ADR-0303); a later fade that ends at 1 still finds what to give back.
+                    double fadeStart = owner.PlayElapsedSeconds;
+                    long fadeStartStep = owner.PlayElapsedFrames;
+                    int fadeSteps = owner.IsManualClock ? owner.StepsFor(fadeEntityAction.Seconds) : 0;
+                    while (fadeEntityAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float fadeProgress = GestureProgress(owner, fadeStart, fadeStartStep, fadeEntityAction.Seconds, fadeSteps);
+                        if (fadeProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        fadeMesh.Opacity = fadeFrom + ((fadeTo - fadeFrom) * fadeProgress);
+                    }
+
+                    // The exact value, never what an interpolation lands on.
+                    fadeMesh.Opacity = fadeTo;
+                    EndFadeEntity(fadeMesh, fadeTo);
+                    break;
+                }
+
+            case SetVisibleCutsceneActionData setVisibleAction:
+                {
+                    // ADR-0319: instantaneous. Visibility only affects rendering (ADR-0256), so the entity goes on updating.
+                    Entity visibleEntity = ResolveEntity(world, owner, setVisibleAction.EntityName);
+                    if (visibleEntity == null)
+                    {
+                        FailPlay(owner, $"SetVisible: entity '{setVisibleAction.EntityName}' was not found in the world.", playToken);
+                        yield break;
+                    }
+
+                    if (setVisibleAction.Visible is not { } visible)
+                    {
+                        FailPlay(owner, $"SetVisible: the action on entity '{setVisibleAction.EntityName}' has no visible value.", playToken);
+                        yield break;
+                    }
+
+                    visibleEntity.IsVisible = visible;
                     break;
                 }
 
@@ -1144,30 +1213,124 @@ internal static class CutsceneActionCoroutineFactory
             return true;
         }
 
+        return TryGetJointSource("PlaySound", entity, action.EntityName, action.Bone, out source, out failure);
+    }
+
+    /// <summary>
+    /// The joint <paramref name="bone"/> of the mesh <c>PlayClip</c> would animate on <paramref name="entity"/> (ADR-0317 P2,
+    /// shared with the camera track that follows a bone, ADR-0320). Fails naming the entity and the bone, with the name of the
+    /// action first, when the entity has no <see cref="SkinnedMeshComponent"/>, the mesh has no pose, or its skeleton has no such joint.
+    /// </summary>
+    private static bool TryGetJointSource(string actionName, Entity entity, string entityName, string bone, out SoundSource source, out string failure)
+    {
+        source = default;
+
         // The mesh PlayClip would animate (ADR-0303 P1), so a sound placed on a bone follows the clip a sequence plays.
         SkinnedMeshComponent mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
         if (mesh == null)
         {
-            failure = $"PlaySound: entity '{action.EntityName}' has no SkinnedMeshComponent to find bone '{action.Bone}'.";
+            failure = $"{actionName}: entity '{entityName}' has no SkinnedMeshComponent to find bone '{bone}'.";
             return false;
         }
 
         SkeletonPoseModel pose = mesh.CurrentModelPose;
         if (pose == null)
         {
-            failure = $"PlaySound: entity '{action.EntityName}' has no animated pose to find bone '{action.Bone}'.";
+            failure = $"{actionName}: entity '{entityName}' has no animated pose to find bone '{bone}'.";
             return false;
         }
 
-        if (!pose.Skeleton.TryGetJointIndex(action.Bone, out int joint))
+        if (!pose.Skeleton.TryGetJointIndex(bone, out int joint))
         {
-            failure = $"PlaySound: bone '{action.Bone}' was not found in the skeleton of entity '{action.EntityName}'.";
+            failure = $"{actionName}: bone '{bone}' was not found in the skeleton of entity '{entityName}'.";
             return false;
         }
 
         source = new SoundSource(entity, mesh, pose.Skeleton, joint);
         failure = null;
         return true;
+    }
+
+    /// <summary>
+    /// The position a PlayCameraTrack action follows (ADR-0320), resolved when the action starts. Fails, with a message that starts
+    /// with PlayCameraTrack and names the entity (and the bone), when the entity is not in the world, is the camera itself (its
+    /// position would drift with each pose), has no root component, has no usable bone (as for PlaySound), or its position
+    /// cannot be read.
+    /// </summary>
+    private static bool TryGetCameraTrackFollow(World world, CutsceneDirector owner, PlayCameraTrackCutsceneActionData action, Entity cameraEntity, out CameraTrackFollowSource follow, out string failure)
+    {
+        follow = null;
+        Entity entity = ResolveEntity(world, owner, action.FollowName);
+        if (entity == null)
+        {
+            failure = $"PlayCameraTrack: entity '{action.FollowName}' to follow was not found in the world.";
+            return false;
+        }
+
+        if (ReferenceEquals(entity, cameraEntity))
+        {
+            failure = $"PlayCameraTrack: entity '{action.FollowName}' is the camera of the track and cannot follow itself.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"PlayCameraTrack: entity '{action.FollowName}' has no root component to follow.";
+            return false;
+        }
+
+        SoundSource source;
+        if (string.IsNullOrEmpty(action.Bone))
+        {
+            source = new SoundSource(entity, null, null, -1);
+        }
+        else if (!TryGetJointSource("PlayCameraTrack", entity, action.FollowName, action.Bone, out source, out failure))
+        {
+            return false;
+        }
+
+        string description = string.IsNullOrEmpty(action.Bone) ? $"entity '{action.FollowName}'" : $"bone '{action.Bone}' of entity '{action.FollowName}'";
+        var candidate = new CameraTrackFollowSource(world, source, description);
+        if (!candidate.TryGetWorldPosition(out _))
+        {
+            failure = $"PlayCameraTrack: the position of {description} cannot be read.";
+            return false;
+        }
+
+        follow = candidate;
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// The position a camera track follows (ADR-0320): the origin of the joint, or the root of the entity, now. Created once per
+    /// action; a read allocates nothing. Unreadable once the entity left the world or the joint can no longer be read.
+    /// </summary>
+    private sealed class CameraTrackFollowSource : ICameraTrackFollowSource
+    {
+        private readonly World _world;
+        private readonly SoundSource _source;
+
+        public CameraTrackFollowSource(World world, SoundSource source, string description)
+        {
+            _world = world;
+            _source = source;
+            Description = description;
+        }
+
+        public string Description { get; }
+
+        public bool TryGetWorldPosition(out Vector3 position)
+        {
+            if (IsEntityInWorld(_world, _source.Entity) && TryGetSoundSourcePosition(_source, out System.Numerics.Vector3 world))
+            {
+                position = new Vector3(world.X, world.Y, world.Z);
+                return true;
+            }
+
+            position = default;
+            return false;
+        }
     }
 
     /// <summary>
@@ -1555,6 +1718,87 @@ internal static class CutsceneActionCoroutineFactory
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// What a skinned mesh had before its first fade (ADR-0319): the blend mode override and the layering that a fade ending
+    /// at 1 gives back. Weakly keyed by the component, so that it keeps nothing alive and outlives no play of its own: the entry
+    /// is added when a fade starts on a component that has none, and removed when a fade ends at 1. Read only when a fade
+    /// starts or ends, never per update.
+    /// </summary>
+    private sealed class FadeRestoreState
+    {
+        public FadeRestoreState(RiggedMaterialBlendMode? blendModeOverride, SkinnedBlendLayering blendLayering)
+        {
+            BlendModeOverride = blendModeOverride;
+            BlendLayering = blendLayering;
+        }
+
+        public RiggedMaterialBlendMode? BlendModeOverride { get; }
+
+        public SkinnedBlendLayering BlendLayering { get; }
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SkinnedMeshComponent, FadeRestoreState> FadeRestoreStates = new();
+
+    /// <summary>
+    /// Works out a FadeEntity action when it starts and puts the component in its blended state: the mesh is the one PlayClip
+    /// would use, the fade starts at its current opacity, and its blend mode and layering are set for the fade, after the ones it
+    /// has now are kept (unless a fade already kept them). Everything is checked before anything changes, so a failure leaves
+    /// the component as it is.
+    /// </summary>
+    private static bool TryStartFadeEntity(FadeEntityCutsceneActionData action, World world, CutsceneDirector owner, out SkinnedMeshComponent mesh, out float from, out float to, out string failure)
+    {
+        mesh = null;
+        from = 0f;
+        to = 0f;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"FadeEntity: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (action.Opacity is not { } opacity)
+        {
+            failure = $"FadeEntity: the action on entity '{action.EntityName}' has no opacity.";
+            return false;
+        }
+
+        mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
+        if (mesh == null)
+        {
+            failure = $"FadeEntity: entity '{action.EntityName}' has no SkinnedMeshComponent to fade.";
+            return false;
+        }
+
+        if (!FadeRestoreStates.TryGetValue(mesh, out _))
+        {
+            FadeRestoreStates.Add(mesh, new FadeRestoreState(mesh.BlendModeOverride, mesh.BlendLayering));
+        }
+
+        mesh.BlendModeOverride = action.Blend ?? RiggedMaterialBlendMode.Alpha;
+        mesh.BlendLayering = action.Layering ?? SkinnedBlendLayering.NearestLayer;
+        from = mesh.Opacity;
+        to = Math.Clamp(opacity, 0f, 1f);
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Ends a fade: at an opacity of 1 the component gets back the blend mode override and the layering it had before its first
+    /// fade, so that no blending remains; below 1 the fade stays in place.
+    /// </summary>
+    private static void EndFadeEntity(SkinnedMeshComponent mesh, float opacity)
+    {
+        if (opacity < 1f || !FadeRestoreStates.TryGetValue(mesh, out FadeRestoreState before))
+        {
+            return;
+        }
+
+        mesh.BlendModeOverride = before.BlendModeOverride;
+        mesh.BlendLayering = before.BlendLayering;
+        FadeRestoreStates.Remove(mesh);
     }
 
     /// <summary>

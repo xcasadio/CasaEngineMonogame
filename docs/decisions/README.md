@@ -333,6 +333,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md) | A cutscene sound may be placed on a bone of its entity, and may follow it | Proposed | 2026-12-13 |
 | [ADR-0318](0318-inspector-open-points-of-the-adoption.md) | The open points of the inspector adoption | Accepted | 2026-12-13 |
 | [ADR-0318](0318-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted | 2026-12-13 |
+| [ADR-0319](0319-a-cutscene-may-show-hide-and-fade-an-entity.md) | A cutscene may show, hide and fade an entity | Proposed | 2026-12-13 |
+| [ADR-0320](0320-a-camera-track-may-follow-an-entity-or-a-bone.md) | A camera track may follow an entity or a bone | Proposed | 2026-12-14 |
 | [ADR-0321](0321-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted | 2026-12-13 |
 | [ADR-0322](0322-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Accepted | 2026-12-14 |
 

@@ -74,6 +74,8 @@ public static class CutsceneRoles
             MoveRelativeCutsceneActionData moveRelative => moveRelative.EntityName,
             MoveByCutsceneActionData moveBy => moveBy.EntityName,
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.EntityName,
+            SetVisibleCutsceneActionData setVisible => setVisible.EntityName,
+            FadeEntityCutsceneActionData fadeEntity => fadeEntity.EntityName,
             PlaySoundCutsceneActionData playSound => playSound.EntityName,
             _ => null,
         };
@@ -89,6 +91,19 @@ public static class CutsceneRoles
         {
             FaceEntityCutsceneActionData faceEntity => faceEntity.TowardName,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.TowardName,
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// The <c>follow</c> value of the action, a third entity field that targets a role the same way (ADR-0320), or null when the
+    /// action has no such field (or when the file left it out).
+    /// </summary>
+    public static string GetFollowReference(CutsceneActionData action)
+    {
+        return action switch
+        {
+            PlayCameraTrackCutsceneActionData playCameraTrack => playCameraTrack.FollowName,
             _ => null,
         };
     }
