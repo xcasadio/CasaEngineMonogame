@@ -7,7 +7,10 @@ using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
-/// <summary>The editor core of the <c>follow</c> and <c>bone</c> keys of <c>PlayCameraTrack</c> (ADR-0320): property rows, summary, read-only document, roles, timeline, load fidelity.</summary>
+/// <summary>
+/// The editor core of the <c>follow</c> and <c>bone</c> keys of <c>PlayCameraTrack</c> (ADR-0320) and of the <c>track</c> key of
+/// both camera actions (ADR-0326): property rows, summary, read-only document, roles, timeline, load fidelity.
+/// </summary>
 public sealed class PlayCameraTrackFollowEditorTests
 {
     private readonly EditorHistoryStack history = new();
@@ -45,17 +48,112 @@ public sealed class PlayCameraTrackFollowEditorTests
         => new(session, action, CutsceneActionPropertyEditor.FindProperty(action, key)!, value);
 
     [Fact]
-    public void TheRowsOfPlayCameraTrack_AreTheEntity_ThenTheFollowedEntity_ThenTheBone()
+    public void TheRowsOfPlayCameraTrack_AreTheEntity_ThenTheTrack_ThenTheFollowedEntity_ThenTheBone()
     {
         var properties = CutsceneActionPropertyEditor.GetProperties(CutsceneActionTypes.PlayCameraTrack);
 
-        Assert.Equal(["entity", "follow", "bone"], properties.Select(property => property.Key));
+        Assert.Equal(["entity", "track", "follow", "bone"], properties.Select(property => property.Key));
         Assert.All(properties, property => Assert.Equal(CutsceneActionPropertyKind.String, property.Kind));
-        Assert.Equal(CutsceneActionPropertySemantic.Entity, properties[1].Semantic);
-        Assert.Equal(CutsceneActionPropertySemantic.Plain, properties[2].Semantic);
+        Assert.Equal(CutsceneActionPropertySemantic.Entity, properties[0].Semantic);
+        Assert.Equal(CutsceneActionPropertySemantic.CameraTrack, properties[1].Semantic);
+        Assert.Equal(CutsceneActionPropertySemantic.Entity, properties[2].Semantic);
+        Assert.Equal(CutsceneActionPropertySemantic.Plain, properties[3].Semantic);
 
-        // StartCameraTrack does not follow (ADR-0320).
-        Assert.Equal(["entity"], CutsceneActionPropertyEditor.GetProperties(CutsceneActionTypes.StartCameraTrack).Select(property => property.Key));
+        // StartCameraTrack does not follow (ADR-0320), and names a track as PlayCameraTrack does (ADR-0326).
+        var start = CutsceneActionPropertyEditor.GetProperties(CutsceneActionTypes.StartCameraTrack);
+        Assert.Equal(["entity", "track"], start.Select(property => property.Key));
+        Assert.Equal(CutsceneActionPropertySemantic.CameraTrack, start[1].Semantic);
+    }
+
+    [Theory]
+    [InlineData("PlayCameraTrack")]
+    [InlineData("StartCameraTrack")]
+    public void SettingTheTrack_WritesTheKeyAfterTheEntity_AndABlankTextWritesNoKey_AndUndoPutsItBack(string type)
+    {
+        CutsceneActionData action = CutsceneActionCatalog.Create(type);
+        CutsceneActionPropertyEditor.FindProperty(action, "entity")!.SetValue(action, "Camera");
+        var session = Session([], action);
+
+        history.Execute(Set(session, action, "track", "shot-2"));
+        var saved = SavedAction(session);
+        Assert.Equal(["type", "entity", "track"], saved.Properties().Select(property => property.Name).ToArray());
+        Assert.Equal("shot-2", saved["track"]!.ToString());
+
+        history.Execute(Set(session, action, "track", string.Empty));
+        Assert.False(SavedAction(session).ContainsKey("track"));
+
+        history.Undo();
+        Assert.Equal("shot-2", SavedAction(session)["track"]!.ToString());
+        history.Undo();
+        Assert.False(SavedAction(session).ContainsKey("track"));
+    }
+
+    [Fact]
+    public void TheSummary_ShowsTheTrackOfACameraAction_OnlyWhenGiven()
+    {
+        var track = new PlayCameraTrackCutsceneActionData { EntityName = "Camera", TrackName = "shot-2" };
+        var both = new PlayCameraTrackCutsceneActionData { EntityName = "Camera", TrackName = "shot-2", FollowName = "Hero", Bone = "Head" };
+        var start = new StartCameraTrackCutsceneActionData { EntityName = "Camera", TrackName = "shot-2" };
+
+        Assert.Equal("PlayCameraTrack  Camera  plays shot-2", CutsceneActionSummary.Describe(track));
+        Assert.Equal("PlayCameraTrack  Camera  plays shot-2  follows Hero:Head", CutsceneActionSummary.Describe(both));
+        Assert.Equal("StartCameraTrack  Camera  plays shot-2", CutsceneActionSummary.Describe(start));
+        Assert.Equal("PlayCameraTrack  Camera", CutsceneActionSummary.Describe(new PlayCameraTrackCutsceneActionData { EntityName = "Camera", TrackName = string.Empty }));
+        Assert.Equal("StartCameraTrack  Camera", CutsceneActionSummary.Describe(new StartCameraTrackCutsceneActionData { EntityName = "Camera" }));
+    }
+
+    [Fact]
+    public void TheReadOnlyDocument_ShowsTheTrackOfACameraAction_OnlyWhenGiven()
+    {
+        var asset = new CutsceneAsset
+        {
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new PlayCameraTrackCutsceneActionData { EntityName = "Camera", TrackName = "shot-2", FollowName = "Hero" },
+                    new StartCameraTrackCutsceneActionData { EntityName = "Camera" },
+                    new StartCameraTrackCutsceneActionData { EntityName = "Camera", TrackName = "shot-3" },
+                },
+            },
+        };
+
+        var children = CutsceneReadOnlyDocumentBuilder.Build(asset).RootAction!.Children;
+
+        static string[] Lines(CutsceneReadOnlyActionNode node) => node.Properties.Select(property => $"{property.Name}={property.Value}").ToArray();
+        Assert.Equal(["entity=Camera", "track=shot-2", "follow=Hero"], Lines(children[0]));
+        Assert.Equal(["entity=Camera"], Lines(children[1]));
+        Assert.Equal(["entity=Camera", "track=shot-3"], Lines(children[2]));
+    }
+
+    [Theory]
+    [InlineData("PlayCameraTrack")]
+    [InlineData("StartCameraTrack")]
+    public void TheTrack_IsLoadedWithoutLoss_AndSavedBackIdentically(string type)
+    {
+        var session = CutsceneEditSession.Load(Document(
+            new JObject { ["type"] = type, ["entity"] = "Camera", ["track"] = "shot-2" }));
+
+        Assert.Empty(session.LoadLosses);
+        Assert.False(CutsceneSaveGuard.TryGetBlockingReason(session, out _));
+        Assert.Equal("shot-2", SavedAction(session)["track"]!.ToString());
+    }
+
+    [Theory]
+    [InlineData("PlayCameraTrack", 5)]
+    [InlineData("PlayCameraTrack", "")]
+    [InlineData("StartCameraTrack", true)]
+    [InlineData("StartCameraTrack", "")]
+    public void AMalformedTrack_IsReportedAsALoss_NamingTheKey(string type, object value)
+    {
+        var action = new JObject { ["type"] = type, ["entity"] = "Camera", ["track"] = JToken.FromObject(value) };
+
+        var session = CutsceneEditSession.Load(Document(action));
+
+        var loss = Assert.Single(session.LoadLosses, candidate => candidate.Key == "track");
+        Assert.Equal(type, loss.Action!.Type);
+        Assert.True(CutsceneSaveGuard.TryGetBlockingReason(session, out string reason));
+        Assert.Contains("track", reason, StringComparison.Ordinal);
     }
 
     [Fact]

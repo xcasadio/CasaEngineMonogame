@@ -67,6 +67,9 @@ public enum CutsceneActionPropertySemantic
 
     /// <summary>A comma-separated list of input names of a buttons mapping.</summary>
     InputList,
+
+    /// <summary>A camera track asset, written as its catalogue name (ADR-0326); the runtime also reads its GUID.</summary>
+    CameraTrack,
 }
 
 /// <summary>

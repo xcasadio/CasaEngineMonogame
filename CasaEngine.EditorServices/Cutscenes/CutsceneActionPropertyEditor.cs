@@ -209,12 +209,14 @@ public static class CutsceneActionPropertyEditor
             [CutsceneActionTypes.PlayCameraTrack] =
             [
                 Text<PlayCameraTrackCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<PlayCameraTrackCutsceneActionData>("track", a => a.TrackName, (a, v) => a.TrackName = v).Means(CutsceneActionPropertySemantic.CameraTrack),
                 Text<PlayCameraTrackCutsceneActionData>("follow", a => a.FollowName, (a, v) => a.FollowName = v).Means(CutsceneActionPropertySemantic.Entity),
                 Text<PlayCameraTrackCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v),
             ],
             [CutsceneActionTypes.StartCameraTrack] =
             [
                 Text<StartCameraTrackCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<StartCameraTrackCutsceneActionData>("track", a => a.TrackName, (a, v) => a.TrackName = v).Means(CutsceneActionPropertySemantic.CameraTrack),
             ],
             [CutsceneActionTypes.MoveSprite] =
             [

@@ -39,8 +39,8 @@ public static class CutsceneActionSummary
             HideSpriteCutsceneActionData hideSprite => $"{action.Type}  {Text(hideSprite.EntityName)}",
             PlayVideoSpriteCutsceneActionData playVideoSprite => $"{action.Type}  {Text(playVideoSprite.EntityName)}",
             StartVideoSpriteCutsceneActionData startVideoSprite => $"{action.Type}  {Text(startVideoSprite.EntityName)}",
-            PlayCameraTrackCutsceneActionData playCameraTrack => $"{action.Type}  {Text(playCameraTrack.EntityName)}{CameraFollowSuffix(playCameraTrack)}",
-            StartCameraTrackCutsceneActionData startCameraTrack => $"{action.Type}  {Text(startCameraTrack.EntityName)}",
+            PlayCameraTrackCutsceneActionData playCameraTrack => $"{action.Type}  {Text(playCameraTrack.EntityName)}{CameraTrackSuffix(playCameraTrack.TrackName)}{CameraFollowSuffix(playCameraTrack)}",
+            StartCameraTrackCutsceneActionData startCameraTrack => $"{action.Type}  {Text(startCameraTrack.EntityName)}{CameraTrackSuffix(startCameraTrack.TrackName)}",
             MoveSpriteCutsceneActionData moveSprite => $"{action.Type}  {Text(moveSprite.EntityName)} → ({Number(moveSprite.X)}, {Number(moveSprite.Y)}) @ {Number(moveSprite.Speed)}",
             TintSpriteCutsceneActionData tintSprite => $"{action.Type}  {Text(tintSprite.EntityName)} → {Hex(tintSprite.Color)} over {Number(tintSprite.Duration)} s",
             ExitOnInputCutsceneActionData exitOnInput => $"{action.Type}  {Text(exitOnInput.Mapping)}: {(exitOnInput.Inputs.Count == 0 ? None : string.Join(", ", exitOnInput.Inputs))} → {Text(exitOnInput.NextCutscene)}",
@@ -64,6 +64,9 @@ public static class CutsceneActionSummary
         => EntitySuffix(playSound.EntityName)
            + (string.IsNullOrEmpty(playSound.EntityName) || string.IsNullOrEmpty(playSound.Bone) ? string.Empty : $":{playSound.Bone}")
            + (playSound.Follow ? "  (follow)" : string.Empty);
+
+    /// <summary>The track a camera action names (ADR-0326): "  plays name", nothing when <c>track</c> is not given.</summary>
+    private static string CameraTrackSuffix(string track) => string.IsNullOrEmpty(track) ? string.Empty : $"  plays {track}";
 
     /// <summary>What a camera track follows (ADR-0320): "  follows entity", "  follows entity:bone", nothing when <c>follow</c> is not given.</summary>
     private static string CameraFollowSuffix(PlayCameraTrackCutsceneActionData playCameraTrack)

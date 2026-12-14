@@ -119,7 +119,13 @@ public static class CutsceneReadOnlyDocumentBuilder
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 node.AddProperty("entity", playCameraTrackAction.EntityName ?? string.Empty);
 
-                // ADR-0320: the entity and the bone that the camera follows, each only when given, as they are saved.
+                // ADR-0326 and ADR-0320: the track, then the entity and the bone that the camera follows, each only when
+                // given, as they are saved.
+                if (!string.IsNullOrEmpty(playCameraTrackAction.TrackName))
+                {
+                    node.AddProperty("track", playCameraTrackAction.TrackName);
+                }
+
                 if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName))
                 {
                     node.AddProperty("follow", playCameraTrackAction.FollowName);
@@ -134,6 +140,13 @@ public static class CutsceneReadOnlyDocumentBuilder
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 node.AddProperty("entity", startCameraTrackAction.EntityName ?? string.Empty);
+
+                // ADR-0326: only when given, as it is saved.
+                if (!string.IsNullOrEmpty(startCameraTrackAction.TrackName))
+                {
+                    node.AddProperty("track", startCameraTrackAction.TrackName);
+                }
+
                 break;
 
             case MoveSpriteCutsceneActionData moveSpriteAction:
