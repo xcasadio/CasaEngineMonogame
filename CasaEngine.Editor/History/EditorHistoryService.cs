@@ -134,7 +134,7 @@ public sealed class EditorHistoryService
     /// <summary>
     /// True, after a warning in the log, when the history is suspended by a play session: the caller then refuses the edit described
     /// by <paramref name="description"/>. For an Inspector write that is refused before it reaches <see cref="Execute"/>, so that
-    /// every refusal tells the user why (ADR-0316, D5). Called for a user action, never once per frame.
+    /// every refusal tells the user why (ADR-0318, D5). Called for a user action, never once per frame.
     /// </summary>
     public bool RefuseWhileSuspended(string description)
     {
@@ -152,7 +152,7 @@ public sealed class EditorHistoryService
 
     /// <summary>
     /// Starts a gesture of the user (a slider drag): until <see cref="EndGesture"/>, the changes executed on each context are
-    /// gathered in one transaction of that context, so the whole gesture is one undo entry per context (ADR-0316). A gesture
+    /// gathered in one transaction of that context, so the whole gesture is one undo entry per context (ADR-0318). A gesture
     /// already open is ended first.
     /// </summary>
     /// <param name="description">The entry description when the first command of a context has none.</param>

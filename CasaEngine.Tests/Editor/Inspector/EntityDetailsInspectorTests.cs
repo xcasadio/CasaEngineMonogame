@@ -108,7 +108,7 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         Assert.False(inspector.IsExpanded(lightTransform));
 
         // Written once the settings have not changed for a moment.
-        // The editor writes them (ADR-0316, D4), whether a panel is open or not.
+        // The editor writes them (ADR-0318, D4), whether a panel is open or not.
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(1_000);
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(2_100);
 
@@ -126,7 +126,7 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         panel.SyncSelection(entity, light);
 
         panel.ComponentInspector.LabelColumnWidth = 230;
-        // The editor writes them (ADR-0316, D4), whether a panel is open or not.
+        // The editor writes them (ADR-0318, D4), whether a panel is open or not.
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(1_000);
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(2_100);
 
@@ -168,7 +168,7 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         Assert.True(assetInspector.ComponentInspector.Tree.TryFind("Transform", out InspectorNode cameraTransform));
         assetInspector.ComponentInspector.SetExpanded(cameraTransform, false);
 
-        // The editor writes them (ADR-0316, D4), whether a panel is open or not.
+        // The editor writes them (ADR-0318, D4), whether a panel is open or not.
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(1_000);
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(2_100);
 

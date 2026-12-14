@@ -15,7 +15,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// A slider drag is one gesture of the editor history, so the whole drag is one undo entry (ADR-0316, D1). The gesture and the slider
+/// A slider drag is one gesture of the editor history, so the whole drag is one undo entry (ADR-0318, D1). The gesture and the slider
 /// editor are tested on a history of their own; the material and the animation clip use the editor's, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

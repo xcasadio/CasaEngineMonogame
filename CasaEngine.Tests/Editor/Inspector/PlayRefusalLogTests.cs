@@ -16,7 +16,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// During a play session the editor history is suspended: an Inspector write refused for that reason logs one warning, whether it is
-/// refused by the history or before it (ADR-0316, D5). A document change applied without an entry logs nothing. The history and the
+/// refused by the history or before it (ADR-0318, D5). A document change applied without an entry logs nothing. The history and the
 /// loggers are global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

@@ -20,7 +20,7 @@ namespace CasaEngine.Editor.Controls.ComponentEditors;
 /// The Inspector of a <see cref="CutsceneBindingComponent"/> (ADR-0313): the cutscene, picked among the cutscenes of the
 /// catalog; one row per role the cutscene declares, with the entities of the world; one row per play parameter its actions
 /// read. Each change is one history entry. Entries the cutscene no longer declares are listed and kept, as in the file. The cutscene and
-/// the roles are properties shown by <see cref="CutsceneChoiceValueEditor"/> (ADR-0316, D8): "(none)", the choices, and a stored value
+/// the roles are properties shown by <see cref="CutsceneChoiceValueEditor"/> (ADR-0318, D8): "(none)", the choices, and a stored value
 /// that is none of them marked "(missing)" and kept.
 /// </summary>
 public sealed class CutsceneBindingComponentEditor : ComponentEditorBase

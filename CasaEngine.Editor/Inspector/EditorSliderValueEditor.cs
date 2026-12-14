@@ -7,7 +7,7 @@ using MGUI.Core.UI.Inspector;
 namespace CasaEngine.Editor.Inspector;
 
 /// <summary>A slider between the minimum and maximum of the property (0 and 1 when unset); every move is written. A thumb drag is
-/// one gesture of the editor history, so the whole drag is one undo entry (ADR-0316); a click on the track is a single write.
+/// one gesture of the editor history, so the whole drag is one undo entry (ADR-0318); a click on the track is a single write.
 /// Registered under <see cref="EditorInspectorOptions.SliderEditorKey"/> for <see cref="float"/> and <see cref="int"/>: any property that carries a range can use it.</summary>
 internal sealed class EditorSliderValueEditor<T> : InspectorValueEditor<T>
     where T : struct, INumber<T>

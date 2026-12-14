@@ -1,6 +1,6 @@
-# ADR-0316: The open points of the inspector adoption
+# ADR-0318: The open points of the inspector adoption
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-13
 - **Source**: this chantier: [inspector-open-points-tasks.md](../tasks/inspector-open-points-tasks.md) (decisions D1, D3 to D7, answers of the author of 2026-12-13); follows [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md); MGUI ADR-0046.
 

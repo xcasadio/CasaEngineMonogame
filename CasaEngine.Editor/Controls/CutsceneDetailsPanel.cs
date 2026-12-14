@@ -451,7 +451,7 @@ internal sealed class CutsceneDetailsPanel
     }
 
     /// <summary>
-    /// A number that may have no value (ADR-0316, D3): it shows empty while unset, and an empty text or the reset button clears it.
+    /// A number that may have no value (ADR-0318, D3): it shows empty while unset, and an empty text or the reset button clears it.
     /// Its editor is <see cref="EditorOptionalNumberValueEditor{T}"/>.
     /// </summary>
     private ActionProperty<T?> CreateOptionalNumberProperty<T>(CutsceneActionData action, CutsceneActionProperty property)

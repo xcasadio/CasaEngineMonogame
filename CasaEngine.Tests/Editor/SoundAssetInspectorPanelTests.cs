@@ -852,7 +852,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.Equal(float.MaxValue, asset.MaxDistance);
         Assert.False(rig.Panel.IsDirty);
         Assert.Equal(0, rig.DirtyEvents);
-        // No limit is the check box (ADR-0316, D6); the number shows its own maximum, disabled, and has no reset.
+        // No limit is the check box (ADR-0318, D6); the number shows its own maximum, disabled, and has no reset.
         Assert.True(Prop<bool>(rig, "spatial/nolimit").GetValue());
         Assert.False(Prop<bool>(rig, "spatial/nolimit").CanResetToDefault);
         var maxDistance = Prop<float>(rig, "spatial/maxdistance");
@@ -910,7 +910,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         SetProjectMixer("Ambience");
         rig.Panel.RefreshBusChoices();
 
-        // No new tree: the rows, and the focus, stay (ADR-0316, D6).
+        // No new tree: the rows, and the focus, stay (ADR-0318, D6).
         Assert.Same(tree, rig.Panel.Inspector.Tree);
         Assert.Equal(new[] { "Sfx", "Music", "Voice", "Ui", "Ambience" }, BusNames(bound.Combo));
         Assert.Equal(new SoundBusChoice("Sfx", false), bound.Combo.SelectedItem);

@@ -7915,7 +7915,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // ADR-0091: writes the preferences once, a second after the last change; a bool test when idle.
         _editorRuntime?.Preferences?.FlushIfDue();
-        // ADR-0316: the same for the inspector settings, whether an entity panel is open or not.
+        // ADR-0318: the same for the inspector settings, whether an entity panel is open or not.
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(System.Environment.TickCount64);
 
         using (EditorPerformanceProbe.BeginPhase("Input.CaptureAndPreview"))

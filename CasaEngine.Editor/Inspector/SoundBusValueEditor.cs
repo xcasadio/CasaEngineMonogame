@@ -84,7 +84,7 @@ internal sealed class SoundBusValueEditor : InspectorValueEditor<SoundBusChoice>
     }
 
     /// <summary>Lists the choices again (the project mixer was saved) and shows the bus of the property among them, without the
-    /// inspector rebuilding its tree: the focus stays where it is (ADR-0316, D6). Does nothing while unbound.</summary>
+    /// inspector rebuilding its tree: the focus stays where it is (ADR-0318, D6). Does nothing while unbound.</summary>
     internal void ReloadChoices()
     {
         if (Property == null)

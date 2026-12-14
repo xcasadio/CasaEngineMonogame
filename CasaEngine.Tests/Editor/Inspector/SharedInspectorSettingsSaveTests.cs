@@ -7,7 +7,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The shared inspector settings are written by the editor, without any entity panel: a second after the last change, and at once
-/// when the editor closes (ADR-0316, D4). The project path is global state, hence the serialized collection.
+/// when the editor closes (ADR-0318, D4). The project path is global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SharedInspectorSettingsSaveTests : IDisposable

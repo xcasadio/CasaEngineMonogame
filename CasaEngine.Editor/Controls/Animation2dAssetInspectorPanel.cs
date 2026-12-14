@@ -257,7 +257,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     public string LoadedRelativePath => _loadedRelativePath;
 
     /// <summary>The panel's own flag: changes made without the history (no history context). Changes made through the history are
-    /// counted by <see cref="EditorDirtyStateService"/>; <see cref="IsModified"/> is both (ADR-0316, D7).</summary>
+    /// counted by <see cref="EditorDirtyStateService"/>; <see cref="IsModified"/> is both (ADR-0318, D7).</summary>
     public bool IsDirty => _isDirty;
 
     /// <summary>True when the document differs from its file: the panel's own flag, or the history since the last save.</summary>
@@ -3270,7 +3270,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         // A change made through the history leaves the panel's own flag as it was: the modified mark follows the history and its
-        // save point (ADR-0316, D7). The mutation marks the panel edited, as it does without a history context.
+        // save point (ADR-0318, D7). The mutation marks the panel edited, as it does without a history context.
         bool wasDirty = _isDirty;
         AnimationHistorySnapshot before = CaptureHistorySnapshot();
         mutation();

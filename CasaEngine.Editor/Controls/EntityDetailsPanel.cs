@@ -668,7 +668,7 @@ public sealed class EntityDetailsPanel
     /// <summary>
     /// Writes the shared inspector settings once a change (a group folded, the splitter dragged) has not been followed by another
     /// for a moment, so dragging the splitter writes the file once. Called by the editor's <c>Update</c> with
-    /// <see cref="System.Environment.TickCount64"/> (ADR-0316, D4); a few tests when nothing changed.
+    /// <see cref="System.Environment.TickCount64"/> (ADR-0318, D4); a few tests when nothing changed.
     /// </summary>
     internal static void SaveSharedInspectorSettingsWhenDue(long now)
     {

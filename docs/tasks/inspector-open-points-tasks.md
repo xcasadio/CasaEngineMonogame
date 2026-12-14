@@ -27,7 +27,7 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 ## État vérifié du dépôt (2026-12-13)
 
 - Branche `chantier/inspector-open-points` créée depuis `main` `a88f16457`, worktree `D:\development\repo\CasaEngineMonogame-inspector-open-points`, sous-modules initialisés (MGUI `b0101ebd` = `origin/develop`, NvgSharp `9c0da031`).
-- Numéros libres : ADR-0316 (`origin/main` s'arrête à 0315), MGUI ADR-0046 (`origin/develop` s'arrête à 0045). À revérifier à la fusion.
+- Numéros libres : ADR-0316 (`origin/main` s'arrête à 0315 ; renumérotée ADR-0318 à la fusion, voir O2), MGUI ADR-0046 (`origin/develop` s'arrête à 0045). À revérifier à la fusion.
 - **O2.**
   - `EditorSliderValueEditor` (`CasaEngine.Editor/Inspector/EditorSliderValueEditor.cs:26-32`) écrit à chaque `ValueChangedNonAlloc`.
   - Ce curseur sert au matériau (`MaterialAssetInspectorPanel.cs:354`, écriture par `EditorHistoryService.Current.Execute`, `:657`) et à AnimationClip (`AnimationClipPreviewPanel.cs:303`, `:310`, par `DocumentInspectorHistory`).
@@ -129,8 +129,8 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 
 ### ✅ T0.1 — Plan et décisions
 
-- Objectif : ce plan, ADR-0316 (D1, D3 à D7) `Proposed`, et la ligne de `docs/tasks/README.md`.
-- Fichiers : `docs/tasks/inspector-open-points-tasks.md`, `docs/tasks/README.md`, `docs/decisions/0316-inspector-open-points-of-the-adoption.md`, `docs/decisions/README.md`.
+- Objectif : ce plan, ADR-0318 (D1, D3 à D7) `Proposed`, et la ligne de `docs/tasks/README.md`.
+- Fichiers : `docs/tasks/inspector-open-points-tasks.md`, `docs/tasks/README.md`, `docs/decisions/0318-inspector-open-points-of-the-adoption.md`, `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict` sans violation (en arrière-plan).
 - Commit : `docs(editor): plan the open points of the inspector adoption`
 - Validation faite : check-docs --strict, 0 violation (2026-12-14).
@@ -217,7 +217,7 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 
 ### ✅ T2.2 — Recette de l'auteur
 
-- Objectif : la recette de la validation globale, faite par l'auteur dans l'éditeur. ADR-0316 et MGUI ADR-0046 passent `Accepted` à la fusion.
+- Objectif : la recette de la validation globale, faite par l'auteur dans l'éditeur. ADR-0318 et MGUI ADR-0046 passent `Accepted` à la fusion.
 - Validation faite (2026-12-14) : recette de l'auteur OK dans l'éditeur de la branche (`05d9dbfe1`), sur SkinnedAnimationSample, CutsceneAudioLifetimeSample et SpriteCutsceneSample.
 
 ---
@@ -227,7 +227,7 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
 | O1 | Les points ouverts O1 du plan précédent (fonctionnalités P2, O8, O10 à O13 du plan inspector-control) restent hors de ce chantier | — |
-| O2 | Numéro d'ADR : `origin/main` a pris ADR-0316 et ADR-0317 depuis le début du chantier ; ADR-0316 de ce plan est à renuméroter à la fusion (fichier, index, références dans le code et les docs), comme ADR-0315 l'a été. MGUI ADR-0046 reste libre sur `origin/develop` | T2.2 |
+| O2 | ✅ Numéro d'ADR : `origin/main` a pris ADR-0316 et ADR-0317 pendant le chantier ; l'ADR de ce plan, numérotée ADR-0316 jusque-là, est renumérotée ADR-0318 à la fusion (fichier, index, références dans le code et les docs) et acceptée avec MGUI ADR-0046 | T2.2 |
 | O3 | Avis P4 du verifier (A2) : un geste ouvert (`EditorHistoryService.BeginGesture`) couvre tous les contextes ; ouvrir une autre transaction sur une pile déjà prise par le geste lèverait « A history transaction is already open. ». Aucun appelant ne le fait pendant un glissement | suite |
 
 ## Hors périmètre

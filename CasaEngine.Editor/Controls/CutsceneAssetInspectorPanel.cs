@@ -153,7 +153,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     /// <summary>
     /// Raised by <see cref="LoadAsset"/> before the session is replaced: a view that holds a value typed and not validated writes it
-    /// now, to the session it was typed for, instead of to the next one (ADR-0316, D3).
+    /// now, to the session it was typed for, instead of to the next one (ADR-0318, D3).
     /// </summary>
     internal event Action<CutsceneAssetInspectorPanel>? SessionReplacing;
 

@@ -290,7 +290,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return;
         }
 
-        // The tree is kept, so the focus stays where it is (ADR-0316, D6): the bus row lists the buses read again and keeps the
+        // The tree is kept, so the focus stays where it is (ADR-0318, D6): the bus row lists the buses read again and keeps the
         // selection (the asset is not touched).
         SoundBusChoices.TryLoadProjectMixer(out AudioMixerAsset projectMixer);
         _busChoices = SoundBusChoices.Resolve(projectMixer, _soundAsset.BusName);
@@ -677,7 +677,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             "Reference distance");
         spatial.Property(
             "nolimit",
-            // No limit is float.MaxValue, the default of a sound (ADR-0316, D6). Unchecking it gives the number its own maximum,
+            // No limit is float.MaxValue, the default of a sound (ADR-0318, D6). Unchecking it gives the number its own maximum,
             // the value the row showed while there was no limit.
             new InspectorProperty<bool>(
                     () => _soundAsset.MaxDistance == float.MaxValue,

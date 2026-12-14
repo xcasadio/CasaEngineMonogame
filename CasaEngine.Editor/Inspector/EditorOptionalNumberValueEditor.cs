@@ -8,7 +8,7 @@ using MGUI.Core.UI.Inspector;
 namespace CasaEngine.Editor.Inspector;
 
 /// <summary>
-/// A text box for a number that may have no value (ADR-0316, D3): it shows empty while the value is null, an empty text validated
+/// A text box for a number that may have no value (ADR-0318, D3): it shows empty while the value is null, an empty text validated
 /// clears the value, and a text that is not a number is refused with a message under the row (MGUI ADR-0046). Registered for
 /// <see cref="float"/>?, <see cref="int"/>? and <see cref="byte"/>? by <see cref="EditorInspectorOptions.CreateEditorRegistry"/>.
 /// The limits are checked by the property, which reports a refusal as its error.
