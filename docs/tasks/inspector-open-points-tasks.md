@@ -215,9 +215,10 @@ O5 et la première partie d'O6 sont clos sans code : le comportement est voulu.
   - build `CasaEngine.Editor.MonoGame.sln` 0 erreur ; suite complète 12044/12044 (relance du verifier) ; MGUI 5379/5379 ; check-docs `--strict` 0 violation ;
   - revue `verifier` : CONFIRMED, aucun constat P0 à P2. Avis P4 : A1 le refus de `CutsceneAssetInspectorPanel` pendant le Play garde son message de ligne sans journal (hors inventaire du plan, voulu) ; A2 un geste ouvert couvre tout le service, une autre transaction ouverte pendant un glissement lèverait (aucun appelant aujourd'hui), O3 ; A3 formulation de `editor-inspector.md` sur les rôles de cutscene, corrigée.
 
-### 🧪 T2.2 — Recette de l'auteur
+### ✅ T2.2 — Recette de l'auteur
 
 - Objectif : la recette de la validation globale, faite par l'auteur dans l'éditeur. ADR-0316 et MGUI ADR-0046 passent `Accepted` à la fusion.
+- Validation faite (2026-12-14) : recette de l'auteur OK dans l'éditeur de la branche (`05d9dbfe1`), sur SkinnedAnimationSample, CutsceneAudioLifetimeSample et SpriteCutsceneSample.
 
 ---
 
