@@ -23,6 +23,14 @@ public sealed class MoveByCutsceneActionData : CutsceneActionData
     /// <summary>Seconds of the play clock the move lasts; 0 (default) moves at once.</summary>
     public float Seconds { get; set; }
 
+    /// <summary>
+    /// How far the entity turns while it moves, in degrees: about the vertical axis of the world, positive counter-clockwise seen
+    /// from above (right-hand rule, as <c>yaw_offset_degrees</c> of <c>FaceEntity</c>), on top of its start orientation. Zero
+    /// (default) does not turn it and leaves its orientation alone. Not bounded: 450 turns a quarter more than a full turn
+    /// (ADR-0327).
+    /// </summary>
+    public float TurnDegrees { get; set; }
+
     /// <summary>What the loader found malformed, by JSON key. The validator reports these.</summary>
     public Dictionary<string, string> FormatErrors { get; } = new();
 }

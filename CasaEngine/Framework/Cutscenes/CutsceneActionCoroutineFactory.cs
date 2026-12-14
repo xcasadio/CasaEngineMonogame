@@ -595,7 +595,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case MoveByCutsceneActionData moveByAction:
                 {
-                    if (!TryStartMoveBy(moveByAction, world, owner, out SceneComponent byRoot, out Vector3 byFrom, out Vector3 byTo, out bool moves, out string moveByFailure))
+                    if (!TryStartMoveBy(moveByAction, world, owner, out SceneComponent byRoot, out Vector3 byFrom, out Vector3 byTo, out bool moves, out Quaternion byFromOrientation, out Vector3 byTurnAxis, out float byTurnRadians, out bool turns, out string moveByFailure))
                     {
                         FailPlay(owner, moveByFailure, playToken);
                         yield break;
@@ -619,12 +619,28 @@ internal static class CutsceneActionCoroutineFactory
                         {
                             byRoot.Position = Vector3.Lerp(byFrom, byTo, byProgress);
                         }
+
+                        // Only an action that turns writes the orientation, so one that does not leaves a turn made by
+                        // another action alone (ADR-0327).
+                        if (turns)
+                        {
+                            byRoot.Orientation = TurnedOrientation(byFromOrientation, byTurnAxis, byTurnRadians, byProgress);
+                        }
                     }
 
                     // The exact value, never what an interpolation lands on.
                     if (moves)
                     {
                         byRoot.Position = byTo;
+                    }
+
+                    if (turns)
+                    {
+                        byRoot.Orientation = TurnedOrientation(byFromOrientation, byTurnAxis, byTurnRadians, 1f);
+                    }
+
+                    if (moves || turns)
+                    {
                         ResetIfPlacement(owner, byRoot, moveByAction.Seconds);
                     }
 
@@ -1966,14 +1982,20 @@ internal static class CutsceneActionCoroutineFactory
     /// Works out the move of a MoveBy action when it starts. Everything is checked before anything changes, so a failure leaves
     /// the pose as it is. The target is the start position plus the offset turned by the start orientation, which is the frame
     /// of the entity at that moment: the entity keeps going the same way if it turns while it moves.
-    /// An offset of zero does not move the entity: <paramref name="moves"/> is false.
+    /// An offset of zero does not move the entity: <paramref name="moves"/> is false. A turn of zero does not turn it:
+    /// <paramref name="turns"/> is false. The turn is about <paramref name="turnAxis"/>, the vertical axis of the world, from
+    /// <paramref name="fromOrientation"/> (ADR-0327).
     /// </summary>
-    private static bool TryStartMoveBy(MoveByCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 from, out Vector3 to, out bool moves, out string failure)
+    private static bool TryStartMoveBy(MoveByCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 from, out Vector3 to, out bool moves, out Quaternion fromOrientation, out Vector3 turnAxis, out float turnRadians, out bool turns, out string failure)
     {
         root = null;
         from = Vector3.Zero;
         to = Vector3.Zero;
         moves = false;
+        fromOrientation = Quaternion.Identity;
+        turnAxis = Vector3.Up;
+        turnRadians = 0f;
+        turns = false;
         Entity entity = ResolveEntity(world, owner, action.EntityName);
         if (entity == null)
         {
@@ -1996,11 +2018,23 @@ internal static class CutsceneActionCoroutineFactory
 
         root = entity.RootComponent;
         from = root.Position;
-        to = from + Vector3.Transform(action.Offset, root.Orientation);
+        fromOrientation = root.Orientation;
+        to = from + Vector3.Transform(action.Offset, fromOrientation);
         moves = action.Offset != Vector3.Zero;
+        turns = action.TurnDegrees != 0f;
+        turnAxis = ResolveUp(world);
+        turnRadians = MathHelper.ToRadians(action.TurnDegrees);
         failure = null;
         return true;
     }
+
+    /// <summary>
+    /// The orientation of a turn at <paramref name="progress"/>: the start orientation, then a rotation about the world axis of
+    /// <paramref name="radians"/> times the progress. Cumulative, not a slerp from the start to the end, so it keeps the
+    /// direction and the turns of 360 degrees and more; the composition of <c>FaceEntity</c> (ADR-0327).
+    /// </summary>
+    private static Quaternion TurnedOrientation(Quaternion from, Vector3 axis, float radians, float progress)
+        => Quaternion.Normalize(Quaternion.Concatenate(from, Quaternion.CreateFromAxisAngle(axis, radians * progress)));
 
     /// <summary>
     /// Reads what a RestoreTransform action needs when it starts: the local pose of the root component now, and the one the play

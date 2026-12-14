@@ -123,13 +123,15 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 
 ## Phase 1 — `turn_degrees` de `MoveBy` (ADR-0327)
 
-### ⏳ T1.1 — Donnée, format, validateur, exécution
+### ✅ T1.1 — Donnée, format, validateur, exécution
 
 - Objectif : `MoveByCutsceneActionData.TurnDegrees` (`turn_degrees`, défaut 0) ; écrite si non nulle, lue par `ReadNumber` ; erreur de format au validateur ; au départ, `turns = TurnDegrees != 0` et l'angle en radians ; dans la boucle, l'orientation écrite par la forme de P10 si `turns` ; à la fin, l'orientation exacte ; `ResetIfPlacement` si `moves || turns` ; la durée ne change pas.
 - Fichiers : `MoveByCutsceneActionData.cs`, `CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutsceneActionCoroutineFactory.cs`, `CasaEngine.Tests/Cutscenes/MoveByCutsceneActionTests.cs`.
 - Tests : aller-retour de la clé ; fichier sans la clé inchangé à l'écriture ; erreur de format ; −90° en 0 s ; 450° en 1 s, exact à la fin, 225° à mi-course, au pas du jeu et sur le monde ; rotation nulle qui laisse une rotation extérieure intacte ; décalage dans l'orientation de départ quand la rotation tourne ; aucune allocation pendant l'interpolation ; corps cinématique qui suit la rotation.
 - Validation : builds et tests.
 - Commit : `feat(cutscene): turn an entity during MoveBy with turn_degrees`.
+
+- Fait (2026-12-14) : `MoveByCutsceneActionData.TurnDegrees` (`turn_degrees`, 0 par défaut) ; écrite par le sérialiseur seulement si non nulle, lue par `ReadNumber`, erreur de format nommée au validateur, aucune borne. `TryStartMoveBy` rend aussi l'orientation de départ, l'axe `ResolveUp(world)`, l'angle en radians et `turns = TurnDegrees != 0` ; la boucle écrit `Normalize(Concatenate(from, CreateFromAxisAngle(up, rad·p)))` seulement si `turns` (petite fonction `TurnedOrientation`, sans allocation) ; à la fin, l'orientation exacte (p = 1) ; `ResetIfPlacement` si `moves || turns` ; la durée ne change pas ; le décalage reste calculé une fois au départ avec l'orientation de départ. 14 tests ajoutés dans `MoveByCutsceneActionTests` : clé écrite seulement si non nulle et aller-retour, erreurs de format (3 valeurs) et absence de borne, −90° en 0 s, 450° en 1 s sur le monde et au pas du jeu (112,5° / 225° / 337,5° aux pas, exact à la fin, là où un slerp de 90° donnerait 22,5°), axe du monde après une orientation de départ inclinée, décalage dans l'orientation de départ avec une rotation de 180°, rotation nulle qui laisse une rotation extérieure intacte, rotation sans décalage qui dure sa durée, corps cinématique, aucune allocation. Mesures : `CasaEngine.MonoGame.sln` 310 avertissements, `CasaEngine.Editor.MonoGame.sln` 563 (comme au départ), 0 erreur ; aucun avertissement nouveau dans les fichiers touchés ; filtre `MoveByCutsceneActionTests` 44 réussis ; suite complète 12404 réussis, 0 échec, 0 ignoré. La ligne de l'index `docs/tasks/README.md` passe à T1.1 ✅.
 
 ### ⏳ T1.2 — Éditeur de `turn_degrees`
 

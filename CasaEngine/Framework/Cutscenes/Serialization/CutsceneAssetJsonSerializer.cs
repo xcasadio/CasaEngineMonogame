@@ -481,6 +481,11 @@ public static class CutsceneAssetJsonSerializer
 
                 node["offset"] = SaveVector3(moveByAction.Offset);
                 node["seconds"] = moveByAction.Seconds;
+                if (moveByAction.TurnDegrees != 0f)
+                {
+                    node["turn_degrees"] = moveByAction.TurnDegrees;
+                }
+
                 break;
 
             case RestoreTransformCutsceneActionData restoreTransformAction:
@@ -786,6 +791,7 @@ public static class CutsceneAssetJsonSerializer
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Offset = ReadVector3(node, "offset", action.FormatErrors) ?? Vector3.Zero;
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.TurnDegrees = ReadNumber(node, "turn_degrees", action.FormatErrors) ?? 0f;
         return action;
     }
 

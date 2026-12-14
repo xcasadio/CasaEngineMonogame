@@ -377,6 +377,7 @@ public static class CutsceneValidator
                 ValidateRequiredString(moveByAction.EntityName, "entity", moveByAction.FormatErrors, path, "MoveBy", result);
                 ReportFormatError("offset", moveByAction.FormatErrors, path, "MoveBy", result);
                 ReportFormatError("seconds", moveByAction.FormatErrors, path, "MoveBy", result);
+                ReportFormatError("turn_degrees", moveByAction.FormatErrors, path, "MoveBy", result);
                 if (!moveByAction.FormatErrors.ContainsKey("seconds") && moveByAction.Seconds < 0f)
                 {
                     result.AddError(path, "MoveBy.seconds must be greater than or equal to zero.");
