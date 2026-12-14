@@ -5,7 +5,7 @@ namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
 /// Replaces the list of roles of a cutscene (ADR-0302), and, for a rename, the <c>$role</c> references of the actions that
-/// target the renamed role, in their <c>entity</c> and <c>toward</c> fields. It is one history entry. Undoing puts back the old list and the old references, and it clears the
+/// target the renamed role, in their <c>entity</c>, <c>toward</c> and <c>follow</c> fields. It is one history entry. Undoing puts back the old list and the old references, and it clears the
 /// format error and the load loss of the list, which undoing restores: whoever rewrites the list has answered them.
 /// </summary>
 public sealed class SetCutsceneRolesCommand : IEditorCommand

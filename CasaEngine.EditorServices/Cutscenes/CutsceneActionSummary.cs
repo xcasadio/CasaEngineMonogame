@@ -39,7 +39,7 @@ public static class CutsceneActionSummary
             HideSpriteCutsceneActionData hideSprite => $"{action.Type}  {Text(hideSprite.EntityName)}",
             PlayVideoSpriteCutsceneActionData playVideoSprite => $"{action.Type}  {Text(playVideoSprite.EntityName)}",
             StartVideoSpriteCutsceneActionData startVideoSprite => $"{action.Type}  {Text(startVideoSprite.EntityName)}",
-            PlayCameraTrackCutsceneActionData playCameraTrack => $"{action.Type}  {Text(playCameraTrack.EntityName)}",
+            PlayCameraTrackCutsceneActionData playCameraTrack => $"{action.Type}  {Text(playCameraTrack.EntityName)}{CameraFollowSuffix(playCameraTrack)}",
             StartCameraTrackCutsceneActionData startCameraTrack => $"{action.Type}  {Text(startCameraTrack.EntityName)}",
             MoveSpriteCutsceneActionData moveSprite => $"{action.Type}  {Text(moveSprite.EntityName)} → ({Number(moveSprite.X)}, {Number(moveSprite.Y)}) @ {Number(moveSprite.Speed)}",
             TintSpriteCutsceneActionData tintSprite => $"{action.Type}  {Text(tintSprite.EntityName)} → {Hex(tintSprite.Color)} over {Number(tintSprite.Duration)} s",
@@ -64,6 +64,12 @@ public static class CutsceneActionSummary
         => EntitySuffix(playSound.EntityName)
            + (string.IsNullOrEmpty(playSound.EntityName) || string.IsNullOrEmpty(playSound.Bone) ? string.Empty : $":{playSound.Bone}")
            + (playSound.Follow ? "  (follow)" : string.Empty);
+
+    /// <summary>What a camera track follows (ADR-0320): "  follows entity", "  follows entity:bone", nothing when <c>follow</c> is not given.</summary>
+    private static string CameraFollowSuffix(PlayCameraTrackCutsceneActionData playCameraTrack)
+        => string.IsNullOrEmpty(playCameraTrack.FollowName)
+            ? string.Empty
+            : $"  follows {playCameraTrack.FollowName}" + (string.IsNullOrEmpty(playCameraTrack.Bone) ? string.Empty : $":{playCameraTrack.Bone}");
 
     private static string LifetimeSuffix(CutsceneAudioLifetime lifetime) => lifetime == CutsceneAudioLifetime.World ? string.Empty : "  (game)";
 

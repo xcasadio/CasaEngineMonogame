@@ -118,6 +118,18 @@ public static class CutsceneReadOnlyDocumentBuilder
 
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 node.AddProperty("entity", playCameraTrackAction.EntityName ?? string.Empty);
+
+                // ADR-0320: the entity and the bone that the camera follows, each only when given, as they are saved.
+                if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName))
+                {
+                    node.AddProperty("follow", playCameraTrackAction.FollowName);
+                }
+
+                if (!string.IsNullOrEmpty(playCameraTrackAction.Bone))
+                {
+                    node.AddProperty("bone", playCameraTrackAction.Bone);
+                }
+
                 break;
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
