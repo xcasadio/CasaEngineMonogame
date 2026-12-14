@@ -20,6 +20,11 @@ namespace CasaEngine.Framework.Audio.Streaming;
 /// MonoGame refuses IsLooped on a dynamic voice. The first pass plays the whole file; every later pass starts at the
 /// loop start. A read stops at the end of the data, so each seam submits one buffer shorter than the others.
 /// </para>
+/// <para>
+/// A sound that is not a <see cref="SoundAsset"/> is played from a reader the caller opened, with
+/// <see cref="Play(WavStreamReader, string, object, bool)"/>; such a track can be created without starting
+/// (<see cref="Start"/>) and reports the frames it has played (<see cref="TryGetPlayedFrames"/>).
+/// </para>
 /// </remarks>
 public sealed class MusicPlayer : IDisposable
 {
@@ -119,38 +124,98 @@ public sealed class MusicPlayer : IDisposable
         // The bound game parameters are the starting values of the voice, set before it starts (plan decision P39).
         _service.BindSoundParameters(voice, asset);
 
-        var index = TakeTrackSlot();
-        var track = _tracks[index];
-        track.Reader = reader;
-        track.BytesPerSecond = reader.Format.BytesPerSecond;
-        track.HandedPosition = 0;
-        track.Voice = voice;
-        track.IsLooped = asset.IsLooped;
-        track.LoopStartSample = ResolveLoopStart(asset, reader);
-        track.IsFinishing = false;
-        track.InUse = true;
-        ActiveTrackCount++;
-
-        // Queue ahead before starting, so the first frame cannot starve.
-        FillQueue(track);
-
-        if (_useWorker && !track.IsFinishing)
-        {
-            // From here on only the worker touches the reader.
-            _worker ??= new StreamingWorker(_scratchBuffer.Length, _queuedBufferTarget * 2);
-            track.Channel = _worker.Acquire(reader, track.IsLooped, track.LoopStartSample, asset.Name);
-            track.Reader = null;
-        }
-
-        _service.StartVoice(voice);
+        var handle = AttachTrack(reader, voice, asset.IsLooped, ResolveLoopStart(asset, reader), asset.Name, start: true);
 
         if (fadeInSeconds > 0f)
         {
             _service.FadeVoice(voice, targetParameters.Volume, fadeInSeconds);
         }
 
-        return new MusicTrackHandle(index, track.Generation);
+        return handle;
     }
+
+    /// <summary>
+    /// Plays the audio of a reader the caller opened, for a sound that is not a <see cref="SoundAsset"/>, such as a wav
+    /// stored inside another file (see <see cref="WindowedReadStream"/>). The track is never looped, runs at the volume
+    /// and pitch of <see cref="AudioVoiceParameters.Default"/> and has every command of a track: <see cref="Stop"/>,
+    /// <see cref="Pause"/>, <see cref="Resume"/>, <see cref="FadeVolume"/>.
+    /// </summary>
+    /// <remarks>
+    /// The player owns <paramref name="reader"/> from this call on and disposes it when the track ends, whatever the
+    /// result, including when no track could be started. Returns <see cref="MusicTrackHandle.None"/> when the player is
+    /// disposed or the service refuses the voice (no streaming support, no voice left, a sample rate the backend does not
+    /// accept).
+    /// </remarks>
+    /// <param name="reader">The audio to play.</param>
+    /// <param name="busName">The bus the voice goes through.</param>
+    /// <param name="owner">The owner of the voice, whose voices <see cref="AudioService.StopVoicesOwnedBy"/> stops. May be null.</param>
+    /// <param name="start">
+    /// True starts the voice at once. False creates it and queues its first buffers but leaves it silent and still, until
+    /// <see cref="Start"/> is called.
+    /// </param>
+    public MusicTrackHandle Play(WavStreamReader reader, string busName, object owner, bool start)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentException.ThrowIfNullOrEmpty(busName);
+
+        if (_isDisposed)
+        {
+            reader.Dispose();
+            return MusicTrackHandle.None;
+        }
+
+        var voice = _service.PlayStream(
+            reader.Format.SampleRate,
+            reader.Format.ChannelCount,
+            busName,
+            AudioVoiceParameters.Default,
+            owner);
+
+        if (!voice.IsValid)
+        {
+            reader.Dispose();
+            return MusicTrackHandle.None;
+        }
+
+        return AttachTrack(reader, voice, isLooped: false, loopStartSample: 0, busName, start);
+    }
+
+    /// <summary>
+    /// Starts a track created with <c>start: false</c>. Does nothing for a track that already started, for a stale
+    /// handle, and does not resume a paused track (see <see cref="Resume"/>).
+    /// </summary>
+    public void Start(MusicTrackHandle track)
+    {
+        if (TryGetTrack(track, out var entry) && !entry.IsStarted)
+        {
+            entry.IsStarted = true;
+            _service.StartVoice(entry.Voice);
+        }
+    }
+
+    /// <summary>
+    /// Gets the frames of the track the mixer has played since its start, at the sample rate of the file, which is the
+    /// played position of the voice (see <see cref="AudioService.TryGetPlayedFrames"/>). Returns false, with 0, for a
+    /// stale handle and when the backend reports no position for streams; true with 0 for a track not started yet.
+    /// Allocation free.
+    /// </summary>
+    public bool TryGetPlayedFrames(MusicTrackHandle track, out long frames)
+    {
+        if (TryGetTrack(track, out var entry))
+        {
+            return _service.TryGetPlayedFrames(entry.Voice, out frames);
+        }
+
+        frames = 0;
+        return false;
+    }
+
+    /// <summary>
+    /// Same as <see cref="TryGetPlayedFrames"/> for a caller that does not need to tell "no position" from "nothing
+    /// played yet": returns 0 in both cases.
+    /// </summary>
+    public long GetPlayedFrames(MusicTrackHandle track)
+        => TryGetPlayedFrames(track, out var frames) ? frames : 0;
 
     /// <summary>Stops a track, immediately or after a fade out.</summary>
     public void Stop(MusicTrackHandle track, float fadeOutSeconds = 0f)
@@ -392,6 +457,51 @@ public sealed class MusicPlayer : IDisposable
     }
 
     /// <summary>
+    /// Takes a track slot for a voice that exists, queues the first buffers before the voice starts so its first frame
+    /// cannot starve, hands the reader to the worker when there is one, and starts the voice unless told not to.
+    /// </summary>
+    private MusicTrackHandle AttachTrack(
+        WavStreamReader reader,
+        AudioVoiceHandle voice,
+        bool isLooped,
+        long loopStartSample,
+        string name,
+        bool start)
+    {
+        var index = TakeTrackSlot();
+        var track = _tracks[index];
+        track.Reader = reader;
+        track.BytesPerSecond = reader.Format.BytesPerSecond;
+        track.HandedPosition = 0;
+        track.Voice = voice;
+        track.IsLooped = isLooped;
+        track.LoopStartSample = loopStartSample;
+        track.IsFinishing = false;
+        track.IsStarted = false;
+        track.InUse = true;
+        ActiveTrackCount++;
+
+        FillQueue(track);
+
+        if (_useWorker && !track.IsFinishing)
+        {
+            // From here on only the worker touches the reader.
+            _worker ??= new StreamingWorker(_scratchBuffer.Length, _queuedBufferTarget * 2);
+            track.Channel = _worker.Acquire(reader, track.IsLooped, track.LoopStartSample, name);
+            track.Reader = null;
+        }
+
+        var handle = new MusicTrackHandle(index, track.Generation);
+
+        if (start)
+        {
+            Start(handle);
+        }
+
+        return handle;
+    }
+
+    /// <summary>
     /// The frame a looped track goes back to, checked once here (never in <see cref="Update"/>): the loop start of the
     /// asset, or 0 with a warning when it is at or past the end of the data. Not looped: 0, the field is not read.
     /// </summary>
@@ -517,6 +627,7 @@ public sealed class MusicPlayer : IDisposable
         track.Voice = AudioVoiceHandle.None;
         track.InUse = false;
         track.IsFinishing = false;
+        track.IsStarted = false;
         track.IsLooped = false;
         track.LoopStartSample = 0;
         track.Generation++;
@@ -533,6 +644,7 @@ public sealed class MusicPlayer : IDisposable
         public bool IsLooped;
         public long LoopStartSample;
         public bool IsFinishing;
+        public bool IsStarted;
         public bool InUse;
         public int Generation;
     }

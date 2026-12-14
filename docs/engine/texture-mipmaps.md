@@ -1,5 +1,10 @@
 # Texture mipmaps from the loader
 
+> **Status:** Implemented
+> **Verified against:** `5dce7cc7`
+> **Summary:** How `Texture2DLoader.GenerateMipmaps` and the `generate_mipmaps` field of a `.texture` asset build a CPU mipmap chain through `MipmapChain`, with limits and the device check in the static shadow demo.
+> **Code:** `CasaEngine/Framework/Assets/Loaders/Texture2DLoader.cs`, `CasaEngine/Framework/Assets/Loaders/MipmapChain.cs`, `CasaEngine/Framework/Assets/Textures/Texture.cs`
+
 `Texture2DLoader` can build the mipmap chain of the textures it loads. Decision: ADR-0101, and ADR-0124 for the `.texture` asset field. Related: ADR-0100 (a tiled detail texture needs mipmaps at a distance).
 
 ## Loading with mipmaps
@@ -10,7 +15,7 @@ var texture = (Texture2D)loader.LoadAsset(path, assetContentManager);
 // texture.LevelCount == floor(log2(max(width, height))) + 1
 ```
 
-`GenerateMipmaps` is **false by default**: nothing changes for a project that does not set it (one level, as `Texture2D.FromStream` returns it). When true:
+`GenerateMipmaps` is **false by default** (one level, as `Texture2D.FromStream` returns it). When true:
 
 - level 0 is the decoded image, bit for bit;
 - level `i` has `max(1, width >> i)` x `max(1, height >> i)` pixels (the MonoGame convention), down to 1 x 1;
@@ -32,7 +37,7 @@ A game that loads its textures by id, from assets, sets `generate_mipmaps` in th
 }
 ```
 
-- The field is optional and false when absent: a file without it loads as before, and `Texture.Resource` is the shared image at one level.
+- The field is optional and false when absent: a file without it loads with `Texture.Resource` as the shared image at one level.
 - When true, `Texture.GenerateMipmaps` is true and `Texture.Load(AssetContentManager)` builds the chain once: it reads the level 0 pixels of the shared image, creates its own `Color` texture with the full chain (`MipmapChain.UploadChain`) and gives the handle on the shared image back. `Texture.Resource` is that owned texture; later `Load` calls (materials, meshes, sprites, tile maps share a `Texture`) leave it as it is.
 - The shared image itself is not modified: its other users still see one level, and `AssetContentManager.CollectUnreferenced` frees it when nobody holds it.
 - `Texture.Dispose` frees the owned texture. After a device loss, `OnDeviceReset` rebuilds the chain from the current image.

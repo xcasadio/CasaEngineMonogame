@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.Physics;
 /// <summary>
 /// ADR-0047: the field stage of <see cref="CharacterControllerComponent"/> stops at the dynamic obstacles of a
 /// <see cref="World.MovementObstacleProbe"/> with the exact contact of ADR-0045, and the contact report says which
-/// obstacle shortened each axis (T-ENG-1 to T-ENG-12 of <c>ai-agent/tasks/field-movement-obstacles-tasks.md</c>).
+/// obstacle shortened each axis (T-ENG-1 to T-ENG-12 of <c>docs/tasks/field-movement-obstacles-tasks.md</c>).
 /// The mover is a 20 x 14 x 32 box (half extents 10 x 7) on a flat field of 72 x 72 cells of 16 px, Z up
 /// (h1 = X, h2 = Y); the test probe uses semi-open boxes [min ; max) on X, Y and Z.
 /// </summary>
@@ -432,7 +432,9 @@ public class CharacterControllerMovementObstacleTests
         var rig = CreateRig(new Vector3(968f, 520f, 48f), world);
         ConfigureForUpdate(rig.Controller);
         rig.Controller.SetMoveIntent(new Vector2(0f, 1f));
-        world.Entities.Add(rig.Pawn);
+        // The rig is not entered (it has no game for a physics context), so the controller does not become active and
+        // register by itself (ADR-0257): the test registers it, which is what its OnEnable does.
+        world.CharacterMotion.Register(rig.Controller);
         world.CharacterMotion.FixedTimeStep = 0.02f;
 
         world.CharacterMotion.Update(FrameTime.FromElapsedTime(0.04f, 1));

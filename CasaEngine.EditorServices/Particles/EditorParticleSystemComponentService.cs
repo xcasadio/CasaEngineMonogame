@@ -46,11 +46,8 @@ public static class EditorParticleSystemComponentService
             entity.AddComponent(component);
         }
 
-        component.Initialize();
-        if (entity.World != null)
-        {
-            component.InitializeWithWorld(entity.World);
-        }
+        // The three placements enter the component themselves when the entity is initialized and in a world, once
+        // (ADR-0250): a second InitializeWithWorld would restart the effect (L40).
     }
 
     public static void DetachComponent(Entity entity, ParticleSystemComponent component, ParticleSystemComponentAttachment attachment)

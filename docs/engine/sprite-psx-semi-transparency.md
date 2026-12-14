@@ -1,5 +1,10 @@
 # Sprite PSX semi-transparency
 
+> **Status:** Implemented
+> **Verified against:** `bf5aa3c2`
+> **Summary:** Sprites, background layers and free quads can carry a PSX semi-transparency mode drawn as two entries on disjoint alpha windows; the document covers the data field, the drawing rule, `DrawPsxQuad` and limits.
+> **Code:** `SpritePsxSemiTransparency`, `SpriteData.PsxSemiTransparency`, `SpriteRendererComponent.DrawSprite`, `SpriteRendererComponent.DrawPsxQuad`, `CasaEngine/Content/Shaders/PsxQuad.fx`
+
 Decisions: see ADR-0051 and, for the background layers, ADR-0053; for the quads with four free vertices, ADR-0068.
 
 A sprite can carry a PSX semi-transparency mode, so that the semi-transparent texels of its sheet (the PSX "STP" texels, stored at
@@ -9,7 +14,7 @@ alpha 128) blend with the scene the way the PSX GPU blends them, while the opaqu
 
 `SpriteData.PsxSemiTransparency` (`SpritePsxSemiTransparency`): `None` (default), `Mode0`, `Mode1`, `Mode2`, `Mode3`. In the `.sprite`
 file the field is `psx_semi_transparency`, written by name and **only when it is not `None`**: a sprite file without the field reads
-as `None`, so existing files keep their bytes. An unknown name is logged and read as `None`.
+as `None`. An unknown name is logged and read as `None`.
 
 | Mode | PSX rate | Blend of the STP texels |
 |---|---|---|
@@ -27,7 +32,7 @@ same sort key**, on two disjoint windows of the texel's raw alpha (shader parame
 1. opaque texels, window `(0.75 ; 1]`, opaque blend state;
 2. STP texels, window `(0.25 ; 0.75]`, blend state of the mode.
 
-A part without a mode stays one entry on the neutral window `(-1 ; 2]`, which rejects nothing: nothing changes for it. The doubling
+A part without a mode stays one entry on the neutral window `(-1 ; 2]`, which rejects nothing. The doubling
 depends only on the PSX mode, never on `SpriteBlendMode`. The window tests the raw alpha with point sampling (the renderer's
 sampler); every draw path that uses the sprite effect sets its window, so none leaks into the next draw. The path by `zOrder` (an
 entity without `DepthSortable2DComponent`) stays opaque.
@@ -38,7 +43,7 @@ entity without `DepthSortable2DComponent`) stays opaque.
 `None`, `ScrollingLayerComponent.Submit` (each covering quad) and `CellularLayerComponent.Submit` (each cell) call an internal overload
 of `SpriteRendererComponent.DrawSprite` (`Texture2D`, source rectangle, origin, position, rotation, scale, colour, z, sort key, effects,
 scissor, mode) that queues the same two entries as above, with the same sort key and z, and the `Blend` of the layer is ignored; the
-per-cell sort offset of ADR-0052 is kept. With `None` the layers draw one entry with their `Blend`, as before. The `Sprite` overloads
+per-cell sort offset of ADR-0052 is kept. With `None` the layers draw one entry with their `Blend`. The `Sprite` overloads
 of `DrawSprite` are not redirected to it.
 
 The tint overlay of the scrolling layers (`ScrollingTintDefinition`) takes a mode through a three-argument constructor (ADR-0066). A
@@ -66,8 +71,6 @@ renderer.DrawPsxQuad(texture, new Rectangle(sx, sy, w, h), topLeft, topRight, bo
   read from the projection and the viewport): coverage by the top-left corner of the screen pixel, texel `floor(u(p) + 1/2)` with
   p = ((sx + 1/2) / k - 1/2, (sy + 1/2) / k - 1/2). Exact at k = 1; a 1:1 quad equals the rectangle path at every factor; a
   deformed quad at k > 1 is smoother than the PS1 enlarged.
-- The demo `PSX free quads`, which dumped its back-buffer to prove this on a device, was removed from `CasaEngine.Demos` on
-  2026-10-08 (commit `07e354d0`); see "Demos" below.
 
 ## Limits
 
@@ -79,18 +82,13 @@ renderer.DrawPsxQuad(texture, new Rectangle(sx, sy, w, h), topLeft, topRight, bo
 
 ## Capacity
 
-The sprite queue of `SpriteRendererComponent` is no longer capped at 10 000 entries: the vertex staging array and the vertex buffer
+The sprite queue of `SpriteRendererComponent` is not capped at 10 000 entries (`NbSprites`, the initial size): the vertex staging array and the vertex buffer
 grow with the queue (they never shrink). The index buffer (six indices) does not change.
 
-## Demos
+## Tests
 
-The behaviour was proved on a device by three demos that read their own back-buffer in process and compared it with the
-expected pixels to within one level per channel: `PSX sprite semi-transparency`, `Sprite queue capacity` and
-`Background layers PSX semi-transparency` (scrolling and cellular layers from PNG sheets). They were removed from
-`CasaEngine.Demos` on 2026-10-08 with the other PSX validation demos (commit `07e354d0`), and no demo shows this feature
-today. Their sources stay in the git history, under `CasaEngine.Demos/Demos/PsxSemiTransparency/`; the PNG sheets of the
-last one are still in `CasaEngine.Demos/Content/PsxBackdropLayers/`, unused.
+No demo shows this feature. `CasaEngine.Demos/Content/PsxBackdropLayers/` holds PNG sheets that no demo source references.
 
-What still checks the feature, without a device: `SpriteRendererComponentPsxSemiTransparencyTests`,
+What checks the feature, without a device: `SpriteRendererComponentPsxSemiTransparencyTests`,
 `SpriteDataPsxSemiTransparencyTests`, `ScrollingLayerPsxSemiTransparencyTests` and `CellularLayerPsxSemiTransparencyTests`
 (`CasaEngine.Tests`). They check what is submitted to the renderer, not the pixels drawn.

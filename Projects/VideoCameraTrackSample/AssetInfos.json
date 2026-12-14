@@ -1,0 +1,52 @@
+{
+  "asset_infos": [
+    {
+      "id": "ff88102d-e13b-40a7-bf89-b68791dbd6af",
+      "name": "CameraTrackWorld",
+      "file_name": "CameraTrackWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "f00ad1fc-e922-40df-b87d-f27441415558",
+      "name": "PlayCameraTrack",
+      "file_name": "Cutscenes\\play.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "6a706fc8-d11e-4194-bc5b-390478100223",
+      "name": "clip",
+      "file_name": "Videos\\clip.mdecvideo",
+      "asset_type": "mdecvideo"
+    },
+    {
+      "id": "95f9e951-4d9f-46b5-8b63-20e73cca9280",
+      "name": "orbit",
+      "file_name": "Tracks\\orbit.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
+      "id": "7e6155ba-e11d-493e-94ff-9b68e13eabc1",
+      "name": "box-image",
+      "file_name": "Images\\box.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "31ef6782-83e4-4ed6-a6e2-66fe7801b270",
+      "name": "box-texture",
+      "file_name": "Images\\box.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "05a604cd-240f-443c-bdd1-6181843ba27f",
+      "name": "box-material",
+      "file_name": "Models\\box.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+      "name": "box-model",
+      "file_name": "Models\\box.staticModel",
+      "asset_type": "staticmodel"
+    }
+  ]
+}

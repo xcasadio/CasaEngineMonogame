@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Audio;
@@ -13,15 +15,18 @@ using CasaEngine.Framework.Audio.Streaming;
 using CasaEngine.Framework.Configuration;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using Newtonsoft.Json.Linq;
 using Thickness = MonoGame.Extended.Thickness;
 
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// Inspector for a <c>.sound</c> asset: audio file, variation audio files, volume, pitch, volume and
-/// pitch variation ranges, voice priority, loop, target bus, streaming, spatial mode, distance model, distances, rolloff
-/// and Doppler factor, the count of parameter bindings, plus a preview.
+/// Document for a <c>.sound</c> asset (ADR-0307): the tab shows the drawing of the main audio file and the Play and Stop
+/// buttons (<see cref="CreateContent"/>); the parameters are in the editor's Inspector while the tab is the active document
+/// (<see cref="CreateInspectorContent"/>): audio file, variation audio files, volume, pitch, volume and pitch variation ranges,
+/// voice priority, loop, target bus, streaming, spatial mode, distance model, distances, rolloff and Doppler factor, the count
+/// of parameter bindings, with Save and Reload.
 /// </summary>
 /// <remarks>
 /// The preview is routed to the Editor bus, never to the game buses: it must not be silenced by
@@ -32,6 +37,19 @@ namespace CasaEngine.Editor.Controls;
 /// </remarks>
 public sealed class SoundAssetInspectorPanel : IDisposable
 {
+    private const string VariationSnapshotKey = "__variation_entries";
+
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "sound";
+
+    /// <summary>Editor key of an audio file selector, limited to the formats the engine decodes.</summary>
+    internal const string AudioFileEditorKey = "sound-audio-file";
+
+    /// <summary>Editor key of the bus drop-down (<see cref="SoundBusValueEditor"/>).</summary>
+    internal const string BusEditorKey = "sound-bus";
+
+    /// <summary>What a new sound holds: the value a row goes back to when it is reset.</summary>
+    private static readonly SoundAsset Defaults = new();
     private const float MaxDistanceRange = 100000f;
     private const float MaxRolloffRange = 10f;
     private const float MaxDopplerRange = 10f;
@@ -42,42 +60,44 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     /// <summary>Tag of the line under the drawing (duration, sample rate and channels, or why there is no drawing).</summary>
     internal const string WaveformTextTag = "sound-waveform-text";
 
-    /// <summary>The colour of the entry of a bus that neither the engine nor the project mixer asset has.</summary>
-    private static readonly Microsoft.Xna.Framework.Color UnknownBusColor = Microsoft.Xna.Framework.Color.Orange;
-
     private readonly MGWindow _window;
     private readonly HostedEditorGameAdapter _editorRuntime;
+    private readonly Action _onPreviewReplaced;
     private readonly WaveformEnvelopeSource _waveformSource = new();
 
-    private MGDockPanel _root;
+    private MGElement _root;
+    private MGElement _inspectorRoot;
+    private string _statusMessage = "Open a .sound asset from the Content Browser.";
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
-    private MGStackPanel _fieldStack;
+    private MGInspector _inspector;
 
     private SoundAsset _soundAsset;
     private string _loadedRelativePath;
     private bool _isDirty;
-    private bool _suppressControlCallbacks;
+    private Guid _waveformAudioFileId;
+    private readonly DocumentInspectorHistory _history;
 
-    private MGComboBox<SoundBusChoice> _busCombo;
     private List<SoundBusChoice> _busChoices = new();
+    // The bus editors the inspector created (it keeps them in its pool): RefreshBusChoices lists the buses again in the one bound.
+    private readonly List<SoundBusValueEditor> _busEditors = new();
 
     private AudioWaveformResult _waveformResult;
     private MGTextBlock _waveformText;
 
-    private AudioVoiceHandle _previewVoice = AudioVoiceHandle.None;
-    private MusicTrackHandle _previewTrack = MusicTrackHandle.None;
 
     public SoundAssetInspectorPanel(MGWindow window)
+        : this(window, null)
     {
-        _window = window;
     }
 
     internal SoundAssetInspectorPanel(MGWindow window, HostedEditorGameAdapter editorRuntime)
     {
         _window = window;
         _editorRuntime = editorRuntime;
+        _onPreviewReplaced = OnPreviewReplaced;
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.Sound, OnDocumentChanged, CaptureSnapshot, RestoreSnapshot);
     }
 
     public SoundAsset LoadedSoundAsset => _soundAsset;
@@ -87,6 +107,20 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     public bool IsDirty => _isDirty;
 
     public event Action<SoundAssetInspectorPanel> DirtyStateChanged;
+
+    /// <summary>
+    /// Gives the panel the id of its history context (the id of its tab). From then on every change made from the Inspector
+    /// is an entry of the editor history (ADR-0315, D2) and the modified state of the document is the history's, not the panel's
+    /// own flag; without it a change only marks the panel modified.
+    /// </summary>
+    public void SetHistoryContextId(string historyContextId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(historyContextId);
+        _history.ContextId = historyContextId;
+    }
+
+    /// <summary>True when the document is modified: its history says so, or a change that no history holds marked the panel.</summary>
+    public bool IsModified => _isDirty || _history.IsModified;
 
     public static bool TryLoadAsset(string fullPath, out SoundAsset soundAsset)
     {
@@ -120,11 +154,61 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// The tab: the Play and Stop buttons and the drawing of the main audio file with the line about it. Built on first call and
+    /// returned afterwards; the parameters are in <see cref="CreateInspectorContent"/>.
+    /// </summary>
     public MGElement CreateContent()
     {
         if (_root != null)
         {
             return _root;
+        }
+
+        var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 4,
+            Margin = new Thickness(8, 6, 8, 8),
+        };
+        toolbar.TryAddChild(CreateButton("Play", PlayPreview));
+        toolbar.TryAddChild(CreateButton("Stop", StopPreview));
+
+        var envelope = new AudioEnvelopeControl(_window, _waveformSource)
+        {
+            ShowLevelMarks = false,
+            Tag = WaveformEnvelopeTag,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(8, 0, 8, 2),
+        };
+        _waveformText = new MGTextBlock(_window, DescribeWaveform(_waveformResult))
+        {
+            Margin = new Thickness(8, 0, 8, 8),
+            VerticalAlignment = VerticalAlignment.Top,
+            Opacity = 0.7f,
+            Tag = WaveformTextTag,
+        };
+
+        var root = new MGDockPanel(_window);
+        root.TryAddChild(toolbar, Dock.Top);
+        root.TryAddChild(envelope, Dock.Top);
+        root.TryAddChild(_waveformText, Dock.Top);
+        _root = root;
+        return _root;
+    }
+
+    /// <summary>The inspector control of the panel, created by <see cref="CreateInspectorContent"/>. For tests.</summary>
+    internal MGInspector Inspector => _inspector;
+
+    /// <summary>
+    /// The Inspector content of the tab: the sound name and file, the status line, Save and Reload and, in an
+    /// <see cref="MGInspector"/>, the parameters. Shown by the
+    /// editor's Inspector while the tab is the active document; built on first call and returned afterwards.
+    /// </summary>
+    public MGElement CreateInspectorContent()
+    {
+        if (_inspectorRoot != null)
+        {
+            return _inspectorRoot;
         }
 
         _headerText = new MGTextBlock(_window, "[b]Sound Inspector[/b]")
@@ -140,7 +224,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             WrapText = true,
         };
 
-        _statusText = new MGTextBlock(_window, "Open a .sound asset from the Content Browser.")
+        _statusText = new MGTextBlock(_window, _statusMessage)
         {
             Margin = new Thickness(8, 0, 8, 8),
             Opacity = 0.7f,
@@ -152,29 +236,30 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             Spacing = 4,
             Margin = new Thickness(8, 0, 8, 8),
         };
-        toolbar.TryAddChild(CreateButton("Play", PlayPreview));
-        toolbar.TryAddChild(CreateButton("Stop", StopPreview));
         toolbar.TryAddChild(CreateButton("Save", SaveLoadedAsset));
         toolbar.TryAddChild(CreateButton("Reload", () => ReloadFromDisk()));
 
-        _fieldStack = new MGStackPanel(_window, Orientation.Vertical)
+        // The parameters: one inspector, kept for the panel's lifetime, with its own scrolling and search.
+        _inspector = new MGInspector(_window)
         {
-            Spacing = 6,
-            Margin = new Thickness(8, 0, 8, 8),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = CreateEditorRegistry(),
+            Margin = new Thickness(6, 0, 6, 6),
         };
+        DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
 
-        var scrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
-        scrollViewer.SetContent(_fieldStack);
-
-        _root = new MGDockPanel(_window);
-        _root.TryAddChild(_headerText, Dock.Top);
-        _root.TryAddChild(_sourceText, Dock.Top);
-        _root.TryAddChild(_statusText, Dock.Top);
-        _root.TryAddChild(toolbar, Dock.Top);
-        _root.TryAddChild(scrollViewer, Dock.Top);
+        var root = new MGDockPanel(_window);
+        root.TryAddChild(_headerText, Dock.Top);
+        root.TryAddChild(_sourceText, Dock.Top);
+        root.TryAddChild(_statusText, Dock.Top);
+        root.TryAddChild(toolbar, Dock.Top);
+        root.TryAddChild(_inspector, Dock.Top);
+        _inspectorRoot = root;
 
         RefreshInspector();
-        return _root;
+        return _inspectorRoot;
     }
 
     public void LoadAsset(SoundAsset soundAsset, string fullPath)
@@ -184,9 +269,12 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
         StopPreview();
 
+        // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
+        _inspector?.CommitPendingEdit();
         _soundAsset = soundAsset;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
+        _history.MarkSaved();
         RecomputeWaveform();
         RefreshInspector();
     }
@@ -197,22 +285,21 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     /// </summary>
     public void RefreshBusChoices()
     {
-        if (_busCombo == null || _soundAsset == null)
+        if (_inspector == null || _soundAsset == null)
         {
             return;
         }
 
-        bool wasSuppressed = _suppressControlCallbacks;
-        _suppressControlCallbacks = true;
-        try
+        // The tree is kept, so the focus stays where it is (ADR-0318, D6): the bus row lists the buses read again and keeps the
+        // selection (the asset is not touched).
+        SoundBusChoices.TryLoadProjectMixer(out AudioMixerAsset projectMixer);
+        _busChoices = SoundBusChoices.Resolve(projectMixer, _soundAsset.BusName);
+        for (var i = 0; i < _busEditors.Count; i++)
         {
-            SoundBusChoices.TryLoadProjectMixer(out AudioMixerAsset projectMixer);
-            ApplyBusChoices(projectMixer);
+            _busEditors[i].ReloadChoices();
         }
-        finally
-        {
-            _suppressControlCallbacks = wasSuppressed;
-        }
+
+        _inspector.RefreshValues();
     }
 
     public bool ReloadFromDisk()
@@ -229,6 +316,8 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return false;
         }
 
+        // The file replaces the document: what the history holds no longer applies to it.
+        _history.Clear();
         LoadAsset(soundAsset, fullPath);
         SetStatus($"Reloaded {_loadedRelativePath}");
         return true;
@@ -248,6 +337,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         {
             EditorAssetWriterService.SaveAsset(_loadedRelativePath, _soundAsset, EditorAssetSaveSource.SoundEditorPanel);
             SetDirty(false);
+            _history.MarkSaved();
             SetStatus($"Saved {_loadedRelativePath}");
             return true;
         }
@@ -260,54 +350,41 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         }
     }
 
-    /// <summary>Plays the asset on the Editor bus, so the game mix cannot silence the preview.</summary>
+    /// <summary>
+    /// Plays the asset on the Editor bus, so the game mix cannot silence the preview. It replaces the preview of any other tab
+    /// (plan D12).
+    /// </summary>
     public void PlayPreview()
     {
-        var audioService = GetAudioService();
-        if (audioService == null || _soundAsset == null)
+        EditorAudioPreviewPlayer player = _editorRuntime?.AudioPreview;
+        if (player?.AudioService == null || _soundAsset == null)
         {
             SetStatus("No audio service available for the preview.");
             return;
         }
 
-        StopPreview();
-
         if (_soundAsset.IsStreaming)
         {
             // The Editor bus is forced here rather than on the asset, which keeps its own bus.
-            var previewAsset = CreatePreviewCopy(_soundAsset);
-            _previewTrack = audioService.Music.Play(previewAsset);
-            SetStatus(_previewTrack.IsValid ? "Previewing (streamed)" : "The stream could not be started.");
+            bool streamStarted = player.PlayStream(this, CreatePreviewCopy(_soundAsset), _onPreviewReplaced);
+            SetStatus(streamStarted ? "Previewing (streamed)" : "The stream could not be started.");
             return;
         }
 
         // Priority 0: the preview neither steals a game voice nor can be stolen by one.
-        _previewVoice = audioService.PlaySound(
-            _soundAsset,
-            new SoundPlaybackOverrides(busName: AudioBusNames.Editor) { Priority = 0 });
-
-        SetStatus(_previewVoice.IsValid ? "Previewing" : "The sound could not be played.");
+        bool started = player.PlaySound(this, _soundAsset, _onPreviewReplaced);
+        SetStatus(started ? "Previewing" : "The sound could not be played.");
     }
 
+    /// <summary>Stops the preview of this tab; one another tab started keeps playing.</summary>
     public void StopPreview()
     {
-        var audioService = GetAudioService();
-        if (audioService == null)
-        {
-            return;
-        }
+        _editorRuntime?.AudioPreview.Stop(this);
+    }
 
-        if (_previewVoice.IsValid)
-        {
-            audioService.Stop(_previewVoice);
-            _previewVoice = AudioVoiceHandle.None;
-        }
-
-        if (_previewTrack.IsValid)
-        {
-            audioService.Music.Stop(_previewTrack);
-            _previewTrack = MusicTrackHandle.None;
-        }
+    private void OnPreviewReplaced()
+    {
+        SetStatus("Stopped: another preview started.");
     }
 
     public void Dispose()
@@ -330,16 +407,12 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         };
     }
 
-    private AudioService GetAudioService()
-    {
-        return _editorRuntime?.AudioSystemComponent?.Service;
-    }
-
     /// <summary>
-    /// Applies an already validated change to the loaded sound the way an inspector field does: no history, the panel
-    /// marked dirty, the fields rebuilt (remote control, ADR-0093). False when no sound is loaded.
+    /// Applies an already validated change to the loaded sound the way an inspector field does: one entry of the editor history
+    /// (nothing when the sound ends up the same), the fields rebuilt (remote control, ADR-0093). Without a history context the
+    /// panel is marked dirty instead. False when no sound is loaded.
     /// </summary>
-    internal bool ApplyChange(Action<SoundAsset> change)
+    internal bool ApplyChange(Action<SoundAsset> change, string label = "Sound property")
     {
         ArgumentNullException.ThrowIfNull(change);
         if (_soundAsset == null)
@@ -347,15 +420,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return false;
         }
 
-        Guid audioFile = _soundAsset.AudioFileAssetId;
-        change(_soundAsset);
-        SetDirty(true);
-        if (_soundAsset.AudioFileAssetId != audioFile)
-        {
-            RecomputeWaveform();
-        }
-
-        RefreshInspector();
+        Edit(label, () => change(_soundAsset), rebuildInspector: true);
         return true;
     }
 
@@ -367,9 +432,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return;
         }
 
-        _soundAsset.VariationAudioFileAssetIds.Add(Guid.Empty);
-        SetDirty(true);
-        RefreshInspector();
+        Edit("Add variation file", () => _soundAsset.VariationAudioFileAssetIds.Add(Guid.Empty), rebuildInspector: true);
     }
 
     /// <summary>Removes the variation file entry at <paramref name="index"/> (ignored when out of range) and rebuilds the inspector.</summary>
@@ -380,9 +443,77 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return;
         }
 
-        _soundAsset.VariationAudioFileAssetIds.RemoveAt(index);
-        SetDirty(true);
-        RefreshInspector();
+        Edit("Remove variation file", () => _soundAsset.VariationAudioFileAssetIds.RemoveAt(index), rebuildInspector: true);
+    }
+
+    /// <summary>Runs a change of the sound as an entry of the editor history; marks the panel modified when no history holds it.</summary>
+    private void Edit(string label, Action change, bool rebuildInspector = false)
+    {
+        if (_history.Apply(label, change, rebuildInspector) == DocumentChangeOutcome.Untracked)
+        {
+            SetDirty(true);
+        }
+    }
+
+    /// <summary>After a change, an undo or a redo: the waveform follows the audio file, the fields follow the asset.</summary>
+    private void OnDocumentChanged(bool rebuildInspector)
+    {
+        if (_soundAsset == null)
+        {
+            return;
+        }
+
+        if (_soundAsset.AudioFileAssetId != _waveformAudioFileId)
+        {
+            RecomputeWaveform();
+        }
+
+        if (rebuildInspector)
+        {
+            RefreshInspector();
+        }
+    }
+
+    /// <summary>The sound as the file holds it, plus the variation entries that are still empty: the file leaves them out, and
+    /// adding or removing one is an edit.</summary>
+    private string CaptureSnapshot()
+    {
+        if (!EditorAssetWriterService.TrySerializeAsset(_soundAsset, out JObject document))
+        {
+            return string.Empty;
+        }
+
+        var variations = new JArray();
+        foreach (Guid variation in _soundAsset.VariationAudioFileAssetIds)
+        {
+            variations.Add(variation.ToString("D"));
+        }
+
+        document[VariationSnapshotKey] = variations;
+        return document.ToString(Newtonsoft.Json.Formatting.None);
+    }
+
+    /// <summary>Replaces the sound by a snapshot of itself, keeping what the file does not hold (its catalog id and file name).</summary>
+    private void RestoreSnapshot(string snapshot)
+    {
+        JObject document = JObject.Parse(snapshot);
+        JToken variations = document[VariationSnapshotKey];
+        document.Remove(VariationSnapshotKey);
+
+        var restored = new SoundAsset();
+        restored.Load(document);
+        if (variations is JArray array)
+        {
+            restored.VariationAudioFileAssetIds.Clear();
+            foreach (JToken variation in array)
+            {
+                restored.VariationAudioFileAssetIds.Add(Guid.Parse((string)variation));
+            }
+        }
+
+        restored.FileName = _soundAsset.FileName;
+        restored.AssetId = _soundAsset.AssetId;
+        _soundAsset = restored;
     }
 
     private void SaveLoadedAsset()
@@ -392,125 +523,259 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
     private void RefreshInspector()
     {
-        if (_fieldStack == null)
+        if (_inspector == null)
         {
             return;
         }
-
-        _fieldStack.TryRemoveAll();
-        _busCombo = null;
-        _waveformText = null;
 
         if (_soundAsset == null)
         {
             _headerText.Text = "[b]Sound Inspector[/b]";
             _sourceText.Text = "No sound asset loaded.";
+            _inspector.Tree = InspectorTree.Empty;
             return;
         }
 
         _headerText.Text = $"[b]{_soundAsset.Name}[/b]";
         _sourceText.Text = _loadedRelativePath ?? string.Empty;
 
-        _suppressControlCallbacks = true;
+        // The list of buses is read again each time the tree is built (plan P57).
+        SoundBusChoices.TryLoadProjectMixer(out AudioMixerAsset projectMixer);
+        _busChoices = SoundBusChoices.Resolve(projectMixer, _soundAsset.BusName);
 
-        _fieldStack.TryAddChild(CreateAudioFileRow());
-        _fieldStack.TryAddChild(CreateWaveformRow());
-        for (var i = 0; i < _soundAsset.VariationAudioFileAssetIds.Count; i++)
-        {
-            _fieldStack.TryAddChild(CreateVariationFileRow(i));
-        }
+        var builder = new InspectorBuilder();
+        BuildAudioCategory(builder);
+        BuildMixCategory(builder);
+        BuildPlaybackCategory(builder);
+        BuildSpatialCategory(builder);
 
-        _fieldStack.TryAddChild(CreateAddVariationFileRow());
-        _fieldStack.TryAddChild(CreateVolumeRow());
-        _fieldStack.TryAddChild(CreatePitchRow());
-        _fieldStack.TryAddChild(CreateVolumeVariationRow());
-        _fieldStack.TryAddChild(CreatePitchVariationRow());
-        _fieldStack.TryAddChild(CreatePriorityRow());
-        _fieldStack.TryAddChild(CreateHelpText("Priority 0 = none: never stolen, never steals."));
-        _fieldStack.TryAddChild(CreateExclusionGroupRow());
-        _fieldStack.TryAddChild(CreateNumericRow("Exclusion fade", SoundAsset.MaxExclusionFadeSeconds, 0.01f, _soundAsset.ExclusionFadeSeconds, value => _soundAsset.ExclusionFadeSeconds = MathF.Round(value, 2)));
-        _fieldStack.TryAddChild(CreateHelpText("A sound stops the voices of its group when it starts. Empty = no group."));
-        _fieldStack.TryAddChild(CreateHelpText("Variations, priority and exclusion group are ignored for a streaming asset."));
-        _fieldStack.TryAddChild(CreateCheckBoxRow("Looped", _soundAsset.IsLooped, value =>
-        {
-            _soundAsset.IsLooped = value;
-            SetDirty(true);
-        }));
-        _fieldStack.TryAddChild(CreateCheckBoxRow(
-            "Streaming (decoded on the fly, for music)",
-            _soundAsset.IsStreaming,
-            value =>
-            {
-                _soundAsset.IsStreaming = value;
-                SetDirty(true);
-            }));
-        _fieldStack.TryAddChild(CreateBusRow());
-        _fieldStack.TryAddChild(CreateEnumRow(
-            "Spatial", _soundAsset.SpatialMode, value => _soundAsset.SpatialMode = value));
-        _fieldStack.TryAddChild(CreateEnumRow(
-            "Distance model", _soundAsset.DistanceModel, value => _soundAsset.DistanceModel = value));
-        _fieldStack.TryAddChild(CreateNumericRow(
-            "Reference distance", MaxDistanceRange, 1f, _soundAsset.ReferenceDistance,
-            value => _soundAsset.ReferenceDistance = MathF.Round(value, 2)));
-        _fieldStack.TryAddChild(CreateNumericRow(
-            "Max distance", MaxDistanceRange, 1f, _soundAsset.MaxDistance,
-            value => _soundAsset.MaxDistance = MathF.Round(value, 2)));
-        if (_soundAsset.MaxDistance == float.MaxValue)
-        {
-            // The field shows its own maximum: the asset keeps float.MaxValue until the user edits the field.
-            _fieldStack.TryAddChild(CreateHelpText("Max distance: no limit."));
-        }
-
-        _fieldStack.TryAddChild(CreateNumericRow(
-            "Rolloff", MaxRolloffRange, 0.1f, _soundAsset.RolloffFactor,
-            value => _soundAsset.RolloffFactor = MathF.Round(value, 2)));
-        _fieldStack.TryAddChild(CreateNumericRow(
-            "Doppler factor", MaxDopplerRange, 0.1f, _soundAsset.DopplerFactor,
-            value => _soundAsset.DopplerFactor = MathF.Round(value, 2)));
-        _fieldStack.TryAddChild(CreateHelpText("Spatial settings apply when the sound is played at a position. Doppler 0 = off."));
-        _fieldStack.TryAddChild(CreateHelpText(
-            $"Parameter bindings: {_soundAsset.ParameterBindings.Count} (edit the .sound file)"));
-
-        _suppressControlCallbacks = false;
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
     }
 
-    private MGElement CreateAudioFileRow()
+    /// <summary>The audio file and the variation files: one group each, with Remove in the group of a variation and Add under the list.</summary>
+    private void BuildAudioCategory(InspectorBuilder builder)
     {
-        var row = CreateRow("Audio file");
-        row.TryAddChild(CreateAudioFileSelector(
-            _soundAsset.AudioFileAssetId,
-            assetId =>
+        var audio = builder.Category("audio", "Audio");
+        audio.Group("file", "Audio file").Property(
+            "asset",
+            CreateProperty("Audio file", () => _soundAsset.AudioFileAssetId, value => _soundAsset.AudioFileAssetId = value, Guid.Empty)
+                .WithEditorKey(AudioFileEditorKey),
+            "File");
+
+        var variations = audio.Group("variations", "Variations");
+        for (var index = 0; index < _soundAsset.VariationAudioFileAssetIds.Count; index++)
+        {
+            int entry = index;
+            var variation = variations.Group($"variation{entry}", $"Variation {entry + 1}");
+            variation.Property(
+                "file",
+                new InspectorProperty<Guid>(
+                        () => entry < _soundAsset.VariationAudioFileAssetIds.Count ? _soundAsset.VariationAudioFileAssetIds[entry] : Guid.Empty,
+                        value => TryEdit($"Variation {entry + 1}", () =>
+                        {
+                            if (entry < _soundAsset.VariationAudioFileAssetIds.Count)
+                            {
+                                _soundAsset.VariationAudioFileAssetIds[entry] = value;
+                            }
+                        }))
+                    .WithEditorKey(AudioFileEditorKey)
+                    .WithDefaultValue(Guid.Empty),
+                "File");
+            variation.CustomRow("remove", CreateButton("Remove", () => RemoveVariationFile(entry)), spansRow: true);
+        }
+
+        variations.CustomRow("add", CreateButton("Add variation file", AddVariationFile, preferredWidth: null), spansRow: true);
+    }
+
+    private void BuildMixCategory(InspectorBuilder builder)
+    {
+        var mix = builder.Category("mix", "Mix");
+        mix.Property(
+            "volume",
+            CreateNumber("Volume", () => _soundAsset.Volume, value => _soundAsset.Volume = value, AudioVoiceParameters.MinVolume, AudioVoiceParameters.MaxVolume, 0.05f, Defaults.Volume, round: false),
+            "Volume");
+        mix.Property(
+            "pitch",
+            CreateNumber("Pitch", () => _soundAsset.Pitch, value => _soundAsset.Pitch = value, AudioVoiceParameters.MinPitch, AudioVoiceParameters.MaxPitch, 0.05f, Defaults.Pitch, round: false),
+            "Pitch");
+
+        var volumeVariation = mix.Group("volumevariation", "Volume variation");
+        volumeVariation.Property(
+            "min",
+            CreateNumber("Volume variation Min", () => _soundAsset.VariationVolumeMin, value => _soundAsset.VariationVolumeMin = value, AudioVoiceParameters.MinVolume, AudioVoiceParameters.MaxVolume, 0.05f, Defaults.VariationVolumeMin),
+            "Min");
+        volumeVariation.Property(
+            "max",
+            CreateNumber("Volume variation Max", () => _soundAsset.VariationVolumeMax, value => _soundAsset.VariationVolumeMax = value, AudioVoiceParameters.MinVolume, AudioVoiceParameters.MaxVolume, 0.05f, Defaults.VariationVolumeMax),
+            "Max");
+
+        var pitchVariation = mix.Group("pitchvariation", "Pitch variation");
+        pitchVariation.Property(
+            "min",
+            CreateNumber("Pitch variation Min", () => _soundAsset.VariationPitchMin, value => _soundAsset.VariationPitchMin = value, AudioVoiceParameters.MinPitch, AudioVoiceParameters.MaxPitch, 0.05f, Defaults.VariationPitchMin),
+            "Min");
+        pitchVariation.Property(
+            "max",
+            CreateNumber("Pitch variation Max", () => _soundAsset.VariationPitchMax, value => _soundAsset.VariationPitchMax = value, AudioVoiceParameters.MinPitch, AudioVoiceParameters.MaxPitch, 0.05f, Defaults.VariationPitchMax),
+            "Max");
+
+        mix.Property(
+            "priority",
+            CreateProperty("Priority", () => _soundAsset.Priority, value => _soundAsset.Priority = value, Defaults.Priority)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0d, Maximum = SoundAsset.MaxPriority, Step = 1d }),
+            "Priority");
+        mix.CustomRow("priorityhelp", CreateHelpText("Priority 0 = none: never stolen, never steals."));
+        mix.Property(
+            "exclusiongroup",
+            CreateProperty("Exclusion group", () => _soundAsset.ExclusionGroup ?? string.Empty, value => _soundAsset.ExclusionGroup = value, Defaults.ExclusionGroup ?? string.Empty),
+            "Exclusion group");
+        mix.Property(
+            "exclusionfade",
+            CreateNumber("Exclusion fade", () => _soundAsset.ExclusionFadeSeconds, value => _soundAsset.ExclusionFadeSeconds = value, 0f, SoundAsset.MaxExclusionFadeSeconds, 0.01f, Defaults.ExclusionFadeSeconds),
+            "Exclusion fade");
+        mix.CustomRow("exclusionhelp", CreateHelpText("A sound stops the voices of its group when it starts. Empty = no group."));
+        mix.CustomRow("streaminghelp", CreateHelpText("Variations, priority and exclusion group are ignored for a streaming asset."));
+    }
+
+    private void BuildPlaybackCategory(InspectorBuilder builder)
+    {
+        var playback = builder.Category("playback", "Playback");
+        playback.Property(
+            "looped",
+            CreateProperty("Looped", () => _soundAsset.IsLooped, value => _soundAsset.IsLooped = value, Defaults.IsLooped),
+            "Looped");
+        playback.Property(
+            "streaming",
+            CreateProperty("Streaming", () => _soundAsset.IsStreaming, value => _soundAsset.IsStreaming = value, Defaults.IsStreaming),
+            "Streaming",
+            "Decoded on the fly, for music.");
+        playback.Property(
+            "bus",
+            new InspectorProperty<SoundBusChoice>(
+                    () => FindBusChoice(_soundAsset.BusName),
+                    ChooseBus)
+                .WithEditorKey(BusEditorKey)
+                .WithDefaultValue(new SoundBusChoice(Defaults.BusName, false)),
+            "Bus");
+    }
+
+    private void BuildSpatialCategory(InspectorBuilder builder)
+    {
+        var spatial = builder.Category("spatial", "Spatial");
+        spatial.Property(
+            "mode",
+            CreateProperty("Spatial", () => _soundAsset.SpatialMode, value => _soundAsset.SpatialMode = value, Defaults.SpatialMode),
+            "Spatial");
+        spatial.Property(
+            "distancemodel",
+            CreateProperty("Distance model", () => _soundAsset.DistanceModel, value => _soundAsset.DistanceModel = value, Defaults.DistanceModel),
+            "Distance model");
+        spatial.Property(
+            "referencedistance",
+            CreateNumber("Reference distance", () => _soundAsset.ReferenceDistance, value => _soundAsset.ReferenceDistance = value, 0f, MaxDistanceRange, 1f, Defaults.ReferenceDistance),
+            "Reference distance");
+        spatial.Property(
+            "nolimit",
+            // No limit is float.MaxValue, the default of a sound (ADR-0318, D6). Unchecking it gives the number its own maximum,
+            // the value the row showed while there was no limit.
+            new InspectorProperty<bool>(
+                    () => _soundAsset.MaxDistance == float.MaxValue,
+                    value => TryEdit("Max distance", () => _soundAsset.MaxDistance = value ? float.MaxValue : MaxDistanceRange))
+                .WithDefaultValue(Defaults.MaxDistance == float.MaxValue),
+            "No limit");
+        spatial.Property(
+            "maxdistance",
+            // The number is edited only with a limit; it has no reset: the default, no limit, is the check box above.
+            new InspectorProperty<float>(
+                    () => MathF.Min(_soundAsset.MaxDistance, MaxDistanceRange),
+                    value => TryEdit("Max distance", () => _soundAsset.MaxDistance = MathF.Round(value, 2)))
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0d, Maximum = MaxDistanceRange, Step = 1d })
+                .WithIsEnabled(() => _soundAsset.MaxDistance != float.MaxValue),
+            "Max distance");
+
+        spatial.Property(
+            "rolloff",
+            CreateNumber("Rolloff", () => _soundAsset.RolloffFactor, value => _soundAsset.RolloffFactor = value, 0f, MaxRolloffRange, 0.1f, Defaults.RolloffFactor),
+            "Rolloff");
+        spatial.Property(
+            "doppler",
+            CreateNumber("Doppler factor", () => _soundAsset.DopplerFactor, value => _soundAsset.DopplerFactor = value, 0f, MaxDopplerRange, 0.1f, Defaults.DopplerFactor),
+            "Doppler factor");
+        spatial.CustomRow("spatialhelp", CreateHelpText("Spatial settings apply when the sound is played at a position. Doppler 0 = off."));
+        spatial.CustomRow("bindingshelp", CreateHelpText($"Parameter bindings: {_soundAsset.ParameterBindings.Count} (edit the .sound file)"));
+    }
+
+    /// <summary>A property written as one entry of the editor history, labelled <paramref name="label"/>. The default value is the one a new sound has.</summary>
+    private InspectorProperty<T> CreateProperty<T>(string label, Func<T> read, Action<T> write, T defaultValue)
+    {
+        return new InspectorProperty<T>(read, value => TryEdit(label, () => write(value)))
+            .WithDefaultValue(defaultValue);
+    }
+
+    /// <summary>A numeric property with its range and step. The float editor drifts (0.35 becomes 0.35000002), so a value is rounded to
+    /// two decimals before it is written, unless <paramref name="round"/> is false.</summary>
+    private InspectorProperty<float> CreateNumber(string label, Func<float> read, Action<float> write, float minimum, float maximum, float step, float defaultValue, bool round = true)
+    {
+        return CreateProperty(label, read, round ? value => write(MathF.Round(value, 2)) : write, defaultValue)
+            .WithMetadata(new InspectorPropertyMetadata { Minimum = minimum, Maximum = maximum, Step = step });
+    }
+
+    private bool TryEdit(string label, Action change)
+    {
+        Edit(label, change);
+        return true;
+    }
+
+    /// <summary>The entry that stands for <paramref name="busName"/>, compared ignoring case like the mixer does, or null.</summary>
+    private SoundBusChoice FindBusChoice(string busName)
+    {
+        for (var i = 0; i < _busChoices.Count; i++)
+        {
+            if (_busChoices[i].Name.Equals(busName, StringComparison.OrdinalIgnoreCase))
             {
-                _soundAsset.AudioFileAssetId = assetId;
-                RecomputeWaveform();
-            }));
-        return row;
+                return _busChoices[i];
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
-    /// The drawing of the main audio file and a line about it: duration, sample rate and channels, or why there is no drawing. It
-    /// shows what <see cref="RecomputeWaveform"/> computed, and computes nothing itself.
+    /// The user picked an entry. A real bus is written to the asset. The unknown entry is not a bus a sound can be given: the asset is
+    /// left as it is and the row shows the bus the asset really has again.
     /// </summary>
-    private MGElement CreateWaveformRow()
+    private bool ChooseBus(SoundBusChoice choice)
     {
-        var row = CreateRow("Waveform");
-
-        var envelope = new AudioEnvelopeControl(_window, _waveformSource)
+        if (choice == null || choice.IsUnknown)
         {
-            ShowLevelMarks = false,
-            Tag = WaveformEnvelopeTag,
-        };
-        _waveformText = new MGTextBlock(_window, DescribeWaveform(_waveformResult))
-        {
-            Opacity = 0.7f,
-            Tag = WaveformTextTag,
-        };
+            return false;
+        }
 
-        var content = new MGStackPanel(_window, Orientation.Vertical) { Spacing = 2 };
-        content.TryAddChild(envelope);
-        content.TryAddChild(_waveformText);
-        row.TryAddChild(content);
-        return row;
+        Edit("Bus", () => _soundAsset.BusName = choice.Name);
+        return true;
+    }
+
+    private InspectorEditorRegistry CreateEditorRegistry()
+    {
+        InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
+        registry.Register<Guid>(AudioFileEditorKey, CreateAudioFileEditor);
+        registry.Register<SoundBusChoice>(BusEditorKey, window =>
+        {
+            var editor = new SoundBusValueEditor(window, () => _busChoices);
+            _busEditors.Add(editor);
+            return editor;
+        });
+        return registry;
+    }
+
+    /// <summary>The selector of an audio file, limited to the formats the engine can decode.</summary>
+    private static IInspectorValueEditor CreateAudioFileEditor(MGWindow window)
+    {
+        var editor = new EditorAssetValueEditor(window);
+        editor.Selector.Filter = static assetInfo => assetInfo.FileName.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)
+            || assetInfo.FileName.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase);
+        return editor;
     }
 
     /// <summary>
@@ -523,6 +788,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             ? null
             : AudioWaveformBuilder.BuildFromAsset(_soundAsset.AudioFileAssetId, AudioWaveformBuilder.DefaultColumnCount);
 
+        _waveformAudioFileId = _soundAsset?.AudioFileAssetId ?? Guid.Empty;
         _waveformSource.Waveform = _waveformResult?.Waveform;
         if (_waveformText != null)
         {
@@ -530,7 +796,8 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         }
     }
 
-    private static string DescribeWaveform(AudioWaveformResult result)
+    /// <summary>The line under a drawing: duration, rate and channels, or why there is no drawing.</summary>
+    internal static string DescribeWaveform(AudioWaveformResult result)
     {
         if (result == null)
         {
@@ -552,361 +819,6 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         return string.Create(CultureInfo.InvariantCulture, $"{duration}, {waveform.SampleRate} Hz, {channels}");
     }
 
-    private MGElement CreateVariationFileRow(int index)
-    {
-        var row = CreateRow($"Variation {index + 1}");
-        row.TryAddChild(CreateAudioFileSelector(
-            _soundAsset.VariationAudioFileAssetIds[index],
-            assetId =>
-            {
-                if (index < _soundAsset.VariationAudioFileAssetIds.Count)
-                {
-                    _soundAsset.VariationAudioFileAssetIds[index] = assetId;
-                }
-            }));
-        row.TryAddChild(CreateButton("Remove", () => RemoveVariationFile(index)));
-        return row;
-    }
-
-    private MGElement CreateAddVariationFileRow()
-    {
-        var row = CreateRow("Variations");
-        row.TryAddChild(CreateButton("Add variation file", AddVariationFile, preferredWidth: null));
-        return row;
-    }
-
-    /// <summary>
-    /// Selector of an audio file, limited to the formats the engine can decode. <paramref name="onChanged"/> writes
-    /// the asset, then the asset is marked dirty, unless the inspector is being rebuilt.
-    /// </summary>
-    private AssetSelector CreateAudioFileSelector(Guid assetId, Action<Guid> onChanged)
-    {
-        var selector = new AssetSelector(_window)
-        {
-            AssetId = assetId,
-            // Only the formats the engine can actually decode.
-            Filter = assetInfo => assetInfo.FileName.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)
-                || assetInfo.FileName.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase),
-        };
-        selector.AssetChanged += (_, selectedAssetId) =>
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            onChanged(selectedAssetId);
-            SetDirty(true);
-        };
-
-        return selector;
-    }
-
-    private MGElement CreateVolumeRow()
-    {
-        var row = CreateRow("Volume");
-        var field = new NumericField(_window, string.Empty, AudioVoiceParameters.MinVolume, AudioVoiceParameters.MaxVolume, 0.05f)
-        {
-            Value = _soundAsset.Volume,
-        };
-        field.ValueChanged += (_, value) =>
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            _soundAsset.Volume = value;
-            SetDirty(true);
-        };
-
-        row.TryAddChild(field);
-        return row;
-    }
-
-    private MGElement CreatePitchRow()
-    {
-        var row = CreateRow("Pitch");
-        var field = new NumericField(_window, string.Empty, AudioVoiceParameters.MinPitch, AudioVoiceParameters.MaxPitch, 0.05f)
-        {
-            Value = _soundAsset.Pitch,
-        };
-        field.ValueChanged += (_, value) =>
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            _soundAsset.Pitch = value;
-            SetDirty(true);
-        };
-
-        row.TryAddChild(field);
-        return row;
-    }
-
-    private MGElement CreateVolumeVariationRow()
-    {
-        var row = CreateRow("Volume variation");
-        row.TryAddChild(CreateNumericField(
-            "Min",
-            AudioVoiceParameters.MinVolume,
-            AudioVoiceParameters.MaxVolume,
-            0.05f,
-            _soundAsset.VariationVolumeMin,
-            value => _soundAsset.VariationVolumeMin = MathF.Round(value, 2)));
-        row.TryAddChild(CreateNumericField(
-            "Max",
-            AudioVoiceParameters.MinVolume,
-            AudioVoiceParameters.MaxVolume,
-            0.05f,
-            _soundAsset.VariationVolumeMax,
-            value => _soundAsset.VariationVolumeMax = MathF.Round(value, 2)));
-        return row;
-    }
-
-    private MGElement CreatePitchVariationRow()
-    {
-        var row = CreateRow("Pitch variation");
-        row.TryAddChild(CreateNumericField(
-            "Min",
-            AudioVoiceParameters.MinPitch,
-            AudioVoiceParameters.MaxPitch,
-            0.05f,
-            _soundAsset.VariationPitchMin,
-            value => _soundAsset.VariationPitchMin = MathF.Round(value, 2)));
-        row.TryAddChild(CreateNumericField(
-            "Max",
-            AudioVoiceParameters.MinPitch,
-            AudioVoiceParameters.MaxPitch,
-            0.05f,
-            _soundAsset.VariationPitchMax,
-            value => _soundAsset.VariationPitchMax = MathF.Round(value, 2)));
-        return row;
-    }
-
-    private MGElement CreatePriorityRow()
-    {
-        var row = CreateRow("Priority");
-        row.TryAddChild(CreateNumericField(
-            string.Empty,
-            0f,
-            SoundAsset.MaxPriority,
-            1f,
-            _soundAsset.Priority,
-            value => _soundAsset.Priority = (int)MathF.Round(value)));
-        return row;
-    }
-
-    private MGElement CreateExclusionGroupRow()
-    {
-        var row = CreateRow("Exclusion group");
-        // No limit: the box refuses a longer text without a word, and would show a group as empty.
-        var textBox = new MGTextBox(_window, CharacterLimit: null)
-        {
-            HasStableTextFootprint = true,
-            AcceptsReturn = false,
-            AcceptsTab = false,
-            MinWidth = 140,
-        };
-        textBox.TextChanged += (_, args) =>
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            _soundAsset.ExclusionGroup = args.NewValue;
-            SetDirty(true);
-        };
-        textBox.SetText(_soundAsset.ExclusionGroup);
-        row.TryAddChild(textBox);
-        return row;
-    }
-
-    /// <summary>
-    /// Numeric field writing the asset through <paramref name="applyValue"/>, then marking it dirty, unless the
-    /// inspector is being rebuilt. The float field drifts (0.35 becomes 0.35000002): callers round what they write.
-    /// </summary>
-    private NumericField CreateNumericField(string label, float min, float max, float step, float value, Action<float> applyValue)
-    {
-        var field = new NumericField(_window, label, min, max, step)
-        {
-            Value = value,
-        };
-        field.ValueChanged += (_, newValue) =>
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            applyValue(newValue);
-            SetDirty(true);
-        };
-
-        return field;
-    }
-
-    private MGElement CreateBusRow()
-    {
-        var row = CreateRow("Bus");
-
-        var combo = new MGComboBox<SoundBusChoice>(_window)
-        {
-            MinWidth = 140,
-        };
-        combo.DropdownItemTemplate = choice =>
-        {
-            var button = combo.CreateDefaultDropdownButton();
-            if (choice.IsUnknown)
-            {
-                button.SetContent(DescribeBusChoice(choice), UnknownBusColor);
-            }
-            else
-            {
-                button.SetContent(choice.Name);
-            }
-
-            return button;
-        };
-        combo.SelectedItemTemplate = choice => new MGTextBlock(
-            _window,
-            DescribeBusChoice(choice),
-            choice.IsUnknown ? UnknownBusColor : null)
-        {
-            Padding = new Thickness(4, 1, 4, 1),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        _busCombo = combo;
-        SoundBusChoices.TryLoadProjectMixer(out AudioMixerAsset projectMixer);
-        ApplyBusChoices(projectMixer);
-
-        combo.SelectedItemChanged += (_, args) =>
-        {
-            if (_suppressControlCallbacks || args.NewValue == null)
-            {
-                return;
-            }
-
-            ChooseBus(args.NewValue);
-        };
-
-        row.TryAddChild(combo);
-        return row;
-    }
-
-    private static string DescribeBusChoice(SoundBusChoice choice)
-    {
-        return choice.IsUnknown ? $"{choice.Name} (unknown bus)" : choice.Name;
-    }
-
-    /// <summary>
-    /// Lists the buses (plan P57) for the bus the sound has now and selects that one. The caller suppresses the control callbacks:
-    /// nothing is written to the asset.
-    /// </summary>
-    private void ApplyBusChoices(AudioMixerAsset projectMixer)
-    {
-        if (_busCombo.IsDropdownOpen)
-        {
-            // The entries are about to be replaced under the open list.
-            _busCombo.IsDropdownOpen = false;
-        }
-
-        _busChoices = SoundBusChoices.Resolve(projectMixer, _soundAsset.BusName);
-        _busCombo.SetItemsSource(_busChoices);
-        _busCombo.SelectedItem = FindBusChoice(_soundAsset.BusName);
-    }
-
-    /// <summary>The entry that stands for <paramref name="busName"/>, compared ignoring case like the mixer does, or null.</summary>
-    private SoundBusChoice FindBusChoice(string busName)
-    {
-        for (var i = 0; i < _busChoices.Count; i++)
-        {
-            if (_busChoices[i].Name.Equals(busName, StringComparison.OrdinalIgnoreCase))
-            {
-                return _busChoices[i];
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// The user picked an entry. A real bus is written to the asset. The unknown entry is not a bus a sound can be given: the asset is
-    /// left as it is and the list shows the bus the asset really has again.
-    /// </summary>
-    private void ChooseBus(SoundBusChoice choice)
-    {
-        if (choice.IsUnknown)
-        {
-            _suppressControlCallbacks = true;
-            _busCombo.SelectedItem = FindBusChoice(_soundAsset.BusName);
-            _suppressControlCallbacks = false;
-            return;
-        }
-
-        _soundAsset.BusName = choice.Name;
-        SetDirty(true);
-    }
-
-    private MGElement CreateNumericRow(string label, float max, float step, float value, Action<float> applyValue)
-    {
-        var row = CreateRow(label);
-        row.TryAddChild(CreateNumericField(string.Empty, 0f, max, step, value, applyValue));
-        return row;
-    }
-
-    private MGElement CreateEnumRow<T>(string label, T value, Action<T> applyValue) where T : struct, Enum
-    {
-        var row = CreateRow(label);
-
-        var combo = new MGComboBox<T>(_window)
-        {
-            MinWidth = 140,
-        };
-        combo.DropdownItemTemplate = item =>
-        {
-            var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item.ToString());
-            return button;
-        };
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item.ToString())
-        {
-            Padding = new Thickness(4, 1, 4, 1),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        combo.SetItemsSource(Enum.GetValues<T>());
-        combo.SelectedItem = value;
-        combo.SelectedItemChanged += (_, args) =>
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            applyValue(args.NewValue);
-            SetDirty(true);
-        };
-
-        row.TryAddChild(combo);
-        return row;
-    }
-
-    private MGStackPanel CreateRow(string label)
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 6 };
-        row.TryAddChild(new MGTextBlock(_window, label)
-        {
-            PreferredWidth = 110,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        return row;
-    }
-
     private MGTextBlock CreateHelpText(string text)
     {
         return new MGTextBlock(_window, text)
@@ -914,29 +826,6 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             Opacity = 0.7f,
             WrapText = true,
         };
-    }
-
-    private MGElement CreateCheckBoxRow(string label, bool isChecked, Action<bool> onChanged)
-    {
-        var checkBox = new MGCheckBox(_window)
-        {
-            IsChecked = isChecked,
-        };
-        checkBox.SetContent(new MGTextBlock(_window, label)
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        checkBox.OnCheckStateChanged += (_, args) =>
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            onChanged(args.NewValue ?? false);
-        };
-
-        return checkBox;
     }
 
     private MGButton CreateButton(string label, Action onClick, int? preferredWidth = 84)
@@ -966,36 +855,10 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
     private void SetStatus(string status)
     {
+        _statusMessage = status ?? string.Empty;
         if (_statusText != null)
         {
             _statusText.Text = status;
-        }
-    }
-
-    /// <summary>
-    /// The columns of the drawing of a file for <see cref="AudioEnvelopeControl"/>: a linear scale, the lowest sample below the axis
-    /// and the highest above it (a column that does not cross zero is drawn from the axis), no inner band.
-    /// </summary>
-    private sealed class WaveformEnvelopeSource : IAudioEnvelopeSource
-    {
-        public AudioWaveform Waveform { get; set; }
-
-        public int ColumnCount => Waveform?.ColumnCount ?? 0;
-
-        public void GetColumn(int index, out float lower, out float upper, out float inner)
-        {
-            AudioWaveform waveform = Waveform;
-            if (waveform == null || (uint)index >= (uint)waveform.ColumnCount)
-            {
-                lower = 0f;
-                upper = 0f;
-                inner = 0f;
-                return;
-            }
-
-            lower = Math.Min(waveform.GetMinimum(index), 0f);
-            upper = Math.Max(waveform.GetMaximum(index), 0f);
-            inner = 0f;
         }
     }
 }

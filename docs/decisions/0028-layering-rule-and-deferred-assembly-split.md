@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-06 (backfill)
-- **Source**: `ai-agent/audits/CasaEngine_layering_project_split_evaluation.md:7-15,26-31,35-53,55-59`; `ai-agent/audits/structure-analyze-tasks.md:33,37-39,380-382`; `ai-agent/audits/CasaEngine_folder_hierarchy_audit_report.md:298-299,304,504`
+- **Source**: `docs/audits/CasaEngine_layering_project_split_evaluation.md:7-15,26-31,35-53,55-59`; `docs/audits/structure-analyze-tasks.md:33,37-39,380-382`; `docs/audits/CasaEngine_folder_hierarchy_audit_report.md:298-299,304,504`
 
 ## Context
 

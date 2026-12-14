@@ -74,6 +74,100 @@ public sealed class CharacterControllerRagdollBridgeTests
         Assert.Single(bridge.RagdollBodies);
     }
 
+    [Fact]
+    public void Detach_InRagdoll_GivesTheControllerItsControlModeBack()
+    {
+        Entity entity = CreateEntity(out CharacterControllerComponent controller, out CollisionComponent body, out CharacterControllerRagdollBridgeComponent bridge);
+        controller.SetControlMode(CharacterControlMode.AI);
+        bridge.RegisterRagdollBody(body);
+        bridge.EnterRagdoll();
+        Assert.Equal(CharacterControlMode.Disabled, controller.ControlMode);
+
+        bridge.Detach();
+
+        Assert.False(bridge.IsRagdollActive);
+        Assert.Equal(CharacterControlMode.AI, controller.ControlMode);
+        Assert.Null(bridge.Owner);
+        Assert.Same(entity, controller.Owner);
+    }
+
+    [Fact]
+    public void Detach_AfterTheControllerWasDetached_StillGivesTheControlModeBack()
+    {
+        // The entity detaches its components in order: the controller (added first) before the bridge.
+        CreateEntity(out CharacterControllerComponent controller, out CollisionComponent body, out CharacterControllerRagdollBridgeComponent bridge);
+        controller.SetControlMode(CharacterControlMode.AI);
+        bridge.RegisterRagdollBody(body);
+        bridge.EnterRagdoll();
+
+        controller.Detach();
+        bridge.Detach();
+
+        Assert.False(bridge.IsRagdollActive);
+        Assert.Equal(CharacterControlMode.AI, controller.ControlMode);
+        Assert.Null(bridge.Owner);
+    }
+
+    [Fact]
+    public void Detach_InRagdollWithoutAController_DoesNotThrowAndLeavesTheRagdollState()
+    {
+        Entity entity = CreateEntity(out CharacterControllerComponent controller, out _, out CharacterControllerRagdollBridgeComponent bridge);
+        bridge.EnterRagdoll();
+        entity.RemoveComponent(controller);
+
+        Exception exception = Record.Exception(bridge.Detach);
+
+        Assert.Null(exception);
+        Assert.False(bridge.IsRagdollActive);
+        Assert.Null(bridge.Owner);
+    }
+
+    [Fact]
+    public void Detach_OutsideTheRagdoll_LeavesTheControllerAlone()
+    {
+        CreateEntity(out CharacterControllerComponent controller, out _, out CharacterControllerRagdollBridgeComponent bridge);
+        controller.SetControlMode(CharacterControlMode.AI);
+
+        bridge.Detach();
+
+        Assert.Equal(CharacterControlMode.AI, controller.ControlMode);
+        Assert.Null(bridge.Owner);
+    }
+
+    [Fact]
+    public void ExitRagdoll_OnADetachedBridge_DoesNotThrow()
+    {
+        CreateEntity(out _, out _, out CharacterControllerRagdollBridgeComponent bridge);
+        bridge.EnterRagdoll();
+        bridge.Detach();
+
+        Exception exception = Record.Exception(bridge.ExitRagdoll);
+
+        Assert.Null(exception);
+        Assert.False(bridge.IsRagdollActive);
+    }
+
+    [Fact]
+    public void ReEntryAfterDetach_CanEnterAndExitTheRagdollAgain()
+    {
+        Entity entity = CreateEntity(out CharacterControllerComponent controller, out CollisionComponent body, out CharacterControllerRagdollBridgeComponent bridge);
+        controller.SetControlMode(CharacterControlMode.AI);
+        bridge.RegisterRagdollBody(body);
+        bridge.EnterRagdoll();
+        bridge.Detach();
+
+        bridge.Attach(entity);
+        bridge.EnterRagdoll();
+
+        Assert.True(bridge.IsRagdollActive);
+        Assert.Equal(CharacterControlMode.Disabled, controller.ControlMode);
+
+        bridge.ExitRagdoll();
+
+        Assert.False(bridge.IsRagdollActive);
+        Assert.Equal(CharacterControlMode.AI, controller.ControlMode);
+    }
+
     private static Entity CreateEntity(
         out CharacterControllerComponent controller,
         out CollisionComponent body,

@@ -30,6 +30,9 @@ public readonly record struct EditorHistoryContext(EditorHistoryContextKind Kind
             EditorDocumentKind.TileMap => new EditorHistoryContext(EditorHistoryContextKind.TileMap, document.Id),
             EditorDocumentKind.AudioMixer => new EditorHistoryContext(EditorHistoryContextKind.AudioMixer, document.Id),
             EditorDocumentKind.Cutscene => new EditorHistoryContext(EditorHistoryContextKind.Cutscene, document.Id),
+            EditorDocumentKind.Texture => new EditorHistoryContext(EditorHistoryContextKind.Texture, document.Id),
+            EditorDocumentKind.StaticModel => new EditorHistoryContext(EditorHistoryContextKind.StaticModel, document.Id),
+            EditorDocumentKind.Sound => new EditorHistoryContext(EditorHistoryContextKind.Sound, document.Id),
             _ => Empty,
         };
     }

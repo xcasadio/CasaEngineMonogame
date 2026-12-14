@@ -1,4 +1,5 @@
 using System.Collections;
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -14,6 +15,7 @@ public sealed class CoroutineManagerDebugTests
     {
         var manager = new CoroutineManager();
         var owner = new Entity { Name = "Door" };
+        EditorWorldEditingService.AddEntity(new World(), owner); // an owner outside any world is inactive, its coroutines wait (ADR-0256)
 
         CoroutineHandle handle = manager.StartCoroutine(WaitThenRun(new WaitForSeconds(1f), () => { }), owner, "OpenDoor");
         manager.Update(Context(1, 0.25f));

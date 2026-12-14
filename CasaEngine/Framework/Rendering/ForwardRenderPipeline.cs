@@ -18,6 +18,7 @@ public sealed class ForwardRenderPipeline : IRenderPipeline3D
     private readonly ShadowPass _shadowPass = new();
     private readonly SceneDepthPass _sceneDepthPass = new();
     private readonly SkyPass _skyPass = new();
+    private readonly TransparentPass _transparentPass = new();
 
     // -----------------------------------------------------------------------
     //  Constructor
@@ -29,7 +30,7 @@ public sealed class ForwardRenderPipeline : IRenderPipeline3D
         _passes.Add(_sceneDepthPass);
         _passes.Add(_skyPass);
         _passes.Add(new OpaquePass());
-        _passes.Add(new TransparentPass());
+        _passes.Add(_transparentPass);
     }
 
     public void SetShadowShader(ShaderWrapper shadowShader)
@@ -99,9 +100,23 @@ public sealed class ForwardRenderPipeline : IRenderPipeline3D
         RenderStateCache stateCache,
         ShaderBindCache shaderCache,
         RenderShaderSelector shaderSelector)
+        => Render(context, items, stateCache, shaderCache, shaderSelector, deferTransparency: false);
+
+    internal void Render(
+        RenderContext context,
+        IReadOnlyList<RenderItem> items,
+        RenderStateCache stateCache,
+        ShaderBindCache shaderCache,
+        RenderShaderSelector shaderSelector,
+        bool deferTransparency)
     {
         foreach (var pass in _passes)
         {
+            if (deferTransparency && ReferenceEquals(pass, _transparentPass))
+            {
+                continue;
+            }
+
             pass.Execute(context, items, stateCache, shaderCache, shaderSelector);
 
             // After the shadow pass, let other renderers (e.g. skinned meshes) inject

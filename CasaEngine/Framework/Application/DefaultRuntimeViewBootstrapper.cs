@@ -22,6 +22,27 @@ public sealed class DefaultRuntimeViewBootstrapper : IRuntimeViewBootstrapper
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(viewManager);
 
+        BootstrapViews(
+            world, viewManager, game.ScreenSizeWidth, game.ScreenSizeHeight, game.ActiveVirtualResolution, game.GraphicsDevice);
+    }
+
+    /// <summary>
+    /// <see cref="BootstrapViews(CasaEngineGame, Scene.World.World, ViewManager)"/> with what it reads from the game given
+    /// as parameters: the window size and the virtual resolution in force. Used by the tests, and by the resume of a world
+    /// (ADR-0293), which are not given a running game. Nothing is built when <paramref name="viewManager"/> already has a view.
+    /// </summary>
+    /// <param name="graphicsDevice">Needed only by a buffered virtual resolution mode, which creates a render target.</param>
+    internal void BootstrapViews(
+        Scene.World.World world,
+        ViewManager viewManager,
+        int windowWidth,
+        int windowHeight,
+        VirtualResolutionSettings virtualResolution,
+        GraphicsDevice graphicsDevice = null)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(viewManager);
+
         if (viewManager.Views.Count > 0)
         {
             return;
@@ -35,8 +56,7 @@ public sealed class DefaultRuntimeViewBootstrapper : IRuntimeViewBootstrapper
             camera = world.CreateDefaultCamera();
         }
 
-        CreateDefaultView(
-            world, viewManager, camera, game.ScreenSizeWidth, game.ScreenSizeHeight, game.ActiveVirtualResolution, game.GraphicsDevice);
+        CreateDefaultView(world, viewManager, camera, windowWidth, windowHeight, virtualResolution, graphicsDevice);
     }
 
     /// <summary>
@@ -64,7 +84,12 @@ public sealed class DefaultRuntimeViewBootstrapper : IRuntimeViewBootstrapper
             VirtualResolutionRuntime.ThrowIfLayoutAreaIsNotTheWindow(layoutArea, windowWidth, windowHeight);
             ArgumentNullException.ThrowIfNull(graphicsDevice);
 
-            var target = new RenderTargetSurface(graphicsDevice, virtualResolution.Width, virtualResolution.Height);
+            // NativeFit (ADR-0300): the target has the presented size from the start; the presenter keeps it so.
+            var targetSize = virtualResolution.Mode == VirtualResolutionMode.NativeFit
+                ? VirtualResolutionLayout.ComputePresentation(
+                    windowWidth, windowHeight, virtualResolution.Width, virtualResolution.Height, virtualResolution.Mode).Size
+                : new Point(virtualResolution.Width, virtualResolution.Height);
+            var target = new RenderTargetSurface(graphicsDevice, targetSize.X, targetSize.Y);
             var presenter = new VirtualResolutionPresenter(
                 target, virtualResolution.Mode, virtualResolution.Width, virtualResolution.Height, windowWidth, windowHeight);
             VirtualResolutionRuntime.FrameBufferedCamera(camera, presenter);

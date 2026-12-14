@@ -370,6 +370,15 @@ public class EditorAutomationOptionsTests
     }
 
     [Fact]
+    public void Parse_AnimationClipBlend_EnablesAutomation()
+    {
+        var options = EditorAutomationOptions.Parse(new[] { "--animation-clip-blend" });
+
+        Assert.True(options.AnimationClipBlend);
+        Assert.True(options.HasAutomation);
+    }
+
+    [Fact]
     public void Parse_CutscenePreviewInput_ReadsTheName_AndEnablesAutomation()
     {
         var options = EditorAutomationOptions.Parse(new[]
@@ -541,6 +550,18 @@ public class EditorAutomationOptionsTests
         Assert.Equal(("addat", "MoveSprite", "0.5"), (operations[3].Name, operations[3].Argument, operations[3].Detail));
         // Without a second colon there is no time: the operation is kept and refused when it is applied.
         Assert.Equal(("addat", "Wait", (string?)null), (operations[4].Name, operations[4].Argument, operations[4].Detail));
+    }
+
+    [Theory]
+    [InlineData("PlayClip", "PlayClip", null)]
+    [InlineData("PlayClip@$target", "PlayClip", "$target")]
+    [InlineData(" PlayClip @ Guard ", "PlayClip", "Guard")]
+    [InlineData("PlayClip@", "PlayClip", null)]
+    public void TheArgumentOfAddAt_GivesTheTypeAndTheOptionalRow(string argument, string type, string? entity)
+    {
+        Assert.Equal((type, entity), CutsceneEditOperation.SplitAddAtArgument(argument));
+        var options = EditorAutomationOptions.Parse(["--cutscene-edit-ops", "addat:PlayClip@$target:1.5"]);
+        Assert.Equal(("PlayClip@$target", "1.5"), (options.CutsceneEditOperations[0].Argument, options.CutsceneEditOperations[0].Detail));
     }
 
     [Theory]

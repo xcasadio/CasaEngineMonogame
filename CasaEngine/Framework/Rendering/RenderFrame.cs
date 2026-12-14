@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.PostProcess;
 using CasaEngine.Framework.Rendering.Shadows;
+using CasaEngine.Framework.Scene.Entities.Components;
 
 namespace CasaEngine.Framework.Rendering;
 
@@ -36,6 +37,12 @@ public readonly struct RenderFrame
     /// view being rendered: the renderers draw their depth only when <see cref="SceneDepthPrepass.IsActive"/>.
     /// </summary>
     public SceneDepthPrepass SceneDepth { get; init; }
+
+    /// <summary>
+    /// The camera the frame was built from, set by <see cref="RenderFrameFactory"/>; null otherwise. A renderer that needs the
+    /// view in double precision rebuilds it from the camera's transforms (ADR-0301).
+    /// </summary>
+    public CameraComponent Camera { get; init; }
 
     public RenderFrame(Matrix view, Matrix projection, Vector3 cameraPosition, Rectangle viewportRect)
         : this(view, projection, cameraPosition, viewportRect, default, null, null)

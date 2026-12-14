@@ -25,6 +25,7 @@ public class WorldVirtualResolutionTests
     [InlineData(VirtualResolutionMode.IntegerFit)]
     [InlineData(VirtualResolutionMode.BufferedIntegerFit)]
     [InlineData(VirtualResolutionMode.BufferedFit)]
+    [InlineData(VirtualResolutionMode.NativeFit)]
     public void SaveThenLoad_RoundTripsTheBlock(VirtualResolutionMode mode)
     {
         var world = new World
@@ -132,5 +133,74 @@ public class WorldVirtualResolutionTests
         Assert.Equal(640, playWorld.VirtualResolution.Width);
         Assert.Equal(480, playWorld.VirtualResolution.Height);
         Assert.Equal(VirtualResolutionMode.BufferedFit, playWorld.VirtualResolution.Mode);
+    }
+
+    [Fact]
+    public void TheWindowMode_LoadsNoResolution_AndMarksTheWorld()
+    {
+        var node = SavedWorld(new World { Name = "W" });
+        node["virtual_resolution"] = new JObject { ["mode"] = "Window" };
+
+        var loaded = new World();
+        loaded.Load(node);
+
+        Assert.Null(loaded.VirtualResolution);
+        Assert.True(loaded.UsesWindowResolution);
+    }
+
+    [Fact]
+    public void AReload_WithoutTheWindowMode_DropsIt()
+    {
+        var node = SavedWorld(new World { Name = "W" });
+        node["virtual_resolution"] = new JObject { ["mode"] = "Window" };
+        var world = new World();
+        world.Load(node);
+
+        world.Load(SavedWorld(new World { Name = "W" }));
+
+        Assert.False(world.UsesWindowResolution);
+    }
+
+    [Theory]
+    [InlineData("{ \"mode\": \"Window\", \"width\": 320 }")]
+    [InlineData("{ \"mode\": \"Window\", \"height\": 240 }")]
+    [InlineData("{ \"mode\": \"Window\", \"width\": 320, \"height\": 240 }")]
+    public void TheWindowMode_WithASize_FailsNamingTheWorldAndTheKey(string json)
+    {
+        var node = SavedWorld(new World { Name = "Broken" });
+        node["virtual_resolution"] = JToken.Parse(json);
+
+        var error = Assert.Throws<InvalidDataException>(() => new World().Load(node));
+
+        Assert.Contains("Broken", error.Message);
+        Assert.Contains("virtual_resolution", error.Message);
+        Assert.Contains("Window", error.Message);
+    }
+
+    [Fact]
+    public void SaveThenLoad_RoundTripsTheWindowMode()
+    {
+        var node = SavedWorld(new World { Name = "W", UsesWindowResolution = true });
+
+        var block = Assert.IsType<JObject>(node["virtual_resolution"]);
+        Assert.Equal("Window", (string?)block["mode"]);
+        Assert.False(block.ContainsKey("width"));
+        Assert.False(block.ContainsKey("height"));
+
+        var loaded = new World();
+        loaded.Load(node);
+        Assert.True(loaded.UsesWindowResolution);
+        Assert.Null(loaded.VirtualResolution);
+    }
+
+    [Fact]
+    public void ThePlayModeSnapshot_KeepsTheWindowMode()
+    {
+        var editWorld = new World { Name = "W", FileName = "W.world", UsesWindowResolution = true };
+
+        var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
+
+        Assert.True(playWorld.UsesWindowResolution);
+        Assert.Null(playWorld.VirtualResolution);
     }
 }

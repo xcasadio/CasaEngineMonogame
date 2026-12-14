@@ -2,7 +2,7 @@
 
 - **Status**: Accepted. Amended by ADR-0087 (the design resolution is the one of the loaded world, which may declare its own; in a buffered mode a screen draws at scale 1 into the target)
 - **Date**: 2026-10-31
-- **Source**: this chantier: `ai-agent/tasks/pixel-ui-screens-tasks.md` (decisions D1 to D10, delegated to and settled by the author on 2026-10-31), branch `chantier/pixel-ui-screens`. Amends ADR-0048 and ADR-0078.
+- **Source**: this chantier: `docs/tasks/pixel-ui-screens-tasks.md` (decisions D1 to D10, delegated to and settled by the author on 2026-10-31), branch `chantier/pixel-ui-screens`. Amends ADR-0048 and ADR-0078.
 
 ## Context
 
@@ -38,7 +38,7 @@
 - A project without a DLL can declare a resolution and get screens that stay pixel-exact when the window changes.
 - `XamlUIScreenBase` and its subclasses do not change: only `DataDrivenScreen` reads these fields. A screen with its own class does what it did.
 - The format is additive: existing projects and envelopes load and save unchanged.
-- `Projects/PixelUiSample` is the proof. In the Launcher, at 960x540, 1280x720 and 1000x600 and through a resize of the running window, every colour change of the capture falls on the grid of `k` from the image's origin, with no intermediate colour, and clicks and keys reach the right buttons (`ai-agent/tasks/pixel-ui-screens-tasks.md`, T2.1).
+- `Projects/PixelUiSample` is the proof. In the Launcher, at 960x540, 1280x720 and 1000x600 and through a resize of the running window, every colour change of the capture falls on the grid of `k` from the image's origin, with no intermediate colour, and clicks and keys reach the right buttons (`docs/tasks/pixel-ui-screens-tasks.md`, T2.1).
 - Known limits, accepted:
   - A mistyped `FontFamily` in the XAML stays a silent fallback to the default font. Telling it apart needs an MGUI change.
   - A project has one `VirtualResolution`, so all its screens share one design resolution.

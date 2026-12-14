@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-10-05 (decided by the agent in AUTO mode after the author's "fini tout", within the approved
   program envelope; to be confirmed by the author on return)
-- **Source**: this chantier: `ai-agent/tasks/audio-modern-tasks.md`, slice S3 (tasks T3.1-T3.3, decisions P15 and
+- **Source**: this chantier: `docs/tasks/audio-modern-tasks.md`, slice S3 (tasks T3.1-T3.3, decisions P15 and
   P16, open questions O11 and O13). Builds on ADR-0055 (engine-owned software mixer), which is not replaced.
 
 ## Context

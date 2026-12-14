@@ -42,6 +42,8 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
         AnimationController = new AnimationController(SkeletonDefinition);
         AnimationController.AnimationEventTriggered += OnAnimationEventTriggered;
+        AnimationController.AnimationFinished += OnAnimationFinished;
+        AnimationController.AnimationLooped += OnAnimationLooped;
         ModelPose = new SkeletonPoseModel(SkeletonDefinition);
         SkinningPalette = new Matrix[riggedModel.GlobalShaderMatrixs.Length];
         DualQuaternionSkinningPalette = new Vector4[SkinningPalette.Length * 2];
@@ -67,6 +69,12 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     public IReadOnlyList<MorphClip> MorphClips => _riggedModel.MorphClips;
 
     public Matrix[] SkinningPalette { get; }
+
+    /// <summary>
+    /// Raised by one each time a pose refresh changes a matrix of <see cref="SkinningPalette"/>: a holder compares it with
+    /// the value it last saw to know whether the posed bounds moved. A refresh that gives the same palette leaves it.
+    /// </summary>
+    internal int PoseVersion { get; private set; }
 
     public Vector4[] DualQuaternionSkinningPalette { get; }
 
@@ -128,6 +136,12 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
     public event Action<AnimationEventKeyframe> AnimationEventTriggered;
 
+    /// <summary>Relays <see cref="AnimationController.AnimationFinished"/>: the current non-looping animation reached its end.</summary>
+    public event Action<AnimationClip> AnimationFinished;
+
+    /// <summary>Relays <see cref="AnimationController.AnimationLooped"/>: once per turn of the current looping animation.</summary>
+    public event Action<AnimationClip> AnimationLooped;
+
     public event Action<SkeletonPoseLocal, SkeletonPoseModel> PosePostProcessing;
 
     public VertexBuffer GetVertexBufferOverride(RiggedModel.RiggedModelMesh mesh, GraphicsDevice graphicsDevice, VertexDeclaration vertexDeclaration)
@@ -180,16 +194,35 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
     public bool PlayAnimation(string animationName)
     {
+        return PlayAnimation(animationName, loop: true);
+    }
+
+    /// <summary>
+    /// Plays the named animation. A looping animation wraps at the end of its loop period; a non-looping one holds its
+    /// last pose and <see cref="IsAnimationPlaying"/> becomes false. Returns false when no animation has this name.
+    /// </summary>
+    public bool PlayAnimation(string animationName, bool loop)
+    {
         if (!TryGetAnimationIndex(animationName, out var animationIndex))
         {
             return false;
         }
 
-        PlayAnimation(animationIndex);
+        PlayAnimation(animationIndex, loop);
         return true;
     }
 
     public void PlayAnimation(int animationIndex)
+    {
+        PlayAnimation(animationIndex, loop: true);
+    }
+
+    /// <summary>
+    /// Plays the animation at <paramref name="animationIndex"/> (an out-of-range index plays the first one). A looping
+    /// animation wraps at the end of its loop period; a non-looping one holds its last pose and
+    /// <see cref="IsAnimationPlaying"/> becomes false.
+    /// </summary>
+    public void PlayAnimation(int animationIndex, bool loop)
     {
         if (!TryResolveAnimationClip(animationIndex, out var resolvedAnimationIndex, out var clip))
         {
@@ -197,7 +230,7 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
         }
 
         _currentAnimationIndex = resolvedAnimationIndex;
-        AnimationController.Play(clip);
+        AnimationController.Play(clip, loop);
         RefreshEvaluatedPose();
     }
 
@@ -209,6 +242,21 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
     public void CrossFadeToAnimation(int animationIndex, float durationSeconds, AnimationCrossFadeSettings settings = null)
     {
+        CrossFadeToAnimation(animationIndex, durationSeconds, settings, loop: true);
+    }
+
+    /// <summary>Cross-fades to the animation at <paramref name="animationIndex"/>, looping or holding its last pose.</summary>
+    public void CrossFadeToAnimation(int animationIndex, float durationSeconds, bool loop)
+    {
+        CrossFadeToAnimation(animationIndex, durationSeconds, null, loop);
+    }
+
+    /// <summary>
+    /// Cross-fades to the animation at <paramref name="animationIndex"/> with the given transition settings (null for the
+    /// default ones), looping or holding its last pose.
+    /// </summary>
+    public void CrossFadeToAnimation(int animationIndex, float durationSeconds, AnimationCrossFadeSettings settings, bool loop)
+    {
         if (!TryResolveAnimationClip(animationIndex, out var resolvedAnimationIndex, out var clip))
         {
             return;
@@ -218,11 +266,11 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
         if (settings == null)
         {
-            AnimationController.CrossFade(clip, durationSeconds, loop: true);
+            AnimationController.CrossFade(clip, durationSeconds, loop: loop);
         }
         else
         {
-            AnimationController.CrossFade(clip, durationSeconds, settings, loop: true);
+            AnimationController.CrossFade(clip, durationSeconds, settings, loop: loop);
         }
 
         RefreshEvaluatedPose();
@@ -249,6 +297,13 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     public void SeekAnimation(float timeSeconds)
     {
         AnimationController.Seek(timeSeconds);
+        RefreshEvaluatedPose();
+    }
+
+    /// <summary>Plays the current clip up to a time a driver chose, with its events and signals (ADR-0304).</summary>
+    internal void DriveAnimation(float timeSeconds, float elapsedSeconds)
+    {
+        AnimationController.DriveCurrentState(timeSeconds, elapsedSeconds);
         RefreshEvaluatedPose();
     }
 
@@ -308,6 +363,8 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     public void Dispose()
     {
         AnimationController.AnimationEventTriggered -= OnAnimationEventTriggered;
+        AnimationController.AnimationFinished -= OnAnimationFinished;
+        AnimationController.AnimationLooped -= OnAnimationLooped;
 
         foreach (var morphRuntimeMesh in _morphRuntimeMeshesByMesh.Values)
         {
@@ -551,6 +608,7 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
     private void UpdateSkinningPalette()
     {
+        var paletteChanged = false;
         for (var jointIndex = 0; jointIndex < SkeletonDefinition.Count; jointIndex++)
         {
             var paletteIndex = SkeletonDefinition.GetJoint(jointIndex).SkinPaletteIndex;
@@ -564,7 +622,17 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
                 throw new InvalidOperationException($"Joint '{SkeletonDefinition.GetJoint(jointIndex).Name}' targets skin palette index {paletteIndex}, but the runtime palette only has {SkinningPalette.Length} slots.");
             }
 
-            SkinningPalette[paletteIndex] = ModelPose.GetSkinningTransform(jointIndex);
+            var skinningTransform = ModelPose.GetSkinningTransform(jointIndex);
+            if (SkinningPalette[paletteIndex] != skinningTransform)
+            {
+                SkinningPalette[paletteIndex] = skinningTransform;
+                paletteChanged = true;
+            }
+        }
+
+        if (paletteChanged)
+        {
+            PoseVersion++;
         }
 
         CanUseDualQuaternionSkinning = DualQuaternion.TryWriteSkinningPalette(SkinningPalette, DualQuaternionSkinningPalette);
@@ -620,6 +688,16 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     private void OnAnimationEventTriggered(AnimationEventKeyframe eventKeyframe)
     {
         AnimationEventTriggered?.Invoke(eventKeyframe);
+    }
+
+    private void OnAnimationFinished(AnimationClip clip)
+    {
+        AnimationFinished?.Invoke(clip);
+    }
+
+    private void OnAnimationLooped(AnimationClip clip)
+    {
+        AnimationLooped?.Invoke(clip);
     }
 
     private enum MorphWeightBufferKind

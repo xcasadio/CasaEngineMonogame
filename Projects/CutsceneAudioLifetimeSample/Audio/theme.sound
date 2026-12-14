@@ -1,0 +1,10 @@
+{
+  "id": "b68df1e2-937c-4e0a-baad-0690853da92f",
+  "name": "theme",
+  "audio_file_asset_id": "ae0999b0-30bb-45b2-b0d0-5b4577a32602",
+  "volume": 0.5,
+  "pitch": 0.0,
+  "is_looped": true,
+  "bus_name": "Music",
+  "is_streaming": true
+}

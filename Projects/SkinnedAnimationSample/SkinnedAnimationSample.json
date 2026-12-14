@@ -1,0 +1,14 @@
+{
+  "WindowTitle": "Skinned Animation Sample",
+  "ProjectName": "SkinnedAnimationSample",
+  "FirstScreenName": "",
+  "AllowUserResizing": true,
+  "IsFixedTimeStep": false,
+  "IsMouseVisible": true,
+  "FirstWorldLoaded": "DefaultWorld.world",
+  "GameplayDllName": "",
+  "ExternalToolsDirectory": "ExternalTools",
+  "DebugIsFullScreen": false,
+  "DebugWidth": 1024,
+  "DebugHeight": 768
+}

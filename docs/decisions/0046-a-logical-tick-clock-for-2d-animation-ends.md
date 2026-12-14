@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-01 (decisions D1-D4 taken with the author on 2026-10-01; plan approved on 2026-10-01)
-- **Source**: this chantier: `ai-agent/tasks/animation-logical-end-clock-tasks.md` (decisions D1-D4), branch
+- **Source**: this chantier: `docs/tasks/animation-logical-end-clock-tasks.md` (decisions D1-D4), branch
   `chantier/animation-logical-end-clock`. Parent repository: `docs/plan-e19-opcodes.md` (D-E19-16, D-E19-17, D-E19-19,
   step E19.c2, open point O-E19-10). Refines the runtime sampling described in
   `docs/engine/animation2d-composed-format-v1.md`; replaces no ADR.

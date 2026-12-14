@@ -37,6 +37,149 @@ public class CutsceneAudioActionsTests
     }
 
     [Fact]
+    public void PlaySound_WithoutAnEntity_IsSavedWithoutTheKey_AndAFileWithoutItIsSavedBackIdentical()
+    {
+        var withoutEntity = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), Volume = 0.5f, BusName = "Voice" };
+        var document = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = withoutEntity }, document);
+
+        Assert.Null(document["root_action"]!["entity"]);
+
+        var reloaded = new CutsceneAsset();
+        reloaded.Load(document);
+        var saveAgain = new JObject();
+        CutsceneAssetJsonSerializer.Save(reloaded, saveAgain);
+
+        Assert.Null(Assert.IsType<PlaySoundCutsceneActionData>(reloaded.RootAction).EntityName);
+        Assert.Equal(document.ToString(), saveAgain.ToString());
+
+        // An empty name is no entity either.
+        var empty = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = string.Empty } }, empty);
+        Assert.Null(empty["root_action"]!["entity"]);
+    }
+
+    [Theory]
+    [InlineData("Actor")]
+    [InlineData("$actor")]
+    public void PlaySound_WithAnEntity_SavesItAndLoadsItBack(string entity)
+    {
+        var asset = new CutsceneAsset
+        {
+            Name = "c",
+            Roles = { "actor" },
+            RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = entity },
+        };
+        var document = new JObject();
+        CutsceneAssetJsonSerializer.Save(asset, document);
+
+        Assert.Equal(entity, (string?)document["root_action"]!["entity"]);
+
+        var reloaded = new CutsceneAsset();
+        reloaded.Load(document);
+        var action = Assert.IsType<PlaySoundCutsceneActionData>(reloaded.RootAction);
+
+        Assert.Equal(entity, action.EntityName);
+        Assert.Empty(action.FormatErrors);
+        Assert.True(CutsceneValidator.Validate(reloaded).IsValid);
+        var saveAgain = new JObject();
+        CutsceneAssetJsonSerializer.Save(reloaded, saveAgain);
+        Assert.True(JToken.DeepEquals(document["root_action"], saveAgain["root_action"]));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData(4)]
+    public void PlaySound_AMalformedEntity_IsRefusedByName(object entity)
+    {
+        var action = new JObject
+        {
+            ["type"] = CutsceneActionTypes.PlaySound,
+            ["sound_asset_id"] = Guid.NewGuid().ToString(),
+            ["entity"] = JToken.FromObject(entity),
+        };
+        var asset = new CutsceneAsset();
+        asset.Load(new JObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "c", ["root_action"] = action });
+
+        var result = CutsceneValidator.Validate(asset);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Messages, x => x.Message.StartsWith("PlaySound.entity must be a non-empty string", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PlaySound_ABoneAndAFollow_AreSavedAndLoadedBack()
+    {
+        var reloaded = RoundTrip(new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = "$actor", Bone = "hand_r", Follow = true });
+
+        var action = Assert.IsType<PlaySoundCutsceneActionData>(reloaded.RootAction);
+        Assert.Equal("hand_r", action.Bone);
+        Assert.True(action.Follow);
+        Assert.Empty(action.FormatErrors);
+
+        var document = new JObject();
+        CutsceneAssetJsonSerializer.Save(reloaded, document);
+        Assert.Equal("hand_r", (string?)document["root_action"]!["bone"]);
+        Assert.True((bool)document["root_action"]!["follow"]!);
+    }
+
+    [Fact]
+    public void PlaySound_WithoutABoneOrAFollow_IsSavedWithoutTheKeys()
+    {
+        var document = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = "Actor", Bone = string.Empty } }, document);
+
+        Assert.Null(document["root_action"]!["bone"]);
+        Assert.Null(document["root_action"]!["follow"]);
+
+        var reloaded = new CutsceneAsset();
+        reloaded.Load(document);
+        var action = Assert.IsType<PlaySoundCutsceneActionData>(reloaded.RootAction);
+        Assert.Null(action.Bone);
+        Assert.False(action.Follow);
+
+        var saveAgain = new JObject();
+        CutsceneAssetJsonSerializer.Save(reloaded, saveAgain);
+        Assert.True(JToken.DeepEquals(document, saveAgain));
+    }
+
+    [Theory]
+    [InlineData("bone", "")]
+    [InlineData("bone", 4)]
+    [InlineData("follow", "yes")]
+    [InlineData("follow", 1)]
+    public void PlaySound_AMalformedBoneOrFollow_IsRefusedByName(string key, object value)
+    {
+        var action = new JObject
+        {
+            ["type"] = CutsceneActionTypes.PlaySound,
+            ["sound_asset_id"] = Guid.NewGuid().ToString(),
+            ["entity"] = "Actor",
+            [key] = JToken.FromObject(value),
+        };
+        var asset = new CutsceneAsset();
+        asset.Load(new JObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "c", ["root_action"] = action });
+
+        var result = CutsceneValidator.Validate(asset);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Messages, x => x.Message.StartsWith($"PlaySound.{key} must be", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Validate_RefusesABoneOrAFollowWithoutAnEntity()
+    {
+        var bone = new CutsceneAsset { RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), Bone = "hand_r" } };
+        var follow = new CutsceneAsset { RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), Follow = true } };
+        var both = new CutsceneAsset { RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = "Actor", Bone = "hand_r", Follow = true } };
+
+        Assert.Equal("PlaySound.bone needs an entity.", Assert.Single(CutsceneValidator.Validate(bone).Messages).Message);
+        Assert.Equal("PlaySound.follow needs an entity.", Assert.Single(CutsceneValidator.Validate(follow).Messages).Message);
+        Assert.True(CutsceneValidator.Validate(both).IsValid);
+    }
+
+    [Fact]
     public void PlayMusic_SurvivesARoundTrip()
     {
         var soundAssetId = Guid.NewGuid();
@@ -91,6 +234,60 @@ public class CutsceneAudioActionsTests
         asset.Load(document);
 
         Assert.True(Assert.IsType<PlayMusicCutsceneActionData>(asset.RootAction).Crossfade);
+    }
+
+    [Fact]
+    public void Lifetime_SurvivesARoundTripAndIsWrittenOnlyOffDefault()
+    {
+        var game = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), Lifetime = CutsceneAudioLifetime.Game };
+        var music = new PlayMusicCutsceneActionData { SoundAssetId = Guid.NewGuid(), Lifetime = CutsceneAudioLifetime.Game };
+        var world = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid() };
+
+        Assert.Equal(CutsceneAudioLifetime.Game, Assert.IsType<PlaySoundCutsceneActionData>(RoundTrip(game).RootAction).Lifetime);
+        Assert.Equal(CutsceneAudioLifetime.Game, Assert.IsType<PlayMusicCutsceneActionData>(RoundTrip(music).RootAction).Lifetime);
+        Assert.Equal(CutsceneAudioLifetime.World, Assert.IsType<PlaySoundCutsceneActionData>(RoundTrip(world).RootAction).Lifetime);
+
+        var document = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = world }, document);
+        Assert.Null(document["root_action"]!["lifetime"]);
+        document = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = game }, document);
+        Assert.Equal("Game", (string?)document["root_action"]!["lifetime"]);
+    }
+
+    [Theory]
+    [InlineData(CutsceneActionTypes.PlaySound, "PlaySound")]
+    [InlineData(CutsceneActionTypes.PlayMusic, "PlayMusic")]
+    public void Lifetime_IsWorldWhenAbsentAndAnUnknownValueIsRefusedByName(string type, string actionName)
+    {
+        CutsceneAsset Load(JToken? lifetime)
+        {
+            var action = new JObject { ["type"] = type, ["sound_asset_id"] = Guid.NewGuid().ToString() };
+            if (lifetime != null)
+            {
+                action["lifetime"] = lifetime;
+            }
+
+            var asset = new CutsceneAsset();
+            asset.Load(new JObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "c", ["root_action"] = action });
+            return asset;
+        }
+
+        var absent = Load(null);
+        Assert.True(CutsceneValidator.Validate(absent).IsValid);
+        CutsceneAudioLifetime lifetimeOf(CutsceneAsset asset) => asset.RootAction switch
+        {
+            PlaySoundCutsceneActionData sound => sound.Lifetime,
+            PlayMusicCutsceneActionData music => music.Lifetime,
+            _ => throw new InvalidOperationException(),
+        };
+        Assert.Equal(CutsceneAudioLifetime.World, lifetimeOf(absent));
+
+        var unknown = Load("Forever");
+        Assert.Equal(CutsceneAudioLifetime.World, lifetimeOf(unknown));
+        var result = CutsceneValidator.Validate(unknown);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Messages, x => x.Message.StartsWith($"{actionName}.lifetime must be one of World, Game", StringComparison.Ordinal));
     }
 
     [Fact]

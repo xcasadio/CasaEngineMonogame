@@ -108,7 +108,8 @@ public class PsxSpuReverbTests
     private static int Mul(int a, int b) => Sat(((long)a * b) >> 15);
 
     // Model of the psx-spx reverb: the 44100 Hz input goes through the FIR and is decimated, the formula runs at 22050 Hz
-    // on 16 bit words, the result is zero stuffed and goes through the FIR again, then it is added to the dry signal.
+    // on 16 bit words, the result is zero stuffed and goes through the FIR again with a gain of two (one frame in two is a
+    // zero), then it is added to the dry signal.
     private static short[] Model(short[] dry, int[] reg, short[] fir, int volumeLeft, int volumeRight)
     {
         var frames = dry.Length / 2;
@@ -128,7 +129,7 @@ public class PsxSpuReverbTests
 
         int At(int registerIndex, int extraWords = 0) => Wrap(reg[registerIndex] * 4 + extraWords);
 
-        int Filter(int[] x, int n)
+        int Filter(int[] x, int n, int shift)
         {
             long sum = 0;
             for (var i = 0; i < Taps; i++)
@@ -139,7 +140,7 @@ public class PsxSpuReverbTests
                 }
             }
 
-            return Sat(sum >> 15);
+            return Sat(sum >> shift);
         }
 
         var inL = new int[frames];
@@ -150,8 +151,8 @@ public class PsxSpuReverbTests
             inR[n] = dry[n * 2 + 1];
             if (n % 2 == 0)
             {
-                var lin = Mul(Filter(inL, n), reg[30]);
-                var rin = Mul(Filter(inR, n), reg[31]);
+                var lin = Mul(Filter(inL, n, 15), reg[30]);
+                var rin = Mul(Filter(inR, n, 15), reg[31]);
 
                 void Reflect(int input, int m, int d)
                 {
@@ -199,8 +200,8 @@ public class PsxSpuReverbTests
 
         for (var n = 0; n < frames; n++)
         {
-            result[n * 2] = (short)Sat(dry[n * 2] + Filter(zl, n));
-            result[n * 2 + 1] = (short)Sat(dry[n * 2 + 1] + Filter(zr, n));
+            result[n * 2] = (short)Sat(dry[n * 2] + Filter(zl, n, 14));
+            result[n * 2 + 1] = (short)Sat(dry[n * 2 + 1] + Filter(zr, n, 14));
         }
 
         return result;
@@ -228,6 +229,41 @@ public class PsxSpuReverbTests
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The output resampling keeps the level of the formula's output. The formula runs once every two 44100 Hz frames and
+    /// the other frame is a zero, so a filter of unity gain alone would halve it. Independent of the model: the formula's
+    /// output is held constant (vAPF = 0 makes each all-pass return its delayed read, the work area holds one value,
+    /// the master enable is off so nothing is written), and the default FIR has unity gain by construction.
+    /// </summary>
+    [Fact]
+    public void OutputResamplingKeepsTheLevelOfTheFormulaOutput()
+    {
+        const short Stored = 0x4000;
+        const short Volume = 0x7FFF;
+        var ram = new byte[PsxSpu.RamSize];
+        for (var address = Esa * 8; address < PsxSpu.RamSize; address += 2)
+        {
+            ram[address] = unchecked((byte)Stored);
+            ram[address + 1] = (byte)(Stored >> 8);
+        }
+
+        var reverb = new PsxSpuReverb(ram, PsxSpuDefaultReverbFir.Coefficients);
+        reverb.SetWorkAreaStart(Esa);
+        reverb.SetOutputVolume(Volume, Volume);
+        reverb.Enabled = false;
+        var formulaOutput = (Stored * Volume) >> 15;
+
+        for (var frame = 0; frame < 200; frame++)
+        {
+            reverb.Process(0, 0, out var left, out var right);
+            if (frame >= 2 * Taps)
+            {
+                Assert.True(Math.Abs(left - formulaOutput) <= 2, $"frame {frame}: left {left}, formula output {formulaOutput}");
+                Assert.True(Math.Abs(right - formulaOutput) <= 2, $"frame {frame}: right {right}, formula output {formulaOutput}");
+            }
+        }
     }
 
     [Theory]
@@ -264,8 +300,8 @@ public class PsxSpuReverbTests
         AssertSameSamples(Model(dry, CombSet, fir, -0x6000, 0x4000), actual);
 
         // Each channel's wet part with a negative volume is the negative image of the same positive volume (the zero
-        // stuffed samples are exactly opposite; the FIR sum may differ by a unit of rounding). Left uses -6000h/+6000h,
-        // right uses +4000h/-4000h.
+        // stuffed samples may differ by the unit the floor of each product leaves; the output filter, of gain two, doubles
+        // the bound that gap gives). Left uses -6000h/+6000h, right uses +4000h/-4000h.
         var other = Render(NewSpu(fir, CombSet, 0x6000, -0x4000, true, 1), Frames);
         var wet = new int[2];
         for (var n = 0; n < Frames; n++)
@@ -274,7 +310,7 @@ public class PsxSpuReverbTests
             {
                 var a = actual[n * 2 + side] - dry[n * 2 + side];
                 var o = other[n * 2 + side] - dry[n * 2 + side];
-                Assert.True(Math.Abs(a + o) <= 2, $"frame {n} side {side}: {a} vs {o}");
+                Assert.True(Math.Abs(a + o) <= 4, $"frame {n} side {side}: {a} vs {o}");
                 wet[side] += o != 0 ? 1 : 0;
             }
         }

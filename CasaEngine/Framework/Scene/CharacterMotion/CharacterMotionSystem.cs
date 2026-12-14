@@ -15,7 +15,6 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
 
     private readonly GameWorld _world;
     private float _fixedStepAccumulator;
-    private readonly HashSet<Entity> _registeredEntities = [];
     private readonly List<CharacterControllerComponent> _controllers = [];
     private readonly List<NavigationAgentComponent> _navigationAgents = [];
     private readonly List<SteeringAgentComponent> _steeringAgents = [];
@@ -30,10 +29,11 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
 
     public CharacterMotionSystem(GameWorld world)
     {
-        _world = world ?? throw new ArgumentNullException(nameof(world));
-        _world.EntityAdded += OnEntityAdded;
-        _world.EntityRemoved += OnEntityRemoved;
-        _world.EntitiesClear += OnEntitiesClear;
+        // The system listens to nothing: the components it drives register in OnEnable and withdraw in OnDisable
+        // (ADR-0257), so it drives exactly the active ones (ADR-0256). It keeps the world for the evaluation of the trigger
+        // segments, after the controllers.
+        ArgumentNullException.ThrowIfNull(world);
+        _world = world;
     }
 
     /// <summary>
@@ -68,6 +68,20 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     /// </summary>
     public long ExecutedFixedStepCount { get; private set; }
 
+    /// <summary>
+    /// Called once per step, at the start of the step, before any motion is computed: the place for a game to run its scripts
+    /// before the movement. The argument is the duration of the step in seconds. In the variable-step mode (<see cref="FixedTimeStep"/>
+    /// is 0) a step is a whole frame. Raising it allocates nothing.
+    /// </summary>
+    public event Action<float> BeforeStep;
+
+    /// <summary>
+    /// Called once per step, at the end of the step, after the controllers and the animation bridges were updated and the
+    /// completed requests removed: the place for a game to read the results of the movement. The argument is the duration of
+    /// the step in seconds. Raising it allocates nothing.
+    /// </summary>
+    public event Action<float> AfterStep;
+
     public ICharacterMotionHandle MoveTo(Entity entity, Vector3 destination, CharacterMoveToOptions options, object owner = null)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -81,11 +95,38 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             throw new InvalidOperationException($"MoveTo target entity '{entity.Name}' has no root component.");
         }
 
-        var request = new CharacterMoveToRequest(this, owner, entity, controller, destination, options);
+        var request = new CharacterMoveToRequest(this, owner, entity, controller, destination, null, options);
         _moveToRequests.Add(request);
         request.Begin();
-        RegisterEntity(entity);
-        RegisterComponent(controller);
+        return request;
+    }
+
+    /// <summary>
+    /// Moves <paramref name="entity"/> toward <paramref name="target"/>, whose position is read again at each step, so the
+    /// request follows a target that moves. It ends, without arrival, when the target has no root component any more.
+    /// </summary>
+    public ICharacterMotionHandle MoveTo(Entity entity, Entity target, CharacterMoveToOptions options, object owner = null)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(target);
+        options.Validate();
+
+        CharacterControllerComponent controller = entity.GetComponent<CharacterControllerComponent>()
+            ?? throw new InvalidOperationException($"MoveTo target entity '{entity.Name}' has no CharacterControllerComponent.");
+
+        if (entity.RootComponent == null)
+        {
+            throw new InvalidOperationException($"MoveTo target entity '{entity.Name}' has no root component.");
+        }
+
+        if (target.RootComponent == null)
+        {
+            throw new InvalidOperationException($"MoveTo followed entity '{target.Name}' has no root component.");
+        }
+
+        var request = new CharacterMoveToRequest(this, owner, entity, controller, target.RootComponent.Position, target, options);
+        _moveToRequests.Add(request);
+        request.Begin();
         return request;
     }
 
@@ -129,8 +170,6 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
 
     public void Update(FrameTime frameTime)
     {
-        RefreshEntityRegistrations();
-
         float elapsedTime = frameTime.DeltaTime;
         if (elapsedTime <= 0f)
         {
@@ -199,6 +238,8 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     // together with steering agents or moving rigid platforms.
     private void RunStep(float elapsedTime)
     {
+        BeforeStep?.Invoke(elapsedTime);
+
         _commands.Clear();
 
         UpdateNavigationAgents(elapsedTime);
@@ -211,8 +252,12 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         UpdateRootMotionBridges(elapsedTime);
         ApplyCommands();
         UpdateControllers(elapsedTime);
+        _world.SegmentTriggers.Evaluate(_controllers);
+        _world.GroundRegions.Evaluate(_controllers);
         UpdateAnimationBridges(elapsedTime);
         RemoveCompletedMoveToRequests();
+
+        AfterStep?.Invoke(elapsedTime);
     }
 
     public void Clear()
@@ -222,15 +267,13 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             _moveToRequests[index].Cancel();
         }
 
-        foreach (Entity entity in _registeredEntities)
-        {
-            entity.ComponentAdded -= OnEntityComponentAdded;
-            entity.ComponentRemoved -= OnEntityComponentRemoved;
-        }
-
         _fixedStepAccumulator = 0f;
 
-        _registeredEntities.Clear();
+        for (int index = 0; index < _controllers.Count; index++)
+        {
+            _controllers[index].GroundRegionMemberships.Clear();
+        }
+
         _controllers.Clear();
         _navigationAgents.Clear();
         _steeringAgents.Clear();
@@ -367,64 +410,23 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         }
     }
 
-    private void RefreshEntityRegistrations()
+    /// <summary>
+    /// Registers a driven component, called by the component in its <c>OnEnable</c> (ADR-0257): the system drives only
+    /// what is registered, that is the active components. Idempotent.
+    /// </summary>
+    internal void Register(EntityComponent component)
     {
-        for (int index = 0; index < _world.Entities.Count; index++)
-        {
-            RegisterEntity(_world.Entities[index]);
-        }
+        RegisterComponent(component);
     }
 
-    private void RegisterEntity(Entity entity)
+    /// <summary>
+    /// Withdraws a driven component, called by the component in its <c>OnDisable</c>. Idempotent, and a no-op once the
+    /// system was cleared: <c>World.Clear</c> clears the runtime systems before the entities leave, so the components
+    /// withdraw from an empty system.
+    /// </summary>
+    internal void Unregister(EntityComponent component)
     {
-        if (!_registeredEntities.Add(entity))
-        {
-            return;
-        }
-
-        entity.ComponentAdded += OnEntityComponentAdded;
-        entity.ComponentRemoved += OnEntityComponentRemoved;
-
-        if (entity.RootComponent != null)
-        {
-            RegisterComponent(entity.RootComponent);
-        }
-
-        foreach (EntityComponent component in entity.Components)
-        {
-            RegisterComponent(component);
-        }
-
-        foreach (Entity child in entity.Children)
-        {
-            RegisterEntity(child);
-        }
-    }
-
-    private void UnregisterEntity(Entity entity)
-    {
-        if (!_registeredEntities.Remove(entity))
-        {
-            return;
-        }
-
-        entity.ComponentAdded -= OnEntityComponentAdded;
-        entity.ComponentRemoved -= OnEntityComponentRemoved;
-
-        if (entity.RootComponent != null)
-        {
-            UnregisterComponent(entity.RootComponent);
-        }
-
-        foreach (EntityComponent component in entity.Components)
-        {
-            UnregisterComponent(component);
-        }
-
-        foreach (Entity child in entity.Children)
-        {
-            UnregisterEntity(child);
-        }
+        UnregisterComponent(component);
     }
 
     private void RegisterComponent(EntityComponent component)
@@ -467,6 +469,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         {
             case CharacterControllerComponent controller:
                 _controllers.Remove(controller);
+                controller.GroundRegionMemberships.Clear();
                 break;
             case NavigationAgentComponent navigationAgent:
                 _navigationAgents.Remove(navigationAgent);
@@ -495,31 +498,6 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         }
     }
 
-    private void OnEntityAdded(object sender, Entity entity)
-    {
-        RegisterEntity(entity);
-    }
-
-    private void OnEntityRemoved(object sender, Entity entity)
-    {
-        UnregisterEntity(entity);
-    }
-
-    private void OnEntitiesClear(object sender, EventArgs e)
-    {
-        Clear();
-    }
-
-    private void OnEntityComponentAdded(object sender, EntityComponent component)
-    {
-        RegisterComponent(component);
-    }
-
-    private void OnEntityComponentRemoved(object sender, EntityComponent component)
-    {
-        UnregisterComponent(component);
-    }
-
     private static void AddUnique<T>(List<T> components, T component)
         where T : class
     {
@@ -540,6 +518,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         private readonly Entity _entity;
         private readonly CharacterControllerComponent _controller;
         private readonly CharacterMoveToOptions _options;
+        private readonly Entity _followedEntity;
         private CharacterControlMode _previousControlMode;
         private float _elapsedSeconds;
         private bool _hasPreviousControlMode;
@@ -550,6 +529,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             Entity entity,
             CharacterControllerComponent controller,
             Vector3 destination,
+            Entity followedEntity,
             CharacterMoveToOptions options)
         {
             _system = system;
@@ -557,12 +537,14 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             _entity = entity;
             _controller = controller;
             Destination = destination;
+            _followedEntity = followedEntity;
             _options = options;
         }
 
         public object Owner { get; }
 
-        public Vector3 Destination { get; }
+        /// <summary>The point the request goes to: the one given at the start, or the last position read of the followed entity.</summary>
+        public Vector3 Destination { get; private set; }
 
         public bool IsActive { get; private set; }
 
@@ -613,10 +595,33 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
                 }
             }
 
+            // A request is not driven while its controller is inactive (disabled entity or parent, ADR-0256): it waits,
+            // its timeout still counts, and it ends by itself when the controller leaves the world (no owner above).
+            if (!_controller.IsActiveInWorld)
+            {
+                return false;
+            }
+
+            if (_followedEntity != null)
+            {
+                if (_followedEntity.RootComponent == null)
+                {
+                    Complete(reachedDestination: false, timedOut: false);
+                    return false;
+                }
+
+                Destination = _followedEntity.RootComponent.Position;
+            }
+
+            // The intent maps (x, y) onto (h1, -h2): the horizontal axes are those the controller moves on (those of the field
+            // ones in the heading mode, else those of the simulation space policy), so that this is (X, -Z) in a Y-up world.
+            _controller.GetMotionAxes(out _, out Vector3 horizontal1, out Vector3 horizontal2);
             Vector3 position = _entity.RootComponent!.Position;
             Vector3 toDestination = Destination - position;
-            Vector2 intent = new(toDestination.X, -toDestination.Z);
-            float stoppingDistance = Math.Max(_options.StoppingDistance, CompletionEpsilon);
+            Vector2 intent = new(Vector3.Dot(toDestination, horizontal1), -Vector3.Dot(toDestination, horizontal2));
+            float stoppingDistance = _options.ArrivalRadius > 0f
+                ? _options.ArrivalRadius + (_followedEntity?.GetComponent<SolidCylinderComponent>()?.Radius ?? 0f)
+                : Math.Max(_options.StoppingDistance, CompletionEpsilon);
 
             if (intent.LengthSquared() <= stoppingDistance * stoppingDistance)
             {
@@ -624,7 +629,18 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
                 return false;
             }
 
-            if (intent.LengthSquared() > 1f)
+            if (_options.JumpToTargetWithinStep && _controller.IsOnWalkMeshWorld)
+            {
+                float step = _controller.Settings.MaxHorizontalSpeed * Math.Max(0f, elapsedTime);
+                if (intent.LengthSquared() <= step * step && _controller.TryJumpOnWalkMesh(Destination))
+                {
+                    Complete(reachedDestination: true, timedOut: false);
+                    return false;
+                }
+
+                intent.Normalize();
+            }
+            else if (intent.LengthSquared() > 1f)
             {
                 intent.Normalize();
             }

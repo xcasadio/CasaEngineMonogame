@@ -170,11 +170,12 @@ public class LightingShaderCoverageTests
         Assert.Contains("ComposeLitSurfaceColor(color.rgb, directDiffuse, ambientContribution, MaterialEmissiveColor())", skinnedSource);
 
         // Alpha test uses the same AlphaCutoff parameter/convention as LitForward.fx
-        // (disabled when <= 0), applied in the lit pixel shader shared by both skinned techniques.
+        // (disabled when <= 0), through the coverage helper shared by both skinned techniques.
         Assert.Contains("float AlphaCutoff", skinnedSource);
         Assert.Contains("if (AlphaCutoff > 0.0f)", skinnedSource);
         Assert.Contains("clip(alpha - AlphaCutoff)", skinnedSource);
-        Assert.Contains("ApplySkinnedAlphaTest(texelColor.a)", skinnedSource);
+        Assert.Contains("texelColor.a = ComputeSkinnedCoverage(texel.a, input.Color.a, input.TexureCoordinateA);", skinnedSource);
+        Assert.Contains("ApplySkinnedAlphaTest(legacyAlpha);", skinnedSource);
     }
 
     [Theory]

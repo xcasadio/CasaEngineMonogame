@@ -1,5 +1,10 @@
 # Audio mixer panel
 
+> **Status:** Implemented
+> **Verified against:** `6d3557a9`
+> **Summary:** The document panel of a `.audioMixer` asset: bus faders, mute, solo, meters, output level history, effects, sends and ducking, with undo/redo and save, applied to the live mixer.
+> **Code:** `AudioMixerPanel`, `AudioMixerBusDetailView`, `AudioMixerDocument`, `AudioMixerSolo`, `AudioMixerEffectCatalog`
+
 An editable mixer for a project's `.audioMixer` asset: bus faders, mute, solo, meters, the output level over time,
 and each bus's effects, sends and ducking, with undo/redo and save. The asset is the single source of truth: the panel
 edits the asset and applies it to the live mixer, never the reverse. Decision:
@@ -48,9 +53,10 @@ edits the asset and applies it to the live mixer, never the reverse. Decision:
 
 ## Limits
 
+> **Unverified:** that the faders (`MGSlider`) allocate on each change and that an MGUI fix is expected; the allocation is in MGUI and was not traced.
+
 - The faders allocate on each change (`MGSlider`), accepted until the MGUI fix.
 - The target of an existing send cannot be changed in place: remove it (level 0) and add a new one.
 - Numeric fields react to the mouse wheel (shared control).
-- Closing a modified tab asks no confirmation (like the other document panels except UI screens); "save all" saves the
-  modified mixers.
+- Closing a modified mixer tab asks "save before losing changes?" like every modified document (kind `Audio Mixer`, see [editor-message-boxes.md](editor-message-boxes.md)); "save all" saves the modified mixers.
 - A layout restored with a mixer tab whose panel is not open shows "Panel unavailable", like particle documents.

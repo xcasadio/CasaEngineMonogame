@@ -1,14 +1,17 @@
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Tests.ContentBrowser;
+using CasaEngine.Tests.Editor.Inspector;
 using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Inspector;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -81,8 +84,42 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
             return (T)Document.SelectedAction!;
         }
 
-        public T Row<T>(string key) where T : CutsceneDetailsPanel.DetailRow
-            => Details.Rows.OfType<T>().Single(row => row.Key == key);
+        public required ContentBrowserViewTestHarness Harness { get; init; }
+
+        public MGInspector Inspector => Details.Inspector!;
+
+        public IInspectorProperty<T> Property<T>(string key)
+            => InspectorAdoptionAssert.Property<T>(Inspector, "properties/" + key);
+
+        public bool Has(string key) => Inspector.Tree.TryFind("properties/" + key, out _);
+
+        public int PropertyCount()
+        {
+            return Inspector.Tree.TryFind("properties", out InspectorNode category)
+                ? category.Children.Count(child => child.Kind == InspectorNodeKind.Property)
+                : 0;
+        }
+
+        public IInspectorValueEditor Editor(string key)
+        {
+            Assert.True(Inspector.Tree.TryFind("properties/" + key, out InspectorNode node));
+            Assert.True(Inspector.TryGetRow(node, out InspectorRow row), $"The row of '{key}' is not built.");
+            return row.Editor!;
+        }
+
+        public MGTextBox TextBox(string key) => InspectorAdoptionAssert.TextBoxOf(Editor(key));
+
+        /// <summary>Types a text in a field and leaves it uncommitted: the field has the focus, as when the author is typing.</summary>
+        public void Type(string key, string text) => InspectorAdoptionAssert.TypeWithoutEnter(Editor(key), text);
+
+        /// <summary>Types a text in a field and validates it, as Enter does.</summary>
+        public void TypeAndEnter(string key, string text)
+        {
+            Type(key, text);
+            Editor(key).CommitPendingEdit();
+            Harness.Desktop.ClearFocusedKeyboardHandler();
+            Harness.AdvanceFrame(32);
+        }
     }
 
     /// <summary>A cutscene with one Wait of 1.5 s, bound to a details panel; the history starts empty.</summary>
@@ -116,7 +153,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         var details = new CutsceneDetailsPanel(harness.Window);
         harness.Window.SetContent(details.CreateContent());
         details.SetEditorPanel(panel);
-        return new Rig { Document = panel, Details = details, Session = session };
+        return new Rig { Document = panel, Details = details, Session = session, Harness = harness };
     }
 
     private static void ClearHistory()
@@ -148,37 +185,57 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         => element == null ? [] : element.TraverseVisualTree().OfType<MGTextBlock>().Select(text => text.Text ?? string.Empty);
 
     [Fact]
-    public void EveryKindOfPropertyGetsItsField()
+    public void TheViewIsOneInspector_WithItsCategories_AndNoHandMadeRowOutsideIt()
+    {
+        var rig = Open();
+        var content = rig.Details.Content!;
+
+        Assert.Same(rig.Inspector, InspectorAdoptionAssert.SingleInspector(content));
+        InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(content);
+        Assert.Equal(["roles", "validation", "playmode"], InspectorAdoptionAssert.CategoryIds(rig.Inspector));
+
+        var wait = (WaitCutsceneActionData)rig.Root.Actions[0];
+        rig.Document.SelectAction(wait);
+        InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(content);
+        Assert.Equal(["properties", "messages"], InspectorAdoptionAssert.CategoryIds(rig.Inspector));
+    }
+
+    [Fact]
+    public void EveryKindOfPropertyGetsItsEditor()
     {
         var rig = Open();
 
         var wait = (WaitCutsceneActionData)rig.Root.Actions[0];
         rig.Document.SelectAction(wait);
-        Assert.IsType<CutsceneDetailsPanel.NumberRow>(Assert.Single(rig.Details.Rows));
+        Assert.Equal(1, rig.PropertyCount());
+        Assert.Equal(1.5f, rig.Property<float>("seconds").GetValue());
 
         rig.Add<MoveToCutsceneActionData>(CutsceneActionTypes.MoveTo);
-        Assert.IsType<CutsceneDetailsPanel.TextRow>(rig.Row<CutsceneDetailsPanel.TextRow>("entity"));
-        Assert.Equal(3, rig.Row<CutsceneDetailsPanel.VectorRow>("destination").Fields.Count);
-        rig.Row<CutsceneDetailsPanel.NumberRow>("stopping_distance");
+        rig.Property<string>("entity");
+        rig.Property<Vector3>("destination");
+        rig.Property<float>("stopping_distance");
 
         rig.Add<PlayMusicCutsceneActionData>(CutsceneActionTypes.PlayMusic);
-        rig.Row<CutsceneDetailsPanel.TextRow>("sound_asset_id");
-        rig.Row<CutsceneDetailsPanel.NumberRow>("fade_in_seconds");
-        rig.Row<CutsceneDetailsPanel.BooleanRow>("crossfade");
+        rig.Property<string>("sound_asset_id");
+        rig.Property<float>("fade_in_seconds");
+        rig.Property<bool>("crossfade");
 
+        // The three channels of the fade are one colour property; the duration and the blend mode follow.
         rig.Add<FadeScreenCutsceneActionData>(CutsceneActionTypes.FadeScreen);
-        rig.Row<CutsceneDetailsPanel.RgbColorRow>("r,g,b");
-        rig.Row<CutsceneDetailsPanel.NumberRow>("duration_seconds");
-        Assert.DoesNotContain("(none)", rig.Row<CutsceneDetailsPanel.EnumRow>("blend_mode").Combo.ItemsSource);
-        Assert.Equal(3, rig.Details.Rows.Count);
+        rig.Property<Color>("r,g,b");
+        Assert.False(rig.Has("r"));
+        Assert.False(rig.Has("g"));
+        Assert.False(rig.Has("b"));
+        rig.Property<float>("duration_seconds");
+        rig.Property<SpriteBlendMode>("blend_mode");
+        Assert.Equal(3, rig.PropertyCount());
 
+        // A nullable value shows its default and is not overridden until the action holds a value; a nullable number shows no value.
         rig.Add<ShowSpriteCutsceneActionData>(CutsceneActionTypes.ShowSprite);
-        var color = rig.Row<CutsceneDetailsPanel.ColorRow>("color");
-        Assert.NotNull(color.ClearButton);
-        var blend = rig.Row<CutsceneDetailsPanel.EnumRow>("blend_mode");
-        Assert.Equal("(none)", blend.Combo.SelectedItem);
-        Assert.NotNull(rig.Row<CutsceneDetailsPanel.NumberRow>("x").ClearButton);
-        Assert.Null(rig.Row<CutsceneDetailsPanel.TextRow>("sprite").ClearButton);
+        Assert.True(rig.Property<Color>("color").CanResetToDefault == rig.Property<Color>("color").IsOverridden);
+        Assert.False(rig.Property<float?>("x").CanResetToDefault);
+        Assert.Null(rig.Property<float?>("x").GetValue());
+        Assert.False(rig.Property<string>("sprite").CanResetToDefault);
     }
 
     [Fact]
@@ -189,40 +246,40 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         rig.Document.SelectAction(wait);
         ClearHistory();
 
-        var row = rig.Row<CutsceneDetailsPanel.NumberRow>("seconds");
-        Assert.Equal("1.5", row.NumberField.Text);
+        Assert.Equal("1.5", rig.TextBox("seconds").Text);
 
-        row.NumberField.TextBox.SetText("1.25");
-        row.NumberField.Flush();
+        rig.TypeAndEnter("seconds", "1.25");
 
         Assert.Equal(1.25f, wait.Seconds);
         Assert.True(rig.Document.IsDirty);
-        Assert.Equal("1.25", row.NumberField.Text);
+        Assert.Equal("1.25", rig.TextBox("seconds").Text);
         UndoTheOnlyEntry();
         Assert.Equal(1.5f, wait.Seconds);
-        Assert.Equal("1.5", row.NumberField.Text);
+        Assert.Equal("1.5", rig.TextBox("seconds").Text);
     }
 
     [Fact]
-    public void ThePlusButtonWritesAtOnceAndTheMinusButtonStopsAtTheLimit()
+    public void ARefusedValueIsExplainedUnderTheRow_AndTheEditorShowsTheValueAgain()
     {
         var rig = Open();
         var wait = (WaitCutsceneActionData)rig.Root.Actions[0];
         rig.Document.SelectAction(wait);
         ClearHistory();
 
-        var field = rig.Row<CutsceneDetailsPanel.NumberRow>("seconds").NumberField;
-        Assert.NotNull(field.PlusButton);
-        field.Step(1);
-        Assert.Equal(2.5f, wait.Seconds);
-        UndoTheOnlyEntry();
+        var property = rig.Property<float>("seconds");
+        Assert.Null(property.ErrorMessage);
 
-        field.TextBox.SetText("0.5");
-        field.Flush();
-        ClearHistory();
-        field.Step(-1);
-        Assert.Equal(0.5f, wait.Seconds);
+        Assert.False(property.TrySetValue(-1f));
+        Assert.Contains("at least 0", property.ErrorMessage);
+
+        Assert.Equal(1.5f, wait.Seconds);
+        Assert.Equal("1.5", rig.TextBox("seconds").Text);
         Assert.False(CanUndo());
+
+        // The reason goes when a value is accepted.
+        Assert.True(property.TrySetValue(2f));
+        Assert.Null(property.ErrorMessage);
+        Assert.Equal(2f, wait.Seconds);
     }
 
     [Fact]
@@ -232,69 +289,100 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         var move = rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
         ClearHistory();
 
-        var field = rig.Row<CutsceneDetailsPanel.NumberRow>("speed").NumberField;
-        field.Step(1);
-        Assert.Equal(1f, move.Speed);
-        ClearHistory();
-
-        field.Step(-1);
-        Assert.Equal(1f, move.Speed);
+        var property = rig.Property<float?>("speed");
+        Assert.False(property.TrySetValue(0f));
+        Assert.Contains("greater than 0", property.ErrorMessage);
         Assert.False(CanUndo());
+
+        Assert.True(property.TrySetValue(1f));
+        Assert.Equal(1f, move.Speed);
+        UndoTheOnlyEntry();
     }
 
     [Fact]
-    public void ARefusedTextIsExplainedAndTheFieldShowsTheValueAgain()
-    {
-        var rig = Open();
-        var wait = (WaitCutsceneActionData)rig.Root.Actions[0];
-        rig.Document.SelectAction(wait);
-        ClearHistory();
-
-        var row = rig.Row<CutsceneDetailsPanel.NumberRow>("seconds");
-
-        row.NumberField.TextBox.SetText("abc");
-        row.NumberField.Flush();
-        Assert.Contains("finite number", row.ErrorText);
-        Assert.Equal("1.5", row.NumberField.Text);
-
-        row.NumberField.TextBox.SetText("-1");
-        row.NumberField.Flush();
-        Assert.Contains("at least 0", row.ErrorText);
-        Assert.Equal("1.5", row.NumberField.Text);
-
-        row.NumberField.TextBox.SetText(string.Empty);
-        row.NumberField.Flush();
-        Assert.Contains("cannot be empty", row.ErrorText);
-        Assert.Equal("1.5", row.NumberField.Text);
-
-        Assert.Equal(1.5f, wait.Seconds);
-        Assert.False(CanUndo());
-    }
-
-    [Fact]
-    public void AnEmptyTextIsNoValueForANullableProperty()
+    public void TheResetOfANullableProperty_GivesItNoValue_AndUndoes()
     {
         var rig = Open();
         var move = rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
-        var row = rig.Row<CutsceneDetailsPanel.NumberRow>("x");
+        var property = rig.Property<float?>("x");
+        Assert.False(property.CanResetToDefault);
 
-        row.NumberField.TextBox.SetText("5");
-        row.NumberField.Flush();
+        Assert.True(property.TrySetValue(5f));
         Assert.Equal(5f, move.X);
+        Assert.True(property.CanResetToDefault);
+        Assert.True(property.IsOverridden);
 
         ClearHistory();
-        row.NumberField.TextBox.SetText(string.Empty);
-        row.NumberField.Flush();
-        Assert.Null(move.X);
-        UndoTheOnlyEntry();
-        Assert.Equal(5f, move.X);
+        property.ResetToDefault();
 
-        // The clear button does the same.
-        ClearHistory();
-        row.Clear();
         Assert.Null(move.X);
+        Assert.False(property.CanResetToDefault);
+        Assert.Null(property.GetValue());
         UndoTheOnlyEntry();
         Assert.Equal(5f, move.X);
+    }
+
+    [Fact]
+    public void AnUnsetOptionalNumber_ShowsEmpty_AndAnEmptyTextClearsIt()
+    {
+        var rig = Open();
+        var move = rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
+        Assert.IsType<EditorOptionalNumberValueEditor<float>>(rig.Editor("x"));
+        Assert.Equal(string.Empty, rig.TextBox("x").Text);
+
+        ClearHistory();
+        rig.TypeAndEnter("x", "5");
+        Assert.Equal(5f, move.X);
+        Assert.Equal("5", rig.TextBox("x").Text);
+        UndoTheOnlyEntry();
+        Assert.Null(move.X);
+
+        rig.TypeAndEnter("x", "5");
+        ClearHistory();
+        rig.TypeAndEnter("x", "");
+        Assert.Null(move.X);
+        Assert.Equal(string.Empty, rig.TextBox("x").Text);
+        UndoTheOnlyEntry();
+        Assert.Equal(5f, move.X);
+    }
+
+    [Fact]
+    public void AnUnreadableOptionalNumber_IsRefused_WithAMessageUnderItsRow()
+    {
+        var rig = Open();
+        var move = rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
+        ClearHistory();
+
+        rig.TypeAndEnter("x", "abc");
+
+        Assert.Null(move.X);
+        Assert.False(CanUndo());
+        Assert.Equal(string.Empty, rig.TextBox("x").Text);
+        Assert.Equal("'abc' is not a number.", rig.Editor("x").InputErrorMessage);
+        Assert.True(rig.Inspector.Tree.TryFind("properties/x", out InspectorNode node));
+        Assert.True(rig.Inspector.TryGetRow(node, out InspectorRow row));
+        Assert.Equal("'abc' is not a number.", row.ErrorMessage);
+
+        rig.TypeAndEnter("x", "2");
+        Assert.Equal(2f, move.X);
+        Assert.Null(rig.Editor("x").InputErrorMessage);
+    }
+
+    [Fact]
+    public void LoadingAnotherCutscene_WritesTheTypedValueToTheCutsceneItWasTypedFor()
+    {
+        var rig = Open();
+        var move = rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
+        rig.Type("x", "7");
+
+        string fullPath = Path.Combine(_projectDirectory, "Details.cutscene");
+        Assert.True(CutsceneAssetInspectorPanel.TryLoadAsset(fullPath, out var next));
+        rig.Document.LoadAsset(next!, fullPath);
+
+        Assert.Equal(7f, move.X);
+        Assert.Same(next, rig.Document.Session);
+        var reloadedRoot = (SequenceCutsceneActionData)next!.Asset.RootAction!;
+        Assert.Single(reloadedRoot.Actions);
     }
 
     [Fact]
@@ -304,31 +392,30 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         var fade = rig.Add<FadeScreenCutsceneActionData>(CutsceneActionTypes.FadeScreen);
         ClearHistory();
 
-        rig.Row<CutsceneDetailsPanel.EnumRow>("blend_mode").Combo.SelectedItem = "Additive";
+        Assert.True(rig.Property<SpriteBlendMode>("blend_mode").TrySetValue(SpriteBlendMode.Additive));
         Assert.Equal(SpriteBlendMode.Additive, fade.BlendMode);
         UndoTheOnlyEntry();
         Assert.Equal(SpriteBlendMode.Opaque, fade.BlendMode);
-        Assert.Equal("Opaque", rig.Row<CutsceneDetailsPanel.EnumRow>("blend_mode").Combo.SelectedItem);
+        Assert.Equal(SpriteBlendMode.Opaque, rig.Property<SpriteBlendMode>("blend_mode").GetValue());
 
         var music = rig.Add<PlayMusicCutsceneActionData>(CutsceneActionTypes.PlayMusic);
         ClearHistory();
         bool before = music.Crossfade;
-        rig.Row<CutsceneDetailsPanel.BooleanRow>("crossfade").CheckBox.IsChecked = !before;
+        Assert.True(rig.Property<bool>("crossfade").TrySetValue(!before));
         Assert.Equal(!before, music.Crossfade);
         UndoTheOnlyEntry();
         Assert.Equal(before, music.Crossfade);
-        Assert.Equal(before, rig.Row<CutsceneDetailsPanel.BooleanRow>("crossfade").CheckBox.IsChecked);
+        Assert.Equal(before, rig.Property<bool>("crossfade").GetValue());
     }
 
     [Fact]
-    public void TheFadeColorIsOneFieldAndOneEntryThatWritesTheThreeChannels()
+    public void TheFadeColorIsOneProperty_AndOneEntryThatWritesTheThreeChannels()
     {
         var rig = Open();
         var fade = rig.Add<FadeScreenCutsceneActionData>(CutsceneActionTypes.FadeScreen);
         ClearHistory();
 
-        var row = rig.Row<CutsceneDetailsPanel.RgbColorRow>("r,g,b");
-        row.Editor.Value = new Color(10, 20, 30);
+        Assert.True(rig.Property<Color>("r,g,b").TrySetValue(new Color(10, 20, 30)));
 
         Assert.Equal((byte)10, fade.R);
         Assert.Equal((byte)20, fade.G);
@@ -340,21 +427,18 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
     }
 
     [Fact]
-    public void TheVectorIsValidatedAsAWhole()
+    public void TheVectorIsWrittenAsAWhole_InOneEntry()
     {
         var rig = Open();
         var move = rig.Add<MoveToCutsceneActionData>(CutsceneActionTypes.MoveTo);
         ClearHistory();
 
-        var row = rig.Row<CutsceneDetailsPanel.VectorRow>("destination");
-        row.Fields[0].TextBox.SetText("3");
-        row.Fields[2].TextBox.SetText("-4.5");
-        row.Flush();
+        Assert.True(rig.Property<Vector3>("destination").TrySetValue(new Vector3(3, 0, -4.5f)));
 
         Assert.Equal(new Vector3(3, 0, -4.5f), move.Destination);
         UndoTheOnlyEntry();
         Assert.Equal(Vector3.Zero, move.Destination);
-        Assert.Equal("0", row.Fields[0].Text);
+        Assert.Equal(Vector3.Zero, rig.Property<Vector3>("destination").GetValue());
     }
 
     [Fact]
@@ -366,7 +450,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         rig.Document.SelectAction(wait);
         ClearHistory();
 
-        rig.Row<CutsceneDetailsPanel.NumberRow>("seconds").NumberField.TextBox.SetText("9");
+        rig.Type("seconds", "9");
         Assert.False(CanUndo());
 
         rig.Document.SelectAction(move);
@@ -385,7 +469,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         rig.Document.SelectAction(wait);
         ClearHistory();
 
-        rig.Row<CutsceneDetailsPanel.NumberRow>("seconds").NumberField.TextBox.SetText("9");
+        rig.Type("seconds", "9");
         Assert.False(CanUndo());
 
         rig.Details.CommitPendingText();
@@ -394,7 +478,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.Equal(9f, wait.Seconds);
         Assert.True(rig.Document.IsDirty);
         Assert.Same(wait, rig.Details.BuiltFor);
-        Assert.Equal("9", rig.Row<CutsceneDetailsPanel.NumberRow>("seconds").NumberField.Text);
+        Assert.Equal("9", rig.TextBox("seconds").Text);
     }
 
     [Fact]
@@ -405,47 +489,195 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
 
         Assert.Contains(Texts(rig.Details.MessagesStack), text => text.Contains("MoveTo.entity", StringComparison.Ordinal));
 
-        var row = rig.Row<CutsceneDetailsPanel.TextRow>("entity");
-        row.TextBox.SetText("hero");
-        row.Flush();
+        Assert.True(rig.Property<string>("entity").TrySetValue("hero"));
 
         Assert.DoesNotContain(Texts(rig.Details.MessagesStack), text => text.Contains("MoveTo.entity", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void WithoutASelectionTheCutsceneIsShownAndTheDocumentIsReleasedByNull()
+    public void WithoutASelectionTheCutsceneIsShown_WithItsPlayModeAsReadOnlyProperties()
     {
         var rig = Open();
         Assert.Null(rig.Document.SelectedAction);
-        Assert.Empty(rig.Details.Rows);
+        Assert.False(rig.Inspector.Tree.TryFind("properties", out _));
         Assert.Contains(Texts(rig.Details.Content), text => text.Contains("Editor play mode", StringComparison.Ordinal));
         Assert.Contains(Texts(rig.Details.Content), text => text.Contains("Validation", StringComparison.Ordinal));
 
+        var state = InspectorAdoptionAssert.Property<string>(rig.Inspector, "playmode/state");
+        Assert.NotEqual(string.Empty, state.GetValue());
+        Assert.False(state.TrySetValue("x") && state.GetValue() == "x" && state.CanResetToDefault);
+
         rig.Add<WaitCutsceneActionData>(CutsceneActionTypes.Wait);
-        Assert.Single(rig.Details.Rows);
+        Assert.Equal(1, rig.PropertyCount());
 
         rig.Details.SetEditorPanel(null);
-        Assert.Empty(rig.Details.Rows);
         Assert.Null(rig.Details.Document);
+        Assert.False(rig.Inspector.Tree.TryFind("properties", out _));
 
         // The panel left the document: a later selection does not rebuild it.
         rig.Document.SelectAction(null);
-        Assert.Empty(rig.Details.Rows);
+        Assert.False(rig.Inspector.Tree.TryFind("properties", out _));
         Assert.Contains(Texts(rig.Details.Content), text => text.Contains("No cutscene is open", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void TheFieldsKeepTheirControlsWhenTheDocumentChangesInPlace()
+    public void TheFieldsKeepTheirProperties_WhenTheDocumentChangesInPlace()
     {
         var rig = Open();
         var wait = (WaitCutsceneActionData)rig.Root.Actions[0];
         rig.Document.SelectAction(wait);
 
-        var row = rig.Row<CutsceneDetailsPanel.NumberRow>("seconds");
-        row.NumberField.TextBox.SetText("2");
-        row.NumberField.Flush();
+        var property = rig.Property<float>("seconds");
+        Assert.True(property.TrySetValue(2f));
 
-        // Same row object: an edit refills the fields, it does not replace them.
-        Assert.Same(row, rig.Row<CutsceneDetailsPanel.NumberRow>("seconds"));
+        // Same property object: an edit refills the fields, it does not replace them.
+        Assert.Same(property, rig.Property<float>("seconds"));
+        Assert.Equal("2", rig.TextBox("seconds").Text);
+    }
+
+    [Fact]
+    public void TheCutsceneViewListsTheRoles_AndOffersARowToDeclareANewOne()
+    {
+        var rig = Open();
+        Assert.Contains(Texts(rig.Details.Content), text => text.Contains("Roles", StringComparison.Ordinal));
+        Assert.Empty(rig.Details.RoleRows);
+        Assert.True(rig.Details.NewRoleRow!.IsNew);
+
+        rig.Details.NewRoleRow.TextBox.SetText("attacker");
+        rig.Details.NewRoleRow.Activate();
+
+        Assert.Equal(["attacker"], rig.Session.Asset.Roles);
+        var row = Assert.Single(rig.Details.RoleRows);
+        Assert.Equal("attacker", row.TextBox.Text);
+        Assert.False(row.IsNew);
+        Assert.Equal(string.Empty, rig.Details.NewRoleRow!.TextBox.Text);
+    }
+
+    [Fact]
+    public void DeclaringARole_IsOneHistoryEntry_AndABadNameIsRefusedUnderTheRow()
+    {
+        var rig = Open();
+        ClearHistory();
+
+        var newRow = rig.Details.NewRoleRow!;
+        newRow.TextBox.SetText("two words");
+        newRow.Activate();
+
+        Assert.Empty(rig.Session.Asset.Roles);
+        Assert.False(CanUndo());
+        Assert.Contains("is not an identifier", rig.Details.NewRoleRow!.ErrorText, StringComparison.Ordinal);
+
+        rig.Details.NewRoleRow!.TextBox.SetText("target");
+        rig.Details.NewRoleRow.Activate();
+        Assert.Equal(["target"], rig.Session.Asset.Roles);
+
+        UndoTheOnlyEntry();
+        Assert.Empty(rig.Session.Asset.Roles);
+        Assert.Empty(rig.Details.RoleRows);
+    }
+
+    [Fact]
+    public void RenamingARole_UpdatesTheReferencesOfTheActions_InOneEntry()
+    {
+        var rig = Open();
+        Assert.Null(rig.Document.AddRole("attacker"));
+        var move = rig.Add<MoveToCutsceneActionData>(CutsceneActionTypes.MoveTo);
+        Assert.True(rig.Property<string>("entity").TrySetValue("$attacker"));
+        rig.Document.SelectAction(null);
+        ClearHistory();
+
+        var row = Assert.Single(rig.Details.RoleRows);
+        row.TextBox.SetText("striker");
+        row.Flush();
+
+        Assert.Equal(["striker"], rig.Session.Asset.Roles);
+        Assert.Equal("$striker", move.EntityName);
+        Assert.Equal("striker", Assert.Single(rig.Details.RoleRows).TextBox.Text);
+
+        UndoTheOnlyEntry();
+        Assert.Equal(["attacker"], rig.Session.Asset.Roles);
+        Assert.Equal("$attacker", move.EntityName);
+    }
+
+    [Fact]
+    public void ARenameToADeclaredName_IsRefused_AndTheTextGoesBack()
+    {
+        var rig = Open();
+        Assert.Null(rig.Document.AddRole("attacker"));
+        Assert.Null(rig.Document.AddRole("target"));
+        ClearHistory();
+
+        var row = rig.Details.RoleRows[0];
+        row.TextBox.SetText("target");
+        row.Flush();
+
+        Assert.Equal(["attacker", "target"], rig.Session.Asset.Roles);
+        Assert.False(CanUndo());
+        Assert.Equal("attacker", row.TextBox.Text);
+        Assert.Equal("Role 'target' is already declared.", row.ErrorText);
+    }
+
+    [Fact]
+    public void ARoleThatAnActionTargets_CannotBeRemoved_OnceFreeItCan()
+    {
+        var rig = Open();
+        Assert.Null(rig.Document.AddRole("attacker"));
+        var move = rig.Add<MoveToCutsceneActionData>(CutsceneActionTypes.MoveTo);
+        Assert.True(rig.Property<string>("entity").TrySetValue("$attacker"));
+        rig.Document.SelectAction(null);
+        ClearHistory();
+
+        var row = Assert.Single(rig.Details.RoleRows);
+        row.Activate();
+
+        Assert.Equal(["attacker"], rig.Session.Asset.Roles);
+        Assert.False(CanUndo());
+        Assert.StartsWith("Role 'attacker' is used by 1 action(s)", row.ErrorText, StringComparison.Ordinal);
+
+        rig.Document.SelectAction(move);
+        Assert.True(rig.Property<string>("entity").TrySetValue("Hero"));
+        rig.Document.SelectAction(null);
+        ClearHistory();
+
+        Assert.Single(rig.Details.RoleRows).Activate();
+
+        Assert.Empty(rig.Session.Asset.Roles);
+        Assert.Empty(rig.Details.RoleRows);
+        UndoTheOnlyEntry();
+        Assert.Equal(["attacker"], rig.Session.Asset.Roles);
+    }
+
+    [Fact]
+    public void TheEntityChoice_OffersTheRolesBeforeTheEntitiesOfThePreview()
+    {
+        var rig = Open();
+        Assert.Empty(rig.Document.GetEntityChoices());
+
+        Assert.Null(rig.Document.AddRole("attacker"));
+        Assert.Null(rig.Document.AddRole("target"));
+
+        Assert.Equal(["$attacker", "$target"], rig.Document.GetEntityChoices());
+    }
+
+    [Fact]
+    public void ARoleEdit_IsRefusedDuringAPlaySession()
+    {
+        var rig = Open();
+        EditorHistoryService.Current.IsSuspended = true;
+
+        Assert.Equal("Cutscene edits are disabled during a play session.", rig.Document.AddRole("attacker"));
+        Assert.Empty(rig.Session.Asset.Roles);
+    }
+
+    [Fact]
+    public void AChangeOfTheRoles_RebuildsTheFieldsOfTheSelectedAction_SoTheEntityChoiceFollows()
+    {
+        var rig = Open();
+        rig.Add<MoveToCutsceneActionData>(CutsceneActionTypes.MoveTo);
+        var before = rig.Property<string>("entity");
+
+        Assert.Null(rig.Document.AddRole("attacker"));
+
+        Assert.NotSame(before, rig.Property<string>("entity"));
     }
 }

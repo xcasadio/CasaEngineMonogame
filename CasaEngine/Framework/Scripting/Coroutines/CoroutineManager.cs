@@ -1,6 +1,9 @@
 using System.Collections;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 
 namespace CasaEngine.Framework.Scripting.Coroutines;
 
@@ -13,6 +16,8 @@ public sealed class CoroutineManager : ICoroutineManager
     private readonly Queue<int> _pendingStartSlots = new();
     private readonly Stack<int> _freeSlots = new();
     private int _nextGeneration = 1;
+    private int _updateSerial;
+    private bool _isUpdating;
 
     public CoroutineManager()
     {
@@ -22,6 +27,28 @@ public sealed class CoroutineManager : ICoroutineManager
     public int ManagerId { get; }
 
     public bool ThrowCoroutineExceptionsInDebug { get; set; }
+
+    /// <summary>
+    /// When set, <see cref="Update"/> also runs, in the same update, the coroutines started during it, and resumes a
+    /// coroutine whose awaited handle ended during it (ADR-0306 P2). A game-driven cutscene clock sets it, so that the
+    /// branches of a parallel start and join on the step of their parent. Instructions are still checked once per update.
+    /// </summary>
+    internal bool RunsStartedCoroutinesInSameUpdate { get; init; }
+
+    /// <summary>
+    /// Starts a coroutine that never runs before the next update, even when called during an update of a manager that
+    /// runs the coroutines started during its update (ADR-0306 P3).
+    /// </summary>
+    internal CoroutineHandle StartCoroutineOnNextUpdate(IEnumerator routine, object owner, string name)
+    {
+        CoroutineHandle handle = StartCoroutine(routine, owner, name);
+        if (_isUpdating && RunsStartedCoroutinesInSameUpdate)
+        {
+            _slots[handle.Slot].DeferredInUpdateSerial = _updateSerial;
+        }
+
+        return handle;
+    }
 
     public CoroutineHandle StartCoroutine(IEnumerator routine)
     {
@@ -130,6 +157,12 @@ public sealed class CoroutineManager : ICoroutineManager
 
     public void Update(CoroutineUpdateContext context)
     {
+        if (RunsStartedCoroutinesInSameUpdate)
+        {
+            UpdateWithSameUpdateStarts(context);
+            return;
+        }
+
         AddPendingCoroutines();
 
         int activeCount = _activeSlots.Count;
@@ -137,6 +170,13 @@ public sealed class CoroutineManager : ICoroutineManager
         {
             CoroutineInstance instance = _slots[_activeSlots[index]];
             if (instance == null || instance.IsStopped || instance.IsCompleted)
+            {
+                continue;
+            }
+
+            // ADR-0256: the coroutines of an inactive entity or component wait, they are neither advanced nor stopped (only
+            // leaving the world stops them). Their instructions do not run, so a wait does not count down meanwhile.
+            if (IsOwnerInactive(instance.Owner))
             {
                 continue;
             }
@@ -160,6 +200,100 @@ public sealed class CoroutineManager : ICoroutineManager
         }
 
         RemoveCompletedAndStoppedCoroutines();
+    }
+
+    /// <summary>
+    /// The update of ADR-0306 P2: the coroutines active when it began, once each, in order; then those started during it,
+    /// once each, in the order they were started; then again any coroutine whose awaited handle ended during it, until no
+    /// coroutine moves. A coroutine started by <see cref="StartCoroutineOnNextUpdate"/> waits for the next update. The loop
+    /// ends because each pass that moves runs a coroutine for the first time in this update or resumes one whose handle
+    /// ended; an endless repeat whose lap takes no step fails instead of starting laps forever (ADR-0306 D4).
+    /// </summary>
+    private void UpdateWithSameUpdateStarts(CoroutineUpdateContext context)
+    {
+        int serial = _updateSerial = NextUpdateSerial(_updateSerial);
+        _isUpdating = true;
+        try
+        {
+            AddPendingCoroutines();
+            bool moved = true;
+            while (moved)
+            {
+                moved = false;
+                for (int index = 0; index < _activeSlots.Count; index++)
+                {
+                    CoroutineInstance instance = _slots[_activeSlots[index]];
+                    if (instance == null || instance.IsStopped || instance.IsCompleted || IsOwnerInactive(instance.Owner))
+                    {
+                        continue;
+                    }
+
+                    if (instance.LastUpdateSerial != serial)
+                    {
+                        if (instance.DeferredInUpdateSerial == serial)
+                        {
+                            continue;
+                        }
+
+                        instance.LastUpdateSerial = serial;
+                    }
+                    else if (!instance.WaitingHandle.IsValid || IsRunning(instance.WaitingHandle))
+                    {
+                        continue;
+                    }
+
+                    moved = true;
+                    if (!TryUpdateCoroutine(instance, context))
+                    {
+                        RemoveCompletedAndStoppedCoroutines();
+                        ExceptionDispatchInfo.Capture(instance.Fault).Throw();
+                    }
+
+                    AddPendingCoroutines();
+                }
+            }
+        }
+        finally
+        {
+            _isUpdating = false;
+        }
+
+        RemoveCompletedAndStoppedCoroutines();
+    }
+
+    /// <summary>Runs one coroutine; on an exception, stops it and logs it, then returns false only when the exception must be rethrown.</summary>
+    private bool TryUpdateCoroutine(CoroutineInstance instance, CoroutineUpdateContext context)
+    {
+        try
+        {
+            UpdateCoroutine(instance, context);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            instance.Fault = exception;
+            instance.IsStopped = true;
+            Logs.WriteException(new Exception(CreateExceptionMessage(instance), exception));
+            return !ThrowCoroutineExceptionsInDebug;
+        }
+    }
+
+    /// <summary>The serial of the update after <paramref name="serial"/>; never 0, which marks "no update".</summary>
+    private static int NextUpdateSerial(int serial) => serial == int.MaxValue ? 1 : serial + 1;
+
+    /// <summary>
+    /// True when the owner is an entity or an entity component that is not active in its world (ADR-0255: not entered, leaving,
+    /// disabled in the hierarchy, or in a world that sleeps). Any other owner (null, a director, the world) is never suspended.
+    /// Two type tests and a boolean read, no allocation.
+    /// </summary>
+    private static bool IsOwnerInactive(object owner)
+    {
+        return owner switch
+        {
+            EntityComponent component => !component.IsActiveInWorld,
+            Entity entity => !entity.IsActiveInWorld,
+            _ => false
+        };
     }
 
     private void AddPendingCoroutines()
@@ -437,7 +571,8 @@ public sealed class CoroutineManager : ICoroutineManager
             return CoroutineDebugStates.Completed;
         }
 
-        if (instance.CurrentInstruction != null || instance.WaitingHandle.IsValid || instance.ResumeFrameIndex >= 0)
+        if (instance.CurrentInstruction != null || instance.WaitingHandle.IsValid || instance.ResumeFrameIndex >= 0
+            || IsOwnerInactive(instance.Owner))
         {
             return CoroutineDebugStates.Waiting;
         }

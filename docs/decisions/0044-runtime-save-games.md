@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-28 (decisions D1-D5 and the answer to O1 taken with the author on 2026-09-27; plan approved on 2026-09-28)
-- **Source**: this chantier: `ai-agent/tasks/save-game-service-tasks.md` (decisions D1-D5, technical
+- **Source**: this chantier: `docs/tasks/save-game-service-tasks.md` (decisions D1-D5, technical
   choices approved with the plan, open point O1), branch `chantier/save-game-service`. Consumer: the
   Alundra port (`docs/plan-e16-etat-partie.md` of the parent repository, step E16).
 
@@ -13,7 +13,7 @@
   settings (`CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs:101`).
 - `AGENTS.md` §9.9 said that saving and exporting belong to the editor and the tooling, and loading
   and running to the runtime. The archived chantier
-  `ai-agent/tasks/archive/runtime-save-jobject-cleanup-plan.md` removed every `Save(JObject)` from
+  `docs/tasks/archive/runtime-save-jobject-cleanup-plan.md` removed every `Save(JObject)` from
   `CasaEngine`. A player's game save is, by nature, a write at run time.
 - The Alundra port needs to save and load a player's game. A save file can come from another player
   or be edited by hand: it is untrusted input.

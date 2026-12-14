@@ -52,6 +52,9 @@ public static class AnimationAssetDataConverter
             CopyVector3Track(jointTrack.TranslationTrack, jointTrackAsset.TranslationKeyframes);
             CopyQuaternionTrack(jointTrack.RotationTrack, jointTrackAsset.RotationKeyframes);
             CopyVector3Track(jointTrack.ScaleTrack, jointTrackAsset.ScaleKeyframes);
+            jointTrackAsset.TranslationInterpolation = jointTrack.TranslationTrack?.InterpolationMode ?? AnimationInterpolationMode.Linear;
+            jointTrackAsset.RotationInterpolation = jointTrack.RotationTrack?.InterpolationMode ?? AnimationInterpolationMode.Linear;
+            jointTrackAsset.ScaleInterpolation = jointTrack.ScaleTrack?.InterpolationMode ?? AnimationInterpolationMode.Linear;
             animationClipAsset.JointTracks.Add(jointTrackAsset);
         }
 
@@ -100,9 +103,9 @@ public static class AnimationAssetDataConverter
                 throw new InvalidOperationException($"Animation clip '{animationClipAsset.Name}' references unknown joint '{trackAsset.JointName}'.");
             }
 
-            var translationTrack = CreateVector3Track(trackAsset.TranslationKeyframes);
-            var rotationTrack = CreateQuaternionTrack(trackAsset.RotationKeyframes);
-            var scaleTrack = CreateVector3Track(trackAsset.ScaleKeyframes);
+            var translationTrack = CreateVector3Track(trackAsset.TranslationKeyframes, trackAsset.TranslationInterpolation);
+            var rotationTrack = CreateQuaternionTrack(trackAsset.RotationKeyframes, trackAsset.RotationInterpolation);
+            var scaleTrack = CreateVector3Track(trackAsset.ScaleKeyframes, trackAsset.ScaleInterpolation);
 
             if (translationTrack == null && rotationTrack == null && scaleTrack == null)
             {
@@ -161,7 +164,7 @@ public static class AnimationAssetDataConverter
         }
     }
 
-    private static Vector3AnimationTrack CreateVector3Track(IReadOnlyList<Vector3AnimationKeyframeAsset> keyframes)
+    private static Vector3AnimationTrack CreateVector3Track(IReadOnlyList<Vector3AnimationKeyframeAsset> keyframes, AnimationInterpolationMode interpolationMode)
     {
         if (keyframes.Count == 0)
         {
@@ -175,10 +178,10 @@ public static class AnimationAssetDataConverter
             runtimeKeyframes[keyframeIndex] = new AnimationKeyframe<Vector3>(keyframe.TimeSeconds, keyframe.Value);
         }
 
-        return new Vector3AnimationTrack(runtimeKeyframes);
+        return new Vector3AnimationTrack(runtimeKeyframes, interpolationMode);
     }
 
-    private static QuaternionAnimationTrack CreateQuaternionTrack(IReadOnlyList<QuaternionAnimationKeyframeAsset> keyframes)
+    private static QuaternionAnimationTrack CreateQuaternionTrack(IReadOnlyList<QuaternionAnimationKeyframeAsset> keyframes, AnimationInterpolationMode interpolationMode)
     {
         if (keyframes.Count == 0)
         {
@@ -192,6 +195,6 @@ public static class AnimationAssetDataConverter
             runtimeKeyframes[keyframeIndex] = new AnimationKeyframe<Quaternion>(keyframe.TimeSeconds, keyframe.Value);
         }
 
-        return new QuaternionAnimationTrack(runtimeKeyframes);
+        return new QuaternionAnimationTrack(runtimeKeyframes, interpolationMode);
     }
 }

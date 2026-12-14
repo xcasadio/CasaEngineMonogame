@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-09
-- **Source**: this chantier: `ai-agent/tasks/editor-default-names-tasks.md`, decisions D1 to D3 (author answers, 2026-10-09), proposals P1 to P5 and P8, tasks T1.1 to T1.3
+- **Source**: this chantier: `docs/tasks/editor-default-names-tasks.md`, decisions D1 to D3 (author answers, 2026-10-09), proposals P1 to P5 and P8, tasks T1.1 to T1.3
 
 ## Context
 

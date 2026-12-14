@@ -9,7 +9,7 @@ namespace CasaEngine.Tests.Physics;
 /// <summary>
 /// Bullet-specific fields (AdditionalDamping*, RollingFriction, LocalInertia,
 /// Linear/AngularSleepingThreshold) were removed from <see cref="PhysicsDefinition"/> when the
-/// engine moved to a Bepu backend (see ai-agent/audits/analysis-bepuphysics2-migration.md §4.7).
+/// engine moved to a Bepu backend (see docs/audits/analysis-bepuphysics2-migration.md §4.7).
 /// <see cref="PhysicsDefinition.Load"/> must still accept assets carrying those dead keys.
 /// </summary>
 public class PhysicsDefinitionSerializationTests

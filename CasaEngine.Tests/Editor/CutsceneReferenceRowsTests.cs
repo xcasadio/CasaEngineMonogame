@@ -1,11 +1,15 @@
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Tests.ContentBrowser;
+using CasaEngine.Tests.Editor.Inspector;
+using MGUI.Core.UI;
+using MGUI.Core.UI.Inspector;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -84,12 +88,32 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
             return (T)Document.SelectedAction!;
         }
 
-        public CutsceneDetailsPanel.ChoiceRow Choice(string key)
-            => Details.Rows.OfType<CutsceneDetailsPanel.ChoiceRow>().Single(row => row.Key == key);
+        public required ContentBrowserViewTestHarness Harness { get; init; }
 
-        /// <summary>A list of entity names for the property, as the details panel builds it when the preview world has entities.</summary>
-        public CutsceneDetailsPanel.ChoiceRow EntityChoice(CutsceneActionData action, params string[] names)
-            => new(Details, action, CutsceneActionPropertyEditor.FindProperty(action, "entity")!, null, [.. names]);
+        private InspectorRow RowOf(string key)
+        {
+            Assert.True(Details.Inspector!.Tree.TryFind("properties/" + key, out InspectorNode node), $"No property '{key}'.");
+            Assert.True(Details.Inspector.TryGetRow(node, out InspectorRow row), $"The row of '{key}' is not built.");
+            return row;
+        }
+
+        public IInspectorProperty<CutsceneChoice> ChoiceProperty(string key)
+            => InspectorAdoptionAssert.Property<CutsceneChoice>(Details.Inspector!, "properties/" + key);
+
+        public CutsceneChoiceValueEditor Choice(string key)
+            => Assert.IsType<CutsceneChoiceValueEditor>(RowOf(key).Editor);
+
+        public IInspectorValueEditor EditorOf(string key) => RowOf(key).Editor!;
+
+        /// <summary>An editor over the list of entity names for the property, as the details panel builds it when the preview world has entities.</summary>
+        public CutsceneChoiceValueEditor EntityChoice(CutsceneActionData action, params string[] names)
+        {
+            var property = Details.CreateEntityChoiceProperty(action, names);
+            var editor = new CutsceneChoiceValueEditor(Harness.Window);
+            editor.Bind(property);
+            editor.Refresh(true);
+            return editor;
+        }
     }
 
     private Rig Open()
@@ -118,8 +142,13 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
         var details = new CutsceneDetailsPanel(harness.Window);
         harness.Window.SetContent(details.CreateContent());
         details.SetEditorPanel(panel);
-        return new Rig { Document = panel, Details = details, Session = session };
+        return new Rig { Document = panel, Details = details, Session = session, Harness = harness };
     }
+
+    private static List<string> Labels(CutsceneChoiceValueEditor editor) => editor.ShownChoices.Select(choice => choice.Label).ToList();
+
+    private static void Pick(CutsceneChoiceValueEditor editor, string label)
+        => editor.Combo.SelectedItem = editor.ShownChoices.Single(choice => choice.Label == label);
 
     [Fact]
     public void ASoundIsChosenInAListAndWrittenAsItsGuid()
@@ -128,13 +157,13 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
         var action = rig.Add<PlayMusicCutsceneActionData>(CutsceneActionTypes.PlayMusic);
 
         var row = rig.Choice("sound_asset_id");
-        Assert.Equal(["(none)", "alarm", "theme"], row.Labels);
-        Assert.Equal("(none)", row.Combo.SelectedItem);
+        Assert.Equal(["(none)", "alarm", "theme"], Labels(row));
+        Assert.Equal("(none)", row.Combo.SelectedItem.Label);
 
-        row.Combo.SelectedItem = "theme";
+        Pick(row, "theme");
 
         Assert.Equal(ThemeId, action.SoundAssetId);
-        Assert.Equal("theme", row.Combo.SelectedItem);
+        Assert.Equal("theme", row.Combo.SelectedItem.Label);
         Assert.True(rig.Document.IsDirty);
     }
 
@@ -143,11 +172,11 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
     {
         var rig = Open();
         var world = rig.Add<ChangeWorldCutsceneActionData>(CutsceneActionTypes.ChangeWorld);
-        rig.Choice("target").Combo.SelectedItem = "Cave";
+        Pick(rig.Choice("target"), "Cave");
         Assert.Equal("Worlds/cave.world", world.Target);
 
         var sprite = rig.Add<ShowSpriteCutsceneActionData>(CutsceneActionTypes.ShowSprite);
-        rig.Choice("sprite").Combo.SelectedItem = "orb-left";
+        Pick(rig.Choice("sprite"), "orb-left");
         Assert.Equal("orb-left", sprite.Sprite);
     }
 
@@ -161,8 +190,8 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
         rig.Document.SelectAction(null);
         rig.Document.SelectAction(action);
 
-        Assert.Equal("Title", rig.Choice("target").Combo.SelectedItem);
-        Assert.DoesNotContain(rig.Choice("target").Labels, label => label.EndsWith("(missing)", StringComparison.Ordinal));
+        Assert.Equal("Title", rig.Choice("target").Combo.SelectedItem.Label);
+        Assert.DoesNotContain(Labels(rig.Choice("target")), label => label.EndsWith("(missing)", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -176,7 +205,7 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
 
         var row = rig.Choice("sprite");
 
-        Assert.Equal("deleted-sprite (missing)", row.Combo.SelectedItem);
+        Assert.Equal("deleted-sprite (missing)", row.Combo.SelectedItem.Label);
         Assert.Equal("deleted-sprite", action.Sprite);
 
         // Choosing the missing entry again, or leaving the field alone, writes nothing.
@@ -194,7 +223,7 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
         rig.Document.SelectAction(null);
         rig.Document.SelectAction(action);
 
-        rig.Choice("sprite").Combo.SelectedItem = "(none)";
+        Pick(rig.Choice("sprite"), "(none)");
 
         Assert.Equal(string.Empty, action.Sprite);
     }
@@ -207,7 +236,7 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
 
         rig.Add<ShowSpriteCutsceneActionData>(CutsceneActionTypes.ShowSprite);
 
-        Assert.IsType<CutsceneDetailsPanel.TextRow>(rig.Details.Rows.Single(row => row.Key == "sprite"));
+        InspectorAdoptionAssert.TextBoxOf(rig.EditorOf("sprite"));
     }
 
     [Fact]
@@ -219,13 +248,13 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
 
         var row = rig.EntityChoice(action, "orb-left", "orb-right");
 
-        Assert.Equal(["(none)", "orb-left", "orb-right", "ghost (missing)"], row.Labels);
-        Assert.Equal("ghost (missing)", row.Combo.SelectedItem);
+        Assert.Equal(["(none)", "orb-left", "orb-right", "ghost (missing)"], Labels(row));
+        Assert.Equal("ghost (missing)", row.Combo.SelectedItem.Label);
 
-        row.Combo.SelectedItem = "orb-right";
+        Pick(row, "orb-right");
 
         Assert.Equal("orb-right", action.EntityName);
-        Assert.Equal("orb-right", row.Combo.SelectedItem);
+        Assert.Equal("orb-right", row.Combo.SelectedItem.Label);
     }
 
     [Fact]
@@ -236,6 +265,6 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
         rig.Add<MoveSpriteCutsceneActionData>(CutsceneActionTypes.MoveSprite);
 
         Assert.Empty(rig.Document.GetPreviewEntityNames());
-        Assert.IsType<CutsceneDetailsPanel.TextRow>(rig.Details.Rows.Single(row => row.Key == "entity"));
+        InspectorAdoptionAssert.TextBoxOf(rig.EditorOf("entity"));
     }
 }

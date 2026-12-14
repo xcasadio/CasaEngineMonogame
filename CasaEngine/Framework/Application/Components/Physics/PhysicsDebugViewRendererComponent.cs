@@ -45,6 +45,7 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
 
         _physicsDebugRenderer.DrawDebugWorld(physicsWorld);
         DrawMovementObstacleProbe(view.World, _physicsDebugRenderer);
+        DrawCollisionField(view.World, _physicsDebugRenderer);
         _lastPhysicsWorldNamesByViewId[view.Id] = view.World.Name;
         _lastPhysicsObjectCountsByViewId[view.Id] = physicsWorld.CollisionObjectCount;
     }
@@ -56,6 +57,29 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
     internal static void DrawMovementObstacleProbe(GameWorld world, IPhysicsDebugDrawer drawer)
     {
         world?.MovementObstacleProbe?.DrawDebug(drawer);
+    }
+
+    /// <summary>
+    /// Draws the <see cref="TriangleMeshCollisionField"/> installed on <paramref name="world"/>, when it has one (its edges, its
+    /// inactive and locked triangles and its recent moves), the solid cylinders of the world (only with that field, the only one
+    /// that uses them), the trigger segments of the world and its ground regions (whatever its collision field); does nothing
+    /// when the world is null.
+    /// </summary>
+    internal static void DrawCollisionField(GameWorld world, IPhysicsDebugDrawer drawer)
+    {
+        if (world == null)
+        {
+            return;
+        }
+
+        if (world.CollisionField is TriangleMeshCollisionField field)
+        {
+            field.DrawDebug(drawer);
+            world.Solids.DrawDebug(drawer, field.UpAxis);
+        }
+
+        world.SegmentTriggers.DrawDebug(drawer);
+        world.GroundRegions.DrawDebug(drawer);
     }
 
     public bool TryGetLastRenderedPhysicsWorldName(ViewId viewId, out string worldName)

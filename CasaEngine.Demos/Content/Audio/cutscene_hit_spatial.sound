@@ -1,0 +1,13 @@
+{
+  "id": "6d2e9a41-7c35-4f08-b1d6-93a5e0c47f12",
+  "name": "cutscene_hit_spatial",
+  "audio_file_asset_id": "3f8c1b52-9a47-4c6e-a0d5-1e7b24c9f018",
+  "volume": 1.0,
+  "pitch": 0.0,
+  "is_looped": false,
+  "bus_name": "Sfx",
+  "is_streaming": false,
+  "spatial_mode": "Spatial3D",
+  "reference_distance": 2.0,
+  "max_distance": 50.0
+}

@@ -12,6 +12,9 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// </summary>
 public static class CutsceneLoadFidelity
 {
+    /// <summary>The key of the role list, in the file and in a <see cref="CutsceneLoadLoss"/>.</summary>
+    internal const string RolesKey = "roles";
+
     /// <summary>The losses of a file that was loaded into an asset, in the order of the tree.</summary>
     public static IReadOnlyList<CutsceneLoadLoss> FindLosses(JObject source, CutsceneAsset asset)
     {
@@ -19,13 +22,14 @@ public static class CutsceneLoadFidelity
         ArgumentNullException.ThrowIfNull(asset);
 
         var losses = new List<CutsceneLoadLoss>();
+        var saved = new JObject();
+        CutsceneAssetJsonSerializer.Save(asset, saved);
+
+        CompareRoles(source, saved, losses);
         if (source["root_action"] is not { } sourceRoot)
         {
             return losses;
         }
-
-        var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
 
         if (sourceRoot is not JObject sourceRootNode)
         {
@@ -37,6 +41,22 @@ public static class CutsceneLoadFidelity
         }
 
         return losses;
+    }
+
+    // The role list: what the file lists must come back from a save, in the same order. An empty list writes nothing, which is
+    // no loss. A role that is not a string, or a list that is not a list, is a format error that a save would drop.
+    private static void CompareRoles(JObject source, JObject saved, List<CutsceneLoadLoss> losses)
+    {
+        if (source[RolesKey] is not { } sourceRoles || sourceRoles is JArray { Count: 0 })
+        {
+            return;
+        }
+
+        string? difference = Compare(sourceRoles, saved[RolesKey]);
+        if (difference != null)
+        {
+            losses.Add(new CutsceneLoadLoss(null, RolesKey, RolesKey, $"{RolesKey} {difference}"));
+        }
     }
 
     /// <summary>The children of a Sequence, a Parallel, a Repeat or an At; null for the other actions.</summary>

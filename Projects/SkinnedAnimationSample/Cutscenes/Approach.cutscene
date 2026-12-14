@@ -1,0 +1,23 @@
+{
+  "id": "7ba387d1-2e79-4f2a-849d-ab04f4df9a81",
+  "name": "Approach",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "roles": [ "self", "target" ],
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      { "type": "FaceEntity", "entity": "$self", "toward": "$target", "seconds": 0.3 },
+      { "type": "Parallel", "actions": [
+        { "type": "MoveRelative", "entity": "$self", "toward": "$target", "stop_distance": 1.0, "stop_distance_add": "reach", "seconds": 1.2 },
+        { "type": "PlayClip", "entity": "$self", "clip": "Soldier_Walk", "loop": true, "wait": "none" } ] },
+      { "type": "Event", "name": "contact" },
+      { "type": "PlayClip", "entity": "$target", "clip": "Soldier_Run", "wait": "end" },
+      { "type": "Parallel", "actions": [
+        { "type": "RestoreTransform", "entity": "$self", "seconds": 1.2 },
+        { "type": "PlayClip", "entity": "$self", "clip": "Soldier_Walk", "loop": true, "wait": "none" } ] },
+      { "type": "PlayClip", "entity": "$self", "clip": "Soldier_Idle", "wait": "none" }
+    ]
+  }
+}

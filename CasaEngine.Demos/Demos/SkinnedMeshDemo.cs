@@ -218,7 +218,7 @@ public class SkinnedMeshDemo : Demo
         };
 
         // The PBR twins of the default look and of the tinted caster: the same colours, no specular tint (the PBR derives its
-        // specular from the roughness), a dielectric of medium roughness. States as the renderer's default skinned material.
+        // specular from the roughness), a dielectric of medium roughness.
         var pbrMaterial = CreatePbrMaterial(Color.White);
         var tintedCasterPbrMaterial = CreatePbrMaterial(new Color(255, 150, 60));
 
@@ -247,7 +247,7 @@ public class SkinnedMeshDemo : Demo
             BaseColor = baseColor,
             Metallic = 0.0f,
             Roughness = 0.5f,
-            BlendState = BlendState.NonPremultiplied,
+            BlendState = BlendState.Opaque,
             DepthStencilState = DepthStencilState.Default,
             RasterizerState = RasterizerState.CullCounterClockwise,
             SamplerState = SamplerState.AnisotropicClamp,

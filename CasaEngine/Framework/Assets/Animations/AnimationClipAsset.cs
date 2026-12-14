@@ -1,4 +1,6 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Animations;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -33,6 +35,15 @@ public sealed class AnimationJointTrackAsset
     public List<QuaternionAnimationKeyframeAsset> RotationKeyframes { get; } = new();
 
     public List<Vector3AnimationKeyframeAsset> ScaleKeyframes { get; } = new();
+
+    /// <summary>How the translation keyframes are interpolated; not written to the file, and read back as linear when absent, for <see cref="AnimationInterpolationMode.Linear"/>.</summary>
+    public AnimationInterpolationMode TranslationInterpolation { get; set; } = AnimationInterpolationMode.Linear;
+
+    /// <summary>How the rotation keyframes are interpolated; see <see cref="TranslationInterpolation"/>.</summary>
+    public AnimationInterpolationMode RotationInterpolation { get; set; } = AnimationInterpolationMode.Linear;
+
+    /// <summary>How the scale keyframes are interpolated; see <see cref="TranslationInterpolation"/>.</summary>
+    public AnimationInterpolationMode ScaleInterpolation { get; set; } = AnimationInterpolationMode.Linear;
 }
 
 public readonly record struct Vector3AnimationKeyframeAsset(float TimeSeconds, Vector3 Value);
@@ -43,6 +54,12 @@ public readonly record struct AnimationEventAsset(float TimeSeconds, string Even
 
 public static class AnimationClipAssetJsonSerializer
 {
+    private const string TranslationInterpolationKey = "translation_interpolation";
+    private const string RotationInterpolationKey = "rotation_interpolation";
+    private const string ScaleInterpolationKey = "scale_interpolation";
+    private const string StepInterpolationValue = "step";
+    private const string LinearInterpolationValue = "linear";
+
     public static void Save(AnimationClipAsset animationClipAsset, JObject node)
     {
         ArgumentNullException.ThrowIfNull(animationClipAsset);
@@ -90,7 +107,7 @@ public static class AnimationClipAssetJsonSerializer
             {
                 if (jointTracksNode[index] is JObject jointTrackNode)
                 {
-                    animationClipAsset.JointTracks.Add(LoadJointTrack(jointTrackNode));
+                    animationClipAsset.JointTracks.Add(LoadJointTrack(jointTrackNode, animationClipAsset.Name));
                 }
             }
         }
@@ -112,16 +129,50 @@ public static class AnimationClipAssetJsonSerializer
     {
         ArgumentNullException.ThrowIfNull(track);
 
-        return new JObject
+        var node = new JObject
         {
             ["joint_name"] = track.JointName,
             ["translation_keyframes"] = SaveVector3Keyframes(track.TranslationKeyframes),
             ["rotation_keyframes"] = SaveQuaternionKeyframes(track.RotationKeyframes),
             ["scale_keyframes"] = SaveVector3Keyframes(track.ScaleKeyframes),
         };
+
+        SaveInterpolation(node, TranslationInterpolationKey, track.TranslationInterpolation);
+        SaveInterpolation(node, RotationInterpolationKey, track.RotationInterpolation);
+        SaveInterpolation(node, ScaleInterpolationKey, track.ScaleInterpolation);
+        return node;
     }
 
-    private static AnimationJointTrackAsset LoadJointTrack(JObject node)
+    private static void SaveInterpolation(JObject node, string key, AnimationInterpolationMode interpolationMode)
+    {
+        if (interpolationMode == AnimationInterpolationMode.Step)
+        {
+            node[key] = StepInterpolationValue;
+        }
+    }
+
+    /// <summary>
+    /// Reads an optional interpolation key: absent or "linear" gives linear, "step" gives step. Any other
+    /// value logs a warning naming the clip, the joint and the channel, and is played linearly.
+    /// </summary>
+    private static AnimationInterpolationMode LoadInterpolation(JObject node, string key, string clipName, string jointName, string channelName)
+    {
+        var value = node[key]?.Value<string>();
+        if (string.IsNullOrEmpty(value) || string.Equals(value, LinearInterpolationValue, StringComparison.OrdinalIgnoreCase))
+        {
+            return AnimationInterpolationMode.Linear;
+        }
+
+        if (string.Equals(value, StepInterpolationValue, StringComparison.OrdinalIgnoreCase))
+        {
+            return AnimationInterpolationMode.Step;
+        }
+
+        Logs.WriteWarning($"Animation clip '{clipName}' joint '{jointName}' {channelName} channel has an unknown interpolation '{value}' (expected 'step' or 'linear'); it is played with linear interpolation.");
+        return AnimationInterpolationMode.Linear;
+    }
+
+    private static AnimationJointTrackAsset LoadJointTrack(JObject node, string clipName)
     {
         ArgumentNullException.ThrowIfNull(node);
 
@@ -133,6 +184,9 @@ public static class AnimationClipAssetJsonSerializer
         LoadVector3Keyframes(node["translation_keyframes"] as JArray, track.TranslationKeyframes);
         LoadQuaternionKeyframes(node["rotation_keyframes"] as JArray, track.RotationKeyframes);
         LoadVector3Keyframes(node["scale_keyframes"] as JArray, track.ScaleKeyframes);
+        track.TranslationInterpolation = LoadInterpolation(node, TranslationInterpolationKey, clipName, track.JointName, "translation");
+        track.RotationInterpolation = LoadInterpolation(node, RotationInterpolationKey, clipName, track.JointName, "rotation");
+        track.ScaleInterpolation = LoadInterpolation(node, ScaleInterpolationKey, clipName, track.JointName, "scale");
         return track;
     }
 

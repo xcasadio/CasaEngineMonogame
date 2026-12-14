@@ -24,8 +24,8 @@ public static class CutsceneActionSummary
             ParallelCutsceneActionData parallel => $"{action.Type}  {Count(parallel.Actions.Count)}",
             AtCutsceneActionData at => $"{action.Type}  {Number(at.Seconds)} s",
             RepeatCutsceneActionData repeat => repeat.Count is 0 ? $"{action.Type}  forever" : $"{action.Type}  ×{Number(repeat.Count)}",
-            PlaySoundCutsceneActionData playSound => $"{action.Type}  {ShortId(playSound.SoundAssetId)}  vol {Number(playSound.Volume)}",
-            PlayMusicCutsceneActionData playMusic => $"{action.Type}  {ShortId(playMusic.SoundAssetId)}  fade in {Number(playMusic.FadeInSeconds)} s",
+            PlaySoundCutsceneActionData playSound => $"{action.Type}  {ShortId(playSound.SoundAssetId)}  vol {Number(playSound.Volume)}{SoundSourceSuffix(playSound)}{LifetimeSuffix(playSound.Lifetime)}",
+                      PlayMusicCutsceneActionData playMusic => $"{action.Type}  {ShortId(playMusic.SoundAssetId)}  fade in {Number(playMusic.FadeInSeconds)} s{LifetimeSuffix(playMusic.Lifetime)}",
             StopMusicCutsceneActionData stopMusic => $"{action.Type}  fade out {Number(stopMusic.FadeOutSeconds)} s",
             FadeMusicCutsceneActionData fadeMusic => $"{action.Type}  → {Number(fadeMusic.TargetVolume)} over {Number(fadeMusic.DurationSeconds)} s",
             FadeScreenCutsceneActionData fadeScreen => $"{action.Type}  → #{fadeScreen.R:X2}{fadeScreen.G:X2}{fadeScreen.B:X2} over {Number(fadeScreen.DurationSeconds)} s",
@@ -39,13 +39,31 @@ public static class CutsceneActionSummary
             HideSpriteCutsceneActionData hideSprite => $"{action.Type}  {Text(hideSprite.EntityName)}",
             PlayVideoSpriteCutsceneActionData playVideoSprite => $"{action.Type}  {Text(playVideoSprite.EntityName)}",
             StartVideoSpriteCutsceneActionData startVideoSprite => $"{action.Type}  {Text(startVideoSprite.EntityName)}",
+            PlayCameraTrackCutsceneActionData playCameraTrack => $"{action.Type}  {Text(playCameraTrack.EntityName)}",
+            StartCameraTrackCutsceneActionData startCameraTrack => $"{action.Type}  {Text(startCameraTrack.EntityName)}",
             MoveSpriteCutsceneActionData moveSprite => $"{action.Type}  {Text(moveSprite.EntityName)} → ({Number(moveSprite.X)}, {Number(moveSprite.Y)}) @ {Number(moveSprite.Speed)}",
             TintSpriteCutsceneActionData tintSprite => $"{action.Type}  {Text(tintSprite.EntityName)} → {Hex(tintSprite.Color)} over {Number(tintSprite.Duration)} s",
             ExitOnInputCutsceneActionData exitOnInput => $"{action.Type}  {Text(exitOnInput.Mapping)}: {(exitOnInput.Inputs.Count == 0 ? None : string.Join(", ", exitOnInput.Inputs))} → {Text(exitOnInput.NextCutscene)}",
+            EventCutsceneActionData eventAction => $"{action.Type}  {Text(eventAction.Name)}",
+            PlayClipCutsceneActionData playClip => $"{action.Type}  {Text(playClip.EntityName)}: {Text(playClip.Clip)}",
+            FaceEntityCutsceneActionData faceEntity => $"{action.Type}  {Text(faceEntity.EntityName)} → {Text(faceEntity.TowardName)}",
+            MoveRelativeCutsceneActionData moveRelative => $"{action.Type}  {Text(moveRelative.EntityName)} → {Text(moveRelative.TowardName)}",
+            MoveByCutsceneActionData moveBy => $"{action.Type}  {Text(moveBy.EntityName)}",
+            RestoreTransformCutsceneActionData restoreTransform => $"{action.Type}  {Text(restoreTransform.EntityName)}",
             UnknownCutsceneActionData => $"{action.Type}  (unknown type)",
             _ => action.Type,
         };
     }
+
+    private static string EntitySuffix(string entity) => string.IsNullOrEmpty(entity) ? string.Empty : $"  at {entity}";
+
+    /// <summary>Where a sound plays (ADR-0303, ADR-0317): "  at entity", "  at entity:bone", then "  (follow)" when it follows.</summary>
+    private static string SoundSourceSuffix(PlaySoundCutsceneActionData playSound)
+        => EntitySuffix(playSound.EntityName)
+           + (string.IsNullOrEmpty(playSound.EntityName) || string.IsNullOrEmpty(playSound.Bone) ? string.Empty : $":{playSound.Bone}")
+           + (playSound.Follow ? "  (follow)" : string.Empty);
+
+    private static string LifetimeSuffix(CutsceneAudioLifetime lifetime) => lifetime == CutsceneAudioLifetime.World ? string.Empty : "  (game)";
 
     private static string Number(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 

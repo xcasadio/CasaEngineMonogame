@@ -24,8 +24,11 @@ internal static class WorldVideoTestFiles
         return MdecTestEncoder.Encode(1 + index % 3, index % 4 + 1, blocks);
     }
 
-    /// <summary>Writes a 16 x 16 video of flat-colour frames and returns its path. The caller deletes it.</summary>
-    public static string Write(int frameCount, uint rateNumerator, uint rateDenominator, int corruptFrame = -1)
+    /// <summary>
+    /// Writes a 16 x 16 video of flat-colour frames, with <paramref name="audio"/> (a WAV file) as its audio section when
+    /// given, and returns its path. The caller deletes it.
+    /// </summary>
+    public static string Write(int frameCount, uint rateNumerator, uint rateDenominator, int corruptFrame = -1, byte[] audio = null)
     {
         var frames = new List<byte[]>();
         for (var i = 0; i < frameCount; i++)
@@ -34,7 +37,7 @@ internal static class WorldVideoTestFiles
         }
 
         var path = Path.Combine(Path.GetTempPath(), $"world-video-{Guid.NewGuid():N}.mdecvideo");
-        var bytes = MdecTestContainerWriter.Write(frames, Size, Size, rateNumerator, rateDenominator);
+        var bytes = MdecTestContainerWriter.Write(frames, Size, Size, rateNumerator, rateDenominator, audio);
         if (corruptFrame >= 0)
         {
             var asset = MdecVideoAsset.Read(new MemoryStream(bytes), "corrupt.mdecvideo");

@@ -11,7 +11,7 @@ Dès qu'une décision d'architecture, de format d'asset, d'API publique, de back
 
 ## Règle absolue : ne rien inventer
 
-Le contexte et la décision viennent de la conversation avec l'auteur, d'un document du dépôt, ou du code (vérifié par `rg`/`fd`). La rubrique `Source` cite toujours l'origine (`fichier:ligne`, ou le plan ou la discussion). Un audit de `ai-agent/audits/` est en lecture seule : on le cite, on ne le modifie pas. En cas de doute sur ce qui a été décidé, poser la question avant d'écrire.
+Le contexte et la décision viennent de la conversation avec l'auteur, d'un document du dépôt, ou du code (vérifié par `rg`/`fd`). La rubrique `Source` cite toujours l'origine (`fichier:ligne`, ou le plan ou la discussion). Un audit de `docs/audits/` est en lecture seule : on le cite, on ne le modifie pas. En cas de doute sur ce qui a été décidé, poser la question avant d'écrire.
 
 ## Procédure
 

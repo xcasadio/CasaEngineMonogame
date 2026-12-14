@@ -22,9 +22,17 @@ public static class CutsceneActionTypes
     public const string HideSprite = "HideSprite";
     public const string PlayVideoSprite = "PlayVideoSprite";
     public const string StartVideoSprite = "StartVideoSprite";
+    public const string PlayCameraTrack = "PlayCameraTrack";
+    public const string StartCameraTrack = "StartCameraTrack";
     public const string MoveSprite = "MoveSprite";
     public const string TintSprite = "TintSprite";
     public const string Repeat = "Repeat";
     public const string At = "At";
     public const string ExitOnInput = "ExitOnInput";
+    public const string Event = "Event";
+    public const string PlayClip = "PlayClip";
+    public const string FaceEntity = "FaceEntity";
+    public const string MoveRelative = "MoveRelative";
+    public const string MoveBy = "MoveBy";
+    public const string RestoreTransform = "RestoreTransform";
 }

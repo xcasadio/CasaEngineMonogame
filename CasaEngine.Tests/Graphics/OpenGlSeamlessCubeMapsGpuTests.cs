@@ -5,7 +5,7 @@ using Xunit;
 namespace CasaEngine.Tests.Graphics;
 
 /// <summary>
-/// ADR-0157: the engine turns on seamless cube map filtering in the OpenGL context of the device. Skipped where no device can be
+/// ADR-0319: the engine turns on seamless cube map filtering in the OpenGL context of the device. Skipped where no device can be
 /// created.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]

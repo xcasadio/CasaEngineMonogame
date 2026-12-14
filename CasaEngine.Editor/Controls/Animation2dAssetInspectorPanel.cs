@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Styling;
 using CasaEngine.Editor.Controls.Timeline;
@@ -21,6 +22,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using MGUI.Shared.Input.Keyboard;
 using MonoGame.Extended;
 using Newtonsoft.Json.Linq;
@@ -29,6 +31,12 @@ namespace CasaEngine.Editor.Controls;
 
 internal sealed class Animation2dAssetInspectorPanel : IDisposable
 {
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "animation2d";
+
+    /// <summary>Editor key of the sprite selector of a part, narrowed to the sprite assets.</summary>
+    internal const string SpriteEditorKey = "animation2d-sprite";
+
     private readonly MGWindow _window;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
@@ -56,7 +64,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     private MGButton _timelinePlayButton;
     private MGButton _timelinePauseButton;
     private MGButton _timelineStopButton;
-    private MGStackPanel _contentStack;
+    private MGInspector _inspector;
 
     private Animation2dData _animationData;
     private string _loadedRelativePath;
@@ -133,8 +141,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         public required Guid AssetId { get; init; }
 
         public required string FileName { get; init; }
-
-        public required bool IsDirty { get; init; }
 
         public required float PreviewTimeSeconds { get; init; }
 
@@ -234,20 +240,28 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
-        _previewWorldDriver = new PreviewWorldDriver(
-            _editorRuntime,
-            new PreviewWorldDriverOptions
-            {
-                WorldName = "Animation2D Preview",
-                UpdateMode = PreviewWorldUpdateMode.Continuous,
-            });
+        // Without a runtime (the inspector alone, in tests) there is no preview world: only the inspector and the document exist.
+        _previewWorldDriver = editorRuntime == null
+            ? null
+            : new PreviewWorldDriver(
+                _editorRuntime,
+                new PreviewWorldDriverOptions
+                {
+                    WorldName = "Animation2D Preview",
+                    UpdateMode = PreviewWorldUpdateMode.Continuous,
+                });
     }
 
     public Animation2dData LoadedAnimationData => _animationData;
 
     public string LoadedRelativePath => _loadedRelativePath;
 
+    /// <summary>The panel's own flag: changes made without the history (no history context). Changes made through the history are
+    /// counted by <see cref="EditorDirtyStateService"/>; <see cref="IsModified"/> is both (ADR-0318, D7).</summary>
     public bool IsDirty => _isDirty;
+
+    /// <summary>True when the document differs from its file: the panel's own flag, or the history since the last save.</summary>
+    internal bool IsModified => _isDirty || (TryGetHistoryContext(out EditorHistoryContext context) && EditorDirtyStateService.Current.IsDirty(context));
 
     public event Action<Animation2dAssetInspectorPanel> DirtyStateChanged;
 
@@ -273,7 +287,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         };
         _root.TryAddChild(_previewViewportPanel.CreateContent(), Dock.Top);
 
-        if (_previewWorldDriver.World != null)
+        if (_previewWorldDriver?.World != null)
         {
             _previewViewportPanel.SetWorldOverride(_previewWorldDriver.World);
             _previewViewportPanel.FocusEntity(_previewEntity);
@@ -281,6 +295,9 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         return _root;
     }
+
+    /// <summary>The inspector control of the panel, created by <see cref="CreateInspectorContent"/>. For tests.</summary>
+    internal MGInspector Inspector => _inspector;
 
     public MGElement CreateInspectorContent()
     {
@@ -293,15 +310,16 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         _sourceText = new MGTextBlock(_window, string.Empty);
         _statusText = new MGTextBlock(_window, string.Empty);
 
-        _contentStack = new MGStackPanel(_window, Orientation.Vertical)
+        // The animation fields: one inspector, kept for the panel's lifetime, with its own scrolling and search.
+        _inspector = new MGInspector(_window)
         {
-            Spacing = 6,
-            Margin = new Thickness(8, 8, 8, 8),
             HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = CreateEditorRegistry(),
+            Margin = new Thickness(6, 4, 6, 6),
         };
-
-        var scrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
-        scrollViewer.SetContent(_contentStack);
+        DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
 
         _inspectorRoot = new MGDockPanel(_window)
         {
@@ -309,10 +327,25 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
-        _inspectorRoot.TryAddChild(scrollViewer, Dock.Top);
+        _inspectorRoot.TryAddChild(_inspector, Dock.Top);
 
         RefreshInspector();
         return _inspectorRoot;
+    }
+
+    private static InspectorEditorRegistry CreateEditorRegistry()
+    {
+        InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
+        registry.Register<Guid>(SpriteEditorKey, CreateSpriteEditor);
+        return registry;
+    }
+
+    /// <summary>The selector of a sprite, narrowed to the sprite assets.</summary>
+    private static IInspectorValueEditor CreateSpriteEditor(MGWindow window)
+    {
+        var editor = new EditorAssetValueEditor(window);
+        editor.Selector.Filter = IsSpriteAsset;
+        return editor;
     }
 
     public MGElement CreateTimelineContent()
@@ -337,6 +370,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         ArgumentNullException.ThrowIfNull(animationData);
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
 
+        // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
+        _inspector?.CommitPendingEdit();
         _animationData = animationData;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         RebuildTimelineDisplayEvents();
@@ -360,9 +395,9 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     public bool ReloadFromDisk()
     {
-        if (string.IsNullOrWhiteSpace(_loadedRelativePath) || IsDirty)
+        if (string.IsNullOrWhiteSpace(_loadedRelativePath) || IsModified)
         {
-            SetStatus(IsDirty ? $"Unsaved changes kept for {_loadedRelativePath}" : "No Animation2D asset is loaded.");
+            SetStatus(IsModified ? $"Unsaved changes kept for {_loadedRelativePath}" : "No Animation2D asset is loaded.");
             return false;
         }
 
@@ -392,7 +427,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return false;
         }
 
-        if (!force && !IsDirty)
+        if (!force && !IsModified)
         {
             SetStatus($"Already saved {_loadedRelativePath}");
             return true;
@@ -428,7 +463,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        _previewWorldDriver.Tick(gameTime);
+        _previewWorldDriver?.Tick(gameTime);
 
         // Le monde de preview tourne sous GameplayExecutionPolicies.EditorPreview : les
         // AnimatedSpriteComponent ne s'auto-avancent pas. La lecture est donc pilotee ici.
@@ -466,7 +501,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         _disposed = true;
         ReleaseSpriteDataHandles();
         _previewViewportPanel?.Dispose();
-        _previewWorldDriver.Dispose();
+        _previewWorldDriver?.Dispose();
         _previewViewportPanel = null;
         _previewEntity = null;
         _previewSpriteComponent = null;
@@ -532,7 +567,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                 _previewViewportPanel?.FocusEntity(_previewEntity);
             }
 
-            _previewWorldDriver.RefreshNow();
+            _previewWorldDriver?.RefreshNow();
         }
 
         return true;
@@ -577,19 +612,20 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private void RefreshInspector()
     {
-        if (_contentStack == null)
+        if (_inspector == null)
         {
             return;
         }
 
-        _contentStack.TryRemoveAll();
         if (_animationData == null)
         {
             ClearTimelineDisplayLanes();
             ClearTimelineDisplayEvents();
             _selectedLaneIndex = -1;
             _selectedEventIndex = -1;
-            AddText("No animation asset loaded.", EditorThemePalette.SecondaryTextOpacity);
+            var empty = new InspectorBuilder();
+            AddHint(empty.Category("animation", "Animation"), "empty", "No animation asset loaded.");
+            ShowInspectorTree(empty);
             RefreshTimelineText();
             RefreshTimelineControls();
             RefreshTimelineData();
@@ -601,37 +637,177 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         ClampSelectedLaneIndex();
         ClampSelectedEventIndex();
 
-        _contentStack.TryAddChild(CreateAnimationTypeRow());
+        var builder = new InspectorBuilder();
+        var animation = builder.Category("animation", "Animation");
+        animation.Property(
+            "type",
+            new InspectorProperty<AnimationType>(
+                () => _animationData?.AnimationType ?? AnimationType.Once,
+                value =>
+                {
+                    ApplyAnimationType(value);
+                    return true;
+                }),
+            "Type");
 
         if (!TryGetSelectedEvent(out var selectedEvent) || selectedEvent == null)
         {
             if (TryGetSelectedLane(out var selectedLane) && TryGetLanePart(selectedLane, out int selectedPartIndex, out Animation2dPartData selectedPart))
             {
-                AddSection(selectedLane.Label);
-                AddEditablePart(selectedPartIndex, selectedPart);
+                BuildPartCategory(builder, selectedLane.Label, selectedPartIndex, selectedPart);
             }
             else
             {
-                AddText(_timelineDisplayLanes.Count == 0
+                var selection = builder.Category("selection", "Selection");
+                AddHint(
+                    selection,
+                    "hint",
+                    _timelineDisplayLanes.Count == 0
                         ? "Timeline is empty. Use Insert or right click in the timeline to add an item."
-                        : "Select a keyframe or a track to inspect it.",
-                    EditorThemePalette.SecondaryTextOpacity);
+                        : "Select a keyframe or a track to inspect it.");
 
                 if (_timelineDisplayLanes.Count == 0)
                 {
-                    AddButton("Add track", () => ExecuteHistoryMutation("Add track", () => CreateTrack(-1)));
+                    selection.CustomRow("addtrack", CreateButton("Add track", () => ExecuteHistoryMutation("Add track", () => CreateTrack(-1))), spansRow: true);
                 }
             }
         }
         else
         {
-            _contentStack.TryAddChild(CreateCommittedTextBoxRow("Time", FormatFloat(selectedEvent.Event.TimeSeconds), value => ApplySelectedEventTime(selectedEvent, value)));
-            _contentStack.TryAddChild(CreateSelectedEventTypeBox(selectedEvent));
+            BuildSelectedEventCategory(builder, selectedEvent);
         }
 
+        ShowInspectorTree(builder);
         RefreshTimelineText();
         RefreshTimelineControls();
         RefreshTimelineData();
+    }
+
+    private void ShowInspectorTree(InspectorBuilder builder)
+    {
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
+    }
+
+    /// <summary>A line of dimmed explanatory text in a category: not a property, so a row of the host.</summary>
+    private void AddHint(InspectorNodeBuilder parent, string name, string text)
+    {
+        parent.CustomRow(
+            name,
+            new MGTextBlock(_window, EscapeMarkup(text))
+            {
+                Opacity = EditorThemePalette.SecondaryTextOpacity,
+                WrapText = true,
+            },
+            spansRow: true);
+    }
+
+    /// <summary>The properties of the part of the selected track lane, each written as one entry of the editor history.</summary>
+    private void BuildPartCategory(InspectorBuilder builder, string title, int index, Animation2dPartData part)
+    {
+        var category = builder.Category("part", title);
+        AddHint(category, "id", part.Id);
+        category.Property(
+            "name",
+            CreateProperty(() => part.Name ?? string.Empty, value => ApplyPartName(part, value)),
+            "Name");
+        category.Property(
+            "sprite",
+            CreateProperty(() => part.DefaultSpriteId, value => ApplyPartSpriteId(part, value)).WithEditorKey(SpriteEditorKey),
+            "Sprite");
+        category.Property("positionx", CreateProperty(() => part.DefaultPosition.X, value => ApplyPartPositionX(part, value)), "Position X");
+        category.Property("positiony", CreateProperty(() => part.DefaultPosition.Y, value => ApplyPartPositionY(part, value)), "Position Y");
+        category.Property("rotation", CreateProperty(() => part.DefaultRotation, value => ApplyPartRotation(part, value)), "Rotation");
+        category.Property("draworder", CreateProperty(() => part.DefaultDrawOrder, value => ApplyPartDrawOrder(part, value)), "Draw Order");
+        category.Property("visible", CreateProperty(() => part.DefaultVisible, value => ApplyPartVisible(part, value)), "Visible");
+        category.Property("flipx", CreateProperty(() => part.DefaultFlipX, value => ApplyPartFlipX(part, value)), "Flip X");
+        category.Property("flipy", CreateProperty(() => part.DefaultFlipY, value => ApplyPartFlipY(part, value)), "Flip Y");
+        AddHint(category, "index", $"index={index.ToString(CultureInfo.InvariantCulture)}");
+    }
+
+    /// <summary>The time and the type-specific values of the selected timeline item.</summary>
+    private void BuildSelectedEventCategory(InspectorBuilder builder, TimelineDisplayEventItem selectedEvent)
+    {
+        var category = builder.Category("event", GetSelectedEventTitle(selectedEvent));
+        category.Property(
+            "time",
+            new InspectorProperty<float>(
+                    () => selectedEvent.Event.TimeSeconds,
+                    value =>
+                    {
+                        if (value < 0f)
+                        {
+                            SetStatus("Invalid event time.");
+                            return false;
+                        }
+
+                        ApplySelectedEventTime(selectedEvent, value);
+                        return true;
+                    })
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0d }),
+            "Time");
+
+        switch (selectedEvent.SourceKind)
+        {
+            case TimelineDisplayEventSourceKind.PersistedEvent:
+                category.Property(
+                    "type",
+                    CreateProperty(() => selectedEvent.Event.EventName ?? string.Empty, value => ApplyPersistedSelectedEventName(selectedEvent, value)),
+                    "Type");
+                if (CanSelectSpriteForEvent(selectedEvent))
+                {
+                    category.Property(
+                        "sprite",
+                        CreateProperty(() => selectedEvent.Event.SpriteAssetId, value => ApplySelectedEventSprite(selectedEvent, value)).WithEditorKey(SpriteEditorKey),
+                        "Sprite");
+                }
+
+                break;
+
+            case TimelineDisplayEventSourceKind.TrackKeyframe:
+                switch (selectedEvent.TrackProperty)
+                {
+                    case Animation2dTrackProperty.Sprite:
+                        category.Property(
+                            "sprite",
+                            CreateProperty(() => selectedEvent.Event.SpriteAssetId, value => ApplySelectedEventSprite(selectedEvent, value)).WithEditorKey(SpriteEditorKey),
+                            "Sprite");
+                        break;
+
+                    case Animation2dTrackProperty.Position:
+                        category.Property("posx", CreateProperty(() => selectedEvent.Vector2Value.X, value => ApplyTrackSelectedEventVector2X(selectedEvent, value)), "Pos X");
+                        category.Property("posy", CreateProperty(() => selectedEvent.Vector2Value.Y, value => ApplyTrackSelectedEventVector2Y(selectedEvent, value)), "Pos Y");
+                        break;
+
+                    case Animation2dTrackProperty.Visible:
+                    case Animation2dTrackProperty.FlipX:
+                    case Animation2dTrackProperty.FlipY:
+                        category.Property("value", CreateProperty(() => selectedEvent.BoolValue, value => ApplyTrackSelectedEventBoolValue(selectedEvent, value)), "Value");
+                        break;
+
+                    case Animation2dTrackProperty.DrawOrder:
+                        category.Property("value", CreateProperty(() => selectedEvent.IntValue, value => ApplyTrackSelectedEventIntValue(selectedEvent, value)), "Value");
+                        break;
+
+                    case Animation2dTrackProperty.Rotation:
+                        category.Property("value", CreateProperty(() => selectedEvent.FloatValue, value => ApplyTrackSelectedEventFloatValue(selectedEvent, value)), "Value");
+                        break;
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>A property whose write goes through the apply method of the value, itself one entry of the editor history.</summary>
+    private static InspectorProperty<T> CreateProperty<T>(Func<T> read, Action<T> write)
+    {
+        return new InspectorProperty<T>(
+            read,
+            value =>
+            {
+                write(value);
+                return true;
+            });
     }
 
     private void SaveLoadedAsset()
@@ -648,68 +824,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         {
             SetStatus("Unable to reload Animation2D asset.");
         }
-    }
-
-    private void AddEditablePart(int index, Animation2dPartData part)
-    {
-        AddText($"{EscapeMarkup(part.Id)}", EditorThemePalette.PrimaryHeaderOpacity);
-        AddTextBoxRow("Name", part.Name, value => ApplyPartName(part, value));
-        AddTextBoxRow("Sprite", part.DefaultSpriteId.ToString("D"), value => ApplyPartSpriteId(part, value));
-        AddTextBoxRow("Position X", FormatFloat(part.DefaultPosition.X), value => ApplyPartPositionX(part, value));
-        AddTextBoxRow("Position Y", FormatFloat(part.DefaultPosition.Y), value => ApplyPartPositionY(part, value));
-        AddTextBoxRow("Rotation", FormatFloat(part.DefaultRotation), value => ApplyPartRotation(part, value));
-        AddTextBoxRow("Draw Order", part.DefaultDrawOrder.ToString(CultureInfo.InvariantCulture), value => ApplyPartDrawOrder(part, value));
-        AddCheckBoxRow("Visible", part.DefaultVisible, value => ApplyPartVisible(part, value));
-        AddCheckBoxRow("Flip X", part.DefaultFlipX, value => ApplyPartFlipX(part, value));
-        AddCheckBoxRow("Flip Y", part.DefaultFlipY, value => ApplyPartFlipY(part, value));
-        AddText($"  index={index.ToString(CultureInfo.InvariantCulture)}", EditorThemePalette.SecondaryTextOpacity);
-    }
-
-    private MGElement CreateAnimationTypeRow()
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 6,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        row.TryAddChild(new MGTextBlock(_window, "Type")
-        {
-            PreferredWidth = 82,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        var combo = new MGComboBox<string>(_window)
-        {
-            MinWidth = 140,
-        };
-        combo.DropdownItemTemplate = item =>
-        {
-            var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item);
-            return button;
-        };
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item)
-        {
-            Padding = new Thickness(4, 1, 4, 1),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        combo.SetItemsSource(new[] { AnimationType.Once.ToString(), AnimationType.Loop.ToString() });
-        combo.SelectedItem = (_animationData?.AnimationType ?? AnimationType.Once).ToString();
-        combo.SelectedItemChanged += (_, args) =>
-        {
-            if (_suppressControlCallbacks
-                || string.IsNullOrWhiteSpace(args.NewValue)
-                || !Enum.TryParse(args.NewValue, out AnimationType animationType))
-            {
-                return;
-            }
-
-            ApplyAnimationType(animationType);
-        };
-
-        row.TryAddChild(combo);
-        return row;
     }
 
     private void ApplyAnimationType(AnimationType animationType)
@@ -742,7 +856,12 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private void ApplyPartName(Animation2dPartData part, string value)
     {
-        string newName = value.Trim();
+        ExecuteHistoryMutation("Update part name", () => ApplyPartNameCore(part, value));
+    }
+
+    private void ApplyPartNameCore(Animation2dPartData part, string value)
+    {
+        string newName = (value ?? string.Empty).Trim();
         if (part.Name == newName)
         {
             return;
@@ -752,14 +871,13 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         MarkEdited("Updated part name.");
     }
 
-    private void ApplyPartSpriteId(Animation2dPartData part, string value)
+    private void ApplyPartSpriteId(Animation2dPartData part, Guid spriteId)
     {
-        if (!Guid.TryParse(value.Trim(), out var spriteId))
-        {
-            SetStatus("Invalid sprite id GUID.");
-            return;
-        }
+        ExecuteHistoryMutation("Update part sprite", () => ApplyPartSpriteIdCore(part, spriteId));
+    }
 
+    private void ApplyPartSpriteIdCore(Animation2dPartData part, Guid spriteId)
+    {
         if (part.DefaultSpriteId == spriteId)
         {
             return;
@@ -769,140 +887,102 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         MarkEdited("Updated part sprite id.");
     }
 
-    private void ApplyPartPositionX(Animation2dPartData part, string value)
+    private void ApplyPartPositionX(Animation2dPartData part, float x)
     {
-        if (!TryParseFloat(value, out var x))
+        ExecuteHistoryMutation("Update part X position", () =>
         {
-            SetStatus("Invalid part X position.");
-            return;
-        }
+            if (part.DefaultPosition.X == x)
+            {
+                return;
+            }
 
-        if (part.DefaultPosition.X == x)
-        {
-            return;
-        }
-
-        part.DefaultPosition = new Vector2(x, part.DefaultPosition.Y);
-        MarkEdited("Updated part X position.");
+            part.DefaultPosition = new Vector2(x, part.DefaultPosition.Y);
+            MarkEdited("Updated part X position.");
+        });
     }
 
-    private void ApplyPartPositionY(Animation2dPartData part, string value)
+    private void ApplyPartPositionY(Animation2dPartData part, float y)
     {
-        if (!TryParseFloat(value, out var y))
+        ExecuteHistoryMutation("Update part Y position", () =>
         {
-            SetStatus("Invalid part Y position.");
-            return;
-        }
+            if (part.DefaultPosition.Y == y)
+            {
+                return;
+            }
 
-        if (part.DefaultPosition.Y == y)
-        {
-            return;
-        }
-
-        part.DefaultPosition = new Vector2(part.DefaultPosition.X, y);
-        MarkEdited("Updated part Y position.");
+            part.DefaultPosition = new Vector2(part.DefaultPosition.X, y);
+            MarkEdited("Updated part Y position.");
+        });
     }
 
-    private void ApplyPartRotation(Animation2dPartData part, string value)
+    private void ApplyPartRotation(Animation2dPartData part, float rotation)
     {
-        if (!TryParseFloat(value, out var rotation))
+        ExecuteHistoryMutation("Update part rotation", () =>
         {
-            SetStatus("Invalid part rotation.");
-            return;
-        }
+            if (Math.Abs(part.DefaultRotation - rotation) < 0.0001f)
+            {
+                return;
+            }
 
-        if (Math.Abs(part.DefaultRotation - rotation) < 0.0001f)
-        {
-            return;
-        }
-
-        part.DefaultRotation = rotation;
-        MarkEdited("Updated part rotation.");
+            part.DefaultRotation = rotation;
+            MarkEdited("Updated part rotation.");
+        });
     }
 
-    private void ApplyPartDrawOrder(Animation2dPartData part, string value)
+    private void ApplyPartDrawOrder(Animation2dPartData part, int drawOrder)
     {
-        if (!int.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var drawOrder))
+        ExecuteHistoryMutation("Update part draw order", () =>
         {
-            SetStatus("Invalid draw order.");
-            return;
-        }
+            if (part.DefaultDrawOrder == drawOrder)
+            {
+                return;
+            }
 
-        if (part.DefaultDrawOrder == drawOrder)
-        {
-            return;
-        }
-
-        part.DefaultDrawOrder = drawOrder;
-        MarkEdited("Updated part draw order.");
+            part.DefaultDrawOrder = drawOrder;
+            MarkEdited("Updated part draw order.");
+        });
     }
 
     private void ApplyPartVisible(Animation2dPartData part, bool isVisible)
     {
-        if (part.DefaultVisible == isVisible)
+        ExecuteHistoryMutation("Update part visibility", () =>
         {
-            return;
-        }
+            if (part.DefaultVisible == isVisible)
+            {
+                return;
+            }
 
-        part.DefaultVisible = isVisible;
-        MarkEdited("Updated part visibility.");
+            part.DefaultVisible = isVisible;
+            MarkEdited("Updated part visibility.");
+        });
     }
 
     private void ApplyPartFlipX(Animation2dPartData part, bool isFlipX)
     {
-        if (part.DefaultFlipX == isFlipX)
+        ExecuteHistoryMutation("Update part flip X", () =>
         {
-            return;
-        }
+            if (part.DefaultFlipX == isFlipX)
+            {
+                return;
+            }
 
-        part.DefaultFlipX = isFlipX;
-        MarkEdited("Updated part flip X.");
+            part.DefaultFlipX = isFlipX;
+            MarkEdited("Updated part flip X.");
+        });
     }
 
     private void ApplyPartFlipY(Animation2dPartData part, bool isFlipY)
     {
-        if (part.DefaultFlipY == isFlipY)
+        ExecuteHistoryMutation("Update part flip Y", () =>
         {
-            return;
-        }
+            if (part.DefaultFlipY == isFlipY)
+            {
+                return;
+            }
 
-        part.DefaultFlipY = isFlipY;
-        MarkEdited("Updated part flip Y.");
-    }
-
-    private void ApplyEventTime(int eventIndex, string value)
-    {
-        if (_animationData == null || eventIndex < 0 || eventIndex >= _animationData.Events.Count)
-        {
-            return;
-        }
-
-        if (!TryParseFloat(value, out var timeSeconds) || timeSeconds < 0f)
-        {
-            SetStatus("Invalid event time.");
-            return;
-        }
-
-        var animationEvent = _animationData.Events[eventIndex];
-        if (animationEvent.TimeSeconds == timeSeconds)
-        {
-            return;
-        }
-
-        _animationData.Events[eventIndex] = animationEvent with { TimeSeconds = timeSeconds };
-        SortAnimationEvents(_animationData.Events);
-        MarkEdited("Updated event time.");
-    }
-
-    private void ApplySelectedEventTime(TimelineDisplayEventItem selectedEvent, string value)
-    {
-        if (!TryParseFloat(value, out var timeSeconds) || timeSeconds < 0f)
-        {
-            SetStatus("Invalid event time.");
-            return;
-        }
-
-        ApplySelectedEventTime(selectedEvent, timeSeconds);
+            part.DefaultFlipY = isFlipY;
+            MarkEdited("Updated part flip Y.");
+        });
     }
 
     private void ApplySelectedEventTime(TimelineDisplayEventItem selectedEvent, float timeSeconds)
@@ -929,263 +1009,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
     }
 
-    private void ApplyGuidKeyframeTime(List<Animation2dGuidKeyframeData> keyframes, int keyframeIndex, string value, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        if (!TryParseFloat(value, out var timeSeconds) || timeSeconds < 0f)
-        {
-            SetStatus($"Invalid {label} keyframe time.");
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (keyframe.TimeSeconds == timeSeconds)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dGuidKeyframeData(timeSeconds, keyframe.Value);
-        SortGuidKeyframes(keyframes);
-        MarkEdited($"Updated {label} keyframe time.");
-        RefreshInspector();
-    }
-
-    private void ApplyGuidKeyframeValue(List<Animation2dGuidKeyframeData> keyframes, int keyframeIndex, string value, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        if (!Guid.TryParse(value.Trim(), out var spriteId))
-        {
-            SetStatus($"Invalid {label} keyframe GUID.");
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (keyframe.Value == spriteId)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dGuidKeyframeData(keyframe.TimeSeconds, spriteId);
-        MarkEdited($"Updated {label} keyframe value.");
-    }
-
-    private void ApplyVector2KeyframeTime(List<Animation2dVector2KeyframeData> keyframes, int keyframeIndex, string value, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        if (!TryParseFloat(value, out var timeSeconds) || timeSeconds < 0f)
-        {
-            SetStatus($"Invalid {label} keyframe time.");
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (keyframe.TimeSeconds == timeSeconds)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dVector2KeyframeData(timeSeconds, keyframe.Value);
-        SortVector2Keyframes(keyframes);
-        MarkEdited($"Updated {label} keyframe time.");
-        RefreshInspector();
-    }
-
-    private void ApplyVector2KeyframeX(List<Animation2dVector2KeyframeData> keyframes, int keyframeIndex, string value, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        if (!TryParseFloat(value, out var x))
-        {
-            SetStatus($"Invalid {label} keyframe X.");
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (keyframe.Value.X == x)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dVector2KeyframeData(keyframe.TimeSeconds, new Vector2(x, keyframe.Value.Y));
-        MarkEdited($"Updated {label} keyframe X.");
-    }
-
-    private void ApplyVector2KeyframeY(List<Animation2dVector2KeyframeData> keyframes, int keyframeIndex, string value, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        if (!TryParseFloat(value, out var y))
-        {
-            SetStatus($"Invalid {label} keyframe Y.");
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (keyframe.Value.Y == y)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dVector2KeyframeData(keyframe.TimeSeconds, new Vector2(keyframe.Value.X, y));
-        MarkEdited($"Updated {label} keyframe Y.");
-    }
-
-    private void ApplyBoolKeyframeTime(List<Animation2dBoolKeyframeData> keyframes, int keyframeIndex, string value, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        if (!TryParseFloat(value, out var timeSeconds) || timeSeconds < 0f)
-        {
-            SetStatus($"Invalid {label} keyframe time.");
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (keyframe.TimeSeconds == timeSeconds)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dBoolKeyframeData(timeSeconds, keyframe.Value);
-        SortBoolKeyframes(keyframes);
-        MarkEdited($"Updated {label} keyframe time.");
-        RefreshInspector();
-    }
-
-    private void ApplyBoolKeyframeValue(List<Animation2dBoolKeyframeData> keyframes, int keyframeIndex, bool isEnabled, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (keyframe.Value == isEnabled)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dBoolKeyframeData(keyframe.TimeSeconds, isEnabled);
-        MarkEdited($"Updated {label} keyframe value.");
-    }
-
-    private void ApplyIntKeyframeTime(List<Animation2dIntKeyframeData> keyframes, int keyframeIndex, string value, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        if (!TryParseFloat(value, out var timeSeconds) || timeSeconds < 0f)
-        {
-            SetStatus($"Invalid {label} keyframe time.");
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (keyframe.TimeSeconds == timeSeconds)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dIntKeyframeData(timeSeconds, keyframe.Value);
-        SortIntKeyframes(keyframes);
-        MarkEdited($"Updated {label} keyframe time.");
-        RefreshInspector();
-    }
-
-    private void ApplyIntKeyframeValue(List<Animation2dIntKeyframeData> keyframes, int keyframeIndex, string value, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        if (!int.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var intValue))
-        {
-            SetStatus($"Invalid {label} keyframe value.");
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (keyframe.Value == intValue)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dIntKeyframeData(keyframe.TimeSeconds, intValue);
-        MarkEdited($"Updated {label} keyframe value.");
-    }
-
-    private void ApplyFloatKeyframeTime(List<Animation2dFloatKeyframeData> keyframes, int keyframeIndex, string value, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        if (!TryParseFloat(value, out var timeSeconds) || timeSeconds < 0f)
-        {
-            SetStatus($"Invalid {label} keyframe time.");
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (Math.Abs(keyframe.TimeSeconds - timeSeconds) < 0.0001f)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dFloatKeyframeData(timeSeconds, keyframe.Value);
-        SortFloatKeyframes(keyframes);
-        MarkEdited($"Updated {label} keyframe time.");
-        RefreshInspector();
-    }
-
-    private void ApplyFloatKeyframeValue(List<Animation2dFloatKeyframeData> keyframes, int keyframeIndex, string value, string label)
-    {
-        if (keyframeIndex < 0 || keyframeIndex >= keyframes.Count)
-        {
-            return;
-        }
-
-        if (!TryParseFloat(value, out var floatValue))
-        {
-            SetStatus($"Invalid {label} keyframe value.");
-            return;
-        }
-
-        var keyframe = keyframes[keyframeIndex];
-        if (Math.Abs(keyframe.Value - floatValue) < 0.0001f)
-        {
-            return;
-        }
-
-        keyframes[keyframeIndex] = new Animation2dFloatKeyframeData(keyframe.TimeSeconds, floatValue);
-        MarkEdited($"Updated {label} keyframe value.");
-    }
-
     private static void SortGuidKeyframes(List<Animation2dGuidKeyframeData> keyframes)
     {
         keyframes.Sort(static (left, right) => left.TimeSeconds.CompareTo(right.TimeSeconds));
@@ -1209,181 +1032,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     private static void SortFloatKeyframes(List<Animation2dFloatKeyframeData> keyframes)
     {
         keyframes.Sort(static (left, right) => left.TimeSeconds.CompareTo(right.TimeSeconds));
-    }
-
-    private void AddTextBoxRow(string label, string value, Action<string> onChanged)
-    {
-        _contentStack!.TryAddChild(CreateTextBoxRow(label, value, onChanged));
-    }
-
-    private MGElement CreateCommittedTextBoxRow(string label, string value, Action<string> onChanged)
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 6,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        row.TryAddChild(new MGTextBlock(_window, label)
-        {
-            PreferredWidth = 82,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        var textBox = new MGTextBox(_window, CharacterLimit: 256)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HasStableTextFootprint = true,
-            AcceptsReturn = false,
-            AcceptsTab = false,
-            MinWidth = 160,
-        };
-
-        string lastCommittedValue = value;
-
-        void Commit()
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            string currentValue = textBox.Text ?? string.Empty;
-            if (string.Equals(currentValue, lastCommittedValue, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            lastCommittedValue = currentValue;
-            onChanged(currentValue);
-        }
-
-        EventHandler<BaseKeyPressedEventArgs> keyPressedHandler = null;
-        EventHandler<MGUI.Shared.Helpers.EventArgs<MGElement>> focusChangedHandler = null;
-        EventHandler<MGUI.Shared.Helpers.EventArgs<MGElement>> parentChangedHandler = null;
-
-        keyPressedHandler = (_, args) =>
-        {
-            if (args.IsHandled || args.Key != Microsoft.Xna.Framework.Input.Keys.Enter)
-            {
-                return;
-            }
-
-            Commit();
-            args.SetHandledBy(textBox, false);
-        };
-
-        focusChangedHandler = (_, args) =>
-        {
-            if (ReferenceEquals(args.PreviousValue, textBox) && !ReferenceEquals(args.NewValue, textBox))
-            {
-                Commit();
-            }
-        };
-
-        parentChangedHandler = (_, args) =>
-        {
-            if (args.NewValue != null)
-            {
-                return;
-            }
-
-            textBox.KeyboardHandler.Pressed -= keyPressedHandler;
-            if (_window.Desktop != null)
-            {
-                _window.Desktop.FocusedKeyboardHandlerChanged -= focusChangedHandler;
-            }
-
-            row.OnParentChanged -= parentChangedHandler;
-        };
-
-        textBox.KeyboardHandler.Pressed += keyPressedHandler;
-        if (_window.Desktop != null)
-        {
-            _window.Desktop.FocusedKeyboardHandlerChanged += focusChangedHandler;
-        }
-
-        row.OnParentChanged += parentChangedHandler;
-
-        _suppressControlCallbacks = true;
-        textBox.SetText(value);
-        _suppressControlCallbacks = false;
-
-        row.TryAddChild(textBox);
-        return row;
-    }
-
-    private void AddCheckBoxRow(string label, bool isChecked, Action<bool> onChanged)
-    {
-        _contentStack!.TryAddChild(CreateCheckBoxRow(label, isChecked, onChanged));
-    }
-
-    private MGElement CreateTextBoxRow(string label, string value, Action<string> onChanged)
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 6,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        row.TryAddChild(new MGTextBlock(_window, label)
-        {
-            PreferredWidth = 82,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        var textBox = new MGTextBox(_window, CharacterLimit: 256)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HasStableTextFootprint = true,
-            AcceptsReturn = false,
-            AcceptsTab = false,
-            MinWidth = 160,
-        };
-        textBox.TextChanged += (_, args) =>
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            onChanged(args.NewValue ?? string.Empty);
-        };
-
-        _suppressControlCallbacks = true;
-        textBox.SetText(value);
-        _suppressControlCallbacks = false;
-
-        row.TryAddChild(textBox);
-        return row;
-    }
-
-    private MGElement CreateCheckBoxRow(string label, bool isChecked, Action<bool> onChanged)
-    {
-        var checkBox = new MGCheckBox(_window)
-        {
-            IsChecked = isChecked,
-        };
-        checkBox.SetContent(new MGTextBlock(_window, label)
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        checkBox.OnCheckStateChanged += (_, args) =>
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            onChanged(args.NewValue ?? false);
-        };
-
-        return checkBox;
-    }
-
-    private void AddButton(string label, Action onClick)
-    {
-        _contentStack!.TryAddChild(CreateButton(label, onClick));
     }
 
     private MGButton CreateButton(string label, Action onClick)
@@ -1630,7 +1278,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             _selectedLaneIndex = -1;
             _selectedEventIndex = -1;
             _previewTimeSeconds = 0f;
-            _previewWorldDriver.Clear();
+            _previewWorldDriver?.Clear();
             _previewViewportPanel?.SetWorldOverride(null);
             _previewEntity = null;
             _previewSpriteComponent = null;
@@ -1644,6 +1292,14 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         RebuildTimelineDisplayEvents();
         ClampSelectedLaneIndex();
         ClampSelectedEventIndex();
+
+        if (_previewWorldDriver == null)
+        {
+            RefreshTimelineText();
+            RefreshTimelineControls();
+            RefreshTimelineData();
+            return;
+        }
 
         var composition = Animation2dCompositionAdapter.Create(_animationData);
         _previewDurationSeconds = composition.DurationSeconds;
@@ -3613,9 +3269,13 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
+        // A change made through the history leaves the panel's own flag as it was: the modified mark follows the history and its
+        // save point (ADR-0318, D7). The mutation marks the panel edited, as it does without a history context.
+        bool wasDirty = _isDirty;
         AnimationHistorySnapshot before = CaptureHistorySnapshot();
         mutation();
         AnimationHistorySnapshot after = CaptureHistorySnapshot();
+        SetDirty(wasDirty);
         if (HistorySnapshotsEqual(before, after))
         {
             return;
@@ -3639,7 +3299,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             Document = SerializeAnimationData(_animationData),
             AssetId = _animationData.AssetId,
             FileName = _animationData.FileName ?? string.Empty,
-            IsDirty = _isDirty,
             PreviewTimeSeconds = _previewTimeSeconds,
             SelectedLaneIndex = _selectedLaneIndex,
             SelectedEventLocator = TryGetSelectedEventLocator(out TimelineDisplayEventLocator locator) ? locator : null,
@@ -3670,7 +3329,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             }
 
             RefreshInspector();
-            SetDirty(snapshot.IsDirty);
         }
         finally
         {
@@ -3701,7 +3359,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     {
         return left.AssetId == right.AssetId
             && string.Equals(left.FileName, right.FileName, StringComparison.Ordinal)
-            && left.IsDirty == right.IsDirty
             && Math.Abs(left.PreviewTimeSeconds - right.PreviewTimeSeconds) < 0.0001f
             && left.SelectedLaneIndex == right.SelectedLaneIndex
             && Nullable.Equals(left.SelectedEventLocator, right.SelectedEventLocator)
@@ -3943,249 +3600,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         node.Add(key, keyframeArray);
     }
 
-    private void AddTrack(Animation2dTrackData track)
-    {
-        AddText($"{EscapeMarkup(track.TargetPartId)}.{track.Property} interpolation={track.Interpolation} keys={GetTrackKeyCount(track).ToString(CultureInfo.InvariantCulture)}", EditorThemePalette.PrimaryHeaderOpacity);
-        switch (track.Property)
-        {
-            case Animation2dTrackProperty.Sprite:
-                AddEditableSpriteKeyframes(track.SpriteKeyframes);
-                break;
-
-            case Animation2dTrackProperty.Position:
-                AddEditablePositionKeyframes(track.PositionKeyframes);
-                break;
-
-            case Animation2dTrackProperty.Visible:
-                AddEditableBoolKeyframes(track.VisibleKeyframes, "visible");
-                break;
-
-            case Animation2dTrackProperty.DrawOrder:
-                AddEditableDrawOrderKeyframes(track.DrawOrderKeyframes);
-                break;
-
-            case Animation2dTrackProperty.FlipX:
-                AddEditableBoolKeyframes(track.FlipKeyframes, "flipX");
-                break;
-
-            case Animation2dTrackProperty.FlipY:
-                AddEditableBoolKeyframes(track.FlipKeyframes, "flipY");
-                break;
-
-            case Animation2dTrackProperty.Rotation:
-                AddEditableRotationKeyframes(track.RotationKeyframes);
-                break;
-        }
-    }
-
-    private void AddEditableSpriteKeyframes(List<Animation2dGuidKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            AddText("  No sprite keyframes.", EditorThemePalette.SecondaryTextOpacity);
-            return;
-        }
-
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            var keyframe = keyframes[index];
-            AddText($"  Key {index.ToString(CultureInfo.InvariantCulture)}", EditorThemePalette.SecondaryTextOpacity);
-            AddTextBoxRow("Time", FormatFloat(keyframe.TimeSeconds), value => ApplyGuidKeyframeTime(keyframes, index, value, "sprite"));
-            AddTextBoxRow("Sprite", keyframe.Value.ToString("D"), value => ApplyGuidKeyframeValue(keyframes, index, value, "sprite"));
-        }
-    }
-
-    private void AddEditablePositionKeyframes(List<Animation2dVector2KeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            AddText("  No position keyframes.", EditorThemePalette.SecondaryTextOpacity);
-            return;
-        }
-
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            var keyframe = keyframes[index];
-            AddText($"  Key {index.ToString(CultureInfo.InvariantCulture)}", EditorThemePalette.SecondaryTextOpacity);
-            AddTextBoxRow("Time", FormatFloat(keyframe.TimeSeconds), value => ApplyVector2KeyframeTime(keyframes, index, value, "position"));
-            AddTextBoxRow("Pos X", FormatFloat(keyframe.Value.X), value => ApplyVector2KeyframeX(keyframes, index, value, "position"));
-            AddTextBoxRow("Pos Y", FormatFloat(keyframe.Value.Y), value => ApplyVector2KeyframeY(keyframes, index, value, "position"));
-        }
-    }
-
-    private void AddEditableBoolKeyframes(List<Animation2dBoolKeyframeData> keyframes, string label)
-    {
-        if (keyframes.Count == 0)
-        {
-            AddText($"  No {EscapeMarkup(label)} keyframes.", EditorThemePalette.SecondaryTextOpacity);
-            return;
-        }
-
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            var keyframe = keyframes[index];
-            AddText($"  Key {index.ToString(CultureInfo.InvariantCulture)}", EditorThemePalette.SecondaryTextOpacity);
-            AddTextBoxRow("Time", FormatFloat(keyframe.TimeSeconds), value => ApplyBoolKeyframeTime(keyframes, index, value, label));
-            AddCheckBoxRow("Value", keyframe.Value, value => ApplyBoolKeyframeValue(keyframes, index, value, label));
-        }
-    }
-
-    private void AddEditableDrawOrderKeyframes(List<Animation2dIntKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            AddText("  No draw order keyframes.", EditorThemePalette.SecondaryTextOpacity);
-            return;
-        }
-
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            var keyframe = keyframes[index];
-            AddText($"  Key {index.ToString(CultureInfo.InvariantCulture)}", EditorThemePalette.SecondaryTextOpacity);
-            AddTextBoxRow("Time", FormatFloat(keyframe.TimeSeconds), value => ApplyIntKeyframeTime(keyframes, index, value, "draw order"));
-            AddTextBoxRow("Value", keyframe.Value.ToString(CultureInfo.InvariantCulture), value => ApplyIntKeyframeValue(keyframes, index, value, "draw order"));
-        }
-    }
-
-    private void AddEditableRotationKeyframes(List<Animation2dFloatKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            AddText("  No rotation keyframes.", EditorThemePalette.SecondaryTextOpacity);
-            return;
-        }
-
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            var keyframe = keyframes[index];
-            AddText($"  Key {index.ToString(CultureInfo.InvariantCulture)}", EditorThemePalette.SecondaryTextOpacity);
-            AddTextBoxRow("Time", FormatFloat(keyframe.TimeSeconds), value => ApplyFloatKeyframeTime(keyframes, index, value, "rotation"));
-            AddTextBoxRow("Value", FormatFloat(keyframe.Value), value => ApplyFloatKeyframeValue(keyframes, index, value, "rotation"));
-        }
-    }
-
-    private static int GetTrackKeyCount(Animation2dTrackData track)
-    {
-        return track.Property switch
-        {
-            Animation2dTrackProperty.Sprite => track.SpriteKeyframes.Count,
-            Animation2dTrackProperty.Position => track.PositionKeyframes.Count,
-            Animation2dTrackProperty.Visible => track.VisibleKeyframes.Count,
-            Animation2dTrackProperty.DrawOrder => track.DrawOrderKeyframes.Count,
-            Animation2dTrackProperty.FlipX => track.FlipKeyframes.Count,
-            Animation2dTrackProperty.FlipY => track.FlipKeyframes.Count,
-            Animation2dTrackProperty.Rotation => track.RotationKeyframes.Count,
-            _ => 0,
-        };
-    }
-
-    private MGElement CreateSelectedEventTypeBox(TimelineDisplayEventItem selectedEvent)
-    {
-        var content = new MGStackPanel(_window, Orientation.Vertical)
-        {
-            Spacing = 6,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        switch (selectedEvent.SourceKind)
-        {
-            case TimelineDisplayEventSourceKind.PersistedEvent:
-                content.TryAddChild(CreateCommittedTextBoxRow("Type", selectedEvent.Event.EventName, value => ApplyPersistedSelectedEventName(selectedEvent, value)));
-                if (CanSelectSpriteForEvent(selectedEvent))
-                {
-                    content.TryAddChild(CreateSpriteSelectorRow(selectedEvent.Event.SpriteAssetId, spriteId => ApplySelectedEventSprite(selectedEvent, spriteId)));
-                }
-
-                break;
-
-            case TimelineDisplayEventSourceKind.TrackKeyframe:
-                switch (selectedEvent.TrackProperty)
-                {
-                    case Animation2dTrackProperty.Sprite:
-                        content.TryAddChild(CreateSpriteSelectorRow(selectedEvent.Event.SpriteAssetId, spriteId => ApplySelectedEventSprite(selectedEvent, spriteId)));
-                        break;
-
-                    case Animation2dTrackProperty.Position:
-                        content.TryAddChild(CreateCommittedTextBoxRow("Pos X", FormatFloat(selectedEvent.Vector2Value.X), value => ApplyTrackSelectedEventVector2X(selectedEvent, value)));
-                        content.TryAddChild(CreateCommittedTextBoxRow("Pos Y", FormatFloat(selectedEvent.Vector2Value.Y), value => ApplyTrackSelectedEventVector2Y(selectedEvent, value)));
-                        break;
-
-                    case Animation2dTrackProperty.Visible:
-                    case Animation2dTrackProperty.FlipX:
-                    case Animation2dTrackProperty.FlipY:
-                        content.TryAddChild(CreateCheckBoxRow("Value", selectedEvent.BoolValue, value => ApplyTrackSelectedEventBoolValue(selectedEvent, value)));
-                        break;
-
-                    case Animation2dTrackProperty.DrawOrder:
-                        content.TryAddChild(CreateCommittedTextBoxRow("Value", selectedEvent.IntValue.ToString(CultureInfo.InvariantCulture), value => ApplyTrackSelectedEventIntValue(selectedEvent, value)));
-                        break;
-
-                    case Animation2dTrackProperty.Rotation:
-                        content.TryAddChild(CreateCommittedTextBoxRow("Value", FormatFloat(selectedEvent.FloatValue), value => ApplyTrackSelectedEventFloatValue(selectedEvent, value)));
-                        break;
-                }
-
-                break;
-        }
-
-        var box = new MGBorder(
-            _window,
-            new Thickness(1),
-            new MGUniformBorderBrush(new MGSolidFillBrush(EditorThemePalette.PreviewSurfaceBorder)))
-        {
-            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(EditorThemePalette.ContentBackground)),
-            Padding = new Thickness(8, 6, 8, 8),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        box.SetContent(content);
-
-        var stack = new MGStackPanel(_window, Orientation.Vertical)
-        {
-            Spacing = 4,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        stack.TryAddChild(new MGTextBlock(_window, $"[b]{EscapeMarkup(GetSelectedEventTitle(selectedEvent))}[/b]")
-        {
-            WrapText = true,
-        });
-        stack.TryAddChild(box);
-        return stack;
-    }
-
-    private MGElement CreateSpriteSelectorRow(Guid selectedSpriteId, Action<Guid> onChanged)
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 6,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        row.TryAddChild(new MGTextBlock(_window, "Sprite")
-        {
-            PreferredWidth = 82,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        var selector = new AssetSelector(_window)
-        {
-            AssetId = selectedSpriteId,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Filter = IsSpriteAsset,
-        };
-        selector.AssetChanged += (_, assetId) =>
-        {
-            if (_suppressControlCallbacks)
-            {
-                return;
-            }
-
-            onChanged(assetId);
-        };
-
-        row.TryAddChild(selector);
-        return row;
-    }
-
     private void ApplySelectedEventSprite(TimelineDisplayEventItem selectedEvent, Guid spriteAssetId)
     {
         ExecuteHistoryMutation("Update timeline item sprite", () => ApplySelectedEventSpriteCore(selectedEvent, spriteAssetId));
@@ -4395,21 +3809,15 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         FinalizeSelectedEventEdit("Updated keyframe sprite.", CreateLocator(selectedEvent, keyframe.TimeSeconds, spriteAssetId, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue));
     }
 
-    private void ApplyTrackSelectedEventVector2X(TimelineDisplayEventItem selectedEvent, string value)
+    private void ApplyTrackSelectedEventVector2X(TimelineDisplayEventItem selectedEvent, float x)
     {
-        ExecuteHistoryMutation("Update position X", () => ApplyTrackSelectedEventVector2XCore(selectedEvent, value));
+        ExecuteHistoryMutation("Update position X", () => ApplyTrackSelectedEventVector2XCore(selectedEvent, x));
     }
 
-    private void ApplyTrackSelectedEventVector2XCore(TimelineDisplayEventItem selectedEvent, string value)
+    private void ApplyTrackSelectedEventVector2XCore(TimelineDisplayEventItem selectedEvent, float x)
     {
         if (_animationData == null || selectedEvent.TrackIndex < 0 || selectedEvent.TrackIndex >= _animationData.Tracks.Count || selectedEvent.KeyframeIndex < 0)
         {
-            return;
-        }
-
-        if (!TryParseFloat(value, out float x))
-        {
-            SetStatus("Invalid position X.");
             return;
         }
 
@@ -4424,21 +3832,15 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         FinalizeSelectedEventEdit("Updated position keyframe X.", CreateLocator(selectedEvent, keyframes[selectedEvent.KeyframeIndex].TimeSeconds, Guid.Empty, newValue, false, 0, 0f));
     }
 
-    private void ApplyTrackSelectedEventVector2Y(TimelineDisplayEventItem selectedEvent, string value)
+    private void ApplyTrackSelectedEventVector2Y(TimelineDisplayEventItem selectedEvent, float y)
     {
-        ExecuteHistoryMutation("Update position Y", () => ApplyTrackSelectedEventVector2YCore(selectedEvent, value));
+        ExecuteHistoryMutation("Update position Y", () => ApplyTrackSelectedEventVector2YCore(selectedEvent, y));
     }
 
-    private void ApplyTrackSelectedEventVector2YCore(TimelineDisplayEventItem selectedEvent, string value)
+    private void ApplyTrackSelectedEventVector2YCore(TimelineDisplayEventItem selectedEvent, float y)
     {
         if (_animationData == null || selectedEvent.TrackIndex < 0 || selectedEvent.TrackIndex >= _animationData.Tracks.Count || selectedEvent.KeyframeIndex < 0)
         {
-            return;
-        }
-
-        if (!TryParseFloat(value, out float y))
-        {
-            SetStatus("Invalid position Y.");
             return;
         }
 
@@ -4477,21 +3879,15 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         FinalizeSelectedEventEdit($"Updated {selectedEvent.TrackProperty} keyframe value.", CreateLocator(selectedEvent, keyframes[selectedEvent.KeyframeIndex].TimeSeconds, Guid.Empty, Vector2.Zero, value, 0, 0f));
     }
 
-    private void ApplyTrackSelectedEventIntValue(TimelineDisplayEventItem selectedEvent, string value)
+    private void ApplyTrackSelectedEventIntValue(TimelineDisplayEventItem selectedEvent, int drawOrder)
     {
-        ExecuteHistoryMutation("Update draw order", () => ApplyTrackSelectedEventIntValueCore(selectedEvent, value));
+        ExecuteHistoryMutation("Update draw order", () => ApplyTrackSelectedEventIntValueCore(selectedEvent, drawOrder));
     }
 
-    private void ApplyTrackSelectedEventIntValueCore(TimelineDisplayEventItem selectedEvent, string value)
+    private void ApplyTrackSelectedEventIntValueCore(TimelineDisplayEventItem selectedEvent, int drawOrder)
     {
         if (_animationData == null || selectedEvent.TrackIndex < 0 || selectedEvent.TrackIndex >= _animationData.Tracks.Count || selectedEvent.KeyframeIndex < 0)
         {
-            return;
-        }
-
-        if (!int.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int drawOrder))
-        {
-            SetStatus("Invalid draw order.");
             return;
         }
 
@@ -4505,21 +3901,15 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         FinalizeSelectedEventEdit("Updated draw order keyframe value.", CreateLocator(selectedEvent, keyframes[selectedEvent.KeyframeIndex].TimeSeconds, Guid.Empty, Vector2.Zero, false, drawOrder, 0f));
     }
 
-    private void ApplyTrackSelectedEventFloatValue(TimelineDisplayEventItem selectedEvent, string value)
+    private void ApplyTrackSelectedEventFloatValue(TimelineDisplayEventItem selectedEvent, float floatValue)
     {
-        ExecuteHistoryMutation("Update rotation", () => ApplyTrackSelectedEventFloatValueCore(selectedEvent, value));
+        ExecuteHistoryMutation("Update rotation", () => ApplyTrackSelectedEventFloatValueCore(selectedEvent, floatValue));
     }
 
-    private void ApplyTrackSelectedEventFloatValueCore(TimelineDisplayEventItem selectedEvent, string value)
+    private void ApplyTrackSelectedEventFloatValueCore(TimelineDisplayEventItem selectedEvent, float floatValue)
     {
         if (_animationData == null || selectedEvent.TrackIndex < 0 || selectedEvent.TrackIndex >= _animationData.Tracks.Count || selectedEvent.KeyframeIndex < 0)
         {
-            return;
-        }
-
-        if (!TryParseFloat(value, out float floatValue))
-        {
-            SetStatus("Invalid rotation.");
             return;
         }
 
@@ -4756,29 +4146,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             || string.Equals(Path.GetExtension(assetInfo.FileName), Constants.FileNameExtensions.Sprite, StringComparison.OrdinalIgnoreCase);
     }
 
-    private void AddSection(string title)
-    {
-        _contentStack!.TryAddChild(new MGTextBlock(_window, $"[b]{EscapeMarkup(title)}[/b]")
-        {
-            Margin = new Thickness(0, 8, 0, 0),
-            WrapText = true,
-        });
-    }
-
-    private void AddProperty(string name, string value)
-    {
-        AddText($"{EscapeMarkup(name)}: {EscapeMarkup(value)}", EditorThemePalette.PrimaryHeaderOpacity);
-    }
-
-    private void AddText(string text, float opacity)
-    {
-        _contentStack!.TryAddChild(new MGTextBlock(_window, text)
-        {
-            Opacity = opacity,
-            WrapText = true,
-        });
-    }
-
     private static string FormatSeconds(float value)
         => value.ToString("0.###", CultureInfo.InvariantCulture) + "s";
 
@@ -4788,9 +4155,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private static string FormatFloat(float value)
         => value.ToString("0.###", CultureInfo.InvariantCulture);
-
-    private static bool TryParseFloat(string value, out float result)
-        => float.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out result);
 
     private static string EscapeMarkup(string value)
     {

@@ -78,6 +78,7 @@ public sealed class InlineRenameOverlay
         popupWindow.SetContent(textBox);
         popupWindow.WindowMouseHandler.ReleasedOutside += OnPopupReleasedOutside;
         textBox.KeyboardHandler.Pressed += OnTextBoxKeyPressed;
+        textBox.OnEndUpdate += OnTextBoxEndUpdate;
 
         _parentWindow.AddNestedWindow(popupWindow);
 
@@ -88,8 +89,23 @@ public sealed class InlineRenameOverlay
         _cancelRename = cancelRename;
         _focusAfterClose = focusAfterClose;
 
+        //  The desktop drops a focus request for an element that cannot receive keyboard input yet, which is the case of
+        //  a text box created just now (it becomes eligible during its first update after layout): without the second
+        //  request in OnTextBoxEndUpdate, focus stays on the previous element and the text box receives neither typed
+        //  keys nor its shortcuts (Ctrl+A).
         textBox.RequestFocus();
         SelectEditableNamePart(textBox, item);
+    }
+
+    private void OnTextBoxEndUpdate(object sender, MGElement.ElementUpdateEventArgs e)
+    {
+        if (_textBox == null || !ReferenceEquals(_textBox, sender) || !((IKeyboardHandlerHost)_textBox).CanReceiveKeyboardInput())
+        {
+            return;
+        }
+
+        _textBox.OnEndUpdate -= OnTextBoxEndUpdate;
+        _textBox.RequestFocus();
     }
 
     /// <summary>Selects the whole name except its extension, so typing replaces only the editable part.</summary>
@@ -239,6 +255,7 @@ public sealed class InlineRenameOverlay
             if (_textBox != null)
             {
                 _textBox.KeyboardHandler.Pressed -= OnTextBoxKeyPressed;
+                _textBox.OnEndUpdate -= OnTextBoxEndUpdate;
             }
 
             _popupWindow.TryCloseWindow();

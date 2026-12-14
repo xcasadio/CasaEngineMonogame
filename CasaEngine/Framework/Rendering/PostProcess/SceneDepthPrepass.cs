@@ -57,6 +57,7 @@ public sealed class SceneDepthPrepass
     private DepthStencilState _savedDepthStencil;
     private RasterizerState _savedRasterizer;
     private SamplerState _savedSampler;
+    private SamplerState _savedSampler1;
 
     internal SceneDepthPrepass()
     {
@@ -122,6 +123,7 @@ public sealed class SceneDepthPrepass
         _savedDepthStencil = device.DepthStencilState;
         _savedRasterizer = device.RasterizerState;
         _savedSampler = device.SamplerStates[0];
+        _savedSampler1 = device.SamplerStates[1];
 
         device.SetRenderTarget(_target);
         device.Viewport = new Viewport(0, 0, _target.Width, _target.Height);
@@ -148,9 +150,11 @@ public sealed class SceneDepthPrepass
         device.DepthStencilState = _savedDepthStencil;
         device.RasterizerState = _savedRasterizer;
         device.SamplerStates[0] = _savedSampler;
+        device.SamplerStates[1] = _savedSampler1;
         _savedBlend = null;
         _savedDepthStencil = null;
         _savedRasterizer = null;
         _savedSampler = null;
+        _savedSampler1 = null;
     }
 }

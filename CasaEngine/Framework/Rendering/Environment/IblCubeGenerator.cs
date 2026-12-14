@@ -25,7 +25,7 @@ namespace CasaEngine.Framework.Rendering.Environment;
 /// </summary>
 public sealed class IblCubeGenerator : IDisposable
 {
-    /// <summary>Side of one face of the irradiance cube, in texels (a single mip level).</summary>
+    /// <summary>Side of one face of the irradiance cube, in texels (a single mip level). Kept in sync with <c>IblConvolution.fx</c> and <c>LitPbr.fx</c>.</summary>
     public const int IrradianceSize = 32;
 
     /// <summary>Width of one band of the prefiltered atlas, in texels (longitude, 360 degrees).</summary>

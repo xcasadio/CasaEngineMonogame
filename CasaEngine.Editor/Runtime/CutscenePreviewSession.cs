@@ -47,6 +47,16 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     // False until a play was launched in the current world: the measured durations belong to another world before.
     private bool _timingsValid;
+    private int _worldChanges;
+    private readonly CutsceneClipDurationLookup _clipDurations;
+
+    // The binding of the preview world for the edited cutscene, resolved at each load of the world (ADR-0314).
+    private CutscenePreviewBinding _binding = CutscenePreviewBinding.None;
+    private readonly CutsceneSpritePositionLookup _spritePositions;
+
+    // Where each sprite of the preview world is when it has just been loaded from its asset: the state a play from the start
+    // sees (ADR-0311). The live world moves its sprites during a play, so it is not read later.
+    private readonly Dictionary<string, (double X, double Y)> _spriteStarts = new(StringComparer.Ordinal);
 
     // The asset of the last launch: an action that leaves the marked start state launches it again.
     private CutsceneAsset? _launchedAsset;
@@ -63,6 +73,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         ArgumentNullException.ThrowIfNull(editorRuntime);
 
         _editorRuntime = editorRuntime;
+        _clipDurations = (entityName, clipName) => CutsceneClipDurations.Find(_driver.World, _binding.ResolveEntityName(entityName), clipName);
+        _spritePositions = entityName => _spriteStarts.TryGetValue(entityName, out var position) ? position : null;
         _host = new CutscenePreviewEffectHost(editorRuntime.AudioSystemComponent?.Service);
         _driver = new PreviewWorldDriver(
             editorRuntime,
@@ -88,6 +100,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     /// <summary>Why the last <see cref="SetWorld"/> or <see cref="Play"/> could not run, or an empty string.</summary>
     public string Error { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// The line about the binding of the last launch (ADR-0313): the entity of the world that binds the cutscene's roles and
+    /// parameters, and that the first is used when there are several. Empty when the world does not bind the cutscene.
+    /// </summary>
+    public string BindingNote { get; private set; } = string.Empty;
 
     /// <summary>State of the last play: Idle before the first one, Playing while it runs, then how it ended.</summary>
     public CutsceneRuntimeState State { get; private set; } = CutsceneRuntimeState.Idle;
@@ -154,6 +172,9 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// <summary>How the preview world advances. It only counts while <see cref="IsPlaying"/> is true.</summary>
     public CutscenePreviewTransportMode TransportMode => _transport.Mode;
 
+    /// <summary>The playback speed of the transport (ADR-0280): <see cref="CutscenePreviewTransport.NormalSpeed"/> until it is set.</summary>
+    public float Speed => _transport.Speed;
+
     /// <summary>The play time that the last <see cref="Seek"/> aimed at, in seconds.</summary>
     public double SeekTargetSeconds => _transport.TargetSeconds;
 
@@ -174,8 +195,36 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// <summary>The durations measured during the last play, by edited action.</summary>
     public CutscenePlayTimings Timings => _timings;
 
-    /// <summary>Changes each time a measure arrives or the measures are cleared.</summary>
-    public int TimingsVersion => _timings.Version;
+    /// <summary>
+    /// Changes each time a measure arrives, the measures are cleared, or the preview world is set or cleared (the clip
+    /// lengths the timeline reads come from it, <see cref="ClipDurations"/>).
+    /// </summary>
+    public int TimingsVersion => _timings.Version + _worldChanges;
+
+    /// <summary>
+    /// The cutscene whose binding the preview world gives (ADR-0314, P3): the document sets it before it sets the world, so that
+    /// the binding is resolved when the world is loaded, not only when a play is launched.
+    /// </summary>
+    public Guid BoundCutsceneId { get; set; }
+
+    /// <summary>
+    /// The binding of <see cref="BoundCutsceneId"/> in the preview world, resolved each time the world is loaded (ADR-0314, P3), or
+    /// <see cref="CutscenePreviewBinding.None"/> when there is no world or it does not bind the cutscene.
+    /// </summary>
+    public CutscenePreviewBinding Binding => _binding;
+
+    /// <summary>
+    /// The clip lengths of the preview world for the timeline (ADR-0303, P7): the length of the clip of an entity of the preview
+    /// world, or null when there is no world, or it has no such entity, skinned mesh or clip. A role reference reads the entity
+    /// the binding of the world gives to the role (ADR-0314).
+    /// </summary>
+    public CutsceneClipDurationLookup ClipDurations => _clipDurations;
+
+    /// <summary>
+    /// The positions of the sprites of the preview world for the timeline (ADR-0311): x and y of the entity of that exact name
+    /// whose root is a sprite, as the world asset places it, or null when there is no world or no such sprite.
+    /// </summary>
+    public CutsceneSpritePositionLookup SpritePositions => _spritePositions;
 
     /// <summary>Forgets the measured durations: the edited cutscene no longer is the one that was played.</summary>
     public void ClearTimings()
@@ -223,9 +272,11 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         Stop();
         DetachDirector();
         _worldId = Guid.Empty;
+        _worldChanges++;
         Error = string.Empty;
         State = CutsceneRuntimeState.Idle;
         FailureReason = string.Empty;
+        BindingNote = string.Empty;
         EndedByWorldChange = false;
         ClearSimulatedInput();
         _host.Reset();
@@ -234,6 +285,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         if (worldAssetId == Guid.Empty)
         {
             _driver.Clear();
+            _spriteStarts.Clear();
+            _binding = CutscenePreviewBinding.None;
             return false;
         }
 
@@ -266,6 +319,27 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             _transport.Pause();
             RestoreEditorAudio();
         }
+    }
+
+    /// <summary>
+    /// Sets the playback speed (ADR-0280). A value that is not in <see cref="CutscenePreviewTransport.SupportedSpeeds"/> is
+    /// refused and changes nothing. The sound is lent to the editor only at the normal speed: when the speed leaves it during
+    /// a play, what the preview made heard stops and the editor mixer is put back, as a pause does.
+    /// </summary>
+    public bool TrySetSpeed(float speed)
+    {
+        float previous = _transport.Speed;
+        if (!_transport.TrySetSpeed(speed))
+        {
+            return false;
+        }
+
+        if (previous == CutscenePreviewTransport.NormalSpeed && speed != CutscenePreviewTransport.NormalSpeed && IsPlaying)
+        {
+            RestoreEditorAudio();
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -426,6 +500,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         EndedByWorldChange = false;
         ClearSimulatedInput();
         FailureReason = string.Empty;
+        BindingNote = string.Empty;
         State = CutsceneRuntimeState.Idle;
         if (!TryLoadWorld(_worldId))
         {
@@ -469,6 +544,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _host.TakeMixerSnapshot();
         _host.Reset();
         EndedByWorldChange = false;
+        // The note describes the binding of this launch only: a world that fails to load shows none.
+        BindingNote = string.Empty;
         ClearSimulatedInput();
         FailureReason = string.Empty;
         State = CutsceneRuntimeState.Idle;
@@ -495,12 +572,38 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _documentChanged = false;
         _launchedAsset = asset;
         _transport.Start();
-        _director!.Play(copy);
+
+        // ADR-0313: a demo world that binds the cutscene gives its roles and play parameters.
+        var binding = CutscenePreviewBindings.Resolve(_driver.World!.Entities, asset.AssetId);
+        _binding = binding;
+        BindingNote = binding.Note;
+        if (binding.Error.Length > 0)
+        {
+            // An entity name the world lacks starts nothing, like a role nobody binds.
+            LaunchCount++;
+            State = CutsceneRuntimeState.Invalid;
+            Error = binding.Error;
+            return true;
+        }
+
+        if (binding.IsBound)
+        {
+            _director!.Play(copy, binding.Roles, binding.Parameters);
+        }
+        else
+        {
+            _director!.Play(copy);
+        }
+
         LaunchCount++;
         if (!_director.IsPlaying && State == CutsceneRuntimeState.Idle)
         {
             // An invalid asset starts nothing and raises no Ended.
-            State = _director.GetDebugSnapshot().State;
+            var snapshot = _director.GetDebugSnapshot();
+            State = snapshot.State;
+
+            // A role or a parameter is not given: the message that names it is shown instead of a bare "Invalid" (ADR-0302).
+            Error = CutscenePreviewRoleReport.Describe(snapshot.ValidationMessages, binding.IsBound);
         }
         else if (_director.IsPlaying)
         {
@@ -538,9 +641,10 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
         _clampNextStep = false;
 
-        // Only a step that the transport makes while it runs may be heard: a seek, a frame step and the zero-duration
-        // update of the first instant (done outside this method) would play every sound of their path at once.
-        _host.IsNormalPlayStep = _transport.Mode == CutscenePreviewTransportMode.Running;
+        // Only a step that the transport makes while it runs at the normal speed may be heard: a seek, a frame step, a slower
+        // or faster play and the zero-duration update of the first instant (done outside this method) would play every sound
+        // of their path at once or out of the time of the preview.
+        _host.IsNormalPlayStep = _transport.IsNormalPlayStep;
         _transport.Advance(this, frameSeconds);
         _host.IsNormalPlayStep = false;
     }
@@ -588,10 +692,14 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         {
             Logs.WriteException(exception);
             _driver.Clear();
+            _spriteStarts.Clear();
+            _binding = CutscenePreviewBinding.None;
             Error = $"Cannot load the preview world: {exception.Message}";
             return false;
         }
 
+        RecordSpriteStarts(_driver.World!);
+        _binding = CutscenePreviewBindings.Resolve(_driver.World!.Entities, BoundCutsceneId);
         _director = _driver.World!.CutsceneDirector;
         _director.EffectHost = _host;
         _director.Ended += OnEnded;
@@ -652,6 +760,28 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     {
         _timings.OnStarted(in notification);
 
+        string? spriteName = notification.Action switch
+        {
+            MoveSpriteCutsceneActionData moveAction => moveAction.EntityName,
+            ShowSpriteCutsceneActionData showAction => showAction.EntityName,
+            HideSpriteCutsceneActionData hideAction => hideAction.EntityName,
+            _ => null,
+        };
+        if (spriteName == null)
+        {
+            return;
+        }
+
+        var sprite = FindSprite(spriteName);
+        if (sprite == null)
+        {
+            return;
+        }
+
+        // ADR-0311: the next ShowSprite, HideSprite or MoveSprite of a sprite stops its move. A new move keeps the sprite
+        // moving, so the end of the track cannot wait for IsMoving: the move ends here.
+        EndMoveTracks(sprite, notification.ElapsedSeconds);
+
         if (notification.Action is not MoveSpriteCutsceneActionData move
             || !_copyToOriginal.TryGetValue(move, out var original)
             || _timings.TryGetDuration(original, out _)
@@ -660,24 +790,54 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             return;
         }
 
+        _moveTracks.Add(new MoveTrack(sprite, original, notification.ElapsedSeconds));
+    }
+
+    private void RecordSpriteStarts(World world)
+    {
+        _spriteStarts.Clear();
+        for (int index = 0; index < world.Entities.Count; index++)
+        {
+            var entity = world.Entities[index];
+            if (entity.RootComponent is StaticSpriteComponent sprite && !_spriteStarts.ContainsKey(entity.Name))
+            {
+                _spriteStarts.Add(entity.Name, (sprite.Position.X, sprite.Position.Y));
+            }
+        }
+    }
+
+    private StaticSpriteComponent? FindSprite(string entityName)
+    {
         var world = _driver.World;
         if (world == null)
         {
-            return;
+            return null;
         }
 
         for (int index = 0; index < world.Entities.Count; index++)
         {
             var entity = world.Entities[index];
-            if (string.Equals(entity.Name, move.EntityName, StringComparison.Ordinal))
+            if (string.Equals(entity.Name, entityName, StringComparison.Ordinal))
             {
-                if (entity.RootComponent is StaticSpriteComponent sprite)
-                {
-                    _moveTracks.Add(new MoveTrack(sprite, original, notification.ElapsedSeconds));
-                }
-
-                return;
+                return entity.RootComponent as StaticSpriteComponent;
             }
+        }
+
+        return null;
+    }
+
+    private void EndMoveTracks(StaticSpriteComponent sprite, double elapsedSeconds)
+    {
+        for (int index = _moveTracks.Count - 1; index >= 0; index--)
+        {
+            var track = _moveTracks[index];
+            if (!ReferenceEquals(track.Sprite, sprite))
+            {
+                continue;
+            }
+
+            _timings.SetEffectDuration(track.Action, Math.Max(0d, elapsedSeconds - track.StartSeconds));
+            _moveTracks.RemoveAt(index);
         }
     }
 

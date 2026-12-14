@@ -1,5 +1,10 @@
 # Editor message boxes
 
+> **Status:** Implemented
+> **Verified against:** `6d3557a9`
+> **Summary:** Every question and message of the editor is an MGUI message box shown one at a time over the editor desktop, and every modified document asks to save before its changes are lost.
+> **Code:** `CasaEngine.Editor/Controls/EditorMessageBoxes.cs`, `EditorMessageBoxQueue`, `CasaEngine.Editor/History/ModifiedScreenCloseCoordinator.cs`, `ModifiedScreensExitCoordinator`, `ModifiedDocumentsGate`
+
 Every question and message of the editor is an MGUI message box (`MGMessageBox`), shown over the whole editor desktop,
 in the editor theme, while the game loop keeps running. Decisions: [ADR-0041](../decisions/0041-editor-message-boxes-are-mgui.md)
 (editor) and MGUI ADR-0018 (`MGUI/Docs/decisions/0018-modal-message-box-in-the-desktop-overlay.md`).
@@ -73,7 +78,7 @@ When another project is loaded, every open document of the previous project is c
 abandoned according to the answer), so none stays open with the paths of the old project.
 
 Under editor automation, nothing is asked on any of the three paths: the exit logs `[Automation] Exiting with N modified
-document(s) abandoned`, as before for screens.
+document(s) abandoned`.
 
 ## Limits
 
@@ -83,7 +88,11 @@ document(s) abandoned`, as before for screens.
 - No icons in the boxes.
 - The question lists and texts are fixed when the question is queued: a quit question queued behind another question
   lists the documents modified at the time the user asked to quit.
+> **Unverified:** whether text typed in a field and not yet validated counts as a change (the document says it does not, except for the cutscene and the audio mixer); not checked per panel.
+
 - Text typed in a field and not yet validated is not counted as a change, except for the cutscene and the audio mixer.
+> **Unverified:** the behaviour of documents after `Reset Layout` / `Load Layout` stated in the next bullet was not traced in the dock host code.
+
 - After `Reset Layout` or `Load Layout`, open documents lose their tab but stay open: they are saved by "Save project"
   and listed when quitting. Opening the asset again from the Content Browser brings the tab back.
 - Opening an asset whose document is already open and modified never reloads the file: the unsaved changes are kept

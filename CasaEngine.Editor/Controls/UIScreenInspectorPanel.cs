@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Styling;
 using CasaEngine.Framework.Assets;
 using CasaEngine.EditorServices.ScreenEditor.Commands;
@@ -8,6 +9,7 @@ using CasaEngine.EditorServices.ScreenEditor.Inspector;
 using CasaEngine.EditorServices.ScreenEditor.Selection;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
@@ -17,26 +19,38 @@ namespace CasaEngine.Editor.Controls;
 /// <summary>
 /// Dockable panel that shows and edits the properties of the currently
 /// selected <see cref="UIScreenNode"/> via the shared
-/// <see cref="UIScreenSelectionService"/>.
+/// <see cref="UIScreenSelectionService"/>, in one <see cref="MGInspector"/> (ADR-0315): the name, then one property per
+/// descriptor of the control type, by category. Every value is written through the <see cref="UICommandStack"/>, which is the
+/// editor history of the document; a text typed in a field is validated by Enter or when the field loses the focus, and the
+/// edits of a field that keeps the focus are one undo step (the text transaction). The reason a text is refused is the error
+/// message of its property.
 /// </summary>
 public sealed class UIScreenInspectorPanel
 {
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "uiscreen";
+
+    private const string GeneralCategoryId = "general";
+    private const string NameKey = "name";
+
     private readonly MGWindow _window;
     private readonly UIScreenSelectionService _selection;
     private readonly UIPropertyRegistry _registry;
+    private readonly InspectorEditorRegistry _editorRegistry = EditorInspectorOptions.CreateEditorRegistry();
+    private readonly HashSet<string> _assetEditorKeys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _errors = new(StringComparer.Ordinal);
     private UICommandStack _commandStack;
 
     private MGDockPanel _root;
-    private MGStackPanel _propertiesStack;
+    private MGInspector _inspector;
     private MGTextBlock _statusText;
-    private MGTextBox _nameEditor;
     private bool _hasDesktopFocusSubscription;
 
     private UIScreenDocument _document;
     private bool _refreshPending;
-    private bool _suppressEditorEvents;
+    private bool _transactionCheckPending;
 
-    private MGTextBox _activeTextTransactionEditor;
+    private string _activeTextTransactionKey;
     private UIScreenNode _activeTextTransactionNode;
     private string _activeTextTransactionPropertyName;
     private string _activeTextTransactionInitialValue;
@@ -46,8 +60,8 @@ public sealed class UIScreenInspectorPanel
     private DocumentNodeId? _lastRenderedNodeId;
     private string _lastRenderedControlType;
 
-    private readonly List<(MGTextBox Editor, UIPropertyDescriptor Descriptor, MGTextBlock ErrorLabel)> _editors = new();
-    private readonly List<(AssetSelector Selector, UIPropertyDescriptor Descriptor)> _assetSelectors = new();
+    /// <summary>The inspector control, created by <see cref="CreateContent"/>. For tests.</summary>
+    internal MGInspector Inspector => _inspector;
 
     // ─────────────────────────────────────────────────────────────────────
     //  Events
@@ -93,6 +107,8 @@ public sealed class UIScreenInspectorPanel
 
     public void SetDocument(UIScreenDocument document)
     {
+        // Commit the typed text to the old document while its command stack is still attached.
+        _inspector?.CommitPendingEdit();
         FinalizeActiveTextTransaction();
         _document = document;
         ScheduleRefreshInspector();
@@ -112,18 +128,20 @@ public sealed class UIScreenInspectorPanel
             WrapText = true,
         };
 
-        _propertiesStack = new MGStackPanel(_window, Orientation.Vertical)
+        // One inspector for the panel's lifetime, with its own scrolling and search; the tree is rebuilt for each selected node.
+        _inspector = new MGInspector(_window)
         {
-            Spacing = 2,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = _editorRegistry,
             Margin = new Thickness(4),
         };
-
-        var scrollViewer = new MGScrollViewer(_window);
-        scrollViewer.SetContent(_propertiesStack);
+        DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
 
         _root = new MGDockPanel(_window);
         _root.TryAddChild(_statusText, Dock.Top);
-        _root.TryAddChild(scrollViewer, Dock.Top);
+        _root.TryAddChild(_inspector, Dock.Top);
 
         if (!_hasDesktopFocusSubscription && _window.Desktop != null)
         {
@@ -146,6 +164,8 @@ public sealed class UIScreenInspectorPanel
 
     private void OnSelectionChanged(DocumentNodeId? nodeId)
     {
+        // The text typed and not validated belongs to the node that was shown: it is written before the tree is replaced.
+        _inspector?.CommitPendingEdit();
         FinalizeActiveTextTransaction();
         ScheduleRefreshInspector();
     }
@@ -173,7 +193,7 @@ public sealed class UIScreenInspectorPanel
 
     private void RefreshInspector()
     {
-        if (_propertiesStack == null)
+        if (_inspector == null)
         {
             return;
         }
@@ -189,90 +209,34 @@ public sealed class UIScreenInspectorPanel
             _lastRenderedNodeId = null;
             _lastRenderedControlType = null;
 
-            _propertiesStack.TryRemoveAll();
-            _editors.Clear();
-            _assetSelectors.Clear();
+            _errors.Clear();
+            _inspector.Tree = InspectorTree.Empty;
             return;
         }
 
         var nodeId = _selection.SelectedNodeId.Value;
 
-        // R-05: If the same node is re-selected, just update the field values in-place.
-        if (nodeId == _lastRenderedNodeId)
+        // R-05: If the same node is re-selected, just read the values again in place.
+        if (nodeId == _lastRenderedNodeId && _document.FindNode(nodeId) != null)
         {
-            var node = _document.FindNode(nodeId);
-            if (node != null)
-            {
-                UpdateEditorValues(node);
-                return;
-            }
+            _inspector.RefreshValues();
+            return;
         }
 
         // Different node (or first load) — full rebuild
         FullRebuildInspector(nodeId);
     }
 
-    /// <summary>Updates only the text-box values of existing editor rows — no MGUI element recreation.</summary>
-    private void UpdateEditorValues(UIScreenNode node)
-    {
-        if (_nameEditor != null)
-        {
-            string currentName = node.Name ?? string.Empty;
-            if (!string.Equals(_nameEditor.Text, currentName, StringComparison.Ordinal))
-            {
-                _suppressEditorEvents = true;
-                try
-                {
-                    _nameEditor.Text = currentName;
-                }
-                finally
-                {
-                    _suppressEditorEvents = false;
-                }
-            }
-        }
-
-        foreach (var (editor, desc, _) in _editors)
-        {
-            var currentValue = node.Properties.TryGetValue(desc.Name, out var prop)
-                ? prop.SerializedValue ?? string.Empty
-                : desc.DefaultSerializedValue ?? string.Empty;
-
-            // Suppress the TextChanged event while updating to avoid a feedback loop
-            if (!string.Equals(editor.Text, currentValue, StringComparison.Ordinal))
-            {
-                _suppressEditorEvents = true;
-                try
-                {
-                    editor.Text = currentValue;
-                }
-                finally
-                {
-                    _suppressEditorEvents = false;
-                }
-            }
-        }
-
-        foreach (var (selector, desc) in _assetSelectors)
-        {
-            var currentValue = node.Properties.TryGetValue(desc.Name, out var prop)
-                ? prop.SerializedValue ?? string.Empty
-                : desc.DefaultSerializedValue ?? string.Empty;
-            selector.AssetId = ResolveAssetId(currentValue);
-        }
-    }
-
     private void FullRebuildInspector(DocumentNodeId nodeId)
     {
-        _propertiesStack!.TryRemoveAll();
-        _editors.Clear();
-        _assetSelectors.Clear();
+        _errors.Clear();
         _lastRenderedNodeId = null;
         _lastRenderedControlType = null;
 
         var node = _document!.FindNode(nodeId);
         if (node == null)
         {
+            _inspector.Tree = InspectorTree.Empty;
             if (_statusText != null)
             {
                 _statusText.Text = "Node not found.";
@@ -289,213 +253,164 @@ public sealed class UIScreenInspectorPanel
         _lastRenderedNodeId = nodeId;
         _lastRenderedControlType = node.ControlType;
 
+        var builder = new InspectorBuilder();
+        var categories = new Dictionary<string, InspectorNodeBuilder>(StringComparer.Ordinal);
+
         // Name row (special — not a UIScreenPropertyValue but directly on node)
-        _propertiesStack.TryAddChild(BuildSectionHeader("General"));
-        _propertiesStack.TryAddChild(BuildNameRow(node));
+        var general = builder.Category(GeneralCategoryId, "General");
+        categories[GeneralCategoryId] = general;
+        general.Property(NameKey, CreateNameProperty(node), "Name");
 
         // Grouped property rows
-        string lastCategory = null;
         foreach (var desc in _registry.GetDescriptors(node.ControlType))
         {
-            if (!string.Equals(desc.Category, lastCategory, StringComparison.Ordinal))
+            string categoryId = (desc.Category ?? string.Empty).Trim().ToLowerInvariant().Replace(' ', '_');
+            if (categoryId.Length == 0)
             {
-                _propertiesStack.TryAddChild(BuildSectionHeader(desc.Category));
-                lastCategory = desc.Category;
+                categoryId = GeneralCategoryId;
             }
 
-            _propertiesStack.TryAddChild(BuildPropertyRow(node, desc));
+            if (!categories.TryGetValue(categoryId, out var category))
+            {
+                category = builder.Category(categoryId, desc.Category);
+                categories[categoryId] = category;
+            }
+
+            AddPropertyRows(category, node, desc);
         }
+
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    //  Row builders
+    //  Properties
     // ─────────────────────────────────────────────────────────────────────
 
-    private MGElement BuildSectionHeader(string category)
+    /// <summary>The reason the last write of <paramref name="key"/> was refused, or null: the error message of its row.</summary>
+    private string ErrorOf(string key) => _errors.TryGetValue(key, out string message) ? message : null;
+
+    /// <summary>Keeps or forgets the reason of a refusal and shows the change. Returns whether the write was accepted.</summary>
+    private bool Report(string key, string error)
     {
-        return new MGTextBlock(_window, $"[b]{EscapeMarkup(category)}[/b]")
+        bool hadError = _errors.ContainsKey(key);
+        if (string.IsNullOrEmpty(error))
         {
-            Margin = new Thickness(4, 6, 4, 2),
-            Opacity = EditorThemePalette.SectionHeaderOpacity,
-        };
+            _errors.Remove(key);
+        }
+        else
+        {
+            _errors[key] = error;
+        }
+
+        if (hadError || !string.IsNullOrEmpty(error))
+        {
+            _inspector?.RefreshValues();
+        }
+
+        return string.IsNullOrEmpty(error);
     }
 
-    private MGElement BuildNameRow(UIScreenNode node)
+    private InspectorProperty<string> CreateNameProperty(UIScreenNode node)
     {
-        var row = new MGDockPanel(_window)
-        {
-            Margin = new Thickness(2, 1, 2, 1),
-        };
-        row.TryAddChild(new MGTextBlock(_window, "Name")
-        {
-            PreferredWidth = 90,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(2, 0, 6, 0),
-        }, Dock.Left);
-
-        var errorLabel = BuildErrorLabel();
-        var textBox = new MGTextBox(_window)
-        {
-            Text = node.Name ?? string.Empty,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        _nameEditor = textBox;
-        textBox.TextChanged += (_, args) =>
-        {
-            if (_suppressEditorEvents)
+        return new InspectorProperty<string>(
+            () => node.Name ?? string.Empty,
+            text =>
             {
-                return;
-            }
+                var newName = text?.Trim();
+                if (!string.Equals(node.Name, newName, StringComparison.Ordinal))
+                {
+                    ApplyNodeNameChange(node, string.IsNullOrEmpty(newName) ? null : newName);
+                }
 
-            var newName = args.NewValue?.Trim();
-            if (string.Equals(node.Name, newName, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            ApplyNodeNameChange(node, textBox, string.IsNullOrEmpty(newName) ? null : newName);
-            errorLabel.Text = string.Empty;
-        };
-
-        var col = new MGStackPanel(_window, Orientation.Vertical) { HorizontalAlignment = HorizontalAlignment.Stretch };
-        col.TryAddChild(textBox);
-        col.TryAddChild(errorLabel);
-        row.TryAddChild(col, Dock.Left);
-
-        return row;
+                return Report(NameKey, null);
+            })
+            .WithErrorMessage(() => ErrorOf(NameKey));
     }
 
-    private MGElement BuildPropertyRow(UIScreenNode node, UIPropertyDescriptor desc)
+    private void AddPropertyRows(InspectorNodeBuilder category, UIScreenNode node, UIPropertyDescriptor desc)
     {
-        var row = new MGDockPanel(_window)
-        {
-            Margin = new Thickness(2, 1, 2, 1),
-        };
-        row.TryAddChild(new MGTextBlock(_window, EscapeMarkup(desc.DisplayName))
-        {
-            PreferredWidth = 90,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(2, 0, 6, 0),
-            Opacity = desc.IsEditable ? 1f : 0.5f,
-        }, Dock.Left);
-
-        var currentValue = node.Properties.TryGetValue(desc.Name, out var prop)
+        string CurrentValue() => node.Properties.TryGetValue(desc.Name, out var prop)
             ? prop.SerializedValue ?? string.Empty
             : desc.DefaultSerializedValue ?? string.Empty;
 
-        var errorLabel = BuildErrorLabel();
-
         if (!desc.IsEditable)
         {
-            var readOnly = new MGTextBlock(_window, EscapeMarkup(currentValue))
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Opacity = 0.5f,
-            };
-            row.TryAddChild(readOnly, Dock.Left);
-            return row;
+            category.Property(desc.Name, new InspectorProperty<string>(CurrentValue), desc.DisplayName);
+            return;
         }
 
         // Boolean → checkbox
         if (desc.ValueType == typeof(bool) || desc.ValueType == typeof(bool?))
         {
-            var checkBox = new MGCheckBox(_window);
-            checkBox.IsChecked = string.Equals(currentValue, "True", StringComparison.OrdinalIgnoreCase);
-            checkBox.OnCheckStateChanged += (_, args) =>
-            {
-                var serialized = args.NewValue == true ? "True" : "False";
-                if (_commandStack != null)
-                {
-                    _commandStack.Execute(new SetPropertyCommand(node, desc.Name, serialized));
-                }
-                else
-                {
-                    node.SetProperty(desc.Name, serialized);
-                }
-                errorLabel.Text = string.Empty;
-                if (_document != null)
-                {
-                    PropertyModified?.Invoke(_document, node.Id, desc.Name, serialized);
-                }
-            };
-            row.TryAddChild(checkBox, Dock.Left);
-            return row;
+            category.Property(
+                desc.Name,
+                new InspectorProperty<bool>(
+                    () => string.Equals(CurrentValue(), "True", StringComparison.OrdinalIgnoreCase),
+                    isChecked =>
+                    {
+                        ApplyBooleanChange(node, desc, isChecked ? "True" : "False");
+                        return Report(desc.Name, null);
+                    })
+                    .WithErrorMessage(() => ErrorOf(desc.Name)),
+                desc.DisplayName);
+            return;
         }
 
-        // All other types → text box with validation
-        var editor = new MGTextBox(_window)
+        // All other types → text with validation
+        category.Property(
+            desc.Name,
+            new InspectorProperty<string>(
+                CurrentValue,
+                raw =>
+                {
+                    raw ??= string.Empty;
+                    var error = Validate(raw, desc.ValueType);
+                    if (error == null)
+                    {
+                        var serialized = string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
+                        ApplyPropertyChange(node, desc, serialized);
+                    }
+
+                    return Report(desc.Name, error);
+                })
+                .WithErrorMessage(() => ErrorOf(desc.Name)),
+            desc.DisplayName);
+
+        // An asset reference also offers a picker that writes the id of the asset; the text above stays editable for a name or a binding.
+        if (desc.IsAssetReference)
         {
-            Text = currentValue,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        var assetSelector = desc.IsAssetReference
-            ? BuildAssetReferenceSelector(node, desc, editor, errorLabel, currentValue)
-            : null;
-
-        editor.TextChanged += (_, args) =>
-        {
-            if (_suppressEditorEvents)
-            {
-                return;
-            }
-
-            var raw = args.NewValue ?? string.Empty;
-            var error = Validate(raw, desc.ValueType);
-            errorLabel.Text = error ?? string.Empty;
-
-            if (error == null)
-            {
-                var serialized = string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
-                ApplyPropertyChange(node, desc, editor, serialized);
-                errorLabel.Text = string.Empty;
-            }
-
-            if (assetSelector != null)
-            {
-                assetSelector.AssetId = ResolveAssetId(raw);
-            }
-        };
-
-        _editors.Add((editor, desc, errorLabel));
-
-        var col = new MGStackPanel(_window, Orientation.Vertical) { HorizontalAlignment = HorizontalAlignment.Stretch };
-        col.TryAddChild(editor);
-        if (assetSelector != null)
-        {
-            col.TryAddChild(assetSelector);
+            category.Property(
+                desc.Name + ".asset",
+                new InspectorProperty<Guid>(
+                    () => ResolveAssetId(CurrentValue()),
+                    assetId =>
+                    {
+                        // Picking an asset ends the text being typed: it is its own undo step (ADR-0038, "Images are named by asset").
+                        FinalizeActiveTextTransaction();
+                        ApplyDiscretePropertyChange(node, desc, assetId.ToString("D"));
+                        return Report(desc.Name, null);
+                    })
+                    .WithEditorKey(GetAssetEditorKey(desc)),
+                desc.DisplayName + " asset");
         }
-        col.TryAddChild(errorLabel);
-        row.TryAddChild(col, Dock.Left);
-
-        return row;
     }
 
-    /// <summary>
-    /// Builds the asset picker shown under the text box of an asset-reference property
-    /// (<see cref="UIPropertyDescriptor.AssetTypes"/>): it shows the asset the value designates and, when an asset
-    /// is picked, writes that asset's id as the value in one undoable step (ADR-0038, "Images are named by asset").
-    /// The text box stays editable, for an asset name or a binding.
-    /// </summary>
-    private AssetSelector BuildAssetReferenceSelector(UIScreenNode node, UIPropertyDescriptor desc, MGTextBox editor, MGTextBlock errorLabel, string currentValue)
+    /// <summary>The key of the asset editor limited to the asset types of <paramref name="desc"/>, registered the first time it is needed.</summary>
+    private string GetAssetEditorKey(UIPropertyDescriptor desc)
     {
-        var selector = new AssetSelector(_window)
+        string key = "uiscreen-asset:" + string.Join(",", desc.AssetTypes!);
+        if (_assetEditorKeys.Add(key))
         {
-            Filter = desc.AcceptsAsset,
-            AssetId = ResolveAssetId(currentValue),
-        };
+            _editorRegistry.Register<Guid>(key, window =>
+            {
+                var editor = new EditorAssetValueEditor(window);
+                editor.Selector.Filter = desc.AcceptsAsset;
+                return editor;
+            });
+        }
 
-        selector.AssetChanged += (_, assetId) =>
-        {
-            var serialized = assetId.ToString("D");
-            FinalizeActiveTextTransaction();
-            SetEditorTextSilently(editor, serialized);
-            ApplyDiscretePropertyChange(node, desc, serialized);
-            errorLabel.Text = string.Empty;
-        };
-
-        _assetSelectors.Add((selector, desc));
-        return selector;
+        return key;
     }
 
     /// <summary>The id of the catalogue asset <paramref name="value"/> designates, read the way the UI asset provider
@@ -517,21 +432,21 @@ public sealed class UIScreenInspectorPanel
         return AssetCatalog.Get(trimmed)?.Id ?? Guid.Empty;
     }
 
-    private void SetEditorTextSilently(MGTextBox editor, string text)
+    /// <summary>Applies a flag as a single command, outside any text-typing transaction.</summary>
+    private void ApplyBooleanChange(UIScreenNode node, UIPropertyDescriptor desc, string serialized)
     {
-        if (string.Equals(editor.Text, text, StringComparison.Ordinal))
+        if (_commandStack != null)
         {
-            return;
+            _commandStack.Execute(new SetPropertyCommand(node, desc.Name, serialized));
+        }
+        else
+        {
+            node.SetProperty(desc.Name, serialized);
         }
 
-        _suppressEditorEvents = true;
-        try
+        if (_document != null)
         {
-            editor.Text = text;
-        }
-        finally
-        {
-            _suppressEditorEvents = false;
+            PropertyModified?.Invoke(_document, node.Id, desc.Name, serialized);
         }
     }
 
@@ -561,21 +476,11 @@ public sealed class UIScreenInspectorPanel
         }
     }
 
-    private MGTextBlock BuildErrorLabel()
-    {
-        return new MGTextBlock(_window, string.Empty)
-        {
-            Foreground = new VisualStateSetting<Microsoft.Xna.Framework.Color?>(Microsoft.Xna.Framework.Color.OrangeRed, Microsoft.Xna.Framework.Color.OrangeRed, Microsoft.Xna.Framework.Color.OrangeRed),
-            FontSize = 8,
-            WrapText = true,
-        };
-    }
-
-    private void ApplyNodeNameChange(UIScreenNode node, MGTextBox editor, string newName)
+    private void ApplyNodeNameChange(UIScreenNode node, string newName)
     {
         if (_commandStack != null)
         {
-            EnsureTextTransaction(editor, node, propertyName: null, node.Name, "Rename UI node");
+            EnsureTextTransaction(NameKey, node, propertyName: null, node.Name, "Rename UI node");
             _commandStack.Execute(new RenameNodeCommand(node, newName));
             return;
         }
@@ -587,7 +492,7 @@ public sealed class UIScreenInspectorPanel
         }
     }
 
-    private void ApplyPropertyChange(UIScreenNode node, UIPropertyDescriptor descriptor, MGTextBox editor, string serializedValue)
+    private void ApplyPropertyChange(UIScreenNode node, UIPropertyDescriptor descriptor, string serializedValue)
     {
         string currentValue = node.Properties.TryGetValue(descriptor.Name, out var property)
             ? property.SerializedValue
@@ -599,7 +504,7 @@ public sealed class UIScreenInspectorPanel
 
         if (_commandStack != null)
         {
-            EnsureTextTransaction(editor, node, descriptor.Name, currentValue, $"Edit {descriptor.DisplayName}");
+            EnsureTextTransaction(descriptor.Name, node, descriptor.Name, currentValue, $"Edit {descriptor.DisplayName}");
             _commandStack.Execute(new SetPropertyCommand(node, descriptor.Name, serializedValue));
         }
         else
@@ -613,21 +518,22 @@ public sealed class UIScreenInspectorPanel
         }
     }
 
-    private void EnsureTextTransaction(MGTextBox editor, UIScreenNode node, string propertyName, string initialValue, string description)
+    /// <summary>Opens the text transaction of a field: the validations of that field, while it keeps the focus, are one undo step.</summary>
+    private void EnsureTextTransaction(string key, UIScreenNode node, string propertyName, string initialValue, string description)
     {
         if (_commandStack == null)
         {
             return;
         }
 
-        if (ReferenceEquals(_activeTextTransactionEditor, editor))
+        if (string.Equals(_activeTextTransactionKey, key, StringComparison.Ordinal) && ReferenceEquals(_activeTextTransactionNode, node))
         {
             return;
         }
 
         FinalizeActiveTextTransaction();
         _commandStack.BeginTransaction(description);
-        _activeTextTransactionEditor = editor;
+        _activeTextTransactionKey = key;
         _activeTextTransactionNode = node;
         _activeTextTransactionPropertyName = propertyName;
         _activeTextTransactionInitialValue = initialValue;
@@ -636,7 +542,7 @@ public sealed class UIScreenInspectorPanel
 
     private void FinalizeActiveTextTransaction()
     {
-        if (_commandStack == null || _activeTextTransactionEditor == null)
+        if (_commandStack == null || _activeTextTransactionKey == null)
         {
             ClearTextTransaction();
             return;
@@ -690,21 +596,30 @@ public sealed class UIScreenInspectorPanel
 
     private void ClearTextTransaction()
     {
-        _activeTextTransactionEditor = null;
+        _activeTextTransactionKey = null;
         _activeTextTransactionNode = null;
         _activeTextTransactionPropertyName = null;
         _activeTextTransactionInitialValue = null;
         _activeTextTransactionDescription = null;
     }
 
+    /// <summary>
+    /// The keyboard focus moved: the text being typed is over, so the text transaction ends. This runs after the event, since the
+    /// field that lost the focus validates its text on the same event and that validation belongs to the transaction.
+    /// </summary>
     private void OnFocusedKeyboardHandlerChanged(object sender, MGUI.Shared.Helpers.EventArgs<MGElement> e)
     {
-        if (_activeTextTransactionEditor != null
-            && ReferenceEquals(e.PreviousValue, _activeTextTransactionEditor)
-            && !ReferenceEquals(e.NewValue, _activeTextTransactionEditor))
+        if (_activeTextTransactionKey == null || _transactionCheckPending || _root == null)
         {
-            FinalizeActiveTextTransaction();
+            return;
         }
+
+        _transactionCheckPending = true;
+        _root.InvokeLater(() =>
+        {
+            _transactionCheckPending = false;
+            FinalizeActiveTextTransaction();
+        }, 1, MGElement.InvokeLaterPriority.OnEndUpdate);
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -744,7 +659,4 @@ public sealed class UIScreenInspectorPanel
 
         return null;
     }
-
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 }

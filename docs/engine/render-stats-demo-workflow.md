@@ -1,5 +1,10 @@
 # Render Stats Demo Workflow
 
+> **Status:** Implemented
+> **Verified against:** `5dce7cc7`
+> **Summary:** Manual checklist that validates the per-view `RenderStats` shown by `DebugOverlay` with `SplitScreenDemo` and `ViewManagerSandbox`, including build and launch commands.
+> **Code:** `CasaEngine/Framework/Rendering/RenderStats.cs`, `CasaEngine/Framework/Rendering/DebugOverlay.cs`, `CasaEngine.Demos/Demos/SplitScreenDemo.cs`, `CasaEngine.Demos/Demos/ViewManagerSandbox.cs`
+
 Ce document decrit le workflow de validation de reference pour les `RenderStats` affichees dans `DebugOverlay`.
 
 ## Demos de reference
@@ -51,7 +56,7 @@ Attendus minimaux :
 
 1. Le titre de fenetre devient `Split-screen demo (2 views)`.
 2. Les deux moities de l'ecran affichent chacune un `DebugOverlay` en haut a gauche de leur viewport.
-3. Chaque overlay affiche les lignes `Draws`, `FX`, `Tex`, `State`, `O`, `T`.
+3. Chaque overlay affiche `Cam:`, `Draws`, `FX`, `Tex`, `State`, `O`, `T` (champs `DrawCalls`, `EffectBinds`, `TextureBinds`, `StateChanges`, `OpaqueItems`, `TransparentItems` de `RenderStats`), puis d'autres lignes de `DebugOverlay`.
 4. La vue gauche affiche `View 1 (stats heavy)` et la vue droite `View 2 (stats light)`.
 5. Les positions camera affichees dans `Cam:` different entre la vue gauche et la vue droite.
 6. Les compteurs `Draws` et `O` de la vue gauche sont strictement superieurs a ceux de la vue droite.
@@ -71,7 +76,7 @@ Controles utiles :
 
 - `F5` : toggle du debug overlay sur la vue 1
 - `F6..F9` : cycle `UpdateMode` des vues 1 a 4
-- `Tab` : ajoute une vue
+- `Tab` : ajoute une vue (jusqu'a 4)
 - `Backspace` : retire la derniere vue
 - `Space` : invalide les vues `OnDemand`
 
@@ -84,8 +89,8 @@ Points a verifier :
 
 ## Notes d'interpretation
 
-- Les stats sont stockees par `RenderView` et remises a zero au debut de chaque rendu de vue.
-- `Draws` compte les draws executes par la vue, y compris le chemin instancie quand il est utilise.
-- `Tex` compte les affectations de textures envoyees aux shaders par les materials et les `MaterialPropertyBlock`.
+- Les stats sont stockees par `RenderView` et remises a zero (`RenderStats.Reset`) au debut de chaque rendu de vue par `RenderPipeline`.
+- `Draws` (`DrawCalls`) compte les draws executes par la vue (passes de rendu, `ShadowPass`, `SceneDepthPass`).
+- `Tex` (`TextureBinds`) compte les affectations de textures envoyees aux shaders (materials, `MaterialPropertyBlock`, renderer de particules).
 - `O` et `T` comptent les items opaques et transparents routes vers la vue courante.
 - `SplitScreenDemo` est volontairement asymetrique: il sert de scene de regression pour verifier que les stats sont bien scopees par vue et pas mutualisees globalement.

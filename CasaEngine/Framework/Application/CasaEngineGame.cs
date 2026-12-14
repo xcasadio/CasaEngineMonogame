@@ -62,7 +62,11 @@ public class CasaEngineGame : Game, IObservableUpdate
     public InputComponent InputComponent { get; private set; }
     public Renderer2DComponent Renderer2DComponent { get; private set; }
     public SpriteRendererComponent SpriteRendererComponent { get; private set; }
+
+    /// <summary>Draws a world video placed as the background of the view; the first renderer flushed.</summary>
+    public ViewBackgroundRendererComponent ViewBackgroundRendererComponent { get; private set; }
     public ParticleRendererComponent ParticleRendererComponent { get; private set; }
+    public LensFlareRendererComponent LensFlareRendererComponent { get; private set; }
     public Line3dRendererComponent Line3dRendererComponent { get; private set; }
     public StaticMeshRendererComponent MeshRendererComponent { get; private set; }
     public SkinnedMeshRendererComponent SkinnedMeshRendererComponent { get; private set; }
@@ -74,6 +78,7 @@ public class CasaEngineGame : Game, IObservableUpdate
     public CellularLayerComponent CellularLayerComponent { get; private set; }
     public EffectQuadComponent EffectQuadComponent { get; private set; }
     public FrozenFrameComponent FrozenFrameComponent { get; private set; }
+    public ScreenFeedbackComponent ScreenFeedbackComponent { get; private set; }
     public IUIViewRuntimeFactory UIViewRuntimeFactory { get; }
     public IUICompositionService DefaultUICompositionService { get; }
     public IRuntimeViewBootstrapper RuntimeViewBootstrapper { get; }
@@ -97,7 +102,15 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>Takes the virtual resolution a newly loaded world declares, before its views are built (ADR-0087).</summary>
     internal void UseWorldVirtualResolution(Scene.World.World world)
-        => _worldVirtualResolution.UseWorld(RuntimeContext.ProjectSettings.VirtualResolution, world?.VirtualResolution);
+        => _worldVirtualResolution.UseWorld(
+            RuntimeContext.ProjectSettings.VirtualResolution, world?.VirtualResolution, world?.UsesWindowResolution ?? false);
+
+    /// <summary>
+    /// True when this game manages its own window and the loaded world uses the whole of it (ADR-0300): the view follows
+    /// a user resize although no virtual resolution is active.
+    /// </summary>
+    internal bool WorldFollowsWindow
+        => !ExecutionPolicy.UseExternalViewManagement && _worldVirtualResolution.UsesWindow;
 
     private readonly MaterialDependencyIndex _materialDependencyIndex = new();
 
@@ -375,15 +388,16 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>
     /// A user resize of the window only changes the back buffer and raises <c>ClientSizeChanged</c> (it never resets
-    /// the device), so the virtual resolution (ADR-0048) follows the window from here. Without a virtual resolution
-    /// nothing else happens, as before. The device scissor is refreshed first in every case (ADR-0054).
+    /// the device), so the virtual resolution (ADR-0048) follows the window from here, and so does a world that uses the
+    /// whole window (ADR-0300). Otherwise, without a virtual resolution, nothing else happens, as before. The device
+    /// scissor is refreshed first in every case (ADR-0054).
     /// </summary>
     private void OnWindowClientSizeChanged(object sender, EventArgs e)
     {
         // The device keeps the scissor of its last reset across a user resize; the first clip of the UI would intersect with it (ADR-0054).
         UiDeviceScissor.ResetToBackBuffer(GraphicsDevice);
 
-        if (ActiveVirtualResolution == null)
+        if (!VirtualResolutionRuntime.ShouldFollowUserResize(ActiveVirtualResolution != null, WorldFollowsWindow))
         {
             return;
         }
@@ -435,8 +449,10 @@ public class CasaEngineGame : Game, IObservableUpdate
         Renderer2DComponent = new Renderer2DComponent(this) { SpriteBatch = SpriteBatch };
         SpriteRendererComponent = new SpriteRendererComponent(this);
         ParticleRendererComponent = new ParticleRendererComponent(this);
+        LensFlareRendererComponent = new LensFlareRendererComponent(this);
         InputComponent = new InputComponent(this);
-        MeshRendererComponent = new StaticMeshRendererComponent(this);
+        ViewBackgroundRendererComponent = new ViewBackgroundRendererComponent(this);
+        MeshRendererComponent = new StaticMeshRendererComponent(this) { ViewBackgroundRenderer = ViewBackgroundRendererComponent };
         SkinnedMeshRendererComponent = new SkinnedMeshRendererComponent(this);
         PhysicsSystemComponent = new PhysicsSystemComponent(this);
         PhysicsDebugViewRendererComponent = new PhysicsDebugViewRendererComponent(this);
@@ -446,6 +462,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         CellularLayerComponent = new CellularLayerComponent(this);
         EffectQuadComponent = new EffectQuadComponent(this);
         FrozenFrameComponent = new FrozenFrameComponent(this);
+        ScreenFeedbackComponent = new ScreenFeedbackComponent(this);
         FontSystem = new FontSystem();
         UIFonts = new UIFontRegistry(AssetContentManager);
 
@@ -454,15 +471,23 @@ public class CasaEngineGame : Game, IObservableUpdate
         // backbuffer (GraphicsDevice.Clear ignores the current viewport).
         _renderPipeline = new RenderPipeline(GraphicsDevice, new IViewFlushableRenderer[]
         {
+            ViewBackgroundRendererComponent,
             MeshRendererComponent,
             SkinnedMeshRendererComponent,
             SpriteRendererComponent,
             ParticleRendererComponent,
             Line3dRendererComponent,
+            // After the tone curve and before the interface (ADR-0261): the flares are drawn before Renderer2DComponent.
+            LensFlareRendererComponent,
             Renderer2DComponent,
         }, SpriteBatch!);
-        _renderPipeline.BeforeViewRender = view => PhysicsDebugViewRendererComponent.RenderForView(view);
+        _renderPipeline.BeforeViewRender = view =>
+        {
+            PhysicsDebugViewRendererComponent.RenderForView(view);
+            LensFlareRendererComponent.BeginView(view);
+        };
         _renderPipeline.Retention = FrozenFrameComponent.Retention;
+        _renderPipeline.ScreenFeedback = ScreenFeedbackComponent.Pass;
 
         // Initialize the shared RT pool so RenderTargetSurface can return obsolete
         // targets to the pool instead of disposing them immediately.
@@ -842,6 +867,29 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// </summary>
     protected virtual void AfterRenderPipeline(GameTime gameTime)
     {
+    }
+
+    /// <summary>
+    /// Clears the current world when the game closes (ADR-0253), once and before anything it uses is released.
+    /// MonoGame 3.8.5.1 closes in this order: <c>OnExiting</c> (which a handler can cancel), <c>UnloadContent</c>, then, when
+    /// the caller disposes the game, <see cref="Dispose(bool)"/> - game components (audio, physics, renderers), the content
+    /// manager, the graphics device. This runs after the exit is confirmed and before any of that, so <c>OnEndPlay</c> and
+    /// <c>Detach</c> still find their services. A hosted editor game never goes through here: the editor calls
+    /// <c>Initialize</c>, <c>Update</c> and <c>Draw</c> on it and never closes it: the editor clears its worlds itself when it closes (<c>EditorWorldSleepService.CloseWorlds</c>, ADR-0259).
+    /// A failure is logged and does not stop the close: the services are still released.
+    /// </summary>
+    protected override void UnloadContent()
+    {
+        try
+        {
+            GameManager?.CurrentWorld?.Clear();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
+
+        base.UnloadContent();
     }
 
     /// <summary>Releases what the render pipeline generated (image-based-lighting textures, BRDF table) before the device goes away.</summary>

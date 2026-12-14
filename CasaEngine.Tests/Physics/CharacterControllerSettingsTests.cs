@@ -86,6 +86,21 @@ public class CharacterControllerSettingsTests
     }
 
     [Fact]
+    public void FieldMoveMode_DefaultsToFootprint_LoadsByName_Clones_AndRejectsUnknownValues()
+    {
+        Assert.Equal(CharacterFieldMoveMode.Footprint, new CharacterControllerSettings().FieldMoveMode);
+
+        var settings = new CharacterControllerSettings();
+        settings.Load(new JObject { ["field_move_mode"] = "TriangleMover" });
+
+        Assert.Equal(CharacterFieldMoveMode.TriangleMover, settings.FieldMoveMode);
+        Assert.Equal(CharacterFieldMoveMode.TriangleMover, settings.Clone().FieldMoveMode);
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings().Load(new JObject { ["field_move_mode"] = "Hover" }));
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings().Load(new JObject { ["field_move_mode"] = "1" }));
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings { FieldMoveMode = (CharacterFieldMoveMode)7 }.Validate());
+    }
+
+    [Fact]
     public void Validate_RejectsNegativeMaxFallSpeed()
     {
         var settings = new CharacterControllerSettings

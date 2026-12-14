@@ -9,8 +9,20 @@ public sealed class QuaternionAnimationTrack
     private readonly ReadOnlyCollection<AnimationKeyframe<Quaternion>> _keyframeView;
 
     public QuaternionAnimationTrack(IReadOnlyList<AnimationKeyframe<Quaternion>> keyframes)
+        : this(keyframes, AnimationInterpolationMode.Linear)
+    {
+    }
+
+    public QuaternionAnimationTrack(IReadOnlyList<AnimationKeyframe<Quaternion>> keyframes, AnimationInterpolationMode interpolationMode)
     {
         ArgumentNullException.ThrowIfNull(keyframes);
+
+        if (!Enum.IsDefined(interpolationMode))
+        {
+            throw new ArgumentOutOfRangeException(nameof(interpolationMode));
+        }
+
+        InterpolationMode = interpolationMode;
 
         _keyframes = new AnimationKeyframe<Quaternion>[keyframes.Count];
         _keyframeView = Array.AsReadOnly(_keyframes);
@@ -37,6 +49,9 @@ public sealed class QuaternionAnimationTrack
             _keyframes[index] = new AnimationKeyframe<Quaternion>(keyframe.TimeSeconds, rotation);
         }
     }
+
+    /// <summary>How the track produces a value between two keyframes. <see cref="AnimationInterpolationMode.Linear"/> unless set at construction.</summary>
+    public AnimationInterpolationMode InterpolationMode { get; }
 
     public int KeyframeCount => _keyframes.Length;
 

@@ -35,6 +35,7 @@ dotnet run --project CasaEngine.Launcher -- Projects/SpriteCutsceneSample/Sprite
 ## What to look at
 
 - Orbs (additive) light up the clear colour; rings (subtractive) darken it with the complement of their tint.
+- `orb-left` carries `color_scale` 1.5 in `SpriteWorld.world` (ADR-0171): its colour modulates its texture one and a half times, so it is brighter than `orb-right` at the same tint.
 - Sprites enter from the left and right edges in a straight line at constant speed, and tint in a straight line between two colours.
 - The sprite coordinates are world pixels with Y pointing up, the camera centred on the origin: x in -160..160 and y in -90..90.
 - `Cutscenes/loop.cutscene`: the `ExitOnInput` armed before the `Repeat`, and the actions of one turn.

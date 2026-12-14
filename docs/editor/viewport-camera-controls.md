@@ -1,5 +1,10 @@
 # Viewport camera controls
 
+> **Status:** Implemented
+> **Verified against:** `6d3557a9`
+> **Summary:** Mouse and keyboard controls of the editor 3D world viewport and of the demos' arc-ball camera, which share `ViewportCameraNavigation` and follow Unreal's perspective viewport.
+> **Code:** `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `EditorViewportCameraController`, `EditorViewportGizmoInput`
+
 The perspective view of the editor's world viewport and the default camera of `CasaEngine.Demos` (`ScriptArcBallCamera`) share the controls of Unreal Engine's perspective viewport ([Viewport Controls, UE 5.9](https://dev.epicgames.com/documentation/unreal-engine/viewport-controls-in-unreal-engine)). Both run the same code, `ViewportCameraNavigation` (`CasaEngine/Framework/Scene/Cameras`). Decision: [ADR-0089](../decisions/0089-viewport-camera-navigation-follows-unreal.md). The values below are the defaults; the editor lets each user change them ([editor-preferences.md](editor-preferences.md)).
 
 ## Mouse
@@ -10,7 +15,7 @@ The perspective view of the editor's world viewport and the default camera of `C
 | Right drag | Look around from the camera position. |
 | Middle drag, or left + right drag | Pan up, down, left and right. |
 | Wheel | Move toward or away from the pivot by steps (10 % of the distance, at least 0.5). The pivot does not move; at the minimum distance (0.5) it is pushed ahead of the camera. |
-| Right held + wheel | Change the fly speed (×1.25 per notch, 0.1 to 1000 units/s). |
+| Right held + wheel | Change the fly speed (×1.25 per notch, 0.1 to 1000 units/s, before the factor of the pivot distance below). |
 | Alt + left drag | Orbit around the pivot. |
 | Alt + right drag | Move toward or away from the pivot. |
 | Alt + middle drag | Track (pan). |
@@ -32,6 +37,31 @@ The gizmo keys (W / E / R) and the Ctrl shortcuts stay by letter.
 
 Without the right button these keys do not move the camera. In the editor, letter keys are ignored while Ctrl is held, so Ctrl shortcuts (Ctrl+S, Ctrl+D) never move the camera.
 
+## Views that use these controls
+
+Every view of the editor that shows a world is a `WorldViewportPanel` and follows the controls and the grid below (ADR-0307). In 3D (orbit, F frames the selected entity or the preview entity): the world viewport, the material, entity, `.staticModel`, `.skeletonAnim` and `.particle` documents, and the glTF preview. In front 2D (pan, wheel zoom, F): the `.sprite`, `.texture` and 2D animation documents, the cutscene preview, and the image, cube map and bitmap font previews. The tile map and the UI screen designer have their own navigation ([editor-2d-viewport.md](editor-2d-viewport.md)).
+
+## Fly speed and the pivot distance
+
+In the editor the fly follows the distance to the pivot, as the wheel step and the pan do (ADR-0275): the camera moves by `fly speed × (distance / 10)` units per second. At the starting distance (10) the speed is the fly speed itself, at 3000 it is 300 times larger, at 1 it is ten times smaller. After F on a large object the fly is therefore at the right scale at once. The wheel with the right button still adjusts the fly speed, on top of the factor. The preference `camera_3d.fly_speed_follows_distance` switches the factor off (a fixed speed in units per second, as before); see [editor-preferences.md](editor-preferences.md).
+
+In code, `ViewportCameraNavigation.FlySpeedReferenceDistance` is the distance at which `FlySpeed` applies as is. It is 0 by default, which keeps the fixed speed: the demos and `ScriptArcBallCamera` do not use the factor. A negative or NaN value is refused. The editor sets it to 10, or to 0 when the preference is off.
+
+## Grid
+
+The 3D grid of the main view and of the previews scales and follows the camera (ADR-0275):
+
+| Distance to the pivot | Grid spacing |
+| --- | --- |
+| up to 100 | 1 |
+| up to 1000 | 10 |
+| up to 10 000 | 100 |
+| and so on, by powers of 10 | |
+
+- The grid is centred on the pivot projected on the horizontal plane (Z = 0 for a Z-up world, Y = 0 for a Y-up one), rounded to a multiple of 10 times the spacing, so its major lines stay fixed in the world while the camera moves. The centre lines no longer mark the world axes once the grid has moved away from the origin.
+- The grid keeps its previous look (spacing 1 at the origin) in Play, in a front 2D preview (cutscene, 2D animation) and in the 2D view. The entity asset preview frames its entity when it opens, so its grid and its fly speed follow the size of the entity.
+- The "Grid" button of the toolbar of the main view shows or hides the grid (3D and 2D); it is on by default and the choice is the preference `viewport.show_grid`. A preview has no such button and always draws its grid.
+
 ## Other keys
 
 | Key | Editor | Demos |
@@ -52,4 +82,6 @@ The 2D camera and the front-2D view keep their own navigation (see [editor-2d-vi
 - The gizmo handle under the cursor is the one hovered at the previous frame.
 - A Z/C field-of-view change is lost when the viewport is resized: the camera recomputes its field of view from the aspect ratio. Play mode does not save it.
 - In the demos, the camera script reads and writes the `OrbitCameraComponent` of the camera entity each frame, so a demo can set the initial camera on that component (`DemoCameraFraming.Frame`). See [camera-behaviour-components.md](../engine/camera-behaviour-components.md).
+- The camera follows the up axis of the world's space policy (Y, or Z for `identity_3d_z_up`), and the grid with it: see [world-viewport-hidden-entities-and-up-axis.md](world-viewport-hidden-entities-and-up-axis.md) (ADR-0273).
+- The cameras of the world are marked by an icon, the selected one shows its frustum and a preview, and the view can look through it and move it: see [world-viewport-cameras.md](world-viewport-cameras.md) (ADR-0276).
 - Not implemented: marquee selection, Space and Q of Unreal, vertex snapping, moving the pivot with the middle button. In the editor, sensitivities, fly speed and Y inversion are user preferences: see [editor-preferences.md](editor-preferences.md).

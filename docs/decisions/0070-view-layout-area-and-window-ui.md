@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-06 (strategy and engine additions chosen by the author on 2026-10-06, plan approved the same day)
-- **Source**: this chantier: `ai-agent/tasks/demo-browser-split-tasks.md` (decision D1, points P6 and P9, tasks T1.1 to T2.1) and the
+- **Source**: this chantier: `docs/tasks/demo-browser-split-tasks.md` (decision D1, points P6 and P9, tasks T1.1 to T2.1) and the
   discussion with the author of 2026-10-06 (the demos window split into a demo browser and the scene, strategy A: the scene stays
   rendered into the back-buffer by its views). Keeps ADR-0048 (virtual resolution) and ADR-0054 (view-local UI clip rectangles);
   replaces no ADR.

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-14
-- **Source**: this chantier: `ai-agent/tasks/unreal-viewport-camera-tasks.md` (decisions D1 to D10 and proposals P1, P3 to P8, settled with the author on 2026-11-14), branch `chantier/unreal-viewport-camera`. Control scheme: Epic Games, [Viewport Controls, Unreal Engine 5.9](https://dev.epicgames.com/documentation/unreal-engine/viewport-controls-in-unreal-engine), read on 2026-11-14.
+- **Source**: this chantier: `docs/tasks/archive/unreal-viewport-camera-tasks.md` (decisions D1 to D10 and proposals P1, P3 to P8, settled with the author on 2026-11-14), branch `chantier/unreal-viewport-camera`. Control scheme: Epic Games, [Viewport Controls, Unreal Engine 5.9](https://dev.epicgames.com/documentation/unreal-engine/viewport-controls-in-unreal-engine), read on 2026-11-14.
 
 ## Context
 

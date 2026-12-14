@@ -77,3 +77,11 @@ Projects/PerspectiveCameraSample/*.pdb
 # OrientedSpriteSample reuses the PerspectiveCameraSample gameplay binaries (copied by the same PostBuild) #
 Projects/OrientedSpriteSample/*.dll
 Projects/OrientedSpriteSample/*.pdb
+
+# WalkMeshSample gameplay binaries (copied by CasaEngine.WalkMeshSample PostBuild) #
+Projects/WalkMeshSample/*.dll
+Projects/WalkMeshSample/*.pdb
+
+# Derived cache of a project (ADR-0297): compiled effects, written again by the editor #
+#######################################################################################
+.cache/

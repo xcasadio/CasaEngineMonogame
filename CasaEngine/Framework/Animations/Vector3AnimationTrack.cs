@@ -9,8 +9,20 @@ public sealed class Vector3AnimationTrack
     private readonly ReadOnlyCollection<AnimationKeyframe<Vector3>> _keyframeView;
 
     public Vector3AnimationTrack(IReadOnlyList<AnimationKeyframe<Vector3>> keyframes)
+        : this(keyframes, AnimationInterpolationMode.Linear)
+    {
+    }
+
+    public Vector3AnimationTrack(IReadOnlyList<AnimationKeyframe<Vector3>> keyframes, AnimationInterpolationMode interpolationMode)
     {
         ArgumentNullException.ThrowIfNull(keyframes);
+
+        if (!Enum.IsDefined(interpolationMode))
+        {
+            throw new ArgumentOutOfRangeException(nameof(interpolationMode));
+        }
+
+        InterpolationMode = interpolationMode;
 
         _keyframes = new AnimationKeyframe<Vector3>[keyframes.Count];
         _keyframeView = Array.AsReadOnly(_keyframes);
@@ -33,6 +45,9 @@ public sealed class Vector3AnimationTrack
             _keyframes[index] = keyframe;
         }
     }
+
+    /// <summary>How the track produces a value between two keyframes. <see cref="AnimationInterpolationMode.Linear"/> unless set at construction.</summary>
+    public AnimationInterpolationMode InterpolationMode { get; }
 
     public int KeyframeCount => _keyframes.Length;
 

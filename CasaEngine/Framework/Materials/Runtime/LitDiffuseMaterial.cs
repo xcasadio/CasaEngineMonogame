@@ -59,6 +59,9 @@ public class LitDiffuseMaterial : MaterialBase
         bool hasNormalMap = hasBasColor && (features & ShaderFeature.NormalMap) != 0;
         bool hasVertexColor = (features & ShaderFeature.VertexColor) != 0;
 
+        //  Every technique has a _VertexColor variant (ADR-0299), taken when the drawn mesh carries vertex colours.
+        string vertexColorSuffix = hasVertexColor ? "_VertexColor" : string.Empty;
+
         if (hasReflection)
         {
             return (hasBasColor, hasNormalMap) switch
@@ -66,12 +69,12 @@ public class LitDiffuseMaterial : MaterialBase
                 (true, true) => "LitForward_PixelLighting_Texture_NormalMap_Reflection",
                 (true, false) => "LitForward_PixelLighting_Texture_Reflection",
                 _ => "LitForward_PixelLighting_Reflection",
-            };
+            } + vertexColorSuffix;
         }
 
         if (hasNormalMap)
         {
-            return "LitForward_PixelLighting_Texture_NormalMap";
+            return "LitForward_PixelLighting_Texture_NormalMap" + vertexColorSuffix;
         }
 
         var techniqueName = (hasBasColor, oneLight) switch
@@ -82,7 +85,7 @@ public class LitDiffuseMaterial : MaterialBase
             _ => "LitForward_PixelLighting",
         };
 
-        return hasVertexColor ? techniqueName + "_VertexColor" : techniqueName;
+        return techniqueName + vertexColorSuffix;
     }
 
     private static bool CanUseOneLightTechnique(in RenderContext context)

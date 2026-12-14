@@ -105,6 +105,7 @@ public class LitPbrMaterial : MaterialBase
         bool hasNormalMap = (features & ShaderFeature.NormalMap) != 0;
         bool isAlphaTest = (features & ShaderFeature.AlphaTest) != 0;
         bool isTransparent = !isAlphaTest && (features & ShaderFeature.Transparent) != 0;
+        string vertexColorSuffix = (features & ShaderFeature.VertexColor) != 0 ? "_VertexColor" : string.Empty;
 
         return (hasNormalMap, isAlphaTest, isTransparent) switch
         {
@@ -114,7 +115,7 @@ public class LitPbrMaterial : MaterialBase
             (false, true, _) => "LitPbr_AlphaTest",
             (false, false, true) => "LitPbr_Transparent",
             _ => "LitPbr",
-        };
+        } + vertexColorSuffix;
     }
 
     /// <summary>

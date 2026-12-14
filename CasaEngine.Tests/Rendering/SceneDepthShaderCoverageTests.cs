@@ -49,12 +49,14 @@ public class SceneDepthShaderCoverageTests
 
         Assert.Contains($"TECHNIQUE({SceneDepthPrepass.SkinnedTechniqueName}, VertexShaderRiggedModelSceneDepth, PixelShaderRiggedModelSceneDepth)", source, StringComparison.Ordinal);
         Assert.Contains($"TECHNIQUE({SceneDepthPrepass.SkinnedDualQuaternionTechniqueName}, VertexShaderRiggedModelSceneDepthDualQuaternion, PixelShaderRiggedModelSceneDepth)", source, StringComparison.Ordinal);
-        Assert.Contains("ApplySkinnedAlphaTest(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a);", source, StringComparison.Ordinal);
+        // The vertex colour alpha enters the test like the colour pass's (texture alpha x vertex alpha).
+        Assert.Contains("ComputeSkinnedCoverage(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a, input.VertexAlpha, input.TexureCoordinateA);", source, StringComparison.Ordinal);
 
         // Both vertex shaders write the clip-space w, with the skinning of the colour techniques.
         int linear = source.IndexOf("VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(", StringComparison.Ordinal);
         int dual = source.IndexOf("VsSceneDepthOutput VertexShaderRiggedModelSceneDepthDualQuaternion(", StringComparison.Ordinal);
         Assert.True(linear >= 0 && dual > linear);
+        Assert.Equal(2, Regex.Matches(source[linear..], @"output\.VertexAlpha = input\.Color\.a;").Count);
         Assert.Contains("ApplyBoneTransforms(input, pos, norm);", source[linear..dual], StringComparison.Ordinal);
         Assert.Contains("ApplyBoneDualQuaternionTransforms(input, pos, norm);", source[dual..], StringComparison.Ordinal);
         Assert.Equal(2, Regex.Matches(source, @"output\.ViewDepth = clipPosition\.w;").Count);
@@ -222,7 +224,7 @@ public class SceneDepthShaderCoverageTests
         string source = ReadSource("Framework", "Application", "Components", "SkinnedMeshRendererComponent.cs");
         int flush = source.IndexOf("public void Flush(in RenderFrame frame, RenderStats stats = null)", StringComparison.Ordinal);
         Assert.True(flush >= 0);
-        string body = source[flush..source.IndexOf("private void DrawShadowCasters(", flush, StringComparison.Ordinal)];
+        string body = source[flush..source.IndexOf("internal void DrawShadowCasters(", flush, StringComparison.Ordinal)];
 
         int shadows = body.IndexOf("DrawShadowCasters(in context);", StringComparison.Ordinal);
         int sceneDepth = body.IndexOf("DrawSceneDepth(in context);", StringComparison.Ordinal);

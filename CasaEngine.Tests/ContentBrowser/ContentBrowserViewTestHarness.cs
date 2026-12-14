@@ -27,9 +27,10 @@ internal sealed class ContentBrowserViewTestHarness
         Window = window;
     }
 
-    public static ContentBrowserViewTestHarness Create(int windowWidth = 412, int windowHeight = 240)
+    /// <param name="surfaceHeight">Height of the screen the desktop sees; a click lands only on what is inside it (480 by default).</param>
+    public static ContentBrowserViewTestHarness Create(int windowWidth = 412, int windowHeight = 240, int surfaceHeight = 480)
     {
-        TestRuntime runtime = new(new Rectangle(0, 0, 640, 480));
+        TestRuntime runtime = new(new Rectangle(0, 0, 640, surfaceHeight));
         MGDesktop desktop = new(runtime);
         desktop.LoadDefaultResources();
 

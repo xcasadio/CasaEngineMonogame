@@ -292,6 +292,7 @@ public class ProjectSettingsVirtualResolutionTests
     [InlineData(0, 240, "IntegerFit", "Width")]
     [InlineData(320, -1, "IntegerFit", "Height")]
     [InlineData(320, 240, "Stretch", "Mode")]
+    [InlineData(320, 240, "Window", "Mode")]
     public void Load_WithAnInvalidDeclaration_FailsNamingTheKey(int? width, int? height, string mode, string key)
     {
         string directory = NewDirectory();

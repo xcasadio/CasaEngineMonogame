@@ -48,6 +48,23 @@ public readonly record struct CutsceneEditOperation(string Text, string Name, st
                && double.IsFinite(seconds);
     }
 
+    /// <summary>
+    /// The argument of <c>addat</c> split into the type and the optional row (ADR-0314, P9): <c>&lt;Type&gt;@&lt;entity&gt;</c> aims the new
+    /// action at a role reference or an entity name. Without <c>@</c>, or with nothing after it, the entity is null.
+    /// </summary>
+    public static (string Type, string? Entity) SplitAddAtArgument(string argument)
+    {
+        ArgumentNullException.ThrowIfNull(argument);
+        int at = argument.IndexOf('@');
+        if (at < 0)
+        {
+            return (argument.Trim(), null);
+        }
+
+        string entity = argument.Substring(at + 1).Trim();
+        return (argument.Substring(0, at).Trim(), entity.Length == 0 ? null : entity);
+    }
+
     private static CutsceneEditOperation Parse(string text)
     {
         int firstColon = text.IndexOf(':');

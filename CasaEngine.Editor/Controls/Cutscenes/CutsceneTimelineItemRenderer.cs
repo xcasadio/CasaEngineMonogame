@@ -15,7 +15,9 @@ namespace CasaEngine.Editor.Controls.Cutscenes;
 
 /// <summary>
 /// What the renderer needs to know about an item of the cutscene timeline. It is the <see cref="TimelineItem.Source"/> of
-/// the item, built when the model is rebuilt: label widths are measured on first draw and kept until the next rebuild.
+/// the item, built when the structure of the model is rebuilt; its times (the projected item, the room of its label, the
+/// lowest instant of a drag) are written again when a measure changes only the times. Label widths are measured on first
+/// draw and kept until the next rebuild of the structure, which keeps the labels.
 /// </summary>
 internal sealed class CutsceneTimelineItemInfo
 {
@@ -27,7 +29,8 @@ internal sealed class CutsceneTimelineItemInfo
         float labelInset,
         double labelEndSeconds,
         bool canDrag = false,
-        float lowestInstantSeconds = 0f)
+        float lowestInstantSeconds = 0f,
+        bool canResize = false)
     {
         Item = item;
         RowKind = rowKind;
@@ -37,9 +40,11 @@ internal sealed class CutsceneTimelineItemInfo
         LabelEndSeconds = labelEndSeconds;
         CanDrag = canDrag;
         LowestInstantSeconds = lowestInstantSeconds;
+        CanResize = canResize;
     }
 
-    public CutsceneTimelineItem Item { get; }
+    /// <summary>The item of the last projection: same action, role, row and shape until the structure is rebuilt.</summary>
+    public CutsceneTimelineItem Item { get; set; }
 
     public CutsceneTimelineRowKind RowKind { get; }
 
@@ -47,19 +52,25 @@ internal sealed class CutsceneTimelineItemInfo
     public string ShortLabel { get; }
 
     /// <summary>Start of the next item on the same track, or infinity: the room a marker label may use.</summary>
-    public double NextStartSeconds { get; }
+    public double NextStartSeconds { get; set; }
 
     /// <summary>Space kept free at the left of a bar label, for a marker drawn on the start of the bar.</summary>
-    public float LabelInset { get; }
+    public float LabelInset { get; set; }
 
     /// <summary>Where the label of a bar must end: the end of the bar, or the first marker drawn over it.</summary>
-    public double LabelEndSeconds { get; }
+    public double LabelEndSeconds { get; set; }
 
     /// <summary>Whether the item can be dragged in time (P5): its left edge is drawn lighter (P8).</summary>
     public bool CanDrag { get; }
 
     /// <summary>For an item that can be dragged: the lowest time it can be dragged to, where the delay of its At would be 0 (P6).</summary>
-    public float LowestInstantSeconds { get; }
+    public float LowestInstantSeconds { get; set; }
+
+    /// <summary>Whether the right edge of the bar can be dragged to change the declared duration of the action (ADR-0280): a handle is drawn on it.</summary>
+    public bool CanResize { get; }
+
+    /// <summary>The placement rule of the item (P5): it depends only on the action tree, so it is kept with the structure.</summary>
+    public CutscenePlacementRule PlacementRule { get; init; }
 
     public float LabelWidth { get; set; } = -1f;
 
@@ -79,11 +90,16 @@ internal sealed class CutsceneTimelineItemInfo
 internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
 {
     private const float BarInset = 5f;
+    private const float RangeInset = 3f;
+    private const float LabelVerticalPadding = 1f;
     private const float DashLength = 4f;
     private const float DashGap = 3f;
     private const float MarkerHalfSize = 6f;
     private const float LabelPadding = 5f;
     private const float GripWidth = 3f;
+
+    // A bar narrower than two handle widths of the control (10 px) has no resize zone, so it shows no handle either.
+    private const float MinimumResizableWidth = 2f * TimelineControlMetrics.ResizeHandleWidth;
 
     public void DrawItem(
         ElementDrawArgs drawArgs,
@@ -154,8 +170,7 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
         bool hovered,
         float opacity)
     {
-        float top = bounds.Top + BarInset;
-        float bottom = bounds.Bottom - BarInset;
+        GetVerticalExtent(bounds.Top, bounds.Bottom, BarInset, GetLabelLineHeight(context), out float top, out float bottom);
         float left = bounds.Left;
         float right = Math.Max(bounds.Left + 3f, bounds.Right);
         float width = right - left;
@@ -205,6 +220,13 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
         }
 
         float textRight = right;
+        if (info.CanResize && width >= MinimumResizableWidth)
+        {
+            // The handle of the right edge (ADR-0280): the same lighter strip as the left edge of a bar that can be dragged.
+            drawArgs.Context.FillRectangle(origin, new RectangleF(right - GripWidth, top, GripWidth, height), GetGripColor(baseColor) * opacity);
+            textRight = right - GripWidth;
+        }
+
         if (open)
         {
             // An arrow head tells that the bar goes on until the end of the cutscene.
@@ -234,8 +256,7 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
         bool hovered,
         float opacity)
     {
-        float top = bounds.Top + 3f;
-        float bottom = bounds.Bottom - 3f;
+        GetVerticalExtent(bounds.Top, bounds.Bottom, RangeInset, GetLabelLineHeight(context), out float top, out float bottom);
         float left = bounds.Left;
         float right = Math.Max(bounds.Left + 3f, bounds.Right);
         float fillAlpha = (selected || hovered) ? 0.36f : 0.24f;
@@ -383,11 +404,34 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
             return;
         }
 
+        // Centered on the item, so a line a little taller than it spills evenly instead of hanging below it.
         float textHeight = Math.Max(font.LineHeight, 1f);
-        float y = top + Math.Max(0f, (height - textHeight) * 0.5f);
+        float y = top + ((height - textHeight) * 0.5f);
         Vector2 position = new Vector2(left, y) + (font.DrawOrigin * context.FontScale) + origin;
         Color color = onBackground ? Color.White * (0.9f * opacity) : Color.White * opacity;
         drawArgs.DT.DrawTextViaEngine(font, text, position, color, font.DrawOrigin, context.FontScale);
+    }
+
+    /// <summary>
+    /// The top and bottom of a bar or a range inside its row: the row less <paramref name="inset"/> on each side, grown back into
+    /// the inset as far as needed for a label line and its padding to fit, but never out of the row.
+    /// </summary>
+    internal static void GetVerticalExtent(float rowTop, float rowBottom, float inset, float lineHeight, out float top, out float bottom)
+    {
+        top = rowTop + inset;
+        bottom = rowBottom - inset;
+        float missing = lineHeight + (2f * LabelVerticalPadding) - (bottom - top);
+        if (missing > 0f)
+        {
+            float grow = Math.Min(missing * 0.5f, inset);
+            top -= grow;
+            bottom += grow;
+        }
+    }
+
+    private static float GetLabelLineHeight(TimelineRenderContext context)
+    {
+        return context.TextEngine != null && context.Font.IsAvailable ? context.Font.LineHeight : 0f;
     }
 
     /// <summary>The left edge of an item that can be dragged in time (P8): a lighter strip inside the bar, so that it shows when the item is selected too.</summary>

@@ -13,6 +13,8 @@ public sealed class EditorHistoryService
     private readonly Dictionary<EditorHistoryStack, EditorHistoryContext> _stackContexts = new();
     private EditorHistoryContext _activeContext = EditorHistoryContext.Empty;
     private EditorHistoryStack _activeStack;
+    private readonly List<EditorHistoryStack> _gestureStacks = new();
+    private string _gestureDescription;
 
     public event Action<EditorHistoryContext> ActiveContextChanged;
 
@@ -32,7 +34,8 @@ public sealed class EditorHistoryService
 
     public string RedoDescription => _activeStack?.RedoDescription;
 
-    private EditorHistoryService()
+    /// <summary>Internal for the tests, which need a history of their own; the editor uses <see cref="Current"/>.</summary>
+    internal EditorHistoryService()
     {
     }
 
@@ -112,13 +115,70 @@ public sealed class EditorHistoryService
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (IsSuspended)
+        if (RefuseWhileSuspended(command.Description))
         {
-            Logs.WriteWarning($"Edit command '{command.Description}' ignored: the editor history is suspended during a play session.");
             return;
         }
 
-        GetOrCreate(context).Execute(command);
+        var stack = GetOrCreate(context);
+        if (_gestureDescription != null && !stack.IsTransactionOpen)
+        {
+            // The first change of the gesture on this context opens its transaction; the next ones join it.
+            stack.BeginTransaction(string.IsNullOrWhiteSpace(command.Description) ? _gestureDescription : command.Description);
+            _gestureStacks.Add(stack);
+        }
+
+        stack.Execute(command);
+    }
+
+    /// <summary>
+    /// True, after a warning in the log, when the history is suspended by a play session: the caller then refuses the edit described
+    /// by <paramref name="description"/>. For an Inspector write that is refused before it reaches <see cref="Execute"/>, so that
+    /// every refusal tells the user why (ADR-0318, D5). Called for a user action, never once per frame.
+    /// </summary>
+    public bool RefuseWhileSuspended(string description)
+    {
+        if (!IsSuspended)
+        {
+            return false;
+        }
+
+        Logs.WriteWarning($"Edit command '{description}' ignored: the editor history is suspended during a play session.");
+        return true;
+    }
+
+    /// <summary>True between <see cref="BeginGesture"/> and <see cref="EndGesture"/>.</summary>
+    public bool IsGestureOpen => _gestureDescription != null;
+
+    /// <summary>
+    /// Starts a gesture of the user (a slider drag): until <see cref="EndGesture"/>, the changes executed on each context are
+    /// gathered in one transaction of that context, so the whole gesture is one undo entry per context (ADR-0318). A gesture
+    /// already open is ended first.
+    /// </summary>
+    /// <param name="description">The entry description when the first command of a context has none.</param>
+    public void BeginGesture(string description)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        EndGesture();
+        _gestureDescription = description;
+    }
+
+    /// <summary>Ends the gesture: commits the transactions it opened, one entry per context that changed. Does nothing without a gesture.</summary>
+    public void EndGesture()
+    {
+        if (_gestureDescription == null)
+        {
+            return;
+        }
+
+        _gestureDescription = null;
+        for (int index = 0; index < _gestureStacks.Count; index++)
+        {
+            // A stack cleared or removed during the gesture has already dropped its transaction: committing it does nothing.
+            _gestureStacks[index].CommitTransaction();
+        }
+
+        _gestureStacks.Clear();
     }
 
     public EditorHistoryTransactionScope OpenTransaction(EditorHistoryContext context, string description)

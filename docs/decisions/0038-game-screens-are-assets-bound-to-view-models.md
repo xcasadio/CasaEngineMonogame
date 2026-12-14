@@ -2,7 +2,7 @@
 
 - **Status**: Accepted. Amended by ADR-0078 (a screen with no code has no view model)
 - **Date**: 2026-09-24
-- **Source**: this chantier: `ai-agent/tasks/bound-screens-tasks.md`, branch `chantier/bound-screens`. Decided with
+- **Source**: this chantier: `docs/tasks/bound-screens-tasks.md`, branch `chantier/bound-screens`. Decided with
   the author from 2026-09-22 to 2026-09-24, after the Alundra port found that its screens could not be opened
   in the editor. MGUI counterpart: MGUI ADR-0016 (`MGUI/Docs/decisions/0016-host-resolved-image-sources-and-allocation-free-binding.md`).
 

@@ -59,6 +59,12 @@ public sealed class TimelineItem
 
     public bool CanMove { get; set; } = true;
 
+    /// <summary>
+    /// Lets an item that does not move in time (<see cref="CanMove"/> false) be dragged to another track, its time locked, when the
+    /// control lets items change track (<see cref="TimelineControl.TrackChangeEnabled"/>). Off by default.
+    /// </summary>
+    public bool CanChangeTrack { get; set; }
+
     public bool CanResizeStart { get; set; }
 
     public bool CanResizeEnd { get; set; }

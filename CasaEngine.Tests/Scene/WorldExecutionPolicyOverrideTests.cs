@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Particles;
@@ -8,6 +9,7 @@ using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting;
+using CasaEngine.Tests.Physics;
 using Microsoft.Xna.Framework;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -75,7 +77,8 @@ public class WorldExecutionPolicyOverrideTests
         var component = new ParticleSystemComponent { SimulateInEditor = false };
         var entity = new Entity();
         entity.RootComponent = component;
-        entity.InitializeWithWorld(world);
+        // ADR-0257: the effect plays and updates only while the component is active, so the entity enters the world.
+        ManualEntityEntry.Enter(entity, world);
         component.SetParticleEffectAsset(CreateRuntimeAsset());
         return component;
     }
@@ -237,13 +240,14 @@ public class WorldExecutionPolicyOverrideTests
         SetProperty(world, nameof(World.GameplayProxy), worldProxy);
         var entityProxy = new CountingProxy();
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
         SetProperty(entity, nameof(Entity.GameplayProxy), entityProxy);
+        EditorWorldEditingService.AddEntity(world, entity); // an entity that never entered a world is inactive and is not updated (ADR-0256)
 
         world.BeginPlay();
         entity.Update(0.016f);
 
         Assert.Equal(0, worldProxy.BeginPlays);
+        Assert.Equal(0, entityProxy.BeginPlays);
         Assert.Equal(0, entityProxy.Updates);
     }
 
@@ -255,13 +259,14 @@ public class WorldExecutionPolicyOverrideTests
         SetProperty(world, nameof(World.GameplayProxy), worldProxy);
         var entityProxy = new CountingProxy();
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
         SetProperty(entity, nameof(Entity.GameplayProxy), entityProxy);
+        EditorWorldEditingService.AddEntity(world, entity); // an entity that never entered a world is inactive and is not updated (ADR-0256)
 
         world.BeginPlay();
         entity.Update(0.016f);
 
         Assert.Equal(1, worldProxy.BeginPlays);
+        Assert.Equal(1, entityProxy.BeginPlays); // ADR-0258: the entity is active, so it begins once
         Assert.Equal(1, entityProxy.Updates);
     }
 

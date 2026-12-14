@@ -2,7 +2,7 @@
 
 - **Status**: Accepted (numbered ADR-0086 until 2026-11-08: renumbered when origin/main, whose ADR-0086 records that the engine keeps the last frame and shows it frozen, was merged into main; the decision is unchanged)
 - **Date**: 2026-11-08
-- **Source**: this chantier: `ai-agent/tasks/world-render-buffer-tasks.md` (decisions D1 to D6, settled with the author on 2026-11-08), branch `chantier/world-render-buffer`. Amends ADR-0048 and ADR-0079.
+- **Source**: this chantier: `docs/tasks/world-render-buffer-tasks.md` (decisions D1 to D6, settled with the author on 2026-11-08), branch `chantier/world-render-buffer`. Amends ADR-0048 and ADR-0079.
 
 ## Context
 
@@ -32,3 +32,5 @@
 - The editor manages its own views and has no active virtual resolution, so it ignores the world block, as it ignores the project setting today. The block is read and written, but not yet shown in the inspector.
 - A buffered frame costs one extra full-target draw into the back buffer and one band clear. `BufferedFit` is smoothed, so it is not pixel-exact. `BufferedIntegerFit` at k is expected to match `IntegerFit` at k pixel for pixel for content on whole design pixels, and a GPU test checks it.
 - With shadows enabled, the `_sceneRt` detour of `RenderPipeline` serves back-buffer views only. A buffered view renders shadows without it. Whether that changes their result is to be checked and written here.
+
+See also: ADR-0300 (a world that uses the whole window, and the `NativeFit` mode).

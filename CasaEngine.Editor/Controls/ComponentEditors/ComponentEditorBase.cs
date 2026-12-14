@@ -2,28 +2,31 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Reflection;
 using CasaEngine.Editor.History;
-using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
-using MGUI.Core.UI.Brushes.BorderBrushes;
-using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
-using Microsoft.Xna.Framework;
+using MGUI.Core.UI.Inspector;
 using MonoGame.Extended;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
+/// <summary>
+/// The details of one component, as sections of an <see cref="MGInspector"/> (ADR-0308): the generic sections list the
+/// properties the editor edits (<see cref="EditorInspectorOptions"/>), the specialised editors add their own sections. Every
+/// change goes through the editor history.
+/// </summary>
 public abstract class ComponentEditorBase
 {
     private static readonly EditorHistoryContext DefaultHistoryContext = new(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
 
-    /// <summary>Shared with the remote commands (<see cref="EditorPropertyRules"/>, ADR-0092).</summary>
-    protected static readonly HashSet<string> DefaultUnsupportedPropertyNames = EditorPropertyRules.UnsupportedPropertyNames;
+    private EditorInspectorValueWriter _writer;
 
     protected MGWindow Window { get; }
     protected EntityComponent Component { get; }
@@ -37,24 +40,20 @@ public abstract class ComponentEditorBase
         RefreshRequested = refreshRequested;
     }
 
-    public MGElement CreateView()
+    /// <summary>The sections of the component, one category each, for the inspector of the details panel.</summary>
+    public InspectorTree BuildTree()
     {
-        var root = new MGStackPanel(Window, Orientation.Vertical)
-        {
-            Spacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        BuildEditor(root);
-        return root;
+        var builder = new InspectorBuilder();
+        BuildInspector(builder);
+        return builder.Build();
     }
 
-    public virtual bool TryRefreshFromComponent()
-    {
-        return false;
-    }
+    protected abstract void BuildInspector(InspectorBuilder builder);
 
-    protected abstract void BuildEditor(MGStackPanel root);
+    /// <summary>Called after a property written by a generic section is applied, undone or redone.</summary>
+    protected virtual void OnPropertyApplied(string propertyName)
+    {
+    }
 
     protected MGTextBlock CreateMessage(string text)
     {
@@ -64,98 +63,50 @@ public abstract class ComponentEditorBase
         };
     }
 
-    protected MGTextBlock CreateReadOnlyValue(string text)
-    {
-        return new MGTextBlock(Window, string.IsNullOrWhiteSpace(text) ? "<none>" : text)
-        {
-            WrapText = true,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-    }
-
-    protected MGExpander CreateSection(string headerText, bool isExpanded = true)
-    {
-        var expander = new MGExpander(Window)
-        {
-            IsExpanded = isExpanded,
-        };
-
-        var expanderButtonBackground = expander.ExpanderButtonBackgroundBrush?.Copy() ?? new VisualStateFillBrush(SolidFillBrushes.Transparent);
-        expanderButtonBackground.SetAll(SolidFillBrushes.Transparent);
-        expander.ExpanderButtonBackgroundBrush = expanderButtonBackground;
-        expander.ExpanderButtonBorderBrush = MGUniformBorderBrush.Transparent;
-        expander.ExpanderButtonBorderThickness = new Thickness(0);
-        expander.ExpanderToggleButton.Padding = new Thickness(0);
-
-        expander.Header = new MGTextBlock(Window, headerText)
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        return expander;
-    }
-
-    protected MGGrid CreatePropertyGrid()
-    {
-        var grid = new MGGrid(Window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Top,
-            ColumnSpacing = 8,
-            RowSpacing = 6,
-        };
-
-        grid.AddColumn(GridLength.CreatePixelLength(160));
-        grid.AddColumn(GridLength.CreateWeightedLength(1));
-        return grid;
-    }
-
-    protected int AddPropertyRow(MGGrid grid, int rowIndex, string label, MGElement editor)
-    {
-        grid.AddRow(GridLength.Auto);
-
-        grid.TryAddChild(rowIndex, 0, new MGTextBlock(Window, label)
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        editor.HorizontalAlignment = HorizontalAlignment.Stretch;
-        grid.TryAddChild(rowIndex, 1, editor);
-        return rowIndex + 1;
-    }
-
-    protected MGExpander CreateGenericSection(
+    /// <summary>
+    /// Adds the category <paramref name="headerText"/> with the properties of <paramref name="target"/> the editor edits, less
+    /// <paramref name="excludedPropertyNames"/> and those <paramref name="includeProperty"/> refuses. Returns false, adding
+    /// nothing, when no property is left.
+    /// </summary>
+    protected bool AddGenericSection(
+        InspectorBuilder builder,
         object target,
         string headerText,
         ISet<string> excludedPropertyNames = null,
-        Func<PropertyDescriptor, bool> includeProperty = null)
+        Func<PropertyInfo, bool> includeProperty = null)
     {
-        var grid = CreatePropertyGrid();
-        int rowIndex = 0;
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(target);
 
-        foreach (PropertyDescriptor property in TypeDescriptor.GetProperties(target))
+        Func<PropertyInfo, bool> include = property =>
+            (excludedPropertyNames == null || !excludedPropertyNames.Contains(property.Name))
+            && (includeProperty?.Invoke(property) ?? true);
+        InspectorReflectionOptions options = EditorInspectorOptions.Create(GetWriter(), include);
+        if (!HasShownProperty(target.GetType(), options.Include))
         {
-            if (!CanEditProperty(property, excludedPropertyNames, includeProperty))
-            {
-                continue;
-            }
-
-            var editor = CreatePropertyEditor(target, property);
-            if (editor == null)
-            {
-                continue;
-            }
-
-            rowIndex = AddPropertyRow(grid, rowIndex, property.DisplayName, editor);
+            return false;
         }
 
-        if (rowIndex == 0)
-        {
-            return null;
-        }
+        InspectorReflection.AddProperties(builder.Category(headerText), target, options);
+        return true;
+    }
 
-        var section = CreateSection(headerText);
-        section.SetContent(grid);
-        return section;
+    /// <summary>A property read and written through delegates; each written value is one history entry (<see cref="ApplyValueChange{T}"/>).</summary>
+    protected InspectorProperty<T> CreateProperty<T>(string subject, Func<T> getter, Action<T> setter, Action afterApply = null)
+    {
+        ArgumentNullException.ThrowIfNull(getter);
+        ArgumentNullException.ThrowIfNull(setter);
+        string description = BuildComponentCommandDescription(subject);
+        return new InspectorProperty<T>(getter, value =>
+        {
+            if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+            {
+                return false;
+            }
+
+            ApplyValueChange(description, getter, setter, value, afterApply);
+            return true;
+        });
     }
 
     protected MGComboBox<string> CreateStringCombo(IEnumerable<string> items, string selectedItem, Action<string> onChanged)
@@ -215,20 +166,6 @@ public abstract class ComponentEditorBase
     protected string BuildComponentCommandDescription(string subject)
         => $"Edit {GetDisplayName(Component)} {subject}";
 
-    protected void ApplyPropertyChange(object target, PropertyDescriptor property, object newValue, Action afterApply = null)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-        ArgumentNullException.ThrowIfNull(property);
-
-        EditorWorldOperations.SetProperty(
-            HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext,
-            BuildComponentCommandDescription(property.DisplayName),
-            target,
-            property,
-            newValue,
-            afterApply);
-    }
-
     protected void ApplyValueChange<T>(string description, Func<T> getter, Action<T> setter, T newValue, Action afterApply = null)
     {
         ArgumentNullException.ThrowIfNull(getter);
@@ -254,168 +191,46 @@ public abstract class ComponentEditorBase
             });
     }
 
-    protected virtual MGElement CreatePropertyEditor(object target, PropertyDescriptor property)
+    private EditorHistoryContext EffectiveHistoryContext => HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext;
+
+    private EditorInspectorValueWriter GetWriter()
     {
-        var propertyType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-        var currentValue = property.GetValue(target);
-
-        if (propertyType == typeof(string))
-        {
-            var textBox = new MGTextBox(Window)
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-            };
-            textBox.SetText((string)currentValue ?? string.Empty);
-            textBox.TextChanged += (_, e) => ApplyPropertyChange(target, property, e.NewValue);
-            return textBox;
-        }
-
-        if (propertyType == typeof(bool))
-        {
-            var checkBox = new MGCheckBox(Window)
-            {
-                IsChecked = (bool?)currentValue ?? false,
-            };
-            checkBox.OnCheckStateChanged += (_, e) => ApplyPropertyChange(target, property, e.NewValue ?? false);
-            return checkBox;
-        }
-
-        if (propertyType == typeof(int) || propertyType == typeof(float) || propertyType == typeof(double))
-        {
-            var numericField = new NumericField(Window)
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-            };
-
-            numericField.Value = currentValue switch
-            {
-                int intValue => intValue,
-                float floatValue => floatValue,
-                double doubleValue => (float)doubleValue,
-                _ => 0f,
-            };
-
-            numericField.ValueChanged += (_, value) =>
-            {
-                object converted = propertyType == typeof(int)
-                    ? (int)MathF.Round(value)
-                    : propertyType == typeof(double)
-                        ? value
-                        : value;
-                ApplyPropertyChange(target, property, converted);
-            };
-
-            return numericField;
-        }
-
-        if (propertyType == typeof(Vector3))
-        {
-            if (IsColorLikeProperty(property))
-            {
-                var colorEditor = new Vector3ColorEditor(Window, currentValue is Vector3 vectorColor ? vectorColor : Vector3.Zero);
-                colorEditor.ValueChanged += (_, value) => ApplyPropertyChange(target, property, value);
-                return colorEditor;
-            }
-
-            var vectorEditor = new Vector3Editor(Window)
-            {
-                Value = currentValue is Vector3 vector ? vector : Vector3.Zero,
-            };
-            vectorEditor.ValueChanged += (_, value) => ApplyPropertyChange(target, property, value);
-            return vectorEditor;
-        }
-
-        if (propertyType == typeof(Color))
-        {
-            var colorEditor = new ColorEditor(Window, currentValue is Color color ? color : Color.White);
-            colorEditor.ValueChanged += (_, value) => ApplyPropertyChange(target, property, value);
-            return colorEditor;
-        }
-
-        if (propertyType == typeof(Guid))
-        {
-            if (property.Name.EndsWith("AssetId", StringComparison.OrdinalIgnoreCase))
-            {
-                var selector = new AssetSelector(Window)
-                {
-                    AssetId = currentValue is Guid assetGuid ? assetGuid : Guid.Empty,
-                };
-                selector.AssetChanged += (_, value) => ApplyPropertyChange(target, property, value);
-                return selector;
-            }
-
-            var guidBox = new MGTextBox(Window)
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-            };
-            guidBox.SetText(currentValue is Guid propertyGuid ? propertyGuid.ToString() : Guid.Empty.ToString());
-            guidBox.TextChanged += (_, e) =>
-            {
-                if (Guid.TryParse(e.NewValue, out var parsedGuid))
-                {
-                    ApplyPropertyChange(target, property, parsedGuid);
-                }
-            };
-            return guidBox;
-        }
-
-        if (propertyType.IsEnum)
-        {
-            return CreateStringCombo(Enum.GetNames(propertyType), currentValue?.ToString(), value =>
-            {
-                ApplyPropertyChange(target, property, Enum.Parse(propertyType, value));
-            });
-        }
-
-        return null;
+        _writer ??= new EditorInspectorValueWriter(
+            EffectiveHistoryContext,
+            (target, propertyName) => BuildComponentCommandDescription(GetPropertyDisplayName(target, propertyName)),
+            (_, propertyName) => OnPropertyApplied(propertyName));
+        _writer.Context = EffectiveHistoryContext;
+        return _writer;
     }
 
-    private static bool IsColorLikeProperty(PropertyDescriptor property)
-        => HasColorIndicator(property.Name) || HasColorIndicator(property.DisplayName);
-
-    private static bool HasColorIndicator(string value)
+    private static string GetPropertyDisplayName(object target, string propertyName)
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return false;
-        }
-
-        return value.Contains("color", StringComparison.OrdinalIgnoreCase)
-            || value.Contains("tint", StringComparison.OrdinalIgnoreCase);
+        PropertyInfo property = target?.GetType().GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public);
+        string displayName = property?.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName;
+        return string.IsNullOrWhiteSpace(displayName) ? propertyName : displayName;
     }
 
-    private static bool CanEditProperty(
-        PropertyDescriptor property,
-        ISet<string> excludedPropertyNames,
-        Func<PropertyDescriptor, bool> includeProperty)
+    // Same filter as InspectorReflection: a public getter, no index, not [Browsable(false)], accepted by the options.
+    private static bool HasShownProperty(Type type, Func<PropertyInfo, bool> include)
     {
-        if (!property.IsBrowsable || property.IsReadOnly)
+        foreach (PropertyInfo property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
         {
-            return false;
+            if (property.GetIndexParameters().Length == 0
+                && property.GetMethod is { IsPublic: true }
+                && property.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false
+                && include(property))
+            {
+                return true;
+            }
         }
 
-        if (property.Attributes.OfType<ReadOnlyAttribute>().Any(attribute => attribute.IsReadOnly))
-        {
-            return false;
-        }
-
-        if (DefaultUnsupportedPropertyNames.Contains(property.Name))
-        {
-            return false;
-        }
-
-        if (excludedPropertyNames != null && excludedPropertyNames.Contains(property.Name))
-        {
-            return false;
-        }
-
-        return includeProperty?.Invoke(property) ?? true;
+        return false;
     }
 
     private void ExecuteHistoryCommand(string description, Action execute, Action undo)
     {
         EditorHistoryService.Current.Execute(
-            HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext,
+            EffectiveHistoryContext,
             new EditorDelegateCommand(description, execute, undo));
     }
 }

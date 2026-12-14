@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
@@ -129,6 +130,94 @@ public class ScreenEffectComponentSubmissionTests
         component.SubmitOverlay(renderer, Vector3.Zero, 0, 240, CreateTexture());
 
         Assert.Empty(GetSpriteDatas(renderer));
+    }
+
+    [Theory]
+    [InlineData(ScreenWipeEdge.Left, 20f, 50f, 160f, 240f)]
+    [InlineData(ScreenWipeEdge.Right, 180f, 50f, 160f, 240f)]
+    [InlineData(ScreenWipeEdge.Top, 100f, 110f, 320f, 120f)]
+    [InlineData(ScreenWipeEdge.Bottom, 100f, -10f, 320f, 120f)]
+    public void SubmitOverlay_WithHalfACoverage_QueuesTheHalfOnTheWipeEdge(ScreenWipeEdge edge, float centreX, float centreY, float width, float height)
+    {
+        var renderer = CreateSpriteRenderer();
+        var component = CreateScreenEffectComponent();
+        component.Service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, edge, 0.5f, 0.5f);
+
+        component.SubmitOverlay(renderer, new Vector3(100f, 50f, 0f), 320, 240, CreateTexture());
+
+        var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
+        var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+        Assert.Equal(centreX, worldMatrix.Translation.X, 3);
+        Assert.Equal(centreY, worldMatrix.Translation.Y, 3);
+        Assert.Equal(width, worldMatrix.M11, 2);
+        Assert.Equal(height, worldMatrix.M22, 2);
+    }
+
+    [Fact]
+    public void SubmitOverlay_WithAZeroCoverage_QueuesNothing()
+    {
+        var renderer = CreateSpriteRenderer();
+        var component = CreateScreenEffectComponent();
+        component.Service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 1f, 0f);
+
+        component.SubmitOverlay(renderer, Vector3.Zero, 320, 240, CreateTexture());
+
+        Assert.Empty(GetSpriteDatas(renderer));
+    }
+
+    [Fact]
+    public void SubmitOverlay_WithAPicture_StretchesItsSourceOverTheCoveredArea()
+    {
+        var renderer = CreateSpriteRenderer();
+        var component = CreateScreenEffectComponent();
+        component.Service.StartFadeFrames(255, 255, 255, 255, 255, 255, 255, 255, 0, SpriteBlendMode.Subtractive, ScreenWipeEdge.Top, 0.5f, 0.5f);
+        var picture = CreateTexture();
+        component.SetOverlayPicture(picture, new Rectangle(8, 4, 64, 32));
+
+        component.SubmitOverlay(renderer, new Vector3(100f, 50f, 0f), 320, 240, CreateTexture());
+
+        var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
+        Assert.Same(picture, GetField(entry, "Texture"));
+        var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+        Assert.Equal(100f, worldMatrix.Translation.X, 3);
+        Assert.Equal(110f, worldMatrix.Translation.Y, 3);
+        Assert.Equal(320f, worldMatrix.M11, 2);
+        Assert.Equal(120f, worldMatrix.M22, 2);
+        Assert.Equal(new Color(255, 255, 255, 255), (Color)GetField(entry, "Color"));
+        Assert.Equal(SpriteBlendMode.Subtractive, (SpriteBlendMode)GetField(entry, "BlendMode"));
+    }
+
+    [Fact]
+    public void OverlayPicture_IsKeptByTheServiceAndRemovedByClearOverlayPicture()
+    {
+        var renderer = CreateSpriteRenderer();
+        var component = CreateScreenEffectComponent();
+        var picture = CreateTexture();
+        component.SetOverlayPicture(picture, new Rectangle(0, 0, 4, 4));
+        component.Service.Clear();
+        component.Service.SetOverlay(1, 2, 3, SpriteBlendMode.Additive);
+
+        Assert.Same(picture, component.OverlayPicture);
+
+        component.ClearOverlayPicture();
+        var pixel = CreateTexture();
+        component.SubmitOverlay(renderer, Vector3.Zero, 320, 240, pixel);
+
+        Assert.Null(component.OverlayPicture);
+        var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
+        Assert.Same(pixel, GetField(entry, "Texture"));
+        Assert.Equal(320f, ((Matrix)GetField(entry, "WorldMatrix")).M11, 2);
+    }
+
+    [Fact]
+    public void SetOverlayPicture_RefusesANullPictureAndAnEmptySource()
+    {
+        var component = CreateScreenEffectComponent();
+
+        Assert.Throws<ArgumentNullException>(() => component.SetOverlayPicture(null!, new Rectangle(0, 0, 1, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => component.SetOverlayPicture(CreateTexture(), new Rectangle(0, 0, 0, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => component.SetOverlayPicture(CreateTexture(), new Rectangle(0, 0, 1, -1)));
+        Assert.Null(component.OverlayPicture);
     }
 
     private static SpriteRendererComponent CreateSpriteRenderer()

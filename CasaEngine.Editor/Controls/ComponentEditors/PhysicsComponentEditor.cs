@@ -1,15 +1,19 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using CasaEngine.Editor.History;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
-using MGUI.Core.UI.Containers;
-using MGUI.Core.UI.Containers.Grids;
+using MGUI.Core.UI.Inspector;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
+/// <summary>
+/// The Inspector of a physics component: the simulation and the body definition, then, for a collision component, one group per
+/// collision fixture (shape, local pose, profile, tag). Every value is a property written through the editor history.
+/// </summary>
 public sealed class PhysicsComponentEditor : TransformComponentEditor
 {
     private static readonly HashSet<string> PhysicsExcludedPropertyNames = new(TransformExcludedPropertyNames, StringComparer.OrdinalIgnoreCase)
@@ -28,193 +32,171 @@ public sealed class PhysicsComponentEditor : TransformComponentEditor
     {
     }
 
-    protected override void AddAdditionalSections(MGStackPanel root)
+    protected override void AddAdditionalSections(InspectorBuilder builder)
     {
-        root.TryAddChild(CreatePhysicsSection());
-
-        var shapeSection = CreateShapeSection();
-        if (shapeSection != null)
-        {
-            root.TryAddChild(shapeSection);
-        }
-
-        var genericSection = CreateGenericSection(PhysicsComponent, "Properties", PhysicsExcludedPropertyNames);
-        if (genericSection != null)
-        {
-            root.TryAddChild(genericSection);
-        }
+        AddPhysicsCategory(builder);
+        AddFixturesCategory(builder);
+        AddGenericSection(builder, PhysicsComponent, "Properties", PhysicsExcludedPropertyNames);
     }
 
-    private MGExpander CreatePhysicsSection()
+    private void AddPhysicsCategory(InspectorBuilder builder)
     {
-        var section = CreateSection("Physics");
-        var grid = CreatePropertyGrid();
-        int rowIndex = 0;
+        var category = builder.Category("Physics");
+        category.Property(
+            "SimulatePhysics",
+            CreateProperty("Simulate Physics", () => PhysicsComponent.SimulatePhysics, value => PhysicsComponent.SimulatePhysics = value),
+            "Simulate Physics");
+        category.Property(
+            "PhysicsType",
+            CreateProperty("Physics Type", () => PhysicsComponent.PhysicsDefinition.PhysicsType, value => PhysicsComponent.PhysicsDefinition.PhysicsType = value),
+            "Physics Type");
+        category.Property(
+            "Mass",
+            CreateProperty("Mass", () => PhysicsComponent.PhysicsDefinition.Mass, value => PhysicsComponent.PhysicsDefinition.Mass = value)
+                .WithMetadata(NonNegative(0.1, 0.0)),
+            "Mass");
+        category.Property(
+            "Friction",
+            CreateProperty("Friction", () => PhysicsComponent.PhysicsDefinition.Friction, value => PhysicsComponent.PhysicsDefinition.Friction = value)
+                .WithMetadata(NonNegative(0.05, 0.0)),
+            "Friction");
+        category.Property(
+            "Restitution",
+            CreateProperty("Restitution", () => PhysicsComponent.PhysicsDefinition.Restitution, value => PhysicsComponent.PhysicsDefinition.Restitution = value)
+                .WithMetadata(NonNegative(0.05, 0.0)),
+            "Restitution");
+        // A negative threshold means the body never sleeps.
+        category.Property(
+            "SleepThreshold",
+            CreateProperty("Sleep Threshold", () => PhysicsComponent.PhysicsDefinition.SleepThreshold, value => PhysicsComponent.PhysicsDefinition.SleepThreshold = value)
+                .WithMetadata(NonNegative(0.01, -1.0)),
+            "Sleep Threshold");
+        category.Property(
+            "ApplyGravity",
+            CreateProperty("Apply Gravity", () => PhysicsComponent.PhysicsDefinition.ApplyGravity, value => PhysicsComponent.PhysicsDefinition.ApplyGravity = value),
+            "Apply Gravity");
 
-        var simulatePhysicsCheckBox = new MGCheckBox(Window)
-        {
-            IsChecked = PhysicsComponent.SimulatePhysics,
-        };
-        simulatePhysicsCheckBox.OnCheckStateChanged += (_, e) => ApplyValueChange(
-            BuildComponentCommandDescription("Simulate Physics"),
-            () => PhysicsComponent.SimulatePhysics,
-            value => PhysicsComponent.SimulatePhysics = value,
-            e.NewValue ?? false);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Simulate Physics", simulatePhysicsCheckBox);
+        // The definition has no debug color until one is picked: the row shows white, and an undo puts "none" back.
+        string description = BuildComponentCommandDescription("Debug Color");
+        category.Property(
+            "DebugColor",
+            new InspectorProperty<Color>(
+                () => PhysicsComponent.PhysicsDefinition.DebugColor ?? Color.White,
+                value =>
+                {
+                    if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+                    {
+                        return false;
+                    }
 
-        var physicsTypeCombo = CreateStringCombo(Enum.GetNames(typeof(PhysicsType)), PhysicsComponent.PhysicsDefinition.PhysicsType.ToString(), value =>
-        {
-            ApplyValueChange(
-                BuildComponentCommandDescription("Physics Type"),
-                () => PhysicsComponent.PhysicsDefinition.PhysicsType,
-                nextValue => PhysicsComponent.PhysicsDefinition.PhysicsType = nextValue,
-                Enum.Parse<PhysicsType>(value));
-        });
-        rowIndex = AddPropertyRow(grid, rowIndex, "Physics Type", physicsTypeCombo);
-
-        rowIndex = AddNumericDefinitionRow(grid, rowIndex, "Mass", PhysicsComponent.PhysicsDefinition, () => PhysicsComponent.PhysicsDefinition.Mass, value => PhysicsComponent.PhysicsDefinition.Mass = value, 0.1f, 0f);
-        rowIndex = AddNumericDefinitionRow(grid, rowIndex, "Friction", PhysicsComponent.PhysicsDefinition, () => PhysicsComponent.PhysicsDefinition.Friction, value => PhysicsComponent.PhysicsDefinition.Friction = value, 0.05f, 0f);
-        rowIndex = AddNumericDefinitionRow(grid, rowIndex, "Restitution", PhysicsComponent.PhysicsDefinition, () => PhysicsComponent.PhysicsDefinition.Restitution, value => PhysicsComponent.PhysicsDefinition.Restitution = value, 0.05f, 0f);
-        rowIndex = AddNumericDefinitionRow(grid, rowIndex, "Sleep Threshold", PhysicsComponent.PhysicsDefinition, () => PhysicsComponent.PhysicsDefinition.SleepThreshold, value => PhysicsComponent.PhysicsDefinition.SleepThreshold = value, 0.01f, -1f);
-
-        var applyGravityCheckBox = new MGCheckBox(Window)
-        {
-            IsChecked = PhysicsComponent.PhysicsDefinition.ApplyGravity,
-        };
-        applyGravityCheckBox.OnCheckStateChanged += (_, e) => ApplyValueChange(
-            BuildComponentCommandDescription("Apply Gravity"),
-            () => PhysicsComponent.PhysicsDefinition.ApplyGravity,
-            value => PhysicsComponent.PhysicsDefinition.ApplyGravity = value,
-            e.NewValue ?? false);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Apply Gravity", applyGravityCheckBox);
-
-        var debugColorEditor = new ColorEditor(Window, PhysicsComponent.PhysicsDefinition.DebugColor ?? Microsoft.Xna.Framework.Color.White);
-        debugColorEditor.ValueChanged += (_, value) => ApplyValueChange(
-            BuildComponentCommandDescription("Debug Color"),
-            () => PhysicsComponent.PhysicsDefinition.DebugColor,
-            nextValue => PhysicsComponent.PhysicsDefinition.DebugColor = nextValue,
-            value);
-        AddPropertyRow(grid, rowIndex, "Debug Color", debugColorEditor);
-
-        section.SetContent(grid);
-        return section;
+                    ApplyValueChange<Color?>(description, () => PhysicsComponent.PhysicsDefinition.DebugColor, nextValue => PhysicsComponent.PhysicsDefinition.DebugColor = nextValue, value);
+                    return true;
+                }),
+            "Debug Color");
     }
 
-    private MGExpander CreateShapeSection()
+    private void AddFixturesCategory(InspectorBuilder builder)
     {
-        if (PhysicsComponent is not CollisionComponent collisionComponent)
+        if (PhysicsComponent is not CollisionComponent collisionComponent || collisionComponent.Fixtures.Count == 0)
         {
-            return null;
+            return;
         }
 
-        var grid = CreatePropertyGrid();
-        int rowIndex = 0;
-
+        var category = builder.Category("CollisionFixtures", "Collision Fixtures");
         for (int fixtureIndex = 0; fixtureIndex < collisionComponent.Fixtures.Count; fixtureIndex++)
         {
-            var fixture = collisionComponent.Fixtures[fixtureIndex];
+            ColliderFixture fixture = collisionComponent.Fixtures[fixtureIndex];
             string prefix = $"Fixture {fixtureIndex}";
+            var group = category.Group($"Fixture{fixtureIndex}", prefix);
 
-            rowIndex = AddPropertyRow(grid, rowIndex, prefix, new MGTextBlock(Window, GetShapeTypeLabel(fixture)));
-            rowIndex = AddShapeRows(grid, rowIndex, fixture, prefix);
+            string shapeLabel = GetShapeTypeLabel(fixture);
+            group.Property("Shape", new InspectorProperty<string>(() => shapeLabel), "Shape");
+            AddShapeProperties(group, fixture, prefix);
 
-            var localPositionEditor = new Vector3Editor(Window)
-            {
-                Value = fixture.LocalPosition,
-            };
-            localPositionEditor.ValueChanged += (_, value) => ApplyValueChange(
-                BuildComponentCommandDescription($"{prefix} Local Position"),
-                () => fixture.LocalPosition,
-                nextValue => fixture.LocalPosition = nextValue,
-                value);
-            rowIndex = AddPropertyRow(grid, rowIndex, "Local Position", localPositionEditor);
+            group.Property(
+                "LocalPosition",
+                CreateProperty($"{prefix} Local Position", () => fixture.LocalPosition, value => fixture.LocalPosition = value).WithDefaultValue(Vector3.Zero),
+                "Local Position");
 
-            var localRotationEditor = new Vector3Editor(Window)
-            {
-                Value = ToEulerDegrees(fixture.LocalRotation),
-            };
-            localRotationEditor.ValueChanged += (_, value) => ApplyValueChange(
-                BuildComponentCommandDescription($"{prefix} Local Rotation"),
-                () => fixture.LocalRotation,
-                nextValue => fixture.LocalRotation = nextValue,
-                FromEulerDegrees(value));
-            rowIndex = AddPropertyRow(grid, rowIndex, "Local Rotation", localRotationEditor);
+            // Euler angles in degrees, edited as the quaternion of the fixture. No default value: the angles of the identity do not
+            // always read back as zero.
+            InspectorProperty<Quaternion> rotation = CreateProperty($"{prefix} Local Rotation", () => fixture.LocalRotation, value => fixture.LocalRotation = value);
+            group.Property(
+                "LocalRotation",
+                new InspectorProperty<Vector3>(
+                    () => ToEulerDegrees(fixture.LocalRotation),
+                    value => rotation.TrySetValue(FromEulerDegrees(value))),
+                "Local Rotation");
 
-            rowIndex = AddStringRow(grid, rowIndex, "Collision Profile", $"{prefix} Collision Profile",
-                () => fixture.ProfileName, value => fixture.ProfileName = value);
-
-            rowIndex = AddStringRow(grid, rowIndex, "Tag", $"{prefix} Tag",
-                () => fixture.Tag, value => fixture.Tag = value);
+            group.Property(
+                "CollisionProfile",
+                CreateOptionalTextProperty($"{prefix} Collision Profile", () => fixture.ProfileName, value => fixture.ProfileName = value),
+                "Collision Profile");
+            group.Property(
+                "Tag",
+                CreateOptionalTextProperty($"{prefix} Tag", () => fixture.Tag, value => fixture.Tag = value),
+                "Tag");
         }
-
-        if (rowIndex == 0)
-        {
-            return null;
-        }
-
-        var section = CreateSection("Collision Fixtures");
-        section.SetContent(grid);
-        return section;
     }
 
-    private static string GetShapeTypeLabel(ColliderFixture fixture)
-    {
-        return fixture.Shape == null ? "<none>" : Enum.GetName(fixture.Shape.Type);
-    }
-
-    private int AddShapeRows(MGGrid grid, int rowIndex, ColliderFixture fixture, string prefix)
+    private void AddShapeProperties(InspectorNodeBuilder group, ColliderFixture fixture, string prefix)
     {
         switch (fixture.Shape)
         {
             case Box box:
-            {
-                var sizeEditor = new Vector3Editor(Window)
-                {
-                    Value = box.Size,
-                };
-                sizeEditor.ValueChanged += (_, value) => ApplyValueChange(
-                    BuildComponentCommandDescription($"{prefix} Box Size"),
-                    () => box.Size,
-                    nextValue => box.Size = nextValue,
-                    value);
-                return AddPropertyRow(grid, rowIndex, "Box Size", sizeEditor);
-            }
+                group.Property(
+                    "BoxSize",
+                    CreateProperty($"{prefix} Box Size", () => box.Size, value => box.Size = value),
+                    "Box Size");
+                break;
 
             case Sphere sphere:
-                return AddNumericShapeRow(grid, rowIndex, "Radius", $"{prefix} Radius", () => sphere.Radius, value => sphere.Radius = value);
+                AddNumericShapeProperty(group, "Radius", $"{prefix} Radius", () => sphere.Radius, value => sphere.Radius = value);
+                break;
 
             case Capsule capsule:
-                rowIndex = AddNumericShapeRow(grid, rowIndex, "Radius", $"{prefix} Capsule Radius", () => capsule.Radius, value => capsule.Radius = value);
-                return AddNumericShapeRow(grid, rowIndex, "Length", $"{prefix} Capsule Length", () => capsule.Length, value => capsule.Length = value);
+                AddNumericShapeProperty(group, "Radius", $"{prefix} Capsule Radius", () => capsule.Radius, value => capsule.Radius = value);
+                AddNumericShapeProperty(group, "Length", $"{prefix} Capsule Length", () => capsule.Length, value => capsule.Length = value);
+                break;
 
             case Cylinder cylinder:
-                rowIndex = AddNumericShapeRow(grid, rowIndex, "Radius", $"{prefix} Cylinder Radius", () => cylinder.Radius, value => cylinder.Radius = value);
-                return AddNumericShapeRow(grid, rowIndex, "Length", $"{prefix} Cylinder Length", () => cylinder.Length, value => cylinder.Length = value);
-
-            default:
-                return rowIndex;
+                AddNumericShapeProperty(group, "Radius", $"{prefix} Cylinder Radius", () => cylinder.Radius, value => cylinder.Radius = value);
+                AddNumericShapeProperty(group, "Length", $"{prefix} Cylinder Length", () => cylinder.Length, value => cylinder.Length = value);
+                break;
         }
     }
 
-    private int AddNumericShapeRow(MGGrid grid, int rowIndex, string label, string commandSubject, Func<float> getter, Action<float> setter)
+    private void AddNumericShapeProperty(InspectorNodeBuilder group, string name, string commandSubject, Func<float> getter, Action<float> setter)
     {
-        var editor = new NumericField(Window, step: 0.1f, min: 0f)
-        {
-            Value = getter(),
-        };
-        editor.ValueChanged += (_, value) => ApplyValueChange(BuildComponentCommandDescription(commandSubject), getter, setter, value);
-        return AddPropertyRow(grid, rowIndex, label, editor);
+        group.Property(
+            name,
+            CreateProperty(commandSubject, getter, setter).WithMetadata(NonNegative(0.1, 0.0)),
+            name);
     }
 
-    private int AddStringRow(MGGrid grid, int rowIndex, string label, string commandSubject, Func<string> getter, Action<string> setter)
+    /// <summary>A text that may be null in the component (no profile, no tag): the row shows it empty, and an undo puts null back.</summary>
+    private InspectorProperty<string> CreateOptionalTextProperty(string subject, Func<string> getter, Action<string> setter)
     {
-        var textBox = new MGTextBox(Window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        textBox.SetText(getter() ?? string.Empty);
-        textBox.TextChanged += (_, e) => ApplyValueChange(BuildComponentCommandDescription(commandSubject), getter, setter, e.NewValue);
-        return AddPropertyRow(grid, rowIndex, label, textBox);
+        string description = BuildComponentCommandDescription(subject);
+        return new InspectorProperty<string>(
+            () => getter() ?? string.Empty,
+            value =>
+            {
+                if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+                {
+                    return false;
+                }
+
+                ApplyValueChange(description, getter, setter, value);
+                return true;
+            });
+    }
+
+    private static InspectorPropertyMetadata NonNegative(double step, double minimum) => new() { Minimum = minimum, Step = step };
+
+    private static string GetShapeTypeLabel(ColliderFixture fixture)
+    {
+        return fixture.Shape == null ? "<none>" : Enum.GetName(fixture.Shape.Type);
     }
 
     private static Vector3 ToEulerDegrees(Quaternion rotation)
@@ -232,15 +214,5 @@ public sealed class PhysicsComponentEditor : TransformComponentEditor
             MathHelper.ToRadians(eulerDegrees.Y),
             MathHelper.ToRadians(eulerDegrees.X),
             MathHelper.ToRadians(eulerDegrees.Z));
-    }
-
-    private int AddNumericDefinitionRow(MGGrid grid, int rowIndex, string label, PhysicsDefinition definition, Func<float> getter, Action<float> setter, float step, float min)
-    {
-        var editor = new NumericField(Window, step: step, min: min)
-        {
-            Value = getter(),
-        };
-        editor.ValueChanged += (_, value) => ApplyValueChange(BuildComponentCommandDescription(label), getter, setter, value);
-        return AddPropertyRow(grid, rowIndex, label, editor);
     }
 }

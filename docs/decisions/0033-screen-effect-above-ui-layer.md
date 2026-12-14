@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-19
-- **Source**: `ai-agent/tasks/screen-effect-above-ui-tasks.md` (this chantier: plan approved by the
+- **Source**: `docs/tasks/archive/screen-effect-above-ui-tasks.md` (this chantier: plan approved by the
   author on 2026-09-19, decisions D1-D5, Phase 0-1 notes for T0.1 and T1.1)
 
 ## Context

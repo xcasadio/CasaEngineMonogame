@@ -20,6 +20,12 @@ namespace CasaEngine.Framework.Rendering;
 /// </summary>
 public class OverlayViewPipeline : IViewRenderPipeline
 {
+    /// <summary>
+    /// When true, the opaque pass draws the entities whose <c>IsVisible</c> is false, without changing them. False by
+    /// default: only a view that edits its world asks for it.
+    /// </summary>
+    public bool DrawsHiddenEntities { get; set; }
+
     // ---- Overlay delegates (injected by the editor host) ----
 
     /// <summary>
@@ -97,12 +103,16 @@ public class OverlayViewPipeline : IViewRenderPipeline
         in RenderFrame                        frame,
         IReadOnlyList<IViewFlushableRenderer> renderers)
     {
-        view.World.Draw(in frame);
-
-        foreach (var renderer in renderers)
+        if (DrawsHiddenEntities)
         {
-            renderer.Flush(in frame, view.RenderStats);
+            view.World.Draw(in frame, true);
         }
+        else
+        {
+            view.World.Draw(in frame);
+        }
+
+        DefaultViewPipeline.FlushRenderers(graphicsDevice, view, in frame, renderers);
     }
 
     /// <summary>

@@ -1,5 +1,10 @@
 # Global Editor History
 
+> **Status:** Implemented
+> **Verified against:** `6d3557a9`
+> **Summary:** The global undo/redo system of the editor shell: one history stack per authoring context, grouping rules, dirty tracking, reversible content browser operations and how to plug a new panel in.
+> **Code:** `EditorHistoryService`, `EditorHistoryContext`, `EditorDirtyStateService`, `CasaEngine.EditorServices/History/`
+
 This document describes the global undo/redo system used by the editor shell.
 
 ## Goals
@@ -11,15 +16,15 @@ This document describes the global undo/redo system used by the editor shell.
 
 ## History Contexts
 
-The editor uses one history stack per authoring context:
+The editor uses one history stack per authoring context (`EditorHistoryContext`, kind `EditorHistoryContextKind`):
 
-- `World`
-- one stack per open `UIScreen` document
-- one stack per open material document
-- one stack per open audio mixer document (`.audioMixer`, see [audio-mixer-panel.md](audio-mixer-panel.md))
-- one shared `ContentBrowser` tooling context
+- `World`;
+- one stack per open document of each document kind: `UIScreen`, `Material`, `Entity`, `Animation2d`, `Sprite`, `AnimationClip`, `Particle`, `TileMap`, `AudioMixer` (`.audioMixer`, see [audio-mixer-panel.md](audio-mixer-panel.md)), `Texture`, `StaticModel`, `Cutscene`;
+- one shared `ContentBrowser` tooling context.
 
-The shell resolves the active stack from the active dock panel and routes `Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`, and the `Edit` menu to that context.
+`EditorHistoryService.IsSuspended` turns `Execute`, `Undo` and `Redo` off; the editor sets it during a Play session ([play-in-editor.md](play-in-editor.md)).
+
+The shell resolves the active stack from the active dock panel (`EditorHistoryService.SetActiveContext`) and routes `Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z` and the `Edit` menu to it (`GameEditor`).
 
 ## Core Types
 
@@ -61,7 +66,7 @@ Material documents also keep a serialized authoring snapshot so local preview ed
 
 ## Content Browser Specifics
 
-The content browser now uses reversible file operations backed by:
+The content browser uses reversible file operations backed by:
 
 - `CasaEngine.Editor.ContentBrowser.Services.FileOperationService`
 - `CasaEngine.Editor.ContentBrowser.Services.ContentBrowserTrashService`
@@ -87,6 +92,6 @@ When adding a new editable panel:
 
 ## Validation
 
-Use the bounded smoke checklist in `ai-agent/audits/editor-history-smoke.md` together with a targeted solution build:
+Use the bounded smoke checklist in `docs/audits/editor-history-smoke.md` together with a targeted solution build:
 
 - `dotnet build CasaEngine.Editor.MonoGame.sln -clp:"ErrorsOnly;Summary"`

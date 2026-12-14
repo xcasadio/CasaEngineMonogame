@@ -33,6 +33,24 @@
       ]
     },
     {
+      "name": "Native",
+      "actions": [
+        {
+          "type": "change_world",
+          "target": "NativeWorld.world"
+        }
+      ]
+    },
+    {
+      "name": "Window",
+      "actions": [
+        {
+          "type": "change_world",
+          "target": "WindowWorld.world"
+        }
+      ]
+    },
+    {
       "name": "Quit",
       "actions": [
         {

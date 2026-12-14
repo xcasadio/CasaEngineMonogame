@@ -5,6 +5,7 @@ using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
+using CasaEngine.Tests.Physics;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -87,7 +88,8 @@ public class ParticleRuntimeStabilityTests
         entity = new Entity();
         var component = new ParticleSystemComponent();
         entity.RootComponent = component;
-        entity.InitializeWithWorld(world);
+        // ADR-0257: the effect plays and updates only while the component is active, so the entity enters the world.
+        ManualEntityEntry.Enter(entity, world);
         return component;
     }
 

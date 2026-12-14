@@ -24,6 +24,10 @@ public sealed class EditorAutomationOptions
     public string SetParticlePropertyKey { get; private set; }
     public string SetParticlePropertyValue { get; private set; }
     public bool ParticleUndoRedoSmoke { get; private set; }
+
+    /// <summary>The undo smoke of a document opened by <c>--open-asset</c> (<c>--document-undo-smoke</c>, ADR-0315): a sound, a texture, a
+    /// static model or a sprite is edited, undone, redone, reloaded and closed, and each step is reported in the diagnostics.</summary>
+    public bool DocumentUndoSmoke { get; private set; }
     public string SetMaterialPropertyKey { get; private set; }
     public string SetMaterialPropertyValue { get; private set; }
     /// <summary>Sampler field of a <c>.texture</c> asset to change (<c>--set-texture-sampler &lt;key&gt;=&lt;value&gt;</c>), by its JSON key.</summary>
@@ -82,6 +86,9 @@ public sealed class EditorAutomationOptions
     /// <summary>True when the sound of the cutscene preview is turned on before any play or seek (<c>--cutscene-preview-sound</c>).</summary>
     public bool CutscenePreviewSound { get; private set; }
 
+    /// <summary>True when the opened animation clip document switches its preview to the blend mode (<c>--animation-clip-blend</c>).</summary>
+    public bool AnimationClipBlend { get; private set; }
+
     /// <summary>
     /// The armed input the cutscene preview simulates once the other transport steps are done (<c>--cutscene-preview-input</c>),
     /// or null when the option is absent or has no name. Ignored when <see cref="CutscenePreviewStop"/> is set, as the resume is.
@@ -114,6 +121,7 @@ public sealed class EditorAutomationOptions
         || !string.IsNullOrWhiteSpace(DropParticleAssetPath)
         || !string.IsNullOrWhiteSpace(SetParticlePropertyKey)
         || ParticleUndoRedoSmoke
+        || DocumentUndoSmoke
         || !string.IsNullOrWhiteSpace(SetMaterialPropertyKey)
         || !string.IsNullOrWhiteSpace(SetTextureSamplerKey)
         || !string.IsNullOrWhiteSpace(SetStaticModelMaterialMeshIndex)
@@ -132,6 +140,7 @@ public sealed class EditorAutomationOptions
         || CutsceneEditOperations.Length > 0
         || CutscenePreviewResume
         || CutscenePreviewSound
+        || AnimationClipBlend
         || !string.IsNullOrWhiteSpace(CutscenePreviewInput)
         || !string.IsNullOrWhiteSpace(ScreenshotOutputPath)
         || CaptureDelaySpecified;
@@ -255,6 +264,10 @@ public sealed class EditorAutomationOptions
                     options.ParticleUndoRedoSmoke = true;
                     break;
 
+                case "--document-undo-smoke":
+                    options.DocumentUndoSmoke = true;
+                    break;
+
                 case "--set-screen-property":
                     // <NodeName>:<Property>=<Value> -- node name before the first ':', property name
                     // before the first '=' found after it, value after that '='.
@@ -352,6 +365,10 @@ public sealed class EditorAutomationOptions
 
                 case "--cutscene-preview-sound":
                     options.CutscenePreviewSound = true;
+                    break;
+
+                case "--animation-clip-blend":
+                    options.AnimationClipBlend = true;
                     break;
 
                 case "--cutscene-preview-input":

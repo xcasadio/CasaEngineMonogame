@@ -244,4 +244,29 @@ public class VirtualResolutionRuntimeTests
         Assert.Equal(cameraA.Zoom, cameraB.Zoom);
         Assert.Equal(cameraA.Viewport, cameraB.Viewport);
     }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void ShouldFollowUserResize_ForAVirtualResolutionOrAWorldThatUsesTheWindow(bool active, bool usesWindow, bool expected)
+        => Assert.Equal(expected, VirtualResolutionRuntime.ShouldFollowUserResize(active, usesWindow));
+
+    [Fact]
+    public void AResize_OfAWorldThatUsesTheWindow_GivesTheViewAndItsCameraTheNewWindow()
+    {
+        // ADR-0300: a world that uses the whole window has no active resolution; a user resize sizes its single view and
+        // its camera to the new window, as without any setting.
+        var camera = new PerspectiveCameraComponent();
+        camera.OnScreenResized(1092, 720);
+        var surface = new BackBufferSurface(new Rectangle(0, 0, 1092, 720));
+        var view = new RenderView(new World(), camera, surface);
+
+        VirtualResolutionRuntime.ResizeSingleBackBufferView(view, surface, 1920, 1080, virtualResolution: null);
+
+        Assert.Equal(new Rectangle(0, 0, 1920, 1080), surface.ViewportRect);
+        Assert.Equal(1920, camera.Viewport.Width);
+        Assert.Equal(1080, camera.Viewport.Height);
+    }
 }

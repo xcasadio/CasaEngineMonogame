@@ -1,13 +1,17 @@
-# Couches à cellules CasaEngine — V1 (mécanisme)
+# Couches à cellules CasaEngine (mécanisme)
 
-Le mécanisme moteur derrière le mode **cellulaire** des fonds d'Alundra (`docs/plan-e9d-mode-cellulaire.md`)
-: le second des deux modes de rendu de fond de l'original (`Mode == 2`), jamais porté jusqu'ici. Contrairement
+> **Status:** Implemented
+> **Verified against:** `bf5aa3c2`
+> **Summary:** `CellularLayerService` and `CellularLayerComponent` implement cellular background layers (up to 200 independent sprite cells per layer with drift, period, parallax and wave motion); the document covers cell types, per-tick rules, depth, blending and limits.
+> **Code:** `CasaEngine/Framework/Rendering/CellularLayers/CellularLayerService.cs`, `CasaEngine/Framework/Application/Components/CellularLayerComponent.cs`
+
+Le mécanisme moteur derrière le mode **cellulaire** des fonds d'Alundra
+: le second des deux modes de rendu de fond de l'original (`Mode == 2`). Contrairement
 au mode défilant ([scrolling-layers.md](scrolling-layers.md)), une couche cellulaire n'est pas une texture
 pleine tuilée mais jusqu'à 200 rectangles indépendants, chacun son propre sprite, chacun sa propre dérive,
 sa propre période, sa propre parallaxe caméra. **Couple parallèle, pas une extension** : les deux mécanismes
 partagent seulement les fonctions pures et la plomberie de tri/fusion existante
-(`RenderSortKey2D`/`SpriteBlendMode`/`RenderPass2D`) — `ScrollingLayerService` n'est pas déformé
-(plan-e9d-mode-cellulaire.md D3).
+(`RenderSortKey2D`/`SpriteBlendMode`/`RenderPass2D`) — `ScrollingLayerService` n'est pas déformé.
 
 **Moteur = mécanisme, DLL = politique** : ce service ne sait pas ce qu'est un compagnon `.backdrop.json`
 ni comment construire les couches — cette traduction reste dans la DLL consommatrice, exactement comme
@@ -27,12 +31,12 @@ Point d'entrée depuis le jeu : `game.CellularLayerComponent.Service`.
 
 ## 2. Quatre types de cellule
 
-`CellularCellType` (Alundra `ScrollScreen.cs:369-375`) — volontairement non contiguë, pas de valeur 3 :
+`CellularCellType` — volontairement non contiguë, pas de valeur 3 :
 
 | Type | Comportement |
 |---|---|
 | `Normal` (0) | dérive (`DX`/`DY`) + pas de période, parallaxe caméra, enroulement sur les deux axes dans l'écran 320×240 |
-| `ScriptTrack` (1) | `case` au corps vide dans l'original : **ne dessine rien, n'avance aucun état** (D5 — gelé, zéro occurrence sur 8360 cellules mesurées) |
+| `ScriptTrack` (1) | `case` au corps vide dans l'original : **ne dessine rien, n'avance aucun état** (gelé, voir §8) |
 | `FallRespawn` (2) | même dérive et même enroulement en X que `Normal`, mais **aucun enroulement en Y** — une cellule qui dépasse le bas de l'écran réapparaît en haut à une abscisse aléatoire |
 | `WaveX` (4) | **sans état**, ignore totalement la parallaxe caméra, ne bouge jamais en Y — sa position X vient de deux échantillons d'une table `WaveLut` par carte, combinés par une formule fixe |
 
@@ -139,35 +143,32 @@ l'original est un `break` **dans un `case` de `switch`** (`GraphicManager.cs:119
 
 ## 7. La fenêtre source est animée
 
-Comme le mécanisme frère (§1.5 bis du plan), la ligne échantillonnée dans la planche 256×256 n'est pas
+La ligne échantillonnée dans la planche 256×256 n'est pas
 `V0` seul mais `(V0 + phase) & 0xFF`, avec `phase = (AnimFrameCounter << 8) / AnimNum` — calculée par
 couche, par tick, avant la boucle des cellules, et lue par `CellularLayerComponent.Submit` via
 `CellularLayerService.ComputeSourceV`.
 
-## 8. `ScriptTrack` — gelé (D5)
+## 8. `ScriptTrack` — gelé
 
-`case` au corps vide dans l'original : ne dessine rien, n'avance aucun état. Zéro occurrence sur les
-8360 cellules mesurées du corpus. Transcrit comme un `case` explicite qui ne fait rien, avec le
-commentaire disant pourquoi — même politique que `ScrollingLayerService`'s D-E9b-14 pour son propre
-opcode inaccessible.
+`case` au corps vide dans l'original : ne dessine rien, n'avance aucun état. Transcrit comme un `case` explicite
+(`CellularLayerService.AdvanceLayerOneTick`) qui met seulement `ShouldDraw = false`.
 
-## 9. Profondeur (D6)
+> **Unverified:** the claim of zero `ScriptTrack` cells in the shipped corpus (8360 cells measured) concerns the game's converted data, which is not in this repository.
+
+## 9. Profondeur
 
 `CellularLayerComponent.Submit` dérive la passe de rendu depuis `CellularLayerDefinition.Ground`,
-exactement la même politique déjà exercée par 86 des 132 couches du mode défilant
-(`AlundraBackdropStage.BuildDefinitions`) : `Ground = true` → `RenderPass2D.Effects` (avant-plan, sous
+même politique que les couches du mode défilant (la DLL traduit `Ground` en passe) : `Ground = true` → `RenderPass2D.Effects` (avant-plan, sous
 l'UI) ; `Ground = false` → `RenderPass2D.Background`, avec le même recul en Z par
 `CellularLayerConfiguration.BackgroundDepth` que `ScrollingLayerConfiguration.BackgroundDepth`
-(D-E9c-5). **Les 92 couches cellulaires livrées mesurent toutes `Ground = true`** : la branche
-`Background`/recul existe pour la parité d'architecture, mais n'est exercée aujourd'hui par aucune
-donnée du corpus.
+(voir [scrolling-layers.md](scrolling-layers.md) §4).
 
-## 10. Cuisson des planches (D2, convertisseur)
+> **Unverified:** that all 92 shipped cellular layers have `Ground = true` (so the `Background` branch is unused by the corpus) concerns the game's converted data, which is not in this repository.
 
-Aucun pixel ne sortait du convertisseur pour le mode cellulaire avant ce chantier. `CellularLayerDefinition.SheetTextureAssetIds`
-porte désormais un id de texture par `PalDex` réellement employé par les cellules de la couche (jusqu'à
-8 par carte) — la planche 256×256 décodée entière, sans remappage d'UV (`BackdropImageBuilder`,
-convertisseur). `CellularLayerComponent.ResolveTextures` les résout dans le même style que le mécanisme
+## 10. Planches de texture
+
+`CellularLayerDefinition.SheetTextureAssetIds` porte un id de texture par `PalDex` réellement employé par les cellules de la couche (jusqu'à
+8 par carte, d'après le convertisseur du jeu) — la planche 256×256 décodée entière, sans remappage d'UV. `CellularLayerComponent.ResolveTextures` les résout dans le même style que le mécanisme
 frère résout ses trames de V-animation, sauf qu'il n'y a pas de repli en chaîne : chaque `PalDex` est
 indépendant, un id nul ou une texture qui échoue à charger désactive seulement les cellules qui la
 référencent, jamais la couche entière.
@@ -177,13 +178,13 @@ référencent, jamais la couche entière.
 Même règle que le mécanisme frère : `Submit` ne lit jamais `GraphicsDevice`, le rectangle de ciseaux est
 un paramètre résolu une fois par frame par `Update`. Chaque couche porte son propre `SpriteBlendMode`/
 teinte (politique DLL), lus directement depuis `CellularLayerDefinition.Blend`/`Tint` — aucune
-résolution supplémentaire ici, elle appartient à la DLL. Une couche qui porte un `PsxSemiTransparency`
+résolution supplémentaire ici, elle appartient à la DLL. Un avertissement est journalisé pour une planche qui échoue à charger. Une couche qui porte un `PsxSemiTransparency`
 autre que `None` (ADR-0053, qui étend ADR-0051 aux couches de fond) ignore son `Blend` : chaque cellule
 est soumise en deux entrées de même clé (la clé par cellule d'ADR-0052 est gardée) sur deux fenêtres
 d'alpha brut disjointes, les texels opaques à l'état opaque puis les texels STP à l'état du mode ; voir
 `sprite-psx-semi-transparency.md`. Un mode `None` (défaut) garde une entrée par cellule au `Blend` de la couche.
 
-## 12. Limites connues (V1)
+## 12. Limites connues
 
 - **Pas d'éditeur, pas de sérialisation** : le format `.backdrop.json` reste lu par la DLL.
 - **`CellularLayerComponent.RandomSource` doit être câblé par la DLL** avant qu'une couche `FallRespawn`
@@ -191,10 +192,11 @@ d'alpha brut disjointes, les texels opaques à l'état opaque puis les texels ST
   réapparaissent à l'abscisse 0). Une carte sans cellule `FallRespawn` n'atteint jamais ce chemin.
 - **Une seule caméra active à la fois**, comme le mécanisme frère.
 - **`Submit` ne soumet rien sans poussée reçue** (`FramesPushed == 0`).
-- Les 8 champs `Cellular`/16 champs `Cell` sortis par le convertisseur sont copiés 1:1 ; les deux octets
-  morts de l'original (`Unused0`/`Unused1`) ne sont pas représentés.
+- Les deux octets morts de l'original (`Unused0`/`Unused1`) ne sont pas représentés dans `CellularCellDefinition`.
 
-## 13. Masque d'une couche (E19.k2, ADR-0049)
+  > **Unverified:** that the converter's 8 `Cellular` fields and 16 `Cell` fields are copied 1:1 (and "up to 8 sheets per map" in §10) concerns the converter, which is not in this repository.
+
+## 13. Masque d'une couche (ADR-0049)
 
 `SetLayerActive(layerId, active)` éteint ou rallume toute couche dont `LayerId` vaut `layerId` (l'identifiant donné
 par le jeu, pas la position dans le tableau ; un identifiant absent est sans effet). Une couche éteinte est
@@ -203,7 +205,7 @@ aucune valeur du flux aléatoire pour elle (le compteur des vagues, lui, est cel
 compter : ADR-0052 amende ADR-0049 sur ce point) ; `CellularLayerComponent.Submit` n'en soumet aucune cellule. `SetLayers`
 et `Clear` remettent toutes les couches actives. `IsLayerActive(index)` lit l'état d'une couche par sa position.
 
-## 14. Ordre de dessin des cellules (E19.m3, ADR-0052)
+## 14. Ordre de dessin des cellules (ADR-0052)
 
 Chaque cellule reçoit sa propre clé de tri, `LocalSortOffset = -indice` : la cellule 0 est dessinée en dernier, dessus,
 comme dans l'original qui insère chaque cellule en tête du même créneau de sa table d'ordre. L'ordre ne dépend donc pas

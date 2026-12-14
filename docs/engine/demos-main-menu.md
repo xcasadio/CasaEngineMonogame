@@ -1,5 +1,10 @@
 # Demos main screen
 
+> **Status:** Implemented
+> **Verified against:** `09f78dab0`
+> **Summary:** The main screen of `CasaEngine.Demos` (themed demo tree, one fresh world per demo), how to add a demo, the demo input mapping and the environment variables that automate a run.
+> **Code:** `CasaEngine.Demos/DemosGame.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `DemoInput`, `Demo`
+
 `CasaEngine.Demos` starts on a main screen that presents the demos. Choosing one loads a fresh world for it; during a
 demo, Esc or the gamepad Select (Back) button returns to the main screen. Every demo uses the whole window.
 
@@ -40,19 +45,19 @@ The keys and buttons of a demo are on its sheet and in its help panel; both are 
 The themes and their demos are a learning path, in this order (ADR-0090). The registration order in
 `DemosGame.LoadContentPrivate` is the order of the tree.
 
-| Theme | Demos |
+| Theme | Demos (by `Title`) |
 | --- | --- |
 | Getting started | Hello world, Moving an entity, Loading a model, World made in the editor: the minimal, commented demos to read first. |
-| Rendering | Static model, Material system, Particle system, Environment showcase |
-| Animation | Skinned mesh, Animation blend, Animation IK, Skeletal animation blending |
-| Physics | Collision 3d basic, Collision 2d basic, Top down elevation |
+| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Mesh blend modes, Skinned tint and blend |
+| Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
+| Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
-| Scene and views | Scene management, Split-screen (2 views), Render-to-texture |
-| Cutscenes | Cutscene MoveTo, Cutscene NavigateTo |
-| 2D and tile maps | Tile map, Tile map 3d, Tile map surface screen, 2D layers demo |
-| UI | MGUI UI Overlay, World-space UI |
+| Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, World resume demo |
+| Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo, Cutscene manual clock demo |
+| 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |
+| UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo |
 | Audio | Audio demo |
-| Engine validation | Static shadow validation, ViewManager v2 Sandbox, Frozen frame: scenes that check the engine rather than teach a feature. |
+| Engine validation | Static shadow validation demo, ViewManager v2 Sandbox, Frozen frame demo, Colour pipeline demo, PBR material demo, Screen feedback demo: scenes that check the engine rather than teach a feature. |
 
 ## A world made in the editor
 
@@ -149,6 +154,16 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   `ssaoSkinnedDraws`, `ssaoPasses`), and a `[DemoConfig]` line follows it with the settings in effect at the last measured image
   (`mode`, `aa`, `ssao`, and for the PBR demo `clearCoatRow`): a cost line whose counters do not match its configuration
   (at least 1 when the feature is on, 0 when off) does not count. Meant for `Release` builds, built just before the measure.
+- `CASAENGINE_DEMO_WORLD_RESUME=<frames>` makes the World resume demo run alone: world A for `<frames>` frames (30 when the
+  value is not a number above 1), world B for as many, world A again for as many, then it writes the `[WorldResume]` lines
+  (one per moment: the virtual resolution in force, the camera of the view, the UI screens on it, the counter and the
+  positions of world A), `result=PASS` or `FAIL`, sets the exit code (0 when every check holds) and closes. Start it with
+  `CASAENGINE_START_DEMO="World resume demo"` from the `CasaEngine.Demos` folder. Without the variable the demo waits for
+  its two keys. Inside `CASAENGINE_DEMO_CYCLE` the demo plays world A only.
+- `CASAENGINE_SKINNED_TINT_STATE=<0 to 4>` starts the Skinned tint and blend demo in that state (no effect, tint 0.5, tint 1, additive
+  with a fading tint, hidden), for a capture. Without it the demo starts in state 0 and the Space key (gamepad A) goes to the next one.
+  `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the red tint driving the base colour tint (`BaseTintColor`, `BaseTintAmount`)
+  instead of the final colour tint; the B key (gamepad X) switches between the two while the demo runs.
 - `CASAENGINE_DEMO_CYCLE=<frames>` goes from the main screen to every demo and back, twice, `<frames>` frames per world
   (default 60). It checks every world change and exits with code 0, or 1 when a check failed or an error was logged:
   - the new world is a new instance and the world left holds no entity;
@@ -169,4 +184,4 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   invalidated.
 
 Decisions: see ADR-0072 (main screen, one world per demo). The view layout area and window-level UI of ADR-0070 stay in
-the engine; the demos no longer use them.
+the engine; the demos do not use them.

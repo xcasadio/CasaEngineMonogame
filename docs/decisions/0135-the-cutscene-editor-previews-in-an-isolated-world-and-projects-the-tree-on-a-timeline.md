@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-18
-- **Source**: this chantier: `ai-agent/tasks/cutscene-editor-preview-tasks.md` (decisions D1 to D7, settled with the author on 2026-11-18, and choices P1 to P4 and P9, approved with the plan and open to correction at its acceptance), branch `chantier/cutscene-property-editing`. Completes ADR-0134 and supersedes decision 2 of ADR-0014.
+- **Source**: this chantier: `docs/tasks/archive/cutscene-editor-preview-tasks.md` (decisions D1 to D7, settled with the author on 2026-11-18, and choices P1 to P4 and P9, approved with the plan and open to correction at its acceptance), branch `chantier/cutscene-property-editing`. Completes ADR-0134 and supersedes decision 2 of ADR-0014.
 - Renumbered from ADR-0096 on 2026-11-19 when origin/main was merged (its ADR-0096 is another decision)
 
 ## Context

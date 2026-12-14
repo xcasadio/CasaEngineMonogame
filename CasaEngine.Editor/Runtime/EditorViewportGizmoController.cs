@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Scene.Cameras;
@@ -45,6 +46,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private ManipulationSession _activeManipulation;
     private GizmoMode _activeMode = GizmoMode.Translate;
     private TransformSpace _activeSpace = TransformSpace.World;
+    private IReadOnlyList<EditorCameraOverlayItem> _pickableCameraIcons;
+    private IReadOnlyList<EditorLightOverlayItem> _pickableLightIcons;
 
     public EditorViewportGizmoController(HostedEditorGameAdapter editorRuntime)
     {
@@ -72,6 +75,43 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
     public bool AllowSelectionPicking { get; set; } = true;
 
+    private bool _picksHiddenEntities = true;
+
+    /// <summary>
+    /// True (the default) when a click can pick an entity whose <c>IsVisible</c> is false, or one under such an entity.
+    /// False leaves them out of the picking pool; the hierarchy still selects them. Changing it rebuilds the pool.
+    /// </summary>
+    public bool PicksHiddenEntities
+    {
+        get => _picksHiddenEntities;
+        set
+        {
+            if (_picksHiddenEntities == value)
+            {
+                return;
+            }
+
+            _picksHiddenEntities = value;
+            RefreshSelectionPool();
+        }
+    }
+
+    /// <summary>Rebuilds the picking pool, for when an entity was hidden or shown outside this controller.</summary>
+    public void RefreshPickingPool() => RefreshSelectionPool();
+
+    private void RefreshSelectionPool()
+    {
+        if (_gizmo?.SelectionWorld == null)
+        {
+            return;
+        }
+
+        // The pool is the only thing that changes: the selection stays as it is (an explicit selection joins the pool).
+        var selection = _gizmo.CurrentSelection;
+        ITransformableObject explicitSelection = selection.Count > 0 ? selection[0] : null;
+        _gizmo.SetSelectionPool(GetViewportSelectableObjects(_gizmo.SelectionWorld, _picksHiddenEntities, explicitSelection));
+    }
+
     /// <summary>
     /// The pointer hovers a handle of the visible gizmo, as of the last <see cref="Update"/> (the gizmo refreshes its
     /// hovered axis while the buttons are up). Read before the camera runs so a left press there belongs to the gizmo.
@@ -81,6 +121,31 @@ internal sealed class EditorViewportGizmoController : IDisposable
         && _gizmo.Gizmo.Selection.Count > 0; // Not CurrentSelection: it builds a list on each read (hot path).
 
     public bool AllowDeleteSelection { get; set; } = true;
+
+    private bool _isSuspended;
+
+    /// <summary>
+    /// True while the view looks through a camera of the world (docs/tasks/editor-camera-gizmo-tasks.md, P6 h): the
+    /// gizmo is not drawn and picks nothing, a manipulation in progress is dropped. The caller does not run
+    /// <see cref="Update"/> meanwhile.
+    /// </summary>
+    public bool IsSuspended
+    {
+        get => _isSuspended;
+        set
+        {
+            if (_isSuspended == value)
+            {
+                return;
+            }
+
+            _isSuspended = value;
+            if (value)
+            {
+                CancelManipulation();
+            }
+        }
+    }
 
     public EditorHistoryContext HistoryContext { get; set; } = DefaultHistoryContext;
 
@@ -153,10 +218,16 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _gizmo.Gizmo.ActiveMode = _activeMode;
         _gizmo.Gizmo.ActiveSpace = _activeSpace;
         _gizmo.Gizmo.ConstrainToXYPlane = _constrainToXYPlane;
-        _gizmo.SetSelectionPool(GetViewportSelectableObjects(world));
+        _gizmo.SetSelectionPool(GetViewportSelectableObjects(world, _picksHiddenEntities));
 
         var overlayPipeline = renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
-        overlayPipeline.RenderGizmosAction = (_, _, frame) => _gizmo.DrawForView(in frame);
+        overlayPipeline.RenderGizmosAction = (_, _, frame) =>
+        {
+            if (!_isSuspended)
+            {
+                _gizmo.DrawForView(in frame);
+            }
+        };
         renderView.Pipeline = overlayPipeline;
     }
 
@@ -185,7 +256,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         ApplySelectionUpdate(() =>
         {
             _gizmo.ClearSelection();
-            _gizmo.SetSelectionPool(GetViewportSelectableObjects(world));
+            _gizmo.SetSelectionPool(GetViewportSelectableObjects(world, _picksHiddenEntities));
         });
         RefreshPresentation();
     }
@@ -217,7 +288,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         {
             if (_gizmo.SelectionWorld != null)
             {
-                _gizmo.SetSelectionPool(GetViewportSelectableObjects(_gizmo.SelectionWorld, transformable));
+                _gizmo.SetSelectionPool(GetViewportSelectableObjects(_gizmo.SelectionWorld, _picksHiddenEntities, transformable));
             }
 
             _gizmo.ClearSelection();
@@ -338,14 +409,14 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (selection.Pick == ViewportSelectionPick.OnPress)
         {
-            _gizmo.Gizmo.SelectEntities(new Vector2(mouseState.X, mouseState.Y), selection.AddToSelection, selection.RemoveFromSelection);
+            PickSelection(mouseState, selection, camera, surface);
         }
 
         _gizmo.Gizmo.Update(gameTime, keyboardState, mouseState);
 
         if (selection.Pick == ViewportSelectionPick.OnClickRelease)
         {
-            _gizmo.Gizmo.SelectEntities(new Vector2(mouseState.X, mouseState.Y), selection.AddToSelection, selection.RemoveFromSelection);
+            PickSelection(mouseState, selection, camera, surface);
         }
 
         if (leftJustReleased)
@@ -355,6 +426,85 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         _previousKeyboardState = keyboardState;
         _previousMouseState = mouseState;
+    }
+
+    /// <summary>
+    /// Gives the camera and light icons a click can touch (docs/tasks/editor-camera-gizmo-tasks.md, P2): the lists the
+    /// overlay collectors filled for the last drawn frame, or null for a kind of icon the view does not draw. The lists
+    /// are kept, not copied.
+    /// </summary>
+    public void SetPickableIcons(
+        IReadOnlyList<EditorCameraOverlayItem> cameras,
+        IReadOnlyList<EditorLightOverlayItem> lights)
+    {
+        _pickableCameraIcons = cameras;
+        _pickableLightIcons = lights;
+    }
+
+    /// <summary>
+    /// A click on an icon wins over the bounds test; otherwise the gizmo picks by ray against the bounds of the entities.
+    /// A handle of the gizmo under the pointer keeps the click, as it does for the bounds test.
+    /// </summary>
+    private void PickSelection(MouseState mouseState, ViewportSelectionRequest selection, CameraComponent camera, RenderTargetSurface surface)
+    {
+        var pointer = new Vector2(mouseState.X, mouseState.Y);
+
+        if (_gizmo.Gizmo.ActiveAxis == GizmoAxis.None && TrySelectIcon(pointer, selection, camera, surface))
+        {
+            return;
+        }
+
+        _gizmo.Gizmo.SelectEntities(pointer, selection.AddToSelection, selection.RemoveFromSelection);
+    }
+
+    private bool TrySelectIcon(Vector2 pointer, ViewportSelectionRequest selection, CameraComponent camera, RenderTargetSurface surface)
+    {
+        if (_pickableCameraIcons == null && _pickableLightIcons == null)
+        {
+            return false;
+        }
+
+        var viewport = new Viewport(0, 0, surface.ViewportRect.Width, surface.ViewportRect.Height);
+        Matrix view = camera.ViewMatrix;
+        Matrix projection = camera.ProjectionMatrix;
+        Entity owner = EditorOverlayIconPicker.Pick(
+            pointer,
+            viewport,
+            in view,
+            in projection,
+            camera.WorldMatrixNoScale.Translation,
+            _pickableCameraIcons,
+            _pickableLightIcons);
+
+        // The icons are those of the last drawn frame: the entity may have gone since.
+        SceneComponent root = owner != null && !owner.ToBeRemoved ? owner.RootComponent : null;
+        if (root == null)
+        {
+            return false;
+        }
+
+        if (selection.RemoveFromSelection)
+        {
+            _gizmo.RemoveFromSelection(root);
+            return true;
+        }
+
+        if (!selection.AddToSelection)
+        {
+            // Same as the bounds pick: the selection starts empty, and the change is reported once, with the new entity.
+            _suppressSelectionChanged = true;
+            try
+            {
+                _gizmo.ClearSelection();
+            }
+            finally
+            {
+                _suppressSelectionChanged = false;
+            }
+        }
+
+        _gizmo.AddToSelection(root);
+        return true;
     }
 
     public void Dispose()
@@ -646,13 +796,13 @@ internal sealed class EditorViewportGizmoController : IDisposable
         return false;
     }
 
-    private static IEnumerable<ITransformableObject> GetViewportSelectableObjects(World world, ITransformableObject explicitSelection = null)
+    private static IEnumerable<ITransformableObject> GetViewportSelectableObjects(World world, bool includeHiddenEntities, ITransformableObject explicitSelection = null)
     {
         var selectables = new List<ITransformableObject>();
 
         foreach (var entity in world.Entities)
         {
-            AddSelectableRoots(entity, selectables);
+            AddSelectableRoots(entity, selectables, includeHiddenEntities);
         }
 
         if (explicitSelection != null && !selectables.Contains(explicitSelection))
@@ -663,8 +813,18 @@ internal sealed class EditorViewportGizmoController : IDisposable
         return selectables;
     }
 
-    private static void AddSelectableRoots(Entity entity, List<ITransformableObject> selectables)
+    /// <summary>
+    /// Adds the root component of <paramref name="entity"/> and of its descendants. When
+    /// <paramref name="includeHiddenEntities"/> is false, an entity whose <c>IsVisible</c> is false and everything under
+    /// it are left out: the game does not draw them.
+    /// </summary>
+    internal static void AddSelectableRoots(Entity entity, List<ITransformableObject> selectables, bool includeHiddenEntities)
     {
+        if (!includeHiddenEntities && !entity.IsVisible)
+        {
+            return;
+        }
+
         if (entity.RootComponent != null)
         {
             selectables.Add(entity.RootComponent);
@@ -672,7 +832,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         foreach (var child in entity.Children)
         {
-            AddSelectableRoots(child, selectables);
+            AddSelectableRoots(child, selectables, includeHiddenEntities);
         }
     }
 }

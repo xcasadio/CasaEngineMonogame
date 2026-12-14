@@ -1,12 +1,18 @@
 using System;
 using System.Collections.Generic;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
-using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
+/// <summary>
+/// The Inspector of a static model component: the model asset, then one group per material slot of the loaded model (the material
+/// override, and what the slot shows). Every change is one history entry, and rebuilds the details.
+/// </summary>
 public sealed class StaticModelComponentEditor : TransformComponentEditor
 {
     private static readonly HashSet<string> StaticModelExcludedPropertyNames = new(TransformExcludedPropertyNames, StringComparer.OrdinalIgnoreCase)
@@ -22,177 +28,110 @@ public sealed class StaticModelComponentEditor : TransformComponentEditor
     {
     }
 
-    protected override void AddAdditionalSections(MGStackPanel root)
+    protected override void AddAdditionalSections(InspectorBuilder builder)
     {
-        root.TryAddChild(CreateModelSection());
-        root.TryAddChild(CreateMaterialsSection());
-
-        var genericSection = CreateGenericSection(StaticModelComponent, "Properties", StaticModelExcludedPropertyNames);
-        if (genericSection != null)
-        {
-            root.TryAddChild(genericSection);
-        }
+        AddModelCategory(builder);
+        AddMaterialsCategory(builder);
+        AddGenericSection(builder, StaticModelComponent, "Properties", StaticModelExcludedPropertyNames);
     }
 
-    private MGExpander CreateModelSection()
+    private void AddModelCategory(InspectorBuilder builder)
     {
-        var section = CreateSection("Model");
-        var grid = CreatePropertyGrid();
-
-        var modelSelector = new AssetSelector(Window)
-        {
-            AssetId = StaticModelComponent.StaticModelAssetId,
-        };
-        modelSelector.AssetChanged += (_, assetId) => OnModelAssetChanged(modelSelector, assetId);
-        AddPropertyRow(grid, 0, "Model Asset", modelSelector);
-
-        section.SetContent(grid);
-        return section;
+        var category = builder.Category("Model");
+        category.Property(
+            "ModelAsset",
+            CreateProperty(
+                    "Model Asset",
+                    () => StaticModelComponent.StaticModelAssetId,
+                    nextValue =>
+                    {
+                        StaticModelComponent.StaticModelAssetId = nextValue;
+                        if (StaticModelComponent.Owner?.World is { } world)
+                        {
+                            StaticModelComponent.InitializeWithWorld(world);
+                        }
+                    },
+                    RefreshRequested)
+                .WithEditorKey(EditorInspectorOptions.AssetEditorKey),
+            "Model Asset");
     }
 
-    private void OnModelAssetChanged(AssetSelector modelSelector, Guid assetId)
+    private void AddMaterialsCategory(InspectorBuilder builder)
     {
-        ApplyValueChange(
-            BuildComponentCommandDescription("Model Asset"),
-            () => StaticModelComponent.StaticModelAssetId,
-            nextValue =>
-            {
-                StaticModelComponent.StaticModelAssetId = nextValue;
-                modelSelector.AssetId = nextValue;
-
-                if (StaticModelComponent.Owner?.World is { } world)
-                {
-                    StaticModelComponent.InitializeWithWorld(world);
-                }
-            },
-            assetId,
-            RefreshRequested);
-    }
-
-    private MGExpander CreateMaterialsSection()
-    {
-        var section = CreateSection("Materials", false);
+        var category = builder.Category("Materials").ExpandedByDefault(false);
         if (StaticModelComponent.StaticModel == null)
         {
-            section.SetContent(CreateMessage("Mesh and material metadata become available once the static model is loaded in the world."));
-            return section;
+            category.CustomRow("Message", CreateMessage("Mesh and material metadata become available once the static model is loaded in the world."), spansRow: true);
+            return;
         }
 
         var slots = StaticModelComponent.GetMaterialSlots();
         if (slots.Count == 0)
         {
-            section.SetContent(CreateMessage("This static model does not expose any material slot."));
-            return section;
+            category.CustomRow("Message", CreateMessage("This static model does not expose any material slot."), spansRow: true);
+            return;
         }
 
-        var content = new MGStackPanel(Window, Orientation.Vertical)
-        {
-            Spacing = 8,
-        };
-
-        var grid = CreatePropertyGrid();
-        int rowIndex = 0;
         for (int i = 0; i < slots.Count; i++)
         {
-            var slot = slots[i];
-            rowIndex = AddPropertyRow(
-                grid,
-                rowIndex,
-                GetSlotLabel(slot),
-                CreateMaterialOverrideEditor(slot));
-        }
+            StaticModelMaterialSlot slot = slots[i];
+            var group = category.Group($"Slot{i}", GetSlotLabel(slot));
 
-        content.TryAddChild(grid);
+            group.Property(
+                "Material",
+                CreateProperty(
+                        GetSlotLabel(slot),
+                        () => StaticModelComponent.GetMaterialOverrideAssetId(slot),
+                        nextValue =>
+                        {
+                            if (nextValue == Guid.Empty)
+                            {
+                                StaticModelComponent.ClearMaterialOverride(slot);
+                            }
+                            else
+                            {
+                                StaticModelComponent.SetMaterialOverride(slot, nextValue);
+                            }
+                        },
+                        RefreshRequested)
+                    .WithEditorKey(EntityDetailsPanel.GetAssetEditorKey("material"))
+                    .WithDefaultValue(Guid.Empty),
+                "Override");
+            group.Property("Summary", new InspectorProperty<string>(new SlotSummary(this, slot).Get), "Material");
+        }
 
         string orphanOverrideMessage = BuildOrphanOverrideMessage();
         if (!string.IsNullOrWhiteSpace(orphanOverrideMessage))
         {
-            content.TryAddChild(CreateMessage(orphanOverrideMessage));
+            category.CustomRow("Orphans", CreateMessage(orphanOverrideMessage), spansRow: true);
         }
-
-        section.SetContent(content);
-        return section;
     }
 
-    private MGElement CreateMaterialOverrideEditor(StaticModelMaterialSlot slot)
+    /// <summary>What a slot shows: its default material, and the override when there is one. Formatted again only when the override changes (read at each refresh).</summary>
+    private sealed class SlotSummary
     {
-        var content = new MGStackPanel(Window, Orientation.Vertical)
+        private readonly StaticModelComponentEditor _editor;
+        private readonly StaticModelMaterialSlot _slot;
+        private Guid _shownOverride;
+        private string _text;
+
+        public SlotSummary(StaticModelComponentEditor editor, StaticModelMaterialSlot slot)
         {
-            Spacing = 4,
-        };
+            _editor = editor;
+            _slot = slot;
+        }
 
-        var selectorRow = new MGStackPanel(Window, Orientation.Horizontal)
+        public string Get()
         {
-            Spacing = 6,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
+            Guid overrideAssetId = _editor.StaticModelComponent.GetMaterialOverrideAssetId(_slot);
+            if (_text == null || overrideAssetId != _shownOverride)
+            {
+                _shownOverride = overrideAssetId;
+                _text = GetSlotSummary(_slot, overrideAssetId);
+            }
 
-        var selector = new AssetSelector(Window)
-        {
-            AssetId = StaticModelComponent.GetMaterialOverrideAssetId(slot),
-            Filter = static assetInfo => string.Equals(assetInfo.AssetType, "material", StringComparison.OrdinalIgnoreCase),
-        };
-
-        var summaryText = CreateReadOnlyValue(GetSlotSummary(slot));
-
-        var resetButton = new MGButton(Window, _ =>
-        {
-            ApplyValueChange(
-                BuildComponentCommandDescription(GetSlotLabel(slot)),
-                () => StaticModelComponent.GetMaterialOverrideAssetId(slot),
-                nextValue =>
-                {
-                    if (nextValue == Guid.Empty)
-                    {
-                        StaticModelComponent.ClearMaterialOverride(slot);
-                    }
-                    else
-                    {
-                        StaticModelComponent.SetMaterialOverride(slot, nextValue);
-                    }
-
-                    selector.AssetId = nextValue;
-                    summaryText.Text = GetSlotSummary(slot);
-                },
-                Guid.Empty,
-                RefreshRequested);
-        });
-        resetButton.SetContent(new MGTextBlock(Window, "Reset")
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        resetButton.PreferredWidth = 60;
-
-        selector.AssetChanged += (_, assetId) =>
-        {
-            ApplyValueChange(
-                BuildComponentCommandDescription(GetSlotLabel(slot)),
-                () => StaticModelComponent.GetMaterialOverrideAssetId(slot),
-                nextValue =>
-                {
-                    if (nextValue == Guid.Empty)
-                    {
-                        StaticModelComponent.ClearMaterialOverride(slot);
-                    }
-                    else
-                    {
-                        StaticModelComponent.SetMaterialOverride(slot, nextValue);
-                    }
-
-                    selector.AssetId = nextValue;
-                    summaryText.Text = GetSlotSummary(slot);
-                },
-                assetId,
-                RefreshRequested);
-        };
-
-        selectorRow.TryAddChild(selector);
-        selectorRow.TryAddChild(resetButton);
-
-        content.TryAddChild(selectorRow);
-        content.TryAddChild(summaryText);
-        return content;
+            return _text;
+        }
     }
 
     private string BuildOrphanOverrideMessage()
@@ -223,10 +162,9 @@ public sealed class StaticModelComponentEditor : TransformComponentEditor
             ? $"Slot {slot.SlotIndex + 1}"
             : slot.SlotName;
 
-    private string GetSlotSummary(StaticModelMaterialSlot slot)
+    private static string GetSlotSummary(StaticModelMaterialSlot slot, Guid overrideAssetId)
     {
         string defaultLabel = GetDefaultMaterialLabel(slot);
-        Guid overrideAssetId = StaticModelComponent.GetMaterialOverrideAssetId(slot);
 
         return overrideAssetId == Guid.Empty
             ? $"Default: {defaultLabel}"

@@ -1,0 +1,24 @@
+{
+  "id": "3ca7f315-8f89-4611-94df-f6a5e5c03c3f",
+  "name": "Edges",
+  "source_xaml_file": "edges.xaml",
+  "theme_name": "",
+  "preview_resolution": {
+    "x": 320,
+    "y": 180
+  },
+  "resource_files": [],
+  "is_modal": true,
+  "fill_view": true,
+  "default_focus": "btnBack",
+  "cancel_command": "Back",
+  "fonts": [ "pixel-block" ],
+  "ui_commands": [
+    {
+      "name": "Back",
+      "actions": [
+        { "type": "close_screen" }
+      ]
+    }
+  ]
+}

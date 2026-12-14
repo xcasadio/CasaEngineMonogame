@@ -1,108 +1,257 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
-## Objectif
+> **Status:** Partial
+> **Verified against:** `95cccdf8b`
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 32 actions, their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, directors on a game-driven clock, failures, events and limits.
+> **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
-Ce document décrit une architecture simple et robuste pour gérer des séquences scriptées dans un moteur de jeu comme CasaEngine.
+Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md), the game-driven clock in [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md), its parallel branches in [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md), the start time of a clip in [ADR-0305](../decisions/0305-cutscene-clips-may-start-at-a-given-time.md). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
 
-Le but n’est pas de créer tout de suite un éditeur complet de type Unity Timeline ou Unreal Sequencer.  
-La première version doit permettre d’écrire des cinématiques et événements de gameplay sous forme de scripts séquentiels non bloquants.
-
-Exemples de séquences ciblées :
-
-- déplacer un personnage vers un PNJ ;
-- jouer une animation ;
-- ouvrir un dialogue ;
-- bloquer les inputs joueur ;
-- déplacer la caméra ;
-- jouer un son ;
-- attendre quelques secondes ;
-- déclencher un flag de quête ;
-- restaurer l’état du gameplay à la fin.
-
-L’approche recommandée pour une V1 est :
+## Architecture
 
 ```text
-CutsceneAsset CasaEngine
-    ↓
-CutsceneDirector dans World
-    ↓
-World.CoroutineManager
-    ↓
-Coroutine CasaEngine frame par frame
-    ↓
-Fin, Stop ou debug
+CutsceneAsset (.cutscene)  ->  World.CutsceneDirector  ->  World.CoroutineManager  ->  one coroutine per action
 ```
 
----
+- `CutsceneDirector` is a facade owned by the world (`WorldRuntimeSystems.CutsceneDirector`, also `World.CutsceneDirector`). It has no `Update` of its own: the world coroutine manager advances the play (see [coroutines_specifications.md](coroutines_specifications.md)).
+- `WorldRuntimeSystems.Update` runs, in this order: `CoroutineManager.Update`, `CutsceneDirector.AdvancePlayClock`, `CharacterMotion.Update`. `WorldRuntimeSystems.Clear` (called by `World.Clear`) stops the director.
+- Gameplay systems that do not exist in the engine (`InputManager`, `DialogueSystem`, `CameraManager`, `QuestSystem`, `Animator`) are not addressed by any action.
+- A world can start a cutscene when it loads: key `startup_cutscene_asset_id` of the `.world` (`World.StartupCutsceneAssetId`, read by `World.Load`, played by `StartStartupCutscene` through `AssetContentManager.LoadCopy<CutsceneAsset>`). Absent means none. An invalid startup cutscene is not played and the validation messages are logged. See [ADR-0088](../decisions/0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md) and [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene).
+- A world can be a demo world: key `"demo_world": true` of the `.world`, written only when true (`World.IsDemoWorld`, `DemoWorldFlag`). The game refuses to load it; the editor opens, saves and plays it. Its entities may carry a `CutsceneBindingComponent` that binds the roles and play parameters of one cutscene for the editor preview. See "Demo worlds and bound previews" below and [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md).
 
-## Décisions CasaEngine V1 validées
+## Asset and format
 
-Ces décisions priment sur les exemples conceptuels plus bas dans le document.
+`CutsceneAsset` derives from `ObjectBase` and has `Version` (default `CutsceneAsset.CurrentVersion` = 1), `RootAction` and `Roles` (an ordered list of names). It is a catalogued asset: extension `.cutscene` (`Constants.FileNameExtensions.Cutscene`), loaded by `CutsceneAssetLoader` registered in `AssetLoaderRegistry`. `asset_type` `cutscene` can be inferred from the extension. `CutsceneAsset.Validate()` calls `CutsceneValidator`.
 
-Pour CasaEngine V1 :
+`CutsceneAssetJsonSerializer` writes `id`, `name`, `type` (`CutsceneAsset`), `version`, `schema_version`, `roles` (only when the asset declares a role, see "Roles") and `root_action`; every action is an object with a `type` discriminator and snake_case fields. An unrecognised `type` loads as `UnknownCutsceneActionData`, which the validator refuses, so an engine without an action type rejects the cutscene instead of playing it wrongly.
 
-- utiliser `World.CoroutineManager` ;
-- ne pas créer de nouveau `CutsceneRunner` ;
-- ajouter `CutsceneDirector` directement dans `World` ;
-- garder `CutsceneDirector` comme façade sans `Update` séparé ;
-- limiter la V1 à `Wait`, `Sequence`, `Parallel`, `Stop`, debug, validation, sérialisation asset CasaEngine et affichage éditeur lecture seule ;
-- exclure les commandes gameplay de la V1 ;
-- ne pas inventer `InputManager`, `DialogueSystem`, `CameraManager`, `QuestSystem`, `AudioSystem`, `CharacterController` ou `Animator` ;
-- charger `CutsceneAsset` via le système d’assets CasaEngine ;
-- utiliser des actions typées au lieu de `Dictionary<string, string>` ;
-- ne pas implémenter `CompleteImmediately` en V1.
-
-Les exemples de déplacement, animation, dialogue, caméra, input, quêtes et audio sont donc des pistes futures. Ils ne doivent pas être transformés en tâches V1 tant que les systèmes CasaEngine correspondants n’ont pas été identifiés.
-
----
-
-## État implémenté au 2026-05-23
-
-La frontière V1/V2 a déjà bougé dans le code : CasaEngine ne se limite plus à `Wait`, `Sequence` et `Parallel`. Un premier mouvement gameplay `MoveTo` est maintenant implémenté au-dessus du `CharacterController`.
-
-Runtime :
-
-- `CasaEngine.Framework.Cutscenes.CutsceneAsset` hérite de `ObjectBase` et expose `Version` et `RootAction` ;
-- les actions typées actuellement supportées sont `WaitCutsceneActionData`, `MoveToCutsceneActionData`, `SequenceCutsceneActionData` et `ParallelCutsceneActionData` ;
-- `MoveToCutsceneActionData` porte `entity`, `destination`, `stopping_distance` et `timeout_seconds` ;
-- `UnknownCutsceneActionData` conserve les types non reconnus afin que la validation puisse les signaler proprement ;
-- `CutsceneValidator` valide `RootAction`, `Wait.seconds >= 0`, `MoveTo.entity`, `MoveTo.stopping_distance`, `MoveTo.timeout_seconds`, les actions inconnues, et signale les `Sequence`/`Parallel` vides en warning ;
-- `CutsceneAssetJsonSerializer` charge/sauve l’arbre d’actions typées avec discriminateur `type`, y compris les paramètres de `MoveTo` ;
-- `Constants.FileNameExtensions.Cutscene` ajoute l’extension `.cutscene` ;
-- `CutsceneAssetLoader` charge les assets `.cutscene` via `AssetContentManager` ;
-- `AssetLoaderRegistry` enregistre le loader pour `CutsceneAsset` ;
-- `World` possède `CutsceneDirector` et l’arrête dans `World.Clear()` ;
-- `CutsceneDirector.Play(CutsceneAsset)` démarre une coroutine via `World.CoroutineManager` ;
-- `CutsceneActionCoroutineFactory` exécute `MoveTo` en résolvant l’entité cible par nom, en ajoutant au besoin un `CharacterControllerMoveToDriverComponent`, puis en attendant la fin du déplacement ou le timeout ;
-- `CharacterControllerMoveToDriverComponent` prend `CharacterControlMode.Cutscene`, convertit une destination monde XZ en `SetMoveIntent(Vector2)`, et restaure le mode précédent à l’arrivée, à l’annulation ou au timeout ;
-- en parallèle du runtime cutscene, le repo contient déjà une base navigation réutilisable pour la V2 : `NavigationGrid2D`, `GridPathfinder2D`, `NavigationPath`, `NavigationQuery`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent` et `CharacterControllerSteeringBridgeComponent` ;
-- `CutsceneDirector.Stop()` arrête les coroutines possédées par le director, annule les `CharacterControllerMoveToDriverComponent` encore actifs et retire ces composants runtime de leurs entités ;
-- `CutsceneDebugSnapshot` expose l’état runtime, l’asset courant, le handle actif, les messages de validation et les coroutines actives liées à la cutscene.
-
-Éditeur :
-
-- `CutsceneReadOnlyDocumentBuilder` construit un modèle lecture seule à partir d’un `CutsceneAsset` et d’un snapshot runtime optionnel ;
-- `CutsceneAssetInspectorPanel` affiche l’asset `.cutscene`, son arbre d’actions, ses paramètres `Wait` et `MoveTo`, ses erreurs/warnings de validation et l’état runtime disponible ;
-- `GameEditor` ouvre les fichiers `.cutscene` comme documents d’éditeur lecture seule ;
-- aucune édition, sauvegarde, timeline, preview avancée ou commande gameplay n’a été ajoutée.
-
-Validation exécutée :
-
-```text
-dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Debug --no-restore --filter FullyQualifiedName~Cutscenes
-Résultat : 15 tests verts
-
-dotnet build CasaEngine.Editor.MonoGame.sln -c Debug --no-restore
-Résultat : build OK ; warnings existants hors scope sur le repo
+```json
+{
+    "id": "00000000-0000-0000-0000-000000000000",
+    "name": "IntroWait",
+    "type": "CutsceneAsset",
+    "version": 1,
+    "schema_version": 1,
+    "root_action": {
+        "type": "Sequence",
+        "actions": [
+            { "type": "Wait", "seconds": 0.5 },
+            { "type": "Parallel", "actions": [
+                { "type": "Wait", "seconds": 1.0 },
+                { "type": "Wait", "seconds": 0.25 } ] }
+        ]
+    }
+}
 ```
 
-Conséquence importante : une cutscene peut déjà être chargée, validée, jouée, arrêtée et inspectée, et elle peut maintenant déplacer visiblement un acteur si l’entité ciblée possède un `CharacterControllerComponent`. En revanche, le runtime cutscene n’utilise pas encore la navigation calculée (`NavigationAgentComponent` / `GridPathfinder2D`) et ne couvre ni caméra, ni dialogue, ni input, ni flags gameplay.
+## Actions
 
-Ajout de l’ADR-0088 : un monde lance une cutscene au chargement (clé `.world` `startup_cutscene_asset_id`), quatre actions `WaitFrames`, `FadeScreenFrames`, `OpenScreen` et `ChangeWorld` (une image y est une mise à jour du jeu), et l’événement `CutsceneDirector.Ended`, levé au plus une fois par lecture démarrée (exceptions : voir la section) avec l’état final `Completed`, `Stopped` ou `Failed`. Le détail est dans la section « Timed screens from a cutscene » de [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene).
+Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class. "Waits" says whether the next action of a `Sequence` runs only after the action has finished its duration.
 
-Ajout de l’ADR-0129 : six actions de sprite, de boucle et de sortie sur une touche, décrites dans la section suivante (en anglais).
+| Action | JSON fields | Waits | Behaviour |
+|---|---|---|---|
+| `Wait` | `seconds` | yes | `WaitForSeconds` (scaled game time); nothing if `seconds` is 0 or less; the validator refuses a negative value |
+| `WaitFrames` | `frames` (integer, required) | yes | `WaitForFrames`: counts updates, ignores elapsed time and time scale; 0 ends at once; negative refused |
+| `MoveTo` | `entity`, `destination` {x,y,z}, `stopping_distance` (default 0.1), `timeout_seconds` (default 0) | yes | see "MoveTo" |
+| `NavigateTo` | same four fields | yes | see "NavigateTo" |
+| `Sequence` | `actions` | yes | children one after the other; an empty list is a validation warning |
+| `Parallel` | `actions` | until all end | each child starts as its own coroutine (owner = the director, name `Cutscene.Parallel[i]`), the parent waits for every handle in order; an empty list ends at once, with a warning |
+| `At` | `seconds`, `actions` | yes | see "At" below |
+| `Repeat` | `count`, `actions` | yes | see "Repeat" below |
+| `PlaySound` | `sound_asset_id`, `volume` (0..1, default 1), `bus_name` (default empty, keeps the asset bus), `entity` (optional), `bone` (optional), `follow` (false) | no | plays the `.sound` asset on the audio service, volume = asset volume times `volume`; the asset handle is acquired for the action only (ADR-0037). With `entity`, the sound starts at the position of that entity, or of its `bone`, and moves with it with `follow`: see "Entity gestures" |
+| `PlayMusic` | `sound_asset_id`, `fade_in_seconds`, `crossfade` (default true) | no | streams the track; with `crossfade` the previous tracks fade out over `fade_in_seconds` |
+| `StopMusic` | `fade_out_seconds` | no | `Music.StopAll(fade)` |
+| `FadeMusic` | `target_volume` (0..1), `duration_seconds` | yes | ramps the Music bus volume; a duration of 0 applies the target at once |
+| `FadeScreen` | `r`, `g`, `b`, `duration_seconds`, `blend_mode` | yes | ramps the screen effect overlay from its current colour; `blend_mode` defaults to `Additive` when absent or unparsable |
+| `FadeScreenFrames` | `from`, `to` (colours), `frames`, `layer`, `blend_mode`, all required | yes | ramp counted in updates, from an explicit colour; frames 0 applies the target at once |
+| `OpenScreen` | `target` (screen id or name) | no | opens a data-driven screen on the active UI view |
+| `PlayVideo` | `target` (screen id or name) | yes | opens a screen with `Video` elements, waits until none plays, removes it; fails if the screen has no `Video` element |
+| `Event` | `name` (required), `payload` (optional text) | no | raises `CutsceneDirector.EventRaised` at once and goes on in the same update; see "Event" |
+| `PlayClip` | `entity`, `clip` (both required), `loop` (false), `wait` (`end` or `none`, default `end`), `hold` (false), `speed` (1, above 0), `fade_seconds` (0), `start_seconds` (0), `start_seconds_add` (optional parameter name) | with `wait: "end"` | plays a named clip of a skinned mesh; see "Entity gestures" |
+| `FaceEntity` | `entity`, `toward` (both required), `seconds` (0), `yaw_offset_degrees` (0) | yes, `seconds` | turns an entity about the vertical axis so that its front points at another entity |
+| `MoveRelative` | `entity`, `toward` (both required), `stop_distance` (0), `stop_distance_add` (optional parameter name), `seconds` (0), `keep_height` (true) | yes, `seconds` | moves an entity in a straight line toward another, up to a stop distance |
+| `MoveBy` | `entity` (required), `offset` {x,y,z} (zero), `seconds` (0) | yes, `seconds` | moves an entity by an offset in its own frame |
+| `RestoreTransform` | `entity` (a `$role`), `position` (true), `rotation` (true), `seconds` (0) | yes, `seconds` | returns an entity to the pose it had when the play started |
+| `ChangeWorld` | `target` (world file name) | no | asks the game to load another world at the next update |
+| `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `Repeat`, `ExitOnInput` | see "Sprite, repeat and exit-on-input actions" | | |
+| `PlayVideoSprite`, `StartVideoSprite` | `entity` | see their sections | |
 
----
+`OpenScreen`, `PlayVideo`, `ChangeWorld` and `ExitOnInput` address the running game: without a running game (`World.Game` null) the play fails, and the effect host (below) can refuse them. Their details are in [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene). Under external view management (the editor) `OpenScreen` and `PlayVideo` open nothing and end at once. The colours of `FadeScreenFrames` use the array form described under "Fields".
+
+### MoveTo
+
+Finds the first entity of `World.Entities` whose `Name` equals `entity` exactly, requires a `CharacterControllerComponent`, and requests the move through `World.RuntimeSystems.CharacterMotion.MoveTo` with `CharacterControlMode.Cutscene`, `StoppingDistance`, `TimeoutSeconds` and the director as owner. The action waits, one frame at a time, while the motion handle is active. It fails the play when the entity is not found, has no `CharacterControllerComponent`, or when the handle has timed out (message `MoveTo action timed out for entity '<name>'.`). `Stop` cancels the motions owned by the director (`CharacterMotion.CancelOwner`). A `MoveTo` goes straight to the destination in world coordinates; it does not use pathfinding.
+
+### NavigateTo
+
+Same fields as `MoveTo`, but the entity is driven through the navigation stack. Preconditions, each a failure of the play when missing: the entity exists and has a `NavigationAgentComponent` whose `NavigationMap` is set (injected by the scene or the demo), a `CharacterControllerNavigationDriverComponent` and a `CharacterControllerComponent`. The action sets `StoppingDistance`, calls `NavigationAgentComponent.MoveTo(destination)` then `RequestPath()`; no path found is a failure. It then waits on an instruction that completes when the agent has reached its destination, or the agent no longer has a destination, path or pending request (state `Cancelled`), or `timeout_seconds` (when above 0) has elapsed (state `TimedOut`, the agent is cancelled). Anything but reaching the destination fails the play, with the stop reason (`Cancelled`, `Timeout`) in the debug snapshot. The active agents are cancelled when the play is stopped.
+
+### Validation
+
+`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; `PlaySound.bone` or `PlaySound.follow` without `entity`; a missing or negative `frames`; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. With roles (below), it also refuses an `Event` without `name`, an empty, duplicated or non-identifier role name, and an `entity` of the form `$name` whose role the asset does not declare. The rules of the entity gestures are in "Entity gestures". Empty `Sequence`, `Parallel`, `Repeat` and `At` are warnings.
+
+## CutsceneDirector
+
+Public API: `Play(CutsceneAsset)`, `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>)` (roles, below), `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>, IReadOnlyDictionary<string, float>)` (roles and play parameters, see "Entity gestures"), `Stop()`, `IsPlaying`, `GetDebugSnapshot()`, events `Ended`, `ActionStarted`, `ActionEnded`, `EventRaised`, properties `PlayElapsedSeconds`, `PlayElapsedFrames`, `EffectHost`.
+
+- **States** (`CutsceneRuntimeState`): `Idle`, `Playing`, `Completed`, `Stopped`, `Invalid`, `Failed`.
+- **Play.** A null asset throws `ArgumentNullException`. It stops the play in progress, validates the asset (an invalid asset goes to `Invalid`, starts nothing and raises no `Ended`), then starts one coroutine owned by the director and named `Cutscene:<asset name>` on `World.CoroutineManager`.
+- **Stop.** Stops every coroutine owned by the director, cancels the character motions it requested and the active navigation agents, goes to `Stopped` (a play that had already failed keeps `Failed`) and raises `Ended`.
+- **`Ended`** (`CutsceneEndedEventArgs`: `State`, `Asset`): raised at most once per started play, with `Completed`, `Stopped` or `Failed`, including when `World.Clear` or a replacing `Play` stops it. A handler exception is logged with its context and does not interrupt the director (rethrown only when `CoroutineManager.ThrowCoroutineExceptionsInDebug` is set). A handler may call `Play`: the play it starts stands. A `Play` made by a handler during `World.Clear` does not run: the clear stops every coroutine, no `Ended` is raised for it and the director stays `Playing` with `IsPlaying` false until a later `Stop` raises `Stopped`. A failed play raises `Failed` once it has unwound, after every branch it still runs is stopped.
+- **`ActionStarted` / `ActionEnded`** (`CutsceneActionNotification`: `Action`, `ElapsedSeconds`, `ElapsedFrames`): raised when the code of an action starts and ends, containers included, only while the play is neither failed, superseded nor stopped. `ActionEnded` is not raised for a failing action nor for the running actions of a stopped, failed or replaced play; for `MoveSprite` and `TintSprite` it follows `ActionStarted` at once (the effect outlasts the action). Without a subscriber nothing is done; handler exceptions are handled like those of `Ended`.
+- **Play clock.** `PlayElapsedSeconds` (scaled frame delta) and `PlayElapsedFrames` are zero at each `Play` and advance after the coroutine update of every update that leaves the same play running, so the first step of a play sees 0.
+- **`ICutsceneEffectHost`** (`EffectHost`): lets the caller supply `Audio` (`AudioService`) and `ScreenEffects` (`ScreenEffectService`) for the play, and `AllowGameRequest(action)`, asked before `ChangeWorld`, `OpenScreen`, `PlayVideo` and `ExitOnInput`; returning false skips the action and the play carries on. With no host the services of the world's game are used. A host with a null service plays no sound and makes fades end at once (it never falls back on the game's service). The editor preview uses it (`CutscenePreviewEffectHost`).
+- **Debug snapshot** (`CutsceneDebugSnapshot`): `State`, `AssetId`, `AssetName`, `AssetFileName`, `ActiveHandle`, `ValidationMessages`, `ActiveCoroutines` (the coroutines owned by the director, from `CoroutineManager.GetActiveCoroutines`), and, for the navigation action, `ActiveActionType`, `ActiveActionEntityName`, `ActiveActionDestination`, `ActiveActionState`, `ActiveActionStopReason`. The editor shows it read-only (`CutsceneReadOnlyDocumentBuilder`, `CutsceneDetailsPanel`).
+
+Entity binding: an `entity` field that does not start with `$` is an entity name: the action finds it by exact `Entity.Name` with a linear search in `World.Entities` and takes the first match, so two entities with one name are not told apart. A field of the form `$name` targets a role, which a play binds to one entity (next section). There is no binding to a camera, dialogue or input system.
+
+## Roles (ADR-0302)
+
+A role lets one asset be played by different entities. The asset declares role names, its actions target a role, and each play binds every role to an entity.
+
+- **Declaration.** `CutsceneAsset.Roles`, saved as `"roles": ["attacker", "target"]` and left out when empty. A role name is not empty, is unique in the asset and is made of ASCII letters, digits, `-` and `_`.
+- **Reference.** An action targets a role with `$name` in its `entity` field, for example `{ "type": "MoveTo", "entity": "$attacker", ... }`. The ten actions that had an `entity` field accept it: `MoveTo`, `NavigateTo`, `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack` and `StartCameraTrack`; so do the entity gestures (`entity`, and `toward` of `FaceEntity` and `MoveRelative`) and `PlaySound` when it has an `entity`. A name without `$` stays an entity name, so an entity whose name begins with `$` can no longer be targeted by name.
+- **Binding.** `CutsceneDirector.Play(asset, roles)` takes a dictionary from role name to `Entity`. The director copies it: changing the dictionary afterwards changes nothing, and the bindings are cleared when the play ends, before the `Ended` handlers run. A binding for a role the asset does not declare is ignored. `Play(asset, null)` throws `ArgumentNullException`; `Play(asset)` is the call without bindings.
+- **Unbound role.** A declared role without a binding starts nothing: the state is `Invalid`, no `Ended` is raised, and the validation messages of the debug snapshot name the role (`roles[0]: Role 'attacker' of cutscene '<name>' is not bound to an entity.`). A role that no action uses must still be bound.
+- **Resolution.** `$name` is resolved when the action starts, to the bound `Entity`, and that entity must still be in the world, which is checked by reference (never by name). An entity that left the world fails the play like an entity that is not found (`... target entity '$attacker' was not found.`). The `finally` blocks of `PlayVideoSprite` and `PlayCameraTrack` also check by reference, so two entities with the same name do not mix up.
+- **Validation.** `$name` where `name` is not a declared role is an error of the action (`MoveTo.entity '$x' is not a declared role of the cutscene.`); so are an empty, duplicated or non-identifier role name, and a `roles` value that is not a list of strings.
+- **The next cutscene of `ExitOnInput` has no bindings (O5).** The watch plays `next_cutscene` with `Play(asset)`. A next cutscene that declares a role is therefore `Invalid`: chain cutscenes that declare roles from game code with `Play(asset, roles)`, not with `ExitOnInput`.
+- **Two plays on one entity.** Nothing arbitrates: two plays may drive the same entity, and the game decides which plays run.
+
+## Demo worlds and bound previews (ADR-0313)
+
+A cutscene that declares roles cannot be previewed without entities for them. A demo world gives them: a world that exists for the editor, whose entities stand in for the actors, and that names, for a cutscene, the entity of each role and the value of each play parameter.
+
+- **The flag.** `"demo_world": true` at the top of the `.world` makes it a demo world (`World.IsDemoWorld`). The key is written only when true; any other value than a boolean fails the load with a message that names the world and the key. The editor has no field for it: like `startup_cutscene_asset_id`, it is typed in the file.
+- **Only the game refuses.** The refusal is a member of the execution policy, `GameplayExecutionPolicy.RefusesDemoWorlds`, true only in `GameplayExecutionPolicies.Runtime` (see [world-execution-policy.md](world-execution-policy.md)). Under it, `GameManager` refuses a demo world given ready-made (`SetWorldToLoad(World)`) and one asked by file name: for the latter it reads the key from the file (`DemoWorldFlag.ReadFromFile`, a streaming read of the top level) before the current world is cleared. With a current world, the refusal logs an error that names the world and the current world stays; with no current world (the first world of a game), it throws an `InvalidOperationException` that names the world. The editor policies (`EditorPreview`, `EditorSimulation`, `EditorLivePreview`) load a demo world like any other, so the editor opens it, saves it and runs it with Play.
+- **The binding.** `CutsceneBindingComponent` (shown as "Cutscene Binding") holds `cutscene_asset_id`, `roles` (role name to entity name) and `parameters` (parameter name to a finite number), both saved in ordinal order:
+
+```json
+{ "type": "CutsceneBindingComponent", "name": "Cutscene Binding", "id": "37e99eaf-76be-4ca4-b17f-6f1a04761a73",
+  "cutscene_asset_id": "7ba387d1-2e79-4f2a-849d-ab04f4df9a81",
+  "roles": { "self": "Hero", "target": "Enemy" },
+  "parameters": { "reach": 0.5 } }
+```
+
+  A role or parameter name that is not valid (the rule of `CutsceneRoles.IsValidName`), an empty entity name and a value that is not a finite number are left out at load, with a warning. One component binds one cutscene; a world may hold several, for several cutscenes. The game never reads the component: the `.cutscene` stays generic, and the game binds its roles with `Play(asset, roles, parameters)` as before.
+- **What the editor does with it.** The cutscene preview plays the cutscene with the first binding of that cutscene in the preview world (entities first, then their children, in the order of the world), each entity name resolved to the first entity of that name; see [../editor/cutscene-editor.md](../editor/cutscene-editor.md#preview).
+
+
+## Event (ADR-0302)
+
+`Event` tells the game that something happens at this point of the cutscene, for example an impact. It has a required `name` and an optional `payload` (any text, empty included), and takes no time: the next action of the `Sequence` runs in the same update.
+
+- **`CutsceneDirector.EventRaised`** is a `CutsceneEventHandler`: `void (in CutsceneEventNotification notification)`. The notification holds `Name`, `Payload` (null when the asset gives none), `Action` (the `EventCutsceneActionData`), `ElapsedSeconds` and `ElapsedFrames` (the play clock at that moment). The engine gives no meaning to the name: the game decides.
+- A failed, stopped or replaced play raises nothing. A handler exception is logged with its context and does not interrupt the play, like the one of `ActionStarted` (rethrown only when `CoroutineManager.ThrowCoroutineExceptionsInDebug` is set).
+- **A handler may act on the director.** If it calls `Stop`, nothing more of that play runs in the same update (a stopped play counts as aborted for the code of its actions that is still on the stack); if it calls `Play`, the new play stands and the old one ends `Stopped` without running anything more. This is the same rule as for `Ended`.
+- The editor preview ignores the event (nobody subscribes); the timeline shows an `Event` as a marker on the Flow row.
+
+## Extra directors (ADR-0302)
+
+A director plays one cutscene at a time, and `Play` replaces the play in progress. To play two cutscenes in one world at once, ask the world for another director:
+
+```csharp
+var director = world.RuntimeSystems.CreateCutsceneDirector();
+director.Ended += OnEnded;
+director.EventRaised += OnEvent;
+director.Play(asset, new Dictionary<string, Entity> { ["attacker"] = hero });
+// ...
+world.RuntimeSystems.ReleaseCutsceneDirector(director);
+```
+
+- Each extra director has the guarantees of one play of `World.CutsceneDirector`: its own state, play clock, coroutines and motion requests. `WorldRuntimeSystems.Update` advances the clock of each one after the coroutine update, and `WorldRuntimeSystems.Clear` stops each one (each play ends `Stopped`); the directors stay registered after a `Clear`.
+- `ReleaseCutsceneDirector` stops the director and unregisters it; the director cannot play afterwards (`Play` throws `InvalidOperationException`). Releasing the world's own director, an unknown director or one that is already released throws `ArgumentException`.
+- **Calls during a pass.** A handler of `Ended` or `EventRaised` runs inside `Update` or `Clear` and may create or release a director. `Update` and `Clear` walk the list by index up to the count read when they start, so a director created during a pass is neither advanced nor stopped by it, and a director released during a pass is stopped at once and removed when the outermost pass ends.
+- **Limit: the debug snapshot.** `GetDebugSnapshot().ActiveCoroutines` selects the coroutines whose owner is named `CutsceneDirector`, and every director has that name: with extra directors the list holds the coroutines of all of them.
+- **Limit: one world.** The extra directors belong to the world that created them; nothing moves a play from one world to another.
+
+
+## Game-driven clock (ADR-0304, ADR-0306)
+
+A game that simulates its time in fixed steps can play cutscenes on exact steps, like Unity's `PlayableDirector` in `DirectorUpdateMode.Manual`. Ask the world for a director with a number of steps per second, and advance it yourself:
+
+```csharp
+var director = world.RuntimeSystems.CreateCutsceneDirector(15); // 15 steps per second
+director.Play(asset, roles, parameters);
+// once per step of the game's simulation:
+director.Step();
+// ...
+world.RuntimeSystems.ReleaseCutsceneDirector(director);
+```
+
+- **Only `Step()` advances it.** The world never does: `World.Update` skips it, whatever its deltas. Its coroutines run on a coroutine manager of its own, updated by `Step()` with a delta of 1 / rate. `IsManualClock` and `StepsPerSecond` tell which kind a director is. `Step()` on another director, or from a handler during a step of the same director, throws `InvalidOperationException`; a rate that is not positive throws `ArgumentOutOfRangeException`. `Clear` and `ReleaseCutsceneDirector` treat it as any extra director. `Step()` allocates nothing.
+- **Play clock.** `PlayElapsedFrames` counts the steps; `PlayElapsedSeconds` is steps / rate, computed, never accumulated.
+- **End step of a duration (P2).** A `Wait`, an `At` and the four gestures (`FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`) of `s` seconds, `s` > 0, end after `max(1, ceil(s × rate − 0.001))` steps, counted from the step on which they start. `N / rate` seconds last exactly N steps; under the world's director the float remainder of `WaitForSeconds` can end such a wait one update late (from 59 steps of 1/15 s on). A gesture ends on the same step as a `Wait` of the same duration: the one-update lag of the world's director does not exist here. `WaitFrames` counts steps.
+- **Clips (P3, P5).** `PlayClip` pauses the clip, so that the world never advances it, and poses it at each step: step k after the start shows `(k + 0.5) / rate × speed`, so with keys at `j / rate`, step k shows key k. The end step (P2 applied to duration / speed) shows the duration; before it, the pose stays just under the duration. `wait: "end"` ends on that step. With `wait: "none"` the director keeps posing the clip at each step while the play runs. Another caller that takes the component ends the posing, as under the world's director.
+- **Clip start (ADR-0305).** A clip with a start time shows `start + (k + 0.5) / rate × speed` on step k, and a clip that is not looped ends on step `max(1, ceil((duration − start) / speed × rate − 0.001))`; a start at or past the duration ends it on the step it starts, on its last pose. The dispatch of the first pose starts from the start: the keyframes before it are not raised.
+- **Clip events (P6).** At each pose, the event keyframes crossed since the previous pose are dispatched, and `AnimationLooped` and `AnimationFinished` are raised on the step that crosses them, as normal playback does (`SkinnedMeshComponent.DriveAnimation`, internal). `SeekAnimation` does none of that.
+- **Parallel branches (ADR-0306).** A `Parallel` is transparent in steps: its branches start on the step the `Parallel` starts, and it ends on the step its last branch ends. An `Event` at the head of a branch is raised on the first step of the `Parallel`, an `At` of N / rate seconds in a branch on step N, as in a `Sequence`; nested `Parallel`s follow the same rule. The director's own coroutine manager runs, in one step, the coroutines started during it and resumes those whose awaited branch ended. A `Play` called by a handler during a step starts on the next step. An endless `Repeat` whose lap takes no step (for example a lap of `Parallel[Event]`) fails like a lap of `Sequence[Event]`, so `Step()` always returns. The world's director keeps the one-update delay of its branches.
+- **Refused actions (P4).** A play whose tree holds an action that follows the world's time is `Invalid` before anything starts, with one message per action, path and reason: `MoveTo`, `NavigateTo`, `FadeScreen`, `FadeScreenFrames`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, and `PlayClip` with `fade_seconds` > 0. `PlaySound`, `PlayMusic` and `StopMusic` only start something on a step and are allowed; `FadeMusic` follows the steps.
+- **Differences with the world's director (D1).** The refused actions above; a duration ends on a whole step by P2; a clip posed by the director stops on its last pose when the play ends, even a looping one.
+- **Limits.** `FadeMusic` adds the step deltas in `float`: a long fade can end one step late. The editor preview plays on the world's director. Other systems (physics, particles, sprites) keep the world's time.
+
+
+## Entity gestures (ADR-0303)
+
+Five actions act on an entity: play a skeletal clip, turn toward another entity, approach it, step by an offset and return to the start pose. `PlaySound` can also play where an entity stands. They are generic: they do not know what an attack is. The game answers them with `Event` (for example it plays a reaction clip on the target at an impact `Event`). Units are seconds, world metres and, for the angle written in an asset, degrees. Like the other actions, they name an entity or a `$role`, which is how one asset can serve any pair of actors.
+
+| Action | Fields (default) | What it does |
+|---|---|---|
+| `PlayClip` | `entity`, `clip`, `loop` (false), `wait` (`"end"` or `"none"`, default `"end"`), `hold` (false), `speed` (1), `fade_seconds` (0), `start_seconds` (0), `start_seconds_add` (a parameter name, optional) | Plays the clip on the root `SkinnedMeshComponent` of the entity, or else the first one among its components. With `fade_seconds` above 0 the clip is cross-faded in. `speed` is applied to `AnimationPlaybackSpeed`. With `wait: "end"` the action ends when the clip ends (after `duration / speed`, and, with a fade, after the fade); with `wait: "none"` it ends at once and the clip carries on. With `start_seconds` and the value of the play parameter `start_seconds_add`, the clip starts at that time of the clip, in seconds at speed 1 (ADR-0305): a looping clip at that time modulo its cycle, a clip that is not looped at most at its duration, where it shows its last pose and ends at the next update. The event keyframes before the start, and one exactly at the start, are not raised, as for a clip that starts at 0. A start cannot be combined with a fade (validator). A missing parameter makes the play `Invalid` at `Play`; a negative or non-finite start (once the parameter is added) fails the play. |
+| `FaceEntity` | `entity`, `toward`, `seconds` (0), `yaw_offset_degrees` (0) | Turns the entity about the vertical axis of the world until its front, `Forward` (-Z of the component), turned by the offset, points at `toward`. It takes the shortest way, over `seconds`, and writes the exact final rotation. The other axes of its orientation are kept. |
+| `MoveRelative` | `entity`, `toward`, `stop_distance` (0), `stop_distance_add` (a parameter name, optional), `seconds` (0), `keep_height` (true) | Moves the entity in a straight line, over `seconds`, to the point on the line that joins it to `toward`, at the distance `stop_distance` plus the value of the named play parameter. With `keep_height`, the distance is measured in the plane perpendicular to the vertical axis, and the entity keeps its own height. An entity already that close, or at the same point, does not move, and the action still lasts `seconds`. A distance that is negative or not a finite number fails the play. The final position is exact. |
+| `MoveBy` | `entity`, `offset` {x,y,z} (zero), `seconds` (0) | Moves the entity by `offset`, expressed in its own frame as it is when the action starts (so a step back is the positive Z of an entity that faces -Z). The final position is exact. |
+| `RestoreTransform` | `entity` (a `$role` only), `position` (true), `rotation` (true), `seconds` (0) | Returns the entity to the position and/or the rotation it had when the play started, over `seconds`. The validator refuses a plain entity name, and an action where `position` and `rotation` are both false. |
+| `PlaySound` | `entity` (optional), `bone` (optional), `follow` (false) | With `entity`, the sound is played at the position of the entity's root when the action starts, with the spatial setting of the sound asset. With `bone`, it starts at the origin of that joint instead, in the current pose of the mesh `PlayClip` would use (ADR-0317). With `follow`, the voice then moves with its source on each update of the director. Without `entity`, nothing changes, and `bone` and `follow` are refused. Each field is written only when it is given. |
+
+```json
+{ "type": "Sequence", "actions": [
+    { "type": "FaceEntity", "entity": "$attacker", "toward": "$target", "seconds": 0.3 },
+    { "type": "Parallel", "actions": [
+        { "type": "MoveRelative", "entity": "$attacker", "toward": "$target", "stop_distance": 1.0, "stop_distance_add": "reach", "seconds": 0.6 },
+        { "type": "PlayClip", "entity": "$attacker", "clip": "Walk", "loop": true, "wait": "none" } ] },
+    { "type": "PlayClip", "entity": "$attacker", "clip": "Run", "wait": "end" },
+    { "type": "Event", "name": "hit" },
+    { "type": "PlaySound", "sound_asset_id": "b41f0a6c-2d58-4a19-9f73-0c5e8a91d2b4", "entity": "$target" },
+    { "type": "MoveBy", "entity": "$attacker", "offset": { "x": 0, "y": 0, "z": 0.8 }, "seconds": 0.4 },
+    { "type": "RestoreTransform", "entity": "$attacker", "seconds": 0.4 } ] }
+```
+
+### Play parameters
+
+`CutsceneDirector.Play(asset, roles, parameters)` also takes named numbers, `IReadOnlyDictionary<string, float>`. Two fields read one: `MoveRelative.stop_distance_add`, whose value is added to `stop_distance` (the game computes it per play, for example from the size of the target), and `PlayClip.start_seconds_add`, whose value is added to `start_seconds` (for example a phase that shifts the idle loop of each actor, ADR-0305).
+
+```csharp
+director.Play(asset,
+    new Dictionary<string, Entity> { ["attacker"] = a, ["target"] = t },
+    new Dictionary<string, float> { ["reach"] = 1.5f });
+```
+
+- The dictionary is copied. Like the role bindings, it is cleared when the play ends (before the `Ended` handlers run), after an invalid play and at each new `Play`. A null `roles` or `parameters` throws `ArgumentNullException`: an asset without a role passes an empty dictionary. The other `Play` overloads pass no parameter.
+- A parameter name follows the rule of role names: ASCII letters, digits, `-` and `_`. An empty name means "no parameter".
+- A parameter that an action names and that is not supplied makes the play `Invalid`, before anything starts, with one message per action that reads it: `Play parameter 'reach' of cutscene 'x' is not supplied, and MoveRelative reads it.` (or `PlayClip`) A parameter that nothing reads is ignored. Two directors can play the same asset with different values, as in `CutsceneGesturesDemo`.
+
+### The pose that `RestoreTransform` returns to
+
+`Play` records, for each role it binds to an entity that has a root component, the **local** position and orientation of that component (`LocalPosition`, `LocalOrientation`). It does so at `Play`, not when the first gesture runs, and only for a valid play. The pose is cleared like the bindings. `RestoreTransform` interpolates the current local pose to the recorded one and writes the exact values at the end, only the components it is asked to restore. It writes the local pose, so a root component that has a parent returns exactly to where it was.
+
+### Time and who drives the transform
+
+- A gesture that takes `seconds` follows the play clock (`PlayElapsedSeconds`) and writes the exact final value when it ends. Because that clock advances after the coroutines, a gesture lags `Wait` by one update (D5).
+- A gesture fails when it starts, naming the entity and the reason, if the entity has a dynamic physics body or a `CharacterControllerComponent`: those systems write the transform every update, and the engine has no rule to suspend them. A kinematic or static body is allowed. A gesture needs a root component: an entity without one fails the action. A play that is stopped leaves the entity where it is.
+- The calculations use the vertical axis of the world: `world.PhysicsWorld?.SpacePolicy?.Up`, else `Vector3.Up`.
+
+### Limits of the entity gestures
+
+- **A clip keeps playing when the play stops (P2).** `Stop` and a replacing `Play` do not stop a clip that `PlayClip` started, like `MoveSprite` leaves its sprite: the pose it reached stays. A `wait: "end"` action never blocks a play: if another caller replaces the clip (another `PlayAnimation`, a `PlayClip`, `StopAnimation`, a graph, `PauseAnimation`, or a change of `AnimationPlaybackSpeed`), the action ends at the update where it sees it, and if the entity leaves the world it fails. The check reads `SkinnedMeshComponent.AnimationPlayGeneration`, which rises at each of those calls.
+- **Where a sound plays, and whether it follows (P6, ADR-0317).** Without `follow`, `PlaySound` with `entity` reads the position once, when it starts, and the voice stays there. With `follow`, a coroutine detached from the director moves the voice to its source (the bone, else the root) on each update, from the step the sound starts on. It stops at the first of: the play is stopped or replaced, the voice ends, the entity leaves the world, or the source can no longer be read (the mesh lost its pose or changed skeleton, or the entity lost its root component). The voice then keeps its last position and plays on. A sound that should follow its source beyond the play is the job of `SoundEmitterComponent`, which follows a scene component, not a bone. A missing bone, an entity without a `SkinnedMeshComponent` and a mesh without a pose fail the play, naming the entity and the bone. A sound asset whose spatial mode is `None` plays as without `entity`.
+- **A driven entity is refused (P8).** An entity with a dynamic body or a character controller fails `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform`. A kinematic one is allowed. Root motion of a clip is neither enabled nor consumed by `PlayClip`.
+- **One update behind `Wait` (D5).** See above.
+- **World-pose gestures and a parent (O6).** `FaceEntity`, `MoveRelative` and `MoveBy` read and write the world pose of the root component, and `SceneComponent.Orientation` adds the quaternions of its parent instead of composing them. They are exact for a root component that has no parent. `RestoreTransform` writes the local pose and is exact either way.
+- **`speed` stays on the component.** `PlayClip` always sets `AnimationPlaybackSpeed`, even to 1, and does not restore it afterwards: the next clips of that component play at that speed.
+- **`hold: false` is the same as `hold: true`.** The animation controller keeps the last pose of a clip that is not looped after its end, whatever `hold` says; the field is read, validated and saved, but adds no behaviour.
+- **A target of a name and a role.** `toward` and `entity` resolve like any `entity` field. A `$role` that is not declared is refused by the validator in `toward` too.
+- **A gesture does not arbitrate.** Two plays that move or animate the same entity are not arbitrated: the last writer wins.
 
 ## Sprite, repeat and exit-on-input actions (ADR-0129)
 
@@ -158,7 +307,7 @@ Example, the sprite actions of one lap:
 ### At
 
 - `{ "type": "At", "seconds": 1.5, "actions": [ ... ] }` waits `seconds` from the moment it starts, then plays its children in sequence. It is the same as `Sequence[Wait(seconds), ...]`, with the delay kept as one explicit number.
-- **Placement in a `Parallel`.** All the branches of a `Parallel` start together, so the `At` actions of a `Parallel` are clips placed at their own times: `seconds` is the time of the clip in that block. The branches of a `Parallel` start one update after the `Parallel` itself, as before.
+- **Placement in a `Parallel`.** All the branches of a `Parallel` start together, so the `At` actions of a `Parallel` are clips placed at their own times: `seconds` is the time of the clip in that block. The branches of a `Parallel` start one update after the `Parallel` itself.
 - `seconds` is a JSON number, integer or decimal, and must be finite; a missing key reads as 0. A negative value, or a value that is not a number, is a validation error naming `At.seconds`. An empty `actions` list is a validation warning, as for `Sequence`. A 0 or absent delay does not wait and loses no frame compared with a `Sequence`.
 - The saver writes `seconds`, then `actions`. The schema version does not change: an engine without `At` loads it as an unknown type and refuses the cutscene with an error, instead of playing it wrongly.
 - Observation: `ActionStarted` is raised for the `At` when it starts, then for each child as it starts, and `ActionEnded` for the `At` after its last child ended. Stopping the cutscene during the wait, or during a child, runs nothing more. A child that fails ends the `At`.
@@ -186,7 +335,6 @@ Example, the sprite actions of one lap:
 - **The game pad is read without window focus (O5).** The engine reads the game pad even when the window has no focus, so a press in another application can trigger an `ExitOnInput` (seen at the Launcher with the sample).
 - **A finite `Repeat` with a huge `count` and only instant children** plays every lap in one update.
 - **The blend applies to the whole sprite (O1),** not per texel: the per-texel semi-transparency of `SpriteData.PsxSemiTransparency` ([sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md)) is not tied to the `blend_mode` of an action.
-- Editing these actions in the editor is not done: the read-only inspector shows them.
 
 ## PlayVideoSprite (ADR-0130)
 
@@ -204,7 +352,20 @@ Example, the sprite actions of one lap:
 - **Cleanup.** If the play stops before the film ends (stop, replacement by `ExitOnInput`, failure), the film is stopped and the entity hidden, except when the component was already disposed or the entity removed from the world (the world is cleared). The cleanup of an interrupted play runs at the next update of the coroutine manager, one game frame later.
 - **Failures.** The play ends `Failed` (message naming the entity) when the entity is not in the world, when its root component is not a `VideoSpriteComponent`, or when the component has no player (it was never initialised in a world: an entity listed in the world before its `InitializeWithWorld` failed, as the editor's immediate entity reference `World.AddEntityReferenceImmediate` can leave it). An entity whose video could not be created is not in the world (see video.md, creation failures), so it fails as an unknown entity. The validator refuses a missing or blank `entity`.
 - **Measured frames** (`CasaEngine.Tests`, a film of 3 pictures at 10 pictures per second, so a step of 0.1 s; one game frame is the coroutines, then the `Update` of the entities). The film starts on picture 0 in the coroutine update of game frame 1, then the component `Update` of the same game frame advances it: it is on picture 1 at the end of game frame 1. The wait ends, and the entity is hidden, in game frame 4, the turn after the last picture of the film: the entity is visible during 3 game frames.
-- **Limits.** The only way out of the film is leaving the cut-scene, with `ExitOnInput`. Editing the action in the editor is not done: the read-only inspector shows it.
+- **Limits.** The only way out of the film is leaving the cut-scene, with `ExitOnInput`.
+
+## PlaySound and PlayMusic: the `lifetime` option (ADR-0161)
+
+`ChangeWorld` clears the world it leaves, and the clear stops every voice that world owns. By default `PlaySound` and `PlayMusic` give the voice to the current world, so it stops at the world change. `"lifetime": "Game"` gives it no owner: the voice survives `ChangeWorld` and goes on in the next world.
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `lifetime` | `World`, `Game` (case-sensitive) | `World` | who owns the voice; written in the file only when it is `Game` |
+
+- **Stopping a `Game` voice.** `StopMusic` stops every track whatever its lifetime, and so does a `PlayMusic` with `crossfade` true. A sound of an exclusion group is stopped by the group (ADR-0083). There is no `StopSound` action: a looped `Game` sound cannot otherwise be stopped by a cut-scene.
+- **Scope.** Only the sounds and the music started by these two actions. Sounds of a `SoundEmitterComponent` and of UI screens keep their owner.
+- **Errors.** An unknown value keeps `World` and the validator reports `PlaySound.lifetime must be one of World, Game, but is ...` (same for `PlayMusic`).
+- **Example.** `Projects/CutsceneAudioLifetimeSample`: music with `Game`, a looped sound with the default, then `ChangeWorld`. The data is tested; the sound has not been checked by listening.
 
 ## StartVideoSprite (ADR-0132)
 
@@ -225,1935 +386,50 @@ Example, the sprite actions of one lap:
 - **With `PlayVideoSprite`.** A `StartVideoSprite` on a film a `PlayVideoSprite` waits for takes it over: the older action ends without stopping or hiding it. A `PlayVideoSprite` on a film started by `StartVideoSprite` owns it, and its cleanup applies.
 - **Failures.** Same as `PlayVideoSprite`, with messages that begin with `StartVideoSprite:`. The validator refuses a missing or blank `entity`.
 - **Measured frames** (`CasaEngine.Tests`, same film and steps as `PlayVideoSprite` above). Started in game frame 1, the film of 3 pictures ends, and the entity is hidden, in game frame 3: the entity is visible during 2 game frames.
-- **Limits.** No action stops or hides a film started this way from another cut-scene. Editing the action in the editor is not done: the read-only inspector shows it.
+- **Limits.** No action stops or hides a film started this way from another cut-scene.
 
----
+## PlayCameraTrack and StartCameraTrack (ADR-0266)
 
-## Bindings d’entités actuels et limites V2
+`PlayCameraTrack` and `StartCameraTrack` play the camera track of a world entity: a `CameraTrackComponent` that poses the camera from a `.cameratrack` asset, on the clock of a video of the world. The decision is [ADR-0266](../decisions/0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md); the component, the asset and their JSON are in [camera-behaviour-components.md](camera-behaviour-components.md#cameratrackcomponent). Together with a video drawn as the background of the 3D view ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)), they make a film played behind a 3D scene with the camera following its pictures.
 
-L’état actuel n’est plus "aucun binding". `MoveTo` résout déjà une entité cible par son `Entity.Name` exact dans `World.Entities`.
-
-Ce qui existe déjà :
-
-```text
-binding par nom exact pour MoveTo
-erreur runtime si l’entité est introuvable
-erreur runtime si l’entité n’a pas de CharacterControllerComponent
-validation syntaxique des champs de MoveTo dans l’asset
-```
-
-Ce qui reste insuffisant pour une V2 robuste :
-
-```text
-pas d’identifiant stable d’entité ou de binding d’asset
-pas de gestion des doublons de noms
-recherche linéaire simple dans World.Entities
-pas de binding vers camera/dialogue/input/navigation map
-pas de validation éditeur liée à une scène ou à un World réel
-```
-
-Pour une version future plus robuste, il faudra éviter de sérialiser des références directes vers des instances runtime. Les données devront utiliser des identifiants logiques, par exemple :
-
-```text
-Player
-VillageChief
-MainCamera
-Door_A
-```
-
-À l’exécution, un resolver futur pourra traduire ces identifiants vers les objets réels du monde chargé. Cette partie reste hors scope V1 tant qu’aucun système cible CasaEngine n’est choisi pour le déplacement, l’animation, le dialogue, la caméra ou l’input.
-
----
-
-## Éditeur lecture seule implémenté
-
-L’éditeur affiche maintenant les cutscenes en lecture seule.
-
-Ce qui est affiché :
-
-```text
-nom de l’asset
-chemin source
-état éditable = False
-état runtime du CutsceneDirector
-nombre de coroutines actives
-arbre d’actions
-paramètres runtime actuellement supportés
-warnings/erreurs de validation
-coroutines actives liées à la cutscene si un World est disponible
-```
-
-Exemple d’arbre affichable avec `MoveTo` :
-
-```text
-Cutscene: HeroMove
-
-- MoveTo  root_action
-    entity: Hero
-    destination: 1, 0, 0
-    stopping_distance: 0.05
-    timeout_seconds: 3
-```
-
-Validation V1 affichée :
-
-```text
-RootAction obligatoire
-Wait.seconds >= 0
-MoveTo.entity requis
-MoveTo.stopping_distance >= 0
-MoveTo.timeout_seconds >= 0
-Sequence vide = warning
-Parallel vide = warning
-action inconnue = erreur
-```
-
-Ce qui reste explicitement absent :
-
-```text
-ajout d’action
-suppression d’action
-réordonnancement
-édition des paramètres
-drag and drop
-timeline
-preview avancée
-sauvegarde depuis l’UI
-validation de bindings entity/dialogue/animation/camera/quest
-```
-
----
-
-## Analyse des prérequis V2 avec CharacterController et Navigation
-
-La V2 n’est plus bloquée sur l’existence d’un premier déplacement gameplay. Le dépôt possède déjà un socle fonctionnel, mais la cutscene n’en consomme encore qu’une partie.
-
-### Déjà implémenté et réutilisable
-
-Validation ciblée de cette tranche :
-
-```text
-dotnet test .\CasaEngine.Tests\CasaEngine.Tests.csproj -c Debug --no-restore --filter 'Cutscene|CharacterController|Navigation'
-Résultat constaté : 79 tests verts, 0 échec
-```
-
-```text
-action cutscene MoveTo sérialisée, validée et affichée en lecture seule
-driver CharacterControllerMoveToDriverComponent dédié à l’autorité Cutscene
-restauration du mode de contrôle précédent sur arrivée, timeout ou annulation du driver
-destruction du CharacterControllerMoveToDriverComponent quand la cutscene est stoppée ou annulée
-driver navigation CharacterControllerNavigationDriverComponent pour MoveTo, SetPath et FollowTarget
-NavigationGrid2D, GridPathfinder2D, NavigationPath et NavigationQuery
-NavigationAgentComponent pour calculer un chemin et l’envoyer au driver navigation
-CharacterControllerSteeringBridgeComponent pour brancher SteeringAgentComponent sur SetMoveIntent(Vector2)
-tests dédiés pour MoveTo cutscene, driver de contrôle, grille de navigation et bridge navigation/controller
-```
-
-### Ce que la cutscene V2 n’utilise pas encore
-
-```text
-le runtime cutscene ne parle pas encore a NavigationAgentComponent
-MoveTo est un déplacement direct vers une destination monde, pas un déplacement calculé avec pathfinding
-aucun FollowTarget cutscene n’existe encore
-aucune politique de repath n’existe pour obstacle dynamique ou cible qui bouge
-le snapshot debug cutscene ne décrit pas l’état du driver gameplay actif
-```
-
-### Pré-requis minimaux avant une V2 robuste
-
-1. implémenter `NavigateToCutsceneActionData` comme première action V2 navigation, en gardant `MoveTo` pour le déplacement direct sans pathfinding ;
-2. appliquer la même politique de `Stop`/annulation aux futurs drivers gameplay V2 ; `CharacterControllerMoveToDriverComponent` est maintenant annulé puis retiré quand la cutscene est stoppée ;
-3. définir comment une cutscene récupère la bonne carte de navigation ; actuellement `NavigationAgentComponent.NavigationMap` est injecté manuellement ;
-4. stabiliser les bindings d’entités avec une stratégie plus robuste que `Entity.Name` exact ;
-5. étendre la validation V2 : entité absente, controller absent, carte de navigation absente, destination inaccessible, timeout et raison d’échec clairement surfacés ;
-6. décider la politique de blocage et de repath pendant une cutscene ;
-7. étendre `CutsceneDebugSnapshot` et l’éditeur lecture seule pour exposer destination, waypoint courant, état du driver et raison d’arrêt ;
-8. ajouter un sample de validation V2 basé soit sur `MoveTo` direct, soit sur une vraie navigation avec `NavigationGrid2D` branchée au monde.
-
-### Contrat V2 retenu pour la première tranche navigation
-
-La première action navigation doit être `NavigateTo`, pas `FollowEntity`. Ce choix limite volontairement le scope : une destination fixe permet de réutiliser `NavigationAgentComponent.MoveTo(destination)` sans introduire tout de suite cible mobile, repath périodique ou politique d'obstacle dynamique.
-
-Format de données prévu :
+| Action | Field | Required | Meaning |
+|---|---|---|---|
+| `PlayCameraTrack` | `entity` | yes | Name of a world entity that has a `CameraTrackComponent`. A string that is not blank. |
+| `StartCameraTrack` | `entity` | yes | Same. |
 
 ```json
 {
-    "type": "NavigateTo",
-    "entity": "Hero",
-    "destination": {
-        "x": 8.0,
-        "y": 0.0,
-        "z": 3.0
-    },
-    "stopping_distance": 0.1,
-    "timeout_seconds": 8.0
-}
-```
-
-Règles d'exécution prévues :
-
-```text
-entity : nom exact de l'entité à piloter, même mécanisme que MoveTo pour cette tranche
-destination : position monde utilisée par NavigationAgentComponent.MoveTo
-stopping_distance : distance d'arrivée transmise à l'agent/driver navigation
-timeout_seconds : limite cutscene ; 0 signifie pas de timeout explicite
-```
-
-Préconditions runtime :
-
-```text
-l'entité ciblée existe
-l'entité possède NavigationAgentComponent
-NavigationAgentComponent.NavigationMap est renseigné par la scène ou la démo
-l'agent possède ou résout un CharacterControllerNavigationDriverComponent
-le CharacterControllerNavigationDriverComponent possède un CharacterControllerComponent sur la même entité
-```
-
-Raisons d'échec à surfacer :
-
-```text
-entité introuvable
-NavigationAgentComponent absent
-NavigationMap absente
-path introuvable
-timeout cutscene
-annulation via CutsceneDirector.Stop()
-```
-
-`FollowEntity` reste une action future séparée. Elle devra définir explicitement quand recalculer le chemin, quoi faire si la cible disparaît, et comment distinguer arrêt volontaire, cible atteinte et cible devenue inaccessible.
-
-### Ce qui peut rester hors de la première V2
-
-```text
-obstacles dynamiques complexes
-path smoothing avance
-off-mesh links
-navmesh 3D
-camera, dialogue, audio et quetes
-```
-
----
-
-## Sample de cutscene : faisabilité
-
-Il est possible de créer un sample visible immédiatement, mais il faut être clair sur ce qu’il démontre.
-
-Avec l’état actuel, un sample peut démontrer :
-
-```text
-chargement d’un asset .cutscene via AssetContentManager
-validation de l’asset
-Play via World.CutsceneDirector
-attente non bloquante via World.CoroutineManager
-MoveTo via CharacterControllerMoveToDriverComponent
-prise et restitution de CharacterControlMode.Cutscene
-Sequence et Parallel
-Stop
-GetDebugSnapshot
-affichage de l’état runtime et des coroutines actives
-```
-
-Ce sample peut déjà démontrer un déplacement visible simple si une entité de la scène possède un `CharacterControllerComponent`. En revanche, il ne démontre pas encore une navigation calculée complète, ni une caméra scriptée, ni un dialogue, ni un verrouillage d’input.
-
-### Sample minimal possible sans nouvelle feature runtime
-
-Un exemple simpliste peut être ajouté dans `CasaEngine.Demos` sans changer le runtime cutscene :
-
-1. ajouter un fichier `Content/Cutscenes/HeroMove.cutscene` ;
-2. ajouter l’entrée correspondante dans `Content/AssetInfos.json`, avec `asset_type = "cutscene"` ou une extension `.cutscene` suffisante pour l’inférence ;
-3. ajouter une classe `CutsceneDemo : Demo` ;
-4. dans `Initialize`, charger l’asset avec `game.AssetContentManager.Load<CutsceneAsset>(assetInfo.Id)` ;
-5. créer ou charger une entité `Hero` avec `CharacterControllerComponent` ;
-6. appeler `game.GameManager.CurrentWorld.CutsceneDirector.Play(asset)` ;
-7. afficher dans une petite UI ou un overlay l’état de `GetDebugSnapshot()` : `Playing`, `Completed`, `Stopped`, messages de validation, coroutines actives ;
-8. afficher la position du héros ou son mode de contrôle pour vérifier la prise/rendu d’autorité ;
-9. ajouter au besoin une touche de restart et une touche de `Stop()` ;
-10. enregistrer la démo dans `DemosGame`.
-
-Exemple d’asset pour ce sample :
-
-```json
-{
-    "id": "00000000-0000-0000-0000-000000000000",
-    "name": "HeroMove",
-    "type": "CutsceneAsset",
-    "version": 1,
-    "schema_version": 1,
-    "root_action": {
-        "type": "MoveTo",
-        "entity": "Hero",
-        "destination": {
-            "x": 2.0,
-            "y": 0.0,
-            "z": 0.0
-        },
-        "stopping_distance": 0.05,
-        "timeout_seconds": 3.0
-    }
-}
-```
-
-### Ce qu’il faut pour un sample cinématique simpliste
-
-Si le sample attendu doit montrer une vraie navigation calculée ou une séquence cinématique plus riche, l’état actuel ne suffit pas encore. Il faudra d’abord choisir et implémenter au moins les briques V2 suivantes :
-
-```text
-action cutscene navigation explicite ou extension de MoveTo
-binding logique stable vers l’entité cible
-accès à NavigationGrid2D/NavigationAgentComponent depuis le World ou l’entité
-politique Stop/Cancel/Repath pour les drivers de navigation
-validation d’accessibilité ou d’échec de chemin
-snapshot debug et lecture seule éditeur pour l’état navigation
-tests runtime du chemin calculé et des cas bloqués
-```
-
-La voie la plus petite pour une V2 navigation exploitable n’est donc plus d’ajouter un faux déplacement direct, mais de brancher proprement la cutscene sur la navigation déjà existante sans casser l’autorité du `CharacterController`.
-
----
-
-## CutsceneDirector
-
-Dans CasaEngine V1, il doit être une façade attachée au `World`.
-
-API V1 attendue :
-
-```csharp
-public sealed class CutsceneDirector
-{
-    public bool IsPlaying { get; }
-
-    public void Play(CutsceneAsset asset);
-    public void Stop();
-    public CutsceneDebugSnapshot GetDebugSnapshot();
-}
-```
-
-Responsabilités V1 :
-
-- démarrer une coroutine du `World.CoroutineManager` à partir du `CutsceneAsset` ;
-- conserver le `CoroutineHandle` actif ;
-- arrêter la cutscene courante avec `Stop` ;
-- exposer un snapshot de debug ;
-- déléguer l’avancement à `World.CoroutineManager`.
-
-Responsabilités exclues de la V1 :
-
-- déplacer des entités ;
-- forcer des animations ;
-- ouvrir des dialogues ;
-- gérer les inputs joueur ;
-- piloter une caméra ;
-- appliquer des flags de quête.
-
----
-
-## CutsceneContext
-
-Cette section est une piste pour les versions futures.
-
-En V1, il ne faut pas créer de `CutsceneContext` contenant des services fictifs. La V1 ne contient que `Wait`, `Sequence` et `Parallel`, donc elle n’a pas besoin d’accès à l’input, au dialogue, à la caméra, à l’audio, aux quêtes, au déplacement ou à l’animation.
-
-Toute dépendance future doit être classée avant implémentation :
-
-```text
-Existe déjà
-À identifier dans le repo
-À créer plus tard
-Hors scope V1
-```
-
-Les noms suivants ne doivent pas être introduits par le plan V1 s’ils ne sont pas d’abord reliés à des types CasaEngine réels :
-
-```text
-InputManager
-DialogueSystem
-CameraManager
-QuestSystem
-AudioSystem
-CharacterController
-Animator
-```
-
----
-
-## Autorité pendant une cutscene
-
-Cette section concerne une version future avec commandes gameplay. Elle est hors scope V1.
-
-Pendant le gameplay normal :
-
-```text
-PlayerController possède l’autorité sur le personnage.
-```
-
-Pendant une cutscene :
-
-```text
-CutsceneDirector possède temporairement l’autorité.
-```
-
-Mais il ne doit pas tout gérer directement.
-
-Il devra utiliser les systèmes existants, une fois ceux-ci identifiés dans CasaEngine :
-
-```text
-Déplacement → CharacterController ou Navigation
-Animation → Animator
-Dialogue → DialogueSystem
-Caméra → CameraManager
-Input → InputManager
-Audio → AudioSystem
-Quêtes → QuestSystem
-```
-
-Le `CutsceneDirector` orchestre.  
-Il ne remplace pas les systèmes de gameplay.
-
----
-
-## Déplacement d’un personnage
-
-Cette section est hors scope V1. Elle ne doit pas devenir une tâche tant que le système cible de déplacement n’est pas décidé.
-
-Questions à trancher avant toute implémentation future :
-
-```text
-déplacement direct du Transform ?
-via Pawn ?
-via Controller ?
-via Navigation ?
-avec collision ?
-sans collision ?
-```
-
----
-
-### Approche 1 : déplacement direct par la commande
-
-La commande modifie directement la position de l’acteur.
-
-```csharp
-public sealed class MoveActorToCommand : ICutsceneCommand
-{
-    private readonly Entity _actor;
-    private readonly Vector2 _target;
-    private readonly float _speed;
-
-    public bool IsFinished { get; private set; }
-
-    public MoveActorToCommand(Entity actor, Vector2 target, float speed = 80f)
-    {
-        _actor = actor;
-        _target = target;
-        _speed = speed;
-    }
-
-    public void Start(CutsceneContext context)
-    {
-        IsFinished = false;
-        _actor.Get<Animator>().Play("Walk");
-    }
-
-    public void Update(CutsceneContext context, float deltaTime)
-    {
-        var transform = _actor.Get<TransformComponent>();
-
-        Vector2 direction = _target - transform.Position;
-
-        if (direction.LengthSquared() < 1f)
-        {
-            transform.Position = _target;
-            _actor.Get<Animator>().Play("Idle");
-            IsFinished = true;
-            return;
-        }
-
-        direction.Normalize();
-        transform.Position += direction * _speed * deltaTime;
-    }
-
-    public void Cancel(CutsceneContext context)
-    {
-        _actor.Get<Animator>().Play("Idle");
-        IsFinished = true;
-    }
-}
-```
-
-Avantages :
-
-- très simple ;
-- suffisant pour une version gameplay future simple ;
-- facile à déboguer ;
-- comportement déterministe.
-
-Inconvénients :
-
-- ne respecte pas forcément la navigation ;
-- peut contourner la physique ;
-- peut traverser des obstacles si aucune collision n’est vérifiée.
-
----
-
-### Approche 2 : commande gameplay `MoveTo`
-
-La commande demande au `CharacterController` ou au système de navigation de déplacer l’acteur.
-
-```csharp
-public sealed class MoveActorToCommand : ICutsceneCommand
-{
-    private readonly Entity _actor;
-    private readonly Vector2 _target;
-    private readonly float _speed;
-
-    public bool IsFinished { get; private set; }
-
-    public void Start(CutsceneContext context)
-    {
-        IsFinished = false;
-
-        var controller = _actor.Get<CharacterController>();
-        controller.MoveTo(_target, _speed);
-    }
-
-    public void Update(CutsceneContext context, float deltaTime)
-    {
-        var controller = _actor.Get<CharacterController>();
-
-        if (controller.HasReachedDestination)
-        {
-            IsFinished = true;
-        }
-    }
-
-    public void Cancel(CutsceneContext context)
-    {
-        var controller = _actor.Get<CharacterController>();
-        controller.Stop();
-
-        IsFinished = true;
-    }
-}
-```
-
-Avantages :
-
-- respecte mieux la logique gameplay ;
-- peut utiliser pathfinding, collisions, tilemap, sol ;
-- plus cohérent avec le reste du moteur.
-
-Inconvénients :
-
-- nécessite un `CharacterController` suffisamment robuste ;
-- le résultat peut dépendre du monde ;
-- un obstacle dynamique peut bloquer la cutscene.
-
-Pour une version future, la décision devra être reprise après inspection des systèmes CasaEngine réels :
-
-```text
-option simple : déplacement direct possible
-option intégrée : passer par le système gameplay réel quand il est identifié
-```
-
----
-
-## Animation pendant une cutscene
-
-Cette section est hors scope V1. Elle ne doit pas être implémentée tant que le système d’animation CasaEngine cible n’est pas identifié.
-
-Pendant le gameplay normal :
-
-```text
-Input → CharacterController → AnimationStateMachine
-```
-
-Pendant une cutscene :
-
-```text
-CutsceneCommand → Animator
-```
-
-Une commande d’animation peut être très simple :
-
-```csharp
-public sealed class PlayAnimationCommand : ICutsceneCommand
-{
-    private readonly Entity _actor;
-    private readonly string _animationName;
-    private readonly bool _waitUntilFinished;
-
-    public bool IsFinished { get; private set; }
-
-    public PlayAnimationCommand(Entity actor, string animationName, bool waitUntilFinished = false)
-    {
-        _actor = actor;
-        _animationName = animationName;
-        _waitUntilFinished = waitUntilFinished;
-    }
-
-    public void Start(CutsceneContext context)
-    {
-        IsFinished = false;
-
-        var animator = _actor.Get<Animator>();
-        animator.Play(_animationName);
-
-        if (!_waitUntilFinished)
-        {
-            IsFinished = true;
-        }
-    }
-
-    public void Update(CutsceneContext context, float deltaTime)
-    {
-        if (!_waitUntilFinished)
-            return;
-
-        var animator = _actor.Get<Animator>();
-
-        if (animator.IsCurrentAnimationFinished)
-        {
-            IsFinished = true;
-        }
-    }
-
-    public void Cancel(CutsceneContext context)
-    {
-        IsFinished = true;
-    }
-}
-```
-
-Cas d’usage :
-
-```csharp
-sequence.Add(new PlayAnimationCommand(player, "IdleRight"));
-sequence.Add(new PlayAnimationCommand(npc, "Talk", waitUntilFinished: false));
-sequence.Add(new PlayAnimationCommand(door, "Open", waitUntilFinished: true));
-```
-
-Il faut prévoir :
-
-- animation immédiate ;
-- animation bloquante ;
-- animation non bloquante ;
-- boucle ou non ;
-- restauration éventuelle de l’animation précédente ;
-- blocage de l’animation gameplay pendant la cutscene.
-
----
-
-## Dialogue
-
-Cette section est hors scope V1. Elle ne doit pas être implémentée tant que le système de dialogue CasaEngine cible n’est pas identifié.
-
-Un dialogue est une commande qui ouvre le système de dialogue et attend sa fermeture.
-
-```csharp
-public sealed class ShowDialogueCommand : ICutsceneCommand
-{
-    private readonly string _dialogueId;
-
-    public bool IsFinished { get; private set; }
-
-    public ShowDialogueCommand(string dialogueId)
-    {
-        _dialogueId = dialogueId;
-    }
-
-    public void Start(CutsceneContext context)
-    {
-        IsFinished = false;
-
-        context.DialogueSystem.Open(_dialogueId, onClosed: () =>
-        {
-            IsFinished = true;
-        });
-    }
-
-    public void Update(CutsceneContext context, float deltaTime)
-    {
-        // Le DialogueSystem gère ses propres inputs.
-    }
-
-    public void Cancel(CutsceneContext context)
-    {
-        context.DialogueSystem.Close();
-        IsFinished = true;
-    }
-}
-```
-
-Deux comportements peuvent exister.
-
----
-
-### Dialogue bloquant
-
-La cutscene attend que le dialogue soit fermé.
-
-```text
-MoveTo PNJ
-    ↓
-OpenDialogue
-    ↓
-Pause logique de la séquence
-    ↓
-Joueur valide le texte
-    ↓
-Dialogue fermé
-    ↓
-Suite de la cutscene
-```
-
-C’est le comportement recommandé pour :
-
-- RPG ;
-- Zelda-like ;
-- dialogues de PNJ ;
-- événements de map ;
-- scènes sans voix audio.
-
----
-
-### Dialogue non bloquant
-
-La cutscene continue pendant que le texte est affiché.
-
-```text
-Afficher sous-titre
-Déplacer caméra
-Jouer animation
-Continuer la scène
-```
-
-Ce comportement est utile pour :
-
-- sous-titres ;
-- voix off ;
-- cinématique non interactive.
-
-Pour une version future minimale, il serait acceptable de ne gérer que le dialogue bloquant.
-
----
-
-## Inputs joueur
-
-Cette section est hors scope V1. Elle ne doit pas être implémentée tant que le système d’input CasaEngine cible n’est pas identifié.
-
-Pendant une cutscene, il ne faut généralement pas désactiver tous les inputs.
-
-Il faut plutôt changer de contexte d’input.
-
-```text
-GameplayInputContext
-    Move
-    Jump
-    Attack
-    Interact
-
-CutsceneInputContext
-    ConfirmDialogue
-    SkipCutscene
-    Pause
-```
-
-Au début de la cutscene :
-
-```csharp
-public sealed class DisablePlayerControlCommand : ICutsceneCommand
-{
-    public bool IsFinished { get; private set; }
-
-    public void Start(CutsceneContext context)
-    {
-        context.InputManager.PushContext("Cutscene");
-        context.World.PlayerController.Enabled = false;
-
-        IsFinished = true;
-    }
-
-    public void Update(CutsceneContext context, float deltaTime)
-    {
-    }
-
-    public void Cancel(CutsceneContext context)
-    {
-    }
-}
-```
-
-À la fin :
-
-```csharp
-public sealed class EnablePlayerControlCommand : ICutsceneCommand
-{
-    public bool IsFinished { get; private set; }
-
-    public void Start(CutsceneContext context)
-    {
-        context.World.PlayerController.Enabled = true;
-        context.InputManager.PopContext("Cutscene");
-
-        IsFinished = true;
-    }
-
-    public void Update(CutsceneContext context, float deltaTime)
-    {
-    }
-
-    public void Cancel(CutsceneContext context)
-    {
-    }
-}
-```
-
-Pendant la cutscene, le joueur peut encore :
-
-```text
-valider le dialogue
-passer une ligne de texte
-skip la cutscene
-ouvrir pause éventuellement
-```
-
-Mais il ne peut plus :
-
-```text
-se déplacer
-attaquer
-sauter
-interagir librement
-changer l’état gameplay du personnage
-```
-
----
-
-## Caméra
-
-Cette section est hors scope V1. Elle ne doit pas être implémentée tant que le système de caméra CasaEngine cible n’est pas identifié.
-
-Une cutscene ne devrait pas modifier directement la caméra gameplay de manière définitive.
-
-Dans un système générique, il serait préférable d’utiliser un gestionnaire de caméra. Le nom `CameraManager` ci-dessous est un exemple conceptuel, pas une décision CasaEngine V1.
-
-```text
-GameplayCamera
-    ↓ blend
-CinematicCamera
-    ↓ cutscene
-GameplayCamera
-```
-
-Exemple d’API :
-
-```csharp
-CameraManager.PushCamera(cinematicCamera, blendTime: 0.5f);
-CameraManager.PopCamera(blendTime: 0.5f);
-```
-
-Commandes possibles :
-
-```text
-CameraFocusCommand
-CameraMoveToCommand
-CameraShakeCommand
-CameraZoomCommand
-RestoreCameraCommand
-```
-
-Exemple simple :
-
-```csharp
-public sealed class CameraFocusCommand : ICutsceneCommand
-{
-    private readonly Entity _target;
-    private readonly float _duration;
-    private float _elapsed;
-
-    public bool IsFinished { get; private set; }
-
-    public void Start(CutsceneContext context)
-    {
-        _elapsed = 0f;
-        IsFinished = false;
-
-        context.CameraManager.FocusOn(_target, _duration);
-    }
-
-    public void Update(CutsceneContext context, float deltaTime)
-    {
-        _elapsed += deltaTime;
-
-        if (_elapsed >= _duration)
-        {
-            IsFinished = true;
-        }
-    }
-
-    public void Cancel(CutsceneContext context)
-    {
-        IsFinished = true;
-    }
-}
-```
-
----
-
-## Wait
-
-Une commande `WaitSecondsCommand` permet d’attendre sans bloquer le moteur.
-
-```csharp
-public sealed class WaitSecondsCommand : ICutsceneCommand
-{
-    private readonly float _duration;
-    private float _elapsed;
-
-    public bool IsFinished { get; private set; }
-
-    public WaitSecondsCommand(float duration)
-    {
-        _duration = duration;
-    }
-
-    public void Start(CutsceneContext context)
-    {
-        _elapsed = 0f;
-        IsFinished = false;
-    }
-
-    public void Update(CutsceneContext context, float deltaTime)
-    {
-        _elapsed += deltaTime;
-
-        if (_elapsed >= _duration)
-        {
-            IsFinished = true;
-        }
-    }
-
-    public void Cancel(CutsceneContext context)
-    {
-        IsFinished = true;
-    }
-}
-```
-
-Il faut éviter :
-
-```csharp
-await Task.Delay(1000);
-```
-
-pour les séquences de gameplay, car `Task.Delay` n’est pas contrôlé par le temps du moteur.
-
-Il vaut mieux utiliser :
-
-```csharp
-await cutscene.WaitSeconds(1.0f);
-```
-
-ou :
-
-```csharp
-sequence.Add(new WaitSecondsCommand(1.0f));
-```
-
-afin que l’attente respecte :
-
-- pause ;
-- time scale ;
-- debug frame step ;
-- accélération ou ralentissement du jeu ;
-- interruption de cutscene.
-
----
-
-## Async / await
-
-Cette approche n’est pas retenue pour CasaEngine V1.
-
-Elle reste documentée comme piste future, mais le plan V1 doit utiliser les coroutines existantes du `World.CoroutineManager`.
-
-La version à base de commandes est simple, mais elle devient vite verbeuse.
-
-On peut ajouter une API `async/await` par-dessus.
-
-Objectif :
-
-```csharp
-public async Task VillageChiefIntro(CutsceneApi cutscene)
-{
-    var player = cutscene.FindEntity("Player");
-    var chief = cutscene.FindEntity("VillageChief");
-
-    await cutscene.Begin();
-
-    await cutscene.DisablePlayerControl();
-
-    await cutscene.MoveTo(player, chief.Position + new Vector2(-32, 0));
-    await cutscene.PlayAnimation(player, "IdleRight");
-
-    await cutscene.PlayAnimation(chief, "Talk");
-    await cutscene.ShowDialogue("village_chief_intro");
-
-    await cutscene.SetQuestFlag("TalkedToVillageChief", true);
-
-    await cutscene.RestoreCamera();
-    await cutscene.EnablePlayerControl();
-
-    await cutscene.End();
-}
-```
-
-Le code semble linéaire, mais chaque `await` attend une commande qui est mise à jour frame par frame.
-
----
-
-## CutsceneApi
-
-La `CutsceneApi` expose des méthodes simples.
-
-```csharp
-public sealed class CutsceneApi
-{
-    private readonly CutsceneRunner _runner;
-
-    public Task DisablePlayerControl()
-    {
-        return _runner.RunCommand(new DisablePlayerControlCommand());
-    }
-
-    public Task EnablePlayerControl()
-    {
-        return _runner.RunCommand(new EnablePlayerControlCommand());
-    }
-
-    public Task MoveTo(Entity actor, Vector2 target, float speed = 80f)
-    {
-        return _runner.RunCommand(new MoveActorToCommand(actor, target, speed));
-    }
-
-    public Task PlayAnimation(Entity actor, string animationName, bool waitUntilFinished = false)
-    {
-        return _runner.RunCommand(new PlayAnimationCommand(actor, animationName, waitUntilFinished));
-    }
-
-    public Task ShowDialogue(string dialogueId)
-    {
-        return _runner.RunCommand(new ShowDialogueCommand(dialogueId));
-    }
-
-    public Task WaitSeconds(float seconds)
-    {
-        return _runner.RunCommand(new WaitSecondsCommand(seconds));
-    }
-}
-```
-
----
-
-## CutsceneRunner avec Task
-
-Cette section décrit une alternative générique. Elle ne doit pas être implémentée en V1 CasaEngine.
-
-CasaEngine possède déjà un `CoroutineManager` attaché au `World`. Créer un `CutsceneRunner` avec sa propre liste de commandes et sa propre logique d’update dupliquerait le scheduler existant.
-
-Le `CutsceneRunner` transforme une commande en `Task`.
-
-```csharp
-public sealed class CutsceneRunner
-{
-    private readonly List<RunningCommand> _commands = new();
-    private readonly CutsceneContext _context;
-
-    public Task RunCommand(ICutsceneCommand command)
-    {
-        var completion = new TaskCompletionSource();
-
-        _commands.Add(new RunningCommand(command, completion));
-
-        command.Start(_context);
-
-        return completion.Task;
-    }
-
-    public void Update(float deltaTime)
-    {
-        for (int i = _commands.Count - 1; i >= 0; i--)
-        {
-            var running = _commands[i];
-
-            running.Command.Update(_context, deltaTime);
-
-            if (running.Command.IsFinished)
-            {
-                running.Completion.SetResult();
-                _commands.RemoveAt(i);
-            }
-        }
-    }
-
-    public void CancelAll()
-    {
-        foreach (var running in _commands)
-        {
-            running.Command.Cancel(_context);
-            running.Completion.TrySetCanceled();
-        }
-
-        _commands.Clear();
-    }
-
-    private sealed class RunningCommand
-    {
-        public ICutsceneCommand Command { get; }
-        public TaskCompletionSource Completion { get; }
-
-        public RunningCommand(ICutsceneCommand command, TaskCompletionSource completion)
-        {
-            Command = command;
-            Completion = completion;
-        }
-    }
-}
-```
-
-Donc :
-
-```csharp
-await cutscene.MoveTo(player, target);
-```
-
-signifie :
-
-```text
-crée une commande MoveTo
-la met à jour chaque frame
-quand elle est terminée, continue le script
-```
-
----
-
-## Exécution parallèle
-
-Certaines actions doivent se produire en même temps.
-
-Exemple :
-
-```text
-le joueur marche
-la caméra se déplace
-la musique commence
-```
-
-Avec `async/await` :
-
-```csharp
-await Task.WhenAll(
-    cutscene.MoveTo(player, target),
-    cutscene.CameraFocus(npc, duration: 1.0f),
-    cutscene.FadeMusic("village_theme", duration: 2.0f)
-);
-```
-
-Puis :
-
-```csharp
-await cutscene.ShowDialogue("intro");
-```
-
-Ce qui donne :
-
-```text
-MoveTo + CameraFocus + FadeMusic en parallèle
-puis Dialogue
-```
-
-Il faut cependant faire attention à l’autorité.
-
-Deux commandes ne doivent pas contrôler la même chose en même temps.
-
-Exemples à éviter :
-
-```text
-MoveTo(player)
-MoveTo(player) en parallèle
-
-PlayAnimation(player, "Walk")
-PlayAnimation(player, "Attack") en parallèle
-
-CameraFocus(npc)
-CameraMoveTo(position) en parallèle
-```
-
-Pour éviter les conflits, chaque commande peut déclarer les ressources qu’elle verrouille :
-
-```text
-Actor:Player.Transform
-Actor:Player.Animation
-Camera:Main
-Input:Gameplay
-Dialogue:System
-```
-
-Ce n’est pas obligatoire en V1, mais c’est utile à prévoir.
-
----
-
-## Coroutine
-
-Une coroutine est une autre manière d’écrire une séquence sans utiliser `async/await`.
-
-Style Unity-like :
-
-```csharp
-IEnumerator IntroCutscene()
-{
-    yield return DisablePlayerControl();
-
-    yield return MoveTo(player, npc.Position);
-    yield return PlayAnimation(player, "IdleRight");
-    yield return ShowDialogue("npc_intro_001");
-
-    yield return EnablePlayerControl();
-}
-```
-
-Le `yield return` signifie :
-
-```text
-lance cette action
-arrête temporairement cette fonction
-reprends ici quand l’action est terminée
-```
-
-Le moteur appelle la coroutine à chaque frame.
-
-Avantages :
-
-- très naturel dans un moteur de jeu ;
-- facile à intégrer dans une boucle `Update`;
-- très contrôlable par le moteur ;
-- facile à mettre en pause ou à annuler.
-
-Inconvénients :
-
-- moins idiomatique C# moderne ;
-- moins confortable pour les exceptions ;
-- nécessite un runner de coroutine maison.
-
----
-
-## Async/await vs coroutine
-
-Les deux approches sont valides.
-
-### Coroutine
-
-```csharp
-IEnumerator Cutscene()
-{
-    yield return MoveTo(player, npc.Position);
-    yield return WaitSeconds(1.0f);
-    yield return ShowDialogue("intro");
-}
-```
-
-Avantages :
-
-- proche du modèle Unity ;
-- très adapté aux jeux ;
-- facile à contrôler avec le temps moteur.
-
-Inconvénients :
-
-- moins typé ;
-- plus manuel ;
-- composition parallèle moins naturelle.
-
-### Async/await
-
-```csharp
-async Task Cutscene()
-{
-    await cutscene.MoveTo(player, npc.Position);
-    await cutscene.WaitSeconds(1.0f);
-    await cutscene.ShowDialogue("intro");
-}
-```
-
-Avantages :
-
-- très lisible ;
-- idiomatique C# ;
-- bonne gestion des exceptions ;
-- composition facile avec `Task.WhenAll`.
-
-Inconvénients :
-
-- attention à ne pas utiliser `Task.Delay` ;
-- attention au thread principal ;
-- il faut intégrer correctement les `Task` dans la boucle du moteur.
-
-Pour CasaEngine, le choix recommandé est :
-
-```text
-Base V1 : World.CoroutineManager existant
-API V1 : CutsceneDirector.Play(CutsceneAsset)
-Actions V1 : Wait, Sequence, Parallel
-Stop V1 : arrêt simple via CoroutineHandle
-Option future : async/await seulement si un besoin réel apparaît
-```
-
----
-
-## Skip et annulation
-
-Un vrai système de cutscene devra gérer le skip.
-
-En V1, la décision est plus stricte : implémenter seulement `Stop` simple. `CompleteImmediately` est hors scope, car `Wait`, `Sequence` et `Parallel` n’ont pas d’état gameplay final à appliquer.
-
-Quand le joueur appuie sur une touche de skip :
-
-```text
-annuler les commandes actives
-appliquer ou non l’état final
-fermer les dialogues
-restaurer les inputs
-restaurer la caméra
-signaler la fin
-```
-
-Il faut distinguer deux comportements.
-
----
-
-### Cancel
-
-`Cancel` arrête la commande sans forcément appliquer l’état final.
-
-Exemple :
-
-```text
-le personnage s’arrête là où il est
-la caméra arrête son mouvement
-le dialogue se ferme
-```
-
----
-
-### CompleteImmediately
-
-Cette section est hors scope V1.
-
-`CompleteImmediately` applique directement l’état final.
-
-Exemple :
-
-```text
-le personnage est téléporté à la position cible
-la porte est ouverte
-le flag de quête est activé
-la caméra est restaurée
-```
-
-Pour une version future avec commandes gameplay, on pourra enrichir l’interface :
-
-```csharp
-public interface ICutsceneCommand
-{
-    void Start(CutsceneContext context);
-    void Update(CutsceneContext context, float deltaTime);
-    bool IsFinished { get; }
-    void Cancel(CutsceneContext context);
-    void CompleteImmediately(CutsceneContext context);
-}
-```
-
-Exemple pour `MoveActorToCommand` :
-
-```csharp
-public void CompleteImmediately(CutsceneContext context)
-{
-    var transform = _actor.Get<TransformComponent>();
-    transform.Position = _target;
-
-    _actor.Get<Animator>().Play("Idle");
-
-    IsFinished = true;
-}
-```
-
-Pour les cinématiques importantes, il vaut souvent mieux appliquer l’état final :
-
-```text
-quête mise à jour
-personnages à leur bonne position
-porte ouverte
-caméra restaurée
-inputs restaurés
-dialogue fermé
-```
-
----
-
-## Restauration de l’état
-
-Cette section est hors scope V1. Elle deviendra nécessaire avec les commandes gameplay qui modifient inputs, caméra, animations, dialogue, audio ou flags.
-
-Le `CutsceneDirector` doit restaurer proprement le jeu à la fin.
-
-États à restaurer :
-
-```text
-inputs
-contrôle joueur
-caméra active
-animations forcées
-dialogues ouverts
-vitesse du jeu
-UI bloquée
-musique temporaire
-état de pause
-```
-
-Une bonne approche est d’avoir un objet `CutsceneStateSnapshot`.
-
-```csharp
-public sealed class CutsceneStateSnapshot
-{
-    public bool WasPlayerControllerEnabled { get; set; }
-    public string? PreviousInputContext { get; set; }
-    public Camera? PreviousCamera { get; set; }
-}
-```
-
-Au début :
-
-```csharp
-_snapshot = CaptureCurrentState();
-```
-
-À la fin :
-
-```csharp
-RestoreState(_snapshot);
-```
-
-Il faut appeler la restauration dans tous les cas :
-
-```text
-fin normale
-skip
-cancel
-exception
-changement de scène
-```
-
----
-
-## Sérialisation
-
-Même si la V1 utilise des scripts C#, il est utile de prévoir une représentation sérialisable des actions.
-
-Cela permet :
-
-- d’afficher les actions dans l’éditeur ;
-- de sauvegarder une séquence ;
-- de rejouer une séquence depuis des données ;
-- de faciliter le debug ;
-- de préparer une future édition visuelle sans la développer maintenant.
-
----
-
-## Modèle sérialisable implémenté
-
-Une cutscene V1 doit être représentée par un asset CasaEngine.
-
-Le fichier doit passer par `AssetInfo`, `AssetContentManager`, `IAssetLoader` et `AssetLoaderRegistry`. Il ne faut pas charger un JSON libre directement depuis le gameplay.
-
-Format attendu :
-
-```text
-asset_type = "cutscene"
-extension = .cutscene
-loader = CutsceneAssetLoader
-```
-
-Le modèle doit être typé.
-
-```csharp
-public sealed class CutsceneAsset : ObjectBase
-{
-        public const int CurrentVersion = 1;
-
-        public int Version { get; set; }
-        public CutsceneActionData? RootAction { get; set; }
-}
-
-public abstract class CutsceneActionData
-{
-        public abstract string Type { get; }
-}
-
-public sealed class WaitCutsceneActionData : CutsceneActionData
-{
-        public float Seconds { get; set; }
-}
-
-public sealed class SequenceCutsceneActionData : CutsceneActionData
-{
-        public List<CutsceneActionData> Actions { get; } = new();
-}
-
-public sealed class ParallelCutsceneActionData : CutsceneActionData
-{
-        public List<CutsceneActionData> Actions { get; } = new();
-}
-```
-
-Exemple de contenu `.cutscene` V1 :
-
-```json
-{
-    "id": "00000000-0000-0000-0000-000000000000",
-    "name": "IntroWait",
-    "type": "CutsceneAsset",
-    "version": 1,
-    "schema_version": 1,
-    "root_action": {
-        "type": "Sequence",
-        "actions": [
-            {
-                "type": "Wait",
-                "seconds": 0.5
-            },
-            {
-                "type": "Parallel",
-                "actions": [
-                    {
-                        "type": "Wait",
-                        "seconds": 1.0
-                    },
-                    {
-                        "type": "Wait",
-                        "seconds": 0.25
-                    }
-                ]
-            }
-        ]
-    }
-}
-```
-
-L’entrée `AssetInfo` correspondante peut définir `asset_type = "cutscene"`. Si `asset_type` est absent, `AssetInfo.InferAssetType` peut l’inférer depuis l’extension `.cutscene`.
-
-À éviter en V1 :
-
-```csharp
-Dictionary<string, string> Parameters
-```
-
-Le modèle typé a été validé avec `ObjectBase` et le serializer dédié. Il ne faut pas introduire un second format parallèle pour la V1.
-
----
-
-## Bindings d’entités (futur)
-
-La V1 implémentée n’a aucun binding d’entité. Les identifiants logiques et resolvers décrits dans les exemples de gameplay sont des pistes futures, pas des tâches V1.
-
-Avant toute implémentation future, il faudra choisir les types CasaEngine réels à cibler pour les entités, la caméra, l’animation, le dialogue et l’input. Aucune commande ne doit introduire un service fictif pour contourner cette étape.
-
----
-
-## Sérialisation depuis script C# (piste future)
-
-Cette section décrit une idée future. Elle n’est pas implémentée dans la V1 et ne correspond pas au modèle actuel `CutsceneAsset.RootAction`.
-
-Si la cutscene est écrite en C#, il peut être utile de produire aussi une description affichable.
-
-Exemple :
-
-```csharp
-public sealed class CutsceneScriptBuilder
-{
-    private readonly List<CutsceneActionData> _actions = new();
-
-    public CutsceneScriptBuilder DisablePlayerControl()
-    {
-        _actions.Add(new CutsceneActionData
-        {
-            Type = "DisablePlayerControl"
-        });
-
-        return this;
-    }
-
-    public CutsceneScriptBuilder MoveActorTo(string actor, string target, float speed)
-    {
-        _actions.Add(new CutsceneActionData
-        {
-            Type = "MoveActorTo",
-            Parameters =
-            {
-                ["actor"] = actor,
-                ["target"] = target,
-                ["speed"] = speed.ToString()
-            }
-        });
-
-        return this;
-    }
-
-    public CutsceneAsset Build(string name)
-    {
-        return new CutsceneAsset
-        {
-            Name = name,
-            Actions = _actions
-        };
-    }
-}
-```
-
-Ce builder permet :
-
-- de construire la séquence ;
-- de la sérialiser ;
-- de l’afficher dans l’éditeur ;
-- de garder une structure simple.
-
----
-
-## Exemple complet de cutscene
-
-Séquence :
-
-```text
-le joueur perd le contrôle
-la caméra focus le chef du village
-le joueur marche vers lui
-le joueur se tourne vers lui
-le chef parle
-un dialogue s’ouvre
-un flag de quête est activé
-la caméra est restaurée
-le joueur reprend le contrôle
-```
-
-Version async :
-
-```csharp
-public async Task VillageChiefIntro(CutsceneApi cutscene)
-{
-    var player = cutscene.FindEntity("Player");
-    var chief = cutscene.FindEntity("VillageChief");
-
-    await cutscene.Begin();
-
-    await cutscene.DisablePlayerControl();
-
-    await Task.WhenAll(
-        cutscene.MoveTo(player, chief.Position + new Vector2(-32, 0)),
-        cutscene.CameraFocus(chief, duration: 0.5f)
-    );
-
-    await cutscene.PlayAnimation(player, "IdleRight");
-    await cutscene.PlayAnimation(chief, "Talk");
-
-    await cutscene.ShowDialogue("village_chief_intro");
-
-    await cutscene.SetQuestFlag("TalkedToVillageChief", true);
-
-    await cutscene.RestoreCamera();
-    await cutscene.EnablePlayerControl();
-
-    await cutscene.End();
-}
-```
-
-Version séquentielle :
-
-```csharp
-var sequence = new CutsceneSequence();
-
-sequence.Add(new DisablePlayerControlCommand());
-sequence.Add(new ParallelCommand(
-    new MoveActorToCommand(player, chief.Position + new Vector2(-32, 0)),
-    new CameraFocusCommand(chief, duration: 0.5f)
-));
-sequence.Add(new PlayAnimationCommand(player, "IdleRight"));
-sequence.Add(new PlayAnimationCommand(chief, "Talk"));
-sequence.Add(new ShowDialogueCommand("village_chief_intro"));
-sequence.Add(new SetQuestFlagCommand("TalkedToVillageChief", true));
-sequence.Add(new RestoreCameraCommand());
-sequence.Add(new EnablePlayerControlCommand());
-
-director.Play(sequence);
-```
-
-Version sérialisée :
-
-```json
-{
-  "name": "VillageChiefIntro",
+  "type": "Parallel",
   "actions": [
-    {
-      "type": "DisablePlayerControl"
-    },
-    {
-      "type": "Parallel",
-      "actions": [
-        {
-          "type": "MoveActorTo",
-          "parameters": {
-            "actor": "Player",
-            "target": "VillageChief.LeftSide",
-            "speed": "80"
-          }
-        },
-        {
-          "type": "CameraFocus",
-          "parameters": {
-            "target": "VillageChief",
-            "duration": "0.5"
-          }
-        }
-      ]
-    },
-    {
-      "type": "PlayAnimation",
-      "parameters": {
-        "actor": "Player",
-        "animation": "IdleRight"
-      }
-    },
-    {
-      "type": "PlayAnimation",
-      "parameters": {
-        "actor": "VillageChief",
-        "animation": "Talk"
-      }
-    },
-    {
-      "type": "ShowDialogue",
-      "parameters": {
-        "dialogueId": "village_chief_intro"
-      }
-    },
-    {
-      "type": "SetQuestFlag",
-      "parameters": {
-        "flag": "TalkedToVillageChief",
-        "value": "true"
-      }
-    },
-    {
-      "type": "RestoreCamera"
-    },
-    {
-      "type": "EnablePlayerControl"
-    }
+    { "type": "StartVideoSprite", "entity": "film" },
+    { "type": "PlayCameraTrack", "entity": "camera" }
   ]
 }
 ```
 
----
-
-## Commandes recommandées pour une V1
-
-### Contrôle
-
-```text
-BeginCutscene
-EndCutscene
-DisablePlayerControl
-EnablePlayerControl
-WaitSeconds
-WaitUntil
-Parallel
-Sequence
-```
-
-### Personnages
-
-```text
-MoveActorTo
-MoveActorBy
-FaceActor
-FaceDirection
-PlayAnimation
-StopAnimation
-SetActorVisible
-SetActorEnabled
-```
-
-### Dialogue
-
-```text
-ShowDialogue
-ShowDialogueAndWait
-CloseDialogue
-ShowSubtitle
-HideSubtitle
-```
-
-### Caméra
-
-```text
-PushCamera
-RestoreCamera
-CameraFocus
-CameraMoveTo
-CameraZoom
-CameraShake
-```
-
-### Audio
-
-```text
-PlaySound
-PlayMusic
-StopMusic
-FadeMusic
-```
-
-### Écran
-
-```text
-FadeIn
-FadeOut
-FlashScreen
-```
-
-### Gameplay
-
-```text
-SetQuestFlag
-SetGameFlag
-SpawnEntity
-DestroyEntity
-EnableEntity
-DisableEntity
-OpenDoor
-CloseDoor
-LoadScene
-```
+- **`PlayCameraTrack` waits.** It calls `Play()` and waits until the track is no longer playing: the end of the video that clocks it, or its own time past the last key without a clock. If the play stops first (stop, replacement by `ExitOnInput`, failure), it stops the track, unless a later `Play()` of the same component took the track over or the world was cleared.
+- **`StartCameraTrack` does not wait.** It calls `Play()` and ends in the same update, like `StartVideoSprite`: nothing of the cut-scene stays with the track, which runs to its end whatever happens to the cut-scene. In an endless `Repeat`, add a `Wait` to the lap.
+- **Order in a `Parallel`.** The coroutines of both children start in the same update, before the entities are updated. The camera is posed at `Play()` for the picture the clock shows and again in the update that changes the picture, so the first picture drawn has the pose of its key, whatever the order of the children.
+- **Restart.** Another play of the same entity restarts the track and poses the camera for the picture the clock then shows.
+- **Failures.** The play ends `Failed`, with a message that begins with the action name and names the entity, when the entity is not in the world, has no `CameraTrackComponent`, or its component is not initialised in a world. A clock or a camera that cannot be found is logged once by the component; the track then does not play and the action ends at once. The validator refuses a missing or blank `entity`.
+- **No schema change.** `schema_version` stays 1; an engine without these actions reads them as unknown types and the validator refuses the cut-scene.
+- **In the editor.** Category `Camera` of the add list; the summary shows the type and the entity; the `entity` field is edited in the Inspector. On the timeline, `PlayCameraTrack` is a bar on the row of its entity, measured by a play (1 s estimated until then), and `StartCameraTrack` a marker on the same row ([cutscene-editor.md](../editor/cutscene-editor.md)). The keys of a track are not edited in the editor.
+- **Limits.** The preview of the editor replays by steps of 1/60 s without sound and draws with its own 2D camera: the pose of the track is not seen there.
 
 ---
 
-## Ordre d’implémentation recommandé
+## Editor
 
-### Étape 1 : base runtime
+Cutscenes are opened, edited (action tree, typed properties, timeline, preview in an isolated world), saved and previewed in the editor: see [../editor/cutscene-editor.md](../editor/cutscene-editor.md). The editor services are in `CasaEngine.EditorServices/Cutscenes/` (`CutsceneActionCatalog`, `CutsceneEditSession`, `CutsceneTimelineProjection`, `CutscenePreviewEffectHost`, ...) and the panels in `CasaEngine.Editor/Controls/Cutscene*Panel.cs`. The editor adds, renames and removes the roles of a cutscene and edits the `Event` action; its preview does not bind roles or supply play parameters, and reports an unbound role or a missing parameter instead of playing. The entity gestures have catalogue entries, typed properties and declared durations in the editor (see the editor page).
 
-```text
-ICutsceneCommand
-CutsceneContext
-CutsceneSequence
-CutsceneDirector
-Cancel simple
-```
+## Limits
 
-### Étape 2 : commandes essentielles
+- No `CompleteImmediately`: `Stop` cancels the play and applies no final state. At the end of a play the director cancels only what it owns (coroutines, character motions, navigation agents, the input watch).
+- `MoveTo` and `NavigateTo` find the entity by exact name; `NavigateTo` needs the navigation map to be set by the scene.
+- The state of sprite motion, sprite tint and `StartVideoSprite` lives on the component and outlives the play (see the limits above).
 
-```text
-WaitSecondsCommand
-DisablePlayerControlCommand
-EnablePlayerControlCommand
-MoveActorToCommand
-PlayAnimationCommand
-ShowDialogueCommand
-```
+## Samples and tests
 
-### Étape 3 : caméra et audio
-
-```text
-CameraFocusCommand
-RestoreCameraCommand
-PlaySoundCommand
-FadeIn/FadeOut
-```
-
-### Étape 4 : async/await
-
-```text
-CutsceneRunner
-CutsceneApi
-RunCommand(command) -> Task
-Task.WhenAll pour actions parallèles
-```
-
-### Étape 5 : skip et restauration
-
-```text
-CancelAll
-CompleteImmediately
-CutsceneStateSnapshot
-restauration input/camera/dialogue
-```
-
-### Étape 6 : sérialisation
-
-```text
-CutsceneAsset
-CutsceneActionData
-CutsceneCommandFactory
-CutsceneBindingResolver
-JSON ou format asset CasaEngine
-```
-
-### Étape 7 : éditeur lecture seule
-
-```text
-affichage de la liste d’actions
-affichage des paramètres
-affichage des groupes parallèles
-validation des bindings
-validation des dialogues/animations
-affichage des erreurs
-```
-
----
-
-## Résumé
-
-Le système recommandé repose sur cette idée :
-
-```text
-Une cutscene est écrite comme une suite d’instructions,
-mais chaque instruction est une commande non bloquante
-mise à jour par le moteur à chaque frame.
-```
-
-Architecture minimale :
-
-```text
-CutsceneSystem
-    ├── CutsceneDirector
-    ├── CutsceneAsset
-    ├── CutsceneActionData
-    ├── WaitCutsceneActionData
-    ├── SequenceCutsceneActionData
-    ├── ParallelCutsceneActionData
-    ├── CutsceneAssetLoader
-    ├── CutsceneValidationResult
-    └── CutsceneDebugSnapshot
-```
-
-Pour CasaEngine, la stratégie recommandée est :
-
-```text
-1. S’appuyer sur World.CoroutineManager.
-2. Ne pas créer CutsceneRunner.
-3. Ajouter CutsceneDirector dans World comme façade.
-4. Implémenter uniquement Wait, Sequence, Parallel et Stop.
-5. Charger CutsceneAsset via le système d’assets CasaEngine.
-6. Ajouter validation, debug et éditeur lecture seule.
-7. Reporter toutes les commandes gameplay à une version future.
-```
-
-Cette approche permet d’obtenir rapidement un socle de cutscene testable sans inventer de services gameplay ni dupliquer le scheduler de coroutines existant.
-
-Decisions: see [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md).
+- Demos: `CutsceneMoveToDemo` (`Content/Cutscenes/move_to_direct.cutscene`), `CutsceneNavigateToDemo` (`Content/Cutscenes/navigate_to_grid.cutscene`) and `CutsceneRolesDemo` (an asset built in code: one role, two cubes, two extra directors, an `Event` that flashes the cube) and `CutsceneGesturesDemo` (an asset built in code: two roles, a play parameter and the entity gestures, played on two pairs of skinned actors by the world's director and an extra one, with a reaction clip played by the demo on the `hit` event) and `CutsceneManualClockDemo` (the same attack on a director at 15 steps per second that the demo advances, with the step of each event), registered under the Cutscenes theme of `DemosGame`.
+- Sample projects with a README: `Projects/SpriteCutsceneSample`, `Projects/SpriteDrawOrderSample`, `Projects/TimedScreenSample`, `Projects/VideoSpriteSample`, `Projects/VideoSpriteExitSample`, `Projects/VideoSample`.
+- Tests: `CasaEngine.Tests/Cutscenes/` (director, serializer, each action family, effect host, notifications, `Ended` handler exceptions, sample data) and `CasaEngine.Tests/EditorServices/Cutscenes/`.

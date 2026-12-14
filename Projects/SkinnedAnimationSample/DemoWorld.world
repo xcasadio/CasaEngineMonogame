@@ -1,0 +1,234 @@
+{
+  "id": "a6126d66-9d95-45d5-b6fe-88fa6a7ec15e",
+  "name": "DemoWorld",
+  "entity_references": [
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "5d0e9c1a-8b44-4f7e-a3c2-6e1b7d9f0a31",
+        "name": "Camera",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "PerspectiveCameraComponent",
+          "type": "PerspectiveCameraComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": 2,
+              "z": 6
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": -0.13053,
+              "y": 0,
+              "z": 0,
+              "w": 0.99144
+            }
+          },
+          "children_component": [],
+          "view_distance": 100,
+          "viewport": {
+            "x": 0,
+            "y": 0,
+            "w": 960,
+            "h": 540,
+            "min_depth": 0.1,
+            "max_depth": 100
+          },
+          "fieldOfView": 0.85,
+          "picture_offset": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "fde1b81c-e94e-45ba-a07e-4c0d9a2403d7",
+        "name": "Hero",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "SkinnedMeshComponent",
+          "type": "SkinnedMeshComponent",
+          "coordinates": {
+            "position": {
+              "x": -2,
+              "y": 0,
+              "z": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "skinned_mesh_id": "9c8d225a-99d2-4102-9fd2-b4e73ecba8cf"
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "b02180ee-4b50-4931-b2e1-9cbd5c0c7732",
+        "name": "Enemy",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "SkinnedMeshComponent",
+          "type": "SkinnedMeshComponent",
+          "coordinates": {
+            "position": {
+              "x": 2,
+              "y": 0,
+              "z": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "skinned_mesh_id": "9c8d225a-99d2-4102-9fd2-b4e73ecba8cf"
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "313bbd23-31a7-44d6-90ed-e143b2d8510a",
+        "name": "Bindings",
+        "root_component": null,
+        "components": [
+          {
+            "id": "37e99eaf-76be-4ca4-b17f-6f1a04761a73",
+            "name": "Cutscene Binding",
+            "type": "CutsceneBindingComponent",
+            "cutscene_asset_id": "7ba387d1-2e79-4f2a-849d-ab04f4df9a81",
+            "roles": {
+              "self": "Hero",
+              "target": "Enemy"
+            },
+            "parameters": {
+              "reach": 0.5
+            }
+          }
+        ],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "c4a7e2d9-1f3b-4c8e-9a6d-2b5f0e8c7d14",
+        "name": "Light",
+        "root_component": {
+          "id": "9e2b6c1d-4a7f-4e3b-8d5c-1f0a9b8e7c62",
+          "name": "LightComponent",
+          "type": "LightComponent",
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 6,
+              "z": 4
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": -0.38268,
+              "y": 0,
+              "z": 0,
+              "w": 0.92388
+            }
+          },
+          "children_component": [],
+          "light_type": "Directional",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "specular_color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "intensity": 1.0,
+          "range": 30.0,
+          "inner_cone_angle_degrees": 20.0,
+          "outer_cone_angle_degrees": 35.0,
+          "cast_shadows": false
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    }
+  ],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000",
+  "demo_world": true
+}

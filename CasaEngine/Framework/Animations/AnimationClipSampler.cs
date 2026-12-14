@@ -92,7 +92,7 @@ public sealed class AnimationClipSampler
         else if (timeSeconds < firstKey.TimeSeconds || timeSeconds > lastKey.TimeSeconds)
         {
             var wrappedTime = timeSeconds < firstKey.TimeSeconds ? timeSeconds + clipDurationSeconds : timeSeconds;
-            return InterpolateVector3(lastKey, new AnimationKeyframe<Vector3>(firstKey.TimeSeconds + clipDurationSeconds, firstKey.Value), wrappedTime);
+            return InterpolateVector3(lastKey, new AnimationKeyframe<Vector3>(firstKey.TimeSeconds + clipDurationSeconds, firstKey.Value), wrappedTime, track.InterpolationMode);
         }
 
         for (var keyframeIndex = 1; keyframeIndex < track.KeyframeCount; keyframeIndex++)
@@ -101,7 +101,7 @@ public sealed class AnimationClipSampler
             if (timeSeconds <= upperKey.TimeSeconds)
             {
                 var lowerKey = track.GetKeyframe(keyframeIndex - 1);
-                return InterpolateVector3(lowerKey, upperKey, timeSeconds);
+                return InterpolateVector3(lowerKey, upperKey, timeSeconds, track.InterpolationMode);
             }
         }
 
@@ -138,7 +138,7 @@ public sealed class AnimationClipSampler
         else if (timeSeconds < firstKey.TimeSeconds || timeSeconds > lastKey.TimeSeconds)
         {
             var wrappedTime = timeSeconds < firstKey.TimeSeconds ? timeSeconds + clipDurationSeconds : timeSeconds;
-            return InterpolateQuaternion(lastKey, new AnimationKeyframe<Quaternion>(firstKey.TimeSeconds + clipDurationSeconds, firstKey.Value), wrappedTime);
+            return InterpolateQuaternion(lastKey, new AnimationKeyframe<Quaternion>(firstKey.TimeSeconds + clipDurationSeconds, firstKey.Value), wrappedTime, track.InterpolationMode);
         }
 
         for (var keyframeIndex = 1; keyframeIndex < track.KeyframeCount; keyframeIndex++)
@@ -147,21 +147,31 @@ public sealed class AnimationClipSampler
             if (timeSeconds <= upperKey.TimeSeconds)
             {
                 var lowerKey = track.GetKeyframe(keyframeIndex - 1);
-                return InterpolateQuaternion(lowerKey, upperKey, timeSeconds);
+                return InterpolateQuaternion(lowerKey, upperKey, timeSeconds, track.InterpolationMode);
             }
         }
 
         return lastKey.Value;
     }
 
-    private static Vector3 InterpolateVector3(AnimationKeyframe<Vector3> start, AnimationKeyframe<Vector3> end, float timeSeconds)
+    private static Vector3 InterpolateVector3(AnimationKeyframe<Vector3> start, AnimationKeyframe<Vector3> end, float timeSeconds, AnimationInterpolationMode interpolationMode)
     {
+        if (interpolationMode == AnimationInterpolationMode.Step)
+        {
+            return timeSeconds >= end.TimeSeconds ? end.Value : start.Value;
+        }
+
         var blendFactor = GetBlendFactor(start.TimeSeconds, end.TimeSeconds, timeSeconds);
         return Vector3.Lerp(start.Value, end.Value, blendFactor);
     }
 
-    private static Quaternion InterpolateQuaternion(AnimationKeyframe<Quaternion> start, AnimationKeyframe<Quaternion> end, float timeSeconds)
+    private static Quaternion InterpolateQuaternion(AnimationKeyframe<Quaternion> start, AnimationKeyframe<Quaternion> end, float timeSeconds, AnimationInterpolationMode interpolationMode)
     {
+        if (interpolationMode == AnimationInterpolationMode.Step)
+        {
+            return timeSeconds >= end.TimeSeconds ? end.Value : start.Value;
+        }
+
         var blendFactor = GetBlendFactor(start.TimeSeconds, end.TimeSeconds, timeSeconds);
         return Quaternion.Slerp(start.Value, end.Value, blendFactor);
     }

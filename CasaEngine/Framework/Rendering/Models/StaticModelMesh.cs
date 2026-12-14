@@ -16,6 +16,8 @@ public class StaticModelMesh
     private VertexPositionNormalTexture[] _vertices = Array.Empty<VertexPositionNormalTexture>();
     private VertexPositionNormalTextureTangent[] _tangentVertices = Array.Empty<VertexPositionNormalTextureTangent>();
     private uint[] _indices = Array.Empty<uint>();
+    private Color[] _colors = Array.Empty<Color>();
+    private Dictionary<SubMesh, SubMeshCenter> _subMeshCenters;
 
     public string Name { get; set; } = string.Empty;
 
@@ -63,6 +65,9 @@ public class StaticModelMesh
     public IndexBuffer IndexBuffer { get; private set; }
     public bool HasTangents => _tangentVertices.Length > 0;
 
+    /// <summary>True when the mesh carries one vertex colour per vertex (ADR-0299); its vertex buffer then has a Color element.</summary>
+    public bool HasVertexColors => _colors.Length > 0;
+
     // --- Bounding info ---
     public Vector3 Min { get; set; }
     public Vector3 Max { get; set; }
@@ -77,6 +82,31 @@ public class StaticModelMesh
 
     public IReadOnlyList<uint> GetIndices() => _indices;
 
+    /// <summary>
+    /// The vertex colours, display colours (ADR-0157), in the order of <see cref="GetVertices"/>. Empty when the mesh has none.
+    /// </summary>
+    public IReadOnlyList<Color> GetColors() => _colors;
+
+    /// <summary>
+    /// Gives the mesh one vertex colour per vertex, display colours, in the order of <see cref="GetVertices"/> (ADR-0299); null or
+    /// empty removes them. Call after <c>SetData</c>, which removes them, and before <see cref="Initialize"/>.
+    /// </summary>
+    public void SetColors(Color[] colors)
+    {
+        if (colors == null || colors.Length == 0)
+        {
+            _colors = Array.Empty<Color>();
+            return;
+        }
+
+        if (colors.Length != _vertices.Length)
+        {
+            throw new ArgumentException($"Static model mesh '{Name}': {colors.Length} vertex colours for {_vertices.Length} vertices.", nameof(colors));
+        }
+
+        _colors = colors;
+    }
+
     public void SetData(VertexPositionNormalTexture[] vertices, uint[] indices)
     {
         ArgumentNullException.ThrowIfNull(vertices);
@@ -84,7 +114,9 @@ public class StaticModelMesh
 
         _vertices = vertices;
         _tangentVertices = Array.Empty<VertexPositionNormalTextureTangent>();
+        _colors = Array.Empty<Color>();
         _indices = indices;
+        _subMeshCenters?.Clear();
         UpdateBounds(vertices);
     }
 
@@ -95,13 +127,22 @@ public class StaticModelMesh
 
         _tangentVertices = vertices;
         _vertices = ConvertVertices(vertices);
+        _colors = Array.Empty<Color>();
         _indices = indices;
+        _subMeshCenters?.Clear();
         UpdateBounds(_vertices);
     }
 
     public void Initialize(GraphicsDevice graphicsDevice)
     {
-        if (HasTangents)
+        if (HasVertexColors)
+        {
+            if (!InitializeColoredVertexBuffer(graphicsDevice))
+            {
+                return;
+            }
+        }
+        else if (HasTangents)
         {
             if (_tangentVertices.Length == 0)
             {
@@ -124,6 +165,45 @@ public class StaticModelMesh
 
         IndexBuffer = new IndexBuffer(graphicsDevice, typeof(uint), _indices.Length, BufferUsage.None);
         IndexBuffer.SetData(_indices);
+    }
+
+    // A mesh with vertex colours: the same vertices as without, plus a Color element (ADR-0299).
+    private bool InitializeColoredVertexBuffer(GraphicsDevice graphicsDevice)
+    {
+        if (HasTangents)
+        {
+            var vertices = new VertexPositionNormalTextureTangentColor[_tangentVertices.Length];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                var vertex = _tangentVertices[i];
+                vertices[i] = new VertexPositionNormalTextureTangentColor(vertex.Position, vertex.Normal, vertex.TextureCoordinate, vertex.Tangent, _colors[i]);
+            }
+
+            if (vertices.Length == 0)
+            {
+                return false;
+            }
+
+            VertexBuffer = new VertexBuffer(graphicsDevice, typeof(VertexPositionNormalTextureTangentColor), vertices.Length, BufferUsage.None);
+            VertexBuffer.SetData(vertices);
+            return true;
+        }
+
+        var colored = new VertexPositionNormalTextureColor[_vertices.Length];
+        for (int i = 0; i < colored.Length; i++)
+        {
+            var vertex = _vertices[i];
+            colored[i] = new VertexPositionNormalTextureColor(vertex.Position, vertex.Normal, vertex.TextureCoordinate, _colors[i]);
+        }
+
+        if (colored.Length == 0)
+        {
+            return false;
+        }
+
+        VertexBuffer = new VertexBuffer(graphicsDevice, typeof(VertexPositionNormalTextureColor), colored.Length, BufferUsage.None);
+        VertexBuffer.SetData(colored);
+        return true;
     }
 
     public void LoadTexture(Guid textureAssetId, Assets.AssetContentManager assetContentManager)
@@ -171,9 +251,71 @@ public class StaticModelMesh
 }
         _vertices = element.GetElements("vertices", o => o.GetVertexPositionNormalTexture()).ToArray();
         _tangentVertices = LoadTangentVertices(element, _vertices, Name);
+        _colors = LoadColors(element, _vertices.Length, Name);
         _indices = element.GetElements("indices", o => o.GetUInt32()).ToArray();
+        _subMeshCenters?.Clear();
         UpdateBounds(_vertices);
     }
+
+    internal Vector3 GetDrawCenter(SubMesh subMesh)
+    {
+        if (subMesh is null || subMesh.PrimitiveCount == 0)
+        {
+            return (Min + Max) * 0.5f;
+        }
+
+        if (_subMeshCenters is not null
+            && _subMeshCenters.TryGetValue(subMesh, out var cached)
+            && cached.IndexStart == subMesh.IndexStart
+            && cached.PrimitiveCount == subMesh.PrimitiveCount
+            && cached.VertexOffset == subMesh.VertexOffset
+            && cached.PrimitiveType == PrimitiveType)
+        {
+            return cached.Center;
+        }
+
+        long indexCount = PrimitiveType switch
+        {
+            PrimitiveType.TriangleList => (long)subMesh.PrimitiveCount * 3,
+            PrimitiveType.TriangleStrip => (long)subMesh.PrimitiveCount + 2,
+            PrimitiveType.LineList => (long)subMesh.PrimitiveCount * 2,
+            PrimitiveType.LineStrip => (long)subMesh.PrimitiveCount + 1,
+            _ => throw new InvalidOperationException($"Static mesh '{Name}' uses unsupported primitive type {PrimitiveType}."),
+        };
+        long end = (long)subMesh.IndexStart + indexCount;
+        if (subMesh.PrimitiveCount < 0 || subMesh.IndexStart < 0 || end > _indices.Length)
+        {
+            throw new InvalidOperationException($"Static mesh '{Name}' has an invalid sub-mesh index range.");
+        }
+
+        Vector3 min = new(float.PositiveInfinity);
+        Vector3 max = new(float.NegativeInfinity);
+        for (int i = subMesh.IndexStart; i < end; i++)
+        {
+            long vertexIndex = (long)_indices[i] + subMesh.VertexOffset;
+            if (vertexIndex < 0 || vertexIndex >= _vertices.Length)
+            {
+                throw new InvalidOperationException($"Static mesh '{Name}' has a sub-mesh index outside its vertex buffer.");
+            }
+
+            var position = _vertices[(int)vertexIndex].Position;
+            min = Vector3.Min(min, position);
+            max = Vector3.Max(max, position);
+        }
+
+        Vector3 center = (min + max) * 0.5f;
+        _subMeshCenters ??= new Dictionary<SubMesh, SubMeshCenter>();
+        _subMeshCenters[subMesh] = new SubMeshCenter(
+            subMesh.IndexStart, subMesh.PrimitiveCount, subMesh.VertexOffset, PrimitiveType, center);
+        return center;
+    }
+
+    private readonly record struct SubMeshCenter(
+        int IndexStart,
+        int PrimitiveCount,
+        int VertexOffset,
+        PrimitiveType PrimitiveType,
+        Vector3 Center);
 
     // The optional "tangents" array (ADR-0123): one entry per vertex, in the order of "vertices". Absent, the mesh has
     // no tangents. With another number of entries the data is wrong: it is reported and the mesh loads without tangents.
@@ -201,6 +343,59 @@ public class StaticModelMesh
         }
 
         return tangentVertices;
+    }
+
+    // The optional "colors" array (ADR-0299): one [r, g, b, a] entry of bytes 0-255 per vertex, a display colour, in the order of
+    // "vertices". Absent, the mesh has no vertex colours. With another number of entries, or an entry that is not four bytes,
+    // the data is refused: it is reported with the mesh name and the mesh loads without vertex colours.
+    private static Color[] LoadColors(JObject element, int vertexCount, string meshName)
+    {
+        if (element["colors"] is not JArray colorArray)
+        {
+            return Array.Empty<Color>();
+        }
+
+        if (colorArray.Count != vertexCount)
+        {
+            Logs.WriteError($"Static model mesh '{meshName}': 'colors' holds {colorArray.Count} entries for {vertexCount} vertices. The mesh is loaded without vertex colours.");
+            return Array.Empty<Color>();
+        }
+
+        var colors = new Color[vertexCount];
+        for (int i = 0; i < vertexCount; i++)
+        {
+            if (colorArray[i] is not JArray { Count: 4 } entry
+                || !TryReadByte(entry[0], out byte r)
+                || !TryReadByte(entry[1], out byte g)
+                || !TryReadByte(entry[2], out byte b)
+                || !TryReadByte(entry[3], out byte a))
+            {
+                Logs.WriteError($"Static model mesh '{meshName}': 'colors' entry {i} is not four bytes [r, g, b, a]. The mesh is loaded without vertex colours.");
+                return Array.Empty<Color>();
+            }
+
+            colors[i] = new Color(r, g, b, a);
+        }
+
+        return colors;
+    }
+
+    private static bool TryReadByte(JToken token, out byte value)
+    {
+        value = 0;
+        if (token.Type != JTokenType.Integer)
+        {
+            return false;
+        }
+
+        long number = token.Value<long>();
+        if (number < 0 || number > 255)
+        {
+            return false;
+        }
+
+        value = (byte)number;
+        return true;
     }
 
     private static VertexPositionNormalTexture[] ConvertVertices(VertexPositionNormalTextureTangent[] vertices)

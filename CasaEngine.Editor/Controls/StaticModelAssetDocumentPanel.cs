@@ -1,16 +1,21 @@
 using System;
 using System.IO;
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.StaticModels;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Models;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using MGUI.Core.UI.Text;
 using MGUI.Shared.Text;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Thickness = MonoGame.Extended.Thickness;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
@@ -19,40 +24,56 @@ using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// Document for a <c>.staticModel</c> asset (plan P8): a 3D preview framed on the model by <see cref="ModelPreviewViewport"/>,
-/// the list of its meshes and sub-meshes with their material, and the choice of a material among the catalogued
-/// <c>material</c> assets, saved through <see cref="EditorAssetWriterService"/>.
+/// Document for a <c>.staticModel</c> asset (plan P8): the model in the standard viewport (ADR-0307), and in the Inspector the
+/// list of its meshes and sub-meshes with their material, the choice of a material among the catalogued <c>material</c>
+/// assets, Save and Reload, saved through <see cref="EditorAssetWriterService"/>.
 /// </summary>
 /// <remarks>
-/// The edits go through <see cref="StaticModelAssetDocument"/>, which changes <c>material_asset_id</c> and nothing else: the
+/// <see cref="CreateContent"/> builds only the viewport, on the preview world of <see cref="ModelPreviewViewport"/>, which frames
+/// the model when it opens; <see cref="CreateInspectorContent"/> builds the details shown by the editor's Inspector while the
+/// tab is the active document. The edits go through <see cref="StaticModelAssetDocument"/>, which changes <c>material_asset_id</c> and nothing else: the
 /// geometry is saved as it was read. The panel owns the GPU buffers of the previewed model and the viewport; both are released
 /// by <see cref="Dispose"/>, which the editor calls when the tab closes.
 /// </remarks>
 internal sealed class StaticModelAssetDocumentPanel : IDisposable
 {
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "staticmodel";
+
+    /// <summary>Editor key of a material property: an asset selector narrowed to the catalogued <c>material</c> assets.</summary>
+    internal const string MaterialEditorKey = "static-model-material";
+
     private readonly MGWindow _window;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
+    private readonly IWindowInputSource _windowInputSource;
 
-    private MGDockPanel _root;
+    private MGElement _viewportContent;
+    private MGElement _inspectorRoot;
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
-    private MGStackPanel _meshStack;
+    private MGInspector _inspector;
     private ModelPreviewViewport _viewport;
+    private WorldViewportPanel _viewportPanel;
+    private string _statusMessage = string.Empty;
 
     private StaticModelAssetDocument _document;
     private string _loadedRelativePath;
     private bool _isDirty;
     private bool _disposed;
+    private readonly DocumentInspectorHistory _history;
 
-    public StaticModelAssetDocumentPanel(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime)
+    /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
+    public StaticModelAssetDocumentPanel(MGWindow window, GraphicsDevice graphicsDevice, HostedEditorGameAdapter editorRuntime, IWindowInputSource windowInputSource = null)
     {
         ArgumentNullException.ThrowIfNull(window);
 
         _window = window;
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
+        _windowInputSource = windowInputSource;
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.StaticModel, OnDocumentChanged);
     }
 
     public StaticModelAssetDocument Document => _document;
@@ -62,9 +83,23 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
     public bool IsDirty => _isDirty;
 
     /// <summary>Text of the status line.</summary>
-    public string StatusMessage => _statusText?.Text ?? string.Empty;
+    public string StatusMessage => _statusMessage;
 
     public event Action<StaticModelAssetDocumentPanel> DirtyStateChanged;
+
+    /// <summary>
+    /// Gives the panel the id of its history context (the id of its tab). From then on a material edit is an entry of the editor
+    /// history (ADR-0315, D2) and the modified state of the document is the history's, not the panel's own flag; without it an
+    /// edit only marks the panel modified.
+    /// </summary>
+    public void SetHistoryContextId(string historyContextId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(historyContextId);
+        _history.ContextId = historyContextId;
+    }
+
+    /// <summary>True when the document is modified: its history says so, or an edit that no history holds marked the panel.</summary>
+    public bool IsModified => _isDirty || _history.IsModified;
 
     public static bool TryLoadAsset(string fullPath, out StaticModelAssetDocument document, out string error)
     {
@@ -79,11 +114,56 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         return StaticModelAssetDocument.TryLoad(fullPath, out document, out error);
     }
 
+    /// <summary>Builds the viewport of the tab on first call; returns the same element afterwards.</summary>
     public MGElement CreateContent()
     {
-        if (_root != null)
+        if (_viewportContent != null)
         {
-            return _root;
+            return _viewportContent;
+        }
+
+        if (_editorRuntime != null && _graphicsDevice != null && _windowInputSource != null)
+        {
+            // ADR-0307: the preview world of the model is shown in the standard viewport, which frames the model when it opens.
+            _viewport = new ModelPreviewViewport(_editorRuntime);
+            // A click selects the model, so F frames it again as in the entity document; the model cannot be moved.
+            _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)
+            {
+                EnablePreviewSelection = true,
+                EnablePreviewGizmo = false,
+            };
+            _viewportContent = _viewportPanel.CreateContent();
+            _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
+            _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
+            RefreshPreview();
+            FrameModel();
+        }
+        else
+        {
+            SetStatus("The 3D preview needs the editor runtime, which is not available.");
+            _viewportContent = new MGTextBlock(_window, "The 3D preview needs the editor runtime, which is not available.")
+            {
+                Margin = new Thickness(8, 6, 8, 4),
+                Opacity = 0.75f,
+                WrapText = true,
+            };
+        }
+
+        return _viewportContent;
+    }
+
+    /// <summary>The inspector control of the panel, created by <see cref="CreateInspectorContent"/>. For tests.</summary>
+    internal MGInspector Inspector => _inspector;
+
+    /// <summary>
+    /// The Inspector content of the tab: the model name and file, the status line, Save and Reload, and in an
+    /// <see cref="MGInspector"/> the meshes and sub-meshes with their material pickers. Shown by the editor's Inspector while the tab is the active document; built on first call.
+    /// </summary>
+    public MGElement CreateInspectorContent()
+    {
+        if (_inspectorRoot != null)
+        {
+            return _inspectorRoot;
         }
 
         _headerText = new MGTextBlock(_window, "[b]Static model[/b]")
@@ -99,7 +179,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
             WrapText = true,
         };
 
-        _statusText = new MGTextBlock(_window, string.Empty)
+        _statusText = new MGTextBlock(_window, _statusMessage)
         {
             Margin = new Thickness(8, 0, 8, 4),
             Opacity = 0.7f,
@@ -114,36 +194,51 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         toolbar.TryAddChild(CreateButton("Save", () => TrySaveLoadedAsset(out _)));
         toolbar.TryAddChild(CreateButton("Reload", () => ReloadFromDisk()));
 
-        _meshStack = new MGStackPanel(_window, Orientation.Vertical)
+        // The meshes: one inspector, kept for the panel's lifetime, with its own scrolling and search.
+        InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
+        registry.Register<Guid>(MaterialEditorKey, CreateMaterialEditor);
+        _inspector = new MGInspector(_window)
         {
-            Spacing = 6,
-            Margin = new Thickness(8, 0, 8, 8),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = registry,
+            Margin = new Thickness(6, 0, 6, 6),
         };
-        var meshScroll = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto)
+        DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
+
+        var root = new MGDockPanel(_window)
         {
-            PreferredHeight = 130,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
         };
-        meshScroll.SetContent(_meshStack);
+        root.TryAddChild(_headerText, Dock.Top);
+        root.TryAddChild(_sourceText, Dock.Top);
+        root.TryAddChild(_statusText, Dock.Top);
+        root.TryAddChild(toolbar, Dock.Top);
+        root.TryAddChild(_inspector, Dock.Top);
+        _inspectorRoot = root;
 
-        _root = new MGDockPanel(_window);
-        _root.TryAddChild(_headerText, Dock.Top);
-        _root.TryAddChild(_sourceText, Dock.Top);
-        _root.TryAddChild(_statusText, Dock.Top);
-        _root.TryAddChild(toolbar, Dock.Top);
-        _root.TryAddChild(meshScroll, Dock.Bottom);
+        RefreshInspectorRows();
+        return _inspectorRoot;
+    }
 
-        if (_editorRuntime != null && _graphicsDevice != null)
-        {
-            _viewport = new ModelPreviewViewport(_window, _graphicsDevice, _editorRuntime, minHeight: 300);
-            _root.TryAddChild(_viewport.CreateContent(), Dock.Top);
-        }
-        else
-        {
-            SetStatus("The 3D preview needs the editor runtime, which is not available.");
-        }
+    /// <summary>Routes the input of the frame to the standard viewport; no-op while the viewport is not built.</summary>
+    public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard = false, bool editorShellBlocksPointer = false)
+    {
+        _viewportPanel?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
+    }
 
-        RefreshInspector();
-        return _root;
+    /// <summary>Releases the input of the standard viewport when a press lands outside it; no-op while it is not built.</summary>
+    public void ReleaseInputIfOutside(Point position)
+    {
+        _viewportPanel?.ReleaseInputIfOutside(position);
+    }
+
+    /// <summary>Binds the standard viewport before the hosted runtime draws; no-op while it is not built.</summary>
+    public void DrawViewport(GameTime gameTime)
+    {
+        _viewportPanel?.DrawViewport(gameTime);
     }
 
     /// <summary>Shows <paramref name="document"/>; the model of the previous one is released.</summary>
@@ -153,10 +248,15 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
 
         StaticModel previousModel = _document?.Model;
+
+        // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
+        _inspector?.CommitPendingEdit();
         _document = document;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
+        _history.MarkSaved();
         RefreshInspector();
+        FrameModel();
 
         // The viewport drops the entity of the previous model first; only then are its buffers released.
         if (previousModel != null && !ReferenceEquals(previousModel, document.Model))
@@ -179,6 +279,8 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
             return false;
         }
 
+        // The file replaces the document: what the history holds no longer applies to it.
+        _history.Clear();
         LoadAsset(document, fullPath);
         SetStatus($"Reloaded {_loadedRelativePath}");
         return true;
@@ -229,6 +331,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         {
             EditorAssetWriterService.SaveAsset(_loadedRelativePath, _document.Model, EditorAssetSaveSource.StaticModelEditorPanel);
             SetDirty(false);
+            _history.MarkSaved();
             SetStatus($"Saved {_loadedRelativePath}");
             return true;
         }
@@ -241,12 +344,6 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         }
     }
 
-    /// <summary>Re-binds the preview texture after the views were drawn.</summary>
-    public void RefreshAfterDraw()
-    {
-        _viewport?.RefreshAfterDraw();
-    }
-
     public void Dispose()
     {
         if (_disposed)
@@ -255,6 +352,10 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         }
 
         _disposed = true;
+
+        // The viewport goes first: it stops showing the preview world before the world and the model are released.
+        _viewportPanel?.Dispose();
+        _viewportPanel = null;
         _viewport?.Dispose();
         _viewport = null;
 
@@ -264,34 +365,71 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         }
     }
 
-    private bool TryApplyMaterial(int meshIndex, int subMeshIndex, Guid materialId, out string error)
+    /// <summary>Sets the material of a mesh or sub-mesh as an entry of the editor history (the panel is marked modified when no
+    /// history holds it); nothing is recorded when it already has that material, and nothing changes on failure.</summary>
+    internal bool TryApplyMaterial(int meshIndex, int subMeshIndex, Guid materialId, out string error)
     {
-        if (!_document.TrySetMaterial(meshIndex, subMeshIndex, materialId, out error))
+        StaticModelAssetDocument document = _document;
+        Guid before = document.GetMaterialAssetId(meshIndex, subMeshIndex);
+
+        // Writing the current material back checks the indices before anything is recorded.
+        if (!document.TrySetMaterial(meshIndex, subMeshIndex, before, out error))
         {
             SetStatus($"Cannot set the material: {error}");
             return false;
         }
 
-        RefreshPreviewMaterials();
-        SetDirty(true);
+        var outcome = _history.Apply(
+            $"Material of mesh {meshIndex}",
+            before,
+            materialId,
+            id => document.TrySetMaterial(meshIndex, subMeshIndex, id, out _));
+        if (outcome == DocumentChangeOutcome.Untracked)
+        {
+            SetDirty(true);
+        }
+
+        if (outcome == DocumentChangeOutcome.Unchanged)
+        {
+            // The check above dropped the resolved material of the mesh: resolve it again.
+            RefreshPreviewMaterials();
+            SetStatus($"Mesh {meshIndex} material = {DescribeMaterial(materialId)}");
+            return true;
+        }
+
         SetStatus($"Mesh {meshIndex} material = {DescribeMaterial(materialId)} (not saved)");
         return true;
     }
 
+    /// <summary>After a change, an undo or a redo: the preview shows the materials again, and after an undo or a redo the rows show them too.</summary>
+    private void OnDocumentChanged(bool rebuildInspector)
+    {
+        RefreshPreviewMaterials();
+        if (rebuildInspector)
+        {
+            RefreshInspectorRows();
+            SetStatus(IsModified ? "Materials changed (not saved)" : "Materials are as saved");
+        }
+    }
+
     private void RefreshInspector()
     {
-        if (_meshStack == null)
+        RefreshInspectorRows();
+        RefreshPreview();
+    }
+
+    private void RefreshInspectorRows()
+    {
+        if (_inspector == null)
         {
             return;
         }
-
-        _meshStack.TryRemoveAll();
 
         if (_document == null)
         {
             _headerText.Text = "[b]Static model[/b]";
             _sourceText.Text = "No static model asset loaded.";
-            _viewport?.Clear();
+            _inspector.Tree = InspectorTree.Empty;
             return;
         }
 
@@ -299,45 +437,83 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         _headerText.Text = "[b]" + FTTokenizer.EscapeMarkdown(model.Name ?? string.Empty) + "[/b]";
         _sourceText.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
+        var builder = new InspectorBuilder();
+        var meshes = builder.Category("meshes", "Meshes");
         if (model.Meshes.Count == 0)
         {
-            _meshStack.TryAddChild(new MGTextBlock(_window, "This model has no mesh."));
+            meshes.Header("none", "This model has no mesh.");
         }
 
         for (int meshIndex = 0; meshIndex < model.Meshes.Count; meshIndex++)
         {
             StaticModelMesh mesh = model.Meshes[meshIndex];
-            _meshStack.TryAddChild(new MGTextBlock(_window,
-                $"[b]Mesh {meshIndex}[/b]  {FTTokenizer.EscapeMarkdown(mesh.Name ?? string.Empty)}  [opacity=0.65]{mesh.GetVertices().Count} vertices, {mesh.GetIndices().Count} indices[/opacity]")
-            {
-                WrapText = true,
-            });
-            _meshStack.TryAddChild(CreateMaterialRow(meshIndex, StaticModelAssetDocument.WholeMesh, 0));
+            var meshGroup = meshes.Group($"mesh{meshIndex}", string.IsNullOrWhiteSpace(mesh.Name) ? $"Mesh {meshIndex}" : $"Mesh {meshIndex}  {mesh.Name}");
+            int vertexCount = mesh.GetVertices().Count;
+            int indexCount = mesh.GetIndices().Count;
+            meshGroup.Property("vertices", new InspectorProperty<int>(() => vertexCount), "Vertices");
+            meshGroup.Property("indices", new InspectorProperty<int>(() => indexCount), "Indices");
+            AddMaterialProperty(meshGroup, meshIndex, StaticModelAssetDocument.WholeMesh);
 
             for (int subMeshIndex = 0; subMeshIndex < mesh.SubMeshes.Count; subMeshIndex++)
             {
                 SubMesh subMesh = mesh.SubMeshes[subMeshIndex];
-                _meshStack.TryAddChild(new MGTextBlock(_window,
-                    $"Sub-mesh {subMeshIndex}  {FTTokenizer.EscapeMarkdown(subMesh.SlotName ?? string.Empty)}  [opacity=0.65]{subMesh.PrimitiveCount} primitives[/opacity]")
-                {
-                    Margin = new Thickness(16, 0, 0, 0),
-                    WrapText = true,
-                });
-                _meshStack.TryAddChild(CreateMaterialRow(meshIndex, subMeshIndex, 16));
+                var subMeshGroup = meshGroup.Group(
+                    $"submesh{subMeshIndex}",
+                    string.IsNullOrWhiteSpace(subMesh.SlotName) ? $"Sub-mesh {subMeshIndex}" : $"Sub-mesh {subMeshIndex}  {subMesh.SlotName}");
+                int primitiveCount = subMesh.PrimitiveCount;
+                subMeshGroup.Property("primitives", new InspectorProperty<int>(() => primitiveCount), "Primitives");
+                AddMaterialProperty(subMeshGroup, meshIndex, subMeshIndex);
             }
         }
 
-        if (_viewport != null)
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
+    }
+
+    /// <summary>The material of a mesh or sub-mesh: an asset selector narrowed to the materials, written by
+    /// <see cref="TryApplyMaterial"/> (an entry of the editor history); resetting it sets no material.</summary>
+    private void AddMaterialProperty(InspectorNodeBuilder parent, int meshIndex, int subMeshIndex)
+    {
+        parent.Property(
+            "material",
+            new InspectorProperty<Guid>(
+                    () => _document != null ? _document.GetMaterialAssetId(meshIndex, subMeshIndex) : Guid.Empty,
+                    materialId => TryApplyMaterial(meshIndex, subMeshIndex, materialId, out _))
+                .WithEditorKey(MaterialEditorKey)
+                .WithDefaultValue(Guid.Empty),
+            "Material");
+    }
+
+    private static IInspectorValueEditor CreateMaterialEditor(MGWindow window)
+    {
+        var editor = new EditorAssetValueEditor(window);
+        editor.Selector.Filter = static assetInfo => string.Equals(assetInfo.AssetType, StaticModelAssetDocument.MaterialAssetType, StringComparison.OrdinalIgnoreCase);
+        return editor;
+    }
+
+    /// <summary>Shows the model of the document in the preview world, or empties the world when there is none to show.</summary>
+    private void RefreshPreview()
+    {
+        if (_viewport == null)
         {
-            if (model.Meshes.Count > 0)
-            {
-                RefreshPreviewMaterials();
-            }
-            else
-            {
-                _viewport.Clear();
-            }
+            return;
         }
+
+        if (_document != null && _document.Model.Meshes.Count > 0)
+        {
+            RefreshPreviewMaterials();
+        }
+        else
+        {
+            _viewport.Clear();
+            _viewportPanel?.SetSelectedEntity(null);
+        }
+    }
+
+    /// <summary>Frames the model in the standard viewport, as the entity document frames its entity.</summary>
+    private void FrameModel()
+    {
+        _viewportPanel?.FocusEntity(_viewport?.ModelEntity);
     }
 
     /// <summary>
@@ -352,71 +528,10 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         }
 
         // ShowModel gives the neutral preview material to a mesh that names none, then the rest is resolved from the ids.
+        // It replaces the entity of the model, so a selection of the viewport on the previous one is dropped.
         _viewport.ShowModel(_document.Model);
+        _viewportPanel?.SetSelectedEntity(null);
         _document.Model.RefreshResolvedMaterials(_editorRuntime.AssetContentManager);
-    }
-
-    private MGElement CreateMaterialRow(int meshIndex, int subMeshIndex, int indent)
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 6,
-            Margin = new Thickness(indent, 0, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        Guid current = _document.GetMaterialAssetId(meshIndex, subMeshIndex);
-        var idText = new MGTextBlock(_window, FormatMaterialId(current))
-        {
-            Opacity = 0.7f,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        var selector = new AssetSelector(_window)
-        {
-            AssetId = current,
-            MinWidth = 200,
-            Filter = static assetInfo => string.Equals(assetInfo.AssetType, StaticModelAssetDocument.MaterialAssetType, StringComparison.OrdinalIgnoreCase),
-        };
-        selector.AssetChanged += (_, materialId) =>
-        {
-            if (TryApplyMaterial(meshIndex, subMeshIndex, materialId, out string _))
-            {
-                idText.Text = FormatMaterialId(materialId);
-            }
-        };
-
-        var clearButton = new MGButton(_window, _ =>
-        {
-            if (TryApplyMaterial(meshIndex, subMeshIndex, Guid.Empty, out string _))
-            {
-                selector.AssetId = Guid.Empty;
-                idText.Text = FormatMaterialId(Guid.Empty);
-            }
-        })
-        {
-            PreferredWidth = 60,
-        };
-        clearButton.SetContent(new MGTextBlock(_window, "None")
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        row.TryAddChild(new MGTextBlock(_window, "Material")
-        {
-            PreferredWidth = 60,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        row.TryAddChild(selector);
-        row.TryAddChild(clearButton);
-        row.TryAddChild(idText);
-        return row;
-    }
-
-    private static string FormatMaterialId(Guid materialId)
-    {
-        return materialId == Guid.Empty ? "none" : materialId.ToString("D");
     }
 
     private static string DescribeMaterial(Guid materialId)
@@ -468,6 +583,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
 
     private void SetStatus(string status)
     {
+        _statusMessage = status ?? string.Empty;
         if (_statusText != null)
         {
             _statusText.Text = status;

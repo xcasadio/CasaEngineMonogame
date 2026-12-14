@@ -1,0 +1,180 @@
+{
+  "id": "6d1f6c3e-2b7a-4c55-9f0e-7a3c1e5b8d42",
+  "name": "NativeWorld",
+  "entity_references": [
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "8adf0fb1-2e59-4fbd-8774-6413e368c9e2",
+        "name": "camera",
+        "root_component": {
+          "id": "ba2c0dd8-1ec1-4f3b-821f-49831103ec9e",
+          "name": "PerspectiveCameraComponent",
+          "type": "PerspectiveCameraComponent",
+          "coordinates": {
+            "position": {
+              "x": 5000.0,
+              "y": 800.0,
+              "z": 3000.0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": -0.1540971,
+              "y": 0.2685155,
+              "z": 0.1905059,
+              "w": 0.9315906
+            }
+          },
+          "children_component": [
+            {
+              "id": "426e0348-b4b6-4dc8-a72d-6afe96ccad8c",
+              "name": "FrontPlain",
+              "type": "StaticSpriteComponent",
+              "coordinates": {
+                "position": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": -10.0
+                },
+                "scale": {
+                  "x": 0.0333333,
+                  "y": 0.0333333,
+                  "z": 1
+                },
+                "rotation": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0,
+                  "w": 1
+                }
+              },
+              "children_component": [],
+              "spriteDataName": "layer-front-plain"
+            },
+            {
+              "id": "d5c9a4e5-539c-4dd0-8c5b-6debf9148ac2",
+              "name": "BackPlain",
+              "type": "StaticSpriteComponent",
+              "coordinates": {
+                "position": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": -57.0
+                },
+                "scale": {
+                  "x": 0.19,
+                  "y": 0.19,
+                  "z": 1
+                },
+                "rotation": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0,
+                  "w": 1
+                }
+              },
+              "children_component": [],
+              "spriteDataName": "layer-back-plain"
+            },
+            {
+              "id": "9a7eb498-2857-4c48-a6b0-8a6e0f1223c5",
+              "name": "FrontSnapped",
+              "type": "StaticSpriteComponent",
+              "coordinates": {
+                "position": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": -10.0
+                },
+                "scale": {
+                  "x": 0.0333333,
+                  "y": 0.0333333,
+                  "z": 1
+                },
+                "rotation": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0,
+                  "w": 1
+                }
+              },
+              "children_component": [],
+              "spriteDataName": "layer-front-snapped",
+              "screen_texel_snap": true
+            },
+            {
+              "id": "22f52a5d-0b44-4ec4-85e6-5e4524f79f4d",
+              "name": "BackSnapped",
+              "type": "StaticSpriteComponent",
+              "coordinates": {
+                "position": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": -57.0
+                },
+                "scale": {
+                  "x": 0.19,
+                  "y": 0.19,
+                  "z": 1
+                },
+                "rotation": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0,
+                  "w": 1
+                }
+              },
+              "children_component": [],
+              "spriteDataName": "layer-back-snapped",
+              "screen_texel_snap": true
+            }
+          ],
+          "view_distance": 999,
+          "viewport": {
+            "x": 0,
+            "y": 0,
+            "w": 320,
+            "h": 240,
+            "min_depth": 1,
+            "max_depth": 1000
+          },
+          "fieldOfView": 0.7610128,
+          "picture_offset": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    }
+  ],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000",
+  "environment": {
+    "type": "None",
+    "background_mode": "SolidColor",
+    "background_color": {
+      "r": 30,
+      "g": 110,
+      "b": 60,
+      "a": 255
+    }
+  },
+  "virtual_resolution": {
+    "width": 320,
+    "height": 240,
+    "mode": "NativeFit"
+  }
+}

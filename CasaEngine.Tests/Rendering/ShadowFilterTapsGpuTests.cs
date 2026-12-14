@@ -52,7 +52,7 @@ public class ShadowFilterTapsGpuTests
     // register index, so the PointClamp this test sets on slot 6 does not reach the shadow map, which is read bilinearly. A
     // bilinear read compared at the receiver depth moves the lit/occluded threshold by about a quarter of a texel, the same for
     // every tap, which is about half a pixel in this geometry. With point sampling on every unit the render matches the model
-    // without any shift (verification of 2026-11-18, plan ai-agent/tasks/shadow-filter-taps-tasks.md, T2). The shift does not
+    // without any shift (verification of 2026-11-18, plan docs/tasks/shadow-filter-taps-tasks.md, T2). The shift does not
     // weaken the test: no shift makes a wrong disc (radius law, tap count, Poisson instead of Vogel) match.
     private const double GlVertexShift = 63.0 / 128.0;
 

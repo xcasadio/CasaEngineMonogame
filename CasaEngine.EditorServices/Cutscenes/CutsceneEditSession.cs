@@ -49,8 +49,8 @@ public sealed class CutsceneEditSession
         _loadLosses.Add(loss);
     }
 
-    /// <summary>The loss of a field of an action, or null.</summary>
-    internal CutsceneLoadLoss? FindLoadLoss(CutsceneActionData action, string key)
+    /// <summary>The loss of a field of an action, or of a field of the cutscene itself when the action is null; null when there is none.</summary>
+    internal CutsceneLoadLoss? FindLoadLoss(CutsceneActionData? action, string key)
     {
         for (int index = 0; index < _loadLosses.Count; index++)
         {

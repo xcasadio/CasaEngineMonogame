@@ -26,6 +26,8 @@ namespace CasaEngine.Editor.Controls;
 
 public sealed class EntitiesPanel
 {
+    private const float HiddenEntityNameOpacity = 0.5f;
+
     private readonly MGWindow _window;
     private readonly Func<World> _getCurrentWorld;
 
@@ -515,6 +517,16 @@ public sealed class EntitiesPanel
         };
         item.Header = BuildEntityHeader(entity);
 
+        // MGTreeView.ItemDoubleClicked fires only for items that have children, so an item without children listens to
+        // its own double click, as the demos main menu does. An item with children is left to the tree's event.
+        item.MouseHandler.LMBDoubleClickedInside += (_, _) =>
+        {
+            if (!item.HasItems)
+            {
+                EntityDoubleClicked?.Invoke(entity);
+            }
+        };
+
         _itemToEntity[item] = entity;
         _entityToItem[entity] = item;
 
@@ -552,10 +564,18 @@ public sealed class EntitiesPanel
             });
         }
 
-        header.TryAddChild(new MGTextBlock(_window, entity.Name)
+        var nameBlock = new MGTextBlock(_window, entity.Name)
         {
             VerticalAlignment = VerticalAlignment.Center,
-        });
+        };
+
+        // An entity the game does not draw (it or an ancestor has is_visible false) shows a dimmed name.
+        if (HiddenEntitiesViewRules.IsHiddenInGame(entity))
+        {
+            nameBlock.Opacity = HiddenEntityNameOpacity;
+        }
+
+        header.TryAddChild(nameBlock);
 
         return header;
     }

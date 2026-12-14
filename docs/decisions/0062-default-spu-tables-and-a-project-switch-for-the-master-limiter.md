@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-06
-- **Source**: `ai-agent/tasks/audio-modern-tasks.md`, slice T7 (tasks T7.1-T7.3), implementing the author's decisions
+- **Source**: `docs/tasks/audio-modern-tasks.md`, slice T7 (tasks T7.1-T7.3), implementing the author's decisions
   D25 and D32 recorded in ADR-0061. Supersedes in part ADR-0058 (hardware tables) and completes ADR-0059 (Master
   limiter on by default).
 

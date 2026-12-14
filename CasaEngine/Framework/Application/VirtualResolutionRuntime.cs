@@ -38,8 +38,9 @@ internal static class VirtualResolutionRuntime
     }
 
     /// <summary>
-    /// Gives the camera of a buffered view (ADR-0087) a viewport of the virtual size at zoom 1, so it frames exactly the
-    /// target. Call it AFTER anything that sized the camera to the whole window (<c>World.OnScreenResized</c>).
+    /// Gives the camera of a buffered view (ADR-0087) a viewport of the size of its target at zoom 1, so it frames exactly
+    /// the target: the virtual size, or the presented size with <see cref="VirtualResolutionMode.NativeFit"/> (ADR-0300).
+    /// Call it AFTER anything that sized the camera to the whole window (<c>World.OnScreenResized</c>).
     /// </summary>
     internal static void FrameBufferedCamera(CameraComponent camera, VirtualResolutionPresenter presenter)
     {
@@ -48,10 +49,39 @@ internal static class VirtualResolutionRuntime
             return;
         }
 
-        camera.OnScreenResized(presenter.VirtualWidth, presenter.VirtualHeight);
+        camera.OnScreenResized(presenter.TargetWidth, presenter.TargetHeight);
         if (camera is Camera2dComponent camera2d)
         {
             camera2d.Zoom = 1f;
+        }
+    }
+
+    /// <summary>
+    /// Sizes the camera a view has just been moved to (ADR-0260) the way the window resize sizes the camera it keeps: the
+    /// buffered mode frames its virtual size, the single back-buffer view of a virtual resolution takes the integer-fit
+    /// image, any other view gives its camera the size of its surface. A camera that joined the world was sized to the
+    /// whole window.
+    /// </summary>
+    internal static void FitCameraToView(
+        RenderView view, CameraComponent camera, int windowWidth, int windowHeight, int viewCount,
+        VirtualResolutionSettings virtualResolution)
+    {
+        if (view.Presenter is VirtualResolutionPresenter presenter)
+        {
+            FrameBufferedCamera(camera, presenter);
+            return;
+        }
+
+        if (virtualResolution != null && viewCount == 1 && view.Surface is BackBufferSurface surface)
+        {
+            VirtualResolutionLayout.Apply(surface, camera, windowWidth, windowHeight, virtualResolution);
+            return;
+        }
+
+        var rectangle = view.Surface?.ViewportRect ?? Rectangle.Empty;
+        if (rectangle.Width > 0 && rectangle.Height > 0)
+        {
+            camera.OnScreenResized(rectangle.Width, rectangle.Height);
         }
     }
 
@@ -98,6 +128,13 @@ internal static class VirtualResolutionRuntime
                 $"must be the whole {windowWidth}x{windowHeight} window.");
         }
     }
+
+    /// <summary>
+    /// True when a user resize of the window must resize the views: a virtual resolution is active (ADR-0048), or the
+    /// loaded world uses the whole window (ADR-0300). Otherwise the engine keeps its behaviour from before: nothing.
+    /// </summary>
+    internal static bool ShouldFollowUserResize(bool virtualResolutionActive, bool worldUsesWindow)
+        => virtualResolutionActive || worldUsesWindow;
 
     /// <summary>
     /// True when the back buffer must be cleared to black before the views: a virtual resolution is active, there is

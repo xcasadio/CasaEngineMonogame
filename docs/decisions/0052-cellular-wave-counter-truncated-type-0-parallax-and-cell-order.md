@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-10-03 (plan E19.m3 read until READY, review 2, on 2026-10-03; work in the engine authorized by the author on 2026-10-03)
-- **Source**: this chantier: `ai-agent/tasks/e19m3-cellular-order-tasks.md` (rules M3-R1 to M3-R3). Parent repository:
+- **Source**: this chantier: `docs/tasks/e19m3-cellular-order-tasks.md` (rules M3-R1 to M3-R3). Parent repository:
   `docs/plan-e19-opcodes.md`, section 1.2s.4 (E19.m3), audit of 2026-10-03 (binary `ALUN_CD.EXE`, France). The author's rule
   "the binary decides" applies. Amends ADR-0049 for the wave tick only; complements ADR-0050.
 

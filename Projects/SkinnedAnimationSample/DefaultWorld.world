@@ -1,0 +1,49 @@
+{
+  "id": "4b1af365-13eb-43e1-a273-a8f6970c9660",
+  "name": "DefaultWorld",
+  "entity_references": [
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "cc14aa14-762a-44ab-88ab-1d41954467df",
+        "name": "Soldier",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "SkinnedMeshComponent",
+          "type": "SkinnedMeshComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "skinned_mesh_id": "9c8d225a-99d2-4102-9fd2-b4e73ecba8cf"
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    }
+  ],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000"
+}

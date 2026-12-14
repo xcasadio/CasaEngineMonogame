@@ -1,5 +1,10 @@
 # Detail texture on the lit diffuse material
 
+> **Status:** Implemented
+> **Verified against:** `5dce7cc7`
+> **Summary:** The optional tiled detail texture of `LitDiffuseMaterial` (`detail_texture`, `detail_tiling`): formula in `LitForward.fx`, use, limits and the demo measurement.
+> **Code:** `CasaEngine/Framework/Materials/Runtime/LitDiffuseMaterial.cs`, `CasaEngine/Content/Shaders/LitForward.fx` (`SampleBaseTexture`), `BuiltInMaterialDefinitions`
+
 `LitDiffuseMaterial` can multiply its base colour by a second, tiled texture. Decision: ADR-0100.
 
 ## Formula
@@ -25,7 +30,7 @@ var material = new LitDiffuseMaterial
 };
 ```
 
-In a material asset (`lit-diffuse` definition): `detail_texture` (texture asset, legacy alias `texture_detail_asset_id`, default none) and `detail_tiling` (float, default 1). The material inspector of the editor shows both. An asset that has neither loads exactly as before.
+In a material asset (`lit-diffuse` definition): `detail_texture` (texture asset, legacy alias `texture_detail_asset_id`, default none) and `detail_tiling` (float, default 1). The material inspector of the editor shows both. An asset without these keys gets the defaults (no detail texture, tiling 1). The `lit-pbr` material has its own `detail_texture` and `detail_tiling` keys: see `pbr-rendering.md`.
 
 ## Limits
 

@@ -1,10 +1,14 @@
-# Couches défilantes CasaEngine — V1 (mécanisme)
+# Couches défilantes CasaEngine (mécanisme)
 
-Le mécanisme moteur derrière les fonds défilants d'Alundra (plan `plan-e9b-backdrops-moteur.md`) :
+> **Status:** Implemented
+> **Verified against:** `bf5aa3c2`
+> **Summary:** `ScrollingLayerService` and `ScrollingLayerComponent` implement scrolling background layers (camera parallax, auto-scroll, frame animation per integer logic tick, optional full-screen tint); the document covers the push contract, placement, depth, blending and limits.
+> **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/ScrollingLayerService.cs`, `CasaEngine/Framework/Application/Components/ScrollingLayerComponent.cs`
+
+Le mécanisme moteur derrière les fonds défilants d'Alundra :
 parallaxe caméra, auto-défilement et cadence de V-animation, par tick logique entier, pour un jeu de
 couches et une teinte plein écran optionnelle. Patron d'architecture identique aux effets d'écran
-([screen-effects.md](screen-effects.md)) et à l'audio : service sans type GPU + composant mince + doc
-+ tests.
+([screen-effects.md](screen-effects.md)) et à l'audio : service sans type GPU + composant mince.
 
 **Moteur = mécanisme, DLL = politique** : ce service ne sait pas ce qu'est un compagnon `.backdrop.json`,
 un mode `Tiles`/`Cellular`, ni comment traduire `Ground`/`BlendMode` en passe/fusion/teinte — cette
@@ -50,38 +54,18 @@ Vue et toile poussées en configuration (Alundra : toile 640×480, vue 320×240 
 framebuffer original, pas celle de la fenêtre). Coin haut-gauche de la vue en espace monde :
 `cameraTarget + (−vue.Largeur/2, +vue.Hauteur/2)`. Les origines couvrantes sont calculées sans
 allocation par la paire `CoveringOriginStart`/`CoveringOriginCount` (bornes entières, boucle sur
-entiers, au plus 2×2 quads par couche pour une toile 640×480 contre une vue 320×240) — remplace la
-`List<Point>` allouée de l'ancien mécanisme DLL.
+entiers, au plus 2×2 quads par couche pour une toile 640×480 contre une vue 320×240) ; aucune liste n'est allouée.
 
-## 4. Z policy (revised, plan-e9c-defauts-321.md, D-E9c-5)
+## 4. Politique de Z
 
-A `RenderPass2D.Background` layer is submitted at `cameraTarget.Z - configuration.BackgroundDepth`
-(`ScrollingLayerConfiguration.BackgroundDepth`, default 1 - Alundra's camera target Z is 0, so a
-background layer lands at z = -1). Every other pass, and the tint quad, stay at `cameraTarget.Z` - and
-so does the full-screen fade (`ScreenEffectComponent.SubmitOverlay`, `cameraPosition.Z`), the camera's
-own depth being the one value both components read it from.
+Une couche de passe `RenderPass2D.Background` est soumise à `cameraTarget.Z - configuration.BackgroundDepth`
+(`ScrollingLayerConfiguration.BackgroundDepth`, défaut 1 : avec une cible caméra à Z = 0, un fond est à z = -1). Toute
+autre passe, et le quad de teinte, restent à `cameraTarget.Z`, tout comme le fondu plein écran
+(`ScreenEffectComponent.SubmitOverlay`, `cameraPosition.Z`).
 
-This corrects the previous policy - z = 0 for every quad, exactly like the retired
-`BackdropRenderer` (`:418`, `:467`) - which the original E9.b measurement (map 321,
-`scratchpad/port-321-before-a/b.png`) had judged correct because it only examined the *empty sky*
-above the arena floor: clouds were visible there and never in front of the floor's lower half, so the
-floor appeared to win the tie unconditionally. Slice E9.c measured further and found map 321's
-topmost bone row (`Render_0`, z_offset 0.0, rows 13-19) is drawn through
-`SpriteRendererComponent.DrawStaticBatch`'s IMMEDIATE static batch during `World.Draw`, i.e. BEFORE
-the sprite queue (backdrop included) is flushed - at equal depth (`LessEqual` + depth write), the
-*later*-drawn quad wins, and the backdrop is queued and flushed after the static batch. So a
-Background layer at z = 0 overpainted that topmost bone row all along, cloud cutting cleanly at the
-row where the bone's silhouette changes - invisible against an empty sky, visible only where a static
-tile shares the same world Z.
-
-The original itself places `Ground = false` layers at `-0x10000000 + order`
-(`GraphicManager.cs:825-826`) - behind every floor, wall and entity, never at equal depth. In this
-engine a smaller world Z is FARTHER from the camera, so receding a Background layer to
-`cameraTarget.Z - BackgroundDepth` makes its depth write lose against both the static tile batch
-(world Z 0, drawn first) and the sorted overlay (also world Z 0, drawn after within the same flush) -
-while still being correctly REJECTED nowhere it shouldn't, since nothing else writes a farther depth.
-The full-screen fade (`RenderPass2D.ScreenEffects`, z = `cameraPosition.Z`, the camera depth) still
-covers everything, as it did before.
+Dans ce moteur un Z monde plus petit est plus loin de la caméra : reculer le fond fait perdre son écriture de profondeur contre le
+lot statique de tuiles (Z monde 0, dessiné en premier par `SpriteRendererComponent.DrawStaticBatch`) et contre les sprites triés
+(Z monde 0, dessinés après dans le même flush), au lieu de les recouvrir à profondeur égale.
 
 ## 5. Ciseaux
 
@@ -105,38 +89,35 @@ Un mode `None` (défaut) garde une entrée au `Blend` de la couche. Les textures
 `ScrollingLayerComponent.ResolveTextures(loader)`, appelé par `Update` seulement quand
 `Service.LayersVersion` change (jamais par frame) — un id nul (`Guid.Empty`) donne une trame nulle
 sans appeler le délégué ; trame 0 nulle → couche ignorée ; trame `f ≥ 1` nulle → repli sur `[frame0]`
-seule, jamais un tableau partiel (même règle que l'ancien `BackdropRenderer.LoadLayerFrames`).
+seule, jamais un tableau partiel ; un avertissement est journalisé dans les deux cas d'échec (`ResolveLayerFrames`). Les handles de
+texture sont acquis par `AssetContentManager.Acquire` et libérés à chaque nouvelle résolution et au `Dispose`.
+`ResolveTextures` remet aussi à zéro l'état par tick de chaque couche (`ResetLayerRuntimeState`) : un simple `SetTint`, qui
+incrémente `LayersVersion` sans reconstruire les couches, relance donc les compteurs.
 
-## 7. Note — cadence RAW vs résolue (déviation bénigne, non un bug)
+## 7. Note — cadence RAW
 
 `ScrollingLayerService.AdvanceLayerOneTick` fait boucler `AnimFrameCounter` modulo la longueur **RAW**
 de `ScrollingLayerDefinition.FrameTextureAssetIds` (le tableau d'ids poussé par la DLL, avant tout
-repli de chargement). L'ancien `BackdropRenderer.AdvanceAnimation` bouclait, lui, modulo la longueur
-**résolue** de `Frames` (après le repli D-E9-9). C'est délibérément différent du service, et
-observationnellement équivalent seulement parce que la longueur résolue vaut toujours 0 (couche
-ignorée — le modulo ne s'applique à rien), 1 (repli : `ScrollingLayerComponent.Submit` clampe l'index
-de trame à `frames.Length - 1`, donc la trame 0 est toujours dessinée quel que soit le compteur — même
-résultat visuel qu'un modulo 1) ou N (identique au cas normal, pas de repli).
+repli de chargement), pas modulo la longueur résolue des textures. Le rendu est le même dans les trois cas : la longueur
+résolue vaut 0 (couche ignorée), 1 (repli : `ScrollingLayerComponent.Submit` clampe l'index
+de trame à `frames.Length - 1`, donc la trame 0 est toujours dessinée quel que soit le compteur) ou N (pas de repli).
 
-**Le compteur brut lui-même diffère en cas de repli** : avec 4 ids et un repli en trame 1, le service
-compte 0,1,2,3,0,... (modulo 4, RAW) alors que l'ancien code aurait compté 0,0,0,... (modulo 1,
-résolu). Un harnais d'équivalence tick à tick (S1) qui comparerait la **valeur** de `AnimFrameCounter`
-entre les deux implémentations verrait donc une divergence sur une couche dégradée, alors que le rendu
-est identique. Un tel harnais doit comparer la **texture soumise** (ou l'index de trame après clamp),
-jamais la valeur brute du compteur, dès qu'un chargement de couche est dégradé.
+**Le compteur brut diffère de la trame dessinée en cas de repli** : avec 4 ids et un repli en trame 1, le service
+compte 0,1,2,3,0,... (modulo 4) alors que la trame dessinée reste la trame 0. Un test qui compare la **valeur** de `AnimFrameCounter` à un
+compteur modulo la longueur résolue verrait une divergence sur une couche dégradée ; il doit comparer la **texture soumise** (ou l'index de
+trame après clamp).
 
-## 8. Limites connues (V1)
+## 8. Limites connues
 
 - **Pas d'éditeur, pas de sérialisation** : le format `.backdrop.json` reste lu par la DLL: zéro
   changement convertisseur.
 - **Aucune vue autre que celle qui pousse `SetFrame`** : une seule caméra active à la fois.
 - **`Submit` ne soumet rien sans poussée reçue** (`FramesPushed == 0`) : l'aperçu éditeur, qui ne fait
-  jamais tourner la DLL (`UpdateGameplayScripts = false`), ne dessine donc aucun fond — comportement
-  inchangé, même limite que [screen-effects.md](screen-effects.md).
+  jamais tourner la DLL (`UpdateGameplayScripts = false`), ne dessine donc aucun fond — même limite que [screen-effects.md](screen-effects.md).
 - Les comportements jamais portés par la DLL (décalage scripté, marcheur de teinte, mode cellulaire) restent
   hors de ce mécanisme.
 
-## 9. Masque d'une couche (E19.k2, ADR-0049)
+## 9. Masque d'une couche (ADR-0049)
 
 `SetLayerActive(stableId, active)` éteint ou rallume toute couche dont `StableId` vaut `stableId` (l'identifiant
 donné par le jeu, pas la position dans le tableau ; un identifiant absent est sans effet). Une couche éteinte est

@@ -196,7 +196,7 @@ public class PbrShaderCoverageTests
         RegexOptions.Compiled);
 
     [Fact]
-    public void LitPbrEffect_DeclaresTheSixTechniques()
+    public void LitPbrEffect_DeclaresTheSixTechniquesAndTheirVertexColourVariants()
     {
         string source = LoadShaderSource("LitPbr.fx");
 
@@ -211,6 +211,8 @@ public class PbrShaderCoverageTests
             {
                 "LitPbr", "LitPbr_AlphaTest", "LitPbr_NormalMap", "LitPbr_NormalMap_AlphaTest",
                 "LitPbr_Transparent", "LitPbr_NormalMap_Transparent",
+                "LitPbr_VertexColor", "LitPbr_AlphaTest_VertexColor", "LitPbr_NormalMap_VertexColor", "LitPbr_NormalMap_AlphaTest_VertexColor",
+                "LitPbr_Transparent_VertexColor", "LitPbr_NormalMap_Transparent_VertexColor",
             }.OrderBy(name => name),
             techniques.OrderBy(name => name));
 
@@ -221,6 +223,14 @@ public class PbrShaderCoverageTests
         Assert.Contains("TECHNIQUE(LitPbr_NormalMap_AlphaTest, VSLitPbrTangent, PSLitPbrNormalMapAlphaTest);", source);
         Assert.Contains("TECHNIQUE(LitPbr_Transparent, VSLitPbr, PSLitPbrTransparent);", source);
         Assert.Contains("TECHNIQUE(LitPbr_NormalMap_Transparent, VSLitPbrTangent, PSLitPbrNormalMapTransparent);", source);
+
+        // The vertex colour variants (ADR-0299) take the same pixel shaders with a vertex shader that reads the colour.
+        Assert.Contains("TECHNIQUE(LitPbr_VertexColor, VSLitPbrVc, PSLitPbr);", source);
+        Assert.Contains("TECHNIQUE(LitPbr_AlphaTest_VertexColor, VSLitPbrVc, PSLitPbrAlphaTest);", source);
+        Assert.Contains("TECHNIQUE(LitPbr_NormalMap_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMap);", source);
+        Assert.Contains("TECHNIQUE(LitPbr_NormalMap_AlphaTest_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMapAlphaTest);", source);
+        Assert.Contains("TECHNIQUE(LitPbr_Transparent_VertexColor, VSLitPbrVc, PSLitPbrTransparent);", source);
+        Assert.Contains("TECHNIQUE(LitPbr_NormalMap_Transparent_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMapTransparent);", source);
     }
 
     [Fact]
@@ -501,7 +511,7 @@ public class PbrShaderCoverageTests
         // irradiance x diffuse albedo (the irradiance cube holds E / pi: no further division), modulated by EnvironmentAmbientColor;
         // UseFlatAmbientSource keeps the flat diffuse colour and only the specular part comes from the atlas.
         Assert.Contains("float3 diffuseAmbient = AmbientColor; if (UseFlatAmbientSource < 0.5f) {", ambient);
-        Assert.Contains("SAMPLE_CUBEMAP(IrradianceCubeTexture, surface.Normal).rgb) * EnvironmentAmbientColor;", ambient);
+        Assert.Contains("SAMPLE_CUBEMAP(IrradianceCubeTexture, IrradianceSampleDirection(surface.Normal)).rgb) * EnvironmentAmbientColor;", ambient);
         Assert.Contains("result.Diffuse = diffuseAmbient * occlusion * surface.DiffuseAlbedo;", ambient);
 
         // prefiltered(R, roughness) x (F0 * A + B), modulated by EnvironmentSpecularIntensity and by the occlusion.
@@ -615,7 +625,7 @@ public class PbrShaderCoverageTests
         Assert.Contains("return ColorPipelineIsLinear > 0.5f ? linearLight : pow(max(linearLight, 0.0f), IblLegacyEncodeExponent);", toView);
         Assert.Contains("static const float IblLegacyEncodeExponent = 1.0f / 2.2f;", source);
         string ambient = Normalize(ExtractFunctionBody(source, "PbrAmbient ComputePbrAmbient("));
-        Assert.Contains("IblToViewSpace(SAMPLE_CUBEMAP(IrradianceCubeTexture, surface.Normal).rgb)", ambient);
+        Assert.Contains("IblToViewSpace(SAMPLE_CUBEMAP(IrradianceCubeTexture, IrradianceSampleDirection(surface.Normal)).rgb)", ambient);
         Assert.Contains("IblToViewSpace(SampleIblPrefiltered(reflectionVector, surface.PerceptualRoughness, 0.0f))", ambient);
         // The only decodings left in the ambient are those of the unprefiltered cubes of the local probes (slots t4 and t5).
         Assert.Equal(2, CountOccurrences(ambient, "DecodeColor("));

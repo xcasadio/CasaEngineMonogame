@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Audio.Streaming;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
@@ -11,8 +12,8 @@ namespace CasaEngine.Tests.UI;
 /// <summary>
 /// Guards the data of Projects/VideoSample, a project with no gameplay DLL whose startup cutscene plays a synthetic MDEC
 /// clip on a screen and then loops (ADR-0128). Running it in the Launcher proves the playback; this proves the data
-/// hangs together: the committed clip is byte for byte what the test encoder produces, the cutscene validates, and every
-/// id, target and source name resolves in the sample's own catalogue.
+/// hangs together: the committed clip, sound track included, is byte for byte what the test encoder produces, the
+/// cutscene validates, and every id, target and source name resolves in the sample's own catalogue.
 /// </summary>
 public class VideoSampleDataTests
 {
@@ -36,7 +37,50 @@ public class VideoSampleDataTests
         Assert.Equal(VideoSampleClip.FrameCount, asset.FrameCount);
         Assert.Equal(VideoSampleClip.FramesPerSecond, asset.FrameRateNumerator);
         Assert.Equal(1u, asset.FrameRateDenominator);
-        Assert.False(asset.HasAudio);
+        Assert.True(asset.HasAudio);
+    }
+
+    [Fact]
+    public void TheCommittedClip_HoldsAMonoSoundTrackAsLongAsItsImages()
+    {
+        var (asset, wav) = ReadSoundTrack();
+
+        Assert.Equal(VideoSampleClip.SoundSampleRate, wav.Format.SampleRate);
+        Assert.Equal(1, wav.Format.ChannelCount);
+        Assert.Equal(16, wav.Format.BitsPerSample);
+        Assert.Equal(VideoSampleClip.SoundSampleCount, wav.Format.SampleFrameCount);
+
+        // The sound lasts exactly as long as the images: frames / rate, with the integer rates of the header.
+        var images = (long)asset.FrameCount * asset.FrameRateDenominator * wav.Format.SampleRate;
+        Assert.Equal(images, wav.Format.SampleFrameCount * asset.FrameRateNumerator);
+        wav.Dispose();
+    }
+
+    [Fact]
+    public void TheSoundTrack_CarriesOneLoudMarkerAtTheStartOfEverySecond_OnTheImageOfThatSecond()
+    {
+        var (asset, wav) = ReadSoundTrack();
+        var samples = ReadSamples(wav);
+        wav.Dispose();
+
+        Assert.Equal(VideoSampleClip.MarkerCount, (int)(asset.FrameCount / asset.FrameRateNumerator));
+
+        for (var second = 0; second < VideoSampleClip.MarkerCount; second++)
+        {
+            var start = VideoSampleClip.MarkerStartSample(second);
+
+            // The image shown when the marker starts is the first image of the second.
+            var image = (long)start * asset.FrameRateNumerator / (VideoSampleClip.SoundSampleRate * asset.FrameRateDenominator);
+            Assert.Equal(second * (long)asset.FrameRateNumerator, image);
+
+            var markerPeak = Peak(samples, start, VideoSampleClip.MarkerSampleCount);
+            Assert.True(markerPeak > VideoSampleClip.MarkerAmplitude / 2, $"The marker of second {second} peaks at {markerPeak}.");
+
+            // Between two markers only the soft tone plays.
+            var tone = Peak(samples, start + VideoSampleClip.MarkerSampleCount, VideoSampleClip.SoundSampleRate - VideoSampleClip.MarkerSampleCount);
+            Assert.True(tone <= VideoSampleClip.ToneAmplitude, $"The tone after the marker of second {second} peaks at {tone}.");
+            Assert.True(tone > VideoSampleClip.ToneAmplitude / 2, $"The tone after the marker of second {second} is nearly silent ({tone}).");
+        }
     }
 
     [Fact]
@@ -139,6 +183,40 @@ public class VideoSampleDataTests
         Assert.NotNull(screen.BuildWindow(desktop));
         Assert.Equal(1, screen.VideoCount);
         screen.Dispose();
+    }
+
+    private static (MdecVideoAsset Asset, WavStreamReader Wav) ReadSoundTrack()
+    {
+        var path = Path.Combine(ProjectPath(), "Videos", "clip.mdecvideo");
+        MdecVideoAsset asset;
+        using (var stream = File.OpenRead(path))
+        {
+            asset = MdecVideoAsset.Read(stream, "clip.mdecvideo");
+        }
+
+        var file = File.OpenRead(path);
+        var window = new WindowedReadStream(file, asset.AudioOffset, asset.AudioLength);
+        return (asset, new WavStreamReader(window));
+    }
+
+    private static short[] ReadSamples(WavStreamReader wav)
+    {
+        var bytes = new byte[wav.Format.DataLength];
+        Assert.Equal(bytes.Length, wav.Read(bytes, 0, bytes.Length));
+        var samples = new short[bytes.Length / 2];
+        Buffer.BlockCopy(bytes, 0, samples, 0, bytes.Length);
+        return samples;
+    }
+
+    private static int Peak(short[] samples, int start, int count)
+    {
+        var peak = 0;
+        for (var i = start; i < start + count; i++)
+        {
+            peak = Math.Max(peak, Math.Abs((int)samples[i]));
+        }
+
+        return peak;
     }
 
     private static IEnumerable<CutsceneActionData> Flatten(CutsceneActionData action)

@@ -67,6 +67,15 @@ struct VSInputNmTxTan
     float4 Tangent : TANGENT;  // .w = bitangent sign
 };
 
+struct VSInputNmTxTanVc
+{
+    float4 Position : SV_Position;
+    float3 Normal : NORMAL;
+    float2 TexCoord : TEXCOORD0;
+    float4 Tangent : TANGENT;  // .w = bitangent sign
+    float4 Color : COLOR;
+};
+
 
 // Vertex shader output structures.
 

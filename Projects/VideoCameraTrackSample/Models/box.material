@@ -1,0 +1,17 @@
+{
+  "id": "05a604cd-240f-443c-bdd1-6181843ba27f",
+  "name": "box-material",
+  "definition_id": "unlit-texture",
+  "shader_asset_id": "00000000-0000-0000-0000-000000000000",
+  "is_transparent": false,
+  "queue": "Opaque",
+  "cast_shadows": false,
+  "receive_shadows": false,
+  "blend_state": "Opaque",
+  "depth_stencil_state": "Default",
+  "rasterizer_state": "CullCounterClockwise",
+  "sampler_state": "AnisotropicClamp",
+  "properties": {
+    "base_color_texture": "31ef6782-83e4-4ed6-a6e2-66fe7801b270"
+  }
+}

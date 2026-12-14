@@ -3,6 +3,7 @@ using CasaEngine.Editor.ContentBrowser.Controls;
 using CasaEngine.Editor.ContentBrowser.Models;
 using MGUI.Core.UI;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using Xunit;
 
 namespace CasaEngine.Tests.ContentBrowser;
@@ -71,6 +72,58 @@ public class InlineRenameOverlayTests
 
         Assert.False(overlay.IsOpen);
         Assert.Same(focusTarget, harness.Desktop.FocusedKeyboardHandler);
+    }
+
+    [Fact]
+    public void Show_GivesKeyboardFocusToTheTextBox_OnceItIsLaidOut()
+    {
+        (ContentBrowserViewTestHarness harness, MGTextBox textBox, int frameMs) = ShowRenameOverFocusedElement();
+
+        Assert.Same(textBox, harness.Desktop.FocusedKeyboardHandler);
+        Assert.NotNull(textBox.CurrentSelection);
+        Assert.Equal("hero".Length, textBox.CurrentSelection!.Value.EndIndex);
+
+        //  Typing replaces the selected name and keeps the extension.
+        harness.AdvanceFrame(frameMs += 16, pressedKeys: new[] { Keys.X });
+        harness.AdvanceFrame(frameMs + 16);
+        Assert.Equal("x.png", textBox.Text);
+    }
+
+    [Fact]
+    public void CtrlA_SelectsTheWholeName()
+    {
+        (ContentBrowserViewTestHarness harness, MGTextBox textBox, int frameMs) = ShowRenameOverFocusedElement();
+
+        harness.AdvanceFrame(frameMs += 16, pressedKeys: new[] { Keys.LeftControl });
+        harness.AdvanceFrame(frameMs += 16, pressedKeys: new[] { Keys.LeftControl, Keys.A });
+        harness.AdvanceFrame(frameMs + 16);
+
+        Assert.Equal("hero.png", textBox.Text);
+        Assert.NotNull(textBox.CurrentSelection);
+        Assert.Equal(0, textBox.CurrentSelection!.Value.StartIndex);
+        Assert.Equal("hero.png".Length, textBox.CurrentSelection.Value.EndIndex);
+    }
+
+    /// <summary>Opens the rename popup while another element holds keyboard focus, as the asset list does when F2 is pressed,
+    /// then advances the frames that lay the popup out.</summary>
+    private static (ContentBrowserViewTestHarness Harness, MGTextBox TextBox, int FrameMs) ShowRenameOverFocusedElement()
+    {
+        ContentBrowserViewTestHarness harness = ContentBrowserViewTestHarness.Create();
+        MGButton previousFocus = new(harness.Window, static _ => { });
+        harness.Window.SetContent(previousFocus);
+        harness.AdvanceFrame(0);
+        harness.AdvanceFrame(16);
+        previousFocus.Focus();
+        harness.AdvanceFrame(32);
+        Assert.Same(previousFocus, harness.Desktop.FocusedKeyboardHandler);
+
+        InlineRenameOverlay overlay = new(harness.Window);
+        overlay.Show(new ContentItem(@"D:\TestAssets\hero.png", false), new Rectangle(10, 10, 120, 20), static (_, _) => true, focusAfterClose: previousFocus);
+        MGTextBox textBox = GetRequiredPrivateField<MGTextBox>(overlay, "_textBox");
+
+        harness.AdvanceFrame(48);
+        harness.AdvanceFrame(64);
+        return (harness, textBox, 64);
     }
 
     private static T GetRequiredPrivateField<T>(object target, string fieldName)

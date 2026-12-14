@@ -76,7 +76,7 @@ public static class RetargetProcessor
                 targetBindTransform.Translation + convertedDelta);
         }
 
-        return new Vector3AnimationTrack(keyframes);
+        return new Vector3AnimationTrack(keyframes, sourceTrack.InterpolationMode);
     }
 
     private static QuaternionAnimationTrack RetargetRotationTrack(
@@ -111,7 +111,7 @@ public static class RetargetProcessor
                 Quaternion.Normalize(targetBindRotation * sourceDelta));
         }
 
-        return new QuaternionAnimationTrack(keyframes);
+        return new QuaternionAnimationTrack(keyframes, sourceTrack.InterpolationMode);
     }
 
     private static Vector3AnimationTrack RetargetScaleTrack(
@@ -136,7 +136,7 @@ public static class RetargetProcessor
                 targetBindScale + (keyframe.Value - sourceBindScale));
         }
 
-        return new Vector3AnimationTrack(keyframes);
+        return new Vector3AnimationTrack(keyframes, sourceTrack.InterpolationMode);
     }
 
     private static AnimationEventTrack CopyEventTrack(AnimationEventTrack eventTrack)

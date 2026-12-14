@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-15
-- **Source**: this chantier: `ai-agent/tasks/archive/mgui-desktop-frame-nonalloc-tasks.md`, suite O7, decision D8, requested by the author on 2026-11-15 ("a modern design with performance; if the API has to be broken, break it, and do not keep a feature that is obsolete")
+- **Source**: this chantier: `docs/tasks/archive/mgui-desktop-frame-nonalloc-tasks.md`, suite O7, decision D8, requested by the author on 2026-11-15 ("a modern design with performance; if the API has to be broken, break it, and do not keep a feature that is obsolete")
 
 ## Context
 

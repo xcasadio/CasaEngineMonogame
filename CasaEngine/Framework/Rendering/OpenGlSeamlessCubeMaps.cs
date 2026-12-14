@@ -5,7 +5,7 @@ namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
 /// Turns on seamless cube map filtering (GL_TEXTURE_CUBE_MAP_SEAMLESS, core since OpenGL 3.2) in the OpenGL context of
-/// MonoGame DesktopGL, which never enables it (ADR-0157). Without it each cube face is filtered as a separate 2D texture and
+/// MonoGame DesktopGL, which never enables it (ADR-0319). Without it each cube face is filtered as a separate 2D texture and
 /// its edge texels follow the wrap mode of the texture: with Wrap they blend with the opposite edge of the same face, which
 /// draws a line of wrong pixels along the edges of a sky cube and of the reflections.
 /// </summary>
