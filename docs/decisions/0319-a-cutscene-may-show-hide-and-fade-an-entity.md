@@ -1,6 +1,6 @@
 # ADR-0319: A cutscene may show, hide and fade an entity
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-13
 - **Source**: this chantier: `docs/tasks/cutscene-entity-presence-tasks.md` (plan approved by the author on 2026-12-13, D1 to D7)
 

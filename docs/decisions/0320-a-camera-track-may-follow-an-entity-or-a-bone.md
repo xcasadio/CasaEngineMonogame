@@ -1,6 +1,6 @@
 # ADR-0320: A camera track may follow an entity or a bone
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-14
 - **Source**: this chantier: `docs/tasks/cutscene-camera-follow-tasks.md` (decisions D1 to D10; plan approved by the author on 2026-12-13, execution confirmed on 2026-12-14); the rule on the commit order is the answer to open point O1, given on 2026-12-14 by the designer of `RenderInterpolationClock.Commit` and [ADR-0323](0323-logic-steps-are-drawn-interpolated.md). Extends [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) and [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md).
 
