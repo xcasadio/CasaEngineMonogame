@@ -98,7 +98,7 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
 
 ## Phase 1 — Format et runtime
 
-### ⏳ T1.1 — Lois de transition et orientation (logique pure)
+### ✅ T1.1 — Lois de transition et orientation (logique pure)
 
 - Objectif : un type sans état qui donne, pour une loi (`cut`, `linear`, `ease`, `damp`), la valeur d'un point à un temps donné depuis une valeur de départ, et une fonction d'orientation « regarder vers » avec haut donné et repli de P6.
 - Fichiers : `CasaEngine/Framework/Cutscenes/CameraShotBlend.cs` (nouveau), `CasaEngine.Tests/Cutscenes/CameraShotBlendTests.cs` (nouveau).
@@ -108,6 +108,7 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
   3. Orientation : base orthonormée œil → cible, haut donné ; cas dégénérés signalés au lieu d'une exception.
 - Validation : tests unitaires (bornes, valeur finale exacte, demi-vie d'un pas = moitié par pas, cas dégénérés).
 - Commit : `feat(cutscenes): add camera shot blend laws and look-at orientation`
+- Validation faite (2026-12-14) : `CameraShotBlend` (enum `CameraShotCurve`, `EaseWeight`, `Timed`, `Damp`, `TryLookAt`) ; `Damp` garde l'état courant (la cible bouge) ; build 0 erreur, tests 12510 réussis, 0 échec (dont 12 nouveaux dans `CameraShotBlendTests`).
 
 ### ⏳ T1.2 — Données, sérialisation et validation de `CameraShot`
 
