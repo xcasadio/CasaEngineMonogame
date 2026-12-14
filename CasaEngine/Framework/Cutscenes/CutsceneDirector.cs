@@ -1,6 +1,8 @@
 using System.Collections;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.AI.Navigation;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
@@ -33,6 +35,9 @@ public sealed class CutsceneDirector
     private readonly CoroutineManager _manualCoroutines;
     private long _manualStepIndex;
     private bool _isStepping;
+
+    // The camera tracks this director poses at its steps (ADR-0325): one entry per driven play, kept and reused.
+    private readonly List<DrivenCameraTrack> _drivenCameraTracks = [];
 
     public CutsceneDirector(World world)
     {
@@ -80,7 +85,9 @@ public sealed class CutsceneDirector
     /// steps gives its meshes the render time of the step, so that the pose drawn at step k is key k; the state of the clip
     /// is posed as without a clock. The director does not validate the steps: the game commits the clock once per frame of
     /// its logic in which steps ran, after all the <see cref="Step"/> calls of that frame. A gesture of no duration on an
-    /// entity of this clock is a placement: its transform is drawn at the new place without interpolating the jump.
+    /// entity of this clock is a placement: its transform is drawn at the new place without interpolating the jump. So is the
+    /// first pose of a camera track this director drives (ADR-0325 P7), for a camera its owner attached to this clock: the
+    /// director never attaches a camera.
     /// </summary>
     /// <exception cref="InvalidOperationException">Set on a director the world advances.</exception>
     public RenderInterpolationClock RenderInterpolationClock
@@ -157,8 +164,10 @@ public sealed class CutsceneDirector
 
     /// <summary>
     /// Advances a director on a game-driven clock by one step (ADR-0304): its coroutines run once with a delta of
-    /// 1 / <see cref="StepsPerSecond"/>, then the play clock counts the step, if the same play is still running. The time
-    /// of the play is the step count divided by the rate, so that it never drifts. Exceptions of the coroutines follow
+    /// 1 / <see cref="StepsPerSecond"/>, then the camera tracks it drives are posed (ADR-0325), then the play clock counts
+    /// the step, if the same play is still running. The camera tracks are posed after every action of the step, whatever the
+    /// order of the branches, so that a camera that follows a bone reads the bone of this step. The time of the play is the
+    /// step count divided by the rate, so that it never drifts. Exceptions of the coroutines follow
     /// <see cref="CoroutineManager.ThrowCoroutineExceptionsInDebug"/> of the world's manager.
     /// </summary>
     /// <exception cref="InvalidOperationException">The world advances this director, or a handler calls Step during a step.</exception>
@@ -187,6 +196,7 @@ public sealed class CutsceneDirector
             _manualCoroutines.ThrowCoroutineExceptionsInDebug = _world.RuntimeSystems.CoroutineManager.ThrowCoroutineExceptionsInDebug;
             _manualCoroutines.Update(new CoroutineUpdateContext(delta, delta, 1f, _manualStepIndex));
             _manualStepIndex++;
+            PoseDrivenCameraTracks();
             AdvancePlayClock(playToken, delta);
         }
         finally
@@ -546,7 +556,8 @@ public sealed class CutsceneDirector
     /// <summary>
     /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
     /// time or the world's frames, which the director's steps do not drive. PlaySound, PlayMusic and StopMusic only start
-    /// something at a step and are allowed; FadeMusic follows the steps of the director.
+    /// something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
+    /// director poses its track at each step (ADR-0325). StartCameraTrack is not: the track it starts outlives the cutscene.
     /// </summary>
     internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
     {
@@ -557,8 +568,7 @@ public sealed class CutsceneDirector
         PlayVideoCutsceneActionData => "a video plays on its own time",
         PlayVideoSpriteCutsceneActionData => "a video plays on its own time",
         StartVideoSpriteCutsceneActionData => "a video plays on its own time",
-        PlayCameraTrackCutsceneActionData => "the camera track advances on the world's updates",
-        StartCameraTrackCutsceneActionData => "the camera track advances on the world's updates",
+        StartCameraTrackCutsceneActionData => "the camera track outlives the cutscene, so only the world's updates, not the steps of the director, would advance it",
         MoveSpriteCutsceneActionData => "the sprite moves on the world's updates",
         TintSpriteCutsceneActionData => "the sprite is tinted on the world's updates",
         ExitOnInputCutsceneActionData => "input is read on the world's frames",
@@ -650,6 +660,9 @@ public sealed class CutsceneDirector
         }
 
         // The bindings, the parameters and the recorded poses end with their play, before a handler can start the next one with its own.
+        // So do the camera tracks it drives: nothing of a stopped or ended play poses the camera (the coroutines of those plays
+        // give the tracks back as they finish).
+        _drivenCameraTracks.Clear();
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
@@ -689,6 +702,63 @@ public sealed class CutsceneDirector
 
     /// <summary>True once the world released this extra director: it is stopped, and it takes no new play.</summary>
     internal bool IsReleased { get; set; }
+
+    /// <summary>
+    /// Starts a camera track this director poses at each of its steps (ADR-0325), for a PlayCameraTrack action of the play
+    /// identified by <paramref name="playToken"/>: the first picture is posed at the end of this very step, by
+    /// <see cref="Step"/>. A track that cannot start (see <see cref="CameraTrackComponent"/>) is not kept: it is already ended.
+    /// </summary>
+    internal void PlayDrivenCameraTrack(CameraTrackComponent track, AssetHandle<CameraTrackAsset> given, ICameraTrackFollowSource follow, int playToken)
+    {
+        if (_manualCoroutines == null)
+        {
+            throw new InvalidOperationException("Only a director on a game-driven clock (WorldRuntimeSystems.CreateCutsceneDirector(int)) poses camera tracks at its steps.");
+        }
+
+        track.PlayDriven(given, follow);
+        if (track.IsPlaying)
+        {
+            _drivenCameraTracks.Add(new DrivenCameraTrack(track, track.PlayGeneration, playToken, PlayElapsedFrames));
+        }
+    }
+
+    /// <summary>
+    /// The phase of <see cref="Step"/> that poses the camera tracks this director drives (ADR-0325 P1): after the update of the
+    /// coroutines, so after every PlayClip and MoveBy of the step, and before the play clock counts the step. A track whose
+    /// play ended, was stopped or taken over by another play, whose entity left the world, or whose director play stopped or
+    /// was replaced, is dropped without a pose. Allocates nothing.
+    /// </summary>
+    private void PoseDrivenCameraTracks()
+    {
+        int kept = 0;
+        for (int index = 0; index < _drivenCameraTracks.Count; index++)
+        {
+            DrivenCameraTrack driven = _drivenCameraTracks[index];
+            CameraTrackComponent track = driven.Track;
+            if (!IsPlayingToken(driven.PlayToken) || !track.IsPlaying || track.PlayGeneration != driven.Generation)
+            {
+                continue;
+            }
+
+            long step = PlayElapsedFrames - driven.StartFrame;
+            track.PoseDriven(step, StepsPerSecond);
+            if (step == 0)
+            {
+                // The start of a piece is a cut: drawn interpolated, the camera does not travel from its previous place.
+                track.ResetRenderInterpolation(_renderInterpolationClock);
+            }
+
+            if (track.IsPlaying)
+            {
+                _drivenCameraTracks[kept++] = driven;
+            }
+        }
+
+        _drivenCameraTracks.RemoveRange(kept, _drivenCameraTracks.Count - kept);
+    }
+
+    /// <summary>A camera track played by this director: the play it started, and the step of the play it started on.</summary>
+    private readonly record struct DrivenCameraTrack(CameraTrackComponent Track, int Generation, int PlayToken, long StartFrame);
 
     /// <summary>
     /// Advances the play clock after a coroutine update, only when the play running now is the one that was running

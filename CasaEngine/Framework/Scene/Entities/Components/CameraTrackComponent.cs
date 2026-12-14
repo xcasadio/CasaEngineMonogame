@@ -4,6 +4,7 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
@@ -43,6 +44,10 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// plays, so a step track or a track clocked by a video still follows a source that moves between two pictures. It stops
 /// being read, with one warning, when it can no longer be read: the camera then keeps the last position it added. The source
 /// ends with the track, <see cref="Stop"/> and a play without source. A track played without source behaves as before.
+/// <para/>
+/// A track played by a director on a clock the game advances (ADR-0325, started by the cutscene action PlayCameraTrack) is
+/// driven: the component counts no time and reads no source in <see cref="Update"/>, and the director poses it at each of its
+/// steps, after the other actions of the step, by <see cref="PoseDriven"/>. A driven track has no video clock.
 /// </summary>
 [DisplayName("Camera Track")]
 public class CameraTrackComponent : EntityComponent, IDisposable
@@ -59,6 +64,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private PerspectiveCameraComponent _camera;
     private bool _isPlaying;
     private bool _isEnded;
+    private bool _isDriven;
     private bool _hasPose;
     private double _time;
     private int _ownFrame = -1;
@@ -141,7 +147,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// (<see cref="Track"/> is blank, or <see cref="InitializeWithWorld"/> did not run).</exception>
     public void Play()
     {
-        PlayCore(null, null);
+        PlayCore(null, null, false);
     }
 
     /// <summary>
@@ -150,7 +156,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// </summary>
     internal void Play(ICameraTrackFollowSource follow)
     {
-        PlayCore(null, follow);
+        PlayCore(null, follow, false);
     }
 
     /// <summary>
@@ -160,10 +166,22 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// </summary>
     internal void Play(AssetHandle<CameraTrackAsset> track, ICameraTrackFollowSource follow)
     {
-        PlayCore(track, follow);
+        PlayCore(track, follow, false);
     }
 
-    private void PlayCore(AssetHandle<CameraTrackAsset> given, ICameraTrackFollowSource follow)
+    /// <summary>
+    /// <see cref="Play(AssetHandle{CameraTrackAsset}, ICameraTrackFollowSource)"/> for a director on a clock the game advances
+    /// (ADR-0325): the play is driven. Nothing is posed here, and <see cref="Update"/> does nothing for it; the director calls
+    /// <see cref="PoseDriven"/> at each of its steps, the first one on the step of this call.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The component has no track to play, or has a video clock: a video plays on
+    /// its own time, not on the steps of a director. Nothing is held then.</exception>
+    internal void PlayDriven(AssetHandle<CameraTrackAsset> track, ICameraTrackFollowSource follow)
+    {
+        PlayCore(track, follow, true);
+    }
+
+    private void PlayCore(AssetHandle<CameraTrackAsset> given, ICameraTrackFollowSource follow, bool driven)
     {
         if (given == null && _ownAsset == null)
         {
@@ -171,6 +189,12 @@ public class CameraTrackComponent : EntityComponent, IDisposable
                 $"{nameof(CameraTrackComponent)}: no track to play. Its own track '{Track}' is "
                 + (string.IsNullOrEmpty(Track) ? "blank" : "not loaded (the component is not initialized in a world)")
                 + ", and none was given to this play.");
+        }
+
+        if (driven && !string.IsNullOrEmpty(Clock))
+        {
+            throw new InvalidOperationException(
+                $"{nameof(CameraTrackComponent)}: a track clocked by the video '{Clock}' cannot be driven by the steps of a director.");
         }
 
         // The component holds the given track before anything else can fail: it is given back at the next play, at Stop, at
@@ -183,6 +207,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         _isPlaying = false;
         _isEnded = false;
         _hasPose = false;
+        _isDriven = driven;
         _time = 0.0;
         _ownFrame = 0;
         SetFollow(follow);
@@ -195,6 +220,12 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         _isPlaying = true;
+        if (driven)
+        {
+            // The director poses the first picture on this step, after the actions that move what the camera follows.
+            return;
+        }
+
         if (_clock != null)
         {
             _clock.FrameChanged += _onFrameChanged;
@@ -213,6 +244,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         Unsubscribe();
         _isPlaying = false;
         _isEnded = false;
+        _isDriven = false;
         ClearFollow();
         ReleaseGiven();
     }
@@ -221,8 +253,9 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     {
         base.Update(elapsedTime);
 
-        if (!_isPlaying)
+        if (!_isPlaying || _isDriven)
         {
+            // A driven play (ADR-0325 P4) reads neither the time of the world nor the source: only its director poses it.
             return;
         }
 
@@ -284,6 +317,52 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         {
             _ownFrame = (int)frame;
             ApplyFrame(_ownFrame);
+        }
+    }
+
+    /// <summary>
+    /// Poses a driven play (<see cref="PlayDriven"/>) for the step <paramref name="step"/> of its director, 0 on the step of
+    /// the play, at <paramref name="stepsPerSecond"/> steps per second (ADR-0325 P2, P3). The step is at the position
+    /// <c>step * rate / stepsPerSecond</c> of the track, computed from the count and never accumulated: a step track shows the
+    /// whole key at or before it, a linear or Hermite track the exact value. The track poses its last key and ends on the
+    /// step whose successor reaches the frame after it, so that a track at the rate of its director shows each of its keys for
+    /// one step, and a play that follows it poses its first key on the very next step.
+    /// </summary>
+    internal void PoseDriven(long step, int stepsPerSecond)
+    {
+        var position = PositionAtStep(step, stepsPerSecond);
+        if (PositionAtStep(step + 1, stepsPerSecond) >= _asset.LastFrame + 1.0)
+        {
+            ApplyFrame(_asset.LastFrame);
+            End();
+            ClearFollow();
+            return;
+        }
+
+        if (_asset.Interpolation == CameraTrackInterpolation.Step)
+        {
+            ApplyFrame((int)Math.Floor(position));
+        }
+        else
+        {
+            ApplyPose(position);
+        }
+    }
+
+    private double PositionAtStep(long step, int stepsPerSecond)
+    {
+        return step * (double)_asset.FrameRateNumerator / ((double)_asset.FrameRateDenominator * stepsPerSecond);
+    }
+
+    /// <summary>
+    /// Draws the camera at its current pose until the next step, when it is attached to <paramref name="clock"/> (ADR-0323):
+    /// the start of a driven track is a cut, not a movement. Does nothing for a camera on another clock, or on none.
+    /// </summary>
+    internal void ResetRenderInterpolation(RenderInterpolationClock clock)
+    {
+        if (clock != null && _camera != null && ReferenceEquals(_camera.RenderInterpolationClock, clock))
+        {
+            _camera.ResetTransformInterpolation();
         }
     }
 
@@ -573,6 +652,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         _camera = null;
         _isPlaying = false;
         _isEnded = false;
+        _isDriven = false;
         _hasPose = false;
         _asset = null;
         _ownAsset = null;

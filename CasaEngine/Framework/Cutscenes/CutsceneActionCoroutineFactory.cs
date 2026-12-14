@@ -350,6 +350,13 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
+                    // ADR-0325 P6: a track clocked by a video plays on the time of the video, not on the steps of a director.
+                    if (owner.IsManualClock && !string.IsNullOrEmpty(cameraTrack.Clock))
+                    {
+                        FailPlay(owner, $"PlayCameraTrack: entity '{playCameraTrackAction.EntityName}' cannot play its camera track on a game-driven clock: its CameraTrackComponent is clocked by the video '{cameraTrack.Clock}', and a video plays on its own time.", playToken);
+                        yield break;
+                    }
+
                     // ADR-0320: with a follow, the position of the entity or of its bone is resolved before the track starts.
                     CameraTrackFollowSource follow = null;
                     if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName)
@@ -370,7 +377,15 @@ internal static class CutsceneActionCoroutineFactory
                     }
 
                     // A track that cannot start (clock or camera not found) is reported by the component and is already ended.
-                    cameraTrack.Play(givenTrack, follow);
+                    // On a game-driven clock the director poses it at each of its steps, after the actions of the step (ADR-0325).
+                    if (owner.IsManualClock)
+                    {
+                        owner.PlayDrivenCameraTrack(cameraTrack, givenTrack, follow, playToken);
+                    }
+                    else
+                    {
+                        cameraTrack.Play(givenTrack, follow);
+                    }
 
                     int trackGeneration = cameraTrack.PlayGeneration;
                     try
