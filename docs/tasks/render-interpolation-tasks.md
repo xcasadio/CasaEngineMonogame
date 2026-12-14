@@ -381,7 +381,7 @@ Aucune modification préexistante dans l'arbre de travail.
 
 ## Phase 6 — Cadence d'affichage
 
-### 🧪 T6.1 — Réglages modifiables en cours de partie
+### ✅ T6.1 — Réglages modifiables en cours de partie
 
 - Objectif : `DisplaySettings` et `ApplyDisplaySettings` portent aussi le pas fixe ou variable, la cadence du pas fixe (`TargetElapsedTime`) et un plafond facultatif en pas variable (P6) ; appliqués sans redémarrage, persistés comme la VSync. Les valeurs par défaut restent celles d'aujourd'hui. ADR (numéro libre suivant, D10).
 - Fichiers : `CasaEngineGame.cs`, `DisplaySettings.cs`, `DisplaySettingsPersistence.cs`, `ProjectSettings.cs` et `ProjectSettingsHelper.cs` si un champ de projet est ajouté (additif), ADR, `docs/engine/`, tests, démo (touche pour changer de mode dans `RenderInterpolationDemo`).
@@ -407,6 +407,7 @@ Aucune modification préexistante dans l'arbre de travail.
     - Reporté (P4) : `display-rate.md` cite comme vérifié un commit d'avant le code, comme les autres pages d'un chantier en cours ; à reprendre à la recette.
   - Démo : M dans `RenderInterpolationDemo` (pas fixe 60, 120, variable avec VSync, sans, sans plafonné à 75) ; `CASAENGINE_DEMO_DISPLAY_RATE_CYCLE` change de mode seul et note la cadence mesurée. Mesuré sur un écran à 100 Hz, 3 s par mode : 60,0 / 99,9 (pas fixe 120 avec VSync : dessin à la cadence de l'écran) / 100,4 / 2 198,7 / 75,0 images par seconde, 15 pas de logique par seconde dans chaque mode, aucune erreur. Le lissage dans chaque mode reste à voir par l'auteur.
   - Suite complète : 12 235 sur 12 237, les deux échecs étant des tests instables connus (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `OpenAlCallbackDeviceLossTests`), qui passent seuls. Les deux solutions compilent ; contrôle de la doc : 0 violation.
+  - Vue de l'auteur (2026-12-14) : « Fluide partout », dans les six modes de M.
 
 ---
 
