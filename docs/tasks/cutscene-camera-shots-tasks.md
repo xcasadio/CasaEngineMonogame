@@ -5,7 +5,7 @@ La décision de forme a été arbitrée avec l'auteur le 2026-12-14 : **une cam�
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
-> **Statut : plan approuvé par l'auteur le 2026-12-14, choix P1 à P11 compris ; lancé, T0.1 faite. Aucun code avant le signal de lancement (un plan approuvé ne vaut pas lancement).** ADR réservée : **ADR-0328**.
+> **Statut : plan approuvé par l'auteur le 2026-12-14, choix P1 à P11 compris ; lancé le 2026-12-14 ; T0.1 à T2.3 faites, vérification indépendante CONFIRMED ; reste la recette de l'auteur (T2.1, T2.2, T2.4).** ADR réservée : **ADR-0328**.
 >
 > **Premier cas d'usage décodé le 2026-12-14** (règle « Arrêt avant T1.2 ») : il n'emploie que des points liés à un os avec décalage, lus une fois ou suivis pendant un nombre de pas puis figés, des transitions coupe, linéaire et cosinus, des attentes et un retour amorti, avec une échelle par axe et un ajout en y réglés par la lecture (P11). Aucune orbite (O1) ni rotation du décalage. P2, P3 et P11 sont confirmés tels quels. Un point « suivi puis figé » s'écrit avec deux plans : un plan suivi, puis un plan lu une fois sur la même ancre, qui commence au dernier pas suivi.
 
@@ -161,11 +161,16 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
 - Commit : `docs(cutscenes): document virtual camera shots`
 - Validation faite (2026-12-14) : section « CameraShot » ajoutée au document des cutscenes (`docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` : ligne du tableau des actions, format, lois, point de départ, orientation, pose, échecs, éditeur, limites dont « une écriture directe de l'orientation par le jeu n'efface pas la cible gardée »), note `KeptTarget` dans `perspective-camera-component.md`, ADR-0328 complétée par les précisions d'implémentation (reste `Proposed`). Relecture faite ; `bash Tools/check-docs.sh --strict` : 0 violation ; recherche des noms interdits dans le diff : aucune occurrence. Aucun code touché (pas de build ni de test).
 
-### ⏳ T2.4 — Vérification indépendante et recette
+### 🧪 T2.4 — Vérification indépendante et recette
 
 - Objectif : un vérificateur indépendant rejoue la validation globale (CONFIRMED attendu), puis recette de l'auteur sur la démo.
 - Validation : verdict écrit sous la tâche ; 🧪 jusqu'à la recette.
 - Commit : `docs(plan): record the camera shot verification`
+- Note (2026-12-14) : vérificateur indépendant **CONFIRMED** à `e4e12c089`. Builds `CasaEngine.MonoGame.sln` (aussi `--no-incremental`) et `CasaEngine.Editor.MonoGame.sln` : 0 erreur ; `dotnet test` : 12 620 réussis, 0 échec (62 tests `CameraShot`) ; P1 à P11 relus dans le code et prouvés par les tests ; démo lancée par le vérificateur (`CASAENGINE_START_DEMO`), sortie 0, capture au pas 142 : quatre plans aux pas 0, 23, 68 et 128, caméra au repos à 0,000 près ; `check-docs.sh --strict` : 0 violation ; aucun nom interdit. Points mineurs, reportés (P3/P4) :
+  - A1 : l'avertissement d'orientation dégénérée est unique par caméra et par lecture, pas par plan comme le dit P6 ;
+  - A2 : un plan amorti garde sa valeur de départ à son premier pas (dt = 0), puis divise l'écart par deux à chaque pas ;
+  - revues : un `eye` ou `focus` qui n'est pas un objet donne deux erreurs et s'enregistre `{}` ; quelques tests manquent (nombres non finis, noms de P11 vides, annulation pas à pas dans l'éditeur) ; pour `wait: true`, un plan amorti finit son attente quand il est remplacé ou que la piste reprend la main.
+- Reste : recette de l'auteur sur la démo (`CutsceneCameraShotDemo`, thème Cutscenes) et ouverture d'une cutscene avec un `CameraShot` dans l'éditeur.
 
 ---
 
