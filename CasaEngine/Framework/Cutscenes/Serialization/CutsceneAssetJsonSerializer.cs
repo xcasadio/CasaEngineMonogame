@@ -314,7 +314,12 @@ public static class CutsceneAssetJsonSerializer
                     node["entity"] = playCameraTrackAction.EntityName;
                 }
 
-                // ADR-0320: each key only when given, so a file without them is written back as it was.
+                // ADR-0326 and ADR-0320: each key only when given, so a file without them is written back as it was.
+                if (!string.IsNullOrEmpty(playCameraTrackAction.TrackName))
+                {
+                    node["track"] = playCameraTrackAction.TrackName;
+                }
+
                 if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName))
                 {
                     node["follow"] = playCameraTrackAction.FollowName;
@@ -331,6 +336,12 @@ public static class CutsceneAssetJsonSerializer
                 if (startCameraTrackAction.EntityName != null)
                 {
                     node["entity"] = startCameraTrackAction.EntityName;
+                }
+
+                // ADR-0326: only when given, so a file without it is written back as it was.
+                if (!string.IsNullOrEmpty(startCameraTrackAction.TrackName))
+                {
+                    node["track"] = startCameraTrackAction.TrackName;
                 }
 
                 break;
@@ -724,6 +735,7 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new PlayCameraTrackCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.TrackName = ReadString(node, "track", action.FormatErrors);
         action.FollowName = ReadString(node, "follow", action.FormatErrors);
         action.Bone = ReadString(node, "bone", action.FormatErrors);
         return action;
@@ -733,6 +745,7 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new StartCameraTrackCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.TrackName = ReadString(node, "track", action.FormatErrors);
         return action;
     }
 

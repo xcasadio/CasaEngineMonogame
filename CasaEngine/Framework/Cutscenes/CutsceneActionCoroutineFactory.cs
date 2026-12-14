@@ -14,6 +14,7 @@ using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -343,7 +344,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 {
-                    if (!TryGetCameraTrackEntity(world, owner, playCameraTrackAction.EntityName, "PlayCameraTrack", out Entity trackEntity, out CameraTrackComponent cameraTrack, out string playCameraTrackFailure))
+                    if (!TryGetCameraTrackEntity(world, owner, playCameraTrackAction.EntityName, "PlayCameraTrack", !string.IsNullOrEmpty(playCameraTrackAction.TrackName), out Entity trackEntity, out CameraTrackComponent cameraTrack, out string playCameraTrackFailure))
                     {
                         FailPlay(owner, playCameraTrackFailure, playToken);
                         yield break;
@@ -358,15 +359,18 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
+                    // ADR-0326: the track the action names, resolved last so that nothing fails after the hold is taken. The
+                    // component holds it from the play on, and gives it back whatever happens to the play.
+                    AssetHandle<CameraTrackAsset> givenTrack = null;
+                    if (!string.IsNullOrEmpty(playCameraTrackAction.TrackName)
+                        && !TryAcquireCameraTrack(world, "PlayCameraTrack", playCameraTrackAction.TrackName, out givenTrack, out string givenTrackFailure))
+                    {
+                        FailPlay(owner, givenTrackFailure, playToken);
+                        yield break;
+                    }
+
                     // A track that cannot start (clock or camera not found) is reported by the component and is already ended.
-                    if (follow == null)
-                    {
-                        cameraTrack.Play();
-                    }
-                    else
-                    {
-                        cameraTrack.Play(follow);
-                    }
+                    cameraTrack.Play(givenTrack, follow);
 
                     int trackGeneration = cameraTrack.PlayGeneration;
                     try
@@ -395,15 +399,23 @@ internal static class CutsceneActionCoroutineFactory
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 {
-                    if (!TryGetCameraTrackEntity(world, owner, startCameraTrackAction.EntityName, "StartCameraTrack", out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
+                    if (!TryGetCameraTrackEntity(world, owner, startCameraTrackAction.EntityName, "StartCameraTrack", !string.IsNullOrEmpty(startCameraTrackAction.TrackName), out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
                     {
                         FailPlay(owner, startCameraTrackFailure, playToken);
                         yield break;
                     }
 
+                    AssetHandle<CameraTrackAsset> startGivenTrack = null;
+                    if (!string.IsNullOrEmpty(startCameraTrackAction.TrackName)
+                        && !TryAcquireCameraTrack(world, "StartCameraTrack", startCameraTrackAction.TrackName, out startGivenTrack, out string startGivenTrackFailure))
+                    {
+                        FailPlay(owner, startGivenTrackFailure, playToken);
+                        yield break;
+                    }
+
                     // Nothing of the cutscene stays with the track: a stop, a replacement or a failure of the play leaves it
-                    // running to its end.
-                    startTrack.Play();
+                    // running to its end. The component holds the track the action names until its next play or its stop.
+                    startTrack.Play(startGivenTrack, null);
                     break;
                 }
 
@@ -1536,7 +1548,32 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
-    private static bool TryGetCameraTrackEntity(World world, CutsceneDirector owner, string entityName, string actionName, out Entity entity, out CameraTrackComponent track, out string failure)
+    /// <summary>
+    /// Takes a hold on the camera track an action names (ADR-0326): by id or by name, of the <c>cameratrack</c> type, loaded
+    /// through the asset cache. Says why it cannot, naming the action and the value; nothing is held then.
+    /// </summary>
+    private static bool TryAcquireCameraTrack(World world, string actionName, string trackName, out AssetHandle<CameraTrackAsset> handle, out string failure)
+    {
+        handle = null;
+        AssetContentManager assets = world.Game?.AssetContentManager;
+        if (assets == null)
+        {
+            failure = $"{actionName}: track '{trackName}' cannot be loaded, this world has no game to load assets with.";
+            return false;
+        }
+
+        handle = CameraTrackComponent.TryAcquire(trackName, assets, out string reason, out _);
+        if (handle == null)
+        {
+            failure = $"{actionName}: track '{trackName}' cannot be played: {reason}";
+            return false;
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private static bool TryGetCameraTrackEntity(World world, CutsceneDirector owner, string entityName, string actionName, bool trackGiven, out Entity entity, out CameraTrackComponent track, out string failure)
     {
         track = null;
         entity = ResolveEntity(world, owner, entityName);
@@ -1553,9 +1590,12 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        if (!track.IsLoaded)
+        // ADR-0326: a track the action names does not need the own track of the component.
+        if (!trackGiven && !track.IsLoaded)
         {
-            failure = $"{actionName}: the camera track of entity '{entityName}' is not loaded (the component was not initialized in a world).";
+            failure = string.IsNullOrEmpty(track.Track)
+                ? $"{actionName}: entity '{entityName}' has no camera track to play: its CameraTrackComponent names no 'track' and the action gives none."
+                : $"{actionName}: the camera track of entity '{entityName}' is not loaded (the component was not initialized in a world).";
             return false;
         }
 

@@ -207,6 +207,7 @@ public static class CutsceneValidator
 
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 ValidateRequiredString(playCameraTrackAction.EntityName, "entity", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
+                ReportFormatError("track", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
                 ReportFormatError("follow", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
                 ReportFormatError("bone", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
 
@@ -222,6 +223,7 @@ public static class CutsceneValidator
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 ValidateRequiredString(startCameraTrackAction.EntityName, "entity", startCameraTrackAction.FormatErrors, path, "StartCameraTrack", result);
+                ReportFormatError("track", startCameraTrackAction.FormatErrors, path, "StartCameraTrack", result);
                 break;
 
             case MoveSpriteCutsceneActionData moveSpriteAction:
