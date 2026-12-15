@@ -1,11 +1,11 @@
 # Plan agent IA — Assets d'effet visuel animés
 
 Plan d'exécution d'un asset d'effet visuel : un effet (`.vfx`) compose des éléments (un maillage, un système de particules, les maillages de l'entité sur laquelle il joue), chacun avec des pistes de propriétés à clés en secondes ; une cutscene le joue sur une entité, un os ou une position, et il disparaît seul à sa fin.
-La forme a été arbitrée avec l'auteur les 2026-12-14 et 2026-12-15 : **un asset d'effet, comme un système Niagara (Unreal) ou un graphe VFX (Unity)**, que l'éditeur ouvre, prévisualise et modifie, et que le jeu ne fait que déclencher. **Ce plan applique cette décision, il ne la rediscute pas.** Les choix P1 à P12 ci-dessous sont proposés par l'agent : l'auteur les confirme ou les change à l'approbation.
+La forme a été arbitrée avec l'auteur les 2026-12-14 et 2026-12-15 : **un asset d'effet, comme un système Niagara (Unreal) ou un graphe VFX (Unity)**, que l'éditeur ouvre, prévisualise et modifie, et que le jeu ne fait que déclencher. **Ce plan applique cette décision, il ne la rediscute pas.** Les choix P1 à P12 ci-dessous ont été confirmés par l'auteur le 2026-12-15.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
-> **Statut : plan soumis à l'auteur le 2026-12-15, non approuvé. Aucun code avant son approbation et le signal de lancement (un plan approuvé ne vaut pas lancement).** ADR réservée : **ADR-0324**.
+> **Statut : approuvé et lancé par l'auteur le 2026-12-15 (« Approuvé et continue en autonomie »), avec P1 à P12 tels que proposés (choix (a)).** ADR : **ADR-0324**.
 
 ## Objectif
 
@@ -45,7 +45,7 @@ Lu sur `main` à `2dd0bc7e5`, base de cette branche.
 | D4 | Acceptation des usages aléatoires par des lois chiffrées (valeurs par pas, instants, nombres, bornes), plus une revue visuelle de l'auteur, sans seuil de pixels (réponse de l'auteur, 2026-12-15). |
 | D5 | Branche `chantier/effect-assets` depuis `main` à `2dd0bc7e5` ; ADR-0324 (numéro réservé). |
 
-## Choix proposés (à confirmer par l'auteur)
+## Choix confirmés par l'auteur (2026-12-15)
 
 | Réf | Choix proposé (a) | Autre choix (b) |
 |---|---|---|
