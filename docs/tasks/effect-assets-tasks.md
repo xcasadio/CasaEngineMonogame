@@ -103,12 +103,13 @@ Lu sur `main` à `2dd0bc7e5`, base de cette branche.
 
 ## Phase 1 — Format et runtime
 
-### ⏳ T1.1 — Pistes de propriétés (logique pure)
+### ✅ T1.1 — Pistes de propriétés (logique pure)
 
 - Objectif : un type de piste à clés en secondes (nombre, vecteur, couleur, booléen, énumération), avec `step`, `linear` et `ease`, et l'évaluation exacte de P5 sur une horloge en pas.
 - Fichiers : `CasaEngine/Framework/Effects/EffectTrack.cs` (nouveau), `CasaEngine.Tests/Effects/EffectTrackTests.cs` (nouveau).
 - Validation : tests (avant la première clé, après la dernière, clé atteinte au pas exact, marches, linéaire, cosinus, multiplicateur `scale_by`, bornes `min` et `max` appliquées après `scale_by`).
 - Commit : `feat(effects): add keyed property tracks`
+- Validation faite (2026-12-15) : `EffectTrack` (`Number`, `Vector3`, `Color`, `Boolean`, `Enum` ; `Step`, `Linear`, `Ease`) avec `Evaluate(secondes, multiplicateur)` et `EvaluateAtStep(pas, cadence, multiplicateur)` ; une clé à moins de 1e-6 s d'un pas est ramenée à ce pas ; `ScaleByParameter` n'est que le nom du paramètre (le lecteur résout le multiplicateur) ; `Min` et `Max` appliqués après le multiplicateur, par composante, ignorés pour `Boolean` et `Enum` ; `Boolean` et `Enum` toujours en marches. 20 tests `EffectTrackTests` (dont zéro allocation) ; `dotnet build CasaEngine.MonoGame.sln` 0 erreur ; `dotnet test` 12640 réussis sur 12640 (deux exécutions complètes ; des tests d'allocation existants, sans lien avec les pistes, échouent par intermittence sous charge : `SkinnedMeshRenderPoseTests.DrawingTheRenderPose_AllocatesNothing`, `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, `GroundRegionEventTests.EvaluatingTheRegions_AllocatesNothingInSteadyState`, constaté aussi sans les tests des pistes).
 
 ### ⏳ T1.2 — Asset `.vfx` : données, sérialisation, validation, catalogue
 
