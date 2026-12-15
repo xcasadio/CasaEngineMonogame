@@ -164,11 +164,12 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 
 ## Phase 2 — Éditeur, démo, documentation
 
-### ⏳ T2.1 — Inspecteur des particules
+### 🧪 T2.1 — Inspecteur des particules
 
 - Objectif : éditer `arc_degrees`, `rotation_degrees`, `velocity_add`, `damping` et `uniform_size`.
 - Fichiers : `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, ses tests (`ParticleAssetInspectorPanelTests.cs`).
 - Validation : build de l'éditeur, tests, ouverture du `.particle` de la démo dans l'éditeur (capture).
+- Note de validation (2026-12-15) : sept lignes ajoutées à chaque émetteur de `ParticleAssetInspectorPanel` (`shapearc` borné à [0,01 ; 360], `shaperotation` (Vector3, degrés), `directionfromangle`, `velocityaddmin` et `velocityaddmax` (Vector3), `damping` (Vector3 borné à 0 au moins), `uniformsize`), nouvel assistant `CreateVector3` ; chaque écriture passe par `ApplyChange` (une entrée d'historique, annulable). Test `The_Shape_Velocity_Damping_And_Uniform_Size_Rows_Edit_The_Asset_Through_The_History` (défauts, bornes, 8 entrées d'historique, annulation complète). Les clés d'automatisation (`TryApplyAutomationProperty`) et la liste fermée de `EditorRemoteParticleCommands` ne sont pas étendues, comme pour `Flip X Probability` et `Camera Offset` d'ADR-0324 (surface distante revue pour la sécurité : à décider à part). Build `CasaEngine.Editor.MonoGame.sln` et `CasaEngine.MonoGame.sln` : 0 erreur. `dotnet test` : 12 871 réussis, 1 échec : `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (physique, intermittent, sans rapport). **Reste (d'où 🧪)** : la capture de l'éditeur avec le `.particle` de la démo, qui n'existe qu'à T2.2. Un essai avec `--open-asset Particles/SmokePuff_Minimal.particle --screenshot-out` ouvre bien l'asset (capture 1600x900) mais l'Inspecteur n'y montre que le haut de son arbre : aucune option d'automatisation ne le fait défiler, les lignes se vérifient donc par le test du panneau.
 - Commit : `feat(editor): edit the particle shape arc, start velocity, damping and uniform size`
 
 ### ⏳ T2.2 — Démo et documentation

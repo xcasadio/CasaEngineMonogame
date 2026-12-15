@@ -249,6 +249,59 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void The_Shape_Velocity_Damping_And_Uniform_Size_Rows_Edit_The_Asset_Through_The_History()
+    {
+        var rig = Open();
+        string emitter = "emitters/emitter0/";
+
+        // Every row starts at the default of the field, which the file does not write.
+        Assert.Equal(360f, Prop<float>(rig, emitter + "shapearc").GetValue());
+        Assert.Equal(0.01f, (float)Prop<float>(rig, emitter + "shapearc").Metadata.Minimum!);
+        Assert.Equal(360d, Prop<float>(rig, emitter + "shapearc").Metadata.Maximum);
+        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, emitter + "shaperotation").GetValue());
+        Assert.False(Prop<bool>(rig, emitter + "directionfromangle").GetValue());
+        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, emitter + "velocityaddmin").GetValue());
+        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, emitter + "velocityaddmax").GetValue());
+        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, emitter + "damping").GetValue());
+        Assert.False(Prop<bool>(rig, emitter + "uniformsize").GetValue());
+        Assert.False(rig.Panel.IsDirty);
+
+        Assert.True(Prop<float>(rig, emitter + "shapearc").TrySetValue(140f));
+        Assert.True(Prop<Vector3>(rig, emitter + "shaperotation").TrySetValue(new Vector3(90f, 0f, 0f)));
+        Assert.True(Prop<bool>(rig, emitter + "directionfromangle").TrySetValue(true));
+        Assert.True(Prop<Vector3>(rig, emitter + "velocityaddmax").TrySetValue(new Vector3(0f, 1.5f, 0f)));
+        Assert.True(Prop<Vector3>(rig, emitter + "velocityaddmin").TrySetValue(new Vector3(0f, 0.5f, 0f)));
+        Assert.True(Prop<Vector3>(rig, emitter + "damping").TrySetValue(new Vector3(2.5f, -3f, 2.5f)));
+        Assert.True(Prop<bool>(rig, emitter + "uniformsize").TrySetValue(true));
+
+        ParticleEmitterDefinition edited = rig.Emitter(0);
+        Assert.Equal(140f, edited.Shape.ArcDegrees);
+        Assert.Equal(new Vector3(90f, 0f, 0f), edited.Shape.RotationDegrees);
+        Assert.True(edited.Shape.DirectionFromAngle);
+        Assert.Equal(new Vector3Range(new Vector3(0f, 0.5f, 0f), new Vector3(0f, 1.5f, 0f)), edited.Initial.VelocityAdd);
+        // A damping stays at zero or more, as the validation of the asset wants.
+        Assert.Equal(new Vector3(2.5f, 0f, 2.5f), edited.Simulation.Damping);
+        Assert.True(edited.Initial.UniformSize);
+        Assert.Empty(rig.Asset.Validate());
+        Assert.True(rig.Panel.IsDirty);
+
+        // The same value adds no entry; an arc outside ]0, 360] is held inside it.
+        Assert.True(Prop<float>(rig, emitter + "shapearc").TrySetValue(140f));
+        Assert.True(Prop<float>(rig, emitter + "shapearc").TrySetValue(900f));
+        Assert.Equal(360f, rig.Emitter(0).Shape.ArcDegrees);
+
+        Assert.Equal(8, UndoAll());
+        ParticleEmitterDefinition restored = rig.Emitter(0);
+        Assert.Equal(360f, restored.Shape.ArcDegrees);
+        Assert.Equal(Vector3.Zero, restored.Shape.RotationDegrees);
+        Assert.False(restored.Shape.DirectionFromAngle);
+        Assert.True(restored.Initial.VelocityAdd.IsZero);
+        Assert.Equal(Vector3.Zero, restored.Simulation.Damping);
+        Assert.False(restored.Initial.UniformSize);
+        Assert.False(rig.Panel.IsDirty);
+    }
+
+    [Fact]
     public void Curves_And_Gradients_Edit_Through_The_History_Too()
     {
         var rig = Open();

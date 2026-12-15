@@ -520,14 +520,21 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         group.Property("rate", CreateFloat("Rate", () => emitter.Emission.RateOverTime, 0f, 100000f, 1f, value => emitter.Emission.RateOverTime = value, Defaults.Emission.RateOverTime), "Rate");
         BuildBurstGroup(group, emitter, emitterIndex);
         group.Property("shape", CreateProperty("Shape", () => emitter.Shape.ShapeType, value => emitter.Shape.ShapeType = value, Defaults.Shape.ShapeType), "Shape");
+        group.Property("shapearc", CreateFloat("Shape Arc", () => emitter.Shape.ArcDegrees, 0.01f, 360f, 1f, value => emitter.Shape.ArcDegrees = value, Defaults.Shape.ArcDegrees), "Shape Arc");
+        group.Property("shaperotation", CreateVector3("Shape Rotation", () => emitter.Shape.RotationDegrees, value => emitter.Shape.RotationDegrees = value, Defaults.Shape.RotationDegrees, -3600f, 3600f, 1d), "Shape Rotation");
+        group.Property("directionfromangle", CreateProperty("Direction From Angle", () => emitter.Shape.DirectionFromAngle, value => emitter.Shape.DirectionFromAngle = value, Defaults.Shape.DirectionFromAngle), "Direction From Angle");
 
         group.Property("lifetimemin", CreateFloat("Lifetime Min", () => emitter.Initial.Lifetime.Min, 0.001f, 3600f, 0.1f, value => emitter.Initial.Lifetime = new FloatRange(value, emitter.Initial.Lifetime.Max), Defaults.Initial.Lifetime.Min), "Lifetime Min");
         group.Property("lifetimemax", CreateFloat("Lifetime Max", () => emitter.Initial.Lifetime.Max, 0.001f, 3600f, 0.1f, value => emitter.Initial.Lifetime = new FloatRange(emitter.Initial.Lifetime.Min, value), Defaults.Initial.Lifetime.Max), "Lifetime Max");
         group.Property("speedmin", CreateFloat("Speed Min", () => emitter.Initial.Speed.Min, 0f, 100000f, 0.1f, value => emitter.Initial.Speed = new FloatRange(value, emitter.Initial.Speed.Max), Defaults.Initial.Speed.Min), "Speed Min");
         group.Property("speedmax", CreateFloat("Speed Max", () => emitter.Initial.Speed.Max, 0f, 100000f, 0.1f, value => emitter.Initial.Speed = new FloatRange(emitter.Initial.Speed.Min, value), Defaults.Initial.Speed.Max), "Speed Max");
+        group.Property("velocityaddmin", CreateVector3("Velocity Add Min", () => emitter.Initial.VelocityAdd.Min, value => emitter.Initial.VelocityAdd = new Vector3Range(value, emitter.Initial.VelocityAdd.Max), Defaults.Initial.VelocityAdd.Min, -100000f, 100000f, 0.1d), "Velocity Add Min");
+        group.Property("velocityaddmax", CreateVector3("Velocity Add Max", () => emitter.Initial.VelocityAdd.Max, value => emitter.Initial.VelocityAdd = new Vector3Range(emitter.Initial.VelocityAdd.Min, value), Defaults.Initial.VelocityAdd.Max, -100000f, 100000f, 0.1d), "Velocity Add Max");
+        group.Property("damping", CreateVector3("Damping", () => emitter.Simulation.Damping, value => emitter.Simulation.Damping = value, Defaults.Simulation.Damping, 0f, 100000f, 0.1d), "Damping");
 
         group.Property("sizemin", CreateVector2("Size Min", () => emitter.Initial.Size.Min, value => emitter.Initial.Size = new Vector2Range(value, emitter.Initial.Size.Max), Defaults.Initial.Size.Min), "Size Min");
         group.Property("sizemax", CreateVector2("Size Max", () => emitter.Initial.Size.Max, value => emitter.Initial.Size = new Vector2Range(emitter.Initial.Size.Min, value), Defaults.Initial.Size.Max), "Size Max");
+        group.Property("uniformsize", CreateProperty("Uniform Size", () => emitter.Initial.UniformSize, value => emitter.Initial.UniformSize = value, Defaults.Initial.UniformSize), "Uniform Size");
         group.Property(
             "color",
             CreateProperty("Color", () => GetGradientPreviewColor(emitter.Initial.StartColor), value => emitter.Initial.StartColor = ColorGradient.Constant(value), GetGradientPreviewColor(Defaults.Initial.StartColor)),
@@ -628,6 +635,17 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 value => write(new Vector2(Math.Clamp(value.X, 0f, 100000f), Math.Clamp(value.Y, 0f, 100000f))),
                 defaultValue)
             .WithMetadata(new InspectorPropertyMetadata { Minimum = 0d, Maximum = 100000d, Step = 0.1d });
+    }
+
+    /// <summary>A <see cref="Vector3"/> whose three axes stay between <paramref name="minimum"/> and <paramref name="maximum"/>.</summary>
+    private InspectorProperty<Vector3> CreateVector3(string label, Func<Vector3> read, Action<Vector3> write, Vector3 defaultValue, float minimum, float maximum, double step)
+    {
+        return CreateProperty(
+                label,
+                read,
+                value => write(new Vector3(Math.Clamp(value.X, minimum, maximum), Math.Clamp(value.Y, minimum, maximum), Math.Clamp(value.Z, minimum, maximum))),
+                defaultValue)
+            .WithMetadata(new InspectorPropertyMetadata { Minimum = minimum, Maximum = maximum, Step = step });
     }
 
     private InspectorEditorRegistry CreateEditorRegistry()
