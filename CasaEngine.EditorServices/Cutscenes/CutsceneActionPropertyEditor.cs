@@ -288,7 +288,7 @@ public static class CutsceneActionPropertyEditor
             [CutsceneActionTypes.CameraShot] = BuildCameraShotProperties(),
             [CutsceneActionTypes.PlayEffect] =
             [
-                Identifier<PlayEffectCutsceneActionData>("effect", a => a.EffectAssetId, (a, v) => a.EffectAssetId = v),
+                Identifier<PlayEffectCutsceneActionData>("effect", a => a.EffectAssetId, (a, v) => a.EffectAssetId = v).Means(CutsceneActionPropertySemantic.VisualEffect),
                 Text<PlayEffectCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 Text<PlayEffectCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v),
                 Vector<PlayEffectCutsceneActionData>("offset", a => a.Offset, (a, v) => a.Offset = v).OmittedAtDefault(),

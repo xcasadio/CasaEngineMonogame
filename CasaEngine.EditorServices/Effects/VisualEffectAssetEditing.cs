@@ -1,0 +1,474 @@
+#nullable enable
+
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering.Models;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+
+namespace CasaEngine.EditorServices.Effects;
+
+/// <summary>
+/// The edits an editor makes to a <see cref="VisualEffectAsset"/> (ADR-0324), without any UI: adding, moving and removing
+/// elements, parameters, tracks and keys. A track keeps its kind, its interpolation and its keys read-only, so an edit builds
+/// a new <see cref="EffectTrack"/> that takes the place of the old one in its element. Every method either makes the whole edit
+/// or none of it. The asset is not validated here: an edit may leave a problem that <see cref="VisualEffectValidator"/> reports.
+/// </summary>
+public static class VisualEffectAssetEditing
+{
+    /// <summary>The time, in seconds, a key is added after the last one of its track when there is room.</summary>
+    public const double DefaultKeySpacingSeconds = 0.1;
+
+    /// <summary>The element of a given type, with its defaults: it starts with the effect and lasts as long as the effect.</summary>
+    public static VisualEffectElement AddElement(VisualEffectAsset asset, VisualEffectElementType type)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        VisualEffectElement element = type switch
+        {
+            VisualEffectElementType.Mesh => new VisualEffectMeshElement(),
+            VisualEffectElementType.Particles => new VisualEffectParticlesElement(),
+            VisualEffectElementType.BoundMeshes => new VisualEffectBoundMeshesElement(),
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
+        };
+        asset.Elements.Add(element);
+        return element;
+    }
+
+    /// <summary>Moves the element at <paramref name="index"/> by <paramref name="delta"/> places. False when the target place does not exist.</summary>
+    public static bool TryMoveElement(VisualEffectAsset asset, int index, int delta)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        int target = index + delta;
+        if (index < 0 || index >= asset.Elements.Count || target < 0 || target >= asset.Elements.Count)
+        {
+            return false;
+        }
+
+        VisualEffectElement element = asset.Elements[index];
+        asset.Elements.RemoveAt(index);
+        asset.Elements.Insert(target, element);
+        return true;
+    }
+
+    public static bool TryRemoveElement(VisualEffectAsset asset, int index)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (index < 0 || index >= asset.Elements.Count)
+        {
+            return false;
+        }
+
+        asset.Elements.RemoveAt(index);
+        return true;
+    }
+
+    /// <summary>Adds a parameter under a name no other parameter has (<c>parameter1</c>, <c>parameter2</c>...) with a default of 1.</summary>
+    public static VisualEffectParameter AddParameter(VisualEffectAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        int number = asset.Parameters.Count + 1;
+        string name;
+        do
+        {
+            name = $"parameter{number++}";
+        }
+        while (asset.Parameters.Exists(parameter => parameter.Name == name));
+
+        var added = new VisualEffectParameter(name, 1f);
+        asset.Parameters.Add(added);
+        return added;
+    }
+
+    public static bool TryRemoveParameter(VisualEffectAsset asset, int index)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (index < 0 || index >= asset.Parameters.Count)
+        {
+            return false;
+        }
+
+        asset.Parameters.RemoveAt(index);
+        return true;
+    }
+
+    // ---- Tracks --------------------------------------------------------------------------------------------
+
+    /// <summary>The properties <paramref name="element"/> can still animate: the ones its type allows that have no track yet, in enum order.</summary>
+    public static List<VisualEffectProperty> GetAddableProperties(VisualEffectElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+
+        var properties = new List<VisualEffectProperty>();
+        foreach (VisualEffectProperty property in Enum.GetValues<VisualEffectProperty>())
+        {
+            if (VisualEffectProperties.IsAllowed(element.Type, property) && element.FindTrack(property) == null)
+            {
+                properties.Add(property);
+            }
+        }
+
+        return properties;
+    }
+
+    /// <summary>
+    /// Gives <paramref name="element"/> a track for <paramref name="property"/> with one key at time 0 that holds the value the
+    /// property has without a track (a scale of 1, a white colour, an opacity of 1, no tint, alpha blending, all layers, visible).
+    /// False when the element cannot animate the property or already has a track for it.
+    /// </summary>
+    public static bool TryAddTrack(VisualEffectElement element, VisualEffectProperty property)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+
+        if (!VisualEffectProperties.IsAllowed(element.Type, property) || element.FindTrack(property) != null)
+        {
+            return false;
+        }
+
+        EffectTrackKind kind = VisualEffectProperties.GetFixedKind(property) ?? EffectTrackKind.Number;
+        EffectTrackInterpolation interpolation = kind is EffectTrackKind.Boolean or EffectTrackKind.Enum
+            ? EffectTrackInterpolation.Step
+            : EffectTrackInterpolation.Linear;
+        var track = new EffectTrack(kind, interpolation);
+        track.AddKey(0.0, GetDefaultValue(property));
+        element.Tracks.Add(new VisualEffectPropertyTrack(property, track));
+        return true;
+    }
+
+    public static bool TryRemoveTrack(VisualEffectElement element, VisualEffectProperty property)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+
+        for (int index = 0; index < element.Tracks.Count; index++)
+        {
+            if (element.Tracks[index].Property == property)
+            {
+                element.Tracks.RemoveAt(index);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Changes how the track of <paramref name="property"/> goes from key to key. False when the element has no such track, or when
+    /// the track holds booleans or choices, which are always read as steps.
+    /// </summary>
+    public static bool TrySetInterpolation(VisualEffectElement element, VisualEffectProperty property, EffectTrackInterpolation interpolation)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+
+        EffectTrack? track = element.FindTrack(property);
+        if (track == null || track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum || !Enum.IsDefined(interpolation))
+        {
+            return false;
+        }
+
+        return Replace(element, property, Rebuild(track, track.Kind, interpolation, track.Keys));
+    }
+
+    /// <summary>
+    /// Makes the scale track a number (one value for the three axes: the first axis is kept) or a vector (the number on every axis).
+    /// False when the property is not the scale, the element has no scale track or the track already is of that kind.
+    /// </summary>
+    public static bool TrySetScaleKind(VisualEffectElement element, EffectTrackKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+
+        EffectTrack? track = element.FindTrack(VisualEffectProperty.Scale);
+        if (track == null || track.Kind == kind || kind is not (EffectTrackKind.Number or EffectTrackKind.Vector3))
+        {
+            return false;
+        }
+
+        var keys = new List<EffectTrackKey>(track.KeyCount);
+        foreach (EffectTrackKey key in track.Keys)
+        {
+            Vector4 value = kind == EffectTrackKind.Vector3
+                ? new Vector4(key.Value.X, key.Value.X, key.Value.X, 0f)
+                : new Vector4(key.Value.X, 0f, 0f, 0f);
+            keys.Add(new EffectTrackKey(key.Time, value));
+        }
+
+        return Replace(element, VisualEffectProperty.Scale, Rebuild(track, kind, track.Interpolation, keys));
+    }
+
+    /// <summary>
+    /// Adds a key to the track of <paramref name="property"/>, holding the value the track has at the time of the new key: after the
+    /// last key by <see cref="DefaultKeySpacingSeconds"/> when that is within the effect, else half way between the last key and
+    /// the end of the effect, else half way between the last two keys.
+    /// </summary>
+    public static bool TryAddKey(VisualEffectAsset asset, VisualEffectElement element, VisualEffectProperty property, out double time, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(element);
+
+        time = 0.0;
+        EffectTrack? track = element.FindTrack(property);
+        if (track == null)
+        {
+            error = $"The element has no {VisualEffectProperties.GetName(property)} track.";
+            return false;
+        }
+
+        double duration = double.IsFinite(asset.DurationSeconds) && asset.DurationSeconds > 0.0 ? asset.DurationSeconds : DefaultKeySpacingSeconds;
+        double last = track.KeyCount == 0 ? 0.0 : track.LastKeyTime;
+        double candidate = last + DefaultKeySpacingSeconds;
+        if (track.KeyCount == 0)
+        {
+            candidate = 0.0;
+        }
+        else if (candidate > duration)
+        {
+            candidate = last + (duration - last) * 0.5;
+            if (candidate <= last && track.KeyCount >= 2)
+            {
+                candidate = (track.Keys[track.KeyCount - 2].Time + last) * 0.5;
+            }
+        }
+
+        if (HasKeyAt(track, candidate))
+        {
+            error = "There is no free time left to add a key: change the time of a key first.";
+            return false;
+        }
+
+        Vector4 value = track.KeyCount == 0 ? GetDefaultValue(property) : track.Evaluate(candidate);
+        var keys = new List<EffectTrackKey>(track.Keys) { new(candidate, value) };
+        keys.Sort(static (left, right) => left.Time.CompareTo(right.Time));
+        Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
+        time = candidate;
+        error = string.Empty;
+        return true;
+    }
+
+    /// <summary>Removes the key at <paramref name="keyIndex"/>. A track keeps at least one key: remove the track to remove the last one.</summary>
+    public static bool TryRemoveKey(VisualEffectElement element, VisualEffectProperty property, int keyIndex, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+
+        EffectTrack? track = element.FindTrack(property);
+        if (track == null || keyIndex < 0 || keyIndex >= track.KeyCount)
+        {
+            error = "There is no such key.";
+            return false;
+        }
+
+        if (track.KeyCount == 1)
+        {
+            error = "A track keeps at least one key: remove the track instead.";
+            return false;
+        }
+
+        var keys = new List<EffectTrackKey>(track.Keys);
+        keys.RemoveAt(keyIndex);
+        Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
+        error = string.Empty;
+        return true;
+    }
+
+    /// <summary>
+    /// Moves the key at <paramref name="keyIndex"/> to <paramref name="time"/>. The keys stay sorted, so the index of the key may change;
+    /// <paramref name="newIndex"/> is where it is now. False for a time that is not finite or that another key already has.
+    /// </summary>
+    public static bool TrySetKeyTime(VisualEffectElement element, VisualEffectProperty property, int keyIndex, double time, out int newIndex, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+
+        newIndex = keyIndex;
+        EffectTrack? track = element.FindTrack(property);
+        if (track == null || keyIndex < 0 || keyIndex >= track.KeyCount)
+        {
+            error = "There is no such key.";
+            return false;
+        }
+
+        if (!double.IsFinite(time))
+        {
+            error = "A key time must be a finite number.";
+            return false;
+        }
+
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            if (index != keyIndex && track.Keys[index].Time == time)
+            {
+                error = $"Another key is already at {time} seconds.";
+                return false;
+            }
+        }
+
+        var keys = new List<EffectTrackKey>(track.Keys);
+        keys[keyIndex] = new EffectTrackKey(time, keys[keyIndex].Value);
+        keys.Sort(static (left, right) => left.Time.CompareTo(right.Time));
+        Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
+        newIndex = keys.FindIndex(key => key.Time == time);
+        error = string.Empty;
+        return true;
+    }
+
+    /// <summary>Sets the value of the key at <paramref name="keyIndex"/>. False for a value with a component that is not finite.</summary>
+    public static bool TrySetKeyValue(VisualEffectElement element, VisualEffectProperty property, int keyIndex, Vector4 value, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+
+        EffectTrack? track = element.FindTrack(property);
+        if (track == null || keyIndex < 0 || keyIndex >= track.KeyCount)
+        {
+            error = "There is no such key.";
+            return false;
+        }
+
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z) || !float.IsFinite(value.W))
+        {
+            error = "A key value must be a finite number.";
+            return false;
+        }
+
+        var keys = new List<EffectTrackKey>(track.Keys);
+        keys[keyIndex] = new EffectTrackKey(keys[keyIndex].Time, value);
+        Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
+        error = string.Empty;
+        return true;
+    }
+
+    /// <summary>The value a property has when no track animates it (the first key of a new track).</summary>
+    public static Vector4 GetDefaultValue(VisualEffectProperty property)
+    {
+        return property switch
+        {
+            VisualEffectProperty.Scale => new Vector4(1f, 0f, 0f, 0f),
+            VisualEffectProperty.Color => new Vector4(1f, 1f, 1f, 0f),
+            VisualEffectProperty.Opacity => new Vector4(1f, 0f, 0f, 0f),
+            VisualEffectProperty.TintColor => new Vector4(1f, 1f, 1f, 0f),
+            VisualEffectProperty.TintAmount => new Vector4(0f, 0f, 0f, 0f),
+            VisualEffectProperty.Blend => new Vector4((float)RiggedMaterialBlendMode.Alpha, 0f, 0f, 0f),
+            VisualEffectProperty.Layering => new Vector4((float)SkinnedBlendLayering.AllLayers, 0f, 0f, 0f),
+            VisualEffectProperty.Visible => new Vector4(1f, 0f, 0f, 0f),
+            _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
+        };
+    }
+
+    // ---- Roles and snapshots -------------------------------------------------------------------------------
+
+    /// <summary>The names of the roles (<c>$name</c>) the elements reference, without the prefix, each once, in order of first use.</summary>
+    public static List<string> CollectRoles(VisualEffectAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        var roles = new List<string>();
+        foreach (VisualEffectElement element in asset.Elements)
+        {
+            switch (element)
+            {
+                case VisualEffectBoundMeshesElement bound:
+                    AddRole(roles, bound.Target);
+                    break;
+                case VisualEffectMeshElement { Anchor: { } meshAnchor }:
+                    AddAnchorRoles(roles, meshAnchor);
+                    break;
+                case VisualEffectParticlesElement { Anchor: { } particlesAnchor }:
+                    AddAnchorRoles(roles, particlesAnchor);
+                    break;
+            }
+        }
+
+        return roles;
+    }
+
+    /// <summary>The effect as its file would hold it, in one line of JSON: the snapshot an editor keeps for its history.</summary>
+    public static string Capture(VisualEffectAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        return EditorAssetWriterService.TrySerializeAsset(asset, out JObject document)
+            ? document.ToString(Newtonsoft.Json.Formatting.None)
+            : string.Empty;
+    }
+
+    /// <summary>A new effect read from a snapshot of <see cref="Capture"/>, keeping the file name and the catalogue id of <paramref name="original"/>.</summary>
+    public static VisualEffectAsset Restore(string snapshot, VisualEffectAsset original)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(snapshot);
+        ArgumentNullException.ThrowIfNull(original);
+
+        var restored = new VisualEffectAsset();
+        restored.Load(JObject.Parse(snapshot));
+        restored.FileName = original.FileName;
+        restored.AssetId = original.AssetId;
+        return restored;
+    }
+
+    // ---- Private -------------------------------------------------------------------------------------------
+
+    private static bool HasKeyAt(EffectTrack track, double time)
+    {
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            if (track.Keys[index].Time == time)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static EffectTrack Rebuild(EffectTrack source, EffectTrackKind kind, EffectTrackInterpolation interpolation, IEnumerable<EffectTrackKey> keys)
+    {
+        var rebuilt = new EffectTrack(kind, interpolation)
+        {
+            ScaleByParameter = source.ScaleByParameter,
+            Min = source.Min,
+            Max = source.Max,
+        };
+        foreach (EffectTrackKey key in keys)
+        {
+            rebuilt.AddKey(key.Time, key.Value);
+        }
+
+        return rebuilt;
+    }
+
+    private static bool Replace(VisualEffectElement element, VisualEffectProperty property, EffectTrack replacement)
+    {
+        for (int index = 0; index < element.Tracks.Count; index++)
+        {
+            if (element.Tracks[index].Property == property)
+            {
+                element.Tracks[index] = new VisualEffectPropertyTrack(property, replacement);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void AddAnchorRoles(List<string> roles, EffectAnchorData anchor)
+    {
+        AddRole(roles, anchor.Target);
+        foreach (string target in anchor.Targets)
+        {
+            AddRole(roles, target);
+        }
+    }
+
+    private static void AddRole(List<string> roles, string? reference)
+    {
+        if (!CutsceneRoles.IsRoleReference(reference))
+        {
+            return;
+        }
+
+        string role = CutsceneRoles.GetRoleName(reference!);
+        if (!roles.Contains(role))
+        {
+            roles.Add(role);
+        }
+    }
+}

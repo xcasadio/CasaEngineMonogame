@@ -9,6 +9,7 @@ public sealed class CutsceneReferenceOptionsTests
     private static readonly Guid SoundId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ScreenId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid WorldId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private static readonly Guid EffectId = Guid.Parse("55555555-5555-5555-5555-555555555555");
     private static readonly Guid CameraTrackId = Guid.Parse("44444444-4444-4444-4444-444444444444");
 
     private static AssetInfo Asset(Guid id, string name, string fileName, string type)
@@ -25,6 +26,8 @@ public sealed class CutsceneReferenceOptionsTests
         Asset(Guid.NewGuid(), "menu", "Mappings/menu.buttonsmapping", "buttonsmapping"),
         Asset(CameraTrackId, "shot-2", "CameraTracks/shot-2.cameratrack", "cameratrack"),
         Asset(Guid.NewGuid(), "shot-1", "CameraTracks/shot-1.cameratrack", "cameratrack"),
+        Asset(EffectId, "impact", "Effects/impact.vfx", "vfx"),
+        Asset(Guid.NewGuid(), "sparks", "Effects/sparks.vfx", "vfx"),
     ];
 
     [Theory]
@@ -35,6 +38,7 @@ public sealed class CutsceneReferenceOptionsTests
     [InlineData(CutsceneActionPropertySemantic.Cutscene, "cutscene", 1)]
     [InlineData(CutsceneActionPropertySemantic.ButtonsMapping, "buttonsmapping", 1)]
     [InlineData(CutsceneActionPropertySemantic.CameraTrack, "cameratrack", 2)]
+    [InlineData(CutsceneActionPropertySemantic.VisualEffect, "vfx", 2)]
     public void EachAssetSense_ListsOnlyAssetsOfItsType(CutsceneActionPropertySemantic semantic, string assetType, int count)
     {
         var catalogue = Catalogue();
@@ -111,7 +115,7 @@ public sealed class CutsceneReferenceOptionsTests
                  {
                      CutsceneActionPropertySemantic.Sound, CutsceneActionPropertySemantic.Sprite, CutsceneActionPropertySemantic.Screen,
                      CutsceneActionPropertySemantic.World, CutsceneActionPropertySemantic.Cutscene, CutsceneActionPropertySemantic.ButtonsMapping,
-                     CutsceneActionPropertySemantic.CameraTrack,
+                     CutsceneActionPropertySemantic.CameraTrack, CutsceneActionPropertySemantic.VisualEffect,
                  })
         {
             var options = CutsceneReferenceOptions.Build(semantic, catalogue);
@@ -120,6 +124,18 @@ public sealed class CutsceneReferenceOptionsTests
                 Assert.Same(option, CutsceneReferenceOptions.Find(semantic, options, option.Value));
             }
         }
+    }
+
+    [Fact]
+    public void AVisualEffect_IsWrittenAsItsGuid_AndFoundByIt()
+    {
+        var effects = CutsceneReferenceOptions.Build(CutsceneActionPropertySemantic.VisualEffect, Catalogue());
+
+        var impact = effects.Single(option => option.AssetId == EffectId);
+        Assert.Equal(EffectId.ToString(), impact.Value);
+        Assert.Equal("impact", impact.Label);
+        Assert.Same(impact, CutsceneReferenceOptions.Find(CutsceneActionPropertySemantic.VisualEffect, effects, EffectId.ToString()));
+        Assert.Null(CutsceneReferenceOptions.Find(CutsceneActionPropertySemantic.VisualEffect, effects, "impact"));
     }
 
     [Fact]

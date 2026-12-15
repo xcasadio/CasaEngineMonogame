@@ -10,7 +10,7 @@ public sealed record CutsceneReferenceOption(string Label, string Value, Guid As
 
 /// <summary>
 /// The choices of a reference property of a cutscene action, built from the asset catalogue, and the way to find the
-/// choice of a stored value. The value written is the one the runtime reads: the GUID of a sound, the file name of a
+/// choice of a stored value. The value written is the one the runtime reads: the GUID of a sound or of a visual effect, the file name of a
 /// world, the catalogue name of any other asset.
 /// </summary>
 public static class CutsceneReferenceOptions
@@ -28,6 +28,7 @@ public static class CutsceneReferenceOptions
         CutsceneActionPropertySemantic.Cutscene => "cutscene",
         CutsceneActionPropertySemantic.ButtonsMapping => "buttonsmapping",
         CutsceneActionPropertySemantic.CameraTrack => "cameratrack",
+        CutsceneActionPropertySemantic.VisualEffect => "vfx",
         _ => null,
     };
 
@@ -71,7 +72,7 @@ public static class CutsceneReferenceOptions
         ArgumentNullException.ThrowIfNull(asset);
         return semantic switch
         {
-            CutsceneActionPropertySemantic.Sound => asset.Id.ToString(),
+            CutsceneActionPropertySemantic.Sound or CutsceneActionPropertySemantic.VisualEffect => asset.Id.ToString(),
             CutsceneActionPropertySemantic.World => asset.FileName,
             _ => asset.Name,
         };
@@ -80,7 +81,7 @@ public static class CutsceneReferenceOptions
     /// <summary>
     /// The choice a stored value designates, or null when the value is empty or names no listed asset. A sense that the
     /// runtime reads as a name or a GUID (screen, cutscene, buttons mapping, camera track) also finds an asset by its GUID; a sound
-    /// is found by its GUID in any case; a world by its file name; a sprite by its name.
+    /// or a visual effect is found by its GUID in any case; a world by its file name; a sprite by its name.
     /// </summary>
     public static CutsceneReferenceOption? Find(CutsceneActionPropertySemantic semantic, IReadOnlyList<CutsceneReferenceOption> options, string? value)
     {
@@ -91,11 +92,12 @@ public static class CutsceneReferenceOptions
         }
 
         bool byGuid = semantic is CutsceneActionPropertySemantic.Sound
+            or CutsceneActionPropertySemantic.VisualEffect
             or CutsceneActionPropertySemantic.Screen
             or CutsceneActionPropertySemantic.Cutscene
             or CutsceneActionPropertySemantic.ButtonsMapping
             or CutsceneActionPropertySemantic.CameraTrack;
-        bool byValue = semantic != CutsceneActionPropertySemantic.Sound;
+        bool byValue = semantic is not (CutsceneActionPropertySemantic.Sound or CutsceneActionPropertySemantic.VisualEffect);
 
         if (byValue)
         {

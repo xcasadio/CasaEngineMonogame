@@ -1,0 +1,181 @@
+using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.History;
+using CasaEngine.EditorServices.History;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Tests.UI;
+using MGUI.Core.UI;
+using MGUI.Core.UI.Inspector;
+using Microsoft.Xna.Framework;
+using Xunit;
+
+namespace CasaEngine.Tests.Editor.Inspector;
+
+/// <summary>
+/// The document of a <c>.vfx</c> visual effect (ADR-0324, plan T2.1): its Inspector shows the effect, its elements, the problems and
+/// the settings of the preview; every edit is one entry of the snapshot history that undo and redo put back, and the effect is saved
+/// through the asset writer. The project path and the editor history are global state, hence the serialized collection.
+/// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
+{
+    private const string HistoryId = "visual-effect-panel-tests";
+    private static readonly EditorHistoryContext Context = new(EditorHistoryContextKind.VisualEffect, HistoryId);
+
+    private readonly string _previousProjectPath = EngineEnvironment.ProjectPath;
+    private readonly string _projectDirectory = Path.Combine(Path.GetTempPath(), "casa-vfx-panel-" + Guid.NewGuid().ToString("N"));
+
+    public VisualEffectAssetInspectorPanelTests()
+    {
+        Directory.CreateDirectory(_projectDirectory);
+        EngineEnvironment.ProjectPath = _projectDirectory;
+        EditorHistoryService.Current.Remove(Context);
+        EditorDirtyStateService.Current.Remove(Context);
+    }
+
+    public void Dispose()
+    {
+        EngineEnvironment.ProjectPath = _previousProjectPath;
+        EditorHistoryService.Current.Remove(Context);
+        EditorDirtyStateService.Current.Remove(Context);
+        EditorHistoryService.Current.Deactivate();
+        if (Directory.Exists(_projectDirectory))
+        {
+            Directory.Delete(_projectDirectory, recursive: true);
+        }
+    }
+
+    private (VisualEffectAssetInspectorPanel Panel, MGElement Content) Open()
+    {
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 640, 900);
+        desktop.Windows.Add(window);
+
+        var effect = new VisualEffectAsset { Name = "impact", DurationSeconds = 1.0 };
+        var mesh = new VisualEffectMeshElement { Name = "flash", ModelAssetId = Guid.NewGuid(), Anchor = new EffectAnchorData { Position = Vector3.Zero } };
+        var track = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        track.AddNumberKey(0.0, 1f);
+        track.AddNumberKey(0.5, 0f);
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, track));
+        effect.Elements.Add(mesh);
+
+        var panel = new VisualEffectAssetInspectorPanel(window, null, null);
+        panel.SetHistoryContextId(HistoryId);
+        MGElement content = panel.CreateInspectorContent();
+        panel.LoadAsset(effect, Path.Combine(_projectDirectory, "impact.vfx"));
+        return (panel, content);
+    }
+
+    [Fact]
+    public void The_Inspector_Shows_The_Effect_The_Elements_The_Problems_And_The_Preview()
+    {
+        var (panel, content) = Open();
+
+        MGInspector inspector = InspectorAdoptionAssert.SingleInspector(content);
+        Assert.Same(panel.Inspector, inspector);
+        Assert.Equal(new[] { "effect", "elements", "problems", "preview" }, InspectorAdoptionAssert.CategoryIds(inspector));
+        Assert.Equal("impact", InspectorAdoptionAssert.Property<string>(inspector, "effect/name").GetValue());
+        Assert.Equal(1.0, InspectorAdoptionAssert.Property<double>(inspector, "effect/duration").GetValue());
+        Assert.Equal("flash", InspectorAdoptionAssert.Property<string>(inspector, "elements/element0/name").GetValue());
+        Assert.Equal(1f, InspectorAdoptionAssert.Property<float>(inspector, "elements/element0/tracks/track_opacity/key0/value").GetValue());
+        Assert.Equal(0.5, InspectorAdoptionAssert.Property<double>(inspector, "elements/element0/tracks/track_opacity/key1/time").GetValue());
+        Assert.Equal(VisualEffectPreviewPlaybackDefaults.Cadence, InspectorAdoptionAssert.Property<int>(inspector, "preview/cadence").GetValue());
+        Assert.True(InspectorAdoptionAssert.HasNode(inspector, "problems/none"));
+        Assert.False(panel.IsModified);
+    }
+
+    [Fact]
+    public void An_Edit_Is_One_History_Entry_That_Undo_And_Redo_Put_Back()
+    {
+        var (panel, _) = Open();
+        Assert.True(InspectorAdoptionAssert.Property<double>(panel.Inspector!, "effect/duration").TrySetValue(2.5));
+        Assert.Equal(2.5, panel.Asset!.DurationSeconds);
+        Assert.True(panel.IsModified);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(1.0, panel.Asset!.DurationSeconds);
+        Assert.False(panel.IsModified);
+
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(2.5, panel.Asset!.DurationSeconds);
+        Assert.True(panel.IsModified);
+    }
+
+    [Fact]
+    public void Adding_An_Element_Is_One_Entry_And_Shows_At_The_Next_Frame()
+    {
+        var (panel, _) = Open();
+
+        Assert.True(panel.AddElement(VisualEffectElementType.Particles));
+        Assert.Equal(2, panel.Asset!.Elements.Count);
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, "elements/element1/name"));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Single(panel.Asset!.Elements);
+        panel.FlushPendingRefresh();
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, "elements/element1/name"));
+    }
+
+    [Fact]
+    public void A_Refused_Edit_Leaves_The_Effect_And_Writes_The_Reason()
+    {
+        var (panel, _) = Open();
+
+        Assert.False(panel.RemoveKey(0, VisualEffectProperty.Opacity, 5));
+        Assert.False(panel.SetKeyTime(0, VisualEffectProperty.Opacity, 0, 0.5));
+
+        Assert.Equal(2, panel.Asset!.Elements[0].FindTrack(VisualEffectProperty.Opacity)!.KeyCount);
+        Assert.Equal(0.0, panel.Asset!.Elements[0].FindTrack(VisualEffectProperty.Opacity)!.Keys[0].Time);
+        Assert.NotEmpty(panel.StatusMessage);
+    }
+
+    [Fact]
+    public void A_Key_Edit_Writes_Through_The_History()
+    {
+        var (panel, _) = Open();
+
+        Assert.True(InspectorAdoptionAssert.Property<float>(panel.Inspector!, "elements/element0/tracks/track_opacity/key0/value").TrySetValue(0.5f));
+        Assert.Equal(0.5f, panel.Asset!.Elements[0].FindTrack(VisualEffectProperty.Opacity)!.Keys[0].Value.X);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(1f, panel.Asset!.Elements[0].FindTrack(VisualEffectProperty.Opacity)!.Keys[0].Value.X);
+    }
+
+    [Fact]
+    public void A_Problem_Is_Listed_And_The_Effect_Is_Saved_Anyway()
+    {
+        var (panel, _) = Open();
+        panel.Asset!.Elements[0].Tracks.Clear();
+        Assert.True(panel.AddElement(VisualEffectElementType.Mesh));
+        panel.FlushPendingRefresh();
+
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, "problems/none"));
+        Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+        Assert.False(panel.IsModified);
+        Assert.True(File.Exists(Path.Combine(_projectDirectory, "impact.vfx")));
+    }
+
+    [Fact]
+    public void A_Saved_Effect_Reads_Back_And_Opens_As_A_Document()
+    {
+        var (panel, _) = Open();
+        Assert.True(InspectorAdoptionAssert.Property<double>(panel.Inspector!, "effect/duration").TrySetValue(3.0));
+        Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+
+        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(Path.Combine(_projectDirectory, "impact.vfx"), out VisualEffectAsset? loaded, out string loadError), loadError);
+
+        Assert.Equal(3.0, loaded!.DurationSeconds);
+        Assert.Single(loaded.Elements);
+        Assert.Equal(2, loaded.Elements[0].FindTrack(VisualEffectProperty.Opacity)!.KeyCount);
+        Assert.False(VisualEffectAssetInspectorPanel.TryLoadAsset(Path.Combine(_projectDirectory, "missing.vfx"), out _, out _));
+    }
+
+    private static class VisualEffectPreviewPlaybackDefaults
+    {
+        public const int Cadence = CasaEngine.EditorServices.Effects.VisualEffectPreviewPlayback.DefaultStepsPerSecond;
+    }
+}

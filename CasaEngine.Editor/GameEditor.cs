@@ -207,6 +207,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private AssetPreviewPanel _activeAssetPreviewPanel;
     private MGStackPanel _staticModelInspectorView;
     private StaticModelAssetDocumentPanel _activeStaticModelPanel;
+    private MGStackPanel _visualEffectInspectorView;
+    private VisualEffectAssetInspectorPanel _activeVisualEffectPanel;
     private MGStackPanel _animationClipInspectorView;
     private AnimationClipPreviewPanel _activeAnimationClipPanel;
     private MGStackPanel _textureInspectorView;
@@ -243,6 +245,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private readonly Dictionary<string, string> _textureDocumentPanelTitles = new(StringComparer.Ordinal);
     private readonly Dictionary<string, StaticModelAssetDocumentPanel> _staticModelDocumentPanels = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _staticModelDocumentPanelTitles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, VisualEffectAssetInspectorPanel> _visualEffectDocumentPanels = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _visualEffectDocumentPanelTitles = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _soundInspectorPanelTitles = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AudioMixerPanel> _audioMixerPanels = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _audioMixerPanelTitles = new(StringComparer.Ordinal);
@@ -1919,6 +1923,15 @@ public partial class GameEditor : Game, IObservableUpdate
             _inspectorPanelHost.Register(new ContextualPanelDefinition
             {
                 Role = EditorPanelRole.Inspector,
+                DocumentKind = EditorDocumentKind.VisualEffect,
+                Title = "Inspector",
+                ContentFactory = GetOrCreateVisualEffectInspectorContent,
+                Refresh = _ => RefreshVisualEffectViews(),
+            });
+
+            _inspectorPanelHost.Register(new ContextualPanelDefinition
+            {
+                Role = EditorPanelRole.Inspector,
                 DocumentKind = EditorDocumentKind.AnimationClip,
                 Title = "Inspector",
                 ContentFactory = GetOrCreateAnimationClipInspectorContent,
@@ -2125,6 +2138,34 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _staticModelInspectorView.TryAddChild(_activeStaticModelPanel.CreateInspectorContent());
+    }
+
+    private MGElement GetOrCreateVisualEffectInspectorContent()
+    {
+        _visualEffectInspectorView ??= new MGStackPanel(_mainWindow, Orientation.Vertical)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+
+        RefreshVisualEffectViews();
+        return _visualEffectInspectorView;
+    }
+
+    private void RefreshVisualEffectViews()
+    {
+        if (_visualEffectInspectorView == null)
+        {
+            return;
+        }
+
+        _visualEffectInspectorView.TryRemoveAll();
+        if (_activeVisualEffectPanel == null)
+        {
+            return;
+        }
+
+        _visualEffectInspectorView.TryAddChild(_activeVisualEffectPanel.CreateInspectorContent());
     }
 
     private MGElement GetOrCreateAnimationClipInspectorContent()
@@ -2857,6 +2898,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             ActivateStaticModelDocument(panel.Id, staticModelDocumentPanel);
         }
+        else if (TryGetVisualEffectDocumentPanel(panel.Id, out var visualEffectDocumentPanel))
+        {
+            ActivateVisualEffectDocument(panel.Id, visualEffectDocumentPanel);
+        }
         else if (TryGetTextureDocumentPanel(panel.Id, out var textureDocumentPanel))
         {
             ActivateTextureDocument(panel.Id, textureDocumentPanel);
@@ -2917,6 +2962,11 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var staticModelDocumentPanel in _staticModelDocumentPanels.Values)
             {
                 staticModelDocumentPanel.ReleaseInputIfOutside(e.Position);
+            }
+
+            foreach (var visualEffectDocumentPanel in _visualEffectDocumentPanels.Values)
+            {
+                visualEffectDocumentPanel.ReleaseInputIfOutside(e.Position);
             }
 
             foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
@@ -3008,6 +3058,7 @@ public partial class GameEditor : Game, IObservableUpdate
         SaveDirtyMaterialInspectors();
         SaveDirtyTextureDocuments();
         SaveDirtyStaticModelDocuments();
+        SaveDirtyVisualEffectDocuments();
         SaveDirtySpriteInspectors();
         SaveDirtySoundInspectors();
         SaveDirtyParticleInspectors();
@@ -3513,6 +3564,7 @@ public partial class GameEditor : Game, IObservableUpdate
         panelIds.AddRange(_entityAssetEditorPanels.Keys);
         panelIds.AddRange(_textureDocumentPanels.Keys);
         panelIds.AddRange(_staticModelDocumentPanels.Keys);
+        panelIds.AddRange(_visualEffectDocumentPanels.Keys);
         panelIds.AddRange(_animationClipPreviewPanels.Keys);
         panelIds.AddRange(_tileMapEditorPanels.Keys);
         panelIds.AddRange(_assetPreviewPanels.Keys);
@@ -3683,6 +3735,18 @@ public partial class GameEditor : Game, IObservableUpdate
 
             // Disposing releases the viewport, the preview world and the buffers of the model.
             CloseStaticModelDocumentPanel(panelId, staticModelDocumentPanel);
+        }
+
+        if (_visualEffectDocumentPanels.TryGetValue(panelId, out var visualEffectDocumentPanel))
+        {
+            if (ReferenceEquals(_activeVisualEffectPanel, visualEffectDocumentPanel))
+            {
+                _activeVisualEffectPanel = null;
+                RefreshVisualEffectViews();
+            }
+
+            // Disposing stops the effect and releases the viewport and the preview world.
+            CloseVisualEffectDocumentPanel(panelId, visualEffectDocumentPanel);
         }
 
         if (_assetPreviewPanels.TryGetValue(panelId, out var assetPreviewPanel))
@@ -4234,6 +4298,18 @@ public partial class GameEditor : Game, IObservableUpdate
         return _staticModelDocumentPanels.TryGetValue(panelId, out staticModelPanel);
     }
 
+    private bool TryGetVisualEffectDocumentPanel(string panelId, out VisualEffectAssetInspectorPanel visualEffectPanel)
+    {
+        visualEffectPanel = null!;
+
+        if (!panelId.StartsWith(EditorPanelIds.VisualEffectAssetDocumentPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return _visualEffectDocumentPanels.TryGetValue(panelId, out visualEffectPanel);
+    }
+
     private bool TryGetMaterialAssetInspectorPanel(string panelId, out MaterialAssetInspectorPanel inspectorPanel)
     {
         inspectorPanel = null!;
@@ -4570,6 +4646,19 @@ public partial class GameEditor : Game, IObservableUpdate
         RefreshStaticModelViews();
     }
 
+    private void ActivateVisualEffectDocument(string panelId, VisualEffectAssetInspectorPanel visualEffectPanel)
+    {
+        _activeVisualEffectPanel = visualEffectPanel;
+        _editorContext.SetActiveDocument(new EditorDocumentContext(
+            EditorDocumentKind.VisualEffect,
+            panelId,
+            _visualEffectDocumentPanelTitles.TryGetValue(panelId, out var title) ? title : "Visual effect",
+            visualEffectPanel));
+        SyncGlobalSelectionFromActiveDocument();
+        RefreshActiveHistoryContext();
+        RefreshVisualEffectViews();
+    }
+
     private void ActivateSoundDocument(string panelId, SoundAssetInspectorPanel soundPanel)
     {
         _activeSoundPanel = soundPanel;
@@ -4686,6 +4775,13 @@ public partial class GameEditor : Game, IObservableUpdate
             && TryGetStaticModelDocumentPanel(activeDocumentPanelId, out var staticModelDocumentPanel))
         {
             ActivateStaticModelDocument(activeDocumentPanelId, staticModelDocumentPanel);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
+            && TryGetVisualEffectDocumentPanel(activeDocumentPanelId, out var visualEffectDocumentPanel))
+        {
+            ActivateVisualEffectDocument(activeDocumentPanelId, visualEffectDocumentPanel);
             return;
         }
 
@@ -5413,6 +5509,7 @@ public partial class GameEditor : Game, IObservableUpdate
             new AssetDocumentRoute(Constants.FileNameExtensions.Material, TryOpenMaterialAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.Texture, TryOpenTextureAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.StaticModel, TryOpenStaticModelAsset),
+            new AssetDocumentRoute(Constants.FileNameExtensions.VisualEffect, TryOpenVisualEffectAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.World, TryOpenWorldAsset),
         ];
 
@@ -6002,6 +6099,109 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var pair in _staticModelDocumentPanels)
         {
             TrySaveStaticModelDocument(pair.Key, pair.Value);
+        }
+    }
+
+    /// <summary>Opens the document of a <c>.vfx</c> visual effect asset (ADR-0324): one panel per file, disposed with its tab.</summary>
+    private bool TryOpenVisualEffectAsset(string fullPath)
+    {
+        if (!VisualEffectAssetInspectorPanel.TryLoadAsset(fullPath, out var visualEffectAsset, out string loadError))
+        {
+            Logs.WriteWarning(loadError);
+            return false;
+        }
+
+        EnsureDockHostInitialized();
+
+        var panelId = EditorPanelIds.VisualEffectAssetDocumentPrefix + CreateAssetPreviewDocumentKey(fullPath);
+        bool createdPanel = false;
+        if (!_visualEffectDocumentPanels.TryGetValue(panelId, out var visualEffectPanel))
+        {
+            visualEffectPanel = new VisualEffectAssetInspectorPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
+            visualEffectPanel.DirtyStateChanged += OnVisualEffectDocumentDirtyStateChanged;
+            visualEffectPanel.SetHistoryContextId(panelId);
+            _visualEffectDocumentPanels.Add(panelId, visualEffectPanel);
+            createdPanel = true;
+        }
+
+        if (createdPanel)
+        {
+            visualEffectPanel.LoadAsset(visualEffectAsset!, fullPath);
+        }
+
+        _visualEffectDocumentPanelTitles[panelId] = Path.GetFileNameWithoutExtension(fullPath);
+
+        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        if (existingPanel == null)
+        {
+            var targetGroup = GetDocumentDockGroup();
+            if (targetGroup == null)
+            {
+                if (createdPanel)
+                {
+                    CloseVisualEffectDocumentPanel(panelId, visualEffectPanel);
+                }
+
+                return false;
+            }
+
+            var panelNode = new DockPanelNode(panelId)
+            {
+                Title = GetVisualEffectDocumentTitle(panelId),
+                DockableType = DockableType.Document,
+                CanClose = true,
+                CanFloat = true,
+                CanAutoHide = false,
+                ContentFactory = visualEffectPanel.CreateContent,
+            };
+
+            DockOperation.DockAsTab(_dockHost!.LayoutModel, panelNode, targetGroup);
+        }
+        else
+        {
+            existingPanel.Title = GetVisualEffectDocumentTitle(panelId);
+        }
+
+        ActivateDockPanel(panelId);
+        EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
+            $"[Editor] Opened visual effect asset='{Path.GetFileName(fullPath)}', panel='{panelId}'");
+        return true;
+    }
+
+    private void CloseVisualEffectDocumentPanel(string panelId, VisualEffectAssetInspectorPanel visualEffectPanel)
+    {
+        visualEffectPanel.DirtyStateChanged -= OnVisualEffectDocumentDirtyStateChanged;
+        visualEffectPanel.Dispose();
+        _visualEffectDocumentPanels.Remove(panelId);
+        _visualEffectDocumentPanelTitles.Remove(panelId);
+        _editorHistory.Remove(new EditorHistoryContext(EditorHistoryContextKind.VisualEffect, panelId));
+        _editorDirtyState.Remove(new EditorHistoryContext(EditorHistoryContextKind.VisualEffect, panelId));
+    }
+
+    private void OnVisualEffectDocumentDirtyStateChanged(VisualEffectAssetInspectorPanel visualEffectPanel)
+    {
+        foreach (var pair in _visualEffectDocumentPanels)
+        {
+            if (ReferenceEquals(pair.Value, visualEffectPanel))
+            {
+                UpdateDockPanelTitle(pair.Key, GetVisualEffectDocumentTitle(pair.Key));
+                return;
+            }
+        }
+    }
+
+    private string GetVisualEffectDocumentTitle(string panelId)
+    {
+        var title = _visualEffectDocumentPanelTitles.TryGetValue(panelId, out var value) ? value : "Visual effect";
+        TryGetVisualEffectDocumentPanel(panelId, out var visualEffectPanel);
+        return IsVisualEffectDocumentModified(panelId, visualEffectPanel) ? $"{title} *" : title;
+    }
+
+    private void SaveDirtyVisualEffectDocuments()
+    {
+        foreach (var pair in _visualEffectDocumentPanels)
+        {
+            TrySaveVisualEffectDocument(pair.Key, pair.Value);
         }
     }
 
@@ -6980,6 +7180,26 @@ public partial class GameEditor : Game, IObservableUpdate
         return !IsTextureDocumentModified(panelId, texturePanel);
     }
 
+    private bool TrySaveVisualEffectDocument(string panelId, VisualEffectAssetInspectorPanel visualEffectPanel)
+    {
+        // The visual effect panel writes the file at every call: the modified test must come first.
+        if (!IsVisualEffectDocumentModified(panelId, visualEffectPanel))
+        {
+            return true;
+        }
+
+        if (!visualEffectPanel.TrySaveLoadedAsset(out string errorMessage))
+        {
+            WarnSaveFailed(errorMessage);
+            return false;
+        }
+
+        _editorDirtyState.MarkSaved(new EditorHistoryContext(EditorHistoryContextKind.VisualEffect, panelId));
+        UpdateDockPanelTitle(panelId, GetVisualEffectDocumentTitle(panelId));
+        Logs.WriteInfo($"Visual effect asset saved: {visualEffectPanel.LoadedRelativePath}");
+        return !IsVisualEffectDocumentModified(panelId, visualEffectPanel);
+    }
+
     private bool TrySaveStaticModelDocument(string panelId, StaticModelAssetDocumentPanel staticModelPanel)
     {
         // The static model panel writes the file at every call: the modified test must come first.
@@ -7050,6 +7270,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             document = CreateStaticModelSavableDocument(panelId, staticModelPanel);
         }
+        else if (TryGetVisualEffectDocumentPanel(panelId, out var visualEffectPanel))
+        {
+            document = CreateVisualEffectSavableDocument(panelId, visualEffectPanel);
+        }
 
         return document != null;
     }
@@ -7114,6 +7338,11 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var pair in _staticModelDocumentPanels)
         {
             documents.Add(CreateStaticModelSavableDocument(pair.Key, pair.Value));
+        }
+
+        foreach (var pair in _visualEffectDocumentPanels)
+        {
+            documents.Add(CreateVisualEffectSavableDocument(pair.Key, pair.Value));
         }
 
         if (includeWorld)
@@ -7183,6 +7412,11 @@ public partial class GameEditor : Game, IObservableUpdate
         => new(panelId, "Texture", GetTableTitle(_textureDocumentPanelTitles, panelId, "Texture"),
             () => IsTextureDocumentModified(panelId, texturePanel),
             () => TrySaveTextureDocument(panelId, texturePanel));
+
+    private EditorSavableDocument CreateVisualEffectSavableDocument(string panelId, VisualEffectAssetInspectorPanel visualEffectPanel)
+        => new(panelId, "Visual Effect", GetTableTitle(_visualEffectDocumentPanelTitles, panelId, "Visual effect"),
+            () => IsVisualEffectDocumentModified(panelId, visualEffectPanel),
+            () => TrySaveVisualEffectDocument(panelId, visualEffectPanel));
 
     private EditorSavableDocument CreateStaticModelSavableDocument(string panelId, StaticModelAssetDocumentPanel staticModelPanel)
         => new(panelId, "Static Model", GetTableTitle(_staticModelDocumentPanelTitles, panelId, "Static model"),
@@ -7347,6 +7581,14 @@ public partial class GameEditor : Game, IObservableUpdate
 
                 break;
 
+            case EditorHistoryContextKind.VisualEffect:
+                if (_visualEffectDocumentPanelTitles.ContainsKey(context.Id))
+                {
+                    UpdateDockPanelTitle(context.Id, GetVisualEffectDocumentTitle(context.Id));
+                }
+
+                break;
+
             case EditorHistoryContextKind.ContentBrowser:
                 UpdateDockPanelTitle(EditorPanelIds.ContentBrowser, GetContentBrowserTitle());
                 break;
@@ -7413,6 +7655,10 @@ public partial class GameEditor : Game, IObservableUpdate
     private bool IsTextureDocumentModified(string panelId, TextureAssetDocumentPanel texturePanel)
         => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.Texture, panelId))
            || (texturePanel != null && texturePanel.IsDirty);
+
+    private bool IsVisualEffectDocumentModified(string panelId, VisualEffectAssetInspectorPanel visualEffectPanel)
+        => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.VisualEffect, panelId))
+           || (visualEffectPanel != null && visualEffectPanel.IsDirty);
 
     private bool IsStaticModelDocumentModified(string panelId, StaticModelAssetDocumentPanel staticModelPanel)
         => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.StaticModel, panelId))
@@ -8002,6 +8248,11 @@ public partial class GameEditor : Game, IObservableUpdate
             animationClipPreviewPanel.Update(gameTime);
         }
 
+        foreach (var visualEffectDocumentPanel in _visualEffectDocumentPanels.Values)
+        {
+            visualEffectDocumentPanel.Update(gameTime);
+        }
+
         foreach (var animation2dInspectorPanel in _animation2dInspectorPanels.Values)
         {
             animation2dInspectorPanel.Update(gameTime);
@@ -8150,6 +8401,14 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var staticModelDocumentPanel in _staticModelDocumentPanels.Values)
             {
                 staticModelDocumentPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
+            }
+        }
+
+        using (EditorPerformanceProbe.BeginPhase("VisualEffectPanels.UpdateInput"))
+        {
+            foreach (var visualEffectDocumentPanel in _visualEffectDocumentPanels.Values)
+            {
+                visualEffectDocumentPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
             }
         }
 
@@ -11940,6 +12199,10 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var staticModelDocumentPanel in _staticModelDocumentPanels.Values)
             {
                 staticModelDocumentPanel.DrawViewport(gameTime);
+            }
+            foreach (var visualEffectDocumentPanel in _visualEffectDocumentPanels.Values)
+            {
+                visualEffectDocumentPanel.DrawViewport(gameTime);
             }
             foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
             {
