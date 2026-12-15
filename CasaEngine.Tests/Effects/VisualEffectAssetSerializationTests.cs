@@ -393,6 +393,27 @@ public sealed class VisualEffectAssetSerializationTests
     }
 
     [Fact]
+    public void Load_NumbersBeyondTheirRange_AreReportedWithTheirPathAndDoNotThrow()
+    {
+        VisualEffectAsset asset = LoadText($$"""
+            {
+              "id": "{{Guid.NewGuid()}}", "name": "huge", "seed": 100000000000000000000,
+              "parameters": { "size": 1e39 },
+              "elements": [ { "type": "mesh", "model": "{{ModelId}}", "start_seconds": 1e39,
+                "tracks": { "opacity": { "keys": [ { "t": 100000000000000000000, "v": 1 }, { "t": 0, "v": 1e39 } ] } } } ]
+            }
+            """);
+
+        VisualEffectValidationResult result = asset.Validate();
+
+        AssertError(result, "seed", "integer from 0 to");
+        AssertError(result, "parameters.size", "finite number");
+        AssertError(result, "elements[0].start_seconds", "finite number");
+        AssertError(result, "elements[0].tracks.opacity.keys[1].v", "finite number");
+        AssertError(result, "elements[0].tracks.opacity.keys[0].t", "outside");
+    }
+
+    [Fact]
     public void Validate_NonFiniteValuesSetInCode_AreRefused()
     {
         var asset = new VisualEffectAsset { DurationSeconds = double.NaN };

@@ -702,20 +702,10 @@ public static class VisualEffectAssetJsonSerializer
             return null;
         }
 
-        if (token.Type == JTokenType.Integer)
+        // A literal larger than a long is a BigInteger, which is not a long: it falls through to the error below.
+        if (token is JValue { Value: long seed } && seed is >= 0L and <= uint.MaxValue)
         {
-            try
-            {
-                long seed = token.Value<long>();
-                if (seed is >= 0L and <= uint.MaxValue)
-                {
-                    return (uint)seed;
-                }
-            }
-            catch (OverflowException)
-            {
-                // Reported below, like any other integer outside the range.
-            }
+            return (uint)seed;
         }
 
         AddError(errors, "seed", $"must be an integer from 0 to {uint.MaxValue}, but is {Describe(token)}.");
@@ -730,14 +720,17 @@ public static class VisualEffectAssetJsonSerializer
             return false;
         }
 
-        number = token.Value<double>();
-        return double.IsFinite(number);
+        // A literal larger than a long is a BigInteger, which cannot be read as a double through Value<double>().
+        number = ((JValue)token).Value is System.Numerics.BigInteger big ? (double)big : token.Value<double>();
+
+        // The value is cast to float further on, and a double beyond the float range would become an infinity.
+        return double.IsFinite(number) && Math.Abs(number) <= float.MaxValue;
     }
 
     private static string NumberMessage(JToken token)
     {
         return token.Type is JTokenType.Integer or JTokenType.Float
-            ? $"must be a finite number, but is {Describe(token)}."
+            ? $"must be a finite number within the range of a float, but is {Describe(token)}."
             : $"must be a number, but is {Describe(token)}.";
     }
 
