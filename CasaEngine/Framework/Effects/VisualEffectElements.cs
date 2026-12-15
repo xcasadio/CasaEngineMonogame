@@ -1,0 +1,352 @@
+using CasaEngine.Framework.Rendering.Models;
+using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Framework.Effects;
+
+/// <summary>The kinds of element of a visual effect (ADR-0324 P2).</summary>
+public enum VisualEffectElementType
+{
+    /// <summary>A static model with an effect material.</summary>
+    Mesh,
+
+    /// <summary>A particle system (<c>.particle</c>).</summary>
+    Particles,
+
+    /// <summary>The skinned meshes carried by an entity of the world.</summary>
+    BoundMeshes,
+}
+
+/// <summary>The properties a track of an element can animate (ADR-0324 P4).</summary>
+public enum VisualEffectProperty
+{
+    /// <summary>Scale of the element: a number (uniform) or a vector.</summary>
+    Scale,
+
+    /// <summary>A color (rgb) that multiplies the color of the element.</summary>
+    Color,
+
+    /// <summary>Opacity, 0 to 1.</summary>
+    Opacity,
+
+    /// <summary>The color of the base tint (ADR-0296).</summary>
+    TintColor,
+
+    /// <summary>How much of the base tint replaces the base color, 0 to 1 (ADR-0296).</summary>
+    TintAmount,
+
+    /// <summary>The blend mode, a <see cref="RiggedMaterialBlendMode"/>.</summary>
+    Blend,
+
+    /// <summary>The blend layering, a <see cref="SkinnedBlendLayering"/> (skinned meshes only).</summary>
+    Layering,
+
+    /// <summary>Visibility, a boolean.</summary>
+    Visible,
+}
+
+/// <summary>A property and the track that animates it.</summary>
+public sealed class VisualEffectPropertyTrack
+{
+    public VisualEffectPropertyTrack(VisualEffectProperty property, EffectTrack track)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        Property = property;
+        Track = track;
+    }
+
+    public VisualEffectProperty Property { get; }
+
+    public EffectTrack Track { get; }
+}
+
+/// <summary>
+/// The names, kinds and allowed uses of the properties of an effect element: the one table the serializer, the validator and
+/// the player share.
+/// </summary>
+public static class VisualEffectProperties
+{
+    /// <summary>The name of the property in a <c>.vfx</c> file.</summary>
+    public static string GetName(VisualEffectProperty property)
+    {
+        return property switch
+        {
+            VisualEffectProperty.Scale => "scale",
+            VisualEffectProperty.Color => "color",
+            VisualEffectProperty.Opacity => "opacity",
+            VisualEffectProperty.TintColor => "tint_color",
+            VisualEffectProperty.TintAmount => "tint_amount",
+            VisualEffectProperty.Blend => "blend",
+            VisualEffectProperty.Layering => "layering",
+            VisualEffectProperty.Visible => "visible",
+            _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
+        };
+    }
+
+    /// <summary>The property of a file name, or false when the name is none of them.</summary>
+    public static bool TryParse(string name, out VisualEffectProperty property)
+    {
+        foreach (VisualEffectProperty candidate in Enum.GetValues<VisualEffectProperty>())
+        {
+            if (string.Equals(GetName(candidate), name, StringComparison.Ordinal))
+            {
+                property = candidate;
+                return true;
+            }
+        }
+
+        property = default;
+        return false;
+    }
+
+    /// <summary>The property names, comma separated, for messages.</summary>
+    public static string NamesText { get; } = string.Join(", ", Enum.GetValues<VisualEffectProperty>().Select(GetName));
+
+    /// <summary>
+    /// The kind of track of the property, or null for <see cref="VisualEffectProperty.Scale"/>, which is a
+    /// <see cref="EffectTrackKind.Number"/> or a <see cref="EffectTrackKind.Vector3"/> as the file writes it.
+    /// </summary>
+    public static EffectTrackKind? GetFixedKind(VisualEffectProperty property)
+    {
+        return property switch
+        {
+            VisualEffectProperty.Scale => null,
+            VisualEffectProperty.Color => EffectTrackKind.Color,
+            VisualEffectProperty.Opacity => EffectTrackKind.Number,
+            VisualEffectProperty.TintColor => EffectTrackKind.Color,
+            VisualEffectProperty.TintAmount => EffectTrackKind.Number,
+            VisualEffectProperty.Blend => EffectTrackKind.Enum,
+            VisualEffectProperty.Layering => EffectTrackKind.Enum,
+            VisualEffectProperty.Visible => EffectTrackKind.Boolean,
+            _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
+        };
+    }
+
+    /// <summary>
+    /// True when an element of this type can animate the property: a mesh takes every property but the layering; the
+    /// meshes of an entity take every property but the scale; a particle element takes the scale and the visibility.
+    /// </summary>
+    public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
+    {
+        return elementType switch
+        {
+            VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering,
+            VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible,
+            VisualEffectElementType.BoundMeshes => property != VisualEffectProperty.Scale,
+            _ => false,
+        };
+    }
+
+    /// <summary>The names of an enum track, in the order of the enum values.</summary>
+    public static string GetEnumValueName(VisualEffectProperty property, int value)
+    {
+        return property switch
+        {
+            VisualEffectProperty.Blend => GetBlendName((RiggedMaterialBlendMode)value),
+            VisualEffectProperty.Layering => GetLayeringName((SkinnedBlendLayering)value),
+            _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Not an enum property."),
+        };
+    }
+
+    /// <summary>The value of an enum track from its file name, or false when the name is unknown.</summary>
+    public static bool TryParseEnumValue(VisualEffectProperty property, string name, out int value)
+    {
+        switch (property)
+        {
+            case VisualEffectProperty.Blend:
+                foreach (RiggedMaterialBlendMode mode in Enum.GetValues<RiggedMaterialBlendMode>())
+                {
+                    if (string.Equals(GetBlendName(mode), name, StringComparison.Ordinal))
+                    {
+                        value = (int)mode;
+                        return true;
+                    }
+                }
+
+                break;
+            case VisualEffectProperty.Layering:
+                foreach (SkinnedBlendLayering layering in Enum.GetValues<SkinnedBlendLayering>())
+                {
+                    if (string.Equals(GetLayeringName(layering), name, StringComparison.Ordinal))
+                    {
+                        value = (int)layering;
+                        return true;
+                    }
+                }
+
+                break;
+        }
+
+        value = 0;
+        return false;
+    }
+
+    /// <summary>The names an enum property accepts, comma separated, for messages.</summary>
+    public static string GetEnumValueNamesText(VisualEffectProperty property)
+    {
+        return property == VisualEffectProperty.Blend
+            ? string.Join(", ", Enum.GetValues<RiggedMaterialBlendMode>().Select(GetBlendName))
+            : string.Join(", ", Enum.GetValues<SkinnedBlendLayering>().Select(GetLayeringName));
+    }
+
+    /// <summary>True when <paramref name="value"/> is a value of the enum of the property.</summary>
+    public static bool IsEnumValueDefined(VisualEffectProperty property, int value)
+    {
+        return property switch
+        {
+            VisualEffectProperty.Blend => Enum.IsDefined((RiggedMaterialBlendMode)value),
+            VisualEffectProperty.Layering => Enum.IsDefined((SkinnedBlendLayering)value),
+            _ => false,
+        };
+    }
+
+    public static string GetBlendName(RiggedMaterialBlendMode mode)
+    {
+        return mode switch
+        {
+            RiggedMaterialBlendMode.Alpha => "alpha",
+            RiggedMaterialBlendMode.Additive => "additive",
+            RiggedMaterialBlendMode.Subtractive => "subtractive",
+            _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown blend mode."),
+        };
+    }
+
+    public static string GetLayeringName(SkinnedBlendLayering layering)
+    {
+        return layering switch
+        {
+            SkinnedBlendLayering.AllLayers => "all_layers",
+            SkinnedBlendLayering.NearestLayer => "nearest_layer",
+            _ => throw new ArgumentOutOfRangeException(nameof(layering), layering, "Unknown blend layering."),
+        };
+    }
+}
+
+/// <summary>
+/// Where an element of an effect is placed: the anchor of a camera shot point (ADR-0328) without its transition. It has
+/// exactly one source: <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a
+/// <see cref="Bone"/> of it) or <see cref="Targets"/> (the centre of the roots of several entities), plus an
+/// <see cref="Offset"/> in world axes. The play parameters named by <see cref="OffsetScaleParameters"/>,
+/// <see cref="OffsetTurnParameter"/> and <see cref="OffsetAddParameters"/> adjust the offset, in that order. An element
+/// with no anchor takes the anchor of the action that plays the effect.
+/// </summary>
+public sealed class EffectAnchorData
+{
+    /// <summary>A fixed position of the world, or null when the anchor follows entities.</summary>
+    public Vector3? Position { get; set; }
+
+    /// <summary>The entity the anchor reads, by name or <c>$role</c>, or null.</summary>
+    public string? Target { get; set; }
+
+    /// <summary>A bone of <see cref="Target"/>: the anchor reads the origin of that joint instead of the root. Needs <see cref="Target"/>.</summary>
+    public string? Bone { get; set; }
+
+    /// <summary>The entities whose root positions are averaged, by name or <c>$role</c>. Empty when not used.</summary>
+    public List<string> Targets { get; } = new();
+
+    /// <summary>The offset added to the source, in world axes and meters. Zero by default.</summary>
+    public Vector3 Offset { get; set; }
+
+    /// <summary>True (default) reads the source at every update; false reads it once when the effect starts.</summary>
+    public bool Follow { get; set; } = true;
+
+    /// <summary>Three play parameter names (x, y, z) that multiply the offset axis by axis. Empty when not used.</summary>
+    public List<string> OffsetScaleParameters { get; } = new();
+
+    /// <summary>One play parameter name: degrees that turn the offset about the world up axis. Null when not used.</summary>
+    public string? OffsetTurnParameter { get; set; }
+
+    /// <summary>Three play parameter names (x, y, z) that are added to the offset. Empty when not used.</summary>
+    public List<string> OffsetAddParameters { get; } = new();
+}
+
+/// <summary>
+/// One element of a visual effect. It lives from <see cref="StartSeconds"/> inclusive to <see cref="EndSeconds"/> exclusive
+/// (ADR-0324 P3); its tracks animate its properties by time since the start of the effect.
+/// </summary>
+public abstract class VisualEffectElement
+{
+    public abstract VisualEffectElementType Type { get; }
+
+    /// <summary>A label for the editor and the messages. May be empty.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>When the element starts, in seconds since the start of the effect. Zero or more.</summary>
+    public double StartSeconds { get; set; }
+
+    /// <summary>When the element ends (exclusive), or null for the end of the effect.</summary>
+    public double? EndSeconds { get; set; }
+
+    /// <summary>The animated properties, one track each, in file order.</summary>
+    public List<VisualEffectPropertyTrack> Tracks { get; } = new();
+
+    /// <summary>The track of <paramref name="property"/>, or null.</summary>
+    public EffectTrack? FindTrack(VisualEffectProperty property)
+    {
+        for (int index = 0; index < Tracks.Count; index++)
+        {
+            if (Tracks[index].Property == property)
+            {
+                return Tracks[index].Track;
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>
+/// A static model drawn with an effect material: its blend mode, no lighting, the vertex colors of the model kept
+/// (ADR-0324 P2 and P10).
+/// </summary>
+public sealed class VisualEffectMeshElement : VisualEffectElement
+{
+    public override VisualEffectElementType Type => VisualEffectElementType.Mesh;
+
+    /// <summary>The asset id of the static model. Empty is refused by the validator.</summary>
+    public Guid ModelAssetId { get; set; }
+
+    /// <summary>The blend mode the mesh starts with; a <c>blend</c> track changes it.</summary>
+    public RiggedMaterialBlendMode Blend { get; set; } = RiggedMaterialBlendMode.Alpha;
+
+    /// <summary>True draws both faces of every triangle.</summary>
+    public bool DoubleSided { get; set; }
+
+    /// <summary>The orientation added to that of the model, in degrees about the world axes.</summary>
+    public Vector3 RotationDegrees { get; set; }
+
+    /// <summary>Where the mesh is placed, or null to take the anchor of the action.</summary>
+    public EffectAnchorData? Anchor { get; set; }
+}
+
+/// <summary>A particle system (<c>.particle</c>) played by the effect.</summary>
+public sealed class VisualEffectParticlesElement : VisualEffectElement
+{
+    public override VisualEffectElementType Type => VisualEffectElementType.Particles;
+
+    /// <summary>The asset id of the particle effect. Empty is refused by the validator.</summary>
+    public Guid ParticleAssetId { get; set; }
+
+    /// <summary>The play parameter that replaces the camera offset of the renderer of the particles (ADR-0324 P9), or null.</summary>
+    public string? CameraOffsetParameter { get; set; }
+
+    /// <summary>Where the particles are emitted, or null to take the anchor of the action.</summary>
+    public EffectAnchorData? Anchor { get; set; }
+}
+
+/// <summary>
+/// The skinned meshes carried by an entity (not those of its children). Its <c>visible</c> track sets the visibility of that
+/// entity, children included. It puts back what it touched at its end unless <see cref="KeepAtEnd"/> is true.
+/// </summary>
+public sealed class VisualEffectBoundMeshesElement : VisualEffectElement
+{
+    public override VisualEffectElementType Type => VisualEffectElementType.BoundMeshes;
+
+    /// <summary>The entity, by name or <c>$role</c>. Empty is refused by the validator.</summary>
+    public string Target { get; set; } = string.Empty;
+
+    /// <summary>Only the components with this name, or null for all the skinned meshes of the entity.</summary>
+    public string? ComponentNameFilter { get; set; }
+
+    /// <summary>True keeps the properties at the value they reached instead of putting back the value they had.</summary>
+    public bool KeepAtEnd { get; set; }
+}

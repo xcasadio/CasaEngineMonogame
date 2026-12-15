@@ -1,0 +1,876 @@
+using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Rendering.Models;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace CasaEngine.Framework.Effects.Serialization;
+
+/// <summary>
+/// Reads and writes a <see cref="VisualEffectAsset"/> as JSON (ADR-0324). Each key is written only when it differs from its
+/// default, so a file is written back as it was read. The reader never throws on malformed data: it keeps the valid part and
+/// records each problem in <see cref="VisualEffectAsset.LoadErrors"/> under the path of the key, and the validator reports
+/// them.
+/// </summary>
+public static class VisualEffectAssetJsonSerializer
+{
+    public static void Save(VisualEffectAsset asset, JObject node)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(node);
+
+        node["id"] = asset.Id.ToString();
+        node["name"] = asset.Name;
+        node["type"] = nameof(VisualEffectAsset);
+        node["version"] = asset.Version;
+        node["schema_version"] = VisualEffectAsset.CurrentVersion;
+        node["duration_seconds"] = asset.DurationSeconds;
+
+        if (asset.Seed != VisualEffectAsset.DefaultSeed)
+        {
+            node["seed"] = asset.Seed;
+        }
+
+        if (asset.Parameters.Count > 0)
+        {
+            var parameters = new JObject();
+            for (int index = 0; index < asset.Parameters.Count; index++)
+            {
+                parameters[asset.Parameters[index].Name] = asset.Parameters[index].DefaultValue;
+            }
+
+            node["parameters"] = parameters;
+        }
+
+        if (asset.Elements.Count > 0)
+        {
+            var elements = new JArray();
+            for (int index = 0; index < asset.Elements.Count; index++)
+            {
+                elements.Add(SaveElement(asset.Elements[index]));
+            }
+
+            node["elements"] = elements;
+        }
+    }
+
+    public static void Load(VisualEffectAsset asset, JObject node)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(node);
+
+        int version = node["version"]?.GetInt32() ?? VisualEffectAsset.CurrentVersion;
+        if (!CanMigrate(version))
+        {
+            throw new InvalidOperationException($"Visual effect asset version {version} is newer than supported version {VisualEffectAsset.CurrentVersion}.");
+        }
+
+        asset.Version = VisualEffectAsset.CurrentVersion;
+        asset.Parameters.Clear();
+        asset.Elements.Clear();
+        asset.LoadErrors.Clear();
+        List<VisualEffectValidationMessage> errors = asset.LoadErrors;
+
+        asset.DurationSeconds = ReadNumber(node, "duration_seconds", string.Empty, errors) ?? 1.0;
+        asset.Seed = ReadSeed(node, errors) ?? VisualEffectAsset.DefaultSeed;
+        LoadParameters(asset, node, errors);
+
+        if (node["elements"] is not { } elementsToken)
+        {
+            return;
+        }
+
+        if (elementsToken is not JArray elementsNode)
+        {
+            AddError(errors, "elements", $"must be an array, but is {Describe(elementsToken)}.");
+            return;
+        }
+
+        for (int index = 0; index < elementsNode.Count; index++)
+        {
+            string path = $"elements[{index}]";
+            if (elementsNode[index] is not JObject elementNode)
+            {
+                AddError(errors, path, $"must be an object, but is {Describe(elementsNode[index])}.");
+                continue;
+            }
+
+            VisualEffectElement? element = LoadElement(elementNode, path, errors);
+            if (element != null)
+            {
+                asset.Elements.Add(element);
+            }
+        }
+    }
+
+    public static bool CanMigrate(int version)
+        => version > 0 && version <= VisualEffectAsset.CurrentVersion;
+
+    // ---------------------------------------------------------------- save
+
+    private static JObject SaveElement(VisualEffectElement element)
+    {
+        var node = new JObject { ["type"] = SaveElementType(element.Type) };
+        if (element.Name.Length > 0)
+        {
+            node["name"] = element.Name;
+        }
+
+        if (element.StartSeconds != 0.0)
+        {
+            node["start_seconds"] = element.StartSeconds;
+        }
+
+        if (element.EndSeconds is { } end)
+        {
+            node["end_seconds"] = end;
+        }
+
+        switch (element)
+        {
+            case VisualEffectMeshElement mesh:
+                if (mesh.ModelAssetId != Guid.Empty)
+                {
+                    node["model"] = mesh.ModelAssetId.ToString();
+                }
+
+                if (mesh.Blend != RiggedMaterialBlendMode.Alpha)
+                {
+                    node["blend"] = VisualEffectProperties.GetBlendName(mesh.Blend);
+                }
+
+                if (mesh.DoubleSided)
+                {
+                    node["double_sided"] = true;
+                }
+
+                if (mesh.RotationDegrees != Vector3.Zero)
+                {
+                    node["rotation_degrees"] = SaveVector3(mesh.RotationDegrees);
+                }
+
+                if (mesh.Anchor != null)
+                {
+                    node["anchor"] = SaveAnchor(mesh.Anchor);
+                }
+
+                break;
+            case VisualEffectParticlesElement particles:
+                if (particles.ParticleAssetId != Guid.Empty)
+                {
+                    node["particle"] = particles.ParticleAssetId.ToString();
+                }
+
+                if (particles.CameraOffsetParameter != null)
+                {
+                    node["camera_offset_parameter"] = particles.CameraOffsetParameter;
+                }
+
+                if (particles.Anchor != null)
+                {
+                    node["anchor"] = SaveAnchor(particles.Anchor);
+                }
+
+                break;
+            case VisualEffectBoundMeshesElement bound:
+                if (bound.Target.Length > 0)
+                {
+                    node["target"] = bound.Target;
+                }
+
+                if (bound.ComponentNameFilter != null)
+                {
+                    node["component_filter"] = bound.ComponentNameFilter;
+                }
+
+                if (bound.KeepAtEnd)
+                {
+                    node["keep_at_end"] = true;
+                }
+
+                break;
+        }
+
+        if (element.Tracks.Count > 0)
+        {
+            var tracks = new JObject();
+            for (int index = 0; index < element.Tracks.Count; index++)
+            {
+                VisualEffectPropertyTrack entry = element.Tracks[index];
+                tracks[VisualEffectProperties.GetName(entry.Property)] = SaveTrack(entry.Property, entry.Track);
+            }
+
+            node["tracks"] = tracks;
+        }
+
+        return node;
+    }
+
+    private static string SaveElementType(VisualEffectElementType type)
+    {
+        return type switch
+        {
+            VisualEffectElementType.Mesh => "mesh",
+            VisualEffectElementType.Particles => "particles",
+            _ => "bound_meshes",
+        };
+    }
+
+    private static JObject SaveAnchor(EffectAnchorData anchor)
+    {
+        var node = new JObject();
+        if (anchor.Position is { } position)
+        {
+            node["position"] = SaveVector3(position);
+        }
+
+        if (anchor.Target != null)
+        {
+            node["target"] = anchor.Target;
+        }
+
+        if (anchor.Targets.Count > 0)
+        {
+            node["targets"] = new JArray(anchor.Targets);
+        }
+
+        if (anchor.Bone != null)
+        {
+            node["bone"] = anchor.Bone;
+        }
+
+        if (anchor.Offset != Vector3.Zero)
+        {
+            node["offset"] = SaveVector3(anchor.Offset);
+        }
+
+        if (!anchor.Follow)
+        {
+            node["follow"] = false;
+        }
+
+        if (anchor.OffsetScaleParameters.Count > 0)
+        {
+            node["offset_scale"] = new JArray(anchor.OffsetScaleParameters);
+        }
+
+        if (anchor.OffsetTurnParameter != null)
+        {
+            node["offset_turn_degrees"] = anchor.OffsetTurnParameter;
+        }
+
+        if (anchor.OffsetAddParameters.Count > 0)
+        {
+            node["offset_add"] = new JArray(anchor.OffsetAddParameters);
+        }
+
+        return node;
+    }
+
+    private static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
+    {
+        var node = new JObject();
+        bool continuous = track.Kind is EffectTrackKind.Number or EffectTrackKind.Vector3 or EffectTrackKind.Color;
+        if (continuous && track.Interpolation != EffectTrackInterpolation.Linear)
+        {
+            node["interpolation"] = track.Interpolation == EffectTrackInterpolation.Step ? "step" : "ease";
+        }
+
+        if (track.ScaleByParameter != null)
+        {
+            node["scale_by"] = track.ScaleByParameter;
+        }
+
+        if (track.Min is { } min)
+        {
+            node["min"] = min;
+        }
+
+        if (track.Max is { } max)
+        {
+            node["max"] = max;
+        }
+
+        var keys = new JArray();
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            EffectTrackKey key = track.Keys[index];
+            keys.Add(new JObject
+            {
+                ["t"] = key.Time,
+                ["v"] = SaveKeyValue(property, track.Kind, key.Value),
+            });
+        }
+
+        node["keys"] = keys;
+        return node;
+    }
+
+    private static JToken SaveKeyValue(VisualEffectProperty property, EffectTrackKind kind, Vector4 value)
+    {
+        switch (kind)
+        {
+            case EffectTrackKind.Vector3:
+                return SaveVector3(new Vector3(value.X, value.Y, value.Z));
+            case EffectTrackKind.Color:
+                return new JArray(value.X, value.Y, value.Z);
+            case EffectTrackKind.Boolean:
+                return new JValue(value.X >= 0.5f);
+            case EffectTrackKind.Enum:
+                // An undefined value is written as the number the reader refuses, so the file shows what is wrong.
+                int integer = (int)MathF.Round(value.X);
+                return VisualEffectProperties.IsEnumValueDefined(property, integer)
+                    ? new JValue(VisualEffectProperties.GetEnumValueName(property, integer))
+                    : new JValue(integer);
+            default:
+                return new JValue(value.X);
+        }
+    }
+
+    private static JObject SaveVector3(Vector3 value)
+    {
+        return new JObject
+        {
+            ["x"] = value.X,
+            ["y"] = value.Y,
+            ["z"] = value.Z,
+        };
+    }
+
+    // ---------------------------------------------------------------- load
+
+    private static void LoadParameters(VisualEffectAsset asset, JObject node, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["parameters"] is not { } token)
+        {
+            return;
+        }
+
+        if (token is not JObject parametersNode)
+        {
+            AddError(errors, "parameters", $"must be an object of parameter names and default values, but is {Describe(token)}.");
+            return;
+        }
+
+        foreach (JProperty property in parametersNode.Properties())
+        {
+            string path = $"parameters.{property.Name}";
+            if (TryGetNumber(property.Value, out double number))
+            {
+                asset.Parameters.Add(new VisualEffectParameter(property.Name, (float)number));
+            }
+            else
+            {
+                AddError(errors, path, NumberMessage(property.Value));
+                asset.Parameters.Add(new VisualEffectParameter(property.Name, 0f));
+            }
+        }
+    }
+
+    private static VisualEffectElement? LoadElement(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        string? typeName = ReadString(node, "type", path, errors);
+        VisualEffectElement element;
+        switch (typeName)
+        {
+            case "mesh":
+                element = LoadMesh(node, path, errors);
+                break;
+            case "particles":
+                element = LoadParticles(node, path, errors);
+                break;
+            case "bound_meshes":
+                element = LoadBoundMeshes(node, path, errors);
+                break;
+            default:
+                if (typeName != null)
+                {
+                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, but is \"{typeName}\".");
+                }
+                else if (node["type"] == null)
+                {
+                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles or bound_meshes.");
+                }
+
+                return null;
+        }
+
+        element.Name = ReadString(node, "name", path, errors) ?? string.Empty;
+        element.StartSeconds = ReadNumber(node, "start_seconds", path, errors) ?? 0.0;
+        element.EndSeconds = ReadNumber(node, "end_seconds", path, errors);
+        LoadTracks(element, node, path, errors);
+        return element;
+    }
+
+    private static VisualEffectMeshElement LoadMesh(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        var mesh = new VisualEffectMeshElement
+        {
+            ModelAssetId = ReadGuid(node, "model", path, errors) ?? Guid.Empty,
+            DoubleSided = ReadBoolean(node, "double_sided", path, errors) ?? false,
+            RotationDegrees = ReadVector3(node, "rotation_degrees", path, errors) ?? Vector3.Zero,
+            Anchor = ReadAnchor(node, "anchor", path, errors),
+        };
+
+        string? blendName = ReadString(node, "blend", path, errors);
+        if (blendName != null)
+        {
+            if (VisualEffectProperties.TryParseEnumValue(VisualEffectProperty.Blend, blendName, out int blend))
+            {
+                mesh.Blend = (RiggedMaterialBlendMode)blend;
+            }
+            else
+            {
+                AddError(errors, Join(path, "blend"), $"must be one of {VisualEffectProperties.GetEnumValueNamesText(VisualEffectProperty.Blend)}, but is \"{blendName}\".");
+            }
+        }
+
+        return mesh;
+    }
+
+    private static VisualEffectParticlesElement LoadParticles(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        return new VisualEffectParticlesElement
+        {
+            ParticleAssetId = ReadGuid(node, "particle", path, errors) ?? Guid.Empty,
+            CameraOffsetParameter = ReadString(node, "camera_offset_parameter", path, errors),
+            Anchor = ReadAnchor(node, "anchor", path, errors),
+        };
+    }
+
+    private static VisualEffectBoundMeshesElement LoadBoundMeshes(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        return new VisualEffectBoundMeshesElement
+        {
+            Target = ReadString(node, "target", path, errors) ?? string.Empty,
+            ComponentNameFilter = ReadString(node, "component_filter", path, errors),
+            KeepAtEnd = ReadBoolean(node, "keep_at_end", path, errors) ?? false,
+        };
+    }
+
+    private static EffectAnchorData? ReadAnchor(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[key] is not { } token)
+        {
+            return null;
+        }
+
+        string anchorPath = Join(path, key);
+        var anchor = new EffectAnchorData();
+        if (token is not JObject anchorNode)
+        {
+            AddError(errors, anchorPath, $"must be an object, but is {Describe(token)}.");
+            return anchor;
+        }
+
+        anchor.Position = ReadVector3(anchorNode, "position", anchorPath, errors);
+        anchor.Target = ReadString(anchorNode, "target", anchorPath, errors);
+        anchor.Bone = ReadString(anchorNode, "bone", anchorPath, errors);
+        ReadStringList(anchorNode, "targets", anchorPath, errors, anchor.Targets);
+        anchor.Offset = ReadVector3(anchorNode, "offset", anchorPath, errors) ?? Vector3.Zero;
+        anchor.Follow = ReadBoolean(anchorNode, "follow", anchorPath, errors) ?? true;
+        ReadStringList(anchorNode, "offset_scale", anchorPath, errors, anchor.OffsetScaleParameters);
+        anchor.OffsetTurnParameter = ReadString(anchorNode, "offset_turn_degrees", anchorPath, errors);
+        ReadStringList(anchorNode, "offset_add", anchorPath, errors, anchor.OffsetAddParameters);
+        return anchor;
+    }
+
+    private static void LoadTracks(VisualEffectElement element, JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["tracks"] is not { } token)
+        {
+            return;
+        }
+
+        string tracksPath = Join(path, "tracks");
+        if (token is not JObject tracksNode)
+        {
+            AddError(errors, tracksPath, $"must be an object of properties and tracks, but is {Describe(token)}.");
+            return;
+        }
+
+        foreach (JProperty property in tracksNode.Properties())
+        {
+            string trackPath = Join(tracksPath, property.Name);
+            if (!VisualEffectProperties.TryParse(property.Name, out VisualEffectProperty effectProperty))
+            {
+                AddError(errors, trackPath, $"is not an effect property: use {VisualEffectProperties.NamesText}.");
+                continue;
+            }
+
+            if (property.Value is not JObject trackNode)
+            {
+                AddError(errors, trackPath, $"must be an object, but is {Describe(property.Value)}.");
+                continue;
+            }
+
+            element.Tracks.Add(new VisualEffectPropertyTrack(effectProperty, LoadTrack(effectProperty, trackNode, trackPath, errors)));
+        }
+    }
+
+    private static EffectTrack LoadTrack(VisualEffectProperty property, JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        JArray? keysNode = null;
+        if (node["keys"] is { } keysToken)
+        {
+            if (keysToken is JArray array)
+            {
+                keysNode = array;
+            }
+            else
+            {
+                AddError(errors, Join(path, "keys"), $"must be an array, but is {Describe(keysToken)}.");
+            }
+        }
+
+        EffectTrackKind kind = VisualEffectProperties.GetFixedKind(property) ?? GetScaleKind(keysNode);
+        bool alwaysStep = kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
+        EffectTrackInterpolation interpolation = ReadInterpolation(node, path, alwaysStep, errors);
+        var track = new EffectTrack(kind, interpolation);
+
+        track.ScaleByParameter = ReadString(node, "scale_by", path, errors);
+        track.Min = ReadFloat(node, "min", path, errors);
+        track.Max = ReadFloat(node, "max", path, errors);
+
+        if (keysNode == null)
+        {
+            return track;
+        }
+
+        for (int index = 0; index < keysNode.Count; index++)
+        {
+            string keyPath = $"{Join(path, "keys")}[{index}]";
+            if (keysNode[index] is not JObject keyNode)
+            {
+                AddError(errors, keyPath, $"must be an object with t and v, but is {Describe(keysNode[index])}.");
+                continue;
+            }
+
+            double? time = ReadNumber(keyNode, "t", keyPath, errors);
+            if (time == null && keyNode["t"] == null)
+            {
+                AddError(errors, Join(keyPath, "t"), "is missing.");
+            }
+
+            if (!TryReadKeyValue(property, kind, keyNode, keyPath, errors, out Vector4 value) || time == null)
+            {
+                continue;
+            }
+
+            if (HasKeyAt(track, time.Value))
+            {
+                AddError(errors, Join(keyPath, "t"), $"{time.Value} is already the time of another key of this track.");
+                continue;
+            }
+
+            track.AddKey(time.Value, value);
+        }
+
+        return track;
+    }
+
+    private static EffectTrackKind GetScaleKind(JArray? keysNode)
+    {
+        if (keysNode != null)
+        {
+            for (int index = 0; index < keysNode.Count; index++)
+            {
+                if (keysNode[index] is JObject keyNode && keyNode["v"] is { } value)
+                {
+                    return value is JObject ? EffectTrackKind.Vector3 : EffectTrackKind.Number;
+                }
+            }
+        }
+
+        return EffectTrackKind.Number;
+    }
+
+    private static EffectTrackInterpolation ReadInterpolation(JObject node, string path, bool alwaysStep, List<VisualEffectValidationMessage> errors)
+    {
+        EffectTrackInterpolation interpolation = alwaysStep ? EffectTrackInterpolation.Step : EffectTrackInterpolation.Linear;
+        if (node["interpolation"] is not { } token)
+        {
+            return interpolation;
+        }
+
+        string interpolationPath = Join(path, "interpolation");
+        string? name = token.Type == JTokenType.String ? token.GetString() : null;
+        switch (name)
+        {
+            case "step":
+                return EffectTrackInterpolation.Step;
+            case "linear" when !alwaysStep:
+                return EffectTrackInterpolation.Linear;
+            case "ease" when !alwaysStep:
+                return EffectTrackInterpolation.Ease;
+            case "linear" or "ease":
+                AddError(errors, interpolationPath, $"\"{name}\" does not apply: this track is always read as steps.");
+                return interpolation;
+            default:
+                AddError(errors, interpolationPath, $"must be one of step, linear, ease, but is {Describe(token)}.");
+                return interpolation;
+        }
+    }
+
+    private static bool HasKeyAt(EffectTrack track, double time)
+    {
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            if (track.Keys[index].Time == time)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryReadKeyValue(VisualEffectProperty property, EffectTrackKind kind, JObject keyNode, string keyPath, List<VisualEffectValidationMessage> errors, out Vector4 value)
+    {
+        value = default;
+        string valuePath = Join(keyPath, "v");
+        if (keyNode["v"] is not { } token)
+        {
+            AddError(errors, valuePath, "is missing.");
+            return false;
+        }
+
+        switch (kind)
+        {
+            case EffectTrackKind.Number:
+                if (TryGetNumber(token, out double number))
+                {
+                    value = new Vector4((float)number, 0f, 0f, 0f);
+                    return true;
+                }
+
+                AddError(errors, valuePath, property == VisualEffectProperty.Scale && token is JObject
+                    ? $"must be a number, the same kind as the other keys of the track (a scale track holds numbers or vectors, not both), but is {Describe(token)}."
+                    : NumberMessage(token));
+                return false;
+            case EffectTrackKind.Vector3:
+                if (token is JObject vectorNode
+                    && TryGetNumber(vectorNode["x"], out double x)
+                    && TryGetNumber(vectorNode["y"], out double y)
+                    && TryGetNumber(vectorNode["z"], out double z))
+                {
+                    value = new Vector4((float)x, (float)y, (float)z, 0f);
+                    return true;
+                }
+
+                AddError(errors, valuePath, $"must be {{ \"x\", \"y\", \"z\" }}, three finite numbers, and the same kind as the other keys of the track, but is {Describe(token)}.");
+                return false;
+            case EffectTrackKind.Color:
+                if (token is JArray { Count: 3 } channels
+                    && TryGetNumber(channels[0], out double red)
+                    && TryGetNumber(channels[1], out double green)
+                    && TryGetNumber(channels[2], out double blue))
+                {
+                    value = new Vector4((float)red, (float)green, (float)blue, 0f);
+                    return true;
+                }
+
+                AddError(errors, valuePath, $"must be [r, g, b], three finite numbers, but is {Describe(token)}.");
+                return false;
+            case EffectTrackKind.Boolean:
+                if (token.Type == JTokenType.Boolean)
+                {
+                    value = new Vector4(token.GetBoolean() ? 1f : 0f, 0f, 0f, 0f);
+                    return true;
+                }
+
+                AddError(errors, valuePath, $"must be true or false, but is {Describe(token)}.");
+                return false;
+            default:
+                if (token.Type == JTokenType.String && VisualEffectProperties.TryParseEnumValue(property, token.GetString(), out int enumValue))
+                {
+                    value = new Vector4(enumValue, 0f, 0f, 0f);
+                    return true;
+                }
+
+                AddError(errors, valuePath, $"must be one of {VisualEffectProperties.GetEnumValueNamesText(property)}, but is {Describe(token)}.");
+                return false;
+        }
+    }
+
+    // ------------------------------------------------------------- readers
+
+    private static uint? ReadSeed(JObject node, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["seed"] is not { } token)
+        {
+            return null;
+        }
+
+        if (token.Type == JTokenType.Integer)
+        {
+            try
+            {
+                long seed = token.Value<long>();
+                if (seed is >= 0L and <= uint.MaxValue)
+                {
+                    return (uint)seed;
+                }
+            }
+            catch (OverflowException)
+            {
+                // Reported below, like any other integer outside the range.
+            }
+        }
+
+        AddError(errors, "seed", $"must be an integer from 0 to {uint.MaxValue}, but is {Describe(token)}.");
+        return null;
+    }
+
+    private static bool TryGetNumber(JToken? token, out double number)
+    {
+        number = 0.0;
+        if (token is not { Type: JTokenType.Integer or JTokenType.Float })
+        {
+            return false;
+        }
+
+        number = token.Value<double>();
+        return double.IsFinite(number);
+    }
+
+    private static string NumberMessage(JToken token)
+    {
+        return token.Type is JTokenType.Integer or JTokenType.Float
+            ? $"must be a finite number, but is {Describe(token)}."
+            : $"must be a number, but is {Describe(token)}.";
+    }
+
+    private static double? ReadNumber(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[key] is not { } token)
+        {
+            return null;
+        }
+
+        if (TryGetNumber(token, out double number))
+        {
+            return number;
+        }
+
+        AddError(errors, Join(path, key), NumberMessage(token));
+        return null;
+    }
+
+    private static float? ReadFloat(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        double? number = ReadNumber(node, key, path, errors);
+        return number == null ? null : (float)number.Value;
+    }
+
+    private static bool? ReadBoolean(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[key] is not { } token)
+        {
+            return null;
+        }
+
+        if (token.Type == JTokenType.Boolean)
+        {
+            return token.GetBoolean();
+        }
+
+        AddError(errors, Join(path, key), $"must be true or false, but is {Describe(token)}.");
+        return null;
+    }
+
+    private static string? ReadString(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[key] is not { } token)
+        {
+            return null;
+        }
+
+        if (token.Type == JTokenType.String)
+        {
+            return token.GetString();
+        }
+
+        AddError(errors, Join(path, key), $"must be a string, but is {Describe(token)}.");
+        return null;
+    }
+
+    private static Guid? ReadGuid(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[key] is not { } token)
+        {
+            return null;
+        }
+
+        if (token.Type == JTokenType.String && Guid.TryParse(token.GetString(), out Guid guid))
+        {
+            return guid;
+        }
+
+        AddError(errors, Join(path, key), $"must be an asset id (a GUID string), but is {Describe(token)}.");
+        return null;
+    }
+
+    private static Vector3? ReadVector3(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[key] is not { } token)
+        {
+            return null;
+        }
+
+        if (token is JObject components
+            && TryGetNumber(components["x"], out double x)
+            && TryGetNumber(components["y"], out double y)
+            && TryGetNumber(components["z"], out double z))
+        {
+            return new Vector3((float)x, (float)y, (float)z);
+        }
+
+        AddError(errors, Join(path, key), $"must be {{ \"x\", \"y\", \"z\" }}, three finite numbers, but is {Describe(token)}.");
+        return null;
+    }
+
+    private static void ReadStringList(JObject node, string key, string path, List<VisualEffectValidationMessage> errors, List<string> list)
+    {
+        if (node[key] is not { } token)
+        {
+            return;
+        }
+
+        if (token is JArray array)
+        {
+            bool allStrings = true;
+            for (int index = 0; index < array.Count; index++)
+            {
+                allStrings &= array[index].Type == JTokenType.String;
+            }
+
+            if (allStrings)
+            {
+                for (int index = 0; index < array.Count; index++)
+                {
+                    list.Add(array[index].GetString());
+                }
+
+                return;
+            }
+        }
+
+        AddError(errors, Join(path, key), $"must be an array of strings, but is {Describe(token)}.");
+    }
+
+    private static string Describe(JToken? token)
+    {
+        return token == null ? "missing" : token.ToString(Formatting.None);
+    }
+
+    private static string Join(string path, string key)
+    {
+        return path.Length == 0 ? key : path + "." + key;
+    }
+
+    private static void AddError(List<VisualEffectValidationMessage> errors, string path, string message)
+    {
+        errors.Add(new VisualEffectValidationMessage(path, message));
+    }
+}

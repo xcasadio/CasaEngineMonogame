@@ -10,6 +10,8 @@ using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
@@ -116,6 +118,10 @@ internal static class EditorAssetJsonSerializer
 
             case CutsceneAsset cutsceneAsset:
                 CutsceneAssetJsonSerializer.Save(cutsceneAsset, rootObject);
+                return true;
+
+            case VisualEffectAsset visualEffectAsset:
+                VisualEffectAssetJsonSerializer.Save(visualEffectAsset, rootObject);
                 return true;
 
             default:

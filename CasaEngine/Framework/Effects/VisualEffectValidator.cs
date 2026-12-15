@@ -1,0 +1,398 @@
+using CasaEngine.Framework.Cutscenes;
+using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Framework.Effects;
+
+/// <summary>
+/// Checks a <see cref="VisualEffectAsset"/> before it is played or saved (ADR-0324): every problem is reported with the path of
+/// the offending part (<c>elements[1].tracks.scale.keys[2]</c>) and a message that says what is wrong. The problems the loader
+/// found in the file (<see cref="VisualEffectAsset.LoadErrors"/>) are reported first. The asset ids an element names are not
+/// looked up here (the validator does not know the catalog); roles are not checked against a cutscene (the effect does not
+/// declare any).
+/// </summary>
+public static class VisualEffectValidator
+{
+    /// <summary>The play parameter that carries the seed of the play (ADR-0324 P11): it cannot be declared.</summary>
+    public const string SeedParameterName = "seed";
+
+    public static VisualEffectValidationResult Validate(VisualEffectAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        var result = new VisualEffectValidationResult();
+        for (int index = 0; index < asset.LoadErrors.Count; index++)
+        {
+            result.AddError(asset.LoadErrors[index].Path, asset.LoadErrors[index].Message);
+        }
+
+        if (asset.Version <= 0)
+        {
+            result.AddError("version", "must be greater than zero.");
+        }
+
+        if (!double.IsFinite(asset.DurationSeconds))
+        {
+            result.AddError("duration_seconds", "must be a finite number.");
+        }
+        else if (asset.DurationSeconds <= 0.0)
+        {
+            result.AddError("duration_seconds", "must be greater than zero.");
+        }
+
+        ValidateParameters(asset, result);
+
+        if (asset.Elements.Count == 0 && asset.LoadErrors.Count == 0)
+        {
+            result.AddError("elements", "the effect must contain at least one element.");
+        }
+
+        for (int index = 0; index < asset.Elements.Count; index++)
+        {
+            ValidateElement(asset, asset.Elements[index], $"elements[{index}]", result);
+        }
+
+        return result;
+    }
+
+    private static void ValidateParameters(VisualEffectAsset asset, VisualEffectValidationResult result)
+    {
+        for (int index = 0; index < asset.Parameters.Count; index++)
+        {
+            VisualEffectParameter parameter = asset.Parameters[index];
+            string path = $"parameters.{parameter.Name}";
+            if (!CutscenePlayParameters.IsValidName(parameter.Name))
+            {
+                result.AddError(path, $"'{parameter.Name}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+            }
+            else if (parameter.Name == SeedParameterName)
+            {
+                result.AddError(path, $"'{SeedParameterName}' is reserved for the seed of the play and cannot be declared.");
+            }
+
+            for (int other = 0; other < index; other++)
+            {
+                if (asset.Parameters[other].Name == parameter.Name)
+                {
+                    result.AddError(path, $"the parameter '{parameter.Name}' is declared twice.");
+                    break;
+                }
+            }
+
+            if (!float.IsFinite(parameter.DefaultValue))
+            {
+                result.AddError(path, "the default value must be a finite number.");
+            }
+        }
+    }
+
+    private static void ValidateElement(VisualEffectAsset asset, VisualEffectElement element, string path, VisualEffectValidationResult result)
+    {
+        double duration = asset.DurationSeconds;
+        bool durationKnown = double.IsFinite(duration) && duration > 0.0;
+        bool startFinite = double.IsFinite(element.StartSeconds);
+
+        if (!startFinite)
+        {
+            result.AddError($"{path}.start_seconds", "must be a finite number.");
+        }
+        else if (element.StartSeconds < 0.0)
+        {
+            result.AddError($"{path}.start_seconds", "must be zero or more.");
+        }
+        else if (durationKnown && element.StartSeconds >= duration)
+        {
+            result.AddError($"{path}.start_seconds", $"{element.StartSeconds} is not before the end of the effect ({duration}).");
+        }
+
+        if (element.EndSeconds is { } end)
+        {
+            if (!double.IsFinite(end))
+            {
+                result.AddError($"{path}.end_seconds", "must be a finite number.");
+            }
+            else if (startFinite && end <= element.StartSeconds)
+            {
+                result.AddError($"{path}.end_seconds", $"{end} must be after start_seconds ({element.StartSeconds}).");
+            }
+            else if (durationKnown && end > duration)
+            {
+                result.AddError($"{path}.end_seconds", $"{end} is after the end of the effect ({duration}).");
+            }
+        }
+
+        switch (element)
+        {
+            case VisualEffectMeshElement mesh:
+                if (mesh.ModelAssetId == Guid.Empty)
+                {
+                    result.AddError($"{path}.model", "a mesh element needs the asset id of a static model.");
+                }
+
+                if (!Enum.IsDefined(mesh.Blend))
+                {
+                    result.AddError($"{path}.blend", $"{(int)mesh.Blend} is not a blend mode.");
+                }
+
+                if (!IsFinite(mesh.RotationDegrees))
+                {
+                    result.AddError($"{path}.rotation_degrees", "must be three finite numbers.");
+                }
+
+                ValidateAnchor(asset, mesh.Anchor, $"{path}.anchor", result);
+                break;
+            case VisualEffectParticlesElement particles:
+                if (particles.ParticleAssetId == Guid.Empty)
+                {
+                    result.AddError($"{path}.particle", "a particles element needs the asset id of a particle effect.");
+                }
+
+                if (particles.CameraOffsetParameter != null)
+                {
+                    ValidateParameterReference(asset, particles.CameraOffsetParameter, $"{path}.camera_offset_parameter", result);
+                }
+
+                ValidateAnchor(asset, particles.Anchor, $"{path}.anchor", result);
+                break;
+            case VisualEffectBoundMeshesElement bound:
+                ValidateBoundTarget(bound, path, result);
+                break;
+        }
+
+        ValidateTracks(asset, element, path, result);
+    }
+
+    private static void ValidateBoundTarget(VisualEffectBoundMeshesElement bound, string path, VisualEffectValidationResult result)
+    {
+        if (string.IsNullOrWhiteSpace(bound.Target))
+        {
+            result.AddError($"{path}.target", "a bound_meshes element needs the name of an entity or a $role.");
+        }
+        else
+        {
+            ValidateEntityReference(bound.Target, $"{path}.target", result);
+        }
+
+        if (bound.ComponentNameFilter != null && string.IsNullOrWhiteSpace(bound.ComponentNameFilter))
+        {
+            result.AddError($"{path}.component_filter", "must name a component, or be left out to take every skinned mesh of the entity.");
+        }
+    }
+
+    private static void ValidateEntityReference(string reference, string path, VisualEffectValidationResult result)
+    {
+        if (string.IsNullOrWhiteSpace(reference))
+        {
+            result.AddError(path, "must not be empty.");
+        }
+        else if (CutsceneRoles.IsRoleReference(reference) && !CutsceneRoles.IsValidName(CutsceneRoles.GetRoleName(reference)))
+        {
+            result.AddError(path, $"'{reference}' is not a role reference: after '$' use ASCII letters, digits, '-' and '_'.");
+        }
+    }
+
+    private static void ValidateAnchor(VisualEffectAsset asset, EffectAnchorData? anchor, string path, VisualEffectValidationResult result)
+    {
+        if (anchor == null)
+        {
+            return;
+        }
+
+        int sources = (anchor.Position.HasValue ? 1 : 0) + (anchor.Target != null ? 1 : 0) + (anchor.Targets.Count > 0 ? 1 : 0);
+        if (sources != 1)
+        {
+            result.AddError(path, "needs exactly one of position, target and targets.");
+        }
+
+        if (anchor.Position is { } position && !IsFinite(position))
+        {
+            result.AddError($"{path}.position", "must be three finite numbers.");
+        }
+
+        if (anchor.Bone != null)
+        {
+            if (anchor.Target == null)
+            {
+                result.AddError($"{path}.bone", "needs target.");
+            }
+            else if (string.IsNullOrWhiteSpace(anchor.Bone))
+            {
+                result.AddError($"{path}.bone", "must name a bone.");
+            }
+        }
+
+        if (anchor.Target != null)
+        {
+            ValidateEntityReference(anchor.Target, $"{path}.target", result);
+        }
+
+        for (int index = 0; index < anchor.Targets.Count; index++)
+        {
+            ValidateEntityReference(anchor.Targets[index], $"{path}.targets[{index}]", result);
+        }
+
+        if (!IsFinite(anchor.Offset))
+        {
+            result.AddError($"{path}.offset", "must be three finite numbers.");
+        }
+
+        ValidateParameterTriple(asset, anchor.OffsetScaleParameters, $"{path}.offset_scale", result);
+        ValidateParameterTriple(asset, anchor.OffsetAddParameters, $"{path}.offset_add", result);
+        if (anchor.OffsetTurnParameter != null)
+        {
+            ValidateParameterReference(asset, anchor.OffsetTurnParameter, $"{path}.offset_turn_degrees", result);
+        }
+    }
+
+    private static void ValidateParameterTriple(VisualEffectAsset asset, List<string> names, string path, VisualEffectValidationResult result)
+    {
+        if (names.Count == 0)
+        {
+            return;
+        }
+
+        if (names.Count != 3)
+        {
+            result.AddError(path, $"must list three parameter names (x, y, z), but lists {names.Count}.");
+            return;
+        }
+
+        for (int index = 0; index < names.Count; index++)
+        {
+            ValidateParameterReference(asset, names[index], $"{path}[{index}]", result);
+        }
+    }
+
+    private static void ValidateParameterReference(VisualEffectAsset asset, string name, string path, VisualEffectValidationResult result)
+    {
+        if (!CutscenePlayParameters.IsValidName(name))
+        {
+            result.AddError(path, $"'{name}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+            return;
+        }
+
+        for (int index = 0; index < asset.Parameters.Count; index++)
+        {
+            if (asset.Parameters[index].Name == name)
+            {
+                return;
+            }
+        }
+
+        result.AddError(path, $"the parameter '{name}' is not declared by the effect.");
+    }
+
+    private static void ValidateTracks(VisualEffectAsset asset, VisualEffectElement element, string path, VisualEffectValidationResult result)
+    {
+        for (int index = 0; index < element.Tracks.Count; index++)
+        {
+            VisualEffectPropertyTrack entry = element.Tracks[index];
+            string trackPath = $"{path}.tracks.{VisualEffectProperties.GetName(entry.Property)}";
+
+            for (int other = 0; other < index; other++)
+            {
+                if (element.Tracks[other].Property == entry.Property)
+                {
+                    result.AddError(trackPath, "the property has two tracks.");
+                    break;
+                }
+            }
+
+            if (!VisualEffectProperties.IsAllowed(element.Type, entry.Property))
+            {
+                result.AddError(trackPath, $"a {DescribeType(element.Type)} element cannot animate {VisualEffectProperties.GetName(entry.Property)}.");
+            }
+
+            ValidateTrack(asset, entry.Property, entry.Track, trackPath, result);
+        }
+    }
+
+    private static void ValidateTrack(VisualEffectAsset asset, VisualEffectProperty property, EffectTrack track, string path, VisualEffectValidationResult result)
+    {
+        EffectTrackKind? fixedKind = VisualEffectProperties.GetFixedKind(property);
+        if (fixedKind != null && track.Kind != fixedKind)
+        {
+            result.AddError(path, $"the track holds {track.Kind} values, but {VisualEffectProperties.GetName(property)} takes {fixedKind}.");
+        }
+        else if (fixedKind == null && track.Kind is not (EffectTrackKind.Number or EffectTrackKind.Vector3))
+        {
+            result.AddError(path, $"the track holds {track.Kind} values, but scale takes a number or a vector.");
+        }
+
+        if (track.KeyCount == 0)
+        {
+            result.AddError(path, "the track has no key.");
+        }
+
+        double duration = asset.DurationSeconds;
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            EffectTrackKey key = track.Keys[index];
+            if (key.Time < 0.0 || (double.IsFinite(duration) && key.Time > duration))
+            {
+                result.AddError($"{path}.keys[{index}].t", $"{key.Time} is outside the duration of the effect (0 to {duration}).");
+            }
+
+            if (track.Kind == EffectTrackKind.Enum && !VisualEffectProperties.IsEnumValueDefined(property, (int)MathF.Round(key.Value.X)))
+            {
+                result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is not a value of {VisualEffectProperties.GetName(property)}: use {VisualEffectProperties.GetEnumValueNamesText(property)}.");
+            }
+        }
+
+        bool steppedKind = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
+        if (track.ScaleByParameter != null)
+        {
+            if (steppedKind)
+            {
+                result.AddError($"{path}.scale_by", "does not apply to a track of booleans or choices.");
+            }
+            else
+            {
+                ValidateParameterReference(asset, track.ScaleByParameter, $"{path}.scale_by", result);
+            }
+        }
+
+        if (track.Min is { } min)
+        {
+            if (steppedKind)
+            {
+                result.AddError($"{path}.min", "does not apply to a track of booleans or choices.");
+            }
+            else if (!float.IsFinite(min))
+            {
+                result.AddError($"{path}.min", "must be a finite number.");
+            }
+        }
+
+        if (track.Max is { } max)
+        {
+            if (steppedKind)
+            {
+                result.AddError($"{path}.max", "does not apply to a track of booleans or choices.");
+            }
+            else if (!float.IsFinite(max))
+            {
+                result.AddError($"{path}.max", "must be a finite number.");
+            }
+        }
+
+        if (!steppedKind && track.Min is { } low && track.Max is { } high && float.IsFinite(low) && float.IsFinite(high) && low > high)
+        {
+            result.AddError(path, $"min ({low}) is greater than max ({high}).");
+        }
+    }
+
+    private static string DescribeType(VisualEffectElementType type)
+    {
+        return type switch
+        {
+            VisualEffectElementType.Mesh => "mesh",
+            VisualEffectElementType.Particles => "particles",
+            _ => "bound_meshes",
+        };
+    }
+
+    private static bool IsFinite(Vector3 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    }
+}

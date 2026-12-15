@@ -9,6 +9,7 @@ using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Assets.TileMap;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Dialogue.Assets;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
@@ -57,6 +58,7 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(MaterialAsset), new MaterialAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(ParticleEffectAsset), new ParticleEffectAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(CutsceneAsset), new CutsceneAssetLoader());
+        assetContentManager.RegisterAssetLoader(typeof(VisualEffectAsset), new VisualEffectAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(DialogueAsset), new DialogueAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(SoundAsset), new SoundAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(AudioMixerAsset), new AudioMixerAssetLoader());
