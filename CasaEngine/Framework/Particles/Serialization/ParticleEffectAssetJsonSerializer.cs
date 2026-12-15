@@ -229,7 +229,8 @@ public static class ParticleEffectAssetJsonSerializer
     }
 
     private static JObject SaveInitial(ParticleInitialModule initial)
-        => new()
+    {
+        var node = new JObject
         {
             ["lifetime"] = SaveFloatRange(initial.Lifetime),
             ["speed"] = SaveFloatRange(initial.Speed),
@@ -238,6 +239,15 @@ public static class ParticleEffectAssetJsonSerializer
             ["size"] = SaveVector2Range(initial.Size),
             ["start_color"] = SaveColorGradient(initial.StartColor),
         };
+
+        // Additive keys (ADR-0329): written only when they differ from their default.
+        if (!initial.VelocityAdd.IsZero)
+        {
+            node["velocity_add"] = SaveVector3Range(initial.VelocityAdd);
+        }
+
+        return node;
+    }
 
     private static ParticleInitialModule LoadInitial(JObject node)
     {
@@ -253,6 +263,7 @@ public static class ParticleEffectAssetJsonSerializer
         initial.AngularVelocity = LoadFloatRange(node["angular_velocity"] as JObject, initial.AngularVelocity);
         initial.Size = LoadVector2Range(node["size"] as JObject, initial.Size);
         initial.StartColor = LoadColorGradient(node["start_color"] as JObject, initial.StartColor);
+        initial.VelocityAdd = LoadVector3Range(node["velocity_add"] as JObject, initial.VelocityAdd);
         return initial;
     }
 
@@ -411,6 +422,25 @@ public static class ParticleEffectAssetJsonSerializer
         Vector2 min = node["min"] is { } minToken ? minToken.GetVector2() : fallback.Min;
         Vector2 max = node["max"] is { } maxToken ? maxToken.GetVector2() : fallback.Max;
         return new Vector2Range(min, max);
+    }
+
+    private static JObject SaveVector3Range(Vector3Range range)
+        => new()
+        {
+            ["min"] = SaveVector3(range.Min),
+            ["max"] = SaveVector3(range.Max),
+        };
+
+    private static Vector3Range LoadVector3Range(JObject node, Vector3Range fallback)
+    {
+        if (node == null)
+        {
+            return fallback;
+        }
+
+        Vector3 min = node["min"] is { } minToken ? minToken.GetVector3() : fallback.Min;
+        Vector3 max = node["max"] is { } maxToken ? maxToken.GetVector3() : fallback.Max;
+        return new Vector3Range(min, max);
     }
 
     private static JObject SaveFloatCurve(FloatCurve curve)

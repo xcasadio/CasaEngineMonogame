@@ -64,6 +64,33 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             particle.FlipX = flip.XProbability > 0.0f && random.NextFloat01() < flip.XProbability;
             particle.FlipY = flip.YProbability > 0.0f && random.NextFloat01() < flip.YProbability;
         }
+
+        // Drawn after everything else and only for a range that is not zero, so an emitter without it keeps the random sequence it
+        // always had, and one that has it keeps the other values of its particles.
+        Vector3Range velocityAdd = _definition.Initial.VelocityAdd;
+        if (!velocityAdd.IsZero)
+        {
+            Vector3 added = velocityAdd.Sample(ref random);
+            if (_definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
+            {
+                added = RotateWithoutScale(added, worldMatrix);
+            }
+
+            particle.InitialVelocity += added;
+            particle.Velocity = particle.InitialVelocity;
+        }
+    }
+
+    /// <summary>
+    /// Turns <paramref name="value"/> by the rotation part of <paramref name="matrix"/>: each row of its upper 3x3 block is
+    /// normalized, which removes the scale (a row that has no length is left as the identity row).
+    /// </summary>
+    private static Vector3 RotateWithoutScale(Vector3 value, Matrix matrix)
+    {
+        Vector3 right = NormalizeOrFallback(new Vector3(matrix.M11, matrix.M12, matrix.M13), Vector3.UnitX);
+        Vector3 up = NormalizeOrFallback(new Vector3(matrix.M21, matrix.M22, matrix.M23), Vector3.UnitY);
+        Vector3 backward = NormalizeOrFallback(new Vector3(matrix.M31, matrix.M32, matrix.M33), Vector3.UnitZ);
+        return right * value.X + up * value.Y + backward * value.Z;
     }
 
     public bool Update(ref Particle particle, float elapsedSeconds)

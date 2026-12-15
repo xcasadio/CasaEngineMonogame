@@ -1,0 +1,199 @@
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Particles.Serialization;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+namespace CasaEngine.Tests.Particles;
+
+/// <summary>The start velocity added per axis (ADR-0329 P4) and the uniform start size (ADR-0329 P6).</summary>
+public class ParticleStartVelocityTests
+{
+    [Fact]
+    public void VelocityAdd_StaysInsideTheBoundsOfEachAxis()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 10000);
+        definition.Initial.VelocityAdd = new Vector3Range(new Vector3(-1.0f, 2.0f, 0.5f), new Vector3(1.0f, 5.0f, 0.5f));
+        var emitter = new ParticleEmitterRuntime(definition, 5u);
+
+        Assert.Equal(10000, emitter.Emit(10000));
+
+        float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+        for (int index = 0; index < 10000; index++)
+        {
+            Vector3 velocity = emitter.Particles[index].InitialVelocity;
+            Assert.InRange(velocity.X, -1.0f, 1.0f);
+            Assert.InRange(velocity.Y, 2.0f, 5.0f);
+            Assert.Equal(0.5f, velocity.Z);
+            Assert.Equal(velocity, emitter.Particles[index].Velocity);
+            minX = MathF.Min(minX, velocity.X);
+            maxX = MathF.Max(maxX, velocity.X);
+            minY = MathF.Min(minY, velocity.Y);
+            maxY = MathF.Max(maxY, velocity.Y);
+        }
+
+        // The whole range is used, not a corner of it.
+        Assert.InRange(minX, -1.0f, -0.99f);
+        Assert.InRange(maxX, 0.99f, 1.0f);
+        Assert.InRange(minY, 2.0f, 2.03f);
+        Assert.InRange(maxY, 4.97f, 5.0f);
+    }
+
+    [Fact]
+    public void VelocityAdd_IsAddedToTheDirectionTimesTheSpeed()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 4);
+        definition.Initial.Speed = FloatRange.Constant(3.0f);
+        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1.0f, -0.5f, 2.0f));
+        var emitter = new ParticleEmitterRuntime(definition);
+
+        emitter.Emit(1);
+
+        Assert.Equal(new Vector3(1.0f, 2.5f, 2.0f), emitter.Particles[0].InitialVelocity);
+        Assert.Equal(new Vector3(1.0f, 2.5f, 2.0f), emitter.Particles[0].Velocity);
+    }
+
+    [Fact]
+    public void VelocityAdd_ZeroRange_DrawsNoRandomNumber()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.World, capacity: 100);
+        definition.Initial.Lifetime = new FloatRange(1.0f, 2.0f);
+        definition.Initial.Speed = new FloatRange(1.0f, 3.0f);
+        definition.Initial.Rotation = new FloatRange(0.0f, 360.0f);
+        definition.Initial.AngularVelocity = new FloatRange(-90.0f, 90.0f);
+        var emitter = new ParticleEmitterRuntime(definition, 77u)
+        {
+            WorldMatrix = Matrix.CreateScale(2.5f) * Matrix.CreateRotationY(0.5f),
+        };
+
+        emitter.Emit(100);
+
+        // A point shape and a constant size draw nothing: a particle draws its life, its speed, its rotation and its angular speed.
+        var replay = new ParticleRandom(77u);
+        for (int draw = 0; draw < 100 * 4; draw++)
+        {
+            replay.NextUInt();
+        }
+
+        Assert.Equal(replay.State, emitter.RandomState);
+    }
+
+    [Fact]
+    public void VelocityAdd_NotZero_IsDrawnLast_SoTheFirstParticleKeepsItsOtherValues()
+    {
+        ParticleEmitterDefinition without = CreateDefinition(ParticleSimulationSpace.Local, capacity: 50);
+        ParticleEmitterDefinition with = CreateDefinition(ParticleSimulationSpace.Local, capacity: 50);
+        foreach (ParticleEmitterDefinition definition in new[] { without, with })
+        {
+            definition.Initial.Lifetime = new FloatRange(1.0f, 2.0f);
+            definition.Initial.Speed = new FloatRange(1.0f, 3.0f);
+            definition.Initial.Rotation = new FloatRange(0.0f, 360.0f);
+        }
+
+        with.Initial.VelocityAdd = new Vector3Range(new Vector3(-1.0f, 0.0f, -1.0f), new Vector3(1.0f, 2.0f, 1.0f));
+        var a = new ParticleEmitterRuntime(without, 9u);
+        var b = new ParticleEmitterRuntime(with, 9u);
+        a.Emit(50);
+        b.Emit(50);
+
+        // The added velocity is drawn after every other value of a particle: only the first particle is certain to be unchanged,
+        // the draws that follow it start from a different state.
+        Assert.Equal(a.Particles[0].Lifetime, b.Particles[0].Lifetime);
+        Assert.Equal(a.Particles[0].Rotation, b.Particles[0].Rotation);
+        Assert.Equal(a.Particles[0].StartSize, b.Particles[0].StartSize);
+        Assert.InRange(b.Particles[0].InitialVelocity.Y - a.Particles[0].InitialVelocity.Y, -1e-5f, 2.0f + 1e-5f);
+    }
+
+    [Fact]
+    public void VelocityAdd_InWorldSpace_IsTurnedByTheRotationOfTheEntity_AndNotScaled()
+    {
+        Matrix rotation = Matrix.CreateFromYawPitchRoll(0.9f, -0.4f, 0.3f);
+        Vector3 added = new(2.0f, 1.0f, -0.5f);
+
+        Vector3 unscaled = InitialVelocity(rotation, added, ParticleSimulationSpace.World);
+        Vector3 scaled = InitialVelocity(Matrix.CreateScale(3.0f, 0.5f, 7.0f) * rotation * Matrix.CreateTranslation(4.0f, 5.0f, 6.0f), added, ParticleSimulationSpace.World);
+
+        AssertClose(Vector3.TransformNormal(added, rotation), unscaled);
+        AssertClose(unscaled, scaled);
+        Assert.Equal(added.Length(), scaled.Length(), 4);
+    }
+
+    [Fact]
+    public void VelocityAdd_InLocalSpace_IsNotTurned()
+    {
+        Matrix entity = Matrix.CreateScale(2.0f) * Matrix.CreateRotationY(1.2f);
+        Vector3 added = new(2.0f, 1.0f, -0.5f);
+
+        Assert.Equal(added, InitialVelocity(entity, added, ParticleSimulationSpace.Local));
+    }
+
+    [Fact]
+    public void VelocityAdd_Serialization_IsWrittenOnlyWhenNotZero_AndRoundTrips()
+    {
+        var plain = new ParticleEffectAsset();
+        plain.Emitters.Add(new ParticleEmitterDefinition());
+        var plainNode = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(plain, plainNode);
+        Assert.Null(plainNode["emitters"]![0]!["initial"]!["velocity_add"]);
+
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition();
+        emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(-1.0f, 0.5f, 0.0f), new Vector3(1.0f, 2.5f, 0.25f));
+        asset.Emitters.Add(emitter);
+        var node = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(asset, node);
+
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(node);
+        Assert.Equal(emitter.Initial.VelocityAdd, loaded.Emitters[0].Initial.VelocityAdd);
+        var again = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(loaded, again);
+        Assert.True(JToken.DeepEquals(node, again));
+    }
+
+    [Fact]
+    public void Vector3Range_NormalizesEachAxis_AndRejectsNonFiniteValues()
+    {
+        var range = new Vector3Range(new Vector3(4.0f, -2.0f, 0.0f), new Vector3(1.0f, 3.0f, 0.0f));
+
+        Assert.Equal(new Vector3(1.0f, -2.0f, 0.0f), range.Min);
+        Assert.Equal(new Vector3(4.0f, 3.0f, 0.0f), range.Max);
+        Assert.False(range.IsZero);
+        Assert.True(default(Vector3Range).IsZero);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Vector3Range(new Vector3(float.NaN, 0.0f, 0.0f), Vector3.Zero));
+    }
+
+    private static Vector3 InitialVelocity(Matrix entity, Vector3 added, ParticleSimulationSpace space)
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(space, capacity: 2);
+        definition.Initial.VelocityAdd = Vector3Range.Constant(added);
+        var emitter = new ParticleEmitterRuntime(definition) { WorldMatrix = entity };
+        emitter.Emit(1);
+        return emitter.Particles[0].InitialVelocity;
+    }
+
+    private static ParticleEmitterDefinition CreateDefinition(ParticleSimulationSpace space, int capacity)
+    {
+        var definition = new ParticleEmitterDefinition
+        {
+            MaxParticles = capacity,
+            Looping = false,
+        };
+        definition.Initial.Lifetime = FloatRange.Constant(1.0f);
+        definition.Initial.Speed = FloatRange.Constant(0.0f);
+        definition.Initial.Rotation = FloatRange.Constant(0.0f);
+        definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
+        definition.Initial.Size = Vector2Range.Constant(Vector2.One);
+        definition.Simulation.SimulationSpace = space;
+        return definition;
+    }
+
+    private static void AssertClose(Vector3 expected, Vector3 actual)
+    {
+        Assert.Equal(expected.X, actual.X, 4);
+        Assert.Equal(expected.Y, actual.Y, 4);
+        Assert.Equal(expected.Z, actual.Z, 4);
+    }
+}

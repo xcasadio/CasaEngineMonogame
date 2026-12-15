@@ -107,7 +107,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 - Note de validation (2026-12-15) : l'étape 0 est dans le commit précédent (`test(particles): capture the particle playback read identity...`, référence capturée sur le runtime d'avant tout changement : trois `.particle` du `SampleProject` et trois cercles par défaut (rayon 1, rayon 0, espace local), matrice identité et matrice d'entité, 60 pas, graine fixe, hachage FNV-1a des bits de chaque champ de chaque particule à chaque pas, tolérance nulle). `ParticlePlaybackIdentityTests` (12) passe après le changement. Nouveaux tests : arc 180° à rayon nul (10 000 tirages), tangage 90°, arc 90°, rotation de toutes les formes, cercle par défaut au bit près contre l'ancienne formule, arc 360 = défaut, validation, sérialisation (champs écrits seulement hors défaut). Build `CasaEngine.MonoGame.sln` : 0 erreur. `dotnet test` : 12 852 réussis ; un échec, `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (physique, sans rapport), qui passe seul et relancé.
 - Commit : `feat(particles): add an arc and an orientation to the emitter shape`
 
-### ⏳ T1.2 — Vitesse de départ ajoutée par axe
+### ✅ T1.2 — Vitesse de départ ajoutée par axe
 
 - Objectif : P4.
 - Fichiers : `Authoring/ParticleEmitterDefinition.cs` (`VelocityAdd`, type de plage Vector3 s'il n'existe pas), `Runtime/ParticleRuntimeModuleInterfaces.cs` (`Initialize`), sérialiseur, tests.
@@ -120,6 +120,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
      - en espace `World`, la composante est tournée par la rotation de l'entité, et son module ne dépend pas de l'échelle de l'entité ;
      - le test d'identité de T1.1 (dont la matrice mise à l'échelle) passe, tolérance nulle.
 - Validation : build, tests.
+- Note de validation (2026-12-15) : nouveau type `Vector3Range` (`Authoring/Vector3Range.cs`). La vitesse ajoutée est tirée **en dernier** dans `Initialize` (après la forme, la durée de vie, la vitesse, la taille, la rotation, la vitesse angulaire, l'image de départ et les miroirs) : une plage nulle ne tire rien, et une plage non nulle laisse intactes les autres valeurs de la première particule. En espace `World`, la rotation de l'entité est extraite en normalisant les trois lignes du bloc 3x3 de la matrice (sans `Decompose`, sans allocation). Tests (`ParticleStartVelocityTests`) : bornes par axe sur 10 000 tirages, somme avec `direction * speed`, plage nulle = aucun tirage (état aléatoire rejoué à la main), rotation et module indépendant de l'échelle en `World`, aucune rotation en `Local`, sérialisation. `ParticlePlaybackIdentityTests` passe, tolérance nulle (matrice mise à l'échelle comprise). Build `CasaEngine.MonoGame.sln` : 0 erreur. `dotnet test` : 12 860 réussis, 1 échec : `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (physique, sans rapport : n'utilise pas `AllocationWindow`, passe seul et avec sa classe).
 - Commit : `feat(particles): add a per-axis start velocity range`
 
 ### ⏳ T1.3 — Amortissement exponentiel par axe après le déplacement

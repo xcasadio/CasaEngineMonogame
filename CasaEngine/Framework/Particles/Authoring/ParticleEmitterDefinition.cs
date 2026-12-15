@@ -230,6 +230,13 @@ public sealed class ParticleInitialModule
 
     public Vector2Range Size { get; set; } = Vector2Range.Constant(Vector2.One);
 
+    /// <summary>
+    /// A velocity drawn per axis, in the axes of the emitter, and added to the start velocity (<c>direction * speed</c>); in
+    /// <see cref="ParticleSimulationSpace.World"/> space it is turned by the rotation of the entity, without its scale. The zero
+    /// range (default) draws nothing and adds nothing.
+    /// </summary>
+    public Vector3Range VelocityAdd { get; set; }
+
     public ColorGradient StartColor { get; set; } = ColorGradient.White;
 }
 
