@@ -627,7 +627,17 @@ public sealed class EffectAssetDemo : Demo
         _character.BaseTintColor = _initialBaseTint;
         _character.BaseTintAmount = _initialBaseTintAmount;
 
-        _playCount++;
+        // A restart before the first play ended keeps it the first play: its record starts over, so the later plays compare with a whole one.
+        if (_firstPlayDone)
+        {
+            _playCount++;
+        }
+        else
+        {
+            _playCount = 1;
+            _firstPlaySparks.Clear();
+        }
+
         _playStep = 0;
         _sparkComparison = _firstPlayDone ? "comparing with the first play" : "first play";
         _sparksSame = true;
@@ -694,7 +704,8 @@ public sealed class EffectAssetDemo : Demo
         string name = $"Effect '{effect.Name}' element {index}";
         for (int entityIndex = 0; entityIndex < _world!.Entities.Count; entityIndex++)
         {
-            if (_world.Entities[entityIndex].Name == name)
+            // StopEffects destroys the entities of the previous play, which stay in the world until its next update.
+            if (_world.Entities[entityIndex].Name == name && !_world.Entities[entityIndex].ToBeRemoved)
             {
                 return _world.Entities[entityIndex];
             }
