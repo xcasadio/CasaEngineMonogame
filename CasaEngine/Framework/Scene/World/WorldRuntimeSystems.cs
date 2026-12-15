@@ -71,6 +71,7 @@ public sealed class WorldRuntimeSystems
 
         director.IsReleased = true;
         director.Stop();
+        director.StopEffects();
         director.DetachRenderAttachedRoots();
         if (_walkDepth == 0)
         {
@@ -191,19 +192,21 @@ public sealed class WorldRuntimeSystems
     }
 
     /// <summary>
-    /// Poses the camera shots of the directors the world advances (ADR-0328 P7). The world calls it at the end of its update,
+    /// Poses the camera shots and advances the visual effects (ADR-0324 P8) of the directors the world advances (ADR-0328 P7). The world calls it at the end of its update,
     /// after its entities, so that a camera that follows a bone reads the bone of this update. A director on a game-driven clock
     /// poses its shots in its own <see cref="Cutscenes.CutsceneDirector.Step"/>.
     /// </summary>
     public void PoseCameraShots(FrameTime frameTime)
     {
         CutsceneDirector.PoseCameraShots(frameTime.DeltaTime);
+        CutsceneDirector.AdvanceEffects(frameTime.DeltaTime);
         for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
         {
             CutsceneDirector extra = _extraCutsceneDirectors[index];
             if (!extra.IsReleased && !extra.IsManualClock)
             {
                 extra.PoseCameraShots(frameTime.DeltaTime);
+                extra.AdvanceEffects(frameTime.DeltaTime);
             }
         }
     }
@@ -221,10 +224,12 @@ public sealed class WorldRuntimeSystems
                 if (!extra.IsReleased)
                 {
                     extra.Stop();
+                    extra.StopEffects();
                 }
             }
 
             CutsceneDirector.Stop();
+            CutsceneDirector.StopEffects();
         }
         finally
         {

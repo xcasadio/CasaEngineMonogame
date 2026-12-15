@@ -91,6 +91,7 @@ public static class CutsceneActionPropertyEditor
             SetVisibleCutsceneActionData setVisible => setVisible.FormatErrors,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.FormatErrors,
             CameraShotCutsceneActionData cameraShot => cameraShot.FormatErrors,
+            PlayEffectCutsceneActionData playEffect => playEffect.FormatErrors,
             _ => null,
         };
     }
@@ -285,6 +286,15 @@ public static class CutsceneActionPropertyEditor
                 NullableFlag<SetVisibleCutsceneActionData>("visible", a => a.Visible, (a, v) => a.Visible = v),
             ],
             [CutsceneActionTypes.CameraShot] = BuildCameraShotProperties(),
+            [CutsceneActionTypes.PlayEffect] =
+            [
+                Identifier<PlayEffectCutsceneActionData>("effect", a => a.EffectAssetId, (a, v) => a.EffectAssetId = v),
+                Text<PlayEffectCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<PlayEffectCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v),
+                Vector<PlayEffectCutsceneActionData>("offset", a => a.Offset, (a, v) => a.Offset = v).OmittedAtDefault(),
+                Flag<PlayEffectCutsceneActionData>("follow", a => a.Follow, (a, v) => a.Follow = v).OmittedAtDefault(),
+                Flag<PlayEffectCutsceneActionData>("wait", a => a.Wait, (a, v) => a.Wait = v).OmittedAtDefault(),
+            ],
             [CutsceneActionTypes.FadeEntity] =
             [
                 Text<FadeEntityCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),

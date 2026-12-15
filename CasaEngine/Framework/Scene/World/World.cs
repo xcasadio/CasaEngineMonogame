@@ -1572,6 +1572,39 @@ public sealed class World : ObjectBase
         }
     }
 
+    /// <summary>
+    /// Enters a runtime entity at once, the way <see cref="AddEntityReferenceImmediate"/> does, without an entity reference: the
+    /// entity is not part of what the world saves (ADR-0324, the elements of a visual effect). It is active at the end of the call
+    /// when it is enabled, so that an owner that advances its components in the same step finds them active. It leaves the world
+    /// through <see cref="Entity.Destroy"/> like any other entity.
+    /// </summary>
+    internal void AddRuntimeEntityImmediate(Entity entity)
+    {
+        System.Diagnostics.Debug.Assert(entity != null, "AddRuntimeEntityImmediate() : entity can't be null");
+        ThrowIfChildEntity(entity);
+        var addNotificationStarted = false;
+
+        try
+        {
+            entity.AttachDetachedComponents();
+            entity.Initialize();
+            _entities.Add(entity);
+            entity.ListingWorld = this;
+            entity.InitializeWithWorld(this);
+            MessageBus.RegisterEntity(entity);
+            AddInSpacePartitioning(entity);
+            SubscribeEntityTree(entity);
+            addNotificationStarted = true;
+            NotifyEntityAddedRecursive(entity);
+            entity.CompleteEntry();
+        }
+        catch (Exception)
+        {
+            RollBackFailedEntry(entity, addNotificationStarted);
+            throw;
+        }
+    }
+
     internal void RemoveEntityImmediate(Entity entity)
     {
         var entitiesToRemove = new List<EntityReference>();

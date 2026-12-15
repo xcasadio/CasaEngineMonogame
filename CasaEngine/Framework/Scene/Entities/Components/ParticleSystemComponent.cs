@@ -314,6 +314,9 @@ public class ParticleSystemComponent : SceneComponent
     }
 
     protected void RebuildRuntime(ParticleEffectAsset particleEffectAsset)
+        => RebuildRuntime(particleEffectAsset, particleEffectAsset.Seed);
+
+    private void RebuildRuntime(ParticleEffectAsset particleEffectAsset, uint randomSeed)
     {
         _particleEffectAsset = particleEffectAsset;
         _renderPackets.Clear();
@@ -321,7 +324,7 @@ public class ParticleSystemComponent : SceneComponent
         LastExtractedPacketCount = 0;
         LastExtractionCpuMilliseconds = 0.0;
         _lastUpdateSequence = -1;
-        _runtimeInstance = new ParticleRuntimeInstance(particleEffectAsset, particleEffectAsset.Seed)
+        _runtimeInstance = new ParticleRuntimeInstance(particleEffectAsset, randomSeed)
         {
             SimulationSpeed = SimulationSpeed,
             EmissionScale = EmissionScale,
@@ -349,6 +352,18 @@ public class ParticleSystemComponent : SceneComponent
         ArgumentNullException.ThrowIfNull(particleEffectAsset);
         ReleaseParticleEffectAssetHandle();
         RebuildRuntime(particleEffectAsset);
+    }
+
+    /// <summary>
+    /// Plays <paramref name="particleEffectAsset"/> with <paramref name="randomSeed"/> instead of the seed of the asset, so that
+    /// an effect that plays the same asset in several places (ADR-0324 P9) draws a different, reproducible sequence for each.
+    /// The asset is not acquired here: the caller owns it.
+    /// </summary>
+    public void SetParticleEffectAsset(ParticleEffectAsset particleEffectAsset, uint randomSeed)
+    {
+        ArgumentNullException.ThrowIfNull(particleEffectAsset);
+        ReleaseParticleEffectAssetHandle();
+        RebuildRuntime(particleEffectAsset, randomSeed);
     }
 
     public void ClearParticleEffectAsset()

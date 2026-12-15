@@ -77,6 +77,7 @@ public static class CutsceneRoles
             SetVisibleCutsceneActionData setVisible => setVisible.EntityName,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.EntityName,
             CameraShotCutsceneActionData cameraShot => cameraShot.EntityName,
+            PlayEffectCutsceneActionData playEffect => playEffect.EntityName,
             PlaySoundCutsceneActionData playSound => playSound.EntityName,
             _ => null,
         };

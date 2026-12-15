@@ -38,4 +38,5 @@ public static class CutsceneActionTypes
     public const string SetVisible = "SetVisible";
     public const string FadeEntity = "FadeEntity";
     public const string CameraShot = "CameraShot";
+    public const string PlayEffect = "PlayEffect";
 }

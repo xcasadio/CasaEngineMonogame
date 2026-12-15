@@ -246,6 +246,22 @@ public static class CutsceneReadOnlyDocumentBuilder
 
                 break;
 
+            case PlayEffectCutsceneActionData playEffectAction:
+                node.AddProperty("effect", playEffectAction.EffectAssetId.ToString());
+                if (!string.IsNullOrEmpty(playEffectAction.EntityName))
+                {
+                    node.AddProperty("entity", playEffectAction.EntityName);
+                }
+
+                if (!string.IsNullOrEmpty(playEffectAction.Bone))
+                {
+                    node.AddProperty("bone", playEffectAction.Bone);
+                }
+
+                node.AddProperty("follow", FormatBool(playEffectAction.Follow));
+                node.AddProperty("wait", FormatBool(playEffectAction.Wait));
+                break;
+
             case SetVisibleCutsceneActionData setVisibleAction:
                 node.AddProperty("entity", setVisibleAction.EntityName ?? string.Empty);
                 node.AddProperty("visible", setVisibleAction.Visible is { } visible ? FormatBool(visible) : string.Empty);

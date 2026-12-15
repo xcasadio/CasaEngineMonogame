@@ -83,6 +83,7 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["CameraShot.focus.target"] = new(CutsceneActionPropertySemantic.Entity),
         ["CameraShot.focus.blend.seconds"] = new(Minimum: 0),
         ["CameraShot.focus.blend.tolerance"] = new(Minimum: 0),
+        ["PlayEffect.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["FadeEntity.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["FadeEntity.opacity"] = new(Minimum: 0, Maximum: 1),
         ["FadeEntity.seconds"] = new(Minimum: 0),

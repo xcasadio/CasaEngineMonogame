@@ -9,6 +9,7 @@ using CasaEngine.Framework.Scene.World;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Input;
@@ -436,6 +437,29 @@ internal static class CutsceneActionCoroutineFactory
                     {
                         yield return null;
                     }
+
+                    break;
+                }
+
+            case PlayEffectCutsceneActionData playEffectAction:
+                {
+                    if (!TryStartPlayEffect(playEffectAction, world, owner, playToken, out VisualEffectRuntime playedEffect, out string playEffectFailure))
+                    {
+                        FailPlay(owner, playEffectFailure, playToken);
+                        yield break;
+                    }
+
+                    if (!playEffectAction.Wait)
+                    {
+                        break;
+                    }
+
+                    // Done on the step a Wait of the duration of the effect is done: the step before the one that ends the effect.
+                    do
+                    {
+                        yield return null;
+                    }
+                    while (!playedEffect.IsEnded && !playedEffect.EndsOnNextStep);
 
                     break;
                 }
@@ -1292,7 +1316,7 @@ internal static class CutsceneActionCoroutineFactory
     /// shared with the camera track that follows a bone, ADR-0320). Fails naming the entity and the bone, with the name of the
     /// action first, when the entity has no <see cref="SkinnedMeshComponent"/>, the mesh has no pose, or its skeleton has no such joint.
     /// </summary>
-    private static bool TryGetJointSource(string actionName, Entity entity, string entityName, string bone, out SoundSource source, out string failure)
+    internal static bool TryGetJointSource(string actionName, Entity entity, string entityName, string bone, out SoundSource source, out string failure)
     {
         source = default;
 
@@ -1429,18 +1453,39 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
+    /// <summary>Reads the play parameter <paramref name="name"/>; false when the play does not supply it.</summary>
+    internal delegate bool PlayParameterReader(string name, out float value);
+
     /// <summary>
     /// The offset of an anchor for this play (ADR-0328 P11): the offset of the file multiplied axis by axis by the three scale
     /// parameters, turned about the up axis of the world by the turn parameter in degrees, then added the three add
-    /// parameters. A parameter the play does not supply is a named error.
+    /// parameters. A parameter the play does not supply is a named error. Shared by the camera shots and the visual effects
+    /// (ADR-0324 P6), whose anchors are the same.
     /// </summary>
     private static bool TryResolveShotOffset(CameraShotPointData data, string pointName, World world, CutsceneDirector owner, string cutsceneName, out Vector3 offset, out string failure)
     {
-        offset = data.Offset;
-        failure = null;
-        if (data.OffsetScaleParameters.Count == 3)
+        if (TryResolveAnchorOffset(data.Offset, data.OffsetScaleParameters, data.OffsetTurnParameter, data.OffsetAddParameters, ResolveUp(world), owner.TryGetPlayParameter, out offset, out string missing))
         {
-            if (!TryReadShotParameters(data.OffsetScaleParameters, pointName, owner, cutsceneName, out Vector3 scale, out failure))
+            failure = null;
+            return true;
+        }
+
+        failure = MissingShotParameter(missing, cutsceneName);
+        return false;
+    }
+
+    /// <summary>
+    /// Works out the offset of an anchor from its file value and the names of the play parameters that adjust it, in that order:
+    /// multiply axis by axis (when three names are given), turn about <paramref name="up"/> by the turn parameter in degrees,
+    /// add (when three names are given). On a parameter the play does not supply, returns false and names it.
+    /// </summary>
+    internal static bool TryResolveAnchorOffset(Vector3 fileOffset, List<string> scaleNames, string turnName, List<string> addNames, Vector3 up, PlayParameterReader read, out Vector3 offset, out string missingParameter)
+    {
+        offset = fileOffset;
+        missingParameter = null;
+        if (scaleNames.Count == 3)
+        {
+            if (!TryReadParameterTriple(scaleNames, read, out Vector3 scale, out missingParameter))
             {
                 return false;
             }
@@ -1448,20 +1493,20 @@ internal static class CutsceneActionCoroutineFactory
             offset = new Vector3(offset.X * scale.X, offset.Y * scale.Y, offset.Z * scale.Z);
         }
 
-        if (!string.IsNullOrEmpty(data.OffsetTurnParameter))
+        if (!string.IsNullOrEmpty(turnName))
         {
-            if (!owner.TryGetPlayParameter(data.OffsetTurnParameter, out float degrees))
+            if (!read(turnName, out float degrees))
             {
-                failure = MissingShotParameter(data.OffsetTurnParameter, cutsceneName);
+                missingParameter = turnName;
                 return false;
             }
 
-            offset = Vector3.Transform(offset, Quaternion.CreateFromAxisAngle(ResolveUp(world), MathHelper.ToRadians(degrees)));
+            offset = Vector3.Transform(offset, Quaternion.CreateFromAxisAngle(up, MathHelper.ToRadians(degrees)));
         }
 
-        if (data.OffsetAddParameters.Count == 3)
+        if (addNames.Count == 3)
         {
-            if (!TryReadShotParameters(data.OffsetAddParameters, pointName, owner, cutsceneName, out Vector3 add, out failure))
+            if (!TryReadParameterTriple(addNames, read, out Vector3 add, out missingParameter))
             {
                 return false;
             }
@@ -1472,25 +1517,25 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
-    private static bool TryReadShotParameters(List<string> names, string pointName, CutsceneDirector owner, string cutsceneName, out Vector3 value, out string failure)
+    private static bool TryReadParameterTriple(List<string> names, PlayParameterReader read, out Vector3 value, out string missingParameter)
     {
         value = default;
-        failure = null;
-        if (!owner.TryGetPlayParameter(names[0], out float x))
+        missingParameter = null;
+        if (!read(names[0], out float x))
         {
-            failure = MissingShotParameter(names[0], cutsceneName);
+            missingParameter = names[0];
             return false;
         }
 
-        if (!owner.TryGetPlayParameter(names[1], out float y))
+        if (!read(names[1], out float y))
         {
-            failure = MissingShotParameter(names[1], cutsceneName);
+            missingParameter = names[1];
             return false;
         }
 
-        if (!owner.TryGetPlayParameter(names[2], out float z))
+        if (!read(names[2], out float z))
         {
-            failure = MissingShotParameter(names[2], cutsceneName);
+            missingParameter = names[2];
             return false;
         }
 
@@ -1774,6 +1819,56 @@ internal static class CutsceneActionCoroutineFactory
     /// Takes a hold on the camera track an action names (ADR-0326): by id or by name, of the <c>cameratrack</c> type, loaded
     /// through the asset cache. Says why it cannot, naming the action and the value; nothing is held then.
     /// </summary>
+    /// <summary>
+    /// Starts the effect of a PlayEffect action (ADR-0324 P7): the anchor of the action is the one of the elements that have none of
+    /// their own; without an entity the offset is a position of the world. The effect holds its asset until it ends.
+    /// </summary>
+    private static bool TryStartPlayEffect(PlayEffectCutsceneActionData action, World world, CutsceneDirector owner, int playToken, out VisualEffectRuntime effect, out string failure)
+    {
+        effect = null;
+        AssetContentManager assets = world.Game?.AssetContentManager;
+        if (assets == null)
+        {
+            failure = $"PlayEffect: effect {action.EffectAssetId} cannot be loaded, this world has no game to load assets with.";
+            return false;
+        }
+
+        AssetHandle<VisualEffectAsset> handle;
+        try
+        {
+            handle = assets.Acquire<VisualEffectAsset>(action.EffectAssetId);
+        }
+        catch (Exception exception)
+        {
+            failure = $"PlayEffect: effect {action.EffectAssetId} cannot be loaded: {exception.Message}";
+            return false;
+        }
+
+        var anchor = new EffectAnchorData { Follow = action.Follow };
+        if (string.IsNullOrEmpty(action.EntityName))
+        {
+            anchor.Position = action.Offset;
+        }
+        else
+        {
+            anchor.Target = action.EntityName;
+            anchor.Bone = action.Bone;
+            anchor.Offset = action.Offset;
+        }
+
+        effect = owner.StartPlayEffect(handle.Asset, anchor, playToken, out string reason);
+        if (effect == null)
+        {
+            handle.Dispose();
+            failure = $"PlayEffect: {reason}";
+            return false;
+        }
+
+        effect.AssetHandle = handle;
+        failure = null;
+        return true;
+    }
+
     private static bool TryAcquireCameraTrack(World world, string actionName, string trackName, out AssetHandle<CameraTrackAsset> handle, out string failure)
     {
         handle = null;
@@ -2478,7 +2573,7 @@ internal static class CutsceneActionCoroutineFactory
         return false;
     }
 
-    private static Entity FindEntityByName(World world, string entityName)
+    internal static Entity FindEntityByName(World world, string entityName)
     {
         for (int index = 0; index < world.Entities.Count; index++)
         {

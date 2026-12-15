@@ -2,7 +2,7 @@
 
 > **Status:** Partial
 > **Verified against:** `c8089e264`
-> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 34 actions, their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), extra directors, directors on a game-driven clock, failures, events and limits.
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 35 actions, their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), extra directors, directors on a game-driven clock, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`, `SetVisibleCutsceneActionData`, `FadeEntityCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
 Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md), the game-driven clock in [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md), its parallel branches in [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md), the start time of a clip in [ADR-0305](../decisions/0305-cutscene-clips-may-start-at-a-given-time.md), the presence of an entity in [ADR-0319](../decisions/0319-a-cutscene-may-show-hide-and-fade-an-entity.md). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
@@ -79,6 +79,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `PlayVideoSprite`, `StartVideoSprite` | `entity` | see their sections | |
 | `PlayCameraTrack`, `StartCameraTrack` | `entity` (required), `track` (optional), `follow` and `bone` (`PlayCameraTrack` only, optional) | `PlayCameraTrack`, until the track ends | play a camera track; see "PlayCameraTrack and StartCameraTrack" |
 | `CameraShot` | `entity` (required), `eye`, `focus` (points, at least one), `wait` (true) | with `wait: true`, until the longest transition ends | aims a virtual camera: an eye and a focus point, each with its own transition; see "CameraShot" |
+| `PlayEffect` | `effect` (required, a `.vfx` asset), `entity`, `bone`, `offset`, `follow` (true), `wait` (true) | with `wait: true`, until the effect ends | plays a visual effect at an anchor; see "PlayEffect" |
 
 `OpenScreen`, `PlayVideo`, `ChangeWorld` and `ExitOnInput` address the running game: without a running game (`World.Game` null) the play fails, and the effect host (below) can refuse them. Their details are in [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene). Under external view management (the editor) `OpenScreen` and `PlayVideo` open nothing and end at once. The colours of `FadeScreenFrames` use the array form described under "Fields".
 
@@ -538,6 +539,21 @@ A transition goes from the live value of the point to its new value; a followed 
 - Demo: `CutsceneCameraShotDemo` (cut, ease, a followed bone, a damped return to rest, on a clock the demo advances at 15 steps per second). Tests: `CameraShotBlendTests`, `CameraShotSerializationTests`, `CameraShotCutsceneActionTests` and `CameraShotEditorTests`.
 
 ---
+
+## PlayEffect and live visual effects (ADR-0324)
+
+`PlayEffect` plays a `.vfx` visual effect (elements: `mesh`, `particles`, `bound_meshes`; see ADR-0324 for the asset) from a cutscene. The anchor of the action (`entity` or `$role`, an optional `bone`, an `offset`, `follow`) is the anchor of the elements of the effect that have none of their own; without an `entity` the `offset` is a position of the world. `follow: true` reads the anchor at every step, `false` reads it once when the element starts. The play parameters of the cutscene are given to the effect: a parameter the effect declares and the play does not supply takes its default, and the parameter `seed` sets the seed of the random draws (the seed of an element is the seed of the effect plus its index).
+
+```json
+{ "type": "PlayEffect", "effect": "00000000-0000-0000-0000-000000000000", "entity": "$caster", "bone": "Hand", "offset": [0, 0.5, 0], "wait": true }
+```
+
+- **Clock.** On a game-driven clock an effect counts whole steps: it shows its step 0 when it starts, and each `Step()` shows the next one; an effect started during a `Step()` shows its step 0 after that step and its step 1 after the next one. Time is `step / rate`, an element lives from `start` inclusive to `end` exclusive, and the effect from 0 inclusive to its duration exclusive. Without a step clock the effect follows the time of the world, after the world update.
+- **`wait`.** With `wait: true` the action ends on the step where a `Wait` of the duration of the effect would end; with `false` it ends at once and the effect goes on.
+- **Ownership.** An effect started by the action belongs to the play: it stops when the play ends or is stopped. `CutsceneDirector.PlayEffect(asset, anchor, roles, parameters)` starts an effect that no play owns: it advances at every `Step()` even when the director plays nothing, survives a new `Play()` and the end of the play, and ends at its duration, by `StopEffect(id)` or by `StopEffects()`. It returns 0 and keeps the reason in `LastEffectFailure` when it cannot start.
+- **Ending.** A stop destroys the entities of the `mesh` and `particles` elements and gives back the properties a `bound_meshes` element changed, except for an element marked `keep_at_end`.
+- **Failures.** The play ends `Failed`, with a message that begins with `PlayEffect:`, when the effect cannot be loaded or is not valid, when an entity or a bone is missing, when an element has no anchor and the action gives none, or when a `bound_meshes` target has no skinned mesh. The validator refuses a missing `effect`, a `bone` without `entity` and an undeclared `$role`. A `bound_meshes` element does not take a `color` track: a skinned mesh has the base tint (`tint_color`, `tint_amount`), not a colour multiplier.
+- Code: `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`, `PlayEffectCutsceneActionData`. Tests: `VisualEffectRuntimeTests`, `PlayEffectSerializationTests`.
 
 ## Editor
 

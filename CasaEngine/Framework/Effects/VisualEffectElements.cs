@@ -123,7 +123,8 @@ public static class VisualEffectProperties
 
     /// <summary>
     /// True when an element of this type can animate the property: a mesh takes every property but the layering; the
-    /// meshes of an entity take every property but the scale; a particle element takes the scale and the visibility.
+    /// meshes of an entity take every property but the scale and the colour (a skinned mesh has the base tint, not a colour
+    /// multiplier: use <c>tint_color</c> and <c>tint_amount</c>); a particle element takes the scale and the visibility.
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
@@ -131,7 +132,7 @@ public static class VisualEffectProperties
         {
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering,
             VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible,
-            VisualEffectElementType.BoundMeshes => property != VisualEffectProperty.Scale,
+            VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color),
             _ => false,
         };
     }
@@ -246,7 +247,7 @@ public sealed class EffectAnchorData
     /// <summary>The offset added to the source, in world axes and meters. Zero by default.</summary>
     public Vector3 Offset { get; set; }
 
-    /// <summary>True (default) reads the source at every update; false reads it once when the effect starts.</summary>
+    /// <summary>True (default) reads the source at every update; false reads it once when the element starts.</summary>
     public bool Follow { get; set; } = true;
 
     /// <summary>Three play parameter names (x, y, z) that multiply the offset axis by axis. Empty when not used.</summary>

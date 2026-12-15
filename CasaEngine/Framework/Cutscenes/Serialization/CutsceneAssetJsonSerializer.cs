@@ -137,6 +137,36 @@ public static class CutsceneAssetJsonSerializer
                 node["actions"] = SaveActions(repeatAction.Actions);
                 break;
 
+            case PlayEffectCutsceneActionData playEffectAction:
+                node["effect"] = playEffectAction.EffectAssetId.ToString();
+                if (!string.IsNullOrEmpty(playEffectAction.EntityName))
+                {
+                    node["entity"] = playEffectAction.EntityName;
+                }
+
+                if (!string.IsNullOrEmpty(playEffectAction.Bone))
+                {
+                    node["bone"] = playEffectAction.Bone;
+                }
+
+                if (playEffectAction.Offset != Vector3.Zero)
+                {
+                    node["offset"] = SaveVector3(playEffectAction.Offset);
+                }
+
+                // Each flag only when it leaves its default, so that a file without them is written back as it was.
+                if (!playEffectAction.Follow)
+                {
+                    node["follow"] = false;
+                }
+
+                if (!playEffectAction.Wait)
+                {
+                    node["wait"] = false;
+                }
+
+                break;
+
             case PlaySoundCutsceneActionData playSoundAction:
                 node["sound_asset_id"] = playSoundAction.SoundAssetId.ToString();
                 node["volume"] = playSoundAction.Volume;
@@ -625,6 +655,7 @@ public static class CutsceneAssetJsonSerializer
                 TimeoutSeconds = node["timeout_seconds"]?.GetSingle() ?? 0f,
             },
             CutsceneActionTypes.PlaySound => LoadPlaySound(node),
+            CutsceneActionTypes.PlayEffect => LoadPlayEffect(node),
             CutsceneActionTypes.PlayMusic => LoadPlayMusic(node),
             CutsceneActionTypes.StopMusic => new StopMusicCutsceneActionData
             {
@@ -672,6 +703,20 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.CameraShot => LoadCameraShot(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
+    }
+
+    private static PlayEffectCutsceneActionData LoadPlayEffect(JObject node)
+    {
+        var action = new PlayEffectCutsceneActionData
+        {
+            EffectAssetId = node["effect"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
+        };
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Bone = ReadString(node, "bone", action.FormatErrors);
+        action.Offset = ReadVector3(node, "offset", action.FormatErrors) ?? Vector3.Zero;
+        action.Follow = ReadBoolean(node, "follow", action.FormatErrors) ?? true;
+        action.Wait = ReadBoolean(node, "wait", action.FormatErrors) ?? true;
+        return action;
     }
 
     private static PlaySoundCutsceneActionData LoadPlaySound(JObject node)

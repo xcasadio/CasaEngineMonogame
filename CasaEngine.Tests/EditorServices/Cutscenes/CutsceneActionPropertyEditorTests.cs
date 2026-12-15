@@ -70,9 +70,9 @@ public sealed class CutsceneActionPropertyEditorTests
             var action = CreateAction(type);
             foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
             {
-                // The last enum name is never the default of an optional key, so Save writes it. A camera shot leaves a key
-                // out at its default (ADR-0328), so its flags, which default to true, take their other value.
-                bool otherFlag = type == CutsceneActionTypes.CameraShot && property.Kind == CutsceneActionPropertyKind.Boolean;
+                // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0328) and a
+                // visual effect (ADR-0324) leave a key out at its default, so their flags, which default to true, take their other value.
+                bool otherFlag = type is CutsceneActionTypes.CameraShot or CutsceneActionTypes.PlayEffect && property.Kind == CutsceneActionPropertyKind.Boolean;
                 property.SetValue(action, property.Kind == CutsceneActionPropertyKind.Enum || otherFlag ? Samples(property).Last() : Sample(property));
             }
 
@@ -383,7 +383,7 @@ public sealed class CutsceneActionPropertyEditorTests
     }
 
     [Fact]
-    public void GetFormatErrors_ExistsForTheTwentyFourActionClassesThatCarryOne()
+    public void GetFormatErrors_ExistsForTheTwentyFiveActionClassesThatCarryOne()
     {
         string[] withErrors =
         [
@@ -394,6 +394,7 @@ public sealed class CutsceneActionPropertyEditorTests
             CutsceneActionTypes.StartCameraTrack,
             CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event, CutsceneActionTypes.PlayClip, CutsceneActionTypes.FaceEntity, CutsceneActionTypes.MoveRelative,
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
+            CutsceneActionTypes.PlayEffect,
         ];
 
         foreach (string type in ActionTypes)

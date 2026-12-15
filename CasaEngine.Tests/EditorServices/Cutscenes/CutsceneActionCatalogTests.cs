@@ -155,6 +155,7 @@ public sealed class CutsceneActionCatalogTests
             ["RestoreTransform"] = "RestoreTransform  (none)",
             ["SetVisible"] = "SetVisible  (none) → ?",
             ["FadeEntity"] = "FadeEntity  (none) → ? over 0 s",
+            ["PlayEffect"] = "PlayEffect  (none)",
         };
 
         foreach (string type in AllTypes)

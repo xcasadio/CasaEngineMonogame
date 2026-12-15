@@ -2,6 +2,7 @@ using System.Collections;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -43,6 +44,12 @@ public sealed class CutsceneDirector
     private readonly List<CameraShotRuntime> _cameraShots = [];
     private long _shotTick;
     private float _lastShotDelta;
+
+    // The visual effects this director advances (ADR-0324 P8): the ones a PlayEffect action started, which belong to the play,
+    // and the ones PlayEffect(...) started, which do not. Kept and reused; ended effects leave it at the end of the phase.
+    private readonly List<VisualEffectRuntime> _effects = [];
+    private int _nextEffectId;
+    private bool _effectPhaseDone = true;
 
     public CutsceneDirector(World world)
     {
@@ -194,6 +201,7 @@ public sealed class CutsceneDirector
         }
 
         _isStepping = true;
+        _effectPhaseDone = false;
         try
         {
             int playToken = _playToken;
@@ -203,11 +211,14 @@ public sealed class CutsceneDirector
             _manualStepIndex++;
             PoseDrivenCameraTracks();
             PoseCameraShots(delta);
+            AdvanceEffects(delta);
+            _effectPhaseDone = true;
             AdvancePlayClock(playToken, delta);
         }
         finally
         {
             _isStepping = false;
+            _effectPhaseDone = true;
         }
     }
 
@@ -713,6 +724,7 @@ public sealed class CutsceneDirector
         }
 
         EndCameraShots();
+        StopPlayEffects();
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
@@ -892,6 +904,175 @@ public sealed class CutsceneDirector
         }
 
         _cameraShots.RemoveRange(kept, _cameraShots.Count - kept);
+    }
+
+    /// <summary>
+    /// The phase that advances the visual effects (ADR-0324 P8), after the camera shots: at the end of <see cref="Step"/> on a
+    /// game-driven clock, one step for each effect, and for a director the world advances at the end of the update of the world,
+    /// by <c>WorldRuntimeSystems.PoseCameraShots</c>, by the time of that update. An effect started during the coroutines of the
+    /// step shows its first picture after that step and its second one after the next (P5). Effects that ended leave the list.
+    /// Allocates nothing.
+    /// </summary>
+    internal void AdvanceEffects(float delta)
+    {
+        if (_effects.Count == 0)
+        {
+            return;
+        }
+
+        int kept = 0;
+        for (int index = 0; index < _effects.Count; index++)
+        {
+            VisualEffectRuntime effect = _effects[index];
+            if (effect.SkipNextAdvance)
+            {
+                effect.SkipNextAdvance = false;
+            }
+            else if (_manualCoroutines != null)
+            {
+                effect.AdvanceStep();
+            }
+            else
+            {
+                effect.Advance(delta);
+            }
+
+            if (!effect.IsEnded)
+            {
+                _effects[kept++] = effect;
+            }
+        }
+
+        _effects.RemoveRange(kept, _effects.Count - kept);
+    }
+
+    /// <summary>
+    /// Plays a visual effect (ADR-0324 P7) that no cutscene owns: it advances with this director even when the director plays
+    /// nothing, survives a new <see cref="Play(CutsceneAsset)"/> and the end of the play, and ends at its duration or by
+    /// <see cref="StopEffect"/> or <see cref="StopEffects"/>. On a director with a game-driven clock it shows its first picture
+    /// at once and its next one at each <see cref="Step"/>, except that an effect started during a <see cref="Step"/> (by a
+    /// handler of <see cref="Ended"/>, say) shows its second picture after the next step, not after the same one.
+    /// </summary>
+    /// <param name="asset">The effect to play. Its elements are built now; the asset is not kept once the effect ended.</param>
+    /// <param name="anchor">The anchor of the elements that have none of their own; may be null when every one has its own.</param>
+    /// <param name="roles">The entities the <c>$role</c> references of the effect and of its anchor name; copied. May be null.</param>
+    /// <param name="parameters">The values of the parameters of the effect, and the play parameter <c>seed</c>; copied. May be null.</param>
+    /// <returns>The identifier of the effect, positive; 0 when it could not start, the reason being logged and kept in <see cref="LastEffectFailure"/>.</returns>
+    public int PlayEffect(
+        VisualEffectAsset asset,
+        EffectAnchorData anchor = null,
+        IReadOnlyDictionary<string, Entity> roles = null,
+        IReadOnlyDictionary<string, float> parameters = null)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        if (IsReleased)
+        {
+            throw new InvalidOperationException("This CutsceneDirector was released by its world and cannot play effects.");
+        }
+
+        VisualEffectRuntime effect = StartEffect(asset, anchor, roles, parameters, 0, out string failure);
+        if (effect == null)
+        {
+            LastEffectFailure = failure;
+            Logs.WriteWarning($"Visual effect '{asset.Name}' does not start: {failure}");
+            return 0;
+        }
+
+        LastEffectFailure = null;
+        return effect.Id;
+    }
+
+    /// <summary>Why the last <see cref="PlayEffect(VisualEffectAsset, EffectAnchorData, IReadOnlyDictionary{string, Entity}, IReadOnlyDictionary{string, float})"/> did not start, or null when it started.</summary>
+    public string LastEffectFailure { get; private set; }
+
+    /// <summary>The number of visual effects this director advances, the ones of the play included.</summary>
+    public int EffectCount => _effects.Count;
+
+    /// <summary>True while the effect <paramref name="effectId"/> plays on this director.</summary>
+    public bool IsEffectPlaying(int effectId)
+    {
+        for (int index = 0; index < _effects.Count; index++)
+        {
+            if (_effects[index].Id == effectId && !_effects[index].IsEnded)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Stops the effect <paramref name="effectId"/> now (see <see cref="VisualEffectRuntime.Stop"/>); does nothing for an id that is not playing.</summary>
+    public void StopEffect(int effectId)
+    {
+        for (int index = 0; index < _effects.Count; index++)
+        {
+            VisualEffectRuntime effect = _effects[index];
+            if (effect.Id == effectId)
+            {
+                _effects.RemoveAt(index);
+                effect.Stop();
+                return;
+            }
+        }
+    }
+
+    /// <summary>Stops every effect of this director now, the ones of the play and the others.</summary>
+    public void StopEffects()
+    {
+        while (_effects.Count > 0)
+        {
+            VisualEffectRuntime effect = _effects[^1];
+            _effects.RemoveAt(_effects.Count - 1);
+            effect.Stop();
+        }
+    }
+
+    /// <summary>Starts an effect for a <c>PlayEffect</c> action of the play identified by <paramref name="playToken"/>; it ends with that play.</summary>
+    internal VisualEffectRuntime StartPlayEffect(VisualEffectAsset asset, EffectAnchorData anchor, int playToken, out string failure)
+        => StartEffect(asset, anchor, _roleBindings, _playParameters, playToken, out failure);
+
+    private VisualEffectRuntime StartEffect(
+        VisualEffectAsset asset,
+        EffectAnchorData anchor,
+        IReadOnlyDictionary<string, Entity> roles,
+        IReadOnlyDictionary<string, float> parameters,
+        int playToken,
+        out string failure)
+    {
+        VisualEffectRuntime effect = VisualEffectRuntime.Start(
+            _world,
+            asset,
+            anchor,
+            roles,
+            parameters,
+            IsManualClock ? StepsPerSecond : 0,
+            playToken,
+            string.IsNullOrEmpty(asset.Name) ? asset.Id.ToString() : asset.Name,
+            out failure);
+        if (effect == null)
+        {
+            return null;
+        }
+
+        effect.Id = ++_nextEffectId;
+        effect.SkipNextAdvance = _manualCoroutines != null && _isStepping && !_effectPhaseDone;
+        _effects.Add(effect);
+        return effect;
+    }
+
+    // The effects of the play that ends: nothing of a play outlives it.
+    private void StopPlayEffects()
+    {
+        for (int index = _effects.Count - 1; index >= 0; index--)
+        {
+            VisualEffectRuntime effect = _effects[index];
+            if (effect.PlayToken != 0)
+            {
+                _effects.RemoveAt(index);
+                effect.Stop();
+            }
+        }
     }
 
     private void EndCameraShots()

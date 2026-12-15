@@ -76,6 +76,28 @@ public static class CutsceneValidator
 
                 break;
 
+            case PlayEffectCutsceneActionData playEffectAction:
+                if (playEffectAction.EffectAssetId == Guid.Empty)
+                {
+                    result.AddError(path, "PlayEffect.effect is required.");
+                }
+
+                ReportFormatError("entity", playEffectAction.FormatErrors, path, "PlayEffect", result);
+                ReportFormatError("bone", playEffectAction.FormatErrors, path, "PlayEffect", result);
+                ReportFormatError("offset", playEffectAction.FormatErrors, path, "PlayEffect", result);
+                ReportFormatError("follow", playEffectAction.FormatErrors, path, "PlayEffect", result);
+                ReportFormatError("wait", playEffectAction.FormatErrors, path, "PlayEffect", result);
+
+                // The bone is a bone of the entity the effect is placed at.
+                if (string.IsNullOrEmpty(playEffectAction.EntityName)
+                    && !playEffectAction.FormatErrors.ContainsKey("entity")
+                    && !string.IsNullOrEmpty(playEffectAction.Bone))
+                {
+                    result.AddError(path, "PlayEffect.bone needs an entity.");
+                }
+
+                break;
+
             case PlaySoundCutsceneActionData playSoundAction:
                 if (playSoundAction.SoundAssetId == Guid.Empty)
                 {
