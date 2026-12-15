@@ -326,6 +326,14 @@ public class ParticleEffectAdditionsTests
         {
             Assert.Null(emitter["flip"]);
             Assert.Null(emitter["renderer"]!["camera_offset"]);
+
+            // Nor the keys of ADR-0329.
+            Assert.Null(emitter["shape"]!["arc_degrees"]);
+            Assert.Null(emitter["shape"]!["rotation_degrees"]);
+            Assert.Null(emitter["shape"]!["direction_from_angle"]);
+            Assert.Null(emitter["initial"]!["velocity_add"]);
+            Assert.Null(emitter["initial"]!["uniform_size"]);
+            Assert.Null(emitter["simulation"]!["damping"]);
         }
 
         AssertFileValuesKept(original, JObject.Parse(written.ToString()), "$");
@@ -334,6 +342,146 @@ public class ParticleEffectAdditionsTests
         var rewritten = new JObject();
         ParticleEffectAssetJsonSerializer.Save(reloaded, rewritten);
         Assert.True(JToken.DeepEquals(JObject.Parse(written.ToString()), JObject.Parse(rewritten.ToString())));
+    }
+
+    [Fact]
+    public void Serialization_FileWithTheShapeAndVelocityAdditions_IsReadAndWrittenBackIdentically()
+    {
+        const string text = """
+            {
+              "id": "6f1d3b64-6c1e-4d7e-9a6b-0b7a2f1c9d10",
+              "name": "Dust Trail",
+              "type": "ParticleEffectAsset",
+              "version": 2,
+              "schema_version": 2,
+              "emitters": [
+                {
+                  "name": "Dust",
+                  "enabled": true,
+                  "duration": 1.0,
+                  "looping": false,
+                  "start_delay": 0.0,
+                  "max_particles": 64,
+                  "emission": { "rate_over_time": 15.0, "bursts": [] },
+                  "shape": {
+                    "shape_type": "Circle",
+                    "size": { "x": 1.0, "y": 1.0, "z": 1.0 },
+                    "radius": 0.0,
+                    "angle_degrees": 25.0,
+                    "emit_from_shell": false,
+                    "arc_degrees": 140.0,
+                    "rotation_degrees": { "x": 90.0, "y": 0.0, "z": 0.0 },
+                    "direction_from_angle": true
+                  },
+                  "initial": {
+                    "lifetime": { "min": 0.5, "max": 0.8 },
+                    "speed": { "min": 0.5, "max": 1.0 },
+                    "rotation": { "min": 0.0, "max": 0.0 },
+                    "angular_velocity": { "min": 0.0, "max": 0.0 },
+                    "size": { "min": { "x": 0.2, "y": 0.2 }, "max": { "x": 0.6, "y": 0.6 } },
+                    "start_color": { "color_keys": [ { "time": 0.0, "color": { "r": 255, "g": 255, "b": 255, "a": 255 } } ], "alpha_keys": [] },
+                    "velocity_add": { "min": { "x": 0.0, "y": 0.5, "z": 0.0 }, "max": { "x": 0.0, "y": 1.5, "z": 0.0 } },
+                    "uniform_size": true
+                  },
+                  "simulation": {
+                    "simulation_space": "World",
+                    "gravity": { "x": 0.0, "y": -9.81, "z": 0.0 },
+                    "gravity_scale": 0.0,
+                    "drag": 0.0,
+                    "size_over_lifetime": { "keys": [ { "time": 0.0, "value": 1.0 } ] },
+                    "alpha_over_lifetime": { "keys": [ { "time": 0.0, "value": 1.0 } ] },
+                    "velocity_over_lifetime": { "keys": [ { "time": 0.0, "value": 1.0 } ] },
+                    "color_over_lifetime": { "color_keys": [ { "time": 0.0, "color": { "r": 255, "g": 255, "b": 255, "a": 255 } } ], "alpha_keys": [] },
+                    "damping": { "x": 2.5, "y": 0.0, "z": 2.5 }
+                  },
+                  "renderer": {
+                    "render_mode": "Billboard",
+                    "texture_asset_id": "00000000-0000-0000-0000-000000000000",
+                    "flipbook": { "columns": 1, "rows": 1, "frame_count": 1, "random_start_frame": false, "frames_per_second": 0.0, "frame_over_lifetime": { "keys": [ { "time": 0.0, "value": 0.0 } ] } },
+                    "blend_mode": "Alpha",
+                    "sort_mode": "None",
+                    "depth_test": true,
+                    "depth_write": false,
+                    "render_queue": 3000,
+                    "layer": 0,
+                    "always_visible": false
+                  }
+                }
+              ]
+            }
+            """;
+        JObject original = JObject.Parse(text);
+        var asset = new ParticleEffectAsset();
+        asset.Load(original);
+
+        ParticleEmitterDefinition emitter = asset.Emitters[0];
+        Assert.Equal(140.0f, emitter.Shape.ArcDegrees);
+        Assert.Equal(new Vector3(90.0f, 0.0f, 0.0f), emitter.Shape.RotationDegrees);
+        Assert.True(emitter.Shape.DirectionFromAngle);
+        Assert.Equal(new Vector3Range(new Vector3(0.0f, 0.5f, 0.0f), new Vector3(0.0f, 1.5f, 0.0f)), emitter.Initial.VelocityAdd);
+        Assert.True(emitter.Initial.UniformSize);
+        Assert.Equal(new Vector3(2.5f, 0.0f, 2.5f), emitter.Simulation.Damping);
+        Assert.Empty(asset.Validate());
+
+        var written = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(asset, written);
+        AssertFileValuesKept(original, JObject.Parse(written.ToString()), "$");
+        foreach (string key in new[] { "arc_degrees", "rotation_degrees", "direction_from_angle" })
+        {
+            Assert.NotNull(written["emitters"]![0]!["shape"]![key]);
+        }
+
+        Assert.NotNull(written["emitters"]![0]!["initial"]!["velocity_add"]);
+        Assert.NotNull(written["emitters"]![0]!["initial"]!["uniform_size"]);
+        Assert.NotNull(written["emitters"]![0]!["simulation"]!["damping"]);
+        var reloaded = new ParticleEffectAsset();
+        reloaded.Load(JObject.Parse(written.ToString()));
+        var rewritten = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(reloaded, rewritten);
+        Assert.True(JToken.DeepEquals(JObject.Parse(written.ToString()), JObject.Parse(rewritten.ToString())));
+    }
+
+    [Fact]
+    public void Step_UsingTheShapeAndVelocityAdditions_AllocatesNothing()
+    {
+        var definition = new ParticleEmitterDefinition { Looping = true, Duration = 2.0f, MaxParticles = 128 };
+        definition.Emission.RateOverTime = 30.0f;
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.2f, CountMin = 1, CountMax = 3 });
+        definition.Shape.ShapeType = ParticleShapeType.Circle;
+        definition.Shape.Radius = 0.0f;
+        definition.Shape.ArcDegrees = 140.0f;
+        definition.Shape.RotationDegrees = new Vector3(90.0f, 20.0f, 0.0f);
+        definition.Shape.DirectionFromAngle = true;
+        definition.Initial.Lifetime = new FloatRange(0.3f, 0.5f);
+        definition.Initial.Speed = new FloatRange(0.5f, 1.0f);
+        definition.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.2f), new Vector2(0.6f, 0.6f));
+        definition.Initial.UniformSize = true;
+        definition.Initial.VelocityAdd = new Vector3Range(new Vector3(0.0f, 0.5f, 0.0f), new Vector3(0.0f, 1.5f, 0.0f));
+        definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        definition.Simulation.Damping = new Vector3(2.5f, 0.0f, 2.5f);
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(definition);
+        var instance = new ParticleRuntimeInstance(asset, 5u)
+        {
+            WorldMatrix = Matrix.CreateScale(2.0f) * Matrix.CreateRotationY(0.7f) * Matrix.CreateTranslation(1.0f, 2.0f, 3.0f),
+        };
+        instance.Play();
+
+        // The first steps compile the code of every path (births, deaths, bursts); the 100 steps measured then allocate nothing.
+        for (int step = 0; step < 40; step++)
+        {
+            instance.Step(15);
+        }
+
+        long before = AllocationWindow.Start();
+        for (int step = 0; step < 100; step++)
+        {
+            instance.Step(15);
+        }
+
+        long after = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(0L, after - before);
+        Assert.True(instance.AliveCount > 0);
     }
 
     private static void AssertFileValuesKept(JToken fromFile, JToken written, string path)
