@@ -133,6 +133,29 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Renaming_A_Parameter_To_A_Name_Another_Parameter_Has_Is_Refused()
+    {
+        var (panel, _) = Open();
+        Assert.True(panel.AddParameter());
+        Assert.True(panel.AddParameter());
+        panel.FlushPendingRefresh();
+        string first = panel.Asset!.Parameters[0].Name;
+        string second = panel.Asset!.Parameters[1].Name;
+
+        Assert.False(panel.RenameParameter(1, first));
+        Assert.Equal(second, panel.Asset!.Parameters[1].Name);
+        Assert.NotEmpty(panel.StatusMessage);
+
+        Assert.True(panel.RenameParameter(1, "power"));
+        Assert.Equal(["power"], panel.Asset!.Parameters.Skip(1).Select(parameter => parameter.Name));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(second, panel.Asset!.Parameters[1].Name);
+        Assert.Equal(2, panel.Asset!.Parameters.Count);
+    }
+
+    [Fact]
     public void A_Key_Edit_Writes_Through_The_History()
     {
         var (panel, _) = Open();

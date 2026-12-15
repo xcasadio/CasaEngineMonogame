@@ -66,6 +66,25 @@ public sealed class VisualEffectAssetEditingTests
     }
 
     [Fact]
+    public void TryRenameParameter_RefusesANameAnotherParameterHasAndAnUnknownIndex()
+    {
+        VisualEffectAsset effect = NewEffect();
+        effect.Parameters.Add(new VisualEffectParameter("power", 2f));
+        effect.Parameters.Add(new VisualEffectParameter("size", 3f));
+
+        Assert.False(VisualEffectAssetEditing.TryRenameParameter(effect, 1, "power", out string duplicate));
+        Assert.NotEmpty(duplicate);
+        Assert.False(VisualEffectAssetEditing.TryRenameParameter(effect, 2, "other", out string unknown));
+        Assert.NotEmpty(unknown);
+        Assert.Equal("size", effect.Parameters[1].Name);
+
+        Assert.True(VisualEffectAssetEditing.TryRenameParameter(effect, 1, "size", out _));
+        Assert.True(VisualEffectAssetEditing.TryRenameParameter(effect, 1, "scale", out _));
+        Assert.Equal("scale", effect.Parameters[1].Name);
+        Assert.Equal(3f, effect.Parameters[1].DefaultValue);
+    }
+
+    [Fact]
     public void AddTrack_StartsWithOneKeyThatHoldsTheValueTheElementHasWithoutTrack()
     {
         var mesh = new VisualEffectMeshElement();

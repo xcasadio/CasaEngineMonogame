@@ -534,6 +534,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return null;
         }, rebuildInspector: true);
 
+    internal bool RenameParameter(int index, string name)
+        => TryEdit("Parameter name", () => VisualEffectAssetEditing.TryRenameParameter(_asset!, index, name, out string error) ? null : error, rebuildInspector: true);
+
     internal bool RemoveParameter(int index)
         => TryEdit("Remove parameter", () => VisualEffectAssetEditing.TryRemoveParameter(_asset!, index) ? null : "There is no such parameter.", rebuildInspector: true);
 
@@ -800,12 +803,14 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             var group = parameters.Group($"parameter{parameterIndex}", $"Parameter {parameterIndex + 1}  {_asset.Parameters[parameterIndex].Name}");
             group.Property(
                 "name",
-                Property(
-                    "Parameter name",
-                    () => ParameterAt(parameterIndex)?.Name ?? string.Empty,
-                    value => SetParameter(parameterIndex, parameter => parameter.Name = value),
-                    string.Empty,
-                    rebuild: true),
+                new InspectorProperty<string>(
+                        () => ParameterAt(parameterIndex)?.Name ?? string.Empty,
+                        value =>
+                        {
+                            RenameParameter(parameterIndex, value);
+                            return true;
+                        })
+                    .WithDefaultValue(string.Empty),
                 "Name");
             group.Property(
                 "default",

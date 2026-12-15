@@ -83,6 +83,34 @@ public static class VisualEffectAssetEditing
         return added;
     }
 
+    /// <summary>
+    /// Renames a parameter. Refused when no parameter has that index or when another parameter already has the name: the .vfx
+    /// file keys the parameters by name, so two of them under one name would merge into one when the effect is written.
+    /// </summary>
+    public static bool TryRenameParameter(VisualEffectAsset asset, int index, string name, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (index < 0 || index >= asset.Parameters.Count)
+        {
+            error = "There is no such parameter.";
+            return false;
+        }
+
+        for (int other = 0; other < asset.Parameters.Count; other++)
+        {
+            if (other != index && asset.Parameters[other].Name == name)
+            {
+                error = $"Another parameter is already named '{name}'.";
+                return false;
+            }
+        }
+
+        asset.Parameters[index].Name = name;
+        error = string.Empty;
+        return true;
+    }
+
     public static bool TryRemoveParameter(VisualEffectAsset asset, int index)
     {
         ArgumentNullException.ThrowIfNull(asset);
