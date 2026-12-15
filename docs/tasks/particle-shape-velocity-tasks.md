@@ -81,11 +81,12 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR-0329 et index
+### ✅ T0.1 — ADR-0329 et index
 
 - Objectif : enregistrer P1 à P6 tels que l'auteur les aura confirmés.
 - Fichiers : `docs/decisions/0329-particle-arc-axis-velocity-damping-uniform-size.md` (`Proposed`), `docs/decisions/README.md`, `docs/tasks/README.md` (ligne de ce plan).
 - Validation : relecture ; aucun code.
+- Note de validation (2026-12-15) : ADR-0329 écrite (`Proposed`, P1 à P7) et ajoutée à l'index de `docs/decisions/README.md` ; la ligne du plan dans `docs/tasks/README.md` existait déjà. Relue, aucun nom de jeu ni de projet client.
 - Commit : `docs(particles): record the arc, per-axis velocity and damping and uniform size decision (ADR-0329)`
 
 ## Phase 1 — Runtime et format
