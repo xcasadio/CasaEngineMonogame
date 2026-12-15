@@ -37,15 +37,30 @@ public static class ParticleShapeSampler
                 direction = Vector3.UnitY;
                 break;
         }
+
+        Vector3 rotation = shape.RotationDegrees;
+        if (rotation != Vector3.Zero)
+        {
+            Quaternion orientation = Quaternion.CreateFromYawPitchRoll(
+                MathHelper.ToRadians(rotation.Y),
+                MathHelper.ToRadians(rotation.X),
+                MathHelper.ToRadians(rotation.Z));
+            position = Vector3.Transform(position, orientation);
+            direction = Vector3.Transform(direction, orientation);
+        }
     }
 
     private static void SampleCircle(ParticleShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
     {
-        float angle = random.NextFloat(0.0f, TwoPi);
+        float arcDegrees = shape.ArcDegrees;
+        float angleRange = arcDegrees > 0.0f && arcDegrees < 360.0f ? TwoPi * (arcDegrees / 360.0f) : TwoPi;
+        float angle = random.NextFloat(0.0f, angleRange);
         float radius = MathF.Max(0.0f, shape.Radius);
         float distance = shape.EmitFromShell ? radius : MathF.Sqrt(random.NextFloat01()) * radius;
         position = new Vector3(MathF.Cos(angle) * distance, MathF.Sin(angle) * distance, 0.0f);
-        direction = NormalizeOrFallback(position, Vector3.UnitY);
+        direction = shape.DirectionFromAngle
+            ? new Vector3(MathF.Cos(angle), MathF.Sin(angle), 0.0f)
+            : NormalizeOrFallback(position, Vector3.UnitY);
     }
 
     private static void SampleBox(ParticleShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)

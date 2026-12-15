@@ -180,7 +180,8 @@ public static class ParticleEffectAssetJsonSerializer
     }
 
     private static JObject SaveShape(ParticleShapeModule shape)
-        => new()
+    {
+        var node = new JObject
         {
             ["shape_type"] = shape.ShapeType.ToString(),
             ["size"] = SaveVector3(shape.Size),
@@ -188,6 +189,25 @@ public static class ParticleEffectAssetJsonSerializer
             ["angle_degrees"] = shape.AngleDegrees,
             ["emit_from_shell"] = shape.EmitFromShell,
         };
+
+        // Additive keys (ADR-0329): written only when they differ from their default.
+        if (shape.ArcDegrees != 360.0f)
+        {
+            node["arc_degrees"] = shape.ArcDegrees;
+        }
+
+        if (shape.RotationDegrees != Vector3.Zero)
+        {
+            node["rotation_degrees"] = SaveVector3(shape.RotationDegrees);
+        }
+
+        if (shape.DirectionFromAngle)
+        {
+            node["direction_from_angle"] = true;
+        }
+
+        return node;
+    }
 
     private static ParticleShapeModule LoadShape(JObject node)
     {
@@ -202,6 +222,9 @@ public static class ParticleEffectAssetJsonSerializer
         shape.Radius = node["radius"]?.GetSingle() ?? shape.Radius;
         shape.AngleDegrees = node["angle_degrees"]?.GetSingle() ?? shape.AngleDegrees;
         shape.EmitFromShell = node["emit_from_shell"]?.GetBoolean() ?? shape.EmitFromShell;
+        shape.ArcDegrees = node["arc_degrees"]?.GetSingle() ?? shape.ArcDegrees;
+        shape.RotationDegrees = node["rotation_degrees"] is { } rotationToken ? rotationToken.GetVector3() : shape.RotationDegrees;
+        shape.DirectionFromAngle = node["direction_from_angle"]?.GetBoolean() ?? shape.DirectionFromAngle;
         return shape;
     }
 

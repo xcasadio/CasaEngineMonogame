@@ -91,7 +91,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 
 ## Phase 1 — Runtime et format
 
-### 🚧 T1.1 — Arc, orientation et direction de la forme
+### ✅ T1.1 — Arc, orientation et direction de la forme
 
 - Objectif : P1, P2 et P3.
 - Fichiers : `Authoring/ParticleEmitterDefinition.cs` (`ArcDegrees`, `RotationDegrees`, validation), `Runtime/ParticleShapeSampler.cs`, `Serialization/ParticleEffectAssetJsonSerializer.cs`, `CasaEngine.Tests/Particles/ParticleShapeSamplerTests.cs`.
@@ -104,6 +104,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
      - la même chose tournée de 90° en tangage : l'arc est dans le plan horizontal ;
      - un cercle aux champs par défaut tire les mêmes positions et les mêmes directions qu'avant, comparées au bit près, à graine égale (dont le test d'identité de l'étape 0).
 - Validation : build, tests.
+- Note de validation (2026-12-15) : l'étape 0 est dans le commit précédent (`test(particles): capture the particle playback read identity...`, référence capturée sur le runtime d'avant tout changement : trois `.particle` du `SampleProject` et trois cercles par défaut (rayon 1, rayon 0, espace local), matrice identité et matrice d'entité, 60 pas, graine fixe, hachage FNV-1a des bits de chaque champ de chaque particule à chaque pas, tolérance nulle). `ParticlePlaybackIdentityTests` (12) passe après le changement. Nouveaux tests : arc 180° à rayon nul (10 000 tirages), tangage 90°, arc 90°, rotation de toutes les formes, cercle par défaut au bit près contre l'ancienne formule, arc 360 = défaut, validation, sérialisation (champs écrits seulement hors défaut). Build `CasaEngine.MonoGame.sln` : 0 erreur. `dotnet test` : 12 852 réussis ; un échec, `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (physique, sans rapport), qui passe seul et relancé.
 - Commit : `feat(particles): add an arc and an orientation to the emitter shape`
 
 ### ⏳ T1.2 — Vitesse de départ ajoutée par axe
@@ -200,4 +201,4 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 
 ## Points ouverts
 
-- **O1** (lecture seulement, voir « Hors périmètre »). L'entité d'un élément `particles` d'un `.vfx` porte-t-elle une rotation venue de l'ancre ? ADR-0324 P6 donne au `mesh` une rotation propre, pas aux particules. Si non, `rotation_degrees` (P3) suffit à orienter l'arc. À lire en T1.1, avant d'écrire la démo.
+- **O1** (lecture seulement, voir « Hors périmètre »). L'entité d'un élément `particles` d'un `.vfx` porte-t-elle une rotation venue de l'ancre ? ADR-0324 P6 donne au `mesh` une rotation propre, pas aux particules. Si non, `rotation_degrees` (P3) suffit à orienter l'arc. À lire en T1.1, avant d'écrire la démo. **Lu le 2026-12-15 (T1.1) : non.** `VisualEffectRuntime.Place` ne pose que `LocalPosition` sur l'entité d'un élément `particles` (`VisualEffectRuntime.cs:672-691`), sans rotation venue de l'ancre : `rotation_degrees` (P3) suffit à orienter l'arc.

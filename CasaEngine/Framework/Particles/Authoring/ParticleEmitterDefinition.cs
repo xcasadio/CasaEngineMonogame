@@ -164,8 +164,36 @@ public sealed class ParticleShapeModule
 
     public bool EmitFromShell { get; set; }
 
+    /// <summary>
+    /// The arc of a <see cref="ParticleShapeType.Circle"/>, in degrees, in ]0, 360] (default 360, the whole circle): the angle of a
+    /// birth is drawn in [0, arc[. Other shapes ignore it.
+    /// </summary>
+    public float ArcDegrees { get; set; } = 360.0f;
+
+    /// <summary>
+    /// The orientation of the shape, in degrees about X (pitch), Y (yaw) and Z (roll), default zero. It turns the position and the
+    /// direction of a birth, before the matrix of the entity. Every shape uses it.
+    /// </summary>
+    public Vector3 RotationDegrees { get; set; }
+
+    /// <summary>
+    /// True makes a <see cref="ParticleShapeType.Circle"/> emit along its drawn angle, <c>(cos a, sin a, 0)</c>, even for a
+    /// radius of zero; false (default) emits away from the centre, along the position of the birth.
+    /// </summary>
+    public bool DirectionFromAngle { get; set; }
+
     internal void Validate(List<string> errors, string label)
     {
+        if (!IsFinite(ArcDegrees) || ArcDegrees <= 0.0f || ArcDegrees > 360.0f)
+        {
+            errors.Add($"{label} shape arc must be greater than 0 and at most 360 degrees.");
+        }
+
+        if (!IsFinite(RotationDegrees.X) || !IsFinite(RotationDegrees.Y) || !IsFinite(RotationDegrees.Z))
+        {
+            errors.Add($"{label} shape rotation must be finite.");
+        }
+
         if (!IsFinite(Size.X) || !IsFinite(Size.Y) || !IsFinite(Size.Z)
             || Size.X < 0.0f || Size.Y < 0.0f || Size.Z < 0.0f)
         {
