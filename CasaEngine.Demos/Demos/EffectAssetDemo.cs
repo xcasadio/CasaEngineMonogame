@@ -1,0 +1,817 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using CasaEngine.Core.Logging;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Engine.Primitives.ThreeD;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Effects.Serialization;
+using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using TextureAsset = CasaEngine.Framework.Assets.Textures.Texture;
+
+namespace CasaEngine.Demos.Demos;
+
+/// <summary>
+/// Visual effect assets (<c>.vfx</c>, ADR-0324) played by a director on a game-driven clock of 15 steps per second. Three effects
+/// are built in code, written to <c>Effects/</c> in the project folder as <c>.vfx</c> files, read back from those files and played:
+/// <list type="number">
+/// <item>a skinned character takes a red tint that changes at every step for 14 steps, then disappears (<c>bound_meshes</c>);</item>
+/// <item>an additive mesh with vertex colours grows from 0 to 3 times its size in 14 steps while its opacity falls to 0 (<c>mesh</c>);</item>
+/// <item>a textured mesh grows and fades, an impact flipbook plays 5 images of 2 steps each, and one spark is born at every step from
+/// step 2 to step 15, lives 8 steps and is flipped at random (<c>mesh</c> and two <c>particles</c> elements).</item>
+/// </list>
+/// The effects are started by <see cref="CutsceneDirector.PlayEffect(VisualEffectAsset, EffectAnchorData, IReadOnlyDictionary{string, Entity}, IReadOnlyDictionary{string, float})"/>
+/// and advance only when the demo calls <see cref="CutsceneDirector.Step"/>; the world never advances them. The log and the screen
+/// give the values of each step. The sparks are drawn from a fixed seed: every play gives the same sparks, and the demo compares each
+/// play with the first one.
+/// <para/>
+/// The models, the textures and the two particle systems the effects refer to are made by the demo and held in the asset manager
+/// under fixed ids, so the <c>.vfx</c> files name them but the editor cannot resolve them: the files are for reading and for the
+/// format, not for an editor preview.
+/// <para/>
+/// Types to look at: <see cref="VisualEffectAsset"/>, <see cref="VisualEffectMeshElement"/>, <see cref="VisualEffectParticlesElement"/>,
+/// <see cref="VisualEffectBoundMeshesElement"/>, <see cref="EffectTrack"/>, <see cref="EffectAnchorData"/>.
+/// </summary>
+public sealed class EffectAssetDemo : Demo
+{
+    private const int StepsPerSecond = 15;
+    private const int RestartDelaySteps = 20;
+    private const int TraceLineCount = 9;
+    private const uint SparkSeed = 7u;
+    private const string CharacterName = "EffectCharacter";
+    private const string EffectsFolder = "Effects";
+    private const string PauseStepVariable = "CASAENGINE_EFFECT_DEMO_PAUSE_STEP";
+
+    private static readonly Guid GlowModelId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a01");
+    private static readonly Guid BlockModelId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a02");
+    private static readonly Guid ImpactImageId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a03");
+    private static readonly Guid ImpactTextureId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a04");
+    private static readonly Guid SparkImageId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a05");
+    private static readonly Guid SparkTextureId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a06");
+    private static readonly Guid ImpactParticlesId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a07");
+    private static readonly Guid SparkParticlesId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a08");
+
+    private static readonly Vector3 CharacterPosition = new(-4.2f, 0f, 0f);
+    private static readonly Vector3 GlowPosition = new(0f, 1.4f, 0f);
+    private static readonly Vector3 ImpactPosition = new(4.2f, 1.2f, 0f);
+    private static readonly Vector3 CameraEye = new(0f, 2.6f, 12.5f);
+    private static readonly Vector3 CameraFocus = new(0f, 1.2f, 0f);
+
+    private readonly List<string> _trace = [];
+    private readonly List<Vector3> _firstPlaySparks = [];
+    private readonly List<IDisposable> _holds = [];
+    private readonly StringBuilder _traceText = new(1024);
+    private CasaEngineGame _game;
+    private World _world;
+    private CutsceneDirector _director;
+    private SkinnedMeshComponent _character;
+    private Entity _characterEntity;
+    private Entity _cameraEntity;
+    private VisualEffectAsset _fadeEffect;
+    private VisualEffectAsset _glowEffect;
+    private VisualEffectAsset _impactEffect;
+    private Vector3 _initialBaseTint;
+    private float _initialBaseTintAmount;
+    private Entity _glowEntity;
+    private Entity _blockEntity;
+    private Entity _impactEntity;
+    private Entity _sparksEntity;
+    private double _accumulatedSeconds;
+    private bool _setupPending;
+    private bool _paused;
+    private int _restartCountdown = -1;
+    private int _playStep;
+    private bool _firstPlayDone;
+    private int _playCount;
+    private string _sparkComparison = "first play";
+    private bool _sparksSame = true;
+    private int _pauseAtStep = -1;
+
+    public override string Title => "Visual effect asset demo";
+
+    public override string Description =>
+        "Three visual effect assets (.vfx) built in code, written to files, read back and played by a director on a clock the demo " +
+        "advances at 15 steps per second: a character that takes a red tint then disappears, an additive mesh that grows and fades, " +
+        "and a textured mesh with an impact flipbook and random sparks. The log gives the values of each step.";
+
+    public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
+    {
+        DemoControl.ForActions("play the three effects again from the start", "Cutscene.Restart"),
+        DemoControl.ForActions("pause or resume the clock", "Cutscene.Stop"),
+        DemoControl.ForActions("while paused, advance the clock by one step", "Cutscene.Reset"),
+    };
+
+    public override IReadOnlyList<string> Highlights { get; } = new[]
+    {
+        "Left: the character takes a tint of red that changes at every step for 14 steps, then it is hidden at step 14 and stays hidden.",
+        "Centre: a mesh with vertex colours, in additive blend and without lighting, grows from 0 to 3 times its size in 14 steps while its opacity falls to 0.",
+        "Right: a textured box grows and fades, an impact ring plays 5 images of 2 steps each, and a spark is born at every step from step 2 to step 15, lives 8 steps and may be flipped.",
+        "The effects move by whole steps (15 per second): a key at k/15 s is reached exactly at step k, and nothing moves when the clock is paused.",
+        "Every play uses the seed 7: the sparks are the same at every play, and the screen says so.",
+    };
+
+    public override string DocumentationPath => "docs/engine/demos-check-notes.md";
+
+    // A dark background so the additive effects show, and the usual light rig for the character and the ground.
+    public override void ConfigureSceneLighting(World world)
+    {
+        DemoSceneLightRig.AddLegacyDirectionalRig(world);
+        var environmentSettings = world.EnvironmentSettings;
+        environmentSettings.Type = EnvironmentType.None;
+        environmentSettings.BackgroundMode = EnvironmentBackgroundMode.SolidColor;
+        environmentSettings.BackgroundColor = new Color(14, 16, 28);
+        environmentSettings.BackgroundCubemap = null;
+        environmentSettings.SpecularEnvironmentCubemap = null;
+        environmentSettings.AmbientColor = Vector3.One;
+        environmentSettings.AmbientIntensity = 0.55f;
+        environmentSettings.SpecularIntensity = 0.0f;
+        environmentSettings.MarkDirty();
+    }
+
+    public override void Initialize(CasaEngineGame game)
+    {
+        _game = game;
+        _world = game.GameManager.CurrentWorld;
+
+        var riggedModel = game.AssetContentManager.LoadFromFile<RiggedModel>(@"SkinnedMesh\Soldier.glb");
+        var skinnedMesh = new SkinnedMesh();
+        skinnedMesh.SetRiggedModel(riggedModel);
+        _character = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, CastShadows = false, ReceiveShadows = false };
+        _character.LocalPosition = CharacterPosition;
+        _characterEntity = new Entity { Name = CharacterName, RootComponent = _character };
+        _world.AddEntity(_characterEntity);
+
+        var ground = new Entity { Name = "EffectGround" };
+        var groundComponent = new StaticModelComponent { StaticModel = StaticModel.CreateFromPrimitive(new BoxPrimitive(18f, 0.08f, 8f)) };
+        groundComponent.StaticModel.Meshes[0].Initialize(game.GraphicsDevice);
+        groundComponent.StaticModel.Meshes[0].Material = new LitDiffuseMaterial { DiffuseColor = new Color(60, 66, 86) };
+        groundComponent.Position = new Vector3(0f, -0.04f, 0f);
+        ground.RootComponent = groundComponent;
+        _world.AddEntity(ground);
+
+        _director = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
+        _setupPending = true;
+
+        // For a capture: the clock pauses once the first play reaches this step.
+        _pauseAtStep = int.TryParse(Environment.GetEnvironmentVariable(PauseStepVariable), NumberStyles.Integer, CultureInfo.InvariantCulture, out int pauseStep)
+            ? pauseStep
+            : -1;
+    }
+
+    // Created after Initialize, as the camera entity of the shot demos is.
+    public override CameraComponent CreateCamera(CasaEngineGame game)
+    {
+        var entity = new Entity { Name = "EffectCamera" };
+        var camera = new PerspectiveCameraComponent();
+        entity.RootComponent = camera;
+        entity.Initialize();
+        game.GameManager.CurrentWorld.AddEntity(entity);
+        _cameraEntity = entity;
+        return camera;
+    }
+
+    public override void InitializeCamera(CameraComponent camera)
+    {
+        camera.SetPositionAndTarget(CameraEye, CameraFocus);
+    }
+
+    public override void Update(GameTime gameTime)
+    {
+        if (_director == null)
+        {
+            return;
+        }
+
+        if (_setupPending && _characterEntity?.World != null && _cameraEntity?.World != null)
+        {
+            _setupPending = false;
+            Setup();
+            PlayFromStart();
+        }
+
+        if (_fadeEffect == null)
+        {
+            return;
+        }
+
+        if (DemoInput.WasPressed(_game, "Cutscene.Restart"))
+        {
+            PlayFromStart();
+        }
+
+        if (DemoInput.WasPressed(_game, "Cutscene.Stop"))
+        {
+            _paused = !_paused;
+            _accumulatedSeconds = 0d;
+        }
+
+        if (_paused)
+        {
+            if (DemoInput.WasPressed(_game, "Cutscene.Reset"))
+            {
+                StepOnce();
+            }
+
+            return;
+        }
+
+        // The game's own clock: whole steps of 1/15 s, the remainder kept for the next frame.
+        _accumulatedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+        double stepSeconds = 1d / StepsPerSecond;
+        while (_accumulatedSeconds >= stepSeconds)
+        {
+            _accumulatedSeconds -= stepSeconds;
+            StepOnce();
+        }
+    }
+
+    public override void PostDraw(CasaEngineGame game, GameTime gameTime)
+    {
+        var spriteBatch = game.Renderer2DComponent?.SpriteBatch;
+        if (spriteBatch == null || _director == null)
+        {
+            return;
+        }
+
+        var font = game.FontSystem.GetFont(14);
+        _traceText.Clear();
+        _traceText.Append("=== Visual effects, ").Append(StepsPerSecond).Append(" steps per second, play ").Append(_playCount)
+            .Append(", step ").Append(_playStep).Append(_paused ? " (paused)" : string.Empty).AppendLine(" ===");
+        _traceText.Append("sparks, seed ").Append(SparkSeed).Append(": ").AppendLine(_sparkComparison);
+        for (int index = 0; index < _trace.Count; index++)
+        {
+            _traceText.AppendLine(_trace[index]);
+        }
+
+        spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+        font.DrawText(spriteBatch, _traceText.ToString(), new Vector2(10f, 10f), Color.White);
+        spriteBatch.End();
+    }
+
+    public override void Clean()
+    {
+        if (_director != null)
+        {
+            _director.StopEffects();
+            _world?.RuntimeSystems.ReleaseCutsceneDirector(_director);
+        }
+
+        // The assets made by the demo are given back: the asset manager frees them when the world changes.
+        for (int index = 0; index < _holds.Count; index++)
+        {
+            _holds[index].Dispose();
+        }
+
+        _holds.Clear();
+        _trace.Clear();
+        _firstPlaySparks.Clear();
+        _director = null;
+        _character = null;
+        _characterEntity = null;
+        _cameraEntity = null;
+        _fadeEffect = null;
+        _glowEffect = null;
+        _impactEffect = null;
+        _glowEntity = null;
+        _blockEntity = null;
+        _impactEntity = null;
+        _sparksEntity = null;
+        _world = null;
+        _game = null;
+        _accumulatedSeconds = 0d;
+        _setupPending = false;
+        _paused = false;
+        _restartCountdown = -1;
+        _playStep = 0;
+        _playCount = 0;
+        _firstPlayDone = false;
+        _sparkComparison = "first play";
+        _sparksSame = true;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The assets the effects refer to, and the effects themselves
+    // ---------------------------------------------------------------------------------------------------------------
+
+    // Run once the world is loaded: the asset manager frees an asset nobody holds when a world change starts, so the demo
+    // holds what it makes for as long as it plays.
+    private void Setup()
+    {
+        AssetContentManager assets = _game!.AssetContentManager;
+        GraphicsDevice device = _game.GraphicsDevice;
+
+        Hold(assets, GlowModelId, CreateGlowModel());
+        Hold(assets, BlockModelId, CreateBlockModel(assets));
+
+        Hold(assets, ImpactImageId, CreateImpactImage(device));
+        Hold(assets, ImpactTextureId, new TextureAsset(ImpactImageId, device));
+        Hold(assets, SparkImageId, CreateSparkImage(device));
+        Hold(assets, SparkTextureId, new TextureAsset(SparkImageId, device));
+        Hold(assets, ImpactParticlesId, CreateImpactParticles());
+        Hold(assets, SparkParticlesId, CreateSparkParticles());
+
+        // The effects are written as files and read back: what plays is what the file says.
+        _fadeEffect = WriteAndReload(CreateFadeEffect(), "character_fade.vfx");
+        _glowEffect = WriteAndReload(CreateGlowEffect(), "expanding_glow.vfx");
+        _impactEffect = WriteAndReload(CreateImpactEffect(), "impact_sparks.vfx");
+
+        _initialBaseTint = _character.BaseTintColor;
+        _initialBaseTintAmount = _character.BaseTintAmount;
+        _character.PlayAnimation(0);
+    }
+
+    private void Hold<T>(AssetContentManager assets, Guid id, T asset) where T : class
+    {
+        assets.Replace(id, asset);
+        _holds.Add(assets.Acquire<T>(id));
+    }
+
+    // A sphere whose vertex colours go from orange at the bottom to pale yellow at the top.
+    private static StaticModel CreateGlowModel()
+    {
+        StaticModel model = StaticModel.CreateFromPrimitive(new SpherePrimitive(1f, 20), "Glow");
+        StaticModelMesh mesh = model.Meshes[0];
+        var colors = new Color[mesh.GetVertices().Count];
+        for (int index = 0; index < colors.Length; index++)
+        {
+            float height = mesh.GetVertices()[index].Normal.Y * 0.5f + 0.5f;
+            colors[index] = Color.Lerp(new Color(255, 70, 20), new Color(255, 235, 160), height);
+        }
+
+        mesh.SetColors(colors);
+        mesh.Material = new LitDiffuseMaterial { DiffuseColor = Color.White };
+        return model;
+    }
+
+    // A box with the checker image of the demos project.
+    private static StaticModel CreateBlockModel(AssetContentManager assets)
+    {
+        StaticModel model = StaticModel.CreateFromPrimitive(new BoxPrimitive(1f, 1f, 1f), "Block");
+        model.Meshes[0].Material = new LitDiffuseMaterial
+        {
+            BasColor = assets.LoadFromFile<Texture2D>("checkboard.png"),
+            DiffuseColor = Color.White,
+        };
+        return model;
+    }
+
+    // Five images side by side, 64 x 64 each: a ring that widens and thins out.
+    private static Texture2D CreateImpactImage(GraphicsDevice device)
+    {
+        const int frame = 64;
+        const int frames = 5;
+        var texture = new Texture2D(device, frame * frames, frame);
+        var pixels = new Color[frame * frames * frame];
+        for (int image = 0; image < frames; image++)
+        {
+            float radius = 8f + 5.5f * image;
+            float fade = 1f - image / (float)frames;
+            for (int y = 0; y < frame; y++)
+            {
+                for (int x = 0; x < frame; x++)
+                {
+                    float distance = MathF.Sqrt((x - 31.5f) * (x - 31.5f) + (y - 31.5f) * (y - 31.5f));
+                    float ring = Math.Clamp(1f - MathF.Abs(distance - radius) / 4f, 0f, 1f) * fade;
+                    pixels[y * frame * frames + image * frame + x] = new Color(ring, ring * 0.85f, ring * 0.45f, ring);
+                }
+            }
+        }
+
+        texture.SetData(pixels);
+        return texture;
+    }
+
+    // A comet: a bright head at the top left and a tail to the bottom right, so that a flip is visible.
+    private static Texture2D CreateSparkImage(GraphicsDevice device)
+    {
+        const int size = 32;
+        var texture = new Texture2D(device, size, size);
+        var pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float u = x / (size - 1f);
+                float v = y / (size - 1f);
+                float along = Math.Clamp((u + v) * 0.5f - 0.1f, 0f, 0.8f) / 0.8f;
+                float across = MathF.Abs(u - v) * 0.7071f;
+                float width = 0.12f * (1f - along) + 0.01f;
+                float value = Math.Clamp(1f - across / width, 0f, 1f) * (1f - along * 0.85f);
+                pixels[y * size + x] = new Color(value, value * 0.9f, value * 0.6f, value);
+            }
+        }
+
+        texture.SetData(pixels);
+        return texture;
+    }
+
+    // One image per 2 steps: 5 images in 10 steps at 7.5 images per second. One particle, born by a burst at time 0.
+    private static ParticleEffectAsset CreateImpactParticles()
+    {
+        var asset = new ParticleEffectAsset { Name = "ImpactRing" };
+        float life = 10f / StepsPerSecond;
+        var emitter = new ParticleEmitterDefinition
+        {
+            Name = "Ring",
+            Duration = life,
+            Looping = false,
+            MaxParticles = 4,
+        };
+
+        emitter.Emission.RateOverTime = 0f;
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
+        emitter.Shape.ShapeType = ParticleShapeType.Point;
+        emitter.Initial.Lifetime = new FloatRange(life, life);
+        emitter.Initial.Speed = new FloatRange(0f, 0f);
+        emitter.Initial.Rotation = new FloatRange(0f, 0f);
+        emitter.Initial.AngularVelocity = new FloatRange(0f, 0f);
+        emitter.Initial.Size = Vector2Range.Constant(new Vector2(2.4f, 2.4f));
+        emitter.Initial.StartColor = ColorGradient.White;
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.Renderer.TextureAssetId = ImpactTextureId;
+        emitter.Renderer.Flipbook.Columns = 5;
+        emitter.Renderer.Flipbook.Rows = 1;
+        emitter.Renderer.Flipbook.FrameCount = 5;
+        emitter.Renderer.Flipbook.FramesPerSecond = StepsPerSecond / 2f;
+        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+        emitter.Renderer.RenderQueue = 3100;
+        asset.Emitters.Add(emitter);
+        return asset;
+    }
+
+    // One spark per step for 14 steps, each living 8 steps, flipped at random in X and in Y.
+    private static ParticleEffectAsset CreateSparkParticles()
+    {
+        var asset = new ParticleEffectAsset { Name = "Sparks" };
+        float life = 8f / StepsPerSecond;
+        var emitter = new ParticleEmitterDefinition
+        {
+            Name = "Sparks",
+            Duration = 14f / StepsPerSecond,
+            Looping = false,
+            MaxParticles = 64,
+        };
+
+        emitter.Emission.RateOverTime = StepsPerSecond;
+        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
+        emitter.Shape.Radius = 0.05f;
+        emitter.Initial.Lifetime = new FloatRange(life, life);
+        emitter.Initial.Speed = new FloatRange(2.2f, 4.2f);
+        emitter.Initial.Rotation = new FloatRange(0f, 0f);
+        emitter.Initial.AngularVelocity = new FloatRange(0f, 0f);
+        emitter.Initial.Size = new Vector2Range(new Vector2(0.45f), new Vector2(0.7f));
+        emitter.Initial.StartColor = ColorGradient.Constant(new Color(255, 225, 140));
+        emitter.Flip.XProbability = 0.5f;
+        emitter.Flip.YProbability = 0.5f;
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.Gravity = new Vector3(0f, -9.8f, 0f);
+        emitter.Simulation.GravityScale = 0.3f;
+        emitter.Simulation.Drag = 0.1f;
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.Renderer.TextureAssetId = SparkTextureId;
+        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+        emitter.Renderer.RenderQueue = 3200;
+        asset.Emitters.Add(emitter);
+        return asset;
+    }
+
+    // Effect 1: the meshes of the character take a red tint that changes at every step for 14 steps, then the entity is hidden.
+    // keep_at_end keeps the hidden state after the effect; the demo puts the character back before each play.
+    private static VisualEffectAsset CreateFadeEffect()
+    {
+        var asset = new VisualEffectAsset { Name = "CharacterFade", DurationSeconds = 15.0 / StepsPerSecond };
+        var element = new VisualEffectBoundMeshesElement { Name = "Character", Target = CharacterName, KeepAtEnd = true };
+
+        var tint = new EffectTrack(EffectTrackKind.Color, EffectTrackInterpolation.Step);
+        for (int step = 0; step < 14; step++)
+        {
+            float other = 0.75f * (1f - step / 13f);
+            tint.AddVectorKey(step / (double)StepsPerSecond, new Vector3(1f, other, other));
+        }
+
+        var amount = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Step);
+        amount.AddNumberKey(0.0, 0.85f);
+
+        var visible = new EffectTrack(EffectTrackKind.Boolean, EffectTrackInterpolation.Step);
+        visible.AddBooleanKey(0.0, true);
+        visible.AddBooleanKey(14.0 / StepsPerSecond, false);
+
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintColor, tint));
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, amount));
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Visible, visible));
+        asset.Elements.Add(element);
+        return asset;
+    }
+
+    // Effect 2: a mesh with vertex colours, additive and unlit, from 0 to 3 times its size in 14 steps, its opacity from 1 to 0.
+    // The scale is multiplied by the play parameter "size" (1 unless the play says otherwise).
+    private static VisualEffectAsset CreateGlowEffect()
+    {
+        var asset = new VisualEffectAsset { Name = "ExpandingGlow", DurationSeconds = 14.0 / StepsPerSecond };
+        asset.Parameters.Add(new VisualEffectParameter("size", 1f));
+        var element = new VisualEffectMeshElement { Name = "Glow", ModelAssetId = GlowModelId, Blend = RiggedMaterialBlendMode.Additive };
+
+        double last = 13.0 / StepsPerSecond;
+        var scale = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear) { ScaleByParameter = "size" };
+        scale.AddNumberKey(0.0, 0f);
+        scale.AddNumberKey(last, 3f);
+
+        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        opacity.AddNumberKey(0.0, 1f);
+        opacity.AddNumberKey(last, 0f);
+
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, scale));
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
+        asset.Elements.Add(element);
+        return asset;
+    }
+
+    // Effect 3: a textured box that grows and fades for 14 steps, an impact flipbook from step 0 (drawn in front of the box by a
+    // camera offset a play parameter can change), and sparks from step 2, one per step for 14 steps. The effect lasts until the last
+    // spark has died: step 2 + 13 births + 8 steps of life = 24 steps.
+    private static VisualEffectAsset CreateImpactEffect()
+    {
+        var asset = new VisualEffectAsset { Name = "ImpactSparks", DurationSeconds = 24.0 / StepsPerSecond };
+        asset.Parameters.Add(new VisualEffectParameter("impact_offset", 1.5f));
+
+        var block = new VisualEffectMeshElement
+        {
+            Name = "Block",
+            ModelAssetId = BlockModelId,
+            Blend = RiggedMaterialBlendMode.Alpha,
+            EndSeconds = 14.0 / StepsPerSecond,
+        };
+        double last = 13.0 / StepsPerSecond;
+        var scale = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        scale.AddNumberKey(0.0, 0.5f);
+        scale.AddNumberKey(last, 1.5f);
+        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Ease);
+        opacity.AddNumberKey(0.0, 1f);
+        opacity.AddNumberKey(last, 0.2f);
+        block.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, scale));
+        block.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
+        asset.Elements.Add(block);
+
+        asset.Elements.Add(new VisualEffectParticlesElement
+        {
+            Name = "Impact",
+            ParticleAssetId = ImpactParticlesId,
+            CameraOffsetParameter = "impact_offset",
+        });
+        asset.Elements.Add(new VisualEffectParticlesElement
+        {
+            Name = "Sparks",
+            ParticleAssetId = SparkParticlesId,
+            StartSeconds = 2.0 / StepsPerSecond,
+        });
+        return asset;
+    }
+
+    private VisualEffectAsset WriteAndReload(VisualEffectAsset asset, string fileName)
+    {
+        string directory = Path.Combine(EngineEnvironment.ProjectPath, EffectsFolder);
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, fileName);
+
+        var node = new JObject();
+        VisualEffectAssetJsonSerializer.Save(asset, node);
+        File.WriteAllText(path, node.ToString(Formatting.Indented));
+
+        var loaded = new VisualEffectAsset();
+        loaded.Load(JObject.Parse(File.ReadAllText(path)));
+        VisualEffectValidationResult validation = loaded.Validate();
+        foreach (VisualEffectValidationMessage error in validation.Errors)
+        {
+            Logs.WriteWarning($"[EffectAssetDemo] {fileName}: {error.Path}: {error.Message}");
+        }
+
+        Logs.WriteInfo($"[EffectAssetDemo] {fileName} written and read back: {loaded.Elements.Count} element(s), {loaded.DurationSeconds.ToString("0.000", CultureInfo.InvariantCulture)} s.");
+        return loaded;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Play
+    // ---------------------------------------------------------------------------------------------------------------
+
+    private void PlayFromStart()
+    {
+        if (_director == null || _fadeEffect == null)
+        {
+            return;
+        }
+
+        _restartCountdown = -1;
+        _director.StopEffects();
+        _trace.Clear();
+
+        // The first effect keeps its final state (keep_at_end): the character is put back by the game.
+        _characterEntity.IsVisible = true;
+        _character.BaseTintColor = _initialBaseTint;
+        _character.BaseTintAmount = _initialBaseTintAmount;
+
+        _playCount++;
+        _playStep = 0;
+        _sparkComparison = _firstPlayDone ? "comparing with the first play" : "first play";
+        _sparksSame = true;
+
+        var characterAnchor = new EffectAnchorData { Position = CharacterPosition };
+        var glowAnchor = new EffectAnchorData { Position = GlowPosition };
+        var impactAnchor = new EffectAnchorData { Position = ImpactPosition };
+        var sparkParameters = new Dictionary<string, float> { ["seed"] = SparkSeed };
+
+        _director.PlayEffect(_fadeEffect, characterAnchor);
+        _director.PlayEffect(_glowEffect, glowAnchor);
+        _director.PlayEffect(_impactEffect, impactAnchor, null, sparkParameters);
+
+        _glowEntity = FindElementEntity(_glowEffect, 0);
+        _blockEntity = FindElementEntity(_impactEffect, 0);
+        _impactEntity = FindElementEntity(_impactEffect, 1);
+        _sparksEntity = FindElementEntity(_impactEffect, 2);
+
+        // An effect shows its first picture, the step 0, as soon as it plays.
+        LogStep();
+    }
+
+    private void StepOnce()
+    {
+        if (_director == null)
+        {
+            return;
+        }
+
+        if (_restartCountdown >= 0)
+        {
+            if (--_restartCountdown < 0)
+            {
+                PlayFromStart();
+            }
+
+            return;
+        }
+
+        _director.Step();
+        _playStep++;
+        LogStep();
+
+        if (_playCount == 1 && _playStep == _pauseAtStep)
+        {
+            _paused = true;
+            _accumulatedSeconds = 0d;
+        }
+
+        if (_director.EffectCount == 0)
+        {
+            _firstPlayDone = true;
+            _sparkComparison = _playCount == 1
+                ? "first play recorded"
+                : _sparksSame ? "same sparks as the first play" : "DIFFERENT from the first play";
+            Logs.WriteInfo($"[EffectAssetDemo] play {_playCount} ended at step {_playStep}: {_sparkComparison}.");
+            _restartCountdown = RestartDelaySteps;
+        }
+    }
+
+    // The entities of the elements are named by the director: "Effect '<effect name>' element <index>".
+    private Entity FindElementEntity(VisualEffectAsset effect, int index)
+    {
+        string name = $"Effect '{effect.Name}' element {index}";
+        for (int entityIndex = 0; entityIndex < _world!.Entities.Count; entityIndex++)
+        {
+            if (_world.Entities[entityIndex].Name == name)
+            {
+                return _world.Entities[entityIndex];
+            }
+        }
+
+        return null;
+    }
+
+    private void LogStep()
+    {
+        var line = new StringBuilder(160);
+        line.Append("step ").Append(_playStep).Append(": ");
+
+        if (_characterEntity.IsVisible)
+        {
+            Vector3 tint = _character.BaseTintColor;
+            line.Append("tint (").Append(F(tint.X)).Append(", ").Append(F(tint.Y)).Append(", ").Append(F(tint.Z)).Append(")");
+        }
+        else
+        {
+            line.Append("character hidden");
+        }
+
+        AppendMesh(line, " | glow", _glowEntity);
+        AppendMesh(line, " | block", _blockEntity);
+        AppendImpact(line);
+        AppendSparks(line);
+
+        string text = line.ToString();
+        Logs.WriteInfo($"[EffectAssetDemo] {text}");
+        _trace.Add(text);
+        while (_trace.Count > TraceLineCount)
+        {
+            _trace.RemoveAt(0);
+        }
+    }
+
+    private static void AppendMesh(StringBuilder line, string label, Entity entity)
+    {
+        line.Append(label);
+        if (!IsAlive(entity) || entity.RootComponent is not StaticModelComponent model || model.EffectDraw == null)
+        {
+            line.Append(" -");
+            return;
+        }
+
+        line.Append(" scale ").Append(F(model.LocalScale.X)).Append(" opacity ").Append(F(model.EffectDraw.Opacity));
+    }
+
+    private void AppendImpact(StringBuilder line)
+    {
+        line.Append(" | impact");
+        if (!IsAlive(_impactEntity) || _impactEntity.RootComponent is not ParticleSystemComponent particles || particles.RuntimeInstance == null)
+        {
+            line.Append(" -");
+            return;
+        }
+
+        ParticleEmitterRuntime emitter = particles.RuntimeInstance.Emitters[0];
+        if (emitter.AliveCount == 0)
+        {
+            line.Append(" none");
+            return;
+        }
+
+        line.Append(" image ").Append(emitter.GetParticle(emitter.AliveParticleIndices[0]).FlipbookFrame);
+    }
+
+    private void AppendSparks(StringBuilder line)
+    {
+        line.Append(" | sparks");
+        if (!IsAlive(_sparksEntity) || _sparksEntity.RootComponent is not ParticleSystemComponent particles || particles.RuntimeInstance == null)
+        {
+            line.Append(" -");
+            RecordSparks(0, Vector3.Zero);
+            return;
+        }
+
+        ParticleEmitterRuntime emitter = particles.RuntimeInstance.Emitters[0];
+        Vector3 sum = Vector3.Zero;
+        int flips = 0;
+        for (int index = 0; index < emitter.AliveCount; index++)
+        {
+            ref Particle particle = ref emitter.GetParticle(emitter.AliveParticleIndices[index]);
+            sum += particle.Position - ImpactPosition;
+            if (particle.FlipX || particle.FlipY)
+            {
+                flips++;
+            }
+        }
+
+        line.Append(' ').Append(emitter.AliveCount).Append(" alive, ").Append(flips).Append(" flipped, sum (")
+            .Append(F(sum.X)).Append(", ").Append(F(sum.Y)).Append(", ").Append(F(sum.Z)).Append(')');
+        RecordSparks(emitter.AliveCount, sum);
+    }
+
+    // The sum of the positions of the sparks, relative to the impact, at each step: the first play records it, the next ones compare.
+    private void RecordSparks(int alive, Vector3 sum)
+    {
+        var signature = new Vector3(alive, sum.X + sum.Y, sum.Z);
+        if (_playCount == 1)
+        {
+            if (_playStep == _firstPlaySparks.Count)
+            {
+                _firstPlaySparks.Add(signature);
+            }
+
+            return;
+        }
+
+        if (_playStep >= _firstPlaySparks.Count || Vector3.DistanceSquared(_firstPlaySparks[_playStep], signature) > 1e-8f)
+        {
+            _sparksSame = false;
+        }
+    }
+
+    private static bool IsAlive(Entity entity) => entity != null && !entity.ToBeRemoved && entity.World != null;
+
+    private static string F(float value) => value.ToString("0.000", CultureInfo.InvariantCulture);
+}

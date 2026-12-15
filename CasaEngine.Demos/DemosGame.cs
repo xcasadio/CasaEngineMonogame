@@ -238,6 +238,8 @@ public class DemosGame : CasaEngineGame
         AddDemo(new CutsceneDrivenCameraDemo(), ThemeCutscenes);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new CutsceneCameraShotDemo(), ThemeCutscenes);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new EffectAssetDemo(), ThemeRendering);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)

@@ -147,6 +147,37 @@ after it has completed.
 - Checked on 2026-12-14 by one launch with a screen capture at about 9 s (step 135, shot 4 in progress, gap 0.09), nothing on
   stdout. Seen and accepted by the author on 2026-12-15.
 
+## Visual effect asset demo
+
+Launch it with `CASAENGINE_START_DEMO="Visual effect asset demo"`, from `CasaEngine.Demos/` (ADR-0324, `EffectAssetDemo.cs`). Three
+effects are built in code, written to `Content/Effects/*.vfx` (not tracked by git), read back from those files and played by a
+director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEffect`, advanced by the demo with
+`CutsceneDirector.Step()`; the world never advances them). The play starts again by itself 20 steps after it has ended.
+
+- Left, `CharacterFade` (`bound_meshes`): the skinned character takes a red tint (`tint_color`, a new colour at each of the 14 steps,
+  `tint_amount` 0.85), then `visible` turns false at step 14 and `keep_at_end` keeps it hidden; the demo puts it back at each play.
+- Centre, `ExpandingGlow` (`mesh`): a sphere with vertex colours, additive and without lighting, grows from 0 to 3 times its size
+  from step 0 to step 13 (`scale`, multiplied by the play parameter `size`, 1 by default) while `opacity` goes from 1 to 0; 14 steps.
+- Right, `ImpactSparks`: a textured box (`mesh`, alpha blend) grows from 0.5 to 1.5 and fades to 0.2 over 14 steps; an impact ring
+  (`particles`, 5 images in a flipbook at 7.5 images per second, so images 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 over 10 steps, drawn in front
+  of the box by the camera offset `impact_offset`); and, from step 2, sparks (`particles`, 15 per second for 14 steps, so one per step
+  from step 2 to step 15, each living 8 steps, flipped in X and in Y with probability 0.5, drawn from the seed 7 passed as the play
+  parameter `seed`). The effect lasts 24 steps, until the last spark has died.
+- Space plays again, S pauses and resumes the clock, R advances it by one step while it is paused.
+- Check: the log (`log.txt` in `CasaEngine.Demos/`) and the screen give one line per step. The tint changes at each step and the
+  character is hidden from step 14; the glow scale is `3 * step / 13` and its opacity `1 - step / 13`, ending at 3 and 0 at step 13;
+  the impact image is 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 then none; the sparks alive are 1 at step 2, up to 8 from step 9 to step 15, then
+  7, 6, 5, 4, 3, 2, 1 and 0 at step 23. Each play after the first ends with the line `same sparks as the first play`: the
+  sum of the positions of the sparks at each step is compared with the one recorded in the first play.
+- `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=<n>` pauses the clock when the first play reaches step n, so that a capture shows that step
+  (`CASAENGINE_CAPTURE_SCREENSHOT_PATH`, `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`).
+- Limit: the models, the textures and the two particle systems the effects name are made by the demo and held in the asset manager
+  under fixed ids. The `.vfx` files name them but the editor cannot resolve them, so opening these files in the editor lists the
+  effect, its elements and its tracks and edits them, but the preview of a mesh or particle element cannot load its asset.
+- Checked on 2026-12-15 by four launches with a screen capture each (one at step 9 with the pause variable, one late in the third
+  play), nothing in the log but the step lines, `play 1 ended ... first play recorded` and `play 2 ended ... same sparks as the first
+  play`. Not yet seen by the author.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
