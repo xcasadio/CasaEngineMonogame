@@ -383,6 +383,65 @@ public class ParticleStepPlaybackTests
         return emitter.Particles[emitter.AliveParticleIndices[0]].Position;
     }
 
+    [Fact]
+    public void StepExact_DampingPerAxis_PositionIsTheGeometricSumAndTheVerticalSpeedIsKept()
+    {
+        // k = -15 * ln(7/8): at 15 steps per second each step multiplies the damped axes by exactly 7/8.
+        float k = -Cadence * MathF.Log(7.0f / 8.0f);
+        Vector3 v0 = new(1.5f, 0.75f, -1.2f);
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 100.0f);
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.Initial.VelocityAdd = Vector3Range.Constant(v0);
+        definition.Simulation.Damping = new Vector3(k, 0.0f, k);
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        emitter.Step(Cadence);
+        Assert.Equal(Vector3.Zero, emitter.Particles[emitter.AliveParticleIndices[0]].Position);
+
+        double sum = 0.0;
+        for (int step = 1; step <= 40; step++)
+        {
+            emitter.Step(Cadence);
+            sum += Math.Pow(7.0 / 8.0, step - 1) / Cadence;
+            Particle particle = emitter.Particles[emitter.AliveParticleIndices[0]];
+
+            Assert.Equal(step, particle.AgeSteps);
+            Assert.Equal(v0.X * sum, particle.Position.X, 1e-5);
+            Assert.Equal(v0.Z * sum, particle.Position.Z, 1e-5);
+            Assert.Equal(v0.Y * step / Cadence, particle.Position.Y, 1e-5);
+            Assert.Equal(v0.Y, particle.Velocity.Y);
+            Assert.Equal(v0.X * Math.Pow(7.0 / 8.0, step), particle.Velocity.X, 1e-5);
+        }
+    }
+
+    [Fact]
+    public void StepExact_DampingZero_ChangesNothing()
+    {
+        ParticleEmitterDefinition plain = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 100.0f);
+        ParticleEmitterDefinition zero = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 100.0f);
+        foreach (ParticleEmitterDefinition definition in new[] { plain, zero })
+        {
+            definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+            definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1.0f, 2.0f, 3.0f));
+        }
+
+        zero.Simulation.Damping = Vector3.Zero;
+        var a = new ParticleEmitterRuntime(plain);
+        var b = new ParticleEmitterRuntime(zero);
+        a.Play();
+        b.Play();
+
+        for (int step = 0; step < 30; step++)
+        {
+            a.Step(Cadence);
+            b.Step(Cadence);
+        }
+
+        Assert.Equal(a.Particles[a.AliveParticleIndices[0]].Position, b.Particles[b.AliveParticleIndices[0]].Position);
+        Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), b.Particles[b.AliveParticleIndices[0]].Velocity);
+    }
+
     private static ParticleEmitterDefinition CreateDefinition(float rate, float duration, float lifetime)
     {
         var definition = new ParticleEmitterDefinition

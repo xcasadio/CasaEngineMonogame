@@ -123,7 +123,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 - Note de validation (2026-12-15) : nouveau type `Vector3Range` (`Authoring/Vector3Range.cs`). La vitesse ajoutée est tirée **en dernier** dans `Initialize` (après la forme, la durée de vie, la vitesse, la taille, la rotation, la vitesse angulaire, l'image de départ et les miroirs) : une plage nulle ne tire rien, et une plage non nulle laisse intactes les autres valeurs de la première particule. En espace `World`, la rotation de l'entité est extraite en normalisant les trois lignes du bloc 3x3 de la matrice (sans `Decompose`, sans allocation). Tests (`ParticleStartVelocityTests`) : bornes par axe sur 10 000 tirages, somme avec `direction * speed`, plage nulle = aucun tirage (état aléatoire rejoué à la main), rotation et module indépendant de l'échelle en `World`, aucune rotation en `Local`, sérialisation. `ParticlePlaybackIdentityTests` passe, tolérance nulle (matrice mise à l'échelle comprise). Build `CasaEngine.MonoGame.sln` : 0 erreur. `dotnet test` : 12 860 réussis, 1 échec : `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (physique, sans rapport : n'utilise pas `AllocationWindow`, passe seul et avec sa classe).
 - Commit : `feat(particles): add a per-axis start velocity range`
 
-### ⏳ T1.3 — Amortissement exponentiel par axe après le déplacement
+### ✅ T1.3 — Amortissement exponentiel par axe après le déplacement
 
 - Objectif : P5.
 - Fichiers : `Authoring/ParticleEmitterDefinition.cs` (`Damping`), `Runtime/ParticleRuntimeModuleInterfaces.cs` (`Integrate`), sérialiseur, `ParticleSimulationTests.cs`, `ParticleStepPlaybackTests.cs`.
@@ -134,6 +134,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
      - `StepExact_` au pas 15, `damping = (2,0030, 0, 2,0030)` (−15·ln(7/8)), vitesse de départ fixée : la position après n pas vaut Σ_{i<n} v₀·(7/8)^i·(1/15) à 1e-5 près, la vitesse verticale reste constante ;
      - un amortissement nul ne change rien aux tests existants.
 - Validation : build, tests.
+- Note de validation (2026-12-15) : `Integrate` applique `v.axe *= MathF.Exp(-k.axe * dt)` après le déplacement, seulement pour les axes à `k > 0` (aucun calcul si `damping` est nul, aucune allocation). Tests : `StepExact_DampingPerAxis_PositionIsTheGeometricSumAndTheVerticalSpeedIsKept` (pas 15, k = -15·ln(7/8), 40 pas, position = Σ v₀·(7/8)^i/15 à 1e-5, vitesse verticale constante), `StepExact_DampingZero_ChangesNothing`, chemin `Update` au temps (`Update_Damping_IsAppliedAfterTheMoveOnEachAxis`), validation, sérialisation. `ParticlePlaybackIdentityTests` passe. Build : 0 erreur. `dotnet test` complet : 12 863 réussis ; 3 tests d'allocation sans rapport échouent par intermittence sous la charge parallèle (ils n'utilisent pas `AllocationWindow`) et passent isolés ; une exécution filtrée sur les seuls tests d'allocation échoue pour trois autres tests sans rapport : l'intermittence existe sans les tests de particules.
 - Commit : `feat(particles): add per-axis exponential damping applied after the move`
 
 ### ⏳ T1.4 — Taille de départ uniforme

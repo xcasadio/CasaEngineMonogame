@@ -1,6 +1,9 @@
+using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Particles.Serialization;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.Particles;
@@ -64,6 +67,66 @@ public class ParticleSimulationTests
 
         Assert.Equal(new Vector3(0.0f, 1.5f, 0.0f), particle.Velocity);
         Assert.Equal(new Vector3(0.0f, 0.75f, 0.0f), particle.Position);
+    }
+
+    [Fact]
+    public void Update_Damping_IsAppliedAfterTheMoveOnEachAxis()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition();
+        definition.Initial.Speed = FloatRange.Constant(0.0f);
+        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(4.0f, 4.0f, 4.0f));
+        definition.Simulation.Damping = new Vector3(2.0f, 0.0f, 0.5f);
+        var runtime = new ParticleEmitterRuntime(definition);
+        runtime.Emit(1);
+
+        runtime.Update(0.5f);
+        Particle particle = runtime.GetParticle(0);
+
+        // The move used the speed the particle was born with; only then was the speed damped.
+        Assert.Equal(new Vector3(2.0f, 2.0f, 2.0f), particle.Position);
+        Assert.Equal(4.0f * MathF.Exp(-1.0f), particle.Velocity.X, 5);
+        Assert.Equal(4.0f, particle.Velocity.Y);
+        Assert.Equal(4.0f * MathF.Exp(-0.25f), particle.Velocity.Z, 5);
+    }
+
+    [Fact]
+    public void Damping_IsValidated()
+    {
+        foreach (Vector3 damping in new[] { new Vector3(-1.0f, 0.0f, 0.0f), new Vector3(0.0f, float.NaN, 0.0f), new Vector3(0.0f, 0.0f, float.PositiveInfinity) })
+        {
+            var asset = new ParticleEffectAsset();
+            asset.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Simulation = new ParticleSimulationModule { Damping = damping } });
+
+            Assert.Contains("Emitter 'E' damping must be finite and non-negative on every axis.", asset.Validate());
+        }
+
+        var valid = new ParticleEffectAsset();
+        valid.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Simulation = new ParticleSimulationModule { Damping = new Vector3(2.0f, 0.0f, 0.5f) } });
+        Assert.Empty(valid.Validate());
+    }
+
+    [Fact]
+    public void Damping_Serialization_IsWrittenOnlyWhenNotZero_AndRoundTrips()
+    {
+        var plain = new ParticleEffectAsset();
+        plain.Emitters.Add(new ParticleEmitterDefinition());
+        var plainNode = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(plain, plainNode);
+        Assert.Null(plainNode["emitters"]![0]!["simulation"]!["damping"]);
+
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition();
+        emitter.Simulation.Damping = new Vector3(2.0f, 0.0f, 0.5f);
+        asset.Emitters.Add(emitter);
+        var node = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(asset, node);
+
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(node);
+        Assert.Equal(new Vector3(2.0f, 0.0f, 0.5f), loaded.Emitters[0].Simulation.Damping);
+        var again = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(loaded, again);
+        Assert.True(JToken.DeepEquals(node, again));
     }
 
     [Fact]

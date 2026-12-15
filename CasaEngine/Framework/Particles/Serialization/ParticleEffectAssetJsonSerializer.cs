@@ -281,7 +281,8 @@ public static class ParticleEffectAssetJsonSerializer
     }
 
     private static JObject SaveSimulation(ParticleSimulationModule simulation)
-        => new()
+    {
+        var node = new JObject
         {
             ["simulation_space"] = simulation.SimulationSpace.ToString(),
             ["gravity"] = SaveVector3(simulation.Gravity),
@@ -292,6 +293,15 @@ public static class ParticleEffectAssetJsonSerializer
             ["velocity_over_lifetime"] = SaveFloatCurve(simulation.VelocityOverLifetime),
             ["color_over_lifetime"] = SaveColorGradient(simulation.ColorOverLifetime),
         };
+
+        // Additive key (ADR-0329): written only when it differs from its default.
+        if (simulation.Damping != Vector3.Zero)
+        {
+            node["damping"] = SaveVector3(simulation.Damping);
+        }
+
+        return node;
+    }
 
     private static ParticleSimulationModule LoadSimulation(JObject node)
     {
@@ -305,6 +315,7 @@ public static class ParticleEffectAssetJsonSerializer
         simulation.Gravity = node["gravity"] is { } gravityToken ? gravityToken.GetVector3() : simulation.Gravity;
         simulation.GravityScale = node["gravity_scale"]?.GetSingle() ?? simulation.GravityScale;
         simulation.Drag = node["drag"]?.GetSingle() ?? simulation.Drag;
+        simulation.Damping = node["damping"] is { } dampingToken ? dampingToken.GetVector3() : simulation.Damping;
         simulation.SizeOverLifetime = LoadFloatCurve(node["size_over_lifetime"] as JObject, simulation.SizeOverLifetime);
         simulation.AlphaOverLifetime = LoadFloatCurve(node["alpha_over_lifetime"] as JObject, simulation.AlphaOverLifetime);
         simulation.VelocityOverLifetime = LoadFloatCurve(node["velocity_over_lifetime"] as JObject, simulation.VelocityOverLifetime);

@@ -145,6 +145,30 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
 
         float velocityScale = _definition.Simulation.VelocityOverLifetime.Evaluate(normalizedLifetime);
         particle.Position += particle.Velocity * velocityScale * elapsedSeconds;
+
+        // After the move, so a particle born with a velocity v moves by v on its first step and by v * exp(-k * dt) on the next.
+        Vector3 damping = _definition.Simulation.Damping;
+        if (damping != Vector3.Zero)
+        {
+            Vector3 velocity = particle.Velocity;
+            if (damping.X > 0.0f)
+            {
+                velocity.X *= MathF.Exp(-damping.X * elapsedSeconds);
+            }
+
+            if (damping.Y > 0.0f)
+            {
+                velocity.Y *= MathF.Exp(-damping.Y * elapsedSeconds);
+            }
+
+            if (damping.Z > 0.0f)
+            {
+                velocity.Z *= MathF.Exp(-damping.Z * elapsedSeconds);
+            }
+
+            particle.Velocity = velocity;
+        }
+
         particle.Rotation += particle.AngularVelocity * elapsedSeconds;
         particle.Size = particle.StartSize * _definition.Simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
         particle.Color = MultiplyColors(particle.StartColor, _definition.Simulation.ColorOverLifetime.Evaluate(normalizedLifetime));

@@ -286,6 +286,13 @@ public sealed class ParticleSimulationModule
 
     public float Drag { get; set; }
 
+    /// <summary>
+    /// An exponential damping per axis, in 1/s, in the axes of the simulation (default zero): after a particle has moved, its velocity
+    /// is multiplied by <c>exp(-k * dt)</c> on each axis. At a step clock of <c>c</c> steps per second, that is the exact factor
+    /// <c>exp(-k / c)</c> per step. <see cref="Drag"/> is unchanged: it is applied before the move, on the three axes together.
+    /// </summary>
+    public Vector3 Damping { get; set; }
+
     public FloatCurve SizeOverLifetime { get; set; } = FloatCurve.Constant(1.0f);
 
     public FloatCurve AlphaOverLifetime { get; set; } = FloatCurve.Constant(1.0f);
@@ -309,6 +316,12 @@ public sealed class ParticleSimulationModule
         if (!IsFinite(Drag) || Drag < 0.0f)
         {
             errors.Add($"{label} drag must be finite and non-negative.");
+        }
+
+        if (!IsFinite(Damping.X) || !IsFinite(Damping.Y) || !IsFinite(Damping.Z)
+            || Damping.X < 0.0f || Damping.Y < 0.0f || Damping.Z < 0.0f)
+        {
+            errors.Add($"{label} damping must be finite and non-negative on every axis.");
         }
 
         if (SizeOverLifetime == null)
