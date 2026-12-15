@@ -185,7 +185,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 
 ## Phase 3 — Vérification
 
-### ⏳ T3.1 — Vérification indépendante et recette
+### 🧪 T3.1 — Vérification indépendante et recette
 
 - Objectif : un vérificateur indépendant relit le diff contre les points suivants, puis l'auteur fait la recette.
   - P1 à P6 tels qu'arrêtés ;
@@ -193,6 +193,11 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
   - l'additivité ;
   - l'absence d'allocation.
 - Validation : verdict CONFIRMED ; recette de l'auteur (démo et inspecteur).
+- Résultat (2026-12-15) : vérificateur indépendant **CONFIRMED** sur `cfd2ffa6b..87fb54fb5`. Il a refait les deux builds, 0 erreur, puis la suite complète : 12 875 sur 12 876 ; l'échec est un test d'allocation de la physique, instable et sans rapport avec ce diff (il passe seul, et aussi sur la base). Il a aussi refait le contrôle à la loi réelle sur un arc de rayon nul. P1 à P6 sont conformes, l'exactitude au pas et l'additivité aussi ; aucun nom interdit dans le diff ni dans les messages.
+- Écarts mineurs :
+  - la documentation disait `[0, ArcDegrees]` : elle dit maintenant `[0, ArcDegrees[`, corrigé dans ce commit ;
+  - le hachage de référence de `ParticlePlaybackIdentityTests` contient un fragment hexadécimal que le contrôle des noms d'avant un push signale ; ce n'est pas un nom.
+- Reste : la recette de l'auteur (démo « Dust Trail » et inspecteur). Captures de l'exécutant, non commitées : `demo-final.png` et `editor-dust-final.png`.
 - Commit : `docs(plan): record the verification of the particle shape and velocity additions`
 
 ---
