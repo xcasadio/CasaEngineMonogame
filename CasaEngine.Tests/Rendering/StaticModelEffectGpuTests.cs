@@ -2,6 +2,7 @@ using System.Reflection;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI.Backend;
@@ -218,6 +219,35 @@ public class StaticModelEffectGpuTests
         });
     }
 
+    [GpuTheory]
+    [InlineData(RiggedMaterialBlendMode.Alpha)]
+    [InlineData(RiggedMaterialBlendMode.Additive)]
+    [InlineData(RiggedMaterialBlendMode.Subtractive)]
+    public void TheEffectDraw_ThroughTheViewTransparentQueue_RestoresTheBlendDepthRasterizerAndSamplerStates(RiggedMaterialBlendMode blendMode)
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var effect = new StaticModelEffectDraw { BlendMode = blendMode, ColorMultiplier = new Vector3(0.4f, 0.2f, 0.0f) };
+            var background = new Vector4(0.5f, 0.5f, 0.5f, 1.0f);
+            using var quad = scene.CreateQuad(source, vertexColor: null);
+
+            var pixel = scene.SubmitThroughView(
+                () => scene.Renderer.AddMesh(quad.Mesh, Scene.WorldAt(10.0f), Matrix.Identity, null, null, null, true, true, effect),
+                background);
+
+            // The draw happened through the queue with the blend mode of the effect draw ...
+            var expected = blendMode switch
+            {
+                RiggedMaterialBlendMode.Additive => new Vector3(0.9f, 0.7f, 0.5f),
+                RiggedMaterialBlendMode.Subtractive => new Vector3(0.1f, 0.3f, 0.5f),
+                _ => new Vector3(0.4f, 0.2f, 0.0f),
+            };
+            AssertColor(expected, pixel, blendMode.ToString());
+            Assert.True(scene.ViewStatesRestored, "the queue restored the blend, depth, rasterizer and sampler states it found");
+        });
+    }
+
     [GpuFact]
     public void TheModelComponent_PassesItsEffectDrawToTheRenderer_ThroughItsGeneratedSubMeshes()
     {
@@ -349,6 +379,58 @@ public class StaticModelEffectGpuTests
                 Black,
                 ambient: 0.0f);
         }
+
+        /// <summary>
+        /// Like <see cref="Submit"/>, but the transparent items go through a <see cref="ViewTransparentQueue"/> as in a view
+        /// (flush, then the queue draw), after sentinel device states were set; <see cref="ViewStatesRestored"/> tells whether
+        /// the queue gave them back.
+        /// </summary>
+        public Vector4 SubmitThroughView(Action submit, Vector4 clear)
+        {
+            var blend = BlendState.NonPremultiplied;
+            var depth = DepthStencilState.None;
+            var rasterizer = RasterizerState.CullClockwise;
+            var sampler0 = SamplerState.PointWrap;
+            var sampler1 = SamplerState.LinearWrap;
+            var queue = new ViewTransparentQueue();
+            Renderer.ViewTransparentQueue = queue;
+            try
+            {
+                return Submit(
+                    submit,
+                    clear,
+                    ambient: 0.0f,
+                    afterFlush: () =>
+                    {
+                        Device.BlendState = blend;
+                        Device.DepthStencilState = depth;
+                        Device.RasterizerState = rasterizer;
+                        Device.SamplerStates[0] = sampler0;
+                        Device.SamplerStates[1] = sampler1;
+                        var frame = new RenderFrame(
+                            Matrix.CreateLookAt(Vector3.Zero, -Vector3.UnitZ, Vector3.Up),
+                            Matrix.CreatePerspectiveFieldOfView(MathF.PI / 3.0f, 1.0f, 0.5f, 100.0f),
+                            Vector3.Zero,
+                            new Rectangle(0, 0, Size, Size))
+                        {
+                            Lighting = new LightingContext { AmbientColor = Vector3.Zero },
+                        };
+                        queue.Draw(Device, in frame, new RenderStats());
+                        ViewStatesRestored =
+                            ReferenceEquals(blend, Device.BlendState)
+                            && ReferenceEquals(depth, Device.DepthStencilState)
+                            && ReferenceEquals(rasterizer, Device.RasterizerState)
+                            && ReferenceEquals(sampler0, Device.SamplerStates[0])
+                            && ReferenceEquals(sampler1, Device.SamplerStates[1]);
+                    });
+            }
+            finally
+            {
+                Renderer.ViewTransparentQueue = null;
+            }
+        }
+
+        public bool ViewStatesRestored { get; private set; }
 
         public Vector4 Submit(Action submit, Vector4 clear, float ambient = 0.5f, Action? afterFlush = null)
         {
