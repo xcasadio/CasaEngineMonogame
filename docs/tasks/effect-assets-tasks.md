@@ -93,12 +93,13 @@ Lu sur `main` à `2dd0bc7e5`, base de cette branche.
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR-0324 et index
+### ✅ T0.1 — ADR-0324 et index
 
 - Objectif : écrire l'ADR-0324 (`Proposed`) avec D1 à D5 et les choix confirmés, et inscrire ce plan au tableau de `docs/tasks/README.md`.
 - Fichiers : `docs/decisions/0324-visual-effect-assets.md`, `docs/decisions/README.md`, `docs/tasks/README.md`, ce plan.
 - Validation : relecture ; `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): propose ADR-0324, visual effect assets`
+- Validation faite (2026-12-15) : ADR-0324 écrit (`Proposed`, D1 à D5 et P1 à P12, alternatives rejetées, conséquences) et inscrit à `docs/decisions/README.md` ; le plan était déjà au tableau de `docs/tasks/README.md` ; `bash Tools/check-docs.sh --strict` : 0 violation ; aucun nom de jeu ou de projet dans l'ADR.
 
 ## Phase 1 — Format et runtime
 
