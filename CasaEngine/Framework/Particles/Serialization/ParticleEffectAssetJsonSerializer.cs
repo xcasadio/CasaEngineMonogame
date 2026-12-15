@@ -246,6 +246,11 @@ public static class ParticleEffectAssetJsonSerializer
             node["velocity_add"] = SaveVector3Range(initial.VelocityAdd);
         }
 
+        if (initial.UniformSize)
+        {
+            node["uniform_size"] = true;
+        }
+
         return node;
     }
 
@@ -264,6 +269,7 @@ public static class ParticleEffectAssetJsonSerializer
         initial.Size = LoadVector2Range(node["size"] as JObject, initial.Size);
         initial.StartColor = LoadColorGradient(node["start_color"] as JObject, initial.StartColor);
         initial.VelocityAdd = LoadVector3Range(node["velocity_add"] as JObject, initial.VelocityAdd);
+        initial.UniformSize = node["uniform_size"]?.GetBoolean() ?? initial.UniformSize;
         return initial;
     }
 

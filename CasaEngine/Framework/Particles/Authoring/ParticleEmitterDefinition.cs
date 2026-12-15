@@ -237,6 +237,13 @@ public sealed class ParticleInitialModule
     /// </summary>
     public Vector3Range VelocityAdd { get; set; }
 
+    /// <summary>
+    /// True draws the start size once, <c>t</c> in [0, 1[, and uses <c>lerp(min, max, t)</c> on both axes of <see cref="Size"/>, so
+    /// a range whose two axes are proportional gives quads of one shape (a square range gives squares). False (default) draws
+    /// each axis on its own.
+    /// </summary>
+    public bool UniformSize { get; set; }
+
     public ColorGradient StartColor { get; set; } = ColorGradient.White;
 }
 

@@ -137,7 +137,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 - Note de validation (2026-12-15) : `Integrate` applique `v.axe *= MathF.Exp(-k.axe * dt)` après le déplacement, seulement pour les axes à `k > 0` (aucun calcul si `damping` est nul, aucune allocation). Tests : `StepExact_DampingPerAxis_PositionIsTheGeometricSumAndTheVerticalSpeedIsKept` (pas 15, k = -15·ln(7/8), 40 pas, position = Σ v₀·(7/8)^i/15 à 1e-5, vitesse verticale constante), `StepExact_DampingZero_ChangesNothing`, chemin `Update` au temps (`Update_Damping_IsAppliedAfterTheMoveOnEachAxis`), validation, sérialisation. `ParticlePlaybackIdentityTests` passe. Build : 0 erreur. `dotnet test` complet : 12 863 réussis ; 3 tests d'allocation sans rapport échouent par intermittence sous la charge parallèle (ils n'utilisent pas `AllocationWindow`) et passent isolés ; une exécution filtrée sur les seuls tests d'allocation échoue pour trois autres tests sans rapport : l'intermittence existe sans les tests de particules.
 - Commit : `feat(particles): add per-axis exponential damping applied after the move`
 
-### ⏳ T1.4 — Taille de départ uniforme
+### ✅ T1.4 — Taille de départ uniforme
 
 - Objectif : P6.
 - Fichiers : `Authoring/ParticleEmitterDefinition.cs` (`UniformSize`), `Runtime/ParticleRuntimeModuleInterfaces.cs`, sérialiseur, tests.
@@ -147,6 +147,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
      - à vrai, largeur / hauteur égale à min.x / min.y pour toutes les particules d'une plage proportionnelle (pour une plage carrée : quad carré), sur 10 000 tirages ;
      - à faux, la suite aléatoire est inchangée.
 - Validation : build, tests.
+- Note de validation (2026-12-15) : à vrai, `Initialize` tire un seul `t = NextFloat01()` et prend `Vector2.Lerp(min, max, t)` (le tirage a lieu même pour une plage constante, contrairement à `NextFloat`) ; à faux, le code d'avant. Tests (`ParticleStartVelocityTests`) : plage carrée = quads exactement carrés et bornes atteintes sur 10 000 tirages, plage proportionnelle (x2) = rapport 2 à 1e-3, un seul tirage par particule rejoué à la main (deux à faux), sérialisation (écrit seulement à vrai). `ParticlePlaybackIdentityTests` passe. Build : 0 erreur. `dotnet test` complet : 12 869 réussis, 0 échec.
 - Commit : `feat(particles): draw a uniform start size on demand`
 
 ### ⏳ T1.5 — Fichiers existants et allocation

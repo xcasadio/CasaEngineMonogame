@@ -29,7 +29,17 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
 
         float lifetime = _definition.Initial.Lifetime.Sample(ref random);
         float speed = _definition.Initial.Speed.Sample(ref random);
-        Vector2 size = _definition.Initial.Size.Sample(ref random);
+        Vector2 size;
+        if (_definition.Initial.UniformSize)
+        {
+            Vector2Range sizeRange = _definition.Initial.Size;
+            size = Vector2.Lerp(sizeRange.Min, sizeRange.Max, random.NextFloat01());
+        }
+        else
+        {
+            size = _definition.Initial.Size.Sample(ref random);
+        }
+
         Color startColor = _definition.Initial.StartColor.Evaluate(0.0f);
 
         if (_definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)

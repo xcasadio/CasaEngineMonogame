@@ -165,6 +165,91 @@ public class ParticleStartVelocityTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new Vector3Range(new Vector3(float.NaN, 0.0f, 0.0f), Vector3.Zero));
     }
 
+    [Fact]
+    public void UniformSize_SquareRange_GivesExactSquares_ProportionalRangeKeepsItsProportion()
+    {
+        ParticleEmitterDefinition square = CreateDefinition(ParticleSimulationSpace.Local, capacity: 10000);
+        square.Initial.UniformSize = true;
+        square.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.2f), new Vector2(0.9f, 0.9f));
+        ParticleEmitterDefinition proportional = CreateDefinition(ParticleSimulationSpace.Local, capacity: 10000);
+        proportional.Initial.UniformSize = true;
+        proportional.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.1f), new Vector2(1.0f, 0.5f));
+        var squareEmitter = new ParticleEmitterRuntime(square, 3u);
+        var proportionalEmitter = new ParticleEmitterRuntime(proportional, 3u);
+        squareEmitter.Emit(10000);
+        proportionalEmitter.Emit(10000);
+
+        float smallest = float.MaxValue;
+        float largest = float.MinValue;
+        for (int index = 0; index < 10000; index++)
+        {
+            Vector2 size = squareEmitter.Particles[index].StartSize;
+            Assert.Equal(size.X, size.Y);
+            Assert.InRange(size.X, 0.2f, 0.9f);
+            smallest = MathF.Min(smallest, size.X);
+            largest = MathF.Max(largest, size.X);
+
+            Vector2 stretched = proportionalEmitter.Particles[index].StartSize;
+            Assert.Equal(2.0f, stretched.X / stretched.Y, 3);
+            Assert.InRange(stretched.X, 0.2f - 1e-6f, 1.0f);
+        }
+
+        Assert.InRange(smallest, 0.2f, 0.21f);
+        Assert.InRange(largest, 0.89f, 0.9f);
+    }
+
+    [Fact]
+    public void UniformSize_DrawsOneNumberPerParticle_AndFalseKeepsTheRandomSequence()
+    {
+        ParticleEmitterDefinition uniform = CreateDefinition(ParticleSimulationSpace.Local, capacity: 20);
+        uniform.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.1f), new Vector2(1.0f, 0.5f));
+        uniform.Initial.UniformSize = true;
+        ParticleEmitterDefinition separate = CreateDefinition(ParticleSimulationSpace.Local, capacity: 20);
+        separate.Initial.Size = uniform.Initial.Size;
+        var a = new ParticleEmitterRuntime(uniform, 8u);
+        var b = new ParticleEmitterRuntime(separate, 8u);
+        a.Emit(20);
+        b.Emit(20);
+
+        // Two draws a particle (x then y) become one, and nothing else of the draws moves: replay the draws by hand.
+        var replayUniform = new ParticleRandom(8u);
+        var replaySeparate = new ParticleRandom(8u);
+        for (int draw = 0; draw < 20; draw++)
+        {
+            replayUniform.NextUInt();
+            replaySeparate.NextUInt();
+            replaySeparate.NextUInt();
+        }
+
+        Assert.Equal(replayUniform.State, a.RandomState);
+        Assert.Equal(replaySeparate.State, b.RandomState);
+        Assert.NotEqual(b.Particles[0].StartSize.X / b.Particles[0].StartSize.Y, 2.0f);
+    }
+
+    [Fact]
+    public void UniformSize_Serialization_IsWrittenOnlyWhenTrue_AndRoundTrips()
+    {
+        var plain = new ParticleEffectAsset();
+        plain.Emitters.Add(new ParticleEmitterDefinition());
+        var plainNode = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(plain, plainNode);
+        Assert.Null(plainNode["emitters"]![0]!["initial"]!["uniform_size"]);
+
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition();
+        emitter.Initial.UniformSize = true;
+        asset.Emitters.Add(emitter);
+        var node = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(asset, node);
+
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(node);
+        Assert.True(loaded.Emitters[0].Initial.UniformSize);
+        var again = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(loaded, again);
+        Assert.True(JToken.DeepEquals(node, again));
+    }
+
     private static Vector3 InitialVelocity(Matrix entity, Vector3 added, ParticleSimulationSpace space)
     {
         ParticleEmitterDefinition definition = CreateDefinition(space, capacity: 2);
