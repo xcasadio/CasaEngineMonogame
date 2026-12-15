@@ -91,7 +91,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 
 ## Phase 1 — Runtime et format
 
-### ⏳ T1.1 — Arc, orientation et direction de la forme
+### 🚧 T1.1 — Arc, orientation et direction de la forme
 
 - Objectif : P1, P2 et P3.
 - Fichiers : `Authoring/ParticleEmitterDefinition.cs` (`ArcDegrees`, `RotationDegrees`, validation), `Runtime/ParticleShapeSampler.cs`, `Serialization/ParticleEffectAssetJsonSerializer.cs`, `CasaEngine.Tests/Particles/ParticleShapeSamplerTests.cs`.

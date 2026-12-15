@@ -26,6 +26,9 @@ public sealed class ParticleEmitterRuntime
 
     public ParticleEmitterDefinition Definition { get; }
 
+    /// <summary>The state of the random generator of the emitter, read by the tests that prove a draw sequence is unchanged.</summary>
+    internal uint RandomState => _random.State;
+
     public Particle[] Particles { get; }
 
     public int Capacity => Particles.Length;
