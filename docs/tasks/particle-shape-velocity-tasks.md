@@ -1,6 +1,6 @@
 # Plan agent IA — Arc, vitesse et amortissement par axe, taille uniforme des particules
 
-Plan pour quatre ajouts au système de particules (ADR-0228), sur la base des assets d'effet d'ADR-0324. L'auteur a choisi le 2026-12-15 d'ajouter ces capacités au moteur plutôt que d'approcher l'effet avec l'existant. Les choix P1 à P6 ci-dessous attendent son accord. Un plan approuvé ne vaut pas lancement : l'auteur dit quand commencer.
+Plan pour quatre ajouts au système de particules (ADR-0228), sur la base des assets d'effet d'ADR-0324. L'auteur a choisi le 2026-12-15 d'ajouter ces capacités au moteur plutôt que d'approcher l'effet avec l'existant. **Plan approuvé et lancé par l'auteur le 2026-12-15** (« Approuvé et fait toutes les taches ») : P1, P3 à P6 = (a), P2 = (b). Exécution autonome, tâche par tâche.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -36,7 +36,7 @@ Lu sur `chantier/effect-assets` à `634178259` (base `2dd0bc7e5`, ADR-0324, vér
 - **Démos.** `CasaEngine.Demos/Demos/ParticleSystemDemo.cs` et `EffectAssetDemo.cs`.
 - **Documentation.** `docs/engine/particle-system-features.md`.
 
-## Décisions à confirmer (P1 à P6)
+## Décisions verrouillées (P1 à P6, approuvées le 2026-12-15)
 
 | Réf | Proposition (a, recommandée) | Autre choix (b) |
 |---|---|---|
