@@ -181,6 +181,40 @@ public class ParticleEffectAdditionsTests
     }
 
     [Fact]
+    public void Extract_LocalSpace_DrawsTheWorldPosition_AndOffsetsAndSortsFromIt()
+    {
+        ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);
+        asset.Emitters[0].Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+        asset.Emitters[0].Renderer.CameraOffset = 1.0f;
+        var instance = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0.0f, 0.0f, 20.0f) };
+        instance.Emit(1);
+        PlaceFirstParticle(instance, new Vector3(0.0f, 0.0f, 5.0f));
+        var packets = new List<ParticleRenderPacket>();
+
+        ParticleRenderPacketExtractor.Extract(instance, Vector3.Zero, Color.White, packets);
+
+        // The particle is at z = 25 in the world: 1 unit toward the eye puts it at 24, and the sort distance is measured to 25.
+        Assert.Equal(new Vector3(0.0f, 0.0f, 24.0f), packets[0].Position);
+        Assert.Equal(625.0f, packets[0].DistanceToCameraSquared);
+    }
+
+    [Fact]
+    public void Extract_WorldSpace_IgnoresTheWorldMatrixOfTheInstance()
+    {
+        ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);
+        asset.Emitters[0].Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        var instance = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0.0f, 0.0f, 20.0f) };
+        instance.Emit(1);
+        PlaceFirstParticle(instance, new Vector3(0.0f, 0.0f, 5.0f));
+        var packets = new List<ParticleRenderPacket>();
+
+        ParticleRenderPacketExtractor.Extract(instance, Vector3.Zero, Color.White, packets);
+
+        Assert.Equal(new Vector3(0.0f, 0.0f, 5.0f), packets[0].Position);
+        Assert.Equal(25.0f, packets[0].DistanceToCameraSquared);
+    }
+
+    [Fact]
     public void CameraOffsetOverride_ReplacesTheOffsetOfTheAsset()
     {
         ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);

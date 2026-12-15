@@ -120,6 +120,63 @@ public class ParticleStepPlaybackTests
     }
 
     [Fact]
+    public void StepExact_NonLooping_DurationOffTheGrid_BurstAtTheDurationLeavesAtItsRoundedStep()
+    {
+        // 0.1 s at 15 steps per second is 1.5 steps: the burst at 0.1 s rounds to step 2, past the step the emitter stops at.
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 0.1f, lifetime: 100.0f);
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.1f, CountMin = 2, CountMax = 2 });
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(ParticlePlaybackState.Playing, emitter.PlaybackState);
+        Assert.Equal(2, emitter.Step(Cadence));
+        Assert.Equal(ParticlePlaybackState.Stopped, emitter.PlaybackState);
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(2, emitter.AliveCount);
+    }
+
+    [Fact]
+    public void StepExact_NonLooping_DurationOffTheGrid_BurstRoundedDownLeavesBeforeTheStop()
+    {
+        // 1.4 steps: the burst at the duration rounds to step 1, and the emitter stops at step 2.
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 1.4f / 15.0f, lifetime: 100.0f);
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 1.4f / 15.0f, CountMin = 1, CountMax = 1 });
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(1, emitter.Step(Cadence));
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(ParticlePlaybackState.Stopped, emitter.PlaybackState);
+        Assert.Equal(1, emitter.AliveCount);
+    }
+
+    [Fact]
+    public void StepExact_Looping_DurationOffTheGrid_BurstBeforeTheEndStillLeavesOncePerCycle()
+    {
+        // 14.4 steps make a cycle of 14 steps; a burst at step 13.6 rounds to 14, the first step of the next cycle,
+        // so it leaves at the last step of its own cycle instead of being dropped.
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 14.4f / 15.0f, lifetime: 0.1f);
+        definition.Looping = true;
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 13.6f / 15.0f, CountMin = 1, CountMax = 1 });
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        int[] born = new int[28];
+        for (int step = 0; step < born.Length; step++)
+        {
+            born[step] = emitter.Step(Cadence);
+        }
+
+        for (int step = 0; step < born.Length; step++)
+        {
+            Assert.Equal(step == 13 || step == 27 ? 1 : 0, born[step]);
+        }
+    }
+
+    [Fact]
     public void StepExact_FractionalRate_FollowsTheFloorLaw()
     {
         // 10 per second at 15 steps per second: floor((k + 1) * 10 / 15) - floor(k * 10 / 15).

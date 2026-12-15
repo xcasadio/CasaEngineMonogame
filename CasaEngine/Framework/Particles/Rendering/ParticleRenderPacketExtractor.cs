@@ -14,15 +14,16 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, cameraPosition, colorTint, runtimeInstance.CameraOffsetOverride, destination);
+            ExtractEmitter(emitter, emitterIndex, runtimeInstance.WorldMatrix, cameraPosition, colorTint, runtimeInstance.CameraOffsetOverride, destination);
         }
 
         return destination.Count;
     }
 
-    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, Vector3 cameraPosition, Color colorTint, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
+    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
     {
         ReadOnlySpan<int> aliveParticleIndices = emitter.AliveParticleIndices;
+        bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
         for (int aliveIndex = 0; aliveIndex < aliveParticleIndices.Length; aliveIndex++)
         {
             int particleIndex = aliveParticleIndices[aliveIndex];
@@ -32,12 +33,15 @@ public static class ParticleRenderPacketExtractor
                 continue;
             }
 
-            Vector3 cameraDelta = particle.Position - cameraPosition;
+            // Local-space particles are stored relative to the instance: the drawn position, the distance to the eye and the
+            // camera offset all use the world position (the renderer draws with an identity world).
+            Vector3 position = localSpace ? Vector3.Transform(particle.Position, worldMatrix) : particle.Position;
+            Vector3 cameraDelta = position - cameraPosition;
             float cameraOffset = cameraOffsetOverride ?? emitter.Definition.Renderer.CameraOffset;
             var flipbook = emitter.Definition.Renderer.Flipbook;
             destination.Add(new ParticleRenderPacket
             {
-                Position = cameraOffset == 0.0f ? particle.Position : MoveTowardCamera(particle.Position, cameraDelta, cameraOffset),
+                Position = cameraOffset == 0.0f ? position : MoveTowardCamera(position, cameraDelta, cameraOffset),
                 Size = particle.Size,
                 Rotation = particle.Rotation,
                 Color = ApplyTint(particle.Color, particle.Alpha, colorTint),

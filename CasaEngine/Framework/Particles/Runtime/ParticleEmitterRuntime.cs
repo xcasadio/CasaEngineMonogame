@@ -546,9 +546,10 @@ public sealed class ParticleEmitterRuntime
 
         double durationSteps = StepsOf(Definition.Duration, stepsPerSecond);
         int cycleStep = activeStep;
+        int cycleLength = 0;
         if (Looping)
         {
-            int cycleLength = (int)Math.Max(1.0, Math.Round(durationSteps, MidpointRounding.AwayFromZero));
+            cycleLength = (int)Math.Max(1.0, Math.Round(durationSteps, MidpointRounding.AwayFromZero));
             CycleIndex = activeStep / cycleLength;
             cycleStep = activeStep % cycleLength;
         }
@@ -565,9 +566,11 @@ public sealed class ParticleEmitterRuntime
             emittedCount += EmitContinuousStep(activeStep, stepsPerSecond);
         }
 
-        if (Looping || activeStep <= durationSteps)
+        // The last step a burst can leave at is round(duration * c), which can lie past the step the emitter stops at when the
+        // duration is not on the step grid.
+        if (Looping || activeStep <= Math.Round(durationSteps, MidpointRounding.AwayFromZero))
         {
-            emittedCount += EmitBurstsStep(cycleStep, stepsPerSecond);
+            emittedCount += EmitBurstsStep(cycleStep, cycleLength, stepsPerSecond);
         }
 
         if (!Looping && activeStep >= durationSteps)
@@ -590,7 +593,8 @@ public sealed class ParticleEmitterRuntime
         return born <= 0.0 ? 0 : EmitParticles((int)Math.Min(born, int.MaxValue));
     }
 
-    private int EmitBurstsStep(int cycleStep, int stepsPerSecond)
+    /// <param name="cycleLength">The number of steps of a cycle of a looping emitter, 0 when it does not loop.</param>
+    private int EmitBurstsStep(int cycleStep, int cycleLength, int stepsPerSecond)
     {
         int emittedCount = 0;
         for (int burstIndex = 0; burstIndex < Definition.Emission.Bursts.Count; burstIndex++)
@@ -601,7 +605,14 @@ public sealed class ParticleEmitterRuntime
                 continue;
             }
 
-            if ((int)Math.Round(burst.Time * (double)stepsPerSecond, MidpointRounding.AwayFromZero) != cycleStep)
+            double burstStep = Math.Round(burst.Time * (double)stepsPerSecond, MidpointRounding.AwayFromZero);
+            if (cycleLength > 0 && burstStep >= cycleLength && burst.Time < Definition.Duration)
+            {
+                // A burst before the end of the cycle that rounds to the first step of the next one leaves at the last step of this one.
+                burstStep = cycleLength - 1;
+            }
+
+            if (burstStep != cycleStep)
             {
                 continue;
             }
