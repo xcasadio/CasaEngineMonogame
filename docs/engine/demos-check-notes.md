@@ -145,7 +145,7 @@ after it has completed.
   in shot 4 the on-screen gap to the rest eye halves from step to step (interpolation off, I, shows it step by step) until the camera
   lands on the rest pose. The log holds `[CutsceneCameraShotDemo]` lines for the four shots and `'at rest'`.
 - Checked on 2026-12-14 by one launch with a screen capture at about 9 s (step 135, shot 4 in progress, gap 0.09), nothing on
-  stdout. The smoothness and the halving by eye are still to be seen by the author.
+  stdout. Seen and accepted by the author on 2026-12-15.
 
 ## Cutscene manual clock demo
 
