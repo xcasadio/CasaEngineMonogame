@@ -903,8 +903,13 @@ public sealed class World : ObjectBase
         SpatialServices.NeighborhoodService.PrepareForWorldUpdate();
         RuntimeSystems.Update(frameTime);
 
-        foreach (var entity in _entities)
+        // An entity can enter during this loop (a script that plays a visual effect enters the entities of its elements at once,
+        // AddRuntimeEntityImmediate): the loop walks the entities that were there when it began, the new ones are updated
+        // from the next update.
+        var entityCountAtStart = _entities.Count;
+        for (var entityIndex = 0; entityIndex < entityCountAtStart && entityIndex < _entities.Count; entityIndex++)
         {
+            var entity = _entities[entityIndex];
             if (entity.ToBeRemoved)
             {
                 toRemove.Add(entity);

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
@@ -374,6 +375,34 @@ public sealed class VisualEffectRuntimeTests
     }
 
     [Fact]
+    public void AnAnchorOnABone_FollowsTheBoneWhenFollowed_AndStaysWhereItWasReadOtherwise()
+    {
+        var fixture = new Fixture();
+        SkinnedMeshComponent actor = fixture.AddActor("Actor", new Vector3(0f, 0f, -4f));
+        Assert.True(actor.PlayAnimation("Reach", false));
+        actor.Update(0.25f);
+        VisualEffectMeshElement followed = Mesh(fixture, 0.0, null);
+        followed.Anchor = new EffectAnchorData { Target = "Actor", Bone = "Hand", Follow = true };
+        VisualEffectMeshElement once = Mesh(fixture, 0.0, null);
+        once.Anchor = new EffectAnchorData { Target = "Actor", Bone = "Hand", Follow = false };
+        CutsceneDirector director = fixture.Director();
+        director.PlayEffect(Effect(2.0, followed, once));
+        List<Entity> elements = fixture.Elements();
+
+        // The hand is one meter along X at the start, both elements are there.
+        Assert.Equal(1f, elements[0].RootComponent!.LocalPosition.X, 3);
+        Assert.Equal(1f, elements[1].RootComponent!.LocalPosition.X, 3);
+
+        // The hand moves on to three meters before the next step: the followed element goes with it, the other one stays.
+        actor.Update(0.5f);
+        director.Step();
+
+        Assert.Equal(3f, elements[0].RootComponent!.LocalPosition.X, 3);
+        Assert.Equal(-4f, elements[0].RootComponent!.LocalPosition.Z, 3);
+        Assert.Equal(1f, elements[1].RootComponent!.LocalPosition.X, 3);
+    }
+
+    [Fact]
     public void TheAnchorOfThePlay_IsTheOneOfTheElementsThatHaveNone()
     {
         var fixture = new Fixture();
@@ -534,6 +563,53 @@ public sealed class VisualEffectRuntimeTests
         Assert.Equal(CutsceneRuntimeState.Failed, ended);
     }
 
+    [Fact]
+    public void AScriptThatPlaysAnEffect_FromTheUpdateOfTheEntities_DoesNotBreakTheLoopOfTheWorld()
+    {
+        var fixture = new Fixture();
+        VisualEffectAsset effect = Effect(1.0, Mesh(fixture, 0.0, null, Number(EffectTrackInterpolation.Step, (0.0, 0.5f))));
+        CutsceneDirector director = fixture.Director();
+        var caller = new Entity { Name = "Caller" };
+        var script = new PlayingComponent(director, effect);
+        caller.AddComponent(script);
+        EditorWorldEditingService.AddEntityReference(fixture.World, new EntityReference { AssetId = Guid.Empty, Entity = caller });
+        var other = new Entity { Name = "Other" };
+        EditorWorldEditingService.AddEntityReference(fixture.World, new EntityReference { AssetId = Guid.Empty, Entity = other });
+
+        fixture.World.Update(StepSeconds);
+
+        // The entity of the element entered during the loop, at once and active; the loop went on to the entities after the caller.
+        Assert.Equal(1, script.Calls);
+        Entity element = Assert.Single(fixture.Elements());
+        Assert.True(element.IsEnabled);
+        Assert.Equal(0.5f, Draw(element).Opacity, 4);
+        Assert.Equal(1, director.EffectCount);
+    }
+
+    private sealed class PlayingComponent : EntityComponent
+    {
+        private readonly CutsceneDirector _director;
+        private readonly VisualEffectAsset _effect;
+
+        public PlayingComponent(CutsceneDirector director, VisualEffectAsset effect)
+        {
+            _director = director;
+            _effect = effect;
+        }
+
+        public int Calls { get; private set; }
+
+        public override void Update(float elapsedTime)
+        {
+            if (Calls++ == 0)
+            {
+                _director.PlayEffect(_effect);
+            }
+        }
+
+        public override EntityComponent Clone() => throw new NotSupportedException();
+    }
+
     // ---- Particles -------------------------------------------------------------------------------------------
 
     [Fact]
@@ -578,6 +654,40 @@ public sealed class VisualEffectRuntimeTests
 
         // One birth per step, a life of two steps: the count stops growing at two.
         Assert.Equal([1, 2, 2, 2, 2, 2], alive);
+    }
+
+    [Fact]
+    public void Particles_TheFlipbookFrame_IsExactAtEachStep()
+    {
+        var fixture = new Fixture();
+        ParticleEmitterDefinition emitter = Emitter(rate: 0f);
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
+        emitter.Initial.Lifetime = new FloatRange(2f, 2f);
+        emitter.Renderer.Flipbook.Columns = 5;
+        emitter.Renderer.Flipbook.Rows = 1;
+        emitter.Renderer.Flipbook.FrameCount = 5;
+
+        // Two frames per second on a clock of four steps per second: a frame lasts two steps.
+        emitter.Renderer.Flipbook.FramesPerSecond = 2f;
+        VisualEffectParticlesElement particles = fixture.Particles(emitter);
+        CutsceneDirector director = fixture.Director();
+        director.PlayEffect(Effect(3.0, particles));
+        var component = (ParticleSystemComponent)Assert.Single(fixture.Elements()).RootComponent!;
+        ParticleEmitterRuntime runtime = component.RuntimeInstance!.Emitters[0];
+
+        var frames = new List<int>();
+        for (int step = 0; step < 7; step++)
+        {
+            if (step > 0)
+            {
+                director.Step();
+            }
+
+            Assert.Equal(1, runtime.AliveCount);
+            frames.Add(runtime.Particles[runtime.AliveParticleIndices[0]].FlipbookFrame);
+        }
+
+        Assert.Equal([0, 0, 1, 1, 2, 2, 3], frames);
     }
 
     [Fact]
