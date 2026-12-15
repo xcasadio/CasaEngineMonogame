@@ -1,8 +1,8 @@
 # CasaEngine — Particle system
 
 > **Status:** Partial
-> **Verified against:** `2c6f8cae`
-> **Summary:** The CPU billboard particle system: `.particle` effect assets, fixed authoring modules, runtime pools, render packets, `ParticleSystemComponent`, and the editor tools around them. Stackable modules, GPU simulation and the other roadmap items are in the design notes.
+> **Verified against:** `0b7b5f1c1`
+> **Summary:** The CPU billboard particle system: `.particle` effect assets, fixed authoring modules, runtime pools, render packets, `ParticleSystemComponent`, the additions used by visual effects (seed, random flip, camera offset, exact step playback driven by an owner), and the editor tools around them. Stackable modules, GPU simulation and the other roadmap items are in the design notes.
 > **Code:** `CasaEngine/Framework/Particles/`, `ParticleSystemComponent`, `ParticleRendererComponent`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
 
 The system has three layers: authoring data (`ParticleEffectAsset`), runtime state (`ParticleRuntimeInstance`) and rendering (`ParticleRenderPacket` extraction plus `ParticleRendererComponent`). Everything is CPU based. The V1-to-V2 direction (modules compiled into an internal runtime pipeline) is in [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md); the unbuilt specification (stackable modules, GPU, collisions, trails, lit particles, overrides, budgets) is in [particle-system-features-design-notes.md](particle-system-features-design-notes.md).
@@ -23,7 +23,7 @@ The asset never holds live particles: several components can share one asset (he
 
 ## Effect asset
 
-`ParticleEffectAsset` (`CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`) derives from `ObjectBase` (`Id`, `Name`). It carries `Version` (`CurrentVersion = 2`) and `Emitters` (`List<ParticleEmitterDefinition>`). `Validate()` returns an error list: version above zero, at least one emitter, no null emitter, and the per-module checks below. Files use the extension `.particle` (`Constants.FileNameExtensions.Particle`); `ParticleEffectAssetLoader` (registered in `AssetLoaderRegistry`) parses the JSON and calls `ParticleEffectAsset.Load`, returning `null` and logging on failure.
+`ParticleEffectAsset` (`CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`) derives from `ObjectBase` (`Id`, `Name`). It carries `Version` (`CurrentVersion = 2`), `Seed` (unsigned, `DefaultSeed` = 1, the seed of the random numbers of a playing instance; the runtime reads 0 as 1) and `Emitters` (`List<ParticleEmitterDefinition>`). `Validate()` returns an error list: version above zero, at least one emitter, no null emitter, and the per-module checks below. Files use the extension `.particle` (`Constants.FileNameExtensions.Particle`); `ParticleEffectAssetLoader` (registered in `AssetLoaderRegistry`) parses the JSON and calls `ParticleEffectAsset.Load`, returning `null` and logging on failure.
 
 ### ParticleEmitterDefinition
 
@@ -40,6 +40,7 @@ The asset never holds live particles: several components can share one asset (he
 | `Initial` (`ParticleInitialModule`) | | module present |
 | `Simulation` (`ParticleSimulationModule`) | | module present |
 | `Renderer` (`ParticleRendererModule`) | | module present |
+| `Flip` (`ParticleFlipModule`) | never flips | module present, both probabilities between 0 and 1 |
 
 `Enabled` is serialized and editable but the runtime does not read it (`ParticleEmitterRuntime` and `ParticleRenderPacketExtractor` never test it).
 
@@ -51,7 +52,8 @@ The asset never holds live particles: several components can share one asset (he
 | `ParticleShapeModule` | `ShapeType` `Point`; `Size` (`Vector3.One`, finite, not negative); `Radius` 1; `AngleDegrees` 25 (0 to 180); `EmitFromShell` false |
 | `ParticleInitialModule` | `Lifetime` 1 to 2 s; `Speed` 1 to 3; `Rotation` 0 to 360 degrees; `AngularVelocity` -90 to 90 degrees/s; `Size` (`Vector2Range`) constant `(1, 1)`; `StartColor` (`ColorGradient`) white |
 | `ParticleSimulationModule` | `SimulationSpace` `Local`; `Gravity` `(0, -9.81, 0)`; `GravityScale` 0; `Drag` 0 (not negative); `SizeOverLifetime`, `AlphaOverLifetime`, `VelocityOverLifetime` (`FloatCurve`, constant 1); `ColorOverLifetime` (`ColorGradient`, white) |
-| `ParticleRendererModule` | `RenderMode` `Billboard`; `TextureAssetId` (`Guid.Empty`); `Flipbook`; `BlendMode` `Alpha`; `SortMode` `None`; `DepthTest` true; `DepthWrite` false; `RenderQueue` 3000 (not negative); `Layer` 0; `AlwaysVisible` false |
+| `ParticleRendererModule` | `RenderMode` `Billboard`; `TextureAssetId` (`Guid.Empty`); `Flipbook`; `BlendMode` `Alpha`; `SortMode` `None`; `DepthTest` true; `DepthWrite` false; `RenderQueue` 3000 (not negative); `Layer` 0; `AlwaysVisible` false; `CameraOffset` 0 (finite, in world units: the billboard is drawn that far closer to the eye along the line from the eye to the particle, a negative value moves it away; its place on the screen does not change, it wins the depth test against what is close behind it; the sort by distance is unchanged) |
+| `ParticleFlipModule` | `XProbability` 0, `YProbability` 0: the chance, between 0 and 1, that a particle is mirrored along X or Y; drawn once, at its birth (`Particle.FlipX`, `FlipY`, carried by the packet, which inverts the texture coordinates when drawing). A probability of 0 draws no random number, so an emitter without this module keeps its sequence |
 | `ParticleFlipbookModule` | `Columns` 1, `Rows` 1, `FrameCount` 1 (between 1 and columns times rows), `RandomStartFrame` false, `FramesPerSecond` 0 (finite, not negative), `FrameOverLifetime` (`FloatCurve`, constant 0); `EffectiveFrameCount` clamps `FrameCount` to the atlas capacity |
 
 Enums (`ParticleEnums.cs`): `ParticleBlendMode` (`Alpha`, `Additive`, `Multiply`), `ParticleSortMode` (`None`, `Distance`, `Layer`), `ParticleShapeType` (`Point`, `Circle`, `Box`, `Sphere`, `Cone`), `ParticleSimulationSpace` (`Local`, `World`), `ParticleRenderMode` (`Billboard`, `Sprite`), `ParticlePlaybackState` (`Stopped`, `Playing`, `Paused`).
@@ -80,6 +82,17 @@ Instance members: `Play`, `Pause`, `Stop(clearParticles)`, `Restart(clearParticl
 - `Stop` resets playback time, cycle and the emission accumulator, and re-seeds the random generator from the emitter seed (a restart replays the same sequence).
 - `Paused` freezes emission and simulation; `SimulationSpeed <= 0` freezes both too.
 
+### Step playback (ADR-0324)
+
+`ParticleRuntimeInstance.Step(stepsPerSecond)` (and `ParticleEmitterRuntime.Step`) plays one whole step of a game-driven clock, for an owner that counts steps (a visual effect on a director of fixed steps, see [visual-effects.md](visual-effects.md)). Age and time are whole step counts converted to `step / rate` in double precision, so the births, deaths and frames do not depend on float rounding. With `c` the steps per second and `k` the step of the emitter (0 for the first step it plays):
+
+- an emitter of rate `r` spawns at step `k` `floor((k+1)·r/c) − floor(k·r/c)` particles while `k < Duration·c`; `StartDelay` counts in whole steps; a non-looping emitter stops at step `Duration·c` (excluded) and its living particles keep ageing;
+- a burst at emitter time `t` leaves at step `round(t·c)` (the burst at 0 at step 0, as soon as the instance plays); when `Duration·c` is not a whole number a burst up to `Duration` still leaves at its rounded step, and a burst of a looping emitter whose rounded step falls on the first step of the next cycle leaves at the last step of its own cycle;
+- a particle of life `L` dies at the step `round(L·c)` of its age, after at least one step;
+- the flipbook frame is `start + floor(age·fps/c)` (1e-9 tolerance), `age` in steps; `SimulationSpeed` is not read; a paused emitter does not advance.
+
+`Step` allocates nothing and returns the number of particles born. `Update(dt)` is unchanged.
+
 ### Spawning (`FixedParticleEmitterRuntimeModules`)
 
 Position and direction come from `ParticleShapeSampler.Sample`:
@@ -102,7 +115,7 @@ Flipbook frame (`ParticleEmitterRuntime.ResolveFlipbookFrame`): with `FramesPerS
 
 ### Simulation space and bounds
 
-`Local` keeps positions in emitter-local space; `World` stores them in world space. `ParticleRenderPacketExtractor` copies `Particle.Position` unchanged, and the runtime applies the world matrix only to the bounds (`WorldBounds` of a `Local` emitter is the local box transformed by the world matrix). The built-in editor presets and the demo all use `World`.
+`Local` keeps positions in emitter-local space; `World` stores them in world space. `ParticleRenderPacketExtractor` draws a `World` particle at `Particle.Position` and a `Local` particle at its position transformed by the world matrix of the instance, which is the position used for the distance to the eye, the sort and the camera offset; the world matrix is also applied to the bounds (`WorldBounds` of a `Local` emitter is the local box transformed by the world matrix). The built-in editor presets and the demo all use `World`.
 
 `UpdateBounds` builds an axis-aligned box from living particle positions padded by half the largest size component; `ParticleRuntimeInstance.Bounds` is the union of the emitters.
 
@@ -140,13 +153,15 @@ Counters on the component (reset each `Update`): `FrameFlushedParticleCount`, `F
 | `EmissionScale` | `emission_scale` | 1 (finite, not negative) |
 | `ColorTint` | `color_tint` | white |
 
-Read-only: `ParticleEffectAsset`, `RuntimeInstance`, `LastEmittedCount`, `LastExtractedPacketCount`, `LastExtractionCpuMilliseconds`, `AlwaysVisible` (true when any emitter has `Renderer.AlwaysVisible`; no culling code reads it). Methods: `Play`, `Pause`, `Stop(clearParticles = true)`, `Restart(clearParticles = true)`, `Emit(count)`, `SetParticleEffectAsset(asset)` (the caller keeps ownership), `ClearParticleEffectAsset`.
+Read-only: `ParticleEffectAsset`, `RuntimeInstance`, `LastEmittedCount`, `LastExtractedPacketCount`, `LastExtractionCpuMilliseconds`, `AlwaysVisible` (true when any emitter has `Renderer.AlwaysVisible`; no culling code reads it). Methods: `Play`, `Pause`, `Stop(clearParticles = true)`, `Restart(clearParticles = true)`, `Emit(count)`, `SetParticleEffectAsset(asset)` (the caller keeps ownership; plays with the seed of the asset), `SetParticleEffectAsset(asset, randomSeed)` (the same with another seed, so that an effect that plays one asset in several places draws a different, reproducible sequence for each), `ClearParticleEffectAsset`.
+
+Owner-driven playback (ADR-0324): `OwnerDriven` (runtime value, not saved nor copied; default false) stops `Update` from advancing the instance. Its owner then calls `UpdateByOwner(seconds)` (elapsed time) or `StepByOwner(stepsPerSecond)` (one step of the laws of "Step playback"); both do nothing while the component is not active in the world and return the number of particles born. Drawing, bounds and the rest are unchanged. `ParticleRuntimeInstance.CameraOffsetOverride` (a nullable number, runtime only) replaces the camera offset of every emitter when the packets are extracted.
 
 `InitializeWithWorld` finds the `ParticleRendererComponent` of the game and loads the asset by id (`AssetContentManager.Acquire`), then builds the runtime and plays it when `PlayOnStart`. `Detach` releases the asset handle. `Update` runs at most once per `World.UpdateSequence`, only when the entity is enabled, and not in an editor-preview world when `SimulateInEditor` is false. `Draw` needs `World.CurrentRenderFrame`; it extracts packets with the frame camera position and submits them. `GetBoundingBox` returns the runtime bounds when there are living particles, otherwise an authoring estimate (largest of shape radius or box half-size plus half the largest particle size, at least 0.5, per emitter) transformed by the world matrix. `EditorEntityJsonSerializer.SaveParticleSystemComponent` writes the same keys.
 
 ## Serialization
 
-`ParticleEffectAssetJsonSerializer` (`Save`, `Load`, `CanMigrate`, `MigrateToCurrent`) writes `id`, `name`, `type` (`ParticleEffectAsset`), `version` and `schema_version` (both `CurrentVersion`), and `emitters`. `Load` accepts versions from 1 to `CurrentVersion` (a newer version throws `InvalidOperationException`) and `MigrateToCurrent` only rewrites `version` and `schema_version`; every missing field falls back to the defaults above, so a file without the newer fields loads. Emitter keys: `name`, `enabled`, `duration`, `looping`, `start_delay`, `max_particles`, and the objects:
+`ParticleEffectAssetJsonSerializer` (`Save`, `Load`, `CanMigrate`, `MigrateToCurrent`) writes `id`, `name`, `type` (`ParticleEffectAsset`), `version` and `schema_version` (both `CurrentVersion`), `seed` (only when it differs from 1) and `emitters`. `Load` accepts versions from 1 to `CurrentVersion` (a newer version throws `InvalidOperationException`) and `MigrateToCurrent` only rewrites `version` and `schema_version`; every missing field falls back to the defaults above, so a file without the newer fields loads. Emitter keys: `name`, `enabled`, `duration`, `looping`, `start_delay`, `max_particles`, and the objects:
 
 | Object | Keys |
 |---|---|
@@ -154,14 +169,15 @@ Read-only: `ParticleEffectAsset`, `RuntimeInstance`, `LastEmittedCount`, `LastEx
 | `shape` | `shape_type`, `size` (`x`,`y`,`z`), `radius`, `angle_degrees`, `emit_from_shell` |
 | `initial` | `lifetime`, `speed`, `rotation`, `angular_velocity` (`min`,`max`), `size` (`min`,`max` as `x`,`y`), `start_color` |
 | `simulation` | `simulation_space`, `gravity`, `gravity_scale`, `drag`, `size_over_lifetime`, `alpha_over_lifetime`, `velocity_over_lifetime` (`keys` of `time`,`value`), `color_over_lifetime` |
-| `renderer` | `render_mode`, `texture_asset_id`, `flipbook` (`columns`, `rows`, `frame_count`, `random_start_frame`, `frames_per_second`, `frame_over_lifetime`), `blend_mode`, `sort_mode`, `depth_test`, `depth_write`, `render_queue`, `layer`, `always_visible` |
+| `renderer` | `render_mode`, `texture_asset_id`, `flipbook` (`columns`, `rows`, `frame_count`, `random_start_frame`, `frames_per_second`, `frame_over_lifetime`), `blend_mode`, `sort_mode`, `depth_test`, `depth_write`, `render_queue`, `layer`, `always_visible`, `camera_offset` (only when not 0) |
+| `flip` | `x_probability`, `y_probability` (the object is written only when one is above 0) |
 
-A gradient is `color_keys` (`time`, `color` as `r`,`g`,`b`,`a`) and `alpha_keys` (`time`, `alpha`). Enums are written by name. Textures are referenced by asset GUID (`texture_asset_id`), never by object.
+A gradient is `color_keys` (`time`, `color` as `r`,`g`,`b`,`a`) and `alpha_keys` (`time`, `alpha`). Enums are written by name. Textures are referenced by asset GUID (`texture_asset_id`), never by object. The keys `seed`, `flip` and `camera_offset` are additive (ADR-0324): a `.particle` that does not use them is read and written back with no new key and no changed value.
 
 ## Editor
 
 - **Content Browser**: `.particle` items open in `ParticleAssetInspectorPanel`; folders offer `Create Particle Preset` entries (Default, Fire Loop, Smoke Puff, Spark Burst, built in `GameEditor`). Assets get a thumbnail rendered by `ParticleSceneThumbnailRenderer` from a real preview scene.
-- **Inspector** (`ParticleAssetInspectorPanel`): name, `Add Emitter`/`Remove`, and per emitter: name, enabled, duration, looping, max particles, rate, bursts (time, min, max, add/remove), shape type, lifetime, speed, size min/max, start colour and gradient, texture selector, blend mode, the flipbook fields (columns, rows, frames, random frame, FPS, curve), and the size, alpha, velocity curves and the colour-over-lifetime gradient. Curve editors offer `Add Key` and presets (constant, fade in, fade out, bell, pulse, ease out, pop); gradient editors offer white, fire, smoke, magic blue, spark, ember. Every edit goes through `EditorHistoryService` (undo/redo), marks the asset dirty by comparing a serialized snapshot, and `Save`/`Reload` buttons write through `EditorAssetWriterService`. Other authoring fields (start delay, shape size/radius/angle/shell, rotation, angular velocity, gravity, drag, simulation space, render mode, sort mode, depth, render queue, layer, always visible) have no inspector field; they are edited in the JSON or by code.
+- **Inspector** (`ParticleAssetInspectorPanel`): name, `Seed` (an integer row, so seeds up to `int.MaxValue`), `Add Emitter`/`Remove`, and per emitter: name, `Flip X Probability`, `Flip Y Probability`, `Camera Offset`, enabled, duration, looping, max particles, rate, bursts (time, min, max, add/remove), shape type, lifetime, speed, size min/max, start colour and gradient, texture selector, blend mode, the flipbook fields (columns, rows, frames, random frame, FPS, curve), and the size, alpha, velocity curves and the colour-over-lifetime gradient. Curve editors offer `Add Key` and presets (constant, fade in, fade out, bell, pulse, ease out, pop); gradient editors offer white, fire, smoke, magic blue, spark, ember. Every edit goes through `EditorHistoryService` (undo/redo), marks the asset dirty by comparing a serialized snapshot, and `Save`/`Reload` buttons write through `EditorAssetWriterService`. Other authoring fields (start delay, shape size/radius/angle/shell, rotation, angular velocity, gravity, drag, simulation space, render mode, sort mode, depth, render queue, layer, always visible) have no inspector field; they are edited in the JSON or by code.
 - **Preview** (`ParticlePreviewViewport`, ADR-0307): the tab shows the preview world in the standard viewport (editor camera and its controls, framing of the effect when the tab opens and with F, grid; a click selects the effect, which highlights its emitter shapes) under a toolbar with Play, Pause, Stop and Restart. The Inspector shows, above the emitters, the preview status, a metrics line (alive, dead, emitted/killed, max alive reached, state, speed), `Loop` and the `Sim Speed` slider (0 to 3). The former mouse-wheel zoom and Reset Camera button are replaced by the standard camera.
 - **Scene**: dropping a `.particle` item on an entity in `EntitiesPanel` creates or updates its `ParticleSystemComponent` (undoable, through `EditorParticleSystemComponentService`). `EditorParticleWireOverlayRenderer` draws the emission shape gizmos (cross, circle, box, sphere, cone) and the runtime bounds.
 - **Hot reload**: saving a `.particle` asset triggers `CasaEngineGame.ReloadParticleAsset`, which rebuilds the runtime of every `ParticleSystemComponent` using the asset and invalidates the views (`ParticleHotReloadMetrics`).
@@ -169,7 +185,7 @@ A gradient is `color_keys` (`time`, `color` as `r`,`g`,`b`,`a`) and `alpha_keys`
 
 ## Demo and tests
 
-`ParticleSystemDemo` (title "Particle system demo", `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`) shows an additive looping fire, recurring spark bursts and alpha smoke puffs. Tests are in `CasaEngine.Tests/Particles/` (curves, gradients, ranges, emission, playback, simulation, flipbook, shape sampler, bounds, buffers, stability, packet extractor and sorter, serializer, asset, component).
+`ParticleSystemDemo` (title "Particle system demo", `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`) shows an additive looping fire, recurring spark bursts and alpha smoke puffs. Tests are in `CasaEngine.Tests/Particles/` (curves, gradients, ranges, emission, playback, simulation, flipbook, shape sampler, bounds, buffers, stability, packet extractor and sorter, serializer, asset, component, and for the ADR-0324 additions `ParticleStepPlaybackTests` and `ParticleEffectAdditionsTests`).
 
 ## Limits
 
@@ -177,6 +193,6 @@ A gradient is `color_keys` (`time`, `color` as `r`,`g`,`b`,`a`) and `alpha_keys`
 - No collisions, sub-emitters, events, force fields, soft particles, lighting, GPU simulation or instancing.
 - Modules are fixed properties; curves and gradients are linear and normalized to 0..1.
 - `ParticleEmitterDefinition.Enabled` and `ParticleRendererModule.AlwaysVisible` are stored but not consumed at runtime.
-- No stop action, prewarm, authoring-level seed or effect parameters/overrides.
+- No prewarm and no parameters or overrides on the asset itself; a visual effect ([visual-effects.md](visual-effects.md)) passes a seed and a camera offset per play. The `Seed` of a `.particle` is used when a `ParticleSystemComponent` plays the asset alone.
 - Batching is per texture, blend and depth state, not per custom material.
 - The preview uses an isolated world and does not guarantee identical results in every game world.

@@ -1,0 +1,223 @@
+# CasaEngine — Visual effect assets
+
+> **Status:** Implemented
+> **Verified against:** `0b7b5f1c1`
+> **Summary:** A `.vfx` asset composes timed elements (a static mesh, a particle system, the skinned meshes of an entity), each with keyed property tracks in seconds; a cutscene action or a director method plays it on an entity, a bone or a position, on the time of the world or on the whole steps of a game-driven clock; the editor opens, edits and previews it. The document covers the format, the tracks, the time laws, the playing API, the particle and static model additions the effects rely on, the editor, the demo and the limits.
+> **Code:** `CasaEngine/Framework/Effects/` (`VisualEffectAsset`, `VisualEffectElements`, `EffectTrack`, `VisualEffectValidator`, `VisualEffectRuntime`, `Serialization/VisualEffectAssetJsonSerializer`), `CasaEngine/Framework/Cutscenes/` (`PlayEffectCutsceneActionData`, `CutsceneDirector`), `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs`, `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs`, `CasaEngine.EditorServices/Effects/`, `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs`, `CasaEngine.Demos/Demos/EffectAssetDemo.cs`
+
+A visual effect is data that a game triggers and an editor opens, previews and edits: a mesh that grows and fades with an additive blend, a flipbook that plays once, a burst of sparks, a colour fade of a skinned model. The values (durations, scales, colours, step counts) live in the `.vfx` file, not in the game code. The decision is [ADR-0324](../decisions/0324-visual-effect-assets.md); it builds on the particle system ([particle-system-features.md](particle-system-features.md)), the run-time tint and blend of skinned meshes (ADR-0295, ADR-0296, ADR-0316), the game-driven clock of cutscene directors (ADR-0304) and the anchors of camera shots (ADR-0328).
+
+## Architecture
+
+```text
+VisualEffectAsset (.vfx JSON: duration, seed, parameters, elements with tracks)
+        | CutsceneDirector.PlayEffect(...)  or  the PlayEffect cutscene action
+VisualEffectRuntime  (one entity per mesh / particles element, created at play, inactive and hidden)
+        | advanced by the director: Step() on a game clock, the world update otherwise
+StaticModelComponent.EffectDraw   ParticleSystemComponent.StepByOwner   SkinnedMeshComponent (tint, opacity, ...)
+```
+
+The asset holds no live state; several plays can share one asset. The runtime builds everything when the effect is played (entities, particle instances, tracks), so advancing a live effect allocates nothing.
+
+## Asset
+
+`VisualEffectAsset` (`ObjectBase`, `Id` and `Name`) has `Version` (`CurrentVersion` = 1), `DurationSeconds` (default 1), `Seed` (default 1), `Parameters` and `Elements`. The effect lives from 0 inclusive to its duration exclusive. Files use the extension `.vfx` (`Constants.FileNameExtensions.VisualEffect`), catalogue type `vfx`; `VisualEffectAssetLoader` is registered in `AssetLoaderRegistry`.
+
+| JSON key | Meaning | Default (not written when equal) |
+|---|---|---|
+| `id`, `name`, `type` (`VisualEffectAsset`), `version`, `schema_version` | identity | |
+| `duration_seconds` | length of the effect; it must cover the life of the particles it plays | 1 |
+| `seed` | seed of the random draws (unsigned integer) | 1 |
+| `parameters` | object: play parameter name to default value (a number); the names the effect reads | none |
+| `elements` | ordered list of elements, updated and drawn in this order | none |
+
+The parameter name `seed` is reserved: it carries the seed of a play (see "Playing"). Names use ASCII letters, digits, `-` and `_`.
+
+```json
+{
+    "id": "00000000-0000-0000-0000-000000000000",
+    "name": "Crystal burst",
+    "type": "VisualEffectAsset",
+    "version": 1,
+    "schema_version": 1,
+    "duration_seconds": 1.6,
+    "seed": 7,
+    "parameters": { "size": 1 },
+    "elements": [
+        {
+            "type": "mesh",
+            "name": "Glow",
+            "model": "00000000-0000-0000-0000-000000000000",
+            "blend": "additive",
+            "end_seconds": 0.9333,
+            "tracks": {
+                "scale": { "scale_by": "size", "keys": [ { "t": 0, "v": 0 }, { "t": 0.8667, "v": 3 } ] },
+                "opacity": { "keys": [ { "t": 0, "v": 1 }, { "t": 0.8667, "v": 0 } ] }
+            }
+        },
+        {
+            "type": "particles",
+            "name": "Sparks",
+            "particle": "00000000-0000-0000-0000-000000000000",
+            "start_seconds": 0.1333,
+            "anchor": { "target": "$caster", "bone": "Hand", "offset": { "x": 0, "y": 0.2, "z": 0 } }
+        },
+        {
+            "type": "bound_meshes",
+            "target": "$caster",
+            "keep_at_end": true,
+            "tracks": {
+                "tint_color": { "interpolation": "step", "keys": [ { "t": 0, "v": [1, 0.75, 0.75] }, { "t": 0.0667, "v": [1, 0.5, 0.5] } ] },
+                "tint_amount": { "keys": [ { "t": 0, "v": 0.85 } ] },
+                "visible": { "keys": [ { "t": 0, "v": true }, { "t": 0.9333, "v": false } ] }
+            }
+        }
+    ]
+}
+```
+
+Writing is additive: a key is written only when it differs from its default, so a file without the optional keys is written back as it was. Reading never throws: each malformed or out-of-range value (a text where a number is expected, a number beyond the range of a float, an unknown type) is kept in `VisualEffectAsset.LoadErrors` with the path of the key, and the validator reports it first.
+
+## Elements
+
+Every element has `type`, `name` (label), `start_seconds` (0 or more, default 0), `end_seconds` (after the start, not after the duration, default the duration) and `tracks`. An element lives from its start inclusive to its end exclusive.
+
+| `type` | Keys | What it plays |
+|---|---|---|
+| `mesh` | `model` (asset id of a static model, required), `blend` (`alpha`, `additive`, `subtractive`; default `alpha`), `double_sided` (default false), `rotation_degrees` ({x,y,z}: X pitch, Y yaw, Z roll, added to the orientation of the model), `anchor` | a static model drawn without lighting, with the vertex colours of its meshes and the effect material (see "Effect mesh") |
+| `particles` | `particle` (asset id of a `.particle`, required), `camera_offset_parameter` (a play parameter that replaces the camera offset of the renderer), `anchor` | a particle system, advanced by the effect |
+| `bound_meshes` | `target` (an entity name or a `$role`, required), `component_filter` (only the skinned meshes whose component has this name), `keep_at_end` (default false) | the `SkinnedMeshComponent`s of the entity `target` names: those of its root and its child components, not those of its child entities. Its `visible` track sets the visibility of that entity, child entities included |
+
+A `mesh` or `particles` element is an entity created when the effect is played, disabled and hidden, activated at the start of the element and destroyed at its end or at the end of the effect. Its entity is named `Effect '<name>' element <index>` and is not saved with the world. A `bound_meshes` element creates nothing: at its start it records the opacity, base tint, blend mode, blend layering and visibility it will touch, and at its end it puts them back, unless `keep_at_end` is true (then each property keeps the value it reached). Only the properties that have a track are written and restored.
+
+### Anchor
+
+An `anchor` is the anchor of a camera shot point (ADR-0328) without the transition, resolved by the same code (`CutsceneActionCoroutineFactory.TryResolveAnchorOffset`, the common bone helper). It has exactly one source:
+
+| Key | Meaning |
+|---|---|
+| `position` | a fixed position of the world, {x,y,z} |
+| `target` | an entity (name or `$role`) |
+| `targets` | several entities; the anchor is the mean of their roots |
+| `bone` | with `target`: the origin of this joint instead of the root |
+
+and, optionally, `offset` ({x,y,z}, world axes, default zero), `follow` (default true: read at every update; false: read once when the element starts) and three keys that read play parameters, applied in this order: `offset_scale` (three parameter names, multiply the offset axis by axis), `offset_turn_degrees` (a parameter name: degrees that turn the offset about the up axis), `offset_add` (three parameter names, added). An element without an `anchor` takes the anchor of the action or of the `PlayEffect` call. A parameter an anchor names and the play does not supply fails the start (the anchor offsets have no default: only the parameters of the effect do).
+
+## Tracks
+
+A track animates one property of an element. `tracks` is an object keyed by property name, one track per property:
+
+| Property | Value of a key | `mesh` | `particles` | `bound_meshes` | What it sets |
+|---|---|---|---|---|---|
+| `scale` | a number (uniform) or `{x,y,z}`; the same kind in every key | yes | yes | no | the scale of the element entity |
+| `color` | `[r, g, b]` | yes | no | no | the colour multiplier of the model (`ColorMultiplier`) |
+| `opacity` | number, 0 to 1 | yes | no | yes | `Opacity` |
+| `tint_color` | `[r, g, b]` | yes | no | yes | `BaseTintColor` (ADR-0296) |
+| `tint_amount` | number, 0 to 1 | yes | no | yes | `BaseTintAmount` |
+| `blend` | `alpha`, `additive`, `subtractive` | yes | no | yes | the blend mode (`BlendMode` of the effect draw, `BlendModeOverride` of a skinned mesh) |
+| `layering` | `all_layers`, `nearest_layer` | no | no | yes | `BlendLayering` (ADR-0316) |
+| `visible` | `true` or `false` | yes | yes | yes | visibility of the element entity, or of the target entity for `bound_meshes` |
+
+A skinned mesh has no colour multiplier, only the base tint: a `bound_meshes` element refuses a `color` track and uses `tint_color` and `tint_amount`.
+
+A track has:
+
+- `keys`: a list of `{ "t": seconds, "v": value }`, `t` from 0 to the duration of the effect (a key at the duration only serves to interpolate: the effect never shows that time). Two keys cannot share a time.
+- `interpolation`: `step` (the value of a key holds until the next), `linear` (default) or `ease` (half cosine between two keys: slow at both ends). `visible`, `blend` and `layering` are always read as steps and write no `interpolation`.
+- `scale_by` (optional): the name of a declared parameter; the value of the track is multiplied by the value the play gives that parameter (its default when none). `min` and `max` (optional numbers) clamp the value after the multiplication, per component. They do not apply to `visible`, `blend` and `layering`.
+
+Before the first key the value is that of the first key, after the last that of the last.
+
+## Time
+
+On a **game-driven director** (`CutsceneDirector` with a clock of `StepsPerSecond` steps per second, ADR-0304) an effect counts whole steps since it was played:
+
+- At play time it shows its step 0 at once. Each `Step()` of the director then shows the next step, whatever the order of the directors in the step of the game. An effect started during a `Step()` of the same director (from a coroutine or an event handler) is not advanced by that `Step()`: it shows step 0 after it and step 1 after the next.
+- The time of step `k` is `k / rate` as a double, never accumulated. A key or an instant within 1e-6 s of `k / rate` counts as step `k`.
+- An element from `a / rate` to `b / rate` is alive at steps `a` to `b - 1`; a key placed at its end is never applied. The effect itself shows `max(1, ceil(duration * rate))` steps (the 1e-6 s snap applies), numbered from 0.
+- The particles of the effect advance with the same count of steps (below).
+
+Without a step clock (the director of the world, or a director whose rate is 0) the effect follows the time of the world: it is advanced after the world update with the elapsed time, and ends when its time reaches its duration.
+
+## Playing
+
+### Cutscene action
+
+`PlayEffect` is an action of a `.cutscene` (the other actions are in [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md#playeffect-and-live-visual-effects-adr-0324)):
+
+```json
+{ "type": "PlayEffect", "effect": "00000000-0000-0000-0000-000000000000", "entity": "$caster", "bone": "Hand", "offset": { "x": 0, "y": 0.5, "z": 0 }, "wait": true }
+```
+
+`effect` is the asset id (required); `entity` (name or `$role`), `bone`, `offset` and `follow` give the anchor of the elements that have none (without `entity`, `offset` is a position of the world); `wait` (default true) ends the action when the effect ends. The play parameters of the cutscene (`Play(asset, roles, parameters)`) go to the effect: a parameter the effect declares and the play does not supply takes its default, the others are ignored. An effect started by the action belongs to the play and stops with it.
+
+### Director methods
+
+When the choice of the effect depends on something else than a cutscene (an option of the player), the game plays it directly:
+
+```csharp
+var director = world.RuntimeSystems.CreateCutsceneDirector(15);
+int id = director.PlayEffect(effectAsset, anchor, roles, parameters); // anchor, roles, parameters may be null
+// once per step of the game:
+director.Step();
+// later:
+director.StopEffect(id);   // or director.StopEffects()
+```
+
+`CutsceneDirector.PlayEffect(VisualEffectAsset, EffectAnchorData, IReadOnlyDictionary<string, Entity>, IReadOnlyDictionary<string, float>)` returns a positive identifier, or 0 when the effect cannot start (the reason is logged and kept in `LastEffectFailure`). The asset is not kept once the effect ended. Such an effect belongs to no play: it advances at each `Step()` even when the director plays nothing, survives a new `Play()` and the end of the play, and ends at its duration or by `StopEffect(id)` or `StopEffects()`. `IsEffectPlaying(id)` and `EffectCount` tell what is alive. `World.Clear` and `ReleaseCutsceneDirector` stop every effect of the director.
+
+### Parameters, seed and failures
+
+- A play supplies parameters by name; `scale_by`, `camera_offset_parameter` and the anchor parameters read them.
+- The reserved parameter `seed` replaces the seed of the effect for this play: it is rounded and read as an unsigned integer (exact up to 2^24; a value outside 0 to 4294967295, or not finite, is ignored and the seed of the asset is kept). The seed of the particle instance of an element is the seed of the play plus the index of the element, so an effect is deterministic for a seed and two plays with the same seed draw the same sparks.
+- An effect that cannot start leaves nothing in the world: an invalid asset (`VisualEffectAsset.Validate()`), a missing role, entity or bone, an anchor parameter that is not supplied, an element with no anchor when the play gives none, a `bound_meshes` target without a skinned mesh, a particle asset that cannot be loaded. The action then fails the play with a message that begins with `PlayEffect:`.
+- At the end of an effect (its duration, `Stop`, the end of the play) the entities of the `mesh` and `particles` elements are destroyed, and each `bound_meshes` element puts back what it touched, unless `keep_at_end`. A target removed from the world during the effect is no longer written, without an error; an anchor that can no longer be read keeps its last place and writes one warning.
+
+## Validation
+
+`VisualEffectAsset.Validate()` (`VisualEffectValidator`) returns errors with the path of the offending key, for instance `elements[1].tracks.scale.keys[2].t`. It refuses: a version of 0 or less; a duration that is not finite or not above 0; an effect without elements; an element start or end outside 0 to the duration or an end not after the start; a `mesh` without `model`, a `particles` without `particle`, a `bound_meshes` without `target`; an anchor without exactly one of `position`, `target` and `targets`, a `bone` without `target`; a malformed `$role` reference; a parameter that is not declared, declared twice, named `seed`, or with a default that is not finite; a property an element type cannot animate, two tracks for one property, a track without key, a key time outside the duration, an enum value that does not exist, `scale_by`, `min` or `max` on a boolean or choice track, `min` above `max`. The play checks the asset before it starts.
+
+## Particles in an effect
+
+The effects rely on four additions to the particle system (ADR-0324 P9), all additive: a `.particle` file that does not use them is read and written back as it was. They are described in [particle-system-features.md](particle-system-features.md).
+
+- `seed` of the `.particle` asset, and a seed per instance (`ParticleSystemComponent.SetParticleEffectAsset(asset, seed)`).
+- `flip` of an emitter: `x_probability` and `y_probability`, the chance that each particle is mirrored, drawn at its birth.
+- `camera_offset` of the renderer, in world units: the billboard is drawn closer to the eye along the line from the eye to the particle. A `particles` element can replace it by a play parameter (`camera_offset_parameter`).
+- `ParticleSystemComponent.OwnerDriven`: the world no longer advances the instance; its owner calls `UpdateByOwner(seconds)` or `StepByOwner(stepsPerSecond)`. A `particles` element sets it and advances its component each time the effect advances.
+
+On a step clock the particles follow exact laws (`ParticleRuntimeInstance.Step`, `ParticleEmitterRuntime.Step`), with `c` the steps per second and `k` the step of the effect:
+
+- an emitter of rate `r`, born at step 0, spawns at step `k` `floor((k+1)·r/c) − floor(k·r/c)` particles while `k < duration·c`; the start delay of the emitter counts in whole steps;
+- a burst at emitter time `t` leaves at step `round(t·c)` (the burst at 0 at step 0, as soon as the element is activated);
+- a particle of life `L` dies at the step `round(L·c)` of its age, after at least one step;
+- the frame of a flipbook is `floor(age·fps/c)` (1e-9 tolerance); the simulation speed of the component is not read.
+
+## Effect mesh
+
+A `mesh` element needs, per instance, a blend mode, an opacity, a colour multiplier and a base tint on a static model, with the vertex colours kept and no lighting. `StaticModelComponent.EffectDraw` (a `StaticModelEffectDraw`, null by default, run time only, not serialized nor cloned) holds these values: `BlendMode` (`Alpha`, `Additive`, `Subtractive`), `Opacity` (0 to 1), `ColorMultiplier`, `BaseTintColor`, `BaseTintAmount` and `DoubleSided`. When it is set, the static mesh renderer replaces the material of each slot by a `StaticEffectMaterial` built from the original material (it keeps the texture, the colour factor, the sampler and the rasterizer), in the transparent queue, reading the depth without writing it, casting no shadow, and drawn by four added techniques (`UnlitEffect_Textured`, `UnlitEffect_Colored` and their `_VertexColor` variants) of `UnlitTexture.fx`. The additive and subtractive states are those of the skinned meshes (premultiplied colour); the subtractive result is bounded at 0 on a target that is not floating point. A model without `EffectDraw` is drawn as before.
+
+## Editor
+
+The Content Browser opens a `.vfx` in `VisualEffectAssetInspectorPanel` (`CasaEngine.Editor/Controls/`), registered in `GameEditor` like the other asset documents (tab, history context, modified marker, save, save all, close). The edits are written by `VisualEffectAssetEditing` (`CasaEngine.EditorServices/Effects/`, no UI) and all go through `EditorHistoryService`, so they can be undone and redone.
+
+- **Inspector.** Categories Effect (name, duration, seed, parameters), Elements (add, move, remove an element; its fields; its tracks, with add and remove of a track, interpolation, `scale_by`, `min`, `max`, the scale as a number or a vector, and the keys with their time and value), Problems (the validator messages with their path) and Preview. An edit that the format refuses (removing the last key, a time already taken, a value that is not finite, renaming a parameter to a name another parameter has) leaves the effect unchanged and writes the reason in the status line. An effect that has validation problems is saved anyway; the preview refuses to play it.
+- **Preview** (`VisualEffectPreviewViewport`, `VisualEffectPreviewPlayback`). A toolbar above the standard viewport has Play, Pause, Step and Restart. The effect is played by a director on a game-driven clock at a rate the preview chooses (0 for the time of the world, 10, 12, 15, 20, 24, 30 or 60; default 15), in a preview world; `Loop` restarts it at its end. An edit restarts it, at the current step when paused. The category Preview chooses an entity asset (`preview_target`, not saved) to which every `$role` of the effect is bound and on which the elements without an anchor are placed (at the origin without one); elements that need an entity fail with a reason shown in the bar when there is none.
+- **Cutscene editor.** The `effect` row of a `PlayEffect` action is a drop-down list of the `vfx` assets of the catalogue (the value is written as a GUID); the other rows are `entity`, `bone`, `offset`, `follow` and `wait`. See [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
+- **Not built.** No "create a visual effect" command in the Content Browser, no `--set-…` automation options for `.vfx`, no hot reload of a saved `.vfx` into a running preview, and no Inspector or preview of the project effect sources (`.fx`, a separate task, ADR-0324 D3).
+
+## Demo and tests
+
+`EffectAssetDemo` (title "Visual effect asset demo", `CasaEngine.Demos/Demos/EffectAssetDemo.cs`, launched with `CASAENGINE_START_DEMO="Visual effect asset demo"`) builds three effects in code (`CharacterFade`, `ExpandingGlow`, `ImpactSparks`), writes them to `.vfx` files, reads them back and plays them on a director at 15 steps per second; what to look at is in [demos-check-notes.md](demos-check-notes.md#visual-effect-asset-demo). Limit: the models, textures and particle systems it names are made by the demo and exist only while it runs, so the editor can edit the `.vfx` files of the demo but cannot preview their mesh and particle elements.
+
+Tests (`CasaEngine.Tests/`): `Effects/EffectTrackTests`, `Effects/VisualEffectAssetSerializationTests`, `Effects/VisualEffectRuntimeTests` (values per step, lifetimes, restoration, anchors, ownership, particles, parameters, seed, zero allocation), `Cutscenes/PlayEffectSerializationTests`, `Particles/ParticleStepPlaybackTests` and `Particles/ParticleEffectAdditionsTests` (the step laws, the seed, the flip, the camera offset), `Rendering/StaticModelEffectDrawTests` and `Rendering/StaticModelEffectGpuTests` (the effect material and its pixels on a real device), `EditorServices/Effects/VisualEffectAssetEditingTests` and `VisualEffectPreviewPlaybackTests`, and `Editor/Inspector/VisualEffectAssetInspectorPanelTests`.
+
+## Limits
+
+- An effect is a list of elements and tracks: no node graph, no Bezier tracks (linear, half cosine and steps only).
+- No GPU particles, particle collisions or sub-emitters. The blend of the particles stays `Alpha`, `Additive` or `Multiply`; `subtractive` exists for the meshes only.
+- No sound in an effect: it stays played by `PlaySound` or by the game.
+- The element tracks are fixed by type (the table above): a particle element animates only `scale` and `visible`, and a skinned mesh has no colour multiplier.
+- A `mesh` is always in the transparent queue, even an opaque `alpha` blend with an opacity of 1.
+- The step laws hold on a game-driven clock; on the time of the world the effect follows elapsed time and the particles follow the usual playback.
+- The `.vfx` of a project names assets by id: the models, particle systems and textures must be catalogued for the editor preview to load them.
