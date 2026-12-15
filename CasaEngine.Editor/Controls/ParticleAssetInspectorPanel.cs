@@ -469,7 +469,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         RefreshStatusText();
 
         var builder = new InspectorBuilder();
-        builder.Category("asset", "Asset").Property(
+        var assetCategory = builder.Category("asset", "Asset");
+        assetCategory.Property(
             "name",
             CreateProperty(
                 "Name",
@@ -481,6 +482,11 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 },
                 "Particle Effect"),
             "Name");
+        // The seed of the random numbers of the effect; the field shows seeds up to the largest whole number the row can hold.
+        assetCategory.Property(
+            "seed",
+            CreateInt("Seed", () => (int)Math.Min(_particleAsset.Seed, int.MaxValue), 0, int.MaxValue, value => _particleAsset.Seed = (uint)value, (int)ParticleEffectAsset.DefaultSeed),
+            "Seed");
 
         var emitters = builder.Category("emitters", $"Emitters ({_particleAsset.Emitters.Count})");
         emitters.CustomRow("add", CreateButton("Add Emitter", AddEmitter), spansRow: true);
@@ -536,6 +542,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         group.Property("flipbookrows", CreateInt("Flipbook Rows", () => emitter.Renderer.Flipbook.Rows, 1, 64, value => emitter.Renderer.Flipbook.Rows = value, Defaults.Renderer.Flipbook.Rows), "Flipbook Rows");
         group.Property("flipbookframes", CreateInt("Flipbook Frames", () => emitter.Renderer.Flipbook.FrameCount, 1, 4096, value => emitter.Renderer.Flipbook.FrameCount = value, Defaults.Renderer.Flipbook.FrameCount), "Flipbook Frames");
         group.Property("randomframe", CreateProperty("Random Frame", () => emitter.Renderer.Flipbook.RandomStartFrame, value => emitter.Renderer.Flipbook.RandomStartFrame = value, Defaults.Renderer.Flipbook.RandomStartFrame), "Random Frame");
+        group.Property("flipxprobability", CreateFloat("Flip X Probability", () => emitter.Flip.XProbability, 0f, 1f, 0.05f, value => emitter.Flip.XProbability = value, Defaults.Flip.XProbability), "Flip X Probability");
+        group.Property("flipyprobability", CreateFloat("Flip Y Probability", () => emitter.Flip.YProbability, 0f, 1f, 0.05f, value => emitter.Flip.YProbability = value, Defaults.Flip.YProbability), "Flip Y Probability");
+        group.Property("cameraoffset", CreateFloat("Camera Offset", () => emitter.Renderer.CameraOffset, -1000f, 1000f, 0.05f, value => emitter.Renderer.CameraOffset = value, Defaults.Renderer.CameraOffset), "Camera Offset");
         group.Property("flipbookfps", CreateFloat("Flipbook FPS", () => emitter.Renderer.Flipbook.FramesPerSecond, 0f, 240f, 1f, value => emitter.Renderer.Flipbook.FramesPerSecond = value, Defaults.Renderer.Flipbook.FramesPerSecond), "Flipbook FPS");
 
         AddCurveRow(group, "flipbookcurve", "Flipbook Curve", emitter.Renderer.Flipbook.FrameOverLifetime, (value, refresh) => ApplyChange(() => emitter.Renderer.Flipbook.FrameOverLifetime = value, "Flipbook Curve", refresh));

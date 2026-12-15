@@ -56,6 +56,14 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             ? random.NextInt(0, flipbook.EffectiveFrameCount - 1)
             : 0;
         particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrame(flipbook, particle.FlipbookStartFrame, particle.Age, 0.0f);
+
+        // Drawn last and only for a probability above 0, so an emitter without flips keeps the random sequence it always had.
+        ParticleFlipModule flip = _definition.Flip;
+        if (flip != null)
+        {
+            particle.FlipX = flip.XProbability > 0.0f && random.NextFloat01() < flip.XProbability;
+            particle.FlipY = flip.YProbability > 0.0f && random.NextFloat01() < flip.YProbability;
+        }
     }
 
     public bool Update(ref Particle particle, float elapsedSeconds)
@@ -67,6 +75,38 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
 
         float normalizedLifetime = MathHelper.Clamp(particle.Age / particle.Lifetime, 0.0f, 1.0f);
+        Integrate(ref particle, elapsedSeconds, normalizedLifetime);
+        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrame(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.Age, normalizedLifetime);
+        return true;
+    }
+
+    /// <summary>
+    /// Advances a particle by one whole step of a clock of <paramref name="stepsPerSecond"/> steps per second. Its age and its
+    /// life are whole numbers of steps (<c>round(life * stepsPerSecond)</c>, at least 1), so it lives for exactly
+    /// <see cref="Particle.LifeSteps"/> steps; its flipbook frame is <c>floor(ageSteps * fps / stepsPerSecond)</c>.
+    /// </summary>
+    public bool UpdateStep(ref Particle particle, int stepsPerSecond)
+    {
+        if (particle.LifeSteps <= 0)
+        {
+            particle.LifeSteps = ParticleEmitterRuntime.StepsForLifetime(particle.Lifetime, stepsPerSecond);
+        }
+
+        particle.AgeSteps++;
+        if (particle.AgeSteps >= particle.LifeSteps)
+        {
+            return false;
+        }
+
+        particle.Age = (float)(particle.AgeSteps / (double)stepsPerSecond);
+        float normalizedLifetime = (float)particle.AgeSteps / particle.LifeSteps;
+        Integrate(ref particle, 1.0f / stepsPerSecond, normalizedLifetime);
+        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrameStep(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.AgeSteps, stepsPerSecond, normalizedLifetime);
+        return true;
+    }
+
+    private void Integrate(ref Particle particle, float elapsedSeconds, float normalizedLifetime)
+    {
         Vector3 acceleration = _definition.Simulation.Gravity * _definition.Simulation.GravityScale;
         particle.Velocity += acceleration * elapsedSeconds;
 
@@ -82,8 +122,6 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         particle.Size = particle.StartSize * _definition.Simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
         particle.Color = MultiplyColors(particle.StartColor, _definition.Simulation.ColorOverLifetime.Evaluate(normalizedLifetime));
         particle.Alpha = (particle.Color.A / 255.0f) * _definition.Simulation.AlphaOverLifetime.Evaluate(normalizedLifetime);
-        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrame(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.Age, normalizedLifetime);
-        return true;
     }
 
     private static Color MultiplyColors(Color first, Color second)

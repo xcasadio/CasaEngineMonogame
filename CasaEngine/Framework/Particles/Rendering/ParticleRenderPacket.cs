@@ -14,6 +14,8 @@ public struct ParticleRenderPacket
     public int FlipbookColumns;
     public int FlipbookRows;
     public int FlipbookFrameIndex;
+    public bool FlipX;
+    public bool FlipY;
     public ParticleBlendMode BlendMode;
     public ParticleSortMode SortMode;
     public ParticleRenderMode RenderMode;

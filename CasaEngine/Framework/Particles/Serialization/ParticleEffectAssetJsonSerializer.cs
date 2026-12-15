@@ -18,6 +18,13 @@ public static class ParticleEffectAssetJsonSerializer
         node["version"] = asset.Version;
         node["schema_version"] = ParticleEffectAsset.CurrentVersion;
 
+        // Additive keys (ADR-0324): written only when they differ from their default, so an effect that does not use them
+        // is written exactly as before.
+        if (asset.Seed != ParticleEffectAsset.DefaultSeed)
+        {
+            node["seed"] = asset.Seed;
+        }
+
         var emittersNode = new JArray();
         for (int emitterIndex = 0; emitterIndex < asset.Emitters.Count; emitterIndex++)
         {
@@ -43,6 +50,7 @@ public static class ParticleEffectAssetJsonSerializer
         MigrateToCurrent(node);
 
         asset.Version = ParticleEffectAsset.CurrentVersion;
+        asset.Seed = node["seed"]?.GetUInt32() ?? ParticleEffectAsset.DefaultSeed;
         asset.Emitters.Clear();
 
         if (node["emitters"] is not JArray emittersNode)
@@ -83,6 +91,15 @@ public static class ParticleEffectAssetJsonSerializer
         node["emission"] = SaveEmission(emitter.Emission);
         node["shape"] = SaveShape(emitter.Shape);
         node["initial"] = SaveInitial(emitter.Initial);
+        if (emitter.Flip != null && !emitter.Flip.IsDefault)
+        {
+            node["flip"] = new JObject
+            {
+                ["x_probability"] = emitter.Flip.XProbability,
+                ["y_probability"] = emitter.Flip.YProbability,
+            };
+        }
+
         node["simulation"] = SaveSimulation(emitter.Simulation);
         node["renderer"] = SaveRenderer(emitter.Renderer);
     }
@@ -100,6 +117,7 @@ public static class ParticleEffectAssetJsonSerializer
             Emission = LoadEmission(node["emission"] as JObject),
             Shape = LoadShape(node["shape"] as JObject),
             Initial = LoadInitial(node["initial"] as JObject),
+            Flip = LoadFlip(node["flip"] as JObject),
             Simulation = LoadSimulation(node["simulation"] as JObject),
             Renderer = LoadRenderer(node["renderer"] as JObject),
         };
@@ -215,6 +233,19 @@ public static class ParticleEffectAssetJsonSerializer
         return initial;
     }
 
+    private static ParticleFlipModule LoadFlip(JObject node)
+    {
+        var flip = new ParticleFlipModule();
+        if (node == null)
+        {
+            return flip;
+        }
+
+        flip.XProbability = node["x_probability"]?.GetSingle() ?? flip.XProbability;
+        flip.YProbability = node["y_probability"]?.GetSingle() ?? flip.YProbability;
+        return flip;
+    }
+
     private static JObject SaveSimulation(ParticleSimulationModule simulation)
         => new()
         {
@@ -248,7 +279,8 @@ public static class ParticleEffectAssetJsonSerializer
     }
 
     private static JObject SaveRenderer(ParticleRendererModule renderer)
-        => new()
+    {
+        var node = new JObject
         {
             ["render_mode"] = renderer.RenderMode.ToString(),
             ["texture_asset_id"] = renderer.TextureAssetId.ToString(),
@@ -261,6 +293,14 @@ public static class ParticleEffectAssetJsonSerializer
             ["layer"] = renderer.Layer,
             ["always_visible"] = renderer.AlwaysVisible,
         };
+
+        if (renderer.CameraOffset != 0.0f)
+        {
+            node["camera_offset"] = renderer.CameraOffset;
+        }
+
+        return node;
+    }
 
     private static ParticleRendererModule LoadRenderer(JObject node)
     {
@@ -280,6 +320,7 @@ public static class ParticleEffectAssetJsonSerializer
         renderer.RenderQueue = node["render_queue"]?.GetInt32() ?? renderer.RenderQueue;
         renderer.Layer = node["layer"]?.GetInt32() ?? renderer.Layer;
         renderer.AlwaysVisible = node["always_visible"]?.GetBoolean() ?? renderer.AlwaysVisible;
+        renderer.CameraOffset = node["camera_offset"]?.GetSingle() ?? renderer.CameraOffset;
         return renderer;
     }
 

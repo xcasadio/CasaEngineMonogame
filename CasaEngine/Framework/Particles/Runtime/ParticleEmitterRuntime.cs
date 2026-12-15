@@ -7,6 +7,9 @@ namespace CasaEngine.Framework.Particles.Runtime;
 
 public sealed class ParticleEmitterRuntime
 {
+    /// <summary>A time closer than this to a step of the clock (seconds) counts as that step.</summary>
+    private const double StepSnapSeconds = 1e-6;
+
     private readonly int[] _aliveParticleIndices;
     private readonly int[] _freeParticleIndices;
     private readonly int[] _aliveSlotsByParticleIndex;
@@ -16,6 +19,8 @@ public sealed class ParticleEmitterRuntime
     private float _simulationSpeed = 1.0f;
     private float _emissionScale = 1.0f;
     private float _emissionAccumulator;
+    private int _stepsPerSecond;
+    private int _stepIndex = -1;
     private ParticleRandom _random;
     private readonly FixedParticleEmitterRuntimeModules _modules;
 
@@ -72,6 +77,15 @@ public sealed class ParticleEmitterRuntime
     }
 
     public float PlaybackTime { get; private set; }
+
+    /// <summary>
+    /// The steps per second of the stepped playback (<see cref="Step"/>) that drives this emitter; 0 while it is advanced by
+    /// elapsed time only.
+    /// </summary>
+    public int StepsPerSecond => _stepsPerSecond;
+
+    /// <summary>The index of the last step played by <see cref="Step"/>, 0 for the first; -1 before any.</summary>
+    public int StepIndex => _stepIndex;
 
     public float CycleTime { get; private set; }
 
@@ -209,6 +223,48 @@ public sealed class ParticleEmitterRuntime
         }
 
         return emittedCount;
+    }
+
+    /// <summary>
+    /// Plays one whole step of a clock of <paramref name="stepsPerSecond"/> steps per second, exactly: time and age are whole
+    /// numbers of steps (<c>step / stepsPerSecond</c> as a double), so what is born and what dies at each step does not depend
+    /// on float rounding. The particles alive are aged and integrated by one step first (one that has lived its
+    /// <see cref="Particle.LifeSteps"/> dies), then the emitter, if it is playing, emits what its step owes: with
+    /// <c>r</c> particles per second, the particles of step <c>k</c> (counted from the end of the start delay) are
+    /// <c>floor((k + 1) * r / c) - floor(k * r / c)</c> while <c>k</c> is below <c>duration * c</c>; a burst at time <c>t</c> leaves at
+    /// step <c>round(t * c)</c>, a burst at 0 at the first step. A particle born at step <c>k</c> is alive, at age 0, at step <c>k</c>
+    /// and dies at the step where its age reaches <c>round(life * c)</c> (at least 1). Times within 1e-6 s of a step count as that step.
+    /// Simulation speed and the elapsed time do not take part. Returns the number of particles born; allocates nothing.
+    /// </summary>
+    public int Step(int stepsPerSecond)
+    {
+        if (stepsPerSecond <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stepsPerSecond), stepsPerSecond, "A stepped playback needs a positive number of steps per second.");
+        }
+
+        LastEmittedCount = 0;
+        LastKilledCount = 0;
+        if (PlaybackState == ParticlePlaybackState.Paused || (PlaybackState == ParticlePlaybackState.Stopped && _aliveCount == 0))
+        {
+            return 0;
+        }
+
+        _stepsPerSecond = stepsPerSecond;
+        if (_aliveCount > 0)
+        {
+            SimulateStep(stepsPerSecond);
+        }
+
+        if (PlaybackState != ParticlePlaybackState.Playing)
+        {
+            return 0;
+        }
+
+        _stepIndex++;
+        PlaybackTime = (float)(_stepIndex / (double)stepsPerSecond);
+        LastEmittedCount = EmitStep(_stepIndex, stepsPerSecond);
+        return LastEmittedCount;
     }
 
     public void Play()
@@ -479,8 +535,128 @@ public sealed class ParticleEmitterRuntime
         return triggerTime > previousActiveTime && triggerTime <= currentActiveTime;
     }
 
+    private int EmitStep(int stepIndex, int stepsPerSecond)
+    {
+        int activeStep = stepIndex - (int)Math.Round(StepsOf(Definition.StartDelay, stepsPerSecond), MidpointRounding.AwayFromZero);
+        if (activeStep < 0)
+        {
+            CycleTime = 0.0f;
+            return 0;
+        }
+
+        double durationSteps = StepsOf(Definition.Duration, stepsPerSecond);
+        int cycleStep = activeStep;
+        if (Looping)
+        {
+            int cycleLength = (int)Math.Max(1.0, Math.Round(durationSteps, MidpointRounding.AwayFromZero));
+            CycleIndex = activeStep / cycleLength;
+            cycleStep = activeStep % cycleLength;
+        }
+        else
+        {
+            CycleIndex = 0;
+        }
+
+        CycleTime = (float)(cycleStep / (double)stepsPerSecond);
+
+        int emittedCount = 0;
+        if (Looping || activeStep < durationSteps)
+        {
+            emittedCount += EmitContinuousStep(activeStep, stepsPerSecond);
+        }
+
+        if (Looping || activeStep <= durationSteps)
+        {
+            emittedCount += EmitBurstsStep(cycleStep, stepsPerSecond);
+        }
+
+        if (!Looping && activeStep >= durationSteps)
+        {
+            PlaybackState = ParticlePlaybackState.Stopped;
+        }
+
+        return emittedCount;
+    }
+
+    private int EmitContinuousStep(int activeStep, int stepsPerSecond)
+    {
+        double rate = Definition.Emission.RateOverTime * (double)_emissionScale;
+        if (rate <= 0.0)
+        {
+            return 0;
+        }
+
+        double born = FloorNear((activeStep + 1) * rate / stepsPerSecond) - FloorNear(activeStep * rate / stepsPerSecond);
+        return born <= 0.0 ? 0 : EmitParticles((int)Math.Min(born, int.MaxValue));
+    }
+
+    private int EmitBurstsStep(int cycleStep, int stepsPerSecond)
+    {
+        int emittedCount = 0;
+        for (int burstIndex = 0; burstIndex < Definition.Emission.Bursts.Count; burstIndex++)
+        {
+            ParticleBurst burst = Definition.Emission.Bursts[burstIndex];
+            if (burst.Time < 0.0f || burst.Time > Definition.Duration)
+            {
+                continue;
+            }
+
+            if ((int)Math.Round(burst.Time * (double)stepsPerSecond, MidpointRounding.AwayFromZero) != cycleStep)
+            {
+                continue;
+            }
+
+            int scaledCount = (int)(burst.SampleCount(ref _random) * _emissionScale);
+            if (scaledCount > 0)
+            {
+                emittedCount += EmitParticles(scaledCount);
+            }
+        }
+
+        return emittedCount;
+    }
+
+    private void SimulateStep(int stepsPerSecond)
+    {
+        int aliveIndex = 0;
+        while (aliveIndex < _aliveCount)
+        {
+            int particleIndex = _aliveParticleIndices[aliveIndex];
+            if (_modules.UpdateStep(ref Particles[particleIndex], stepsPerSecond))
+            {
+                aliveIndex++;
+                continue;
+            }
+
+            Kill(particleIndex);
+        }
+    }
+
+    /// <summary>A duration in seconds as a number of steps, moved to the whole step it lies within 1e-6 s of.</summary>
+    private static double StepsOf(float seconds, int stepsPerSecond)
+    {
+        double steps = seconds * (double)stepsPerSecond;
+        double nearest = Math.Round(steps, MidpointRounding.AwayFromZero);
+        return Math.Abs(steps - nearest) < StepSnapSeconds * stepsPerSecond ? nearest : steps;
+    }
+
+    private static double FloorNear(double value)
+    {
+        double nearest = Math.Round(value, MidpointRounding.AwayFromZero);
+        return Math.Abs(value - nearest) < 1e-9 ? nearest : Math.Floor(value);
+    }
+
+    /// <summary>The number of steps a particle of <paramref name="lifetime"/> seconds lives: <c>round(lifetime * c)</c>, at least 1.</summary>
+    internal static int StepsForLifetime(float lifetime, int stepsPerSecond)
+    {
+        double steps = Math.Round(lifetime * (double)stepsPerSecond, MidpointRounding.AwayFromZero);
+        return (int)Math.Clamp(steps, 1.0, int.MaxValue);
+    }
+
     private void ResetEmissionState()
     {
+        _stepsPerSecond = 0;
+        _stepIndex = -1;
         _emissionAccumulator = 0.0f;
         _random = new ParticleRandom(_randomSeed);
     }
@@ -489,6 +665,10 @@ public sealed class ParticleEmitterRuntime
     {
         ref Particle particle = ref Particles[particleIndex];
         _modules.Initialize(WorldMatrix, ref _random, ref particle);
+        if (_stepsPerSecond > 0)
+        {
+            particle.LifeSteps = StepsForLifetime(particle.Lifetime, _stepsPerSecond);
+        }
     }
 
     private void SimulateParticles(float elapsedSeconds)
@@ -538,6 +718,39 @@ public sealed class ParticleEmitterRuntime
             return NormalizeFrame(startFrameOffset + frameAdvance, frameCount);
         }
 
+        return ResolveFlipbookFrameFromCurve(flipbook, frameCount, startFrameOffset, normalizedLifetime);
+    }
+
+    /// <summary>
+    /// The flipbook frame of a particle that has lived <paramref name="ageSteps"/> whole steps of a clock of
+    /// <paramref name="stepsPerSecond"/>: with frames per second, <c>floor(ageSteps * fps / stepsPerSecond)</c> frames after the
+    /// first (to 1e-9), otherwise the frame curve at the normalized lifetime.
+    /// </summary>
+    internal static int ResolveFlipbookFrameStep(ParticleFlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime)
+    {
+        if (flipbook == null)
+        {
+            return 0;
+        }
+
+        int frameCount = flipbook.EffectiveFrameCount;
+        if (frameCount <= 1)
+        {
+            return 0;
+        }
+
+        int startFrameOffset = NormalizeFrame(startFrame, frameCount);
+        if (flipbook.FramesPerSecond > 0.0f)
+        {
+            double frameAdvance = FloorNear(ageSteps * (double)flipbook.FramesPerSecond / stepsPerSecond);
+            return NormalizeFrame(startFrameOffset + (int)(frameAdvance % frameCount), frameCount);
+        }
+
+        return ResolveFlipbookFrameFromCurve(flipbook, frameCount, startFrameOffset, normalizedLifetime);
+    }
+
+    private static int ResolveFlipbookFrameFromCurve(ParticleFlipbookModule flipbook, int frameCount, int startFrameOffset, float normalizedLifetime)
+    {
         float curveValue = flipbook.FrameOverLifetime?.Evaluate(normalizedLifetime) ?? 0.0f;
         if (float.IsNaN(curveValue) || float.IsInfinity(curveValue))
         {

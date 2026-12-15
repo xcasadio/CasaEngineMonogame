@@ -11,12 +11,21 @@ public sealed class ParticleEffectAsset : ObjectBase
 {
     public const int CurrentVersion = 2;
 
+    /// <summary>The seed of an effect that does not set one: the seed every instance used before the asset had a field for it.</summary>
+    public const uint DefaultSeed = 1u;
+
     public ParticleEffectAsset()
     {
         Name = $"Particle Effect {Id}";
     }
 
     public int Version { get; set; } = CurrentVersion;
+
+    /// <summary>
+    /// The seed of the random numbers of a playing instance of this effect (each emitter derives its own from it and from
+    /// its index). The same seed gives the same particles. Zero is read as <see cref="DefaultSeed"/> by the runtime.
+    /// </summary>
+    public uint Seed { get; set; } = DefaultSeed;
 
     public List<ParticleEmitterDefinition> Emitters { get; } = new();
 

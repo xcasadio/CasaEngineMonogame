@@ -19,4 +19,16 @@ public struct Particle
     public float Alpha;
     public int FlipbookStartFrame;
     public int FlipbookFrame;
+
+    /// <summary>Drawn mirrored along X (drawn once, at birth, from the flip module of the emitter).</summary>
+    public bool FlipX;
+
+    /// <summary>Drawn mirrored along Y.</summary>
+    public bool FlipY;
+
+    /// <summary>Whole steps lived, counted by a stepped playback only (<see cref="ParticleEmitterRuntime.Step"/>).</summary>
+    public int AgeSteps;
+
+    /// <summary>Whole steps the particle lives, at least 1 once a stepped playback has seen it; 0 until then.</summary>
+    public int LifeSteps;
 }

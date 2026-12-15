@@ -25,6 +25,9 @@ public sealed class ParticleEmitterDefinition
 
     public ParticleInitialModule Initial { get; set; } = new();
 
+    /// <summary>The chance, drawn when a particle is born, that it is mirrored (default: never).</summary>
+    public ParticleFlipModule Flip { get; set; } = new();
+
     public ParticleSimulationModule Simulation { get; set; } = new();
 
     public ParticleRendererModule Renderer { get; set; } = new();
@@ -71,6 +74,15 @@ public sealed class ParticleEmitterDefinition
         if (Initial == null)
         {
             errors.Add($"{label} initial module is missing.");
+        }
+
+        if (Flip == null)
+        {
+            errors.Add($"{label} flip module is missing.");
+        }
+        else
+        {
+            Flip.Validate(errors, label);
         }
 
         if (Simulation == null)
@@ -194,6 +206,39 @@ public sealed class ParticleInitialModule
 }
 
 /// <summary>
+/// Authoring data for the random mirroring of particles. Each particle draws, once, when it is born, whether it is mirrored
+/// horizontally and whether it is mirrored vertically. A probability of 0 never mirrors (and draws no random number, so
+/// an effect without this module keeps its particles), 1 always mirrors.
+/// </summary>
+public sealed class ParticleFlipModule
+{
+    /// <summary>The chance, between 0 and 1, that a particle is mirrored along X.</summary>
+    public float XProbability { get; set; }
+
+    /// <summary>The chance, between 0 and 1, that a particle is mirrored along Y.</summary>
+    public float YProbability { get; set; }
+
+    /// <summary>True when neither axis can be mirrored.</summary>
+    public bool IsDefault => XProbability <= 0.0f && YProbability <= 0.0f;
+
+    internal void Validate(List<string> errors, string label)
+    {
+        if (!IsProbability(XProbability))
+        {
+            errors.Add($"{label} flip X probability must be between 0 and 1.");
+        }
+
+        if (!IsProbability(YProbability))
+        {
+            errors.Add($"{label} flip Y probability must be between 0 and 1.");
+        }
+    }
+
+    private static bool IsProbability(float value)
+        => !float.IsNaN(value) && value >= 0.0f && value <= 1.0f;
+}
+
+/// <summary>
 /// Authoring data for particle integration over lifetime.
 /// </summary>
 public sealed class ParticleSimulationModule
@@ -281,11 +326,22 @@ public sealed class ParticleRendererModule
 
     public bool AlwaysVisible { get; set; }
 
+    /// <summary>
+    /// How far, in world units, a particle is drawn closer to the eye along the line from the eye to the particle (default 0).
+    /// Its place on the screen does not change; it wins the depth test against what is close behind it.
+    /// </summary>
+    public float CameraOffset { get; set; }
+
     internal void Validate(List<string> errors, string label)
     {
         if (RenderQueue < 0)
         {
             errors.Add($"{label} render queue must be non-negative.");
+        }
+
+        if (float.IsNaN(CameraOffset) || float.IsInfinity(CameraOffset))
+        {
+            errors.Add($"{label} camera offset must be finite.");
         }
 
         if (Flipbook == null)

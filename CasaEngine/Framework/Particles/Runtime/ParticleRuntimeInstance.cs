@@ -17,6 +17,12 @@ public sealed class ParticleRuntimeInstance
 
     public Matrix WorldMatrix { get; set; } = Matrix.Identity;
 
+    /// <summary>
+    /// When set, replaces the camera offset (<see cref="ParticleRendererModule.CameraOffset"/>) of every emitter of the instance,
+    /// in world units. It is read when the particles are extracted for drawing; it is not saved.
+    /// </summary>
+    public float? CameraOffsetOverride { get; set; }
+
     public bool HasBounds { get; private set; }
 
     public BoundingBox Bounds { get; private set; }
@@ -217,6 +223,26 @@ public sealed class ParticleRuntimeInstance
         {
             Emitters[emitterIndex].WorldMatrix = WorldMatrix;
             emittedCount += Emitters[emitterIndex].Update(elapsedSeconds);
+        }
+
+        UpdateBounds();
+        RefreshMetrics(GetElapsedMilliseconds(startTimestamp));
+        return emittedCount;
+    }
+
+    /// <summary>
+    /// Plays one whole step of a clock of <paramref name="stepsPerSecond"/> steps per second on every emitter
+    /// (<see cref="ParticleEmitterRuntime.Step"/>): the particles born, aged and killed at each step do not depend on float
+    /// rounding. Returns the number of particles born; allocates nothing.
+    /// </summary>
+    public int Step(int stepsPerSecond)
+    {
+        long startTimestamp = Stopwatch.GetTimestamp();
+        int emittedCount = 0;
+        for (int emitterIndex = 0; emitterIndex < Emitters.Length; emitterIndex++)
+        {
+            Emitters[emitterIndex].WorldMatrix = WorldMatrix;
+            emittedCount += Emitters[emitterIndex].Step(stepsPerSecond);
         }
 
         UpdateBounds();

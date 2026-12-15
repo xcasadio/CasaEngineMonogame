@@ -14,13 +14,13 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, cameraPosition, colorTint, destination);
+            ExtractEmitter(emitter, emitterIndex, cameraPosition, colorTint, runtimeInstance.CameraOffsetOverride, destination);
         }
 
         return destination.Count;
     }
 
-    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, Vector3 cameraPosition, Color colorTint, List<ParticleRenderPacket> destination)
+    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, Vector3 cameraPosition, Color colorTint, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
     {
         ReadOnlySpan<int> aliveParticleIndices = emitter.AliveParticleIndices;
         for (int aliveIndex = 0; aliveIndex < aliveParticleIndices.Length; aliveIndex++)
@@ -33,10 +33,11 @@ public static class ParticleRenderPacketExtractor
             }
 
             Vector3 cameraDelta = particle.Position - cameraPosition;
+            float cameraOffset = cameraOffsetOverride ?? emitter.Definition.Renderer.CameraOffset;
             var flipbook = emitter.Definition.Renderer.Flipbook;
             destination.Add(new ParticleRenderPacket
             {
-                Position = particle.Position,
+                Position = cameraOffset == 0.0f ? particle.Position : MoveTowardCamera(particle.Position, cameraDelta, cameraOffset),
                 Size = particle.Size,
                 Rotation = particle.Rotation,
                 Color = ApplyTint(particle.Color, particle.Alpha, colorTint),
@@ -45,6 +46,8 @@ public static class ParticleRenderPacketExtractor
                 FlipbookColumns = flipbook?.Columns ?? 1,
                 FlipbookRows = flipbook?.Rows ?? 1,
                 FlipbookFrameIndex = particle.FlipbookFrame,
+                FlipX = particle.FlipX,
+                FlipY = particle.FlipY,
                 BlendMode = emitter.Definition.Renderer.BlendMode,
                 SortMode = emitter.Definition.Renderer.SortMode,
                 RenderMode = emitter.Definition.Renderer.RenderMode,
@@ -57,6 +60,18 @@ public static class ParticleRenderPacketExtractor
                 DistanceToCameraSquared = cameraDelta.LengthSquared(),
             });
         }
+    }
+
+    /// <summary>The position moved by <paramref name="offset"/> along the line to the eye (a negative offset moves it away). A particle at the eye does not move.</summary>
+    private static Vector3 MoveTowardCamera(Vector3 position, Vector3 cameraDelta, float offset)
+    {
+        float distanceSquared = cameraDelta.LengthSquared();
+        if (distanceSquared <= 0.000001f)
+        {
+            return position;
+        }
+
+        return position - cameraDelta * (offset / MathF.Sqrt(distanceSquared));
     }
 
     private static Color ApplyTint(Color particleColor, float particleAlpha, Color colorTint)

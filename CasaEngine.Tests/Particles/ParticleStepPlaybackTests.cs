@@ -1,0 +1,354 @@
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Runtime;
+using Microsoft.Xna.Framework;
+using Xunit;
+
+namespace CasaEngine.Tests.Particles;
+
+/// <summary>The exact step laws of a particle emitter played by whole steps of a game-driven clock (ADR-0324, P9).</summary>
+public class ParticleStepPlaybackTests
+{
+    private const int Cadence = 15;
+
+    [Fact]
+    public void StepExact_Rate15Over14Steps_OneBirthPerStep()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 15.0f, duration: 14.0f / 15.0f, lifetime: 100.0f);
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        for (int step = 0; step < 14; step++)
+        {
+            Assert.Equal(1, emitter.Step(Cadence));
+            Assert.Equal(step + 1, emitter.AliveCount);
+            Assert.Equal(step, emitter.StepIndex);
+        }
+
+        Assert.Equal(14, emitter.AliveCount);
+        Assert.Equal(ParticlePlaybackState.Playing, emitter.PlaybackState);
+
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(14, emitter.AliveCount);
+        Assert.Equal(ParticlePlaybackState.Stopped, emitter.PlaybackState);
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(14, emitter.AliveCount);
+    }
+
+    [Fact]
+    public void StepExact_Lifetime8Steps_DiesAfterEightSteps()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 8.0f / 15.0f);
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        Assert.Equal(1, emitter.Step(Cadence));
+        for (int age = 0; age <= 7; age++)
+        {
+            Assert.Equal(1, emitter.AliveCount);
+            Assert.Equal(age, emitter.Particles[emitter.AliveParticleIndices[0]].AgeSteps);
+            emitter.Step(Cadence);
+        }
+
+        Assert.Equal(0, emitter.AliveCount);
+        Assert.Equal(1, emitter.LastKilledCount);
+    }
+
+    [Fact]
+    public void StepExact_Flipbook7_5Fps_FramesOverNineSteps()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 9.0f / 15.0f);
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.Renderer.Flipbook.Columns = 5;
+        definition.Renderer.Flipbook.Rows = 1;
+        definition.Renderer.Flipbook.FrameCount = 5;
+        definition.Renderer.Flipbook.FramesPerSecond = 7.5f;
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+        int[] expected = { 0, 0, 1, 1, 2, 2, 3, 3, 4 };
+
+        for (int step = 0; step < expected.Length; step++)
+        {
+            emitter.Step(Cadence);
+            Assert.Equal(1, emitter.AliveCount);
+            Assert.Equal(expected[step], emitter.Particles[emitter.AliveParticleIndices[0]].FlipbookFrame);
+        }
+
+        emitter.Step(Cadence);
+        Assert.Equal(0, emitter.AliveCount);
+    }
+
+    [Fact]
+    public void StepExact_BurstAtZero_BornAtStepZero()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 9.0f / 15.0f);
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        Assert.Equal(1, emitter.Step(Cadence));
+        Assert.Equal(1, emitter.AliveCount);
+        Assert.Equal(0, emitter.Particles[emitter.AliveParticleIndices[0]].AgeSteps);
+
+        for (int step = 1; step < 9; step++)
+        {
+            Assert.Equal(0, emitter.Step(Cadence));
+            Assert.Equal(1, emitter.AliveCount);
+        }
+
+        emitter.Step(Cadence);
+        Assert.Equal(0, emitter.AliveCount);
+    }
+
+    [Fact]
+    public void StepExact_BurstAtLaterTime_LeavesAtTheRoundedStep()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 100.0f);
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 4.0f / 15.0f, CountMin = 3, CountMax = 3 });
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        for (int step = 0; step < 4; step++)
+        {
+            Assert.Equal(0, emitter.Step(Cadence));
+        }
+
+        Assert.Equal(3, emitter.Step(Cadence));
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(3, emitter.AliveCount);
+    }
+
+    [Fact]
+    public void StepExact_FractionalRate_FollowsTheFloorLaw()
+    {
+        // 10 per second at 15 steps per second: floor((k + 1) * 10 / 15) - floor(k * 10 / 15).
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 10.0f, duration: 1.0f, lifetime: 100.0f);
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        int total = 0;
+        for (int step = 0; step < 15; step++)
+        {
+            int expected = (int)Math.Floor((step + 1) * 10.0 / 15.0) - (int)Math.Floor(step * 10.0 / 15.0);
+            int born = emitter.Step(Cadence);
+            Assert.Equal(expected, born);
+            total += born;
+        }
+
+        Assert.Equal(10, total);
+    }
+
+    [Fact]
+    public void StepExact_StartDelay_ShiftsTheEmissionByWholeSteps()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 15.0f, duration: 5.0f, lifetime: 100.0f);
+        definition.StartDelay = 3.0f / 15.0f;
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(1, emitter.Step(Cadence));
+    }
+
+    [Fact]
+    public void StepExact_Looping_KeepsEmittingAndRepeatsBursts()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 4.0f / 15.0f, lifetime: 2.0f / 15.0f);
+        definition.Looping = true;
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        int[] born = new int[10];
+        for (int step = 0; step < born.Length; step++)
+        {
+            born[step] = emitter.Step(Cadence);
+        }
+
+        Assert.Equal(new[] { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0 }, born);
+        Assert.Equal(ParticlePlaybackState.Playing, emitter.PlaybackState);
+    }
+
+    [Fact]
+    public void Step_PausedEmitter_DoesNotAdvance()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 15.0f, duration: 5.0f, lifetime: 100.0f);
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+        emitter.Step(Cadence);
+        emitter.Pause();
+
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(1, emitter.AliveCount);
+        Assert.Equal(0, emitter.StepIndex);
+
+        emitter.Play();
+        Assert.Equal(1, emitter.Step(Cadence));
+        Assert.Equal(1, emitter.StepIndex);
+    }
+
+    [Fact]
+    public void Step_StoppedEmitter_StillAgesTheParticlesThatAreAlive()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 3.0f / 15.0f);
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 2, CountMax = 2 });
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+        emitter.Step(Cadence);
+        emitter.Stop(clearParticles: false);
+
+        Assert.Equal(0, emitter.Step(Cadence));
+        Assert.Equal(2, emitter.AliveCount);
+        emitter.Step(Cadence);
+        Assert.Equal(2, emitter.AliveCount);
+        emitter.Step(Cadence);
+        Assert.Equal(0, emitter.AliveCount);
+    }
+
+    [Fact]
+    public void Step_IgnoresTheSimulationSpeed()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 15.0f, duration: 5.0f, lifetime: 100.0f);
+        var emitter = new ParticleEmitterRuntime(definition) { SimulationSpeed = 7.0f };
+        emitter.Play();
+
+        for (int step = 0; step < 5; step++)
+        {
+            Assert.Equal(1, emitter.Step(Cadence));
+        }
+    }
+
+    [Fact]
+    public void Step_ParticlesMoveByOneStepOfTimePerStep()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 100.0f);
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.Initial.Speed = FloatRange.Constant(3.0f);
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+        emitter.Step(Cadence);
+        Vector3 start = emitter.Particles[emitter.AliveParticleIndices[0]].Position;
+
+        for (int step = 0; step < Cadence; step++)
+        {
+            emitter.Step(Cadence);
+        }
+
+        Vector3 end = emitter.Particles[emitter.AliveParticleIndices[0]].Position;
+        Assert.Equal(3.0f, Vector3.Distance(start, end), 3);
+    }
+
+    [Fact]
+    public void Step_SameSeed_SameParticles_DifferentSeed_DifferentParticles()
+    {
+        Vector3 first = RunAndReadFirstParticle(seed: 5u);
+        Vector3 second = RunAndReadFirstParticle(seed: 5u);
+        Vector3 other = RunAndReadFirstParticle(seed: 99u);
+
+        Assert.Equal(first, second);
+        Assert.NotEqual(first, other);
+    }
+
+    [Fact]
+    public void Step_RejectsANonPositiveCadence()
+    {
+        var emitter = new ParticleEmitterRuntime(CreateDefinition(rate: 1.0f, duration: 1.0f, lifetime: 1.0f));
+        emitter.Play();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => emitter.Step(0));
+    }
+
+    [Fact]
+    public void Step_AllocatesNothing()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 30.0f, duration: 5.0f, lifetime: 0.4f);
+        definition.Looping = true;
+        definition.Renderer.Flipbook.Columns = 4;
+        definition.Renderer.Flipbook.Rows = 1;
+        definition.Renderer.Flipbook.FrameCount = 4;
+        definition.Renderer.Flipbook.FramesPerSecond = 7.5f;
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.2f, CountMin = 1, CountMax = 3 });
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(definition);
+        var instance = new ParticleRuntimeInstance(asset);
+        instance.Play();
+        for (int step = 0; step < 40; step++)
+        {
+            instance.Step(Cadence);
+        }
+
+        long before = AllocationWindow.Start();
+        for (int step = 0; step < 200; step++)
+        {
+            instance.Step(Cadence);
+        }
+
+        long after = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(0L, after - before);
+        Assert.True(instance.AliveCount > 0);
+    }
+
+    [Fact]
+    public void Instance_Step_AdvancesEveryEmitter()
+    {
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(CreateDefinition(rate: 15.0f, duration: 5.0f, lifetime: 100.0f));
+        asset.Emitters.Add(CreateDefinition(rate: 30.0f, duration: 5.0f, lifetime: 100.0f));
+        var instance = new ParticleRuntimeInstance(asset);
+        instance.Play();
+
+        int born = instance.Step(Cadence);
+
+        Assert.Equal(3, born);
+        Assert.Equal(3, instance.AliveCount);
+        Assert.Equal(3, instance.Metrics.LastEmittedCount);
+    }
+
+    private static Vector3 RunAndReadFirstParticle(uint seed)
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 15.0f, duration: 5.0f, lifetime: 100.0f);
+        definition.Shape.ShapeType = ParticleShapeType.Sphere;
+        definition.Shape.Radius = 2.0f;
+        definition.Initial.Speed = new FloatRange(1.0f, 4.0f);
+        var asset = new ParticleEffectAsset { Seed = seed };
+        asset.Emitters.Add(definition);
+        var instance = new ParticleRuntimeInstance(asset, asset.Seed);
+        instance.Play();
+        for (int step = 0; step < 10; step++)
+        {
+            instance.Step(Cadence);
+        }
+
+        ParticleEmitterRuntime emitter = instance.Emitters[0];
+        return emitter.Particles[emitter.AliveParticleIndices[0]].Position;
+    }
+
+    private static ParticleEmitterDefinition CreateDefinition(float rate, float duration, float lifetime)
+    {
+        var definition = new ParticleEmitterDefinition
+        {
+            Duration = duration,
+            Looping = false,
+            MaxParticles = 256,
+        };
+
+        definition.Emission.RateOverTime = rate;
+        definition.Initial.Lifetime = FloatRange.Constant(lifetime);
+        definition.Initial.Speed = FloatRange.Constant(0.0f);
+        definition.Initial.Size = Vector2Range.Constant(Vector2.One);
+        definition.Initial.Rotation = FloatRange.Constant(0.0f);
+        definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
+        definition.Initial.StartColor = ColorGradient.Constant(Color.White);
+        definition.Simulation.Gravity = Vector3.Zero;
+        definition.Simulation.GravityScale = 0.0f;
+        definition.Simulation.Drag = 0.0f;
+        definition.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
+        definition.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
+        definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
+        definition.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        return definition;
+    }
+}

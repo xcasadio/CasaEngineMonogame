@@ -47,6 +47,13 @@ public class ParticleSystemComponent : SceneComponent
 
     public bool SimulateInEditor { get; set; } = true;
 
+    /// <summary>
+    /// When true, the world no longer advances the effect in <see cref="Update"/>: whoever owns the component advances it
+    /// with <see cref="UpdateByOwner"/> (elapsed time) or <see cref="StepByOwner"/> (whole steps of a game-driven clock).
+    /// Drawing, bounds and everything else are unchanged. A runtime value: it is neither saved nor copied.
+    /// </summary>
+    public bool OwnerDriven { get; set; }
+
     public float SimulationSpeed
     {
         get => _simulationSpeed;
@@ -214,7 +221,7 @@ public class ParticleSystemComponent : SceneComponent
     {
         base.Update(elapsedTime);
 
-        if (!CanUpdateRuntime())
+        if (OwnerDriven || !CanUpdateRuntime())
         {
             LastEmittedCount = 0;
             return;
@@ -224,6 +231,43 @@ public class ParticleSystemComponent : SceneComponent
         LastEmittedCount = _runtimeInstance.Update(elapsedTime);
         _lastUpdateSequence = Owner!.World.UpdateSequence;
         IsBoundingBoxDirty = true;
+    }
+
+    /// <summary>
+    /// Advances the effect by <paramref name="elapsedTime"/> seconds for its owner (<see cref="OwnerDriven"/>); does nothing while
+    /// the component is not active in the world. Returns the number of particles born.
+    /// </summary>
+    public int UpdateByOwner(float elapsedTime)
+    {
+        if (_runtimeInstance == null || !IsActiveInWorld)
+        {
+            LastEmittedCount = 0;
+            return 0;
+        }
+
+        _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
+        LastEmittedCount = _runtimeInstance.Update(elapsedTime);
+        IsBoundingBoxDirty = true;
+        return LastEmittedCount;
+    }
+
+    /// <summary>
+    /// Advances the effect by one whole step of a clock of <paramref name="stepsPerSecond"/> steps per second for its owner
+    /// (<see cref="OwnerDriven"/>), with the exact step laws of <see cref="ParticleRuntimeInstance.Step"/>; does nothing while the
+    /// component is not active in the world. Returns the number of particles born.
+    /// </summary>
+    public int StepByOwner(int stepsPerSecond)
+    {
+        if (_runtimeInstance == null || !IsActiveInWorld)
+        {
+            LastEmittedCount = 0;
+            return 0;
+        }
+
+        _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
+        LastEmittedCount = _runtimeInstance.Step(stepsPerSecond);
+        IsBoundingBoxDirty = true;
+        return LastEmittedCount;
     }
 
     public override void Draw(float elapsedTime)
@@ -277,7 +321,7 @@ public class ParticleSystemComponent : SceneComponent
         LastExtractedPacketCount = 0;
         LastExtractionCpuMilliseconds = 0.0;
         _lastUpdateSequence = -1;
-        _runtimeInstance = new ParticleRuntimeInstance(particleEffectAsset)
+        _runtimeInstance = new ParticleRuntimeInstance(particleEffectAsset, particleEffectAsset.Seed)
         {
             SimulationSpeed = SimulationSpeed,
             EmissionScale = EmissionScale,

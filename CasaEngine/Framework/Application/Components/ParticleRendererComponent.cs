@@ -289,6 +289,16 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         float right = left + inverseColumns;
         float bottom = top + inverseRows;
 
+        if (packet.FlipX)
+        {
+            (left, right) = (right, left);
+        }
+
+        if (packet.FlipY)
+        {
+            (top, bottom) = (bottom, top);
+        }
+
         uvTopLeft = new Vector2(left, top);
         uvTopRight = new Vector2(right, top);
         uvBottomRight = new Vector2(right, bottom);
