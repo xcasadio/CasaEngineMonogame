@@ -15,7 +15,7 @@ internal readonly struct SkinnedMaterialCoverage
 
     // Cached once (ADR-0292): the colour channel adds or reverse-subtracts the premultiplied source with
     // One/One, the alpha channel uses Add/Zero/One so the alpha of the target is kept.
-    private static readonly BlendState AdditiveBlendState = new()
+    internal static readonly BlendState AdditiveBlendState = new()
     {
         Name = "SkinnedMesh.Additive",
         ColorBlendFunction = BlendFunction.Add,
@@ -27,7 +27,7 @@ internal readonly struct SkinnedMaterialCoverage
     };
 
     // ReverseSubtract computes dst - src; BlendFunction.Subtract would compute src - dst.
-    private static readonly BlendState SubtractiveBlendState = new()
+    internal static readonly BlendState SubtractiveBlendState = new()
     {
         Name = "SkinnedMesh.Subtractive",
         ColorBlendFunction = BlendFunction.ReverseSubtract,
@@ -72,7 +72,13 @@ internal readonly struct SkinnedMaterialCoverage
     /// (<see cref="IsComponentBlend"/>), the state of the mode of the component. All three expect
     /// a premultiplied shader output.
     /// </summary>
-    public BlendState SourceBlendState => _sourceBlendMode switch
+    public BlendState SourceBlendState => BlendStateOf(_sourceBlendMode);
+
+    /// <summary>
+    /// The cached blend state of a blend mode: <see cref="BlendState.AlphaBlend"/>, or the additive or subtractive state of ADR-0292.
+    /// All three expect a premultiplied shader output. Shared with the effect draw of a static model (ADR-0324).
+    /// </summary>
+    internal static BlendState BlendStateOf(RiggedMaterialBlendMode blendMode) => blendMode switch
     {
         RiggedMaterialBlendMode.Additive => AdditiveBlendState,
         RiggedMaterialBlendMode.Subtractive => SubtractiveBlendState,

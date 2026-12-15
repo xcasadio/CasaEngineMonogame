@@ -86,7 +86,8 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
 
         var world = WorldMatrixWithScale;
         var invTranspose = Matrix.Transpose(Matrix.Invert(world));
-        var shadowFlagSource = GetShadowFlagSource();
+        var owningModel = IsGeneratedFromModel ? FindOwningModel() : null;
+        var shadowFlagSource = owningModel ?? (PrimitiveComponent)this;
         _meshRendererComponent.AddMesh(
             ModelMesh,
             world,
@@ -95,7 +96,8 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             propertyOverrides: PropertyOverrides,
             propertyOverridesBySlotIndex: PropertyOverridesBySlotIndex,
             castShadows: shadowFlagSource.CastShadows,
-            receiveShadows: shadowFlagSource.ReceiveShadows);
+            receiveShadows: shadowFlagSource.ReceiveShadows,
+            effectDraw: owningModel?.EffectDraw);
     }
 
     public override BoundingBox GetBoundingBox()
@@ -129,13 +131,9 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         base.Load(element);
     }
 
-    private PrimitiveComponent GetShadowFlagSource()
+    // The model this sub-mesh was generated from: it owns the shadow flags and the effect draw of all its sub-meshes.
+    private StaticModelComponent FindOwningModel()
     {
-        if (!IsGeneratedFromModel)
-        {
-            return this;
-        }
-
         var current = Parent;
         while (current != null)
         {
@@ -147,7 +145,7 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             current = current.Parent;
         }
 
-        return this;
+        return null;
     }
 
 }

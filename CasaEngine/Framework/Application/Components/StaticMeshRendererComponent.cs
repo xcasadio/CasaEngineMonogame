@@ -108,6 +108,27 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         bool castShadows = true,
         bool receiveShadows = true)
     {
+        AddMesh(
+            staticModelMesh, world, worldInvertTranspose, materialOverridesBySlotIndex, propertyOverrides,
+            propertyOverridesBySlotIndex, castShadows, receiveShadows, effectDraw: null);
+    }
+
+    /// <summary>
+    /// Enqueues a sub-mesh drawn by an effect draw (ADR-0324 P10): when <paramref name="effectDraw"/> is not null, the material of
+    /// every slot is replaced by the effect material it keeps for the original one, and <paramref name="propertyOverrides"/> and
+    /// <paramref name="propertyOverridesBySlotIndex"/> are not applied.
+    /// </summary>
+    public void AddMesh(
+        StaticModelMesh staticModelMesh,
+        Matrix world,
+        Matrix worldInvertTranspose,
+        IReadOnlyDictionary<int, MaterialBase> materialOverridesBySlotIndex,
+        MaterialPropertyBlock propertyOverrides,
+        IReadOnlyDictionary<int, MaterialPropertyBlock> propertyOverridesBySlotIndex,
+        bool castShadows,
+        bool receiveShadows,
+        StaticModelEffectDraw effectDraw)
+    {
         _meshInfos.Add(new MeshInfo
         {
             StaticModelMesh  = staticModelMesh,
@@ -119,6 +140,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             PropertyOverridesBySlotIndex = propertyOverridesBySlotIndex,
             CastShadows = castShadows,
             ReceiveShadows = receiveShadows,
+            EffectDraw = effectDraw,
             SubmissionOrder = _submissionOrder.Next(),
         });
     }
@@ -357,6 +379,12 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
                     var propertyOverrides = GetPropertyOverride(meshInfo.PropertyOverridesBySlotIndex, subMesh.MaterialSlotIndex)
                         ?? meshInfo.PropertyOverrides;
 
+                    if (meshInfo.EffectDraw is { } effectDraw)
+                    {
+                        mat = effectDraw.Resolve(mat);
+                        propertyOverrides = null;
+                    }
+
                     float dist = Vector3.Distance(meshInfo.World.Translation, frame.CameraPosition);
                     var compiledMaterial = ResolveCompiledMaterial(mat);
                     var item = new RenderItem
@@ -391,6 +419,12 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
                 var propertyOverrides = GetPropertyOverride(meshInfo.PropertyOverridesBySlotIndex, mesh.MaterialSlotIndex)
                     ?? meshInfo.PropertyOverrides;
+
+                if (meshInfo.EffectDraw is { } effectDraw)
+                {
+                    mat = effectDraw.Resolve(mat);
+                    propertyOverrides = null;
+                }
 
                 float dist = Vector3.Distance(meshInfo.World.Translation, frame.CameraPosition);
                 var compiledMaterial = ResolveCompiledMaterial(mat);
@@ -608,5 +642,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public bool CastShadows = true;
         public long SubmissionOrder;
         public bool ReceiveShadows = true;
+        /// <summary>When set, the material of every slot is replaced by the effect material of this draw (ADR-0324 P10).</summary>
+        public StaticModelEffectDraw EffectDraw;
     }
 }

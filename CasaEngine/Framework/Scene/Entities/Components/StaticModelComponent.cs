@@ -48,6 +48,14 @@ public class StaticModelComponent : PrimitiveComponent
 
     public List<MaterialSlotOverride> MaterialOverrides { get; } = new();
 
+    /// <summary>
+    /// When set, every sub-mesh of the model is drawn by the effect draw: no lighting, the vertex colours kept, a blend mode, an
+    /// opacity, a colour multiplier and a base tint (ADR-0324 P10). Null (the default) draws the model with its materials.
+    /// Runtime only: not serialized, not copied by <see cref="Clone"/>, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public StaticModelEffectDraw EffectDraw { get; set; }
+
     public StaticModelComponent() { }
 
     public StaticModelComponent(StaticModelComponent other) : base(other)
