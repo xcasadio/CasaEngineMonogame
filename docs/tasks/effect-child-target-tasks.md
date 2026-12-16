@@ -1,7 +1,7 @@
 # Plan agent IA — Cible enfant d'un effet visuel
 
 Plan d'exécution complémentaire au [plan des assets d'effet visuel](effect-assets-tasks.md).
-Décision proposée : [ADR-0334](../decisions/0334-visual-effects-target-child-entities.md). Le plan et son contrat attendent l'approbation de l'auteur ; l'implémentation n'est pas lancée.
+Décision proposée : [ADR-0334](../decisions/0334-visual-effects-target-child-entities.md). Plan et contrat approuvés et code lancé par l'auteur le 2026-12-16.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -15,7 +15,7 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
 - [ADR-0324](../decisions/0324-visual-effect-assets.md) définit les cibles de `bound_meshes`, les ancres et le contrat d'échec. `VisualEffectRuntime.cs:439-503` ne collecte que les composants portés par la cible ; `ResolveEntity` limite le nom et le rôle aux racines via `CutsceneActionCoroutineFactory.cs:2563-2588`.
 - `Entity.AddChild` attache un enfant sans l'ajouter à `World.Entities` (`Entity.cs:820-836`, `World.cs:392-410`, `WorldChildEntityInWorldListTests.cs:101-116`). Le contrôle de présence est réutilisé après le démarrage pour `bound_meshes` et pour relire une ancre (`VisualEffectRuntime.cs:660-698,763-775,831-841,935-953`). Modifier seulement `ResolveEntity` ne suffit donc pas.
 - Le transform mondial d'un composant racine compose celui de son entité parente (`SceneComponent.cs:34-49`). L'ancre réutilise la lecture de la position mondiale du composant racine ou de l'os (`CutsceneActionCoroutineFactory.cs:1631-1656`).
-- [ADR-0323](../decisions/0323-logic-steps-are-drawn-interpolated.md) distingue la transformation logique de la transformation interpolée lue dans la portée de rendu. Pour `PlayClip` au pas, `DriveAnimation` pose l'état logique à `start + (k + 0,5) / cadence × vitesse`, tandis que `SetRenderAnimationTime` fournit l'instant de la clé entière au rendu (`CutsceneActionCoroutineFactory.cs:1104-1127`). Le lecteur de l'ancre os utilise `CurrentModelPose`. [ADR-0325](../decisions/0325-a-game-driven-director-poses-camera-tracks-at-its-steps.md) fixe la clé entière de la **piste caméra**, pas l'instant logique de l'os suivi.
+- [ADR-0323](../decisions/0323-logic-steps-are-drawn-interpolated.md) distingue la transformation logique de la transformation interpolée lue dans la portée de rendu. Pour `PlayClip` au pas, `DriveAnimation` pose l'état logique à `start + (k + 0,5) / cadence × vitesse`, tandis que `SetRenderAnimationTime` fournit l'instant de la clé entière au rendu (`CutsceneActionCoroutineFactory.cs:1106-1127`). Le lecteur de l'ancre os utilise `CurrentModelPose`. [ADR-0325](../decisions/0325-a-game-driven-director-poses-camera-tracks-at-its-steps.md) fixe la clé entière de la **piste caméra**, pas l'instant logique de l'os suivi.
 - L'inspecteur a déjà des champs de cible pour les deux usages (`VisualEffectAssetInspectorPanel.cs:949-1020`). L'aperçu charge un asset d'entité comme doublure et le lie aux rôles de l'effet (`VisualEffectPreviewViewport.cs:75-100`, `VisualEffectPreviewPlayback.cs:111-138`, `VisualEffectAssetEditing.cs:380-404,480-487`).
 
 ## Décisions verrouillées
@@ -63,7 +63,7 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
 
 ## Phase 1 — Format et lecture
 
-### ⏳ T1.1 — Résoudre la cible enfant et lire sa pose
+### ✅ T1.1 — Résoudre la cible enfant et lire sa pose
 
 - Objectif : faire fonctionner une cible enfant explicite dans une `.vfx`, sur les deux horloges, sans changer les autres systèmes.
 - Fichiers : `CasaEngine/Framework/Effects/VisualEffectElements.cs`, `VisualEffectValidator.cs` et `VisualEffectRuntime.cs` dans le même dossier, `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs`, `CasaEngine.Tests/Effects/VisualEffectAssetSerializationTests.cs`, `CasaEngine.Tests/Effects/VisualEffectRuntimeTests.cs`, `CasaEngine.Tests/Cutscenes/CutsceneEffectHostTests.cs`.
@@ -79,6 +79,7 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
   - Même en présence d'un homonyme ailleurs, un segment absent échoue au démarrage (`0` et `LastEffectFailure`, ou échec `PlayEffect:`), y compris sur un élément différé et après construction d'un autre élément ; aucun effet, élément ou changement de propriété ne subsiste. Un segment ambigu échoue aussi. Après retrait de l'enfant ou de sa branche, vérifier le maintien de la dernière position valide et l'absence de report sur un remplaçant homonyme.
   - En relecture, vérifier que l'avance ne parcourt pas le chemin textuel, ne crée aucun objet temporaire et ne prépare aucun message hors diagnostic de perte unique.
 - Commit : `feat(vfx): resolve and follow child entity targets`
+- Validation du 2026-12-16 : les deux solutions compilent sans erreur ; 104 tests ciblés et 12 897 tests au total réussissent. La démo existante démarre et atteint la fin de sa première lecture. Au pas 1, X logique = 10 / 11,5 (racine / os) ; à `Alpha = 0,5`, X dessiné = 6 / 6,5 et les effets restent à 10 / 11,5 (tolérance `1e-4`). L'avance avec une cible enfant n'alloue pas.
 
 ## Phase 2 — Édition et recette
 
@@ -99,7 +100,8 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Faire approuver le contrat P1, y compris la lecture de la pose logique et l'affichage non interpolé des éléments d'effet. Aucun code ne démarre avant l'accord. | T1.1, T2.1 |
+| O1 | Contrat P1 approuvé par l'auteur le 2026-12-16, pose logique et affichage non interpolé compris. | T1.1, T2.1 |
+| O2 | Clos : les trois échecs initiaux venaient d'une fixture qui inscrivait la racine directement dans `World.Entities`, sans faire entrer sa hiérarchie. Les tests de cible enfant passent par l'entrée normale du moteur ; le contrôle de présence reste inchangé pour les cibles sans chemin. | T1.1 |
 
 ## Hors périmètre
 

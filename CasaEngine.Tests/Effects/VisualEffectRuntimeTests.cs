@@ -12,6 +12,7 @@ using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Tests.Cutscenes;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -237,6 +238,253 @@ public sealed class VisualEffectRuntimeTests
     }
 
     // ---- bound_meshes ----------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ChildBoundMeshes_OnlyChangeTheSelectedEntity_AndRestoreUnlessKept(bool keep, bool nested)
+    {
+        var fixture = new Fixture();
+        var parentMesh = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh() };
+        Entity parent = fixture.EnterRoot("Hero", parentMesh);
+        var childMesh = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh() };
+        var child = new Entity { Name = "Child", RootComponent = childMesh, IsVisible = false, IsEnabled = false };
+        var siblingMesh = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh() };
+        parent.AddChild(new Entity { Name = "Sibling", RootComponent = siblingMesh });
+        Entity branch = parent;
+        if (nested)
+        {
+            branch = new Entity { Name = "Rig" };
+            parent.AddChild(branch);
+        }
+
+        branch.AddChild(child);
+        var descendantMesh = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh() };
+        child.AddChild(new Entity { Name = "Descendant", RootComponent = descendantMesh });
+        var bound = new VisualEffectBoundMeshesElement
+        {
+            Target = nested ? "Hero" : "$hero",
+            ChildPath = nested ? "Rig/Child" : "Child",
+            KeepAtEnd = keep,
+        };
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, Number(EffectTrackInterpolation.Step, (0.0, 0.25f))));
+        CutsceneDirector director = fixture.Director();
+
+        int id = director.PlayEffect(Effect(1.0, bound), null, new Dictionary<string, Entity> { ["hero"] = parent });
+        Assert.True(id > 0, director.LastEffectFailure);
+        Assert.Equal(0.25f, childMesh.Opacity);
+        Assert.Equal(1f, parentMesh.Opacity);
+        Assert.Equal(1f, siblingMesh.Opacity);
+        Assert.Equal(1f, descendantMesh.Opacity);
+        Assert.DoesNotContain(child, fixture.World.Entities);
+        director.StopEffect(id);
+        Assert.Equal(keep ? 0.25f : 1f, childMesh.Opacity);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ChildAnchor_FollowsTheResolvedChild_AndDoesNotRetargetAfterBranchRemoval(bool elapsed)
+    {
+        var fixture = new Fixture();
+        var root = new StaticModelComponent { LocalPosition = new Vector3(3f, 0f, 0f) };
+        Entity parent = fixture.EnterRoot("Hero", root);
+        var rig = new Entity { Name = "Rig", RootComponent = new StaticModelComponent() };
+        var child = new Entity { Name = "Child", RootComponent = new StaticModelComponent { LocalPosition = new Vector3(2f, 0f, 0f) } };
+        parent.AddChild(rig);
+        rig.AddChild(child);
+        VisualEffectMeshElement mesh = Mesh(fixture, 0.0, null);
+        mesh.Anchor = new EffectAnchorData { Target = "Hero", ChildPath = "Rig/Child" };
+        CutsceneDirector director = elapsed ? fixture.World.CutsceneDirector : fixture.Director();
+        int id = director.PlayEffect(Effect(2.0, mesh));
+        Assert.True(id > 0, director.LastEffectFailure);
+        Entity element = Assert.Single(fixture.Elements());
+        Assert.Equal(5f, element.RootComponent.LocalPosition.X, 4);
+        root.LocalPosition = new Vector3(8f, 0f, 0f);
+        child.RootComponent.LocalPosition = new Vector3(4f, 0f, 0f);
+        Advance();
+        Assert.Equal(12f, element.RootComponent.LocalPosition.X, 4);
+        rig.Destroy();
+        root.LocalPosition = new Vector3(30f, 0f, 0f);
+        Advance();
+        Assert.Equal(12f, element.RootComponent.LocalPosition.X, 4);
+        parent.RemoveChild(rig);
+        var replacement = new Entity { Name = "Rig", RootComponent = new StaticModelComponent() };
+        parent.AddChild(replacement);
+        replacement.AddChild(new Entity { Name = "Child", RootComponent = new StaticModelComponent() });
+        Advance();
+        Assert.Equal(12f, element.RootComponent.LocalPosition.X, 4);
+
+        void Advance()
+        {
+            if (elapsed)
+            {
+                director.AdvanceEffects(StepSeconds);
+            }
+            else
+            {
+                director.Step();
+            }
+        }
+    }
+
+    [Fact]
+    public void DelayedChildAnchorWithoutFollow_SamplesAtActivation()
+    {
+        var fixture = new Fixture();
+        Entity parent = fixture.EnterRoot("Hero", new StaticModelComponent());
+        var childRoot = new StaticModelComponent { LocalPosition = Vector3.UnitX };
+        parent.AddChild(new Entity { Name = "Child", RootComponent = childRoot });
+        var anchor = new EffectAnchorData { Target = "Hero", ChildPath = "Child", Follow = false };
+        VisualEffectMeshElement delayed = Mesh(fixture, 0.5, null);
+        delayed.Anchor = null; // Exercise the anchor passed directly to PlayEffect.
+        CutsceneDirector director = fixture.Director();
+
+        Assert.True(director.PlayEffect(Effect(2.0, delayed), anchor) > 0, director.LastEffectFailure);
+        Entity element = Assert.Single(fixture.Elements());
+        Assert.False(element.IsEnabled);
+        director.Step();
+        childRoot.LocalPosition = new Vector3(7f, 0f, 0f);
+        director.Step();
+        Assert.True(element.IsEnabled);
+        Assert.Equal(7f, element.RootComponent.Position.X);
+        childRoot.LocalPosition = new Vector3(9f, 0f, 0f);
+        director.Step();
+        Assert.Equal(7f, element.RootComponent.Position.X);
+    }
+
+    [Theory]
+    [InlineData("../Child", false)]
+    [InlineData("Child", true)]
+    public void InvalidChildPathOnAnAnchorPassedInCode_FailsBeforeStarting(string childPath, bool fixedPosition)
+    {
+        var fixture = new Fixture();
+        VisualEffectMeshElement mesh = Mesh(fixture, 0.0, null);
+        mesh.Anchor = null;
+        var anchor = new EffectAnchorData { Target = "Hero", ChildPath = childPath, Position = fixedPosition ? Vector3.Zero : null };
+        CutsceneDirector director = fixture.Director();
+
+        Assert.Equal(0, director.PlayEffect(Effect(1.0, mesh), anchor));
+        Assert.Contains("child_path", director.LastEffectFailure);
+        Assert.Contains(childPath, director.LastEffectFailure);
+        Assert.Empty(fixture.Elements());
+    }
+
+    [Fact]
+    public void ChildAnchors_ReadTheLogicPose_AndDoNotInterpolateTheEffects()
+    {
+        var fixture = new Fixture();
+        var parentRoot = new StaticModelComponent();
+        Entity parent = fixture.EnterRoot("Hero", parentRoot);
+        var childRoot = new SkinnedMeshComponent
+        {
+            SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh(),
+            LocalPosition = new Vector3(2f, 0f, 0f),
+        };
+        parent.AddChild(new Entity { Name = "Child", RootComponent = childRoot });
+        var clock = new RenderInterpolationClock(StepSeconds);
+        parentRoot.AttachRenderInterpolation(clock);
+        childRoot.AttachRenderInterpolation(clock);
+        childRoot.PlayAnimation(0, false);
+        childRoot.PauseAnimation();
+
+        VisualEffectMeshElement rootAnchor = Mesh(fixture, 0.0, null);
+        rootAnchor.Anchor = new EffectAnchorData { Target = "Hero", ChildPath = "Child" };
+        VisualEffectMeshElement boneAnchor = Mesh(fixture, 0.0, null);
+        boneAnchor.Anchor = new EffectAnchorData { Target = "Hero", ChildPath = "Child", Bone = "Hand" };
+        CutsceneDirector director = fixture.Director();
+        director.RenderInterpolationClock = clock;
+
+        // Pose as PlayClip does: the logic uses the half step, the palette uses the whole key.
+        childRoot.DriveAnimation(0.125f, StepSeconds);
+        childRoot.SetRenderAnimationTime(0f);
+        Assert.True(director.PlayEffect(Effect(2.0, rootAnchor, boneAnchor)) > 0, director.LastEffectFailure);
+        List<Entity> elements = fixture.Elements();
+        Assert.Equal(2, elements.Count);
+        clock.Commit();
+        clock.OpenRenderScope();
+        try
+        {
+            AssertX(2f, DrawnBoneX());
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+
+        clock.Advance(StepSeconds);
+        parentRoot.LocalPosition = new Vector3(8f, 0f, 0f);
+        childRoot.DriveAnimation(0.375f, StepSeconds);
+        childRoot.SetRenderAnimationTime(0.25f);
+        director.Step();
+        clock.Commit();
+
+        AssertX(10f, childRoot.Position.X);
+        AssertX(11.5f, childRoot.Position.X + childRoot.CurrentModelPose.GetTransform(1).Translation.X);
+        AssertEffectPositions();
+        clock.Advance(StepSeconds / 2);
+        Assert.Equal(0.5f, clock.Alpha);
+        clock.OpenRenderScope();
+        try
+        {
+            AssertX(6f, childRoot.Position.X);
+            AssertX(6.5f, DrawnBoneX());
+            AssertEffectPositions();
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+
+        float DrawnBoneX()
+        {
+            var pose = (ISkinnedMeshPoseProvider)typeof(SkinnedMeshComponent)
+                .GetField("_renderPose", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(childRoot);
+            return (pose.SkinningPalette[1] * childRoot.WorldMatrixWithScale).Translation.X;
+        }
+
+        void AssertEffectPositions()
+        {
+            AssertX(10f, elements[0].RootComponent.Position.X);
+            AssertX(11.5f, elements[1].RootComponent.Position.X);
+        }
+
+        static void AssertX(float expected, float actual) => Assert.InRange(actual, expected - 1e-4f, expected + 1e-4f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ChildPath_MissingOrAmbiguous_FailsEvenForDelayedElement(bool ambiguous)
+    {
+        var fixture = new Fixture();
+        var parentMesh = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh() };
+        Entity parent = fixture.EnterRoot("Hero", parentMesh);
+        Entity other = fixture.EnterRoot("Other", new StaticModelComponent());
+        other.AddChild(new Entity { Name = "Rig", RootComponent = new StaticModelComponent() });
+        if (ambiguous)
+        {
+            parent.AddChild(new Entity { Name = "Rig", RootComponent = new StaticModelComponent() });
+            parent.AddChild(new Entity { Name = "Rig", RootComponent = new StaticModelComponent() });
+        }
+
+        VisualEffectMeshElement delayed = Mesh(fixture, 0.5, null);
+        delayed.Anchor = new EffectAnchorData { Target = "Hero", ChildPath = "Rig/Child" };
+        var bound = new VisualEffectBoundMeshesElement { Target = "Hero" };
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, Number(EffectTrackInterpolation.Step, (0.0, 0.25f))));
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(Effect(1.0, bound, Mesh(fixture, 0.0, null), delayed));
+        Assert.Equal(0, id);
+        Assert.Contains("spark", director.LastEffectFailure);
+        Assert.Contains("element 2", director.LastEffectFailure);
+        Assert.Contains("Hero", director.LastEffectFailure);
+        Assert.Contains("Rig/Child", director.LastEffectFailure);
+        Assert.Contains(ambiguous ? "ambiguous" : "not found", director.LastEffectFailure);
+        Assert.Equal(0, director.EffectCount);
+        Assert.Equal(1f, parentMesh.Opacity);
+        Assert.All(fixture.Elements(), element => Assert.True(element.ToBeRemoved));
+    }
 
     [Theory]
     [InlineData(false)]
@@ -548,12 +796,23 @@ public sealed class VisualEffectRuntimeTests
         return raisedAt;
     }
 
-    [Fact]
-    public void AnEffectThatCannotStart_FailsTheActionAndThePlay()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEffectThatCannotStart_FailsTheActionAndThePlay(bool missingChild)
     {
         var fixture = new Fixture();
+        Guid effectId = Guid.NewGuid();
+        if (missingChild)
+        {
+            fixture.EnterRoot("Hero", new StaticModelComponent());
+            VisualEffectMeshElement mesh = Mesh(fixture, 0.0, null);
+            mesh.Anchor = new EffectAnchorData { Target = "Hero", ChildPath = "Missing" };
+            effectId = fixture.Add(Effect(1.0, mesh), "missing-child");
+        }
+
         CutsceneDirector director = fixture.Director();
-        director.Play(new CutsceneAsset { Name = "broken", RootAction = new PlayEffectCutsceneActionData { EffectAssetId = Guid.NewGuid() } });
+        director.Play(new CutsceneAsset { Name = "broken", RootAction = new PlayEffectCutsceneActionData { EffectAssetId = effectId } });
         CutsceneRuntimeState? ended = null;
         director.Ended += (_, args) => ended = args.State;
 
@@ -561,6 +820,7 @@ public sealed class VisualEffectRuntimeTests
         director.Step();
 
         Assert.Equal(CutsceneRuntimeState.Failed, ended);
+        Assert.Empty(fixture.Elements());
     }
 
     [Fact]
@@ -738,18 +998,31 @@ public sealed class VisualEffectRuntimeTests
 
     // ---- Allocation ------------------------------------------------------------------------------------------
 
-    [Fact]
-    public void AdvancingTheEffects_AllocatesNothing()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AdvancingTheEffects_AllocatesNothing(bool childTarget)
     {
         var fixture = new Fixture();
-        SkinnedMeshComponent body = fixture.AddActor("Hero");
+        var body = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh() };
+        string childPath = childTarget ? "Child" : null;
+        if (childTarget)
+        {
+            fixture.EnterRoot("Hero", new StaticModelComponent()).AddChild(new Entity { Name = childPath, RootComponent = body });
+        }
+        else
+        {
+            fixture.EnterRoot("Hero", body);
+        }
+
         VisualEffectMeshElement mesh = Mesh(fixture, 0.0, null, Number(EffectTrackInterpolation.Linear, (0.0, 0f), (100.0, 1f)));
+        mesh.Anchor = new EffectAnchorData { Target = "Hero", ChildPath = childPath };
         mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, Number(EffectTrackInterpolation.Linear, (0.0, 1f), (100.0, 2f))));
         VisualEffectParticlesElement particles = fixture.Particles(Emitter(rate: 4f));
-        var bound = new VisualEffectBoundMeshesElement { Target = "Hero" };
+        var bound = new VisualEffectBoundMeshesElement { Target = "Hero", ChildPath = childPath };
         bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, Number(EffectTrackInterpolation.Linear, (0.0, 0f), (100.0, 1f))));
         CutsceneDirector director = fixture.Director();
-        director.PlayEffect(Effect(100.0, mesh, particles, bound));
+        Assert.True(director.PlayEffect(Effect(100.0, mesh, particles, bound)) > 0, director.LastEffectFailure);
         for (int step = 0; step < 4; step++)
         {
             director.AdvanceEffects(StepSeconds);
@@ -889,6 +1162,13 @@ public sealed class VisualEffectRuntimeTests
         {
             SkinnedMeshComponent mesh = PlaySoundAtEntityCutsceneActionTests.AddSkinnedActor(World, name, position ?? Vector3.Zero);
             return mesh;
+        }
+
+        public Entity EnterRoot(string name, SceneComponent root)
+        {
+            var entity = new Entity { Name = name, RootComponent = root };
+            World.AddRuntimeEntityImmediate(entity);
+            return entity;
         }
 
         /// <summary>The entities of the elements of the effects, in the order they entered the world.</summary>

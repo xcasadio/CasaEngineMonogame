@@ -441,10 +441,8 @@ public sealed class VisualEffectRuntime
 
     private bool BuildBound(ElementState state, VisualEffectBoundMeshesElement bound, string path, out string failure)
     {
-        Entity target = ResolveEntity(bound.Target);
-        if (target == null)
+        if (!TryResolveTarget(bound.Target, bound.ChildPath, out Entity target, out failure))
         {
-            failure = $"the entity '{bound.Target}' was not found in the world.";
             return false;
         }
 
@@ -452,13 +450,15 @@ public sealed class VisualEffectRuntime
         CollectSkinnedMeshes(target.RootComponent, bound.ComponentNameFilter, meshes);
         if (meshes.Count == 0)
         {
+            string description = DescribeTarget(bound.Target, bound.ChildPath);
             failure = bound.ComponentNameFilter == null
-                ? $"the entity '{bound.Target}' has no SkinnedMeshComponent."
-                : $"the entity '{bound.Target}' has no SkinnedMeshComponent named '{bound.ComponentNameFilter}'.";
+                ? $"the entity {description} has no SkinnedMeshComponent."
+                : $"the entity {description} has no SkinnedMeshComponent named '{bound.ComponentNameFilter}'.";
             return false;
         }
 
         state.Target = target;
+        state.TargetIsChild = bound.ChildPath != null;
         state.Meshes = meshes.ToArray();
         state.SavedOpacity = new float[meshes.Count];
         state.SavedBaseTintColor = new Vector3[meshes.Count];
@@ -503,11 +503,123 @@ public sealed class VisualEffectRuntime
         return CutsceneActionCoroutineFactory.FindEntityByName(_world, reference);
     }
 
+    private static string DescribeTarget(string reference, string childPath)
+        => childPath == null ? $"'{reference}'" : $"'{reference}' at child_path '{childPath}'";
+
+    private bool TryResolveTarget(string reference, string childPath, out Entity target, out string failure, bool isAnchor = false)
+    {
+        target = ResolveEntity(reference);
+        if (target == null)
+        {
+            failure = $"the {(isAnchor ? "anchor entity" : "entity")} '{reference}' was not found in the world"
+                + (childPath == null ? "." : $" for child_path '{childPath}'.");
+            return false;
+        }
+
+        if (childPath == null)
+        {
+            failure = null;
+            return true;
+        }
+
+        if (!VisualEffectValidator.IsValidChildPath(childPath))
+        {
+            failure = $"entity '{reference}', child_path '{childPath}': invalid path.";
+            return false;
+        }
+
+        string[] segments = childPath.Split('/');
+        for (int index = 0; index < segments.Length; index++)
+        {
+            Entity found = null;
+            IReadOnlyList<Entity> children = target.ChildList;
+            for (int childIndex = 0; childIndex < children.Count; childIndex++)
+            {
+                Entity child = children[childIndex];
+                if (!string.Equals(child.Name, segments[index], StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (found != null)
+                {
+                    failure = $"entity '{reference}', child_path '{childPath}': segment '{segments[index]}' is ambiguous.";
+                    target = null;
+                    return false;
+                }
+
+                found = child;
+            }
+
+            if (found == null)
+            {
+                failure = $"entity '{reference}', child_path '{childPath}': segment '{segments[index]}' was not found.";
+                target = null;
+                return false;
+            }
+
+            target = found;
+        }
+
+        if (!IsChildInWorld(_world, target))
+        {
+            failure = $"entity '{reference}', child_path '{childPath}': descendant is not in the world.";
+            target = null;
+            return false;
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private static bool IsChildInWorld(World world, Entity entity)
+    {
+        for (Entity current = entity; current != null; current = current.Parent)
+        {
+            if (current.ToBeRemoved || current.WorldPhase != EntityWorldPhase.Entered || !ReferenceEquals(current.World, world))
+            {
+                return false;
+            }
+
+            Entity parent = current.Parent;
+            if (parent == null)
+            {
+                return CutsceneActionCoroutineFactory.IsEntityInWorld(world, current);
+            }
+
+            bool found = false;
+            IReadOnlyList<Entity> children = parent.ChildList;
+            for (int index = 0; index < children.Count; index++)
+            {
+                if (ReferenceEquals(children[index], current))
+                {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
     private bool BuildAnchor(ElementState state, EffectAnchorData anchor, Vector3 up, string path, out string failure)
     {
         if (anchor == null)
         {
             failure = "the element has no anchor and the play gives none.";
+            return false;
+        }
+
+        if (anchor.ChildPath != null
+            && (anchor.Target == null || anchor.Position.HasValue || anchor.Targets.Count > 0
+                || !VisualEffectValidator.IsValidChildPath(anchor.ChildPath)))
+        {
+            failure = $"anchor target '{anchor.Target}', child_path '{anchor.ChildPath}': requires a single target and a valid relative child path.";
             return false;
         }
 
@@ -525,7 +637,7 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
-        var anchorState = new AnchorState { Follow = anchor.Follow, Offset = offset };
+        var anchorState = new AnchorState { Follow = anchor.Follow, Offset = offset, IsChild = anchor.ChildPath != null };
         if (anchor.Position.HasValue)
         {
             anchorState.Fixed = anchor.Position.Value;
@@ -539,16 +651,14 @@ public sealed class VisualEffectRuntime
             for (int index = 0; index < count; index++)
             {
                 string name = anchor.Targets.Count > 0 ? anchor.Targets[index] : anchor.Target;
-                Entity entity = ResolveEntity(name);
-                if (entity == null)
+                if (!TryResolveTarget(name, anchor.ChildPath, out Entity entity, out failure, isAnchor: true))
                 {
-                    failure = $"the anchor entity '{name}' was not found in the world.";
                     return false;
                 }
 
                 if (entity.RootComponent == null)
                 {
-                    failure = $"the anchor entity '{name}' has no root component to read.";
+                    failure = $"the anchor entity {DescribeTarget(name, anchor.ChildPath)} has no root component to read.";
                     return false;
                 }
 
@@ -558,13 +668,26 @@ public sealed class VisualEffectRuntime
                 }
                 else if (!CutsceneActionCoroutineFactory.TryGetJointSource("PlayEffect", entity, name, anchor.Bone, out anchorState.Sources[index], out failure))
                 {
+                    if (anchor.ChildPath != null)
+                    {
+                        failure = $"entity '{name}', child_path '{anchor.ChildPath}': {failure}";
+                    }
+
                     return false;
                 }
             }
 
-            anchorState.Description = anchor.Targets.Count > 0
-                ? $"the anchor of the centre of {count} entities"
-                : string.IsNullOrEmpty(anchor.Bone) ? $"the anchor entity '{anchor.Target}'" : $"the anchor bone '{anchor.Bone}' of entity '{anchor.Target}'";
+            if (anchor.Targets.Count > 0)
+            {
+                anchorState.Description = $"the anchor of the centre of {count} entities";
+            }
+            else
+            {
+                string description = DescribeTarget(anchor.Target, anchor.ChildPath);
+                anchorState.Description = string.IsNullOrEmpty(anchor.Bone)
+                    ? $"the anchor entity {description}"
+                    : $"the anchor bone '{anchor.Bone}' of entity {description}";
+            }
         }
 
         state.Anchor = anchorState;
@@ -640,7 +763,7 @@ public sealed class VisualEffectRuntime
         state.Phase = ElementPhase.Active;
         if (state.Element.Type == VisualEffectElementType.BoundMeshes)
         {
-            if (!IsInWorld(state.Target))
+            if (!IsTargetInWorld(state))
             {
                 state.TargetLost = true;
                 return;
@@ -667,6 +790,9 @@ public sealed class VisualEffectRuntime
 
     private bool IsInWorld(Entity entity)
         => entity != null && !entity.ToBeRemoved && CutsceneActionCoroutineFactory.IsEntityInWorld(_world, entity);
+
+    private bool IsTargetInWorld(ElementState state)
+        => state.TargetIsChild ? IsChildInWorld(_world, state.Target) : IsInWorld(state.Target);
 
     // Puts the entity of the element at its anchor. A followed anchor is read at every update; one that is not followed is read once,
     // when the element starts. An anchor that cannot be read any more keeps its last value.
@@ -765,7 +891,7 @@ public sealed class VisualEffectRuntime
             return;
         }
 
-        if (!IsInWorld(state.Target))
+        if (!IsTargetInWorld(state))
         {
             state.TargetLost = true;
             return;
@@ -851,7 +977,7 @@ public sealed class VisualEffectRuntime
 
         if (state.Element.Type == VisualEffectElementType.BoundMeshes)
         {
-            if (phase == ElementPhase.Active && restore && !state.TargetLost && IsInWorld(state.Target))
+            if (phase == ElementPhase.Active && restore && !state.TargetLost && IsTargetInWorld(state))
             {
                 RestoreBound(state);
             }
@@ -932,6 +1058,7 @@ public sealed class VisualEffectRuntime
         public bool HasLast;
         public Vector3 Last;
         public bool LostWarned;
+        public bool IsChild;
 
         public bool TryRead(World world, out Vector3 position)
         {
@@ -945,7 +1072,7 @@ public sealed class VisualEffectRuntime
             for (int index = 0; index < Sources.Length; index++)
             {
                 CutsceneActionCoroutineFactory.SoundSource source = Sources[index];
-                if (!CutsceneActionCoroutineFactory.IsEntityInWorld(world, source.Entity)
+                if (!(IsChild ? IsChildInWorld(world, source.Entity) : CutsceneActionCoroutineFactory.IsEntityInWorld(world, source.Entity))
                     || !CutsceneActionCoroutineFactory.TryGetSoundSourcePosition(source, out System.Numerics.Vector3 sourcePosition))
                 {
                     position = default;
@@ -1000,6 +1127,7 @@ public sealed class VisualEffectRuntime
 
         // Bound meshes elements.
         public Entity Target;
+        public bool TargetIsChild;
         public SkinnedMeshComponent[] Meshes;
         public bool TargetLost;
         public float[] SavedOpacity;

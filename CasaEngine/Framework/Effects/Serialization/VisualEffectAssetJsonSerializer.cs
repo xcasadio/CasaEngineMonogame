@@ -178,6 +178,11 @@ public static class VisualEffectAssetJsonSerializer
                     node["target"] = bound.Target;
                 }
 
+                if (bound.ChildPath != null)
+                {
+                    node["child_path"] = bound.ChildPath;
+                }
+
                 if (bound.ComponentNameFilter != null)
                 {
                     node["component_filter"] = bound.ComponentNameFilter;
@@ -227,6 +232,11 @@ public static class VisualEffectAssetJsonSerializer
         if (anchor.Target != null)
         {
             node["target"] = anchor.Target;
+        }
+
+        if (anchor.ChildPath != null)
+        {
+            node["child_path"] = anchor.ChildPath;
         }
 
         if (anchor.Targets.Count > 0)
@@ -443,6 +453,7 @@ public static class VisualEffectAssetJsonSerializer
         return new VisualEffectBoundMeshesElement
         {
             Target = ReadString(node, "target", path, errors) ?? string.Empty,
+            ChildPath = ReadString(node, "child_path", path, errors),
             ComponentNameFilter = ReadString(node, "component_filter", path, errors),
             KeepAtEnd = ReadBoolean(node, "keep_at_end", path, errors) ?? false,
         };
@@ -465,6 +476,7 @@ public static class VisualEffectAssetJsonSerializer
 
         anchor.Position = ReadVector3(anchorNode, "position", anchorPath, errors);
         anchor.Target = ReadString(anchorNode, "target", anchorPath, errors);
+        anchor.ChildPath = ReadString(anchorNode, "child_path", anchorPath, errors);
         anchor.Bone = ReadString(anchorNode, "bone", anchorPath, errors);
         ReadStringList(anchorNode, "targets", anchorPath, errors, anchor.Targets);
         anchor.Offset = ReadVector3(anchorNode, "offset", anchorPath, errors) ?? Vector3.Zero;

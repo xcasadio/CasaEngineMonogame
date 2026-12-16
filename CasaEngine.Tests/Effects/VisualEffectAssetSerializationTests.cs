@@ -152,6 +152,44 @@ public sealed class VisualEffectAssetSerializationTests
     }
 
     [Fact]
+    public void ChildPaths_RoundTripAndAreOptional()
+    {
+        VisualEffectAsset asset = BuildFullAsset();
+        ((VisualEffectMeshElement)asset.Elements[0]).Anchor!.ChildPath = "Rig/Lamp";
+        ((VisualEffectBoundMeshesElement)asset.Elements[2]).ChildPath = "Rig/Body";
+        JObject first = Save(asset);
+        var loaded = new VisualEffectAsset();
+        loaded.Load(first);
+
+        Assert.True(loaded.Validate().IsValid);
+        Assert.Equal("Rig/Lamp", ((VisualEffectMeshElement)loaded.Elements[0]).Anchor!.ChildPath);
+        Assert.Equal("Rig/Body", ((VisualEffectBoundMeshesElement)loaded.Elements[2]).ChildPath);
+        Assert.True(JToken.DeepEquals(first, Save(loaded)));
+    }
+
+    [Theory]
+    [InlineData("\"\"")]
+    [InlineData("\"Rig//Lamp\"")]
+    [InlineData("\"Rig/../Lamp\"")]
+    [InlineData("\"Rig/ /Lamp\"")]
+    [InlineData("null")]
+    [InlineData("12")]
+    public void ChildPaths_InvalidValuesAreRejected(string value)
+    {
+        VisualEffectAsset bound = LoadOneElement($$"""{"type":"bound_meshes","target":"hero","child_path":{{value}}}""");
+        VisualEffectAsset anchor = LoadOneElement($"{{\"type\":\"mesh\",\"model\":\"{ModelId}\",\"anchor\":{{\"target\":\"hero\",\"child_path\":{value}}}}}");
+        Assert.Contains(bound.Validate().Errors, e => e.Path == "elements[0].child_path");
+        Assert.Contains(anchor.Validate().Errors, e => e.Path == "elements[0].anchor.child_path");
+    }
+
+    [Fact]
+    public void ChildPath_RequiresASingleTarget()
+    {
+        VisualEffectAsset effect = LoadOneElement($"{{\"type\":\"mesh\",\"model\":\"{ModelId}\",\"anchor\":{{\"position\":{{\"x\":0,\"y\":0,\"z\":0}},\"child_path\":\"Rig\"}}}}");
+        Assert.Contains(effect.Validate().Errors, e => e.Path == "elements[0].anchor.child_path");
+    }
+
+    [Fact]
     public void FullAsset_IsValid()
     {
         VisualEffectValidationResult result = BuildFullAsset().Validate();
