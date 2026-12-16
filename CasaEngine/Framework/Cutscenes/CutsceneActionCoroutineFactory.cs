@@ -1118,7 +1118,19 @@ internal static class CutsceneActionCoroutineFactory
                 time = end ? _duration : Math.Min(time, MathF.BitDecrement(_duration));
             }
 
+            AnimationState expectedState = Owner.SampleClipAnchorPoses ? Mesh.CurrentAnimationState : null;
+            int anchorRevision = Owner.SampleClipAnchorPoses ? Mesh.CameraAnchorRevision : 0;
             Mesh.DriveAnimation((float)time, _stepSeconds);
+            if (Owner.SampleClipAnchorPoses)
+            {
+                double anchorTime = _startSeconds + (double)step / Owner.StepsPerSecond * Action.Speed;
+                if (!Action.Loop)
+                {
+                    anchorTime = end ? _duration : Math.Min(anchorTime, MathF.BitDecrement(_duration));
+                }
+
+                Mesh.SampleCameraAnchorPose(expectedState, _generation, anchorRevision, (float)time, (float)anchorTime);
+            }
             if (Owner.RenderInterpolationClock != null && Mesh.AnimationPlayGeneration == _generation)
             {
                 // Drawn interpolated, step k shows key k (ADR-0323 D5): the state keeps the middle of the step.

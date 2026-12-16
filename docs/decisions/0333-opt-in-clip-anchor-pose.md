@@ -12,7 +12,7 @@ A game can drive cutscene clips with its own clock ([ADR-0304](0304-cutscene-dir
 
 - An opt-in on the game-driven clip director produces a separate, read-only model-space bone pose. Sample at `start + step / rate × speed` from step zero, with the same start normalization, loop period, pre-end clamp, exact end step and clip-ownership checks as `ClipDrive`. Hold the last sample while that driven clip remains frozen; never expose it after the animation or mesh changes ownership or the sample no longer matches the state.
 - For a `CameraShot` bone anchor, use that sample if valid, otherwise read `CurrentModelPose` as today. Both the first read and subsequent `follow` reads use the same rule. Apply the existing scaled mesh world transform and leave offsets, transitions, source validation and all non-bone anchors unchanged.
-- Keep sampling independent of rendering and playback. It does not seek, advance the controller, apply post-processing again, dispatch animation events, or mutate root motion, morphs, or pose histories. For unsupported composite or post-processed poses, keep reading `CurrentModelPose`. Do not change audio, effect or camera track anchor consumers.
+- Keep sampling independent of rendering and playback. It does not seek, advance the controller, apply post-processing again, dispatch animation events, or mutate root motion, morphs, or pose histories. For unsupported composite or post-processed poses, and when root motion is `Apply` (the entity position is not sampled at the anchor time), keep reading `CurrentModelPose`. Do not change audio, effect or camera track anchor consumers.
 
 ## Consequences
 

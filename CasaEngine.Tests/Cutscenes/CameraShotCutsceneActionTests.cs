@@ -207,6 +207,60 @@ public sealed class CameraShotCutsceneActionTests
         Assert.Equal(ModelStart.X + Reach * 9.5f * StepSeconds, scene.Bone().X, 1e-4f);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SeparateProducer_ControlsBothSingleAndFollowedBoneAnchors(bool optedIn)
+    {
+        using var scene = new Scene();
+        CutsceneDirector producer = scene.World.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond, optedIn);
+        producer.Play(Asset(new PlayClipCutsceneActionData { EntityName = "Model", Clip = "Reach" }));
+        scene.Play(Sequence(
+            Shot(OnBone("Model", "Hand", Vector3.Zero, follow: false),
+                OnBone("Model", "Hand", new Vector3(0f, 1f, 0f), follow: true)),
+            new WaitFramesCutsceneActionData { Frames = 5 }));
+
+        producer.Step();
+        scene.Step();
+        float initial = optedIn ? 0f : Reach * 0.5f * StepSeconds;
+        Assert.Equal(initial, scene.Camera.LocalPosition.X, 4);
+        producer.Step();
+        scene.Step();
+        Assert.Equal(initial, scene.Camera.LocalPosition.X, 4);
+        Assert.Equal(Reach * (optedIn ? 1f : 1.5f) * StepSeconds, scene.Camera.KeptTarget.Value.X, 4);
+    }
+
+    [Fact]
+    public void AnchorPose_OnAChildMesh_IsTransformedIntoWorldSpace()
+    {
+        using var scene = new Scene();
+        var root = new AnchorTestRoot { LocalPosition = new Vector3(3f, 0f, -4f) };
+        var mesh = new SkinnedMeshComponent
+        {
+            LocalPosition = new Vector3(2f, 0f, 0f),
+            SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh(),
+        };
+        root.AddChildComponent(mesh);
+        scene.World.Entities.Add(new Entity { Name = "Child", RootComponent = root });
+        CutsceneDirector producer = scene.World.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond, true);
+        producer.Play(Asset(new PlayClipCutsceneActionData { EntityName = "Child", Clip = "Reach" }));
+        scene.Play(Sequence(Shot(OnBone("Child", "Hand", Vector3.Zero, follow: true), At(Far)),
+            new WaitFramesCutsceneActionData { Frames = 5 }));
+
+        producer.Step();
+        scene.Step();
+        producer.Step();
+        scene.Step();
+
+        Assert.Equal(5f + Reach * StepSeconds, scene.Camera.LocalPosition.X, 4);
+        Assert.Equal(-4f, scene.Camera.LocalPosition.Z, 4);
+    }
+
+    private sealed class AnchorTestRoot : SceneComponent
+    {
+        public override EntityComponent Clone() => new AnchorTestRoot();
+    }
+
     [Fact]
     public void AReadOnceAnchor_IsReadAtTheFirstStepOfTheShot_AndNeverAgain()
     {

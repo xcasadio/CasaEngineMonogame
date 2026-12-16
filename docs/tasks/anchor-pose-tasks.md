@@ -1,6 +1,6 @@
 # Plan agent IA — Pose d'ancrage au pas d'une cutscene
 
-Plan proposé le 2026-12-16, non lancé. Décision proposée : [ADR-0333](../decisions/0333-opt-in-clip-anchor-pose.md). Les exigences ci-dessous viennent de la demande ; les choix d'API et de repli restent soumis à approbation.
+Plan approuvé et lancé le 2026-12-16, avec O1, O2 et O3. Décision : [ADR-0333](../decisions/0333-opt-in-clip-anchor-pose.md), qui reste proposée jusqu'à la recette de l'auteur.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -63,17 +63,18 @@ Ces références documentent le découplage et l'ordre d'évaluation, pas une op
 
 ## Phase 1 — Échantillon et lecture par la caméra
 
-### ⏳ T1.1 — Produire et lire la pose d'ancrage sans avancer la lecture
+### ✅ T1.1 — Produire et lire la pose d'ancrage sans avancer la lecture
 
 - Objectif : permettre à un directeur manuel de produire une pose squelettique indépendante que `CameraShot` peut lire avant le rendu.
 - Fichiers : `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine/Framework/Animations/SkinnedMeshAnimationRuntime.cs`, `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`, `CasaEngine/Framework/Cutscenes/CameraShotRuntime.cs` et les tests `CasaEngine.Tests/Cutscenes/ManualClockPlayClipTests.cs`, `CasaEngine.Tests/Cutscenes/ManualClockRenderInterpolationTests.cs`, `CasaEngine.Tests/Cutscenes/CameraShotCutsceneActionTests.cs`.
 - Étapes :
-  1. Selon O1, ajouter l'opt-in à la création du directeur producteur. Au pas 0 et aux suivants, publier sur le maillage après `DriveAnimation` et uniquement si l'état et la génération appartiennent toujours à ce `ClipDrive`, y compris si un signal a appelé un autre joueur de clip. Calculer le temps entier en double avant conversion : même départ résolu, même `LoopPeriodSeconds`, même garde avant la fin non bouclée et durée exacte au pas de fin. Ne pas modifier le calcul de l'instant de dessin.
+  1. Selon O1, ajouter l'opt-in à la création du directeur producteur. Au pas 0 et aux suivants, publier sur le maillage après `DriveAnimation` et uniquement si l'état et la génération appartiennent toujours à ce `ClipDrive`, y compris si un signal a appelé un autre joueur de clip. Calculer le temps entier en double avant conversion : même départ résolu, même `LoopPeriodSeconds`, garde `MathF.BitDecrement(duration)` avant le pas de fin non bouclé et durée exacte au pas de fin. Ne pas modifier le calcul de l'instant de dessin.
   2. Réutiliser l'échantillonnage non mutateur, avec une pose modèle séparée, un stockage réutilisable propre au maillage et aucune allocation ou évaluation supplémentaire par pas sans opt-in. Ne pas relancer `DriveAnimation`, appeler `SeekAnimation`, réémettre des signaux, modifier le root motion, les morphs ou les historiques. Appliquer le traitement du joint racine déjà employé par l'échantillonnage simple.
   3. Selon O2/O3, conserver la dernière pose d'ancrage tant que le même état reste figé après la fin ou l'arrêt ; la rendre indisponible dès que cette pose n'est plus celle du clip piloté. Couvrir remplacement, changement de modèle, relance, reprise, seek ou avance externe, et sortie du monde. Une nouvelle lecture ne réutilise jamais l'échantillon d'un ancien propriétaire.
   4. Sélectionner la pose au point de lecture de `CameraShot`, pas dans le chemin commun du son. En l'absence de pose dédiée valide, garder `CurrentModelPose` et les mêmes contrôles de squelette, matrice monde, offsets et avertissement de source perdue. Sans `follow` figer le premier point comme avant ; sinon relire après les actions du pas. Entre directeurs, le jeu avance le producteur avant le lecteur si celui-ci doit lire le même pas.
 - Validation : valeurs distinctes de la validation globale sur une ancre d'œil lue une fois et une cible suivie ; trace de lecture identique avec/sans opt-in (signaux de boucle, de clé et de fin, temps d'état et root motion). Tester départ décalé à vitesse non unitaire, retour dernière→première clé si la période diffère de la durée, pas précédant une fin non alignée et pas de fin, arrêt en boucle, prise en charge par un autre clip (y compris depuis un événement) et absence de pose utilisable. Inclure un maillage enfant pour prouver le passage modèle→monde, ainsi qu'un producteur et un lecteur sur deux directeurs pour prouver que le réglage vient du producteur.
 - Commit : `feat(cutscenes): sample opted-in clip anchor poses at logic steps`
+- Validation du 2026-12-16 : les deux solutions sont construites (0 erreur) ; `CasaEngine.Tests` 12 902/12 902. Les 81 tests ciblés passent. Le montage mesure 0,8 pour l'ancre opt-in, 0,4 au dessin et 1,2 pour la pose courante et le témoin ; sans horloge de rendu, l'ancre reste à 0,8. Une exécution précédente de la suite a échoué sur un test d'allocation physique sans lien avec les fichiers modifiés (240 octets) ; il a réussi isolément puis dans la suite complète.
 
 ## Phase 2 — Démo et contrat d'utilisation
 
@@ -96,7 +97,7 @@ Ces références documentent le découplage et l'ordre d'évaluation, pas une op
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
 | O1 | Valider le réglage proposé côté producteur à la création du directeur, par une surcharge additive `CreateCutsceneDirector(int stepsPerSecond, bool sampleClipAnchorPoses)`. Les surcharges existantes et les assets ne changent pas ; pas de réglage par ancre. | T1.1 |
-| O2 | Valider le repli proposé sur `CurrentModelPose` en l'absence de pose dédiée compatible : hors horloge manuelle, fondu en cours, graphe, couches actives ou post-traitement d'os (contraintes, foot lock). Il ne s'agit pas de réévaluer le graphe ou les contraintes à un second instant. | T1.1 |
+| O2 | Repli approuvé sur `CurrentModelPose` en l'absence de pose dédiée compatible : hors horloge manuelle, fondu en cours, graphe, couches actives ou post-traitement d'os (contraintes, foot lock). Le mode root motion `Apply` s'y ajoute : la position de l'entité n'est pas échantillonnée au temps de l'ancre. Il ne s'agit pas de réévaluer le graphe ou les contraintes à un second instant. | T1.1 |
 | O3 | Valider la conservation du dernier échantillon quand le clip reste figé, y compris après `Stop` ou libération du directeur, sans retenir le directeur ni réactiver le clip. L'échantillon cesse d'être valable si le maillage ou l'état est remplacé ou si la pose est modifiée par un autre appelant. | T1.1 |
 
 ## Hors périmètre

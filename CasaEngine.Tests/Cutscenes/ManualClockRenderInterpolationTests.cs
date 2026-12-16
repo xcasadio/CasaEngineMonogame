@@ -84,6 +84,187 @@ public sealed class ManualClockRenderInterpolationTests
         Assert.Equal(0.4f, DrawnX(clock, mesh), 3);
     }
 
+    [Theory]
+    [InlineData(false, 1.2f)]
+    [InlineData(true, 0.8f)]
+    public void AnchorPose_IsIndependentOfTheDrawnAndCurrentPoses(bool optedIn, float anchorX)
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor", meshAsChild: true);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate, optedIn);
+        var clock = new RenderInterpolationClock(StepSeconds);
+        director.RenderInterpolationClock = clock;
+        director.Play(new CutsceneAsset { Name = "Clip", RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip" } });
+
+        director.Step();
+        clock.Commit();
+        clock.Advance(StepSeconds);
+        director.Step();
+        clock.Commit();
+        clock.Advance(StepSeconds / 2d);
+
+        Assert.Equal(anchorX, mesh.CameraAnchorPose.GetTransform(0).Translation.X, 3);
+        Assert.Equal(0.4f, DrawnX(clock, mesh), 3);
+        Assert.Equal(1.2f, mesh.CurrentModelPose.GetTransform(0).Translation.X, 3);
+    }
+
+    [Theory]
+    [MemberData(nameof(Clips))]
+    public void AnchorSampling_DoesNotChangeThePlaybackTrace(string clip, bool loop, float start, float speed)
+    {
+        List<string> normal = RunClip(clip, loop, start, speed, withClock: false, out _);
+        List<string> optedIn = RunClip(clip, loop, start, speed, withClock: false, out _, sampleAnchors: true);
+        Assert.Equal(normal, optedIn);
+    }
+
+    [Fact]
+    public void AnchorPose_IsKeptAfterReleaseButNotAfterExternalChanges()
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate, true);
+        director.Play(new CutsceneAsset { Name = "Clip", RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip" } });
+        director.Step();
+        director.Step();
+        world.RuntimeSystems.ReleaseCutsceneDirector(director);
+
+        Assert.Equal(0.8f, mesh.CameraAnchorPose.GetTransform(0).Translation.X, 3);
+        mesh.Update(0.1f);
+        Assert.Equal(0.8f, mesh.CameraAnchorPose.GetTransform(0).Translation.X, 3);
+        mesh.SeekAnimation(0f);
+        Assert.Same(mesh.CurrentModelPose, mesh.CameraAnchorPose);
+    }
+
+    [Fact]
+    public void AnchorPose_FallsBackForAppliedRootMotion()
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        mesh.RootMotionMode = RootMotionMode.Apply;
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate, true);
+        director.Play(new CutsceneAsset { Name = "Clip", RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip" } });
+        director.Step();
+        Assert.Same(mesh.CurrentModelPose, mesh.CameraAnchorPose);
+    }
+
+    [Fact]
+    public void AnchorPose_UsesStartAndSpeedAndTheExactEndStep()
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate, true);
+        director.Play(new CutsceneAsset
+        {
+            Name = "Clip",
+            RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip", StartSeconds = 2f / Rate, Speed = 1.5f },
+        });
+
+        for (int step = 0; step <= 6; step++)
+        {
+            director.Step();
+            float expected = step == 6 ? 8f : 8f * (2f + step * 1.5f) / 10f;
+            Assert.Equal(expected, mesh.CameraAnchorPose.GetTransform(0).Translation.X, 3);
+        }
+    }
+
+    [Fact]
+    public void AnchorPose_UsesTheLoopPeriodAndSurvivesStoppingALoop()
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate, true);
+        director.Play(new CutsceneAsset
+        {
+            Name = "Period",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Period", Loop = true, Speed = 0.5f, Wait = PlayClipWait.None },
+                    new WaitFramesCutsceneActionData { Frames = 20 },
+                },
+            },
+        });
+        for (int step = 0; step <= 9; step++)
+        {
+            director.Step();
+        }
+
+        Assert.Equal(4f, mesh.CameraAnchorPose.GetTransform(0).Translation.X, 3);
+        director.Stop();
+        Assert.Equal(4f, mesh.CameraAnchorPose.GetTransform(0).Translation.X, 3);
+    }
+
+    [Theory]
+    [InlineData("seek")]
+    [InlineData("advance")]
+    [InlineData("resume")]
+    [InlineData("replace")]
+    [InlineData("layer")]
+    [InlineData("model")]
+    [InlineData("same-rig")]
+    public void AnchorPose_StopsBeingAvailableAfterExternalChanges(string change)
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate, true);
+        director.Play(new CutsceneAsset { Name = "Clip", RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip" } });
+        director.Step();
+        director.Step();
+        Assert.NotSame(mesh.CurrentModelPose, mesh.CameraAnchorPose);
+
+        switch (change)
+        {
+            case "seek": mesh.SeekAnimation(0f); break;
+            case "advance": mesh.AdvanceAnimation(0.01f); break;
+            case "resume": mesh.ResumeAnimation(); break;
+            case "replace": mesh.PlayAnimation("Idle"); break;
+            case "layer": mesh.SetAnimationLayer(0, mesh.AnimationClips[0]); break;
+            case "model": mesh.SkinnedMesh = CreateSkinnedMesh(); break;
+            case "same-rig":
+                var replacement = new SkinnedMesh();
+                replacement.SetRiggedModel(mesh.SkinnedMesh.RiggedModel);
+                mesh.SkinnedMesh = replacement;
+                break;
+        }
+
+        Assert.Same(mesh.CurrentModelPose, mesh.CameraAnchorPose);
+    }
+
+    [Fact]
+    public void AClipTakenOverFromAnEvent_DoesNotPublishTheOldAnchor()
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate, true);
+        mesh.AnimationEventTriggered += _ => mesh.PlayAnimation("Idle", false);
+        director.Play(new CutsceneAsset { Name = "Clip", RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip" } });
+        for (int step = 0; step <= 3; step++)
+        {
+            director.Step();
+        }
+
+        Assert.Equal(0, mesh.CurrentAnimationIndex);
+        Assert.Same(mesh.CurrentModelPose, mesh.CameraAnchorPose);
+    }
+
+    [Fact]
+    public void AnchorPose_ResumesSamplingOnceAnExternalLayerIsRemoved()
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = AddActor(world, "Actor");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate, true);
+        director.Play(new CutsceneAsset { Name = "Clip", RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip" } });
+        director.Step();
+        mesh.SetAnimationLayer(0, mesh.AnimationClips[0]);
+        director.Step();
+        Assert.Same(mesh.CurrentModelPose, mesh.CameraAnchorPose);
+
+        mesh.ClearAnimationLayer(0);
+        director.Step();
+        Assert.Equal(1.6f, mesh.CameraAnchorPose.GetTransform(0).Translation.X, 3);
+    }
+
     [Fact]
     public void ThePlayEnd_DetachesTheEntitiesTheDirectorAttached()
     {
@@ -358,11 +539,11 @@ public sealed class ManualClockRenderInterpolationTests
 
     // Plays one clip, a step per frame, and records per step: the step of the state time, the events, the end and the loops.
     // With the clock, each step is committed and drawn at the end of its interval.
-    private static List<string> RunClip(string clip, bool loop, float start, float speed, bool withClock, out List<(int Step, float DrawnX)> drawn, bool meshAsChild = false)
+    private static List<string> RunClip(string clip, bool loop, float start, float speed, bool withClock, out List<(int Step, float DrawnX)> drawn, bool meshAsChild = false, bool sampleAnchors = false)
     {
         var world = new World();
         SkinnedMeshComponent mesh = AddActor(world, "Actor", meshAsChild);
-        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate, sampleAnchors);
         RenderInterpolationClock clock = null;
         if (withClock)
         {
@@ -391,6 +572,8 @@ public sealed class ManualClockRenderInterpolationTests
             bool posed = !clipEnded;
             director.Step();
             trace.Add($"{step}:{Math.Floor(mesh.AnimationTimeSeconds * Rate + 0.001)}");
+            RootMotionDelta rootMotion = mesh.ConsumeRootMotionDelta();
+            trace.Add($"root:{rootMotion.Translation}:{rootMotion.Rotation}");
             if (clock != null)
             {
                 clock.Commit();

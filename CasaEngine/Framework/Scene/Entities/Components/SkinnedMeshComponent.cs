@@ -22,6 +22,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private int _indexedPoseVersion;
     private RiggedModelPoseProvider _legacyPoseProvider;
     private SkinnedMeshRenderPose _renderPose;
+    private SkeletonPoseModel _anchorPose;
+    private AnimationState _anchorState;
+    private int _anchorGeneration;
+    private int _anchorRevision;
+    private float _anchorStateTime;
     private Interpolation.RenderInterpolationClock _renderPoseClock;
     private readonly List<TwoBoneIkConstraint> _twoBoneIkConstraints = new();
     private readonly List<LookAtConstraint> _lookAtConstraints = new();
@@ -58,6 +63,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
                 return;
             }
 
+            InvalidateCameraAnchorPose();
             _skinnedMesh = value;
             EnsureAnimationRuntime();
         }
@@ -68,6 +74,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         get => _animationRuntime?.RootMotionMode ?? _rootMotionMode;
         set
         {
+            if (RootMotionMode != value)
+            {
+                InvalidateCameraAnchorPose();
+            }
+
             _rootMotionMode = value;
 
             if (_animationRuntime != null)
@@ -640,12 +651,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     public void ResumeAnimation()
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.ResumeAnimation();
     }
 
     public void SeekAnimation(float timeSeconds)
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.SeekAnimation(timeSeconds);
     }
@@ -681,12 +694,92 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _animationRuntime?.DriveAnimation(timeSeconds, elapsedSeconds);
     }
 
+    internal AnimationState CurrentAnimationState => _animationRuntime?.AnimationController.CurrentState;
+    internal int CameraAnchorRevision => _anchorRevision;
+
+    internal SkeletonPoseModel CameraAnchorPose
+    {
+        get
+        {
+            if (_anchorState == null || _animationRuntime == null || _anchorGeneration != _animationPlayGeneration
+                || _anchorState.IsPlaying || _anchorState.TimeSeconds != _anchorStateTime
+                || !_animationRuntime.CanSampleAnchorPose(_anchorState) || HasAnchorPostProcessing())
+            {
+                _anchorState = null;
+                return CurrentModelPose;
+            }
+
+            return _anchorPose;
+        }
+    }
+
+    internal void SampleCameraAnchorPose(AnimationState expectedState, int generation, int revision, float stateTime, float sampleTime)
+    {
+        _anchorState = null;
+        var runtime = _animationRuntime;
+        if (runtime == null || generation != _animationPlayGeneration || revision != _anchorRevision || expectedState == null
+            || expectedState.IsPlaying || expectedState.TimeSeconds != stateTime
+            || !runtime.CanSampleAnchorPose(expectedState) || HasAnchorPostProcessing())
+        {
+            return;
+        }
+
+        _anchorPose ??= new SkeletonPoseModel(runtime.SkeletonDefinition);
+        if (runtime.TrySampleAnchorPose(expectedState, sampleTime, _anchorPose))
+        {
+            _anchorState = expectedState;
+            _anchorGeneration = generation;
+            _anchorStateTime = stateTime;
+        }
+    }
+
+    private void InvalidateCameraAnchorPose()
+    {
+        _anchorState = null;
+        _anchorRevision++;
+    }
+
+    private bool HasAnchorPostProcessing()
+    {
+        if (_footLockController != null)
+        {
+            return true;
+        }
+
+        for (int index = 0; index < _twoBoneIkConstraints.Count; index++)
+        {
+            if (_twoBoneIkConstraints[index].Enabled && _twoBoneIkConstraints[index].Weight > 0f)
+            {
+                return true;
+            }
+        }
+
+        for (int index = 0; index < _lookAtConstraints.Count; index++)
+        {
+            if (_lookAtConstraints[index].Enabled && _lookAtConstraints[index].Weight > 0f)
+            {
+                return true;
+            }
+        }
+
+        for (int index = 0; index < _boneRotationConstraints.Count; index++)
+        {
+            if (_boneRotationConstraints[index].Enabled && _boneRotationConstraints[index].Weight > 0f)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Advances the animation by a fixed delta even while paused. Used to single-step
     /// the playback (equivalent to advancing the mixer by one step).
     /// </summary>
     public void AdvanceAnimation(float deltaSeconds)
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.AdvanceAnimation(deltaSeconds);
     }
@@ -700,18 +793,21 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         bool loop = true,
         float speed = 1f)
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.SetAnimationLayer(layerIndex, clip, mask, weight, blendMode, loop, speed);
     }
 
     public void ClearAnimationLayer(int layerIndex)
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.ClearAnimationLayer(layerIndex);
     }
 
     public void SetAnimationLayerWeight(int layerIndex, float weight)
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.SetAnimationLayerWeight(layerIndex, weight);
     }
@@ -723,6 +819,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             throw new ArgumentOutOfRangeException(nameof(constraintIndex));
         }
 
+        InvalidateCameraAnchorPose();
         while (_twoBoneIkConstraints.Count <= constraintIndex)
         {
             _twoBoneIkConstraints.Add(default);
@@ -738,11 +835,13 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
+        InvalidateCameraAnchorPose();
         _twoBoneIkConstraints[constraintIndex] = default;
     }
 
     public void ClearTwoBoneIkConstraints()
     {
+        InvalidateCameraAnchorPose();
         _twoBoneIkConstraints.Clear();
     }
 
@@ -798,6 +897,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             throw new ArgumentOutOfRangeException(nameof(firstConstraintIndex));
         }
 
+        InvalidateCameraAnchorPose();
         DetachFootLock();
 
         _footLockController = controller;
@@ -870,6 +970,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             throw new ArgumentOutOfRangeException(nameof(constraintIndex));
         }
 
+        InvalidateCameraAnchorPose();
         while (_lookAtConstraints.Count <= constraintIndex)
         {
             _lookAtConstraints.Add(default);
@@ -885,11 +986,13 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
+        InvalidateCameraAnchorPose();
         _lookAtConstraints[constraintIndex] = default;
     }
 
     public void ClearLookAtConstraints()
     {
+        InvalidateCameraAnchorPose();
         _lookAtConstraints.Clear();
     }
 
@@ -900,6 +1003,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             throw new ArgumentOutOfRangeException(nameof(constraintIndex));
         }
 
+        InvalidateCameraAnchorPose();
         while (_boneRotationConstraints.Count <= constraintIndex)
         {
             _boneRotationConstraints.Add(default);
@@ -915,11 +1019,13 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
+        InvalidateCameraAnchorPose();
         _boneRotationConstraints[constraintIndex] = default;
     }
 
     public void ClearBoneRotationConstraints()
     {
+        InvalidateCameraAnchorPose();
         _boneRotationConstraints.Clear();
     }
 
@@ -984,6 +1090,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     private void ReleaseAnimationRuntime()
     {
+        _anchorState = null;
+        _anchorPose = null;
         ReleaseRenderPose();
         if (_animationRuntime == null)
         {

@@ -18,6 +18,8 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     private readonly MorphChannelSampler _morphChannelSampler = new();
     private readonly AnimationClipSampler _renderTimeSampler = new();
     private SkeletonPoseLocal _renderTimePose;
+    private SkeletonPoseLocal _anchorLocalPose;
+    private BoneTransform[] _anchorTransforms;
     private int _currentAnimationIndex;
 
     public SkinnedMeshAnimationRuntime(RiggedModel riggedModel)
@@ -394,6 +396,32 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
         }
 
         return true;
+    }
+
+    internal bool TrySampleAnchorPose(AnimationState expectedState, float timeSeconds, SkeletonPoseModel destination)
+    {
+        _anchorLocalPose ??= new SkeletonPoseLocal(SkeletonDefinition);
+        _anchorTransforms ??= new BoneTransform[SkeletonDefinition.Count];
+        if (!TrySampleRenderPose(expectedState, timeSeconds, _anchorTransforms))
+        {
+            return false;
+        }
+
+        for (int index = 0; index < _anchorTransforms.Length; index++)
+        {
+            _anchorLocalPose.SetTransform(index, _anchorTransforms[index]);
+        }
+
+        destination.UpdateFromLocalPose(_anchorLocalPose);
+        return true;
+    }
+
+    internal bool CanSampleAnchorPose(AnimationState expectedState)
+    {
+        var controller = AnimationController;
+        return ReferenceEquals(controller.CurrentState, expectedState) && expectedState?.Clip != null
+            && !controller.HasAnimationGraph && !controller.IsCrossFading && !HasEnabledLayer()
+            && controller.RootMotionMode != RootMotionMode.Apply;
     }
 
     private bool HasEnabledLayer()

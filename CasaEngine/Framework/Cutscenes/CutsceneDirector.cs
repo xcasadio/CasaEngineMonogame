@@ -61,6 +61,11 @@ public sealed class CutsceneDirector
     /// <see cref="Step"/> updates, <paramref name="stepsPerSecond"/> steps per second.
     /// </summary>
     internal CutsceneDirector(World world, int stepsPerSecond)
+        : this(world, stepsPerSecond, false)
+    {
+    }
+
+    internal CutsceneDirector(World world, int stepsPerSecond, bool sampleClipAnchorPoses)
         : this(world)
     {
         if (stepsPerSecond <= 0)
@@ -69,8 +74,11 @@ public sealed class CutsceneDirector
         }
 
         StepsPerSecond = stepsPerSecond;
+        SampleClipAnchorPoses = sampleClipAnchorPoses;
         _manualCoroutines = new CoroutineManager { RunsStartedCoroutinesInSameUpdate = true };
     }
+
+    internal bool SampleClipAnchorPoses { get; }
 
     /// <summary>The index of the current or next step of a game-driven clock; it grows by one after each <see cref="Step"/>.</summary>
     internal long ManualStepIndex => _manualStepIndex;

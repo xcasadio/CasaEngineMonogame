@@ -51,6 +51,14 @@ public sealed class WorldRuntimeSystems
         return director;
     }
 
+    /// <summary>Creates a game-driven director that can sample clip poses for camera bone anchors.</summary>
+    public CutsceneDirector CreateCutsceneDirector(int stepsPerSecond, bool sampleClipAnchorPoses)
+    {
+        var director = new CutsceneDirector(_world, stepsPerSecond, sampleClipAnchorPoses);
+        _extraCutsceneDirectors.Add(director);
+        return director;
+    }
+
     /// <summary>
     /// Stops a director created by <see cref="CreateCutsceneDirector()"/> or <see cref="CreateCutsceneDirector(int)"/> at once, which raises its Ended, and unregisters it:
     /// at once outside an update or a clear, at the end of the pass in progress otherwise (the pass skips it).

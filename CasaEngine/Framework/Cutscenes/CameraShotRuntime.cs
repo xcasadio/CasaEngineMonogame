@@ -174,8 +174,26 @@ internal sealed class CameraShotPointState
         for (int index = 0; index < _sources.Length; index++)
         {
             CutsceneActionCoroutineFactory.SoundSource source = _sources[index];
-            if (!CutsceneActionCoroutineFactory.IsEntityInWorld(_world, source.Entity)
-                || !CutsceneActionCoroutineFactory.TryGetSoundSourcePosition(source, out System.Numerics.Vector3 position))
+            if (!CutsceneActionCoroutineFactory.IsEntityInWorld(_world, source.Entity))
+            {
+                anchor = default;
+                return false;
+            }
+
+            System.Numerics.Vector3 position;
+            if (source.Mesh != null)
+            {
+                var pose = source.Mesh.CameraAnchorPose;
+                if (pose == null || !ReferenceEquals(pose.Skeleton, source.Skeleton))
+                {
+                    anchor = default;
+                    return false;
+                }
+
+                Vector3 world = Vector3.Transform(pose.GetTransform(source.Joint).Translation, source.Mesh.WorldMatrixWithScale);
+                position = new System.Numerics.Vector3(world.X, world.Y, world.Z);
+            }
+            else if (!CutsceneActionCoroutineFactory.TryGetSoundSourcePosition(source, out position))
             {
                 anchor = default;
                 return false;
