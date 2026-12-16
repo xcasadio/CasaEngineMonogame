@@ -5,6 +5,7 @@ using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
 using CasaEngine.Editor.Styling;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
@@ -204,6 +205,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _isLooping = HasLoopingEmitter(particleAsset);
         _simulationSpeed = 1.0f;
         EnsurePreviewSceneCreated();
+        ParticlePreviewResources.BeginPreview(_previewWorldDriver.World.Game);
         ResetPreviewTransform();
         ApplyRuntimeConfiguration(restart: true);
         SynchronizeControlsFromState();
@@ -212,6 +214,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
 
     public void RefreshParticleAsset()
     {
+        ParticlePreviewResources.BeginPreview(_previewWorldDriver.World?.Game);
         ApplyRuntimeConfiguration(restart: true);
     }
 
@@ -455,6 +458,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
 
     private void RestartPreview()
     {
+        ParticlePreviewResources.BeginPreview(_previewWorldDriver.World?.Game);
         _isPlaying = true;
         _particleComponent?.Restart(clearParticles: true);
         SetStatusMessage("Preview restarted.");

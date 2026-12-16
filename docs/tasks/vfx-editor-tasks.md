@@ -73,7 +73,14 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat sur la base, sans ouvrir l'éditeur : le harnais GPU invisible charge les ressources cataloguées, trouve `mixamorig:LeftHand` (joint 13), démarre `HandSparkPreview` avec `SoldierHierarchy` et rapporte la cible `$actor` manquante sans lui. `SoldierFade` modifie puis restaure l'opacité du vrai maillage. Les deux émetteurs chargent le même PNG via la texture cataloguée. Le résolveur choisit `DefaultWorld.world` pour `UnboundPreview` et `DemoWorld.world` pour `Approach`. Deux solutions Debug sans erreur ; 12 954/12 956 tests réussis, deux tests d'allocations verts lors de leur relance isolée. L'observation visuelle dans la fenêtre de l'éditeur reste à faire.
 - Commit : `test(editor): add catalogued fixtures for effects previews`
 
-### ⚠️ T1.1 — Diagnostic et substitution de l'aperçu `.vfx`
+### ✅ T1.0a — Oublier les échecs de texture au démarrage d'un aperçu
+
+- Décision O5 de l'auteur (2026-12-16) : une texture réparée doit se réafficher sans relancer l'éditeur. Effacer uniquement les échecs du cache aux démarrages et redémarrages explicites d'un aperçu, sans toucher aux textures déjà chargées ni à la boucle de rendu. Cette frontière couvre aussi le remplacement d'un fichier sous le même GUID, sans événement de catalogue.
+- Validation : reproduire un échec, vérifier l'absence de nouvelle tentative avant le redémarrage, réparer le même GUID, puis vérifier que le même renderer rend la vraie texture.
+- Résultat : le test GPU échoue avant l'invalidation et réussit après, sur le même renderer. Deux solutions Debug sans erreur ; suite complète 12 956/12 957, le test d'allocations physique restant réussit à sa relance isolée.
+- Commit : `fix(rendering): retry failed particle textures on preview restart`
+
+### ⏳ T1.1 — Diagnostic et substitution de l'aperçu `.vfx`
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : identifier et isoler les échecs par élément avant le lancement visible, sans changer l'asset ni le contrat runtime.
@@ -206,7 +213,7 @@ O5 ne s'ouvre que sur preuve pendant l'exécution.
 
 | Réf | Question | Recommandation | Tâches |
 |---|---|---|---|
-| O5 | **Ouvert par T1.1.** Après réparation d'une texture déjà mise en échec par le renderer, accepter une limite explicite (recréer l'hôte de l'éditeur avant d'interpréter le précontrôle comme une preuve du rendu), ou autoriser une invalidation ciblée du cache et, si nécessaire, réserver une ADR ? | Limite explicite d'abord ; aucun contournement ni changement runtime en attendant la décision de l'auteur. | T1.1, T2.2–T2.4, T3.1–T3.2 |
+| O5 | **Tranché le 2026-12-16.** L'auteur autorise l'oubli des échecs de texture pour récupérer après réparation sans relancer l'éditeur. | Invalidation des seuls échecs au démarrage d'un aperçu (T1.0a) ; pas de nouvelle ADR ni d'autorisation générale de changer le runtime. | T1.0a, T1.1 |
 
 ## Hors périmètre
 

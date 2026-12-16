@@ -305,7 +305,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         uvBottomLeft = new Vector2(left, bottom);
     }
 
-    private Texture2D ResolveTexture(Guid textureAssetId)
+    internal Texture2D ResolveTexture(Guid textureAssetId)
     {
         if (textureAssetId == Guid.Empty || _casaEngineGame == null)
         {
@@ -321,8 +321,18 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         return handle?.Asset.Resource ?? _fallbackTexture!;
     }
 
-    // ADR-0037: held for the whole particle system's life (no invalidation path here, same policy the
-    // Texture2D cache followed before), released in Dispose.
+    internal void ForgetFailedTextures()
+    {
+        foreach (var entry in _textureHandles)
+        {
+            if (entry.Value == null)
+            {
+                _textureHandles.Remove(entry.Key);
+            }
+        }
+    }
+
+    // ADR-0037: successful handles are held until Dispose.
     private AssetHandle<TextureAsset> TryAcquireTexture(Guid textureAssetId)
     {
         AssetHandle<TextureAsset> handle = null;

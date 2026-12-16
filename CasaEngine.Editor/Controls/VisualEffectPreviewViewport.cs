@@ -126,6 +126,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     /// <summary>Plays the effect from its start (or from <paramref name="startStep"/>); false, with <see cref="VisualEffectPreviewPlayback.Failure"/>, when it cannot start.</summary>
     public bool Start(VisualEffectAsset asset, int startStep = 0)
     {
+        ParticlePreviewResources.BeginPreview(GetOrCreatePreviewWorld().Game);
         return Playback.Start(asset, startStep);
     }
 
