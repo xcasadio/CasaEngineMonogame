@@ -9,6 +9,7 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `DefaultWorld.world`: one entity, `Soldier`, whose `SkinnedMeshComponent` shows `Soldier.model` in its bind pose. The editor automation needs a world with an entity.
 - `DemoWorld.world`: a demo world (`"demo_world": true`, typed in the file: the editor has no field for it). It holds a camera, two soldiers, `Hero` and `Enemy`, a directional light, and the entity `Bindings`, whose `CutsceneBindingComponent` binds the roles of `Approach` (`self` to `Hero`, `target` to `Enemy`) and its play parameter `reach` (0.5). The game refuses to load it; the editor opens and plays it.
 - `Cutscenes/Approach.cutscene`: a cutscene with two roles, `self` and `target`: `self` turns to `target`, walks to it (`MoveRelative` with `stop_distance_add: "reach"`), an `Event` named `contact` marks the arrival, `target` plays `Soldier_Run`, then `self` walks back to where it started (`RestoreTransform`) and idles. A clip is named after its clip asset (`Soldier_Walk`), not after the animation of the source file.
+- `Entities/SoldierHierarchy.entity` and `Effects/SoldierFade.vfx`: a nested `Rig/Soldier` stand-in and an effect that fades only the soldier.
 
 ## Open
 
@@ -46,3 +47,7 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 - The bar of `Soldier_Run` has its clip length; stretching its right edge writes the `speed` of the clip. Dragging the bar of the first `Soldier_Walk` to the `target` row gives that clip to `$target` (wrapped in an `At` at the instant of the drop); Undo gives it back.
 - Ctrl+click on two bars selects both; a drag moves them together when neither start depends on the other, and Delete removes both in one history entry.
 - A right click in the empty space of the `target` row, with the `Parallel` selected, offers `Add here`: a `PlayClip` added there targets `$target`.
+
+### A saved hierarchy in the effect preview (ADR-0336)
+
+Work in a copy of the sample. Open `Entities/SoldierHierarchy.entity`, expand `Rig`, select `Soldier`, move it with the gizmo, save, close and reopen: the hierarchy and local transform remain. Open `Effects/SoldierFade.vfx`, select `SoldierHierarchy` as **Preview entity** and play: the soldier at its edited position fades; Stop restores it. Select a different `.entity` without `Rig/Soldier` to check the missing-child diagnostic, then select `SoldierHierarchy` again. Finally run **Visual effect asset demo** as described in `docs/engine/demos-check-notes.md`.

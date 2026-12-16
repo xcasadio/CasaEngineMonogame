@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.EditorServices.Effects;
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
@@ -9,6 +10,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Cutscenes;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -18,6 +20,84 @@ namespace CasaEngine.Tests.EditorServices.Effects;
 public sealed class VisualEffectPreviewPlaybackTests
 {
     private const int Rate = 4;
+
+    [Fact]
+    public void Sample_ContainsAValidEffectAndTheTargetedSoldierHierarchy()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        string sample = Path.Combine(root!.FullName, "Projects", "SkinnedAnimationSample");
+        var entity = new Entity();
+        entity.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, "Entities", "SoldierHierarchy.entity"))));
+        var rig = Assert.Single(entity.Children);
+        var soldier = Assert.Single(rig.Children);
+        Assert.Equal("Rig", rig.Name);
+        Assert.Equal("Soldier", soldier.Name);
+        Assert.Equal(Guid.Parse("9c8d225a-99d2-4102-9fd2-b4e73ecba8cf"), Assert.IsType<SkinnedMeshComponent>(soldier.RootComponent).SkinnedMeshAssetId);
+
+        var effect = new VisualEffectAsset();
+        effect.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, "Effects", "SoldierFade.vfx"))));
+        var validation = VisualEffectValidator.Validate(effect);
+        Assert.True(validation.IsValid, string.Join("; ", validation.Errors));
+        var bound = Assert.IsType<VisualEffectBoundMeshesElement>(Assert.Single(effect.Elements));
+        Assert.Equal("Rig/Soldier", bound.ChildPath);
+        Assert.Equal("$actor", bound.Target);
+    }
+
+    [Fact]
+    public void SavedStandIn_SpawnsItsChildrenAndTargetsOnlyTheLoadedMesh()
+    {
+        using var fixture = new Fixture();
+        Guid meshId = fixture.AddSkinnedMesh();
+        var source = new Entity { Name = "Stand-in", RootComponent = new StaticModelComponent { LocalPosition = new Vector3(3, 0, 0) } };
+        var rig = new Entity { Name = "Rig", RootComponent = new StaticModelComponent() };
+        rig.AddChild(new Entity { Name = "Lamp", RootComponent = new SkinnedMeshComponent { SkinnedMeshAssetId = meshId, LocalPosition = new Vector3(2, 0, 0) } });
+        source.AddChild(rig);
+        Guid standInId = fixture.SaveEntity(source);
+        var incomplete = new Entity { Name = "Incomplete", RootComponent = new StaticModelComponent() };
+        incomplete.AddChild(new Entity { Name = "Rig", RootComponent = new StaticModelComponent() });
+        Guid incompleteId = fixture.SaveEntity(incomplete);
+
+        var standIn = fixture.World.SpawnEntity<Entity>(standInId);
+        var other = fixture.World.SpawnEntity<Entity>(standInId);
+        fixture.World.Update(0f);
+        var lamp = Assert.IsType<SkinnedMeshComponent>(Assert.Single(Assert.Single(standIn.Children).Children).RootComponent);
+        var otherLamp = Assert.IsType<SkinnedMeshComponent>(Assert.Single(Assert.Single(other.Children).Children).RootComponent);
+        Assert.NotSame(lamp, otherLamp);
+
+        var effect = fixture.Effect(1.0);
+        Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]).Anchor = new EffectAnchorData { Target = "$anchor", ChildPath = "Rig/Lamp" };
+        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Step);
+        opacity.AddNumberKey(0, 0.25f);
+        var bound = new VisualEffectBoundMeshesElement { Target = "$body", ChildPath = "Rig/Lamp" };
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
+        effect.Elements.Add(bound);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Target = standIn };
+        Assert.True(playback.Start(effect), playback.Failure);
+        Assert.Equal(0.25f, lamp.Opacity);
+        Assert.Equal(1f, otherLamp.Opacity);
+        Assert.Equal(5f, Assert.Single(fixture.Elements()).RootComponent.Position.X);
+        playback.Stop();
+        Assert.Equal(1f, lamp.Opacity);
+
+        fixture.World.RemoveEntity(standIn);
+        fixture.World.RemoveEntity(other);
+        fixture.World.Update(0f);
+        var replacement = fixture.World.SpawnEntity<Entity>(incompleteId);
+        fixture.World.Update(0f);
+        playback.Target = replacement;
+        Assert.False(playback.Start(effect));
+        Assert.Contains("Rig/Lamp", playback.Failure);
+        Assert.Empty(fixture.Elements());
+        fixture.World.RemoveEntity(replacement);
+        fixture.World.Update(0f);
+        Assert.DoesNotContain(replacement, fixture.World.Entities);
+    }
 
     [Fact]
     public void Update_ShowsOneWholeStepPerStepDuration_AndNothingWhilePaused()
@@ -209,17 +289,21 @@ public sealed class VisualEffectPreviewPlaybackTests
     {
         private readonly Dictionary<Guid, AssetInfo> _infos = new();
         private readonly Dictionary<string, object> _models = new();
+        private readonly string _directory = Path.Combine(Path.GetTempPath(), "casa-vfx-entity-" + Guid.NewGuid().ToString("N"));
 
         public Fixture()
         {
+            Directory.CreateDirectory(_directory);
             var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
             game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
             typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, new GameComponentCollection());
             var manager = new AssetContentManager
             {
-                RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), id => _infos.GetValueOrDefault(id)),
+                RuntimeContext = new EngineRuntimeContext(null, _directory, id => _infos.GetValueOrDefault(id)),
             };
             manager.RegisterAssetLoader(typeof(StaticModel), new MapLoader(_models));
+            manager.RegisterAssetLoader(typeof(SkinnedMesh), new MapLoader(_models));
+            manager.RegisterAssetLoader(typeof(Entity), new AssetLoader<Entity>());
             typeof(CasaEngineGame).GetField($"<{nameof(CasaEngineGame.AssetContentManager)}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(game, manager);
             World = new World();
@@ -234,6 +318,26 @@ public sealed class VisualEffectPreviewPlaybackTests
         public World World { get; }
 
         public Guid ModelId { get; }
+
+        public Guid AddSkinnedMesh()
+        {
+            var id = Guid.NewGuid();
+            string fileName = $"mesh-{id:N}.model";
+            _infos[id] = new AssetInfo(id) { Name = "mesh", FileName = fileName };
+            _models[fileName] = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh();
+            return id;
+        }
+
+        public Guid SaveEntity(Entity entity)
+        {
+            var id = Guid.NewGuid();
+            string fileName = $"entity-{id:N}.entity";
+            var document = new JObject();
+            EditorEntityJsonSerializer.SaveEntity(entity, document);
+            File.WriteAllText(Path.Combine(_directory, fileName), document.ToString());
+            _infos[id] = new AssetInfo(id) { Name = entity.Name, FileName = fileName };
+            return id;
+        }
 
         public VisualEffectAsset Effect(double duration)
         {
@@ -251,6 +355,7 @@ public sealed class VisualEffectPreviewPlaybackTests
 
         public void Dispose()
         {
+            Directory.Delete(_directory, recursive: true);
         }
     }
 

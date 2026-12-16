@@ -66,7 +66,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
 - Commit : `feat(entities): persist child entities in entity assets`
 - Exécution du 2026-12-16 : deux builds Debug réussis ; 37 tests ciblés et 12 941 tests complets réussis. Une première suite a échoué sur un test d'allocation de rendu, réussi isolément puis dans deux suites complètes. Vérification indépendante encore attendue.
 
-### ⏳ T1.2 — Valider l'aperçu depuis un asset et fournir la recette
+### 🧪 T1.2 — Valider l'aperçu depuis un asset et fournir la recette
 
 - Objectif : prouver qu'un `.vfx` utilise le descendant d'un `.entity` sélectionné, pas un enfant ajouté en mémoire par l'aperçu.
 - Rôles : exécuteur Copilot (`gpt-6.2-sol`) ; vérificateur Claude Opus (Anthropic).
@@ -76,6 +76,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
   2. Dans le sample, réutiliser `Models/Soldier.model` sur le petit-enfant et cibler son nom exact avec un `bound_meshes` sur `$actor`. Documenter l'ouverture dans l'éditeur, la sélection dans **Preview entity**, Play/Stop et le contre-essai avec un asset sans la hiérarchie. Ne pas dépendre de modèles enregistrés seulement en mémoire par une démo.
 - Validation : après chargement, le test sur `Rig/Lamp` constate la position de l'ancre (incluant le transform du parent) et l'opacité du seul maillage enfant, rétablie à l'arrêt. Un remplaçant sans `Lamp` produit le diagnostic `child_path` et aucun élément partiel ; remplacer/retirer le remplaçant ne laisse aucun descendant actif. Deux spawns de la même définition n'ont pas d'objets enfants partagés. Mener la recette manuelle du sample avec le vrai inspecteur et la démo de la validation globale ; exécuter les builds et la suite.
 - Commit : `test(vfx): exercise child targets from a saved preview entity`
+- Exécution du 2026-12-16 : 11 tests ciblés, deux builds Debug et 12 943 tests complets réussis. L'entité et l'effet ont été ouverts dans le vrai éditeur sur une copie ; la démo existante a été lancée. La manipulation du gizmo et le parcours Play/Stop du remplaçant dans l'inspecteur restent à la recette de l'auteur ; vérification indépendante encore attendue.
 
 ---
 

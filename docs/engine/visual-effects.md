@@ -108,6 +108,8 @@ and, optionally, `offset` ({x,y,z}, world axes, default zero), `follow` (default
 
 For `bound_meshes` and single-target mesh or particle anchors, resolve the existing name or `$role` to a root and then follow the optional path ([ADR-0334](../decisions/0334-visual-effects-target-child-entities.md)). For example, `"anchor": { "target": "$actor", "child_path": "Rig/Lamp", "bone": "Tip" }` reads `Tip` on `Lamp`, a direct child of `Rig`. Each segment is an exact, case-sensitive name of a direct child. Do not use absolute paths, empty or whitespace-only segments, `.` or `..`; there is no escape for `/`. Omit the field for the old behavior; explicit JSON `null` and non-strings are invalid. The `PlayEffect` method also accepts `EffectAnchorData.ChildPath`; the cutscene action itself has no `child_path` field.
 
+The preview entity can be a saved `.entity` hierarchy (ADR-0336), with the same child paths used at runtime. `Projects/SkinnedAnimationSample` includes `Entities/SoldierHierarchy.entity` and `Effects/SoldierFade.vfx` for a Play/Stop and missing-child check in the editor.
+
 The path is resolved once at effect startup, including for delayed elements. Missing or ambiguous names fail startup and identify the effect, element, base target and path; the parent is never substituted. The child reference is not replaced if the child leaves the world. Followed anchors read the child's world transform and current logical bone pose, not the pose sampled for rendering. The effect holds that position between updates, so it may not line up exactly with an interpolated child between logic steps.
 
 ## Tracks

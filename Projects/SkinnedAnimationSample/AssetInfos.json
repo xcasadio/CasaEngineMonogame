@@ -59,6 +59,18 @@
       "name": "Approach",
       "file_name": "Cutscenes\\Approach.cutscene",
       "asset_type": "cutscene"
+    },
+    {
+      "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a01",
+      "name": "SoldierHierarchy",
+      "file_name": "Entities\\SoldierHierarchy.entity",
+      "asset_type": "entity"
+    },
+    {
+      "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a07",
+      "name": "SoldierFade",
+      "file_name": "Effects\\SoldierFade.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

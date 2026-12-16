@@ -1,0 +1,24 @@
+{
+  "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a07",
+  "name": "SoldierFade",
+  "type": "VisualEffectAsset",
+  "version": 1,
+  "schema_version": 1,
+  "duration_seconds": 2,
+  "elements": [
+    {
+      "type": "bound_meshes",
+      "name": "Fade soldier",
+      "target": "$actor",
+      "child_path": "Rig/Soldier",
+      "tracks": {
+        "opacity": {
+          "keys": [
+            { "t": 0, "v": 0.25 },
+            { "t": 1.8, "v": 0.25 }
+          ]
+        }
+      }
+    }
+  ]
+}

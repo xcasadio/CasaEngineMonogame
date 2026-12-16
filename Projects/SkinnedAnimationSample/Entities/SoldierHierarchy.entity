@@ -1,0 +1,56 @@
+{
+  "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a01",
+  "name": "SoldierHierarchy",
+  "root_component": {
+    "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a02",
+    "name": "Root",
+    "type": "TransformComponent",
+    "local_transform": {
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "scale": { "x": 1, "y": 1, "z": 1 },
+      "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 }
+    },
+    "children_component": []
+  },
+  "components": [],
+  "script_class_name": null,
+  "children": [
+    {
+      "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a03",
+      "name": "Rig",
+      "root_component": {
+        "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a04",
+        "name": "RigPose",
+        "type": "TransformComponent",
+        "local_transform": {
+          "position": { "x": 0, "y": 0, "z": 0 },
+          "scale": { "x": 1, "y": 1, "z": 1 },
+          "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 }
+        },
+        "children_component": []
+      },
+      "components": [],
+      "script_class_name": null,
+      "children": [
+        {
+          "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a05",
+          "name": "Soldier",
+          "root_component": {
+            "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a06",
+            "name": "SoldierMesh",
+            "type": "SkinnedMeshComponent",
+            "local_transform": {
+              "position": { "x": 0, "y": 0, "z": 0 },
+              "scale": { "x": 1, "y": 1, "z": 1 },
+              "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 }
+            },
+            "children_component": [],
+            "skinned_mesh_id": "9c8d225a-99d2-4102-9fd2-b4e73ecba8cf"
+          },
+          "components": [],
+          "script_class_name": null
+        }
+      ]
+    }
+  ]
+}
