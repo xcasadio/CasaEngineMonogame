@@ -5,6 +5,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -271,6 +272,100 @@ public sealed class VisualEffectPreviewPlaybackTests
         Assert.Contains("Rig/Lamp", playback.Failure);
         Assert.Contains("segment 'Lamp' was not found", playback.Failure);
         Assert.Empty(fixture.Elements());
+    }
+
+    [Fact]
+    public void PreflightKeepsIndependentElementsAndChangesOnlyTheFailedSpatialSource()
+    {
+        using var fixture = new Fixture();
+        var source = fixture.Effect(1);
+        var sourceMesh = Assert.IsType<VisualEffectMeshElement>(source.Elements[0]);
+        sourceMesh.Anchor = new EffectAnchorData { Target = "$actor", ChildPath = "Rig/Hand", Bone = "joint", Offset = Vector3.One };
+        source.Elements.Add(new VisualEffectMeshElement { ModelAssetId = fixture.ModelId });
+
+        string? Probe(VisualEffectAsset effect)
+        {
+            using var playback = new VisualEffectPreviewPlayback(fixture.World);
+            string? failure = playback.Start(effect) ? null : playback.Failure;
+            playback.Stop();
+            return failure;
+        }
+
+        var assessment = VisualEffectPreviewAssessment.Check(source, Probe, fixture.World.Game.AssetContentManager);
+
+        Assert.Equal(VisualEffectPreviewState.Degraded, assessment.State);
+        Assert.Contains(assessment.Problems, problem => problem.Contains("$actor") && problem.Contains("Rig/Hand") && problem.Contains("joint"));
+        Assert.Contains(assessment.Problems, problem => problem.Contains("neutral position"));
+        var preview = Assert.IsType<VisualEffectAsset>(assessment.PlayableAsset);
+        Assert.Equal(2, preview.Elements.Count);
+        var previewMesh = Assert.IsType<VisualEffectMeshElement>(preview.Elements[0]);
+        Assert.Equal(Vector3.Zero, previewMesh.Anchor.Position);
+        Assert.Equal(Vector3.One, previewMesh.Anchor.Offset);
+        Assert.Equal("$actor", sourceMesh.Anchor.Target);
+        Assert.Equal("joint", sourceMesh.Anchor.Bone);
+        Assert.Empty(fixture.Elements());
+        Assert.Null(Probe(preview));
+    }
+
+    [Fact]
+    public void PreflightReportsIndependentFailuresAndDoesNotMaskMissingModels()
+    {
+        using var fixture = new Fixture();
+        var source = fixture.Effect(1);
+        var sourceMesh = Assert.IsType<VisualEffectMeshElement>(source.Elements[0]);
+        Guid missingModel = Guid.NewGuid();
+        sourceMesh.ModelAssetId = missingModel;
+        sourceMesh.Anchor = new EffectAnchorData { Target = "$actor" };
+        source.Elements.Add(new VisualEffectBoundMeshesElement { Target = "$body" });
+        source.Elements.Add(new VisualEffectMeshElement { ModelAssetId = fixture.ModelId });
+
+        string? Probe(VisualEffectAsset effect)
+        {
+            using var playback = new VisualEffectPreviewPlayback(fixture.World);
+            string? failure = playback.Start(effect) ? null : playback.Failure;
+            playback.Stop();
+            return failure;
+        }
+
+        var assessment = VisualEffectPreviewAssessment.Check(source, Probe, fixture.World.Game.AssetContentManager);
+
+        Assert.Equal(VisualEffectPreviewState.Blocked, assessment.State);
+        Assert.Null(assessment.PlayableAsset);
+        Assert.Contains(assessment.Problems, problem => problem.Contains("neutral placement also failed") && problem.Contains(missingModel.ToString()));
+        Assert.Contains(assessment.Problems, problem => problem.Contains("Element 2") && problem.Contains("$body"));
+        Assert.DoesNotContain(assessment.Problems, problem => problem.Contains("drawing at the neutral position"));
+        Assert.Empty(fixture.Elements());
+    }
+
+    [Fact]
+    public void PreflightDoesNotCallAPlayableParticleWithAMissingTextureReady()
+    {
+        using var fixture = new Fixture();
+        var assets = fixture.World.Game.AssetContentManager;
+        var textureId = Guid.NewGuid();
+        var emitter = new ParticleEmitterDefinition { Name = "Spark" };
+        emitter.Renderer.TextureAssetId = textureId;
+        var particles = new ParticleEffectAsset();
+        particles.Emitters.Add(emitter);
+        var particleId = Guid.NewGuid();
+        using var registered = assets.Register(particleId, particles);
+        var effect = fixture.Effect(1);
+        effect.Elements.Add(new VisualEffectParticlesElement { ParticleAssetId = particleId });
+
+        string? Probe(VisualEffectAsset candidate)
+        {
+            using var playback = new VisualEffectPreviewPlayback(fixture.World);
+            string? failure = playback.Start(candidate) ? null : playback.Failure;
+            playback.Stop();
+            return failure;
+        }
+
+        Assert.Null(Probe(effect));
+        var assessment = VisualEffectPreviewAssessment.Check(effect, Probe, assets);
+
+        Assert.Equal(VisualEffectPreviewState.Degraded, assessment.State);
+        Assert.Single(assessment.PlayableAsset!.Elements);
+        Assert.Contains(assessment.Problems, problem => problem.Contains("Element 2") && problem.Contains("Spark") && problem.Contains(textureId.ToString()));
     }
 
     [Fact]

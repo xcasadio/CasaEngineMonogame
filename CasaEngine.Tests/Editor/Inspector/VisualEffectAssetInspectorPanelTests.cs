@@ -80,7 +80,8 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.Equal(1f, InspectorAdoptionAssert.Property<float>(inspector, "elements/element0/tracks/track_opacity/key0/value").GetValue());
         Assert.Equal(0.5, InspectorAdoptionAssert.Property<double>(inspector, "elements/element0/tracks/track_opacity/key1/time").GetValue());
         Assert.Equal(VisualEffectPreviewPlaybackDefaults.Cadence, InspectorAdoptionAssert.Property<int>(inspector, "preview/cadence").GetValue());
-        Assert.True(InspectorAdoptionAssert.HasNode(inspector, "problems/none"));
+        Assert.True(InspectorAdoptionAssert.HasNode(inspector, "problems/state"));
+        Assert.False(InspectorAdoptionAssert.HasNode(inspector, "problems/problem0"));
         Assert.False(panel.IsModified);
     }
 
@@ -176,7 +177,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.True(panel.AddElement(VisualEffectElementType.Mesh));
         panel.FlushPendingRefresh();
 
-        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, "problems/none"));
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, "problems/state"));
         Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
         Assert.False(panel.IsModified);
         Assert.True(File.Exists(Path.Combine(_projectDirectory, "impact.vfx")));

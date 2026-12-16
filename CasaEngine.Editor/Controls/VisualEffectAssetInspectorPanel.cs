@@ -84,6 +84,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private MGTextBlock? _sourceText;
     private MGTextBlock? _statusText;
     private MGTextBlock? _playbackText;
+    private MGTextBlock? _previewProblemsText;
+    private MGTextBlock? _inspectorPreviewProblemsText;
     private MGButton? _playPauseButton;
     private MGInspector? _inspector;
     private VisualEffectPreviewViewport? _viewport;
@@ -95,7 +97,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private bool _isDirty;
     private bool _disposed;
     private bool _inspectorRebuildPending;
-    private bool _previewRestartPending;
+    private double _previewRestartDelay;
     private int _stepsPerSecond = VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     private bool _loop = true;
     private Guid _previewEntityAssetId = Guid.Empty;
@@ -217,6 +219,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             };
             toolbar.TryAddChild(_playbackText);
             root.TryAddChild(toolbar, Dock.Top);
+            _previewProblemsText = new MGTextBlock(_window, string.Empty)
+            {
+                Margin = new Thickness(8, 0, 8, 4),
+                WrapText = true,
+            };
+            root.TryAddChild(_previewProblemsText, Dock.Top);
 
             _viewport = new VisualEffectPreviewViewport(_editorRuntime);
             _viewport.Playback.StepsPerSecond = _stepsPerSecond;
@@ -229,12 +237,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             root.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
-            if (_previewEntityAssetId != Guid.Empty)
-            {
-                ApplyPreviewEntity();
-            }
-
+            _viewport.SetStandIn(_previewEntityAssetId);
             RestartPreview(false);
+            _inspectorRebuildPending = true;
             _viewportPanel.FocusBounds(_viewport.GetFocusBounds());
         }
         else
@@ -369,11 +374,26 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return;
         }
 
+        if (_previewRestartDelay > 0)
+        {
+            _previewRestartDelay -= gameTime.ElapsedGameTime.TotalSeconds;
+            if (_previewRestartDelay <= 0)
+            {
+                RestartPreview(true);
+            }
+        }
+
+        var assessment = _viewport.Assessment;
         _viewport.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+        if (!ReferenceEquals(assessment, _viewport.Assessment))
+        {
+            UpdatePreviewProblemsText();
+        }
+
         UpdatePlaybackText();
     }
 
-    /// <summary>Does now what an edit left for the next frame: the rows of the Inspector and the restart of the preview. For tests.</summary>
+    /// <summary>Refreshes any pending changes to the Inspector's rows. For tests.</summary>
     internal void FlushPendingRefresh()
     {
         if (_inspectorRebuildPending)
@@ -382,11 +402,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             RefreshInspectorRows();
         }
 
-        if (_previewRestartPending)
-        {
-            _previewRestartPending = false;
-            RestartPreview(true);
-        }
     }
 
     // ---- Document ------------------------------------------------------------------------------------------
@@ -403,6 +418,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
         _history.MarkSaved();
+        _viewport?.InvalidateAssessment();
         _inspectorRebuildPending = false;
         RefreshInspectorRows();
         RestartPreview(false);
@@ -595,10 +611,15 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
     }
 
-    /// <summary>After a change, an undo or a redo: the preview restarts and the rows are drawn again, both at the next frame.</summary>
     private void OnDocumentChanged(bool rebuildInspector)
     {
-        _previewRestartPending = true;
+        if (_viewport != null)
+        {
+            _viewport.InvalidateAssessment();
+            _previewRestartDelay = 0.2;
+            UpdatePreviewProblemsText();
+        }
+
         if (rebuildInspector)
         {
             _inspectorRebuildPending = true;
@@ -617,7 +638,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         VisualEffectPreviewPlayback playback = _viewport.Playback;
         int startStep = keepPausedStep && playback.IsPaused ? playback.StepIndex : 0;
+        _previewRestartDelay = 0;
         _viewport.Start(_asset, startStep);
+        UpdatePreviewProblemsText();
         UpdatePlaybackText();
     }
 
@@ -673,12 +696,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return;
         }
 
-        if (!_viewport.TrySetStandIn(_previewEntityAssetId, out string error))
-        {
-            SetStatus(error);
-            _previewEntityAssetId = Guid.Empty;
-        }
-
+        _viewport.SetStandIn(_previewEntityAssetId);
         RestartPreview(false);
         _viewportPanel?.FocusBounds(_viewport.GetFocusBounds());
     }
@@ -1254,19 +1272,29 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void BuildProblemsCategory(InspectorBuilder builder)
     {
         var problems = builder.Category("problems", "Problems");
-        VisualEffectValidationResult result = _asset!.Validate();
-        if (result.IsValid)
+        var assessment = _viewport?.Assessment ?? VisualEffectPreviewAssessment.Unchecked;
+        if (_viewport != null)
         {
-            problems.Header("none", "No problem found: the effect can play.");
-            return;
+            _inspectorPreviewProblemsText = new MGTextBlock(_window, string.Empty) { WrapText = true };
+            problems.CustomRow("state", _inspectorPreviewProblemsText, spansRow: true);
+            UpdatePreviewProblemsText();
+        }
+        else
+        {
+            problems.Header("state", DescribePreviewState(assessment.State));
+            var validation = _asset!.Validate();
+            for (int index = 0; index < validation.Errors.Count; index++)
+            {
+                var error = validation.Errors[index];
+                AddProblem(index, $"{error.Path}: {error.Message}");
+            }
         }
 
-        for (int index = 0; index < result.Errors.Count; index++)
+        void AddProblem(int index, string message)
         {
-            VisualEffectValidationMessage error = result.Errors[index];
             problems.CustomRow(
                 $"problem{index}",
-                new MGTextBlock(_window, FTTokenizer.EscapeMarkdown($"{error.Path}: {error.Message}"))
+                new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(message))
                 {
                     Opacity = 0.85f,
                     WrapText = true,
@@ -1274,6 +1302,41 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 spansRow: true);
         }
     }
+
+    private void UpdatePreviewProblemsText()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        string text = FormatPreviewProblems(_viewport.Assessment);
+        if (_previewProblemsText != null)
+        {
+            _previewProblemsText.Text = text;
+        }
+
+        if (_inspectorPreviewProblemsText != null)
+        {
+            _inspectorPreviewProblemsText.Text = text;
+        }
+    }
+
+    private static string FormatPreviewProblems(VisualEffectPreviewAssessment assessment)
+    {
+        string state = DescribePreviewState(assessment.State);
+        return FTTokenizer.EscapeMarkdown(assessment.Problems.Count == 0
+            ? state
+            : state + "\n" + string.Join("\n", assessment.Problems));
+    }
+
+    private static string DescribePreviewState(VisualEffectPreviewState state) => state switch
+    {
+        VisualEffectPreviewState.Ready => "Preview ready",
+        VisualEffectPreviewState.Degraded => "Preview degraded",
+        VisualEffectPreviewState.Blocked => "Preview blocked",
+        _ => "Preview not checked",
+    };
 
     private void BuildPreviewCategory(InspectorBuilder builder)
     {

@@ -1,0 +1,192 @@
+#nullable enable
+
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Effects.Serialization;
+using CasaEngine.Framework.Particles.Authoring;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+
+namespace CasaEngine.EditorServices.Effects;
+
+public enum VisualEffectPreviewState
+{
+    Unchecked,
+    Ready,
+    Degraded,
+    Blocked,
+}
+
+public sealed record VisualEffectPreviewAssessment(
+    VisualEffectPreviewState State, VisualEffectAsset? PlayableAsset, IReadOnlyList<string> Problems)
+{
+    public static VisualEffectPreviewAssessment Unchecked { get; } = new(VisualEffectPreviewState.Unchecked, null, []);
+
+    public static VisualEffectPreviewAssessment Check(VisualEffectAsset asset, Func<VisualEffectAsset, string?> probe,
+        AssetContentManager assets, string? contextError = null)
+    {
+        var messages = new List<string>();
+        if (contextError != null)
+        {
+            messages.Add(contextError);
+        }
+
+        var validation = asset.Validate();
+        if (!validation.IsValid)
+        {
+            foreach (var error in validation.Errors)
+            {
+                messages.Add($"{error.Path}: {error.Message}");
+            }
+
+            return new(VisualEffectPreviewState.Blocked, null, messages);
+        }
+
+        string? wholeFailure = probe(asset);
+        var badResources = new bool[asset.Elements.Count];
+        for (int index = 0; index < asset.Elements.Count; index++)
+        {
+            if (asset.Elements[index] is not VisualEffectParticlesElement particles)
+            {
+                continue;
+            }
+
+            try
+            {
+                using var particle = assets.Acquire<ParticleEffectAsset>(particles.ParticleAssetId);
+                foreach (string error in ParticlePreviewResources.CheckTextures(particle.Asset, assets))
+                {
+                    messages.Add($"{Describe(index, particles)}: {error}");
+                    badResources[index] = true;
+                }
+            }
+            catch (Exception exception)
+            {
+                messages.Add($"{Describe(index, particles)}: particle effect {particles.ParticleAssetId} cannot be loaded: {exception.Message}");
+                badResources[index] = true;
+            }
+        }
+
+        if (wholeFailure == null && !Array.Exists(badResources, static bad => bad))
+        {
+            return new(contextError == null ? VisualEffectPreviewState.Ready : VisualEffectPreviewState.Degraded, asset, messages);
+        }
+
+        var document = new JObject();
+        VisualEffectAssetJsonSerializer.Save(asset, document);
+        VisualEffectAsset Copy()
+        {
+            var copy = new VisualEffectAsset { FileName = asset.FileName, AssetId = asset.AssetId };
+            copy.Load(document);
+            return copy;
+        }
+
+        var candidate = Copy();
+        int firstOmitted = candidate.Elements.Count;
+        bool wouldShiftIndices = false;
+        for (int index = 0; index < asset.Elements.Count; index++)
+        {
+            VisualEffectElement element = asset.Elements[index];
+            bool usable = !badResources[index];
+            if (wholeFailure != null)
+            {
+                var single = Copy();
+                VisualEffectElement copyElement = single.Elements[index];
+                single.Elements.Clear();
+                single.Elements.Add(copyElement);
+                string? failure = probe(single);
+                if (failure != null)
+                {
+                    string label = Describe(index, element);
+                    messages.Add($"{label}: {failure}");
+                    usable = false;
+                    if (GetAnchor(copyElement) is { } anchor && (anchor.Target != null || anchor.Targets.Count > 0))
+                    {
+                        anchor.Target = null;
+                        anchor.Targets.Clear();
+                        anchor.ChildPath = null;
+                        anchor.Bone = null;
+                        anchor.Position = Vector3.Zero;
+                        string? neutralFailure = probe(single);
+                        if (neutralFailure != null)
+                        {
+                            messages.Add($"{label}: neutral placement also failed: {neutralFailure}");
+                        }
+                        else if (!badResources[index])
+                        {
+                            usable = true;
+                            candidate.Elements[index] = copyElement;
+                            messages.Add($"{label}: drawing at the neutral position in this preview.");
+                        }
+                    }
+                }
+            }
+
+            if (!usable)
+            {
+                firstOmitted = Math.Min(firstOmitted, index);
+            }
+            else if (index > firstOmitted)
+            {
+                wouldShiftIndices = true;
+            }
+        }
+
+        if (wouldShiftIndices || firstOmitted == 0)
+        {
+            if (wouldShiftIndices)
+            {
+                messages.Add("Removing failed elements would shift the indices of other elements.");
+            }
+
+            return new(VisualEffectPreviewState.Blocked, null, messages);
+        }
+
+        if (firstOmitted < candidate.Elements.Count)
+        {
+            candidate.Elements.RemoveRange(firstOmitted, candidate.Elements.Count - firstOmitted);
+            messages.Add("Failed trailing elements are not shown in this preview.");
+        }
+
+        bool sameComposition = firstOmitted == asset.Elements.Count && messages.Count == (contextError == null ? 0 : 1);
+        string? compositionFailure = sameComposition ? wholeFailure : probe(candidate);
+        if (compositionFailure != null)
+        {
+            messages.Add($"The composed preview cannot start: {compositionFailure}");
+            return new(VisualEffectPreviewState.Blocked, null, messages);
+        }
+
+        return new(VisualEffectPreviewState.Degraded, candidate, messages);
+    }
+
+    private static EffectAnchorData? GetAnchor(VisualEffectElement element) => element switch
+    {
+        VisualEffectMeshElement mesh => mesh.Anchor,
+        VisualEffectParticlesElement particles => particles.Anchor,
+        _ => null,
+    };
+
+    private static string Describe(int index, VisualEffectElement element)
+    {
+        string label = string.IsNullOrEmpty(element.Name) ? $"Element {index + 1}" : $"Element {index + 1} ({element.Name})";
+        var anchor = GetAnchor(element);
+        string? target = element is VisualEffectBoundMeshesElement bound ? bound.Target : anchor?.Target;
+        string? childPath = element is VisualEffectBoundMeshesElement boundElement ? boundElement.ChildPath : anchor?.ChildPath;
+        if (anchor?.Targets.Count > 0)
+        {
+            target = string.Join(", ", anchor.Targets);
+        }
+
+        if (target != null)
+        {
+            label += $" targeting {target}";
+        }
+
+        if (childPath != null)
+        {
+            label += $" at {childPath}";
+        }
+
+        return anchor?.Bone == null ? label : $"{label}, bone {anchor.Bone}";
+    }
+}

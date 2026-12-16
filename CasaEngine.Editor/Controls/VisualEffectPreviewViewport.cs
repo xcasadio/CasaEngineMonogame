@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
@@ -23,6 +24,7 @@ namespace CasaEngine.Editor.Controls;
 internal sealed class VisualEffectPreviewViewport : IDisposable
 {
     private readonly WorldEnvironmentSettings _environmentOverride = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
+    private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly PreviewWorldDriver _previewWorldDriver;
     private VisualEffectPreviewPlayback? _playback;
     private Entity? _standIn;
@@ -32,6 +34,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     public VisualEffectPreviewViewport(HostedEditorGameAdapter editorRuntime)
     {
         ArgumentNullException.ThrowIfNull(editorRuntime);
+        _editorRuntime = editorRuntime;
 
         _previewWorldDriver = new PreviewWorldDriver(editorRuntime, new PreviewWorldDriverOptions
         {
@@ -58,6 +61,10 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     /// <summary>The entity asset the stand-in comes from, or <see cref="Guid.Empty"/>.</summary>
     public Guid StandInAssetId => _standInAssetId;
 
+    public VisualEffectPreviewAssessment Assessment { get; private set; } = VisualEffectPreviewAssessment.Unchecked;
+
+    public void InvalidateAssessment() => Assessment = VisualEffectPreviewAssessment.Unchecked;
+
     public World GetOrCreatePreviewWorld()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -71,40 +78,10 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         return _previewWorldDriver.World!;
     }
 
-    /// <summary>
-    /// Puts a copy of the entity asset <paramref name="entityAssetId"/> in the world as the stand-in of the roles, replacing the
-    /// previous one; <see cref="Guid.Empty"/> removes it. Returns false, with the reason, when the asset cannot be loaded.
-    /// </summary>
-    public bool TrySetStandIn(Guid entityAssetId, out string error)
+    public void SetStandIn(Guid entityAssetId)
     {
-        World world = GetOrCreatePreviewWorld();
-        error = string.Empty;
-        if (entityAssetId == _standInAssetId)
-        {
-            return true;
-        }
-
-        RemoveStandIn();
-        if (entityAssetId == Guid.Empty)
-        {
-            return true;
-        }
-
-        try
-        {
-            Entity entity = world.SpawnEntity<Entity>(entityAssetId);
-            _previewWorldDriver.RefreshNow();
-            _standIn = entity;
-            _standInAssetId = entityAssetId;
-            _playback!.Target = entity;
-            return true;
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteException(exception);
-            error = $"The preview entity cannot be loaded: {exception.Message}";
-            return false;
-        }
+        _standInAssetId = entityAssetId;
+        InvalidateAssessment();
     }
 
     /// <summary>The bounds the view frames: the stand-in when there is one, else a box around the origin.</summary>
@@ -123,11 +100,72 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         return new BoundingBox(new Vector3(-2f, 0f, -2f), new Vector3(2f, 3f, 2f));
     }
 
-    /// <summary>Plays the effect from its start (or from <paramref name="startStep"/>); false, with <see cref="VisualEffectPreviewPlayback.Failure"/>, when it cannot start.</summary>
+    /// <summary>Checks and plays the effect; when it cannot start, the assessment describes why.</summary>
     public bool Start(VisualEffectAsset asset, int startStep = 0)
     {
-        ParticlePreviewResources.BeginPreview(GetOrCreatePreviewWorld().Game);
-        return Playback.Start(asset, startStep);
+        var playback = Playback;
+        playback.Stop();
+        RemoveStandIn();
+        string? standInFailure = TrySpawnStandIn(_previewWorldDriver, _standInAssetId, out _standIn);
+        playback.Target = _standIn;
+        ParticlePreviewResources.BeginPreview(_editorRuntime);
+        Assessment = VisualEffectPreviewAssessment.Check(asset, Probe, _editorRuntime.AssetContentManager, standInFailure);
+
+        if (Assessment.PlayableAsset == null)
+        {
+            return false;
+        }
+
+        if (playback.Start(Assessment.PlayableAsset, startStep))
+        {
+            return true;
+        }
+
+        MarkPlaybackFailure(playback.Failure);
+        return false;
+    }
+
+    private string? Probe(VisualEffectAsset asset)
+    {
+        using var driver = new PreviewWorldDriver(_editorRuntime, new PreviewWorldDriverOptions { WorldName = "VisualEffectPreviewProbe" });
+        var world = driver.Rebuild(PreviewWorldLightRig.AddDefaultLights);
+        string? failure = TrySpawnStandIn(driver, _standIn == null ? Guid.Empty : _standInAssetId, out var standIn);
+        if (failure != null)
+        {
+            return failure;
+        }
+
+        using var playback = new VisualEffectPreviewPlayback(world) { Target = standIn, StepsPerSecond = Playback.StepsPerSecond };
+        return playback.Start(asset) ? null : playback.Failure;
+    }
+
+    private static string? TrySpawnStandIn(PreviewWorldDriver driver, Guid assetId, out Entity? standIn)
+    {
+        standIn = null;
+        if (assetId == Guid.Empty)
+        {
+            return null;
+        }
+
+        Entity? entity = null;
+        try
+        {
+            entity = driver.World.SpawnEntity<Entity>(assetId);
+            driver.RefreshNow();
+            standIn = entity;
+            return null;
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+            if (entity?.World == driver.World)
+            {
+                driver.World.RemoveEntity(entity);
+                driver.RefreshNow();
+            }
+
+            return $"Preview entity {assetId} cannot be loaded: {exception.Message}";
+        }
     }
 
     /// <summary>Runs the preview by <paramref name="seconds"/> of real time.</summary>
@@ -139,6 +177,16 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         }
 
         _playback.Update(seconds);
+        if (Assessment.PlayableAsset != null && _playback.Failure.Length > 0)
+        {
+            MarkPlaybackFailure(_playback.Failure);
+        }
+    }
+
+    private void MarkPlaybackFailure(string failure)
+    {
+        var errors = new List<string>(Assessment.Problems) { $"Visible playback cannot start: {failure}" };
+        Assessment = new(VisualEffectPreviewState.Blocked, null, errors);
     }
 
     public void Dispose()
@@ -159,13 +207,11 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     {
         if (_standIn != null)
         {
-            _playback?.Stop();
             _previewWorldDriver.World?.RemoveEntity(_standIn);
             _previewWorldDriver.RefreshNow();
         }
 
         _standIn = null;
-        _standInAssetId = Guid.Empty;
         if (_playback != null)
         {
             _playback.Target = null;
