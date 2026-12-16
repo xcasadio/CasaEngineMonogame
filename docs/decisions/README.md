@@ -343,6 +343,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0327](0327-moveby-may-turn-the-entity.md) | MoveBy may turn the entity | Proposed | 2026-12-14 |
 | [ADR-0328](0328-cutscenes-drive-virtual-camera-shots.md) | Cutscenes drive virtual camera shots | Proposed | 2026-12-14 |
 | [ADR-0329](0329-particle-arc-axis-velocity-damping-uniform-size.md) | Particle shape arc and orientation, per-axis start velocity and damping, uniform start size | Proposed | 2026-12-15 |
+| [ADR-0334](0334-visual-effects-target-child-entities.md) | Visual effects can target child entities | Proposed | 2026-12-16 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
