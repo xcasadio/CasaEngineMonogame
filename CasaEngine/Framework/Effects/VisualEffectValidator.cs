@@ -172,6 +172,8 @@ public static class VisualEffectValidator
             ValidateEntityReference(bound.Target, $"{path}.target", result);
         }
 
+        ValidateChildPath(bound.ChildPath, $"{path}.child_path", result);
+
         if (bound.ComponentNameFilter != null && string.IsNullOrWhiteSpace(bound.ComponentNameFilter))
         {
             result.AddError($"{path}.component_filter", "must name a component, or be left out to take every skinned mesh of the entity.");
@@ -225,6 +227,16 @@ public static class VisualEffectValidator
             ValidateEntityReference(anchor.Target, $"{path}.target", result);
         }
 
+        if (anchor.ChildPath != null)
+        {
+            if (anchor.Target == null || anchor.Position.HasValue || anchor.Targets.Count > 0)
+            {
+                result.AddError($"{path}.child_path", "needs a single target.");
+            }
+
+            ValidateChildPath(anchor.ChildPath, $"{path}.child_path", result);
+        }
+
         for (int index = 0; index < anchor.Targets.Count; index++)
         {
             ValidateEntityReference(anchor.Targets[index], $"{path}.targets[{index}]", result);
@@ -240,6 +252,29 @@ public static class VisualEffectValidator
         if (anchor.OffsetTurnParameter != null)
         {
             ValidateParameterReference(asset, anchor.OffsetTurnParameter, $"{path}.offset_turn_degrees", result);
+        }
+    }
+
+    internal static bool IsValidChildPath(string path)
+    {
+        string[] segments = path.Split('/');
+        for (int index = 0; index < segments.Length; index++)
+        {
+            string segment = segments[index];
+            if (string.IsNullOrWhiteSpace(segment) || segment is "." or "..")
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static void ValidateChildPath(string? childPath, string path, VisualEffectValidationResult result)
+    {
+        if (childPath != null && !IsValidChildPath(childPath))
+        {
+            result.AddError(path, "must contain non-empty child names separated by '/', without '.' or '..' segments.");
         }
     }
 

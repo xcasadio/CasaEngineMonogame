@@ -238,7 +238,10 @@ public sealed class EffectAnchorData
     /// <summary>The entity the anchor reads, by name or <c>$role</c>, or null.</summary>
     public string? Target { get; set; }
 
-    /// <summary>A bone of <see cref="Target"/>: the anchor reads the origin of that joint instead of the root. Needs <see cref="Target"/>.</summary>
+    /// <summary>A slash-separated path to a descendant of <see cref="Target"/>, or null for the target itself.</summary>
+    public string? ChildPath { get; set; }
+
+    /// <summary>A bone of the resolved entity: the anchor reads the origin of that joint instead of the root. Needs <see cref="Target"/>.</summary>
     public string? Bone { get; set; }
 
     /// <summary>The entities whose root positions are averaged, by name or <c>$role</c>. Empty when not used.</summary>
@@ -344,6 +347,9 @@ public sealed class VisualEffectBoundMeshesElement : VisualEffectElement
 
     /// <summary>The entity, by name or <c>$role</c>. Empty is refused by the validator.</summary>
     public string Target { get; set; } = string.Empty;
+
+    /// <summary>A slash-separated path to a descendant of <see cref="Target"/>, or null for the target itself.</summary>
+    public string? ChildPath { get; set; }
 
     /// <summary>Only the components with this name, or null for all the skinned meshes of the entity.</summary>
     public string? ComponentNameFilter { get; set; }

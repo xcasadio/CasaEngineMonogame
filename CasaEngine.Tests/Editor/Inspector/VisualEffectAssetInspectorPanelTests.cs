@@ -183,6 +183,63 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Child_Paths_Are_Saved_And_Survive_Neighboring_Edits()
+    {
+        var (panel, _) = Open();
+        const string anchor = "elements/element0/anchor";
+        const string bound = "elements/element1";
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{anchor}/child_path"));
+        Assert.True(InspectorAdoptionAssert.Property<VisualEffectAnchorSource>(panel.Inspector!, $"{anchor}/source").TrySetValue(VisualEffectAnchorSource.Target));
+        Assert.True(panel.AddElement(VisualEffectElementType.BoundMeshes));
+        panel.FlushPendingRefresh();
+
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{anchor}/child_path").TrySetValue("Rig/Lamp"));
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{bound}/child_path").TrySetValue("Rig/Body"));
+        Assert.True(InspectorAdoptionAssert.Property<bool>(panel.Inspector!, $"{anchor}/follow").TrySetValue(false));
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{bound}/filter").TrySetValue("Cloth"));
+        VisualEffectAsset loaded = SaveAndRead(panel);
+        Assert.Equal("Rig/Lamp", Assert.IsType<VisualEffectMeshElement>(loaded.Elements[0]).Anchor!.ChildPath);
+        Assert.Equal("Rig/Body", Assert.IsType<VisualEffectBoundMeshesElement>(loaded.Elements[1]).ChildPath);
+
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{anchor}/child_path").TrySetValue(string.Empty));
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{bound}/child_path").TrySetValue(string.Empty));
+        loaded = SaveAndRead(panel);
+        Assert.Null(Assert.IsType<VisualEffectMeshElement>(loaded.Elements[0]).Anchor!.ChildPath);
+        Assert.Null(Assert.IsType<VisualEffectBoundMeshesElement>(loaded.Elements[1]).ChildPath);
+        Assert.DoesNotContain("\"child_path\"", File.ReadAllText(Path.Combine(_projectDirectory, "impact.vfx")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Changing_To_A_Fixed_Or_Multiple_Anchor_Clears_The_Child_Path_In_The_Same_Edit(bool multiple)
+    {
+        var (panel, _) = Open();
+        const string anchor = "elements/element0/anchor";
+        Assert.True(InspectorAdoptionAssert.Property<VisualEffectAnchorSource>(panel.Inspector!, $"{anchor}/source").TrySetValue(VisualEffectAnchorSource.Target));
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{anchor}/child_path").TrySetValue("Rig/Lamp"));
+
+        VisualEffectAnchorSource source = multiple ? VisualEffectAnchorSource.Targets : VisualEffectAnchorSource.Position;
+        Assert.True(InspectorAdoptionAssert.Property<VisualEffectAnchorSource>(panel.Inspector!, $"{anchor}/source").TrySetValue(source));
+        panel.FlushPendingRefresh();
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{anchor}/child_path"));
+        Assert.Null(Assert.IsType<VisualEffectMeshElement>(SaveAndRead(panel).Elements[0]).Anchor!.ChildPath);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        panel.FlushPendingRefresh();
+        Assert.Equal("Rig/Lamp", InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{anchor}/child_path").GetValue());
+    }
+
+    private VisualEffectAsset SaveAndRead(VisualEffectAssetInspectorPanel panel)
+    {
+        Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(Path.Combine(_projectDirectory, "impact.vfx"), out VisualEffectAsset? loaded, out string loadError), loadError);
+        return Assert.IsType<VisualEffectAsset>(loaded);
+    }
+
+    [Fact]
     public void A_Saved_Effect_Reads_Back_And_Opens_As_A_Document()
     {
         var (panel, _) = Open();

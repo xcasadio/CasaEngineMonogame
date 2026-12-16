@@ -32,7 +32,7 @@ namespace CasaEngine.Demos.Demos;
 /// Visual effect assets (<c>.vfx</c>, ADR-0324) played by a director on a game-driven clock of 15 steps per second. Three effects
 /// are built in code, written to <c>Effects/</c> in the project folder as <c>.vfx</c> files, read back from those files and played:
 /// <list type="number">
-/// <item>a skinned character takes a red tint that changes at every step for 14 steps, then disappears (<c>bound_meshes</c>);</item>
+/// <item>a skinned child takes a red tint and fades while a marker follows it; its parent stays opaque (<c>child_path</c>);</item>
 /// <item>an additive mesh with vertex colours grows from 0 to 3 times its size in 14 steps while its opacity falls to 0 (<c>mesh</c>);</item>
 /// <item>a textured mesh grows and fades, an impact flipbook plays 5 images of 2 steps each, and one spark is born at every step from
 /// step 2 to step 15, lives 8 steps and is flipped at random (<c>mesh</c> and two <c>particles</c> elements).</item>
@@ -56,6 +56,8 @@ public sealed class EffectAssetDemo : Demo
     private const int TraceLineCount = 9;
     private const uint SparkSeed = 7u;
     private const string CharacterName = "EffectCharacter";
+    private const string CharacterRole = "character";
+    private const string ChildName = "Companion";
     private const string EffectsFolder = "Effects";
     private const string PauseStepVariable = "CASAENGINE_EFFECT_DEMO_PAUSE_STEP";
 
@@ -69,6 +71,8 @@ public sealed class EffectAssetDemo : Demo
     private static readonly Guid SparkParticlesId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a08");
 
     private static readonly Vector3 CharacterPosition = new(-4.2f, 0f, 0f);
+    private static readonly Vector3 ChildPosition = new(1.7f, 0f, 0f);
+    private static readonly Vector3 MarkerOffset = new(0f, 1.65f, 0f);
     private static readonly Vector3 GlowPosition = new(0f, 1.4f, 0f);
     private static readonly Vector3 ImpactPosition = new(4.2f, 1.2f, 0f);
     private static readonly Vector3 CameraEye = new(0f, 2.6f, 12.5f);
@@ -82,6 +86,7 @@ public sealed class EffectAssetDemo : Demo
     private World _world;
     private CutsceneDirector _director;
     private SkinnedMeshComponent _character;
+    private SkinnedMeshComponent _child;
     private Entity _characterEntity;
     private Entity _cameraEntity;
     private VisualEffectAsset _fadeEffect;
@@ -89,6 +94,7 @@ public sealed class EffectAssetDemo : Demo
     private VisualEffectAsset _impactEffect;
     private Vector3 _initialBaseTint;
     private float _initialBaseTintAmount;
+    private Entity _markerEntity;
     private Entity _glowEntity;
     private Entity _blockEntity;
     private Entity _impactEntity;
@@ -108,7 +114,7 @@ public sealed class EffectAssetDemo : Demo
 
     public override string Description =>
         "Three visual effect assets (.vfx) built in code, written to files, read back and played by a director on a clock the demo " +
-        "advances at 15 steps per second: a character that takes a red tint then disappears, an additive mesh that grows and fades, " +
+        "advances at 15 steps per second: a child that tints and fades while a marker follows it, an additive mesh that grows and fades, " +
         "and a textured mesh with an impact flipbook and random sparks. The log gives the values of each step.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
@@ -120,7 +126,7 @@ public sealed class EffectAssetDemo : Demo
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
-        "Left: the character takes a tint of red that changes at every step for 14 steps, then it is hidden at step 14 and stays hidden.",
+        "Left: the child tints and fades to zero opacity by step 14 while the parent remains opaque. The marker follows the child's world position.",
         "Centre: a mesh with vertex colours, in additive blend and without lighting, grows from 0 to 3 times its size in 14 steps while its opacity falls to 0.",
         "Right: a textured box grows and fades, an impact ring plays 5 images of 2 steps each, and a spark is born at every step from step 2 to step 15, lives 8 steps and may be flipped.",
         "The effects move by whole steps (15 per second): a key at k/15 s is reached exactly at step k, and nothing moves when the clock is paused.",
@@ -156,6 +162,15 @@ public sealed class EffectAssetDemo : Demo
         _character = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, CastShadows = false, ReceiveShadows = false };
         _character.LocalPosition = CharacterPosition;
         _characterEntity = new Entity { Name = CharacterName, RootComponent = _character };
+        _child = new SkinnedMeshComponent
+        {
+            SkinnedMesh = skinnedMesh,
+            CastShadows = false,
+            ReceiveShadows = false,
+            LocalPosition = ChildPosition,
+            LocalScale = new Vector3(0.65f),
+        };
+        _characterEntity.AddChild(new Entity { Name = ChildName, RootComponent = _child });
         _world.AddEntity(_characterEntity);
 
         var ground = new Entity { Name = "EffectGround" };
@@ -284,11 +299,13 @@ public sealed class EffectAssetDemo : Demo
         _firstPlaySparks.Clear();
         _director = null;
         _character = null;
+        _child = null;
         _characterEntity = null;
         _cameraEntity = null;
         _fadeEffect = null;
         _glowEffect = null;
         _impactEffect = null;
+        _markerEntity = null;
         _glowEntity = null;
         _blockEntity = null;
         _impactEntity = null;
@@ -332,9 +349,10 @@ public sealed class EffectAssetDemo : Demo
         _glowEffect = WriteAndReload(CreateGlowEffect(), "expanding_glow.vfx");
         _impactEffect = WriteAndReload(CreateImpactEffect(), "impact_sparks.vfx");
 
-        _initialBaseTint = _character.BaseTintColor;
-        _initialBaseTintAmount = _character.BaseTintAmount;
+        _initialBaseTint = _child.BaseTintColor;
+        _initialBaseTintAmount = _child.BaseTintAmount;
         _character.PlayAnimation(0);
+        _child.PlayAnimation(0);
     }
 
     private void Hold<T>(AssetContentManager assets, Guid id, T asset) where T : class
@@ -493,12 +511,12 @@ public sealed class EffectAssetDemo : Demo
         return asset;
     }
 
-    // Effect 1: the meshes of the character take a red tint that changes at every step for 14 steps, then the entity is hidden.
-    // keep_at_end keeps the hidden state after the effect; the demo puts the character back before each play.
+    // The marker and the bound tracks address the same child, but only the marker is placed at its world position.
     private static VisualEffectAsset CreateFadeEffect()
     {
         var asset = new VisualEffectAsset { Name = "CharacterFade", DurationSeconds = 15.0 / StepsPerSecond };
-        var element = new VisualEffectBoundMeshesElement { Name = "Character", Target = CharacterName, KeepAtEnd = true };
+        string target = "$" + CharacterRole;
+        var element = new VisualEffectBoundMeshesElement { Name = ChildName, Target = target, ChildPath = ChildName, KeepAtEnd = true };
 
         var tint = new EffectTrack(EffectTrackKind.Color, EffectTrackInterpolation.Step);
         for (int step = 0; step < 14; step++)
@@ -510,14 +528,30 @@ public sealed class EffectAssetDemo : Demo
         var amount = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Step);
         amount.AddNumberKey(0.0, 0.85f);
 
-        var visible = new EffectTrack(EffectTrackKind.Boolean, EffectTrackInterpolation.Step);
-        visible.AddBooleanKey(0.0, true);
-        visible.AddBooleanKey(14.0 / StepsPerSecond, false);
+        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        opacity.AddNumberKey(0.0, 1f);
+        opacity.AddNumberKey(14.0 / StepsPerSecond, 0f);
+
+        var blend = new EffectTrack(EffectTrackKind.Enum, EffectTrackInterpolation.Step);
+        blend.AddEnumKey(0.0, (int)RiggedMaterialBlendMode.Alpha);
 
         element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintColor, tint));
         element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, amount));
-        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Visible, visible));
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Blend, blend));
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
         asset.Elements.Add(element);
+
+        var marker = new VisualEffectMeshElement
+        {
+            Name = "Child marker",
+            ModelAssetId = GlowModelId,
+            Blend = RiggedMaterialBlendMode.Additive,
+            Anchor = new EffectAnchorData { Target = target, ChildPath = ChildName, Offset = MarkerOffset },
+        };
+        var size = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Step);
+        size.AddNumberKey(0.0, 0.18f);
+        marker.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, size));
+        asset.Elements.Add(marker);
         return asset;
     }
 
@@ -622,10 +656,10 @@ public sealed class EffectAssetDemo : Demo
         _director.StopEffects();
         _trace.Clear();
 
-        // The first effect keeps its final state (keep_at_end): the character is put back by the game.
-        _characterEntity.IsVisible = true;
-        _character.BaseTintColor = _initialBaseTint;
-        _character.BaseTintAmount = _initialBaseTintAmount;
+        // The first effect keeps its final state (keep_at_end); put the child back for a replay.
+        _child.Opacity = 1f;
+        _child.BaseTintColor = _initialBaseTint;
+        _child.BaseTintAmount = _initialBaseTintAmount;
 
         // A restart before the first play ended keeps it the first play: its record starts over, so the later plays compare with a whole one.
         if (_firstPlayDone)
@@ -639,18 +673,19 @@ public sealed class EffectAssetDemo : Demo
         }
 
         _playStep = 0;
+        PoseCharacterPair();
         _sparkComparison = _firstPlayDone ? "comparing with the first play" : "first play";
         _sparksSame = true;
 
-        var characterAnchor = new EffectAnchorData { Position = CharacterPosition };
         var glowAnchor = new EffectAnchorData { Position = GlowPosition };
         var impactAnchor = new EffectAnchorData { Position = ImpactPosition };
         var sparkParameters = new Dictionary<string, float> { ["seed"] = SparkSeed };
 
-        _director.PlayEffect(_fadeEffect, characterAnchor);
+        _director.PlayEffect(_fadeEffect, roles: new Dictionary<string, Entity> { [CharacterRole] = _characterEntity });
         _director.PlayEffect(_glowEffect, glowAnchor);
         _director.PlayEffect(_impactEffect, impactAnchor, null, sparkParameters);
 
+        _markerEntity = FindElementEntity(_fadeEffect, 1);
         _glowEntity = FindElementEntity(_glowEffect, 0);
         _blockEntity = FindElementEntity(_impactEffect, 0);
         _impactEntity = FindElementEntity(_impactEffect, 1);
@@ -677,8 +712,9 @@ public sealed class EffectAssetDemo : Demo
             return;
         }
 
-        _director.Step();
         _playStep++;
+        PoseCharacterPair();
+        _director.Step();
         LogStep();
 
         if (_playCount == 1 && _playStep == _pauseAtStep)
@@ -696,6 +732,13 @@ public sealed class EffectAssetDemo : Demo
             Logs.WriteInfo($"[EffectAssetDemo] play {_playCount} ended at step {_playStep}: {_sparkComparison}.");
             _restartCountdown = RestartDelaySteps;
         }
+    }
+
+    private void PoseCharacterPair()
+    {
+        float phase = _playStep * MathHelper.TwoPi / 24f;
+        _character.LocalPosition = CharacterPosition + new Vector3(0.45f * MathF.Sin(phase), 0f, 0f);
+        _child.LocalPosition = ChildPosition + new Vector3(0f, 0.35f * (1f - MathF.Cos(phase)), 0f);
     }
 
     // The entities of the elements are named by the director: "Effect '<effect name>' element <index>".
@@ -719,14 +762,13 @@ public sealed class EffectAssetDemo : Demo
         var line = new StringBuilder(160);
         line.Append("step ").Append(_playStep).Append(": ");
 
-        if (_characterEntity.IsVisible)
+        Vector3 child = _child.Position;
+        line.Append("opacity parent/child ").Append(F(_character.Opacity)).Append('/').Append(F(_child.Opacity));
+        line.Append(" | child (").Append(F(child.X)).Append(", ").Append(F(child.Y)).Append(')');
+        if (IsAlive(_markerEntity))
         {
-            Vector3 tint = _character.BaseTintColor;
-            line.Append("tint (").Append(F(tint.X)).Append(", ").Append(F(tint.Y)).Append(", ").Append(F(tint.Z)).Append(")");
-        }
-        else
-        {
-            line.Append("character hidden");
+            Vector3 marker = _markerEntity.RootComponent.Position;
+            line.Append(" marker (").Append(F(marker.X)).Append(", ").Append(F(marker.Y)).Append(')');
         }
 
         AppendMesh(line, " | glow", _glowEntity);

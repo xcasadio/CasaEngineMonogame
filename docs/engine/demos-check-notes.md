@@ -154,8 +154,10 @@ effects are built in code, written to `Content/Effects/*.vfx` (not tracked by gi
 director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEffect`, advanced by the demo with
 `CutsceneDirector.Step()`; the world never advances them). The play starts again by itself 20 steps after it has ended.
 
-- Left, `CharacterFade` (`bound_meshes`): the skinned character takes a red tint (`tint_color`, a new colour at each of the 14 steps,
-  `tint_amount` 0.85), then `visible` turns false at step 14 and `keep_at_end` keeps it hidden; the demo puts it back at each play.
+- Left, `CharacterFade` ([ADR-0334](../decisions/0334-visual-effects-target-child-entities.md)): the smaller skinned `Companion`
+  is a child of the character bound to `$character`. Only the child takes a red tint and fades from opacity 1 to 0 at step 14
+  (`bound_meshes` with `child_path`, an `alpha` blend track and `keep_at_end`). The parent stays at opacity 1. The glowing marker uses a mesh anchor with the
+  same `child_path`; it travels sideways with the parent and bobs with the child. The demo restores the child's opacity on replay.
 - Centre, `ExpandingGlow` (`mesh`): a sphere with vertex colours, additive and without lighting, grows from 0 to 3 times its size
   from step 0 to step 13 (`scale`, multiplied by the play parameter `size`, 1 by default) while `opacity` goes from 1 to 0; 14 steps.
 - Right, `ImpactSparks`: a textured box (`mesh`, alpha blend) grows from 0.5 to 1.5 and fades to 0.2 over 14 steps; an impact ring
@@ -164,8 +166,9 @@ director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEf
   from step 2 to step 15, each living 8 steps, flipped in X and in Y with probability 0.5, drawn from the seed 7 passed as the play
   parameter `seed`). The effect lasts 24 steps, until the last spark has died.
 - Space plays again, S pauses and resumes the clock, R advances it by one step while it is paused.
-- Check: the log (`log.txt` in `CasaEngine.Demos/`) and the screen give one line per step. The tint changes at each step and the
-  character is hidden from step 14; the glow scale is `3 * step / 13` and its opacity `1 - step / 13`, ending at 3 and 0 at step 13;
+- Check: the log (`log.txt` in `CasaEngine.Demos/`) and the screen give one line per step. Pause or step through the first 15 steps.
+  At steps 0, 7 and 14 the parent and child opacities are `1/1`, `1/0.5` and `1/0`. While visible, the marker has the same world X
+  as the child and its Y is 1.65 units higher. The glow scale is `3 * step / 13` and its opacity `1 - step / 13`, ending at 3 and 0 at step 13;
   the impact image is 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 then none; the sparks alive are 1 at step 2, up to 8 from step 9 to step 15, then
   7, 6, 5, 4, 3, 2, 1 and 0 at step 23. Each play after the first ends with the line `same sparks as the first play`: the
   sum of the positions of the sparks at each step is compared with the one recorded in the first play.
@@ -174,9 +177,10 @@ director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEf
 - Limit: the models, the textures and the two particle systems the effects name are made by the demo and held in the asset manager
   under fixed ids. The `.vfx` files name them but the editor cannot resolve them, so opening these files in the editor lists the
   effect, its elements and its tracks and edits them, but the preview of a mesh or particle element cannot load its asset.
-- Checked on 2026-12-15 by four launches with a screen capture each (one at step 9 with the pause variable, one late in the third
-  play), nothing in the log but the step lines, `play 1 ended ... first play recorded` and `play 2 ended ... same sparks as the first
-  play`. Not yet seen by the author.
+- Preview check with catalogued assets (not the generated demo files): choose a stand-in with the named child and play the effect.
+  Choose one without that child and check that the preview reports the missing segment rather than playing on the parent.
+- Checked on 2026-12-16 with captures at steps 7 and 14 and a complete replay. At step 14 the parent and marker are still visible
+  and the child is fully transparent; the second play reports `same sparks as the first play`. Author acceptance is pending.
 
 ## Cutscene manual clock demo
 
