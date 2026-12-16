@@ -1,6 +1,6 @@
 # Plan agent IA — Hiérarchie des assets entité
 
-Plan approuvé et lancé par l'auteur le 2026-12-16 (« Approuvé et lancé »), avec les recommandations P1 à P4.
+Plan approuvé et lancé par l'auteur le 2026-12-16 (« Approuvé et lancé »), avec les recommandations P1 à P4. Le même jour, l'auteur autorise une petite API publique dans `EditorServices` et précise les refus de P4.
 
 Decisions: see ADR-0336.
 
@@ -32,7 +32,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
 - **Branche dédiée `chantier/entity-children`**, créée depuis `main` à `86c2ccc12`. Ne pas rebaser, fusionner ou pousser sans accord. Attendre l'approbation explicite du plan et le lancement avant tout code.
 - Une seule tâche à la fois : passer de ⏳ à 🚧 avant de commencer, noter le résultat (✅, 🧪 ou ⚠️) et faire **un commit atomique et compilable par tâche**, avec ce plan mis à jour. Indexer fichier par fichier ; ne pas prendre les modifications de l'auteur. Aucun 🚧 en fin de session.
 - L'exécuteur Copilot et le vérificateur indépendant Claude Opus sont de fournisseurs différents. Le vérificateur revoit le diff et les preuves de sa tâche avant ✅ ; pas de ✅ si build, tests ou recette requise manquent (🧪 avec raison).
-- **Arrêts.** Passer la tâche en ⚠️ et remonter dans « Points ouverts » si la base ou le numéro réservé ne correspond plus, si le contrat des mondes dépasse P1/P4, si l'éditeur peut encore perdre une modification de hiérarchie sans diagnostic, ou si le parcours normal demande une deuxième représentation, une nouvelle API ou un changement du cycle de vie. Pas de contournement dans l'aperçu.
+- **Arrêts.** Passer la tâche en ⚠️ et remonter dans « Points ouverts » si la base ou le numéro réservé ne correspond plus, si le contrat des mondes dépasse P1/P4, si l'éditeur peut encore perdre une modification de hiérarchie sans diagnostic, ou si le parcours normal demande une deuxième représentation, une autre nouvelle API que celle autorisée pour P4 ou un changement du cycle de vie. Pas de contournement dans l'aperçu.
 - Préserver la séparation runtime/éditeur, éviter toute allocation supplémentaire par frame et garder les diagnostics de chargement dans le circuit existant. Code, commits, ADR et documentation d'usage en anglais.
 
 ## Légende des statuts
@@ -49,7 +49,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
 
 ## Phase 1 — Persister l'arbre et prouver le parcours d'aperçu
 
-### ⏳ T1.1 — Sauvegarder et relire les entités enfants
+### ⚠️ T1.1 — Sauvegarder et relire les entités enfants
 
 - Objectif : faire l'aller-retour d'un sous-arbre complet par le sérialiseur et le chargeur existants, y compris depuis l'éditeur d'entité, et empêcher la perte de données lors du reparentage de monde selon P1, P2 et P4.
 - Rôles : exécuteur Copilot (`gpt-6.2-sol`) ; vérificateur Claude Opus (Anthropic).
@@ -58,11 +58,11 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
   1. Écrire un tableau ordonné `children` seulement s'il y a des enfants. Réutiliser `SaveEntity` pour chaque enfant : mêmes noms, identifiants sérialisés, transforms locaux, composants et état sérialisable que pour une racine ; aucun `asset_id` enfant, aucun nouvel enregistrement au catalogue.
   2. Au chargement, l'absence de `children` garde le chemin historique ; un tableau vide est équivalent. Lire chaque objet avec `Entity.Load` et l'attacher via `AddChild` avant l'entrée en monde. Signaler un champ présent de forme invalide (y compris `null`, élément non objet ou erreur de chargement d'un descendant) avec le chemin du nœud ou ses indices. Ne pas ignorer un enfant invalide ni installer un arbre partiel dans le monde. Garder la distinction entre arbre d'entités et arbre de composants.
   3. Garder les IDs sérialisés quand l'asset est chargé puis resauvegardé ; chaque clone reçoit de nouveaux IDs comme aujourd'hui (`CasaEngine/Framework/Common/ObjectBase.cs:37-42`). La racine clonée n'a pas de parent ; elle seule entre dans `World.Entities` et chaque enfant est initialisé une seule fois.
-  4. Traiter P4 dans le parcours de reparentage : enregistrer les mouvements entre branches inline ; refuser avant mutation les mouvements qui modifient une hiérarchie issue d'un asset référencé ou qui convertiraient en silence une référence de racine en enfant inline. Identifier les racines référencées avec `EditorEntityJsonSerializer.GetEntityReferences` et `EntityReference.AssetId`. Réutiliser le retour d'erreur de l'opération et protéger aussi ses rejeux. Vérifier qu'aucun chemin d'édition ne contourne le refus ; si un chemin peut produire un écart non sérialisable, le refuser avant écriture avec un diagnostic explicite (pas de fichier réécrit). Ne pas refuser un parent référencé uniquement parce qu'il contient les enfants de son asset.
+  4. Traiter P4 : `EditorServices` expose une seule requête publique indiquant si une entité appartient à une branche référencée, fondée sur `EditorEntityJsonSerializer.GetEntityReferences` et `EntityReference.AssetId`, sans rendre le sérialiseur public ni déclarer l'éditeur assembly amie. `AddEntity`, `DuplicateEntity`, `DeleteEntity` et `TryReparentEntity` la consultent et refusent avant mutation toute modification d'une branche référencée ou tout déplacement qui aplatirait une référence, avec une erreur visible ; protéger aussi Undo et Redo. Persister les mouvements entre branches inline. Refuser avant écriture, avec diagnostic explicite et sans réécrire le fichier, tout écart non sérialisable qui contourne ces gardes. Ne pas refuser une branche référencée seulement parce qu'elle contient les enfants de son asset.
 - Validation :
   - Produire un `.entity` avec deux niveaux, deux enfants au même niveau et des transforms non triviaux. Vérifier l'aller-retour via le chargeur normal : ordre et casse des noms, liens `Parent`, IDs, transforms locaux et monde, composants et JSON. Tester les IDs neufs et distincts sur deux clones, la racine sans parent et l'initialisation unique dans le monde. Relire une fixture historique sans ajouter `children` ni changer ses valeurs ou défauts ; rejeter une forme invalide avec contexte.
   - Exercer le parcours de `EntityAssetEditorPanel` : charger le `.entity` par `TryLoadAsset` ou par le même `new Entity()` + `Load`, ajouter l'instance chargée au monde et faire un `Update`. Resauvegarder par `EditorAssetWriterService.SaveAsset` avec `EditorAssetSaveSource.EntityAssetEditorPanel` : comparer ordre, noms, IDs et transforms locaux à l'original, puis refaire après modification du transform du petit-enfant et vérifier que seul ce changement attendu persiste après relecture.
-  - Dans `EditorWorldOperationsTests`, passer par `TryReparentEntity`, sauvegarder le `.world` et le recharger. Un enfant inline sous parent inline doit revenir à la bonne place ; vérifier aussi Undo et Redo de ce mouvement. Refuser un mouvement vers une branche référencée, depuis l'intérieur d'une telle branche, ou d'une racine référencée vers une branche inline : diagnostic et aucune mutation ni entrée d'historique ; la sauvegarde suivante garde les références par `asset_id` et leur arbre d'asset intact. Si un garde-fou de sauvegarde est nécessaire, tester le refus sans modifier les octets du fichier existant. Compiler et lancer les tests ciblés.
+  - Dans `EditorWorldOperationsTests`, passer par `TryReparentEntity`, sauvegarder le `.world` et le recharger. Un enfant inline sous parent inline doit revenir à la bonne place ; vérifier aussi Undo et Redo de ce mouvement. Tester un refus pour chacune des commandes d'ajout, de duplication, de suppression et de reparentage, ainsi que leurs rejeux Undo/Redo ; aucune mutation ni entrée d'historique lors d'un refus initial. Refuser un mouvement vers une branche référencée, depuis l'intérieur d'une telle branche, ou d'une racine référencée vers une branche inline : diagnostic visible et sauvegarde suivante gardant les références par `asset_id` et leur arbre d'asset intact. Tester aussi le refus avant écriture d'une modification contournant ces gardes, sans modifier les octets du fichier existant. Compiler et lancer les tests ciblés.
 - Commit : `feat(entities): persist child entities in entity assets`
 
 ### ⏳ T1.2 — Valider l'aperçu depuis un asset et fournir la recette
@@ -82,12 +82,14 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
 
 L'auteur a retenu les quatre recommandations le 2026-12-16.
 
+**Blocage T1.1 levé par l'auteur le 2026-12-16.** Le sérialiseur reste interne ; l'unique requête publique et les gardes des quatre commandes sont autorisés comme précisé à l'étape 4. Le refus à la sauvegarde reste le dernier recours.
+
 | Réf | Sujet et recommandation | Tâche |
 |---|---|---|
 | P1 | Même contrat d'entité pour `.entity` et `entity` inline dans `.world` ? **Oui** : réutiliser le lecteur et le sérialiseur communs. Les références par `asset_id` gardent leur enveloppe et héritent seulement des enfants de l'asset instancié. Alternative : isoler le champ aux fichiers `.entity`, au prix de deux comportements pour le même objet. | T1.1 |
 | P2 | Enfants inclus ou sous-assets et surcharges ? **Inclus uniquement**, avec tableau facultatif de nœuds d'entité existants. Pas de résolution de références ni de contrainte de noms imposée par la sérialisation ; les noms ambigus restent refusés là où ADR-0334 résout le chemin. | T1.1 |
 | P3 | Faut-il recadrer sur l'arbre ou recharger à chaud le même asset dans l'aperçu ? **Non pour cette tranche** : valider Play/Stop et le remplacement par le parcours existant. Si la recette échoue à montrer la cible avec les contrôles actuels, remonter la nécessité d'un changement d'aperçu. | T1.2 |
-| P4 | Que faire des reparentages dans le monde ? **Persister inline sous parent inline si le déplacement ne touche que du contenu inline ; refuser avant mutation si le déplacement ajoute à une branche référencée ou en retire un enfant, ou s'il transformerait une racine référencée en enfant inline.** Indiquer comment corriger (modifier le `.entity` source ou garder la référence à la racine selon le cas). Ne pas aplatir automatiquement ni inventer de surcharges ; si un autre chemin d'édition contourne le garde-fou, refuser la sauvegarde avant écriture. | T1.1 |
+| P4 | **Persister inline sous parent inline si le déplacement ne touche que du contenu inline ; refuser avant mutation les opérations d'ajout, duplication, suppression ou reparentage qui modifient une branche référencée, et les déplacements qui aplatiraient une référence.** Une seule requête publique d'`EditorServices` identifie ces branches ; les rejeux sont protégés. Indiquer comment corriger (modifier le `.entity` source ou garder la référence à la racine selon le cas). Ne pas aplatir ni inventer de surcharges ; refuser la sauvegarde avant écriture en dernier recours. | T1.1 |
 
 ## Hors périmètre
 

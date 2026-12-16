@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-16
-- **Source**: this chantier: [Entity hierarchy plan](../tasks/entity-children-tasks.md), D1–D2 and proposals P1–P4. Builds on [ADR-0334](0334-visual-effects-target-child-entities.md).
+- **Source**: this chantier: [Entity hierarchy plan](../tasks/entity-children-tasks.md), D1–D2 and P1–P4, approved and launched by the author on 2026-12-16; the author authorized the public query and the four edit guards on the same date. Builds on [ADR-0334](0334-visual-effects-target-child-entities.md).
 
 ## Context
 
@@ -14,6 +14,7 @@ The editor's entity writer (`EditorEntityJsonSerializer.SaveEntity`) saves the e
 
 - Extend the existing entity object with an optional, ordered `children` array. Each entry is an inline entity object with the same fields as its parent, recursively. Reuse the entity writer and reader for both standalone assets and inline entities in worlds; do not change the world reference envelope or register children as separate assets. Omit the field for a leaf. Missing or empty means no children; a present non-array, non-object entry or invalid child fails to load with context.
 - Attach loaded descendants through the existing entity hierarchy before adding the root to the world. The graph remains an entity tree, not additional world roots or child scene components. Keep existing clone, transform and lifecycle behavior.
+- Editor services expose one public query identifying whether an entity belongs to a referenced branch, based on the existing entity references and their asset IDs. The serializer remains internal. Add, duplicate, delete and reparent operations use the query and refuse unsupported hierarchy changes before mutation, including on undo and redo; saving rejects unrepresentable changes before writing as a last resort.
 - The visual effect preview uses the same `.entity` load and spawn path as the runtime and passes the root to its existing preview role binding. Keep [ADR-0334](0334-visual-effects-target-child-entities.md) path semantics and diagnostics; do not synthesize missing children, add a preview-only format or fall back to the root.
 
 This follows the composition used by [Unity Prefabs](https://docs.unity.com/en-us/engine/6000.0/manual/working-with-gameobjects/prefabs) and [Godot scenes](https://docs.godotengine.org/en/stable/getting_started/step_by_step/nodes_and_scenes.html). Unreal's Blueprint-spawnable [Child Actor Component](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UChildActorComponent) offers actor composition with a component-driven lifecycle; this decision instead uses the engine's existing entity hierarchy.
