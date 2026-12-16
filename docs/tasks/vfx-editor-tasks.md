@@ -118,7 +118,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : deux solutions Debug sans erreur ; 90/90 tests ciblés, dont le sample lu et rembobiné dans un monde neuf et le choix de la démo pour `Approach`. Suite complète 12 960/12 962 ; le test d'allocations de mouvement (1/1) et le test de pipe distant (2/2) réussissent à leur relance isolée. Mémo de sélection et cadrage restent à observer dans l'éditeur.
 - Commit : `fix(editor): default unbound cutscenes to a neutral preview world`
 
-### ⏳ T1.4 — Cadrage `.vfx` et recette S1
+### 🧪 T1.4 — Cadrage `.vfx` et recette S1
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : afficher une première image cadrée ou un repère explicite sur le résultat de T1.1 et livrer la recette du sample T1.0.
@@ -127,6 +127,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Appliquer O1 sur la géométrie disponible de l'effet ou sur ses repères, pas prioritairement sur le stand-in. Conserver le zoom/orbite manuel entre les images et proposer un recadrage explicite. Sans image significative dans le budget d'ouverture, afficher un repère cadré avec l'état (effet différé, vide, dégradé ou bloqué) et permettre de poursuivre lorsque possible.
   2. Recette auteur : ouvrir l'effet sans stand-in et voir la substitution et le diagnostic ; choisir le stand-in valide et voir disparaître l'erreur ; provoquer un os ou un descendant manquant, puis revenir à l'état valide. Ouvrir les particules et voir l'effet cadré sans clic. Ouvrir la cutscene non liée, vérifier le vide neutre, choisir un monde, fermer/rouvrir et le retrouver ; revenir en automatique et vérifier que `Approach.cutscene` garde son monde de démo.
 - Validation : commandes globales et smoke sur les fichiers catalogués ; reproduire aussi le cas où le premier instant a une échelle nulle et le cas sans émission, en distinguant image représentative et repère d'attente. La recette de l'auteur est un jalon avant S2 ; noter les résultats, pas un succès anticipé.
+- Résultat : deux solutions Debug sans erreur ; 54/54 tests ciblés, dont le smoke GPU sans fenêtre d'éditeur sur la fixture cataloguée (image initiale invisible, puis cadrage en pause, os absent et attente au-delà du budget). Suite complète : 12 962/12 963 ; le test d'allocations physique `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` passe à sa relance isolée (1/1). La recette visuelle de l'auteur reste à faire.
 - Commit : `fix(editor): frame visual effects when opening the preview`
 
 ---

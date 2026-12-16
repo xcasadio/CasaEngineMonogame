@@ -38,7 +38,7 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 
 ### The cutscene preview (ADR-0313)
 
-- The preview world is `DemoWorld.world`, offered first because it binds `Approach`. The status line reads `Bindings: 'Bindings'.`, and the play is not `Invalid`: the roles and `reach` come from the binding.
+- Keep **Preview world** on **Automatic**: it chooses `DemoWorld.world` because it binds `Approach`. The status line reads `Bindings: 'Bindings'.`, and the play is not `Invalid`: the roles and `reach` come from the binding.
 - The preview opens in 3D (`View: 3D`), framed on `Hero` and `Enemy`. `View: 2D` switches to the front camera; the choice is remembered for the cutscene.
 - `World camera` shows the play through the camera `Camera` of the world, at its 16:9 aspect.
 - Select the entity `Bindings` of `DemoWorld.world`: the Inspector shows the cutscene, one list per role with the entities of the world, and `reach`. Bind `target` to `Hero`, or `self` to `<none>`, then play the preview again: the status line names the role.
@@ -53,4 +53,10 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 
 ### A saved hierarchy in the effect preview (ADR-0336)
 
-Work in a copy of the sample. Open `Entities/SoldierHierarchy.entity`, expand `Rig`, select `Soldier`, move it with the gizmo, save, close and reopen: the hierarchy and local transform remain. Open `Effects/SoldierFade.vfx`, select `SoldierHierarchy` as **Preview entity** and play: the soldier at its edited position fades; Stop restores it. Select a different `.entity` without `Rig/Soldier` to check the missing-child diagnostic, then select `SoldierHierarchy` again. Finally run **Visual effect asset demo** as described in `docs/engine/demos-check-notes.md`.
+Work in a copy of the sample. Open `Entities/SoldierHierarchy.entity`, expand `Rig`, select `Soldier`, move it with the gizmo, save, close and reopen: the hierarchy and local transform remain. Open `Effects/SoldierFade.vfx`, select `SoldierHierarchy` as **Preview entity** and play: the soldier at its edited position fades. Restart rebuilds the preview from the saved entity. Select a different `.entity` without `Rig/Soldier` to check the missing-child diagnostic, then select `SoldierHierarchy` again. Finally run **Visual effect asset demo** as described in `docs/engine/demos-check-notes.md`.
+
+### Effects workspace acceptance (ADR-0337, S1)
+
+1. In a copy of the sample, open `Effects/HandSparkPreview.vfx` without a **Preview entity**. Both the viewport and Problems should report the neutral hand marker and show a framed, paused visible effect. The independent sparks must still play. Select `SoldierHierarchy`: the marker should move to the left hand and the diagnostic should disappear. Set the bone or the last segment of the child path to a missing name, check the degraded preview and its reason, then restore `mixamorig:LeftHand` and `Rig/Soldier`. Open `SoldierFade.vfx` without a stand-in to check the blocked state, then select the saved hierarchy. Orbit or zoom, advance a frame and check that the camera stays put; **Frame effect** should recenter it.
+2. Open `Particles/PreviewSparks.particle`: the first visible particles should already be framed and paused. Try Play, Pause, Stop, Restart and Frame effect. In a copy, delay emission past two seconds or remove all emission and check the explanatory state and fallback framing. Temporarily remove the particle image, check that the preview reports the missing texture, then restore the file and press Restart without reopening the editor.
+3. Open `Cutscenes/UnboundPreview.cutscene` in **Automatic**. Check the empty neutral viewport, Play and scrub the timeline in both directions. Select a world manually, close and reopen the tab and check that the choice persists. Choose **Automatic** and check that the neutral world returns. Finally open `Approach.cutscene` in **Automatic** and check that it still uses `DemoWorld.world`.

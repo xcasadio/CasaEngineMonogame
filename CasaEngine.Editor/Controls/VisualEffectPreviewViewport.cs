@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
@@ -9,7 +10,9 @@ using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 
@@ -23,9 +26,13 @@ namespace CasaEngine.Editor.Controls;
 /// </summary>
 internal sealed class VisualEffectPreviewViewport : IDisposable
 {
+    private const int OpeningBudgetSeconds = 2;
+    private static readonly BoundingBox OriginBounds = new(new Vector3(-1f), Vector3.One);
     private readonly WorldEnvironmentSettings _environmentOverride = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly PreviewWorldDriver _previewWorldDriver;
+    private readonly HashSet<Entity> _initialEntities = [];
+    private readonly Dictionary<SkinnedMeshComponent, MeshAppearance> _initialAppearance = [];
     private VisualEffectPreviewPlayback? _playback;
     private Entity? _standIn;
     private Guid _standInAssetId = Guid.Empty;
@@ -63,7 +70,15 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
 
     public VisualEffectPreviewAssessment Assessment { get; private set; } = VisualEffectPreviewAssessment.Unchecked;
 
-    public void InvalidateAssessment() => Assessment = VisualEffectPreviewAssessment.Unchecked;
+    public string OpeningNote { get; private set; } = string.Empty;
+
+    public void InvalidateAssessment()
+    {
+        Assessment = VisualEffectPreviewAssessment.Unchecked;
+        OpeningNote = string.Empty;
+    }
+
+    public void ClearOpeningNote() => OpeningNote = string.Empty;
 
     public World GetOrCreatePreviewWorld()
     {
@@ -84,36 +99,62 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         InvalidateAssessment();
     }
 
-    /// <summary>The bounds the view frames: the stand-in when there is one, else a box around the origin.</summary>
-    public BoundingBox GetFocusBounds()
+    public BoundingBox GetFocusBounds() => TryGetEffectBounds(out var bounds) ? bounds : OriginBounds;
+
+    public void Open(VisualEffectAsset asset)
     {
-        if (_standIn?.RootComponent != null)
+        var playback = Playback;
+        playback.Pause();
+        if (!Start(asset))
         {
-            BoundingBox bounds = _standIn.GetBoundingBox();
-            Vector3 size = bounds.Max - bounds.Min;
-            if (float.IsFinite(size.X) && float.IsFinite(size.Y) && float.IsFinite(size.Z) && size.Length() > 1e-4f)
-            {
-                return bounds;
-            }
+            OpeningNote = "Showing the origin; this effect cannot play.";
+            return;
         }
 
-        return new BoundingBox(new Vector3(-2f, 0f, -2f), new Vector3(2f, 3f, 2f));
+        int budget = OpeningBudgetSeconds * (playback.StepsPerSecond > 0 ? playback.StepsPerSecond : ParticlePreviewOpening.StepsPerSecond);
+        for (int step = 0; ; step++)
+        {
+            if (TryGetEffectBounds(out _))
+            {
+                OpeningNote = string.Create(CultureInfo.InvariantCulture, $"First visible effect at {playback.ElapsedSeconds:0.000} s. Preview paused.");
+                return;
+            }
+
+            if (step == budget || !playback.HasEffect)
+            {
+                OpeningNote = playback.HasEffect
+                    ? $"No visible effect in the first {OpeningBudgetSeconds} s. Showing the origin; Play continues the preview."
+                    : "No visible effect before the end. Showing the origin.";
+                return;
+            }
+
+            playback.StepOnce();
+        }
     }
 
     /// <summary>Checks and plays the effect; when it cannot start, the assessment describes why.</summary>
     public bool Start(VisualEffectAsset asset, int startStep = 0)
     {
+        ClearOpeningNote();
         var playback = Playback;
         playback.Stop();
         RemoveStandIn();
         string? standInFailure = TrySpawnStandIn(_previewWorldDriver, _standInAssetId, out _standIn);
         playback.Target = _standIn;
+        _initialEntities.Clear();
+        _initialEntities.UnionWith(_previewWorldDriver.World.Entities);
+        _initialAppearance.Clear();
         ParticlePreviewResources.BeginPreview(_editorRuntime);
         Assessment = VisualEffectPreviewAssessment.Check(asset, Probe, _editorRuntime.AssetContentManager, standInFailure);
 
         if (Assessment.PlayableAsset == null)
         {
             return false;
+        }
+
+        if (_standIn != null && Assessment.PlayableAsset.Elements.Exists(element => element is VisualEffectBoundMeshesElement))
+        {
+            CaptureAppearance(_standIn);
         }
 
         if (playback.Start(Assessment.PlayableAsset, startStep))
@@ -123,6 +164,91 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
 
         MarkPlaybackFailure(playback.Failure);
         return false;
+    }
+
+    private bool TryGetEffectBounds(out BoundingBox bounds)
+    {
+        bool found = false;
+        BoundingBox combined = default;
+        if (_previewWorldDriver.World != null)
+        {
+            foreach (var entity in _previewWorldDriver.World.Entities)
+            {
+                if (!entity.IsVisibleInHierarchy || !entity.IsActiveInWorld || entity.ToBeRemoved || _initialEntities.Contains(entity))
+                {
+                    continue;
+                }
+
+                if (entity.RootComponent is StaticModelComponent { StaticModel: not null, EffectDraw.Opacity: > 0f } mesh
+                    && mesh.LocalScale.LengthSquared() > 1e-8f)
+                {
+                    Include(mesh.GetBoundingBox());
+                }
+                else if (entity.RootComponent is ParticleSystemComponent particles
+                    && ParticlePreviewOpening.TryGetVisibleBounds(particles.RuntimeInstance, out var particleBounds))
+                {
+                    Include(particleBounds);
+                }
+            }
+        }
+
+        if (!found)
+        {
+            foreach (var (mesh, appearance) in _initialAppearance)
+            {
+                if (mesh.Owner.IsVisibleInHierarchy && mesh.IsActiveInWorld && mesh.SkinnedMesh != null
+                    && mesh.Opacity > 0f && appearance != MeshAppearance.Read(mesh))
+                {
+                    Include(mesh.GetBoundingBox());
+                }
+            }
+        }
+
+        bounds = combined;
+        return found;
+
+        void Include(BoundingBox candidate)
+        {
+            if (ParticlePreviewOpening.IsUsable(candidate))
+            {
+                combined = found ? BoundingBox.CreateMerged(combined, candidate) : candidate;
+                found = true;
+            }
+        }
+    }
+
+    private void CaptureAppearance(Entity entity)
+    {
+        RecordMesh(entity.RootComponent);
+        foreach (var child in entity.Children)
+        {
+            CaptureAppearance(child);
+        }
+
+        void RecordMesh(SceneComponent? component)
+        {
+            if (component == null)
+            {
+                return;
+            }
+
+            if (component is SkinnedMeshComponent mesh)
+            {
+                _initialAppearance.Add(mesh, MeshAppearance.Read(mesh));
+            }
+
+            foreach (var child in component.Children)
+            {
+                RecordMesh(child);
+            }
+        }
+    }
+
+    private readonly record struct MeshAppearance(
+        bool Visible, float Opacity, Vector3 Tint, float TintAmount, RiggedMaterialBlendMode? Blend, SkinnedBlendLayering Layering)
+    {
+        public static MeshAppearance Read(SkinnedMeshComponent mesh) => new(
+            mesh.Owner.IsVisibleInHierarchy, mesh.Opacity, mesh.BaseTintColor, mesh.BaseTintAmount, mesh.BlendModeOverride, mesh.BlendLayering);
     }
 
     private string? Probe(VisualEffectAsset asset)

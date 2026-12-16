@@ -211,6 +211,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             toolbar.TryAddChild(_playPauseButton);
             toolbar.TryAddChild(CreateButton("Step", StepPreview));
             toolbar.TryAddChild(CreateButton("Restart", () => RestartPreview(false)));
+            toolbar.TryAddChild(CreateButton("Frame effect", FramePreview));
             _playbackText = new MGTextBlock(_window, string.Empty)
             {
                 VerticalAlignment = VerticalAlignment.Center,
@@ -238,9 +239,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
             _viewport.SetStandIn(_previewEntityAssetId);
-            RestartPreview(false);
+            OpenPreview();
             _inspectorRebuildPending = true;
-            _viewportPanel.FocusBounds(_viewport.GetFocusBounds());
         }
         else
         {
@@ -421,8 +421,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _viewport?.InvalidateAssessment();
         _inspectorRebuildPending = false;
         RefreshInspectorRows();
-        RestartPreview(false);
-        _viewportPanel?.FocusBounds(_viewport!.GetFocusBounds());
+        OpenPreview();
     }
 
     public bool ReloadFromDisk()
@@ -629,6 +628,28 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     // ---- Preview -------------------------------------------------------------------------------------------
 
+    private void OpenPreview()
+    {
+        if (_viewport == null || _asset == null)
+        {
+            return;
+        }
+
+        _previewRestartDelay = 0;
+        _viewport.Open(_asset);
+        FramePreview();
+        UpdatePreviewProblemsText();
+        UpdatePlaybackText();
+    }
+
+    private void FramePreview()
+    {
+        if (_viewport != null && _viewportPanel != null)
+        {
+            _viewportPanel.FocusBounds(_viewport.GetFocusBounds());
+        }
+    }
+
     private void RestartPreview(bool keepPausedStep)
     {
         if (_viewport == null || _asset == null)
@@ -665,6 +686,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             playback.Pause();
         }
 
+        _viewport.ClearOpeningNote();
+        UpdatePreviewProblemsText();
         UpdatePlaybackText();
     }
 
@@ -686,6 +709,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             playback.StepOnce();
         }
 
+        _viewport.ClearOpeningNote();
+        UpdatePreviewProblemsText();
         UpdatePlaybackText();
     }
 
@@ -697,8 +722,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
 
         _viewport.SetStandIn(_previewEntityAssetId);
-        RestartPreview(false);
-        _viewportPanel?.FocusBounds(_viewport.GetFocusBounds());
+        OpenPreview();
     }
 
     private void SetPreviewCadence(int stepsPerSecond)
@@ -1310,7 +1334,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return;
         }
 
-        string text = FormatPreviewProblems(_viewport.Assessment);
+        string text = FormatPreviewProblems(_viewport.Assessment, _viewport.OpeningNote);
         if (_previewProblemsText != null)
         {
             _previewProblemsText.Text = text;
@@ -1322,12 +1346,20 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
     }
 
-    private static string FormatPreviewProblems(VisualEffectPreviewAssessment assessment)
+    private static string FormatPreviewProblems(VisualEffectPreviewAssessment assessment, string openingNote)
     {
         string state = DescribePreviewState(assessment.State);
-        return FTTokenizer.EscapeMarkdown(assessment.Problems.Count == 0
-            ? state
-            : state + "\n" + string.Join("\n", assessment.Problems));
+        if (openingNote.Length > 0)
+        {
+            state += "\n" + openingNote;
+        }
+
+        if (assessment.Problems.Count > 0)
+        {
+            state += "\n" + string.Join("\n", assessment.Problems);
+        }
+
+        return FTTokenizer.EscapeMarkdown(state);
     }
 
     private static string DescribePreviewState(VisualEffectPreviewState state) => state switch
