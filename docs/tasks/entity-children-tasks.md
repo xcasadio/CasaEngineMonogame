@@ -1,6 +1,6 @@
 # Plan agent IA — Hiérarchie des assets entité
 
-Plan proposé, à approuver par l'auteur. Aucun lancement d'implémentation n'est autorisé par ce document.
+Plan approuvé et lancé par l'auteur le 2026-12-16 (« Approuvé et lancé »), avec les recommandations P1 à P4.
 
 Decisions: see ADR-0336.
 
@@ -58,11 +58,11 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
   1. Écrire un tableau ordonné `children` seulement s'il y a des enfants. Réutiliser `SaveEntity` pour chaque enfant : mêmes noms, identifiants sérialisés, transforms locaux, composants et état sérialisable que pour une racine ; aucun `asset_id` enfant, aucun nouvel enregistrement au catalogue.
   2. Au chargement, l'absence de `children` garde le chemin historique ; un tableau vide est équivalent. Lire chaque objet avec `Entity.Load` et l'attacher via `AddChild` avant l'entrée en monde. Signaler un champ présent de forme invalide (y compris `null`, élément non objet ou erreur de chargement d'un descendant) avec le chemin du nœud ou ses indices. Ne pas ignorer un enfant invalide ni installer un arbre partiel dans le monde. Garder la distinction entre arbre d'entités et arbre de composants.
   3. Garder les IDs sérialisés quand l'asset est chargé puis resauvegardé ; chaque clone reçoit de nouveaux IDs comme aujourd'hui (`CasaEngine/Framework/Common/ObjectBase.cs:37-42`). La racine clonée n'a pas de parent ; elle seule entre dans `World.Entities` et chaque enfant est initialisé une seule fois.
-  4. Traiter P4 dans le parcours de reparentage : enregistrer les mouvements entre branches inline ; refuser avant mutation les mouvements qui modifient une hiérarchie issue d'un asset référencé ou qui convertiraient en silence une référence de racine en enfant inline. Réutiliser le retour d'erreur de l'opération et protéger aussi ses rejeux. Vérifier qu'aucun chemin d'édition ne contourne le refus ; si un chemin peut produire un écart non sérialisable, le refuser avant écriture avec un diagnostic explicite (pas de fichier réécrit). Ne pas refuser un parent référencé uniquement parce qu'il contient les enfants de son asset.
+  4. Traiter P4 dans le parcours de reparentage : enregistrer les mouvements entre branches inline ; refuser avant mutation les mouvements qui modifient une hiérarchie issue d'un asset référencé ou qui convertiraient en silence une référence de racine en enfant inline. Identifier les racines référencées avec `EditorEntityJsonSerializer.GetEntityReferences` et `EntityReference.AssetId`. Réutiliser le retour d'erreur de l'opération et protéger aussi ses rejeux. Vérifier qu'aucun chemin d'édition ne contourne le refus ; si un chemin peut produire un écart non sérialisable, le refuser avant écriture avec un diagnostic explicite (pas de fichier réécrit). Ne pas refuser un parent référencé uniquement parce qu'il contient les enfants de son asset.
 - Validation :
   - Produire un `.entity` avec deux niveaux, deux enfants au même niveau et des transforms non triviaux. Vérifier l'aller-retour via le chargeur normal : ordre et casse des noms, liens `Parent`, IDs, transforms locaux et monde, composants et JSON. Tester les IDs neufs et distincts sur deux clones, la racine sans parent et l'initialisation unique dans le monde. Relire une fixture historique sans ajouter `children` ni changer ses valeurs ou défauts ; rejeter une forme invalide avec contexte.
-  - Exercer le parcours de `EntityAssetEditorPanel` : charger le `.entity` par `TryLoadAsset` ou par le même `new Entity()` + `Load`, ajouter l'instance chargée au monde et faire un `Update`. Resauvegarder par `EditorAssetWriterService.SaveAsset` avec `EntityAssetSaveSource.EntityAssetEditorPanel` : comparer ordre, noms, IDs et transforms locaux à l'original, puis refaire après modification du transform du petit-enfant et vérifier que seul ce changement attendu persiste après relecture.
-  - Dans `EditorWorldOperationsTests`, passer par `TryReparentEntity`, sauvegarder le `.world` et le recharger. Un enfant inline sous parent inline doit revenir à la bonne place. Refuser un mouvement vers une branche référencée, depuis l'intérieur d'une telle branche, ou d'une racine référencée vers une branche inline : diagnostic et aucune mutation ni entrée d'historique ; la sauvegarde suivante garde les références par `asset_id` et leur arbre d'asset intact. Si un garde-fou de sauvegarde est nécessaire, tester le refus sans modifier les octets du fichier existant. Compiler et lancer les tests ciblés.
+  - Exercer le parcours de `EntityAssetEditorPanel` : charger le `.entity` par `TryLoadAsset` ou par le même `new Entity()` + `Load`, ajouter l'instance chargée au monde et faire un `Update`. Resauvegarder par `EditorAssetWriterService.SaveAsset` avec `EditorAssetSaveSource.EntityAssetEditorPanel` : comparer ordre, noms, IDs et transforms locaux à l'original, puis refaire après modification du transform du petit-enfant et vérifier que seul ce changement attendu persiste après relecture.
+  - Dans `EditorWorldOperationsTests`, passer par `TryReparentEntity`, sauvegarder le `.world` et le recharger. Un enfant inline sous parent inline doit revenir à la bonne place ; vérifier aussi Undo et Redo de ce mouvement. Refuser un mouvement vers une branche référencée, depuis l'intérieur d'une telle branche, ou d'une racine référencée vers une branche inline : diagnostic et aucune mutation ni entrée d'historique ; la sauvegarde suivante garde les références par `asset_id` et leur arbre d'asset intact. Si un garde-fou de sauvegarde est nécessaire, tester le refus sans modifier les octets du fichier existant. Compiler et lancer les tests ciblés.
 - Commit : `feat(entities): persist child entities in entity assets`
 
 ### ⏳ T1.2 — Valider l'aperçu depuis un asset et fournir la recette
@@ -80,7 +80,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
 
 ## Points ouverts
 
-Ces choix sont proposés à l'approbation du plan, pas présentés comme des décisions de l'auteur.
+L'auteur a retenu les quatre recommandations le 2026-12-16.
 
 | Réf | Sujet et recommandation | Tâche |
 |---|---|---|
