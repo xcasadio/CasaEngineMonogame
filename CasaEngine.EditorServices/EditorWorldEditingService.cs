@@ -12,6 +12,24 @@ namespace CasaEngine.EditorServices;
 /// </summary>
 public static class EditorWorldEditingService
 {
+    /// <summary>Returns whether the entity belongs to a world instance backed by an entity asset.</summary>
+    public static bool IsInReferencedBranch(World world, Entity? entity)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (entity == null)
+        {
+            return false;
+        }
+
+        while (entity.Parent != null)
+        {
+            entity = entity.Parent;
+        }
+
+        return EditorEntityJsonSerializer.GetEntityReferences(world)
+            .Any(reference => reference.AssetId != Guid.Empty && ReferenceEquals(reference.Entity, entity));
+    }
+
     public static IEnumerable<ITransformableObject> GetSelectableComponents(World world)
     {
         ArgumentNullException.ThrowIfNull(world);

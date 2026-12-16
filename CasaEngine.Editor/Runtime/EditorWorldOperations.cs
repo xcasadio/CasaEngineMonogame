@@ -43,10 +43,15 @@ internal static class EditorWorldOperations
     /// </summary>
     public static IReadOnlyDictionary<string, Type> ComponentTypes => ComponentTypeLookup.Value;
 
-    public static void AddEntity(EditorHistoryContext context, World world, Entity entity, Entity parent, Entity selectionAfterUndo, Action<Entity> select = null)
+    public static bool AddEntity(EditorHistoryContext context, World world, Entity entity, Entity parent, Entity selectionAfterUndo, Action<Entity> select = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(entity);
+
+        if (!CanChangeHierarchy(world, parent))
+        {
+            return false;
+        }
 
         // The entity keeps its own flags on this first entry; redo gives back the ones it had when undo removed it (ADR-0252).
         var placement = new EntityWorldPlacement(entity, parent);
@@ -55,20 +60,28 @@ internal static class EditorWorldOperations
             "Add Entity",
             () =>
             {
+                if (!CanChangeHierarchy(world, parent)) return;
                 placement.Enter(world);
                 select?.Invoke(entity);
             },
             () =>
             {
+                if (!CanChangeHierarchy(world, entity.Parent)) return;
                 placement.Leave(world);
                 select?.Invoke(selectionAfterUndo);
             });
+        return true;
     }
 
-    public static void DuplicateEntity(EditorHistoryContext context, World world, Entity duplicate, Entity parent, Entity selectionAfterUndo, Action<Entity> select = null)
+    public static bool DuplicateEntity(EditorHistoryContext context, World world, Entity duplicate, Entity parent, Entity selectionAfterUndo, Action<Entity> select = null, Entity source = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(duplicate);
+
+        if (!CanChangeHierarchy(world, parent) || !CanChangeHierarchy(world, source))
+        {
+            return false;
+        }
 
         var placement = new EntityWorldPlacement(duplicate, parent);
         Execute(
@@ -76,20 +89,28 @@ internal static class EditorWorldOperations
             "Duplicate Entity",
             () =>
             {
+                if (!CanChangeHierarchy(world, parent) || !CanChangeHierarchy(world, source)) return;
                 placement.Enter(world);
                 select?.Invoke(duplicate);
             },
             () =>
             {
+                if (!CanChangeHierarchy(world, duplicate.Parent)) return;
                 placement.Leave(world);
                 select?.Invoke(selectionAfterUndo);
             });
+        return true;
     }
 
-    public static void DeleteEntity(EditorHistoryContext context, World world, Entity entity, Action<Entity> select = null)
+    public static bool DeleteEntity(EditorHistoryContext context, World world, Entity entity, Action<Entity> select = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(entity);
+
+        if (!CanChangeHierarchy(world, entity.Parent))
+        {
+            return false;
+        }
 
         Entity parent = entity.Parent;
         var placement = new EntityWorldPlacement(entity, parent);
@@ -98,14 +119,28 @@ internal static class EditorWorldOperations
             "Delete Entity",
             () =>
             {
+                if (!CanChangeHierarchy(world, entity.Parent)) return;
                 placement.Leave(world);
                 select?.Invoke(parent);
             },
             () =>
             {
+                if (!CanChangeHierarchy(world, parent)) return;
                 placement.Enter(world);
                 select?.Invoke(entity);
             });
+        return true;
+    }
+
+    private static bool CanChangeHierarchy(World world, Entity entity)
+    {
+        if (!EditorWorldEditingService.IsInReferencedBranch(world, entity))
+        {
+            return true;
+        }
+
+        CasaEngine.Core.Logging.Logs.WriteWarning("[Editor] Cannot change a referenced hierarchy. Edit the source entity asset instead.");
+        return false;
     }
 
     /// <summary>
@@ -151,7 +186,7 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(entity);
 
-        error = CheckReparent(entity, newParent);
+        error = CheckReparent(world, entity, newParent);
         if (error != null)
         {
             return false;
@@ -174,11 +209,17 @@ internal static class EditorWorldOperations
         return true;
     }
 
-    private static string CheckReparent(Entity entity, Entity newParent)
+    private static string CheckReparent(World world, Entity entity, Entity newParent)
     {
         if (ReferenceEquals(entity.Parent, newParent))
         {
             return "The entity already has this parent.";
+        }
+
+        if (EditorWorldEditingService.IsInReferencedBranch(world, entity) ||
+            EditorWorldEditingService.IsInReferencedBranch(world, newParent))
+        {
+            return "Cannot change a referenced hierarchy. Edit the source entity asset or keep the reference at the world root.";
         }
 
         if (newParent == null)
@@ -210,7 +251,7 @@ internal static class EditorWorldOperations
             return;
         }
 
-        string error = CheckReparent(entity, parent);
+        string error = CheckReparent(world, entity, parent);
         if (error != null)
         {
             CasaEngine.Core.Logging.Logs.WriteWarning($"[Editor] Reparent of '{entity.Name}' skipped: {error}");

@@ -49,7 +49,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
 
 ## Phase 1 — Persister l'arbre et prouver le parcours d'aperçu
 
-### ⏳ T1.1 — Sauvegarder et relire les entités enfants
+### 🧪 T1.1 — Sauvegarder et relire les entités enfants
 
 - Objectif : faire l'aller-retour d'un sous-arbre complet par le sérialiseur et le chargeur existants, y compris depuis l'éditeur d'entité, et empêcher la perte de données lors du reparentage de monde selon P1, P2 et P4.
 - Rôles : exécuteur Copilot (`gpt-6.2-sol`) ; vérificateur Claude Opus (Anthropic).
@@ -64,6 +64,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
   - Exercer le parcours de `EntityAssetEditorPanel` : charger le `.entity` par `TryLoadAsset` ou par le même `new Entity()` + `Load`, ajouter l'instance chargée au monde et faire un `Update`. Resauvegarder par `EditorAssetWriterService.SaveAsset` avec `EditorAssetSaveSource.EntityAssetEditorPanel` : comparer ordre, noms, IDs et transforms locaux à l'original, puis refaire après modification du transform du petit-enfant et vérifier que seul ce changement attendu persiste après relecture.
   - Dans `EditorWorldOperationsTests`, passer par `TryReparentEntity`, sauvegarder le `.world` et le recharger. Un enfant inline sous parent inline doit revenir à la bonne place ; vérifier aussi Undo et Redo de ce mouvement. Tester un refus pour chacune des commandes d'ajout, de duplication, de suppression et de reparentage, ainsi que leurs rejeux Undo/Redo ; aucune mutation ni entrée d'historique lors d'un refus initial. Tester le chemin de suppression de la vue du monde, et la suppression d'une racine référencée avec Undo, Redo et sauvegarde conservant son `asset_id`, ou le refus documenté si cette préservation n'est pas simple. Refuser un mouvement vers une branche référencée, depuis l'intérieur d'une telle branche, ou d'une racine référencée vers une branche inline : diagnostic visible et sauvegarde suivante gardant les références par `asset_id` et leur arbre d'asset intact. Tester aussi le refus avant écriture d'une modification contournant ces gardes, sans modifier les octets du fichier existant. Compiler et lancer les tests ciblés.
 - Commit : `feat(entities): persist child entities in entity assets`
+- Exécution du 2026-12-16 : deux builds Debug réussis ; 37 tests ciblés et 12 941 tests complets réussis. Une première suite a échoué sur un test d'allocation de rendu, réussi isolément puis dans deux suites complètes. Vérification indépendante encore attendue.
 
 ### ⏳ T1.2 — Valider l'aperçu depuis un asset et fournir la recette
 

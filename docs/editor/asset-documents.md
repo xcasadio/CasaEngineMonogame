@@ -76,6 +76,18 @@ A mesh may also carry a `colors` array: one `[r, g, b, a]` entry of bytes (0-255
 
 ## Writing a world from code
 
+An entity object may contain an ordered `children` array of entity objects. This is separate from the `children_component` array on a scene component:
+
+```json
+{
+  "name": "Rig",
+  "root_component": { "name": "Root", "children_component": [] },
+  "children": [{ "name": "Lamp", "root_component": "null", "components": [] }]
+}
+```
+
+These are fragments: an actual entity and component contain their other required fields. Leaf entities omit `children`; older files without it remain valid. The same entity structure is used for inline world entities. The editor refuses changes inside referenced branches and moving a reference under another entity: edit the source `.entity` instead. A referenced root can be removed from the world, with its reference preserved by undo. Saving refuses unrepresentable child edits before writing.
+
 A tool that builds entities in code, without a running game, writes a `.world` file with `EditorWorldWriter.SaveWorld(World world, IReadOnlyList<Entity> entities)` (`CasaEngine.EditorServices`). It writes `world.FileName` under `EngineEnvironment.ProjectPath` in the format `SaveWorld(World)` writes: the same world-level keys in the same order, and one inline entity reference (empty `asset_id`) per entity, in list order. The file loads with `World.Load` and the editor saves it back unchanged.
 
 - The entities are neither initialized nor added to the world, so entities whose components need the game to initialize (for example a `StaticModelComponent`) can be written offline. The world and the entities are left untouched.

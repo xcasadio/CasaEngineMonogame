@@ -29,6 +29,31 @@ internal static class EditorEntityJsonSerializer
     /// that were never added to the world. The format is the one <see cref="SaveWorld(World, JObject)"/> writes.</summary>
     public static void SaveWorld(World world, IReadOnlyList<EntityReference> entityReferences, JObject node)
     {
+        foreach (var reference in entityReferences)
+        {
+            if (reference.AssetId == Guid.Empty)
+            {
+                continue;
+            }
+
+            if (world.Game?.AssetContentManager == null)
+            {
+                throw new InvalidOperationException($"Cannot verify referenced entity '{reference.Name}' ({reference.AssetId}) before saving.");
+            }
+
+            var source = world.Game.AssetContentManager.LoadCopy<Entity>(reference.AssetId);
+            var expected = new JObject();
+            var actual = new JObject();
+            SaveEntity(source, expected);
+            SaveEntity(reference.Entity, actual);
+            NormalizeEntityIds(expected);
+            NormalizeEntityIds(actual);
+            if (!JToken.DeepEquals(expected["children"] ?? new JArray(), actual["children"] ?? new JArray()))
+            {
+                throw new InvalidOperationException($"Referenced entity '{reference.Name}' ({reference.AssetId}) has unsaved child changes. Edit the source entity asset instead.");
+            }
+        }
+
         EditorJsonSaveHelper.SaveObjectBase(world, node);
 
         var entityReferencesArray = new JArray();
@@ -133,6 +158,56 @@ internal static class EditorEntityJsonSerializer
         node.Add("components", componentsArray);
         node.Add("script_class_name", entity.GameplayProxyClassName);
         AddGameplayProxyState(entity.GameplayProxy, entity.GameplayProxyState, node);
+
+        var children = new JArray();
+        foreach (var child in entity.Children)
+        {
+            var childNode = new JObject();
+            SaveEntity(child, childNode);
+            children.Add(childNode);
+        }
+
+        if (children.Count > 0)
+        {
+            node.Add("children", children);
+        }
+    }
+
+    private static void NormalizeEntityIds(JObject entity)
+    {
+        entity.Remove("id");
+        if (entity["root_component"] is JObject root)
+        {
+            NormalizeComponentIds(root);
+        }
+
+        if (entity["components"] is JArray components)
+        {
+            foreach (var component in components.OfType<JObject>())
+            {
+                NormalizeComponentIds(component);
+            }
+        }
+
+        if (entity["children"] is JArray children)
+        {
+            foreach (var child in children.OfType<JObject>())
+            {
+                NormalizeEntityIds(child);
+            }
+        }
+    }
+
+    private static void NormalizeComponentIds(JObject component)
+    {
+        component.Remove("id");
+        if (component["children_component"] is JArray children)
+        {
+            foreach (var child in children.OfType<JObject>())
+            {
+                NormalizeComponentIds(child);
+            }
+        }
     }
 
     private static void AddGameplayProxyState(IGameplayProxy? proxy, JObject? pendingState, JObject node)

@@ -791,7 +791,10 @@ public sealed class EntitiesPanel
             Name = GenerateUniqueEntityName("Entity"),
         };
 
-        EditorWorldOperations.AddEntity(WorldHistoryContext, _currentWorld, entity, parent, _selectedEntity, ApplySelectionAfterMutation);
+        if (!EditorWorldOperations.AddEntity(WorldHistoryContext, _currentWorld, entity, parent, _selectedEntity, ApplySelectionAfterMutation))
+        {
+            ShowHierarchyRefusal();
+        }
     }
 
     private void DuplicateSelectedEntity()
@@ -812,7 +815,10 @@ public sealed class EntitiesPanel
         var duplicate = entity.Clone();
         duplicate.Name = GenerateUniqueEntityName($"{entity.Name} Copy");
 
-        EditorWorldOperations.DuplicateEntity(WorldHistoryContext, _currentWorld, duplicate, entity.Parent, _selectedEntity ?? entity, ApplySelectionAfterMutation);
+        if (!EditorWorldOperations.DuplicateEntity(WorldHistoryContext, _currentWorld, duplicate, entity.Parent, _selectedEntity ?? entity, ApplySelectionAfterMutation, entity))
+        {
+            ShowHierarchyRefusal();
+        }
     }
 
     private void DeleteSelectedEntity()
@@ -830,7 +836,15 @@ public sealed class EntitiesPanel
             return;
         }
 
-        EditorWorldOperations.DeleteEntity(WorldHistoryContext, _currentWorld, entity, ApplySelectionAfterMutation);
+        if (!EditorWorldOperations.DeleteEntity(WorldHistoryContext, _currentWorld, entity, ApplySelectionAfterMutation))
+        {
+            ShowHierarchyRefusal();
+        }
+    }
+
+    private void ShowHierarchyRefusal()
+    {
+        new EditorMessageBoxes(_window.Desktop).ShowMessage("Entity hierarchy", "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
     }
 
     private void RenameEntity(Entity entity)

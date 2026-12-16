@@ -131,7 +131,10 @@ internal static class EditorRemoteEditCommands
                 Entity parent = call.GetOptionalGuid("parent_id") is { } parentId ? EditorRemoteReadCommands.RequireEntity(host, parentId) : null;
                 var entity = new Entity { Name = name };
 
-                EditorWorldOperations.AddEntity(WorldContext, world, entity, parent, host.SelectedEntity, e => host.Select(e, null));
+                if (!EditorWorldOperations.AddEntity(WorldContext, world, entity, parent, host.SelectedEntity, e => host.Select(e, null)))
+                {
+                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
+                }
                 Completed(call, host, new { entity_id = entity.Id });
             }));
 
@@ -147,7 +150,10 @@ internal static class EditorRemoteEditCommands
                 World world = EditorRemoteReadCommands.RequireWorld(host);
                 Entity entity = EditorRemoteReadCommands.RequireEntity(host, call.GetGuid("entity_id"));
 
-                EditorWorldOperations.DeleteEntity(WorldContext, world, entity, e => host.Select(e, null));
+                if (!EditorWorldOperations.DeleteEntity(WorldContext, world, entity, e => host.Select(e, null)))
+                {
+                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
+                }
                 Completed(call, host, new { deleted = true });
             }));
 
@@ -201,7 +207,10 @@ internal static class EditorRemoteEditCommands
                 Entity duplicate = source.Clone();
                 duplicate.Name = EditorRemoteValidation.ValidateEntityName(TruncateName(source.Name + " Copy"));
 
-                EditorWorldOperations.DuplicateEntity(WorldContext, world, duplicate, source.Parent, source, e => host.Select(e, null));
+                if (!EditorWorldOperations.DuplicateEntity(WorldContext, world, duplicate, source.Parent, source, e => host.Select(e, null), source))
+                {
+                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
+                }
                 Completed(call, host, new { entity_id = duplicate.Id });
             }));
 

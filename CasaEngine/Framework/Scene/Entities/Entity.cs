@@ -1353,6 +1353,40 @@ public class Entity : ObjectBase
             //_components.Add(entityComponent);
             AddComponent(entityComponent);
         }
+
+        if (element.TryGetValue("children", out var childrenNode))
+        {
+            if (childrenNode is not JArray children)
+            {
+                throw new InvalidDataException($"Entity '{Name}': 'children' must be an array.");
+            }
+
+            var loadedChildren = new List<Entity>(children.Count);
+            for (int i = 0; i < children.Count; i++)
+            {
+                if (children[i] is not JObject childNode)
+                {
+                    throw new InvalidDataException($"Entity '{Name}': children[{i}] must be an object.");
+                }
+
+                var child = new Entity();
+                try
+                {
+                    child.Load(childNode);
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
+                {
+                    throw new InvalidDataException($"Entity '{Name}': failed to load children[{i}].", exception);
+                }
+
+                loadedChildren.Add(child);
+            }
+
+            foreach (var child in loadedChildren)
+            {
+                AddChild(child);
+            }
+        }
     }
 
     [EditorBrowsable(EditorBrowsableState.Never)]

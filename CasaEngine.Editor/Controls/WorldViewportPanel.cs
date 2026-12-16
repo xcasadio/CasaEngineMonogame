@@ -1886,6 +1886,12 @@ public class WorldViewportPanel : IDisposable
             deletions.Add(new EntityWorldPlacement(entity, entity.Parent));
         }
 
+        if (!CanDeleteEntities(world, deletions))
+        {
+            new EditorMessageBoxes(_window.Desktop).ShowMessage("Entity hierarchy", "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
+            return;
+        }
+
         Entity nextSelection = deletions.Count == 1 ? deletions[0].Parent : null;
         string description = deletions.Count == 1 ? "Delete Entity" : $"Delete {deletions.Count} Entities";
 
@@ -1893,6 +1899,7 @@ public class WorldViewportPanel : IDisposable
             description,
             () =>
             {
+                if (!CanDeleteEntities(world, deletions)) return;
                 for (int index = 0; index < deletions.Count; index++)
                 {
                     deletions[index].Leave(world);
@@ -1902,6 +1909,7 @@ public class WorldViewportPanel : IDisposable
             },
             () =>
             {
+                if (!CanDeleteEntities(world, deletions)) return;
                 for (int index = 0; index < deletions.Count; index++)
                 {
                     deletions[index].Enter(world);
@@ -1909,6 +1917,20 @@ public class WorldViewportPanel : IDisposable
 
                 ApplySelection(deletions.Count == 1 ? deletions[0].Entity : null);
             });
+    }
+
+    internal static bool CanDeleteEntities(World world, IReadOnlyList<EntityWorldPlacement> deletions)
+    {
+        foreach (var deletion in deletions)
+        {
+            if (EditorWorldEditingService.IsInReferencedBranch(world, deletion.Parent))
+            {
+                Logs.WriteWarning("[Editor] Cannot change a referenced hierarchy. Edit the source entity asset instead.");
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void ApplySelection(Entity entity)

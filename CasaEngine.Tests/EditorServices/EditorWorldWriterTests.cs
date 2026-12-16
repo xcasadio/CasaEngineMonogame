@@ -1,11 +1,15 @@
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.Serialization;
 using Newtonsoft.Json.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace CasaEngine.Tests.EditorServices;
@@ -17,6 +21,51 @@ namespace CasaEngine.Tests.EditorServices;
 [Collection(ProjectEnvironmentCollection.Name)]
 public class EditorWorldWriterTests
 {
+    private sealed class EntityLoader(Entity template) : IAssetLoader
+    {
+        public object LoadAsset(string fileName, AssetContentManager manager) => template.Clone();
+        public bool IsFileSupported(string fileName) => true;
+    }
+
+    [Fact]
+    public void SaveWorld_RejectsBypassedReferenceEditsWithoutChangingTheFile()
+    {
+        WithProject(projectPath =>
+        {
+            var source = new Entity { Name = "Rig" };
+            source.AddChild(new Entity { Name = "Lamp", RootComponent = new LightComponent() });
+            var instance = source.Clone();
+            var assetId = Guid.NewGuid();
+            var info = new AssetInfo(assetId) { Name = "Rig", FileName = "rig.entity" };
+            var manager = new AssetContentManager
+            {
+                RuntimeContext = new EngineRuntimeContext(null, projectPath, id => id == assetId ? info : null),
+            };
+            manager.RegisterAssetLoader(typeof(Entity), new EntityLoader(source));
+            var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+            typeof(CasaEngineGame).GetField("<AssetContentManager>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, manager);
+            var world = CreateWorld();
+            EditorWorldEditingService.AddEntityReference(world, new EntityReference { AssetId = assetId, Entity = instance });
+            typeof(World).GetField("<Game>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(world, game);
+
+            EditorWorldWriter.SaveWorld(world);
+            var placement = new EntityWorldPlacement(instance, null);
+            placement.Leave(world);
+            placement.Enter(world);
+            EditorWorldWriter.SaveWorld(world);
+            Assert.Equal(assetId, (Guid?)ReadWorld(projectPath)["entity_references"]![0]!["asset_id"]);
+            placement.Leave(world);
+            placement.Enter(world);
+            EditorWorldWriter.SaveWorld(world);
+            Assert.Equal(assetId, (Guid?)ReadWorld(projectPath)["entity_references"]![0]!["asset_id"]);
+            var before = File.ReadAllBytes(Path.Combine(projectPath, WorldFile));
+            instance.AddChild(new Entity { Name = "Unsaved" });
+            var error = Assert.Throws<InvalidOperationException>(() => EditorWorldWriter.SaveWorld(world));
+            Assert.Contains("unsaved child", error.Message);
+            Assert.Equal(before, File.ReadAllBytes(Path.Combine(projectPath, WorldFile)));
+        });
+    }
+
     private const string WorldFile = "Offline.world";
 
     private static World CreateWorld(string name = "Offline")
