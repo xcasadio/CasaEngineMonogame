@@ -1,0 +1,25 @@
+# ADR-0336: Entity assets persist child entities
+
+- **Status**: Proposed
+- **Date**: 2026-12-16
+- **Source**: this chantier: [Entity hierarchy plan](../tasks/entity-children-tasks.md), D1–D2 and proposals P1–P3. Builds on [ADR-0334](0334-visual-effects-target-child-entities.md).
+
+## Context
+
+The editor's entity writer (`EditorEntityJsonSerializer.SaveEntity`) saves the entity and its components; `Entity.Load` does not read child entities. A world saves root references by asset ID or embeds an entity using the same writer and reader. Neither path currently persists a child entity tree. This is separate from the existing child scene components inside an entity.
+
+`VisualEffectPreviewViewport.TrySetStandIn` spawns an entity asset and binds preview roles to its root. The spawn path already clones descendants if present. The existing preview playback test builds descendants in memory, so it does not demonstrate that a saved stand-in can supply a descendant required by `child_path`.
+
+## Decision
+
+- Extend the existing entity object with an optional, ordered `children` array. Each entry is an inline entity object with the same fields as its parent, recursively. Reuse the entity writer and reader for both standalone assets and inline entities in worlds; do not change the world reference envelope or register children as separate assets. Omit the field for a leaf. Missing or empty means no children; a present non-array, non-object entry or invalid child fails to load with context.
+- Attach loaded descendants through the existing entity hierarchy before adding the root to the world. The graph remains an entity tree, not additional world roots or child scene components. Keep existing clone, transform and lifecycle behavior.
+- The visual effect preview uses the same `.entity` load and spawn path as the runtime and passes the root to its existing preview role binding. Keep [ADR-0334](0334-visual-effects-target-child-entities.md) path semantics and diagnostics; do not synthesize missing children, add a preview-only format or fall back to the root.
+
+This follows the composition used by [Unity Prefabs](https://docs.unity.com/en-us/engine/6000.0/manual/working-with-gameobjects/prefabs) and [Godot scenes](https://docs.godotengine.org/en/stable/getting_started/step_by_step/nodes_and_scenes.html). Unreal's Blueprint-spawnable [Child Actor Component](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UChildActorComponent) offers actor composition with a component-driven lifecycle; this decision instead uses the engine's existing entity hierarchy.
+
+## Consequences
+
+- An existing entity asset without `children` loads unchanged and requires no migration. An older reader ignores children in a new asset and should not be used to resave it.
+- The same authored hierarchy can be instantiated in a world or selected in the effect editor. Child names and hierarchy remain part of the `child_path` contract; renaming an entity does not rewrite effects.
+- Child asset references, prefab overrides, new hierarchy editing controls and hot reload of the selected stand-in are outside this decision.
