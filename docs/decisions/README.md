@@ -346,6 +346,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0333](0333-opt-in-clip-anchor-pose.md) | Opt-in clip anchor poses at logic steps | Proposed | 2026-12-16 |
 | [ADR-0334](0334-visual-effects-target-child-entities.md) | Visual effects can target child entities | Proposed | 2026-12-16 |
 | [ADR-0336](0336-entity-assets-persist-child-entities.md) | Entity assets persist child entities | Proposed | 2026-12-16 |
+| [ADR-0337](0337-visual-effect-editor-workspace.md) | Visual effect editor workspace | Proposed | 2026-12-16 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

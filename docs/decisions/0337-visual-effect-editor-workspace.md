@@ -1,0 +1,25 @@
+# ADR-0337: Visual effect editor workspace
+
+- **Status**: Proposed
+- **Date**: 2026-12-16
+- **Source**: this chantier: author discussion on 2026-12-16, requesting a Niagara-style graph plus visualization and a neutral world by default for cutscene previews.
+
+## Context
+
+The `.vfx` editor has an Inspector and an isolated preview, but no Hierarchy tree. Its `Problems` section can say an effect can play after structural validation even when preview playback fails to resolve an anchor. The `.particle` editor has a preview and an Inspector, but its Hierarchy is a text placeholder. Neither document uses the shared `TimelineControl`. Cutscene previews can default to the project's first world when no world is linked or remembered.
+
+[Epic's Niagara Editor UI Reference](https://dev.epicgames.com/documentation/en-us/unreal-engine/editor-ui-reference-for-niagara-effects-in-unreal-engine) distinguishes the System Overview graph and compact stacks, the Selection panel for focused editing, the live Preview, and the Timeline for emitters and burst keys. This is a relevant authoring model, not a proposal to adopt Niagara's execution model.
+
+## Decision
+
+- Give `.vfx` and `.particle` documents separate System Overview and Preview views. The graph projects the existing effect or particle system, with one node per element or emitter and a stack of its existing property or module groups. A single document selection drives the graph, Hierarchy, Inspector and Timeline. The graph is not an executable program.
+- Use the editor's existing Timeline control for typed tracks and keys. Route edits through the active document's undo history; playback navigation is not an asset edit.
+- Open effects in a framed preview even when bindings are missing. Use a neutral location or a stand-in in preview only; report unresolved roles or anchors in both the viewport and Problems. A substituted or blocked preview must never be reported as ready for normal playback. Do not relax runtime binding checks.
+- For a cutscene with no linked or remembered world, use a transient, empty neutral world rather than `FirstWorldLoaded`. Preserve linked demo and startup worlds and manual world choices. This changes only the fallback in [ADR-0313](0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md), not demo binding or game startup.
+- Keep the `.vfx`, `.particle`, `.cutscene`, `.world` and `.entity` schemas unchanged. Preserve the existing runtime semantics, including strict child-path resolution and the hierarchy of real stand-ins from [ADR-0334](0334-visual-effects-target-child-entities.md) and [ADR-0336](0336-entity-assets-persist-child-entities.md).
+
+## Consequences
+
+The editor can show the composition and timing of an effect without a project-specific preview setup. A neutral substitution is visibly degraded, not evidence that a production binding is valid. An operation that needs a particular target's meshes can still be blocked; a diagnostic marker is not a replacement for their geometry. No graph layout, selection, placeholder or preview result is written into an asset.
+
+The roadmap for typed controls and preview timing is proposed, not implemented. Decisions about first-frame playback, degraded fallback details, timeline time domains and layout require approval before the affected work starts. A demonstrated need for new serialized data, a public API, a new dependency or a runtime behavior change is a stop, not implicit authorization.
