@@ -167,11 +167,11 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             };
 
             var documentRoot = new MGDockPanel(_window);
-            documentRoot.TryAddChild(_particlePreview.CreatePlaybackToolbar(), Dock.Top);
+            documentRoot.TryAddChild(_particlePreview.CreatePlaybackToolbar(FrameParticlePreview), Dock.Top);
             documentRoot.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
             _viewportPanel.SetWorldOverride(_particlePreview.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_particlePreview.EnvironmentOverride);
-            _viewportPanel.FocusEntity(_particlePreview.PreviewEntity);
+            FrameParticlePreview();
             _documentContent = documentRoot;
             return _documentContent;
         }
@@ -221,7 +221,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         _savedSnapshot = SerializeParticleAsset(particleAsset);
         _particlePreview?.LoadAsset(particleAsset, fullPath);
         // A reloaded effect may have other emitters, so the view frames it again, as when the tab opens.
-        _viewportPanel?.FocusEntity(_particlePreview?.PreviewEntity);
+        FrameParticlePreview();
         SetDirty(false);
 
         if (TryGetHistoryContext(out var historyContext))
@@ -253,6 +253,14 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         LoadAsset(particleAsset, fullPath);
         return true;
+    }
+
+    private void FrameParticlePreview()
+    {
+        if (_viewportPanel != null && _particlePreview != null)
+        {
+            _viewportPanel.FocusBounds(_particlePreview.GetFocusBounds());
+        }
     }
 
     public bool TrySaveLoadedAsset(out string errorMessage)
@@ -498,6 +506,16 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         for (int emitterIndex = 0; emitterIndex < _particleAsset.Emitters.Count; emitterIndex++)
         {
             BuildEmitterGroup(emitters, _particleAsset.Emitters[emitterIndex], emitterIndex);
+        }
+
+        var problems = builder.Category("problems", "Problems");
+        if (_particlePreview != null)
+        {
+            problems.CustomRow("state", _particlePreview.CreateProblemsText(), spansRow: true);
+        }
+        else
+        {
+            problems.Header("state", "Preview not checked");
         }
 
         DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);

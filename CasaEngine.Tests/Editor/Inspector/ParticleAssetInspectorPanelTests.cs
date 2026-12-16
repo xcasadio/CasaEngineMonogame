@@ -157,7 +157,8 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Same(rig.Panel.Inspector, inspector);
         InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(rig.Content);
         Assert.True(inspector.IsSearchBoxVisible);
-        Assert.Equal(new[] { "asset", "emitters" }, InspectorAdoptionAssert.CategoryIds(inspector));
+        Assert.Equal(new[] { "asset", "emitters", "problems" }, InspectorAdoptionAssert.CategoryIds(inspector));
+        Assert.True(InspectorAdoptionAssert.HasNode(inspector, "problems/state"));
 
         Assert.Equal("Fire", Prop<string>(rig, "asset/name").GetValue());
         Assert.IsType<MGButton>(CustomRow(rig, "emitters/add"));

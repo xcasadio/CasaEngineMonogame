@@ -94,7 +94,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : deux solutions Debug sans erreur ; 72/72 tests ciblés et 12 960/12 960 dans la suite complète. Les tests isolent une ancre absente, des échecs indépendants et une texture manquante après le démarrage strict ; la recette de l'éditeur sur les fixtures reste à faire.
 - Commit : `fix(editor): preflight visual effect preview bindings`
 
-### ⏳ T1.2 — Aperçu `.particle` visible à l'ouverture
+### 🧪 T1.2 — Aperçu `.particle` visible à l'ouverture
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : appliquer la même promesse d'ouverture aux particules sans inventer des liaisons pour ce format.
@@ -103,6 +103,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Appliquer O1 avec la graine de l'asset et le moteur particulaire existant. Séparer temps sans émission, système sans particule et échec de chargement ; rendre l'état dans le viewport et Problems. Ne pas traiter une texture manquante comme une réussite.
   2. Cadrer sur les bornes valides de l'effet, ou le repère/volume d'émission en l'absence de paquet visible. Conserver lecture, pause, arrêt, redémarrage, boucle et vitesse ; recadrer à la demande sans sauter à chaque update.
 - Validation : `ParticleAssetInspectorPanelTests`, `ParticleRuntimeBoundsTests` et smoke avec la fixture T1.0, `Projects/SampleProject/Particles/SparkBurst_Additive.particle` puis un émetteur différé ou sans émission. Vérifier ouverture, pause, redémarrage, état de ressource manquante et absence d'écriture.
+- Résultat : deux solutions Debug sans erreur ; 16/16 tests ciblés, 12 962/12 962 dans la suite complète. Les deux fichiers catalogués atteignent une image visible en pause dans la simulation ; le test différé épuise le budget puis émet en poursuivant. Cadrage à vérifier dans la recette interactive.
 - Commit : `fix(editor): show a framed particle preview on open`
 
 ### ⏳ T1.3 — Monde neutre des cutscenes sans liaison

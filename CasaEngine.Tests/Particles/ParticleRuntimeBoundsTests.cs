@@ -1,7 +1,9 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.Particles;
@@ -78,6 +80,58 @@ public class ParticleRuntimeBoundsTests
 
         Assert.False(runtime.HasBounds);
         Assert.Equal(default, runtime.WorldBounds);
+    }
+
+    [Fact]
+    public void OpeningWaitsForVisibleParticlesAndPausesTheCataloguedEffects()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        foreach (string relative in new[]
+        {
+            Path.Combine("SkinnedAnimationSample", "Particles", "PreviewSparks.particle"),
+            Path.Combine("SampleProject", "Particles", "SparkBurst_Additive.particle"),
+        })
+        {
+            var asset = new ParticleEffectAsset();
+            asset.Load(JObject.Parse(File.ReadAllText(Path.Combine(root.FullName, "Projects", relative))));
+            var instance = new ParticleRuntimeInstance(asset, asset.Seed);
+            instance.Play();
+
+            Assert.False(ParticlePreviewOpening.TryGetVisibleBounds(instance, out _));
+            Assert.True(ParticlePreviewOpening.TryFindFirstFrame(instance, seconds => instance.Update(seconds), out int steps), relative);
+            Assert.InRange(steps, 1, ParticlePreviewOpening.MaxSteps);
+            Assert.Equal(ParticlePlaybackState.Paused, instance.PlaybackState);
+            Assert.True(ParticlePreviewOpening.TryGetVisibleBounds(instance, out var bounds));
+
+            instance.Update(1f / ParticlePreviewOpening.StepsPerSecond);
+            Assert.True(ParticlePreviewOpening.TryGetVisibleBounds(instance, out var pausedBounds));
+            Assert.Equal(bounds, pausedBounds);
+        }
+    }
+
+    [Fact]
+    public void OpeningBudgetsDelayedEmissionWithoutMistakingItForAnEmptyEffect()
+    {
+        var emitter = CreateDefinition(ParticleSimulationSpace.Local, Vector2.One);
+        emitter.StartDelay = 4f;
+        emitter.Emission.RateOverTime = 10f;
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(emitter);
+        var instance = new ParticleRuntimeInstance(asset, asset.Seed);
+        instance.Play();
+
+        Assert.False(ParticlePreviewOpening.TryFindFirstFrame(instance, seconds => instance.Update(seconds), out int steps));
+        Assert.Equal(ParticlePreviewOpening.MaxSteps, steps);
+        Assert.Equal(ParticlePlaybackState.Playing, instance.PlaybackState);
+        Assert.Equal(0, instance.Metrics.AliveCount);
+        instance.Update(3f);
+        Assert.True(ParticlePreviewOpening.TryGetVisibleBounds(instance, out _));
     }
 
     [Fact]
