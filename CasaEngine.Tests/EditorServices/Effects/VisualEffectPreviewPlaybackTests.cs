@@ -69,6 +69,9 @@ public sealed class VisualEffectPreviewPlaybackTests
         var lamp = Assert.IsType<SkinnedMeshComponent>(Assert.Single(Assert.Single(standIn.Children).Children).RootComponent);
         var otherLamp = Assert.IsType<SkinnedMeshComponent>(Assert.Single(Assert.Single(other.Children).Children).RootComponent);
         Assert.NotSame(lamp, otherLamp);
+        Assert.Equal(meshId, lamp.SkinnedMeshAssetId);
+        Assert.NotNull(lamp.SkinnedMesh?.RiggedModel);
+        Assert.Same(lamp.SkinnedMesh, otherLamp.SkinnedMesh);
 
         var effect = fixture.Effect(1.0);
         Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]).Anchor = new EffectAnchorData { Target = "$anchor", ChildPath = "Rig/Lamp" };

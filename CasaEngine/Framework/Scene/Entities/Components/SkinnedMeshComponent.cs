@@ -330,6 +330,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     public SkinnedMeshComponent(SkinnedMeshComponent other) : base(other)
     {
+        SkinnedMeshAssetId = other.SkinnedMeshAssetId;
         _rootMotionMode = other._rootMotionMode;
         _skinningModeSelection = other._skinningModeSelection;
         Material = other.Material;
