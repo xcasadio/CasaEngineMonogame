@@ -38,7 +38,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     private readonly List<MoveTrack> _moveTracks = [];
     private IReadOnlyDictionary<CutsceneActionData, CutsceneActionData> _copyToOriginal = new Dictionary<CutsceneActionData, CutsceneActionData>();
     private CutsceneDirector? _director;
-    private Guid _worldId = Guid.Empty;
+    private Guid? _selectedWorldId;
     private bool _clampNextStep;
     private bool _disposed;
 
@@ -95,8 +95,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// <summary>The preview world, or null when none is loaded.</summary>
     public World? World => _driver.World;
 
-    /// <summary>Id of the world asset the preview shows, or <see cref="Guid.Empty"/>.</summary>
-    public Guid WorldId => _worldId;
+    /// <summary>True when the preview shows a transient world rather than a copy of an asset.</summary>
+    public bool IsNeutralWorld => _selectedWorldId == Guid.Empty && World != null;
 
     /// <summary>Why the last <see cref="SetWorld"/> or <see cref="Play"/> could not run, or an empty string.</summary>
     public string Error { get; private set; } = string.Empty;
@@ -265,13 +265,18 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     /// <summary>Loads a copy of a world asset as the preview world. False, with <see cref="Error"/>, when it cannot be loaded.</summary>
     public bool SetWorld(Guid worldAssetId)
+        => SetWorldSelection(worldAssetId == Guid.Empty ? null : worldAssetId);
+
+    public bool SetNeutralWorld() => SetWorldSelection(Guid.Empty);
+
+    private bool SetWorldSelection(Guid? worldSelection)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         // Stop cleans the editor audio even when nothing plays: the voices belong to the world that is about to be replaced.
         Stop();
         DetachDirector();
-        _worldId = Guid.Empty;
+        _selectedWorldId = worldSelection;
         _worldChanges++;
         Error = string.Empty;
         State = CutsceneRuntimeState.Idle;
@@ -282,7 +287,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _host.Reset();
         _timingsValid = false;
 
-        if (worldAssetId == Guid.Empty)
+        if (!worldSelection.HasValue)
         {
             _driver.Clear();
             _spriteStarts.Clear();
@@ -290,13 +295,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             return false;
         }
 
-        if (!TryLoadWorld(worldAssetId))
-        {
-            return false;
-        }
-
-        _worldId = worldAssetId;
-        return true;
+        return TryLoadWorld(worldSelection.Value);
     }
 
     /// <summary>
@@ -490,7 +489,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         Stop();
-        if (_worldId == Guid.Empty)
+        if (!_selectedWorldId.HasValue)
         {
             Error = "No preview world is selected.";
             return false;
@@ -502,7 +501,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         FailureReason = string.Empty;
         BindingNote = string.Empty;
         State = CutsceneRuntimeState.Idle;
-        if (!TryLoadWorld(_worldId))
+        if (!TryLoadWorld(_selectedWorldId.Value))
         {
             return false;
         }
@@ -535,7 +534,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         // Stop ends the previous play and cleans the editor audio, with the previous world as the owner of the voices; only
         // then is the mixer captured, once for this launch, whether the sound is on or not.
         Stop();
-        if (_worldId == Guid.Empty)
+        if (!_selectedWorldId.HasValue)
         {
             Error = "No preview world is selected.";
             return false;
@@ -549,7 +548,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         ClearSimulatedInput();
         FailureReason = string.Empty;
         State = CutsceneRuntimeState.Idle;
-        if (!TryLoadWorld(_worldId))
+        if (!TryLoadWorld(_selectedWorldId.Value))
         {
             return false;
         }
@@ -714,7 +713,9 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     // sprite animations, particles and physics live, gameplay scripts stay stopped (ADR-0146).
     private World CreatePreviewWorld(Guid worldAssetId)
     {
-        var world = _editorRuntime.AssetContentManager.LoadCopy<World>(worldAssetId);
+        var world = worldAssetId == Guid.Empty
+            ? new World { Name = "Neutral Cutscene Preview" }
+            : _editorRuntime.AssetContentManager.LoadCopy<World>(worldAssetId);
         world.ExecutionPolicyOverride = GameplayExecutionPolicies.EditorLivePreview;
         return world;
     }

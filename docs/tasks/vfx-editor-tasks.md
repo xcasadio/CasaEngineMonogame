@@ -106,7 +106,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : deux solutions Debug sans erreur ; 16/16 tests ciblés, 12 962/12 962 dans la suite complète. Les deux fichiers catalogués atteignent une image visible en pause dans la simulation ; le test différé épuise le budget puis émet en poursuivant. Cadrage à vérifier dans la recette interactive.
 - Commit : `fix(editor): show a framed particle preview on open`
 
-### ⏳ T1.3 — Monde neutre des cutscenes sans liaison
+### 🧪 T1.3 — Monde neutre des cutscenes sans liaison
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : remplacer la sélection implicite de `FirstWorldLoaded` par une instance vide de preview, sans toucher à la politique du jeu.
@@ -115,6 +115,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Distinguer la décision automatique de la liste des mondes manuels : choix mémorisé valide → démo liée → startup liée → monde neutre. Un choix mémorisé qui ne correspond plus au catalogue ne bloque pas la résolution. Un monde de destination d'une action ne constitue pas un lien initial. Garder les mondes catalogués disponibles dans `Preview world` ; revenir au choix automatique en supprimant seulement l'association manuelle, sans nouveau schéma de préférences.
   2. Créer l'instance neutre dans l'éditeur, avec le viewport et sa caméra, sans entités, liaisons, scripts de projet, ni asset catalogué. Modéliser l'état « neutre » distinctement de « aucun monde » et d'un ID catalogué pour que Play/Seek reconstruisent la bonne instance sous `EditorLivePreview`. Un monde explicitement sélectionné mais illisible reste une erreur visible, pas une réussite déguisée en neutre.
 - Validation : `CutscenePreviewWorldResolverTests`, `CutscenePreviewBindingsTests`, `CutscenePreviewTransportTests`, couvrant projet vide et projet avec `FirstWorldLoaded` non lié, choix manuel persistant après réouverture, choix supprimé, deux genres de liaison et fermeture/reconstruction. Dans le monde neutre, lire puis scrubber une cutscene sans rôle et vérifier qu'une liaison manquante reste signalée pour une cutscene à rôles. Ouvrir `Approach.cutscene` : sa démo reste sélectionnée sans préférence.
+- Résultat : deux solutions Debug sans erreur ; 90/90 tests ciblés, dont le sample lu et rembobiné dans un monde neuf et le choix de la démo pour `Approach`. Suite complète 12 960/12 962 ; le test d'allocations de mouvement (1/1) et le test de pipe distant (2/2) réussissent à leur relance isolée. Mémo de sélection et cadrage restent à observer dans l'éditeur.
 - Commit : `fix(editor): default unbound cutscenes to a neutral preview world`
 
 ### ⏳ T1.4 — Cadrage `.vfx` et recette S1

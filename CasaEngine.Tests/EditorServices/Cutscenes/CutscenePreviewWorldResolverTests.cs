@@ -1,4 +1,13 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components.Physics;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Cutscenes;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
@@ -32,53 +41,46 @@ public sealed class CutscenePreviewWorldResolverTests : IDisposable
     private static Guid[] Ids(CutscenePreviewWorldChoice choice) => choice.Worlds.Select(w => w.WorldId).ToArray();
 
     [Fact]
-    public void ARememberedWorld_ComesFirst()
+    public void SelectingARememberedWorldDoesNotReorderManualChoices()
     {
-        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve(Worlds(), CutsceneId, "b.world", WorldD);
+        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve(Worlds(), CutsceneId, WorldD);
 
-        Assert.Equal([WorldD, WorldC, WorldB, WorldA], Ids(choice));
-        Assert.Equal(WorldD, choice.Default.WorldId);
+        Assert.Equal([WorldA, WorldB, WorldC, WorldD], Ids(choice));
+        Assert.Equal(WorldD, choice.SelectedWorldId);
+        Assert.Equal(WorldC, choice.AutomaticWorldId);
     }
 
     [Fact]
     public void WithoutARememberedWorld_TheStartupWorldOfTheCutsceneComesFirst()
     {
-        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve(Worlds(), CutsceneId, "b.world", Guid.Empty);
-
-        Assert.Equal([WorldC, WorldB, WorldA, WorldD], Ids(choice));
+        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve(Worlds(), CutsceneId, Guid.Empty);
+        Assert.Equal(WorldC, choice.SelectedWorldId);
     }
 
     [Fact]
-    public void WithoutARememberedOrStartupWorld_FirstWorldLoadedComesFirst()
+    public void AProjectWithCataloguedButUnlinkedWorldsUsesNeutralPreview()
     {
-        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve(Worlds(), Guid.NewGuid(), "B.WORLD", Guid.Empty);
-
-        Assert.Equal([WorldB, WorldA, WorldC, WorldD], Ids(choice));
-    }
-
-    [Fact]
-    public void WithNothingElse_TheFirstWorldByFileNameIsTheDefault()
-    {
-        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve(Worlds(), Guid.NewGuid(), "", Guid.Empty);
+        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve(Worlds(), Guid.NewGuid(), Guid.Empty);
 
         Assert.Equal([WorldA, WorldB, WorldC, WorldD], Ids(choice));
+        Assert.Equal(Guid.Empty, choice.SelectedWorldId);
     }
 
     [Fact]
     public void ARememberedWorldThatMatchesNoWorld_IsIgnored()
     {
-        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve(Worlds(), CutsceneId, "b.world", Guid.NewGuid());
+        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve(Worlds(), CutsceneId, Guid.NewGuid());
 
-        Assert.Equal(WorldC, choice.Default.WorldId);
+        Assert.Equal(WorldC, choice.SelectedWorldId);
         Assert.Equal(4, choice.Worlds.Count);
     }
 
     [Fact]
-    public void AProjectWithoutWorld_HasNoChoice()
+    public void AProjectWithoutWorld_UsesNeutralPreview()
     {
-        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve([], CutsceneId, "a.world", WorldA);
+        CutscenePreviewWorldChoice choice = CutscenePreviewWorldResolver.Resolve([], CutsceneId, WorldA);
 
-        Assert.False(choice.HasWorld);
+        Assert.Equal(Guid.Empty, choice.SelectedWorldId);
         Assert.Empty(choice.Worlds);
     }
 
@@ -96,6 +98,70 @@ public sealed class CutscenePreviewWorldResolverTests : IDisposable
     }
 
     [Fact]
+    public void TheSampleKeepsItsDemoButPlaysAndScrubsTheUnboundCutsceneInAFreshNeutralWorld()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        string sample = Path.Combine(root.FullName, "Projects", "SkinnedAnimationSample");
+        var entries = Assert.IsType<JArray>(JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")))["asset_infos"]);
+        var worlds = entries.Where(entry => (string?)entry["asset_type"] == "world").Select(entry =>
+        {
+            string fileName = (string)entry["file_name"]!;
+            string path = Path.Combine(sample, fileName);
+            using var startup = File.OpenText(path);
+            using var bindings = File.OpenText(path);
+            return new CutscenePreviewWorldCandidate(Guid.Parse((string)entry["id"]!), fileName,
+                CutscenePreviewWorldResolver.ReadStartupCutsceneAssetId(startup),
+                CutscenePreviewWorldResolver.ReadBoundCutsceneAssetIds(bindings));
+        }).ToArray();
+        Guid approach = Guid.Parse((string)entries.Single(entry => (string?)entry["name"] == "Approach")["id"]!);
+        Guid unbound = Guid.Parse((string)entries.Single(entry => (string?)entry["name"] == "UnboundPreview")["id"]!);
+        Assert.Equal("DemoWorld.world", worlds.Single(world => world.WorldId ==
+            CutscenePreviewWorldResolver.Resolve(worlds, approach, Guid.Empty).SelectedWorldId).FileName);
+        Assert.Equal(Guid.Empty, CutscenePreviewWorldResolver.Resolve(worlds, unbound, Guid.Empty).SelectedWorldId);
+
+        var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
+        typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(runtime, new GameComponentCollection());
+        typeof(CasaEngineGame).GetField($"<{nameof(CasaEngineGame.PhysicsSystemComponent)}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(runtime, new PhysicsSystemComponent(runtime));
+        typeof(CasaEngineGame).GetField($"<{nameof(CasaEngineGame.AssetContentManager)}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(runtime, new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, sample, _ => null) });
+
+        using var session = new CutscenePreviewSession(runtime);
+        Assert.True(session.SetNeutralWorld(), session.Error);
+        var openingWorld = session.World;
+        var asset = new CutsceneAsset();
+        asset.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, "Cutscenes", "UnboundPreview.cutscene"))));
+
+        Assert.True(session.Play(asset), session.Error);
+        Assert.True(session.IsPlaying);
+        Assert.True(session.IsNeutralWorld);
+        Assert.NotSame(openingWorld, session.World);
+        var playedWorld = session.World;
+        session.Tick(new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1d / 30)));
+        Assert.True(session.Seek(asset, 0), session.Error);
+        Assert.NotSame(playedWorld, session.World);
+        Assert.True(session.IsNeutralWorld);
+        Assert.Empty(session.World!.Entities);
+        Assert.Same(GameplayExecutionPolicies.EditorLivePreview, session.World.ExecutionPolicy);
+
+        asset.Roles.Add("actor");
+        Assert.True(session.Play(asset));
+        Assert.Equal(CutsceneRuntimeState.Invalid, session.State);
+        Assert.Contains("actor", session.Error);
+        Assert.False(session.SetWorld(Guid.NewGuid()));
+        Assert.False(session.IsNeutralWorld);
+        Assert.Null(session.World);
+        Assert.Contains("Cannot load the preview world", session.Error);
+    }
+
+    [Fact]
     public void ASettingsFile_RoundTrips()
     {
         var settings = new CutscenePreviewSettings();
@@ -109,7 +175,9 @@ public sealed class CutscenePreviewWorldResolverTests : IDisposable
 
         loaded.SetWorldId(CutsceneId, Guid.Empty);
         loaded.Save(_directory);
-        Assert.Equal(Guid.Empty, CutscenePreviewSettings.Load(_directory).GetWorldId(CutsceneId));
+        var noPreference = CutscenePreviewSettings.Load(_directory).GetWorldId(CutsceneId);
+        Assert.Equal(Guid.Empty, noPreference);
+        Assert.Equal(WorldC, CutscenePreviewWorldResolver.Resolve(Worlds(), CutsceneId, noPreference).SelectedWorldId);
     }
 
     [Fact]
@@ -142,24 +210,21 @@ public sealed class CutscenePreviewWorldResolverTests : IDisposable
     [Fact]
     public void ADemoWorldThatBindsTheCutscene_ComesAfterTheRememberedWorld_AndBeforeItsStartupWorld()
     {
-        Assert.Equal(
-            [WorldD, DemoWorld, WorldC, WorldB],
-            Ids(CutscenePreviewWorldResolver.Resolve(WorldsWithADemo(), CutsceneId, "b.world", WorldD)));
-        Assert.Equal(
-            [DemoWorld, WorldC, WorldB, WorldD],
-            Ids(CutscenePreviewWorldResolver.Resolve(WorldsWithADemo(), CutsceneId, "b.world", Guid.Empty)));
+        var remembered = CutscenePreviewWorldResolver.Resolve(WorldsWithADemo(), CutsceneId, WorldD);
+        Assert.Equal(WorldD, remembered.SelectedWorldId);
+        var automatic = CutscenePreviewWorldResolver.Resolve(WorldsWithADemo(), CutsceneId, Guid.Empty);
+        Assert.Equal(DemoWorld, automatic.SelectedWorldId);
     }
 
     [Fact]
     public void ADemoWorldThatBindsAnotherCutscene_KeepsItsOrdinaryRank()
     {
-        Assert.Equal(
-            [WorldB, WorldD, DemoWorld],
-            Ids(CutscenePreviewWorldResolver.Resolve(
-                [new(WorldD, "d.world", Guid.Empty), new(DemoWorld, "z-demo.world", Guid.Empty, new[] { Guid.NewGuid() }), new(WorldB, "b.world", Guid.Empty)],
-                CutsceneId,
-                "b.world",
-                Guid.Empty)));
+        var choice = CutscenePreviewWorldResolver.Resolve(
+            [new(WorldD, "d.world", Guid.Empty), new(DemoWorld, "z-demo.world", Guid.Empty, new[] { Guid.NewGuid() }), new(WorldB, "b.world", Guid.Empty)],
+            CutsceneId,
+            Guid.Empty);
+        Assert.Equal([WorldB, WorldD, DemoWorld], Ids(choice));
+        Assert.Equal(Guid.Empty, choice.SelectedWorldId);
     }
 
     private const string DemoWorldJson = """
