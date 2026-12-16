@@ -83,7 +83,7 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
 
 ## Phase 2 — Édition et recette
 
-### ⏳ T2.1 — Exposer le chemin et compléter la démo
+### 🧪 T2.1 — Exposer le chemin et compléter la démo
 
 - Objectif : éditer et sauvegarder le chemin, constater son effet dans la démo existante et documenter le contrat.
 - Fichiers : `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs`, `CasaEngine.Tests/Editor/Inspector/VisualEffectAssetInspectorPanelTests.cs`, `CasaEngine.Tests/EditorServices/Effects/VisualEffectPreviewPlaybackTests.cs`, `CasaEngine.Demos/Demos/EffectAssetDemo.cs`, `docs/engine/visual-effects.md`, `docs/engine/demos-check-notes.md`.
@@ -93,6 +93,7 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
   3. Compléter `EffectAssetDemo` avec une cible enfant visible et un élément ancré dessus. Documenter en anglais le format, la vérification manuelle et les limites de l'aperçu.
 - Validation : sauvegarde/relecture du champ pour les deux usages, sans perte lors d'une édition voisine ; aperçu vérifié avec une doublure correcte et une autre sans descendant ; build de l'éditeur, tests ciblés d'inspecteur et d'aperçu, puis validation globale et recette visuelle.
 - Commit : `feat(editor): expose visual effect child targets`
+- Validation du 2026-12-16 : les deux solutions compilent sans erreur ; 37 tests ciblés et 12 901 tests au total réussissent ; zéro violation documentaire. Dans la démo, les opacités parent/enfant sont 1/1, 1/0,5 et 1/0 aux pas 0, 7 et 14. Aux pas 7 et 14, les captures montrent le parent visible, le repère à X de l'enfant et Y + 1,65, et l'enfant fondu puis absent. Une seconde lecture reproduit les étincelles. Reste la recette de l'auteur (O3).
 
 ---
 
@@ -102,6 +103,7 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
 |---|---|---|
 | O1 | Contrat P1 approuvé par l'auteur le 2026-12-16, pose logique et affichage non interpolé compris. | T1.1, T2.1 |
 | O2 | Clos : les trois échecs initiaux venaient d'une fixture qui inscrivait la racine directement dans `World.Entities`, sans faire entrer sa hiérarchie. Les tests de cible enfant passent par l'entrée normale du moteur ; le contrôle de présence reste inchangé pour les cibles sans chemin. | T1.1 |
+| O3 | Recette visuelle de l'auteur : démo et aperçu avec une doublure valide puis sans le descendant. ADR-0334 reste `Proposed` jusque-là. | T2.1 |
 
 ## Hors périmètre
 

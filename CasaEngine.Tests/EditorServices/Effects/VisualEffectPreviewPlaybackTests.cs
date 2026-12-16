@@ -6,6 +6,8 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Cutscenes;
 using Microsoft.Xna.Framework;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -145,6 +147,50 @@ public sealed class VisualEffectPreviewPlaybackTests
     }
 
     [Fact]
+    public void Child_Targets_Use_The_StandIns_Hierarchy_Or_Report_The_Missing_Child()
+    {
+        using var fixture = new Fixture();
+        var standIn = new Entity { Name = "Stand-in", RootComponent = new StaticModelComponent { LocalPosition = new Vector3(3f, 0f, 0f) } };
+        var rig = new Entity { Name = "Rig", RootComponent = new StaticModelComponent() };
+        var lamp = new SkinnedMeshComponent
+        {
+            LocalPosition = new Vector3(2f, 0f, 0f),
+            SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh(),
+        };
+        standIn.AddChild(rig);
+        rig.AddChild(new Entity { Name = "Lamp", RootComponent = lamp });
+        var incomplete = new Entity { Name = "Incomplete", RootComponent = new StaticModelComponent() };
+        incomplete.AddChild(new Entity { Name = "Rig", RootComponent = new StaticModelComponent() });
+        fixture.World.AddEntity(standIn);
+        fixture.World.AddEntity(incomplete);
+        fixture.World.Update(0f);
+
+        VisualEffectAsset effect = fixture.Effect(1.0);
+        var mesh = Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]);
+        mesh.Anchor = new EffectAnchorData { Target = "$anchor", ChildPath = "Rig/Lamp" };
+        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Step);
+        opacity.AddNumberKey(0.0, 0.25f);
+        var bound = new VisualEffectBoundMeshesElement { Target = "$body", ChildPath = "Rig/Lamp" };
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
+        effect.Elements.Add(bound);
+        Assert.Equal(["anchor", "body"], VisualEffectAssetEditing.CollectRoles(effect));
+
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Target = standIn };
+        Assert.True(playback.Start(effect), playback.Failure);
+        Assert.Equal(0.25f, lamp.Opacity);
+        Assert.Equal(5f, Assert.Single(fixture.Elements()).RootComponent.Position.X);
+
+        playback.Stop();
+        Assert.Equal(1f, lamp.Opacity);
+        playback.Target = incomplete;
+        Assert.False(playback.Start(effect));
+        Assert.Contains("$anchor", playback.Failure);
+        Assert.Contains("Rig/Lamp", playback.Failure);
+        Assert.Contains("segment 'Lamp' was not found", playback.Failure);
+        Assert.Empty(fixture.Elements());
+    }
+
+    [Fact]
     public void Stop_EmptiesTheWorldOfTheElements()
     {
         using var fixture = new Fixture();
@@ -167,6 +213,7 @@ public sealed class VisualEffectPreviewPlaybackTests
         public Fixture()
         {
             var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+            game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
             typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, new GameComponentCollection());
             var manager = new AssetContentManager
             {

@@ -955,6 +955,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "Target",
             "The name of an entity of the world, or a $role.");
         group.Property(
+            "child_path",
+            ElementProperty<VisualEffectBoundMeshesElement, string>(
+                index, "Bound child path", e => e.ChildPath ?? string.Empty, (e, value) => e.ChildPath = OptionalChildPath(value), string.Empty),
+            "Child path",
+            "Case-sensitive child names separated by '/'. Empty: the target itself.");
+        group.Property(
             "filter",
             ElementProperty<VisualEffectBoundMeshesElement, string>(index, "Bound component filter", e => e.ComponentNameFilter ?? string.Empty, (e, value) => e.ComponentNameFilter = NullIfEmpty(value), string.Empty),
             "Component filter",
@@ -1003,11 +1009,20 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 AnchorProperty(index, "Anchor target", a => a.Target ?? string.Empty, (a, value) => a.Target = value.Trim(), string.Empty),
                 "Target",
                 "The name of an entity of the world, or a $role.");
+            if (!data.Position.HasValue && data.Targets.Count == 0)
+            {
+                anchor.Property(
+                    "child_path",
+                    AnchorProperty(index, "Anchor child path", a => a.ChildPath ?? string.Empty, (a, value) => a.ChildPath = OptionalChildPath(value), string.Empty),
+                    "Child path",
+                    "Case-sensitive child names separated by '/'. Empty: the target itself.");
+            }
+
             anchor.Property(
                 "bone",
                 AnchorProperty(index, "Anchor bone", a => a.Bone ?? string.Empty, (a, value) => a.Bone = NullIfEmpty(value), string.Empty),
                 "Bone",
-                "A joint of the target. Empty: the root of the target.");
+                "A joint of the resolved entity. Empty: its root.");
         }
 
         if (data.Targets.Count > 0)
@@ -1455,6 +1470,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         anchor.Position = null;
         anchor.Target = null;
+        anchor.ChildPath = null;
         anchor.Bone = null;
         anchor.Targets.Clear();
         switch (source)
@@ -1496,6 +1512,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     }
 
     private static string? NullIfEmpty(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? OptionalChildPath(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static Vector3 RoundVector(Vector3 value) => new(MathF.Round(value.X, 4), MathF.Round(value.Y, 4), MathF.Round(value.Z, 4));
 
