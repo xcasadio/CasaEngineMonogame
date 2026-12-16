@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Primitives.ThreeD;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering.Models;
@@ -22,7 +23,7 @@ namespace CasaEngine.Demos.Demos;
 /// a bone that moves (the hand of the running character), and a damped return to a rest pose whose gap to the rest eye is
 /// halved at every step.
 /// <para/>
-/// The cutscene runs on a clock the demo advances at 15 steps per second. The director poses the camera at each of its steps,
+/// The cutscene runs on a clock the demo advances at 5 steps per second. The director poses the camera at each of its steps,
 /// after the coroutines of that step; the characters and the camera are drawn interpolated between their steps (ADR-0323), the
 /// demo attaches the camera to the same <see cref="RenderInterpolationClock"/> and commits it right after its steps.
 /// <para/>
@@ -32,7 +33,7 @@ namespace CasaEngine.Demos.Demos;
 /// </summary>
 public sealed class CutsceneCameraShotDemo : Demo
 {
-    private const int StepsPerSecond = 15;
+    private const int StepsPerSecond = 5;
     private const string FirstName = "ShotFirst";
     private const string SecondName = "ShotSecond";
     private const string CameraName = "ShotCamera";
@@ -59,19 +60,21 @@ public sealed class CutsceneCameraShotDemo : Demo
     private double _accumulatedSeconds;
     private bool _autoPlayPending;
     private bool _cameraAttached;
+    private bool _sampleClipAnchorPoses = true;
+    private bool _hasPlayed;
     private int _restartCountdown = -1;
     private string _poseText = string.Empty;
 
     public override string Title => "Cutscene camera shot demo";
 
     public override string Description =>
-        "Two skinned characters framed by CameraShot actions on a clock the demo advances at 15 steps per second: a cut on the " +
+        "Two skinned characters framed by CameraShot actions on a clock the demo advances at 5 steps per second: a cut on the " +
         "first one, an ease to the second, a shot that follows the moving hand of the second one, then a damped return to a rest " +
         "pose whose gap is halved at every step.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
-        DemoControl.ForActions("restart the play from the start", "Cutscene.Restart"),
+        DemoControl.ForActions("restart and switch anchor sampling on or off", "Cutscene.Restart"),
         DemoControl.ForActions("stop the play where it is", "Cutscene.Stop"),
         DemoControl.ForActions("turn the render interpolation off or on", "Ik.Toggle"),
     };
@@ -83,6 +86,7 @@ public sealed class CutsceneCameraShotDemo : Demo
         "The third shot follows the right hand of the second character, which moves with its running clip; the eye reads its anchor once.",
         "The last shot goes back to a fixed rest pose with a damped transition: the gap to the rest eye is halved at every step.",
         "The shots are live: between two shots the camera keeps following the anchors of the last one.",
+        "Each play alternates step-sampled anchors and the default current pose; the overlay names the active mode.",
     };
 
     public override string DocumentationPath => "docs/engine/cutscene_commandes_sequentielles_async_coroutine.md";
@@ -99,7 +103,7 @@ public sealed class CutsceneCameraShotDemo : Demo
         // The clock the characters and the camera are drawn on: advanced and committed by the demo, never by the world.
         _clock = _world.RuntimeSystems.CreateRenderInterpolationClock(1d / StepsPerSecond);
         _clock.AdvancesWithWorld = false;
-        _director = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
+        _director = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond, _sampleClipAnchorPoses);
         _director.RenderInterpolationClock = _clock;
         _director.EventRaised += OnEvent;
         _director.Ended += OnEnded;
@@ -159,7 +163,7 @@ public sealed class CutsceneCameraShotDemo : Demo
             _clock.IsEnabled = !_clock.IsEnabled;
         }
 
-        // The game's own clock: whole steps of 1/15 s, the remainder kept for the next frame.
+        // The game's own clock: whole steps, the remainder kept for the next frame.
         _accumulatedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
         _clock.Advance(gameTime.ElapsedGameTime.TotalSeconds);
         double stepSeconds = 1d / StepsPerSecond;
@@ -193,6 +197,7 @@ public sealed class CutsceneCameraShotDemo : Demo
         _traceText.Append("=== Camera shots, ").Append(StepsPerSecond).Append(" steps per second, step ")
             .Append(_director.PlayElapsedFrames)
             .Append(_clock is { IsEnabled: true } ? ", interpolated ===" : ", by steps ===").AppendLine();
+        _traceText.Append("clip anchor sampling: ").AppendLine(_sampleClipAnchorPoses ? "ON" : "OFF (default)");
         _traceText.AppendLine(_poseText);
         for (int index = 0; index < _trace.Count; index++)
         {
@@ -233,6 +238,8 @@ public sealed class CutsceneCameraShotDemo : Demo
         _accumulatedSeconds = 0d;
         _autoPlayPending = false;
         _cameraAttached = false;
+        _sampleClipAnchorPoses = true;
+        _hasPlayed = false;
         _restartCountdown = -1;
     }
 
@@ -348,7 +355,19 @@ public sealed class CutsceneCameraShotDemo : Demo
         }
 
         _restartCountdown = -1;
-        _director.Stop();
+        if (_hasPlayed)
+        {
+            _director.EventRaised -= OnEvent;
+            _director.Ended -= OnEnded;
+            _world.RuntimeSystems.ReleaseCutsceneDirector(_director);
+            _sampleClipAnchorPoses = !_sampleClipAnchorPoses;
+            _director = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond, _sampleClipAnchorPoses);
+            _director.RenderInterpolationClock = _clock;
+            _director.EventRaised += OnEvent;
+            _director.Ended += OnEnded;
+        }
+
+        _hasPlayed = true;
         ResetPose();
         _director.Play(_asset);
     }
@@ -377,6 +396,14 @@ public sealed class CutsceneCameraShotDemo : Demo
         Vector3 camera = _cameraEntity.RootComponent.WorldMatrixWithScale.Translation;
         float gap = Vector3.Distance(camera, RestEye);
         _poseText = $"camera {Format(camera)}  gap to the rest eye {gap.ToString("0.000", CultureInfo.InvariantCulture)}";
+        SkeletonPoseModel pose = _second?.CurrentModelPose;
+        if (pose != null && pose.Skeleton.TryGetJointIndex(HandBone, out int joint)
+            && _cameraEntity.RootComponent is PerspectiveCameraComponent cameraComponent
+            && cameraComponent.KeptTarget is Vector3 target)
+        {
+            Vector3 hand = Vector3.Transform(pose.GetTransform(joint).Translation, _second.WorldMatrixWithScale);
+            _poseText += $"\nfocus {Format(target)}  current hand {Format(hand)}";
+        }
     }
 
     private static string Format(Vector3 value)

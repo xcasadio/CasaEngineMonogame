@@ -1,7 +1,7 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `c8089e264`
+> **Verified against:** `6ddade01d` (runtime)
 > **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 36 actions (the camera shot and the visual effect included), their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), extra directors, directors on a game-driven clock, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`, `SetVisibleCutsceneActionData`, `FadeEntityCutsceneActionData`, `PlayEffectCutsceneActionData`), `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`, `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
@@ -524,6 +524,10 @@ A transition goes from the live value of the point to its new value; a followed 
 
 **When it is posed.** Like camera tracks: on a director on a game-driven clock, in `Step()` after the coroutines (so the pose of step k uses the bones of step k); under the director of the world, at the end of `World.Update`. The render interpolation restarts at a cut. A shot allocates nothing when it is posed. At the end of a play the camera keeps its last pose and last target; the last shot is posed one more time at that end, so a play chained by `Ended` does not lose it.
 
+**Clip anchors at whole steps (ADR-0333).** Create the director that plays the clip with `world.RuntimeSystems.CreateCutsceneDirector(15, sampleClipAnchorPoses: true)`. Its `PlayClip` samples a separate bone pose at `start + step / rate * speed`, without seeking or changing playback. A `CameraShot` reads it for both the first bone anchor and a followed anchor; all other bone consumers keep reading `CurrentModelPose`. The existing overloads leave sampling off. Sampling does not require a render clock and does not change rendering. When clip and shot use different directors, advance the clip producer first.
+
+The sample uses the clip's loop period, stays just below the duration until the end step, then takes the exact duration. It remains available when the director stops or is released while that clip stays frozen. A different animation, model, seek, resume, advance, or incompatible pose invalidates it. A later compatible driven step may sample again. Without a usable sample, including during a fade, graph, active animation layer, bone constraint, foot lock or `RootMotionMode.Apply`, the shot reads `CurrentModelPose`. In `Apply`, the entity's world position is not sampled at the anchor time. `CutsceneCameraShotDemo` alternates the option at each restart and displays the camera focus and current hand.
+
 **Tracks.** A shot stops a camera track that plays on the same camera, and a `Play` of a track on that camera ends the live shot.
 
 **Failures.** The play ends `Failed`, with a message that begins with `CameraShot:`, when the entity is missing, has no `PerspectiveCameraComponent` or has a parent, or when an anchor entity is missing, is the camera itself, has no root component or has no usable bone. A source that is lost while following (entity removed, bone no longer readable) keeps the last value of the point, with one warning. The validator refuses a missing `entity`, no `eye` and no `focus`, a point without exactly one of `position`, `target` and `targets`, `bone` without `target`, a negative `seconds`, a `damp` without a positive `half_life_seconds`, empty parameter names, values that are not finite, and an undeclared `$role`. Format errors (a value of the wrong type) are named by their key, for example `eye.follow`.
@@ -536,7 +540,7 @@ A transition goes from the live value of the point to its new value; a followed 
 - No orbit (angle, radius and height varying around a point), no animated field of view or roll, no priority mixer of several virtual cameras, no camera collision.
 - The centre of `targets` is the mean of the roots, not a bounding box.
 - The offset is in world axes; it follows the rotation of an entity only through the play parameters.
-- Demo: `CutsceneCameraShotDemo` (cut, ease, a followed bone, a damped return to rest, on a clock the demo advances at 15 steps per second). Tests: `CameraShotBlendTests`, `CameraShotSerializationTests`, `CameraShotCutsceneActionTests` and `CameraShotEditorTests`.
+- Demo: `CutsceneCameraShotDemo` (cut, ease, a followed bone, a damped return to rest, on a clock the demo advances at 5 steps per second). Tests: `CameraShotBlendTests`, `CameraShotSerializationTests`, `CameraShotCutsceneActionTests` and `CameraShotEditorTests`.
 
 ---
 

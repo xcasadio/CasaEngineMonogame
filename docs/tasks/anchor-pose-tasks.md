@@ -78,7 +78,7 @@ Ces références documentent le découplage et l'ordre d'évaluation, pas une op
 
 ## Phase 2 — Démo et contrat d'utilisation
 
-### ⏳ T2.1 — Montrer la séparation des poses et documenter le réglage
+### 🧪 T2.1 — Montrer la séparation des poses et documenter le réglage
 
 - Objectif : rendre observable la différence entre la position ancrée et celle du modèle dessiné.
 - Fichiers : `CasaEngine.Demos/Demos/CutsceneCameraShotDemo.cs`, `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`.
@@ -87,6 +87,8 @@ Ces références documentent le découplage et l'ordre d'évaluation, pas une op
   2. Documenter l'activation par le producteur, l'ordre entre directeurs, les règles de fin et de repli, ainsi que l'indépendance vis-à-vis de l'horloge de rendu.
 - Validation : lancer la démo et exécuter la validation globale, y compris le passage témoin. Noter séparément les vérifications manuelles encore dues.
 - Commit : `docs(cutscenes): demonstrate step-sampled camera anchors`
+- Validation du 2026-12-16 : les deux solutions sont construites (0 erreur). La démo a été lancée et capturée avec et sans option ; en suivi, le focus affiché diffère de la main courante avec l'option et lui est égal sans elle. Les contrôles numériques de T1 restent valides. Deux passages complets de `CasaEngine.Tests` après modification de la démo donnent chacun 12 901/12 902 : échec à 240 octets d'un test d'allocation physique différent à chaque passage. Le premier réussit isolément et toute la suite passait en T1 ; ces tests physiques sont hors périmètre. Le contrôle documentaire strict n'est pas exploitable : le script en CRLF échoue dans bash et, normalisé en mémoire, ne trouve pas `fd` ni `rg`.
+- Restent à vérifier : une suite complète sans échec, et la recette de l'auteur sur le cadrage initial, le suivi au pas, le mouvement interpolé et le passage témoin. ADR-0333 reste `Proposed` jusqu'à cette recette.
 
 ---
 
