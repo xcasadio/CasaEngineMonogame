@@ -2,11 +2,11 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-16
-- **Source**: this chantier: [Entity hierarchy plan](../tasks/entity-children-tasks.md), D1–D2 and proposals P1–P3. Builds on [ADR-0334](0334-visual-effects-target-child-entities.md).
+- **Source**: this chantier: [Entity hierarchy plan](../tasks/entity-children-tasks.md), D1–D2 and proposals P1–P4. Builds on [ADR-0334](0334-visual-effects-target-child-entities.md).
 
 ## Context
 
-The editor's entity writer (`EditorEntityJsonSerializer.SaveEntity`) saves the entity and its components; `Entity.Load` does not read child entities. A world saves root references by asset ID or embeds an entity using the same writer and reader. Neither path currently persists a child entity tree. This is separate from the existing child scene components inside an entity.
+The editor's entity writer (`EditorEntityJsonSerializer.SaveEntity`) saves the entity and its components; `Entity.Load` does not read child entities. A world saves root references by asset ID or embeds an entity using the same writer and reader. Neither path currently persists a child entity tree. This is separate from the existing child scene components inside an entity. The world editor already supports reparenting ([ADR-0093](0093-editor-remote-control-covers-assets-panels-and-automation.md), P8); moving a root under another entity removes its world reference without saving it as a child. The entity asset editor already displays descendants in its hierarchy panel and saves the same live entity that it adds to the preview world.
 
 `VisualEffectPreviewViewport.TrySetStandIn` spawns an entity asset and binds preview roles to its root. The spawn path already clones descendants if present. The existing preview playback test builds descendants in memory, so it does not demonstrate that a saved stand-in can supply a descendant required by `child_path`.
 
@@ -21,5 +21,7 @@ This follows the composition used by [Unity Prefabs](https://docs.unity.com/en-u
 ## Consequences
 
 - An existing entity asset without `children` loads unchanged and requires no migration. An older reader ignores children in a new asset and should not be used to resave it.
+- A reparented inline entity under an inline parent is saved as part of that parent's tree. A referenced root keeps the hierarchy from its asset, not per-world hierarchy overrides. The editor refuses reparenting that would alter such an instance's hierarchy or turn an asset reference into inline data. If an edit bypasses that check and cannot be represented, saving must fail with a diagnostic before writing rather than silently dropping the edit. Unmodified asset hierarchies are valid in referenced roots.
+- The existing entity asset editor can round-trip descendants and their local transforms through its live preview instance without a new hierarchy editor.
 - The same authored hierarchy can be instantiated in a world or selected in the effect editor. Child names and hierarchy remain part of the `child_path` contract; renaming an entity does not rewrite effects.
 - Child asset references, prefab overrides, new hierarchy editing controls and hot reload of the selected stand-in are outside this decision.
