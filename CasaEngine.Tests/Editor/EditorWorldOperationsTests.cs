@@ -136,17 +136,86 @@ public sealed class EditorWorldOperationsTests : IDisposable
         }
     }
 
-    [Fact]
-    public void ViewportDelete_RejectsReferencedChildrenButAllowsTheRoot()
+    [Theory]
+    [InlineData("add")]
+    [InlineData("duplicate")]
+    [InlineData("delete")]
+    [InlineData("reparent")]
+    [InlineData("viewport delete")]
+    public void Redo_RefusesWhenTheDestinationBecomesReferenced(string operation)
     {
-        var root = new Entity { Name = "Reference" };
-        var child = new Entity { Name = "Child" };
-        root.AddChild(child);
-        EditorWorldEditingService.AddEntityReference(_world, new EntityReference { AssetId = Guid.NewGuid(), Entity = root });
+        var parent = AddEntity("Parent");
+        var child = operation == "add" ? new Entity { Name = "Child" } : AddEntity("Child", operation == "reparent" ? null : parent);
+        Entity affected = child;
+        switch (operation)
+        {
+            case "add":
+                Assert.True(EditorWorldOperations.AddEntity(Context, _world, child, parent, null));
+                break;
+            case "duplicate":
+                affected = child.Clone();
+                Assert.True(EditorWorldOperations.DuplicateEntity(Context, _world, affected, parent, null, source: child));
+                break;
+            case "delete":
+                Assert.True(EditorWorldOperations.DeleteEntity(Context, _world, child));
+                break;
+            case "reparent":
+                Assert.True(EditorWorldOperations.TryReparentEntity(Context, _world, child, parent, out _));
+                break;
+            case "viewport delete":
+                Assert.True(WorldViewportPanel.DeleteEntities(Context, _world, [child]));
+                break;
+        }
 
-        Assert.False(WorldViewportPanel.CanDeleteEntities(_world, [new EntityWorldPlacement(child, root)]));
-        Assert.True(WorldViewportPanel.CanDeleteEntities(_world, [new EntityWorldPlacement(root, null)]));
-        Assert.Same(root, child.Parent);
+        History.Undo();
+        EditorWorldEditingService.LeaveWorld(_world, parent);
+        EditorWorldEditingService.AddEntityReference(_world, new EntityReference { AssetId = Guid.NewGuid(), Entity = parent });
+        var expectedParent = affected.Parent;
+        var expectedChildren = parent.Children.ToArray();
+
+        History.Redo();
+
+        Assert.Same(expectedParent, affected.Parent);
+        Assert.Equal(expectedChildren, parent.Children);
+    }
+
+    [Fact]
+    public void ViewportDelete_RefusesTheChildAndRoundTripsTheReferenceAfterUndoAndRedo()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "casa-viewport-delete-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string previous = EngineEnvironment.ProjectPath;
+        try
+        {
+            EngineEnvironment.ProjectPath = directory;
+            _world.FileName = "world.world";
+            var root = new Entity { Name = "Reference" };
+            root.AddChild(new Entity { Name = "Child" });
+            var assetId = Guid.NewGuid();
+            EditorWorldEditingService.AddEntityReference(_world, new EntityReference { AssetId = assetId, Entity = root });
+            var child = Assert.Single(root.Children);
+            long revision = History.CurrentRevision;
+
+            Assert.False(WorldViewportPanel.DeleteEntities(Context, _world, [child]));
+            Assert.Equal(revision, History.CurrentRevision);
+            Assert.Same(root, child.Parent);
+            Assert.True(WorldViewportPanel.DeleteEntities(Context, _world, [root]));
+            UndoRedo(
+                () => Assert.Empty(EditorEntityJsonSerializer.GetEntityReferences(_world)),
+                () => Assert.Equal(assetId, Assert.Single(EditorEntityJsonSerializer.GetEntityReferences(_world)).AssetId));
+            History.Undo();
+
+            EditorWorldWriter.SaveWorld(_world);
+            var document = JObject.Parse(File.ReadAllText(Path.Combine(directory, "world.world")));
+            var reference = Assert.Single((JArray)document["entity_references"]!);
+            Assert.Equal(assetId, (Guid?)reference["asset_id"]);
+            Assert.Null(reference["entity"]);
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previous;
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]

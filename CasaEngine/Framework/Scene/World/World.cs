@@ -564,6 +564,7 @@ public sealed class World : ObjectBase
         Game = game;
         InitializePhysicsWorldContext();
         LoadContent(AssetCatalog.IsLoaded);
+        game.RuntimeContext?.WorldContentLoaded?.Invoke(this);
     }
 
     private void InitializePhysicsWorldContext()

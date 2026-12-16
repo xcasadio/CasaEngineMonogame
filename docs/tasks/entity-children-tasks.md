@@ -50,7 +50,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
 
 ## Phase 1 — Persister l'arbre et prouver le parcours d'aperçu
 
-### 🚧 T1.1 — Sauvegarder et relire les entités enfants
+### 🧪 T1.1 — Sauvegarder et relire les entités enfants
 
 - Objectif : faire l'aller-retour d'un sous-arbre complet par le sérialiseur et le chargeur existants, y compris depuis l'éditeur d'entité, et empêcher la perte de données lors du reparentage de monde selon P1, P2 et P4.
 - Rôles : exécuteur Copilot (`gpt-6.2-sol`) ; vérificateur Claude Opus (Anthropic).
@@ -68,6 +68,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
 - Commit : `feat(entities): persist child entities in entity assets`
 - Exécution du 2026-12-16 : deux builds Debug réussis ; 37 tests ciblés et 12 941 tests complets réussis. Une première suite a échoué sur un test d'allocation de rendu, réussi isolément puis dans deux suites complètes. Vérification indépendante encore attendue.
 - Revue indépendante du 2026-12-16 : T1.1 réfutée (comparaison avec le fichier courant, diagnostic non capté, duplication de racine refusée et tests manquants). Correction selon D3 ; ajouter la preuve par tests du changement d'asset source, du refus après édition directe, du Redo refusé, du flux réel de suppression dans la vue et de la fixture historique.
+- Correction D3 du 2026-12-16 : l'instantané est pris à l'entrée de l'instance et reste attaché à la référence pour Undo/Redo. `GetReferencedBranchAssetId` est l'unique requête publique ajoutée à `EditorServices` dans ce chantier ; elle sert aux gardes et à la duplication. Les quatre chemins d'éditeur signalent le refus sans perdre le monde ni son historique. Deux builds Debug, 70 tests ciblés et le smoke Play/Pause/Resume/Stop sur une copie avec une référence réelle ont réussi. L'éditeur piloté par le CLI a sauvegardé après modification de la source, joué la nouvelle version, puis refusé Save et Play après modification du descendant, en nommant ce dernier et sans réécriture du monde. Suite finale : 12 950 réussis sur 12 952 ; les deux tests d'allocations intermittents (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `DrawingTheRenderPose_AllocatesNothing`) ont réussi chacun à sa relance isolée. Vérification indépendante et recette auteur encore attendues.
 
 ### 🧪 T1.2 — Valider l'aperçu depuis un asset et fournir la recette
 

@@ -7,6 +7,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.Particles;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -78,9 +79,27 @@ internal static class EditorWorldOperations
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(duplicate);
 
-        if (!CanChangeHierarchy(world, parent) || !CanChangeHierarchy(world, source))
+        if (!CanChangeHierarchy(world, parent) || !CanChangeHierarchy(world, source?.Parent))
         {
             return false;
+        }
+
+        EntityReference duplicateReference = null;
+        if (EditorWorldEditingService.GetReferencedBranchAssetId(world, source) is Guid assetId)
+        {
+            if (world.Game?.AssetContentManager == null)
+            {
+                throw new InvalidOperationException($"Cannot duplicate referenced entity '{source.Name}': no asset content manager is available.");
+            }
+            duplicateReference = EntityReference.CreateFromAssetInfo(new AssetInfo(assetId) { Name = duplicate.Name }, world.Game.AssetContentManager);
+            var duplicateTransform = duplicate.RootComponent?.LocalTransform;
+            duplicate = duplicateReference.Entity;
+            duplicate.Name = duplicateReference.Name;
+            if (duplicateTransform != null)
+            {
+                duplicateReference.InitialLocalTransform.CopyFrom(duplicateTransform);
+                duplicate.RootComponent?.CopyLocalTransformFrom(duplicateTransform);
+            }
         }
 
         var placement = new EntityWorldPlacement(duplicate, parent);
@@ -89,8 +108,16 @@ internal static class EditorWorldOperations
             "Duplicate Entity",
             () =>
             {
-                if (!CanChangeHierarchy(world, parent) || !CanChangeHierarchy(world, source)) return;
-                placement.Enter(world);
+                if (!CanChangeHierarchy(world, parent) || !CanChangeHierarchy(world, source?.Parent)) return;
+                if (duplicateReference != null)
+                {
+                    EditorWorldEditingService.AddEntityReference(world, duplicateReference);
+                    duplicateReference = null;
+                }
+                else
+                {
+                    placement.Enter(world);
+                }
                 select?.Invoke(duplicate);
             },
             () =>
@@ -134,7 +161,7 @@ internal static class EditorWorldOperations
 
     private static bool CanChangeHierarchy(World world, Entity entity)
     {
-        if (!EditorWorldEditingService.IsInReferencedBranch(world, entity))
+        if (EditorWorldEditingService.GetReferencedBranchAssetId(world, entity) == null)
         {
             return true;
         }
@@ -198,13 +225,11 @@ internal static class EditorWorldOperations
             "Reparent Entity",
             () =>
             {
-                MoveEntity(world, entity, newParent);
-                select?.Invoke(entity);
+                if (MoveEntity(world, entity, newParent)) select?.Invoke(entity);
             },
             () =>
             {
-                MoveEntity(world, entity, previousParent);
-                select?.Invoke(entity);
+                if (MoveEntity(world, entity, previousParent)) select?.Invoke(entity);
             });
         return true;
     }
@@ -216,8 +241,8 @@ internal static class EditorWorldOperations
             return "The entity already has this parent.";
         }
 
-        if (EditorWorldEditingService.IsInReferencedBranch(world, entity) ||
-            EditorWorldEditingService.IsInReferencedBranch(world, newParent))
+        if (EditorWorldEditingService.GetReferencedBranchAssetId(world, entity) != null ||
+            EditorWorldEditingService.GetReferencedBranchAssetId(world, newParent) != null)
         {
             return "Cannot change a referenced hierarchy. Edit the source entity asset or keep the reference at the world root.";
         }
@@ -243,25 +268,26 @@ internal static class EditorWorldOperations
         return null;
     }
 
-    private static void MoveEntity(World world, Entity entity, Entity parent)
+    private static bool MoveEntity(World world, Entity entity, Entity parent)
     {
         // Undo and Redo replay the move: check again, a later edit may have made it a cycle (Entity.AddChild checks nothing).
         if (ReferenceEquals(entity.Parent, parent))
         {
-            return;
+            return false;
         }
 
         string error = CheckReparent(world, entity, parent);
         if (error != null)
         {
             CasaEngine.Core.Logging.Logs.WriteWarning($"[Editor] Reparent of '{entity.Name}' skipped: {error}");
-            return;
+            return false;
         }
 
         // Leaving destroys the entity; its enabled and visible flags come back after it has entered under its new
         // parent (ADR-0252), so the move keeps the entity's own state.
         var flags = EditorWorldEditingService.LeaveWorld(world, entity);
         EditorWorldEditingService.EnterWorld(world, entity, parent, flags);
+        return true;
     }
 
     /// <summary>

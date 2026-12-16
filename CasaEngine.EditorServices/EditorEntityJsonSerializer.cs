@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
@@ -19,6 +20,41 @@ internal static class EditorEntityJsonSerializer
 {
     private static readonly FieldInfo? WorldEntityReferencesField = typeof(World).GetField("_entityReferences", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly FieldInfo? StaticSpriteDataField = typeof(StaticSpriteComponent).GetField("_spriteData", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly ConditionalWeakTable<EntityReference, JObject> LoadedReferenceSnapshots = new();
+
+    internal static void CaptureLoadedReferences(World world)
+    {
+        if (!world.ExecutionPolicy.IsEditorPreview)
+        {
+            return;
+        }
+
+        foreach (var reference in GetEntityReferences(world))
+        {
+            CaptureLoadedReference(reference);
+        }
+    }
+
+    internal static void CaptureLoadedReference(EntityReference reference)
+    {
+        if (reference.AssetId != Guid.Empty && reference.Entity != null)
+        {
+            LoadedReferenceSnapshots.GetValue(reference, static loaded => CaptureReferenceState(loaded.Entity));
+        }
+    }
+
+    private static JObject CaptureReferenceState(Entity entity)
+    {
+        var state = new JObject();
+        SaveEntity(entity, state);
+        // The world reference envelope already persists the root's transform.
+        if (state["root_component"] is JObject root)
+        {
+            root.Remove("local_transform");
+            root.Remove("coordinates");
+        }
+        return state;
+    }
 
     public static void SaveWorld(World world, JObject node)
     {
@@ -36,21 +72,19 @@ internal static class EditorEntityJsonSerializer
                 continue;
             }
 
-            if (world.Game?.AssetContentManager == null)
+            string referenceName = reference.Entity?.Name ?? reference.Name;
+            if (!LoadedReferenceSnapshots.TryGetValue(reference, out var expected))
             {
-                throw new InvalidOperationException($"Cannot verify referenced entity '{reference.Name}' ({reference.AssetId}) before saving.");
+                throw new InvalidOperationException($"Cannot verify referenced entity '{referenceName}' ({reference.AssetId}): its loaded state was not captured.");
             }
 
-            var source = world.Game.AssetContentManager.LoadCopy<Entity>(reference.AssetId);
-            var expected = new JObject();
-            var actual = new JObject();
-            SaveEntity(source, expected);
-            SaveEntity(reference.Entity, actual);
-            NormalizeEntityIds(expected);
-            NormalizeEntityIds(actual);
-            if (!JToken.DeepEquals(expected["children"] ?? new JArray(), actual["children"] ?? new JArray()))
+            var actual = CaptureReferenceState(reference.Entity);
+            // Like the root transform, the instance name is written in the reference envelope.
+            actual["name"] = expected["name"]?.DeepClone();
+            if (!JToken.DeepEquals(expected, actual))
             {
-                throw new InvalidOperationException($"Referenced entity '{reference.Name}' ({reference.AssetId}) has unsaved child changes. Edit the source entity asset instead.");
+                string changedEntity = FindChangedEntity(expected, actual);
+                throw new InvalidOperationException($"Referenced entity '{referenceName}' ({reference.AssetId}) has changes to '{changedEntity}' that cannot be saved in the world. Undo the changes and edit the source entity asset instead.");
             }
         }
 
@@ -173,41 +207,29 @@ internal static class EditorEntityJsonSerializer
         }
     }
 
-    private static void NormalizeEntityIds(JObject entity)
+    private static string FindChangedEntity(JObject expected, JObject actual)
     {
-        entity.Remove("id");
-        if (entity["root_component"] is JObject root)
+        string name = (string?)actual["name"] ?? (string?)expected["name"] ?? "<unnamed>";
+        foreach (var property in actual.Properties())
         {
-            NormalizeComponentIds(root);
-        }
-
-        if (entity["components"] is JArray components)
-        {
-            foreach (var component in components.OfType<JObject>())
+            if (property.Name != "children" && !JToken.DeepEquals(expected[property.Name], property.Value))
             {
-                NormalizeComponentIds(component);
+                return name;
             }
         }
 
-        if (entity["children"] is JArray children)
+        if (expected["children"] is JArray expectedChildren && actual["children"] is JArray actualChildren)
         {
-            foreach (var child in children.OfType<JObject>())
+            for (int i = 0; i < Math.Min(expectedChildren.Count, actualChildren.Count); i++)
             {
-                NormalizeEntityIds(child);
+                if (!JToken.DeepEquals(expectedChildren[i], actualChildren[i]))
+                {
+                    return $"{name}/{FindChangedEntity((JObject)expectedChildren[i], (JObject)actualChildren[i])}";
+                }
             }
         }
-    }
 
-    private static void NormalizeComponentIds(JObject component)
-    {
-        component.Remove("id");
-        if (component["children_component"] is JArray children)
-        {
-            foreach (var child in children.OfType<JObject>())
-            {
-                NormalizeComponentIds(child);
-            }
-        }
+        return name;
     }
 
     private static void AddGameplayProxyState(IGameplayProxy? proxy, JObject? pendingState, JObject node)
@@ -301,7 +323,13 @@ internal static class EditorEntityJsonSerializer
         }
         else
         {
-            node.Add("name", entityReference.Name);
+            string? name = entityReference.Name;
+            if (LoadedReferenceSnapshots.TryGetValue(entityReference, out var loaded)
+                && !string.Equals((string?)loaded["name"], entityReference.Entity.Name, StringComparison.Ordinal))
+            {
+                name = entityReference.Entity.Name;
+            }
+            node.Add("name", name);
 
             var initialLocalTransformNode = new JObject();
             entityReference.InitialLocalTransform.Save(initialLocalTransformNode);

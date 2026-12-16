@@ -206,12 +206,17 @@ internal static class EditorRemoteEditCommands
                 Entity source = EditorRemoteReadCommands.RequireEntity(host, call.GetGuid("entity_id"));
                 Entity duplicate = source.Clone();
                 duplicate.Name = EditorRemoteValidation.ValidateEntityName(TruncateName(source.Name + " Copy"));
+                Guid duplicateId = Guid.Empty;
 
-                if (!EditorWorldOperations.DuplicateEntity(WorldContext, world, duplicate, source.Parent, source, e => host.Select(e, null), source))
+                if (!EditorWorldOperations.DuplicateEntity(WorldContext, world, duplicate, source.Parent, source, e =>
+                    {
+                        duplicateId = e.Id;
+                        host.Select(e, null);
+                    }, source))
                 {
                     throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
                 }
-                Completed(call, host, new { entity_id = duplicate.Id });
+                Completed(call, host, new { entity_id = duplicateId });
             }));
 
         registry.Register(new EditorRemoteCommand(

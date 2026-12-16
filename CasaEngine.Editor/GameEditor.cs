@@ -1282,7 +1282,7 @@ public partial class GameEditor : Game, IObservableUpdate
             throw new InvalidOperationException("The editor runtime could not resolve the shared graphics device service.");
         }
 
-        _editorRuntimeContext = GameSettings.CreateRuntimeContext();
+        _editorRuntimeContext ??= GameSettings.CreateRuntimeContext();
         if (_automationOptions.HasAutomation)
         {
             ApplyAutomationProjectDirectory();
@@ -1434,7 +1434,9 @@ public partial class GameEditor : Game, IObservableUpdate
             return false;
         }
 
-        bool reloaded = EditorScriptReloadCoordinator.TryRebuildAndReload(PrepareWorldsForScriptReload);
+        bool reloaded = TryPersistWorld(
+            () => EditorScriptReloadCoordinator.TryRebuildAndReload(PrepareWorldsForScriptReload),
+            error => ShowWorldPersistenceError("Reload Scripts", error));
         if (reloaded)
         {
             // Materialize the reloaded edit world right away so a play session that
@@ -1452,22 +1454,28 @@ public partial class GameEditor : Game, IObservableUpdate
     private void PrepareWorldsForScriptReload()
     {
         var gameManager = _editorRuntime?.GameManager;
-        var world = gameManager?.CurrentWorld;
-        if (gameManager == null || world == null)
+        if (gameManager != null)
+        {
+            PrepareWorldsForScriptReload(gameManager, () => _editorHistory.Clear(
+                new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport)));
+        }
+    }
+
+    internal static void PrepareWorldsForScriptReload(GameManager gameManager, Action clearWorldHistory)
+    {
+        var world = gameManager.CurrentWorld;
+        if (world == null)
         {
             return;
         }
 
         var snapshot = EditorWorldPlaySnapshot.Capture(world);
-        string worldFileName = world.FileName;
+        var reloadedWorld = EditorWorldPlaySnapshot.CreatePlayWorld(snapshot, world.FileName);
 
         // Undo entries reference entities of the old world (and their script proxies):
         // they must not survive the assembly swap.
-        _editorHistory.Clear(new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport));
-
+        clearWorldHistory();
         world.Clear();
-
-        var reloadedWorld = EditorWorldPlaySnapshot.CreatePlayWorld(snapshot, worldFileName);
         gameManager.SetWorldToLoad(reloadedWorld);
     }
 
@@ -1481,7 +1489,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 return;
             }
 
-            PlayModeService.TryStartPlay();
+            TryPersistWorld(PlayModeService.TryStartPlay, error => ShowWorldPersistenceError("Play Mode", error));
         }
         catch (Exception ex)
         {
@@ -2999,7 +3007,7 @@ public partial class GameEditor : Game, IObservableUpdate
             CloseAllDocumentsOfCurrentProject();
             try
             {
-                EditorProjectAuthoringService.LoadProject(fileName);
+                EditorProjectAuthoringService.LoadProject(fileName, _editorRuntimeContext ??= GameSettings.CreateRuntimeContext());
             }
             catch (Exception ex)
             {
@@ -3016,7 +3024,7 @@ public partial class GameEditor : Game, IObservableUpdate
             CloseAllDocumentsOfCurrentProject();
             try
             {
-                EditorProjectAuthoringService.CreateProject(projectName, path);
+                EditorProjectAuthoringService.CreateProject(projectName, path, _editorRuntimeContext ??= GameSettings.CreateRuntimeContext());
             }
             catch (Exception ex)
             {
@@ -3038,18 +3046,40 @@ public partial class GameEditor : Game, IObservableUpdate
         action();
     }
 
-    private void SaveCurrentProject()
+    private bool SaveCurrentProject() =>
+        TryPersistWorld(SaveCurrentProjectCore, error => ShowWorldPersistenceError("Save Project", error));
+
+    internal static bool TryPersistWorld(Func<bool> operation, Action<string> reportRefusal)
+    {
+        try
+        {
+            return operation();
+        }
+        catch (InvalidOperationException exception)
+        {
+            reportRefusal(exception.Message);
+            return false;
+        }
+    }
+
+    private void ShowWorldPersistenceError(string title, string error)
+    {
+        Logs.WriteError($"{title}: {error}");
+        _messageBoxes.ShowMessage(title, error);
+    }
+
+    private bool SaveCurrentProjectCore()
     {
         if (_playModeService?.IsPlaySessionActive == true)
         {
             Logs.WriteWarning("Play mode is active: stop the play session before saving the project.");
-            return;
+            return false;
         }
 
         if (string.IsNullOrWhiteSpace(EditorProjectSession.CurrentProjectFilePath))
         {
             Logs.WriteWarning("No project is currently loaded.");
-            return;
+            return false;
         }
 
         SaveSelectedAnimation2dInspector();
@@ -3081,6 +3111,7 @@ public partial class GameEditor : Game, IObservableUpdate
             Logs.WriteWarning("A game mode could not be saved: the world stays modified.");
         }
         Logs.WriteInfo($"Project saved: {EditorProjectSession.CurrentProjectFilePath}");
+        return gameModesSaved;
     }
 
     private void SaveSelectedAnimation2dInspector()
@@ -5654,21 +5685,18 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>Saves the project and the world, for the Save answer of the questions that would otherwise lose the world's
-    /// changes. False, with a warning already logged, when the world is still modified afterwards.</summary>
+    /// changes. False, with a diagnostic already reported, when the world is still modified afterwards.</summary>
     private bool TrySaveProjectAndWorld(EditorHistoryContext worldHistoryContext)
     {
         try
         {
-            SaveCurrentProject();
+            return SaveCurrentProject() && !_editorDirtyState.IsDirty(worldHistoryContext);
         }
         catch (Exception exception)
         {
             Logs.WriteException(exception);
             return false;
         }
-
-        // SaveCurrentProject only logs a warning when it cannot save: opening would then lose the changes.
-        return !_editorDirtyState.IsDirty(worldHistoryContext);
     }
 
     private bool TryOpenUIScreenAsset(string fullPath)
