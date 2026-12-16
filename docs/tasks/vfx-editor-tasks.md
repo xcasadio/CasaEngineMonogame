@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur d'effets visuels
 
-Plan d'exécution proposé, **non approuvé et non lancé**. Les décisions D1 et D2 ont été données par l'auteur le 2026-12-16 ; les choix O1 à O4 sont soumis ensemble à l'auteur. Décision d'architecture : [ADR-0337](../decisions/0337-visual-effect-editor-workspace.md), `Proposed`.
+Plan d'exécution proposé, **non approuvé et non lancé**. Les décisions D1 et D2 ont été données par l'auteur le 2026-12-16 ; les choix O1, O2, O3a, O3b et O4 sont soumis ensemble à l'auteur. Décision d'architecture : [ADR-0337](../decisions/0337-visual-effect-editor-workspace.md), `Proposed`.
 
 ## Objectif
 
@@ -12,6 +12,7 @@ Dans l'éditeur, ouvrir un `.vfx` ou un `.particle` donne un aperçu cadré et u
 
 - `git rev-parse refs/heads/main` et `git rev-parse HEAD` : `f3f5a777ed2dc31895fe0309de0ffde254e34832` à la création du worktree ; `git status --short --branch` : arbre dédié propre, aucune modification préexistante à indexer.
 - `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs:716,1254-1264,1317` : l'échec réel apparaît dans la barre ; Problems examine la validation de l'asset et peut néanmoins annoncer « the effect can play ». `CasaEngine.EditorServices/Effects/VisualEffectPreviewPlayback.cs:97-145` : sans entité choisie, la position neutre sert à l'ancre de l'action, pas à une ancre explicite telle que `$target` ; la vue ne crée pas de stand-in (`CasaEngine.Editor/Controls/VisualEffectPreviewViewport.cs:62-72,114-123`). `CasaEngine/Framework/Effects/VisualEffectRuntime.cs:509-561,625-685` : l'entité, le descendant et l'os doivent réellement se résoudre. L'échec est déduit du code ; aucun rendu n'a été observé pour ce plan.
+- `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs:968-994` renvoie un ID ou `0` et une seule chaîne `LastEffectFailure`, reprise par `VisualEffectPreviewPlayback.cs:130-134`. `VisualEffectRuntime.cs:162-173,245-279` abandonne l'effet entier au premier élément invalide ; `TryResolveTarget` est privé. Pour les particules, la graine dépend de l'indice de l'élément (`VisualEffectRuntime.cs`, `BuildParticles`).
 - `CasaEngine.Editor/GameEditor.cs:1647-1710,1767-1775,2828-2844` : aucun contenu Hierarchy pour VisualEffect, texte d'aide pour Particle, panneaux Timeline seulement pour Animation2D et Cutscene. Les points de reprise sont `CasaEngine.Editor/Controls/CutsceneOutlinerPanel.cs`, `CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs`, `CasaEngine.EditorServices/Cutscenes/CutsceneTimelineProjection.cs` et `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`.
 - `.vfx` : lecture au pas ou au temps du monde, `Start(asset, startStep)` ne rejoue le passé qu'en mode à pas ; `StepOnce()` existe (`VisualEffectPreviewPlayback.cs:97-145,218-241`). L'inspecteur utilise `DocumentInspectorHistory` (`VisualEffectAssetInspectorPanel.cs:113`) et les opérations de `VisualEffectAssetEditing`. `.particle` : `ParticlePreviewViewport` expose lecture, pause, arrêt, redémarrage, boucle et vitesse ; `ParticleAssetInspectorPanel` possède déjà l'édition des bursts et l'historique (`ParticleAssetInspectorPanel.cs:576-600,1044`). Le composant permet une avance pilotée par son propriétaire (`CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs:224-269`) et un redémarrage avec la graine de l'asset (`:317-329`).
 - `CasaEngine.EditorServices/Cutscenes/CutscenePreviewWorldResolver.cs:52-95,150-172` classe choix mémorisé → démo liée → startup liée → `FirstWorldLoaded` → autres mondes. `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs:1743-1850` sélectionne et mémorise le monde. `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs:267-299,679-720` traite `Guid.Empty` comme aucune preview et reconstruit actuellement l'aperçu à partir d'une copie cataloguée sous `EditorLivePreview` ; `CasaEngine.Editor/Runtime/PreviewWorldDriver.cs:48-74` sait aussi créer et peupler une instance non cataloguée.
@@ -29,7 +30,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 ## Règles d'exécution pour l'agent
 
 - Branche `chantier/vfx-editor` depuis `main` au commit de base ci-dessus. L'accord sur le plan ne lance pas le code : attendre le lancement explicite. Exécuter S1 → S2 → S3 ; une tâche à la fois, chaque tâche dans un commit atomique avec le plan mis à jour. Basculer ⏳ → 🚧 avant de toucher la tâche, puis ✅, 🧪 ou ⚠️ avec une note ; jamais de 🚧 en fin de session. Indexer fichier par fichier, jamais de push ni de fusion sans demande.
-- L'exécuteur nommé est Copilot ; le vérificateur de **chaque** tâche est Claude Opus, indépendant et d'un autre fournisseur. Il contrôle le diff, la preuve et les régressions ; à chaque tranche, noter le verdict et la recette de l'auteur séparément. Si la validation visuelle manque, noter 🧪 ; un défaut bloquant du vérificateur, une preuve manquante ou un choix d'architecture non tranché met la tâche en ⚠️, avec une question, puis arrêt.
+- Le vérificateur de **chaque** tâche est Claude Opus 5.5 (Medium), indépendant et d'un autre fournisseur que Copilot. Il contrôle le diff, la preuve et les régressions ; à chaque tranche, noter le verdict et la recette de l'auteur séparément. Si la validation visuelle manque, noter 🧪 ; un défaut bloquant du vérificateur, une preuve manquante ou un choix d'architecture non tranché met la tâche en ⚠️, avec une question, puis arrêt.
 - Les fichiers cités sont ceux lus ou vérifiés ; les panneaux, projections, tests et fixtures annoncés comme nouveaux sont créés seulement par la tâche indiquée. Frontière : contrôles MGUI et dialogue avec le viewport dans `CasaEngine.Editor`, opérations et logique pure dans `CasaEngine.EditorServices` si elles appartiennent à cette couche ; aucun lien runtime → éditeur. Pas d'allocation par image introduite dans les chemins chauds, pas de changement dans les sous-modules, pas de nouvel état GPU sans restauration.
 - Pas de migration, de clé ni de champ sérialisé ajouté ; pas de changement de comportement runtime ni de contrat public. Si l'une de ces limites empêche un résultat, fournir le contre-exemple et ouvrir O5, sans basculer en silence sur un autre mode. Les données de démonstration peuvent utiliser les formats existants.
 - Avant tout commit, relire le diff indexé et contrôler les lignes ajoutées et le sujet du commit pour exclure toute référence externe spécifique au projet. Repli, sans réécriture d'historique : arrêter à la dernière tranche validée ; si une tranche livrée est rejetée, proposer la réversion de ses commits dans l'ordre inverse (y compris documentation et fixtures), sans annuler les tranches antérieures. Le retour ne requiert aucune migration d'assets. Un choix manuel valide mémorisé doit rester lisible avant et après.
@@ -46,7 +47,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 ## Validation globale
 
 - `dotnet build CasaEngine.Editor.MonoGame.sln` pour chaque tâche avec du code éditeur ; `dotnet build CasaEngine.MonoGame.sln` et les deux solutions à chaque fin de tranche si le sample ou les frontières partagées sont touchés. À chaque tâche, exécuter les tests ciblés indiqués avec `dotnet test CasaEngine.Tests\CasaEngine.Tests.csproj` et son filtre ; exécuter le projet de tests entier à la fin de chaque tranche. Attendu : zéro régression et conservation des tests de sérialisation `.vfx`/`.particle` et de lecture des cutscenes. `bash Tools/check-docs.sh --strict` pour les documents mis à jour.
-- Ouvrir la fixture générique de S1 dans l'éditeur compilé. Pour toute tâche visible, refaire ses gestes ci-dessous. Lancer aussi les démos existantes `EffectAssetDemo` (« Visual effect asset demo ») et `ParticleSystemDemo` selon [les notes de démo](../engine/demos-check-notes.md) : comportement runtime inchangé. La démo runtime d'effets seule ne suffit pas pour l'éditeur : certains de ses assets sont créés à l'exécution, comme documenté dans [Visual effects](../engine/visual-effects.md#demo-and-tests).
+- T1.0 crée et vérifie les fixtures sur l'éditeur de base avant les changements visibles. À partir de T1.1, ouvrir les fixtures pertinentes dans l'éditeur compilé et refaire les gestes propres à la tâche. Lancer aussi les démos existantes `EffectAssetDemo` (« Visual effect asset demo ») et `ParticleSystemDemo` selon [les notes de démo](../engine/demos-check-notes.md) : comportement runtime inchangé. La démo runtime d'effets seule ne suffit pas pour l'éditeur : certains de ses assets sont créés à l'exécution, comme documenté dans [Visual effects](../engine/visual-effects.md#demo-and-tests).
 - L'auteur valide une recette à chaque tranche. Exiger une capture du viewport et de Problems pour les cas dégradé et bloqué, et une capture ou un relevé de temps pour S2 ; noter la version, l'asset, le monde, le mode de lecture et les résultats. Pas de validation manuelle déclarée faite sur la seule foi d'un test pur.
 
 ---
@@ -55,32 +56,43 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 **Livrable autonome :** les documents s'ouvrent avec un aperçu lisible sans réglage de projet, les problèmes de preview sont visibles, et les cutscenes sans liaison ne prennent plus le premier monde du projet.
 
-### ⏳ T1.1 — Aperçu `.vfx` cadré et diagnostic faisant foi
+### ⏳ T1.0 — Fixtures et témoin avant modification
 
-- Rôles : exécuteur Copilot `gpt-6.2-sol` ; vérificateur Claude Opus.
-- Objectif : rendre visibles un effet normal, un effet en substitution et un échec non substituable, sans changer l'asset ni le runtime.
+- Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
+- Objectif : disposer des assets catalogués et constater le comportement de base avant T1.1 à T1.3.
+- Fichiers : `Projects/SkinnedAnimationSample` (catalogue, README et nouvelles fixtures dans ses dossiers d'assets).
+- Étapes :
+  1. Ajouter un effet composé : un maillage placé par rôle/os avec une piste d'échelle partant de zéro, et un élément de particules indépendant. Réutiliser `Projects/SampleProject/Entities/Box.staticModel` en le copiant et le cataloguant ; réutiliser l'entité existante `Projects/SkinnedAnimationSample/Entities/SoldierHierarchy.entity`, et choisir l'os dans sa pose effectivement chargée. Garder `Projects/SkinnedAnimationSample/Effects/SoldierFade.vfx` comme témoin `bound_meshes` valide avec le vrai stand-in.
+  2. Ajouter un `.particle` à deux émetteurs, avec burst et gradient ou courbe de vie ; copier et cataloguer `Projects/SampleProject/Textures/soft_particle.texture` (`2af8c1e7-8d4e-4a87-b146-8b84d888fff2`, référence de `SparkBurst_Additive.particle`) et l'image qu'il référence, `Projects/SampleProject/Textures/soft_particle.png` (`4668ca19-9ff1-4d91-9b4c-64522888d3f1`). Vérifier que les deux émetteurs chargent la texture via le catalogue du sample. Ajouter une cutscene sans rôle ni monde lié, sans modifier `FirstWorldLoaded` ni `Approach.cutscene` et son monde de démonstration.
+- Validation : vérifier que les nouveaux fichiers et leurs références se chargent ; ouvrir l'effet avec le vrai stand-in, puis sans, ouvrir les particules et les deux cutscenes dans l'éditeur de base. Noter la visibilité, les messages et le monde choisi ; à ce stade, le diagnostic trompeur et le monde par défaut non neutre sont des comportements témoins, pas des critères de succès.
+- Commit : `test(editor): add catalogued fixtures for effects previews`
+
+### ⏳ T1.1 — Diagnostic et substitution de l'aperçu `.vfx`
+
+- Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
+- Objectif : identifier et isoler les échecs par élément avant le lancement visible, sans changer l'asset ni le contrat runtime.
 - Fichiers : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectPreviewViewport.cs`, `VisualEffectPreviewPlayback.cs`, `VisualEffectAssetEditing.cs` et tests existants d'aperçu et d'Inspector.
 - Étapes :
-  1. Distinguer erreurs d'asset et résultat de la résolution/démarrage de la preview ; propager une seule liste contextualisée (élément, rôle ou cible, os/chemin, raison, substitution éventuelle) au viewport et à Problems. Indiquer « non vérifié » avant résolution, « dégradé » avec substitution, « bloqué » sans lecture possible ; n'annoncer un aperçu prêt que si le démarrage sans substitution réussit. Recalculer sur ouverture, changement d'asset ou de stand-in, modification effective et relance, sans dupliquer les diagnostics par image.
-  2. Appliquer O1 et O2 : préserver une vraie liaison lorsqu'elle se résout ; pour un placement spatial non résolu, ancrer à la position neutre sur une copie de travail isolée, sans réécrire l'ancre de la source. Une opération sur les maillages de l'entité (`bound_meshes`) ne peut pas être remplacée par une sphère ni être déclarée valide : montrer un repère, et garder les éléments indépendants visibles lorsque leur sémantique peut être préservée. Aucun enfant ni os inventé, aucun échec d'asset ou de ressource masqué. Conserver `Preview entity` et rendre son erreur visible si son chargement échoue.
-  3. Cadrer sur la géométrie effectivement disponible pour l'effet ou sur ses repères, pas prioritairement sur le stand-in. Conserver le zoom/orbite manuel entre les images ; proposer un recadrage explicite. S'il n'y a pas d'image significative dans le budget d'ouverture, afficher un repère cadré avec l'état (effet différé, vide, dégradé ou bloqué) et permettre de poursuivre lorsque possible.
-- Validation : `VisualEffectPreviewPlaybackTests`, `VisualEffectAssetInspectorPanelTests`, `VisualEffectRuntimeTests`. Couvrir `$target` sans stand-in, os absent, descendant absent/ambigu d'un stand-in choisi, `bound_meshes` sans vraie cible, modèle absent, ancre fixe valide et passage d'un état à l'autre. Contrôler que la vérification d'asset réussie ne masque jamais l'échec de démarrage, que l'asset source ne devient pas dirty et que la résolution runtime reste stricte.
-- Commit : `fix(editor): frame visual effect previews and report unresolved bindings`
+  1. Valider l'asset original entier, puis précontrôler le démarrage et le chargement des ressources référencées avec le `PlayEffect` existant dans un monde de sondage jetable. Préparer le même stand-in, la même pose initiale, les mêmes liaisons, paramètres et cadence que dans la vue. Si l'effet entier ne démarre pas, sonder des copies limitées à un seul élément pour isoler les échecs. Réinitialiser ce contexte entre essais et le libérer, même si `keep_at_end` conserve une propriété ou si la sonde échoue. La sonde réutilise la résolution runtime des rôles, cibles, chemins, os et modèles ; elle ne montre ni ne sauvegarde rien. L'éditeur connaît l'identité source de l'élément testé et affiche le détail runtime tel quel, sans parser `LastEffectFailure` ni dupliquer les règles de liaison. Rattacher également à l'élément les échecs des ressources chargées après `PlayEffect` (par exemple les textures de particules), même si le démarrage réussit.
+  2. Pour un `mesh` ou `particles` dont l'ancre sur entité a échoué et pour lequel O2 autorise une substitution, sonder une seconde copie où **seule la source spatiale de l'ancre** est remplacée par une position neutre fixe (conserver offsets et expressions, ressources et pistes). Si cette sonde et les contrôles de ressources réussissent, retenir la substitution sur la copie de preview, avec l'erreur de liaison initiale. Sinon, conserver les deux causes disponibles. Ne jamais substituer `bound_meshes` ni inventer d'os ou de descendant. Conserver les éléments indépendants et leurs indices si leur sémantique peut être préservée (l'indice participe à la graine des particules) ; sinon afficher le repère bloqué plutôt qu'une variante trompeuse. Un échec de composition finale, même après des sondes positives, reste un échec visible : le démarrage réel garde le dernier mot.
+  3. Donner une seule liste de résultats contextualisés (élément source, rôle ou cible, os/chemin, détail, substitution éventuelle) au viewport et à Problems. Indiquer « non vérifié » avant contrôle, « dégradé » avec substitution, « bloqué » sans lecture possible ; n'annoncer « prêt » qu'après succès sans substitution. Conserver `Preview entity` et signaler son échec de chargement. Recalculer sur ouverture ou changement de contexte/données, pas pendant chaque image, pas à chaque boucle ou seek inchangé.
+- Validation : `VisualEffectPreviewPlaybackTests`, `VisualEffectAssetInspectorPanelTests`, `VisualEffectRuntimeTests` et smoke sur T1.0. Vérifier la parité sonde/démarrage strict avec une liaison valide et des échecs distincts (rôle, os, chemin absent ou ambigu, `bound_meshes`, modèle, texture ou paramètre absent), dont plusieurs erreurs dans le même effet ; une ancre neutre ne masque pas un échec de ressource. Vérifier l'absence de fuite de pose, d'entités ou de poignées et l'absence d'écriture/dirty ; la copie finale ne prime jamais sur son résultat de démarrage.
+- Commit : `fix(editor): preflight visual effect preview bindings`
 
 ### ⏳ T1.2 — Aperçu `.particle` visible à l'ouverture
 
-- Rôles : exécuteur Copilot `gpt-6.1-terra` ; vérificateur Claude Opus.
+- Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : appliquer la même promesse d'ouverture aux particules sans inventer des liaisons pour ce format.
 - Fichiers : `ParticlePreviewViewport.cs`, `ParticleAssetInspectorPanel.cs`, `ParticleAssetInspectorPanelTests.cs` et tests ciblés de lecture.
 - Étapes :
   1. Appliquer O1 avec la graine de l'asset et le moteur particulaire existant. Séparer temps sans émission, système sans particule et échec de chargement ; rendre l'état dans le viewport et Problems. Ne pas traiter une texture manquante comme une réussite.
   2. Cadrer sur les bornes valides de l'effet, ou le repère/volume d'émission en l'absence de paquet visible. Conserver lecture, pause, arrêt, redémarrage, boucle et vitesse ; recadrer à la demande sans sauter à chaque update.
-- Validation : `ParticleAssetInspectorPanelTests`, `ParticleRuntimeBoundsTests` et smoke avec `SparkBurst_Additive.particle` puis un émetteur différé ou sans émission. Vérifier ouverture, pause, redémarrage, état de ressource manquante et absence d'écriture.
+- Validation : `ParticleAssetInspectorPanelTests`, `ParticleRuntimeBoundsTests` et smoke avec la fixture T1.0, `Projects/SampleProject/Particles/SparkBurst_Additive.particle` puis un émetteur différé ou sans émission. Vérifier ouverture, pause, redémarrage, état de ressource manquante et absence d'écriture.
 - Commit : `fix(editor): show a framed particle preview on open`
 
 ### ⏳ T1.3 — Monde neutre des cutscenes sans liaison
 
-- Rôles : exécuteur Copilot `gpt-6.2-sol` ; vérificateur Claude Opus.
+- Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : remplacer la sélection implicite de `FirstWorldLoaded` par une instance vide de preview, sans toucher à la politique du jeu.
 - Fichiers : `CutscenePreviewWorldResolver.cs`, `CutscenePreviewSettings.cs`, `CutsceneAssetInspectorPanel.cs`, `CutscenePreviewSession.cs`, `CutscenePreviewWorldResolverTests.cs` et [Cutscene editor](../editor/cutscene-editor.md).
 - Étapes :
@@ -89,16 +101,16 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Validation : `CutscenePreviewWorldResolverTests`, `CutscenePreviewBindingsTests`, `CutscenePreviewTransportTests`, couvrant projet vide et projet avec `FirstWorldLoaded` non lié, choix manuel persistant après réouverture, choix supprimé, deux genres de liaison et fermeture/reconstruction. Dans le monde neutre, lire puis scrubber une cutscene sans rôle et vérifier qu'une liaison manquante reste signalée pour une cutscene à rôles. Ouvrir `Approach.cutscene` : sa démo reste sélectionnée sans préférence.
 - Commit : `fix(editor): default unbound cutscenes to a neutral preview world`
 
-### ⏳ T1.4 — Sample autonome et recette S1
+### ⏳ T1.4 — Cadrage `.vfx` et recette S1
 
-- Rôles : exécuteur Copilot `gpt-6.1-terra` ; vérificateur Claude Opus.
-- Objectif : livrer un parcours reproductible sans assets externes ni lancement préalable d'une démo runtime.
-- Fichiers : `Projects/SkinnedAnimationSample` (catalogue, README et nouvelles fixtures dans ses dossiers d'assets), [Visual effects](../engine/visual-effects.md), [Particle system features](../engine/particle-system-features.md).
+- Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
+- Objectif : afficher une première image cadrée ou un repère explicite sur le résultat de T1.1 et livrer la recette du sample T1.0.
+- Fichiers : `VisualEffectPreviewViewport.cs`, `VisualEffectAssetInspectorPanel.cs`, leurs tests, README de `Projects/SkinnedAnimationSample`, [Visual effects](../engine/visual-effects.md), [Particle system features](../engine/particle-system-features.md).
 - Étapes :
-  1. Ajouter des fixtures génériques utilisant les formats et assets disponibles : un effet composé (au moins deux éléments, un placement par rôle/os et une piste), un système à deux émetteurs avec burst et gradient ou courbe de vie, une cutscene sans monde lié dans ce projet avec monde par défaut et démo liée déjà présents. Inclure un vrai stand-in compatible ; documenter les manipulations pour provoquer les erreurs sans enregistrer le sample. Vérifier la cohérence catalogue/références au chargement.
+  1. Appliquer O1 sur la géométrie disponible de l'effet ou sur ses repères, pas prioritairement sur le stand-in. Conserver le zoom/orbite manuel entre les images et proposer un recadrage explicite. Sans image significative dans le budget d'ouverture, afficher un repère cadré avec l'état (effet différé, vide, dégradé ou bloqué) et permettre de poursuivre lorsque possible.
   2. Recette auteur : ouvrir l'effet sans stand-in et voir la substitution et le diagnostic ; choisir le stand-in valide et voir disparaître l'erreur ; provoquer un os ou un descendant manquant, puis revenir à l'état valide. Ouvrir les particules et voir l'effet cadré sans clic. Ouvrir la cutscene non liée, vérifier le vide neutre, choisir un monde, fermer/rouvrir et le retrouver ; revenir en automatique et vérifier que `Approach.cutscene` garde son monde de démo.
 - Validation : commandes globales et smoke sur les fichiers catalogués ; reproduire aussi le cas où le premier instant a une échelle nulle et le cas sans émission, en distinguant image représentative et repère d'attente. La recette de l'auteur est un jalon avant S2 ; noter les résultats, pas un succès anticipé.
-- Commit : `docs(editor): add a reproducible effects preview sample`
+- Commit : `fix(editor): frame visual effects when opening the preview`
 
 ---
 
@@ -108,7 +120,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 ### ⏳ T2.1 — Entrées de hiérarchie et sélection par document
 
-- Rôles : exécuteur Copilot `gpt-6.2-sol` ; vérificateur Claude Opus.
+- Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : afficher les éléments `.vfx` et les émetteurs `.particle`, et ouvrir le bon groupe de l'Inspector en sélectionnant une ligne.
 - Fichiers : `GameEditor.cs`, les deux inspecteurs d'assets, nouveaux panneaux de hiérarchie et tests d'Inspector ; `CutsceneOutlinerPanel.cs` comme précédent.
 - Étapes :
@@ -117,24 +129,35 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Validation : tests de projection/sélection et d'Inspector avec doublons, insertion/suppression, undo/redo et deux onglets ; smoke sur les deux assets de S1.
 - Commit : `feat(editor): add hierarchy selection for effects and emitters`
 
-### ⏳ T2.2 — Pistes et transport `.vfx`
+### ⏳ T2.2 — Pistes et édition des clés `.vfx`
 
-- Rôles : exécuteur Copilot `gpt-6.2-sol` ; vérificateur Claude Opus.
+- Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : éditer durées et clés `.vfx` dans le même contrôle Timeline que les cutscenes.
-- Fichiers : nouveau panneau/projection `.vfx` autour de `TimelineControl`, `GameEditor.cs`, `VisualEffectAssetEditing.cs`, `VisualEffectPreviewPlayback.cs` et tests de timeline, d'édition et de preview.
+- Fichiers : nouveau panneau/projection `.vfx` autour de `TimelineControl`, `GameEditor.cs`, `VisualEffectAssetEditing.cs` et tests de projection et d'édition.
 - Étapes :
-  1. Afficher les fenêtres de vie et les pistes de propriétés en secondes avec clés ponctuelles, en respectant les champs et limites de l'asset (début inclus, fin exclue). Sélectionner la clé ou la piste dans la timeline conduit à l'élément/groupe correspondant dans l'Inspector et la hiérarchie. Déplacer, ajouter ou supprimer une clé et éditer sa valeur typée via les opérations de document ; refuser les gestes invalides avec raison, sans retoucher implicitement les autres clés. Un drag validé produit une seule transaction ; annuler un drag n'en produit aucune.
-  2. Relier Play/Pause/Step et le clic/glisser du curseur au viewport ; pas de deuxième horloge. En mode à pas, remonter de l'état initial au pas demandé avec la graine d'origine et indiquer le pas réellement atteint. En mode temps du monde, appliquer le contrat de relecture d'O3 ; préserver les réglages existants et ne pas annoncer un état exact qu'on ne peut pas reproduire. Borner le nombre de pas rejoués par update, signaler la progression et, si une demande remplace la précédente, ne publier que le résultat encore courant. La position du curseur et le transport ne sont pas annulables ; une édition relance sous le même contrat de relecture à l'instant courant.
-- Validation : tests d'édition des clés et des bords, undo/redo exact, annulation de drag, sélection croisée et seek avant/arrière. À la même graine et au même pas, lecture séquentielle et seek donnent mêmes positions/propriétés et nombres de particules de la fixture ; traiter le temps du monde avec le critère O3. Contrôler la fin exacte et le nettoyage de l'état de preview sans rendre le document dirty.
+  1. Afficher les fenêtres de vie et les pistes de propriétés en secondes avec clés ponctuelles, en respectant les champs et limites de l'asset (début inclus, fin exclue). Sélectionner la clé ou la piste dans la timeline conduit à l'élément/groupe correspondant dans l'Inspector et la hiérarchie.
+  2. Déplacer, ajouter ou supprimer une clé et éditer sa valeur typée via les opérations de document ; refuser les gestes invalides avec raison, sans retoucher implicitement les autres clés. Un drag validé produit une seule transaction ; annuler un drag n'en produit aucune. Jusqu'à T2.3, conserver la barre de transport du viewport, sans curseur de seek actif sur la timeline.
+- Validation : tests d'édition des clés et des bords, undo/redo exact, annulation de drag et sélection croisée ; smoke sur l'effet de T1.0.
 - Commit : `feat(editor): edit visual effect keys in the shared timeline`
 
-### ⏳ T2.3 — Pistes et transport `.particle`, recette S2
+### ⏳ T2.3 — Transport et seek `.vfx`
 
-- Rôles : exécuteur Copilot `gpt-6.1-terra` ; vérificateur Claude Opus.
+- Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
+- Objectif : piloter le même aperçu depuis le transport et la tête de lecture, sans bloquer l'interface ni modifier l'asset.
+- Fichiers : panneau `.vfx` de T2.2, `VisualEffectPreviewPlayback.cs`, tests de preview et de timeline.
+- Étapes :
+  1. Relier Play/Pause/Step et le clic/glisser du curseur au viewport ; pas de deuxième horloge. En mode à pas, remonter de l'état initial au pas demandé avec la graine d'origine et indiquer le pas réellement atteint. En mode temps du monde, appliquer le contrat de relecture d'O3a ; préserver les réglages existants et ne pas annoncer un état exact qu'on ne peut pas reproduire.
+  2. Borner le nombre de pas rejoués par update, signaler la progression et, si une demande remplace la précédente, ne publier que le résultat encore courant. La position du curseur et le transport ne sont pas annulables ; une édition relance sous le même contrat de relecture à l'instant courant.
+- Validation : seek avant/arrière et annulation pendant une demande longue, fin exacte, fermeture en cours de seek et nettoyage sans document dirty. À la même graine et au même pas, lecture séquentielle et seek donnent mêmes positions/propriétés et nombres de particules de la fixture ; traiter le temps du monde avec le critère O3a.
+- Commit : `feat(editor): seek visual effects through bounded preview replay`
+
+### ⏳ T2.4 — Pistes et transport `.particle`, recette S2
+
+- Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : éditer les temps d'émission et bursts dans Timeline, et préserver le sens des clés de vie.
 - Fichiers : nouveau panneau/projection `.particle` autour de `TimelineControl`, `GameEditor.cs`, inspecteur et viewport particulaires, tests de playback, d'édition et de timeline, README du sample et documentation des deux familles.
 - Étapes :
-  1. Projeter la durée du cycle et les bursts sur l'axe en secondes ; représenter les cycles ouverts/boucles sans inventer une fin dans l'asset. L'édition garde les unités et règles du cycle (un burst d'un cycle n'est pas une clé de durée de vie) ; utiliser les transactions du document comme en T2.2. Les points de courbe/gradient de vie ne deviennent pas des secondes : appliquer le choix O3 et renvoyer en S2 à l'éditeur existant de clés normalisées si O3 est accepté tel que recommandé.
+  1. Projeter la durée du cycle et les bursts sur l'axe en secondes ; représenter les cycles ouverts/boucles sans inventer une fin dans l'asset. L'édition garde les unités et règles du cycle (un burst d'un cycle n'est pas une clé de durée de vie) ; utiliser les transactions du document comme en T2.2. Les points de courbe/gradient de vie ne deviennent pas des secondes : appliquer O3b et renvoyer à l'éditeur existant de clés normalisées si le choix recommandé est retenu.
   2. Donner au transport le contrôle de l'instance isolée avec la graine de l'asset et l'avance pilotée existante ; ne jamais avancer de nouveau cette même instance par le monde. Le seek en arrière reconstruit depuis le début ; une demande de seek longue est bornée par update, annulable et signale sa progression. Le compteur, l'état de lecture et le curseur restent cohérents. La vitesse d'aperçu affecte la lecture, pas l'instant visé par un seek.
   3. Recette auteur S2 : sélectionner des entrées homonymes dans des onglets différents, déplacer une clé d'effet et un burst, changer leur valeur, annuler/rétablir, puis Play → Pause → Step → seek arrière et avant. Observer la même image de référence au même pas, sans double émission. Ouvrir la courbe de vie depuis l'émetteur et vérifier que son unité est distincte.
 - Validation : `ParticleStepPlaybackTests`, `ParticleAssetInspectorPanelTests`, `ParticleEffectAssetJsonSerializerTests` et nouveaux tests couvrant bursts à zéro et au bord autorisé, cycle bouclé, pas/seek avec graine stable, durées et horloges distinctes, sélection partagée, undo/redo et isolation des onglets. Test de contrôle : passer de la timeline d'effet au panneau Cutscene/Animation2D sans altérer leur transport ou leur historique.
@@ -148,7 +171,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 ### ⏳ T3.1 — Graphe `.vfx` et piles de l'effet
 
-- Rôles : exécuteur Copilot `gpt-6.2-sol` ; vérificateur Claude Opus.
+- Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : offrir une vue MGUI avec panoramique, zoom et cadrage, racine effet, nœuds par élément et piles compactes.
 - Fichiers : `GameEditor.cs`, `VisualEffectAssetInspectorPanel.cs`, nouveau contrôle/panneau System Overview et ses tests ; documenter le geste dans le README du sample.
 - Étapes :
@@ -159,7 +182,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 ### ⏳ T3.2 — Graphe `.particle` et recette complète
 
-- Rôles : exécuteur Copilot `gpt-6.1-terra` ; vérificateur Claude Opus.
+- Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : réutiliser la vue pour les particules et clore le parcours d'édition des deux types.
 - Fichiers : contrôle System Overview de T3.1, `ParticleAssetInspectorPanel.cs`, tests des piles/projections ; README du sample et documentation d'usage des deux formats.
 - Étapes :
@@ -176,11 +199,12 @@ Propositions groupées à soumettre avant lancement. O5 ne s'ouvre que sur preuv
 
 | Réf | Question | Recommandation | Tâches |
 |---|---|---|---|
-| O1 | À l'ouverture : lancer en boucle ou cadrer et mettre en pause sur une image représentative ? | Cadrer et mettre en pause sur la première image représentative obtenue avec un préroulage borné ; au-delà du budget ou si rien n'est visible, afficher le repère et un état explicite plutôt qu'une image noire sans explication. Garder Play immédiat à la demande. | T1.1–T1.2 |
+| O1 | À l'ouverture : lancer en boucle ou cadrer et mettre en pause sur une image représentative ? | Cadrer et mettre en pause sur la première image représentative obtenue avec un préroulage borné ; au-delà du budget ou si rien n'est visible, afficher le repère et un état explicite plutôt qu'une image noire sans explication. Garder Play immédiat à la demande. | T1.2, T1.4 |
 | O2 | La substitution neutre s'applique-t-elle aussi quand le stand-in choisi ne fournit pas l'os ou le descendant demandé ? | Oui pour la position des éléments spatiaux, avec erreur persistante et stand-in choisi conservé ; pas d'os ou de descendant simulé, ni substitution des maillages liés. Montrer les éléments indépendants uniquement si leurs contraintes restent satisfaites. | T1.1 |
-| O3 | Quel contrat de temps pour le scrub, et faut-il mélanger les clés de vie particulaire et le temps d'émission ? | Seek reproductible au pas d'aperçu ; en mode temps du monde, relecture à cadence d'aperçu fixe, avec quantification visible, sans promettre l'identité avec un framerate réel variable. Pour `.particle`, piste en secondes des cycles/bursts et clés de vie dans leur Inspector à axe normalisé, sans conversion en secondes ; réserver un éditeur de courbes dédié à une demande distincte. | T2.2–T2.3 |
+| O3a | Quelle précision pour le seek de l'aperçu, notamment en mode temps du monde ? | Seek reproductible au pas d'aperçu ; en mode temps du monde, relecture à cadence d'aperçu fixe, avec quantification visible, sans promettre l'identité avec un framerate réel variable. | T2.3–T2.4 |
+| O3b | Où éditer les clés de vie des particules, distinctes du temps d'émission ? | Timeline en secondes pour cycles/bursts, clés de vie dans l'Inspector à axe normalisé, sans conversion en secondes. Réserver un éditeur de courbes dédié à une demande distincte. | T2.4 |
 | O4 | Faut-il déplacer et mémoriser les nœuds du graphe dès la première version ? | Non : layout automatique stable, pan/zoom/cadrage, état de navigation par document seulement ; aucune position dans l'asset ni nouveau format de préférences. | T3.1–T3.2 |
-| O5 | Si l'exécution prouve qu'un critère est impossible sans donnée persistée, API publique ou changement runtime, quel écart accepter et faut-il réserver une autre ADR ? | Arrêter sur un cas reproductible ; soumettre d'abord une solution dans l'éditeur ou une limite explicite, sinon demander accord et numéro réservé avant tout changement. Ne préempter aucun numéro. | T1.1, T2.2–T2.3, T3.1–T3.2 |
+| O5 | Si l'exécution prouve qu'un critère est impossible sans donnée persistée, API publique ou changement runtime, quel écart accepter et faut-il réserver une autre ADR ? | Arrêter sur un cas reproductible ; préférer les sondes côté éditeur à un échec structuré dans l'API runtime. Si elles ne permettent pas le résultat, proposer d'abord une limite explicite ou demander l'accord et un numéro réservé avant tout changement. Ne préempter aucun numéro. | T1.1, T2.2–T2.4, T3.1–T3.2 |
 
 ## Hors périmètre
 
