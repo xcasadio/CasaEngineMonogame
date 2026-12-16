@@ -71,6 +71,42 @@
       "name": "SoldierFade",
       "file_name": "Effects\\SoldierFade.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "e1dea50d-9f72-4fa8-9d3e-80602d6887a1",
+      "name": "HandSparkPreview",
+      "file_name": "Effects\\HandSparkPreview.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "e1dea50d-9f72-4fa8-9d3e-80602d6887a2",
+      "name": "PreviewSparks",
+      "file_name": "Particles\\PreviewSparks.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "e1dea50d-9f72-4fa8-9d3e-80602d6887a3",
+      "name": "UnboundPreview",
+      "file_name": "Cutscenes\\UnboundPreview.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "name": "Box",
+      "file_name": "Entities\\Box.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "2af8c1e7-8d4e-4a87-b146-8b84d888fff2",
+      "name": "soft_particle",
+      "file_name": "Textures\\soft_particle.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "4668ca19-9ff1-4d91-9b4c-64522888d3f1",
+      "name": "soft_particle",
+      "file_name": "Textures\\soft_particle.png",
+      "asset_type": "png"
     }
   ]
 }

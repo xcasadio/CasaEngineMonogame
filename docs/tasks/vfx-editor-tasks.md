@@ -61,7 +61,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 **Livrable autonome :** les documents s'ouvrent avec un aperçu lisible sans réglage de projet, les problèmes de preview sont visibles, et les cutscenes sans liaison ne prennent plus le premier monde du projet.
 
-### ⏳ T1.0 — Fixtures et témoin avant modification
+### 🧪 T1.0 — Fixtures et témoin avant modification
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : disposer des assets catalogués et constater le comportement de base avant T1.1 à T1.3.
@@ -70,6 +70,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Ajouter un effet composé : un maillage placé par rôle/os avec une piste d'échelle partant de zéro, et un élément de particules indépendant. Réutiliser `Projects/SampleProject/Entities/Box.staticModel` en le copiant et le cataloguant ; réutiliser l'entité existante `Projects/SkinnedAnimationSample/Entities/SoldierHierarchy.entity`, et choisir l'os dans sa pose effectivement chargée. Garder `Projects/SkinnedAnimationSample/Effects/SoldierFade.vfx` comme témoin `bound_meshes` valide avec le vrai stand-in.
   2. Ajouter un `.particle` à deux émetteurs, avec burst et gradient ou courbe de vie ; copier et cataloguer `Projects/SampleProject/Textures/soft_particle.texture` (`2af8c1e7-8d4e-4a87-b146-8b84d888fff2`, référence de `SparkBurst_Additive.particle`) et l'image qu'il référence, `Projects/SampleProject/Textures/soft_particle.png` (`4668ca19-9ff1-4d91-9b4c-64522888d3f1`). Vérifier que les deux émetteurs chargent la texture via le catalogue du sample. Ajouter une cutscene sans rôle ni monde lié, sans modifier `FirstWorldLoaded` ni `Approach.cutscene` et son monde de démonstration.
 - Validation : vérifier que les nouveaux fichiers et leurs références se chargent ; ouvrir l'effet avec le vrai stand-in, puis sans, ouvrir les particules et les deux cutscenes dans l'éditeur de base. Noter la visibilité, les messages et le monde choisi ; à ce stade, le diagnostic trompeur et le monde par défaut non neutre sont des comportements témoins, pas des critères de succès.
+- Résultat sur la base, sans ouvrir l'éditeur : le harnais GPU invisible charge les ressources cataloguées, trouve `mixamorig:LeftHand` (joint 13), démarre `HandSparkPreview` avec `SoldierHierarchy` et rapporte la cible `$actor` manquante sans lui. `SoldierFade` modifie puis restaure l'opacité du vrai maillage. Les deux émetteurs chargent le même PNG via la texture cataloguée. Le résolveur choisit `DefaultWorld.world` pour `UnboundPreview` et `DemoWorld.world` pour `Approach`. Deux solutions Debug sans erreur ; 12 954/12 956 tests réussis, deux tests d'allocations verts lors de leur relance isolée. L'observation visuelle dans la fenêtre de l'éditeur reste à faire.
 - Commit : `test(editor): add catalogued fixtures for effects previews`
 
 ### ⏳ T1.1 — Diagnostic et substitution de l'aperçu `.vfx`

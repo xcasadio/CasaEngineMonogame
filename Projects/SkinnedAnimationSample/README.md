@@ -10,6 +10,9 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `DemoWorld.world`: a demo world (`"demo_world": true`, typed in the file: the editor has no field for it). It holds a camera, two soldiers, `Hero` and `Enemy`, a directional light, and the entity `Bindings`, whose `CutsceneBindingComponent` binds the roles of `Approach` (`self` to `Hero`, `target` to `Enemy`) and its play parameter `reach` (0.5). The game refuses to load it; the editor opens and plays it.
 - `Cutscenes/Approach.cutscene`: a cutscene with two roles, `self` and `target`: `self` turns to `target`, walks to it (`MoveRelative` with `stop_distance_add: "reach"`), an `Event` named `contact` marks the arrival, `target` plays `Soldier_Run`, then `self` walks back to where it started (`RestoreTransform`) and idles. A clip is named after its clip asset (`Soldier_Walk`), not after the animation of the source file.
 - `Entities/SoldierHierarchy.entity` and `Effects/SoldierFade.vfx`: a nested `Rig/Soldier` stand-in and an effect that fades only the soldier.
+- `Effects/HandSparkPreview.vfx`: a box that grows from zero on the soldier's left hand and an independent particle element. The box is copied from `Projects/SampleProject/Entities/Box.staticModel`.
+- `Particles/PreviewSparks.particle`: a warm burst and a trailing cool emitter, each with a lifetime gradient. They share the catalogued `soft_particle.texture` and its PNG, copied from `Projects/SampleProject/Textures`.
+- `Cutscenes/UnboundPreview.cutscene`: a one-second sequence with a midpoint event, no roles, and no demo or startup world association. Use `Approach.cutscene` as the linked control.
 
 ## Open
 
