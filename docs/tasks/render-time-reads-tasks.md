@@ -126,7 +126,7 @@ En amont, permettre au propriétaire d'une horloge qui valide après la logique 
 
 ## Phase 2 — Lecture de piste et production de la vue
 
-### ⏳ T2.1 — Échantillonner une piste autonome pour la vue
+### 🧪 T2.1 — Échantillonner une piste autonome pour la vue
 
 - Rôle et modèle : **Advanced Executor** — `gpt-6.2-sol`.
 - Objectif : faire consommer à la vue et à la projection d'éléments dessinés la même pose et la même optique, sans changer l'API de lecture logique existante.
@@ -137,6 +137,9 @@ En amont, permettre au propriétaire d'une horloge qui valide après la logique 
   3. Conserver le chemin antérieur pour une caméra non opt-in, une portée fermée ou une piste vidéo. Une piste qui n'a pas encore fourni de clé ne doit pas fabriquer de pose ; une coupe ou une fin ne doit pas rééchantillonner un ancien propriétaire.
 - Validation : Hermite/SQUAD non linéaires sur position, rotation, FOV et plans ; le milieu diffère du mélange des deux poses de logique. Tester `step` de part et d'autre d'une clé, `linear`, piste sans plage, deux rectangles de vue, décalage/échelle et ordre des lectures. Pour une même vue, vérifier `RenderFrame.View * Projection` contre le produit direct utilisé par `SpriteRendererComponent`, ainsi que l'œil et la cohérence du rayon au dessin ; le rayon `ViewToWorldRay` relu hors portée doit être celui de la logique. Vérifier temps, optique et pose logiques inchangés. Lancer `CutsceneDrivenCameraDemo` et `CutsceneCameraShotDemo` sans opt-in et consigner le résultat avant de rendre la tâche.
 - Commit : `feat(rendering): sample standalone camera tracks for drawing`
+- Validation du 2026-12-17 : `dotnet build CasaEngine.MonoGame.sln --nologo -v:q -clp:Summary` et `dotnet build CasaEngine.Editor.MonoGame.sln --nologo -v:q -clp:Summary` réussissent (0 erreur, respectivement 250 et 463 avertissements). Avec `SDL_VIDEODRIVER=dummy`, `dotnet test CasaEngine.Tests\CasaEngine.Tests.csproj --nologo -v:minimal --filter 'FullyQualifiedName~CameraTrackComponentTests|FullyQualifiedName~CameraTrackAssetTests|FullyQualifiedName~ManualClockCameraTrackTests|FullyQualifiedName~PlayCameraTrackFollowRenderInterpolationTests|FullyQualifiedName~RenderInterpolation|FullyQualifiedName~CameraShotCutsceneActionTests|FullyQualifiedName~ScreenTexelGridTests|FullyQualifiedName~CameraDepthRangeTests|FullyQualifiedName~SkinnedMeshRenderPoseTests' -clp:ErrorsOnly` : 348 réussis, aucun échec ni ignoré.
+- Preuves : courbe et optique vérifiées aux cinq alphas, caméra sous un parent tourné et interpolé, deux aspects puis retour au premier dans la même portée, projection directe et rayon concordants, pose/temps/optique logiques inchangés. Témoin compilé sans substitution : cinq cas échouent sur la pose ou l'optique. Témoin compilé avec la reconstruction ordinaire de la vue : grille décalée de 1 pixel. Chemins corrects rétablis. Après préchauffage : 0 octet managé sur 1 200 portées distinctes de première lecture et de relecture, avec commits, coupes et construction de frame.
+- **Démos à lancer**, avec T2.2 sur accord de l'auteur ; aucune démo, fenêtre visible ou Launcher lancé. Depuis `CasaEngine.Demos`, préparer `$env:CASAENGINE_START_DEMO = 'Cutscene driven camera demo'` puis `dotnet run --no-build --project .\CasaEngine.Demos.csproj` ; répéter avec `'Cutscene camera shot demo'`. Garder `SampleCameraTrackAtRenderTime` désactivé : vérifier les coupes aux pas 0/31/77, le saut au pas 45 et le suivi de la tête dans la première ; vérifier coupe, ease, suivi de la main puis retour amorti dans la seconde. La touche I permet la comparaison du rendu interpolé et des pas entiers sans activer l'opt-in de cette tâche.
 
 ### ⏳ T2.2 — Brancher les pistes pilotées, le suivi et les coupes
 

@@ -2,9 +2,11 @@ using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -258,6 +260,206 @@ public sealed class CameraTrackComponentTests
 
         Assert.Equal(0, allocated);
         Assert.True(track.IsPlaying);
+    }
+
+    [Theory]
+    [InlineData("step")]
+    [InlineData("linear")]
+    public void StandaloneTrack_PresentsFractionalTimeWithoutAdvancingLogic(string interpolation)
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson([0, 1, 2], interpolation, rateNumerator: 8));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var clock = new RenderInterpolationClock(0.25);
+        camera.NearPlane = 3f;
+        camera.FarPlane = 500f;
+        camera.AttachRenderInterpolation(clock);
+        camera.SampleCameraTrackAtRenderTime = true;
+        track.Play();
+        clock.Commit();
+        clock.Advance(0.25);
+        track.Update(0.25f);
+        clock.Commit();
+
+        for (int i = 0; i <= 4; i++)
+        {
+            double frame = i * 0.5;
+            if (interpolation == "step")
+            {
+                frame = Math.Floor(frame);
+            }
+
+            var drawn = ReadDrawnCamera(camera, clock);
+            Assert.Equal(10f + 10f * (float)frame, drawn.X, 5);
+            Assert.Equal(0.5f + 0.01f * (float)frame, drawn.Fov, 5);
+            Assert.Equal((3f, 500f), (drawn.Near, drawn.Far));
+            Assert.Equal(drawn, ReadDrawnCamera(camera, clock));
+            if (i < 4)
+            {
+                clock.Advance(0.0625);
+            }
+        }
+
+        Assert.Equal(30f, camera.LocalPosition.X);
+        Assert.Equal(0.52f, camera.FieldOfView, 5);
+        Assert.Equal(2d, track.StandaloneTrackPosition);
+        Assert.True(track.IsPlaying);
+        Assert.False(track.IsEnded);
+    }
+
+    [Fact]
+    public void StandaloneTrack_ResumesFromPresentedPositionAndRetainsItAcrossSimultaneousCommits()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson([0, 1, 2, 3, 4, 5, 6], rateNumerator: 8));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var clock = new RenderInterpolationClock(0.5);
+        camera.AttachRenderInterpolation(clock);
+        camera.SampleCameraTrackAtRenderTime = true;
+        track.Play();
+        clock.Commit();
+
+        clock.Advance(0.5);
+        track.Update(0.5f);
+        clock.Commit();
+        clock.Advance(0.125);
+        track.Update(0.125f);
+        clock.Commit();
+        track.Update(0.125f);
+        clock.Commit();
+
+        // The shortened interval starts at frame 1 of the old 0..4 interval, then runs to frame 6.
+        Assert.Equal(20f, ReadDrawnCamera(camera, clock).X);
+        clock.Advance(0.0625);
+        Assert.Equal(40f, ReadDrawnCamera(camera, clock).X);
+        clock.IsEnabled = false;
+        Assert.Equal(70f, ReadDrawnCamera(camera, clock).X);
+        clock.IsEnabled = true;
+        camera.SampleCameraTrackAtRenderTime = false;
+        Assert.Equal(45f, ReadDrawnCamera(camera, clock).X);
+    }
+
+    [Fact]
+    public void StandaloneTrack_CutsOnTheFirstAvailableKeyAndKeepsOnlyItsOwnFinalInterval()
+    {
+        const string delayed = "delayed";
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson([0, 1, 2], "linear", depthRange: true, rateNumerator: 8));
+        var delayedId = rig.AddTrack(delayed, CameraTrackTestRig.TrackJson([2, 3], depthRange: true, rateNumerator: 8));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var clock = new RenderInterpolationClock(0.25);
+        camera.AttachRenderInterpolation(clock);
+        camera.SampleCameraTrackAtRenderTime = true;
+        track.Play();
+        clock.Commit();
+
+        clock.Advance(0.25);
+        track.Update(0.125f);
+        clock.Commit();
+        Assert.Equal(10f, ReadDrawnCamera(camera, clock).X);
+        clock.Advance(0.25);
+        track.Update(0.25f);
+        clock.Commit();
+        Assert.True(track.IsEnded);
+        Assert.Equal((20f, 0.51f, 1.5f, 200f), ReadDrawnCamera(camera, clock));
+        clock.Advance(0.0625);
+        Assert.Equal(25f, ReadDrawnCamera(camera, clock).X);
+        clock.Advance(0.1875);
+        clock.Commit();
+        Assert.Equal((30f, 0.52f, 2.5f, 300f), ReadDrawnCamera(camera, clock));
+
+        // Restart the same asset at alpha 0: neither the outgoing optics nor its position survives the cut.
+        track.Play();
+        Assert.Equal((10f, 0.5f, 0.5f, 100f), ReadDrawnCamera(camera, clock));
+        track.Play(rig.Harness.Manager.Acquire<CameraTrackAsset>(delayedId), null);
+        Assert.False(track.HasPose);
+
+        clock.Advance(0.25);
+        track.Update(0.125f);
+        clock.Commit();
+        Assert.False(track.HasPose);
+        Assert.Equal(0.5f, ReadDrawnCamera(camera, clock).Fov);
+
+        clock.Advance(0.25);
+        track.Update(0.125f);
+        clock.Commit();
+        Assert.Equal((30f, 0.52f, 2.5f, 300f), ReadDrawnCamera(camera, clock));
+
+        camera.DetachRenderInterpolation();
+        var newClock = new RenderInterpolationClock(0.25);
+        camera.AttachRenderInterpolation(newClock);
+        Assert.Equal((30f, 0.52f, 2.5f, 300f), ReadDrawnCamera(camera, newClock));
+        Assert.Equal(0, clock.AttachedCount);
+
+        track.Stop();
+        camera.LocalPosition = new Vector3(80f, 0f, 0f);
+        newClock.Commit();
+        newClock.Advance(0.25);
+        Assert.Equal(80f, ReadDrawnCamera(camera, newClock).X);
+    }
+
+    [Fact]
+    public void StandaloneTrack_DrawingAllocatesNothingAcrossScopesStepsAndCuts()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson([0, 2, 4, 6, 8], "hermite", depthRange: true, rateNumerator: 8));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var clock = new RenderInterpolationClock(0.125);
+        camera.AttachRenderInterpolation(clock);
+        camera.SampleCameraTrackAtRenderTime = true;
+
+        Run(1200);
+        long before = AllocationWindow.Start();
+        float checksum = Run(1200);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(checksum > 0f);
+        Assert.Equal(0, allocated);
+
+        float Run(int count)
+        {
+            float sum = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                if (i % 8 == 0)
+                {
+                    track.Play();
+                }
+                else
+                {
+                    track.Update(0.125f);
+                }
+
+                clock.Commit();
+                double offset = i % 5 * 0.03125;
+                clock.Advance(offset);
+                clock.OpenRenderScope();
+                var frame = RenderFrameFactory.From(camera);
+                sum += frame.CameraPosition.X + camera.WorldMatrixNoScale.Translation.X + camera.ProjectionMatrix.M11;
+                clock.CloseRenderScope();
+                clock.Advance(0.125 - offset);
+            }
+
+            return sum;
+        }
+    }
+
+    private static (float X, float Fov, float Near, float Far) ReadDrawnCamera(
+        PerspectiveCameraComponent camera, RenderInterpolationClock clock)
+    {
+        clock.OpenRenderScope();
+        try
+        {
+            return (camera.Position.X, camera.FieldOfView, camera.NearPlane, camera.FarPlane);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
     }
 
     // ---- Depth range ----

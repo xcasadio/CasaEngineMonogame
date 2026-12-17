@@ -35,7 +35,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         get
         {
-            var result = LocalTransform.LocalMatrixWithScale;
+            var result = TryGetPresentedLocalMatrix(out var presented)
+                ? Matrix.CreateScale(LocalScale) * presented
+                : LocalTransform.LocalMatrixWithScale;
 
             if (Parent != null)
             {
@@ -55,7 +57,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         get
         {
-            var result = LocalTransform.LocalMatrixWithScale;
+            var result = TryGetPresentedLocalMatrix(out var presented)
+                ? Matrix.CreateScale(LocalScale) * presented
+                : LocalTransform.LocalMatrixWithScale;
 
             if (Parent != null)
             {
@@ -71,24 +75,28 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    public Matrix WorldMatrixNoScale
+    public Matrix WorldMatrixNoScale => ComposeWorldMatrixNoScale(
+        TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale);
+
+    internal virtual bool TryGetPresentedLocalMatrix(out Matrix matrix)
     {
-        get
+        matrix = default;
+        return false;
+    }
+
+    internal Matrix ComposeWorldMatrixNoScale(Matrix local)
+    {
+        if (Parent != null)
         {
-            var result = LocalTransform.LocalMatrixNoScale;
-
-            if (Parent != null)
-            {
-                result *= Parent.WorldMatrixNoScale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                result *= Owner.Parent.RootComponent.WorldMatrixNoScale;
-            }
-
-            return result;
+            local *= Parent.WorldMatrixNoScale;
         }
+
+        if (Owner?.Parent?.RootComponent != null)
+        {
+            local *= Owner.Parent.RootComponent.WorldMatrixNoScale;
+        }
+
+        return local;
     }
 
     public Matrix WorldInvertTransposeMatrix => WorldMatrixWithScale.Invert().Transpose();
@@ -115,6 +123,11 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         get
         {
+            if (TryGetPresentedLocalMatrix(out var presented))
+            {
+                return ComposeWorldMatrixNoScale(presented).Translation;
+            }
+
             var position = LocalPosition;
 
             if (Parent != null)
@@ -151,6 +164,11 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         get
         {
+            if (TryGetPresentedLocalMatrix(out var presented))
+            {
+                return Quaternion.CreateFromRotationMatrix(ComposeWorldMatrixNoScale(presented));
+            }
+
             var orientation = LocalOrientation;
 
             if (Parent != null)
@@ -445,6 +463,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         clock.Attach(_localTransform.AttachRenderScope(clock));
         RenderInterpolationClock = clock;
+        OnRenderInterpolationClockChanged(null);
         if (clock.CaptureSkinnedPosesSynchronously)
         {
             RefreshSkinnedRenderPoses(detach: false);
@@ -536,8 +555,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             RenderInterpolationClock.Detach(state);
         }
 
+        var previousClock = RenderInterpolationClock;
         RenderInterpolationClock = null;
+        OnRenderInterpolationClockChanged(previousClock);
     }
+
+    internal virtual void OnRenderInterpolationClockChanged(RenderInterpolationClock previousClock) { }
 
     /// <summary>
     /// Draws this component at its current logic state until the next step, without interpolating from the state before:
@@ -546,7 +569,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// </summary>
     public void ResetInterpolation()
     {
-        _localTransform?.ResetRenderInterpolation();
+        ResetTransformInterpolation();
         RefreshSkinnedRenderPoses(detach: false);
     }
 
@@ -592,7 +615,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>Draws this component's transform at its current logic state until the next step; its skeletons are left as they are.</summary>
-    internal void ResetTransformInterpolation()
+    internal virtual void ResetTransformInterpolation()
     {
         _localTransform?.ResetRenderInterpolation();
     }

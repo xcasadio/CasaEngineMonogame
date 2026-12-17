@@ -1,12 +1,15 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -18,6 +21,7 @@ namespace CasaEngine.Tests.Rendering;
 /// drawn state too, the cameras recompute their view inside and outside the render scope, and an entity that places itself
 /// from the logic position is refused.
 /// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class RenderInterpolationDrawPathTests
 {
     private const double Step = 0.25d;
@@ -78,6 +82,188 @@ public sealed class RenderInterpolationDrawPathTests
         Assert.Equal(logicView, afterView);
         Assert.NotEqual(logicView, drawnView);
         Assert.Equal(4f, (drawnView.Translation - logicView.Translation).Length(), 3);
+    }
+
+    [Fact]
+    public void StandaloneTrack_OneHermiteSampleFeedsTheFrameDirectReadsAndViewRay()
+    {
+        const string json = """
+            {"frame_rate":{"numerator":8,"denominator":1},"interpolation":"hermite","keys":[
+                {"frame":0,"position":[0,0,10],"rotation":[0,0,0,1],"field_of_view":0.5,"near_plane":1,"far_plane":50,
+                 "position_out_tangent":[3,0,0],"rotation_out_tangent":[0,0,0.38268343,0.92387953],
+                 "field_of_view_out_tangent":0.6,"near_plane_out_tangent":1,"far_plane_out_tangent":60},
+                {"frame":2,"position":[2,0,10],"rotation":[0,0,0,1],"field_of_view":1,"near_plane":2,"far_plane":100,
+                 "position_in_tangent":[0,0,0],"rotation_in_tangent":[0,0,0.38268343,0.92387953],
+                 "field_of_view_in_tangent":0,"near_plane_in_tangent":0,"far_plane_in_tangent":0}
+            ]}
+            """;
+        using var rig = new CameraTrackTestRig(json);
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var curve = CameraTrackAsset.Parse(json, "draw-path");
+        var clock = new RenderInterpolationClock(Step);
+        var parent = new TransformComponent
+        {
+            LocalPosition = new Vector3(2f, 3f, 0f),
+            LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, 0.25f),
+            LocalScale = new Vector3(3f),
+        };
+        camera.Parent = parent;
+        parent.AttachRenderInterpolation(clock);
+        camera.AttachRenderInterpolation(clock);
+        camera.SampleCameraTrackAtRenderTime = true;
+        camera.PictureOffset = new Vector2(0.125f, -0.25f);
+        camera.PictureScale = new Vector2(1.25f, 0.75f);
+        track.Play();
+        clock.Commit();
+        clock.Advance(Step);
+        parent.LocalPosition += new Vector3(0f, 2f, 2f);
+        track.Update((float)Step);
+        clock.Commit();
+
+        var views = new ViewManager();
+        var view = new RenderView(rig.World, camera, null);
+        var wide = new Rectangle(11, 17, 200, 100);
+        var tall = new Rectangle(0, 0, 100, 200);
+        var logicWorld = camera.WorldMatrixNoScale;
+        var logicView = camera.ViewMatrix;
+        var referenceCamera = new PerspectiveCameraComponent { PictureOffset = camera.PictureOffset, PictureScale = camera.PictureScale };
+        var pixelOutside = new Vector2(80f, 60f);
+        Assert.True(curve.TrySample(2, out var end));
+        var logicProjection = ReferenceProjection(end, wide);
+        for (int i = 0; i <= 4; i++)
+        {
+            Assert.True(curve.TrySample(i * 0.5, out var pose));
+            if (i == 2)
+            {
+                Assert.NotEqual(1f, pose.Position.X);
+                Assert.NotEqual(Quaternion.Identity, pose.Rotation);
+                Assert.NotEqual(0.75f, pose.FieldOfView);
+                Assert.NotEqual(1.5f, pose.NearPlane);
+                Assert.NotEqual(75f, pose.FarPlane);
+            }
+
+            Drawn(clock, () =>
+            {
+                var local = Matrix.CreateFromQuaternion(pose.Rotation) * Matrix.CreateTranslation(pose.Position);
+                var expectedWorld = local * parent.WorldMatrixNoScale;
+                Vector3 worldPoint = Vector3.Transform(new Vector3(1f, -2f, -10f), expectedWorld);
+                if (i % 2 == 0)
+                {
+                    camera.OnScreenResized(wide.Width, wide.Height);
+                    AssertClose(ReferenceProjection(pose, wide), camera.ProjectionMatrix);
+                }
+
+                AssertClose(expectedWorld.Translation, camera.Position);
+                AssertClose(expectedWorld.Forward, camera.Forward);
+                AssertClose(expectedWorld, camera.WorldMatrixNoScale);
+                Assert.Equal(pose.FieldOfView, camera.FieldOfView);
+                Assert.Equal(pose.NearPlane, camera.NearPlane);
+                Assert.Equal(pose.FarPlane, camera.FarPlane);
+
+                foreach (var rect in new[] { wide, tall, wide })
+                {
+                    camera.OnScreenResized(rect.Width, rect.Height);
+                    var frame = RenderFrameFactory.From(camera, rect);
+                    AssertClose(Matrix.Invert(expectedWorld), frame.View);
+                    AssertClose(ReferenceProjection(pose, rect), frame.Projection);
+                    AssertClose(frame.View * frame.Projection, camera.ViewMatrix * camera.ProjectionMatrix);
+                    AssertClose(expectedWorld.Translation, frame.CameraPosition);
+                    Assert.Equal(rect, frame.ViewportRect);
+
+                    // MonoGame viewport's w-depth convention is 0..1; the camera stores its clip planes there.
+                    var viewport = camera.Viewport;
+                    viewport.MinDepth = 0f;
+                    viewport.MaxDepth = 1f;
+                    var pixel = viewport.Project(worldPoint, frame.Projection, frame.View, Matrix.Identity);
+                    var drawnRay = views.ViewToWorldRay(view, new Vector2(pixel.X, pixel.Y));
+                    AssertClose(Vector3.Normalize(worldPoint - frame.CameraPosition), drawnRay.Direction);
+                    Assert.InRange(Vector3.Transform(drawnRay.Position, frame.View).Z + pose.NearPlane, -1e-5f, 1e-5f);
+                }
+            });
+
+            Assert.Equal(logicWorld, camera.WorldMatrixNoScale);
+            Assert.Equal(logicView, camera.ViewMatrix);
+            Assert.Equal((1f, 2f, 100f), (camera.FieldOfView, camera.NearPlane, camera.FarPlane));
+            AssertClose(logicProjection, camera.ProjectionMatrix);
+            var logicRay = views.ViewToWorldRay(view, pixelOutside);
+            var expectedLogicRay = RayHelper.CalculateRayFromScreenCoordinate(
+                pixelOutside, logicProjection, logicView, camera.Viewport);
+            Assert.Equal(expectedLogicRay, logicRay);
+            if (i < 4)
+            {
+                clock.Advance(Step * 0.25);
+            }
+        }
+
+        Assert.Equal(2d, track.StandaloneTrackPosition);
+        Assert.True(track.IsPlaying);
+
+        Matrix ReferenceProjection(in CameraTrackPose pose, Rectangle rect)
+        {
+            referenceCamera.FieldOfView = pose.FieldOfView;
+            referenceCamera.FarPlane = pose.FarPlane;
+            referenceCamera.NearPlane = pose.NearPlane;
+            referenceCamera.OnScreenResized(rect.Width, rect.Height);
+            return referenceCamera.ProjectionMatrix;
+        }
+    }
+
+    [Fact]
+    public void ScreenTexelGrid_UsesTheTrackViewEvenWhenTheOrdinaryTransformNearlyAgrees()
+    {
+        const string json = """
+            {"frame_rate":{"numerator":8,"denominator":1},"keys":[
+                {"frame":0,"position":[0,0,0.125],"rotation":[0,0,0,1],"field_of_view":0.5},
+                {"frame":1,"position":[0.00015,0,0.125],"rotation":[0,0,0,1],"field_of_view":0.5}
+            ]}
+            """;
+        using var rig = new CameraTrackTestRig(json);
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var clock = new RenderInterpolationClock(0.125);
+        camera.NearPlane = 0.01f;
+        camera.OnScreenResized(1600, 900);
+        camera.AttachRenderInterpolation(clock);
+        camera.SampleCameraTrackAtRenderTime = true;
+        track.Play();
+        clock.Commit();
+        clock.Advance(0.125);
+        track.Update(0.125f);
+        clock.Commit();
+        clock.Advance(0.0625);
+
+        var quad = Matrix.CreateScale(0.02f, 0.02f, 1f);
+        var sprite = new TransformComponent();
+        Drawn(clock, () =>
+        {
+            var frame = RenderFrameFactory.From(camera);
+            Assert.Equal(0f, frame.CameraPosition.X);
+            Assert.True(ScreenTexelGrid.TryCompute(sprite, in quad, camera, frame.View, frame.Projection, 1600, 900, 16, 16,
+                out var origin, out var texelSize));
+            Assert.True(ScreenTexelGrid.TryCompute(sprite, in quad, null, frame.View, frame.Projection, 1600, 900, 16, 16,
+                out var expectedOrigin, out var expectedTexelSize));
+            Assert.Equal(expectedOrigin, origin);
+            Assert.Equal(expectedTexelSize, texelSize);
+        });
+    }
+
+    private static void AssertClose(Vector3 expected, Vector3 actual)
+    {
+        Assert.InRange(Vector3.Distance(expected, actual), 0f, 1e-5f);
+    }
+
+    private static void AssertClose(Matrix expected, Matrix actual)
+    {
+        for (int row = 0; row < 4; row++)
+        {
+            for (int column = 0; column < 4; column++)
+            {
+                Assert.InRange(actual[row, column] - expected[row, column], -1e-5f, 1e-5f);
+            }
+        }
     }
 
     [Fact]

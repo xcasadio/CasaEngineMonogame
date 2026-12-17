@@ -112,6 +112,13 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// <summary>True once the track gave a pose to the camera since the last <see cref="Play"/>.</summary>
     public bool HasPose => _hasPose;
 
+    internal double StandaloneTrackPosition => _time * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
+
+    internal bool TrySampleStandaloneTrack(double position, out CameraTrackPose pose)
+    {
+        return _asset.TrySample(position, out pose);
+    }
+
     public CameraTrackComponent()
     {
         _onFrameChanged = OnFrameChanged;
@@ -199,6 +206,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
         // The component holds the given track before anything else can fail: it is given back at the next play, at Stop, at
         // Detach and at Dispose.
+        _camera?.ReleaseTrackRenderSource(this);
         ReleaseGiven();
         _givenHandle = given;
         _asset = given != null ? given.Asset : _ownAsset;
@@ -219,6 +227,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             return;
         }
 
+        _camera.SetTrackRenderSource(null);
         _isPlaying = true;
         if (driven)
         {
@@ -241,6 +250,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// <summary>Stops the track where it is. The camera keeps its pose. <see cref="IsEnded"/> is false afterwards.</summary>
     public void Stop()
     {
+        _camera?.ReleaseTrackRenderSource(this);
         Unsubscribe();
         _isPlaying = false;
         _isEnded = false;
@@ -298,7 +308,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         _time += elapsedTime;
-        var position = _time * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
+        var position = StandaloneTrackPosition;
         var frame = (long)position;
         if (frame > _asset.LastFrame)
         {
@@ -482,6 +492,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         _hasPose = true;
+        camera.SetTrackRenderSource(_clock == null && !_isDriven && _follow == null ? this : null);
     }
 
     private void SetFollow(ICameraTrackFollowSource follow)
@@ -647,6 +658,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
     private void ReleaseTrack()
     {
+        _camera?.ReleaseTrackRenderSource(this);
         Unsubscribe();
         ClearFollow();
         _clock = null;
