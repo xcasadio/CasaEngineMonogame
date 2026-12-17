@@ -754,6 +754,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         var field = new NumericField(_window, label, min, max, step)
         {
             PreferredWidth = 120,
+            AcceptsMouseScrollWheel = false,
         };
         field.Value = value;
         field.ValueChanged += (_, nextValue) => onChanged(nextValue);

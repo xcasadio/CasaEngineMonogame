@@ -139,6 +139,15 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : le test échoue sur la couverture opaque avant la correction ; avec la fixture corrigée, les 16 tests d'aperçu `.vfx` ciblés passent. Le test vérifie aussi la baisse d'opacité et le retour à l'état initial à l'arrêt.
 - Commit : `fix(sample): make the soldier fade visibly in effect previews`
 
+### 🧪 T1.5b — Ne pas relancer l'aperçu particulaire au défilement
+
+- Source : recette S1 de l'auteur du 2026-12-17, étape 6.
+- Objectif : préserver le transport pendant le défilement de l'Inspector, notamment après Stop.
+- Correction : la molette au-dessus d'un champ de courbe ou de gradient écrivait une valeur, ce qui reconstruisait et relançait la simulation. Ces champs laissent désormais la molette au panneau ; leur saisie et leurs boutons restent actifs.
+- Validation : reproduire le geste dans le harnais sans fenêtre et contrôler l'état de la simulation, puis refaire le geste dans la recette auteur.
+- Résultat : le test reproduit le passage hors de `Stopped` et l'édition non voulue avant correction. Après, l'Inspector défile sans salir l'asset, reste sur `Stopped` et la commande Restart lance encore l'aperçu ; 16/16 tests ciblés.
+- Commit : `fix(editor): keep particle inspector scrolling out of playback`
+
 ---
 
 ## Phase 2 — S2 : Hierarchy et Timeline éditable

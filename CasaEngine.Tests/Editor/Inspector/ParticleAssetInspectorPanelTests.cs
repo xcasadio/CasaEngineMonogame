@@ -1,7 +1,13 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components.Physics;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Tests.ContentBrowser;
@@ -182,6 +188,69 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(4, Prop<int>(rig, "emitters/emitter1/bursts/burst0/max").GetValue());
         Assert.IsType<MGButton>(CustomRow(rig, "emitters/emitter1/bursts/add"));
         Assert.False(rig.Panel.IsDirty);
+    }
+
+    [Fact]
+    public void Scrolling_Over_A_Curve_Field_Scrolls_The_Inspector_Without_Editing_Or_Playing()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(620, 480);
+        var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
+        runtime.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+        typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(runtime, new GameComponentCollection());
+        SetGameField(nameof(CasaEngineGame.PhysicsSystemComponent), new PhysicsSystemComponent(runtime));
+        SetGameField(nameof(CasaEngineGame.AssetContentManager),
+            new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, _projectDirectory, _ => null) });
+
+        using var panel = new ParticleAssetInspectorPanel(harness.Window, runtime, null);
+        var preview = Assert.IsType<ParticlePreviewViewport>(typeof(ParticleAssetInspectorPanel)
+            .GetField("_particlePreview", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(panel));
+        var root = new MGDockPanel(harness.Window);
+        var toolbar = preview.CreatePlaybackToolbar(() => { });
+        root.TryAddChild(toolbar, Dock.Top);
+        var content = panel.CreateContent();
+        root.TryAddChild(content, Dock.Top);
+        harness.Window.SetContent(root);
+
+        var asset = new ParticleEffectAsset { Name = "Scroll" };
+        for (int index = 0; index < 5; index++)
+        {
+            var emitter = new ParticleEmitterDefinition();
+            emitter.Emission.RateOverTime = 60f;
+            asset.Emitters.Add(emitter);
+        }
+
+        panel.LoadAsset(asset, Path.Combine(_projectDirectory, "scroll.particle"));
+        var rig = new Rig { Harness = harness, Panel = panel, Content = content };
+        var inspector = panel.Inspector!;
+        inspector.SearchText = "Size Curve";
+        Click(rig, FindButton("Stop"));
+        Assert.Contains("Preview Playback: Stopped", panel.GetAutomationStateSnapshot());
+
+        var curveEditor = CustomRow(rig, "emitters/emitter0/sizecurve/editor");
+        var valueField = curveEditor.GetVisualTreeChildren(true, true).OfType<MGStackPanel>()
+            .SelectMany(row => row.GetVisualTreeChildren(true, true).OfType<NumericField>())
+            .First(field => field.Label == "V");
+        var textBox = Assert.Single(valueField.GetVisualTreeChildren(true, true).OfType<MGTextBox>());
+        Point mouse = textBox.ActualLayoutBounds.Center;
+        Assert.True(inspector.ScrollViewer.ActualLayoutBounds.Contains(mouse));
+        harness.AdvanceFrame(80, mouse);
+        harness.AdvanceFrame(96, mouse, scrollWheelValue: -120);
+        harness.AdvanceFrame(112, mouse, scrollWheelValue: -120);
+        Assert.Contains("Preview Playback: Stopped", panel.GetAutomationStateSnapshot());
+        Assert.False(panel.IsDirty);
+        Assert.True(inspector.ScrollViewer.VerticalOffset > 0);
+
+        Point restart = FindButton("Restart").ActualLayoutBounds.Center;
+        harness.AdvanceFrame(128, restart, scrollWheelValue: -120);
+        harness.Click(144, restart);
+        Assert.Contains("Preview Playback: Playing", panel.GetAutomationStateSnapshot());
+
+        MGButton FindButton(string label) => Buttons(toolbar).Single(button => ((MGTextBlock)button.Content).Text == label);
+
+        void SetGameField(string property, object value)
+            => typeof(CasaEngineGame).GetField($"<{property}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(runtime, value);
     }
 
     [Fact]
