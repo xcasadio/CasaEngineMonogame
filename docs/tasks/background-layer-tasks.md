@@ -1,6 +1,6 @@
 # Plan agent IA — Couche de rendu des modèles d'arrière-plan
 
-L'auteur a demandé le 2026-12-17 d'écrire le plan moteur. **Plan à approuver ; exécution non lancée.** L'[ADR-0340](../decisions/0340-background-mesh-render-layer.md) est `Proposed`. Les choix proposés ci-dessous sont soumis ensemble à l'approbation.
+L'auteur a approuvé le plan et toutes les recommandations des points ouverts, confirmé la base `0a5d659dc` et donné l'ordre de lancement le 2026-12-17. L'[ADR-0340](../decisions/0340-background-mesh-render-layer.md) est `Proposed`.
 
 Ce fichier doit être mis à jour pendant l'exécution : l'icône au début de chaque tâche indique son statut courant.
 
@@ -56,7 +56,7 @@ Dans une scène 3D de style rétro, un décor peut se trouver plus près de la c
 
 ## Phase 0 — Données des composants
 
-### ⏳ T0.1 — Persister le choix sans modifier le modèle partagé
+### ✅ T0.1 — Persister le choix sans modifier le modèle partagé
 
 - Rôle : Executor. Modèle : Copilot `gpt-6.1-terra`.
 - Objectif : fournir la donnée de couche, sans changer l'ordre de rendu dans cette tâche.
@@ -65,6 +65,7 @@ Dans une scène 3D de style rétro, un décor peut se trouver plus près de la c
   1. Ajouter `RenderLayer` (`Default`, `Background`) et `BackgroundPriority` (entier signé 32 bits, défaut `0`) sur les deux composants. Copier les deux au clonage. Dans le `.world`/`.entity`, omettre `render_layer` pour `Default` ; écrire `"render_layer": "background"` sinon, et `background_priority` seulement si non nulle sur le fond. La priorité n'a aucun effet hors de `Background`. Ne pas modifier le `.model`, le `.staticModel`, le glTF ni le matériau partagé.
   2. Au chargement, l'absence de `render_layer` donne `Default` ; seules les chaînes exactes `default` et `background` sont admises si la clé est présente. Refuser toute autre valeur (dont `null`, chiffres et types JSON non chaînes) par `InvalidDataException` avec nom/type du composant, clé, valeur et choix attendus, comme `StaticSpriteComponent.ReadScreenTexelSnap` (`CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs:413-422`). Appliquer le même refus explicite à un `background_priority` présent mais non entier ou hors plage ; ne pas le convertir par arrondi. Le lecteur accepte une priorité valide même si la couche est `Default` ; l'écrivain canonique l'omet dans ce cas.
 - Validation : lecture ancienne, priorité zéro/positive/négative, aller-retour et clonage sur les deux types, retour à `Default` (aucune clé écrite), refus d'une chaîne inconnue, de `null`, d'une valeur numérique pour la couche et d'une priorité invalide. Vérifier que le chargement d'une entité invalide échoue sans la traiter comme `Default`. Deux instances du même modèle peuvent avoir des réglages différents. Build éditeur et tests ciblés.
+- Résultat du 2026-12-17 : `dotnet build CasaEngine.Editor.MonoGame.sln --nologo -v:q` réussi (0 erreur, 607 avertissements) ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --nologo -v:q --filter FullyQualifiedName~MeshRenderLayerSerializationTests` réussi (35/35). Les propriétés restent masquées dans l'inspecteur jusqu'à T2.1 ; aucun changement de rendu ni lancement de démo dans cette tâche de données.
 - Commit : `feat(rendering): persist mesh render layers`
 
 ## Phase 1 — Composition par vue
@@ -144,12 +145,12 @@ Dans une scène 3D de style rétro, un décor peut se trouver plus près de la c
 
 | Réf | Sujet et recommandation à approuver | Tâches concernées |
 |---|---|---|
-| O1 | Confirmer la base réelle vu l'écart de pointeur. Recommandé : approuver explicitement le `main` local `0a5d659dc` (contient ADR-0339), puis traiter l'intégration séparément. Ne pas partir du pointeur `f3f5a777e` ni changer de base sans arbitrage. | Toutes |
-| O2 | Porter la donnée sur le matériau, le modèle importé ou le composant ? Recommandé : `render_layer` et `background_priority` par composant, persistés avec l'entité/le monde, sans override de matériau ou de glTF. | T0.1, T2.1 |
-| O3 | Utiliser `None` et trier, ou tester/écrire puis réinitialiser le Z ? Recommandé : le Z temporaire. `None` ne coûte pas de reset mais même le tri par centre ne peut pas empêcher des triangles éloignés de recouvrir des triangles proches dans un seul draw. Le Z temporaire préserve les opaques/masques ; il coûte des resets bornés et demande un attachement Z. Accepter le refus explicite des vues qui conservent leur Z ou n'en ont pas ; une cible dédiée supplémentaire peut isoler un fond dans un autre chantier si ce support devient nécessaire. | T1.1, T2.3 |
-| O4 | Garder seulement le tri par distance ou garantir des groupes ? Recommandé : priorité entière stricte ; ni le centre du maillage ni un décalage de tri ne garantit l'ordre autour d'une caméra mobile. Remettre le Z à zéro au sens logique (valeur de fond 1) entre groupes, ou un groupe proche pourrait masquer le groupe qui doit recouvrir sa couleur. | T0.1, T1.2 |
-| O5 | Consommateurs du Z ? Recommandé : exclure fond et atlas l'un de l'autre, laisser le SSAO sans contact de fond et les éclats non bloqués par le fond ; le premier plan continue de nourrir ces passes. Aucun changement du feedback image/historique. | T1.3 |
-| O6 | Grille et picking ? Recommandé : grille 3D au-dessus du fond, testée contre l'opaque normal ; conserver le clic CPU par proximité, et documenter la sélection de l'acteur par la hiérarchie si le fond gagne. | T2.1 |
+| O1 | Confirmer la base réelle vu l'écart de pointeur. Recommandé : approuver explicitement le `main` local `0a5d659dc` (contient ADR-0339), puis traiter l'intégration séparément. Ne pas partir du pointeur `f3f5a777e` ni changer de base sans arbitrage. **Décidé : recommandation acceptée, 2026-12-17.** | Toutes |
+| O2 | Porter la donnée sur le matériau, le modèle importé ou le composant ? Recommandé : `render_layer` et `background_priority` par composant, persistés avec l'entité/le monde, sans override de matériau ou de glTF. **Décidé : recommandation acceptée, 2026-12-17.** | T0.1, T2.1 |
+| O3 | Utiliser `None` et trier, ou tester/écrire puis réinitialiser le Z ? Recommandé : le Z temporaire. `None` ne coûte pas de reset mais même le tri par centre ne peut pas empêcher des triangles éloignés de recouvrir des triangles proches dans un seul draw. Le Z temporaire préserve les opaques/masques ; il coûte des resets bornés et demande un attachement Z. Accepter le refus explicite des vues qui conservent leur Z ou n'en ont pas ; une cible dédiée supplémentaire peut isoler un fond dans un autre chantier si ce support devient nécessaire. **Décidé : recommandation acceptée, 2026-12-17.** | T1.1, T2.3 |
+| O4 | Garder seulement le tri par distance ou garantir des groupes ? Recommandé : priorité entière stricte ; ni le centre du maillage ni un décalage de tri ne garantit l'ordre autour d'une caméra mobile. Remettre le Z à zéro au sens logique (valeur de fond 1) entre groupes, ou un groupe proche pourrait masquer le groupe qui doit recouvrir sa couleur. **Décidé : recommandation acceptée, 2026-12-17.** | T0.1, T1.2 |
+| O5 | Consommateurs du Z ? Recommandé : exclure fond et atlas l'un de l'autre, laisser le SSAO sans contact de fond et les éclats non bloqués par le fond ; le premier plan continue de nourrir ces passes. Aucun changement du feedback image/historique. **Décidé : recommandation acceptée, 2026-12-17.** | T1.3 |
+| O6 | Grille et picking ? Recommandé : grille 3D au-dessus du fond, testée contre l'opaque normal ; conserver le clic CPU par proximité, et documenter la sélection de l'acteur par la hiérarchie si le fond gagne. **Décidé : recommandation acceptée, 2026-12-17.** | T2.1 |
 
 ## Hors périmètre
 

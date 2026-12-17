@@ -41,6 +41,14 @@ public class StaticModelComponent : PrimitiveComponent
     /// <summary>Runtime reference to the loaded model.</summary>
     public StaticModel StaticModel { get; set; }
 
+    /// <summary>Rendering layer for this component; rendering is unchanged until the background pass is implemented.</summary>
+    [Browsable(false)]
+    public MeshRenderLayer RenderLayer { get; set; }
+
+    /// <summary>Background group priority; ignored for the default layer.</summary>
+    [Browsable(false)]
+    public int BackgroundPriority { get; set; }
+
     // ADR-0037: the static model is a shared asset, held through a counted handle for as long as this
     // component references it. Given back in ReleaseStaticModelHandle (InitializeWithWorld's reset and
     // Detach). A StaticModel assigned directly by code, without an asset id, has no handle.
@@ -61,6 +69,8 @@ public class StaticModelComponent : PrimitiveComponent
     public StaticModelComponent(StaticModelComponent other) : base(other)
     {
         StaticModelAssetId = other.StaticModelAssetId;
+        RenderLayer = other.RenderLayer;
+        BackgroundPriority = other.BackgroundPriority;
 
         foreach (var materialOverride in other.MaterialOverrides)
         {
@@ -380,6 +390,8 @@ public class StaticModelComponent : PrimitiveComponent
     {
         base.Load(element);
 
+        RenderLayer = MeshRenderLayerJson.ReadLayer(element, nameof(StaticModelComponent));
+        BackgroundPriority = MeshRenderLayerJson.ReadPriority(element, nameof(StaticModelComponent));
         MaterialOverrides.Clear();
 
         if (element.ContainsKey("static_model_asset_id"))

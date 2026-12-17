@@ -5,6 +5,7 @@ using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting;
@@ -962,6 +963,7 @@ internal static class EditorEntityJsonSerializer
         node.Add("children_component", childrenArray);
         node.Add("static_model_asset_id", component.StaticModelAssetId.ToString());
         SavePrimitiveComponentFlags(component, node);
+        SaveMeshRenderLayer(component.RenderLayer, component.BackgroundPriority, node);
 
         if (component.MaterialOverrides.Count > 0)
         {
@@ -989,8 +991,27 @@ internal static class EditorEntityJsonSerializer
     {
         SaveSceneComponent(component, node);
         SavePrimitiveComponentFlags(component, node);
+        SaveMeshRenderLayer(component.RenderLayer, component.BackgroundPriority, node);
         // The id of the SkinnedMesh asset (.model), read back by SkinnedMeshComponent.Load; not the id of its rigged model.
         node.Add("skinned_mesh_id", component.SkinnedMeshAssetId);
+    }
+
+    private static void SaveMeshRenderLayer(MeshRenderLayer layer, int priority, JObject node)
+    {
+        switch (layer)
+        {
+            case MeshRenderLayer.Default:
+                return;
+            case MeshRenderLayer.Background:
+                node.Add("render_layer", "background");
+                if (priority != 0)
+                {
+                    node.Add("background_priority", priority);
+                }
+                return;
+            default:
+                throw new InvalidDataException($"Invalid mesh render layer '{layer}'.");
+        }
     }
 
     internal static void SavePhysicsDefinition(PhysicsDefinition definition, JObject node)
