@@ -1163,6 +1163,12 @@
       "asset_type": "cameratrack"
     },
     {
+      "id": "f0d0967e-810a-489b-a956-19cc59e07327",
+      "name": "driven_demo_optics",
+      "file_name": "Cameras\\driven_demo_optics.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
       "id": "b3a7c1d4-52e8-4f69-8a10-3d7e9f2c6b41",
       "name": "driven_side_tracking",
       "file_name": "Cameras\\driven_side_tracking.cameratrack",

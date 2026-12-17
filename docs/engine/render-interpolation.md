@@ -1,8 +1,8 @@
 # Render interpolation (ADR-0323)
 
 > **Status:** Partial
-> **Verified against:** `10898cea5` plus [T0.2](../tasks/render-time-reads-tasks.md#phase-0--base-témoins-et-capture-synchrone)
-> **Summary:** `RenderInterpolationClock` draws entities between their two last steps, one step late. Skinned poses can be captured with the root at commit or deferred until the end of the frame.
+> **Verified against:** `310f333eb`
+> **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints and can sample an active camera track at the presented time.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
 
 A logic that moves its entities at a fixed rate lower than the screen (a step of 1/15 s, a fixed physics step) is drawn
@@ -16,7 +16,7 @@ traces always read the exact state.
 var clock = world.RuntimeSystems.CreateRenderInterpolationClock(1d / 15d); // nominal step, used until two commits
 root.AttachRenderInterpolation(clock);   // the root scene component of a moved entity
 
-// In the logic, each time the state really changed:
+// After all writes of each logic step:
 clock.Commit();                          // or clock.Commit(lateSeconds) from a fixed-step accumulator
 
 // When the entity leaves the scene or the clock is no longer needed:
@@ -39,7 +39,8 @@ world.RuntimeSystems.ReleaseRenderInterpolationClock(clock);
   step late and drifts from what it follows by up to a step. Follow the logic pose (never the drawn one), and commit after
   the follower is posed: at the end of `World.Update`, the world's gameplay script (`World.GameplayProxy`) runs after the
   entities, their removal and the spatial index; the order of entities among themselves is not guaranteed. Or the owner
-  of the steps poses the follower itself before its commit.
+  of the steps poses the follower itself before its commit. If the camera opts in to track sampling, the logic follow
+  still reads the logic pose; only the draw reads the drawn source.
 
 ## Attached components
 
@@ -85,17 +86,39 @@ before the commit it is for, or before a synchronous reset to use it for that pl
 animation state is replaced before capture, during a cross-fade, with a graph or an enabled layer. The sample does not
 apply post-processing (constraints, foot lock); under applied root motion the joint stays at its bind transform.
 
+### Read a drawn joint (ADR-0342)
+
+`SkinnedMeshComponent.CurrentModelPose` always returns the logic pose. `TryGetDrawnJoint(index, out Matrix joint)` returns
+a model-space transform by value: in the render scope it uses the same joint hierarchy as the skinning palette, before
+the inverse bind transform is applied. The same read works before or after the mesh submits its draw. Outside the scope
+or without active interpolation it reads the current logic pose, and without a valid pose or joint index it returns `false`.
+
+For a draw-time marker, resolve the joint index from the skeleton once. In `Draw`, compose
+`joint * mesh.WorldMatrixWithScale` and project its translation with the active view's camera and viewport. This uses
+the full drawn hierarchy; don't interpolate the joint's world positions yourself or mix it with a camera read made in `Update`.
+
+### Read a drawn camera track (ADR-0342)
+
+Set `PerspectiveCameraComponent.SampleCameraTrackAtRenderTime = true` on a camera whose root is attached to the clock.
+Commit after the track has posed the logic camera. In the render scope, the camera samples the track at the fractional
+position between the committed positions instead of blending the two resulting camera poses. The existing camera getters
+give the same pose and optics to a draw-time caller as to the view. See
+[camera behaviour components](camera-behaviour-components.md#render-time-track-sampling-adr-0342) for the limits.
+
 ## Limits
 
 - Culling stays on the logic bounding boxes, at most one step away from what is drawn.
-- Only transforms are interpolated: opacity, colours and material parameters change at the logic rate.
+- Except for the optics of an opted-in camera track, interpolation applies to transforms: opacity, colours and material
+  parameters change at the logic rate.
 - Character motion: commit in `CharacterMotionSystem.AfterStep` with `CurrentStepLateSeconds`, so that steps run late in
   an update are dated at their own time ([walk-mesh.md](walk-mesh.md)); `CharacterControllerComponent.Teleport` resets the
   interpolation of its entity.
 - Cutscene directors on a game-driven clock: `CutsceneDirector.RenderInterpolationClock` attaches the entities they pose
-  and gives their clips the render time of D5 (pose drawn at step k = key k); the game commits after all the steps of a
-  frame ([cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md)).
+  and gives their clips the render time of D5 (pose drawn at step k = key k); the game owns the commit and can capture the
+  finished root, skeleton and camera after each step
+  ([cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md)).
 
 ## Demo
 
-`Render interpolation demo` of `CasaEngine.Demos` (see [demos-check-notes.md](demos-check-notes.md)).
+`Render interpolation demo` shows the clock. `Cutscene driven camera demo` shows drawn joint projection and track sampling
+with a standalone camera track and a director-driven follow (see [demos-check-notes.md](demos-check-notes.md#cutscene-driven-camera-demo)).
