@@ -69,12 +69,13 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     }
 
     [GpuFact]
-    public void TheCataloguedSoldierFadeBlendsTheOpaqueSoldierAndLowersItsOpacityDuringPlayback()
+    public void TheCataloguedSoldierFadeBlendsTheOpaqueSoldierWithoutAnExplicitBlendTrack()
     {
         WithSample((viewport, sample, standInId) =>
         {
             var effect = new VisualEffectAsset();
             effect.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, "Effects", "SoldierFade.vfx"))));
+            Assert.DoesNotContain(Assert.Single(effect.Elements).Tracks, track => track.Property == VisualEffectProperty.Blend);
             viewport.Open(effect);
             Assert.Equal(VisualEffectPreviewState.Blocked, viewport.Assessment.State);
 

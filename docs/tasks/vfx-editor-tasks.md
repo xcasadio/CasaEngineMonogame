@@ -29,15 +29,17 @@ Dans l'éditeur, ouvrir un `.vfx` ou un `.particle` donne un aperçu cadré et u
 | O3a | Seek reproductible au pas d'aperçu, avec la cadence fixe affichée. En mode temps du monde, ne pas promettre l'identité avec un framerate réel variable. |
 | O3b | Timeline en secondes pour les cycles et bursts ; clés de vie sur un axe normalisé dans l'Inspector, sans conversion. |
 | O4 | Layout automatique stable, sans persistance ; pan, zoom et cadrage restent propres au document ouvert. |
+| D3 | « Mélange alpha par défaut » (2026-12-17) : une piste `opacity` de `bound_meshes` sans piste `blend` applique le mélange alpha sous 1 ; une piste `blend` explicite reste prioritaire. Voir [ADR-0338](../decisions/0338-bound-mesh-opacity-defaults-to-alpha-blending.md). |
+| D4 | « Corriger les deux » (2026-12-17) : la molette au-dessus des nombres des préférences et du détail d'un bus audio défile sans éditer la valeur. |
 
-Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'éditeur ; conserver le choix manuel `Preview world` ; ne changer aucun format. L'ADR-0337 est le seul numéro réservé.
+Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'éditeur ; conserver le choix manuel `Preview world` ; ne changer aucun format. ADR-0337 pour le chantier d'éditeur, ADR-0338 pour D3.
 
 ## Règles d'exécution pour l'agent
 
 - Branche `chantier/vfx-editor` depuis `main` au commit de base ci-dessus. L'accord sur le plan ne lance pas le code : attendre le lancement explicite. Exécuter S1 → S2 → S3 ; une tâche à la fois, chaque tâche dans un commit atomique avec le plan mis à jour. Basculer ⏳ → 🚧 avant de toucher la tâche, puis ✅, 🧪 ou ⚠️ avec une note ; jamais de 🚧 en fin de session. Indexer fichier par fichier, jamais de push ni de fusion sans demande.
 - Le vérificateur de **chaque** tâche est Claude Opus 5.5 (Medium), indépendant et d'un autre fournisseur que Copilot. Il contrôle le diff, la preuve et les régressions ; à chaque tranche, noter le verdict et la recette de l'auteur séparément. Si la validation visuelle manque, noter 🧪 ; un défaut bloquant du vérificateur, une preuve manquante ou un choix d'architecture non tranché met la tâche en ⚠️, avec une question, puis arrêt.
 - Les fichiers cités sont ceux lus ou vérifiés ; les panneaux, projections, tests et fixtures annoncés comme nouveaux sont créés seulement par la tâche indiquée. Frontière : contrôles MGUI et dialogue avec le viewport dans `CasaEngine.Editor`, opérations et logique pure dans `CasaEngine.EditorServices` si elles appartiennent à cette couche ; aucun lien runtime → éditeur. Pas d'allocation par image introduite dans les chemins chauds, pas de changement dans les sous-modules, pas de nouvel état GPU sans restauration.
-- Pas de migration, de clé ni de champ sérialisé ajouté ; pas de changement de comportement runtime ni de contrat public. Si l'une de ces limites empêche un résultat, fournir le contre-exemple et ouvrir O5, sans basculer en silence sur un autre mode. Les données de démonstration peuvent utiliser les formats existants.
+- Pas de migration, de clé ni de champ sérialisé ajouté ; pas de changement de comportement runtime ni de contrat public, sauf D3 en T1.6. Si l'une de ces limites empêche un résultat, fournir le contre-exemple et ouvrir O5, sans basculer en silence sur un autre mode. Les données de démonstration peuvent utiliser les formats existants.
 - Avant tout commit, relire le diff indexé et contrôler les lignes ajoutées et le sujet du commit pour exclure toute référence externe spécifique au projet. Repli, sans réécriture d'historique : arrêter à la dernière tranche validée ; si une tranche livrée est rejetée, proposer la réversion de ses commits dans l'ordre inverse (y compris documentation et fixtures), sans annuler les tranches antérieures. Le retour ne requiert aucune migration d'assets. Un choix manuel valide mémorisé doit rester lisible avant et après.
 - Plan et notes de recette en français ; code, documentation produit, ADR et commits en anglais.
 
@@ -155,6 +157,15 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Correction : `Start Delay`, en secondes, apparaît sous `Duration` dans chaque groupe d'émetteur. Il écrit le champ existant par le chemin standard, sans changement de schéma.
 - Résultat : le test échoue avant sur l'absence de ligne, puis vérifie l'édition d'un seul émetteur, l'annulation, le rétablissement et la sauvegarde suivie d'un rechargement. Les deux solutions Debug compilent ; 23/23 tests ciblés pour les trois correctifs. La recette de l'auteur reste à faire.
 - Commit : `fix(editor): expose particle emitter start delay`
+
+### 🧪 T1.6 — Mélanger par défaut les maillages liés pendant un fondu
+
+- Source : D3, décision de l'auteur du 2026-12-17 ; équivalent moderne : la transparence par instance de Godot, comme le mélange alpha par défaut de `FadeEntity` dans CasaEngine.
+- Objectif : faire fonctionner une piste `opacity` seule, garder le chemin opaque à 1 sans mélange explicite et conserver la priorité d'une piste `blend`.
+- Fichiers : `VisualEffectRuntime.cs`, tests runtime et aperçu GPU, fixture `SoldierFade.vfx`, README du sample, documentation `.vfx` et ADR-0338.
+- Validation : reproduire le défaut sur le runtime et le sample sans piste `blend` ; contrôler le retour à l'état initial, le chemin opaque et le mode explicite.
+- Résultat : quatre cas reproduisent le défaut sans correctif (trois runtime et un aperçu GPU) et la piste explicite passe déjà ; 92/92 tests ciblés passent après correction. `SoldierFade.vfx` garde la même rampe et n'a plus besoin de piste `blend`. Recette visuelle de l'auteur en attente.
+- Commit : `fix(effects): default bound mesh fades to alpha blending`
 
 ---
 

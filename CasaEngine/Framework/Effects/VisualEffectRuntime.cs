@@ -897,12 +897,14 @@ public sealed class VisualEffectRuntime
             return;
         }
 
+        float opacity = state.OpacityTrack != null ? Evaluate(state.OpacityTrack, state.OpacityMultiplier).X : 1f;
+        bool useImplicitBlend = state.BlendTrack == null && opacity < 1f;
         for (int index = 0; index < state.Meshes.Length; index++)
         {
             SkinnedMeshComponent mesh = state.Meshes[index];
             if (state.OpacityTrack != null)
             {
-                mesh.Opacity = Evaluate(state.OpacityTrack, state.OpacityMultiplier).X;
+                mesh.Opacity = opacity;
             }
 
             if (state.TintColorTrack != null)
@@ -920,6 +922,14 @@ public sealed class VisualEffectRuntime
             {
                 mesh.BlendModeOverride = (RiggedMaterialBlendMode)(int)MathF.Round(Evaluate(state.BlendTrack, 1f).X);
             }
+            else if (useImplicitBlend)
+            {
+                mesh.BlendModeOverride = RiggedMaterialBlendMode.Alpha;
+            }
+            else if (state.ImplicitBlendApplied)
+            {
+                mesh.BlendModeOverride = state.SavedBlend[index];
+            }
 
             if (state.LayeringTrack != null)
             {
@@ -927,6 +937,7 @@ public sealed class VisualEffectRuntime
             }
         }
 
+        state.ImplicitBlendApplied = useImplicitBlend;
         if (state.VisibleTrack != null)
         {
             state.Target.IsVisible = Evaluate(state.VisibleTrack, 1f).X >= 0.5f;
@@ -1020,7 +1031,7 @@ public sealed class VisualEffectRuntime
                 mesh.BaseTintAmount = state.SavedBaseTintAmount[index];
             }
 
-            if (state.BlendTrack != null)
+            if (state.BlendTrack != null || state.ImplicitBlendApplied)
             {
                 mesh.BlendModeOverride = state.SavedBlend[index];
             }
@@ -1130,6 +1141,7 @@ public sealed class VisualEffectRuntime
         public bool TargetIsChild;
         public SkinnedMeshComponent[] Meshes;
         public bool TargetLost;
+        public bool ImplicitBlendApplied;
         public float[] SavedOpacity;
         public Vector3[] SavedBaseTintColor;
         public float[] SavedBaseTintAmount;

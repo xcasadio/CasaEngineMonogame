@@ -12,11 +12,6 @@
       "target": "$actor",
       "child_path": "Rig/Soldier",
       "tracks": {
-        "blend": {
-          "keys": [
-            { "t": 0, "v": "alpha" }
-          ]
-        },
         "opacity": {
           "keys": [
             { "t": 0, "v": 0.75 },

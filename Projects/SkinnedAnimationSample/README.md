@@ -55,7 +55,7 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 
 Work in a copy of the sample. Open `Entities/SoldierHierarchy.entity`, expand `Rig`, select `Soldier`, move it with the gizmo, save, close and reopen: the hierarchy and local transform remain. Open `Effects/SoldierFade.vfx`, select `SoldierHierarchy` as **Preview entity** and play: the soldier at its edited position fades. Restart rebuilds the preview from the saved entity. Select a different `.entity` without `Rig/Soldier` to check the missing-child diagnostic, then select `SoldierHierarchy` again. Finally run **Visual effect asset demo** as described in `docs/engine/demos-check-notes.md`.
 
-The sample's `bound_meshes` element pairs its opacity ramp with an explicit `alpha` blend track: opacity alone does not make an opaque skinned primitive transparent.
+The sample's `bound_meshes` element uses only an opacity ramp. It needs no explicit `blend` track: below full opacity the effect blends the soldier's opaque primitives with alpha by default. An explicit track is only needed to choose another mode or to blend even at full opacity.
 
 ### Effects workspace acceptance (ADR-0337, S1)
 

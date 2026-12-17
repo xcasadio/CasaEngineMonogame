@@ -511,6 +511,62 @@ public sealed class VisualEffectRuntimeTests
     }
 
     [Fact]
+    public void BoundMeshes_AnExplicitBlendTrackWinsEvenAtFullOpacity()
+    {
+        var fixture = new Fixture();
+        SkinnedMeshComponent body = fixture.AddActor("Hero");
+        var bound = new VisualEffectBoundMeshesElement { Target = "Hero" };
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity,
+            Number(EffectTrackInterpolation.Step, (0.0, 1f), (0.25, 0.5f))));
+        var blend = new EffectTrack(EffectTrackKind.Enum, EffectTrackInterpolation.Step);
+        blend.AddEnumKey(0.0, (int)RiggedMaterialBlendMode.Additive);
+        blend.AddEnumKey(0.25, (int)RiggedMaterialBlendMode.Subtractive);
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Blend, blend));
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(Effect(1.0, bound));
+
+        Assert.Equal(1f, body.Opacity);
+        Assert.Equal(RiggedMaterialBlendMode.Additive, body.BlendModeOverride);
+        director.Step();
+        Assert.Equal(0.5f, body.Opacity);
+        Assert.Equal(RiggedMaterialBlendMode.Subtractive, body.BlendModeOverride);
+        director.StopEffect(id);
+        Assert.Null(body.BlendModeOverride);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(RiggedMaterialBlendMode.Subtractive, false)]
+    [InlineData(null, true)]
+    public void BoundMeshes_OpacityAloneBlendsOnlyBelowFullOpacity(RiggedMaterialBlendMode? initialBlend, bool keepAtEnd)
+    {
+        var fixture = new Fixture();
+        SkinnedMeshComponent body = fixture.AddActor("Hero");
+        body.Opacity = 0.8f;
+        body.BlendModeOverride = initialBlend;
+        var bound = new VisualEffectBoundMeshesElement { Target = "Hero", KeepAtEnd = keepAtEnd };
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity,
+            Number(EffectTrackInterpolation.Step, (0.0, 1f), (0.25, 0.5f), (0.5, 1f), (0.75, 0.25f))));
+        CutsceneDirector director = fixture.Director();
+        director.PlayEffect(Effect(1.0, bound));
+
+        Assert.Equal(1f, body.Opacity);
+        Assert.Equal(initialBlend, body.BlendModeOverride);
+        director.Step();
+        Assert.Equal(0.5f, body.Opacity);
+        Assert.Equal(RiggedMaterialBlendMode.Alpha, body.BlendModeOverride);
+        director.Step();
+        Assert.Equal(1f, body.Opacity);
+        Assert.Equal(initialBlend, body.BlendModeOverride);
+        director.Step();
+        Assert.Equal(RiggedMaterialBlendMode.Alpha, body.BlendModeOverride);
+        director.Step();
+
+        Assert.Equal(keepAtEnd ? 0.25f : 0.8f, body.Opacity);
+        Assert.Equal(keepAtEnd ? RiggedMaterialBlendMode.Alpha : initialBlend, body.BlendModeOverride);
+    }
+
+    [Fact]
     public void BoundMeshes_VisibleTrack_HidesTheEntity_AndTheEndGivesItBack()
     {
         var fixture = new Fixture();

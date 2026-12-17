@@ -337,7 +337,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0321](0321-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted | 2026-12-13 |
 | [ADR-0322](0322-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Accepted | 2026-12-14 |
 | [ADR-0323](0323-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted | 2026-12-13 |
-| [ADR-0324](0324-visual-effect-assets.md) | Visual effect assets | Proposed | 2026-12-15 |
+| [ADR-0324](0324-visual-effect-assets.md) | Visual effect assets | Proposed, amended by ADR-0338 | 2026-12-15 |
 | [ADR-0325](0325-a-game-driven-director-poses-camera-tracks-at-its-steps.md) | A game-driven director poses camera tracks at its steps | Proposed | 2026-12-14 |
 | [ADR-0326](0326-a-camera-action-chooses-the-track-it-plays.md) | A camera action chooses the track it plays | Proposed | 2026-12-14 |
 | [ADR-0327](0327-moveby-may-turn-the-entity.md) | MoveBy may turn the entity | Proposed | 2026-12-14 |
@@ -347,6 +347,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0334](0334-visual-effects-target-child-entities.md) | Visual effects can target child entities | Proposed | 2026-12-16 |
 | [ADR-0336](0336-entity-assets-persist-child-entities.md) | Entity assets persist child entities | Proposed | 2026-12-16 |
 | [ADR-0337](0337-visual-effect-editor-workspace.md) | Visual effect editor workspace | Proposed | 2026-12-16 |
+| [ADR-0338](0338-bound-mesh-opacity-defaults-to-alpha-blending.md) | Bound mesh opacity defaults to alpha blending | Proposed | 2026-12-17 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

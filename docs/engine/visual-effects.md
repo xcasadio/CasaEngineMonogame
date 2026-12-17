@@ -88,7 +88,7 @@ Every element has `type`, `name` (label), `start_seconds` (0 or more, default 0)
 | `particles` | `particle` (asset id of a `.particle`, required), `camera_offset_parameter` (a play parameter that replaces the camera offset of the renderer), `anchor` | a particle system, advanced by the effect |
 | `bound_meshes` | `target` (an entity name or a `$role`, required), `child_path` (optional), `component_filter` (only the skinned meshes whose component has this name), `keep_at_end` (default false) | the `SkinnedMeshComponent`s of the selected entity: those of its root and its child components, not those of its child entities. Its `visible` track sets the visibility of that entity, child entities included |
 
-A `mesh` or `particles` element is an entity created when the effect is played, disabled and hidden, activated at the start of the element and destroyed at its end or at the end of the effect. Its entity is named `Effect '<name>' element <index>` and is not saved with the world. A `bound_meshes` element creates nothing: at its start it records the opacity, base tint, blend mode, blend layering and visibility it will touch, and at its end it puts them back, unless `keep_at_end` is true (then each property keeps the value it reached). Only the properties that have a track are written and restored.
+A `mesh` or `particles` element is an entity created when the effect is played, disabled and hidden, activated at the start of the element and destroyed at its end or at the end of the effect. Its entity is named `Effect '<name>' element <index>` and is not saved with the world. A `bound_meshes` element creates nothing: at its start it records the opacity, base tint, blend mode, blend layering and visibility it will touch, and at its end it puts them back, unless `keep_at_end` is true (then each property keeps the value it reached). An `opacity` track can also change the blend mode as described below.
 
 ### Anchor
 
@@ -128,6 +128,8 @@ A track animates one property of an element. `tracks` is an object keyed by prop
 | `visible` | `true` or `false` | yes | yes | yes | visibility of the element entity, or of the target entity for `bound_meshes` |
 
 A skinned mesh has no colour multiplier, only the base tint: a `bound_meshes` element refuses a `color` track and uses `tint_color` and `tint_amount`.
+
+On `bound_meshes`, an `opacity` track without a `blend` track uses alpha blending for opaque and masked primitives whenever the evaluated opacity is below 1 ([ADR-0338](../decisions/0338-bound-mesh-opacity-defaults-to-alpha-blending.md)). When it returns to 1, the prior override is restored, so normally opaque primitives stay out of the transparent queue at full opacity. An explicit `blend` track instead selects the mode even at opacity 1. Primitives imported as blended keep their own mode and still receive the animated opacity.
 
 A track has:
 
