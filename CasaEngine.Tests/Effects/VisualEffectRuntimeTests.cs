@@ -530,6 +530,7 @@ public sealed class VisualEffectRuntimeTests
         director.Step();
         Assert.Equal(0.5f, body.Opacity);
         Assert.Equal(RiggedMaterialBlendMode.Subtractive, body.BlendModeOverride);
+        Assert.False(body.BlendOverride.UseNearestFadedSurface);
         director.StopEffect(id);
         Assert.Null(body.BlendModeOverride);
     }
@@ -552,18 +553,44 @@ public sealed class VisualEffectRuntimeTests
 
         Assert.Equal(1f, body.Opacity);
         Assert.Equal(initialBlend, body.BlendModeOverride);
+        Assert.False(body.BlendOverride.UseNearestFadedSurface);
         director.Step();
         Assert.Equal(0.5f, body.Opacity);
         Assert.Equal(RiggedMaterialBlendMode.Alpha, body.BlendModeOverride);
+        Assert.Equal(initialBlend == null, body.BlendOverride.UseNearestFadedSurface);
         director.Step();
         Assert.Equal(1f, body.Opacity);
         Assert.Equal(initialBlend, body.BlendModeOverride);
+        Assert.False(body.BlendOverride.UseNearestFadedSurface);
         director.Step();
         Assert.Equal(RiggedMaterialBlendMode.Alpha, body.BlendModeOverride);
         director.Step();
 
         Assert.Equal(keepAtEnd ? 0.25f : 0.8f, body.Opacity);
         Assert.Equal(keepAtEnd ? RiggedMaterialBlendMode.Alpha : initialBlend, body.BlendModeOverride);
+        Assert.Equal(keepAtEnd && initialBlend == null, body.BlendOverride.UseNearestFadedSurface);
+    }
+
+    [Fact]
+    public void BoundMeshes_AnExplicitLayeringTrackWinsOverTheImplicitFade()
+    {
+        var fixture = new Fixture();
+        SkinnedMeshComponent body = fixture.AddActor("Hero");
+        body.BlendLayering = SkinnedBlendLayering.NearestLayer;
+        var bound = new VisualEffectBoundMeshesElement { Target = "Hero" };
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, Number(EffectTrackInterpolation.Step, (0.0, 0.5f))));
+        var layering = new EffectTrack(EffectTrackKind.Enum, EffectTrackInterpolation.Step);
+        layering.AddEnumKey(0.0, (int)SkinnedBlendLayering.AllLayers);
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Layering, layering));
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(Effect(1.0, bound));
+
+        Assert.Equal(RiggedMaterialBlendMode.Alpha, body.BlendModeOverride);
+        Assert.Equal(SkinnedBlendLayering.AllLayers, body.BlendLayering);
+        Assert.False(body.BlendOverride.UseNearestFadedSurface);
+        director.StopEffect(id);
+        Assert.Null(body.BlendModeOverride);
+        Assert.Equal(SkinnedBlendLayering.NearestLayer, body.BlendLayering);
     }
 
     [Fact]

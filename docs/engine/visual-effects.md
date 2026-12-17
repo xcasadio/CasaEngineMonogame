@@ -129,7 +129,7 @@ A track animates one property of an element. `tracks` is an object keyed by prop
 
 A skinned mesh has no colour multiplier, only the base tint: a `bound_meshes` element refuses a `color` track and uses `tint_color` and `tint_amount`.
 
-On `bound_meshes`, an `opacity` track without a `blend` track uses alpha blending for opaque and masked primitives whenever the evaluated opacity is below 1 ([ADR-0338](../decisions/0338-bound-mesh-opacity-defaults-to-alpha-blending.md)). When it returns to 1, the prior override is restored, so normally opaque primitives stay out of the transparent queue at full opacity. An explicit `blend` track instead selects the mode even at opacity 1. Primitives imported as blended keep their own mode and still receive the animated opacity.
+On `bound_meshes`, an `opacity` track without a `blend` track uses alpha blending for opaque and masked primitives whenever the evaluated opacity is below 1 ([ADR-0338](../decisions/0338-bound-mesh-opacity-defaults-to-alpha-blending.md)). At nonzero opacity, only the nearest layer of the newly blended primitives contributes by default. The `layering` track can override that choice. When opacity returns to 1, the prior override is restored, so normally opaque primitives stay out of the transparent queue at full opacity. An explicit `blend` track instead selects the mode even at opacity 1, without changing layering by default. Primitives imported as blended keep their own mode and still receive the animated opacity.
 
 A track has:
 

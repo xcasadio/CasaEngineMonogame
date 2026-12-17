@@ -65,6 +65,7 @@ internal readonly struct SkinnedMaterialCoverage
     /// is not a source <c>BLEND</c> one, and <see cref="SourceBlendState"/> is the state of the mode the component asked for.
     /// </summary>
     public bool IsComponentBlend => _isComponentBlend;
+    internal bool WasBlend { get; }
 
     /// <summary>
     /// The blend state of a source <c>BLEND</c> material: <see cref="BlendState.AlphaBlend"/>, or the cached
@@ -92,7 +93,8 @@ internal readonly struct SkinnedMaterialCoverage
         Texture2D legacySourceTexture,
         Texture2D straightSourceTexture,
         RiggedMaterialBlendMode sourceBlendMode,
-        bool isComponentBlend = false)
+        bool isComponentBlend = false,
+        bool wasBlend = false)
     {
         _source = source;
         _override = materialOverride;
@@ -101,6 +103,7 @@ internal readonly struct SkinnedMaterialCoverage
         _straightSourceTexture = straightSourceTexture;
         _sourceBlendMode = sourceBlendMode;
         _isComponentBlend = isComponentBlend;
+        WasBlend = wasBlend;
     }
 
     public Texture2D ResolveColorTexture(Texture2D texture)
@@ -176,6 +179,7 @@ internal readonly struct SkinnedMaterialCoverage
 
         float sourceFactor = imported?.BaseColorFactor.W ?? 1.0f;
         var blendMode = sourceMode == Blend ? imported.BlendMode : RiggedMaterialBlendMode.Alpha;
+        bool wasBlend = sourceMode == Blend || overrideMode == Blend;
         bool isComponentBlend = false;
         if (componentBlendMode.HasValue)
         {
@@ -200,7 +204,8 @@ internal readonly struct SkinnedMaterialCoverage
             sourceTexture?.LegacyTexture,
             sourceTexture?.Texture,
             blendMode,
-            isComponentBlend);
+            isComponentBlend,
+            wasBlend);
     }
 
     public void Bind(ShaderWrapper shader, Texture2D fallback, RenderStats stats)

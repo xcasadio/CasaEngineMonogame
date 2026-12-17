@@ -39,7 +39,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Branche `chantier/vfx-editor` depuis `main` au commit de base ci-dessus. L'accord sur le plan ne lance pas le code : attendre le lancement explicite. Exécuter S1 → S2 → S3 ; une tâche à la fois, chaque tâche dans un commit atomique avec le plan mis à jour. Basculer ⏳ → 🚧 avant de toucher la tâche, puis ✅, 🧪 ou ⚠️ avec une note ; jamais de 🚧 en fin de session. Indexer fichier par fichier, jamais de push ni de fusion sans demande.
 - Le vérificateur de **chaque** tâche est Claude Opus 5.5 (Medium), indépendant et d'un autre fournisseur que Copilot. Il contrôle le diff, la preuve et les régressions ; à chaque tranche, noter le verdict et la recette de l'auteur séparément. Si la validation visuelle manque, noter 🧪 ; un défaut bloquant du vérificateur, une preuve manquante ou un choix d'architecture non tranché met la tâche en ⚠️, avec une question, puis arrêt.
 - Les fichiers cités sont ceux lus ou vérifiés ; les panneaux, projections, tests et fixtures annoncés comme nouveaux sont créés seulement par la tâche indiquée. Frontière : contrôles MGUI et dialogue avec le viewport dans `CasaEngine.Editor`, opérations et logique pure dans `CasaEngine.EditorServices` si elles appartiennent à cette couche ; aucun lien runtime → éditeur. Pas d'allocation par image introduite dans les chemins chauds, pas de changement dans les sous-modules, pas de nouvel état GPU sans restauration.
-- Pas de migration, de clé ni de champ sérialisé ajouté ; pas de changement de comportement runtime ni de contrat public, sauf D3 en T1.6. Si l'une de ces limites empêche un résultat, fournir le contre-exemple et ouvrir O5, sans basculer en silence sur un autre mode. Les données de démonstration peuvent utiliser les formats existants.
+- Pas de migration, de clé ni de champ sérialisé ajouté ; pas de changement de comportement runtime ni de contrat public existant, sauf D3 en T1.6 et T1.6a. Si l'une de ces limites empêche un résultat, fournir le contre-exemple et ouvrir O5, sans basculer en silence sur un autre mode. Les données de démonstration peuvent utiliser les formats existants.
 - Avant tout commit, relire le diff indexé et contrôler les lignes ajoutées et le sujet du commit pour exclure toute référence externe spécifique au projet. Repli, sans réécriture d'historique : arrêter à la dernière tranche validée ; si une tranche livrée est rejetée, proposer la réversion de ses commits dans l'ordre inverse (y compris documentation et fixtures), sans annuler les tranches antérieures. Le retour ne requiert aucune migration d'assets. Un choix manuel valide mémorisé doit rester lisible avant et après.
 - Plan et notes de recette en français ; code, documentation produit, ADR et commits en anglais.
 
@@ -166,6 +166,13 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Validation : reproduire le défaut sur le runtime et le sample sans piste `blend` ; contrôler le retour à l'état initial, le chemin opaque et le mode explicite.
 - Résultat : quatre cas reproduisent le défaut sans correctif (trois runtime et un aperçu GPU) et la piste explicite passe déjà ; 92/92 tests ciblés passent après correction. `SoldierFade.vfx` garde la même rampe et n'a plus besoin de piste `blend`. Recette visuelle de l'auteur en attente.
 - Commit : `fix(effects): default bound mesh fades to alpha blending`
+
+### 🧪 T1.6a — Conserver la surface la plus proche pendant le fondu implicite
+
+- Source : recette de l'auteur du 2026-12-17 sur `SoldierFade.vfx`. Équivalent moderne : conserver la surface visible d'un personnage opaque par une pré-passe de profondeur, puis mélanger sa couleur.
+- Validation : comparer les pixels du sample aux rendus témoins avec et sans pré-passe ; vérifier le retour à l'état initial et la priorité des pistes explicites.
+- Résultat : le test GPU du sample échoue sans le correctif, puis le rendu implicite est identique au témoin avec pré-passe. 58/58 tests ciblés ; le mélange explicite et les primitives déjà mélangées ne changent pas. Recette de l'auteur en attente.
+- Commit : `fix(effects): keep the nearest surface of an implicit mesh fade`
 
 ### 🧪 T1.7 — Faire défiler les préférences et le détail d'un bus sans éditer
 

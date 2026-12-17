@@ -4,13 +4,16 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI.Backend;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -98,6 +101,73 @@ public sealed class VisualEffectPreviewOpeningGpuTests
             viewport.Playback.Stop();
             Assert.Equal(1f, mesh.Opacity);
             Assert.Null(mesh.BlendModeOverride);
+        });
+    }
+
+    [GpuFact]
+    public void TheSoldierFadeBlendsTheSameVisibleSurfaceAsExplicitNearestLayer()
+    {
+        WithSample((viewport, sample, standInId) =>
+        {
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, "Effects", "SoldierFade.vfx"))));
+            viewport.SetStandIn(standInId);
+            viewport.Open(effect);
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            var soldier = Assert.Single(Assert.Single(viewport.StandIn!.Children).Children);
+            var mesh = Assert.IsType<SkinnedMeshComponent>(soldier.RootComponent);
+            var host = GpuDeviceHost.Instance;
+            var device = host.GraphicsDevice;
+            using var renderer = new SkinnedMeshRendererComponent(host.Game);
+            using var target = new RenderTarget2D(device, 128, 128, false, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+            var rendererField = typeof(SkinnedMeshComponent).GetField("_skinnedMeshRendererComponent", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var previousRenderer = rendererField.GetValue(mesh);
+            try
+            {
+                renderer.Initialize();
+                renderer.MountShaders(new AssetContentManager());
+                rendererField.SetValue(mesh, renderer);
+                var bounds = mesh.GetBoundingBox();
+                var center = (bounds.Min + bounds.Max) * 0.5f;
+                float radius = Vector3.Distance(center, bounds.Max);
+                Assert.True(radius > 0f);
+                var eye = center + Vector3.Normalize(new Vector3(1f, 0.25f, 2f)) * radius * 2.8f;
+                var frame = new RenderFrame(Matrix.CreateLookAt(eye, center, Vector3.Up),
+                    Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, 1f, radius * 0.1f, radius * 8f),
+                    eye, new Rectangle(0, 0, target.Width, target.Height))
+                {
+                    Lighting = new LightingContext { AmbientColor = Vector3.One },
+                };
+
+                Color[] implicitFade = Draw();
+                mesh.BlendModeOverride = RiggedMaterialBlendMode.Alpha;
+                mesh.BlendLayering = SkinnedBlendLayering.AllLayers;
+                Color[] allLayers = Draw();
+                mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;
+                Color[] nearest = Draw();
+
+                Assert.True(allLayers.Where((pixel, index) => pixel != nearest[index]).Count() > 25,
+                    "The catalogued model must actually overlap itself in this view.");
+                Assert.Equal(nearest, implicitFade);
+
+                Color[] Draw()
+                {
+                    device.SetRenderTarget(target);
+                    device.Clear(Color.CornflowerBlue);
+                    mesh.Draw(0f);
+                    renderer.Flush(in frame, new RenderStats());
+                    device.SetRenderTarget(null);
+                    var pixels = new Color[target.Width * target.Height];
+                    target.GetData(pixels);
+                    return pixels;
+                }
+            }
+            finally
+            {
+                device.SetRenderTarget(null);
+                rendererField.SetValue(mesh, previousRenderer);
+                host.Game.Components.Remove(renderer);
+            }
         });
     }
 

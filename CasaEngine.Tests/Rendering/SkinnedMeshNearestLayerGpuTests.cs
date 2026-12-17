@@ -77,6 +77,26 @@ public class SkinnedMeshNearestLayerGpuTests
     }
 
     [GpuFact]
+    public void TheImplicitFadeDoesNotPutAnAuthoredBlendInItsDepthPass()
+    {
+        Run((renderer, device, target, frame, layered, pose) =>
+        {
+            layered.Meshes[0].ImportedMaterial = new RiggedModelMaterial { AlphaMode = RiggedMaterialAlphaMode.Blend };
+            foreach (bool viewQueue in new[] { false, true })
+            {
+                SkinnedGpuScene.Begin(device, target);
+                renderer.AddMesh(layered, Matrix.Identity, pose, SkinningModeSelection.LinearBlend, true, true, null, null,
+                    Vector3.One, 0f, RiggedMaterialBlendMode.Alpha, 0.5f, Vector3.One, 0f, SkinnedBlendLayering.AllLayers, true);
+                Submit(renderer, device, frame, viewQueue);
+
+                var mode = RiggedMaterialBlendMode.Alpha;
+                var expected = Blend(mode, Blend(mode, Background(), MeshColor, 0.5f), MeshColor, 0.5f);
+                AssertPixel(expected, SkinnedGpuScene.ReadPixel(device, target, Size / 2, Size / 2), false, $"viewQueue={viewQueue}");
+            }
+        });
+    }
+
+    [GpuFact]
     public void AnotherTransparentBehind_IsVisibleWhenSortedBefore_AndHiddenWhereCoveredWhenSortedAfter()
     {
         Run((renderer, device, target, frame, layered, pose) =>

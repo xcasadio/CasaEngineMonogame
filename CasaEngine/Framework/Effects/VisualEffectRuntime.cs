@@ -463,7 +463,7 @@ public sealed class VisualEffectRuntime
         state.SavedOpacity = new float[meshes.Count];
         state.SavedBaseTintColor = new Vector3[meshes.Count];
         state.SavedBaseTintAmount = new float[meshes.Count];
-        state.SavedBlend = new RiggedMaterialBlendMode?[meshes.Count];
+        state.SavedBlend = new (RiggedMaterialBlendMode?, bool)[meshes.Count];
         state.SavedLayering = new SkinnedBlendLayering[meshes.Count];
         failure = null;
         return true;
@@ -775,7 +775,7 @@ public sealed class VisualEffectRuntime
                 state.SavedOpacity[index] = mesh.Opacity;
                 state.SavedBaseTintColor[index] = mesh.BaseTintColor;
                 state.SavedBaseTintAmount[index] = mesh.BaseTintAmount;
-                state.SavedBlend[index] = mesh.BlendModeOverride;
+                state.SavedBlend[index] = mesh.BlendOverride;
                 state.SavedLayering[index] = mesh.BlendLayering;
             }
 
@@ -924,11 +924,13 @@ public sealed class VisualEffectRuntime
             }
             else if (useImplicitBlend)
             {
-                mesh.BlendModeOverride = RiggedMaterialBlendMode.Alpha;
+                var previousBlend = state.SavedBlend[index];
+                mesh.BlendOverride = (RiggedMaterialBlendMode.Alpha,
+                    state.LayeringTrack == null && (previousBlend.Mode == null || previousBlend.UseNearestFadedSurface));
             }
             else if (state.ImplicitBlendApplied)
             {
-                mesh.BlendModeOverride = state.SavedBlend[index];
+                mesh.BlendOverride = state.SavedBlend[index];
             }
 
             if (state.LayeringTrack != null)
@@ -1033,7 +1035,7 @@ public sealed class VisualEffectRuntime
 
             if (state.BlendTrack != null || state.ImplicitBlendApplied)
             {
-                mesh.BlendModeOverride = state.SavedBlend[index];
+                mesh.BlendOverride = state.SavedBlend[index];
             }
 
             if (state.LayeringTrack != null)
@@ -1145,7 +1147,7 @@ public sealed class VisualEffectRuntime
         public float[] SavedOpacity;
         public Vector3[] SavedBaseTintColor;
         public float[] SavedBaseTintAmount;
-        public RiggedMaterialBlendMode?[] SavedBlend;
+        public (RiggedMaterialBlendMode? Mode, bool UseNearestFadedSurface)[] SavedBlend;
         public SkinnedBlendLayering[] SavedLayering;
         public bool SavedVisible;
     }

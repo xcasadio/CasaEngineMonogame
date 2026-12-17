@@ -165,7 +165,13 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// left out of the depth prepass and does not cast shadows. Default null: no effect. Not serialized, not shown in the editor grid.
     /// </summary>
     [Browsable(false)]
-    public RiggedMaterialBlendMode? BlendModeOverride { get; set; }
+    public RiggedMaterialBlendMode? BlendModeOverride
+    {
+        get => BlendOverride.Mode;
+        set => BlendOverride = (value, false);
+    }
+
+    internal (RiggedMaterialBlendMode? Mode, bool UseNearestFadedSurface) BlendOverride { get; set; }
 
     /// <summary>
     /// Opacity of the blended primitives of this component, from 0 to 1 (default 1). Clamped to [0, 1]. Multiplies the coverage of the
@@ -339,7 +345,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _tintAmount = other._tintAmount;
         _baseTintColor = other._baseTintColor;
         _baseTintAmount = other._baseTintAmount;
-        BlendModeOverride = other.BlendModeOverride;
+        BlendOverride = other.BlendOverride;
         _opacity = other._opacity;
         BlendLayering = other.BlendLayering;
         _animationPlaybackSpeed = other._animationPlaybackSpeed;
@@ -480,7 +486,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             _opacity,
             _baseTintColor,
             _baseTintAmount,
-            BlendLayering);
+            BlendLayering,
+            BlendOverride.UseNearestFadedSurface);
     }
 
     /// <summary>

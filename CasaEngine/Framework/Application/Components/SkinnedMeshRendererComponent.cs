@@ -145,6 +145,26 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         Vector3 baseTintColor,
         float baseTintAmount,
         SkinnedBlendLayering blendLayering)
+        => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial,
+            tintColor, tintAmount, blendModeOverride, opacity, baseTintColor, baseTintAmount, blendLayering, false);
+
+    internal void AddMesh(
+        RiggedModel mesh,
+        Matrix world,
+        ISkinnedMeshPoseProvider poseProvider,
+        SkinningModeSelection skinningModeSelection,
+        bool castShadows,
+        bool receiveShadows,
+        LitDiffuseMaterial material,
+        LitPbrMaterial pbrMaterial,
+        Vector3 tintColor,
+        float tintAmount,
+        RiggedMaterialBlendMode? blendModeOverride,
+        float opacity,
+        Vector3 baseTintColor,
+        float baseTintAmount,
+        SkinnedBlendLayering blendLayering,
+        bool useNearestFadedSurface)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -166,6 +186,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             BaseTintColor = baseTintColor,
             BaseTintAmount = baseTintAmount,
             BlendLayering = blendLayering,
+            UseNearestFadedSurface = useNearestFadedSurface && opacity > 0f,
             SubmissionOrder = _submissionOrder.Next(),
         });
     }
@@ -336,7 +357,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 _transparentMeshes.Sort(TransparentOrder);
                 foreach (var item in _transparentMeshes)
                 {
-                    DrawNearestLayerDepth(item.Info, item.SkinningMode, in context);
+                    DrawNearestLayerDepth(in item, in context);
                     DrawRiggedMesh(
                         item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
                         item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
@@ -397,7 +418,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             SceneDepth = frame.SceneDepth,
             Stats = stats,
         };
-        DrawNearestLayerDepth(item.Info, item.SkinningMode, in context);
+        DrawNearestLayerDepth(in item, in context);
         DrawRiggedMesh(
             item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
             item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
@@ -648,13 +669,13 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     }
 
     /// <summary>
-    /// For a component in <see cref="SkinnedBlendLayering.NearestLayer"/> (ADR-0316), writes the depth of all its blended primitives
-    /// without colour, once per frame, before the first colour draw of one of them; does nothing otherwise. The states go through the
-    /// state cache.
+    /// Writes depth without colour once per frame, before the first participating colour draw.
+    /// Explicit nearest-layer blending includes all blended primitives; an implicit fade includes only newly blended primitives.
     /// </summary>
-    private void DrawNearestLayerDepth(SkinnedMeshInfo info, SkinningMode skinningMode, in RenderContext context)
+    private void DrawNearestLayerDepth(in TransparentMesh item, in RenderContext context)
     {
-        if (info.BlendLayering != SkinnedBlendLayering.NearestLayer || info.NearestLayerDepthWritten)
+        var info = item.Info;
+        if (!item.UsesNearestLayer || info.NearestLayerDepthWritten)
         {
             return;
         }
@@ -671,16 +692,20 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             }
 
             var coverage = SkinnedMaterialCoverage.Resolve(mesh, info.Material, info.PbrMaterial, info.BlendModeOverride, info.Opacity);
-            if (!coverage.IsBlend)
+            if (!UsesNearestLayer(info, coverage))
             {
                 continue;
             }
 
-            DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, skinningMode,
+            DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, item.SkinningMode,
                 info.ReceiveShadows, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount,
                 info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, in context, depthOnly: true);
         }
     }
+
+    private static bool UsesNearestLayer(SkinnedMeshInfo info, in SkinnedMaterialCoverage coverage)
+        => coverage.IsBlend && (info.BlendLayering == SkinnedBlendLayering.NearestLayer
+            || (info.UseNearestFadedSurface && !coverage.WasBlend));
 
     private void DrawRiggedModel(SkinnedMeshInfo info, SkinningMode skinningMode, in RenderContext context)
     {
@@ -699,7 +724,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             {
                 Matrix meshWorld = info.World * info.PoseProvider.GetMeshNodeTransform(mesh);
                 float depth = ViewTransparentQueue.GetViewDepth(mesh.Centroid, meshWorld, context.Frame.View);
-                _transparentMeshes.Add(new TransparentMesh(info, mesh, texture, skinningMode, depth, _transparentMeshes.Count));
+                _transparentMeshes.Add(new TransparentMesh(info, mesh, texture, skinningMode, depth, _transparentMeshes.Count,
+                    UsesNearestLayer(info, coverage)));
             }
             else
             {
@@ -1063,7 +1089,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         Texture2D Texture,
         SkinningMode SkinningMode,
         float Depth,
-        int SubmissionIndex);
+        int SubmissionIndex,
+        bool UsesNearestLayer);
 
     internal class SkinnedMeshInfo
     {
@@ -1102,7 +1129,9 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         /// <summary>Per-component layering of the blended primitives (ADR-0316).</summary>
         public SkinnedBlendLayering BlendLayering { get; set; }
 
-        /// <summary>Set once the depth of the blended primitives of a component in NearestLayer is written for this frame.</summary>
+        public bool UseNearestFadedSurface { get; set; }
+
+        /// <summary>Set once the nearest-layer depth of this component is written for this frame.</summary>
         public bool NearestLayerDepthWritten { get; set; }
     }
 }
