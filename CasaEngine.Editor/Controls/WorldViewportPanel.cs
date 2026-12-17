@@ -3033,7 +3033,8 @@ public class WorldViewportPanel : IDisposable
         _hiddenEntityWireOverlayRenderer ??= new EditorHiddenEntityWireOverlayRenderer(_editorRuntime.Content);
 
         var overlayPipeline = _renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
-        overlayPipeline.RenderGridAction = RenderEditorGrid;
+        overlayPipeline.RenderGridAction = RenderEditorGrid2d;
+        overlayPipeline.RenderGroundGridAction = RenderEditorGroundGrid;
         overlayPipeline.RenderAxisAction = (graphicsDevice, _, frame) => _axis?.DrawForView(graphicsDevice, in frame);
         if (overlayPipeline.RenderVectorOverlayAction != RenderEditorVectorOverlay)
         {
@@ -3050,28 +3051,29 @@ public class WorldViewportPanel : IDisposable
         _renderView.Pipeline = overlayPipeline;
     }
 
-    private void RenderEditorGrid(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
+    private void RenderEditorGrid2d(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
     {
-        if (_grid == null || !GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid))
+        if (UsesCamera2d && GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid))
+        {
+            _grid?.DrawForView2d(graphicsDevice, in frame);
+        }
+    }
+
+    private void RenderEditorGroundGrid(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
+    {
+        if (_grid == null || UsesCamera2d || !GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid))
         {
             return;
         }
 
-        if (UsesCamera2d)
-        {
-            _grid.DrawForView2d(graphicsDevice, in frame);
-        }
-        else
-        {
-            GridPlacement placement = GridComponent.ComputeGridPlacement(
-                _isPlayModeActive,
-                UseFront2dCamera,
-                UsesCamera2d,
-                _cameraController.Distance,
-                _cameraController.Target,
-                _cameraController.UpAxis);
-            _grid.DrawForView(graphicsDevice, in frame, _cameraController.UpAxis, in placement);
-        }
+        GridPlacement placement = GridComponent.ComputeGridPlacement(
+            _isPlayModeActive,
+            UseFront2dCamera,
+            usesCamera2d: false,
+            _cameraController.Distance,
+            _cameraController.Target,
+            _cameraController.UpAxis);
+        _grid.DrawForView(graphicsDevice, in frame, _cameraController.UpAxis, in placement);
     }
 
     private void RenderEditorVectorOverlay(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)

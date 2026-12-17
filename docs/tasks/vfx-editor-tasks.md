@@ -174,6 +174,15 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : le test GPU du sample échoue sans le correctif, puis le rendu implicite est identique au témoin avec pré-passe. 58/58 tests ciblés ; le mélange explicite et les primitives déjà mélangées ne changent pas. Recette de l'auteur en attente.
 - Commit : `fix(effects): keep the nearest surface of an implicit mesh fade`
 
+### 🧪 T1.6b — Composer la grille 3D avec les maillages transparents
+
+- Source : recette de l'auteur du 2026-12-17 sur `SoldierFade.vfx`. Équivalent moderne : la grille 3D est une géométrie opaque testée en profondeur, pas un calque dessiné par-dessus la transparence. Voir [ADR-0339](../decisions/0339-composite-the-editor-ground-grid-before-mesh-transparency.md).
+- Fichiers : `DefaultViewPipeline.cs`, `OverlayViewPipeline.cs`, `WorldViewportPanel.cs`, `GridComponent.cs`, test GPU et documentation du viewport.
+- Étapes : injecter la grille 3D entre le dernier dessin opaque des maillages et la file de transparence partagée ; conserver la grille 2D à sa place.
+- Validation : lire les pixels de la grille réelle derrière et devant un maillage sur GPU ; garder l'aspect de la grille non recouverte et le chemin 2D.
+- Résultat : le test GPU échoue avant (ligne arrière écrasant le maillage) et réussit après, avec et sans pré-passe de couche la plus proche. Les pixels de la grille hors du maillage ne changent pas. Builds Debug des deux solutions réussis ; 82/82 tests ciblés et 12 974/12 976 en suite complète, les deux tests d'allocation en échec passent chacun en relance isolée. Recette de l'auteur en attente.
+- Commit : `fix(editor): composite the ground grid before transparent meshes`
+
 ### 🧪 T1.7 — Faire défiler les préférences et le détail d'un bus sans éditer
 
 - Source : D4, décision de l'auteur du 2026-12-17.

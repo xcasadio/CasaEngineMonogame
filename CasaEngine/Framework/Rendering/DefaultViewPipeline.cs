@@ -89,6 +89,19 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         in RenderFrame frame,
         IReadOnlyList<IViewFlushableRenderer> renderers,
         bool skipPostTonemapRenderers = false)
+        => FlushRenderers(graphicsDevice, view, in frame, renderers, skipPostTonemapRenderers, null);
+
+    /// <summary>
+    /// Flushes the renderers as usual, with an additional draw after the last mesh renderer's opaque draws
+    /// and before the shared mesh transparency queue. If there are no mesh renderers, the draw runs at the end.
+    /// </summary>
+    public static void FlushRenderers(
+        GraphicsDevice graphicsDevice,
+        RenderView view,
+        in RenderFrame frame,
+        IReadOnlyList<IViewFlushableRenderer> renderers,
+        bool skipPostTonemapRenderers,
+        Action<GraphicsDevice, RenderView, RenderFrame> drawBeforeMeshTransparency)
     {
         var transparentQueue = view.TransparentQueue;
         transparentQueue.Clear();
@@ -157,8 +170,14 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
 
                 if (i == lastMeshRenderer)
                 {
+                    drawBeforeMeshTransparency?.Invoke(graphicsDevice, view, frame);
                     transparentQueue.Draw(graphicsDevice, in frame, view.RenderStats);
                 }
+            }
+
+            if (lastMeshRenderer < 0)
+            {
+                drawBeforeMeshTransparency?.Invoke(graphicsDevice, view, frame);
             }
         }
         finally
