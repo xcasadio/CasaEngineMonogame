@@ -55,6 +55,8 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 
 Work in a copy of the sample. Open `Entities/SoldierHierarchy.entity`, expand `Rig`, select `Soldier`, move it with the gizmo, save, close and reopen: the hierarchy and local transform remain. Open `Effects/SoldierFade.vfx`, select `SoldierHierarchy` as **Preview entity** and play: the soldier at its edited position fades. Restart rebuilds the preview from the saved entity. Select a different `.entity` without `Rig/Soldier` to check the missing-child diagnostic, then select `SoldierHierarchy` again. Finally run **Visual effect asset demo** as described in `docs/engine/demos-check-notes.md`.
 
+The sample's `bound_meshes` element pairs its opacity ramp with an explicit `alpha` blend track: opacity alone does not make an opaque skinned primitive transparent.
+
 ### Effects workspace acceptance (ADR-0337, S1)
 
 1. In a copy of the sample, open `Effects/HandSparkPreview.vfx` without a **Preview entity**. Both the viewport and Problems should report the neutral hand marker and show a framed, paused visible effect. The independent sparks must still play. Select `SoldierHierarchy`: the marker should move to the left hand and the diagnostic should disappear. Set the bone or the last segment of the child path to a missing name, check the degraded preview and its reason, then restore `mixamorig:LeftHand` and `Rig/Soldier`. Open `SoldierFade.vfx` without a stand-in to check the blocked state, then select the saved hierarchy. Orbit or zoom, advance a frame and check that the camera stays put; **Frame effect** should recenter it.

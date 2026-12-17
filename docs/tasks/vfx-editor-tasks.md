@@ -130,6 +130,15 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : deux solutions Debug sans erreur ; 54/54 tests ciblés, dont le smoke GPU sans fenêtre d'éditeur sur la fixture cataloguée (image initiale invisible, puis cadrage en pause, os absent et attente au-delà du budget). Suite complète : 12 962/12 963 ; le test d'allocations physique `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` passe à sa relance isolée (1/1). La recette visuelle de l'auteur reste à faire.
 - Commit : `fix(editor): frame visual effects when opening the preview`
 
+### 🧪 T1.5a — Rendre le fondu du soldat visible
+
+- Source : recette S1 de l'auteur du 2026-12-17, étape 5.
+- Objectif : garder le diagnostic sans stand-in et montrer le fondu sur le soldat du sample avec `SoldierHierarchy`, sans changer le rendu runtime.
+- Correction : `SoldierFade.vfx` n'avait qu'une opacité constante. Le moteur ne mélange pas les primitives opaques sans mode explicite ; la fixture déclare maintenant `alpha` et une rampe descendante.
+- Validation : reproduire avec la fixture cataloguée dans le harnais sans fenêtre, contrôler la couverture de rendu et avancer l'aperçu ; recette visuelle à refaire par l'auteur.
+- Résultat : le test échoue sur la couverture opaque avant la correction ; avec la fixture corrigée, les 16 tests d'aperçu `.vfx` ciblés passent. Le test vérifie aussi la baisse d'opacité et le retour à l'état initial à l'arrêt.
+- Commit : `fix(sample): make the soldier fade visibly in effect previews`
+
 ---
 
 ## Phase 2 — S2 : Hierarchy et Timeline éditable

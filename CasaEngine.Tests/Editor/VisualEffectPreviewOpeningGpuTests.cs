@@ -7,6 +7,8 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI.Backend;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -19,6 +21,86 @@ public sealed class VisualEffectPreviewOpeningGpuTests
 {
     [GpuFact]
     public void TheCataloguedEffectFramesVisibleGeometryRatherThanTheStandInOrAZeroScaleMesh()
+    {
+        WithSample((viewport, sample, standInId) =>
+        {
+            string path = Path.Combine(sample, "Effects", "HandSparkPreview.vfx");
+            string original = File.ReadAllText(path);
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(original));
+            var mesh = Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]);
+            var origin = new BoundingBox(new Vector3(-1), Vector3.One);
+
+            Assert.True(viewport.Start(effect));
+            Assert.Equal(VisualEffectPreviewState.Degraded, viewport.Assessment.State);
+            Assert.Equal(origin, viewport.GetFocusBounds());
+            viewport.Open(effect);
+            Assert.True(viewport.Playback.IsPaused);
+            Assert.True(viewport.Playback.StepIndex > 0);
+            Assert.NotEqual(origin, viewport.GetFocusBounds());
+            Assert.Contains("First visible", viewport.OpeningNote);
+            Assert.Equal("$actor", mesh.Anchor.Target);
+
+            viewport.SetStandIn(standInId);
+            viewport.Open(effect);
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.True(viewport.Playback.IsPaused);
+            Assert.NotEqual(viewport.StandIn!.GetBoundingBox(), viewport.GetFocusBounds());
+
+            mesh.Anchor.Bone = "missing-bone";
+            viewport.Open(effect);
+            Assert.Equal(VisualEffectPreviewState.Degraded, viewport.Assessment.State);
+            Assert.Contains(viewport.Assessment.Problems, problem => problem.Contains("missing-bone"));
+            mesh.Anchor.Bone = "mixamorig:LeftHand";
+            effect.DurationSeconds = 5;
+            foreach (var element in effect.Elements)
+            {
+                element.StartSeconds = 4;
+            }
+
+            viewport.Open(effect);
+            Assert.True(viewport.Playback.HasEffect);
+            Assert.True(viewport.Playback.IsPaused);
+            Assert.Equal(2, viewport.Playback.ElapsedSeconds);
+            Assert.Equal(origin, viewport.GetFocusBounds());
+            Assert.Contains("Play continues", viewport.OpeningNote);
+            Assert.Equal(original, File.ReadAllText(path));
+        });
+    }
+
+    [GpuFact]
+    public void TheCataloguedSoldierFadeBlendsTheOpaqueSoldierAndLowersItsOpacityDuringPlayback()
+    {
+        WithSample((viewport, sample, standInId) =>
+        {
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, "Effects", "SoldierFade.vfx"))));
+            viewport.Open(effect);
+            Assert.Equal(VisualEffectPreviewState.Blocked, viewport.Assessment.State);
+
+            viewport.SetStandIn(standInId);
+            viewport.Open(effect);
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.True(viewport.Playback.IsPaused);
+            var soldier = Assert.Single(Assert.Single(viewport.StandIn!.Children).Children);
+            var mesh = Assert.IsType<SkinnedMeshComponent>(soldier.RootComponent);
+            var opaquePrimitives = mesh.SkinnedMesh.RiggedModel.Meshes
+                .Where(primitive => !SkinnedMaterialCoverage.Resolve(primitive, mesh.Material, mesh.PbrMaterial).IsBlend)
+                .ToArray();
+            Assert.NotEmpty(opaquePrimitives);
+            Assert.All(opaquePrimitives, primitive =>
+                Assert.True(SkinnedMaterialCoverage.Resolve(primitive, mesh.Material, mesh.PbrMaterial, mesh.BlendModeOverride, mesh.Opacity).IsComponentBlend));
+
+            float openingOpacity = mesh.Opacity;
+            viewport.Playback.StepOnce();
+            Assert.InRange(mesh.Opacity, 0.01f, openingOpacity - 0.001f);
+            viewport.Playback.Stop();
+            Assert.Equal(1f, mesh.Opacity);
+            Assert.Null(mesh.BlendModeOverride);
+        });
+    }
+
+    private static void WithSample(Action<VisualEffectPreviewViewport, string, Guid> test)
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -52,47 +134,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
             SetGameField(nameof(CasaEngineGame.AssetContentManager), content);
 
             using var viewport = new VisualEffectPreviewViewport(runtime);
-            string path = Path.Combine(sample, "Effects", "HandSparkPreview.vfx");
-            string original = File.ReadAllText(path);
-            var effect = new VisualEffectAsset();
-            effect.Load(JObject.Parse(original));
-            var mesh = Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]);
-            var origin = new BoundingBox(new Vector3(-1), Vector3.One);
-
-            Assert.True(viewport.Start(effect));
-            Assert.Equal(VisualEffectPreviewState.Degraded, viewport.Assessment.State);
-            Assert.Equal(origin, viewport.GetFocusBounds());
-            viewport.Open(effect);
-            Assert.True(viewport.Playback.IsPaused);
-            Assert.True(viewport.Playback.StepIndex > 0);
-            Assert.NotEqual(origin, viewport.GetFocusBounds());
-            Assert.Contains("First visible", viewport.OpeningNote);
-            Assert.Equal("$actor", mesh.Anchor.Target);
-
-            viewport.SetStandIn(infos.Values.Single(info => info.Name == "SoldierHierarchy").Id);
-            viewport.Open(effect);
-            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
-            Assert.True(viewport.Playback.IsPaused);
-            Assert.NotEqual(viewport.StandIn!.GetBoundingBox(), viewport.GetFocusBounds());
-
-            mesh.Anchor.Bone = "missing-bone";
-            viewport.Open(effect);
-            Assert.Equal(VisualEffectPreviewState.Degraded, viewport.Assessment.State);
-            Assert.Contains(viewport.Assessment.Problems, problem => problem.Contains("missing-bone"));
-            mesh.Anchor.Bone = "mixamorig:LeftHand";
-            effect.DurationSeconds = 5;
-            foreach (var element in effect.Elements)
-            {
-                element.StartSeconds = 4;
-            }
-
-            viewport.Open(effect);
-            Assert.True(viewport.Playback.HasEffect);
-            Assert.True(viewport.Playback.IsPaused);
-            Assert.Equal(2, viewport.Playback.ElapsedSeconds);
-            Assert.Equal(origin, viewport.GetFocusBounds());
-            Assert.Contains("Play continues", viewport.OpeningNote);
-            Assert.Equal(original, File.ReadAllText(path));
+            test(viewport, sample, infos.Values.Single(info => info.Name == "SoldierHierarchy").Id);
 
             void SetGameField(string property, object value)
                 => typeof(CasaEngineGame).GetField($"<{property}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
