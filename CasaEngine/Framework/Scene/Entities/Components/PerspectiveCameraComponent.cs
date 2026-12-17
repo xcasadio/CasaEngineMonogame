@@ -35,11 +35,12 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     private int _drawnTrackVersion;
     private float _drawnTrackAlpha;
     private bool _hasDrawnTrackPose;
+    private bool _samplingTrackPose;
     private CameraTrackPose _drawnTrackPose;
 
     /// <summary>
-    /// Sample a standalone camera track at the presented time while this camera's render interpolation clock is drawing.
-    /// The clock owner commits after the track update. Runtime only, off by default; video tracks are unaffected.
+    /// Sample the active standalone or director-driven track at the presented time while this camera's clock is drawing.
+    /// The clock owner commits after the track is posed. Runtime only, off by default; video tracks are unaffected.
     /// </summary>
     public bool SampleCameraTrackAtRenderTime
     {
@@ -274,7 +275,7 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
             _renderTrack = null;
         }
 
-        _previousTrackPosition = _currentTrackPosition = _renderTrack?.StandaloneTrackPosition ?? 0d;
+        _previousTrackPosition = _currentTrackPosition = _renderTrack?.RenderTrackPosition ?? 0d;
         _capturedTrackEnd = false;
         _hasDrawnTrackPose = false;
     }
@@ -298,13 +299,13 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
             _previousTrackPosition = InterpolateTrackPosition(fromAlpha);
         }
 
-        _currentTrackPosition = _renderTrack.StandaloneTrackPosition;
+        _currentTrackPosition = _renderTrack.RenderTrackPosition;
         _capturedTrackEnd = _renderTrack.IsEnded;
     }
 
     private bool TryGetPresentedTrackPose(out CameraTrackPose pose)
     {
-        if (!_sampleCameraTrackAtRenderTime || _renderTrack == null
+        if (!_sampleCameraTrackAtRenderTime || _renderTrack == null || _samplingTrackPose
             || RenderInterpolationClock is not { IsEnabled: true, IsRenderScopeOpen: true } clock)
         {
             pose = default;
@@ -317,7 +318,16 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         {
             _drawnTrackVersion = version;
             _drawnTrackAlpha = alpha;
-            _hasDrawnTrackPose = _renderTrack.TrySampleStandaloneTrack(InterpolateTrackPosition(alpha), out _drawnTrackPose);
+            // A followed entity may itself be a camera. Re-entry reads its ordinary interpolated transform.
+            _samplingTrackPose = true;
+            try
+            {
+                _hasDrawnTrackPose = _renderTrack.TrySampleRenderTrack(InterpolateTrackPosition(alpha), clock, out _drawnTrackPose);
+            }
+            finally
+            {
+                _samplingTrackPose = false;
+            }
         }
 
         pose = _drawnTrackPose;

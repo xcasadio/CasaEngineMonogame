@@ -1,6 +1,11 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Tests.Animation;
+using CasaEngine.Tests.Cutscenes;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -286,5 +291,200 @@ public sealed class CameraTrackComponentFollowTests
             Assert.Equal(0, allocated);
             Assert.True(track.IsPlaying);
         }
+    }
+
+    [Fact]
+    public void StepTrackWithoutANewKeyFollowsTheDrawnJointBeforeAndAfterReadingThePalette()
+    {
+        using var scene = new DrawnFollowScene();
+        scene.Step(1f);
+        Vector3 logic = scene.Camera.Position;
+        var palette = SkinnedMeshRenderPoseTests.GetRenderPose(scene.Mesh);
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            scene.Clock.OpenRenderScope();
+            try
+            {
+                Vector3 eye = scene.Camera.Position;
+                Matrix joint = Matrix.Invert(scene.Mesh.SkeletonDefinition.GetInverseBindMatrix(1)) * palette.SkinningPalette[1];
+                Vector3 drawn = Vector3.Transform(joint.Translation, scene.Mesh.WorldMatrixWithScale);
+                AssertNear(drawn + new Vector3(10f, 0f, 0f), eye);
+                Assert.Equal(eye, scene.Camera.Position);
+            }
+            finally
+            {
+                scene.Clock.CloseRenderScope();
+            }
+            Assert.Equal(logic, scene.Camera.Position);
+            scene.Clock.Advance(DrawnFollowScene.Interval / 4d);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EntityFollowKeepsTheKeyInWorldAxesWhenTheCameraHasARotatedParent(bool interpolated)
+    {
+        using var scene = new DrawnFollowScene();
+        scene.Camera.Parent = new PerspectiveCameraComponent
+        {
+            LocalPosition = new Vector3(3f, 4f, 0f),
+            LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2),
+        };
+        if (!interpolated)
+        {
+            scene.Mesh.DetachRenderInterpolation();
+        }
+
+        Assert.True(CutsceneActionCoroutineFactory.TryGetCameraTrackFollow(scene.Rig.World, scene.Rig.World.CutsceneDirector,
+            new PlayCameraTrackCutsceneActionData { FollowName = "Model" }, scene.Camera.Owner, out var follow, out var failure), failure);
+        scene.Track.Play(follow);
+        scene.Clock.Commit();
+        scene.Mesh.LocalPosition = new Vector3(6f, 0f, 0f);
+        scene.Step(0.5f);
+        scene.Clock.Advance(DrawnFollowScene.Interval / 2d);
+
+        scene.Clock.OpenRenderScope();
+        try
+        {
+            AssertNear(new Vector3(interpolated ? 13f : 16f, 0f, 0f), scene.Camera.Position);
+            AssertNear(scene.Camera.Position, Matrix.Invert(scene.Camera.ViewMatrix).Translation);
+        }
+        finally
+        {
+            scene.Clock.CloseRenderScope();
+        }
+    }
+
+    [Theory]
+    [InlineData("removed")]
+    [InlineData("skeleton")]
+    [InlineData("clock")]
+    public void DrawnFollowFallsBackToTheLastLogicOffsetWithoutReadingAnUnavailableOrUnsynchronizedJoint(string loss)
+    {
+        using var scene = new DrawnFollowScene();
+        scene.Step(0.5f);
+        Vector3 lastEye = scene.Camera.LocalPosition;
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            if (loss == "removed")
+            {
+                scene.Rig.World.Entities.Remove(scene.Mesh.Owner);
+            }
+            else if (loss == "skeleton")
+            {
+                scene.Mesh.SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh();
+            }
+            else
+            {
+                scene.Mesh.DetachRenderInterpolation();
+                scene.Mesh.AttachRenderInterpolation(new RenderInterpolationClock(DrawnFollowScene.Interval));
+                scene.Mesh.LocalPosition = new Vector3(3f, 0f, 0f);
+            }
+
+            scene.Clock.OpenRenderScope();
+            try
+            {
+                Assert.Equal(lastEye, scene.Camera.Position);
+            }
+            finally
+            {
+                scene.Clock.CloseRenderScope();
+            }
+            Assert.Empty(logger.Warnings);
+
+            scene.Track.Update(0.5f);
+            scene.Track.Update(0.5f);
+            Assert.Equal(loss != "clock" ? 1 : 0, logger.Warnings.Count);
+        }
+        finally
+        {
+            Logs.Close();
+        }
+    }
+
+    [Fact]
+    public void StandaloneDrawnFollowAllocatesNothingAcrossScopesStepsAndCuts()
+    {
+        using var scene = new DrawnFollowScene();
+        Run();
+        long before = AllocationWindow.Start();
+        float checksum = Run();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, bytes);
+        Assert.True(checksum > 0f);
+
+        float Run()
+        {
+            float sum = 0f;
+            for (int frame = 0; frame < 1200; frame++)
+            {
+                if (frame % 25 == 0)
+                {
+                    scene.Track.Play(scene.Follow);
+                }
+
+                if (frame % 5 == 0)
+                {
+                    scene.Step(frame % 10 == 0 ? 1f : 0f);
+                }
+                else
+                {
+                    scene.Clock.Advance(DrawnFollowScene.Interval / 4d);
+                }
+
+                scene.Clock.OpenRenderScope();
+                var view = RenderFrameFactory.From(scene.Camera);
+                sum += view.CameraPosition.X + scene.Camera.Position.X + scene.Camera.ProjectionMatrix.M11;
+                scene.Clock.CloseRenderScope();
+            }
+
+            return sum;
+        }
+    }
+
+    private static void AssertNear(Vector3 expected, Vector3 actual)
+        => Assert.InRange(Vector3.Distance(expected, actual), 0f, 1e-5f);
+
+    private sealed class DrawnFollowScene : IDisposable
+    {
+        public const double Interval = 0.125d;
+        public readonly CameraTrackTestRig Rig = new(CameraTrackTestRig.TrackJson([0, 1, 2], rateNumerator: 2));
+        public readonly RenderInterpolationClock Clock = new(Interval, captureSkinnedPosesSynchronously: true);
+        public readonly SkinnedMeshComponent Mesh = SkinnedMeshRenderPoseTests.CreateRotatingJointActor();
+        public readonly PerspectiveCameraComponent Camera;
+        public readonly CameraTrackComponent Track;
+        public readonly ICameraTrackFollowSource Follow;
+
+        public DrawnFollowScene()
+        {
+            Mesh.Owner.Name = "Model";
+            Rig.World.Entities.Add(Mesh.Owner);
+            Mesh.PlayAnimation("Turn", false);
+            Mesh.AttachRenderInterpolation(Clock);
+            var cameraEntity = Rig.AddCamera(null);
+            Camera = CameraTrackTestRig.Camera(cameraEntity);
+            Camera.AttachRenderInterpolation(Clock);
+            Camera.SampleCameraTrackAtRenderTime = true;
+            Track = CameraTrackTestRig.Track(cameraEntity);
+            Assert.True(CutsceneActionCoroutineFactory.TryGetCameraTrackFollow(Rig.World, Rig.World.CutsceneDirector,
+                new PlayCameraTrackCutsceneActionData { FollowName = "Model", Bone = "Child" }, cameraEntity,
+                out var follow, out var failure), failure);
+            Follow = follow;
+            Track.Play(Follow);
+            Clock.Commit();
+        }
+
+        public void Step(float animationTime)
+        {
+            Clock.Advance(Interval);
+            Mesh.SeekAnimation(animationTime);
+            Track.Update((float)Interval);
+            Clock.Commit();
+        }
+
+        public void Dispose() => Rig.Dispose();
     }
 }

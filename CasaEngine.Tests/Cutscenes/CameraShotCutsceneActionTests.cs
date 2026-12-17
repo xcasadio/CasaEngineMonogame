@@ -3,6 +3,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -368,6 +369,115 @@ public sealed class CameraShotCutsceneActionTests
 
         Assert.False(CameraTrackTestRig.Track(scene.CameraEntity).IsPlaying);
         Assert.Equal(new Vector3(1f, 2f, 3f), scene.Camera.LocalPosition);
+    }
+
+    [Theory]
+    [InlineData(false, 0.2f)]
+    [InlineData(true, 4f / 30f)]
+    public void CutFromTrackToShotKeepsTheShotAnchorAtItsLogicStepAndTheNextTrackFollowsDrawing(bool clipAnchors, float expectedGap)
+    {
+        const double interval = 1d / StepsPerSecond;
+        using var scene = new Scene(withTrack: true);
+        var clock = new RenderInterpolationClock(interval, captureSkinnedPosesSynchronously: true);
+        scene.Director.RenderInterpolationClock = clock;
+        scene.Camera.AttachRenderInterpolation(clock);
+        scene.Camera.SampleCameraTrackAtRenderTime = true;
+        var producer = scene.World.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond, clipAnchors);
+        producer.RenderInterpolationClock = clock;
+        producer.Play(Asset(new PlayClipCutsceneActionData { EntityName = "Model", Clip = "Reach" }));
+        var track = new PlayCameraTrackCutsceneActionData { EntityName = "Camera", FollowName = "Model", Bone = "Hand" };
+        var offset = new Vector3(0f, 2f, 0f);
+        scene.Play(Sequence(track,
+            Shot(OnBone("Model", "Hand", offset, follow: true), At(Far), wait: false),
+            new WaitFramesCutsceneActionData { Frames = 2 }, track));
+        var trackComponent = CameraTrackTestRig.Track(scene.CameraEntity);
+
+        for (int step = 0; step < 9; step++)
+        {
+            Step(interval);
+        }
+
+        Assert.True(trackComponent.IsEnded);
+        Step(interval);
+        Assert.NotNull(scene.Camera.KeptTarget);
+        Vector3 logicEye = scene.Camera.Position;
+        clock.OpenRenderScope();
+        try
+        {
+            Vector3 drawnShot = scene.Camera.Position;
+            Assert.Equal(logicEye, drawnShot);
+            Vector3 gap = drawnShot - offset - DrawnBone();
+            AssertNear(new Vector3(expectedGap, 0f, 0f), gap, "shot cut at alpha 0");
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+
+        for (int step = 0; trackComponent.PlayGeneration == 1 && step < 4; step++)
+        {
+            Step(interval);
+        }
+
+        Assert.Equal(2, trackComponent.PlayGeneration);
+        Assert.Null(scene.Camera.KeptTarget);
+        clock.OpenRenderScope();
+        try
+        {
+            AssertNear(new Vector3(10f, 0f, 0f), scene.Camera.Position - DrawnBone(), "track cut at alpha 0");
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+
+        void Step(double advance)
+        {
+            clock.Advance(advance);
+            producer.Step();
+            scene.Step();
+            clock.Commit();
+        }
+
+        Vector3 DrawnBone()
+        {
+            Assert.True(scene.Mesh.TryGetDrawnJoint(1, out var joint));
+            return Vector3.Transform(joint.Translation, scene.Mesh.WorldMatrixWithScale);
+        }
+    }
+
+    [Fact]
+    public void AnEasedShotTakesOverBeforeTheTracksFinalIntervalHasBeenPresented()
+    {
+        using var scene = new Scene(withTrack: true);
+        var clock = new RenderInterpolationClock(0.125d);
+        scene.Camera.AttachRenderInterpolation(clock);
+        scene.Camera.SampleCameraTrackAtRenderTime = true;
+        var track = CameraTrackTestRig.Track(scene.CameraEntity);
+        track.Play();
+        clock.Commit();
+        clock.Advance(0.125d);
+        track.Update(0.125f);
+        clock.Commit();
+        clock.Advance(0.125d);
+        track.Update(0.25f);
+        clock.Commit();
+        Assert.True(track.IsEnded);
+
+        var target = new Vector3(40f, 0f, 0f);
+        scene.Play(Shot(At(target, CameraShotCurve.Ease, 1f), At(Far, CameraShotCurve.Ease, 1f)));
+        scene.Step();
+        clock.Advance(0.03125d);
+        clock.OpenRenderScope();
+        try
+        {
+            Assert.Equal(22.5f, scene.Camera.Position.X);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+        Assert.Equal(30f, scene.Camera.Position.X);
     }
 
     [Fact]

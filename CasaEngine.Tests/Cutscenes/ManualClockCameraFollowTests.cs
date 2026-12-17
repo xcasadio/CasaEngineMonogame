@@ -1,8 +1,10 @@
 using CasaEngine.Core.Time;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Tests.Animation;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -42,10 +44,13 @@ public sealed class ManualClockCameraFollowTests
     public ManualClockCameraFollowTests(ITestOutputHelper log) => _log = log;
 
     /// <summary>A track at 30 keys per second: key f at (baseX + f, 2, 5 + f / 2), so each key of each piece is told apart.</summary>
-    private static string TrackJson(int keyCount, float baseX)
+    private static string TrackJson(int keyCount, float baseX, int? opticalPiece = null)
     {
+        string optics = opticalPiece is int piece
+            ? FormattableString.Invariant($"\"field_of_view\": {0.55f + piece * 0.1f}, \"near_plane\": {0.5f + piece}, \"far_plane\": {100f + piece * 100f}")
+            : "\"field_of_view\": 0.8";
         var keys = string.Join(",", Enumerable.Range(0, keyCount).Select(frame => FormattableString.Invariant(
-            $"{{\"frame\": {frame}, \"position\": [{baseX + frame}, 2, {5 + frame * 0.5f}], \"rotation\": [0, 0, 0, 1], \"field_of_view\": 0.8}}")));
+            $"{{\"frame\": {frame}, \"position\": [{baseX + frame}, 2, {5 + frame * 0.5f}], \"rotation\": [0, 0, 0, 1], {optics}}}")));
         return $"{{\"frame_rate\": {{\"numerator\": {StepsPerSecond}, \"denominator\": 1}}, \"interpolation\": \"step\", \"keys\": [{keys}]}}";
     }
 
@@ -73,10 +78,10 @@ public sealed class ManualClockCameraFollowTests
     }
 
     /// <summary>The model: the hand moves with the clip, and the root with the move, each at its own constant speed.</summary>
-    private static CutsceneActionData ModelActions(string entity)
+    private static CutsceneActionData ModelActions(string entity, string clip = "Reach")
     {
         var parallel = new ParallelCutsceneActionData();
-        parallel.Actions.Add(new PlayClipCutsceneActionData { EntityName = entity, Clip = "Reach", Wait = PlayClipWait.None });
+        parallel.Actions.Add(new PlayClipCutsceneActionData { EntityName = entity, Clip = clip, Wait = PlayClipWait.None });
         parallel.Actions.Add(new MoveByCutsceneActionData { EntityName = entity, Offset = RootOffset, Seconds = 1f });
         return parallel;
     }
@@ -152,6 +157,117 @@ public sealed class ManualClockCameraFollowTests
         Assert.True(worstGap > TravelPerStep * 0.9, $"The gap of the witness is {worstGap}.");
     }
 
+    [Fact]
+    public void DrivenPiecesFollowTheDrawnJointAcrossCatchUpAndCutsWithoutChangingTheLogicTrace()
+    {
+        Assert.Equal(Run(sample: false), Run(sample: true));
+
+        (Vector3 Eye, Vector3 Bone, float ClipTime, int Events, int Generation, bool Ended, int CutsceneEnds)[] Run(bool sample)
+        {
+            using var scene = new Scene(withClock: true, driven: true, rotating: true);
+            scene.Camera.SampleCameraTrackAtRenderTime = sample;
+            int steps = PieceKeys.Sum();
+            var trace = new (Vector3, Vector3, float, int, int, bool, int)[35];
+            for (int step = 0; step < trace.Length; step++)
+            {
+                scene.Step();
+                var logic = (Eye: scene.Camera.Position, Bone: scene.LogicBone(), scene.Mesh.AnimationTimeSeconds,
+                    scene.AnimationEvents, scene.Track.PlayGeneration, scene.Track.IsEnded, scene.CutsceneEnds);
+                trace[step] = logic;
+                if (!sample || step >= steps || step is 2 or 3)
+                {
+                    continue;
+                }
+
+                var key = KeyOfStep(step, out int piece);
+                bool cut = step == 0 || step == PieceKeys[0] || step == PieceKeys[0] + PieceKeys[1];
+                bool ended = step == PieceKeys[0] - 1 || step == PieceKeys[0] + PieceKeys[1] - 1 || step == steps - 1;
+                Assert.Equal(piece + 1, scene.Track.PlayGeneration);
+                Assert.Equal(ended, scene.Track.IsEnded);
+                Assert.Equal(0f, scene.Clock.Alpha);
+
+                for (int quarter = 0; quarter <= 4; quarter++)
+                {
+                    scene.Clock.OpenRenderScope();
+                    try
+                    {
+                        Vector3 eye = scene.Camera.Position;
+                        var palette = SkinnedMeshRenderPoseTests.GetRenderPose(scene.Mesh).SkinningPalette;
+                        var joint = Matrix.Invert(scene.Mesh.SkeletonDefinition.GetInverseBindMatrix(1)) * palette[1];
+                        var drawnBone = Vector3.Transform(joint.Translation, scene.Mesh.WorldMatrixWithScale);
+                        Vector3 expectedKey = cut || quarter == 4 ? key : KeyOfStep(step - 1, out _);
+                        Vector3 expectedEye = expectedKey + (ended ? logic.Bone : drawnBone);
+                        Assert.InRange(Vector3.Distance(expectedEye, eye), 0f, 1e-5f);
+                        Assert.Equal(eye, scene.Camera.Position);
+                        Assert.Equal(0.55f + piece * 0.1f, scene.Camera.FieldOfView);
+                        Assert.Equal(0.5f + piece, scene.Camera.NearPlane);
+                        Assert.Equal(100f + piece * 100f, scene.Camera.FarPlane);
+                    }
+                    finally
+                    {
+                        scene.Clock.CloseRenderScope();
+                    }
+
+                    if (quarter != 4)
+                    {
+                        scene.Clock.Advance(StepSeconds / 4d);
+                    }
+                }
+
+                Assert.Equal(logic, (scene.Camera.Position, scene.LogicBone(), scene.Mesh.AnimationTimeSeconds,
+                    scene.AnimationEvents, scene.Track.PlayGeneration, scene.Track.IsEnded, scene.CutsceneEnds));
+            }
+
+            Assert.Equal(1, scene.CutsceneEnds);
+            Assert.Equal(1, scene.AnimationEvents);
+            return trace;
+        }
+    }
+
+    [Fact]
+    public void DrivenFollowDrawingAllocatesNothingAcrossScopesStepsAndCuts()
+    {
+        using var scene = new Scene(withClock: true, driven: true, rotating: true);
+        scene.Camera.SampleCameraTrackAtRenderTime = true;
+        var follow = scene.PrepareFollow();
+        Run();
+        long before = AllocationWindow.Start();
+        float checksum = Run();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, bytes);
+        Assert.True(checksum > 0f);
+
+        float Run()
+        {
+            float sum = 0f;
+            for (int frame = 0; frame < 1200; frame++)
+            {
+                int quarter = frame % 5;
+                if (quarter == 0)
+                {
+                    scene.Track.PlayDriven(null, follow);
+                    scene.Track.PoseDriven(0, StepsPerSecond);
+                    scene.Clock.Commit();
+                    scene.Clock.Advance(StepSeconds);
+                    scene.Mesh.SeekAnimation(frame % 10 == 0 ? 1f : 0f);
+                    scene.Track.PoseDriven(1, StepsPerSecond);
+                    scene.Clock.Commit();
+                }
+                else
+                {
+                    scene.Clock.Advance(StepSeconds / 4d);
+                }
+
+                scene.Clock.OpenRenderScope();
+                var view = RenderFrameFactory.From(scene.Camera);
+                sum += view.CameraPosition.X + scene.Camera.Position.X + scene.Camera.ProjectionMatrix.M11;
+                scene.Clock.CloseRenderScope();
+            }
+
+            return sum;
+        }
+    }
+
     private sealed class Scene : IDisposable
     {
         private readonly CameraTrackTestRig _rig;
@@ -162,18 +278,29 @@ public sealed class ManualClockCameraFollowTests
 
         /// <param name="withClock">Attach the render interpolation clock: the director to the model, the test to the camera.</param>
         /// <param name="driven">The camera plays three pieces on the director of steps; else one track on the director of the world.</param>
-        public Scene(bool withClock, bool driven)
+        public Scene(bool withClock, bool driven, bool rotating = false)
         {
-            _rig = new CameraTrackTestRig(driven ? TrackJson(1, 0f) : ConstantTrackJson(200));
+            _rig = new CameraTrackTestRig(rotating ? TrackJson(3, 10f) : driven ? TrackJson(1, 0f) : ConstantTrackJson(200));
             World world = _rig.World;
-            _mesh = PlaySoundAtEntityCutsceneActionTests.AddSkinnedActor(world, "Model", ModelStart);
-            CameraEntity = _rig.AddCamera(null, "Camera", driven ? string.Empty : CameraTrackTestRig.TrackName);
+            if (rotating)
+            {
+                _mesh = SkinnedMeshRenderPoseTests.CreateRotatingJointActor();
+                _mesh.Owner.Name = "Model";
+                _mesh.LocalPosition = ModelStart;
+                world.Entities.Add(_mesh.Owner);
+            }
+            else
+            {
+                _mesh = PlaySoundAtEntityCutsceneActionTests.AddSkinnedActor(world, "Model", ModelStart);
+            }
+
+            CameraEntity = _rig.AddCamera(null, "Camera", driven && !rotating ? string.Empty : CameraTrackTestRig.TrackName);
             Camera = CameraTrackTestRig.Camera(CameraEntity);
 
             _director = world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
             if (withClock)
             {
-                _clock = world.RuntimeSystems.CreateRenderInterpolationClock(StepSeconds);
+                _clock = world.RuntimeSystems.CreateRenderInterpolationClock(StepSeconds, captureSkinnedPosesSynchronously: rotating);
                 _clock.AdvancesWithWorld = false;
                 _director.RenderInterpolationClock = _clock;
                 Camera.AttachRenderInterpolation(_clock);
@@ -181,20 +308,23 @@ public sealed class ManualClockCameraFollowTests
 
             if (driven)
             {
-                _rig.AddTrack("shot-1", TrackJson(PieceKeys[0], PieceBase[0]));
-                _rig.AddTrack("shot-2", TrackJson(PieceKeys[1], PieceBase[1]));
-                _rig.AddTrack("shot-3", TrackJson(PieceKeys[2], PieceBase[2]));
-
                 // The branch of the camera comes first: it starts before the actions that pose the model.
                 var pieces = new SequenceCutsceneActionData();
-                for (var piece = 1; piece <= PieceKeys.Length; piece++)
+                for (int piece = 0; piece < PieceKeys.Length; piece++)
                 {
-                    pieces.Actions.Add(new PlayCameraTrackCutsceneActionData { EntityName = "Camera", TrackName = $"shot-{piece}", FollowName = "Model", Bone = "Hand" });
+                    string name = $"shot-{piece + 1}";
+                    _rig.AddTrack(name, TrackJson(PieceKeys[piece], PieceBase[piece], rotating ? piece : null));
+                    pieces.Actions.Add(new PlayCameraTrackCutsceneActionData
+                    {
+                        EntityName = "Camera", TrackName = name, FollowName = "Model", Bone = rotating ? "Child" : "Hand",
+                    });
                 }
 
                 var root = new ParallelCutsceneActionData();
                 root.Actions.Add(pieces);
-                root.Actions.Add(ModelActions("Model"));
+                root.Actions.Add(ModelActions("Model", rotating ? "Turn" : "Reach"));
+                _director.Ended += (_, _) => CutsceneEnds++;
+                _mesh.AnimationEventTriggered += _ => AnimationEvents++;
                 _director.Play(new CutsceneAsset { Name = "Driven", RootAction = root });
             }
             else
@@ -213,13 +343,31 @@ public sealed class ManualClockCameraFollowTests
         public PerspectiveCameraComponent Camera { get; }
 
         public CameraTrackComponent Track => CameraTrackTestRig.Track(CameraEntity);
+        public SkinnedMeshComponent Mesh => _mesh;
+        public RenderInterpolationClock Clock => _clock;
+        public int AnimationEvents { get; private set; }
+        public int CutsceneEnds { get; private set; }
+        public ICameraTrackFollowSource PrepareFollow()
+        {
+            _director.Stop();
+            _mesh.PlayAnimation("Turn", false);
+            _mesh.AttachRenderInterpolation(_clock);
+            Assert.True(CutsceneActionCoroutineFactory.TryGetCameraTrackFollow(_rig.World, _director,
+                new PlayCameraTrackCutsceneActionData { FollowName = "Model", Bone = "Child" }, CameraEntity,
+                out var follow, out var failure), failure);
+            return follow;
+        }
 
         public void Dispose() => _rig.Dispose();
 
         /// <summary>One step of the director of the model, with the clock of the game around it when there is one.</summary>
         public void Step()
         {
-            _clock?.Advance(StepSeconds);
+            if (_clock != null)
+            {
+                _clock.Advance(StepSeconds - Math.Min(StepSeconds, _clock.TimeSeconds - _lastCommit));
+                _lastCommit = _clock.TimeSeconds;
+            }
             _director.Step();
             _clock?.Commit();
         }
@@ -232,5 +380,7 @@ public sealed class ManualClockCameraFollowTests
         {
             return Vector3.Transform(_mesh.CurrentModelPose!.GetTransform(1).Translation, _mesh.WorldMatrixWithScale);
         }
+
+        private double _lastCommit;
     }
 }

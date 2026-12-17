@@ -811,7 +811,7 @@ public sealed class SkinnedMeshRenderPoseTests
         return mesh;
     }
 
-    private static SkinnedMeshComponent CreateRotatingJointActor()
+    internal static SkinnedMeshComponent CreateRotatingJointActor()
     {
         var rigged = CreateRiggedModel();
         var bindTranslation = new Vector3(2f, 0f, 0f);
@@ -836,8 +836,9 @@ public sealed class SkinnedMeshRenderPoseTests
             new AnimationKeyframe<Quaternion>(0f, Quaternion.Identity),
             new AnimationKeyframe<Quaternion>(1f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2)),
         ]);
+        var events = new AnimationEventTrack([new AnimationEventKeyframe(0.25f, "Turn")]);
         rigged.OverrideRuntimeAnimationAssets(skeleton,
-            [new AnimationClip("Turn", skeleton, [new JointAnimationTrack(0, null, rotation, null)], 1f)]);
+            [new AnimationClip("Turn", skeleton, [new JointAnimationTrack(0, null, rotation, null)], 1f, events)]);
         var asset = new SkinnedMesh();
         asset.SetRiggedModel(rigged);
         var mesh = new SkinnedMeshComponent { SkinnedMesh = asset };
@@ -863,7 +864,7 @@ public sealed class SkinnedMeshRenderPoseTests
         return mesh;
     }
 
-    private static SkinnedMeshRenderPose GetRenderPose(SkinnedMeshComponent component)
+    internal static SkinnedMeshRenderPose GetRenderPose(SkinnedMeshComponent component)
     {
         var field = typeof(SkinnedMeshComponent).GetField("_renderPose", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(field);
