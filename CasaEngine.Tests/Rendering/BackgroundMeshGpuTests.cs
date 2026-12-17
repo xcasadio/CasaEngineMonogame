@@ -1,14 +1,22 @@
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.PostProcess;
 using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Rendering.Shadows;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics.PackedVector;
 using Xunit;
 
 namespace CasaEngine.Tests.Rendering;
@@ -487,6 +495,344 @@ public sealed class BackgroundMeshGpuTests
         });
     }
 
+    [GpuFact]
+    public void EffectsAndDepthTestedParticlesSeeTheActorButNotTheBackdrop()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            using var particles = new ParticleRendererComponent(GpuDeviceHost.Instance.Game);
+            particles.Initialize();
+            var disk = CreateDisk(scene.Device);
+            using var vertices = disk.VertexBuffer;
+            using var indices = disk.IndexBuffer;
+            var frame = scene.Frame(false);
+
+            foreach (var mode in new[] { RiggedMaterialBlendMode.Additive, RiggedMaterialBlendMode.Subtractive, (RiggedMaterialBlendMode?)null })
+            {
+                var effect = mode is { } blend ? new StaticModelEffectDraw
+                {
+                    BlendMode = blend, ColorMultiplier = new Vector3(0f, 0.4f, 0.4f),
+                } : null;
+
+                var clear = Render(MeshRenderLayer.Background, false, 5.01f, draw: false);
+                var throughBackground = Render(MeshRenderLayer.Background, false, 5.01f);
+                Assert.Equal(clear, Render(MeshRenderLayer.Default, false, 5.01f));
+                Assert.True(mode == RiggedMaterialBlendMode.Subtractive ? throughBackground.G < clear.G : throughBackground.B > clear.B);
+                Assert.Equal(throughBackground, Render(MeshRenderLayer.Background, false, 5f));
+                Assert.Equal(throughBackground, Render(MeshRenderLayer.Background, false, 4.99f));
+
+                var actor = Render(MeshRenderLayer.Background, true, 12f, draw: false);
+                Assert.Equal(actor, Render(MeshRenderLayer.Background, true, 12f));
+                Assert.NotEqual(actor, Render(MeshRenderLayer.Background, true, 8f));
+
+                Color Render(MeshRenderLayer layer, bool withActor, float distance, bool draw = true)
+                {
+                    scene.Begin();
+                    scene.SubmitStatic(5f, layer);
+                    if (withActor)
+                    {
+                        scene.SubmitSkinned(10f, MeshRenderLayer.Default);
+                    }
+                    if (draw && effect is not null)
+                    {
+                        scene.SubmitStatic(distance, MeshRenderLayer.Default, disk, effect: effect);
+                    }
+                    if (draw && mode is null)
+                    {
+                        particles.Submit(new ParticleRenderPacket
+                        {
+                            Position = new Vector3(0, 0, -distance), Size = new Vector2(6f), Color = Color.Blue,
+                            DepthTest = true, BlendMode = ParticleBlendMode.Additive,
+                        });
+                    }
+                    scene.Flush(in frame, reverse: false, extra: particles);
+                    return scene.Pixel();
+                }
+            }
+        });
+    }
+
+    [GpuFact]
+    public void BlendedBackgroundNeverUsesTheExplicitOrImplicitNearestLayerDepthPath()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            var near = SkinnedGpuScene.Quad(scene.Device, 3f);
+            using var vertices = near.VertexBuffer;
+            using var indices = near.IndexBuffer;
+            for (int i = 0; i < near.Vertices.Length; i++)
+            {
+                near.Vertices[i].Position.Z += 2f;
+            }
+            near.VertexBuffer.SetData(near.Vertices);
+            near.Centroid = new Vector3(0, 0, 2);
+            var model = new RiggedModel { Meshes = [scene.SkinnedQuad, near] };
+            var frame = scene.Frame(false);
+
+            foreach (bool implicitFade in new[] { false, true })
+            {
+                var explicitLayer = implicitFade ? SkinnedBlendLayering.AllLayers : SkinnedBlendLayering.NearestLayer;
+                var background = Render(MeshRenderLayer.Background, explicitLayer, implicitFade);
+                Assert.Equal(Render(MeshRenderLayer.Background, SkinnedBlendLayering.AllLayers, false), background);
+                Assert.Equal(Render(MeshRenderLayer.Default, SkinnedBlendLayering.AllLayers, false), background);
+                Assert.NotEqual(Render(MeshRenderLayer.Default, explicitLayer, implicitFade), background);
+
+                Color Render(MeshRenderLayer layer, SkinnedBlendLayering layering, bool fade)
+                {
+                    scene.Begin();
+                    scene.SubmitSkinned(8f, layer, model: model, opacity: 0.5f, blendMode: RiggedMaterialBlendMode.Alpha,
+                        layering: layering, implicitFade: fade);
+                    scene.Flush(in frame, reverse: true);
+                    return scene.Pixel();
+                }
+            }
+        });
+    }
+
+    [GpuFact]
+    public void NeitherBackgroundFamilyChangesTheAtlasOrSamplesItsPreviousContents()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            using var pool = new RenderTargetPool(scene.Device);
+            var previous = RenderTargetPool.Shared;
+            RenderTargetPool.Shared = pool;
+            var material = new BindingProbeMaterial { RasterizerState = RasterizerState.CullNone };
+            var quad = CreateQuad(scene.Device, material);
+            using var vertices = quad.VertexBuffer;
+            using var indices = quad.IndexBuffer;
+            var frame = scene.Frame(false) with { Shadows = new ShadowSettings { Enabled = true, Resolution = 128 } };
+            frame.Lighting.AddDirectionalLight(new Framework.Rendering.DirectionalLight(-Vector3.UnitZ, Vector3.One, Vector3.Zero, castShadows: true));
+            scene.LinkSkinnedShadowCasters();
+            try
+            {
+                foreach (bool reverse in new[] { false, true })
+                {
+                    var baseline = RenderAtlas(null, null, reverse);
+                    Assert.Contains(baseline, d => d < 0.99f);
+                    var bothBackground = RenderAtlas(MeshRenderLayer.Background, MeshRenderLayer.Background, reverse);
+                    Assert.Equal(baseline, bothBackground);
+                    Assert.False(baseline.AsSpan().SequenceEqual(RenderAtlas(MeshRenderLayer.Default, MeshRenderLayer.Background, reverse)));
+                    Assert.False(baseline.AsSpan().SequenceEqual(RenderAtlas(MeshRenderLayer.Background, MeshRenderLayer.Default, reverse)));
+                }
+
+                RenderAtlas(MeshRenderLayer.Default, null, reverse: false);
+                var previousAtlas = scene.ShadowAtlas;
+                Assert.NotNull(previousAtlas);
+                Assert.Equal(1f, material.Shader.Effect.Parameters[ShaderParameterNames.ReceiveShadows].GetValueSingle());
+                Assert.Equal(1f, material.Shader.Effect.Parameters[ShaderParameterNames.ActiveShadowLightCount].GetValueSingle());
+                Assert.Same(previousAtlas, material.Shader.Effect.Parameters[ShaderParameterNames.ShadowMapTexture].GetValueTexture2D());
+                var overrides = new MaterialPropertyBlock();
+                overrides.SetFloat(ShaderParameterNames.ReceiveShadows, 1f);
+                overrides.SetFloat(ShaderParameterNames.ActiveShadowLightCount, 1f);
+                overrides.SetTexture(ShaderParameterNames.ShadowMapTexture, previousAtlas);
+                scene.Begin();
+                scene.SubmitStatic(6f, MeshRenderLayer.Background, quad, castShadows: true, overrides: overrides);
+                scene.Flush(in frame, reverse: false);
+                Assert.Equal(0f, material.Shader.Effect.Parameters[ShaderParameterNames.ReceiveShadows].GetValueSingle());
+                Assert.Equal(0f, material.Shader.Effect.Parameters[ShaderParameterNames.ActiveShadowLightCount].GetValueSingle());
+                Assert.Null(material.Shader.Effect.Parameters[ShaderParameterNames.ShadowMapTexture].GetValueTexture2D());
+
+                float[] RenderAtlas(MeshRenderLayer? staticLayer, MeshRenderLayer? skinnedLayer, bool reverse)
+                {
+                    scene.Begin();
+                    scene.SubmitSkinned(9f, MeshRenderLayer.Default, positionX: -4f, castShadows: true);
+                    if (staticLayer is { } staticValue)
+                    {
+                        scene.SubmitStatic(6f, staticValue, quad, positionX: 4f, castShadows: true);
+                    }
+                    if (skinnedLayer is { } skinnedValue)
+                    {
+                        scene.SubmitSkinned(6f, skinnedValue, positionX: 10f, castShadows: true);
+                    }
+                    scene.Flush(in frame, reverse);
+                    var atlas = scene.ShadowAtlas;
+                    Assert.NotNull(atlas);
+                    Assert.Equal(SurfaceFormat.Single, atlas.Format);
+                    var data = new float[atlas.Width * atlas.Height];
+                    atlas.GetData(data);
+                    return data;
+                }
+            }
+            finally
+            {
+                RenderTargetPool.Shared = previous;
+            }
+        });
+    }
+
+    [GpuFact]
+    public void HdrSsaoLeavesTheBackdropAndAdjacentActorOpenButStillDarkensNormalContact()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            using var pool = new RenderTargetPool(scene.Device);
+            using var sprites = new SpriteBatch(scene.Device);
+            var previous = RenderTargetPool.Shared;
+            RenderTargetPool.Shared = pool;
+            var probe = new SceneDepthProbe();
+            using var pipeline = new RenderPipeline(scene.Device, scene.Renderers(false, probe), sprites);
+            try
+            {
+                var content = GpuDeviceHost.Instance.Game.Content;
+                pipeline.SetTonemapEffect(content.Load<Effect>(BuiltInShaderCatalog.TonemapContentName));
+                pipeline.SetSsaoEffect(content.Load<Effect>(BuiltInShaderCatalog.SsaoContentName));
+                scene.SetPerspectiveCamera();
+                var environment = scene.View.World.EnvironmentSettings;
+                environment.AmbientColor = Vector3.One;
+                environment.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
+                environment.ColorPipeline.SsaoIntensity = 1f;
+                environment.ColorPipeline.SsaoRadius = 4f;
+
+                foreach (bool skinnedBackground in new[] { false, true })
+                {
+                    var reference = Render(MeshRenderLayer.Background, false);
+                    var isolated = Render(MeshRenderLayer.Background, true);
+                    Assert.Equal(1, scene.View.RenderStats.SsaoPasses);
+                    Assert.Equal(SceneDepthPrepass.BackgroundDepth, probe.Backdrop);
+                    Assert.InRange(probe.Actor, 11.9f, 12.1f);
+                    var actorOnly = Render(null, true);
+                    for (int i = 0; i < reference.Length; i++)
+                    {
+                        var before = reference[i];
+                        var after = isolated[i];
+                        Assert.True(Math.Abs(before.R - after.R) <= 1 && Math.Abs(before.G - after.G) <= 1
+                            && Math.Abs(before.B - after.B) <= 1, $"Unexpected AO at pixel {i}: {before} became {after}.");
+                        if (i % SkinnedGpuScene.Size is >= 16 and <= 21)
+                        {
+                            Assert.Equal(actorOnly[i], after);
+                        }
+                    }
+                    var normalNoAo = Render(MeshRenderLayer.Default, false);
+                    var normalAo = Render(MeshRenderLayer.Default, true);
+                    Assert.InRange(probe.Backdrop, 9.9f, 10.1f);
+                    int darkening = Enumerable.Range(16, 5).Max(x =>
+                    {
+                        int index = 16 * SkinnedGpuScene.Size + x;
+                        var before = normalNoAo[index];
+                        var after = normalAo[index];
+                        return Math.Max(before.R - after.R, before.G - after.G);
+                    });
+                    Assert.True(darkening > 5, $"Expected normal contact occlusion at the actor's edge, got {darkening}/255.");
+
+                    Color[] Render(MeshRenderLayer? layer, bool ssao)
+                    {
+                        environment.ColorPipeline.SsaoEnabled = ssao;
+                        environment.MarkDirty();
+                        pipeline.BeforeViewRender = _ =>
+                        {
+                            if (skinnedBackground)
+                            {
+                                if (layer is { } background)
+                                {
+                                    scene.SubmitSkinned(10f, background, positionX: -3f);
+                                }
+                                scene.SubmitStatic(12f, MeshRenderLayer.Default, positionX: 3f);
+                            }
+                            else
+                            {
+                                if (layer is { } background)
+                                {
+                                    scene.SubmitStatic(10f, background, positionX: -3f);
+                                }
+                                scene.SubmitSkinned(12f, MeshRenderLayer.Default, positionX: 3f);
+                            }
+                        };
+                        pipeline.Render([scene.View]);
+                        return scene.Pixels();
+                    }
+                }
+            }
+            finally
+            {
+                RenderTargetPool.Shared = previous;
+            }
+        });
+    }
+
+    [GpuFact]
+    public void FlaresSeeOnlyForegroundOccludersInLegacyAndLinearHdr()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var host = GpuDeviceHost.Instance;
+            using var pool = new RenderTargetPool(host.GraphicsDevice);
+            using var sprites = new SpriteBatch(host.GraphicsDevice);
+            using var white = new Texture2D(host.GraphicsDevice, 1, 1);
+            white.SetData([Color.White]);
+            var previous = RenderTargetPool.Shared;
+            RenderTargetPool.Shared = pool;
+            try
+            {
+                foreach (var mode in new[] { ColorPipelineMode.Legacy, ColorPipelineMode.LinearHdr })
+                {
+                    var harness = new WorldVideoHarness(null, host.GraphicsDevice);
+                    using var scene = new Scene(harness.World);
+                    using var query = host.Game.Content.Load<Effect>(BuiltInShaderCatalog.DebugPrimitiveColorContentName).Clone();
+                    using var flares = new LensFlareRendererComponent(harness.Game) { QueryEffect = query, TextureResolver = _ => white };
+                    var backdropFlare = AddFlare(-2.5f, Color.Red);
+                    var actorFlare = AddFlare(2.5f, Color.Blue);
+                    scene.SetPerspectiveCamera();
+                    var environment = scene.View.World.EnvironmentSettings;
+                    environment.ColorPipeline.Mode = mode;
+                    environment.MarkDirty();
+                    using var pipeline = new RenderPipeline(scene.Device, scene.Renderers(false, flares), sprites);
+                    pipeline.SetTonemapEffect(host.Game.Content.Load<Effect>(BuiltInShaderCatalog.TonemapContentName));
+                    var backdropLayer = MeshRenderLayer.Default;
+                    pipeline.BeforeViewRender = view =>
+                    {
+                        scene.SubmitStatic(6f, backdropLayer, positionX: -3f);
+                        scene.SubmitSkinned(8f, MeshRenderLayer.Default, positionX: 3f);
+                        flares.BeginView(view);
+                    };
+
+                    WaitForVisibility(0f);
+                    var masked = scene.Pixels();
+                    backdropLayer = MeshRenderLayer.Background;
+                    WaitForVisibility(1f);
+                    var visible = scene.Pixels();
+                    Assert.True(visible[16 * SkinnedGpuScene.Size + 8].R > masked[16 * SkinnedGpuScene.Size + 8].R);
+                    Assert.Equal(masked[16 * SkinnedGpuScene.Size + 24], visible[16 * SkinnedGpuScene.Size + 24]);
+
+                    LensFlareComponent AddFlare(float x, Color color)
+                    {
+                        var flare = new LensFlareComponent { LocalPosition = new Vector3(x, 0, -12f), Occlusion = true };
+                        flare.Elements.Add(new LensFlareElement { TextureAssetId = Guid.NewGuid(), Position = 1f, Scale = 1f, Color = color });
+                        EditorWorldEditingService.AddEntity(harness.World, new Entity { RootComponent = flare });
+                        return flare;
+                    }
+
+                    void WaitForVisibility(float expected)
+                    {
+                        for (int i = 0; i < 120; i++)
+                        {
+                            flares.Update(new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 30.0)));
+                            pipeline.Render([scene.View]);
+                            var backdropState = flares.GetOcclusionState(backdropFlare, scene.View);
+                            var actorState = flares.GetOcclusionState(actorFlare, scene.View);
+                            if (backdropState is { HasResult: true } && actorState is { HasResult: true }
+                                && MathF.Abs(backdropState.Visibility - expected) < 0.001f && actorState.Visibility == 0f)
+                            {
+                                return;
+                            }
+                            Thread.Sleep(5);
+                        }
+                        Assert.Fail($"Unexpected flare visibility in {mode}: backdrop {flares.GetOcclusionState(backdropFlare, scene.View)?.Visibility}, "
+                            + $"actor {flares.GetOcclusionState(actorFlare, scene.View)?.Visibility}; expected {expected} and 0.");
+                    }
+                }
+            }
+            finally
+            {
+                RenderTargetPool.Shared = previous;
+            }
+        });
+    }
+
     private sealed class Scene : IDisposable
     {
         private readonly Game _game = GpuDeviceHost.Instance.Game;
@@ -500,8 +846,10 @@ public sealed class BackgroundMeshGpuTests
 
         public GraphicsDevice Device => _game.GraphicsDevice;
         public RenderView View { get; }
+        public RenderTarget2D ShadowAtlas => _staticRenderer.ShadowResources.ShadowMapAtlas;
+        public RiggedModel.RiggedModelMesh SkinnedQuad => _skinnedQuad;
 
-        public Scene()
+        public Scene(World world = null)
         {
             _staticRenderer = new StaticMeshRendererComponent(_game);
             _skinnedRenderer = new SkinnedMeshRendererComponent(_game);
@@ -512,7 +860,7 @@ public sealed class BackgroundMeshGpuTests
             _rig = new RiggedModel { Meshes = [_skinnedQuad] };
             const int size = SkinnedGpuScene.Size;
             _surface = new RenderTargetSurface(Device, size, size, depthFormat: DepthFormat.Depth24Stencil8);
-            View = new RenderView(new World(), null, _surface);
+            View = new RenderView(world ?? new World(), null, _surface);
         }
 
         public RenderFrame Frame(bool linear) => SkinnedGpuScene.Frame() with
@@ -537,23 +885,48 @@ public sealed class BackgroundMeshGpuTests
             return pixels[y * SkinnedGpuScene.Size + x];
         }
 
-        public IViewFlushableRenderer[] Renderers(bool reverse)
-            => reverse ? [_skinnedRenderer, _staticRenderer] : [_staticRenderer, _skinnedRenderer];
+        public Color[] Pixels()
+        {
+            Device.SetRenderTarget(null);
+            var pixels = new Color[SkinnedGpuScene.Size * SkinnedGpuScene.Size];
+            _surface.RenderTarget.GetData(pixels);
+            return pixels;
+        }
 
-        public void Flush(in RenderFrame frame, bool reverse, RenderView view = null)
-            => DefaultViewPipeline.FlushRenderers(Device, view ?? View, in frame, Renderers(reverse),
+        public void SetPerspectiveCamera()
+        {
+            var camera = new PerspectiveCameraComponent { FarPlane = 100f, NearPlane = 0.5f, FieldOfView = MathHelper.PiOver4 };
+            camera.SetPositionAndTarget(Vector3.Zero, -Vector3.UnitZ);
+            camera.OnScreenResized(SkinnedGpuScene.Size, SkinnedGpuScene.Size);
+            View.Camera = camera;
+        }
+
+        public IViewFlushableRenderer[] Renderers(bool reverse, IViewFlushableRenderer extra = null)
+        {
+            IViewFlushableRenderer[] meshes = reverse ? [_skinnedRenderer, _staticRenderer] : [_staticRenderer, _skinnedRenderer];
+            return extra is null ? meshes : [.. meshes, extra];
+        }
+
+        public void Flush(in RenderFrame frame, bool reverse, RenderView view = null, IViewFlushableRenderer extra = null)
+            => DefaultViewPipeline.FlushRenderers(Device, view ?? View, in frame, Renderers(reverse, extra),
                 skipPostTonemapRenderers: frame.Environment.LinearColorActive);
 
         public void FlushStatic(in RenderFrame frame) => _staticRenderer.Flush(in frame, View.RenderStats);
 
-        public void SubmitStatic(float distance, MeshRenderLayer layer, StaticModelMesh mesh = null, int priority = 0)
-            => _staticRenderer.AddMesh(mesh ?? _quad, Matrix.CreateTranslation(0, 0, -distance), Matrix.Identity,
-                null, null, null, false, false, null, layer, priority);
+        public void LinkSkinnedShadowCasters()
+            => _staticRenderer.RegisterPostShadowCallback(context => _skinnedRenderer.DrawShadowCasters(in context));
 
-        public void SubmitSkinned(float distance, MeshRenderLayer layer, int priority = 0)
-            => _skinnedRenderer.AddMesh(_rig, Matrix.CreateTranslation(0, 0, -distance), _pose,
-                SkinningModeSelection.LinearBlend, false, false, null, null, Vector3.One, 0f, null, 1f,
-                Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, layer, priority);
+        public void SubmitStatic(float distance, MeshRenderLayer layer, StaticModelMesh mesh = null, int priority = 0,
+            float positionX = 0f, StaticModelEffectDraw effect = null, bool castShadows = false, MaterialPropertyBlock overrides = null)
+            => _staticRenderer.AddMesh(mesh ?? _quad, Matrix.CreateTranslation(positionX, 0, -distance), Matrix.Identity,
+                null, overrides, null, castShadows, true, effect, layer, priority);
+
+        public void SubmitSkinned(float distance, MeshRenderLayer layer, int priority = 0, float positionX = 0f,
+            RiggedModel model = null, float opacity = 1f, RiggedMaterialBlendMode? blendMode = null,
+            SkinnedBlendLayering layering = SkinnedBlendLayering.AllLayers, bool implicitFade = false, bool castShadows = false)
+            => _skinnedRenderer.AddMesh(model ?? _rig, Matrix.CreateTranslation(positionX, 0, -distance), _pose,
+                SkinningModeSelection.LinearBlend, castShadows, true, null, null, Vector3.One, 0f, blendMode, opacity,
+                Vector3.One, 0f, layering, implicitFade, layer, priority);
 
         public void Dispose()
         {
@@ -568,6 +941,76 @@ public sealed class BackgroundMeshGpuTests
             _staticRenderer.Dispose();
             _skinnedRenderer.Dispose();
         }
+    }
+
+    private sealed class SceneDepthProbe : IViewFlushableRenderer
+    {
+        public float Backdrop { get; private set; }
+        public float Actor { get; private set; }
+
+        public void Flush(in RenderFrame frame, RenderStats stats = null)
+        {
+            if (frame.SceneDepth?.Target is not { } target)
+            {
+                return;
+            }
+
+            Backdrop = ReadDepth(8);
+            Actor = ReadDepth(21);
+
+            float ReadDepth(int x)
+            {
+                var pixel = new Rectangle(x, 16, 1, 1);
+                switch (target.Format)
+                {
+                    case SurfaceFormat.Single:
+                        var single = new float[1];
+                        target.GetData(0, pixel, single, 0, 1);
+                        return single[0];
+                    case SurfaceFormat.HalfSingle:
+                        var half = new HalfSingle[1];
+                        target.GetData(0, pixel, half, 0, 1);
+                        return half[0].ToSingle();
+                    case SurfaceFormat.HalfVector4:
+                        var vector = new HalfVector4[1];
+                        target.GetData(0, pixel, vector, 0, 1);
+                        return vector[0].ToVector4().X;
+                    default:
+                        throw new InvalidOperationException($"Unexpected depth format: {target.Format}");
+                }
+            }
+        }
+    }
+
+    private sealed class BindingProbeMaterial : LitDiffuseMaterial
+    {
+        public ShaderWrapper Shader { get; private set; }
+
+        public override void Bind(ShaderWrapper shader, in RenderContext context, Matrix world)
+        {
+            base.Bind(shader, in context, world);
+            Shader = shader;
+        }
+    }
+
+    private static StaticModelMesh CreateDisk(GraphicsDevice device)
+    {
+        const int sides = 16;
+        var vertices = new VertexPositionNormalTexture[sides + 1];
+        var indices = new uint[sides * 3];
+        vertices[0] = new VertexPositionNormalTexture(Vector3.Zero, Vector3.UnitZ, new Vector2(0.5f));
+        for (int i = 0; i < sides; i++)
+        {
+            float angle = MathHelper.TwoPi * i / sides;
+            vertices[i + 1] = new VertexPositionNormalTexture(new Vector3(3f * MathF.Cos(angle), 3f * MathF.Sin(angle), 0f),
+                Vector3.UnitZ, Vector2.Zero);
+            indices[i * 3 + 1] = (uint)(i + 1);
+            indices[i * 3 + 2] = (uint)((i + 1) % sides + 1);
+        }
+        var mesh = new StaticModelMesh { Name = "Projected disk", Material = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone } };
+        mesh.SetData(vertices, indices);
+        mesh.Initialize(device);
+        return mesh;
     }
 
     private static StaticModelMesh CreateQuad(GraphicsDevice device, MaterialBase material)

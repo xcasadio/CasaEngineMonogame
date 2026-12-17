@@ -114,6 +114,13 @@ public abstract class RenderPass
         item.Material.Bind(shader, in context, item.World);
         shader.SetParameter(ShaderParameterNames.ReceiveShadows, item.EffectiveReceiveShadows ? 1.0f : 0.0f);
         item.PropertyOverrides?.Apply(shader, context.Stats);
+        if (depth is not null && item.PropertyOverrides is { IsEmpty: false })
+        {
+            // A background draw must not reactivate atlas sampling through a per-instance override.
+            shader.SetParameter(ShaderParameterNames.ReceiveShadows, 0f);
+            shader.SetParameter(ShaderParameterNames.ActiveShadowLightCount, 0f);
+            shader.SetTextureParameter(ShaderParameterNames.ShadowMapTexture, null, context.Stats);
+        }
 
         if (item.SubMesh is { } sub)
         {
