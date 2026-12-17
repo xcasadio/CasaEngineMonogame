@@ -1,0 +1,102 @@
+# Plan agent IA — Mesurer et injecter le délai du premier update d'un monde
+
+Plan d'exécution de l'[ADR-0341](../decisions/0341-instrument-the-first-world-update.md) (`Proposed`). L'auteur a demandé un « Plan moteur » le 2026-12-17 : rédaction autorisée, **exécution non autorisée**. Les réponses aux points ouverts sont à recueillir ensemble lors de l'approbation ; les propositions ci-dessous ne valent pas décision ni ordre de démarrer.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+## Objectif
+
+Permettre à un banc externe de dater la disponibilité du premier monde chargé et de relever le temps réellement transmis à son premier `World.Update` (U0), puis à U1 et U2. Le banc doit pouvoir distinguer deux essais : un retard réel avant la remise à zéro du temps de chargement, et un `elapsedTime` imposé à U0 après cette remise à zéro. Dans les deux cas, la mesure doit suivre le chemin du runtime qui charge effectivement le monde, sans patch du projet lancé.
+
+Un jeu déterministe démarré directement dans un monde doit pouvoir prouver que ses journaux de logique sont identiques malgré la durée du chargement ou le regroupement des pas : le moteur fournit le stimulus et atteste sa valeur effective ; le jeu reste responsable du scénario, des traces et de la comparaison.
+
+**Équivalent moderne.** Un harnais de simulation injecte un delta au point d'entrée de l'update et contrôle la même chronologie logique sous différents découpages de frames. Le rendu conserve son interpolation ; un retard mural et un delta de simulation sont deux stimuli distincts.
+
+## État vérifié du dépôt (2026-12-17)
+
+- `git status --short --branch`, `git log -1 --oneline` et `git rev-parse --short main` : branche `chantier/first-update-delay` propre avant rédaction, `HEAD` et `main` local à `0a5d659dc`. La base d'exécution reste à confirmer (O1).
+- `CasaEngine/Framework/Application/GameManager.cs:110-125,183-217,411-416,773-783` : `EndLoadContent` utilise `FirstWorldLoaded` si nécessaire. Sur un nouveau monde, `LoadContent`, les vues et `BeginPlay` précèdent `WorldLoaded`. Cet événement ne suffit pas pour observer la disponibilité complète : `OpenFirstScreen` le suit, puis `DiscardLoadTime` appelle `LoadTimeDiscard.WorldReady()` en runtime. Le manager construit ensuite `FrameTime` et appelle `CurrentWorld?.Update(frameTime)` dans le même Update. La reprise d'un monde a son propre chemin (`721-749`).
+- `CasaEngine/Framework/Application/LoadTimeDiscard.cs:25-63` et `CasaEngine/Framework/Application/CasaEngineGame.cs:189,691-735,902-908` : `WorldReady`, le début d'Update tant que la première présentation n'a pas eu lieu et les deux premières présentations déclenchent `Game.ResetElapsedTime`. Le test existant appelle le vrai `Game.Tick` à pas fixe pour vérifier la fin du rattrapage (`CasaEngine.Tests/Application/LoadTimeDiscardGameLoopTests.cs:9-25,35-95`), mais ne passe pas par `GameManager.UpdateWorld`. L'[ADR-0082](../decisions/0082-screens-run-a-command-on-open-and-mark-the-focus.md) distingue le rattrapage de MonoGame à pas fixe d'un long update à pas variable.
+- `CasaEngine/Core/Time/FrameTime.cs:5-43` et `CasaEngine/Framework/Application/GameManager.cs:212-217` : `FrameTime` distingue deltas et totaux, chacun avec ou sans échelle de temps. `GameManager` incrémente son total mis à l'échelle et son index de frame indépendamment de `World.UpdateSequence` (`CasaEngine/Framework/Scene/World/World.cs:883-895`).
+- `CasaEngine/Framework/Scene/World/World.cs:888-972` et `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs:152-198` : le monde avance ses horloges d'interpolation, puis son mode de jeu et ses systèmes ; ses entités et son proxy de monde (si la politique l'autorise) reçoivent le même `DeltaTime`, le proxy après les entités. Le pas fixe de `CharacterMotionSystem` est un **autre accumulateur** : il consomme ce delta, porte le reliquat sauf au plafond et publie le retard du pas (`CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs:46-93,181-227`). Ne pas le confondre avec l'horloge de MonoGame ni avec une horloge du jeu.
+- `CasaEngine/Framework/Application/CasaEngineGame.cs:810-815,888-897` : la portée interpolée entoure le dessin. L'[ADR-0323](../decisions/0323-logic-steps-are-drawn-interpolated.md) réserve la pose interpolée au rendu et garde l'état exact pour la logique ; elle portait historiquement le numéro 0318 avant renumérotation (voir [l'index des ADR](../decisions/README.md)).
+- `Projects/PixelUiSample/README.md:3-19` : sample du Launcher qui charge directement un monde et démarre par un fondu, sans DLL de jeu. `CasaEngine.Launcher/Program.cs:12-26` fournit déjà un journal de processus et lance le runtime avec le projet passé en argument.
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| D1 | Chantier moteur générique : observer la disponibilité du monde et le temps de son premier update, et permettre à un banc de contrôler ce temps. |
+| D2 | L'instrumentation est réservée aux essais, désactivée par défaut ; aucun coût d'exécution lorsqu'elle n'est pas compilée dans le moteur usuel. |
+| D3 | L'accord actuel porte sur la rédaction ; le choix de la base, l'approbation du plan et l'ordre explicite de démarrer précèdent tout code. |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/first-update-delay`**, créée depuis `main`. Ne jamais committer sur `main`. Ne jamais pousser ni fusionner. Vérifier la base approuvée avant tout code ; si elle a changé, faire confirmer la nouvelle base, puis revérifier les références de ce plan.
+- **Une seule tâche à la fois.** Passer de `⏳` à `🚧` avant de commencer ; après validation, passer à `✅`, `🧪` ou `⚠️`, et écrire une note de validation sous la tâche. Un commit anglais `type(area): summary` par tâche qui modifie l'arbre, avec le plan à jour. La vérification indépendante ne modifie pas le code ; son commit n'enregistre que le verdict et le statut du plan. En fin de session, ne laisser aucune tâche en `🚧`.
+- **Ne rien inventer.** Si un point nécessaire reste non tranché ou si la mesure contredit le chemin lu, passer en `⚠️`, noter la question et s'arrêter. Ne pas élargir le correctif à la politique de temps pour rendre un test vert.
+- **Validation.** Pour toute tâche de code, build moteur et tests ciblés au minimum. Si le build, le test graphique ou la recette manuelle manque, conserver `🧪` et indiquer ce qui manque. Indexer fichier par fichier, jamais un changement préexistant. Aucun effet de bord dans le runtime ordinaire ; pas de nouvelle dépendance ni de changement de format d'asset.
+- **Langue.** Plan en français ; code, documentation publique, ADR et commits en anglais.
+
+## Validation globale
+
+- `dotnet build CasaEngine.MonoGame.sln` et `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` sans instrumentation ; également build et tests du Launcher et des tests concernés avec le commutateur dédié, dans des sorties séparées. Exécuter les cas GPU de `LoadTimeDiscardGameLoopTests` sur un hôte équipé ; un cas ignoré n'atteste pas la boucle réelle. Inspecter le code compilé de `UpdateWorld` et le démarrage du runtime normal : aucune branche, lecture de configuration, allocation, mesure ni sortie du banc.
+- Smoke du `PixelUiSample` par le Launcher : passes sans instrumentation, observation seule, retard mural demandé `0`/`500 ms`, puis forçage de U0 à `0`/`250`/`500 ms` sans retard mural. Un processus neuf par passe, journaux séparés ; reproduire la matrice en pas fixe et en pas variable, avec contenu et réglages identiques entre passes d'un même mode. En retard mural, vérifier la durée réellement écoulée (monotone, au moins 500 ms pour la passe retardée) et U0 à zéro dans les deux cas ; au forçage, vérifier le delta exact dans un monde sans facteur d'échelle (`TimeScale = 1`) et aucun forçage de U1/U2. Une transition ultérieure ne doit pas consommer une autre injection. La version sans instrumentation doit garder le fondu d'entrée normal.
+- La preuve de déterminisme d'un jeu est distincte : comparer les journaux de logique et d'événements **octet pour octet**, non vides et terminés au même marqueur, sans filtre. Le contrôle 0 ms exécute les pas intermédiaires individuellement jusqu'au même horizon de 500 ms que les variantes groupées ; chaque variante rejoint ensuite la même suite de pas et d'entrées. Vérifier en séparé le delta reçu par le proxy à U0/U1/U2, les pas visés/exécutés, les images, les premières poses et la caméra ; un delta forcé qui n'a pas changé, une trace tronquée ou un marqueur absent invalident l'essai. En cas d'écart noter le premier octet/événement et les suivants ; ni un compteur de pas identique ni la recette du sample ne prouvent cette invariance.
+
+---
+
+## Phase 1 — Instrumentation et preuve au point d'entrée du runtime
+
+### ⏳ T1.1 — Brancher le banc sur les deux frontières et vérifier ses destinataires
+
+- Rôle : Advanced Executor — Copilot `gpt-6.2-sol` (High).
+- Objectif : produire une mesure exploitable de la disponibilité et de U0 à U2, avec deux modes de délai indépendants et sans modifier la voie normale.
+- Fichiers : `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine/Framework/Application/CasaEngineGame.cs`, test ciblé dans `CasaEngine.Tests/Application/`, ce plan. Tout nouveau fichier de banc sera interne au runtime ; ne pas déplacer la logique dans `World`, le Launcher ou les composants. Sources : `LoadTimeDiscardTests.cs`, `LoadTimeDiscardGameLoopTests.cs`, `WorldExecutionPolicyOverrideTests.cs` et `RenderInterpolationWorldTests.cs` dans `CasaEngine.Tests/`.
+- Étapes :
+  1. Sous réserve d'O1–O4, câbler un commutateur de compilation de test explicite, absent des builds usuels. Dans le build de banc, lire les paramètres du processus une fois, avant le démarrage du premier monde runtime ; aucune configuration persistante. L'observation seule ne dort ni ne substitue de delta. Distinguer une valeur absente de `0` explicite ; refuser une valeur négative, hors borne, mal formée ou hors mode runtime, avec un diagnostic avant l'essai.
+  2. Au premier chargement réussi, après l'ouverture éventuelle du premier écran et juste avant `DiscardLoadTime`, effectuer le retard mural demandé et mesurer le temps effectivement passé au moyen d'une horloge monotone. Émettre le témoin horodaté « prêt pour le reset » sans avancer ni remplacer le reset. La simple attente ne doit jamais être convertie en delta forcé.
+  3. Au premier appel éligible à `World.Update`, après la remise à zéro et la construction normale de `FrameTime`, relever le delta naturel et, s'il y a forçage, remplacer seulement les deltas du `FrameTime` envoyé **à ce monde** : delta non mis à l'échelle = valeur demandée en secondes, delta mis à l'échelle = cette valeur × `TimeScale`. Ne pas appeler `FrameTime.FromElapsedTime`, qui rebâtirait les totaux et l'échelle. Conserver `GameTime`, totaux, index et `TimeScale` ; n'injecter ni dans le proxy seul, ni dans l'accumulateur MonoGame. Ne pas changer l'ordre des composants, du proxy ou des scopes de rendu.
+  4. Consommer le forçage une fois, à U0 ; relever U1/U2 pour la même instance sans les modifier. Émettre des lignes de diagnostic distinctes des traces du jeu : identité du monde, repère U0/U1/U2 (appels, pas présentations), index de frame et ordre, délais demandés et relevés, deltas naturel et livré avec et sans échelle. Terminer l'observation à U2 ou au remplacement du monde ; pas de report du délai vers un autre monde, une reprise ou un Play hébergé. Ne rien écrire ensuite.
+- Validation : tests ciblés de `LoadTimeDiscard`, `WorldExecutionPolicyOverride`, `RenderInterpolationWorld` et de la nouvelle voie. Vérifier l'ordre par un témoin au reset et à l'entrée de l'update ; avec le véritable `World.Update`, sonder un composant et un proxy actifs qui reçoivent le même `DeltaTime` effectif pour `0`, `250` et `500 ms`. Vérifier une échelle non unitaire, l'intégrité de `GameTime`/des totaux, la non-propagation à U1/U2 lors d'une transition, le contrôle mal formé, l'absence de forçage en observation seule et l'exclusion du chemin éditeur. Utiliser un double d'attente pour les tests unitaires ; l'attente de 500 ms est prouvée au smoke, pas par ce double.
+- Commit : `feat(runtime): add a test-only first world update probe`
+
+### ⏳ T1.2 — Documenter la procédure et rejouer le sample existant
+
+- Rôle : Executor — Copilot `gpt-6.1-terra` (short).
+- Objectif : donner au banc externe les commandes reproductibles et vérifier les valeurs à la frontière réelle du Launcher.
+- Fichiers : `docs/engine/first-world-update-probe.md` (nouveau), `docs/engine/README.md`, `Projects/PixelUiSample/README.md`, ce plan.
+- Étapes :
+  1. Documenter les commandes exactes de construction, d'activation et de lancement retenues, les unités et bornes, le format des lignes, l'isolement des sorties et le protocole de comparaison. Expliquer pourquoi le sample sans DLL atteste le câblage et non l'invariance d'un jeu.
+  2. Exécuter le smoke sur une copie de travail du sample dans les deux modes d'horloge. Conserver hors dépôt les journaux et la matrice des valeurs demandées et effectives. Noter dans le plan les valeurs observées à la frontière et le résultat de la transition, sans verser les fichiers de preuve au dépôt.
+- Validation : matrice du smoke en « Validation globale », plus `bash Tools/check-docs.sh --strict` ; signaler toute divergence, tout délai non effectivement différent ou toute mesure incomplète.
+- Commit : `docs(runtime): document first world update diagnostics`
+
+### ⏳ T1.3 — Vérifier indépendamment l'isolation et la preuve
+
+- Rôle : Verifier — Claude Opus 5.5.
+- Objectif : vérifier la chaîne depuis le reset jusqu'aux destinataires et l'absence d'instrumentation dans le binaire normal, avant de déclarer le banc disponible.
+- Sources : diff des tâches précédentes, tests runtime et de rendu cités ci-dessus, commandes et journaux du sample, ADR-0082 et ADR-0323.
+- Étapes :
+  1. Confirmer l'ordre `prêt → reset → U0`, l'absence de substitution dans l'essai mural et la substitution cohérente au point unique dans l'essai synthétique. Vérifier que les deux essais sont distinguables par leurs diagnostics et qu'une reprise ou une transition ne répète pas le forçage.
+  2. Inspecter les deux builds, faire les tests et au moins un contre-essai indépendant du sample. Relever les limites restantes : simulation, traces d'événements et état déterministe à valider dans le jeu, pas dans le Launcher.
+- Validation : verdict motivé avec résultats et valeurs brutes résumées ; tout écart bloquant retourne à la tâche concernée. L'ADR reste `Proposed` tant que l'auteur n'a pas décidé de son statut.
+- Commit : `docs(tasks): record first world update verification`
+
+---
+
+## Points ouverts
+
+Questions groupées à soumettre avant le lancement. Les recommandations ne sont pas verrouillées.
+
+| Réf | Sujet et recommandation | Tâche concernée |
+|---|---|---|
+| O1 | Quelle base approuver ? **Recommandé :** confirmer explicitement le `main` local observé `0a5d659dc` ou nommer un autre commit ; ne pas déplacer/rebaser la branche sans cet accord. | T1.1 |
+| O2 | Comment garantir l'isolation et piloter le banc ? **Recommandé :** symbole de compilation dédié (pas `DEBUG` tout seul), puis paramètres d'environnement propres au processus et lus une fois dans ce build ; instrumentation absente de tout build usuel, build dédié sans option sans attente ni mesures. Trois réglages : observation seule, délai mural entier en ms, delta U0 entier en ms ; plage d'essai recommandée `0..500 ms`, activation explicite, contrôle en entrée. | T1.1–T1.2 |
+| O3 | Quelle portée temporelle et de sélection ? **Recommandé :** premier chargement réussi d'un nouveau monde runtime par instance de jeu, sans réarmement ; log limité à U0–U2, et injection de delta uniquement à U0. À `TimeScale = 1`, la valeur demandée est le delta livré ; garder l'échelle normale sinon et ne jamais falsifier les totaux. Pas de prise en charge d'une reprise ou d'un monde édité. | T1.1 |
+| O4 | Où exposer la mesure ? **Recommandé :** lignes dédiées, identifiables et numériques en culture invariante dans le journal du processus de test, exploitable par un outil externe sans nouvelle API publique ni fichier de projet. Le jeu garde ses propres mesures de pas, poses et caméra. | T1.1–T1.3 |
+
+## Hors périmètre
+
+- Changer le rattrapage de MonoGame, `LoadTimeDiscard`, les accumulateurs ou plafonds des systèmes, la cadence logique, le temps total, l'ordre de mise à jour ou le rendu interpolé.
+- Corriger la logique d'un jeu, écrire ses traces de simulation, qualifier son audio ou produire à sa place sa preuve d'invariance. Ne pas ajouter de réglage joueur, de sérialisation ou de dépendance à l'éditeur.
