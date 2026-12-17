@@ -365,7 +365,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             _boneRotationConstraints.Add(other._boneRotationConstraints[constraintIndex]);
         }
 
-        SkinnedMesh = other.SkinnedMesh;
+        // The copy still carries the original owner until it is attached.
+        _skinnedMesh = other.SkinnedMesh;
+        EnsureAnimationRuntime(registerSynchronousPose: false);
     }
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
@@ -384,6 +386,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         }
 
         EnsureAnimationRuntime();
+        RegisterSynchronousRenderPose();
     }
 
     /// <summary>
@@ -397,8 +400,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         base.Detach();
     }
 
-    // ADR-0323: while the root of the entity is attached to a render interpolation clock, the mesh keeps a render pose on that
-    // clock and is drawn from it. Followed at each update and drawing, so attaching or detaching the root is seen at once.
+    // Deferred clocks sync on update and draw; synchronous clocks sync only when the root seeds its snapshots.
     private void SyncRenderPose()
     {
         var clock = Owner?.RootComponent?.RenderInterpolationClock;
@@ -417,6 +419,26 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _renderPose = new SkinnedMeshRenderPose(_animationRuntime, clock);
         _renderPoseClock = clock;
         clock.Attach(_renderPose);
+    }
+
+    private void RegisterSynchronousRenderPose()
+    {
+        var root = Owner?.RootComponent;
+        var clock = root?.RenderInterpolationClock;
+        if (clock?.CaptureSkinnedPosesSynchronously == true && _animationRuntime != null
+            && (!ReferenceEquals(clock, _renderPoseClock) || !ReferenceEquals(_renderPose?.Runtime, _animationRuntime)))
+        {
+            // The new skeleton has no past pose: start at a matching placement for the entire entity.
+            root.ResetInterpolation();
+        }
+    }
+
+    internal void ReleaseSynchronousRenderPose()
+    {
+        if (_renderPoseClock?.CaptureSkinnedPosesSynchronously == true)
+        {
+            ReleaseRenderPose();
+        }
     }
 
     private void ReleaseRenderPose()
@@ -449,7 +471,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         // therefore advances the lock blends by 0 s.
         _footLockPendingDeltaSeconds = elapsedTime;
         _animationRuntime?.Update(elapsedTime);
-        SyncRenderPose();
+        if (Owner?.RootComponent?.RenderInterpolationClock?.CaptureSkinnedPosesSynchronously != true)
+        {
+            SyncRenderPose();
+        }
         MarkBoundingBoxDirtyWhenPoseChanged();
 
         base.Update(elapsedTime);
@@ -462,15 +487,22 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
-        SyncRenderPose();
-        ISkinnedMeshPoseProvider poseProvider = _renderPose != null && ReferenceEquals(_renderPose.Runtime.RiggedModel, SkinnedMesh.RiggedModel)
-            ? _renderPose
-            : GetPoseProvider(SkinnedMesh.RiggedModel);
-        if (poseProvider == null)
+        var clock = Owner?.RootComponent?.RenderInterpolationClock;
+        bool synchronous = clock?.CaptureSkinnedPosesSynchronously == true;
+        if (!synchronous)
         {
+            SyncRenderPose();
+        }
+
+        ISkinnedMeshPoseProvider poseProvider = _renderPose != null && ReferenceEquals(_renderPoseClock, clock)
+            && ReferenceEquals(_renderPose.Runtime.RiggedModel, SkinnedMesh.RiggedModel) ? _renderPose : null;
+        if (poseProvider == null && synchronous && clock.IsRenderScopeOpen)
+        {
+            // A logic palette cannot be paired with the root's historical transform.
             return;
         }
 
+        poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
         _skinnedMeshRendererComponent.AddMesh(
             SkinnedMesh.RiggedModel,
             WorldMatrixWithScale,
@@ -681,13 +713,21 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// </summary>
     public void SetRenderAnimationTime(float seconds)
     {
-        SyncRenderPose();
+        if (Owner?.RootComponent?.RenderInterpolationClock?.CaptureSkinnedPosesSynchronously != true)
+        {
+            SyncRenderPose();
+        }
         _renderPose?.SetRenderAnimationTime(seconds);
     }
 
     /// <summary>Draws the skeleton at the pose of the current frame until the next step (ADR-0323); called on a reset of the root.</summary>
     internal void ResetRenderPose()
     {
+        if (Owner?.RootComponent?.RenderInterpolationClock?.CaptureSkinnedPosesSynchronously == true)
+        {
+            SyncRenderPose();
+        }
+
         _renderPose?.Reset();
     }
 
@@ -1043,7 +1083,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         return _animationRuntime?.ConsumeRootMotionDelta() ?? RootMotionDelta.Identity;
     }
 
-    private void EnsureAnimationRuntime()
+    private void EnsureAnimationRuntime(bool registerSynchronousPose = true)
     {
         var riggedModel = SkinnedMesh?.RiggedModel;
         if (riggedModel == null || riggedModel.SkeletonDefinition == null)
@@ -1071,6 +1111,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _animationRuntime.AnimationFinished += OnAnimationRuntimeAnimationFinished;
         _animationRuntime.AnimationLooped += OnAnimationRuntimeAnimationLooped;
         _animationRuntime.PosePostProcessing += OnAnimationRuntimePosePostProcessing;
+        if (registerSynchronousPose)
+        {
+            RegisterSynchronousRenderPose();
+        }
     }
 
     // The posed bounds (GetBoundingBox) follow the skinning palette: a world re-indexes the entity only when its bounds are

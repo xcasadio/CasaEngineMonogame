@@ -54,12 +54,24 @@ public sealed class ManualClockRenderInterpolationTests
         AssertKeys(clip, loop, start, speed, drawn);
     }
 
-    [Fact]
-    public void AMeshThatIsNotTheRootOfItsEntity_IsDrawnAtItsKeys()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMeshThatIsNotTheRootOfItsEntity_IsDrawnAtItsKeys(bool synchronous)
     {
-        RunClip("Clip", false, 0f, 1f, withClock: true, out List<(int Step, float DrawnX)> drawn, meshAsChild: true);
+        RunClip("Clip", false, 0f, 1f, withClock: true, out List<(int Step, float DrawnX)> drawn, meshAsChild: true, synchronous: synchronous);
 
         AssertKeys("Clip", false, 0f, 1f, drawn);
+    }
+
+    [Theory]
+    [MemberData(nameof(Clips))]
+    public void SynchronousCaptureWithoutDrawing_DoesNotChangeThePlaybackTrace(string clip, bool loop, float start, float speed)
+    {
+        List<string> plain = RunClip(clip, loop, start, speed, withClock: false, out _);
+        List<string> captured = RunClip(clip, loop, start, speed, withClock: true, out _, synchronous: true, draw: false);
+
+        Assert.Equal(plain, captured);
     }
 
     [Fact]
@@ -539,7 +551,8 @@ public sealed class ManualClockRenderInterpolationTests
 
     // Plays one clip, a step per frame, and records per step: the step of the state time, the events, the end and the loops.
     // With the clock, each step is committed and drawn at the end of its interval.
-    private static List<string> RunClip(string clip, bool loop, float start, float speed, bool withClock, out List<(int Step, float DrawnX)> drawn, bool meshAsChild = false, bool sampleAnchors = false)
+    private static List<string> RunClip(string clip, bool loop, float start, float speed, bool withClock, out List<(int Step, float DrawnX)> drawn,
+        bool meshAsChild = false, bool sampleAnchors = false, bool synchronous = false, bool draw = true)
     {
         var world = new World();
         SkinnedMeshComponent mesh = AddActor(world, "Actor", meshAsChild);
@@ -547,7 +560,9 @@ public sealed class ManualClockRenderInterpolationTests
         RenderInterpolationClock clock = null;
         if (withClock)
         {
-            clock = new RenderInterpolationClock(StepSeconds);
+            clock = synchronous
+                ? world.RuntimeSystems.CreateRenderInterpolationClock(StepSeconds, captureSkinnedPosesSynchronously: true)
+                : new RenderInterpolationClock(StepSeconds);
             director.RenderInterpolationClock = clock;
         }
 
@@ -578,6 +593,11 @@ public sealed class ManualClockRenderInterpolationTests
             {
                 clock.Commit();
                 clock.Advance(StepSeconds);
+                if (!draw)
+                {
+                    continue;
+                }
+
                 float x = DrawnX(clock, mesh);
                 if (posed && (!loop || director.IsPlaying))
                 {

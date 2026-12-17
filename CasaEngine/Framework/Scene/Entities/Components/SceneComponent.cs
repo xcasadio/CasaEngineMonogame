@@ -355,7 +355,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         RenderInterpolationClock clock = RenderInterpolationClock;
         if (clock != null)
         {
-            DetachRenderInterpolation();
+            DetachLocalRenderInterpolation();
         }
 
         if (_localTransform != null)
@@ -374,8 +374,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         if (clock != null)
         {
             // Already validated when it was attached: the new transform takes the attachment over as it is.
-            clock.Attach(_localTransform.AttachRenderScope(clock));
-            RenderInterpolationClock = clock;
+            AttachRenderInterpolationCore(clock);
         }
     }
 
@@ -405,8 +404,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
         ThrowIfARenderProjectionMovesAway();
 
-        clock.Attach(_localTransform.AttachRenderScope(clock));
-        RenderInterpolationClock = clock;
+        AttachRenderInterpolationCore(clock);
     }
 
     // A render projection that derives or snaps its place does it in Update from the logic position of the root: drawn under
@@ -439,9 +437,18 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return false;
         }
 
+        AttachRenderInterpolationCore(clock);
+        return true;
+    }
+
+    private void AttachRenderInterpolationCore(RenderInterpolationClock clock)
+    {
         clock.Attach(_localTransform.AttachRenderScope(clock));
         RenderInterpolationClock = clock;
-        return true;
+        if (clock.CaptureSkinnedPosesSynchronously)
+        {
+            RefreshSkinnedRenderPoses(detach: false);
+        }
     }
 
     private string FindRenderInterpolationRefusal()
@@ -513,6 +520,16 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return;
         }
 
+        if (RenderInterpolationClock.CaptureSkinnedPosesSynchronously)
+        {
+            RefreshSkinnedRenderPoses(detach: true);
+        }
+
+        DetachLocalRenderInterpolation();
+    }
+
+    private void DetachLocalRenderInterpolation()
+    {
         var state = _localTransform.DetachRenderScope();
         if (state != null)
         {
@@ -530,40 +547,47 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     public void ResetInterpolation()
     {
         _localTransform?.ResetRenderInterpolation();
+        RefreshSkinnedRenderPoses(detach: false);
+    }
 
+    private void RefreshSkinnedRenderPoses(bool detach)
+    {
         var owner = Owner;
         if (owner == null || !ReferenceEquals(owner.RootComponent, this))
         {
             return;
         }
 
-        ResetSkinnedRenderPoses(this);
+        RefreshSkinnedRenderPoses(this, detach);
         var components = owner.ComponentList;
         for (int index = 0; index < components.Count; index++)
         {
             if (components[index] is SceneComponent sceneComponent)
             {
-                ResetSkinnedRenderPoses(sceneComponent);
-            }
-            else if (components[index] is SkinnedMeshComponent skinnedMesh)
-            {
-                skinnedMesh.ResetRenderPose();
+                RefreshSkinnedRenderPoses(sceneComponent, detach);
             }
         }
     }
 
     // A skinned mesh of the entity, its component list or the scene children of the root, draws on the root's clock.
-    private static void ResetSkinnedRenderPoses(SceneComponent component)
+    private static void RefreshSkinnedRenderPoses(SceneComponent component, bool detach)
     {
         if (component is SkinnedMeshComponent skinnedMesh)
         {
-            skinnedMesh.ResetRenderPose();
+            if (detach)
+            {
+                skinnedMesh.ReleaseSynchronousRenderPose();
+            }
+            else
+            {
+                skinnedMesh.ResetRenderPose();
+            }
         }
 
         var children = component.Children;
         for (int index = 0; index < children.Count; index++)
         {
-            ResetSkinnedRenderPoses(children[index]);
+            RefreshSkinnedRenderPoses(children[index], detach);
         }
     }
 
