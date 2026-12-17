@@ -115,7 +115,7 @@ Après forçage de 500 ms, `START` charge `NextWorld.world` et aucun nouveau rel
 
 `bash Tools/check-docs.sh --strict` échoue sous WSL sur les fins de ligne CRLF. Relancé avec Git Bash et normalisation en mémoire (`tr -d "\r" < Tools/check-docs.sh | bash -s -- --strict --root "$(pwd)"`), avec `fd` et `rg` disponibles : 0 violation.
 
-### ⏳ T1.3 — Vérifier indépendamment l'isolation et la preuve
+### ✅ T1.3 — Vérifier indépendamment l'isolation et la preuve
 
 - Rôle : Verifier — Claude Opus 5.5.
 - Objectif : vérifier la chaîne depuis le reset jusqu'aux destinataires et l'absence d'instrumentation dans le binaire normal, avant de déclarer le banc disponible.
@@ -125,6 +125,16 @@ Après forçage de 500 ms, `START` charge `NextWorld.world` et aucun nouveau rel
   2. Inspecter les deux builds, faire les tests et au moins un contre-essai indépendant du sample. Relever les limites restantes : simulation, traces d'événements et état déterministe à valider dans le jeu, pas dans le Launcher.
 - Validation : verdict motivé avec résultats et valeurs brutes résumées ; tout écart bloquant retourne à la tâche concernée. L'ADR reste `Proposed` tant que l'auteur n'a pas décidé de son statut.
 - Commit : `docs(tasks): record first world update verification`
+
+**Validation (2026-12-17). Verdict : CONFIRMED.** Vérification refaite indépendamment, sans reprendre les harnais de T1.1 ni les journaux de T1.2. Branche propre, descendante de `0a5d659dc` ; sous-modules aux commits épinglés.
+
+1. **Code et ordre.** Lecture du diff `0a5d659dc..5b2e5579a` : le relevé de `WorldReady` entoure le seul appel à `DiscardLoadTime` du premier monde neuf, après `OpenFirstScreen` ; celui d'`UpdateStarting` n'agit que d'U0 à la première présentation ; le forçage construit un `FrameTime` qui ne remplace que les deux deltas (totaux, échelle et index conservés) et n'est consommé qu'à U0. `SetCurrentWorld`, `ApplyWorldResume` et `RestoreWorld` arrêtent l'observation ; `_selected` interdit tout réarmement.
+2. **Isolation.** `dotnet build CasaEngine.MonoGame.sln` : 0 erreur, 250 avertissements. Build instrumenté du Launcher dans une sortie distincte (`--artifacts-path artifacts/t13-probe`) : 0 erreur. `ilspycmd` : le binaire ordinaire ne contient ni le type `FirstWorldUpdateProbe` ni les chaînes `CASAENGINE_FIRST_WORLD`/`first-world-update` (UTF-8 et UTF-16) ; décompilés, `GameManager` ordinaire et instrumenté ne diffèrent que par les sept lignes du banc.
+3. **Tests.** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` sans symbole : 12976/12976, aucun ignoré. Avec `-p:FirstWorldUpdateProbe=true` et le filtre `LoadTimeDiscard|WorldExecutionPolicyOverride|RenderInterpolationWorld|FirstWorldUpdateProbe` : 41/41, dont les deux cas GPU de `LoadTimeDiscardGameLoopTests`.
+4. **`Game.Run`, harnais indépendant** (MonoGame DesktopGL 3.8.5.1, un processus par passe, 16 passes : deux horloges, attente 0/500 ms, quatre combinaisons de resets). Avec les deux resets ou sans `WorldReady` seul : U1 nul, un update avant la première présentation, dans les deux modes et les deux attentes. Sans `UpdateStarting` seul : U1 = 16,6667 ms en pas fixe et l'écart depuis `WorldReady` en pas variable (26,77/31,79 ms pour 0/500 ms, sans lien avec l'attente). Sans les deux : à 500 ms, 29 updates avant la première présentation en pas fixe contre 1 à 0 ms, et U1 = 500 ms en pas variable contre 30,18 ms. U0 toujours nul. L'attente ne réapparaît à U1 que lorsqu'aucun reset ne l'écarte.
+5. **Contre-essai Launcher** sur une copie hors dépôt de `PixelUiSample`, un processus par passe, fenêtres fermées. Ordre `ready → WorldReady → U0 → UpdateStarting → U1 → présentation 1 → U2 → présentation 2` dans toutes les passes instrumentées, un update de boucle par présentation. Attentes murales mesurées 500,5454 ms (fixe) et 500,5087 ms (variable), sans substitution ; U1 nul ; U2 = 16,6667 ms en pas fixe, 3,5491/1,8273 ms en pas variable pour 0/500 ms. Forçages : U0 livré 0,5 s (fixe) et 0,25 s (variable), deltas avec et sans échelle à `scale=1`, U1 et U2 naturels. Builds normaux sans aucune ligne du banc ; `CASAENGINE_FIRST_WORLD_WALL_MS=abc` refusé avant tout relevé.
+
+Limites restantes, non bloquantes : la reprise d'un monde n'a pas de test dédié (lecture du code seulement) ; l'absence de forçage après transition repose sur le test de remplacement, le journal du sample ne relevant plus rien après deux présentations ; les valeurs murales valent pour cet hôte Windows. Le Launcher n'atteste ni la simulation, ni les traces d'événements, ni l'état déterministe d'un jeu : cette preuve reste au jeu. L'ADR-0341 reste `Proposed` jusqu'à la décision de l'auteur.
 
 ---
 
