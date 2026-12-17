@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-17
-- **Source**: this chantier: [render-commit-reads-tasks.md](../tasks/render-commit-reads-tasks.md), scope D1–D4 and recommendations O2–O5. The author authorized drafting, not implementation.
+- **Source**: this chantier: [render-commit-reads-tasks.md](../tasks/render-commit-reads-tasks.md), scope D1–D5 and recommendations O2–O6. The author authorized drafting, not implementation.
 
 ## Context
 
@@ -10,14 +10,18 @@
 
 `TryGetDrawnJoint` already returns the composed model-space joint used to build the skinning palette. `SkinnedMeshComponent.Draw` submits the component's world matrix and blend settings together. Replacing the scene component's presented local matrix would affect its other transform readers, while writing `LocalPosition` during the render scope would violate ADR-0323.
 
+At the last logic step of a driven track piece, `PoseDriven` applies the last key, then calls `End()` and `ClearFollow()`. The piece can still supply the camera's final presentation interval, but `TrySampleRenderTrack` already adds the last logic offset rather than the drawn joint. At alpha zero of that interval, the character still presents its previous step, so the two positions can differ.
+
 ## Decision
 
 - Add an opt-in capture of an autonomous camera track's position on the presentation clock. During `CaptureStep`, an internal read-only clock accessor provides the effective commit date, with identical or earlier dates normalized by the existing clock rule. Leave the capture interface unchanged. The owner aligns a clock date `c0` with track time `t0` for the current play. One clock second equals one track second: request `t0 + (effectiveCommitDate - c0)`, then convert the resolved seconds to track frames at the asset's rate.
-- Do not sample ahead of the time the track has reached. Allow historical reads back to the start of this world's update of the track, less one nominal presentation step; if the track has not advanced in this update, use its current time instead of the start. A request older than that window snaps to the reached time, without replaying older positions in the same play. In the update that ends the track naturally, valid historical commits may still precede the end. Mark the terminal snapshot when a resolved read reaches the end, or at the first commit in a later update if the clock still lags. Capture positions, not camera matrices, and keep the existing curve, optics, and drawn follow reads. Do not advance, seek, or pose the logic track from this read; the video, director-driven, and non-opted-in paths stay unchanged.
+- Do not sample ahead of the time the track has reached. Allow historical reads back to the start of this world's update of the track, less one nominal presentation step; if the track has not advanced in this update, use its current time instead of the start. A request older than that window snaps to the reached time, without replaying older positions in the same play. In the update that ends the track naturally, valid historical commits may still precede the end. Mark the terminal snapshot when a resolved read reaches the end, or at the first commit in a later update if the clock still lags. Capture positions, not camera matrices, and keep the existing curve, optics, and drawn follow reads. Do not advance, seek, or pose the logic track from this read. This dated capture does not apply to video, director-driven, or non-opted-in tracks.
 - Add an opt-in, draw-only placement for a child component, initially on the standard skinned mesh submission path. Use the translation of the composed drawn joint to replace the child's local X and Z in the matching parent space, keeping its Y, rotation, scale, and parent composition. The source must be the component's direct spatial parent or the parent entity's root, not an arbitrary component of that entity. Pass the matrix by value through the normal draw, including all blend options. Do not write a transform, substitute public transform reads, or change the logic placement.
+
+- **Proposed amendment to O4 of the [ADR-0342 plan](../tasks/render-time-reads-tasks.md#points-ouverts), pending author approval.** For driven tracks already opted into render-time sampling, end playback and logic follow at the existing step, but keep the valid draw-time follow source for that play generation's final presentation interval. At its endpoint, freeze the drawn offset if read and release the source; also release it when that interval closes without a draw. Clear it immediately on a new play, takeover, explicit stop, or detected source loss, without reviving an unavailable source. On loss, keep the last valid logic offset. Neither the next generation nor `CameraShot` may read the outgoing source.
 
 ## Consequences
 
 - A catch-up frame can present the camera and character from the same committed step without replaying camera logic. Explicit time alignment also supports an owner that advances its clock directly to each step.
 - The attachment affects only submission, not the scene graph, logic bounds, or other consumers of the child's transform. It is not a full socket or a new renderer.
-- Both additions are runtime opt-ins without asset format changes and must allocate zero managed bytes in steady-state commits and draws. The plan's open points govern activation, lifetime, and the fallback when the presentation source is unavailable. This ADR remains `Proposed` until the author decides.
+- These changes are limited to runtime opt-in render paths, require no asset format changes, and must allocate zero managed bytes in steady-state commits and draws. The driven follow change does not add another switch or change logic end steps, events, or ownership. This ADR remains `Proposed` until the author decides.
