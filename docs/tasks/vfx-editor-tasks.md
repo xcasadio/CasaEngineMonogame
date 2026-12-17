@@ -63,7 +63,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 **Livrable autonome :** les documents s'ouvrent avec un aperçu lisible sans réglage de projet, les problèmes de preview sont visibles, et les cutscenes sans liaison ne prennent plus le premier monde du projet.
 
-### 🧪 T1.0 — Fixtures et témoin avant modification
+### ✅ T1.0 — Fixtures et témoin avant modification
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : disposer des assets catalogués et constater le comportement de base avant T1.1 à T1.3.
@@ -82,7 +82,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : le test GPU échoue avant l'invalidation et réussit après, sur le même renderer. Deux solutions Debug sans erreur ; suite complète 12 956/12 957, le test d'allocations physique restant réussit à sa relance isolée.
 - Commit : `fix(rendering): retry failed particle textures on preview restart`
 
-### 🧪 T1.1 — Diagnostic et substitution de l'aperçu `.vfx`
+### ✅ T1.1 — Diagnostic et substitution de l'aperçu `.vfx`
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : identifier et isoler les échecs par élément avant le lancement visible, sans changer l'asset ni le contrat runtime.
@@ -96,7 +96,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : deux solutions Debug sans erreur ; 72/72 tests ciblés et 12 960/12 960 dans la suite complète. Les tests isolent une ancre absente, des échecs indépendants et une texture manquante après le démarrage strict ; la recette de l'éditeur sur les fixtures reste à faire.
 - Commit : `fix(editor): preflight visual effect preview bindings`
 
-### 🧪 T1.2 — Aperçu `.particle` visible à l'ouverture
+### ✅ T1.2 — Aperçu `.particle` visible à l'ouverture
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : appliquer la même promesse d'ouverture aux particules sans inventer des liaisons pour ce format.
@@ -108,7 +108,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : deux solutions Debug sans erreur ; 16/16 tests ciblés, 12 962/12 962 dans la suite complète. Les deux fichiers catalogués atteignent une image visible en pause dans la simulation ; le test différé épuise le budget puis émet en poursuivant. Cadrage à vérifier dans la recette interactive.
 - Commit : `fix(editor): show a framed particle preview on open`
 
-### 🧪 T1.3 — Monde neutre des cutscenes sans liaison
+### ✅ T1.3 — Monde neutre des cutscenes sans liaison
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : remplacer la sélection implicite de `FirstWorldLoaded` par une instance vide de preview, sans toucher à la politique du jeu.
@@ -120,7 +120,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : deux solutions Debug sans erreur ; 90/90 tests ciblés, dont le sample lu et rembobiné dans un monde neuf et le choix de la démo pour `Approach`. Suite complète 12 960/12 962 ; le test d'allocations de mouvement (1/1) et le test de pipe distant (2/2) réussissent à leur relance isolée. Mémo de sélection et cadrage restent à observer dans l'éditeur.
 - Commit : `fix(editor): default unbound cutscenes to a neutral preview world`
 
-### 🧪 T1.4 — Cadrage `.vfx` et recette S1
+### ✅ T1.4 — Cadrage `.vfx` et recette S1
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : afficher une première image cadrée ou un repère explicite sur le résultat de T1.1 et livrer la recette du sample T1.0.
@@ -132,7 +132,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : deux solutions Debug sans erreur ; 54/54 tests ciblés, dont le smoke GPU sans fenêtre d'éditeur sur la fixture cataloguée (image initiale invisible, puis cadrage en pause, os absent et attente au-delà du budget). Suite complète : 12 962/12 963 ; le test d'allocations physique `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` passe à sa relance isolée (1/1). La recette visuelle de l'auteur reste à faire.
 - Commit : `fix(editor): frame visual effects when opening the preview`
 
-### 🧪 T1.5a — Rendre le fondu du soldat visible
+### ✅ T1.5a — Rendre le fondu du soldat visible
 
 - Source : recette S1 de l'auteur du 2026-12-17, étape 5.
 - Objectif : garder le diagnostic sans stand-in et montrer le fondu sur le soldat du sample avec `SoldierHierarchy`, sans changer le rendu runtime.
@@ -141,7 +141,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : le test échoue sur la couverture opaque avant la correction ; avec la fixture corrigée, les 16 tests d'aperçu `.vfx` ciblés passent. Le test vérifie aussi la baisse d'opacité et le retour à l'état initial à l'arrêt.
 - Commit : `fix(sample): make the soldier fade visibly in effect previews`
 
-### 🧪 T1.5b — Ne pas relancer l'aperçu particulaire au défilement
+### ✅ T1.5b — Ne pas relancer l'aperçu particulaire au défilement
 
 - Source : recette S1 de l'auteur du 2026-12-17, étape 6.
 - Objectif : préserver le transport pendant le défilement de l'Inspector, notamment après Stop.
@@ -150,7 +150,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : le test reproduit le passage hors de `Stopped` et l'édition non voulue avant correction. Après, l'Inspector défile sans salir l'asset, reste sur `Stopped` et la commande Restart lance encore l'aperçu ; 16/16 tests ciblés.
 - Commit : `fix(editor): keep particle inspector scrolling out of playback`
 
-### 🧪 T1.5c — Exposer Start Delay dans l'Inspector
+### ✅ T1.5c — Exposer Start Delay dans l'Inspector
 
 - Source : recette S1 de l'auteur du 2026-12-17, étape 7.
 - Objectif : permettre l'édition de `start_delay`, déjà sérialisé par émetteur, avec les mêmes commandes que les autres propriétés.
@@ -158,7 +158,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : le test échoue avant sur l'absence de ligne, puis vérifie l'édition d'un seul émetteur, l'annulation, le rétablissement et la sauvegarde suivie d'un rechargement. Les deux solutions Debug compilent ; 23/23 tests ciblés pour les trois correctifs. La recette de l'auteur reste à faire.
 - Commit : `fix(editor): expose particle emitter start delay`
 
-### 🧪 T1.6 — Mélanger par défaut les maillages liés pendant un fondu
+### ✅ T1.6 — Mélanger par défaut les maillages liés pendant un fondu
 
 - Source : D3, décision de l'auteur du 2026-12-17 ; équivalent moderne : la transparence par instance de Godot, comme le mélange alpha par défaut de `FadeEntity` dans CasaEngine.
 - Objectif : faire fonctionner une piste `opacity` seule, garder le chemin opaque à 1 sans mélange explicite et conserver la priorité d'une piste `blend`.
@@ -167,14 +167,14 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : quatre cas reproduisent le défaut sans correctif (trois runtime et un aperçu GPU) et la piste explicite passe déjà ; 92/92 tests ciblés passent après correction. `SoldierFade.vfx` garde la même rampe et n'a plus besoin de piste `blend`. Recette visuelle de l'auteur en attente.
 - Commit : `fix(effects): default bound mesh fades to alpha blending`
 
-### 🧪 T1.6a — Conserver la surface la plus proche pendant le fondu implicite
+### ✅ T1.6a — Conserver la surface la plus proche pendant le fondu implicite
 
 - Source : recette de l'auteur du 2026-12-17 sur `SoldierFade.vfx`. Équivalent moderne : conserver la surface visible d'un personnage opaque par une pré-passe de profondeur, puis mélanger sa couleur.
 - Validation : comparer les pixels du sample aux rendus témoins avec et sans pré-passe ; vérifier le retour à l'état initial et la priorité des pistes explicites.
 - Résultat : le test GPU du sample échoue sans le correctif, puis le rendu implicite est identique au témoin avec pré-passe. 58/58 tests ciblés ; le mélange explicite et les primitives déjà mélangées ne changent pas. Recette de l'auteur en attente.
 - Commit : `fix(effects): keep the nearest surface of an implicit mesh fade`
 
-### 🧪 T1.6b — Composer la grille 3D avec les maillages transparents
+### ✅ T1.6b — Composer la grille 3D avec les maillages transparents
 
 - Source : recette de l'auteur du 2026-12-17 sur `SoldierFade.vfx`. Équivalent moderne : la grille 3D est une géométrie opaque testée en profondeur, pas un calque dessiné par-dessus la transparence. Voir [ADR-0339](../decisions/0339-composite-the-editor-ground-grid-before-mesh-transparency.md).
 - Fichiers : `DefaultViewPipeline.cs`, `OverlayViewPipeline.cs`, `WorldViewportPanel.cs`, `GridComponent.cs`, test GPU et documentation du viewport.
@@ -183,7 +183,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : le test GPU échoue avant (ligne arrière écrasant le maillage) et réussit après, avec et sans pré-passe de couche la plus proche. Les pixels de la grille hors du maillage ne changent pas. Builds Debug des deux solutions réussis ; 82/82 tests ciblés et 12 974/12 976 en suite complète, les deux tests d'allocation en échec passent chacun en relance isolée. Recette de l'auteur en attente.
 - Commit : `fix(editor): composite the ground grid before transparent meshes`
 
-### 🧪 T1.7 — Faire défiler les préférences et le détail d'un bus sans éditer
+### ✅ T1.7 — Faire défiler les préférences et le détail d'un bus sans éditer
 
 - Source : D4, décision de l'auteur du 2026-12-17.
 - Objectif : reprendre le principe de T1.5b dans les préférences d'éditeur et le détail d'un bus audio. La molette fait défiler le conteneur ; la saisie et les boutons restent actifs.
