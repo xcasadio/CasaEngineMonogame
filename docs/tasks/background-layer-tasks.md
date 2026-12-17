@@ -126,13 +126,33 @@ Dans une scène 3D de style rétro, un décor peut se trouver plus près de la c
 - Résultat du 2026-12-17 : `dotnet build CasaEngine.MonoGame.sln --nologo -v:q -clp:ErrorsOnly` réussi (0 erreur) ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --nologo -v:q --filter FullyQualifiedName~BackgroundMeshGpuTests` réussi (16/16, aucun ignoré). Dans la démo, Default masque acteur et effets derrière la dalle ; Background les montre et l'acteur masque les effets. Avec deux groupes, le panneau plus éloigné couvre la dalle si sa priorité est supérieure ; en un groupe ou priorité inversée, la dalle le masque. Basculements au clavier et orbite essayés ; captures comparatives avant/après orbite hors dépôt, fenêtres fermées. Recette visuelle de l'auteur attendue.
 - Commit : `test(demos): add a background layer comparison scene`
 
-### ⏳ T2.3 — Mesurer le coût du Z temporaire
+### ✅ T2.3 — Mesurer le coût du Z temporaire
 
 - Rôle : Advanced Executor. Modèle : Copilot `gpt-6.2-sol`.
 - Objectif : isoler le coût du tri et des resets Z supplémentaires, sans instrumentation permanente du chemin chaud.
 - Sources : démo de T2.2, compteurs `RenderStats` et [workflow de mesure](../engine/render-stats-demo-workflow.md).
 - Étapes : mêmes machine, scène, réglages et résolution, Release, sans synchronisation verticale, 120 images d'échauffement puis 600 par cas ; relever allocations du fil de rendu, CPU du flush et temps de frame (médiane/p95), `DrawCalls`, `StateChanges`, nombre de resets et de cibles. Mesurer sans fond sur la base et la version finale, puis un groupe et deux groupes sur la version finale, pour une vue directe partagée et une vue tamponnée. Comparer sur le même montage à la variante `None` instrumentée localement, sans la livrer ni lui attribuer une image équivalente. Si un chronométrage GPU est disponible, mesurer le coût des resets GPU ; sinon identifier explicitement le temps de frame comme mesure indirecte.
 - Validation : aucun octet supplémentaire en régime établi ; sans fond aucun draw/reset ajouté ni régression CPU reproductible non expliquée. Avec fond, pas de cible supplémentaire, une seule soumission couleur par primitive (hors passes propres au matériau), un reset par groupe rendu et au plus un reset d'entrée si nécessaire. Documenter l'écart de coût par rapport à `None` et toute contrainte backend, puis soumettre à l'auteur si le reset borné n'est pas fiable ou si le coût mesuré remet en cause le choix.
+- Résultat du 2026-12-17 : démo **Background Layer** à caméra fixe, base `0a5d659dc` et branche `e34737096`, même scène en Release/Legacy sur Windows (Ryzen 9 9900X, Radeon RX 9060 XT, DesktopGL 4.6). Fenêtre 1024 × 768, vue 800 × 600 avec vue témoin voisine ; scénario tamponné au même format de profondeur, présenté sans mise à l'échelle. VSync désactivée (`SDL_GL_GetSwapInterval = 0`), boucle sans limite de cadence, simulation avancée de 1/60 s par mise à jour. Trois séries de 120 images d'échauffement et 600 images mesurées par case, en alternant l'ordre des passages ; temps ci-dessous sur les 1 800 échantillons par case. `None` garde la collecte, le tri et les dessins de fond, mais désactive leur Z et supprime leurs resets ; l'image n'est pas équivalente.
+
+  | Vue | Cas | CPU flush méd./p95 (µs) | Image méd./p95 (µs) | `DrawCalls` | `StateChanges` | Resets | Cibles actives au flush |
+  |---|---|---:|---:|---:|---:|---:|---:|
+  | Partagée | Base sans fond | 36,4 / 46,0 | 366,8 / 521,9 | 6 | 7 | 0 | 0 |
+  | Partagée | Branche sans fond | 36,1 / 45,8 | 371,8 / 513,9 | 6 | 7 | 0 | 0 |
+  | Partagée | 1 groupe, `None` | 41,7 / 49,5 | 366,0 / 485,1 | 6 | 8 | 0 | 0 |
+  | Partagée | 1 groupe, Z temporaire | 48,0 / 57,6 | 431,6 / 545,5 | 8 | 8 | 2 | 0 |
+  | Partagée | 2 groupes, `None` | 45,6 / 56,1 | 372,4 / 525,3 | 6 | 9 | 0 | 0 |
+  | Partagée | 2 groupes, Z temporaire | 52,7 / 59,7 | 461,4 / 558,8 | 9 | 9 | 3 | 0 |
+  | Tamponnée | Base sans fond | 42,8 / 58,3 | 401,0 / 549,8 | 6 | 7 | 0 | 1 |
+  | Tamponnée | Branche sans fond | 41,7 / 55,1 | 391,7 / 544,0 | 6 | 7 | 0 | 1 |
+  | Tamponnée | 1 groupe, `None` | 49,4 / 61,7 | 393,0 / 567,2 | 6 | 8 | 0 | 1 |
+  | Tamponnée | 1 groupe, Z temporaire | 54,4 / 64,0 | 452,8 / 554,8 | 8 | 8 | 2 | 1 |
+  | Tamponnée | 2 groupes, `None` | 50,5 / 60,2 | 382,0 / 510,1 | 6 | 9 | 0 | 1 |
+  | Tamponnée | 2 groupes, Z temporaire | 59,9 / 71,2 | 484,0 / 598,0 | 9 | 9 | 3 | 1 |
+
+  - Aucun octet supplémentaire : sur chaque image mesurée, 3 752 octets alloués sur le fil de rendu pendant `Draw`, dont 1 000 au flush, dans tous les cas, base incluse. Sans opt-in, pas de régression CPU reproductible entre les séries. Les deux primitives de fond ont chacune exactement un draw couleur ; les seuls draws supplémentaires sont les resets (un à l'entrée, un après chaque groupe). Aucun changement de cible au flush ; sur l'image entière, 0 liaison en partagé, 2 en tamponné, quel que soit le cas. `StateChanges` est le compteur moteur et ne compte pas les affectations GPU faites directement par le reset.
+  - Face à `None`, sur les médianes, le Z temporaire ajoute 5,0 à 9,4 µs au flush et 59,8 à 102,0 µs à l'intervalle entre images (mesure indirecte, présentation et mise à jour comprises). Le tri des deux primitives reste à 0,2 µs de médiane. Mesure GPU séparée (600 images par cas), somme des intervalles OpenGL `GL_TIMESTAMP` autour des seuls resets, lecture après le dernier échantillon : médiane/p95 de 4,12/4,36 µs et 21,84/28,72 µs (partagée, 1 et 2 groupes), 3,96/4,20 µs et 22,40/28,16 µs (tamponnée). Certains intervalles sont sous la granularité observée du chronomètre ; ces chiffres ne mesurent pas le coût GPU de toute la scène et ne se généralisent pas aux autres pilotes ou résolutions. Le reset borné reste nécessaire sur la surface partagée ; pas de signal remettant ce choix en cause sur le montage mesuré.
+  - `dotnet build CasaEngine.MonoGame.sln -c Release --nologo -v:q -clp:ErrorsOnly` réussi sur la branche sans sonde (0 erreur) ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Release --nologo -v:q --filter FullyQualifiedName~BackgroundMeshGpuTests` : 16/16 sur GPU réel, aucun ignoré, dont les sentinelles hors viewport/scissor. Suite complète non lancée (T2.4). Fenêtres fermées ; séries brutes et instrumentation temporaire hors dépôt, sous `orca-wave1/bg-t23`.
 - Commit : `docs(tasks): measure background depth isolation cost`
 
 ### ⏳ T2.4 — Vérifier indépendamment le rendu et la compatibilité
