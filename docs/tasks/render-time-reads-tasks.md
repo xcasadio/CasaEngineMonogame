@@ -175,7 +175,7 @@ En amont, permettre au propriétaire d'une horloge qui valide après la logique 
 - Depuis `CasaEngine.Demos`, treize lancements par `dotnet run --no-build --project .\CasaEngine.Demos.csproj` et `CASAENGINE_START_DEMO` se terminent avec le code 0 après capture par `CASAENGINE_CAPTURE_SCREENSHOT_PATH` et `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`. La démo enrichie affiche 15 pas/s et mesure 59,9 à 60,0 images/s. Le repère coïncide visuellement avec l'origine du joint dans les vues de profil, de dos et après le saut ; la coupe est encadrée par les pas affichés 31 et 32. Au pas 44 de la piste autonome, FOV/near/far dessinés `58,71° / 0,62 / 13,52` contre `59,66° / 0,59 / 13,80` en logique avec opt-in ; les valeurs sont égales sans opt-in. Le témoin à 5 pas/s montre la coupe, le suivi de la main et le retour amorti, sans opt-in de piste.
 - Captures et rapport hors dépôt : `C:\Users\casad\AppData\Local\Temp\orca-wave1\rr-t31\` et `C:\Users\casad\AppData\Local\Temp\orca-wave1\reports\rr-t31.md`. La recette à l'œil de l'auteur (fluidité et raccords, comparaison par M puis rendu au pas par I) reste à faire : les images fixes ne la remplacent pas.
 
-### ⏳ T3.2 — Vérifier l'isolation et le coût
+### ✅ T3.2 — Vérifier l'isolation et le coût
 
 - Rôle et modèle : **Verifier** — Claude Opus (`claude-opus-5.5`).
 - Objectif : vérification indépendante des preuves, sans corriger le code examiné.
@@ -185,6 +185,17 @@ En amont, permettre au propriétaire d'une horloge qui valide après la logique 
   2. Revoir durée de vie, accès avant/après le dessin, matrices par vue, propriété aux coupes et intégrité des traces logiques ; noter le verdict et ce qui reste à voir par l'auteur.
 - Validation : verdict motivé avec résultats chiffrés ; toute régression ou preuve absente est signalée. L'ADR reste `Proposed` jusqu'à décision de l'auteur.
 - Commit : `docs(rendering): record independent render-read verification`
+- Verdict du 2026-12-17 : **CONFIRMED**, sans régression ni preuve absente. Builds runtime et éditeur : 0 erreur (250 et 468 avertissements). Suite complète sans pilote SDL factice : 13 023 réussis, 0 échec, 0 ignoré au premier passage.
+- Contre-épreuves rejouées par mutation temporaire, puis annulées. Capture synchrone forcée en différé : 7 échecs sur la position composée. Joint renvoyé depuis la logique : 14 échecs sur les matrices. Échantillon de piste désactivé : 16 échecs. Suivi resté sur l'offset logique : 5 échecs. Sans coupure de la source par `CameraShot` : 1 échec. Tous ces échecs portent sur des valeurs.
+- Cache chaud exclu : une allocation de 32 octets, injectée seulement dans la branche de recalcul, donne 38 400 octets (1 200 portées) pour le joint et la piste autonome, et 76 800 octets pour chacun des deux suivis. Il y a donc un recalcul par portée ; sans l'injection, la mesure est de 0 octet.
+- Tests intermittents, base `0a5d659dc` contre tête, dans les mêmes conditions (worktree temporaire supprimé, 8 passages par côté) :
+  - `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` échoue 3 fois sur la base et 2 fois sur la tête ;
+  - `OpenAlCallbackDeviceLossTests…ring_capacity…` échoue 1 fois sur la base et 3 fois sur la tête ;
+  - `SolidInteractionTests.Query_DoesNotAllocate` n'a été reproduit d'aucun côté.
+
+  Le chantier ne touche aucun fichier de physique ni d'audio : ces échecs ne viennent pas de ce chantier.
+- Démos : `CutsceneDrivenCameraDemo` (piste autonome, avec et sans opt-in) et `CutsceneCameraShotDemo` sortent avec le code 0. Au pas 60, avec l'opt-in, FOV, near et far dessinés valent `60,66° / 0,38 / 16,68` contre `59,98° / 0,38 / 16,78` en logique ; sans l'opt-in, ils sont égaux. Les remarques non bloquantes et le détail des mesures sont hors dépôt : `C:\Users\casad\AppData\Local\Temp\orca-wave1\reports\rr-t32.md`.
+- Reste à l'auteur : la recette à l'œil de T3.1, qui reste 🧪, et la décision sur l'ADR-0342, qui reste `Proposed`.
 
 ---
 
