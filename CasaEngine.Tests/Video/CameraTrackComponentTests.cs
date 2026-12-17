@@ -308,6 +308,192 @@ public sealed class CameraTrackComponentTests
         Assert.False(track.IsEnded);
     }
 
+    [Theory]
+    [InlineData("step", 30f)]
+    [InlineData("hermite", 32.5f)]
+    public void DatedStandaloneTrack_UsesItsRateAndKeepsTheShortIntervalAndFrozenTime(string interpolation, float expected)
+    {
+        string json = CameraTrackTestRig.TrackJson([0, 1, 2, 3, 4], interpolation,
+            depthRange: true, rateNumerator: 16).Replace("\"denominator\": 1", "\"denominator\": 2");
+        using var rig = new CameraTrackTestRig(json);
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var clock = rig.World.RuntimeSystems.CreateRenderInterpolationClock(0.125d);
+        camera.AttachRenderInterpolation(clock);
+        camera.SampleCameraTrackAtRenderTime = true;
+        track.Play();
+        clock.Advance(1d);
+        track.Update(0.125f);
+        track.AlignPresentationClock(clock, clockSeconds: 1d, trackSeconds: 0.125d);
+        clock.Commit(); // Frame 1.
+        clock.Advance(0.25d);
+        track.Update(0.25f);
+        clock.Commit(); // Frame 3.
+        clock.Advance(0.125d);
+        track.Update(0.125f);
+        clock.Commit(); // Frame 4, from frame 2 of the preceding, longer interval.
+
+        Assert.Equal(30f, ReadDrawnCamera(camera, clock).X);
+        clock.Advance(0.015625d);
+        Assert.Equal(expected, ReadDrawnCamera(camera, clock).X, 5);
+        var drawn = ReadDrawnCamera(camera, clock);
+        rig.World.Update(0f);
+        // The effective date and track time have not changed, even though the world entered another update.
+        clock.Commit(lateSeconds: 0.03125d);
+        Assert.Equal(drawn, ReadDrawnCamera(camera, clock));
+        Assert.Equal(0.125d, clock.IntervalSeconds);
+        Assert.Equal(0.5d, track.StandaloneTimeSeconds);
+        Assert.Equal(50f, camera.LocalPosition.X);
+
+        camera.ResetInterpolation();
+        Assert.Equal(50f, ReadDrawnCamera(camera, clock).X);
+        clock.Advance(0.015625d);
+        clock.Commit();
+        Assert.Equal(50f, ReadDrawnCamera(camera, clock).X);
+    }
+
+    [Fact]
+    public void DatedStandaloneTrack_CutsAtItsFirstValidCommitAndInvalidatesItsAlignment()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson([2, 3, 4, 5, 6], "linear",
+            depthRange: true, rateNumerator: 8));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var clock = rig.World.RuntimeSystems.CreateRenderInterpolationClock(0.125d);
+        camera.LocalPosition = new Vector3(5f, 0f, 0f);
+        camera.AttachRenderInterpolation(clock);
+        camera.SampleCameraTrackAtRenderTime = true;
+        track.Play();
+        track.AlignPresentationClock(clock, clockSeconds: 0.125d, trackSeconds: 0d);
+        clock.Commit(); // Before the aligned play.
+        Assert.Equal(5f, ReadDrawnCamera(camera, clock).X);
+
+        track.Update(0.5f);
+        clock.Advance(0.25d);
+        clock.Commit(); // Frame 1, before the first key despite a later logic pose.
+        Assert.Equal(5f, ReadDrawnCamera(camera, clock).X);
+        Assert.Equal(50f, camera.LocalPosition.X);
+        clock.Advance(0.125d);
+        clock.Commit();
+        Assert.Equal((30f, 0.52f, 2.5f, 300f), ReadDrawnCamera(camera, clock));
+
+        camera.ResetInterpolation();
+        Assert.Equal(30f, ReadDrawnCamera(camera, clock).X);
+        clock.Advance(0.125d);
+        clock.Commit();
+        clock.Advance(0.125d);
+        Assert.Equal(40f, ReadDrawnCamera(camera, clock).X); // Reset did not realign to the later logic pose.
+
+        track.Play(); // Same asset; the prior alignment must not survive.
+        clock.Advance(0.125d);
+        track.Update(0.5f);
+        clock.Commit();
+        Assert.Equal(50f, ReadDrawnCamera(camera, clock).X);
+
+        track.AlignPresentationClock(clock, clock.TimeSeconds, 0.25d);
+        clock.Commit();
+        Assert.Equal(30f, ReadDrawnCamera(camera, clock).X);
+        camera.DetachRenderInterpolation();
+        camera.AttachRenderInterpolation(clock); // Even reattaching the very same clock invalidates the alignment.
+        clock.Commit();
+        Assert.Equal(50f, ReadDrawnCamera(camera, clock).X);
+
+        track.AlignPresentationClock(clock, clock.TimeSeconds, 0.25d);
+        clock.Commit();
+        Assert.Equal(30f, ReadDrawnCamera(camera, clock).X);
+        track.Stop();
+        camera.LocalPosition = new Vector3(80f, 0f, 0f);
+        clock.Advance(0.125d);
+        clock.Commit();
+        clock.Advance(0.125d);
+        Assert.Equal(80f, ReadDrawnCamera(camera, clock).X);
+    }
+
+    [Fact]
+    public void StandaloneTrack_RejectsInvalidPresentationClockAndNonStandalonePlays()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson([0, 1]));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var clock = rig.World.RuntimeSystems.CreateRenderInterpolationClock(0.125d);
+        var unregistered = new RenderInterpolationClock(0.125d);
+        Assert.Throws<InvalidOperationException>(() => track.AlignPresentationClock(clock, 0d, 0d));
+
+        track.Play();
+        camera.AttachRenderInterpolation(unregistered);
+        Assert.Throws<ArgumentException>(() => track.AlignPresentationClock(unregistered, 0d, 0d));
+        camera.DetachRenderInterpolation();
+        camera.AttachRenderInterpolation(clock);
+        Assert.Throws<ArgumentException>(() => track.AlignPresentationClock(unregistered, 0d, 0d));
+        Assert.Throws<ArgumentOutOfRangeException>(() => track.AlignPresentationClock(clock, double.PositiveInfinity, 0d));
+        Assert.Throws<ArgumentOutOfRangeException>(() => track.AlignPresentationClock(clock, 0d, double.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => track.AlignPresentationClock(clock, 0d, -0.5d));
+        track.PlayDriven(null, null);
+        Assert.Throws<InvalidOperationException>(() => track.AlignPresentationClock(clock, 0d, 0d));
+    }
+
+    [Fact]
+    public void DatedStandaloneTrack_CommitAndFirstDrawReadEachAllocateNothing()
+    {
+        const string json = """
+            {"frame_rate":{"numerator":8,"denominator":1},"interpolation":"hermite","keys":[
+                {"frame":0,"position":[10,0,0],"rotation":[0,0,0,1],"field_of_view":0.5},
+                {"frame":5000,"position":[50010,0,0],"rotation":[0,0,0,1],"field_of_view":1}
+            ]}
+            """;
+        using var rig = new CameraTrackTestRig(json);
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var clock = rig.World.RuntimeSystems.CreateRenderInterpolationClock(0.125d);
+        clock.AdvancesWithWorld = false;
+        entity.PolicySourceMode = EntityPolicySourceMode.Explicit;
+        entity.TickPolicy = TickPolicy.EveryFrame;
+        camera.AttachRenderInterpolation(clock);
+        camera.SampleCameraTrackAtRenderTime = true;
+        track.Play();
+        track.AlignPresentationClock(clock, 0d, 0d);
+        clock.Commit();
+        Run(1200);
+        AllocationWindow.Start();
+        var (commitBytes, drawBytes, checksum) = Run(1200);
+
+        Assert.Equal(0, commitBytes);
+        Assert.Equal(0, drawBytes);
+        Assert.True(checksum > 0f);
+        Assert.Equal(4801, clock.CommitCount);
+        Assert.Equal(4800d, track.StandaloneTrackPosition);
+
+        (long CommitBytes, long DrawBytes, float Checksum) Run(int updates)
+        {
+            long commitBytes = 0;
+            long drawBytes = 0;
+            float sum = 0f;
+            for (int i = 0; i < updates; i++)
+            {
+                rig.World.Update(0.25f);
+                clock.Advance(track.StandaloneTimeSeconds - clock.TimeSeconds);
+                long beforeCommit = GC.GetAllocatedBytesForCurrentThread();
+                clock.Commit(lateSeconds: 0.125d);
+                clock.Commit();
+                commitBytes += GC.GetAllocatedBytesForCurrentThread() - beforeCommit;
+
+                clock.Advance((i % 5) * 0.03125d);
+                long beforeDraw = GC.GetAllocatedBytesForCurrentThread();
+                clock.OpenRenderScope();
+                var frame = RenderFrameFactory.From(camera);
+                sum += frame.CameraPosition.X + frame.Projection.M11;
+                clock.CloseRenderScope();
+                drawBytes += GC.GetAllocatedBytesForCurrentThread() - beforeDraw;
+            }
+
+            return (commitBytes, drawBytes, sum);
+        }
+    }
+
     [Fact]
     public void StandaloneTrack_ResumesFromPresentedPositionAndRetainsItAcrossSimultaneousCommits()
     {

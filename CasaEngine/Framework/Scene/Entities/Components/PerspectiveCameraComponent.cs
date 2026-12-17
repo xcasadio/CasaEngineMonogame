@@ -32,6 +32,11 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     private double _previousTrackPosition;
     private double _currentTrackPosition;
     private bool _capturedTrackEnd;
+    private CameraTrackComponent _alignedTrack;
+    private double _alignmentClockSeconds;
+    private double _alignmentTrackSeconds;
+    private double _lastDatedPosition = double.NaN;
+    private double _reachedTimeAtCapture = double.NaN;
     private int _drawnTrackVersion;
     private float _drawnTrackAlpha;
     private bool _hasDrawnTrackPose;
@@ -40,7 +45,8 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
 
     /// <summary>
     /// Sample the active standalone or director-driven track at the presented time while this camera's clock is drawing.
-    /// The clock owner commits after the track is posed. Runtime only, off by default; video tracks are unaffected.
+    /// Commits capture the last pose unless the standalone owner calls <see cref="CameraTrackComponent.AlignPresentationClock"/>
+    /// to use their effective dates. Runtime only, off by default; video tracks are unaffected.
     /// </summary>
     public bool SampleCameraTrackAtRenderTime
     {
@@ -233,6 +239,7 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
 
     internal override void OnRenderInterpolationClockChanged(RenderInterpolationClock previousClock)
     {
+        _alignedTrack = null;
         if (_sampleCameraTrackAtRenderTime)
         {
             previousClock?.Detach(this);
@@ -246,12 +253,39 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         base.ResetTransformInterpolation();
         if (_sampleCameraTrackAtRenderTime)
         {
-            ResetTrackPresentation();
+            if (_alignedTrack != null && ReferenceEquals(_renderTrack, _alignedTrack) && !_capturedTrackEnd)
+            {
+                // Cut without replacing the dated endpoint with the (possibly later) logic pose.
+                _previousTrackPosition = _currentTrackPosition;
+                _hasDrawnTrackPose = false;
+            }
+            else
+            {
+                ResetTrackPresentation();
+            }
         }
+    }
+
+    internal void AlignStandaloneTrack(CameraTrackComponent track, double clockSeconds, double trackSeconds)
+    {
+        if (!ReferenceEquals(_alignedTrack, track))
+        {
+            _lastDatedPosition = double.NaN;
+        }
+
+        _alignedTrack = track;
+        _alignmentClockSeconds = clockSeconds;
+        _alignmentTrackSeconds = trackSeconds;
+        _reachedTimeAtCapture = double.NaN;
     }
 
     internal void SetTrackRenderSource(CameraTrackComponent track)
     {
+        if (!ReferenceEquals(_alignedTrack, track))
+        {
+            _alignedTrack = null;
+        }
+
         if (!ReferenceEquals(_renderTrack, track))
         {
             _renderTrack = track;
@@ -261,6 +295,11 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
 
     internal void ReleaseTrackRenderSource(CameraTrackComponent track)
     {
+        if (ReferenceEquals(_alignedTrack, track))
+        {
+            _alignedTrack = null;
+        }
+
         if (ReferenceEquals(_renderTrack, track))
         {
             SetTrackRenderSource(null);
@@ -273,6 +312,7 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         if (_renderTrack?.IsEnded == true)
         {
             _renderTrack = null;
+            _alignedTrack = null;
         }
 
         _previousTrackPosition = _currentTrackPosition = _renderTrack?.RenderTrackPosition ?? 0d;
@@ -294,6 +334,12 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
             return;
         }
 
+        if (ReferenceEquals(_renderTrack, _alignedTrack) && RenderInterpolationClock is { } clock)
+        {
+            CaptureDatedTrack(clock, keepPrevious, fromAlpha);
+            return;
+        }
+
         if (!keepPrevious)
         {
             _previousTrackPosition = InterpolateTrackPosition(fromAlpha);
@@ -301,6 +347,44 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
 
         _currentTrackPosition = _renderTrack.RenderTrackPosition;
         _capturedTrackEnd = _renderTrack.IsEnded;
+    }
+
+    private void CaptureDatedTrack(RenderInterpolationClock clock, bool keepPrevious, float fromAlpha)
+    {
+        double reached = _renderTrack.StandaloneTimeSeconds;
+        if (keepPrevious && _reachedTimeAtCapture == reached
+            && (_capturedTrackEnd || !_renderTrack.StandaloneEndedBeforeCurrentUpdate))
+        {
+            return;
+        }
+
+        _reachedTimeAtCapture = reached;
+        double requested = _alignmentTrackSeconds + (clock.CaptureStepSeconds - _alignmentClockSeconds);
+        if (!_renderTrack.TryResolveStandalonePresentation(requested, clock.NominalStepSeconds,
+                out double position, out bool ended, out bool snap))
+        {
+            // Until the track has a dated key, let the camera use its ordinary interpolated transform.
+            _previousTrackPosition = _currentTrackPosition = double.NaN;
+            _capturedTrackEnd = false;
+            return;
+        }
+
+        if (!double.IsNaN(_lastDatedPosition))
+        {
+            position = Math.Max(position, _lastDatedPosition);
+        }
+
+        if (snap || double.IsNaN(_lastDatedPosition) || double.IsNaN(_currentTrackPosition))
+        {
+            _previousTrackPosition = position;
+        }
+        else if (!keepPrevious)
+        {
+            _previousTrackPosition = InterpolateTrackPosition(fromAlpha);
+        }
+
+        _lastDatedPosition = _currentTrackPosition = position;
+        _capturedTrackEnd = ended;
     }
 
     private bool TryGetPresentedTrackPose(out CameraTrackPose pose)

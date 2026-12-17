@@ -50,6 +50,9 @@ public sealed class RenderInterpolationClock : IRenderScope
 
     internal bool CaptureSkinnedPosesSynchronously { get; }
 
+    // For targets during CaptureStep: identical and earlier commits use the last effective date.
+    internal double CaptureStepSeconds => _lastCommitSeconds;
+
     /// <summary>The step of the logic, used as the interval until two steps were committed.</summary>
     public double NominalStepSeconds { get; }
 

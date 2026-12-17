@@ -80,7 +80,7 @@ Pour un morceau caméra piloté et suivi, conserver la lecture du joint dessiné
 
 ## Phase 1 — Lecture et suivi des pistes en présentation
 
-### ⏳ T1.1 — Capturer la position autonome à la date du pas
+### ✅ T1.1 — Capturer la position autonome à la date du pas
 
 - Objectif : donner à deux commits successifs les deux positions de piste qui correspondent aux pas capturés, même sans dessin entre eux.
 - Fichiers : `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs` (accesseur interne de date, pas de changement à `IRenderInterpolated`), `CasaEngine/Framework/Scene/Entities/Components/CameraTrackComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/PerspectiveCameraComponent.cs`, `CasaEngine.Tests/Scene/RenderInterpolationWorldTests.cs`, `CasaEngine.Tests/Video/CameraTrackComponentTests.cs`, `CasaEngine.Tests/Rendering/RenderInterpolationDrawPathTests.cs`.
@@ -96,6 +96,9 @@ Pour un morceau caméra piloté et suivi, conserver la lecture du joint dessiné
   - **Commit avant l'update de la piste** : le mode du monde commite à `3/8 s` alors que la piste est à `1/8 s`. La seule capture vaut X = 20, même après l'update qui fait passer la logique à X = 40. Une variante ajoute un commit du script à la même date après cet update : seul le côté courant devient X = 40, le côté précédent est conservé. Aucun commit caché ni correction rétroactive.
   - **Fin logique pendant le rattrapage** : dernière clé à l'image 5, fin à `6/8 s`. Un update de `4/8 s` à `6/8 s` termine la logique, mais les commits à `4/8 s` et `5/8 s` capturent encore X = 50 et X = 60 sans marque terminale. Si l'horloge manuelle n'est qu'à `11/16 s` lors de son premier commit d'une mise à jour ultérieure, sa date est encore dans la fenêtre (`5/8…6/8 s`) mais antérieure à la fin : capturer X = 60 **comme position terminale**, puis vérifier la libération de la source au terme de l'intervalle final. Comparer les états, poses et temps de logique dans tous ces cas avec/sans opt-in ; à dates alignées, le commit du pas courant atteint le temps logique exact.
 - Commit : `feat(rendering): sample standalone camera tracks at presentation commits`
+- Validation du 2026-12-17 : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` réussis, 0 erreur. `dotnet test CasaEngine.Tests\CasaEngine.Tests.csproj` filtré sur `CameraTrackComponentTests`, `CameraTrackComponentGpuTests`, `RenderInterpolationDrawPathTests`, `RenderInterpolationWorldTests`, `ManualClockCamera`, `CameraShot` et `PlayCameraTrackFollowRenderInterpolationTests` : 193 réussis, 0 échec, 0 ignoré ; témoin vidéo GPU exécuté.
+- Rattrapage dans le script d'une seule mise à jour : X = 30 / 32,5 / 35 / 37,5 / 40 aux cinq alphas, X logique = 40 en manuel et en automatique. La contre-épreuve compilée empruntant l'ancien chemin échoue dans les deux variantes à α = 0 (40 au lieu de 30) ; le branchement est restauré. Les témoins couvrent aussi les dates identiques/rétrodatées, la fenêtre inclusive et le recalage sans retour, la fin naturelle différée en présentation, les coupes et l'optique.
+- Allocations après préchauffage : 0 octet sur 2 400 commits et 0 octet sur 1 200 premiers calculs de dessin, dans des fenêtres séparées, sur des mises à jour réelles avec nouvelles positions et alphas variables. Pas de démo lancée : la recette visuelle relève de T3.1 ; la suite globale reste à rejouer en T3.2.
 
 ### ⏳ T1.2 — Suivre le joint pendant le dernier intervalle présenté
 

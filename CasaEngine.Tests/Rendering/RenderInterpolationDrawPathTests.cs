@@ -9,6 +9,7 @@ using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Tests.Scene;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -82,6 +83,106 @@ public sealed class RenderInterpolationDrawPathTests
         Assert.Equal(logicView, afterView);
         Assert.NotEqual(logicView, drawnView);
         Assert.Equal(4f, (drawnView.Translation - logicView.Translation).Length(), 3);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StandaloneTrack_PresentsTwoDatedCommitsFromOneWorldUpdate(bool manual)
+    {
+        const string json = """
+            {"frame_rate":{"numerator":8,"denominator":1},"interpolation":"linear","keys":[
+                {"frame":0,"position":[10,0,0],"rotation":[0,0,0,1],"field_of_view":0.5,"near_plane":1,"far_plane":50},
+                {"frame":4,"position":[50,0,0],"rotation":[0,0.38268343,0,0.92387953],"field_of_view":1,"near_plane":2,"far_plane":100}
+            ]}
+            """;
+        const double step = 0.125d;
+        using var rig = new CameraTrackTestRig(json);
+        var clock = rig.World.RuntimeSystems.CreateRenderInterpolationClock(step);
+        clock.AdvancesWithWorld = !manual;
+        var (camera, track) = Start("Dated");
+        var (controlCamera, controlTrack) = Start("Control");
+        track.AlignPresentationClock(clock, 0d, 0d);
+
+        rig.World.Update((float)step);
+        if (manual)
+        {
+            clock.Advance(step);
+        }
+
+        clock.Commit();
+        RenderInterpolationWorldTests.SetWorldUpdateScript(rig, () =>
+        {
+            if (manual)
+            {
+                clock.Advance(step);
+                clock.Commit();
+                clock.Advance(step);
+            }
+            else
+            {
+                clock.Commit(lateSeconds: step);
+            }
+
+            clock.Commit();
+            clock.Commit();
+            clock.Commit(lateSeconds: 2d * step);
+        });
+        rig.World.Update((float)(2d * step));
+
+        Assert.Equal(5, clock.CommitCount);
+        Assert.Equal(step, clock.IntervalSeconds);
+        Assert.Equal(3d * step, track.StandaloneTimeSeconds);
+        Assert.Equal(3d, track.StandaloneTrackPosition);
+        Assert.True(track.IsPlaying);
+        Assert.Equal(40f, camera.LocalPosition.X);
+
+        var curve = CameraTrackAsset.Parse(json, "dated-draw-path");
+        float[] expectedX = [30f, 32.5f, 35f, 37.5f, 40f];
+        for (int i = 0; i < expectedX.Length; i++)
+        {
+            Assert.Equal(i * 0.25f, clock.Alpha);
+            Assert.True(curve.TrySample(2d + i * 0.25d, out var sample));
+            Drawn(clock, () =>
+            {
+                var frame = RenderFrameFactory.From(camera);
+                var world = Matrix.CreateFromQuaternion(sample.Rotation);
+                world.Translation = sample.Position;
+                Assert.Equal(expectedX[i], frame.CameraPosition.X);
+                Assert.Equal(40f, controlCamera.Position.X);
+                AssertClose(sample.Position, camera.Position);
+                AssertClose(world.Forward, camera.Forward);
+                AssertClose(Matrix.Invert(world), frame.View);
+                AssertClose(frame.View, camera.ViewMatrix);
+                Assert.Equal((sample.FieldOfView, sample.NearPlane, sample.FarPlane),
+                    (camera.FieldOfView, camera.NearPlane, camera.FarPlane));
+                AssertClose(Matrix.CreatePerspectiveFieldOfView(sample.FieldOfView, camera.Viewport.AspectRatio,
+                    sample.NearPlane, sample.FarPlane), frame.Projection);
+            });
+
+            Assert.Equal((controlTrack.StandaloneTimeSeconds, controlTrack.StandaloneTrackPosition,
+                    controlTrack.IsPlaying, controlTrack.IsEnded, controlTrack.HasPose, controlTrack.PlayGeneration),
+                (track.StandaloneTimeSeconds, track.StandaloneTrackPosition, track.IsPlaying, track.IsEnded,
+                    track.HasPose, track.PlayGeneration));
+            Assert.Equal((controlCamera.LocalPosition, controlCamera.LocalOrientation, controlCamera.ViewMatrix,
+                    controlCamera.ProjectionMatrix, controlCamera.FieldOfView, controlCamera.NearPlane, controlCamera.FarPlane),
+                (camera.LocalPosition, camera.LocalOrientation, camera.ViewMatrix,
+                    camera.ProjectionMatrix, camera.FieldOfView, camera.NearPlane, camera.FarPlane));
+            clock.Advance(step * 0.25);
+        }
+
+        (PerspectiveCameraComponent Camera, CameraTrackComponent Track) Start(string name)
+        {
+            var entity = rig.AddCamera(null, name);
+            entity.PolicySourceMode = EntityPolicySourceMode.Explicit;
+            entity.TickPolicy = TickPolicy.EveryFrame;
+            var camera = CameraTrackTestRig.Camera(entity);
+            var track = CameraTrackTestRig.Track(entity);
+            camera.AttachRenderInterpolation(clock);
+            camera.SampleCameraTrackAtRenderTime = true;
+            track.Play();
+            return (camera, track);
+        }
     }
 
     [Fact]

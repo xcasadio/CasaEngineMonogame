@@ -67,6 +67,9 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private bool _isDriven;
     private bool _hasPose;
     private double _time;
+    private double _timeBeforeUpdate;
+    private int? _lastAdvanceUpdate;
+    private int? _naturalEndUpdate;
     private double _drivenPosition;
     private int _ownFrame = -1;
     private ICameraTrackFollowSource _follow;
@@ -117,6 +120,29 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     internal double StandaloneTrackPosition => _time * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
 
     internal double RenderTrackPosition => _isDriven ? _drivenPosition : StandaloneTrackPosition;
+
+    internal double StandaloneTimeSeconds => _time;
+
+    internal bool StandaloneEndedBeforeCurrentUpdate =>
+        _isEnded && _naturalEndUpdate != Owner.World.UpdateSequence;
+
+    internal bool TryResolveStandalonePresentation(double requestedTime, double nominalStep,
+        out double position, out bool ended, out bool snap)
+    {
+        int update = Owner.World.UpdateSequence;
+        bool forceEnd = StandaloneEndedBeforeCurrentUpdate;
+        double start = _lastAdvanceUpdate == update ? _timeBeforeUpdate : _time;
+        snap = requestedTime >= 0d && requestedTime < Math.Max(0d, start - nominalStep);
+        double resolvedTime = snap ? _time : Math.Min(requestedTime, _time);
+        position = resolvedTime * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
+        if (forceEnd)
+        {
+            position = _asset.LastFrame;
+        }
+
+        ended = forceEnd || (_isEnded && position >= _asset.LastFrame + 1d);
+        return forceEnd || (requestedTime >= 0d && position >= _asset.GetKey(0).Frame);
+    }
 
     internal bool TrySampleRenderTrack(double position, RenderInterpolationClock clock, out CameraTrackPose pose)
     {
@@ -185,6 +211,48 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     }
 
     /// <summary>
+    /// Aligns a presentation clock date with a time in the current standalone play. One clock second equals one track second.
+    /// Affects only captures for a camera that enables <see cref="PerspectiveCameraComponent.SampleCameraTrackAtRenderTime"/>.
+    /// The alignment is runtime-only and ends when the play, camera source or clock is replaced, or the track is stopped.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">There is no active standalone play in a world.</exception>
+    /// <exception cref="ArgumentException">The clock is not the camera's attached presentation clock in that world.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Either date is not finite, or the track time is negative.</exception>
+    public void AlignPresentationClock(RenderInterpolationClock clock, double clockSeconds, double trackSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (!double.IsFinite(clockSeconds))
+        {
+            throw new ArgumentOutOfRangeException(nameof(clockSeconds), "The alignment date must be finite.");
+        }
+
+        if (!double.IsFinite(trackSeconds) || trackSeconds < 0d)
+        {
+            throw new ArgumentOutOfRangeException(nameof(trackSeconds), "The track time must be finite and non-negative.");
+        }
+
+        if (!_isPlaying || _isDriven || _clock != null || Owner?.World is not { } world)
+        {
+            throw new InvalidOperationException("Aligning presentation requires an active standalone camera track in a world.");
+        }
+
+        var clocks = world.RuntimeSystems.RenderInterpolationClocks;
+        if (ReferenceEquals(_camera.RenderInterpolationClock, clock))
+        {
+            for (int i = 0; i < clocks.Count; i++)
+            {
+                if (ReferenceEquals(clocks[i], clock))
+                {
+                    _camera.AlignStandaloneTrack(this, clockSeconds, trackSeconds);
+                    return;
+                }
+            }
+        }
+
+        throw new ArgumentException("The clock must be attached to the camera and registered in its world.", nameof(clock));
+    }
+
+    /// <summary>
     /// <see cref="Play()"/> with a position to follow (ADR-0320): the source is set before the first pose, so the first picture
     /// already carries the follow. A later <see cref="Play()"/> or <see cref="Stop"/> clears it.
     /// </summary>
@@ -244,6 +312,8 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         _hasPose = false;
         _isDriven = driven;
         _time = 0.0;
+        _lastAdvanceUpdate = null;
+        _naturalEndUpdate = null;
         _drivenPosition = 0.0;
         _ownFrame = 0;
         SetFollow(follow);
@@ -337,12 +407,20 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             return;
         }
 
+        int update = Owner?.World?.UpdateSequence ?? 0;
+        if (_lastAdvanceUpdate != update)
+        {
+            _lastAdvanceUpdate = update;
+            _timeBeforeUpdate = _time;
+        }
+
         _time += elapsedTime;
         var position = StandaloneTrackPosition;
         var frame = (long)position;
         if (frame > _asset.LastFrame)
         {
             ApplyFrame(_asset.LastFrame);
+            _naturalEndUpdate = update;
             End();
             return;
         }
