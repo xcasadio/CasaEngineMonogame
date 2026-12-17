@@ -22,6 +22,9 @@ public sealed class RenderStateCache
     public bool Apply(GraphicsDevice device, in RenderItem item, RenderStats stats = null)
         => Apply(device, item.Material, item.CompiledMaterial, null, null, null, null, stats);
 
+    internal bool Apply(GraphicsDevice device, in RenderItem item, DepthStencilState depth, RasterizerState rasterizer, RenderStats stats)
+        => Apply(device, item.Material, item.CompiledMaterial, null, depth, rasterizer, null, stats);
+
     public bool Apply(GraphicsDevice device, MaterialBase material, RenderStats stats = null)
         => Apply(device, material, null, null, null, null, null, stats);
 

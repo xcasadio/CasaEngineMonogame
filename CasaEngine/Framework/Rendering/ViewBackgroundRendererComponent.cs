@@ -74,6 +74,12 @@ public sealed class ViewBackgroundRendererComponent : DrawableGameComponent, IVi
         _color = color;
     }
 
+    internal void ClearSubmission()
+    {
+        _texture = null;
+        DrewBackground = false;
+    }
+
     /// <inheritdoc/>
     public void Flush(in RenderFrame frame, RenderStats stats = null)
     {

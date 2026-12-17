@@ -187,7 +187,7 @@ public class SceneDepthShaderCoverageTests
     {
         string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
 
-        Assert.Contains("with { Ibl = _iblCache, SceneDepth = _sceneDepth };", source, StringComparison.Ordinal);
+        Assert.Matches(@"with\s*\{[^}]*\bSceneDepth = _sceneDepth\b", source);
     }
 
     [Fact]

@@ -498,7 +498,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             _baseTintColor,
             _baseTintAmount,
             BlendLayering,
-            BlendOverride.UseNearestFadedSurface);
+            BlendOverride.UseNearestFadedSurface,
+            RenderLayer,
+            BackgroundPriority);
     }
 
     /// <summary>
