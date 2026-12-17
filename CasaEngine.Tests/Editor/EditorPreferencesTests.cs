@@ -1,5 +1,9 @@
 using System.Globalization;
+using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Tests.ContentBrowser;
+using MGUI.Core.UI;
+using MGUI.Core.UI.Containers;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor;
@@ -270,6 +274,32 @@ public sealed class EditorPreferencesTests : IDisposable
 
         store.Changed -= firstHandler;
         Assert.Equal(1, store.ChangedSubscriberCount);
+    }
+
+    [Fact]
+    public void Scrolling_Over_A_Preference_Scrolls_The_Panel_Without_Editing()
+    {
+        var store = CreateStore();
+        var harness = ContentBrowserViewTestHarness.Create(550, 170);
+        var panel = new EditorPreferencesPanel(harness.Window, store);
+        var scrollViewer = Assert.IsType<MGScrollViewer>(panel.CreateContent());
+        harness.Window.SetContent(scrollViewer);
+        harness.AdvanceFrame(0);
+        harness.AdvanceFrame(16);
+
+        var field = scrollViewer.TraverseVisualTree().OfType<NumericField>()
+            .Single(field => field.Label == "Rotation (rad/px)");
+        var textBox = Assert.Single(field.TraverseVisualTree().OfType<MGTextBox>());
+        var mouse = textBox.ActualLayoutBounds.Center;
+        Assert.True(scrollViewer.ActualLayoutBounds.Contains(mouse), $"{mouse} is outside {scrollViewer.ActualLayoutBounds}");
+        float initialOffset = scrollViewer.VerticalOffset;
+        harness.AdvanceFrame(32, mouse);
+        harness.AdvanceFrame(48, mouse, scrollWheelValue: -120);
+        harness.AdvanceFrame(64, mouse, scrollWheelValue: -120);
+
+        Assert.Equal(EditorPreferences.Default, store.Current);
+        Assert.False(store.HasPendingWrite);
+        Assert.True(scrollViewer.VerticalOffset > initialOffset);
     }
 
     [Fact]

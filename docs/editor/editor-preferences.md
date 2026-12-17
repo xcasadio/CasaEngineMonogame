@@ -12,6 +12,7 @@
 - Every change applies at once to every viewport: the world viewport, material viewports and asset previews.
 - `Reset to defaults` restores the values below.
 - The panel follows the fly speed changed with right button + wheel in any viewport.
+- Over a numeric field, the mouse wheel scrolls the panel instead of changing the preference. Type the value or use the field buttons to edit it.
 - The bottom line shows the file in use.
 
 ## File

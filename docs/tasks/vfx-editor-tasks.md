@@ -167,6 +167,14 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : quatre cas reproduisent le défaut sans correctif (trois runtime et un aperçu GPU) et la piste explicite passe déjà ; 92/92 tests ciblés passent après correction. `SoldierFade.vfx` garde la même rampe et n'a plus besoin de piste `blend`. Recette visuelle de l'auteur en attente.
 - Commit : `fix(effects): default bound mesh fades to alpha blending`
 
+### 🧪 T1.7 — Faire défiler les préférences et le détail d'un bus sans éditer
+
+- Source : D4, décision de l'auteur du 2026-12-17.
+- Objectif : reprendre le principe de T1.5b dans les préférences d'éditeur et le détail d'un bus audio. La molette fait défiler le conteneur ; la saisie et les boutons restent actifs.
+- Validation : injecter la molette au-dessus d'un champ de chaque panneau, vérifier le défilement et l'absence de changement en mémoire, de sauvegarde programmée ou d'édition du mixeur ; recette de l'auteur sur les deux panneaux.
+- Résultat : les deux tests reproduisent l'édition non voulue avant correction, puis vérifient le défilement sans édition. 161/161 tests ciblés et les deux solutions Debug sans erreur ; recette de l'auteur en attente.
+- Commit : `fix(editor): keep numeric wheel scrolling in preferences and mixer panels`
+
 ---
 
 ## Phase 2 — S2 : Hierarchy et Timeline éditable

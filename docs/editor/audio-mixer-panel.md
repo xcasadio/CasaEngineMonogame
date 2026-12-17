@@ -39,6 +39,7 @@ edits the asset and applies it to the live mixer, never the reverse. Decision:
 - **One history entry per user intent**: a fader drag is one entry; a burst of typing in a field is one entry, written
   after 0.5 s without a change or when the field loses focus (the live mixer follows at that moment); up, down, delete,
   add and combo changes are one entry each. Undo and redo re-apply the asset to the live mixer.
+- **Numeric fields in bus details**: the mouse wheel scrolls the panel. Type a value or use the field buttons to edit it.
 - **Mute and solo** are transient: not saved, not undoable, released when the tab closes. Solo keeps the soloed buses,
   their ancestors and descendants, the return buses (targets of sends, from the asset and the live mixer) and the Editor
   bus audible; a live bus outside the asset is never muted.
