@@ -405,6 +405,225 @@ public sealed class CameraTrackComponentFollowTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TerminalFollowIsReleasedByTheClosingCommitWhetherOrNotAlphaOneWasDrawn(bool drawAtOne)
+    {
+        using var scene = new DrawnFollowScene("linear");
+        var source = new CountedDrawnSource(scene.Follow);
+        scene.StartDriven(source);
+        scene.PoseTerminal();
+        scene.Clock.Commit();
+        Vector3 logicEye = scene.Camera.Position;
+        int checks = source.AvailabilityChecks;
+        Assert.Equal(1, checks);
+
+        scene.Clock.Advance(DrawnFollowScene.Interval);
+        if (drawAtOne)
+        {
+            AssertNear(logicEye, scene.ReadEye());
+        }
+
+        int drawnReads = source.DrawnReads;
+        Assert.Equal(drawAtOne ? 1 : 0, drawnReads);
+        scene.Clock.Commit();
+
+        Assert.Equal(logicEye, scene.ReadEye());
+        Assert.Equal(drawnReads, source.DrawnReads);
+        Assert.Equal(checks, source.AvailabilityChecks);
+    }
+
+    [Theory]
+    [InlineData("terminal", false)]
+    [InlineData("same date", false)]
+    [InlineData("same date", true)]
+    [InlineData("between commits", false)]
+    [InlineData("between commits", true)]
+    public void OnlyACommitThatSeesTheLossDiscardsTerminalFollow(string loss, bool drawWhileLost)
+    {
+        using var scene = new DrawnFollowScene("linear");
+        var source = new CountedDrawnSource(scene.Follow);
+        scene.StartDriven(source);
+        scene.PoseTerminal();
+        Vector3 fallback = scene.Camera.Position - new Vector3(30f, 0f, 0f);
+        if (loss != "terminal")
+        {
+            scene.Clock.Commit();
+        }
+
+        scene.Mesh.DetachRenderInterpolation();
+        scene.Mesh.AttachRenderInterpolation(new RenderInterpolationClock(DrawnFollowScene.Interval));
+        if (drawWhileLost)
+        {
+            AssertNear(new Vector3(20f, 0f, 0f) + fallback, scene.ReadEye());
+        }
+
+        bool lossCommitted = loss != "between commits";
+        if (lossCommitted)
+        {
+            scene.Clock.Commit();
+        }
+
+        // The source is usable again and gives a different drawn position from the last logic offset.
+        scene.Mesh.DetachRenderInterpolation();
+        scene.Mesh.LocalPosition = new Vector3(8f, 3f, 0f);
+        scene.Mesh.AttachRenderInterpolation(scene.Clock);
+        scene.Clock.Advance(DrawnFollowScene.Interval / 2d);
+        int reads = source.DrawnReads;
+        Vector3 drawn = scene.ReadFollow();
+        Assert.True(Vector3.Distance(drawn, fallback) > 1f);
+        AssertNear(new Vector3(25f, 0f, 0f) + (lossCommitted ? fallback : drawn), scene.ReadEye());
+        Assert.Equal(reads + (lossCommitted ? 0 : 1), source.DrawnReads);
+        Assert.Equal(loss == "same date" ? 2 : 1, source.AvailabilityChecks);
+        Assert.Equal(3, source.LogicReads);
+    }
+
+    [Fact]
+    public void TerminalFollowCannotRearmAfterALogicLoss()
+    {
+        using var scene = new DrawnFollowScene();
+        var source = new CountedDrawnSource(scene.Follow);
+        scene.StartDriven(source);
+        Vector3 lastOffset = scene.Camera.Position - new Vector3(20f, 0f, 0f);
+        source.LogicReadable = false;
+        scene.PoseTerminal();
+        source.LogicReadable = true;
+        scene.Clock.Commit();
+
+        AssertNear(new Vector3(20f, 0f, 0f) + lastOffset, scene.ReadEye());
+        Assert.Equal(0, source.AvailabilityChecks);
+        Assert.Equal(0, source.DrawnReads);
+    }
+
+    [Fact]
+    public void TerminalCommitLatchesAnUnreadableRigEvenWhenTheLogicPoseStillHasTheJoint()
+    {
+        using var scene = new DrawnFollowScene("linear");
+        var source = new CountedDrawnSource(scene.Follow);
+        scene.StartDriven(source);
+        scene.PoseTerminal();
+        scene.Clock.Commit();
+        Vector3 fallback = scene.Camera.Position - new Vector3(30f, 0f, 0f);
+
+        var mesh = scene.Mesh.SkinnedMesh;
+        var originalRig = mesh.RiggedModel;
+        var originalPose = scene.Mesh.CurrentModelPose;
+        mesh.SetRiggedModel(PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh().RiggedModel);
+        Assert.Same(originalPose, scene.Mesh.CurrentModelPose);
+        scene.Clock.Commit();
+        mesh.SetRiggedModel(originalRig);
+
+        scene.Clock.Advance(DrawnFollowScene.Interval / 2d);
+        Assert.True(Vector3.Distance(scene.ReadFollow(), fallback) > 0.1f);
+        AssertNear(new Vector3(25f, 0f, 0f) + fallback, scene.ReadEye());
+        Assert.Equal(2, source.AvailabilityChecks);
+        Assert.Equal(0, source.DrawnReads);
+    }
+
+    [Fact]
+    public void CutsToTheSameAssetUseOnlyTheIncomingSourceAndOptics()
+    {
+        using var scene = new DrawnFollowScene("linear", depthRange: true);
+        var outgoing = new CountedDrawnSource(scene.Follow);
+        scene.StartDriven(outgoing);
+        scene.PoseTerminal();
+        scene.Clock.Commit();
+        Assert.True(scene.Track.IsEnded);
+        int generation = scene.Track.PlayGeneration;
+
+        Assert.True(CutsceneActionCoroutineFactory.TryGetCameraTrackFollow(scene.Rig.World, scene.Rig.World.CutsceneDirector,
+            new PlayCameraTrackCutsceneActionData { FollowName = "Model" }, scene.Camera.Owner, out var rootFollow, out var failure), failure);
+        var incoming = new CountedDrawnSource(rootFollow);
+        Cut(incoming);
+        AssertNear(new Vector3(10f, 0f, 0f) + scene.Mesh.Position, scene.ReadEye(out float fieldOfView, out float near, out float far));
+        Assert.Equal((0.5f, 0.5f, 100f), (fieldOfView, near, far));
+        Assert.Equal(1, incoming.DrawnReads);
+
+        // Catch up all the way through the next terminal commit without reading its draw pose.
+        scene.PoseNext();
+        scene.PoseTerminal();
+        scene.Clock.Commit();
+        Cut(null);
+        AssertNear(new Vector3(10f, 0f, 0f), scene.ReadEye(out fieldOfView, out near, out far));
+        Assert.Equal((0.5f, 0.5f, 100f), (fieldOfView, near, far));
+        Assert.Equal(generation + 2, scene.Track.PlayGeneration);
+        Assert.Equal(0, outgoing.DrawnReads);
+        Assert.Equal(1, incoming.DrawnReads);
+
+        void Cut(ICameraTrackFollowSource follow)
+        {
+            scene.Clock.Advance(DrawnFollowScene.Interval);
+            scene.PlayDriven(follow);
+            scene.Clock.Commit();
+            Assert.Equal(0f, scene.Clock.Alpha);
+            Assert.False(scene.Track.IsEnded);
+        }
+    }
+
+    [Theory]
+    [InlineData("stop")]
+    [InlineData("takeover")]
+    [InlineData("camera clock")]
+    public void LosingPresentationOwnershipDoesNotReadTheOutgoingTerminalSource(string reason)
+    {
+        using var scene = new DrawnFollowScene();
+        var source = new CountedDrawnSource(scene.Follow);
+        scene.StartDriven(source);
+        scene.PoseTerminal();
+        scene.Clock.Commit();
+        scene.Clock.Advance(DrawnFollowScene.Interval / 2d);
+        scene.ReadEye();
+        Assert.Equal(1, source.DrawnReads);
+
+        var clock = scene.Clock;
+        switch (reason)
+        {
+            case "stop":
+                scene.Track.Stop();
+                break;
+            case "takeover":
+                // This is the ownership handoff used by CameraShot even if the track has already ended.
+                scene.Camera.SetTrackRenderSource(null);
+                break;
+            case "camera clock":
+                scene.Camera.DetachRenderInterpolation();
+                clock = new RenderInterpolationClock(DrawnFollowScene.Interval);
+                scene.Camera.AttachRenderInterpolation(clock);
+                break;
+        }
+
+        clock.Commit();
+        clock.OpenRenderScope();
+        try
+        {
+            _ = RenderFrameFactory.From(scene.Camera);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+        Assert.Equal(1, source.DrawnReads);
+        Assert.Equal(1, source.AvailabilityChecks);
+    }
+
+    [Fact]
+    public void OneKeyPieceRetainsItsOwnTerminalFollowWhenItsCutResetsInterpolation()
+    {
+        using var scene = new DrawnFollowScene(singleKey: true);
+        var source = new CountedDrawnSource(scene.Follow);
+        scene.Clock.Advance(DrawnFollowScene.Interval);
+        scene.Mesh.SeekAnimation(1f);
+        scene.PlayDriven(source);
+        Assert.True(scene.Track.IsEnded);
+        scene.Clock.Commit();
+
+        Vector3 drawnEye = new Vector3(10f, 0f, 0f) + scene.ReadFollow();
+        Assert.True(Vector3.Distance(drawnEye, scene.Camera.Position) > 0.1f);
+        AssertNear(drawnEye, scene.ReadEye());
+        Assert.Equal(1, source.DrawnReads);
+    }
+
     [Fact]
     public void StandaloneDrawnFollowAllocatesNothingAcrossScopesStepsAndCuts()
     {
@@ -448,18 +667,48 @@ public sealed class CameraTrackComponentFollowTests
     private static void AssertNear(Vector3 expected, Vector3 actual)
         => Assert.InRange(Vector3.Distance(expected, actual), 0f, 1e-5f);
 
+    private sealed class CountedDrawnSource(ICameraTrackFollowSource follow) : ICameraTrackFollowSource
+    {
+        public string Description => follow.Description;
+        public bool LogicReadable { get; set; } = true;
+        public int LogicReads { get; private set; }
+        public int AvailabilityChecks { get; private set; }
+        public int DrawnReads { get; private set; }
+
+        public bool TryGetWorldPosition(out Vector3 position)
+        {
+            LogicReads++;
+            position = default;
+            return LogicReadable && follow.TryGetWorldPosition(out position);
+        }
+
+        public bool CanReadDrawnWorldPosition(RenderInterpolationClock clock)
+        {
+            AvailabilityChecks++;
+            return follow.CanReadDrawnWorldPosition(clock);
+        }
+
+        public bool TryGetDrawnWorldPosition(RenderInterpolationClock clock, out Vector3 position)
+        {
+            DrawnReads++;
+            return follow.TryGetDrawnWorldPosition(clock, out position);
+        }
+    }
+
     private sealed class DrawnFollowScene : IDisposable
     {
         public const double Interval = 0.125d;
-        public readonly CameraTrackTestRig Rig = new(CameraTrackTestRig.TrackJson([0, 1, 2], rateNumerator: 2));
+        public readonly CameraTrackTestRig Rig;
         public readonly RenderInterpolationClock Clock = new(Interval, captureSkinnedPosesSynchronously: true);
         public readonly SkinnedMeshComponent Mesh = SkinnedMeshRenderPoseTests.CreateRotatingJointActor();
         public readonly PerspectiveCameraComponent Camera;
         public readonly CameraTrackComponent Track;
         public readonly ICameraTrackFollowSource Follow;
 
-        public DrawnFollowScene()
+        public DrawnFollowScene(string interpolation = "step", bool singleKey = false, bool depthRange = false)
         {
+            Rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(singleKey ? [0] : [0, 1, 2],
+                interpolation, depthRange, rateNumerator: 2));
             Mesh.Owner.Name = "Model";
             Rig.World.Entities.Add(Mesh.Owner);
             Mesh.PlayAnimation("Turn", false);
@@ -483,6 +732,67 @@ public sealed class CameraTrackComponentFollowTests
             Mesh.SeekAnimation(animationTime);
             Track.Update((float)Interval);
             Clock.Commit();
+        }
+
+        public void PlayDriven(ICameraTrackFollowSource follow)
+        {
+            Track.PlayDriven(null, follow);
+            Track.PoseDriven(0, 2);
+            Track.ResetRenderInterpolation(Clock);
+        }
+
+        public void StartDriven(ICameraTrackFollowSource follow)
+        {
+            PlayDriven(follow);
+            Clock.Commit();
+            PoseNext();
+            Clock.Commit();
+        }
+
+        public void PoseNext()
+        {
+            Clock.Advance(Interval);
+            Mesh.SeekAnimation(0.5f);
+            Track.PoseDriven(1, 2);
+        }
+
+        public void PoseTerminal()
+        {
+            Clock.Advance(Interval);
+            Mesh.SeekAnimation(1f);
+            Track.PoseDriven(2, 2);
+        }
+
+        public Vector3 ReadEye() => ReadEye(out _, out _, out _);
+
+        public Vector3 ReadEye(out float fieldOfView, out float near, out float far)
+        {
+            Clock.OpenRenderScope();
+            try
+            {
+                fieldOfView = Camera.FieldOfView;
+                near = Camera.NearPlane;
+                far = Camera.FarPlane;
+                return RenderFrameFactory.From(Camera).CameraPosition;
+            }
+            finally
+            {
+                Clock.CloseRenderScope();
+            }
+        }
+
+        public Vector3 ReadFollow()
+        {
+            Clock.OpenRenderScope();
+            try
+            {
+                Assert.True(Follow.TryGetDrawnWorldPosition(Clock, out var position));
+                return position;
+            }
+            finally
+            {
+                Clock.CloseRenderScope();
+            }
         }
 
         public void Dispose() => Rig.Dispose();

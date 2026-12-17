@@ -32,6 +32,7 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     private double _previousTrackPosition;
     private double _currentTrackPosition;
     private bool _capturedTrackEnd;
+    private ICameraTrackFollowSource _terminalTrackFollow;
     private CameraTrackComponent _alignedTrack;
     private double _alignmentClockSeconds;
     private double _alignmentTrackSeconds;
@@ -46,7 +47,8 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     /// <summary>
     /// Sample the active standalone or director-driven track at the presented time while this camera's clock is drawing.
     /// Commits capture the last pose unless the standalone owner calls <see cref="CameraTrackComponent.AlignPresentationClock"/>
-    /// to use their effective dates. Runtime only, off by default; video tracks are unaffected.
+    /// to use their effective dates. A driven track keeps following the drawn source during its final presentation interval.
+    /// Runtime only, off by default; video tracks are unaffected.
     /// </summary>
     public bool SampleCameraTrackAtRenderTime
     {
@@ -67,6 +69,8 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
             else
             {
                 RenderInterpolationClock?.Detach(this);
+                _terminalTrackFollow = null;
+                _hasDrawnTrackPose = false;
             }
         }
     }
@@ -306,8 +310,32 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         }
     }
 
+    internal void RetainTerminalTrackFollow(CameraTrackComponent track, ICameraTrackFollowSource follow)
+    {
+        if (_sampleCameraTrackAtRenderTime && RenderInterpolationClock != null && ReferenceEquals(_renderTrack, track))
+        {
+            _terminalTrackFollow = follow;
+            _hasDrawnTrackPose = false;
+        }
+    }
+
+    internal void ResetDrivenTrackInterpolation(CameraTrackComponent track)
+    {
+        if (_terminalTrackFollow != null && !_capturedTrackEnd && ReferenceEquals(_renderTrack, track))
+        {
+            // A one-key piece can end on the same step that cuts to it. Keep this incoming source.
+            base.ResetTransformInterpolation();
+            SeedTrackPresentation();
+        }
+        else
+        {
+            ResetTransformInterpolation();
+        }
+    }
+
     private void ResetTrackPresentation()
     {
+        _terminalTrackFollow = null;
         // A new play or clock starts at its first available pose, not at an outgoing track's position.
         if (_renderTrack?.IsEnded == true)
         {
@@ -315,6 +343,11 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
             _alignedTrack = null;
         }
 
+        SeedTrackPresentation();
+    }
+
+    private void SeedTrackPresentation()
+    {
         _previousTrackPosition = _currentTrackPosition = _renderTrack?.RenderTrackPosition ?? 0d;
         _capturedTrackEnd = false;
         _hasDrawnTrackPose = false;
@@ -338,6 +371,12 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         {
             CaptureDatedTrack(clock, keepPrevious, fromAlpha);
             return;
+        }
+
+        if (_terminalTrackFollow != null && !_terminalTrackFollow.CanReadDrawnWorldPosition(RenderInterpolationClock))
+        {
+            _terminalTrackFollow = null;
+            _hasDrawnTrackPose = false;
         }
 
         if (!keepPrevious)
@@ -406,7 +445,8 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
             _samplingTrackPose = true;
             try
             {
-                _hasDrawnTrackPose = _renderTrack.TrySampleRenderTrack(InterpolateTrackPosition(alpha), clock, out _drawnTrackPose);
+                _hasDrawnTrackPose = _renderTrack.TrySampleRenderTrack(InterpolateTrackPosition(alpha), clock,
+                    _terminalTrackFollow, out _drawnTrackPose);
             }
             finally
             {

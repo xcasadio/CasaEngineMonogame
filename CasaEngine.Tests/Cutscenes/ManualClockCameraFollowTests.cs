@@ -37,7 +37,7 @@ public sealed class ManualClockCameraFollowTests
     private static readonly Vector3 ModelStart = new(0f, 0f, -4f);
     private static readonly Vector3 WitnessKey = new(0f, 2f, 5f);
     private static readonly int[] PieceKeys = [8, 10, 8];
-    private static readonly float[] PieceBase = [100f, 200f, 300f];
+    private static readonly float[] PieceBase = [10f, 40f, 70f];
 
     private readonly ITestOutputHelper _log;
 
@@ -196,8 +196,14 @@ public sealed class ManualClockCameraFollowTests
                         var joint = Matrix.Invert(scene.Mesh.SkeletonDefinition.GetInverseBindMatrix(1)) * palette[1];
                         var drawnBone = Vector3.Transform(joint.Translation, scene.Mesh.WorldMatrixWithScale);
                         Vector3 expectedKey = cut || quarter == 4 ? key : KeyOfStep(step - 1, out _);
-                        Vector3 expectedEye = expectedKey + (ended ? logic.Bone : drawnBone);
-                        Assert.InRange(Vector3.Distance(expectedEye, eye), 0f, 1e-5f);
+                        if (ended && quarter == 0)
+                        {
+                            Assert.True(Vector3.Distance(logic.Bone, drawnBone) > 1e-3f);
+                        }
+
+                        var followed = eye - expectedKey;
+                        Assert.True(Vector3.Distance(drawnBone, followed) <= 1e-5f,
+                            $"step {step}, alpha {scene.Clock.Alpha}, ended {ended}: eye minus key {followed}, drawn bone {drawnBone}");
                         Assert.Equal(eye, scene.Camera.Position);
                         Assert.Equal(0.55f + piece * 0.1f, scene.Camera.FieldOfView);
                         Assert.Equal(0.5f + piece, scene.Camera.NearPlane);
@@ -225,46 +231,68 @@ public sealed class ManualClockCameraFollowTests
     }
 
     [Fact]
-    public void DrivenFollowDrawingAllocatesNothingAcrossScopesStepsAndCuts()
+    public void DrivenFollowCommitsAndDrawingAllocateNothingAcrossTerminalIntervalsAndCuts()
     {
         using var scene = new Scene(withClock: true, driven: true, rotating: true);
         scene.Camera.SampleCameraTrackAtRenderTime = true;
         var follow = scene.PrepareFollow();
         Run();
         long before = AllocationWindow.Start();
-        float checksum = Run();
-        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(0, bytes);
+        var (commitBytes, drawBytes, checksum) = Run();
+        long cycleBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, cycleBytes);
+        Assert.Equal(0, commitBytes);
+        Assert.Equal(0, drawBytes);
         Assert.True(checksum > 0f);
 
-        float Run()
+        (long CommitBytes, long DrawBytes, float Checksum) Run()
         {
             float sum = 0f;
-            for (int frame = 0; frame < 1200; frame++)
+            long commitBytes = 0;
+            long drawBytes = 0;
+            for (int cycle = 0; cycle < 1200; cycle++)
             {
-                int quarter = frame % 5;
-                if (quarter == 0)
-                {
-                    scene.Track.PlayDriven(null, follow);
-                    scene.Track.PoseDriven(0, StepsPerSecond);
-                    scene.Clock.Commit();
-                    scene.Clock.Advance(StepSeconds);
-                    scene.Mesh.SeekAnimation(frame % 10 == 0 ? 1f : 0f);
-                    scene.Track.PoseDriven(1, StepsPerSecond);
-                    scene.Clock.Commit();
-                }
-                else
-                {
-                    scene.Clock.Advance(StepSeconds / 4d);
-                }
+                scene.Track.PlayDriven(null, follow);
+                scene.Mesh.LocalPosition = ModelStart + new Vector3(cycle % 9, 0f, 0f);
+                scene.Mesh.SeekAnimation(0f);
+                scene.Track.PoseDriven(0, StepsPerSecond);
+                scene.Track.ResetRenderInterpolation(scene.Clock);
+                Commit();
+                Draw();
 
+                scene.Clock.Advance(StepSeconds);
+                scene.Mesh.SeekAnimation(0.5f);
+                scene.Track.PoseDriven(1, StepsPerSecond);
+                Commit();
+                scene.Clock.Advance(StepSeconds);
+                scene.Mesh.SeekAnimation(cycle % 2 == 0 ? 0.75f : 1f);
+                scene.Track.PoseDriven(2, StepsPerSecond);
+                Commit();
+
+                double fraction = (cycle % 4) * 0.25d;
+                scene.Clock.Advance(StepSeconds * fraction);
+                Draw();
+                scene.Clock.Advance(StepSeconds * (1d - fraction));
+            }
+
+            return (commitBytes, drawBytes, sum);
+
+            void Commit()
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                scene.Clock.Commit();
+                commitBytes += GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+
+            void Draw()
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
                 scene.Clock.OpenRenderScope();
                 var view = RenderFrameFactory.From(scene.Camera);
                 sum += view.CameraPosition.X + scene.Camera.Position.X + scene.Camera.ProjectionMatrix.M11;
                 scene.Clock.CloseRenderScope();
+                drawBytes += GC.GetAllocatedBytesForCurrentThread() - before;
             }
-
-            return sum;
         }
     }
 

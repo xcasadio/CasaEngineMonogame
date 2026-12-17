@@ -144,7 +144,8 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         return forceEnd || (requestedTime >= 0d && position >= _asset.GetKey(0).Frame);
     }
 
-    internal bool TrySampleRenderTrack(double position, RenderInterpolationClock clock, out CameraTrackPose pose)
+    internal bool TrySampleRenderTrack(double position, RenderInterpolationClock clock,
+        ICameraTrackFollowSource terminalFollow, out CameraTrackPose pose)
     {
         if (!_asset.TrySample(position, out pose))
         {
@@ -154,7 +155,8 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         if (_hasFollow)
         {
             Vector3 followPosition = _followPosition;
-            if (!_followLost && _follow != null && _follow.TryGetDrawnWorldPosition(clock, out var drawn))
+            var follow = _followLost ? null : _follow ?? terminalFollow;
+            if (follow != null && follow.TryGetDrawnWorldPosition(clock, out var drawn))
             {
                 followPosition = drawn;
             }
@@ -454,6 +456,11 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             _drivenPosition = _asset.LastFrame;
             ApplyFrame(_asset.LastFrame);
             End();
+            if (_follow != null && !_followLost)
+            {
+                _camera.RetainTerminalTrackFollow(this, _follow);
+            }
+
             ClearFollow();
             return;
         }
@@ -482,7 +489,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     {
         if (clock != null && _camera != null && ReferenceEquals(_camera.RenderInterpolationClock, clock))
         {
-            _camera.ResetTransformInterpolation();
+            _camera.ResetDrivenTrackInterpolation(this);
         }
     }
 
@@ -616,7 +623,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
     private void ClearFollow()
     {
-        // Keep the last logic offset for the final presentation interval without keeping the source alive.
+        // Keep the last logic offset as the presentation fallback.
         _follow = null;
         _followLost = false;
     }
@@ -812,6 +819,9 @@ internal interface ICameraTrackFollowSource
 
     /// <summary>The current world position, or false when it can no longer be read (the entity left the world, the pose is gone).</summary>
     bool TryGetWorldPosition(out Vector3 position);
+
+    /// <summary>Whether presentation can read the source, without sampling a joint or preparing its palette.</summary>
+    bool CanReadDrawnWorldPosition(RenderInterpolationClock clock) => false;
 
     /// <summary>The presented world position, or false when the track must retain the last valid logic offset.</summary>
     bool TryGetDrawnWorldPosition(RenderInterpolationClock clock, out Vector3 position)

@@ -199,6 +199,23 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     public SkeletonPoseModel CurrentModelPose => _animationRuntime?.ModelPose;
 
+    internal bool CanReadDrawnJoint(int jointIndex)
+    {
+        var clock = Owner?.RootComponent?.RenderInterpolationClock;
+        return GetReadableJointPose(jointIndex) != null
+            && (clock?.CaptureSkinnedPosesSynchronously != true || HasRenderPose(clock));
+    }
+
+    private SkeletonPoseModel GetReadableJointPose(int jointIndex)
+    {
+        var pose = CurrentModelPose;
+        return pose != null && (uint)jointIndex < (uint)pose.Count
+            && ReferenceEquals(_animationRuntime.RiggedModel, SkinnedMesh?.RiggedModel) ? pose : null;
+    }
+
+    private bool HasRenderPose(Interpolation.RenderInterpolationClock clock)
+        => _renderPose != null && ReferenceEquals(_renderPoseClock, clock);
+
     /// <summary>
     /// Gets a joint's model-space transform by value, before the inverse bind transform is applied for skinning.
     /// Uses the same pose as the renderer inside the mesh's render scope and the current logic pose outside it.
@@ -207,9 +224,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     public bool TryGetDrawnJoint(int jointIndex, out Matrix transform)
     {
         transform = default;
-        var logicPose = CurrentModelPose;
-        if (logicPose == null || (uint)jointIndex >= (uint)logicPose.Count
-            || !ReferenceEquals(_animationRuntime.RiggedModel, SkinnedMesh?.RiggedModel))
+        var logicPose = GetReadableJointPose(jointIndex);
+        if (logicPose == null)
         {
             return false;
         }
@@ -226,7 +242,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             SyncRenderPose();
         }
 
-        if (_renderPose == null || !ReferenceEquals(_renderPoseClock, clock))
+        if (!HasRenderPose(clock))
         {
             return false;
         }

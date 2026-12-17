@@ -1640,11 +1640,13 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        public bool TryGetDrawnWorldPosition(RenderInterpolationClock clock, out Vector3 position)
+        public bool CanReadDrawnWorldPosition(RenderInterpolationClock clock)
+            => TryResolveDrawnSource(clock, out _) && (_source.Mesh?.CanReadDrawnJoint(_source.Joint) ?? true);
+
+        private bool TryResolveDrawnSource(RenderInterpolationClock clock, out SceneComponent root)
         {
-            position = default;
             var entity = _source.Entity;
-            var root = entity.RootComponent;
+            root = entity.RootComponent;
             if (entity.ToBeRemoved || root == null || !IsEntityInWorld(_world, entity))
             {
                 return false;
@@ -1653,19 +1655,30 @@ internal static class CutsceneActionCoroutineFactory
             var mesh = _source.Mesh;
             if (mesh == null)
             {
-                if (!SharesRenderClock(root, clock))
-                {
-                    return false;
-                }
+                return SharesRenderClock(root, clock);
+            }
 
+            return (root.RenderInterpolationClock == null || ReferenceEquals(root.RenderInterpolationClock, clock))
+                && SharesRenderClock(mesh, clock)
+                && ReferenceEquals(mesh.CurrentModelPose?.Skeleton, _source.Skeleton);
+        }
+
+        public bool TryGetDrawnWorldPosition(RenderInterpolationClock clock, out Vector3 position)
+        {
+            position = default;
+            if (!TryResolveDrawnSource(clock, out var root))
+            {
+                return false;
+            }
+
+            var mesh = _source.Mesh;
+            if (mesh == null)
+            {
                 position = root.WorldMatrixWithScale.Translation;
                 return true;
             }
 
-            if ((root.RenderInterpolationClock != null && !ReferenceEquals(root.RenderInterpolationClock, clock))
-                || !SharesRenderClock(mesh, clock)
-                || !ReferenceEquals(mesh.CurrentModelPose?.Skeleton, _source.Skeleton)
-                || !mesh.TryGetDrawnJoint(_source.Joint, out var joint))
+            if (!mesh.TryGetDrawnJoint(_source.Joint, out var joint))
             {
                 return false;
             }
