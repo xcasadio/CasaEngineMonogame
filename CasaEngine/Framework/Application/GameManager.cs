@@ -75,6 +75,10 @@ public class GameManager
             return;
         }
 
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        _game?.StartupUpdateProbe?.StopObserving();
+#endif
+
         if (_currentWorld != null)
         {
             _currentWorld.CameraDeactivated -= OnCameraDeactivated;
@@ -183,6 +187,9 @@ public class GameManager
 
         if (_isNewWorld)
         {
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+            var loadingWorld = CurrentWorld;
+#endif
             // ADR-0087: the world's own virtual resolution is in force before its views and screens are built.
             _game.UseWorldVirtualResolution(CurrentWorld);
 
@@ -206,7 +213,22 @@ public class GameManager
             OnWorldChange();
             WorldLoaded?.Invoke(this, EventArgs.Empty);
             OpenFirstScreen(_game.ExecutionPolicy, GameSettings.ProjectSettings.FirstScreenName, CreateDataDrivenScreen);
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+            var probe = _game.StartupUpdateProbe;
+            if (!_isNewWorld && ReferenceEquals(CurrentWorld, loadingWorld)
+                && probe?.BeforeWorldReady(loadingWorld, _game.ExecutionPolicy) == true)
+            {
+                TimeSpan before = gameTime.ElapsedGameTime;
+                DiscardLoadTime(_game.ExecutionPolicy, _game.LoadTimeDiscard);
+                probe.WorldReadyReset(before, gameTime.ElapsedGameTime);
+            }
+            else
+            {
+                DiscardLoadTime(_game.ExecutionPolicy, _game.LoadTimeDiscard);
+            }
+#else
             DiscardLoadTime(_game.ExecutionPolicy, _game.LoadTimeDiscard);
+#endif
         }
 
         float unscaledElapsedTime = GameTimeHelper.ConvertElapsedTimeToSeconds(gameTime);
@@ -214,6 +236,9 @@ public class GameManager
         _frameIndex++;
 
         FrameTime frameTime = GameTimeHelper.CreateFrameTime(gameTime, TimeScale, _scaledTotalTime, _frameIndex);
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        frameTime = _game?.StartupUpdateProbe?.ObserveUpdate(CurrentWorld, _game.ExecutionPolicy, frameTime) ?? frameTime;
+#endif
         CurrentWorld?.Update(frameTime);
 
         // ADR-0260: after the whole update, so that a cascade of disables (a parent entity, a script that switches several
@@ -728,6 +753,9 @@ public class GameManager
         Action<Scene.World.World, ViewManager> bootstrapViews,
         Action syncPlayerViewAssignments)
     {
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        _game?.StartupUpdateProbe?.StopObserving();
+#endif
         SetCurrentWorld(world);
         useWorldVirtualResolution(world);
 
@@ -760,6 +788,9 @@ public class GameManager
     {
         ArgumentNullException.ThrowIfNull(world);
 
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        _game?.StartupUpdateProbe?.StopObserving();
+#endif
         _worldToLoad = null;
         _isNewWorld = false;
         _worldToResume = null;

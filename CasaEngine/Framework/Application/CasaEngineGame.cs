@@ -91,6 +91,10 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// <summary>Keeps the time a world takes to start off the game clock.</summary>
     internal LoadTimeDiscard LoadTimeDiscard { get; }
 
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+    internal FirstWorldUpdateProbe StartupUpdateProbe { get; private set; }
+#endif
+
     /// <summary>
     /// The virtual resolution in force (ADR-0048, ADR-0087) when this game manages its own window: the loaded world's
     /// own declaration when it has one, otherwise the project's. Null when neither declares one or an external host
@@ -505,6 +509,10 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     protected override void Initialize()
     {
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        StartupUpdateProbe = FirstWorldUpdateProbe.Create(ExecutionPolicy, Environment.GetEnvironmentVariable, Logs.WriteInfo);
+#endif
+
         if (!string.IsNullOrWhiteSpace(_projectFileName))
         {
             ProjectSettingsHelper.Load(_projectFileName, RuntimeContext);
@@ -692,7 +700,22 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         try
         {
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+            var probe = StartupUpdateProbe;
+            if (probe?.IsAwaitingFirstPresentation(ExecutionPolicy) == true)
+            {
+                long timestamp = Stopwatch.GetTimestamp();
+                TimeSpan before = gameTime.ElapsedGameTime;
+                LoadTimeDiscard.UpdateStarting();
+                probe.UpdateStartingReset(timestamp, before, gameTime.ElapsedGameTime);
+            }
+            else
+            {
+                LoadTimeDiscard.UpdateStarting();
+            }
+#else
             LoadTimeDiscard.UpdateStarting();
+#endif
 
             if (RuntimeContext.WindowInputSource is FrameCachedWindowInputSource { CaptureAutomatically: true } frameCachedWindowInputSource)
             {
@@ -903,6 +926,10 @@ public class CasaEngineGame : Game, IObservableUpdate
     {
         base.EndDraw();
         LoadTimeDiscard.FramePresented();
+
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        StartupUpdateProbe?.FramePresented();
+#endif
 
         // After the presentation and its measure: the wait of the cap is not part of what the frame costs.
         _displayRate.EndFrame();

@@ -1,6 +1,6 @@
 # Plan agent IA — Mesurer et injecter le délai du premier update d'un monde
 
-Plan d'exécution de l'[ADR-0341](../decisions/0341-instrument-the-first-world-update.md) (`Proposed`). L'auteur a demandé un « Plan moteur » le 2026-12-17 : rédaction autorisée, **exécution non autorisée**. Les réponses aux points ouverts sont à recueillir ensemble lors de l'approbation ; les propositions ci-dessous ne valent pas décision ni ordre de démarrer.
+Plan d'exécution de l'[ADR-0341](../decisions/0341-instrument-the-first-world-update.md) (`Proposed`). Le 2026-12-17, l'auteur a confirmé la base `0a5d659dc` (O1), approuvé le plan et accepté toutes les recommandations des points ouverts telles qu'écrites, puis donné l'ordre de démarrer.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -30,7 +30,7 @@ Un jeu déterministe démarré directement dans un monde doit pouvoir prouver qu
 |---|---|
 | D1 | Chantier moteur générique : observer la disponibilité du monde et le temps de son premier update, et permettre à un banc de contrôler ce temps. |
 | D2 | L'instrumentation est réservée aux essais, désactivée par défaut ; aucun coût d'exécution lorsqu'elle n'est pas compilée dans le moteur usuel. |
-| D3 | L'accord actuel porte sur la rédaction ; le choix de la base, l'approbation du plan et l'ordre explicite de démarrer précèdent tout code. |
+| D3 | Le choix de la base, l'approbation du plan et l'ordre explicite de démarrer précèdent tout code ; tous sont confirmés le 2026-12-17. |
 
 ## Règles d'exécution pour l'agent
 
@@ -66,7 +66,7 @@ Un jeu déterministe démarré directement dans un monde doit pouvoir prouver qu
 
 ## Phase 1 — Instrumentation et preuve au point d'entrée du runtime
 
-### ⏳ T1.1 — Brancher le banc sur les deux frontières et vérifier ses destinataires
+### ✅ T1.1 — Brancher le banc sur les deux frontières et vérifier ses destinataires
 
 - Rôle : Advanced Executor — Copilot `gpt-6.2-sol` (High).
 - Objectif : produire une mesure exploitable de la disponibilité et de U0 à U2, avec deux modes de délai indépendants et sans modifier la voie normale.
@@ -89,6 +89,12 @@ Un jeu déterministe démarré directement dans un monde doit pouvoir prouver qu
 
     Si le paquet ne se comporte pas comme prévu, consigner les relevés et traiter l'écart comme un blocage, sans réattribuer le retard à un autre reset. Un double d'attente complète les tests unitaires, mais ne prouve ni le retard réel ni le comportement de la boucle.
 - Commit : `feat(runtime): add a test-only first world update probe`
+
+**Validation (2026-12-17).** `dotnet build CasaEngine.MonoGame.sln` et le build du Launcher avec `-p:FirstWorldUpdateProbe=true --artifacts-path artifacts/first-world-update` passent. Tests ciblés (`LoadTimeDiscard`, `WorldExecutionPolicyOverride`, `RenderInterpolationWorld`, `FirstWorldUpdateProbe`) : 31/31 sans symbole, 41/41 avec symbole, sans cas ignoré. Le type et les appels du banc sont absents du binaire ordinaire. Le build dédié lit `CASAENGINE_FIRST_WORLD_UPDATE=1`, puis les valeurs facultatives `CASAENGINE_FIRST_WORLD_WALL_MS` et `CASAENGINE_FIRST_WORLD_U0_MS` ; ses lignes commencent par `first-world-update`.
+
+Avec MonoGame 3.8.5.1 sous `Game.Run`, 16 processus isolés ont couvert les deux horloges, les quatre combinaisons de resets et les attentes de 0 et 500 ms. Sans `WorldReady`, `UpdateStarting` efface encore le delta de U1 et il n'y a qu'un update avant la première présentation. Sans `UpdateStarting` seul, U1 variable suit l'écart depuis `WorldReady` (30,61/32,85 ms pour les passes 0/500 ms, écarts mesurés 30,63/32,87 ms) ; en pas fixe, un pas et une mise à jour dans les deux passes. Sans les deux resets, la passe à 500 ms donne 29 updates avant la première présentation contre un sans attente, et U1 atteint 500 ms en pas variable. U0 est nul pour toutes ces passes.
+
+Dix autres processus ont exercé le vrai `CasaEngineGame` avec un monde de test : ordre prévu et un update de boucle par présentation dans les deux modes. Attentes mesurées de 500,41/500,48 ms en pas fixe/variable, U1 nul dans toutes les passes murales, U2 à 16,6667 ms en pas fixe et à 1,1490/1,3544 ms en pas variable (attentes 0/500 ms). Les valeurs forcées 0/250/500 ms ne changent que le delta de U0 livré au monde ; le `GameComponent` garde son temps naturel. Le Launcher et le sample n'ont pas été lancés : leur recette relève de T1.2.
 
 ### ⏳ T1.2 — Documenter la procédure et rejouer le sample existant
 
@@ -116,14 +122,14 @@ Un jeu déterministe démarré directement dans un monde doit pouvoir prouver qu
 
 ## Points ouverts
 
-Questions groupées à soumettre avant le lancement. Les recommandations ne sont pas verrouillées.
+Recommandations soumises ensemble et acceptées telles qu'écrites avant le lancement.
 
-| Réf | Sujet et recommandation | Tâche concernée |
-|---|---|---|
-| O1 | Quelle base approuver ? **Recommandé :** confirmer explicitement le `main` local observé `0a5d659dc` ou nommer un autre commit ; ne pas déplacer/rebaser la branche sans cet accord. | T1.1 |
-| O2 | Comment garantir l'isolation et piloter le banc ? **Recommandé :** symbole de compilation dédié (pas `DEBUG` tout seul), puis paramètres d'environnement propres au processus et lus une fois dans ce build ; instrumentation absente de tout build usuel, build dédié sans option sans attente ni mesures. Trois réglages : observation seule, délai mural entier `0..2000 ms`, delta U0 entier `0..500 ms` ; activation explicite et contrôle en entrée. Deux secondes couvrent le chargement d'environ 977 ms et le retard de 1200 ms mesurés dans l'ADR-0082 sans autoriser une attente illimitée. La borne synthétique de 500 ms couvre la matrice et correspond au `Game.MaxElapsedTime` observé dans l'ADR-0082 ; c'est une borne du banc, pas un clamp supplémentaire dans le monde. | T1.1–T1.2 |
-| O3 | Quelle portée temporelle et de sélection ? **Recommandé :** premier chargement réussi d'un nouveau monde runtime par instance de jeu, sans réarmement ; log limité à U0–U2, et injection de delta uniquement à U0. À `TimeScale = 1`, la valeur demandée est le delta livré ; garder l'échelle normale sinon et ne jamais falsifier les totaux. Pas de prise en charge d'une reprise ou d'un monde édité. | T1.1 |
-| O4 | Où exposer la mesure ? **Recommandé :** lignes dédiées, identifiables et numériques en culture invariante dans le journal du processus de test, exploitable par un outil externe sans nouvelle API publique ni fichier de projet. Le jeu garde ses propres mesures de pas, poses et caméra. | T1.1–T1.3 |
+| Réf | Sujet et recommandation | Tâche concernée | Statut |
+|---|---|---|---|
+| O1 | Quelle base approuver ? **Recommandé :** confirmer explicitement le `main` local observé `0a5d659dc` ou nommer un autre commit ; ne pas déplacer/rebaser la branche sans cet accord. | T1.1 | Décidé : recommandation acceptée, 2026-12-17 |
+| O2 | Comment garantir l'isolation et piloter le banc ? **Recommandé :** symbole de compilation dédié (pas `DEBUG` tout seul), puis paramètres d'environnement propres au processus et lus une fois dans ce build ; instrumentation absente de tout build usuel, build dédié sans option sans attente ni mesures. Trois réglages : observation seule, délai mural entier `0..2000 ms`, delta U0 entier `0..500 ms` ; activation explicite et contrôle en entrée. Deux secondes couvrent le chargement d'environ 977 ms et le retard de 1200 ms mesurés dans l'ADR-0082 sans autoriser une attente illimitée. La borne synthétique de 500 ms couvre la matrice et correspond au `Game.MaxElapsedTime` observé dans l'ADR-0082 ; c'est une borne du banc, pas un clamp supplémentaire dans le monde. | T1.1–T1.2 | Décidé : recommandation acceptée, 2026-12-17 |
+| O3 | Quelle portée temporelle et de sélection ? **Recommandé :** premier chargement réussi d'un nouveau monde runtime par instance de jeu, sans réarmement ; log limité à U0–U2, et injection de delta uniquement à U0. À `TimeScale = 1`, la valeur demandée est le delta livré ; garder l'échelle normale sinon et ne jamais falsifier les totaux. Pas de prise en charge d'une reprise ou d'un monde édité. | T1.1 | Décidé : recommandation acceptée, 2026-12-17 |
+| O4 | Où exposer la mesure ? **Recommandé :** lignes dédiées, identifiables et numériques en culture invariante dans le journal du processus de test, exploitable par un outil externe sans nouvelle API publique ni fichier de projet. Le jeu garde ses propres mesures de pas, poses et caméra. | T1.1–T1.3 | Décidé : recommandation acceptée, 2026-12-17 |
 
 ## Hors périmètre
 
