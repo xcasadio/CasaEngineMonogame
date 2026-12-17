@@ -21,3 +21,10 @@
 - Draw-time attachments and camera-follow offsets can use the actor pose actually drawn and the same camera as the view. Logic, events, audio, end steps and trace readers remain on their existing state.
 - The new reads are additive. No scene or track format changes, no change to the video clock path, and zero managed allocations per rendered frame in steady state. Existing behavior remains the default.
 - The plan's approval must settle API shape, activation and the boundary rules for missing follow sources, ends and handoffs. This record remains `Proposed` pending the author's decision.
+
+## Addition: Capture the skinned pose at the root commit
+
+- **Source**: the author extended the scope on 2026-12-17; see D4 and T0.2 in the [plan](../tasks/render-time-reads-tasks.md).
+- **Context**: `LocalTransformRenderState.CaptureStep` copies the root immediately, but `SkinnedMeshRenderPose.CaptureStep` defers copying the pose until drawing or the next commit. If two steps commit without drawing and the next step already changed the pose, the previous root can be paired with the next skeleton. A render-time sample is not a workaround for a clip change: `TrySampleRenderPose` requires the original `AnimationState` to still be current.
+- **Decision**: Add an opt-in synchronous capture for clocks whose owner commits after logic has finalized the pose. At that same commit, copy the step's local joint transforms into the render snapshots; neither opening a render scope nor reading a palette is required. Keep deferred capture as the unchanged default for callers that commit before other components update. Rendering still interpolates the snapshots and builds the palette; neither mode advances the animation or changes the logic pose.
+- **Consequences**: A skipped draw cannot cause a committed root and pose to come from different steps in synchronous mode. Test the compensated root move across a clip change without an intervening render read and retain the early-commit regression test for deferred mode. The snapshot fix can ship independently of the read APIs and must precede joint and bone-follow acceptance tests that exercise skipped draws.
