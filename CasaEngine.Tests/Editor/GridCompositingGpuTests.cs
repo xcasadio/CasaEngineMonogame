@@ -17,6 +17,107 @@ namespace CasaEngine.Tests.Editor;
 public sealed class GridCompositingGpuTests
 {
     [GpuFact]
+    public void The3dGridDrawsOverBackgroundButStillTestsForegroundDepth()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var host = GpuDeviceHost.Instance;
+            var device = host.GraphicsDevice;
+            var game = host.Game;
+            using var renderer = new SkinnedMeshRendererComponent(game);
+            using var grid = new GridComponent(game);
+            const int size = SkinnedGpuScene.Size;
+            using var target = new RenderTarget2D(device, size, size, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0,
+                RenderTargetUsage.PreserveContents);
+            var frame = SkinnedGpuScene.Frame() with { Lighting = new LightingContext { AmbientColor = Vector3.One } };
+            var view = new RenderView(new World(), null, null);
+            IViewFlushableRenderer[] renderers = [renderer];
+            var mesh = SkinnedGpuScene.Quad(device, 3f);
+            var model = new RiggedModel { Meshes = [mesh] };
+            var pose = new SkinnedGpuScene.Pose();
+            var placement = new GridPlacement(1f, new Vector3(0f, 0f, -12f));
+            var pipeline = new OverlayViewPipeline
+            {
+                RenderGroundGridAction = (gd, _, renderedFrame) => grid.DrawForView(gd, in renderedFrame, ViewportUpAxis.Z, in placement),
+            };
+            try
+            {
+                renderer.Initialize();
+                renderer.MountShaders(new AssetContentManager());
+                grid.Initialize();
+
+                var gridOnly = Draw(null, false);
+                var defaultBackdrop = Draw(MeshRenderLayer.Default, false);
+                var backgroundBackdrop = Draw(MeshRenderLayer.Background, false);
+                var foregroundOnly = Draw(null, true);
+                var defaultWithForeground = Draw(MeshRenderLayer.Default, true);
+                var backgroundWithForeground = Draw(MeshRenderLayer.Background, true);
+                int exposedLines = 0;
+                int coveredLines = 0;
+
+                for (int i = 0; i < gridOnly.Length; i++)
+                {
+                    if (gridOnly[i] == SkinnedGpuScene.BackgroundBytes || defaultBackdrop[i] == gridOnly[i])
+                    {
+                        continue;
+                    }
+
+                    Assert.Equal(gridOnly[i], backgroundBackdrop[i]);
+                    if (foregroundOnly[i] == gridOnly[i])
+                    {
+                        exposedLines++;
+                        Assert.Equal(gridOnly[i], backgroundWithForeground[i]);
+                        Assert.Equal(defaultBackdrop[i], defaultWithForeground[i]);
+                    }
+                    else
+                    {
+                        coveredLines++;
+                        Assert.NotEqual(defaultBackdrop[i], foregroundOnly[i]);
+                        Assert.Equal(foregroundOnly[i], backgroundWithForeground[i]);
+                        Assert.Equal(foregroundOnly[i], defaultWithForeground[i]);
+                    }
+                }
+
+                Assert.True(exposedLines > 10);
+                Assert.True(coveredLines > 10);
+            }
+            finally
+            {
+                device.SetRenderTarget(null);
+                game.Components.Remove(grid);
+                game.Components.Remove(renderer);
+                mesh.VertexBuffer.Dispose();
+                mesh.IndexBuffer.Dispose();
+            }
+
+            Color[] Draw(MeshRenderLayer? backdrop, bool foreground)
+            {
+                SkinnedGpuScene.Begin(device, target);
+                device.ScissorRectangle = device.Viewport.Bounds;
+                if (backdrop is { } layer)
+                {
+                    Submit(Matrix.Identity, layer, Vector3.One, 0f);
+                }
+
+                if (foreground)
+                {
+                    Submit(Matrix.CreateTranslation(3f, 0f, 2f), MeshRenderLayer.Default, new Vector3(0.1f, 0.8f, 0.2f), 1f);
+                }
+
+                pipeline.RenderView(device, view, in frame, renderers);
+                device.SetRenderTarget(null);
+                var pixels = new Color[size * size];
+                target.GetData(pixels);
+                return pixels;
+            }
+
+            void Submit(Matrix world, MeshRenderLayer layer, Vector3 tint, float tintAmount) =>
+                renderer.AddMesh(model, world, pose, SkinningModeSelection.LinearBlend, false, false, null, null,
+                    tint, tintAmount, null, 1f, Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, layer, 0);
+        });
+    }
+
+    [GpuFact]
     public void The3dGridIsAlphaCompositedBehindTheMeshAndOccludesItInFront()
     {
         GpuDeviceHost.Instance.Invoke(() =>

@@ -106,13 +106,14 @@ Dans une scène 3D de style rétro, un décor peut se trouver plus près de la c
 
 ## Phase 2 — Édition et validation
 
-### ⏳ T2.1 — Rendre la couche éditable
+### ✅ T2.1 — Rendre la couche éditable
 
 - Rôle : Executor. Modèle : Copilot `gpt-6.1-terra`.
 - Objectif : exposer `Render Layer` (`Default` / `Background`) et `Background Priority` dans l'inspecteur des deux modèles, avec effet immédiat.
 - Fichiers : `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Tests/Editor/GridCompositingGpuTests.cs`, tests ciblés dans `CasaEngine.Tests/Editor/`, `docs/engine/materials-workflow.md`.
 - Étapes : réutiliser les éditeurs d'enum/entier et l'historique ; indiquer que la priorité sert seulement au fond et ne pas la dupliquer dans les sous-maillages générés. Garder la grille 3D au crochet ADR-0339 : elle apparaît par-dessus le fond et est encore masquée localement par un opaque normal plus proche ; la grille 2D reste inchangée. Garder la sélection CPU existante : un fond dont la boîte est plus proche peut gagner le clic même si l'acteur est visuellement devant ; la hiérarchie permet de sélectionner l'acteur. Ni relire le GPU ni changer la priorité des icônes ou les modificateurs de sélection. Documenter en anglais ces règles, le JSON, le Z et les disques soustractifs qui ne se comparent plus au sol de fond.
 - Validation : édition sur les deux modèles, annulation/rétablissement, sauvegarde/réouverture et Play sans réimport. Témoin GPU grille : pixel de ligne derrière le fond visible avec `Background` mais caché avec `Default`, et caché par un opaque normal plus proche dans les deux cas ; conserver le cas derrière/devant une transparence. Recette de clic : deux boîtes alignées, cliquer la zone de recouvrement (fond plus proche sélectionné), une zone acteur seul (acteur sélectionné), puis sélectionner l'acteur par la hiérarchie ; même résultat du clic avant/après basculement de couche. Build éditeur et tests ciblés.
+- Résultat du 2026-12-17 : `dotnet build CasaEngine.Editor.MonoGame.sln --nologo -v:q -clp:ErrorsOnly` réussi (0 erreur) ; tests ciblés (`ComponentEditorInspectorTests`, `GridCompositingGpuTests`, `MeshRenderLayerSerializationTests`, `BackgroundMeshGpuTests`) : 60/60, aucun ignoré, dont le témoin de la grille sur GPU et le cas de transparence existant. Dans une copie locale de `SkinnedAnimationSample`, les deux champs ont été modifiés dans l'inspecteur (priorités statique −4 et squelette 7), annulés, rétablis, sauvegardés puis relus à la réouverture. Play a démarré sans réimport. Les mêmes clics sur recouvrement et acteur seul ont sélectionné respectivement le fond et l'acteur dans les deux modes ; le clic dans la hiérarchie a sélectionné l'acteur. Captures gardées hors dépôt ; fenêtres fermées. Suite complète non lancée (T2.4).
 - Commit : `feat(editor): expose mesh render layer in the inspector`
 
 ### ⏳ T2.2 — Ajouter la démo comparative

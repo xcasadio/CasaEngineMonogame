@@ -41,12 +41,13 @@ public class StaticModelComponent : PrimitiveComponent
     /// <summary>Runtime reference to the loaded model.</summary>
     public StaticModel StaticModel { get; set; }
 
-    /// <summary>Rendering layer for this component; rendering is unchanged until the background pass is implemented.</summary>
-    [Browsable(false)]
+    /// <summary>Rendering layer for this component and its generated submeshes.</summary>
+    [Category("Rendering"), DisplayName("Render Layer"), DefaultValue(MeshRenderLayer.Default)]
     public MeshRenderLayer RenderLayer { get; set; }
 
     /// <summary>Background group priority; ignored for the default layer.</summary>
-    [Browsable(false)]
+    [Category("Rendering"), DisplayName("Background Priority"), DefaultValue(0)]
+    [Description("Background only. Higher priorities draw later.")]
     public int BackgroundPriority { get; set; }
 
     // ADR-0037: the static model is a shared asset, held through a counted handle for as long as this

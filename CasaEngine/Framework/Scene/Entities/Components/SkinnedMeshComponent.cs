@@ -54,12 +54,13 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
 
-    /// <summary>Rendering layer for this component; rendering is unchanged until the background pass is implemented.</summary>
-    [Browsable(false)]
+    /// <summary>Rendering layer for this component.</summary>
+    [Category("Rendering"), DisplayName("Render Layer"), DefaultValue(MeshRenderLayer.Default)]
     public MeshRenderLayer RenderLayer { get; set; }
 
     /// <summary>Background group priority; ignored for the default layer.</summary>
-    [Browsable(false)]
+    [Category("Rendering"), DisplayName("Background Priority"), DefaultValue(0)]
+    [Description("Background only. Higher priorities draw later.")]
     public int BackgroundPriority { get; set; }
 
     public SkinnedMesh SkinnedMesh
