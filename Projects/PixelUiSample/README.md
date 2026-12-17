@@ -8,6 +8,8 @@ A project with no gameplay DLL whose screens are written in design pixels and st
 dotnet run --project CasaEngine.Launcher -- Projects/PixelUiSample/PixelUiSample.json
 ```
 
+For the isolated first-world-update diagnostic and its fixed/variable-clock smoke matrix, see [the probe procedure](../../docs/engine/first-world-update-probe.md). This sample checks the Launcher wiring, not gameplay determinism.
+
 ## Controls
 
 - Arrow keys or D-pad: move the focus. Held, they repeat. The focus wraps at the ends: up and down on the title, left and right on the options.

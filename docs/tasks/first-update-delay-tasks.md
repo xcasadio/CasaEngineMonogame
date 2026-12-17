@@ -96,7 +96,7 @@ Avec MonoGame 3.8.5.1 sous `Game.Run`, 16 processus isolés ont couvert les deux
 
 Dix autres processus ont exercé le vrai `CasaEngineGame` avec un monde de test : ordre prévu et un update de boucle par présentation dans les deux modes. Attentes mesurées de 500,41/500,48 ms en pas fixe/variable, U1 nul dans toutes les passes murales, U2 à 16,6667 ms en pas fixe et à 1,1490/1,3544 ms en pas variable (attentes 0/500 ms). Les valeurs forcées 0/250/500 ms ne changent que le delta de U0 livré au monde ; le `GameComponent` garde son temps naturel. Le Launcher et le sample n'ont pas été lancés : leur recette relève de T1.2.
 
-### ⏳ T1.2 — Documenter la procédure et rejouer le sample existant
+### ✅ T1.2 — Documenter la procédure et rejouer le sample existant
 
 - Rôle : Executor — Copilot `gpt-6.1-terra` (short).
 - Objectif : donner au banc externe les commandes reproductibles et vérifier les valeurs à la frontière réelle du Launcher.
@@ -106,6 +106,14 @@ Dix autres processus ont exercé le vrai `CasaEngineGame` avec un monde de test 
   2. Exécuter le smoke sur une copie de travail du sample dans les deux modes d'horloge. Conserver hors dépôt les journaux et la matrice des valeurs demandées et effectives. Noter dans le plan les valeurs observées à la frontière et le résultat de la transition, sans verser les fichiers de preuve au dépôt.
 - Validation : matrice du smoke en « Validation globale », plus `bash Tools/check-docs.sh --strict` ; signaler toute divergence, tout délai non effectivement différent ou toute mesure incomplète.
 - Commit : `docs(runtime): document first world update diagnostics`
+
+**Validation (2026-12-17).** `dotnet build CasaEngine.MonoGame.sln` : 0 erreur, 250 avertissements ; `dotnet build CasaEngine.Launcher/CasaEngine.Launcher.csproj -p:FirstWorldUpdateProbe=true --artifacts-path artifacts/first-world-update` : 0 erreur, 54 avertissements. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -p:FirstWorldUpdateProbe=true --artifacts-path artifacts/first-world-update --filter FullyQualifiedName~FirstWorldUpdateProbeTests` : 10/10, aucun ignoré, dont remplacement du monde et delta naturel du remplaçant.
+
+Launcher sur copies hors dépôt, un processus par passe, horloges fixe et variable : builds normal et instrumenté en observation seule, attentes murales 0/500 ms et forçages U0 0/250/500 ms. À échelle 1, U0 naturel est nul ; les valeurs livrées en forçage sont 0/0,25/0,5 s, puis U1 et U2 ne sont pas substitués. U0 et U1 précèdent toute présentation, U1 est nul ; U2 suit la première présentation, avec un update de boucle pour chacune des deux premières présentations. En mode fixe U2 vaut 16,6667 ms dans toutes les passes ; en mode variable, U2 vaut 1,9672/6,5347 ms pour les attentes 0/500 ms (et 1,9717/4,5269/3,4469 ms pour les forçages 0/250/500). Attentes effectives : 500,1111 ms fixe, 500,0565 ms variable, contre 0 ms pour les témoins. Le fondu du build normal est visible sur les captures successives.
+
+Après forçage de 500 ms, `START` charge `NextWorld.world` et aucun nouveau relevé du banc n'apparaît. Le banc cesse toutefois de relever après deux présentations : ce seul journal ne mesure pas le delta du monde suivant ; le test de remplacement ci-dessus le vérifie séparément. Journaux, matrice et captures : `C:/Users/casad/AppData/Local/Temp/orca-wave1/delay-t12/`, hors dépôt. Les fenêtres ont été fermées. Le sample ne prouve pas l'invariance d'un jeu.
+
+`bash Tools/check-docs.sh --strict` échoue sous WSL sur les fins de ligne CRLF. Relancé avec Git Bash et normalisation en mémoire (`tr -d "\r" < Tools/check-docs.sh | bash -s -- --strict --root "$(pwd)"`), avec `fd` et `rg` disponibles : 0 violation.
 
 ### ⏳ T1.3 — Vérifier indépendamment l'isolation et la preuve
 
