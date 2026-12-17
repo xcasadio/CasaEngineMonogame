@@ -1,6 +1,6 @@
 # Plan agent IA — Lectures au temps de rendu
 
-L'auteur a autorisé l'écriture de ce plan et l'ajout de la capture synchrone le 2026-12-17, pas leur exécution. Les décisions D1 à D4 fixent le périmètre ; les recommandations O1 à O6 sont soumises ensemble à l'approbation. Décision proposée : [ADR-0342](../decisions/0342-read-joints-and-camera-tracks-at-render-time.md).
+L'auteur a approuvé et lancé ce plan le 2026-12-17, confirmé la base `0a5d659dc` (O1) et accepté les recommandations O1 à O6 telles qu'écrites. Les décisions D1 à D4 fixent le périmètre. Décision proposée : [ADR-0342](../decisions/0342-read-joints-and-camera-tracks-at-render-time.md).
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -77,7 +77,7 @@ En amont, permettre au propriétaire d'une horloge qui valide après la logique 
 
 ## Phase 0 — Base, témoins et capture synchrone
 
-### ⏳ T0.1 — Figer le point de comparaison
+### ✅ T0.1 — Figer le point de comparaison
 
 - Rôle et modèle : **Executor** — `gpt-6.1-terra` ; tâche courte de prévol.
 - Objectif : consigner la base approuvée et les témoins existants, sans modifier le moteur.
@@ -87,6 +87,9 @@ En amont, permettre au propriétaire d'une horloge qui valide après la logique 
   2. Noter le résultat de référence, avec les éventuels échecs préexistants, avant les tâches de rendu.
 - Validation : build du runtime et tests ciblés ; consigner tout échec initial comme tel, sans le corriger hors périmètre.
 - Commit : `docs(rendering): record render-time read baseline`
+- Référence du 2026-12-17 : branche `chantier/render-time-reads`, arbre propre au départ, tête `0ae2d739ad6c0f7118d1599a6fda993d3a698562`, descendante de `0a5d659dc` ; les trois commits au-dessus de la base portent le plan. Les trois fixtures citées et les sources des démos `CutsceneDrivenCameraDemo` et `CutsceneCameraShotDemo` sont présentes ; aucune interface n'a été lancée.
+- Validation : `dotnet build CasaEngine.MonoGame.sln --nologo -v:q` réussit, 0 erreur et 1 avertissement au dernier passage (336 avertissements au premier build réussi). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --nologo -v:q --filter "FullyQualifiedName~CasaEngine.Tests.Animation.SkinnedMeshRenderPoseTests|FullyQualifiedName~CasaEngine.Tests.Cutscenes.ManualClockCameraTrackTests|FullyQualifiedName~CasaEngine.Tests.Cutscenes.PlayCameraTrackFollowRenderInterpolationTests"` réussit : 50 tests, 0 échec, 0 ignoré.
+- État initial de l'environnement : ces deux commandes avaient d'abord échoué avant exécution des tests, les sous-modules MGUI et NvgSharp n'étant pas initialisés. Après initialisation aux commits épinglés, dont `6958902586b9391ffd527a740744bd5bca23ac10` pour MGUI récupéré depuis un clone local, les deux commandes ci-dessus réussissent ; aucun moteur n'a été modifié.
 
 ### ⏳ T0.2 — Figer le squelette au commit de la racine
 
@@ -175,12 +178,12 @@ Questions groupées à trancher à l'approbation ; une réponse manquante qui ch
 
 | Réf | Question et recommandation | Tâche concernée |
 |---|---|---|
-| O1 | Quelle base retenir ? Recommandation : approuver explicitement le `main` local observé `0a5d659dc` (20 commits après `f3f5a777e`) si son adoption est voulue ; sinon indiquer le SHA à utiliser. Ne pas déplacer la branche ni lancer sans accord. | T0.1 |
-| O2 | Quel contrat de lecture du joint ? Recommandation : `TryGetDrawnJoint(int, out Matrix)` (nom et signature proposés), transform modèle par valeur ; dans la portée, le joint réellement dessiné ; sinon la pose courante si valide, `false` sans pose ou pour un index absent. Aucun objet pose mutable ni nouveau registre de noms. | T1.1 |
-| O3 | Valider le choix des getters existants dans la portée (T2.1), avec opt-in explicite non sérialisé lié à l'horloge de la caméra. Un canal de lecture parallèle laisserait les sprites, l'éclairage et les projections directes sur une autre caméra que la vue. Comme dans ADR-0323, les getters lisent l'état présenté dans la portée ; hors portée, horloge désactivée ou piste vidéo, pas de substitution. | T2.1 |
-| O4 | Que dessiner aux limites d'une génération ou si le suivi ne peut pas partager le temps de rendu ? Recommandation : à la coupe prendre la pose entrante et son optique seules, suivre la source effectivement dessinée lorsqu'elle est sur la même horloge (ou fixe), puis figer le dernier décalage logique valide sur perte/incompatibilité sans diagnostic dans `Draw`. À la fin naturelle, garder la dernière pose de la génération sans laisser le suivi vivre au-delà de l'arrêt ; à un arrêt explicite, détachement ou remplacement, retirer le producteur de rendu. Tester le dernier intervalle distinctement du premier rendu de la génération suivante. | T2.2 |
-| O5 | Au-delà du raccord de propriété, faut-il dessiner `CameraShot` à partir de ses propres points suivis ? Recommandation : ne pas inclure un nouvel évaluateur de `CameraShot` dans ce lot. Prouver d'abord le raccord et mesurer le décalage visible du joint lorsque le plan détient la caméra (avec et sans lecture d'ancrage ADR-0333). Si ce décalage impose un changement de comportement des plans, s'arrêter et soumettre cette extension à l'auteur. | T2.2, T3.2 |
-| O6 | Comment choisir la capture synchrone ? Recommandation : un mode opt-in fixé à la création de l'horloge, réservé au propriétaire qui valide après la pose définitive, sans modifier la signature des points d'entrée existants ni imposer que l'avance du temps soit manuelle. Un seul `Commit` fige les deux états ; pas de second appel par maillage ni de bascule avec un snapshot en attente. | T0.2 |
+| O1 | Quelle base retenir ? Recommandation : approuver explicitement le `main` local observé `0a5d659dc` (20 commits après `f3f5a777e`) si son adoption est voulue ; sinon indiquer le SHA à utiliser. Ne pas déplacer la branche ni lancer sans accord. **Décidé : recommandation acceptée, 2026-12-17.** | T0.1 |
+| O2 | Quel contrat de lecture du joint ? Recommandation : `TryGetDrawnJoint(int, out Matrix)` (nom et signature proposés), transform modèle par valeur ; dans la portée, le joint réellement dessiné ; sinon la pose courante si valide, `false` sans pose ou pour un index absent. Aucun objet pose mutable ni nouveau registre de noms. **Décidé : recommandation acceptée, 2026-12-17.** | T1.1 |
+| O3 | Valider le choix des getters existants dans la portée (T2.1), avec opt-in explicite non sérialisé lié à l'horloge de la caméra. Un canal de lecture parallèle laisserait les sprites, l'éclairage et les projections directes sur une autre caméra que la vue. Comme dans ADR-0323, les getters lisent l'état présenté dans la portée ; hors portée, horloge désactivée ou piste vidéo, pas de substitution. **Décidé : recommandation acceptée, 2026-12-17.** | T2.1 |
+| O4 | Que dessiner aux limites d'une génération ou si le suivi ne peut pas partager le temps de rendu ? Recommandation : à la coupe prendre la pose entrante et son optique seules, suivre la source effectivement dessinée lorsqu'elle est sur la même horloge (ou fixe), puis figer le dernier décalage logique valide sur perte/incompatibilité sans diagnostic dans `Draw`. À la fin naturelle, garder la dernière pose de la génération sans laisser le suivi vivre au-delà de l'arrêt ; à un arrêt explicite, détachement ou remplacement, retirer le producteur de rendu. Tester le dernier intervalle distinctement du premier rendu de la génération suivante. **Décidé : recommandation acceptée, 2026-12-17.** | T2.2 |
+| O5 | Au-delà du raccord de propriété, faut-il dessiner `CameraShot` à partir de ses propres points suivis ? Recommandation : ne pas inclure un nouvel évaluateur de `CameraShot` dans ce lot. Prouver d'abord le raccord et mesurer le décalage visible du joint lorsque le plan détient la caméra (avec et sans lecture d'ancrage ADR-0333). Si ce décalage impose un changement de comportement des plans, s'arrêter et soumettre cette extension à l'auteur. **Décidé : recommandation acceptée, 2026-12-17.** | T2.2, T3.2 |
+| O6 | Comment choisir la capture synchrone ? Recommandation : un mode opt-in fixé à la création de l'horloge, réservé au propriétaire qui valide après la pose définitive, sans modifier la signature des points d'entrée existants ni imposer que l'avance du temps soit manuelle. Un seul `Commit` fige les deux états ; pas de second appel par maillage ni de bascule avec un snapshot en attente. **Décidé : recommandation acceptée, 2026-12-17.** | T0.2 |
 
 ## Hors périmètre
 
