@@ -116,13 +116,14 @@ Dans une scène 3D de style rétro, un décor peut se trouver plus près de la c
 - Résultat du 2026-12-17 : `dotnet build CasaEngine.Editor.MonoGame.sln --nologo -v:q -clp:ErrorsOnly` réussi (0 erreur) ; tests ciblés (`ComponentEditorInspectorTests`, `GridCompositingGpuTests`, `MeshRenderLayerSerializationTests`, `BackgroundMeshGpuTests`) : 60/60, aucun ignoré, dont le témoin de la grille sur GPU et le cas de transparence existant. Dans une copie locale de `SkinnedAnimationSample`, les deux champs ont été modifiés dans l'inspecteur (priorités statique −4 et squelette 7), annulés, rétablis, sauvegardés puis relus à la réouverture. Play a démarré sans réimport. Les mêmes clics sur recouvrement et acteur seul ont sélectionné respectivement le fond et l'acteur dans les deux modes ; le clic dans la hiérarchie a sélectionné l'acteur. Captures gardées hors dépôt ; fenêtres fermées. Suite complète non lancée (T2.4).
 - Commit : `feat(editor): expose mesh render layer in the inspector`
 
-### ⏳ T2.2 — Ajouter la démo comparative
+### 🧪 T2.2 — Ajouter la démo comparative
 
 - Rôle : Executor. Modèle : Copilot `gpt-6.1-terra`.
 - Objectif : montrer l'effet de la couche à caméra fixe, avec des objets génériques et sans assets externes.
 - Fichiers : nouveau sample dans `CasaEngine.Demos/Demos/`, `CasaEngine.Demos/DemosGame.cs`.
 - Étapes : ajouter deux fonds superposés à priorités distinctes dont une dalle, un acteur, deux effets maillés dont un disque soustractif, et un émetteur de particules avec test Z. Permettre le basculement du fond entre `Default` et `Background` et la comparaison d'un et de deux groupes. Rendre visible à la fois le fragment qui traverse le fond et le fragment qui reste masqué par l'acteur.
 - Validation : construire et lancer la démo ; noter les résultats des modes et du basculement de priorité. Laisser `🧪` si la recette visuelle attend l'auteur.
+- Résultat du 2026-12-17 : `dotnet build CasaEngine.MonoGame.sln --nologo -v:q -clp:ErrorsOnly` réussi (0 erreur) ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --nologo -v:q --filter FullyQualifiedName~BackgroundMeshGpuTests` réussi (16/16, aucun ignoré). Dans la démo, Default masque acteur et effets derrière la dalle ; Background les montre et l'acteur masque les effets. Avec deux groupes, le panneau plus éloigné couvre la dalle si sa priorité est supérieure ; en un groupe ou priorité inversée, la dalle le masque. Basculements au clavier et orbite essayés ; captures comparatives avant/après orbite hors dépôt, fenêtres fermées. Recette visuelle de l'auteur attendue.
 - Commit : `test(demos): add a background layer comparison scene`
 
 ### ⏳ T2.3 — Mesurer le coût du Z temporaire
