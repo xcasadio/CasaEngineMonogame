@@ -148,6 +148,14 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : le test reproduit le passage hors de `Stopped` et l'édition non voulue avant correction. Après, l'Inspector défile sans salir l'asset, reste sur `Stopped` et la commande Restart lance encore l'aperçu ; 16/16 tests ciblés.
 - Commit : `fix(editor): keep particle inspector scrolling out of playback`
 
+### 🧪 T1.5c — Exposer Start Delay dans l'Inspector
+
+- Source : recette S1 de l'auteur du 2026-12-17, étape 7.
+- Objectif : permettre l'édition de `start_delay`, déjà sérialisé par émetteur, avec les mêmes commandes que les autres propriétés.
+- Correction : `Start Delay`, en secondes, apparaît sous `Duration` dans chaque groupe d'émetteur. Il écrit le champ existant par le chemin standard, sans changement de schéma.
+- Résultat : le test échoue avant sur l'absence de ligne, puis vérifie l'édition d'un seul émetteur, l'annulation, le rétablissement et la sauvegarde suivie d'un rechargement. Les deux solutions Debug compilent ; 23/23 tests ciblés pour les trois correctifs. La recette de l'auteur reste à faire.
+- Commit : `fix(editor): expose particle emitter start delay`
+
 ---
 
 ## Phase 2 — S2 : Hierarchy et Timeline éditable

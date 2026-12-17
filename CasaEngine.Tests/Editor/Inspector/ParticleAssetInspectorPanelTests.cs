@@ -254,6 +254,31 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Start_Delay_Is_Editable_Per_Emitter_And_Survives_Save_And_Reload()
+    {
+        var rig = Open();
+        const string id = "emitters/emitter1/startdelay";
+        Assert.Equal("Start Delay", FindNode(rig, id).DisplayName);
+        Assert.Equal(0f, Prop<float>(rig, id).GetValue());
+        Assert.True(Prop<float>(rig, id).TrySetValue(3.5f));
+        Assert.Equal(0f, rig.Emitter(0).StartDelay);
+        Assert.Equal(3.5f, rig.Emitter(1).StartDelay);
+        Assert.Equal("Set Start Delay", Stack().UndoDescription);
+        Assert.True(rig.Panel.IsDirty);
+
+        Stack().Undo();
+        Assert.Equal(0f, Prop<float>(rig, id).GetValue());
+        Assert.False(rig.Panel.IsDirty);
+        Stack().Redo();
+        Assert.Equal(3.5f, Prop<float>(rig, id).GetValue());
+
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out string? error, force: true), error);
+        Assert.True(rig.Panel.ReloadFromDisk());
+        Assert.Equal(3.5f, Prop<float>(rig, id).GetValue());
+        Assert.False(rig.Panel.IsDirty);
+    }
+
+    [Fact]
     public void A_Value_Edit_Is_One_History_Entry_That_Undo_And_Redo_Put_Back()
     {
         var rig = Open();
