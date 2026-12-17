@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Rendering.Shaders;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering.Draw;
 
@@ -68,6 +69,32 @@ public abstract class RenderPass
         ShaderBindCache shaderCache,
         RenderShaderSelector shaderSelector,
         RenderStats stats)
+        => DrawItem(in item, in context, stateCache, shaderCache, shaderSelector, stats, null, null);
+
+    internal static void DrawBackgroundItem(
+        in RenderItem item,
+        in RenderContext context,
+        RenderStateCache stateCache,
+        ShaderBindCache shaderCache,
+        RenderShaderSelector shaderSelector,
+        BackgroundMeshPass pass,
+        bool transparent)
+    {
+        var depth = transparent ? DepthStencilState.DepthRead : DepthStencilState.Default;
+        var rasterizer = pass.GetRasterizer(item.CompiledMaterial?.RasterizerState
+            ?? item.Material.RasterizerState ?? RasterizerState.CullCounterClockwise);
+        DrawItem(in item, in context, stateCache, shaderCache, shaderSelector, context.Stats, depth, rasterizer);
+    }
+
+    private static void DrawItem(
+        in RenderItem item,
+        in RenderContext context,
+        RenderStateCache stateCache,
+        ShaderBindCache shaderCache,
+        RenderShaderSelector shaderSelector,
+        RenderStats stats,
+        DepthStencilState depth,
+        RasterizerState rasterizer)
     {
         var resolvedShader = shaderSelector.Resolve(in item);
         var shader = resolvedShader.Shader;
@@ -75,7 +102,7 @@ public abstract class RenderPass
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
 
-        stateCache.Apply(device, item, stats);
+        stateCache.Apply(device, in item, depth, rasterizer, stats);
         if (item.Material.RequiresMaterialTechniqueSelection(
             resolvedShader.TechniqueSelectedBySelector,
             in context,
@@ -87,12 +114,24 @@ public abstract class RenderPass
         item.Material.Bind(shader, in context, item.World);
         shader.SetParameter(ShaderParameterNames.ReceiveShadows, item.EffectiveReceiveShadows ? 1.0f : 0.0f);
         item.PropertyOverrides?.Apply(shader, context.Stats);
+        if (depth is not null && item.PropertyOverrides is { IsEmpty: false })
+        {
+            // A background draw must not reactivate atlas sampling through a per-instance override.
+            shader.SetParameter(ShaderParameterNames.ReceiveShadows, 0f);
+            shader.SetParameter(ShaderParameterNames.ActiveShadowLightCount, 0f);
+            shader.SetTextureParameter(ShaderParameterNames.ShadowMapTexture, null, context.Stats);
+        }
 
         if (item.SubMesh is { } sub)
         {
             for (int p = 0; p < shader.PassCount; p++)
             {
                 shader.ApplyPass(p);
+                if (depth is not null)
+                {
+                    device.DepthStencilState = depth;
+                    device.RasterizerState = rasterizer;
+                }
                 device.DrawIndexedPrimitives(item.Mesh.PrimitiveType,
                     sub.VertexOffset, sub.IndexStart, sub.PrimitiveCount);
             }
@@ -103,6 +142,11 @@ public abstract class RenderPass
             for (int p = 0; p < shader.PassCount; p++)
             {
                 shader.ApplyPass(p);
+                if (depth is not null)
+                {
+                    device.DepthStencilState = depth;
+                    device.RasterizerState = rasterizer;
+                }
                 device.DrawIndexedPrimitives(item.Mesh.PrimitiveType, 0, 0, primCount);
             }
         }

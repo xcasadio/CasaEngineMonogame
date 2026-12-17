@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Rendering.Draw;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering;
@@ -67,7 +68,15 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         long worldDrawStartTimestamp = Stopwatch.GetTimestamp();
 
         // 1. Enqueue world geometry into renderer queues.
-        view.World.Draw(in frame);
+        try
+        {
+            view.World.Draw(in frame);
+        }
+        catch
+        {
+            ClearMeshSubmissions(renderers);
+            throw;
+        }
 
         view.RenderStats.WorldDrawCpuMilliseconds += GetElapsedMilliseconds(worldDrawStartTimestamp);
 
@@ -109,6 +118,8 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         {
             int lastMeshRenderer = -1;
             int lastStaticRenderer = -1;
+            BackgroundMeshPass backgroundPass = null;
+            bool pictureDrawn = frame.ViewSkyDrawn;
             for (int i = 0; i < renderers.Count; i++)
             {
                 var renderer = renderers[i];
@@ -120,7 +131,21 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                     {
                         lastStaticRenderer = i;
                     }
+
+                    backgroundPass ??= renderer switch
+                    {
+                        StaticMeshRendererComponent { HasBackgroundMeshes: true } mesh => mesh.BackgroundPass,
+                        SkinnedMeshRendererComponent { HasBackgroundMeshes: true } mesh => mesh.BackgroundPass,
+                        _ => null,
+                    };
                 }
+            }
+
+            var sceneFrame = frame;
+            bool picturesFlushedEarly = false;
+            if (backgroundPass is not null)
+            {
+                backgroundPass.ValidateSurface(graphicsDevice, view.ClearDepthBuffer && !frame.PreserveSceneDepth);
             }
 
             for (int i = 0; i < renderers.Count; i++)
@@ -137,12 +162,28 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                     continue;
                 }
 
+                if (backgroundPass is not null && renderer is (StaticMeshRendererComponent or SkinnedMeshRendererComponent))
+                {
+                    try
+                    {
+                        DrawBackgroundMeshes(graphicsDevice, view, in frame, renderers, backgroundPass, i, lastMeshRenderer,
+                            lastStaticRenderer, pictureDrawn, skipPostTonemapRenderers);
+                        picturesFlushedEarly = true;
+                        sceneFrame = frame with { BackgroundMeshesComposited = true };
+                    }
+                    finally
+                    {
+                        backgroundPass.Clear();
+                        backgroundPass = null;
+                    }
+                }
+
                 if (renderer is StaticMeshRendererComponent staticRenderer)
                 {
                     staticRenderer.ViewTransparentQueue = transparentQueue;
                     try
                     {
-                        renderer.Flush(in frame, view.RenderStats);
+                        renderer.Flush(in sceneFrame, view.RenderStats);
                     }
                     finally
                     {
@@ -163,6 +204,14 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                         transparentQueue.RetainSkinnedShadowCasters = false;
                     }
                 }
+                else if (renderer is ViewBackgroundRendererComponent picture)
+                {
+                    if (!picturesFlushedEarly)
+                    {
+                        renderer.Flush(in frame, view.RenderStats);
+                        pictureDrawn |= picture.DrewBackground;
+                    }
+                }
                 else
                 {
                     renderer.Flush(in frame, view.RenderStats);
@@ -180,9 +229,72 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                 drawBeforeMeshTransparency?.Invoke(graphicsDevice, view, frame);
             }
         }
+        catch
+        {
+            ClearMeshSubmissions(renderers);
+            throw;
+        }
         finally
         {
             transparentQueue.Clear();
+        }
+    }
+
+    private static void DrawBackgroundMeshes(
+        GraphicsDevice device, RenderView view, in RenderFrame frame, IReadOnlyList<IViewFlushableRenderer> renderers,
+        BackgroundMeshPass pass, int firstMesh, int lastMesh, int lastStatic, bool pictureDrawn, bool skipPostTonemapRenderers)
+    {
+        for (int i = firstMesh; i <= lastMesh; i++)
+        {
+            var renderer = renderers[i];
+            if (skipPostTonemapRenderers && renderer is IPostTonemapRenderer)
+            {
+                continue;
+            }
+
+            switch (renderer)
+            {
+                case StaticMeshRendererComponent { HasBackgroundMeshes: true } mesh:
+                    mesh.CollectBackground(pass, in frame);
+                    break;
+                case SkinnedMeshRendererComponent { HasBackgroundMeshes: true } mesh:
+                    mesh.CollectBackground(pass, in frame);
+                    break;
+            }
+        }
+
+        for (int i = firstMesh + 1; i < renderers.Count; i++)
+        {
+            if (renderers[i] is ViewBackgroundRendererComponent picture)
+            {
+                picture.Flush(in frame, view.RenderStats);
+                pictureDrawn |= picture.DrewBackground;
+            }
+        }
+
+        if (!pictureDrawn && lastStatic >= 0)
+        {
+            ((StaticMeshRendererComponent)renderers[lastStatic]).DrawBackgroundSky(in frame, view.RenderStats);
+        }
+        pass.Draw(device, in frame, view.RenderStats);
+    }
+
+    private static void ClearMeshSubmissions(IReadOnlyList<IViewFlushableRenderer> renderers)
+    {
+        for (int i = 0; i < renderers.Count; i++)
+        {
+            switch (renderers[i])
+            {
+                case StaticMeshRendererComponent mesh:
+                    mesh.ClearSubmissions();
+                    break;
+                case SkinnedMeshRendererComponent mesh:
+                    mesh.ClearSubmissions();
+                    break;
+                case ViewBackgroundRendererComponent picture:
+                    picture.ClearSubmission();
+                    break;
+            }
         }
     }
 

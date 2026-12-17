@@ -349,6 +349,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0337](0337-visual-effect-editor-workspace.md) | Visual effect editor workspace | Proposed | 2026-12-16 |
 | [ADR-0338](0338-bound-mesh-opacity-defaults-to-alpha-blending.md) | Bound mesh opacity defaults to alpha blending | Proposed | 2026-12-17 |
 | [ADR-0339](0339-composite-the-editor-ground-grid-before-mesh-transparency.md) | Composite the editor ground grid before mesh transparency | Proposed | 2026-12-17 |
+| [ADR-0340](0340-background-mesh-render-layer.md) | Background mesh render layer | Proposed | 2026-12-17 |
 | [ADR-0341](0341-instrument-the-first-world-update.md) | Instrument the first world update | Proposed | 2026-12-17 |
 | [ADR-0342](0342-read-joints-and-camera-tracks-at-render-time.md) | Read joints and camera tracks at render time | Proposed | 2026-12-17 |
 

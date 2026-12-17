@@ -316,6 +316,18 @@ white ambient light alone shades the scene, so each surface shows its vertex col
 Start it with `CASAENGINE_START_DEMO=Mesh blend modes`; add `CASAENGINE_CAPTURE_SCREENSHOT_PATH` to capture a frame and
 exit.
 
+## Background Layer demo
+
+Start with `CASAENGINE_START_DEMO=Background Layer`. Procedural geometry and particles need no imported assets.
+Space toggles Default/Background, I switches one/two groups, and R reverses priorities. Orbit the camera with
+Alt and left drag. In Background, the actor and the additive bar, subtractive disc and depth-tested particles
+appear over the nearer slab; the actor still hides the effects. With two groups the panel can cover the slab
+despite being farther away; with one group the nearer slab wins.
+
+For repeatable captures or measurements, set `CASAENGINE_BACKGROUND_DEMO_MODE` to `default`, `one`, `two`,
+or `reverse`, and `CASAENGINE_BACKGROUND_DEMO_VIEW` to `front` or `side`. The defaults are `default` and
+`front`. `CASAENGINE_CAPTURE_SCREENSHOT_PATH` captures a frame and exits.
+
 ## Static model vertex colours demo
 
 Two copies of an imported static model (`StaticModelVertexColorsDemo.cs`, ADR-0299), shown in the Rendering theme after the
