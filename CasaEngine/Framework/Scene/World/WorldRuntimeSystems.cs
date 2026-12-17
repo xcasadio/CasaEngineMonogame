@@ -87,21 +87,32 @@ public sealed class WorldRuntimeSystems
         }
     }
 
+    /// <summary>Creates a clock with deferred skinned pose capture (ADR-0323).</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="nominalStepSeconds"/> is not a positive finite number.</exception>
+    public RenderInterpolationClock CreateRenderInterpolationClock(double nominalStepSeconds)
+    {
+        return CreateRenderInterpolationClock(nominalStepSeconds, captureSkinnedPosesSynchronously: false);
+    }
+
     /// <summary>
     /// Creates a render interpolation clock for a logic that steps every <paramref name="nominalStepSeconds"/> seconds
     /// (ADR-0323). The world advances it with the time of each of its updates unless its
     /// <see cref="RenderInterpolationClock.AdvancesWithWorld"/> is false; the game opens its render scope around drawing.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="nominalStepSeconds"/> is not a positive finite number.</exception>
-    public RenderInterpolationClock CreateRenderInterpolationClock(double nominalStepSeconds)
+    /// <param name="nominalStepSeconds">The step of the logic, used as the interval until two steps were committed.</param>
+    /// <param name="captureSkinnedPosesSynchronously">
+    /// Capture skinned poses at the root commit. Use only if logic finalizes the root and skeleton before each commit and reset.
+    /// </param>
+    public RenderInterpolationClock CreateRenderInterpolationClock(double nominalStepSeconds, bool captureSkinnedPosesSynchronously)
     {
-        var clock = new RenderInterpolationClock(nominalStepSeconds);
+        var clock = new RenderInterpolationClock(nominalStepSeconds, captureSkinnedPosesSynchronously);
         _renderInterpolationClocks.Add(clock);
         return clock;
     }
 
     /// <summary>
-    /// Unregisters a clock created by <see cref="CreateRenderInterpolationClock"/>: the world no longer advances nor draws it.
+    /// Unregisters a clock created by <see cref="CreateRenderInterpolationClock(double)"/>: the world no longer advances nor draws it.
     /// Released while it is drawn, its render scope is closed at once, so it never stays open for the logic.
     /// </summary>
     /// <exception cref="ArgumentException">The clock was not created by this world, or was already released.</exception>

@@ -1,7 +1,7 @@
 # Demos: what to check by eye
 
 > **Status:** Implemented
-> **Verified against:** `225eafe42`
+> **Verified against:** `225eafe42`; driven camera demo in [T3.1](../tasks/render-time-reads-tasks.md#phase-3--démo-documentation-et-vérification)
 > **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -105,47 +105,45 @@ in and out over 8 s.
 
 ## Cutscene driven camera demo
 
-Launch it with `CASAENGINE_START_DEMO="Cutscene driven camera demo"`, from `CasaEngine.Demos/`. One cutscene, built in code, is
-played by a director on a game-driven clock (`WorldRuntimeSystems.CreateCutsceneDirector(15)`, advanced by the demo with
-`CutsceneDirector.Step()`): the model runs three metres per second along -Z while a looping `Run` clip plays (`MoveBy`), an
-instant `MoveBy` (`seconds` 0) jumps it three metres to its right and turns it by -90 degrees (`turn_degrees`, ADR-0327), and it
-runs four metres on in its new direction. One camera, with no track of its own, plays three `PlayCameraTrack` pieces back to
-back, each naming its track with `track` (ADR-0326): `driven_side_tracking` (a tracking shot beside the model),
-`driven_follow_orbit` (offsets from the head bone, with `follow` and `bone`, that swing a quarter turn around the model after its
-jump) and `driven_front_hold` (a shot from in front). The director poses the camera at its own steps, after the model of the
-same step (ADR-0325). The three tracks are `Content/Cameras/driven_*.cameratrack`, catalogued by name.
+Choose it under **Cutscenes**, or launch with `CASAENGINE_START_DEMO="Cutscene driven camera demo"` from `CasaEngine.Demos/`.
+The demo runs at 15 logic steps per second and targets 60 drawn frames per second (the HUD shows the measured rate).
+Space restarts the current mode, S stops it, and R switches modes and restarts. Completed plays restart after a short pause.
+M toggles only the camera's render-time track sample (on by default in this demo). I toggles all render interpolation
+independently, to show the logic steps directly.
 
-- Space restarts the play, S stops it where it is, I (`Ik.Toggle`) turns the render interpolation off and on. The play starts
-  again by itself 20 steps after it has completed. The demo attaches the camera root to the render interpolation clock (the
-  director attaches the model), advances the clock with the time of its frame and commits it right after its steps, with no
-  dependency on the update of the world.
-- Check: the three pieces follow each other with no pause and no repeated or missing frame at the cuts (steps 0, 31 and 77); in
-  piece 2 the camera stays behind the head and does not shake against the model, including at the jump (the model lands to its
-  right and faces that way at once, and the camera, which follows its head, goes with it, then swings round to stay behind it);
-  piece 3 shows the model run toward the camera. Interpolation on: smooth motion, the cuts stay cuts (no slide at the start of a
-  piece or at the jump). Interpolation off (I): whole steps, 15 per second.
-- The on-screen text gives the step, the logic position of the model, its turn in degrees (0, then -90 after the jump) and the
-  position of the camera; the log holds `[CutsceneDrivenCameraDemo]` lines: `'piece 1: tracking shot'` at step 0,
-  `'piece 2: follows the head'` at step 31, `'jump'` at step 45 and `'piece 3: from in front'` at step 77, at each play.
-  Checked on 2026-12-14 by five launches of 3 s to 6 s with a screen capture each (steps 15, 45, 57, 69 and 85), no warning or
-  error in the log. The smoothness, on and off, and the cuts are still to be seen by eye.
+- **Driven (default):** the model runs six metres in three seconds, jumps three metres sideways and turns -90 degrees
+  with an instant `MoveBy`, then runs four metres in its new direction. One camera plays three named tracks in sequence:
+  `driven_side_tracking`, `driven_follow_orbit` (head follow) and `driven_front_hold`. Check the cyan reticle on the head
+  in all three views. Watch the follow through the jump at step 45 and the cuts into the second and third pieces at
+  steps 31 and 77; no frame should slide from the outgoing view into the new one. Restart with M off to compare the
+  earlier camera path while still drawing the interpolated model. The director poses the camera after the model; the
+  demo commits that step on their shared clock with synchronous skinned pose capture.
+- **Standalone (R):** the camera plays its own `driven_demo_optics` Hermite track independently of the director. Watch
+  the initial zoom in followed by a zoom out, and distant scenery leaving and returning as the far plane changes.
+  The HUD lists the drawn and logic FOV (degrees), near plane and far plane. With M on, the drawn optics vary between
+  logic steps; with M off, they hold the logic values but the reticle still projects the drawn head. All tracks use
+  the existing `.cameratrack` format under `Content/Cameras/`.
+- For captures, use `CASAENGINE_DRIVEN_CAMERA_STANDALONE=1` to start in standalone mode or
+  `CASAENGINE_DRIVEN_CAMERA_RENDER_SAMPLE=0` to start without the camera opt-in, together with the usual
+  `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`. Use a live pass to judge fluidity
+  and the cuts; a single image shows only the state at capture.
 
 ## Cutscene camera shot demo
 
 Launch it with `CASAENGINE_START_DEMO="Cutscene camera shot demo"`, from `CasaEngine.Demos/`. Two skinned characters (one idle, one
 running in place) are framed by `CameraShot` actions (ADR-0328) in one cutscene built in code, played by a director on a
-game-driven clock (15 steps per second, advanced by the demo with `CutsceneDirector.Step()`). Shot 1 is a cut on the first character
-(step 0), shot 2 an ease of 2 s to the second character (step 23), shot 3 follows the right hand of the second character with the
-focus while the eye moves in a line and reads its anchor once (step 68), and shot 4 is a damped return to a fixed rest pose whose
-half-life is one step, so the gap to the rest eye is halved at every step (step 128). The play starts again by itself 20 steps
+game-driven clock (5 steps per second, advanced by the demo with `CutsceneDirector.Step()`). Shot 1 cuts to the first character
+(step 0), shot 2 eases to the second character over 2 s (step 8), shot 3 follows the right hand of the second character with the
+focus while the eye moves in a line and reads its anchor once (step 23), and shot 4 is a damped return to a fixed
+rest pose (step 43). Its half-life is one step, so the gap to the rest eye halves at every step. The play starts again by itself 20 steps
 after it has completed.
 
-- Space restarts the play, S stops it where it is, I (`Ik.Toggle`) turns the render interpolation off and on.
+- Space restarts the play and alternates clip anchor sampling (not track sampling), S stops it where it is, I (`Ik.Toggle`)
+  turns the render interpolation off and on.
 - Check: the cut at step 0 is a cut (no slide); the ease starts and ends slowly; in shot 3 the focus follows the swinging hand;
   in shot 4 the on-screen gap to the rest eye halves from step to step (interpolation off, I, shows it step by step) until the camera
   lands on the rest pose. The log holds `[CutsceneCameraShotDemo]` lines for the four shots and `'at rest'`.
-- Checked on 2026-12-14 by one launch with a screen capture at about 9 s (step 135, shot 4 in progress, gap 0.09), nothing on
-  stdout. Seen and accepted by the author on 2026-12-15.
+- The original demo was seen and accepted by the author on 2026-12-15.
 
 ## Visual effect asset demo
 

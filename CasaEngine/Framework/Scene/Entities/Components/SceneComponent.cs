@@ -35,7 +35,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         get
         {
-            var result = LocalTransform.LocalMatrixWithScale;
+            var result = TryGetPresentedLocalMatrix(out var presented)
+                ? Matrix.CreateScale(LocalScale) * presented
+                : LocalTransform.LocalMatrixWithScale;
 
             if (Parent != null)
             {
@@ -55,7 +57,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         get
         {
-            var result = LocalTransform.LocalMatrixWithScale;
+            var result = TryGetPresentedLocalMatrix(out var presented)
+                ? Matrix.CreateScale(LocalScale) * presented
+                : LocalTransform.LocalMatrixWithScale;
 
             if (Parent != null)
             {
@@ -71,24 +75,28 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    public Matrix WorldMatrixNoScale
+    public Matrix WorldMatrixNoScale => ComposeWorldMatrixNoScale(
+        TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale);
+
+    internal virtual bool TryGetPresentedLocalMatrix(out Matrix matrix)
     {
-        get
+        matrix = default;
+        return false;
+    }
+
+    internal Matrix ComposeWorldMatrixNoScale(Matrix local)
+    {
+        if (Parent != null)
         {
-            var result = LocalTransform.LocalMatrixNoScale;
-
-            if (Parent != null)
-            {
-                result *= Parent.WorldMatrixNoScale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                result *= Owner.Parent.RootComponent.WorldMatrixNoScale;
-            }
-
-            return result;
+            local *= Parent.WorldMatrixNoScale;
         }
+
+        if (Owner?.Parent?.RootComponent != null)
+        {
+            local *= Owner.Parent.RootComponent.WorldMatrixNoScale;
+        }
+
+        return local;
     }
 
     public Matrix WorldInvertTransposeMatrix => WorldMatrixWithScale.Invert().Transpose();
@@ -115,6 +123,11 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         get
         {
+            if (TryGetPresentedLocalMatrix(out var presented))
+            {
+                return ComposeWorldMatrixNoScale(presented).Translation;
+            }
+
             var position = LocalPosition;
 
             if (Parent != null)
@@ -151,6 +164,11 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         get
         {
+            if (TryGetPresentedLocalMatrix(out var presented))
+            {
+                return Quaternion.CreateFromRotationMatrix(ComposeWorldMatrixNoScale(presented));
+            }
+
             var orientation = LocalOrientation;
 
             if (Parent != null)
@@ -355,7 +373,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         RenderInterpolationClock clock = RenderInterpolationClock;
         if (clock != null)
         {
-            DetachRenderInterpolation();
+            DetachLocalRenderInterpolation();
         }
 
         if (_localTransform != null)
@@ -374,8 +392,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         if (clock != null)
         {
             // Already validated when it was attached: the new transform takes the attachment over as it is.
-            clock.Attach(_localTransform.AttachRenderScope(clock));
-            RenderInterpolationClock = clock;
+            AttachRenderInterpolationCore(clock);
         }
     }
 
@@ -405,8 +422,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
         ThrowIfARenderProjectionMovesAway();
 
-        clock.Attach(_localTransform.AttachRenderScope(clock));
-        RenderInterpolationClock = clock;
+        AttachRenderInterpolationCore(clock);
     }
 
     // A render projection that derives or snaps its place does it in Update from the logic position of the root: drawn under
@@ -439,9 +455,19 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return false;
         }
 
+        AttachRenderInterpolationCore(clock);
+        return true;
+    }
+
+    private void AttachRenderInterpolationCore(RenderInterpolationClock clock)
+    {
         clock.Attach(_localTransform.AttachRenderScope(clock));
         RenderInterpolationClock = clock;
-        return true;
+        OnRenderInterpolationClockChanged(null);
+        if (clock.CaptureSkinnedPosesSynchronously)
+        {
+            RefreshSkinnedRenderPoses(detach: false);
+        }
     }
 
     private string FindRenderInterpolationRefusal()
@@ -513,14 +539,28 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return;
         }
 
+        if (RenderInterpolationClock.CaptureSkinnedPosesSynchronously)
+        {
+            RefreshSkinnedRenderPoses(detach: true);
+        }
+
+        DetachLocalRenderInterpolation();
+    }
+
+    private void DetachLocalRenderInterpolation()
+    {
         var state = _localTransform.DetachRenderScope();
         if (state != null)
         {
             RenderInterpolationClock.Detach(state);
         }
 
+        var previousClock = RenderInterpolationClock;
         RenderInterpolationClock = null;
+        OnRenderInterpolationClockChanged(previousClock);
     }
+
+    internal virtual void OnRenderInterpolationClockChanged(RenderInterpolationClock previousClock) { }
 
     /// <summary>
     /// Draws this component at its current logic state until the next step, without interpolating from the state before:
@@ -529,46 +569,53 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// </summary>
     public void ResetInterpolation()
     {
-        _localTransform?.ResetRenderInterpolation();
+        ResetTransformInterpolation();
+        RefreshSkinnedRenderPoses(detach: false);
+    }
 
+    private void RefreshSkinnedRenderPoses(bool detach)
+    {
         var owner = Owner;
         if (owner == null || !ReferenceEquals(owner.RootComponent, this))
         {
             return;
         }
 
-        ResetSkinnedRenderPoses(this);
+        RefreshSkinnedRenderPoses(this, detach);
         var components = owner.ComponentList;
         for (int index = 0; index < components.Count; index++)
         {
             if (components[index] is SceneComponent sceneComponent)
             {
-                ResetSkinnedRenderPoses(sceneComponent);
-            }
-            else if (components[index] is SkinnedMeshComponent skinnedMesh)
-            {
-                skinnedMesh.ResetRenderPose();
+                RefreshSkinnedRenderPoses(sceneComponent, detach);
             }
         }
     }
 
     // A skinned mesh of the entity, its component list or the scene children of the root, draws on the root's clock.
-    private static void ResetSkinnedRenderPoses(SceneComponent component)
+    private static void RefreshSkinnedRenderPoses(SceneComponent component, bool detach)
     {
         if (component is SkinnedMeshComponent skinnedMesh)
         {
-            skinnedMesh.ResetRenderPose();
+            if (detach)
+            {
+                skinnedMesh.ReleaseSynchronousRenderPose();
+            }
+            else
+            {
+                skinnedMesh.ResetRenderPose();
+            }
         }
 
         var children = component.Children;
         for (int index = 0; index < children.Count; index++)
         {
-            ResetSkinnedRenderPoses(children[index]);
+            RefreshSkinnedRenderPoses(children[index], detach);
         }
     }
 
     /// <summary>Draws this component's transform at its current logic state until the next step; its skeletons are left as they are.</summary>
-    internal void ResetTransformInterpolation()
+    internal virtual void ResetTransformInterpolation()
     {
         _localTransform?.ResetRenderInterpolation();
     }

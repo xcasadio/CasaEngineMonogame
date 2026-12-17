@@ -723,6 +723,15 @@ public sealed class CutsceneDirector
         // The bindings, the parameters and the recorded poses end with their play, before a handler can start the next one with its own.
         // So do the camera tracks it drives: nothing of a stopped or ended play poses the camera (the coroutines of those plays
         // give the tracks back as they finish).
+        for (int index = 0; index < _drivenCameraTracks.Count; index++)
+        {
+            var driven = _drivenCameraTracks[index];
+            if (driven.PlayToken == _playToken && driven.Track.PlayGeneration == driven.Generation)
+            {
+                driven.Track.ReleaseRenderSource();
+            }
+        }
+
         _drivenCameraTracks.Clear();
         if (state == CutsceneRuntimeState.Completed && _cameraShots.Count > 0)
         {
@@ -840,6 +849,9 @@ public sealed class CutsceneDirector
         {
             track.Stop();
         }
+
+        // A naturally ended track can still present its final interval, but a shot takes the camera immediately.
+        camera.SetTrackRenderSource(null);
 
         CameraShotRuntime shot = null;
         for (int index = 0; index < _cameraShots.Count; index++)

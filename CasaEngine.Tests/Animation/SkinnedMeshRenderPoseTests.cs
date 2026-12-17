@@ -110,6 +110,187 @@ public sealed class SkinnedMeshRenderPoseTests
     }
 
     [Fact]
+    public void DrawnJoint_ComposesTheInterpolatedHierarchyAndMatchesThePalette()
+    {
+        var mesh = CreateRotatingJointActor();
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        mesh.PlayAnimation(0, false);
+        mesh.AttachRenderInterpolation(clock);
+        clock.Commit();
+        clock.Advance(Step);
+        mesh.SeekAnimation(1f);
+        clock.Commit();
+        var renderPose = GetRenderPose(mesh);
+        var logicJoint = mesh.CurrentModelPose.GetTransform(1);
+        var inverseBind = mesh.SkeletonDefinition.GetInverseBindMatrix(1);
+
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            float alpha = quarter / 4f;
+            Assert.Equal(alpha, clock.Alpha);
+            var expected = Matrix.CreateTranslation(2f, 0f, 0f) * Matrix.CreateRotationZ(alpha * MathHelper.PiOver2);
+            clock.OpenRenderScope();
+            try
+            {
+                Assert.True(mesh.TryGetDrawnJoint(1, out var beforePalette));
+                AssertMatrixNear(expected, beforePalette);
+                AssertMatrixNear(inverseBind * beforePalette, renderPose.SkinningPalette[1]);
+                beforePalette.Translation = Vector3.Zero;
+                Assert.True(mesh.TryGetDrawnJoint(1, out var afterPalette));
+                AssertMatrixNear(expected, afterPalette);
+                Assert.Equal(logicJoint, mesh.CurrentModelPose.GetTransform(1));
+            }
+            finally
+            {
+                clock.CloseRenderScope();
+            }
+
+            clock.Advance(Step / 4d);
+        }
+    }
+
+    [Fact]
+    public void DrawnJoint_UsesExplicitRenderTimeAndResetWithoutChangingLogic()
+    {
+        var mesh = CreateCompensatedActor();
+        mesh.PlayAnimation(0, false);
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        mesh.AttachRenderInterpolation(clock);
+        int events = 0;
+        mesh.AnimationEventTriggered += _ => events++;
+        mesh.DriveAnimation(0.25f, 0.25f);
+        Assert.Equal(1, events);
+        var logicPose = mesh.CurrentModelPose;
+        var logicJoint = logicPose.GetTransform(0);
+        Assert.Equal(3f, logicJoint.Translation.X);
+
+        mesh.SetRenderAnimationTime(0.75f);
+        clock.Commit();
+        clock.Advance(Step);
+        AssertDrawnPair(clock, mesh, -6f, 9f);
+
+        mesh.SetRenderAnimationTime(0.5f);
+        mesh.ResetInterpolation();
+        AssertDrawnPair(clock, mesh, -6f, 6f);
+
+        Assert.True(mesh.TryGetDrawnJoint(0, out var outsideScope));
+        Assert.Equal(logicJoint, outsideScope);
+        Assert.Same(logicPose, mesh.CurrentModelPose);
+        Assert.Equal(logicJoint, mesh.CurrentModelPose.GetTransform(0));
+        Assert.Equal(0.25f, mesh.AnimationTimeSeconds);
+        Assert.Equal(1, events);
+    }
+
+    [Fact]
+    public void DrawnJoint_HandlesInvalidIndicesMissingPoseAndDeferredAttachment()
+    {
+        var mesh = new SkinnedMeshComponent();
+        _ = new Entity { RootComponent = mesh };
+        var clock = new RenderInterpolationClock(Step);
+        mesh.AttachRenderInterpolation(clock);
+        clock.OpenRenderScope();
+        try
+        {
+            Assert.False(mesh.TryGetDrawnJoint(0, out _));
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+
+        mesh.SkinnedMesh = CreateCompensatedMesh();
+        mesh.PlayAnimation(0, false);
+        mesh.SeekAnimation(0.5f);
+        var logicJoint = mesh.CurrentModelPose.GetTransform(0);
+        Assert.True(mesh.TryGetDrawnJoint(0, out var outsideScope));
+        Assert.Equal(logicJoint, outsideScope);
+        Assert.Null(GetRenderPose(mesh));
+
+        clock.OpenRenderScope();
+        try
+        {
+            Assert.False(mesh.TryGetDrawnJoint(-1, out _));
+            Assert.False(mesh.TryGetDrawnJoint(1, out _));
+            Assert.True(mesh.TryGetDrawnJoint(0, out var drawn));
+            Assert.Equal(logicJoint, drawn);
+            Assert.Equal(drawn, GetRenderPose(mesh).SkinningPalette[0]);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+
+        mesh.DetachRenderInterpolation();
+        mesh.SeekAnimation(0.25f);
+        clock.OpenRenderScope();
+        try
+        {
+            Assert.True(mesh.TryGetDrawnJoint(0, out var detached));
+            Assert.Equal(mesh.CurrentModelPose.GetTransform(0), detached);
+            Assert.NotEqual(logicJoint, detached);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+    }
+
+    [Fact]
+    public void FirstAndRepeatedDrawnJointReads_AllocateNothingAcrossScopesAndResets()
+    {
+        var mesh = CreateRotatingJointActor();
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        mesh.PlayAnimation(0, false);
+        mesh.AttachRenderInterpolation(clock);
+        clock.Commit();
+
+        Assert.Equal(2400, ReadManyScopes());
+        long before = AllocationWindow.Start();
+        int reads = ReadManyScopes();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(2400, reads);
+        Assert.Equal(0, allocated);
+
+        int ReadManyScopes()
+        {
+            int successfulReads = 0;
+            for (int frame = 0; frame < 1200; frame++)
+            {
+                int quarter = frame % 5;
+                if (quarter == 0)
+                {
+                    mesh.SetRenderAnimationTime(frame % 10 == 0 ? 0f : 1f);
+                    clock.Commit();
+                }
+
+                if (frame % 50 == 25)
+                {
+                    mesh.SetRenderAnimationTime(0.5f);
+                    mesh.ResetInterpolation();
+                }
+
+                clock.OpenRenderScope();
+                if (mesh.TryGetDrawnJoint(1, out _))
+                {
+                    successfulReads++;
+                }
+                if (mesh.TryGetDrawnJoint(1, out _))
+                {
+                    successfulReads++;
+                }
+                clock.CloseRenderScope();
+                if (quarter < 4)
+                {
+                    clock.Advance(Step / 4d);
+                }
+            }
+
+            return successfulReads;
+        }
+    }
+
+    [Fact]
     public void TheRenderPose_NeverChangesTheStateOfTheAnimation()
     {
         var plain = CreateRuntime();
@@ -431,7 +612,259 @@ public sealed class SkinnedMeshRenderPoseTests
         Assert.Equal(0, clock.AttachedCount);
     }
 
-    private static SkinnedMeshRenderPose GetRenderPose(SkinnedMeshComponent component)
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void TwoCommitsAcrossAClipChange_KeepTheirRootAndJointTogetherOnlyInSynchronousMode(bool synchronous, bool sampleFirst)
+    {
+        var mesh = CreateCompensatedActor();
+        var clock = synchronous
+            ? new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true)
+            : new RenderInterpolationClock(Step);
+        mesh.AttachRenderInterpolation(clock);
+        if (!synchronous)
+        {
+            mesh.Update(0f);
+            DrawnX(clock, GetRenderPose(mesh));
+        }
+
+        CommitCompensatedMove(clock, mesh, sampleFirst);
+        clock.Advance(Step);
+        mesh.Position = new Vector3(6f, 0f, 0f);
+        mesh.PlayAnimation(1, false);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, fromRootX: 0f, toRootX: 6f, fromJointX: synchronous ? 6f : 0f, toJointX: 0f);
+        Assert.Equal(6f, mesh.WorldMatrixWithScale.Translation.X + mesh.CurrentModelPose.GetTransform(0).Translation.X);
+    }
+
+    [Theory]
+    [InlineData(Step, 0f)]
+    [InlineData(Step / 2f, -3f)]
+    [InlineData(0f, -6f)]
+    public void SynchronousAttachment_KeepsItsPoseThroughUnrenderedCommits(double delay, float fromRootX)
+    {
+        var mesh = CreateCompensatedActor();
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        mesh.AttachRenderInterpolation(clock);
+        CommitCompensatedMove(clock, mesh);
+
+        clock.Advance(delay);
+        mesh.Position = new Vector3(6f, 0f, 0f);
+        mesh.PlayAnimation(1, false);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, fromRootX, 6f, 6f - fromRootX, 0f);
+    }
+
+    [Fact]
+    public void SynchronousAttachment_DoesNotDeferItsInitialPoseUntilTheFirstDraw()
+    {
+        var mesh = CreateCompensatedActor();
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        mesh.AttachRenderInterpolation(clock);
+        CommitCompensatedMove(clock, mesh);
+
+        AssertDrawnInterval(clock, mesh, -6f, 0f, 12f, 6f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SynchronousReset_CapturesThePlacementAndConsumesItsRenderTime(bool replaceStateBeforeReset)
+    {
+        var mesh = CreateCompensatedActor();
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        mesh.AttachRenderInterpolation(clock);
+        CommitCompensatedMove(clock, mesh);
+
+        mesh.Position = new Vector3(3f, 0f, 0f);
+        mesh.SetRenderAnimationTime(0.25f);
+        if (replaceStateBeforeReset)
+        {
+            mesh.PlayAnimation(0, false);
+            mesh.SeekAnimation(0.25f);
+        }
+        mesh.ResetInterpolation();
+
+        mesh.Position = Vector3.Zero;
+        mesh.SeekAnimation(0.5f);
+        AssertDrawnPair(clock, mesh, 3f, 3f);
+
+        clock.Advance(Step);
+        clock.Commit();
+        AssertDrawnInterval(clock, mesh, 3f, 0f, 3f, 6f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ANewSynchronousRuntime_StartsFromTheRootOfItsFirstPose(bool replace)
+    {
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = replace ? CreateCompensatedMesh() : null };
+        _ = new Entity { RootComponent = mesh };
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        mesh.AttachRenderInterpolation(clock);
+        clock.Commit();
+        var oldPose = GetRenderPose(mesh);
+        Assert.Equal(replace ? 2 : 1, clock.AttachedCount);
+
+        mesh.Position = new Vector3(2f, 0f, 0f);
+        mesh.SkinnedMesh = CreateCompensatedMesh();
+        Assert.NotSame(oldPose, GetRenderPose(mesh));
+        Assert.Equal(2, clock.AttachedCount);
+
+        mesh.Position = Vector3.Zero;
+        mesh.PlayAnimation(0, false);
+        mesh.SeekAnimation(0.5f);
+        clock.Advance(Step);
+        clock.Commit();
+        AssertDrawnInterval(clock, mesh, 2f, 0f, 0f, 6f);
+
+        mesh.DetachRenderInterpolation();
+        Assert.Equal(0, clock.AttachedCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SynchronousCommitsWithoutDraws_AllocateNothing(bool sample)
+    {
+        var mesh = CreateCompensatedActor();
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        mesh.AttachRenderInterpolation(clock);
+
+        CommitManySteps();
+        long before = AllocationWindow.Start();
+        CommitManySteps();
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+        void CommitManySteps()
+        {
+            for (int step = 0; step < 1200; step++)
+            {
+                if (sample)
+                {
+                    mesh.SetRenderAnimationTime((step % 5) * 0.25f);
+                }
+
+                clock.Advance(step % 3 == 0 ? 0d : step % 3 == 1 ? Step : Step / 2d);
+                clock.Commit();
+            }
+        }
+    }
+
+    private static void CommitCompensatedMove(RenderInterpolationClock clock, SkinnedMeshComponent mesh, bool sample = false)
+    {
+        mesh.Position = Vector3.Zero;
+        mesh.SeekAnimation(sample ? 0.75f : 0.5f);
+        if (sample)
+        {
+            mesh.SetRenderAnimationTime(0.5f);
+        }
+        clock.Commit();
+    }
+
+    private static void AssertDrawnInterval(RenderInterpolationClock clock, SkinnedMeshComponent mesh,
+        float fromRootX, float toRootX, float fromJointX, float toJointX)
+    {
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            float alpha = quarter * 0.25f;
+            Assert.Equal(alpha, clock.Alpha);
+            AssertDrawnPair(clock, mesh, MathHelper.Lerp(fromRootX, toRootX, alpha), MathHelper.Lerp(fromJointX, toJointX, alpha));
+            if (quarter < 4)
+            {
+                clock.Advance(clock.IntervalSeconds / 4d);
+            }
+        }
+    }
+
+    private static void AssertDrawnPair(RenderInterpolationClock clock, SkinnedMeshComponent mesh, float rootX, float jointX)
+    {
+        var pose = GetRenderPose(mesh);
+        Assert.NotNull(pose);
+        clock.OpenRenderScope();
+        try
+        {
+            var root = mesh.WorldMatrixWithScale;
+            Assert.True(mesh.TryGetDrawnJoint(0, out var modelJoint));
+            var joint = pose.SkinningPalette[0];
+            Assert.Equal(joint, modelJoint);
+            Assert.InRange(MathF.Abs(root.Translation.X - rootX), 0f, 1e-5f);
+            Assert.InRange(MathF.Abs((modelJoint * root).Translation.X - (rootX + jointX)), 0f, 1e-5f);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+    }
+
+    private static SkinnedMeshComponent CreateCompensatedActor()
+    {
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateCompensatedMesh(), Position = new Vector3(-6f, 0f, 0f) };
+        _ = new Entity { RootComponent = mesh };
+        mesh.PlayAnimation(0, false);
+        mesh.SeekAnimation(1f);
+        return mesh;
+    }
+
+    internal static SkinnedMeshComponent CreateRotatingJointActor()
+    {
+        var rigged = CreateRiggedModel();
+        var bindTranslation = new Vector3(2f, 0f, 0f);
+        var child = new RiggedModel.RiggedModelNode
+        {
+            Name = "Child",
+            Parent = rigged.RootNodeOfTree,
+            IsThisARealBone = true,
+            BoneShaderFinalTransformIndex = 1,
+            BindLocalTransformMg = Matrix.CreateTranslation(bindTranslation),
+            OffsetMatrixMg = Matrix.CreateTranslation(-bindTranslation),
+        };
+        rigged.RootNodeOfTree.Children.Add(child);
+        rigged.FlatListToAllNodes.Add(child);
+        rigged.FlatListToBoneNodes.Add(child);
+        rigged.NumberOfNodesInUse = rigged.NumberOfBonesInUse = 2;
+        var skeleton = new SkeletonDefinition([
+            new SkeletonJointDefinition("Root", -1, BoneTransform.Identity, Matrix.Identity, 0),
+            new SkeletonJointDefinition("Child", 0, new BoneTransform(bindTranslation, Quaternion.Identity, Vector3.One), child.OffsetMatrixMg, 1),
+        ]);
+        var rotation = new QuaternionAnimationTrack([
+            new AnimationKeyframe<Quaternion>(0f, Quaternion.Identity),
+            new AnimationKeyframe<Quaternion>(1f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2)),
+        ]);
+        var events = new AnimationEventTrack([new AnimationEventKeyframe(0.25f, "Turn")]);
+        rigged.OverrideRuntimeAnimationAssets(skeleton,
+            [new AnimationClip("Turn", skeleton, [new JointAnimationTrack(0, null, rotation, null)], 1f, events)]);
+        var asset = new SkinnedMesh();
+        asset.SetRiggedModel(rigged);
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = asset };
+        _ = new Entity { RootComponent = mesh };
+        return mesh;
+    }
+
+    private static void AssertMatrixNear(Matrix expected, Matrix actual)
+    {
+        for (int index = 0; index < 16; index++)
+        {
+            Assert.Equal(expected[index], actual[index], 1e-5f);
+        }
+    }
+
+    private static SkinnedMesh CreateCompensatedMesh()
+    {
+        var rigged = CreateRiggedModel();
+        var skeleton = new SkeletonDefinition([new SkeletonJointDefinition("Root", -1, BoneTransform.Identity, Matrix.Identity, 0)]);
+        rigged.OverrideRuntimeAnimationAssets(skeleton, [CreateClip(skeleton, "Move", 12f), CreateClip(skeleton, "Idle", 0f)]);
+        var mesh = new SkinnedMesh();
+        mesh.SetRiggedModel(rigged);
+        return mesh;
+    }
+
+    internal static SkinnedMeshRenderPose GetRenderPose(SkinnedMeshComponent component)
     {
         var field = typeof(SkinnedMeshComponent).GetField("_renderPose", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(field);
@@ -487,11 +920,11 @@ public sealed class SkinnedMeshRenderPoseTests
         return riggedModel;
     }
 
-    private static AnimationClip CreateClip(SkeletonDefinition skeleton)
+    private static AnimationClip CreateClip(SkeletonDefinition skeleton, string name = "Move", float endX = 4f)
     {
         var events = new AnimationEventTrack(new[] { new AnimationEventKeyframe(0.2f, "Step"), new AnimationEventKeyframe(0.7f, "Step") });
         return new AnimationClip(
-            "Move",
+            name,
             skeleton,
             new[]
             {
@@ -501,7 +934,7 @@ public sealed class SkinnedMeshRenderPoseTests
                         new[]
                         {
                             new AnimationKeyframe<Vector3>(0f, Vector3.Zero),
-                            new AnimationKeyframe<Vector3>(1f, new Vector3(4f, 0f, 0f)),
+                            new AnimationKeyframe<Vector3>(1f, new Vector3(endX, 0f, 0f)),
                         }),
                     null,
                     null),

@@ -27,6 +27,16 @@ public sealed class RenderInterpolationClock : IRenderScope
     /// <param name="nominalStepSeconds">The step of the logic, used as the interval until two steps were committed.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="nominalStepSeconds"/> is not a positive finite number.</exception>
     public RenderInterpolationClock(double nominalStepSeconds)
+        : this(nominalStepSeconds, captureSkinnedPosesSynchronously: false)
+    {
+    }
+
+    /// <param name="nominalStepSeconds">The step of the logic, used as the interval until two steps were committed.</param>
+    /// <param name="captureSkinnedPosesSynchronously">
+    /// Capture skinned poses at the root commit. Use only if logic finalizes the root and skeleton before each commit and reset.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="nominalStepSeconds"/> is not a positive finite number.</exception>
+    public RenderInterpolationClock(double nominalStepSeconds, bool captureSkinnedPosesSynchronously)
     {
         if (!double.IsFinite(nominalStepSeconds) || nominalStepSeconds <= 0d)
         {
@@ -35,7 +45,10 @@ public sealed class RenderInterpolationClock : IRenderScope
 
         NominalStepSeconds = nominalStepSeconds;
         _intervalSeconds = nominalStepSeconds;
+        CaptureSkinnedPosesSynchronously = captureSkinnedPosesSynchronously;
     }
+
+    internal bool CaptureSkinnedPosesSynchronously { get; }
 
     /// <summary>The step of the logic, used as the interval until two steps were committed.</summary>
     public double NominalStepSeconds { get; }

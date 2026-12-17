@@ -67,8 +67,10 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private bool _isDriven;
     private bool _hasPose;
     private double _time;
+    private double _drivenPosition;
     private int _ownFrame = -1;
     private ICameraTrackFollowSource _follow;
+    private bool _hasFollow;
     private bool _followLost;
     private bool _followPoseWritten;
     private Vector3 _followPosition;
@@ -111,6 +113,38 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
     /// <summary>True once the track gave a pose to the camera since the last <see cref="Play"/>.</summary>
     public bool HasPose => _hasPose;
+
+    internal double StandaloneTrackPosition => _time * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
+
+    internal double RenderTrackPosition => _isDriven ? _drivenPosition : StandaloneTrackPosition;
+
+    internal bool TrySampleRenderTrack(double position, RenderInterpolationClock clock, out CameraTrackPose pose)
+    {
+        if (!_asset.TrySample(position, out pose))
+        {
+            return false;
+        }
+
+        if (_hasFollow)
+        {
+            Vector3 followPosition = _followPosition;
+            if (!_followLost && _follow != null && _follow.TryGetDrawnWorldPosition(clock, out var drawn))
+            {
+                followPosition = drawn;
+            }
+
+            var worldPosition = pose.Position + followPosition;
+            // A followed key is a world-space offset, even if the drawing camera has a parent.
+            var parentWorld = _camera.ComposeWorldMatrixNoScale(Matrix.Identity);
+            var localPosition = parentWorld == Matrix.Identity
+                ? worldPosition
+                : Vector3.Transform(worldPosition, Matrix.Invert(parentWorld));
+            pose = new CameraTrackPose(localPosition, pose.Rotation, pose.FieldOfView,
+                pose.HasDepthRange, pose.NearPlane, pose.FarPlane);
+        }
+
+        return true;
+    }
 
     public CameraTrackComponent()
     {
@@ -199,6 +233,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
         // The component holds the given track before anything else can fail: it is given back at the next play, at Stop, at
         // Detach and at Dispose.
+        _camera?.ReleaseTrackRenderSource(this);
         ReleaseGiven();
         _givenHandle = given;
         _asset = given != null ? given.Asset : _ownAsset;
@@ -209,6 +244,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         _hasPose = false;
         _isDriven = driven;
         _time = 0.0;
+        _drivenPosition = 0.0;
         _ownFrame = 0;
         SetFollow(follow);
 
@@ -219,6 +255,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             return;
         }
 
+        _camera.SetTrackRenderSource(null);
         _isPlaying = true;
         if (driven)
         {
@@ -241,6 +278,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// <summary>Stops the track where it is. The camera keeps its pose. <see cref="IsEnded"/> is false afterwards.</summary>
     public void Stop()
     {
+        ReleaseRenderSource();
         Unsubscribe();
         _isPlaying = false;
         _isEnded = false;
@@ -248,6 +286,8 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         ClearFollow();
         ReleaseGiven();
     }
+
+    internal void ReleaseRenderSource() => _camera?.ReleaseTrackRenderSource(this);
 
     public override void Update(float elapsedTime)
     {
@@ -298,7 +338,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         _time += elapsedTime;
-        var position = _time * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
+        var position = StandaloneTrackPosition;
         var frame = (long)position;
         if (frame > _asset.LastFrame)
         {
@@ -333,12 +373,14 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         var position = PositionAtStep(step, stepsPerSecond);
         if (PositionAtStep(step + 1, stepsPerSecond) >= _asset.LastFrame + 1.0)
         {
+            _drivenPosition = _asset.LastFrame;
             ApplyFrame(_asset.LastFrame);
             End();
             ClearFollow();
             return;
         }
 
+        _drivenPosition = position;
         if (_asset.Interpolation == CameraTrackInterpolation.Step)
         {
             ApplyFrame((int)Math.Floor(position));
@@ -482,11 +524,13 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         _hasPose = true;
+        camera.SetTrackRenderSource(_clock == null ? this : null);
     }
 
     private void SetFollow(ICameraTrackFollowSource follow)
     {
         _follow = follow;
+        _hasFollow = follow != null;
         _followLost = false;
         _followPoseWritten = false;
         _followPosition = Vector3.Zero;
@@ -494,6 +538,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
     private void ClearFollow()
     {
+        // Keep the last logic offset for the final presentation interval without keeping the source alive.
         _follow = null;
         _followLost = false;
     }
@@ -647,6 +692,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
     private void ReleaseTrack()
     {
+        _camera?.ReleaseTrackRenderSource(this);
         Unsubscribe();
         ClearFollow();
         _clock = null;
@@ -688,4 +734,11 @@ internal interface ICameraTrackFollowSource
 
     /// <summary>The current world position, or false when it can no longer be read (the entity left the world, the pose is gone).</summary>
     bool TryGetWorldPosition(out Vector3 position);
+
+    /// <summary>The presented world position, or false when the track must retain the last valid logic offset.</summary>
+    bool TryGetDrawnWorldPosition(RenderInterpolationClock clock, out Vector3 position)
+    {
+        position = default;
+        return false;
+    }
 }

@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using CasaEngine.Core.Inspection;
+using CasaEngine.Core.Math;
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -13,7 +16,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <see cref="PictureScale"/> stretches it, for pixels that are not square.
 /// </summary>
 [DisplayName("Perspective Camera")]
-public class PerspectiveCameraComponent : CameraComponent
+public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
 {
     /// <summary>Vertical field of view of a camera that does not set one, in radians (45 degrees).</summary>
     public const float DefaultFieldOfView = MathHelper.PiOver4;
@@ -24,6 +27,44 @@ public class PerspectiveCameraComponent : CameraComponent
     private Vector2 _pictureScale = Vector2.One;
     private float _fieldOfView = DefaultFieldOfView;
 
+    private bool _sampleCameraTrackAtRenderTime;
+    private CameraTrackComponent _renderTrack;
+    private double _previousTrackPosition;
+    private double _currentTrackPosition;
+    private bool _capturedTrackEnd;
+    private int _drawnTrackVersion;
+    private float _drawnTrackAlpha;
+    private bool _hasDrawnTrackPose;
+    private bool _samplingTrackPose;
+    private CameraTrackPose _drawnTrackPose;
+
+    /// <summary>
+    /// Sample the active standalone or director-driven track at the presented time while this camera's clock is drawing.
+    /// The clock owner commits after the track is posed. Runtime only, off by default; video tracks are unaffected.
+    /// </summary>
+    public bool SampleCameraTrackAtRenderTime
+    {
+        get => _sampleCameraTrackAtRenderTime;
+        set
+        {
+            if (value == _sampleCameraTrackAtRenderTime)
+            {
+                return;
+            }
+
+            _sampleCameraTrackAtRenderTime = value;
+            if (value)
+            {
+                ResetTrackPresentation();
+                RenderInterpolationClock?.Attach(this);
+            }
+            else
+            {
+                RenderInterpolationClock?.Detach(this);
+            }
+        }
+    }
+
     /// <summary>
     /// The vertical field of view, in radians. It is kept whatever the shape of the viewport: a wider viewport shows more
     /// on the sides, never less above and below (ADR-0095).
@@ -31,7 +72,7 @@ public class PerspectiveCameraComponent : CameraComponent
     [InspectorRange(0.1, MathHelper.Pi - 0.1)]
     public float FieldOfView
     {
-        get => _fieldOfView;
+        get => TryGetPresentedTrackPose(out var pose) ? pose.FieldOfView : _fieldOfView;
         set
         {
             _fieldOfView = Math.Clamp(value, 0.1f, MathHelper.Pi - 0.1f);
@@ -121,36 +162,183 @@ public class PerspectiveCameraComponent : CameraComponent
 
     protected override void ComputeProjectionMatrix()
     {
+        _projectionMatrix = CreateProjection(_fieldOfView, _viewport.MinDepth, _viewport.MaxDepth);
+        _needToComputeProjectionMatrix = false;
+    }
+
+    private Matrix CreateProjection(float fieldOfView, float near, float far)
+    {
         if (_pictureOffset == Vector2.Zero && _pictureScale == Vector2.One)
         {
-            _projectionMatrix = Matrix.CreatePerspectiveFieldOfView(
-                _fieldOfView,
-                _viewport.AspectRatio,
-                _viewport.MinDepth,
-                _viewport.MaxDepth);
-
-            _needToComputeProjectionMatrix = false;
-            return;
+            return Matrix.CreatePerspectiveFieldOfView(fieldOfView, _viewport.AspectRatio, near, far);
         }
 
         //  The window on the near plane, moved against the offset in x (the picture goes right when the window goes left)
         //  and with it in y (the screen y axis points down, the view y axis up). The scale narrows the window about the
         //  camera axis; the centre is measured in the narrowed window, so the offset stays in fractions of the viewport.
-        float near = _viewport.MinDepth;
-        float halfHeight = near * MathF.Tan(FieldOfView * 0.5f) / _pictureScale.Y;
-        float halfWidth = near * MathF.Tan(FieldOfView * 0.5f) * _viewport.AspectRatio / _pictureScale.X;
+        float tangent = MathF.Tan(fieldOfView * 0.5f);
+        float halfHeight = near * tangent / _pictureScale.Y;
+        float halfWidth = near * tangent * _viewport.AspectRatio / _pictureScale.X;
         float centreX = -_pictureOffset.X * 2f * halfWidth;
         float centreY = _pictureOffset.Y * 2f * halfHeight;
 
-        _projectionMatrix = Matrix.CreatePerspectiveOffCenter(
+        return Matrix.CreatePerspectiveOffCenter(
             centreX - halfWidth,
             centreX + halfWidth,
             centreY - halfHeight,
             centreY + halfHeight,
             near,
-            _viewport.MaxDepth);
+            far);
+    }
 
-        _needToComputeProjectionMatrix = false;
+    internal override bool TryGetPresentedProjection(out Matrix projection)
+    {
+        if (TryGetPresentedTrackPose(out var pose))
+        {
+            projection = CreateProjection(pose.FieldOfView,
+                pose.HasDepthRange ? pose.NearPlane : _viewport.MinDepth,
+                pose.HasDepthRange ? pose.FarPlane : _viewport.MaxDepth);
+            return true;
+        }
+
+        projection = default;
+        return false;
+    }
+
+    internal override bool TryGetPresentedDepthRange(out float near, out float far)
+    {
+        if (TryGetPresentedTrackPose(out var pose) && pose.HasDepthRange)
+        {
+            near = pose.NearPlane;
+            far = pose.FarPlane;
+            return true;
+        }
+
+        near = far = default;
+        return false;
+    }
+
+    internal override bool TryGetPresentedLocalMatrix(out Matrix matrix)
+    {
+        if (TryGetPresentedTrackPose(out var pose))
+        {
+            matrix = Matrix.CreateFromQuaternion(pose.Rotation);
+            matrix.Translation = pose.Position;
+            return true;
+        }
+
+        matrix = default;
+        return false;
+    }
+
+    internal override void OnRenderInterpolationClockChanged(RenderInterpolationClock previousClock)
+    {
+        if (_sampleCameraTrackAtRenderTime)
+        {
+            previousClock?.Detach(this);
+            ResetTrackPresentation();
+            RenderInterpolationClock?.Attach(this);
+        }
+    }
+
+    internal override void ResetTransformInterpolation()
+    {
+        base.ResetTransformInterpolation();
+        if (_sampleCameraTrackAtRenderTime)
+        {
+            ResetTrackPresentation();
+        }
+    }
+
+    internal void SetTrackRenderSource(CameraTrackComponent track)
+    {
+        if (!ReferenceEquals(_renderTrack, track))
+        {
+            _renderTrack = track;
+            ResetTrackPresentation();
+        }
+    }
+
+    internal void ReleaseTrackRenderSource(CameraTrackComponent track)
+    {
+        if (ReferenceEquals(_renderTrack, track))
+        {
+            SetTrackRenderSource(null);
+        }
+    }
+
+    private void ResetTrackPresentation()
+    {
+        // A new play or clock starts at its first available pose, not at an outgoing track's position.
+        if (_renderTrack?.IsEnded == true)
+        {
+            _renderTrack = null;
+        }
+
+        _previousTrackPosition = _currentTrackPosition = _renderTrack?.RenderTrackPosition ?? 0d;
+        _capturedTrackEnd = false;
+        _hasDrawnTrackPose = false;
+    }
+
+    void IRenderInterpolated.CaptureStep(bool keepPrevious, float fromAlpha)
+    {
+        if (_renderTrack == null)
+        {
+            return;
+        }
+
+        if (_capturedTrackEnd && !keepPrevious && fromAlpha >= 1f)
+        {
+            // The final interval has reached its last pose. Do not override later camera motion.
+            SetTrackRenderSource(null);
+            return;
+        }
+
+        if (!keepPrevious)
+        {
+            _previousTrackPosition = InterpolateTrackPosition(fromAlpha);
+        }
+
+        _currentTrackPosition = _renderTrack.RenderTrackPosition;
+        _capturedTrackEnd = _renderTrack.IsEnded;
+    }
+
+    private bool TryGetPresentedTrackPose(out CameraTrackPose pose)
+    {
+        if (!_sampleCameraTrackAtRenderTime || _renderTrack == null || _samplingTrackPose
+            || RenderInterpolationClock is not { IsEnabled: true, IsRenderScopeOpen: true } clock)
+        {
+            pose = default;
+            return false;
+        }
+
+        float alpha = clock.Alpha;
+        int version = clock.RenderScopeVersion;
+        if (!_hasDrawnTrackPose || _drawnTrackVersion != version || _drawnTrackAlpha != alpha)
+        {
+            _drawnTrackVersion = version;
+            _drawnTrackAlpha = alpha;
+            // A followed entity may itself be a camera. Re-entry reads its ordinary interpolated transform.
+            _samplingTrackPose = true;
+            try
+            {
+                _hasDrawnTrackPose = _renderTrack.TrySampleRenderTrack(InterpolateTrackPosition(alpha), clock, out _drawnTrackPose);
+            }
+            finally
+            {
+                _samplingTrackPose = false;
+            }
+        }
+
+        pose = _drawnTrackPose;
+        return _hasDrawnTrackPose;
+    }
+
+    private double InterpolateTrackPosition(float alpha)
+    {
+        return alpha >= 1f
+            ? _currentTrackPosition
+            : _previousTrackPosition + (_currentTrackPosition - _previousTrackPosition) * alpha;
     }
 
     /// <summary>

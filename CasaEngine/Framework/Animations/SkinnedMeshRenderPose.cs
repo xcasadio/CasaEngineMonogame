@@ -1,5 +1,6 @@
 using CasaEngine.Core.Math;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -12,14 +13,14 @@ namespace CasaEngine.Framework.Animations;
 /// signals, root motion and pose stay what the logic posed.
 /// </summary>
 /// <remarks>
-/// A step is captured once the pose of its frame is final: at the first drawing after the commit, or at the next commit when
-/// no drawing came between them. A commit made before the mesh is updated in the same frame (a gameplay mode, a system)
-/// therefore takes the pose of that frame, as the transforms do. Morph weights are not blended: the morphed vertices of the
-/// logic pose are drawn, as the runtime has them now. Outside a render scope the provider gives the logic palettes.
+/// A step is captured at commit on a synchronous clock. With deferred capture it is captured at the first drawing after
+/// the commit, or at the next commit if there was no drawing. This lets a commit made before the mesh is updated take
+/// the pose of its frame. Morph weights are not blended. Outside a render scope the provider gives the logic palettes.
 /// </remarks>
 internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderInterpolated
 {
     private readonly SkinnedMeshAnimationRuntime _runtime;
+    private readonly bool _captureSynchronously;
     private readonly SkeletonDefinition _skeleton;
     private readonly BoneTransform[] _previous;
     private readonly BoneTransform[] _current;
@@ -43,6 +44,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     {
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         Scope = scope ?? throw new ArgumentNullException(nameof(scope));
+        _captureSynchronously = scope is RenderInterpolationClock { CaptureSkinnedPosesSynchronously: true };
         _skeleton = runtime.SkeletonDefinition;
         _previous = new BoneTransform[_skeleton.Count];
         _current = new BoneTransform[_skeleton.Count];
@@ -55,10 +57,13 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         ReadPose(_current);
         Array.Copy(_current, _previous, _current.Length);
 
-        // The first pose is taken like a reset, once the frame is over: with the render time of its step when one is given.
-        _pending = true;
-        _pendingKeepPrevious = true;
-        _pendingReset = true;
+        if (!_captureSynchronously)
+        {
+            // The first deferred pose is taken like a reset, once the frame is over.
+            _pending = true;
+            _pendingKeepPrevious = true;
+            _pendingReset = true;
+        }
     }
 
     /// <summary>The render scope of the clock this pose is attached to.</summary>
@@ -66,6 +71,12 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
 
     /// <summary>The runtime whose pose this render pose follows.</summary>
     public SkinnedMeshAnimationRuntime Runtime => _runtime;
+
+    internal Matrix GetDrawnJoint(int jointIndex)
+    {
+        RefreshDrawn();
+        return _drawnModel.GetTransform(jointIndex);
+    }
 
     /// <summary>The skinning palette: interpolated inside the render scope, the logic one outside.</summary>
     public Matrix[] SkinningPalette
@@ -137,6 +148,16 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
 
     public void CaptureStep(bool keepPrevious, float fromAlpha)
     {
+        if (_captureSynchronously)
+        {
+            AdvancePrevious(keepPrevious, fromAlpha);
+            CaptureCurrent(_renderTime, _renderTimeState);
+            _renderTime = null;
+            _renderTimeState = null;
+            _drawnVersion = -1;
+            return;
+        }
+
         // A step still waiting for its pose takes the pose as it is now: no drawing came since it was committed.
         Flush();
 
@@ -151,12 +172,21 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     }
 
     /// <summary>
-    /// Draws the pose of the current frame without interpolating from the state before, until the next step: the pose is
-    /// taken once the frame is over, as a step is (a teleport made before the mesh is updated takes the pose of its frame),
-    /// at the render time given for that step if there is one.
+    /// Draws the pose of the placement until the next step: captures it now in synchronous mode, or once the frame is
+    /// over in deferred mode. Uses the render time for the placement if one was provided.
     /// </summary>
     public void Reset()
     {
+        if (_captureSynchronously)
+        {
+            CaptureCurrent(_renderTime, _renderTimeState);
+            _renderTime = null;
+            _renderTimeState = null;
+            Array.Copy(_current, _previous, _current.Length);
+            _drawnVersion = -1;
+            return;
+        }
+
         if (!_pending)
         {
             _pending = true;
@@ -179,20 +209,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         }
 
         _pending = false;
-        if (!_pendingKeepPrevious)
-        {
-            if (_pendingFromAlpha >= 1f)
-            {
-                Array.Copy(_current, _previous, _current.Length);
-            }
-            else
-            {
-                for (int index = 0; index < _current.Length; index++)
-                {
-                    _previous[index] = Blend(_previous[index], _current[index], _pendingFromAlpha);
-                }
-            }
-        }
+        AdvancePrevious(_pendingKeepPrevious, _pendingFromAlpha);
 
         float? renderTime = _pendingRenderTime;
         AnimationState renderTimeState = _pendingRenderTimeState;
@@ -205,15 +222,39 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
 
         _pendingRenderTime = null;
         _pendingRenderTimeState = null;
-        if (renderTime is not float seconds || !_runtime.TrySampleRenderPose(renderTimeState, seconds, _current))
-        {
-            ReadPose(_current);
-        }
+        CaptureCurrent(renderTime, renderTimeState);
 
         if (_pendingReset)
         {
             _pendingReset = false;
             Array.Copy(_current, _previous, _current.Length);
+        }
+    }
+
+    private void AdvancePrevious(bool keepPrevious, float fromAlpha)
+    {
+        if (keepPrevious)
+        {
+            return;
+        }
+
+        if (fromAlpha >= 1f)
+        {
+            Array.Copy(_current, _previous, _current.Length);
+            return;
+        }
+
+        for (int index = 0; index < _current.Length; index++)
+        {
+            _previous[index] = Blend(_previous[index], _current[index], fromAlpha);
+        }
+    }
+
+    private void CaptureCurrent(float? renderTime, AnimationState renderTimeState)
+    {
+        if (renderTime is not float seconds || !_runtime.TrySampleRenderPose(renderTimeState, seconds, _current))
+        {
+            ReadPose(_current);
         }
     }
 

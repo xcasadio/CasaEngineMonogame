@@ -536,6 +536,74 @@ public sealed class ManualClockCameraTrackTests
         }
     }
 
+    [Fact]
+    public void DrivenHermiteResumesFromPresentedTrackTimeAndKeepsItAcrossSimultaneousCommits()
+    {
+        const double interval = 0.125d;
+        var json = TrackJson(16, 100f, "hermite", rate: 12);
+        using var scene = new Scene(json, rate: 8);
+        var asset = CameraTrackAsset.Parse(json, "oracle");
+        var clock = new RenderInterpolationClock(interval);
+        scene.Camera.AttachRenderInterpolation(clock);
+        scene.Camera.SampleCameraTrackAtRenderTime = true;
+        var action = new PlayCameraTrackCutsceneActionData { EntityName = "Camera" };
+        scene.Play(action);
+        Step(0d);
+        Step(interval);
+        Step(interval / 4d);
+        Step(0d);
+
+        // The last two logic steps happened at the same instant, when the old 0..1.5 interval was at 0.375.
+        AssertDraw(0.375d);
+        clock.Advance(interval / 8d);
+        AssertDraw(2.4375d);
+        Assert.True(asset.TrySample(4.5d, out var logic));
+        Assert.Equal(logic.Position, scene.Camera.Position);
+        Assert.Equal(logic.FieldOfView, scene.Camera.FieldOfView);
+
+        scene.Director.Stop();
+        clock.OpenRenderScope();
+        try
+        {
+            Assert.Equal(logic.FieldOfView, scene.Camera.FieldOfView);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+
+        // A new play of the same asset must cut, even on a commit simultaneous with the previous one.
+        scene.Play(action);
+        scene.Director.Step();
+        clock.Commit(interval / 8d);
+        Assert.Equal(2, scene.Track.PlayGeneration);
+        AssertDraw(0d);
+
+        void Step(double advance)
+        {
+            clock.Advance(advance);
+            int commits = clock.CommitCount;
+            scene.Director.Step();
+            Assert.Equal(commits, clock.CommitCount);
+            clock.Commit();
+        }
+
+        void AssertDraw(double position)
+        {
+            Assert.True(asset.TrySample(position, out var expected));
+            clock.OpenRenderScope();
+            try
+            {
+                Assert.InRange(Vector3.Distance(scene.Camera.Position, expected.Position), 0f, 1e-5f);
+                Assert.InRange(MathF.Abs(scene.Camera.FieldOfView - expected.FieldOfView), 0f, 1e-5f);
+            }
+            finally
+            {
+                clock.CloseRenderScope();
+            }
+        }
+    }
+
     private static Vector3 DrawnPosition(Scene scene, RenderInterpolationClock clock)
     {
         clock.OpenRenderScope();

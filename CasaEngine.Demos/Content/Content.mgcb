@@ -49,6 +49,9 @@
 #begin Cameras/follow_dolly.cameratrack
 /copy:Cameras/follow_dolly.cameratrack
 
+#begin Cameras/driven_demo_optics.cameratrack
+/copy:Cameras/driven_demo_optics.cameratrack
+
 #begin Cameras/driven_follow_orbit.cameratrack
 /copy:Cameras/driven_follow_orbit.cameratrack
 

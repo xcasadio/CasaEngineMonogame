@@ -1,8 +1,8 @@
 # Camera behaviour components
 
 > **Status:** Implemented
-> **Verified against:** `c8089e264`
-> **Summary:** `OrbitCameraComponent` and `Follow2dCameraComponent` move a camera by writing its transform; the document covers their values, data keys, navigation helpers and limits.
+> **Verified against:** `c8089e264`; render-time camera tracks against `310f333eb`
+> **Summary:** Orbit, follow and keyed camera behaviours, including opt-in camera track sampling for drawing.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
 
 What moves a camera is a component placed on the entity of the camera (ADR-0148). The camera itself stays simple: a [`PerspectiveCameraComponent`](perspective-camera-component.md), posed by its transform. A behaviour component writes that transform.
@@ -60,7 +60,9 @@ Makes the camera follow an entity in the XY plane.
 
 ## CameraTrackComponent
 
-Poses the camera from a keyed track, on the clock of a video of the world (ADR-0266). Used by a cut-scene that shows a video behind a 3D scene ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)): the camera of the scene moves with the pictures of the video.
+Poses the camera from a keyed track on its own time, a game-driven director's steps, or a video clock. For a cut-scene
+that shows a video behind a 3D scene ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)), the camera moves
+with the pictures of the video (ADR-0266).
 
 - `track` (optional, ADR-0326): the name or id of a `cameratrack` asset in the catalogue, the own track of the component. Resolved when the entity joins a world; a missing or wrong asset fails the initialisation with an `InvalidDataException` naming the component, the field and the value. A blank `track` is accepted: the component then plays only a track it is given for a play (below), and a `Play()` with no track at all fails with an `InvalidOperationException` that says whether `track` is blank or not loaded.
 - `clock` (optional): the name of an entity whose root component is a `VideoSpriteComponent`. Looked up by each `Play()`, not at initialisation, so a video declared after the camera is found. Without a clock the track counts its own time, scaled like the time of a video, at the frame rate of the track.
@@ -129,6 +131,25 @@ With `"interpolation": "hermite"` a key may give tangents, per frame of the trac
 
 `PlayCameraTrack` and `StartCameraTrack` (field `entity`, the entity that holds the component; optional `track`, which names the track to play for that play) play the track from a cut-scene; see [the cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#playcameratrack-and-startcameratrack-adr-0266).
 
+### Render-time track sampling (ADR-0342)
+
+`PerspectiveCameraComponent.SampleCameraTrackAtRenderTime` is a runtime-only opt-in (default `false`). Attach the camera
+root to a `RenderInterpolationClock` and commit after the standalone component or the director has posed the logic camera.
+In the enabled render scope, the active track is evaluated at the presented fractional frame, without advancing it.
+`ViewMatrix`, `ProjectionMatrix`, `Position`, world transforms, `FieldOfView`, `NearPlane` and `FarPlane` agree with the
+view. The projection preserves its viewport aspect, `PictureOffset` and `PictureScale`; tracks without depth range keys
+keep the camera's near and far planes.
+
+An unfollowed key poses the local camera; the view includes its parent transforms. A followed key is an offset in world
+axes from the drawn entity root or joint, not an offset rotated by the source. When the source cannot be read on the
+camera's clock (and is not fixed), drawing uses the last valid logic offset. It does not emit another follow warning.
+
+Each new play cuts to its own pose and optics, with no blend from an outgoing track. Natural completion presents the last
+interval without continuing to follow after the end. An explicit stop, detach or takeover removes the old render source.
+`CameraShot` can take over, but does not run its own transition evaluation during drawing. Outside the scope, with the
+option or clock disabled, or for a video-clocked track, the existing reads and timing are unchanged. See
+[render-interpolation.md](render-interpolation.md) for the commit and draw scopes.
+
 ### Editor preview
 
 The cut-scene preview of the editor replays by fixed steps of 1/60 s without sound (ADR-0138), so the clock of the video there is its frame rate, not its sound (ADR-0264 D4), and the track follows that clock. The preview draws with the front 2D camera of the editor, not with the camera of the world, so the pose of the track is not seen there.
@@ -139,7 +160,8 @@ There is no aim component. `PerspectiveCameraComponent.SetPositionAndTarget(posi
 
 ## Limits
 
-- The three components write the local transform of the camera and expect a camera with no parent.
+- The three components write the local transform of the camera. Use an unparented camera when the logic pose must be
+  in world coordinates, such as a track following a world position.
 - The follow component reads the world position of its target. It drives a `Camera2dComponent` as well as a perspective camera: both are posed by their transform (ADR-0150).
 - No repository world uses the follow component: it is proven by its tests only.
 - `ArcBallCameraComponent`, `CameraLookAtComponent` and `CameraTargeted2dComponent` no longer exist (ADR-0149); [perspective-camera-component.md](perspective-camera-component.md) shows how to migrate a file that names one.

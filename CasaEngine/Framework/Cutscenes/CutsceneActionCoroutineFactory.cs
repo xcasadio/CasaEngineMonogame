@@ -16,6 +16,7 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -359,7 +360,7 @@ internal static class CutsceneActionCoroutineFactory
                     }
 
                     // ADR-0320: with a follow, the position of the entity or of its bone is resolved before the track starts.
-                    CameraTrackFollowSource follow = null;
+                    ICameraTrackFollowSource follow = null;
                     if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName)
                         && !TryGetCameraTrackFollow(world, owner, playCameraTrackAction, trackEntity, out follow, out string followFailure))
                     {
@@ -1564,7 +1565,7 @@ internal static class CutsceneActionCoroutineFactory
     /// position would drift with each pose), has no root component, has no usable bone (as for PlaySound), or its position
     /// cannot be read.
     /// </summary>
-    private static bool TryGetCameraTrackFollow(World world, CutsceneDirector owner, PlayCameraTrackCutsceneActionData action, Entity cameraEntity, out CameraTrackFollowSource follow, out string failure)
+    internal static bool TryGetCameraTrackFollow(World world, CutsceneDirector owner, PlayCameraTrackCutsceneActionData action, Entity cameraEntity, out ICameraTrackFollowSource follow, out string failure)
     {
         follow = null;
         Entity entity = ResolveEntity(world, owner, action.FollowName);
@@ -1637,6 +1638,47 @@ internal static class CutsceneActionCoroutineFactory
 
             position = default;
             return false;
+        }
+
+        public bool TryGetDrawnWorldPosition(RenderInterpolationClock clock, out Vector3 position)
+        {
+            position = default;
+            var entity = _source.Entity;
+            var root = entity.RootComponent;
+            if (entity.ToBeRemoved || root == null || !IsEntityInWorld(_world, entity))
+            {
+                return false;
+            }
+
+            var mesh = _source.Mesh;
+            if (mesh == null)
+            {
+                if (!SharesRenderClock(root, clock))
+                {
+                    return false;
+                }
+
+                position = root.WorldMatrixWithScale.Translation;
+                return true;
+            }
+
+            if ((root.RenderInterpolationClock != null && !ReferenceEquals(root.RenderInterpolationClock, clock))
+                || !SharesRenderClock(mesh, clock)
+                || !ReferenceEquals(mesh.CurrentModelPose?.Skeleton, _source.Skeleton)
+                || !mesh.TryGetDrawnJoint(_source.Joint, out var joint))
+            {
+                return false;
+            }
+
+            position = Vector3.Transform(joint.Translation, mesh.WorldMatrixWithScale);
+            return true;
+        }
+
+        private static bool SharesRenderClock(SceneComponent component, RenderInterpolationClock clock)
+        {
+            return (component.RenderInterpolationClock == null || ReferenceEquals(component.RenderInterpolationClock, clock))
+                && (component.Parent == null || SharesRenderClock(component.Parent, clock))
+                && (component.Owner?.Parent?.RootComponent is not { } entityParent || SharesRenderClock(entityParent, clock));
         }
     }
 

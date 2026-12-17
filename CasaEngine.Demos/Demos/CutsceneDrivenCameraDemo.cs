@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using CasaEngine.Core.Logging;
@@ -20,7 +21,7 @@ namespace CasaEngine.Demos.Demos;
 /// Camera tracks played by a game-driven director, chained on one camera, and a move that turns (ADR-0325, ADR-0326, ADR-0327).
 /// One cutscene, built in code, is played by a director on a clock the demo advances at 15 steps per second. A skinned model
 /// runs along a line (a looping clip and a <c>MoveBy</c>), then an instant <c>MoveBy</c> jumps it sideways and turns it by
-/// -90 degrees (<c>turn_degrees</c>), and it runs on in its new direction. One camera, with no track of its own, plays three
+/// -90 degrees (<c>turn_degrees</c>), and it runs on in its new direction. One camera plays three
 /// <c>PlayCameraTrack</c> pieces back to back, each naming its track with <c>track</c>: a tracking shot beside the model, a piece
 /// that follows the head bone (<c>follow</c> and <c>bone</c>) and swings around the model after its jump, and a closing shot
 /// from in front.
@@ -29,6 +30,9 @@ namespace CasaEngine.Demos.Demos;
 /// lags the model by one update of the world (ADR-0325 P1). The model and the camera are drawn interpolated between their steps
 /// (ADR-0323): the directors attach the model, the demo attaches the camera to the same <see cref="RenderInterpolationClock"/>,
 /// and the demo commits that clock right after its steps. The start of each piece is a cut, not a movement to draw (ADR-0325 P7).
+/// <para/>
+/// The standalone comparison plays the camera's own Hermite track at the same logic rate. Either mode can opt in to drawing
+/// from the fractional track position (ADR-0342). The reticle projects the drawn head joint through the active view's camera.
 /// <para/>
 /// Types to look at: <see cref="CutsceneDirector"/> (<see cref="CutsceneDirector.Step"/>),
 /// <see cref="PlayCameraTrackCutsceneActionData"/> (<see cref="PlayCameraTrackCutsceneActionData.TrackName"/>,
@@ -39,8 +43,11 @@ namespace CasaEngine.Demos.Demos;
 public sealed class CutsceneDrivenCameraDemo : Demo
 {
     private const int StepsPerSecond = 15;
+    private const double StepSeconds = 1d / StepsPerSecond;
+    private const double TargetFramesPerSecond = 60d;
     private const string ModelName = "DrivenModel";
     private const string CameraName = "DrivenCamera";
+    private const string StandaloneTrackName = "driven_demo_optics";
     private const string SideTrackName = "driven_side_tracking";
     private const string FollowTrackName = "driven_follow_orbit";
     private const string FrontTrackName = "driven_front_hold";
@@ -65,24 +72,35 @@ public sealed class CutsceneDrivenCameraDemo : Demo
     private CutsceneDirector _director;
     private CutsceneAsset _asset;
     private SkinnedMeshComponent _model;
-    private Entity _cameraEntity;
+    private PerspectiveCameraComponent _camera;
+    private SteppedCameraTrack _cameraTrack;
+    private Texture2D _pixel;
+    private int _headJoint;
+    private bool _standalone;
+    private int _standaloneStep;
+    private DisplaySettings _previousDisplay;
+    private long _rateWindowStart;
+    private int _rateWindowFrames;
+    private double _measuredFramesPerSecond;
+    private (float Fov, float Near, float Far) _logicOptics;
     private double _accumulatedSeconds;
     private bool _autoPlayPending;
-    private bool _cameraAttached;
     private int _restartCountdown = -1;
     private string _poseText = string.Empty;
 
     public override string Title => "Cutscene driven camera demo";
 
     public override string Description =>
-        "One cutscene on a clock the demo advances at 15 steps per second: a model runs, jumps sideways and turns by -90 degrees " +
-        "(MoveBy with turn_degrees), while one camera with no track of its own plays three tracks in a row (PlayCameraTrack with " +
-        "track), the second following the head of the model. The director poses the camera at its own steps.";
+        "A model runs and jumps through three camera tracks at 15 logic steps per second. The second track follows the head, " +
+        "marked by a reticle from the drawn pose. Compare with a standalone Hermite track that animates the field of view and " +
+        "clipping planes, and switch render-time track sampling on or off in either mode.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
         DemoControl.ForActions("restart the play from the start", "Cutscene.Restart"),
         DemoControl.ForActions("stop the play where it is", "Cutscene.Stop"),
+        DemoControl.ForActions("switch between driven and standalone tracks and restart", "Cutscene.Reset"),
+        DemoControl.ForActions("turn render-time track sampling off or on", "ColorPipeline.Mode"),
         DemoControl.ForActions("turn the render interpolation off or on", "Ik.Toggle"),
     };
 
@@ -91,8 +109,9 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         "A director on a game-driven clock plays PlayCameraTrack: the camera is posed at each step, after the model of that step.",
         "One camera plays three pieces in a row, each naming its track with the key track; no piece is lost between two of them.",
         "The second piece follows the head bone and swings around the model while it jumps sideways and turns.",
-        "The jump is an instant MoveBy with turn_degrees -90: the model lands a few metres to its right and faces that way.",
-        "Interpolated, the model and the camera move smoothly; the start of each piece and the jump are cuts, not slides.",
+        "The cyan reticle tracks the same head joint the renderer draws, using the same view as the scene.",
+        "The standalone track animates the lens and clipping planes; the overlay compares the drawn values with logic.",
+        "The start of each piece and the jump are cuts, not slides.",
     };
 
     public override string DocumentationPath => "docs/engine/cutscene_commandes_sequentielles_async_coroutine.md";
@@ -101,17 +120,32 @@ public sealed class CutsceneDrivenCameraDemo : Demo
     {
         _game = game;
         _world = game.GameManager.CurrentWorld;
+        _standalone = Environment.GetEnvironmentVariable("CASAENGINE_DRIVEN_CAMERA_STANDALONE") == "1";
+        _previousDisplay = game.GetDisplaySettings();
+        game.ApplyDisplaySettings(_previousDisplay.WithVSync(false).WithRate(new DisplayRateSettings(true, TargetFramesPerSecond)),
+            persistToProjectSettings: false);
+        _rateWindowStart = Stopwatch.GetTimestamp();
+        _rateWindowFrames = 0;
+        _measuredFramesPerSecond = 0d;
 
         var riggedModel = game.AssetContentManager.LoadFromFile<RiggedModel>(@"SkinnedMesh\Soldier.glb");
         var skinnedMesh = new SkinnedMesh();
         skinnedMesh.SetRiggedModel(riggedModel);
 
         _model = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, CastShadows = true, ReceiveShadows = true };
+        if (_model.SkeletonDefinition == null || !_model.SkeletonDefinition.TryGetJointIndex(HeadBone, out _headJoint))
+        {
+            _headJoint = -1;
+            Logs.WriteWarning($"[CutsceneDrivenCameraDemo] The model has no '{HeadBone}' joint for the reticle.");
+        }
+
         _world.AddEntity(new Entity { Name = ModelName, RootComponent = _model });
         AddScenery(game.GraphicsDevice);
+        _pixel = new Texture2D(game.GraphicsDevice, 1, 1);
+        _pixel.SetData(new[] { Color.White });
 
         // The clock the model and the camera are drawn on: advanced and committed by the demo, never by the world.
-        _clock = _world.RuntimeSystems.CreateRenderInterpolationClock(1d / StepsPerSecond);
+        _clock = _world.RuntimeSystems.CreateRenderInterpolationClock(StepSeconds, captureSkinnedPosesSynchronously: true);
         _clock.AdvancesWithWorld = false;
         _director = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
         _director.RenderInterpolationClock = _clock;
@@ -123,18 +157,19 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         _autoPlayPending = true;
     }
 
-    // Created after Initialize, so the camera entity comes after the model in the world. The camera component names no track of
-    // its own: every piece names its track (ADR-0326).
     public override CameraComponent CreateCamera(CasaEngineGame game)
     {
         var entity = new Entity { Name = CameraName };
-        var camera = new PerspectiveCameraComponent();
-        entity.RootComponent = camera;
-        entity.AddComponent(new CameraTrackComponent());
+        _camera = new PerspectiveCameraComponent
+        {
+            SampleCameraTrackAtRenderTime = Environment.GetEnvironmentVariable("CASAENGINE_DRIVEN_CAMERA_RENDER_SAMPLE") != "0",
+        };
+        _cameraTrack = new SteppedCameraTrack { Track = StandaloneTrackName };
+        entity.RootComponent = _camera;
+        entity.AddComponent(_cameraTrack);
         entity.Initialize();
         game.GameManager.CurrentWorld.AddEntity(entity);
-        _cameraEntity = entity;
-        return camera;
+        return _camera;
     }
 
     public override void InitializeCamera(CameraComponent camera)
@@ -150,17 +185,21 @@ public sealed class CutsceneDrivenCameraDemo : Demo
             return;
         }
 
-        if (_autoPlayPending && _model?.Owner?.World != null && _cameraEntity?.World != null)
+        if (_autoPlayPending && _model?.Owner?.World != null && _camera?.Owner?.World != null)
         {
             _autoPlayPending = false;
 
             // A director attaches the models it poses, never a camera: the owner of the clock attaches it, once the entity is in the world.
-            _cameraEntity.RootComponent!.AttachRenderInterpolation(_clock);
-            _cameraAttached = true;
+            _camera.AttachRenderInterpolation(_clock);
             PlayFromStart();
         }
 
-        if (DemoInput.WasPressed(_game, "Cutscene.Restart"))
+        if (DemoInput.WasPressed(_game, "Cutscene.Reset"))
+        {
+            _standalone = !_standalone;
+            PlayFromStart();
+        }
+        else if (DemoInput.WasPressed(_game, "Cutscene.Restart"))
         {
             PlayFromStart();
         }
@@ -169,6 +208,12 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         {
             _restartCountdown = -1;
             _director.Stop();
+            _cameraTrack.Stop();
+        }
+
+        if (DemoInput.WasPressed(_game, "ColorPipeline.Mode") && _camera != null)
+        {
+            _camera.SampleCameraTrackAtRenderTime = !_camera.SampleCameraTrackAtRenderTime;
         }
 
         if (DemoInput.WasPressed(_game, "Ik.Toggle"))
@@ -179,19 +224,12 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         // The game's own clock: whole steps of 1/15 s, the remainder kept for the next frame.
         _accumulatedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
         _clock.Advance(gameTime.ElapsedGameTime.TotalSeconds);
-        double stepSeconds = 1d / StepsPerSecond;
-        bool stepped = false;
-        while (_accumulatedSeconds >= stepSeconds)
+        while (_accumulatedSeconds >= StepSeconds)
         {
-            _accumulatedSeconds -= stepSeconds;
+            _accumulatedSeconds -= StepSeconds;
             StepOnce();
-            stepped = true;
-        }
 
-        // One commit per frame, after its steps, dated by what the accumulator still holds (ADR-0323). The director has already
-        // posed the model and the camera in each step, so the commit needs nothing from the update of the world (ADR-0325 P1).
-        if (stepped)
-        {
+            // Both the skeleton and camera are final for this step, even when another step runs before drawing.
             _clock.Commit(_accumulatedSeconds);
         }
 
@@ -201,16 +239,31 @@ public sealed class CutsceneDrivenCameraDemo : Demo
     public override void PostDraw(CasaEngineGame game, GameTime gameTime)
     {
         var spriteBatch = game.Renderer2DComponent?.SpriteBatch;
-        if (spriteBatch == null || _director == null)
+        var view = game.GameManager.ViewManager.ActiveView;
+        if (spriteBatch == null || _director == null || _camera == null || view?.Camera != _camera)
         {
             return;
         }
 
         var font = game.FontSystem.GetFont(14);
+        _rateWindowFrames++;
+        double windowSeconds = Stopwatch.GetElapsedTime(_rateWindowStart).TotalSeconds;
+        if (windowSeconds >= 1d)
+        {
+            _measuredFramesPerSecond = _rateWindowFrames / windowSeconds;
+            _rateWindowFrames = 0;
+            _rateWindowStart = Stopwatch.GetTimestamp();
+        }
+
         _traceText.Clear();
-        _traceText.Append("=== Driven camera, ").Append(StepsPerSecond).Append(" steps per second, step ")
-            .Append(_director.PlayElapsedFrames)
-            .Append(_clock is { IsEnabled: true } ? ", interpolated ===" : ", by steps ===").AppendLine();
+        _traceText.Append(_standalone ? "Standalone Hermite track" : "Director-driven tracks")
+            .Append(", ").Append(StepsPerSecond).Append(" steps/s, step ").Append(_standalone ? _standaloneStep : _director.PlayElapsedFrames)
+            .Append(CultureInfo.InvariantCulture, $" | {_measuredFramesPerSecond:0.0} fps (target 60)\n");
+        _traceText.Append(_clock.IsEnabled ? "Interpolation ON" : "Interpolation OFF")
+            .AppendLine(_camera.SampleCameraTrackAtRenderTime ? " | Track sampling ON" : " | Track sampling OFF");
+        _traceText.Append(CultureInfo.InvariantCulture,
+            $"FOV (deg) / near / far: drawn {MathHelper.ToDegrees(_camera.FieldOfView):0.00} / {_camera.NearPlane:0.00} / {_camera.FarPlane:0.00}");
+        _traceText.AppendLine(CultureInfo.InvariantCulture, $"   logic {_logicOptics.Fov:0.00} / {_logicOptics.Near:0.00} / {_logicOptics.Far:0.00}");
         _traceText.AppendLine(_poseText);
         for (int index = 0; index < _trace.Count; index++)
         {
@@ -218,6 +271,7 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         }
 
         spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+        DrawJointMarker(spriteBatch, new Viewport(view.Surface.ViewportRect), game.GraphicsDevice.Viewport.Bounds.Location);
         font.DrawText(spriteBatch, _traceText.ToString(), new Vector2(10f, 10f), Color.White);
         spriteBatch.End();
     }
@@ -238,18 +292,21 @@ public sealed class CutsceneDrivenCameraDemo : Demo
             _world?.RuntimeSystems.ReleaseRenderInterpolationClock(_clock);
         }
 
+        _pixel?.Dispose();
+        _pixel = null;
+        _game?.ApplyDisplaySettings(_previousDisplay, persistToProjectSettings: false);
         _clock = null;
         _director = null;
         _asset = null;
         _model = null;
-        _cameraEntity = null;
+        _camera = null;
+        _cameraTrack = null;
         _trace.Clear();
         _poseText = string.Empty;
         _world = null;
         _game = null;
         _accumulatedSeconds = 0d;
         _autoPlayPending = false;
-        _cameraAttached = false;
         _restartCountdown = -1;
     }
 
@@ -320,20 +377,48 @@ public sealed class CutsceneDrivenCameraDemo : Demo
             return;
         }
 
-        _director.Step();
+        if (!_standalone)
+        {
+            _director.Step();
+        }
+        else if (_cameraTrack.IsPlaying)
+        {
+            _cameraTrack.Step();
+            _standaloneStep++;
+            if (_cameraTrack.IsEnded)
+            {
+                _restartCountdown = RestartDelaySteps;
+            }
+        }
     }
 
     private void PlayFromStart()
     {
-        if (_world == null || _director == null || _asset == null)
+        if (_director == null || _camera?.RenderInterpolationClock == null)
         {
             return;
         }
 
         _restartCountdown = -1;
+        _standaloneStep = 0;
+        _trace.Clear();
         _director.Stop();
+        _cameraTrack.Stop();
         ResetPose();
-        _director.Play(_asset);
+        if (_standalone)
+        {
+            _cameraTrack.Play();
+        }
+        else
+        {
+            InitializeCamera(_camera);
+            _camera.FieldOfView = PerspectiveCameraComponent.DefaultFieldOfView;
+            _camera.NearPlane = CameraComponent.DefaultNearPlane;
+            _camera.FarPlane = CameraComponent.DefaultFarPlane;
+            _director.Play(_asset);
+        }
+
+        _camera.ResetInterpolation();
     }
 
     private void ResetPose()
@@ -346,25 +431,42 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         _model.LocalPosition = ModelStart;
         _model.LocalOrientation = Quaternion.Identity;
 
-        // A new play puts the model and the camera back: a jump, not a movement to draw.
         _model.ResetInterpolation();
-        if (_cameraAttached)
-        {
-            _cameraEntity?.RootComponent?.ResetInterpolation();
-        }
     }
 
     private void RefreshPoseText()
     {
-        if (_model == null || _cameraEntity?.RootComponent == null)
+        if (_model == null || _camera == null)
         {
             return;
         }
 
         Vector3 model = _model.WorldMatrixWithScale.Translation;
-        Vector3 camera = _cameraEntity.RootComponent.WorldMatrixWithScale.Translation;
+        Vector3 camera = _camera.Position;
         float yaw = MathHelper.ToDegrees(MathF.Atan2(-_model.WorldMatrixWithScale.Forward.X, -_model.WorldMatrixWithScale.Forward.Z));
         _poseText = $"model {Format(model)}  turned {yaw:0}  camera {Format(camera)}";
+        _logicOptics = (MathHelper.ToDegrees(_camera.FieldOfView), _camera.NearPlane, _camera.FarPlane);
+    }
+
+    private void DrawJointMarker(SpriteBatch spriteBatch, Viewport viewViewport, Point overlayOrigin)
+    {
+        if (!_model.TryGetDrawnJoint(_headJoint, out var joint))
+        {
+            return;
+        }
+
+        Vector3 screen = viewViewport.Project(joint.Translation, _camera.ProjectionMatrix, _camera.ViewMatrix, _model.WorldMatrixWithScale);
+        if (!(screen.Z >= 0f && screen.Z <= 1f && viewViewport.Bounds.Contains(screen.X, screen.Y)))
+        {
+            return;
+        }
+
+        int x = (int)MathF.Round(screen.X) - overlayOrigin.X;
+        int y = (int)MathF.Round(screen.Y) - overlayOrigin.Y;
+        spriteBatch.Draw(_pixel, new Rectangle(x - 9, y - 2, 19, 5), Color.Black);
+        spriteBatch.Draw(_pixel, new Rectangle(x - 2, y - 9, 5, 19), Color.Black);
+        spriteBatch.Draw(_pixel, new Rectangle(x - 8, y - 1, 17, 3), Color.Cyan);
+        spriteBatch.Draw(_pixel, new Rectangle(x - 1, y - 8, 3, 17), Color.Cyan);
     }
 
     private static string Format(Vector3 value)
@@ -423,5 +525,13 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         component.Position = position;
         entity.RootComponent = component;
         return entity;
+    }
+
+    // Let the demo own the tick, without advancing an autonomous play a second time in World.Update.
+    private sealed class SteppedCameraTrack : CameraTrackComponent
+    {
+        public override void Update(float elapsedTime) { }
+
+        public void Step() => base.Update((float)StepSeconds);
     }
 }
