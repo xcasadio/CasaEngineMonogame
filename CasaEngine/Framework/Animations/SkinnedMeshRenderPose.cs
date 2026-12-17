@@ -72,6 +72,12 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     /// <summary>The runtime whose pose this render pose follows.</summary>
     public SkinnedMeshAnimationRuntime Runtime => _runtime;
 
+    internal Matrix GetDrawnJoint(int jointIndex)
+    {
+        RefreshDrawn();
+        return _drawnModel.GetTransform(jointIndex);
+    }
+
     /// <summary>The skinning palette: interpolated inside the render scope, the logic one outside.</summary>
     public Matrix[] SkinningPalette
     {

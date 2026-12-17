@@ -199,6 +199,42 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     public SkeletonPoseModel CurrentModelPose => _animationRuntime?.ModelPose;
 
+    /// <summary>
+    /// Gets a joint's model-space transform by value, before the inverse bind transform is applied for skinning.
+    /// Uses the same pose as the renderer inside the mesh's render scope and the current logic pose outside it.
+    /// Returns false if the pose or joint is unavailable.
+    /// </summary>
+    public bool TryGetDrawnJoint(int jointIndex, out Matrix transform)
+    {
+        transform = default;
+        var logicPose = CurrentModelPose;
+        if (logicPose == null || (uint)jointIndex >= (uint)logicPose.Count
+            || !ReferenceEquals(_animationRuntime.RiggedModel, SkinnedMesh?.RiggedModel))
+        {
+            return false;
+        }
+
+        var clock = Owner?.RootComponent?.RenderInterpolationClock;
+        if (clock?.IsRenderScopeOpen != true)
+        {
+            transform = logicPose.GetTransform(jointIndex);
+            return true;
+        }
+
+        if (!clock.CaptureSkinnedPosesSynchronously)
+        {
+            SyncRenderPose();
+        }
+
+        if (_renderPose == null || !ReferenceEquals(_renderPoseClock, clock))
+        {
+            return false;
+        }
+
+        transform = _renderPose.GetDrawnJoint(jointIndex);
+        return true;
+    }
+
     public IReadOnlyList<AnimationClip> AnimationClips => _animationRuntime?.AnimationClips ?? SkinnedMesh?.RiggedModel?.AnimationClips ?? Array.Empty<AnimationClip>();
 
     public IReadOnlyList<MorphTarget> MorphTargets => _animationRuntime?.MorphTargets ?? SkinnedMesh?.RiggedModel?.MorphTargets ?? Array.Empty<MorphTarget>();

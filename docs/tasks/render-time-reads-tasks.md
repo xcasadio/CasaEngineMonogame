@@ -111,7 +111,7 @@ En amont, permettre au propriétaire d'une horloge qui valide après la logique 
 
 ## Phase 1 — Lecture du joint dessiné
 
-### ⏳ T1.1 — Lire le joint issu de la palette
+### ✅ T1.1 — Lire le joint issu de la palette
 
 - Rôle et modèle : **Advanced Executor** — `gpt-6.2-sol`.
 - Objectif : fournir la lecture retenue en O2 sans exposer de buffer modifiable. Sur la base de T0.2, vérifier aussi la lecture après des pas sans dessin.
@@ -121,6 +121,8 @@ En amont, permettre au propriétaire d'une horloge qui valide après la logique 
   2. Suivre la convention O2 hors portée et en l'absence de pose. Ne modifier ni l'animation, ni sa capture, ni `CurrentModelPose` (même en pleine portée).
 - Validation : parent en rotation + enfant décalé (distingue la composition locale du mélange des deux positions) ; comparaison au joint utilisé pour la palette à chaque alpha, avant et après lecture de la palette ; `SetRenderAnimationTime` divergent de la logique, reset et lecture hors portée. Vérifier l'absence de changement de pose, temps et événements de logique et mesurer les allocations.
 - Commit : `feat(animation): expose the drawn model joint transform`
+- Validation du 2026-12-17 : `dotnet build CasaEngine.MonoGame.sln --nologo -v:q -clp:Summary` et `dotnet build CasaEngine.Editor.MonoGame.sln --nologo -v:q -clp:Summary` réussissent (0 erreur, respectivement 242 et 4 avertissements). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --nologo -v:minimal --filter "FullyQualifiedName~SkinnedMeshRenderPoseTests|FullyQualifiedName~ManualClockRenderInterpolationTests|FullyQualifiedName~ManualClockCameraTrackTests|FullyQualifiedName~PlayCameraTrackFollowRenderInterpolationTests|FullyQualifiedName~RenderInterpolation" -clp:Summary` : 181 réussis, aucun échec ni ignoré. Aucune interface lancée.
+- Preuves : joint enfant et palette concordants à `1e-5` aux cinq alphas après application de l'inverse de liaison ; lecture avant/après la palette, reset, temps de rendu distinct, lecture logique hors portée, indices invalides et commits sans dessin vérifiés. La pose, le temps et le compteur d'événements logiques restent identiques. La contre-épreuve avec le même point d'entrée renvoyant la pose de logique compile et fait échouer les cinq cas sélectionnés (hiérarchie, échantillonnage et trois rattrapages) ; le chemin correct est rétabli. Mesure après préchauffage : 0 octet managé pour la première lecture et la lecture répétée dans chacune des 1 200 portées, avec alphas, poses, commits et resets variables.
 
 ## Phase 2 — Lecture de piste et production de la vue
 
