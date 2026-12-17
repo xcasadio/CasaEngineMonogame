@@ -250,6 +250,118 @@ public sealed class BackgroundMeshGpuTests
     }
 
     [GpuFact]
+    public void BackgroundPriorityWinsAcrossFamiliesAndOpposingCameras()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+
+            foreach (bool opposingCamera in new[] { false, true })
+            {
+                var frame = scene.Frame(false);
+                if (opposingCamera)
+                {
+                    var position = new Vector3(0, 0, -13);
+                    var view = Matrix.CreateLookAt(position, Vector3.Zero, Vector3.Up);
+                    frame = frame with { View = view, ViewProjection = view * frame.Projection, CameraPosition = position };
+                }
+
+                scene.Begin();
+                scene.SubmitSkinned(8f, MeshRenderLayer.Background);
+                scene.Flush(in frame, reverse: false);
+                var skinned = scene.Pixel();
+                Assert.NotEqual(SkinnedGpuScene.BackgroundBytes, skinned);
+                Assert.NotEqual(Color.Lime, skinned);
+
+                foreach (bool reverse in new[] { false, true })
+                {
+                    scene.Begin();
+                    scene.SubmitSkinned(8f, MeshRenderLayer.Background, priority: int.MaxValue);
+                    scene.SubmitStatic(5f, MeshRenderLayer.Background, priority: int.MinValue);
+                    scene.Flush(in frame, reverse);
+                    Assert.Equal(skinned, scene.Pixel());
+
+                    scene.Begin();
+                    scene.SubmitSkinned(8f, MeshRenderLayer.Background, priority: int.MinValue);
+                    scene.SubmitStatic(5f, MeshRenderLayer.Background, priority: int.MaxValue);
+                    scene.Flush(in frame, reverse);
+                    Assert.Equal(Color.Lime, scene.Pixel());
+
+                    scene.Begin();
+                    scene.SubmitSkinned(8f, MeshRenderLayer.Background);
+                    scene.SubmitStatic(5f, MeshRenderLayer.Background);
+                    scene.Flush(in frame, reverse);
+                    Assert.Equal(opposingCamera ? skinned : Color.Lime, scene.Pixel());
+                }
+            }
+        });
+    }
+
+    [GpuFact]
+    public void HigherPriorityCutoutRevealsTheLowerGroupThroughItsHoles()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            using var mask = new Texture2D(scene.Device, 2, 1);
+            mask.SetData(new[] { Color.White, Color.Transparent });
+            var cutout = CreateQuad(scene.Device, new UnlitTextureMaterial
+            {
+                Tint = Color.Lime, BasColor = mask, Queue = RenderQueue.AlphaTest, AlphaCutoff = 0.5f,
+                RasterizerState = RasterizerState.CullNone, SamplerState = SamplerState.PointClamp,
+            });
+            using var vertices = cutout.VertexBuffer;
+            using var indices = cutout.IndexBuffer;
+            var frame = scene.Frame(false);
+
+            scene.Begin();
+            scene.SubmitSkinned(5f, MeshRenderLayer.Background);
+            scene.Flush(in frame, reverse: false);
+            var lower = scene.Pixel(21);
+            Assert.NotEqual(SkinnedGpuScene.BackgroundBytes, lower);
+
+            scene.Begin();
+            scene.SubmitStatic(8f, MeshRenderLayer.Background, cutout, priority: 1);
+            scene.SubmitSkinned(5f, MeshRenderLayer.Background);
+            scene.Flush(in frame, reverse: false);
+            Assert.Equal(Color.Lime, scene.Pixel(10));
+            Assert.Equal(lower, scene.Pixel(21));
+        });
+    }
+
+    [GpuFact]
+    public void BackgroundBlendingComposesOverLowerPriorityColorButNotOverHigherPriorityOpaque()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            var translucent = CreateQuad(scene.Device, new UnlitTextureMaterial
+            {
+                Tint = Color.Red, Alpha = 0.5f, Queue = RenderQueue.Transparent, BlendState = BlendState.NonPremultiplied,
+                RasterizerState = RasterizerState.CullNone,
+            });
+            using var vertices = translucent.VertexBuffer;
+            using var indices = translucent.IndexBuffer;
+            var frame = scene.Frame(false);
+
+            scene.Begin();
+            scene.SubmitStatic(8f, MeshRenderLayer.Background, translucent, priority: 1);
+            scene.SubmitStatic(5f, MeshRenderLayer.Background);
+            scene.FlushStatic(in frame);
+            var blended = scene.Pixel();
+            Assert.InRange(blended.R, 127, 128);
+            Assert.InRange(blended.G, 127, 128);
+            Assert.Equal(0, blended.B);
+
+            scene.Begin();
+            scene.SubmitStatic(5f, MeshRenderLayer.Background, priority: 1);
+            scene.SubmitStatic(3f, MeshRenderLayer.Background, translucent);
+            scene.FlushStatic(in frame);
+            Assert.Equal(Color.Lime, scene.Pixel());
+        });
+    }
+
+    [GpuFact]
     public void SharedTargetResetIsBoundedByViewportAndScissorAndPreservesColorAndStencil()
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -434,14 +546,14 @@ public sealed class BackgroundMeshGpuTests
 
         public void FlushStatic(in RenderFrame frame) => _staticRenderer.Flush(in frame, View.RenderStats);
 
-        public void SubmitStatic(float distance, MeshRenderLayer layer, StaticModelMesh mesh = null)
+        public void SubmitStatic(float distance, MeshRenderLayer layer, StaticModelMesh mesh = null, int priority = 0)
             => _staticRenderer.AddMesh(mesh ?? _quad, Matrix.CreateTranslation(0, 0, -distance), Matrix.Identity,
-                null, null, null, false, false, null, layer, 0);
+                null, null, null, false, false, null, layer, priority);
 
-        public void SubmitSkinned(float distance, MeshRenderLayer layer)
+        public void SubmitSkinned(float distance, MeshRenderLayer layer, int priority = 0)
             => _skinnedRenderer.AddMesh(_rig, Matrix.CreateTranslation(0, 0, -distance), _pose,
                 SkinningModeSelection.LinearBlend, false, false, null, null, Vector3.One, 0f, null, 1f,
-                Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, layer, 0);
+                Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, layer, priority);
 
         public void Dispose()
         {

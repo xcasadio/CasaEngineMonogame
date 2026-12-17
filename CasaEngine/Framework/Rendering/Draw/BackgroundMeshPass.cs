@@ -80,19 +80,21 @@ internal sealed class BackgroundMeshPass : IDisposable
     {
         bool blended = item.Queue >= RenderQueue.Transparent;
         float depth = blended ? ViewTransparentQueue.GetViewDepth(item.Mesh.GetDrawCenter(item.SubMesh), item.World, frame.View) : 0f;
-        Add(new Entry(renderer, null, _staticItems.Count, blended, depth, item.SubmissionOrder, item.SubmissionIndex));
+        Add(new Entry(renderer, null, _staticItems.Count,
+            new DrawKey(item.BackgroundPriority, blended, depth, item.SubmissionOrder, item.SubmissionIndex)));
         _staticItems.Add(item);
     }
 
     internal void AddSkinned(SkinnedMeshRendererComponent renderer, in SkinnedMeshRendererComponent.BackgroundMesh item)
     {
-        Add(new Entry(null, renderer, _skinnedItems.Count, item.Blended, item.Depth, item.Info.SubmissionOrder, item.PrimitiveIndex));
+        Add(new Entry(null, renderer, _skinnedItems.Count,
+            new DrawKey(item.Info.BackgroundPriority, item.Blended, item.Depth, item.Info.SubmissionOrder, item.PrimitiveIndex)));
         _skinnedItems.Add(item);
     }
 
     private void Add(Entry entry)
     {
-        if (!float.IsFinite(entry.Depth))
+        if (!float.IsFinite(entry.Order.Depth))
         {
             throw new InvalidOperationException("A blended background mesh has a non-finite view-space depth.");
         }
@@ -128,15 +130,26 @@ internal sealed class BackgroundMeshPass : IDisposable
             _entries.Sort(DrawOrder);
             // Direct and shared flushes can be called after other writers, outside the initial clear of RenderPipeline.
             ResetDepth(device, viewport, rectangle, stats);
-            device.ScissorRectangle = _useScissor ? rectangle : scissor;
+            var meshScissor = _useScissor ? rectangle : scissor;
+            device.ScissorRectangle = meshScissor;
+            int priority = _entries[0].Order.Priority;
             object previousSource = null;
             try
             {
                 for (int i = 0; i < _entries.Count; i++)
                 {
                     var entry = _entries[i];
+                    bool newGroup = entry.Order.Priority != priority;
+                    if (newGroup)
+                    {
+                        ResetDepth(device, viewport, rectangle, stats);
+                        device.ScissorRectangle = meshScissor;
+                        priority = entry.Order.Priority;
+                    }
+
                     object source = (object)entry.Static ?? entry.Skinned;
-                    if (!ReferenceEquals(previousSource, source))
+                    // The depth reset invalidates renderer state even when the next group uses the same source.
+                    if (newGroup || !ReferenceEquals(previousSource, source))
                     {
                         (previousSource as SkinnedMeshRendererComponent)?.ResetCoverageAndTint();
                         if (entry.Static is not null)
@@ -249,10 +262,17 @@ internal sealed class BackgroundMeshPass : IDisposable
     }
 
     private readonly record struct Entry(
-        StaticMeshRendererComponent Static, SkinnedMeshRendererComponent Skinned, int Index,
-        bool Blended, float Depth, long SubmissionOrder, int PrimitiveIndex);
+        StaticMeshRendererComponent Static, SkinnedMeshRendererComponent Skinned, int Index, DrawKey Order);
 
-    private static int CompareEntries(Entry left, Entry right)
-        => ViewTransparentQueue.CompareOrder(left.Blended, left.Depth, left.SubmissionOrder, left.PrimitiveIndex, 0,
-            right.Blended, right.Depth, right.SubmissionOrder, right.PrimitiveIndex, 0);
+    internal readonly record struct DrawKey(int Priority, bool Blended, float Depth, long SubmissionOrder, int PrimitiveIndex)
+    {
+        internal int CompareTo(DrawKey other)
+        {
+            int group = Priority.CompareTo(other.Priority);
+            return group != 0 ? group : ViewTransparentQueue.CompareOrder(Blended, Depth, SubmissionOrder, PrimitiveIndex, 0,
+                other.Blended, other.Depth, other.SubmissionOrder, other.PrimitiveIndex, 0);
+        }
+    }
+
+    private static int CompareEntries(Entry left, Entry right) => left.Order.CompareTo(right.Order);
 }
