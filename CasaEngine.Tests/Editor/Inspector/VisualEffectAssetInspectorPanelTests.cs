@@ -304,6 +304,25 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Selecting_The_Overview_Root_Clears_The_Effect_Timeline_Selection()
+    {
+        var (document, content) = Open();
+        using var panel = document;
+        var timeline = new VisualEffectTimelinePanel(content.SelfOrParentWindow);
+        timeline.SetDocument(panel);
+        Guid key = panel.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 1);
+        timeline.Timeline.SetSelectedItemId(key, notify: true);
+        Assert.True(timeline.Timeline.IsItemSelected(key));
+        Assert.NotNull(timeline.Timeline.ViewState.SelectedTrackId);
+
+        Assert.True(panel.Selection.Select(panel.Selection.GetId("effect")));
+
+        Assert.False(timeline.Timeline.IsItemSelected(key));
+        Assert.Null(timeline.Timeline.ViewState.SelectedTrackId);
+        timeline.SetDocument(null);
+    }
+
+    [Fact]
     public void Inspector_Group_Press_Selects_The_Stack_Row_Without_Overriding_Collapse()
     {
         var harness = ContentBrowserViewTestHarness.Create(640, 900, surfaceHeight: 900);

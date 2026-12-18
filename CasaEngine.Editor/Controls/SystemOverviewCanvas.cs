@@ -7,6 +7,8 @@ using CasaEngine.Editor.Styling;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Containers.Grids;
 using MGUI.Shared.Input.Keyboard;
 using MGUI.Shared.Input.Mouse;
 using MGUI.Shared.Text;
@@ -68,6 +70,48 @@ internal sealed class SystemOverviewCanvas : MGElement
     }
 
     internal IReadOnlyList<Node> Nodes => _nodes;
+
+    internal MGElement CreateWorkspace(MGElement previewContent)
+    {
+        var window = SelfOrParentWindow;
+        var overview = new MGDockPanel(window);
+        var toolbar = new MGDockPanel(window) { Margin = new Thickness(4) };
+        var frame = new MGButton(window, _ => FrameComposition()) { PreferredWidth = 56 };
+        frame.SetContent(new MGTextBlock(window, "Frame")
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        toolbar.TryAddChild(frame, Dock.Right);
+        toolbar.TryAddChild(new MGTextBlock(window, "[b]System Overview[/b]") { VerticalAlignment = VerticalAlignment.Center }, Dock.Left);
+        overview.TryAddChild(toolbar, Dock.Top);
+        overview.TryAddChild(new MGTextBlock(window, "Middle drag to pan; wheel to zoom; F to frame.")
+        {
+            WrapText = true,
+            Margin = new Thickness(6, 0, 6, 4),
+            Opacity = 0.8f,
+        }, Dock.Top);
+        overview.TryAddChild(this, Dock.Top);
+
+        var preview = new MGDockPanel(window);
+        preview.TryAddChild(new MGTextBlock(window, "[b]Preview[/b]") { Margin = new Thickness(8, 6, 4, 3) }, Dock.Top);
+        preview.TryAddChild(previewContent, Dock.Top);
+
+        var splitter = new MGGridSplitter(window);
+        var workspace = new MGGrid(window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+        workspace.AddRow(GridLength.CreateWeightedLength(1));
+        workspace.AddColumn(GridLength.CreateWeightedLength(1));
+        workspace.AddColumn(GridLength.CreatePixelLength(splitter.Size));
+        workspace.AddColumn(GridLength.CreateWeightedLength(1.25));
+        workspace.TryAddChild(0, 0, overview);
+        workspace.TryAddChild(0, 1, splitter);
+        workspace.TryAddChild(0, 2, preview);
+        return workspace;
+    }
 
     internal void SetComposition(Guid rootId, string rootLabel, Node[] nodes)
     {

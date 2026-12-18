@@ -4097,7 +4097,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 CanClose = true,
                 CanFloat = true,
                 CanAutoHide = false,
-                ContentFactory = particleInspectorPanel.CreateDocumentContent,
+                ContentFactory = particleInspectorPanel.CreateWorkspaceContent,
             };
         }
 

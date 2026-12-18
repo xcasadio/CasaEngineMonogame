@@ -17,10 +17,8 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Models;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
-using MGUI.Core.UI.Containers.Grids;
 using MGUI.Core.UI.Inspector;
 using MGUI.Core.UI.Text;
-using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
@@ -218,38 +216,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return _workspaceContent;
         }
 
-        var overview = new MGDockPanel(_window);
-        var toolbar = new MGDockPanel(_window) { Margin = new Thickness(4) };
-        var frame = CreateButton("Frame", () => _systemOverview!.FrameComposition(), preferredWidth: 56);
-        toolbar.TryAddChild(frame, Dock.Right);
-        toolbar.TryAddChild(new MGTextBlock(_window, "[b]System Overview[/b]") { VerticalAlignment = VerticalAlignment.Center }, Dock.Left);
-        overview.TryAddChild(toolbar, Dock.Top);
-        overview.TryAddChild(new MGTextBlock(_window, "Middle drag to pan; wheel to zoom; F to frame.")
-        {
-            WrapText = true,
-            Margin = new Thickness(6, 0, 6, 4),
-            Opacity = 0.8f,
-        }, Dock.Top);
         _systemOverview = new SystemOverviewCanvas(_window, Selection, ReleaseInputIfOutside);
-        overview.TryAddChild(_systemOverview, Dock.Top);
-
-        var preview = new MGDockPanel(_window);
-        preview.TryAddChild(new MGTextBlock(_window, "[b]Preview[/b]") { Margin = new Thickness(8, 6, 4, 3) }, Dock.Top);
-        preview.TryAddChild(CreateContent(), Dock.Top);
-
-        var splitter = new MGGridSplitter(_window);
-        var workspace = new MGGrid(_window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-        };
-        workspace.AddRow(GridLength.CreateWeightedLength(1));
-        workspace.AddColumn(GridLength.CreateWeightedLength(1));
-        workspace.AddColumn(GridLength.CreatePixelLength(splitter.Size));
-        workspace.AddColumn(GridLength.CreateWeightedLength(1.25));
-        workspace.TryAddChild(0, 0, overview);
-        workspace.TryAddChild(0, 1, splitter);
-        workspace.TryAddChild(0, 2, preview);
+        _workspaceContent = _systemOverview.CreateWorkspace(CreateContent());
 
         TimelineDataChanged += RefreshSystemOverview;
         EditorAssetCatalogService.AssetAdded += OnOverviewReferenceChanged;
@@ -257,8 +225,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         EditorAssetCatalogService.AssetRenamed += OnOverviewReferenceRenamed;
         EditorAssetCatalogService.AssetCleared += OnOverviewCatalogCleared;
         RefreshSystemOverview();
-        _workspaceContent = workspace;
-        return workspace;
+        return _workspaceContent;
     }
 
     internal SystemOverviewCanvas? SystemOverview => _systemOverview;
@@ -441,10 +408,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             Margin = new Thickness(6, 0, 6, 6),
         };
         DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
-        var scroll = _inspector.ScrollViewer;
-        var selectionMouse = scroll.MouseHandler.Tracker.CreateHandler(scroll, (double?)null, HandledInputPolicy.Self | HandledInputPolicy.Descendant);
-        selectionMouse.LMBPressedInside += OnInspectorRowPressed;
-        scroll.OnEndUpdateContents += (_, _) => selectionMouse.ManualUpdate();
+        Selection.ObserveInspectorRows(_inspector);
 
         var root = new MGDockPanel(_window)
         {
@@ -460,41 +424,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         RefreshInspectorRows();
         return _inspectorRoot;
-    }
-
-    private void OnInspectorRowPressed(object? sender, BaseMousePressedEventArgs e)
-    {
-        if (_inspector == null || _inspector.ScrollViewer.Content is not MGStackPanel rows)
-        {
-            return;
-        }
-
-        var scroll = _inspector.ScrollViewer;
-        if (!scroll.ContentViewport.Contains(scroll.ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position)))
-        {
-            return;
-        }
-
-        for (int i = 0; i < _inspector.VisibleNodes.Count && i < rows.Children.Count; i++)
-        {
-            var row = rows.Children[i];
-            if (!row.LayoutBounds.Contains(row.ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position)))
-            {
-                continue;
-            }
-
-            for (InspectorNode? node = _inspector.VisibleNodes[i]; node != null; node = node.Parent)
-            {
-                Guid id = Selection.GetId(node.Id);
-                if (id != Guid.Empty)
-                {
-                    Selection.Select(id, reveal: false);
-                    break;
-                }
-            }
-
-            break;
-        }
     }
 
     private static InspectorEditorRegistry CreateEditorRegistry()

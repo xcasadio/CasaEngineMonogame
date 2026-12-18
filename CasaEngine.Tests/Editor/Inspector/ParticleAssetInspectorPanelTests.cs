@@ -132,24 +132,24 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var rig = Open(duplicateNames: true);
         using var panel = rig.Panel;
         panel.AddBurst(1);
-        Guid burst = panel.Selection.GetId("emitters/emitter1/bursts/burst1");
+        Guid burst = panel.GetBurstId(1, 1);
         var emitter = panel.Selection.GetId("emitters/emitter1");
         Assert.NotEqual(Guid.Empty, burst);
         Assert.True(panel.Selection.Select(burst));
 
         panel.RemoveEmitter(0);
         Assert.Equal(emitter, panel.Selection.GetId("emitters/emitter0"));
-        Assert.Equal(burst, panel.Selection.GetId("emitters/emitter0/bursts/burst1"));
+        Assert.Equal(burst, panel.GetBurstId(0, 1));
         panel.RemoveBurst(0, 0);
-        Assert.Equal(burst, panel.Selection.GetId("emitters/emitter0/bursts/burst0"));
+        Assert.Equal(burst, panel.GetBurstId(0, 0));
 
         EditorHistoryService.Current.SetActiveContext(Context);
         Assert.True(EditorHistoryService.Current.Undo());
-        Assert.Equal(burst, panel.Selection.GetId("emitters/emitter0/bursts/burst1"));
+        Assert.Equal(burst, panel.GetBurstId(0, 1));
         Assert.True(EditorHistoryService.Current.Undo());
-        Assert.Equal(burst, panel.Selection.GetId("emitters/emitter1/bursts/burst1"));
+        Assert.Equal(burst, panel.GetBurstId(1, 1));
         Assert.True(EditorHistoryService.Current.Redo());
-        Assert.Equal(burst, panel.Selection.GetId("emitters/emitter0/bursts/burst1"));
+        Assert.Equal(burst, panel.GetBurstId(0, 1));
         Assert.Equal(burst, panel.Selection.SelectedId);
     }
 
@@ -158,7 +158,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     {
         var rig = Open();
         using var panel = rig.Panel;
-        const string gradient = "emitters/emitter0/colorlifetime";
+        const string gradient = "emitters/emitter0/curves/colorlifetime";
         const string firstColor = gradient + "/color0";
         Guid previousKey = panel.Selection.GetId(firstColor);
         Assert.NotEqual(Guid.Empty, previousKey);
@@ -262,20 +262,113 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.IsType<MGButton>(CustomRow(rig, "emitters/emitter1/remove"));
         Assert.Equal("Flame1", Prop<string>(rig, "emitters/emitter1/name").GetValue());
         Assert.True(Prop<bool>(rig, "emitters/emitter1/enabled").GetValue());
-        Assert.Equal(100000d, Prop<int>(rig, "emitters/emitter1/maxparticles").Metadata.Maximum);
-        Assert.Equal(0.01f, (float)Prop<float>(rig, "emitters/emitter1/duration").Metadata.Minimum!);
-        Assert.Equal(Guid.Empty, Prop<Guid>(rig, "emitters/emitter1/texture").GetValue());
-        Assert.Equal(ParticleShapeType.Point, Prop<ParticleShapeType>(rig, "emitters/emitter1/shape").GetValue());
-        Assert.IsType<Vector2>(Prop<Vector2>(rig, "emitters/emitter1/sizemin").GetValue());
-        Assert.IsType<Color>(Prop<Color>(rig, "emitters/emitter1/color").GetValue());
+        Assert.Equal(100000d, Prop<int>(rig, "emitters/emitter1/emission/maxparticles").Metadata.Maximum);
+        Assert.Equal(0.01f, (float)Prop<float>(rig, "emitters/emitter1/emission/duration").Metadata.Minimum!);
+        Assert.Equal(Guid.Empty, Prop<Guid>(rig, "emitters/emitter1/rendering/texture").GetValue());
+        Assert.Equal(ParticleShapeType.Point, Prop<ParticleShapeType>(rig, "emitters/emitter1/shape/shape").GetValue());
+        Assert.IsType<Vector2>(Prop<Vector2>(rig, "emitters/emitter1/initialization/sizemin").GetValue());
+        Assert.IsType<Color>(Prop<Color>(rig, "emitters/emitter1/initialization/color").GetValue());
 
         // Curves and gradients are custom editors across the whole row; each burst is a group.
-        Assert.NotNull(CustomRow(rig, "emitters/emitter1/sizecurve/editor"));
-        Assert.NotNull(CustomRow(rig, "emitters/emitter1/colorlifetime/editor"));
-        Assert.Equal(0.5f, Prop<float>(rig, "emitters/emitter1/bursts/burst0/time").GetValue());
-        Assert.Equal(4, Prop<int>(rig, "emitters/emitter1/bursts/burst0/max").GetValue());
-        Assert.IsType<MGButton>(CustomRow(rig, "emitters/emitter1/bursts/add"));
+        Assert.NotNull(CustomRow(rig, "emitters/emitter1/curves/sizecurve/editor"));
+        Assert.NotNull(CustomRow(rig, "emitters/emitter1/curves/colorlifetime/editor"));
+        Assert.Equal(0.5f, Prop<float>(rig, "emitters/emitter1/emission/bursts/burst0/time").GetValue());
+        Assert.Equal(4, Prop<int>(rig, "emitters/emitter1/emission/bursts/burst0/max").GetValue());
+        Assert.IsType<MGButton>(CustomRow(rig, "emitters/emitter1/emission/bursts/add"));
         Assert.False(rig.Panel.IsDirty);
+    }
+
+    [Fact]
+    public void System_Overview_Shares_Emitter_And_Group_Selection_With_The_Existing_Editor()
+    {
+        var rig = Open(duplicateNames: true);
+        using var panel = rig.Panel;
+        var graphContent = panel.CreateWorkspaceContent();
+        var graph = panel.SystemOverview;
+        var hierarchy = new EffectHierarchyPanel(rig.Harness.Window, "No emitters.");
+        var timeline = new ParticleTimelinePanel(rig.Harness.Window);
+        hierarchy.SetSelection(panel.Selection);
+        timeline.SetDocument(panel);
+        var second = graph.Nodes[1];
+        Assert.NotEqual(graph.Nodes[0].Id, second.Id);
+        Assert.Equal(panel.Selection.Entries[1].Id, second.Id);
+        Assert.Equal(new[] { "Emission", "Shape", "Initialization", "Simulation", "Rendering", "Curves" },
+            second.Rows.Select(row => row.Label));
+        foreach (var row in second.Rows)
+        {
+            var group = FindNode(rig, "emitters/emitter1/" + row.Label.ToLowerInvariant());
+            Assert.Equal(InspectorNodeKind.Group, group.Kind);
+            Assert.Equal(panel.Selection.GetId(group.Id), row.Id);
+            Assert.NotEqual(Guid.Empty, row.Id);
+        }
+
+        var emission = FindNode(rig, "emitters/emitter1/emission");
+        panel.Inspector.SetExpanded(emission, false);
+        rig.Harness.Window.SetContent(graphContent);
+        rig.Harness.AdvanceFrame(16);
+        rig.Harness.AdvanceFrame(32);
+        ClickGraph(second.Rows[0].Id, 48);
+        Assert.Equal(second.Rows[0].Id, panel.Selection.SelectedId);
+        Assert.Same(hierarchy.Tree.Items[1], hierarchy.Tree.SelectedItem);
+        Assert.Equal(second.Id, timeline.Timeline.ViewState.SelectedTrackId);
+        Assert.True(panel.Inspector.IsExpanded(emission));
+
+        hierarchy.Tree.SelectItem(hierarchy.Tree.Items[0]);
+        Assert.True(panel.Selection.IsSelectedOrAncestor(graph.Nodes[0].Id));
+        var burst = panel.GetBurstId(1, 0);
+        timeline.Timeline.SetSelectedItemId(burst, notify: true);
+        Assert.True(panel.Selection.IsSelectedOrAncestor(second.Rows[0].Id));
+        ClickGraph(panel.Selection.GetId("asset"), 80);
+        Assert.Null(timeline.Timeline.ViewState.SelectedTrackId);
+        Assert.Null(hierarchy.Tree.SelectedItem);
+
+        rig.Harness.Window.SetContent(rig.Content);
+        Assert.True(panel.Selection.Select(second.Rows[0].Id));
+        rig.Harness.AdvanceFrame(112);
+        rig.Harness.AdvanceFrame(128);
+        Assert.True(panel.Selection.Select(Guid.Empty));
+        var index = panel.Inspector.VisibleNodes.ToList().IndexOf(emission);
+        var rows = Assert.IsAssignableFrom<MGStackPanel>(panel.Inspector.ScrollViewer.Content);
+        var rowElement = rows.Children[index];
+        Point screen = rows.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, rowElement.LayoutBounds.Center);
+        rig.Harness.AdvanceFrame(144, screen);
+        rig.Harness.Click(160, screen);
+        Assert.Equal(second.Rows[0].Id, panel.Selection.SelectedId);
+        Assert.False(panel.Inspector.IsExpanded(emission));
+        Assert.False(panel.IsDirty);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.False(EditorHistoryService.Current.Undo());
+        Assert.True(Prop<float>(rig, "emitters/emitter1/emission/rate").TrySetValue(30));
+        Assert.Equal(30, rig.Emitter(1).Emission.RateOverTime);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.False(panel.IsDirty);
+        Assert.Equal(second.Rows[0].Id, panel.Selection.SelectedId);
+        Assert.Equal(second.Rows[0].Id, graph.Nodes[1].Rows[0].Id);
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(30, rig.Emitter(1).Emission.RateOverTime);
+        Assert.Equal(second.Id, timeline.Timeline.ViewState.SelectedTrackId);
+        timeline.SetDocument(null);
+        hierarchy.SetSelection(null);
+
+        void ClickGraph(Guid id, int time)
+        {
+            var bounds = graph.ActualLayoutBounds;
+            for (int y = bounds.Top + 2; y < bounds.Bottom; y += 4)
+            {
+                for (int x = bounds.Left + 2; x < bounds.Right; x += 4)
+                {
+                    var point = new Point(x, y);
+                    if (graph.HitTest(point) == id)
+                    {
+                        rig.Harness.Click(time, graph.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, point));
+                        return;
+                    }
+                }
+            }
+
+            Assert.Fail($"No visible graph row for {id}.");
+        }
     }
 
     [Fact]
@@ -285,7 +378,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var second = Open(duplicateNames: true, historyId: HistoryId + "-second");
         using var firstPanel = first.Panel;
         using var secondPanel = second.Panel;
-        Assert.True(Prop<float>(first, "emitters/emitter1/startdelay").TrySetValue(0.25f));
+        Assert.True(Prop<float>(first, "emitters/emitter1/emission/startdelay").TrySetValue(0.25f));
         EditorHistoryService.Current.Clear(Context);
         EditorHistoryService.Current.SetActiveContext(Context);
 
@@ -303,14 +396,14 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
 
         timeline.SetSelectedItemId(burstId, notify: true);
         Assert.Equal(emitterId, firstPanel.Selection.SelectedEntryId);
-        Assert.True(firstPanel.Inspector.IsExpanded(FindNode(first, "emitters/emitter1/bursts/burst0")));
+        Assert.True(firstPanel.Inspector.IsExpanded(FindNode(first, "emitters/emitter1/emission/bursts/burst0")));
         timeline.CommitDraggedItemTime(burstId, 0.125f);
         timeline.CommitDraggedItemResize(emitterId, 0.25f, 0.25f);
         Assert.False(EditorHistoryService.Current.Undo());
 
         timeline.CommitDraggedItemTime(burstId, cycle.StartTime + cycle.Duration);
         Assert.Equal(cycle.Duration, first.Emitter(1).Emission.Bursts[0].Time);
-        Assert.True(Prop<int>(first, "emitters/emitter1/bursts/burst0/max").TrySetValue(9));
+        Assert.True(Prop<int>(first, "emitters/emitter1/emission/bursts/burst0/max").TrySetValue(9));
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.Equal(0.75f, timeline.FindItem(burstId)!.StartTime);
@@ -433,7 +526,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Click(rig, FindButton("Stop"));
         Assert.Contains("Preview Playback: Stopped", panel.GetAutomationStateSnapshot());
 
-        var curveEditor = CustomRow(rig, "emitters/emitter0/sizecurve/editor");
+        var curveEditor = CustomRow(rig, "emitters/emitter0/curves/sizecurve/editor");
         var valueField = curveEditor.GetVisualTreeChildren(true, true).OfType<MGStackPanel>()
             .SelectMany(row => row.GetVisualTreeChildren(true, true).OfType<NumericField>())
             .First(field => field.Label == "V");
@@ -475,7 +568,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     public void Start_Delay_Is_Editable_Per_Emitter_And_Survives_Save_And_Reload()
     {
         var rig = Open();
-        const string id = "emitters/emitter1/startdelay";
+        const string id = "emitters/emitter1/emission/startdelay";
         Assert.Equal("Start Delay", FindNode(rig, id).DisplayName);
         Assert.Equal(0f, Prop<float>(rig, id).GetValue());
         Assert.True(Prop<float>(rig, id).TrySetValue(3.5f));
@@ -500,7 +593,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     public void A_Value_Edit_Is_One_History_Entry_That_Undo_And_Redo_Put_Back()
     {
         var rig = Open();
-        Assert.True(Prop<float>(rig, "emitters/emitter0/duration").TrySetValue(7f));
+        Assert.True(Prop<float>(rig, "emitters/emitter0/emission/duration").TrySetValue(7f));
 
         Assert.Equal(7f, rig.Emitter(0).Duration);
         Assert.True(rig.Panel.IsDirty);
@@ -510,11 +603,11 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.Equal(new ParticleEmitterDefinition().Duration, rig.Emitter(0).Duration);
         Assert.False(rig.Panel.IsDirty);
-        Assert.Equal(rig.Emitter(0).Duration, Prop<float>(rig, "emitters/emitter0/duration").GetValue());
+        Assert.Equal(rig.Emitter(0).Duration, Prop<float>(rig, "emitters/emitter0/emission/duration").GetValue());
 
         Assert.True(EditorHistoryService.Current.Redo());
         Assert.Equal(7f, rig.Emitter(0).Duration);
-        Assert.Equal(7f, Prop<float>(rig, "emitters/emitter0/duration").GetValue());
+        Assert.Equal(7f, Prop<float>(rig, "emitters/emitter0/emission/duration").GetValue());
         Assert.True(rig.Panel.IsDirty);
     }
 
@@ -523,22 +616,22 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     {
         var rig = Open();
 
-        Assert.True(Prop<float>(rig, "emitters/emitter0/duration").TrySetValue(rig.Emitter(0).Duration));
+        Assert.True(Prop<float>(rig, "emitters/emitter0/emission/duration").TrySetValue(rig.Emitter(0).Duration));
         Assert.False(EditorHistoryService.Current.TryGet(Context, out _));
 
         Assert.True(Prop<string>(rig, "asset/name").TrySetValue("Torch"));
         Assert.True(Prop<string>(rig, "emitters/emitter0/name").TrySetValue("Core"));
-        Assert.True(Prop<bool>(rig, "emitters/emitter0/looping").TrySetValue(!rig.Emitter(0).Looping));
-        Assert.True(Prop<int>(rig, "emitters/emitter0/maxparticles").TrySetValue(-4));
-        Assert.True(Prop<float>(rig, "emitters/emitter0/rate").TrySetValue(33f));
-        Assert.True(Prop<ParticleShapeType>(rig, "emitters/emitter0/shape").TrySetValue(ParticleShapeType.Sphere));
-        Assert.True(Prop<float>(rig, "emitters/emitter0/lifetimemin").TrySetValue(0.4f));
-        Assert.True(Prop<Vector2>(rig, "emitters/emitter0/sizemax").TrySetValue(new Vector2(3f, 5f)));
-        Assert.True(Prop<Color>(rig, "emitters/emitter0/color").TrySetValue(new Color(10, 20, 30, 255)));
+        Assert.True(Prop<bool>(rig, "emitters/emitter0/emission/looping").TrySetValue(!rig.Emitter(0).Looping));
+        Assert.True(Prop<int>(rig, "emitters/emitter0/emission/maxparticles").TrySetValue(-4));
+        Assert.True(Prop<float>(rig, "emitters/emitter0/emission/rate").TrySetValue(33f));
+        Assert.True(Prop<ParticleShapeType>(rig, "emitters/emitter0/shape/shape").TrySetValue(ParticleShapeType.Sphere));
+        Assert.True(Prop<float>(rig, "emitters/emitter0/initialization/lifetimemin").TrySetValue(0.4f));
+        Assert.True(Prop<Vector2>(rig, "emitters/emitter0/initialization/sizemax").TrySetValue(new Vector2(3f, 5f)));
+        Assert.True(Prop<Color>(rig, "emitters/emitter0/initialization/color").TrySetValue(new Color(10, 20, 30, 255)));
         Guid texture = Guid.NewGuid();
-        Assert.True(Prop<Guid>(rig, "emitters/emitter0/texture").TrySetValue(texture));
-        Assert.True(Prop<int>(rig, "emitters/emitter0/flipbookcolumns").TrySetValue(4));
-        Assert.True(Prop<float>(rig, "emitters/emitter0/bursts/burst0/time").TrySetValue(0.25f));
+        Assert.True(Prop<Guid>(rig, "emitters/emitter0/rendering/texture").TrySetValue(texture));
+        Assert.True(Prop<int>(rig, "emitters/emitter0/rendering/flipbookcolumns").TrySetValue(4));
+        Assert.True(Prop<float>(rig, "emitters/emitter0/emission/bursts/burst0/time").TrySetValue(0.25f));
 
         Assert.Equal("Torch", rig.Asset.Name);
         Assert.Equal("Core", rig.Emitter(0).Name);
@@ -565,27 +658,29 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     public void The_Shape_Velocity_Damping_And_Uniform_Size_Rows_Edit_The_Asset_Through_The_History()
     {
         var rig = Open();
-        string emitter = "emitters/emitter0/";
+        const string shape = "emitters/emitter0/shape/";
+        const string initialization = "emitters/emitter0/initialization/";
+        const string simulation = "emitters/emitter0/simulation/";
 
         // Every row starts at the default of the field, which the file does not write.
-        Assert.Equal(360f, Prop<float>(rig, emitter + "shapearc").GetValue());
-        Assert.Equal(0.01f, (float)Prop<float>(rig, emitter + "shapearc").Metadata.Minimum!);
-        Assert.Equal(360d, Prop<float>(rig, emitter + "shapearc").Metadata.Maximum);
-        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, emitter + "shaperotation").GetValue());
-        Assert.False(Prop<bool>(rig, emitter + "directionfromangle").GetValue());
-        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, emitter + "velocityaddmin").GetValue());
-        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, emitter + "velocityaddmax").GetValue());
-        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, emitter + "damping").GetValue());
-        Assert.False(Prop<bool>(rig, emitter + "uniformsize").GetValue());
+        Assert.Equal(360f, Prop<float>(rig, shape + "shapearc").GetValue());
+        Assert.Equal(0.01f, (float)Prop<float>(rig, shape + "shapearc").Metadata.Minimum!);
+        Assert.Equal(360d, Prop<float>(rig, shape + "shapearc").Metadata.Maximum);
+        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, shape + "shaperotation").GetValue());
+        Assert.False(Prop<bool>(rig, shape + "directionfromangle").GetValue());
+        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, initialization + "velocityaddmin").GetValue());
+        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, initialization + "velocityaddmax").GetValue());
+        Assert.Equal(Vector3.Zero, Prop<Vector3>(rig, simulation + "damping").GetValue());
+        Assert.False(Prop<bool>(rig, initialization + "uniformsize").GetValue());
         Assert.False(rig.Panel.IsDirty);
 
-        Assert.True(Prop<float>(rig, emitter + "shapearc").TrySetValue(140f));
-        Assert.True(Prop<Vector3>(rig, emitter + "shaperotation").TrySetValue(new Vector3(90f, 0f, 0f)));
-        Assert.True(Prop<bool>(rig, emitter + "directionfromangle").TrySetValue(true));
-        Assert.True(Prop<Vector3>(rig, emitter + "velocityaddmax").TrySetValue(new Vector3(0f, 1.5f, 0f)));
-        Assert.True(Prop<Vector3>(rig, emitter + "velocityaddmin").TrySetValue(new Vector3(0f, 0.5f, 0f)));
-        Assert.True(Prop<Vector3>(rig, emitter + "damping").TrySetValue(new Vector3(2.5f, -3f, 2.5f)));
-        Assert.True(Prop<bool>(rig, emitter + "uniformsize").TrySetValue(true));
+        Assert.True(Prop<float>(rig, shape + "shapearc").TrySetValue(140f));
+        Assert.True(Prop<Vector3>(rig, shape + "shaperotation").TrySetValue(new Vector3(90f, 0f, 0f)));
+        Assert.True(Prop<bool>(rig, shape + "directionfromangle").TrySetValue(true));
+        Assert.True(Prop<Vector3>(rig, initialization + "velocityaddmax").TrySetValue(new Vector3(0f, 1.5f, 0f)));
+        Assert.True(Prop<Vector3>(rig, initialization + "velocityaddmin").TrySetValue(new Vector3(0f, 0.5f, 0f)));
+        Assert.True(Prop<Vector3>(rig, simulation + "damping").TrySetValue(new Vector3(2.5f, -3f, 2.5f)));
+        Assert.True(Prop<bool>(rig, initialization + "uniformsize").TrySetValue(true));
 
         ParticleEmitterDefinition edited = rig.Emitter(0);
         Assert.Equal(140f, edited.Shape.ArcDegrees);
@@ -599,8 +694,8 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.True(rig.Panel.IsDirty);
 
         // The same value adds no entry; an arc outside ]0, 360] is held inside it.
-        Assert.True(Prop<float>(rig, emitter + "shapearc").TrySetValue(140f));
-        Assert.True(Prop<float>(rig, emitter + "shapearc").TrySetValue(900f));
+        Assert.True(Prop<float>(rig, shape + "shapearc").TrySetValue(140f));
+        Assert.True(Prop<float>(rig, shape + "shapearc").TrySetValue(900f));
         Assert.Equal(360f, rig.Emitter(0).Shape.ArcDegrees);
 
         Assert.Equal(8, UndoAll());
@@ -619,7 +714,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     {
         var rig = Open();
         Layout(rig);
-        MGElement curveEditor = CustomRow(rig, "emitters/emitter0/sizecurve/editor");
+        MGElement curveEditor = CustomRow(rig, "emitters/emitter0/curves/sizecurve/editor");
         // Add Key, Constant, Fade In, Fade Out, ...
         MGButton fadeOut = Buttons(curveEditor).ElementAt(3);
         Click(rig, fadeOut);
@@ -628,8 +723,9 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var curveAfter = rig.Emitter(0).Simulation.SizeOverLifetime;
         Assert.Equal(FloatCurve.FadeOut().Keys.Count, curveAfter.Keys.Count);
 
+        Assert.True(rig.Panel.Selection.Select(rig.Panel.Selection.GetId("emitters/emitter0/curves/colorlifetime")));
         Layout(rig);
-        MGElement gradientEditor = CustomRow(rig, "emitters/emitter0/colorlifetime/editor");
+        MGElement gradientEditor = CustomRow(rig, "emitters/emitter0/curves/colorlifetime/editor");
         // White, Fire, ...
         MGButton fire = Buttons(gradientEditor).ElementAt(1);
         Click(rig, fire);
@@ -650,11 +746,11 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal("Emitter 3", rig.Emitter(2).Name);
         Assert.Equal("3. Emitter 3", FindNode(rig, "emitters/emitter2").DisplayName);
 
-        Click(rig, CustomRow(rig, "emitters/emitter0/bursts/add"));
+        Click(rig, CustomRow(rig, "emitters/emitter0/emission/bursts/add"));
         Assert.Equal(2, rig.Emitter(0).Emission.Bursts.Count);
-        Assert.Equal("Burst 2", FindNode(rig, "emitters/emitter0/bursts/burst1").DisplayName);
+        Assert.Equal("Burst 2", FindNode(rig, "emitters/emitter0/emission/bursts/burst1").DisplayName);
 
-        Click(rig, CustomRow(rig, "emitters/emitter0/bursts/burst0/remove"));
+        Click(rig, CustomRow(rig, "emitters/emitter0/emission/bursts/burst0/remove"));
         Assert.Single(rig.Emitter(0).Emission.Bursts);
         Assert.Equal(0f, rig.Emitter(0).Emission.Bursts[0].Time);
 

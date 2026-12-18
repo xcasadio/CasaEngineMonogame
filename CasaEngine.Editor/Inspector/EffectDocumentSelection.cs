@@ -3,9 +3,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Shared.Input.Mouse;
 
 namespace CasaEngine.Editor.Inspector;
 
@@ -136,6 +138,46 @@ internal sealed class EffectDocumentSelection
         }
 
         return true;
+    }
+
+    public void ObserveInspectorRows(MGInspector inspector)
+    {
+        var scroll = inspector.ScrollViewer;
+        var mouse = scroll.MouseHandler.Tracker.CreateHandler(scroll, (double?)null, HandledInputPolicy.Self | HandledInputPolicy.Descendant);
+        mouse.LMBPressedInside += (_, e) => SelectInspectorRow(inspector, e);
+        scroll.OnEndUpdateContents += (_, _) => mouse.ManualUpdate();
+    }
+
+    private void SelectInspectorRow(MGInspector inspector, BaseMousePressedEventArgs e)
+    {
+        var scroll = inspector.ScrollViewer;
+        if (scroll.Content is not MGStackPanel rows
+            || !scroll.ContentViewport.Contains(scroll.ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position)))
+        {
+            return;
+        }
+
+        // Off-screen Inspector rows skip updates and may still carry an earlier scroll offset.
+        Point layoutPosition = rows.ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
+        for (int i = 0; i < inspector.VisibleNodes.Count && i < rows.Children.Count; i++)
+        {
+            if (!rows.Children[i].LayoutBounds.Contains(layoutPosition))
+            {
+                continue;
+            }
+
+            for (InspectorNode? node = inspector.VisibleNodes[i]; node != null; node = node.Parent)
+            {
+                Guid id = GetId(node.Id);
+                if (id != Guid.Empty)
+                {
+                    Select(id, reveal: false);
+                    break;
+                }
+            }
+
+            break;
+        }
     }
 
     public void Reveal(MGInspector? inspector, bool scrollToGroup = false)

@@ -274,7 +274,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Exécution du 2026-12-18 : les deux solutions Debug compilent et les 3 517 tests ciblés passent. Le smoke à 1 584 × 931 et 1 164 × 831 px confirme le cadrage par bouton ou par `F`, le clipping du graphe sans déplacement de la caméra Preview, la sélection partagée, le transport et la reprise du cadrage au retour dans l'onglet. Les documents `.particle` et cutscene ainsi que les deux démos runtime s'ouvrent ; les six fixtures contrôlées restent inchangées. Vérification indépendante et recette auteur S3 à faire.
 - Commit : `feat(editor): add a system overview for visual effects`
 
-### ⏳ T3.2 — Graphe `.particle` et recette complète
+### 🧪 T3.2 — Graphe `.particle` et recette complète
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : réutiliser la vue pour les particules et clore le parcours d'édition des deux types.
@@ -283,6 +283,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Projeter les émetteurs et les groupes existants (émission, forme, initialisation, simulation, rendu ou courbes selon l'Inspector). Les piles ne changent ni l'ordre de simulation ni les données. Ne pas créer de panneau parallèle d'édition : les changements de valeur passent par l'Inspector et les mêmes transactions que S2.
   2. Recette auteur S3 : ouvrir le sample des deux formats ; comparer composition, liste et timeline ; sélectionner un émetteur/élément puis un groupe dans le graphe, modifier une valeur dans l'Inspector et voir l'aperçu ; annuler et vérifier le retour visuel, la sélection et la tête de lecture. Enchaîner la recette du monde neutre. Vérifier qu'un cycle ouvrir/pan/zoom/lire/scrubber/fermer ne modifie aucun fichier d'asset.
 - Validation : tests de projection des deux familles et des quatre chemins de sélection, commandes globales, démos runtime et recette. Vérifier le diff au regard des schémas et des dépendances ; l'ADR reste `Proposed` tant que son acceptation explicite manque.
+- Exécution du 2026-12-18 : le graphe partage la sélection et les transactions de l'Inspector avec la hiérarchie et la timeline. Le smoke vérifie les deux formats : l'annulation rend le même aperçu au même pas, les 21 empreintes de la copie restent identiques après fermeture et le monde neutre reste le repli de la cutscene non liée. Les deux démos runtime s'exécutent. Recette prête sur une copie du sample ; vérification indépendante T3.2 et recette auteur S3 en attente.
 - Commit : `feat(editor): show particle emitter stacks in the system overview`
 
 ---
