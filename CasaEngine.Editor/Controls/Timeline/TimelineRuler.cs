@@ -188,9 +188,16 @@ internal sealed class TimelineRuler : MGElement
         _ignoreNextRelease = false;
     }
 
+    internal void CancelScrub()
+    {
+        _dragScrubbing = false;
+        _ignoreNextRelease = true;
+    }
+
     private void OnDragStart(object? sender, MGUI.Shared.Input.Mouse.BaseMouseDragStartEventArgs e)
     {
-        if (!_owner.PlayheadEnabled || _owner.Model == null || !e.IsLMB || e.Condition != DragStartCondition.MouseMovedAfterPress)
+        if (_ignoreNextRelease || !_owner.PlayheadEnabled || _owner.Model == null || !e.IsLMB
+            || e.Condition != DragStartCondition.MouseMovedAfterPress)
         {
             return;
         }

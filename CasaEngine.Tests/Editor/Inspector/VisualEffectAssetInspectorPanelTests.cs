@@ -220,6 +220,23 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Effect_Timeline_Ruler_Without_A_Preview_Leaves_The_Playhead_And_History_Unchanged()
+    {
+        var (document, content) = Open();
+        using var loaded = document;
+        var panel = new VisualEffectTimelinePanel(content.SelfOrParentWindow);
+        panel.SetDocument(document);
+        EditorHistoryService.Current.SetActiveContext(Context);
+
+        panel.Timeline.SetCurrentTimeSeconds(0.75f);
+        panel.Timeline.NotifyTimeScrubbed(0.75f);
+
+        Assert.Equal(0f, panel.Timeline.CurrentTimeSeconds);
+        Assert.False(document.IsModified);
+        Assert.False(EditorHistoryService.Current.Undo());
+    }
+
+    [Fact]
     public void Effect_Timeline_Refuses_Crossed_Lifetime_Edges_And_Preserves_Implicit_End_On_Start_Edit()
     {
         var (document, content) = Open();

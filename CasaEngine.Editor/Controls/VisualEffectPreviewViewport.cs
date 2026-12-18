@@ -34,6 +34,8 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     private readonly HashSet<Entity> _initialEntities = [];
     private readonly Dictionary<SkinnedMeshComponent, MeshAppearance> _initialAppearance = [];
     private VisualEffectPreviewPlayback? _playback;
+    private double? _queuedSeekSeconds;
+    private double _lastPublishedSeconds;
     private Entity? _standIn;
     private Guid _standInAssetId = Guid.Empty;
     private bool _disposed;
@@ -71,6 +73,10 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     public VisualEffectPreviewAssessment Assessment { get; private set; } = VisualEffectPreviewAssessment.Unchecked;
 
     public string OpeningNote { get; private set; } = string.Empty;
+
+    public double? SeekTargetSeconds => _queuedSeekSeconds ?? _playback?.ReplayTargetSeconds;
+
+    public double PublishedSeconds => SeekTargetSeconds.HasValue ? _lastPublishedSeconds : _playback?.ElapsedSeconds ?? 0;
 
     public void InvalidateAssessment()
     {
@@ -133,37 +139,91 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     }
 
     /// <summary>Checks and plays the effect; when it cannot start, the assessment describes why.</summary>
-    public bool Start(VisualEffectAsset asset, int startStep = 0)
+    public bool Start(VisualEffectAsset asset)
     {
         ClearOpeningNote();
+        _queuedSeekSeconds = null;
+        string? standInFailure = ResetStandIn(_standInAssetId);
+        ParticlePreviewResources.BeginPreview(_editorRuntime);
+        Assessment = VisualEffectPreviewAssessment.Check(asset, Probe, _editorRuntime.AssetContentManager, standInFailure);
+        return Assessment.PlayableAsset != null && StartPlayable(Assessment.PlayableAsset);
+    }
+
+    public void RestartAt(VisualEffectAsset asset, double seconds)
+    {
+        double previousSeconds = PublishedSeconds;
+        if (Start(asset))
+        {
+            _lastPublishedSeconds = previousSeconds;
+            Playback.ReplayTo(Playback.GetReplayTarget(seconds));
+        }
+    }
+
+    public void RequestSeek(double seconds)
+    {
+        if (Assessment.PlayableAsset == null || !double.IsFinite(seconds))
+        {
+            return;
+        }
+
+        var playback = Playback;
+        double target = playback.GetReplayTarget(seconds);
+        playback.Pause();
+        ClearOpeningNote();
+        if (SeekTargetSeconds == target || (!SeekTargetSeconds.HasValue && playback.StepsPerSecond > 0 && playback.ElapsedSeconds == target))
+        {
+            return;
+        }
+
+        _lastPublishedSeconds = PublishedSeconds;
+        _queuedSeekSeconds = target;
+    }
+
+    public void CancelSeek()
+    {
+        _queuedSeekSeconds = null;
+        _playback?.CancelReplay();
+    }
+
+    private string? ResetStandIn(Guid standInAssetId)
+    {
         var playback = Playback;
         playback.Stop();
         RemoveStandIn();
-        string? standInFailure = TrySpawnStandIn(_previewWorldDriver, _standInAssetId, out _standIn);
+        string? standInFailure = TrySpawnStandIn(_previewWorldDriver, standInAssetId, out _standIn);
         playback.Target = _standIn;
         _initialEntities.Clear();
         _initialEntities.UnionWith(_previewWorldDriver.World.Entities);
         _initialAppearance.Clear();
-        ParticlePreviewResources.BeginPreview(_editorRuntime);
-        Assessment = VisualEffectPreviewAssessment.Check(asset, Probe, _editorRuntime.AssetContentManager, standInFailure);
+        return standInFailure;
+    }
 
-        if (Assessment.PlayableAsset == null)
-        {
-            return false;
-        }
-
-        if (_standIn != null && Assessment.PlayableAsset.Elements.Exists(element => element is VisualEffectBoundMeshesElement))
+    private bool StartPlayable(VisualEffectAsset asset)
+    {
+        if (_standIn != null && asset.Elements.Exists(element => element is VisualEffectBoundMeshesElement))
         {
             CaptureAppearance(_standIn);
         }
 
-        if (playback.Start(Assessment.PlayableAsset, startStep))
+        if (Playback.Start(asset))
         {
             return true;
         }
 
-        MarkPlaybackFailure(playback.Failure);
+        MarkPlaybackFailure(Playback.Failure);
         return false;
+    }
+
+    private bool RestartPlayable(VisualEffectAsset asset)
+    {
+        string? failure = ResetStandIn(_standIn == null ? Guid.Empty : _standInAssetId);
+        if (failure != null)
+        {
+            MarkPlaybackFailure(failure);
+            return false;
+        }
+
+        return StartPlayable(asset);
     }
 
     private bool TryGetEffectBounds(out BoundingBox bounds)
@@ -302,6 +362,32 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
             return;
         }
 
+        if (Assessment.PlayableAsset is not { } asset)
+        {
+            return;
+        }
+
+        if (_queuedSeekSeconds is { } targetSeconds)
+        {
+            _queuedSeekSeconds = null;
+            bool restart = !_playback.ReplayTargetSeconds.HasValue || targetSeconds < _playback.ElapsedSeconds;
+            if (restart && !RestartPlayable(asset))
+            {
+                return;
+            }
+
+            _playback.ReplayTo(targetSeconds);
+            if (!_playback.ReplayTargetSeconds.HasValue)
+            {
+                return;
+            }
+        }
+        else if (_playback.HasEnded && _playback.Loop && !_playback.IsPaused)
+        {
+            RestartPlayable(asset);
+            return;
+        }
+
         _playback.Update(seconds);
         if (Assessment.PlayableAsset != null && _playback.Failure.Length > 0)
         {
@@ -322,6 +408,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
             return;
         }
 
+        CancelSeek();
         _playback?.Dispose();
         _playback = null;
         _disposed = true;

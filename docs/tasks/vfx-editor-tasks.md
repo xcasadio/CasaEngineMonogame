@@ -223,7 +223,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : les deux solutions Debug compilent ; 301/301 tests ciblés passent. Dans `HandSparkPreview`, la clé `scale` est déplacée de 0,35 à 1 s puis restaurée par Undo ; un lâcher après 2 s est refusé avec le motif. Ajout, suppression et redimensionnement de la fenêtre de vie observés dans l'éditeur et capturés, sans écriture sur la fixture. La sélection révèle la valeur typée dans l'Inspector ; le transport reste dans le viewport. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.2 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): edit visual effect keys in the shared timeline`
 
-### ⏳ T2.3 — Transport et seek `.vfx`
+### 🧪 T2.3 — Transport et seek `.vfx`
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : piloter le même aperçu depuis le transport et la tête de lecture, sans bloquer l'interface ni modifier l'asset.
@@ -232,6 +232,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Relier Play/Pause/Step et le clic/glisser du curseur au viewport ; pas de deuxième horloge. En mode à pas, remonter de l'état initial au pas demandé avec la graine d'origine et indiquer le pas réellement atteint. En mode temps du monde, appliquer le contrat de relecture d'O3a ; préserver les réglages existants et ne pas annoncer un état exact qu'on ne peut pas reproduire.
   2. Borner le nombre de pas rejoués par update, signaler la progression et, si une demande remplace la précédente, ne publier que le résultat encore courant. La position du curseur et le transport ne sont pas annulables ; une édition relance sous le même contrat de relecture à l'instant courant.
 - Validation : seek avant/arrière et annulation pendant une demande longue, fin exacte, fermeture en cours de seek et nettoyage sans document dirty. À la même graine et au même pas, lecture séquentielle et seek donnent mêmes positions/propriétés et nombres de particules de la fixture ; traiter le temps du monde avec le critère O3a.
+- Résultat : les deux solutions Debug compilent ; 401/401 tests ciblés passent. Le test GPU sur `HandSparkPreview` avec le vrai stand-in compare les positions, l'échelle, l'opacité et l'état des particules, puis exerce le remplacement d'une demande, l'annulation, la reprise après édition et le nettoyage à la fermeture. Dans l'éditeur, Play/Pause/Step, clic arrière et glissement avant pilotent la même vue. Sur une copie de la fixture étendue à 120 s pour la recette, le rejeu long est annulé avant la destination et l'onglet est fermé pendant un autre rejeu ; le mode temps du monde affiche explicitement l'approximation à 60 Hz. Pas d'écriture sur la fixture pendant ces gestes. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.3 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): seek visual effects through bounded preview replay`
 
 ### ⏳ T2.4 — Pistes et transport `.particle`, recette S2

@@ -41,8 +41,7 @@ internal enum VisualEffectAnchorSource
 /// Document for a <c>.vfx</c> visual effect asset (ADR-0324): the effect played in the standard viewport (ADR-0307) with
 /// play, pause, one step and restart, and in the Inspector its parameters, its elements, their anchors, tracks and keys, the
 /// problems the validator finds, and the settings of the preview. Every edit is an entry of the editor history (ADR-0315) made
-/// from a snapshot of the effect, so undo and redo put the whole effect back; the preview restarts after an edit, at the step it
-/// was paused on.
+/// from a snapshot of the effect, so undo and redo put the whole effect back; after an edit the preview replays to its current time.
 /// </summary>
 /// <remarks>
 /// The edits themselves are <see cref="VisualEffectAssetEditing"/> (no UI); this panel draws the rows, runs each edit as one
@@ -79,6 +78,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private readonly DocumentInspectorHistory _history;
 
     private MGElement? _viewportContent;
+    private MGElement? _previewWorldContent;
     private MGElement? _inspectorRoot;
     private MGTextBlock? _headerText;
     private MGTextBlock? _sourceText;
@@ -86,7 +86,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private MGTextBlock? _playbackText;
     private MGTextBlock? _previewProblemsText;
     private MGTextBlock? _inspectorPreviewProblemsText;
-    private MGButton? _playPauseButton;
+    private MGTextBlock? _playPauseLabel;
+    private MGButton? _stepButton;
     private MGInspector? _inspector;
     private VisualEffectPreviewViewport? _viewport;
     private WorldViewportPanel? _viewportPanel;
@@ -99,10 +100,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private bool _inspectorRebuildPending;
     private bool _historyStatusRefreshPending;
     private double _previewRestartDelay;
+    private double? _previewRefreshTime;
     private int _stepsPerSecond = VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     private bool _loop = true;
     private Guid _previewEntityAssetId = Guid.Empty;
     private string _shownPlaybackText = string.Empty;
+    private string _previewClockText = FormatPreviewClock(VisualEffectPreviewPlayback.DefaultStepsPerSecond);
 
     /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
     public VisualEffectAssetInspectorPanel(MGWindow window, GraphicsDevice? graphicsDevice, HostedEditorGameAdapter? editorRuntime, IWindowInputSource? windowInputSource = null)
@@ -125,6 +128,13 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     internal EffectDocumentSelection Selection { get; }
     internal event Action? TimelineDataChanged;
+    internal event Action? PreviewTransportChanged;
+
+    internal bool HasPreview => _viewport != null;
+    internal bool IsPreviewPaused => _viewport?.Playback.IsPaused ?? true;
+    internal bool IsPreviewSeeking => _viewport?.SeekTargetSeconds.HasValue == true || _previewRefreshTime.HasValue;
+    internal double PreviewSeconds => _viewport?.PublishedSeconds ?? 0;
+    internal string PreviewTransportText => IsPreviewSeeking ? _playbackText?.Text ?? string.Empty : _previewClockText;
 
     public VisualEffectAsset? Asset => _asset;
 
@@ -218,9 +228,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 Spacing = 4,
                 Margin = new Thickness(4, 4, 4, 4),
             };
-            _playPauseButton = CreateButton("Pause", TogglePlayback);
-            toolbar.TryAddChild(_playPauseButton);
-            toolbar.TryAddChild(CreateButton("Step", StepPreview));
+            var playPause = CreateButton("Play", TogglePlayback);
+            _playPauseLabel = playPause.Content as MGTextBlock;
+            toolbar.TryAddChild(playPause);
+            _stepButton = CreateButton("Step", StepPreview);
+            toolbar.TryAddChild(_stepButton);
             toolbar.TryAddChild(CreateButton("Restart", () => RestartPreview(false)));
             toolbar.TryAddChild(CreateButton("Frame effect", FramePreview));
             _playbackText = new MGTextBlock(_window, string.Empty)
@@ -246,7 +258,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 EnablePreviewSelection = false,
                 EnablePreviewGizmo = false,
             };
-            root.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
+            _previewWorldContent = _viewportPanel.CreateContent();
+            root.TryAddChild(_previewWorldContent, Dock.Top);
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
             _viewport.SetStandIn(_previewEntityAssetId);
@@ -390,7 +403,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             _previewRestartDelay -= gameTime.ElapsedGameTime.TotalSeconds;
             if (_previewRestartDelay <= 0)
             {
-                RestartPreview(true);
+                RestartPreview(keepTime: true);
             }
         }
 
@@ -775,6 +788,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         Selection.Publish();
         if (_viewport != null)
         {
+            _previewRefreshTime ??= _viewport.SeekTargetSeconds;
             _viewport.InvalidateAssessment();
             _previewRestartDelay = 0.2;
             UpdatePreviewProblemsText();
@@ -798,6 +812,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
 
         _previewRestartDelay = 0;
+        _previewRefreshTime = null;
         _viewport.Open(_asset);
         FramePreview();
         UpdatePreviewProblemsText();
@@ -812,22 +827,65 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
     }
 
-    private void RestartPreview(bool keepPausedStep)
+    private void RestartPreview(bool keepTime)
     {
         if (_viewport == null || _asset == null)
         {
             return;
         }
 
-        VisualEffectPreviewPlayback playback = _viewport.Playback;
-        int startStep = keepPausedStep && playback.IsPaused ? playback.StepIndex : 0;
+        double seconds = _previewRefreshTime ?? _viewport.PublishedSeconds;
         _previewRestartDelay = 0;
-        _viewport.Start(_asset, startStep);
+        _previewRefreshTime = null;
+        if (keepTime)
+        {
+            _viewport.RestartAt(_asset, seconds);
+        }
+        else
+        {
+            _viewport.Start(_asset);
+        }
+
         UpdatePreviewProblemsText();
         UpdatePlaybackText();
     }
 
-    private void TogglePlayback()
+    internal void SeekPreview(float seconds)
+    {
+        if (_viewport == null || _asset == null || !float.IsFinite(seconds))
+        {
+            return;
+        }
+
+        double target = seconds == (float)_asset.DurationSeconds ? _asset.DurationSeconds : seconds;
+        if (_previewRestartDelay > 0)
+        {
+            _viewport.Playback.Pause();
+            _previewRefreshTime = target;
+        }
+        else
+        {
+            _viewport.RequestSeek(target);
+        }
+
+        UpdatePreviewProblemsText();
+        UpdatePlaybackText();
+    }
+
+    internal void CancelPreviewSeek()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        _viewport.Playback.Pause();
+        _viewport.CancelSeek();
+        _previewRefreshTime = null;
+        UpdatePlaybackText();
+    }
+
+    internal void TogglePlayback()
     {
         if (_viewport == null)
         {
@@ -838,7 +896,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         if (playback.IsPaused)
         {
             playback.Resume();
-            if (!playback.HasEffect)
+            if (!playback.HasEffect && !IsPreviewSeeking)
             {
                 RestartPreview(false);
             }
@@ -853,9 +911,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         UpdatePlaybackText();
     }
 
-    private void StepPreview()
+    internal void StepPreview()
     {
-        if (_viewport == null)
+        if (_viewport == null || IsPreviewSeeking)
         {
             return;
         }
@@ -890,6 +948,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void SetPreviewCadence(int stepsPerSecond)
     {
         _stepsPerSecond = stepsPerSecond;
+        _previewClockText = FormatPreviewClock(stepsPerSecond);
         if (_viewport != null)
         {
             _viewport.Playback.StepsPerSecond = stepsPerSecond;
@@ -906,9 +965,13 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
     }
 
+    private static string FormatPreviewClock(int stepsPerSecond) => stepsPerSecond > 0
+        ? string.Create(CultureInfo.InvariantCulture, $"{stepsPerSecond} steps/s")
+        : "World time (60 Hz seek; approximate)";
+
     private void UpdatePlaybackText()
     {
-        if (_viewport == null || (_playbackText == null && _playPauseButton == null))
+        if (_viewport == null)
         {
             return;
         }
@@ -919,17 +982,33 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         {
             text = "Cannot play: " + playback.Failure;
         }
+        else if (_viewport.Assessment.State == VisualEffectPreviewState.Blocked)
+        {
+            text = "Cannot play: see Problems.";
+        }
+        else if (_previewRefreshTime.HasValue)
+        {
+            text = "Waiting to replay edited preview.";
+        }
+        else if (_viewport.SeekTargetSeconds is { } target)
+        {
+            text = playback.TotalSteps > 0
+                ? string.Create(CultureInfo.InvariantCulture,
+                    $"Seeking {target:0.000} s: reached step {playback.StepIndex} at {playback.ElapsedSeconds:0.000} s ({playback.StepsPerSecond} steps/s)")
+                : string.Create(CultureInfo.InvariantCulture,
+                    $"Seeking {target:0.000} s: reached {playback.ElapsedSeconds:0.000} s (60 Hz replay; approximate)");
+        }
         else if (playback.TotalSteps > 0)
         {
             text = string.Create(
                 CultureInfo.InvariantCulture,
-                $"Step {Math.Min(playback.StepIndex, playback.TotalSteps)} / {playback.TotalSteps}   {playback.ElapsedSeconds:0.000} s{(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
+                $"Step {Math.Min(playback.StepIndex, playback.TotalSteps)} / {playback.TotalSteps}   {playback.ElapsedSeconds:0.000} s   ({playback.StepsPerSecond} steps/s){(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
         }
         else
         {
             text = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{playback.ElapsedSeconds:0.000} s{(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
+                $"{playback.ElapsedSeconds:0.000} s   (world time; 60 Hz seek is approximate){(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
         }
 
         if (!string.Equals(text, _shownPlaybackText, StringComparison.Ordinal))
@@ -939,16 +1018,24 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             {
                 _playbackText.Text = FTTokenizer.EscapeMarkdown(text);
             }
-
-            if (_playPauseButton != null)
-            {
-                _playPauseButton.SetContent(new MGTextBlock(_window, playback.IsPaused ? "Play" : "Pause")
-                {
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                });
-            }
         }
+
+        if (_playPauseLabel != null)
+        {
+            _playPauseLabel.Text = playback.IsPaused ? "Play" : "Pause";
+        }
+
+        if (_stepButton != null)
+        {
+            _stepButton.IsEnabled = !IsPreviewSeeking;
+        }
+
+        if (_previewWorldContent != null)
+        {
+            _previewWorldContent.Visibility = playback.ReplayTargetSeconds.HasValue ? Visibility.Hidden : Visibility.Visible;
+        }
+
+        PreviewTransportChanged?.Invoke();
     }
 
     // ---- Inspector rows ------------------------------------------------------------------------------------

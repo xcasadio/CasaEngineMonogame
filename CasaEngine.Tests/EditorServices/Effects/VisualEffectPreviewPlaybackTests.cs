@@ -214,6 +214,67 @@ public sealed class VisualEffectPreviewPlaybackTests
         playback.Dispose();
     }
 
+    [Theory]
+    [InlineData(0, 1.03)]
+    [InlineData(15, 16.0 / 15.0)]
+    public void Replay_IsBoundedAndStopsAtTheEffectEndWithoutLooping(int rate, double end)
+    {
+        using var fixture = new Fixture();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = rate, Loop = true };
+        var effect = fixture.Effect(1.03);
+        playback.Pause();
+        Assert.True(playback.Start(effect));
+        playback.ReplayTo(playback.GetReplayTarget(effect.DurationSeconds));
+
+        playback.Update(60f);
+
+        Assert.True(playback.ReplayTargetSeconds.HasValue);
+        Assert.InRange(playback.ElapsedSeconds, 0.001, rate == 0 ? 8 * (double)(1f / 60f) : 8d / rate);
+        for (int i = 0; i < 10 && playback.ReplayTargetSeconds.HasValue; i++)
+        {
+            playback.Update(0f);
+        }
+
+        Assert.Equal(end, playback.ElapsedSeconds);
+        Assert.Null(playback.ReplayTargetSeconds);
+        Assert.True(playback.HasEnded);
+        Assert.Empty(fixture.Elements());
+        playback.Update(1f);
+        Assert.Equal(end, playback.ElapsedSeconds);
+    }
+
+    [Fact]
+    public void WorldTimeReplay_IsRepeatableAtAFractionalTimeIndependentlyOfHostFrameTime()
+    {
+        using var fixture = new Fixture();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = 0 };
+        var effect = fixture.Effect(1.0);
+        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        opacity.AddNumberKey(0, 0);
+        opacity.AddNumberKey(1, 1);
+        effect.Elements[0].Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
+        const double target = 0.307;
+        playback.Pause();
+
+        float Replay(float hostFrame)
+        {
+            Assert.True(playback.Start(effect));
+            playback.ReplayTo(playback.GetReplayTarget(target));
+            for (int i = 0; i < 10 && playback.ReplayTargetSeconds.HasValue; i++)
+            {
+                playback.Update(hostFrame);
+            }
+
+            Assert.Null(playback.ReplayTargetSeconds);
+            Assert.Equal(target, playback.ElapsedSeconds);
+            return Assert.IsType<StaticModelComponent>(Assert.Single(fixture.Elements()).RootComponent).EffectDraw.Opacity;
+        }
+
+        float reached = Replay(1f);
+        Assert.Equal((float)target, reached, 6);
+        Assert.Equal(reached, Replay(0.001f));
+    }
+
     [Fact]
     public void ARoleWithoutTarget_LeavesTheReasonInFailure_AndShowsNothing()
     {
