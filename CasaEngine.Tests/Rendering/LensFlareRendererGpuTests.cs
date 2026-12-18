@@ -417,6 +417,10 @@ public sealed class LensFlareRendererGpuTests
     {
         const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
         var bindings = typeof(GraphicsDevice).GetField("_vertexBuffers", Flags)!.GetValue(device)!;
+        if ((int)bindings.GetType().GetProperty("Count", Flags)!.GetValue(bindings)! == 0)
+        {
+            return null;
+        }
         var get = bindings.GetType().GetMethod("Get", Flags, new[] { typeof(int) })!;
         return ((VertexBufferBinding)get.Invoke(bindings, new object[] { 0 })!).VertexBuffer;
     }
@@ -609,6 +613,27 @@ public sealed class LensFlareRendererGpuTests
 
             rig.Measure(flare, Vector3.Zero, postTonemap, SetStates);
             AssertStatesGivenBack();
+        });
+    }
+
+    [GpuFact]
+    public void Occlusion_PreservesTheEmptyVertexBindingsFromTheParticlePass()
+    {
+        InBothFlows((rig, postTonemap) =>
+        {
+            var flare = AddOccludedFlare(rig, new Vector3(0f, 0f, -10f));
+            using var particles = new ParticleRendererComponent(GpuDeviceHost.Instance.Game);
+            particles.Initialize();
+            using var buffer = new VertexBuffer(rig.Device, typeof(VertexPositionColor), 3, BufferUsage.WriteOnly);
+
+            var (_, state) = rig.Measure(flare, Vector3.Zero, postTonemap, () =>
+            {
+                rig.Device.SetVertexBuffer(buffer);
+                particles.Flush(default);
+                Assert.Null(BoundVertexBuffer(rig.Device));
+            });
+            Assert.Equal(1f, state.Visibility);
+            Assert.Null(BoundVertexBuffer(rig.Device));
         });
     }
 

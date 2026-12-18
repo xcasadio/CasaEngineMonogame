@@ -10,6 +10,7 @@ namespace CasaEngine.Framework.Particles.Serialization;
 public static class ParticleEffectAssetJsonSerializer
 {
     private const int DiscreteSamplingVersion = 3;
+    private const int MeshRenderingVersion = 3;
 
     public static void Save(ParticleEffectAsset asset, JObject node)
     {
@@ -19,8 +20,9 @@ public static class ParticleEffectAssetJsonSerializer
         node["id"] = asset.Id.ToString();
         node["name"] = asset.Name;
         node["type"] = nameof(ParticleEffectAsset);
-        int version = asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null || emitter.Initial.HasVelocityAddGrid)
-            ? DiscreteSamplingVersion
+        int version = asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null || emitter.Initial.HasVelocityAddGrid
+            || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh || emitter.Renderer.ModelAssetId != Guid.Empty)
+            ? ParticleEffectAsset.CurrentVersion
             : ParticleEffectAsset.LegacyWriteVersion;
         WriteVersion(node, version);
 
@@ -117,7 +119,7 @@ public static class ParticleEffectAssetJsonSerializer
 
     private static ParticleEmitterDefinition LoadEmitter(JObject node, int version, int emitterIndex)
     {
-        return new ParticleEmitterDefinition
+        var emitter = new ParticleEmitterDefinition
         {
             Name = node["name"]?.GetString() ?? "Emitter",
             Enabled = node["enabled"]?.GetBoolean() ?? true,
@@ -132,6 +134,16 @@ public static class ParticleEffectAssetJsonSerializer
             Simulation = LoadSimulation(node["simulation"] as JObject),
             Renderer = LoadRenderer(node["renderer"] as JObject),
         };
+        if (version < MeshRenderingVersion && (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
+            || emitter.Renderer.ModelAssetId != Guid.Empty))
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: Mesh rendering requires particle version {MeshRenderingVersion}.");
+        }
+        if (emitter.GetMeshConfigurationError() is { } error)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: {error}");
+        }
+        return emitter;
     }
 
     private static JObject SaveEmission(ParticleEmissionModule emission)
@@ -466,6 +478,10 @@ public static class ParticleEffectAssetJsonSerializer
         {
             node["camera_offset"] = renderer.CameraOffset;
         }
+        if (renderer.ModelAssetId != Guid.Empty)
+        {
+            node["model_asset_id"] = renderer.ModelAssetId.ToString();
+        }
 
         return node;
     }
@@ -480,6 +496,7 @@ public static class ParticleEffectAssetJsonSerializer
 
         renderer.RenderMode = node["render_mode"] is { } renderModeToken ? renderModeToken.GetEnum<ParticleRenderMode>() : renderer.RenderMode;
         renderer.TextureAssetId = node["texture_asset_id"]?.GetGuid() ?? renderer.TextureAssetId;
+        renderer.ModelAssetId = node["model_asset_id"]?.GetGuid() ?? renderer.ModelAssetId;
         renderer.Flipbook = LoadFlipbook(node["flipbook"] as JObject, renderer.Flipbook);
         renderer.BlendMode = node["blend_mode"] is { } blendModeToken ? blendModeToken.GetEnum<ParticleBlendMode>() : renderer.BlendMode;
         renderer.SortMode = node["sort_mode"] is { } sortModeToken ? sortModeToken.GetEnum<ParticleSortMode>() : renderer.SortMode;

@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Rendering;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Particles.Runtime;
@@ -97,6 +98,12 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
 
         particle.MeshYawDegrees = initial.MeshYawDegrees?.Sample(ref random) ?? 0.0f;
+        if (_definition.Renderer.RenderMode == ParticleRenderMode.Mesh
+            && _definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
+        {
+            particle.WorldMeshOrientation = Quaternion.Concatenate(
+                ParticleMeshResources.Yaw(particle.MeshYawDegrees), ParticleMeshResources.EmitterOrientation(worldMatrix));
+        }
     }
 
     /// <summary>

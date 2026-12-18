@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Particles.Authoring;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Particles.Rendering;
@@ -24,6 +25,13 @@ public static class ParticleRenderPacketExtractor
     {
         ReadOnlySpan<int> aliveParticleIndices = emitter.AliveParticleIndices;
         bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+        ParticleRendererModule renderer = emitter.Definition.Renderer;
+        bool mesh = renderer.RenderMode == ParticleRenderMode.Mesh;
+        if (mesh && aliveParticleIndices.Length != 0 && emitter.MeshResources == null)
+        {
+            throw new InvalidOperationException($"Emitter '{emitter.Definition.Name}': static model {renderer.ModelAssetId} was not prepared for rendering.");
+        }
+        Quaternion emitterRotation = mesh && localSpace ? ParticleMeshResources.EmitterOrientation(worldMatrix) : Quaternion.Identity;
         for (int aliveIndex = 0; aliveIndex < aliveParticleIndices.Length; aliveIndex++)
         {
             int particleIndex = aliveParticleIndices[aliveIndex];
@@ -37,10 +45,14 @@ public static class ParticleRenderPacketExtractor
             // camera offset all use the world position (the renderer draws with an identity world).
             Vector3 position = localSpace ? Vector3.Transform(particle.Position, worldMatrix) : particle.Position;
             Vector3 cameraDelta = position - cameraPosition;
-            float cameraOffset = cameraOffsetOverride ?? emitter.Definition.Renderer.CameraOffset;
-            var flipbook = emitter.Definition.Renderer.Flipbook;
+            float cameraOffset = cameraOffsetOverride ?? renderer.CameraOffset;
+            var flipbook = renderer.Flipbook;
             destination.Add(new ParticleRenderPacket
             {
+                MeshResources = emitter.MeshResources,
+                MeshOrientation = mesh
+                    ? (localSpace ? Quaternion.Concatenate(ParticleMeshResources.Yaw(particle.MeshYawDegrees), emitterRotation) : particle.WorldMeshOrientation)
+                    : default,
                 Position = cameraOffset == 0.0f ? position : MoveTowardCamera(position, cameraDelta, cameraOffset),
                 Size = particle.Size,
                 Rotation = particle.Rotation,

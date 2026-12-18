@@ -628,7 +628,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
             : _particleAsset.Validate();
         if (_problems.Count == 0)
         {
-            _problems = ParticlePreviewResources.CheckTextures(_particleAsset, _previewWorldDriver.World.Game.AssetContentManager);
+            _problems = ParticlePreviewResources.Check(_particleAsset, _previewWorldDriver.World.Game.AssetContentManager);
         }
 
         if (_problems.Count != 0)

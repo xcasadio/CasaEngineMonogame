@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-18
-- **Source**: this chantier: [particle mesh and event execution plan](../tasks/particle-events-tasks.md), mandate D1–D3 and recommendations O1–O7 pending author approval.
+- **Source**: [particle mesh and event execution plan](../tasks/particle-events-tasks.md), mandate D1–D3, O1–O7, and the author's “Frontière de passe” decision on 2026-12-18.
 
 ## Context
 
@@ -15,6 +15,7 @@ Unreal's [Niagara Renderers](https://dev.epicgames.com/documentation/en-us/unrea
 The following is proposed, not authority to change code or assets:
 
 - Add a mesh mode to the CPU particle system: one shared catalogued static model per emitter, with vertex colors, optional texture, and particle position, uniform size, orientation and color/opacity. Use the existing static effect render path where applicable, keeping the sorted order of mixed particle packets. No entity or material per particle. A horizontal textured additive streak with sampled yaw is a burst of one stationary world-space mesh particle, not a random rotation on the `.vfx` mesh element.
+- The particle pass owns vertex bindings: clear them at entry and leave them empty at exit. Use the shared static model GPU buffers for mesh draws. Restore the other graphics state touched by the pass, including the index buffer, as before.
 - Add seeded uniform samples over a finite arithmetic progression for initial mesh yaw, per-axis initial velocity additions and collision perturbations. Use the existing generator and unbiased range reduction for the new settings only. Do not change the legacy draw sequence when the settings are absent.
 - Extend `.vfx` element anchors with opt-in rigid bone pose and ground projection. Set the element root rotation so the emitter's world matrix rotates the initial local velocity without applying scale or adding bone velocity. Apply offset scale, turn and addition in that order in the selected basis. Joint-space turn is about joint-local `+Y`; rotate the result into world space once before adding it to the anchor and projecting the point onto the world-horizontal plane. The world basis keeps the existing world-up turn. Read once at each activation or refresh while following. World-space particles take the current emission pose at birth and do not follow later motion. Leave cutscene, camera and sound contracts unchanged.
 - For world-space particles, an optional point-plane test resolves the first entering crossing in an advance. Bounce with normal restitution, tangential retention and sampled perturbation. An optional positive contact limit ends the particle on that contact; the contact position and ordinal are still available to the event consumer. Stationary support is not a new impact on each advance.
@@ -26,3 +27,5 @@ The following is proposed, not authority to change code or assets:
 This proposal lifts [ADR-0324](0324-visual-effect-assets.md)'s exclusion of particle collisions and sub-emitters for the CPU paths described here. GPU simulation remains out of scope. The owner clock remains authoritative, and assets that omit the new options retain their existing behavior and baseline output compatibility when saved. Reproducibility requires the same seed, poses, time inputs and asset order, not equivalent trajectories across different time inputs. A legacy executable must reject new versions rather than silently play an incomplete effect. The preview and runtime use the same particle logic.
 
 Preallocated event and render storage, asset lifetime, mesh draw ordering and world/local transforms must be verified by tests and a demo that uses the same catalogued effects and generated sample resources as the editor. The first implementation does not solve general geometry collisions, add a GPU particle backend or turn the editor graph into a program.
+
+MonoGame 3.8.5.1 has no public getter for the current vertex bindings. The pass boundary avoids private API access and per-draw geometry uploads. Subsequent passes bind their own geometry; callers must not depend on vertex bindings surviving a particle flush.

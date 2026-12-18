@@ -14,6 +14,8 @@ namespace CasaEngine.Framework.Materials.Runtime;
 /// </summary>
 public class LitDiffuseMaterial : MaterialBase
 {
+    internal bool IsMissingStaticModelMaterial { get; set; }
+
     public Texture2D BasColor { get; set; }
     public Guid BasColorAssetId { get; set; } = Guid.Empty;
 

@@ -258,7 +258,7 @@ public sealed class ParticleRuntimeInstance
         for (int emitterIndex = 0; emitterIndex < Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = Emitters[emitterIndex];
-            emitter.UpdateBounds(WorldMatrix);
+            emitter.UpdateBounds(WorldMatrix, CameraOffsetOverride);
             if (!emitter.HasBounds)
             {
                 continue;

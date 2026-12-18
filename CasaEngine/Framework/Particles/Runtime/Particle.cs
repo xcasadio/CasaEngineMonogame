@@ -34,4 +34,7 @@ public struct Particle
 
     /// <summary>The local mesh yaw sampled at birth, in degrees. Does not affect billboard rotation.</summary>
     public float MeshYawDegrees;
+
+    /// <summary>The detached mesh orientation acquired at birth in world simulation space.</summary>
+    public Quaternion WorldMeshOrientation;
 }

@@ -101,7 +101,36 @@ public sealed class ParticleEmitterDefinition
         else
         {
             Renderer.Validate(errors, label);
+            if (GetMeshConfigurationError() is { } meshError)
+            {
+                errors.Add($"{label}: {meshError}");
+            }
         }
+    }
+
+    internal string GetMeshConfigurationError()
+    {
+        if (Renderer.RenderMode != ParticleRenderMode.Mesh)
+        {
+            return Renderer.ModelAssetId == Guid.Empty ? null : "a model asset requires Mesh render mode.";
+        }
+
+        if (Renderer.ModelAssetId == Guid.Empty)
+        {
+            return "Mesh rendering requires a static model asset.";
+        }
+        if (Renderer.TextureAssetId != Guid.Empty || Flip is { IsDefault: false }
+            || Renderer.Flipbook is { IsDefault: false })
+        {
+            return "Mesh rendering does not support quad textures, flipbooks or mirroring; textures come from the model.";
+        }
+        if (Renderer.BlendMode is not (ParticleBlendMode.Alpha or ParticleBlendMode.Additive)
+            || !Renderer.DepthTest || Renderer.DepthWrite)
+        {
+            return "Mesh rendering requires Alpha or Additive blending and read-only depth.";
+        }
+
+        return null;
     }
 
     private static bool IsFinite(float value)
@@ -377,6 +406,9 @@ public sealed class ParticleRendererModule
 {
     public ParticleRenderMode RenderMode { get; set; } = ParticleRenderMode.Billboard;
 
+    /// <summary>The shared static model used by <see cref="ParticleRenderMode.Mesh"/>.</summary>
+    public Guid ModelAssetId { get; set; }
+
     public Guid TextureAssetId { get; set; } = Guid.Empty;
 
     public ParticleFlipbookModule Flipbook { get; set; } = new();
@@ -440,6 +472,26 @@ public sealed class ParticleFlipbookModule
     public float FramesPerSecond { get; set; }
 
     public FloatCurve FrameOverLifetime { get; set; } = FloatCurve.Constant(0.0f);
+
+    internal bool IsDefault
+    {
+        get
+        {
+            if (Columns != 1 || Rows != 1 || FrameCount != 1 || RandomStartFrame || FramesPerSecond != 0f)
+            {
+                return false;
+            }
+            var keys = FrameOverLifetime?.Keys;
+            for (int i = 0; keys != null && i < keys.Count; i++)
+            {
+                if (keys[i].Value != 0f)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
 
     public int EffectiveFrameCount
     {

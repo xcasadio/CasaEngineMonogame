@@ -3,6 +3,8 @@ using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Textures;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Rendering;
 
 namespace CasaEngine.EditorServices.Effects;
 
@@ -40,6 +42,28 @@ public static class ParticlePreviewResources
             }
         }
 
+        return errors;
+    }
+
+    public static List<string> Check(ParticleEffectAsset effect, AssetContentManager assets)
+    {
+        var errors = CheckTextures(effect, assets);
+        foreach (var emitter in effect.Emitters)
+        {
+            if (emitter.Renderer.RenderMode != ParticleRenderMode.Mesh)
+            {
+                continue;
+            }
+
+            try
+            {
+                using var model = new ParticleMeshResources(emitter, assets);
+            }
+            catch (InvalidOperationException exception)
+            {
+                errors.Add(exception.Message);
+            }
+        }
         return errors;
     }
 }

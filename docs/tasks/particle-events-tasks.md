@@ -90,7 +90,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 - Validation d'exécution : 379 tests ciblés, dont les 7 témoins de T0.1 ; traces et compteurs historiques inchangés hors taille du slot (`104 → 108` octets), 0 octet alloué à chaud, y compris avec grilles actives. Les deux solutions et les deux démos passent. La DLL historique lit une sortie v2 identique à la sienne, refuse la sortie v3 active et relit le v2 obtenu après retrait de la grille.
 - V1.1 : **CONFIRMED** indépendamment sur `e11067b32`. Le test de suivi vérifie le tirage continu de Y après un tirage discret de X ; il échoue sous M8 (Y figé à son minimum) et passe après remise du code.
 
-### ⏳ T1.2 — Mode de rendu Mesh (après T1.1)
+### 🧪 T1.2 — Mode de rendu Mesh (après T1.1)
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : rendre une particule avec le modèle statique catalogué, sans la transformer en entité.
@@ -101,6 +101,8 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
   3. Couvrir la traînée avec deux éléments `particles` référençant la même rafale unitaire `World`, sans vitesse ni gravité, sur le même maillage asymétrique horizontal texturé en additif. Fixer pour le test une graine dont les deux éléments tirent des lacets distincts.
 - Validation : tests des paquets et bornes, ressources cataloguées et échec contextualisé, deux orientations distinctes en scène (local et monde), couleurs de sommet avec et sans texture, ordre mixte et profondeur, états GPU restaurés, témoin de quads intact. À graine fixée, vérifier pour les deux éléments un nouveau-né chacun, deux lacets distincts reproductibles et deux maillages horizontaux qui restent immobiles et ne font pas face à la caméra. Le mode Mesh seul exige un `.particle` v3.
 - Commit : `feat(rendering): draw static meshes as particles`
+- Frontière GPU tranchée le 2026-12-18 : l'auteur répond « Frontière de passe ». La passe particulaire prend la propriété des liaisons de sommets (vides en entrée et en sortie) et réutilise les buffers statiques GPU ; les autres états touchés sont restaurés. Voir [ADR-0344](../decisions/0344-particle-meshes-and-contact-events.md).
+- Validation d'exécution : 1 030 tests ciblés, deux builds et deux démos à 600 images mesurées. Le témoin GPU mixte vérifie trois dessins en ordre, trois liaisons avec texture et deux sans, les couleurs de sommet, l'occlusion et 0 octet alloué à chaud dans les deux cas. Deux passages isolés du témoin historique reproduisent les traces et les comptes de T0.1 hors tailles (`124 / 120 / 24 / 4` octets), dont les 600 liaisons désormais assertées, avec 0 octet alloué à chaud. Coût CPU `Submit` + `Flush` observé à `3,56–3,60 ms/pas` contre `2,59–2,80` en T0.1, écart d'origine non isolée à recontrôler. V1.2 reste à faire.
 
 ## Phase 2 — Pose d'émission et prises au sol (après T1.2)
 
@@ -185,7 +187,7 @@ L'auteur a retenu chacune des recommandations O1 à O7 le 2026-12-18. Les altern
 
 ## Points ouverts
 
-Aucun au lancement.
+Aucun (liaisons de sommets de T1.2 tranchées ci-dessus).
 
 ## Hors périmètre
 

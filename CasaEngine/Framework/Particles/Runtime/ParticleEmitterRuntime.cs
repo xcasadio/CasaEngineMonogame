@@ -1,6 +1,7 @@
 using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Rendering;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Particles.Runtime;
@@ -392,7 +393,11 @@ public sealed class ParticleEmitterRuntime
         MaxAliveCountReached = 0;
     }
 
-    public void UpdateBounds(Matrix worldMatrix)
+    internal ParticleMeshResources MeshResources { get; set; }
+
+    public void UpdateBounds(Matrix worldMatrix) => UpdateBounds(worldMatrix, null);
+
+    internal void UpdateBounds(Matrix worldMatrix, float? cameraOffsetOverride)
     {
         WorldMatrix = worldMatrix;
         if (_aliveCount == 0)
@@ -402,6 +407,41 @@ public sealed class ParticleEmitterRuntime
         }
 
         BoundingBox bounds = BoundingBoxHelper.Create();
+        if (Definition.Renderer.RenderMode == ParticleRenderMode.Mesh)
+        {
+            if (MeshResources == null)
+            {
+                ResetBounds();
+                return;
+            }
+
+            bool local = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+            BoundingBox localBounds = BoundingBoxHelper.Create();
+            Quaternion rotation = local ? ParticleMeshResources.EmitterOrientation(worldMatrix) : Quaternion.Identity;
+            for (int i = 0; i < _aliveCount; i++)
+            {
+                ref readonly Particle particle = ref Particles[_aliveParticleIndices[i]];
+                Vector3 worldPosition = local ? Vector3.Transform(particle.Position, worldMatrix) : particle.Position;
+                Quaternion yaw = local ? ParticleMeshResources.Yaw(particle.MeshYawDegrees) : particle.WorldMeshOrientation;
+                Quaternion orientation = local ? Quaternion.Concatenate(yaw, rotation) : yaw;
+                bounds.ExpandBy(MeshResources.ModelBounds.Transform(ParticleMeshResources.Transform(worldPosition, orientation, particle.Size.X)));
+                if (local)
+                {
+                    localBounds.ExpandBy(MeshResources.ModelBounds.Transform(ParticleMeshResources.Transform(particle.Position, yaw, particle.Size.X)));
+                }
+            }
+            HasBounds = bounds.Valid();
+            if (HasBounds)
+            {
+                var cameraExtent = new Vector3(MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset));
+                bounds.Min -= cameraExtent;
+                bounds.Max += cameraExtent;
+            }
+            WorldBounds = bounds;
+            LocalBounds = local ? localBounds : bounds;
+            return;
+        }
+
         for (int aliveIndex = 0; aliveIndex < _aliveCount; aliveIndex++)
         {
             Particle particle = Particles[_aliveParticleIndices[aliveIndex]];

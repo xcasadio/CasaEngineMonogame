@@ -34,6 +34,9 @@ public class ParticleSystemComponent : SceneComponent
     private AssetHandle<ParticleEffectAsset> _particleEffectAssetHandle;
     private ParticleRuntimeInstance _runtimeInstance;
     private ParticleRendererComponent _particleRendererComponent;
+    private ParticleRendererComponent _reservedRenderer;
+    private int _reservedPackets;
+    private int _reservedQuads;
     private readonly List<ParticleRenderPacket> _renderPackets = new(64);
     private float _simulationSpeed = 1.0f;
     private float _emissionScale = 1.0f;
@@ -152,12 +155,13 @@ public class ParticleSystemComponent : SceneComponent
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);
-        if (world.Game != null)
-        {
-            _particleRendererComponent = world.Game.GetGameComponent<ParticleRendererComponent>();
-        }
+        _particleRendererComponent = world.Game?.GetGameComponent<ParticleRendererComponent>();
 
         LoadParticleEffectAsset();
+        if (_runtimeInstance != null && _particleEffectAssetHandle == null)
+        {
+            PrepareRendering(_runtimeInstance, world.Game?.AssetContentManager);
+        }
     }
 
     protected override void OnEnable()
@@ -189,6 +193,7 @@ public class ParticleSystemComponent : SceneComponent
 
     public override void Detach()
     {
+        ReleaseRendering(_runtimeInstance);
         ReleaseParticleEffectAssetHandle();
         base.Detach();
     }
@@ -318,18 +323,24 @@ public class ParticleSystemComponent : SceneComponent
 
     private void RebuildRuntime(ParticleEffectAsset particleEffectAsset, uint randomSeed)
     {
-        _particleEffectAsset = particleEffectAsset;
-        _renderPackets.Clear();
-        LastEmittedCount = 0;
-        LastExtractedPacketCount = 0;
-        LastExtractionCpuMilliseconds = 0.0;
-        _lastUpdateSequence = -1;
-        _runtimeInstance = new ParticleRuntimeInstance(particleEffectAsset, randomSeed)
+        var next = new ParticleRuntimeInstance(particleEffectAsset, randomSeed)
         {
             SimulationSpeed = SimulationSpeed,
             EmissionScale = EmissionScale,
             WorldMatrix = WorldMatrixWithScale,
         };
+        ReleaseRendering(_runtimeInstance);
+        _runtimeInstance = null;
+        _particleEffectAsset = null;
+        _renderPackets.Clear();
+        LastEmittedCount = 0;
+        LastExtractedPacketCount = 0;
+        LastExtractionCpuMilliseconds = 0.0;
+        _lastUpdateSequence = -1;
+        IsBoundingBoxDirty = true;
+        PrepareRendering(next, Owner?.World?.Game?.AssetContentManager);
+        _particleEffectAsset = particleEffectAsset;
+        _runtimeInstance = next;
 
         for (int emitterIndex = 0; emitterIndex < _runtimeInstance.Emitters.Length; emitterIndex++)
         {
@@ -343,8 +354,6 @@ public class ParticleSystemComponent : SceneComponent
         {
             _runtimeInstance.Play();
         }
-
-        IsBoundingBoxDirty = true;
     }
 
     public void SetParticleEffectAsset(ParticleEffectAsset particleEffectAsset)
@@ -368,6 +377,7 @@ public class ParticleSystemComponent : SceneComponent
 
     public void ClearParticleEffectAsset()
     {
+        ReleaseRendering(_runtimeInstance);
         ReleaseParticleEffectAssetHandle();
         ParticleEffectAssetId = Guid.Empty;
         _particleEffectAsset = null;
@@ -418,8 +428,75 @@ public class ParticleSystemComponent : SceneComponent
         }
 
         ReleaseParticleEffectAssetHandle();
-        _particleEffectAssetHandle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);
-        RebuildRuntime(_particleEffectAssetHandle.Asset);
+        var handle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);
+        try
+        {
+            RebuildRuntime(handle.Asset);
+            _particleEffectAssetHandle = handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    private void PrepareRendering(ParticleRuntimeInstance instance, AssetContentManager assets)
+    {
+        if (assets == null)
+        {
+            return; // A supplied asset is prepared when its component enters a world with a game.
+        }
+
+        int packets = 0;
+        int quads = 0;
+        try
+        {
+            for (int i = 0; i < instance.Emitters.Length; i++)
+            {
+                var emitter = instance.Emitters[i];
+                packets = checked(packets + emitter.Capacity);
+                if (emitter.Definition.Renderer.RenderMode == ParticleRenderMode.Mesh)
+                {
+                    emitter.MeshResources ??= new ParticleMeshResources(emitter.Definition, assets);
+                }
+                else
+                {
+                    quads = checked(quads + emitter.Capacity);
+                }
+            }
+
+            _renderPackets.EnsureCapacity(packets);
+            if (_reservedRenderer == null && _particleRendererComponent != null)
+            {
+                _particleRendererComponent.ReserveCapacity(packets, quads);
+                _reservedRenderer = _particleRendererComponent;
+                _reservedPackets = packets;
+                _reservedQuads = quads;
+            }
+        }
+        catch
+        {
+            ReleaseRendering(instance);
+            throw;
+        }
+    }
+
+    private void ReleaseRendering(ParticleRuntimeInstance instance)
+    {
+        if (instance != null)
+        {
+            foreach (var emitter in instance.Emitters)
+            {
+                emitter.MeshResources?.Dispose();
+                emitter.MeshResources = null;
+            }
+        }
+
+        _reservedRenderer?.ReleaseCapacity(_reservedPackets, _reservedQuads);
+        _reservedRenderer = null;
+        _reservedPackets = 0;
+        _reservedQuads = 0;
     }
 
     /// <summary>Gives back the hold this component itself took on its particle effect asset (ADR-0037).</summary>

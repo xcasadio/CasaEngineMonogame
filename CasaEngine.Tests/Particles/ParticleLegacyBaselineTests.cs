@@ -226,6 +226,7 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
                 Assert.Equal(5 * capacity, totalBorn);
                 Assert.Equal(totalBorn, totalDied);
                 Assert.Equal(2 * measuredSteps, totalDrawCalls);
+                Assert.Equal(2 * measuredSteps, totalTextureBinds);
                 Assert.Equal(0L, update.Bytes);
                 Assert.Equal(0L, extraction.Bytes);
                 Assert.Equal(0L, draw.Bytes);

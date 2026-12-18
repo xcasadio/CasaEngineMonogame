@@ -54,7 +54,7 @@ public sealed record VisualEffectPreviewAssessment(
             try
             {
                 using var particle = assets.Acquire<ParticleEffectAsset>(particles.ParticleAssetId);
-                foreach (string error in ParticlePreviewResources.CheckTextures(particle.Asset, assets))
+                foreach (string error in ParticlePreviewResources.Check(particle.Asset, assets))
                 {
                     messages.Add($"{Describe(index, particles)}: {error}");
                     badResources[index] = true;
