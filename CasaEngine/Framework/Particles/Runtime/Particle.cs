@@ -37,4 +37,9 @@ public struct Particle
 
     /// <summary>The detached mesh orientation acquired at birth in world simulation space.</summary>
     public Quaternion WorldMeshOrientation;
+
+    internal int GroundContactCount;
+    internal bool Grounded;
 }
+
+internal readonly record struct ParticleGroundContact(Vector3 Position, int Ordinal);

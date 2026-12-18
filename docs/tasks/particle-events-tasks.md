@@ -125,7 +125,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 
 ## Phase 3 — Contact et sous-émission (après T2.1)
 
-### ⏳ T3.1 — Collision d'une particule contre le plan de sol
+### 🧪 T3.1 — Collision d'une particule contre le plan de sol
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : rebond et fin de vie par compte de contacts, sans corps physique par particule.
@@ -135,6 +135,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
   2. À `N > 0`, le contact `N` fournit sa position et son rang avant destruction ; ne pas tirer de rebond inutile. `N = 0` ne limite pas le compte. Une particule déjà sous le plan est replacée au sol ; un mouvement entrant peut compter un premier contact, mais une particule en appui n'en génère pas d'autres sans décollage. Une expiration naturelle prévue avant intégration garde la priorité existante. Réinitialiser le compteur et l'état d'appui lors d'un recyclage.
 - Validation : sans forces ni perturbations, de `(0 ; 3 ; 0)` à vitesse `(2 ; −4 ; 0)`, sur `Y = 2`, une avance de 0,5 s avec restitution/rétention de 0,5 donne le contact `(0,5 ; 2 ; 0)` et finit à `(0,75 ; 2,5 ; 0)`. Tester aussi franchissement rapide, départ sur/sous le plan, mouvement sortant, repos sans contact répété, seuils premier/deuxième contact, supports par axe, long délai monde et pas fixe, refus de `Local` et aucun écart sans collision. Une collision active seule exige v3, même à hauteur zéro.
 - Commit : `feat(particles): bounce and expire particles on ground contact`
+- Validation d'exécution : 3 340 tests ciblés passent, dont le témoin analytique sur les deux horloges, les contacts terminaux et le rejeu sans collision. Le témoin de collision avec échantillonnage et recyclage alloue 0 octet à chaud, comme les trois phases du témoin historique. Les deux builds et les deux démos à 600 images mesurées passent ; vérification indépendante à faire.
 
 ### ⏳ T3.2 — Sous-émettre dans le pas de l'événement (après T3.1)
 

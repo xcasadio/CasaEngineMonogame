@@ -69,6 +69,365 @@ public class ParticleSimulationTests
         Assert.Equal(new Vector3(0.0f, 0.75f, 0.0f), particle.Position);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GroundContact_ConsumesTheRemainingTimeOnEitherClock(bool stepped)
+    {
+        var definition = GroundDefinition(2f);
+        definition.Collision.Restitution = 0.5f;
+        definition.Collision.TangentialRetention = 0.5f;
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(new Vector3(0, 3, 0), new Vector3(2, -4, 0));
+        var random = new ParticleRandom(1);
+
+        bool alive = stepped
+            ? modules.UpdateStep(ref particle, 2, ref random, out var contact)
+            : modules.Update(ref particle, 0.5f, ref random, out contact);
+
+        Assert.True(alive);
+        Assert.Equal(new ParticleGroundContact(new Vector3(0.5f, 2, 0), 1), contact);
+        Assert.Equal(new Vector3(0.75f, 2.5f, 0), particle.Position);
+        Assert.Equal(new Vector3(1, 2, 0), particle.Velocity);
+    }
+
+    [Fact]
+    public void GroundContact_UsesGravityDragAndVelocityCurveBeforeContact_AndDampingAfterMotion()
+    {
+        var definition = GroundDefinition();
+        definition.Collision.Restitution = 0.5f;
+        definition.Collision.TangentialRetention = 0.5f;
+        definition.Simulation.Gravity = new Vector3(0, -8, 0);
+        definition.Simulation.GravityScale = 1f;
+        definition.Simulation.Drag = 0.5f;
+        definition.Simulation.Damping = new Vector3(2, 0, 0.5f);
+        definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(2f);
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(new Vector3(0, 3, 0), new Vector3(4, -4, 8));
+        var random = new ParticleRandom(1);
+
+        Assert.True(modules.Update(ref particle, 0.5f, ref random, out var contact));
+
+        Assert.Equal(new ParticleGroundContact(new Vector3(1.5f, 0, 3), 1), contact);
+        Assert.Equal(new Vector3(2.25f, 1.5f, 4.5f), particle.Position);
+        Assert.Equal(1.5f * MathF.Exp(-1f), particle.Velocity.X, 5);
+        Assert.Equal(3f, particle.Velocity.Y);
+        Assert.Equal(3f * MathF.Exp(-0.25f), particle.Velocity.Z, 5);
+    }
+
+    [Theory]
+    [InlineData(3, -1_000_000, 1, 0)]
+    [InlineData(2, -4, 1, 0)]
+    [InlineData(1, -4, 1, 0)]
+    [InlineData(1, 4, 0, 2)]
+    [InlineData(2, 4, 0, 2)]
+    [InlineData(1, 0, 0, 0)]
+    [InlineData(4, -4, 1, 0)]
+    public void GroundContact_DetectsOnlyEnteringMotion_AndClampsStartsBelowThePlane(
+        float y, float verticalSpeed, int hits, float heightAbovePlane)
+    {
+        var modules = new FixedParticleEmitterRuntimeModules(GroundDefinition(2f));
+        var particle = GroundParticle(new Vector3(0, y, 0), new Vector3(2, verticalSpeed, 0));
+        var random = new ParticleRandom(1);
+
+        Assert.True(modules.Update(ref particle, 0.5f, ref random, out var contact));
+        Assert.Equal(hits, contact.Ordinal);
+        if (hits != 0)
+        {
+            Assert.Equal(2f, contact.Position.Y);
+        }
+        Assert.Equal(new Vector3(1, 2 + heightAbovePlane, 0), particle.Position);
+    }
+
+    [Fact]
+    public void GroundSupport_DoesNotRepeatUnderGravity_AndASeparatedParticleCanHitAgain()
+    {
+        var definition = GroundDefinition();
+        definition.Simulation.Gravity = new Vector3(0, -4, 0);
+        definition.Simulation.GravityScale = 1;
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var random = new ParticleRandom(1);
+        var particle = GroundParticle(Vector3.Zero, new Vector3(2, -1, 0));
+        Assert.True(modules.Update(ref particle, 0.5f, ref random, out var first));
+        Assert.Equal(new ParticleGroundContact(Vector3.Zero, 1), first);
+        for (int step = 0; step < 4; step++)
+        {
+            Assert.True(modules.Update(ref particle, 0.5f, ref random, out var resting));
+            Assert.Equal(0, resting.Ordinal);
+            Assert.Equal(0, particle.Velocity.Y);
+        }
+        Assert.Equal(new Vector3(5, 0, 0), particle.Position);
+
+        particle.Velocity.Y = 4;
+        Assert.True(modules.Update(ref particle, 0.5f, ref random, out var leaving));
+        Assert.Equal(0, leaving.Ordinal);
+        Assert.Equal(1, particle.Position.Y);
+        Assert.True(modules.Update(ref particle, 1f, ref random, out var second));
+        Assert.Equal(new ParticleGroundContact(new Vector3(7, 0, 0), 2), second);
+    }
+
+    [Fact]
+    public void GroundContact_WithAZeroVelocityCurve_WaitsForActualDisplacement()
+    {
+        var definition = GroundDefinition();
+        var curve = new FloatCurve();
+        curve.AddKey(0, 0);
+        curve.AddKey(0.05f, 0);
+        curve.AddKey(0.1f, 1);
+        definition.Simulation.VelocityOverLifetime = curve;
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(Vector3.Zero, -Vector3.UnitY);
+        var random = new ParticleRandom(1);
+
+        Assert.True(modules.UpdateStep(ref particle, 2, ref random, out var stopped));
+        Assert.Equal(0, stopped.Ordinal);
+        Assert.True(modules.UpdateStep(ref particle, 2, ref random, out var crossing));
+        Assert.Equal(new ParticleGroundContact(Vector3.Zero, 1), crossing);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void GroundContactLimit_ReportsTheTerminalPointBeforeDeath_WithoutDrawingJitter(int limit)
+    {
+        var definition = GroundDefinition();
+        definition.Collision.ContactLimit = limit;
+        definition.Collision.Restitution = 0.5f;
+        definition.Collision.JitterX = new DiscreteFloatRange(-1f, 0.5f, 5);
+        definition.Collision.JitterY = new DiscreteFloatRange(-4f, 0.5f, 5);
+        definition.Collision.JitterZ = new DiscreteFloatRange(1f, 0.5f, 5);
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(Vector3.UnitY, new Vector3(2, -4, 0));
+        var random = new ParticleRandom(42);
+        var expectedRandom = random;
+
+        if (limit == 2)
+        {
+            float x = definition.Collision.JitterX.Sample(ref expectedRandom);
+            float y = definition.Collision.JitterY.Sample(ref expectedRandom);
+            float z = definition.Collision.JitterZ.Sample(ref expectedRandom);
+            Assert.True(modules.Update(ref particle, 0.5f, ref random, out var first));
+            Assert.Equal(1, first.Ordinal);
+            Assert.Equal(new Vector3(2 + x, MathF.Max(0, 2 + y), z), particle.Velocity);
+            Assert.Equal(0f, particle.Velocity.Y);
+
+            particle.Position = Vector3.UnitY;
+            particle.Velocity = new Vector3(2, -4, 0);
+        }
+
+        Assert.False(modules.Update(ref particle, 0.5f, ref random, out var terminal));
+        Assert.Equal(new ParticleGroundContact(new Vector3(0.5f, 0, 0), limit), terminal);
+        Assert.Equal(terminal.Position, particle.Position);
+        Assert.Equal(expectedRandom.NextFloat01(), random.NextFloat01());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GroundContact_RespectsNaturalExpiry_AndClearsStateWhenTheEmitterReusesASlot(bool stepped)
+    {
+        var definition = GroundDefinition();
+        definition.MaxParticles = 1;
+        definition.Collision.ContactLimit = 1;
+        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0, -4, 0));
+        var runtime = new ParticleEmitterRuntime(definition)
+        {
+            WorldMatrix = Matrix.CreateTranslation(0, 0.5f, 0),
+        };
+        for (int transition = 0; transition < 2; transition++)
+        {
+            Assert.Equal(1, runtime.Emit(1));
+            Assert.Equal(0, runtime.GetParticle(0).GroundContactCount);
+            Assert.False(runtime.GetParticle(0).Grounded);
+            if (stepped)
+            {
+                runtime.Step(2);
+            }
+            else
+            {
+                runtime.Update(0.5f);
+            }
+            Assert.Equal(0, runtime.AliveCount);
+            Assert.Equal(1, runtime.LastKilledCount);
+        }
+
+        var particle = GroundParticle(Vector3.UnitY, new Vector3(0, -4, 0));
+        particle.Lifetime = 0.5f;
+        var random = new ParticleRandom(1);
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        bool alive = stepped
+            ? modules.UpdateStep(ref particle, 2, ref random, out var contact)
+            : modules.Update(ref particle, 0.5f, ref random, out contact);
+        Assert.False(alive);
+        Assert.Equal(0, contact.Ordinal);
+        Assert.Equal(Vector3.UnitY, particle.Position);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GroundContact_AfterALongWorldEmissionDelay_UsesTheCurrentWorldPosition(bool stepped)
+    {
+        var definition = GroundDefinition(2f);
+        definition.StartDelay = 30f;
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0, CountMin = 1, CountMax = 1 });
+        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(2, -4, 0));
+        definition.Collision.Restitution = 0.5f;
+        definition.Collision.TangentialRetention = 0.5f;
+        var runtime = new ParticleEmitterRuntime(definition) { WorldMatrix = Matrix.CreateTranslation(100, 99, 0) };
+        runtime.Play();
+        int advancesBeforeBirth = stepped ? 60 : 59;
+        for (int step = 0; step < advancesBeforeBirth; step++)
+        {
+            Assert.Equal(0, stepped ? runtime.Step(2) : runtime.Update(0.5f));
+        }
+        runtime.WorldMatrix = Matrix.CreateTranslation(10, 3, -7);
+
+        Assert.Equal(1, stepped ? runtime.Step(2) : runtime.Update(0.5f));
+        if (stepped)
+        {
+            Assert.Equal(new Vector3(10, 3, -7), runtime.GetParticle(0).Position);
+            runtime.WorldMatrix = Matrix.CreateTranslation(-10, 99, 7);
+            Assert.Equal(0, runtime.Step(2));
+        }
+        Assert.Equal(new Vector3(10.75f, 2.5f, -7), runtime.GetParticle(0).Position);
+    }
+
+    [Fact]
+    public void GroundCollisionWithoutACrossing_MatchesLegacyMotionAndDoesNotConsumeRandomness()
+    {
+        var baseline = CreateDefinition();
+        var candidate = GroundDefinition(-100);
+        baseline.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        foreach (var definition in new[] { baseline, candidate })
+        {
+            definition.Initial.Speed = new FloatRange(1, 2);
+            definition.Simulation.Gravity = new Vector3(1, -8, 4);
+            definition.Simulation.GravityScale = 1;
+            definition.Simulation.Drag = 0.15f;
+            definition.Simulation.Damping = new Vector3(2, 0.5f, 1);
+        }
+        candidate.Collision.JitterX = new DiscreteFloatRange(-2, 1, 5);
+        var oldRuntime = new ParticleEmitterRuntime(baseline, 79);
+        var newRuntime = new ParticleEmitterRuntime(candidate, 79);
+        for (int step = 0; step < 4; step++)
+        {
+            oldRuntime.Emit(1);
+            newRuntime.Emit(1);
+            oldRuntime.Update(0.25f);
+            newRuntime.Update(0.25f);
+            Assert.Equal(oldRuntime.Particles, newRuntime.Particles);
+        }
+    }
+
+    [Fact]
+    public void GroundCollision_SamplingAndRecyclingDoNotAllocateDuringPlayback()
+    {
+        var definition = GroundDefinition();
+        definition.MaxParticles = 16;
+        definition.Initial.Lifetime = FloatRange.Constant(0.125f);
+        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0, -4, 0));
+        definition.Collision.JitterX = new DiscreteFloatRange(-1, 0.5f, 5);
+        var runtime = new ParticleEmitterRuntime(definition) { WorldMatrix = Matrix.CreateTranslation(0, 0.1f, 0) };
+        void Playback(int steps)
+        {
+            for (int step = 0; step < steps; step++)
+            {
+                runtime.Emit(1);
+                runtime.Step(16);
+            }
+        }
+
+        Playback(64);
+        long before = AllocationWindow.Start();
+        Playback(256);
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(1, runtime.AliveCount);
+        Assert.Equal(1, runtime.GetParticle(runtime.AliveParticleIndices[0]).GroundContactCount);
+    }
+
+    [Fact]
+    public void GroundCollisionAlone_UsesVersionThree_AndReturnsToVersionTwoWhenRemoved()
+    {
+        var asset = new ParticleEffectAsset();
+        var definition = GroundDefinition();
+        asset.Emitters.Add(definition);
+        JObject Save(ParticleEffectAsset value)
+        {
+            var node = new JObject();
+            ParticleEffectAssetJsonSerializer.Save(value, node);
+            return node;
+        }
+
+        var minimal = Save(asset);
+        Assert.Equal(3, (int)minimal["version"]!);
+        Assert.Equal(3, (int)minimal["schema_version"]!);
+        Assert.True(JToken.DeepEquals(JObject.Parse("""{"ground_height":0.0}"""), minimal["emitters"]![0]!["collision"]));
+        definition.Collision.Restitution = 0.5f;
+        definition.Collision.TangentialRetention = 0.75f;
+        definition.Collision.ContactLimit = 2;
+        definition.Collision.JitterZ = new DiscreteFloatRange(-1, 0.25f, 9);
+        var document = Save(asset);
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(document);
+        var collision = Assert.Single(loaded.Emitters).Collision;
+        Assert.Equal(definition.Collision.JitterZ, collision.JitterZ);
+        Assert.True(JToken.DeepEquals(document, Save(loaded)));
+
+        document["version"] = 2;
+        Assert.Contains("emitters[0].collision", Assert.Throws<Newtonsoft.Json.JsonSerializationException>(
+            () => new ParticleEffectAsset().Load(document)).Message);
+
+        loaded.Emitters[0].Collision = null;
+        var legacy = Save(loaded);
+        Assert.Equal(2, (int)legacy["version"]!);
+        Assert.Equal(2, (int)legacy["schema_version"]!);
+        Assert.Null(legacy["emitters"]![0]!["collision"]);
+        loaded.Load(legacy);
+        Assert.Null(Assert.Single(loaded.Emitters).Collision);
+    }
+
+    [Theory]
+    [InlineData("Local", "World simulation space")]
+    [InlineData("height", "ground_height")]
+    [InlineData("restitution", "restitution")]
+    [InlineData("retention", "tangential_retention")]
+    [InlineData("limit", "contact_limit")]
+    [InlineData("curve", "velocity_over_lifetime")]
+    public void InvalidGroundCollision_IsRejectedAtValidationLoadAndRuntimeCreation(string field, string diagnostic)
+    {
+        var definition = GroundDefinition();
+        switch (field)
+        {
+            case "Local": definition.Simulation.SimulationSpace = ParticleSimulationSpace.Local; break;
+            case "height": definition.Collision.GroundHeight = float.PositiveInfinity; break;
+            case "restitution": definition.Collision.Restitution = -0.1f; break;
+            case "retention": definition.Collision.TangentialRetention = 1.1f; break;
+            case "limit": definition.Collision.ContactLimit = -1; break;
+            default: definition.Simulation.VelocityOverLifetime.AddKey(0.5f, -1f); break;
+        }
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(definition);
+        Assert.Contains(diagnostic, Assert.Single(asset.Validate()));
+        Assert.Contains(diagnostic, Assert.Throws<ArgumentException>(() => new ParticleEmitterRuntime(definition)).Message);
+        var node = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        var error = Assert.Throws<Newtonsoft.Json.JsonSerializationException>(() => new ParticleEffectAsset().Load(node));
+        Assert.Contains("emitters[0].collision", error.Message);
+        Assert.Contains(diagnostic, error.Message);
+    }
+
+    private static ParticleEmitterDefinition GroundDefinition(float height = 0f)
+    {
+        var definition = CreateDefinition();
+        definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        definition.Collision = new ParticleGroundCollisionModule { GroundHeight = height };
+        return definition;
+    }
+
+    private static Particle GroundParticle(Vector3 position, Vector3 velocity)
+        => new() { Position = position, Velocity = velocity, Lifetime = 10f };
+
     [Fact]
     public void Update_Damping_IsAppliedAfterTheMoveOnEachAxis()
     {

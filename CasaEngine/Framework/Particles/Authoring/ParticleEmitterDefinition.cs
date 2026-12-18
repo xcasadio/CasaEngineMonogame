@@ -30,6 +30,9 @@ public sealed class ParticleEmitterDefinition
 
     public ParticleSimulationModule Simulation { get; set; } = new();
 
+    /// <summary>Optional point collision against a world Y plane. Null disables collision.</summary>
+    public ParticleGroundCollisionModule Collision { get; set; }
+
     public ParticleRendererModule Renderer { get; set; } = new();
 
     internal void Validate(List<string> errors, int emitterIndex)
@@ -94,6 +97,11 @@ public sealed class ParticleEmitterDefinition
             Simulation.Validate(errors, label);
         }
 
+        if (GetCollisionConfigurationError() is { } collisionError)
+        {
+            errors.Add($"{label} collision: {collisionError}");
+        }
+
         if (Renderer == null)
         {
             errors.Add($"{label} renderer module is missing.");
@@ -106,6 +114,49 @@ public sealed class ParticleEmitterDefinition
                 errors.Add($"{label}: {meshError}");
             }
         }
+    }
+
+    internal string GetCollisionConfigurationError()
+    {
+        if (Collision is not { } collision)
+        {
+            return null;
+        }
+        if (Simulation?.SimulationSpace != ParticleSimulationSpace.World)
+        {
+            return "ground collision requires World simulation space.";
+        }
+        if (!float.IsFinite(collision.GroundHeight))
+        {
+            return "ground_height must be finite.";
+        }
+        if (!(collision.Restitution >= 0f && collision.Restitution <= 1f))
+        {
+            return "restitution must be in [0, 1].";
+        }
+        if (!(collision.TangentialRetention >= 0f && collision.TangentialRetention <= 1f))
+        {
+            return "tangential_retention must be in [0, 1].";
+        }
+        if (collision.ContactLimit < 0)
+        {
+            return "contact_limit must be zero or positive.";
+        }
+
+        var curve = Simulation.VelocityOverLifetime;
+        if (curve == null)
+        {
+            return "velocity_over_lifetime must be present for ground collision.";
+        }
+        for (int index = 0; index < curve.Count; index++)
+        {
+            if (curve.Keys[index].Value < 0f)
+            {
+                return "velocity_over_lifetime cannot have negative values with ground collision.";
+            }
+        }
+
+        return null;
     }
 
     internal string GetMeshConfigurationError()
@@ -135,6 +186,22 @@ public sealed class ParticleEmitterDefinition
 
     private static bool IsFinite(float value)
         => !float.IsNaN(value) && !float.IsInfinity(value);
+}
+
+/// <summary>Collision settings for the horizontal plane <c>Y = GroundHeight</c> in World simulation space.</summary>
+public sealed class ParticleGroundCollisionModule
+{
+    public float GroundHeight { get; set; }
+    public float Restitution { get; set; }
+    public float TangentialRetention { get; set; } = 1f;
+
+    /// <summary>The number of contacts that ends the particle, or zero for no limit.</summary>
+    public int ContactLimit { get; set; }
+
+    /// <summary>Optional signed velocity perturbations in world units per second, sampled in X, Y, Z order on nonterminal contacts.</summary>
+    public DiscreteFloatRange JitterX { get; set; }
+    public DiscreteFloatRange JitterY { get; set; }
+    public DiscreteFloatRange JitterZ { get; set; }
 }
 
 /// <summary>

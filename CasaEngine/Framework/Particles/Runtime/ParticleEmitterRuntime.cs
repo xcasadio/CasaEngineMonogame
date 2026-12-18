@@ -119,6 +119,11 @@ public sealed class ParticleEmitterRuntime
             throw new ArgumentOutOfRangeException(nameof(definition), "Emitter max particles must be greater than zero.");
         }
 
+        if (definition.GetCollisionConfigurationError() is { } collisionError)
+        {
+            throw new ArgumentException($"Emitter '{definition.Name}' collision: {collisionError}", nameof(definition));
+        }
+
         Definition = definition;
         _modules = new FixedParticleEmitterRuntimeModules(definition);
         _randomSeed = randomSeed == 0u ? 1u : randomSeed;
@@ -678,7 +683,7 @@ public sealed class ParticleEmitterRuntime
         while (aliveIndex < _aliveCount)
         {
             int particleIndex = _aliveParticleIndices[aliveIndex];
-            if (_modules.UpdateStep(ref Particles[particleIndex], stepsPerSecond))
+            if (_modules.UpdateStep(ref Particles[particleIndex], stepsPerSecond, ref _random, out _))
             {
                 aliveIndex++;
                 continue;
@@ -743,7 +748,7 @@ public sealed class ParticleEmitterRuntime
     private bool SimulateParticle(int particleIndex, float elapsedSeconds)
     {
         ref Particle particle = ref Particles[particleIndex];
-        if (!_modules.Update(ref particle, elapsedSeconds))
+        if (!_modules.Update(ref particle, elapsedSeconds, ref _random, out _))
         {
             Kill(particleIndex);
             return false;

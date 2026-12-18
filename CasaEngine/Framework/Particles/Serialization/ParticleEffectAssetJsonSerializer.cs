@@ -11,6 +11,7 @@ public static class ParticleEffectAssetJsonSerializer
 {
     private const int DiscreteSamplingVersion = 3;
     private const int MeshRenderingVersion = 3;
+    private const int GroundCollisionVersion = 3;
 
     public static void Save(ParticleEffectAsset asset, JObject node)
     {
@@ -21,7 +22,8 @@ public static class ParticleEffectAssetJsonSerializer
         node["name"] = asset.Name;
         node["type"] = nameof(ParticleEffectAsset);
         int version = asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null || emitter.Initial.HasVelocityAddGrid
-            || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh || emitter.Renderer.ModelAssetId != Guid.Empty)
+            || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh || emitter.Renderer.ModelAssetId != Guid.Empty
+            || emitter.Collision != null)
             ? ParticleEffectAsset.CurrentVersion
             : ParticleEffectAsset.LegacyWriteVersion;
         WriteVersion(node, version);
@@ -114,6 +116,10 @@ public static class ParticleEffectAssetJsonSerializer
         }
 
         node["simulation"] = SaveSimulation(emitter.Simulation);
+        if (emitter.Collision is { } collision)
+        {
+            node["collision"] = SaveCollision(collision);
+        }
         node["renderer"] = SaveRenderer(emitter.Renderer);
     }
 
@@ -132,6 +138,7 @@ public static class ParticleEffectAssetJsonSerializer
             Initial = LoadInitial(node["initial"] as JObject, version, emitterIndex),
             Flip = LoadFlip(node["flip"] as JObject),
             Simulation = LoadSimulation(node["simulation"] as JObject),
+            Collision = node["collision"] is { } collision ? LoadCollision(collision, version, emitterIndex) : null,
             Renderer = LoadRenderer(node["renderer"] as JObject),
         };
         if (version < MeshRenderingVersion && (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
@@ -142,6 +149,10 @@ public static class ParticleEffectAssetJsonSerializer
         if (emitter.GetMeshConfigurationError() is { } error)
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: {error}");
+        }
+        if (emitter.GetCollisionConfigurationError() is { } collisionError)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].collision: {collisionError}");
         }
         return emitter;
     }
@@ -372,8 +383,8 @@ public static class ParticleEffectAssetJsonSerializer
             throw new JsonSerializationException($"{path}: expected a discrete range object.");
         }
 
-        float origin = ReadGridFloat(node["origin"], $"{path}.origin");
-        float step = ReadGridFloat(node["step"], $"{path}.step");
+        float origin = ReadFiniteFloat(node["origin"], $"{path}.origin");
+        float step = ReadFiniteFloat(node["step"], $"{path}.step");
         if (node["count"] is not { Type: JTokenType.Integer } countToken
             || !int.TryParse(countToken.ToString(Formatting.None), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count))
         {
@@ -390,7 +401,7 @@ public static class ParticleEffectAssetJsonSerializer
         }
     }
 
-    private static float ReadGridFloat(JToken token, string path)
+    private static float ReadFiniteFloat(JToken token, string path)
     {
         if (token is not { Type: JTokenType.Integer or JTokenType.Float }
             || !float.TryParse(token.ToString(Formatting.None), NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
@@ -456,6 +467,81 @@ public static class ParticleEffectAssetJsonSerializer
         simulation.VelocityOverLifetime = LoadFloatCurve(node["velocity_over_lifetime"] as JObject, simulation.VelocityOverLifetime);
         simulation.ColorOverLifetime = LoadColorGradient(node["color_over_lifetime"] as JObject, simulation.ColorOverLifetime);
         return simulation;
+    }
+
+    private static JObject SaveCollision(ParticleGroundCollisionModule collision)
+    {
+        var node = new JObject { ["ground_height"] = collision.GroundHeight };
+        if (collision.Restitution != 0f)
+        {
+            node["restitution"] = collision.Restitution;
+        }
+        if (collision.TangentialRetention != 1f)
+        {
+            node["tangential_retention"] = collision.TangentialRetention;
+        }
+        if (collision.ContactLimit != 0)
+        {
+            node["contact_limit"] = collision.ContactLimit;
+        }
+        if (collision.JitterX != null || collision.JitterY != null || collision.JitterZ != null)
+        {
+            var jitter = new JObject();
+            if (collision.JitterX is { } x)
+            {
+                jitter["x"] = SaveDiscreteRange(x);
+            }
+            if (collision.JitterY is { } y)
+            {
+                jitter["y"] = SaveDiscreteRange(y);
+            }
+            if (collision.JitterZ is { } z)
+            {
+                jitter["z"] = SaveDiscreteRange(z);
+            }
+            node["jitter"] = jitter;
+        }
+        return node;
+    }
+
+    private static ParticleGroundCollisionModule LoadCollision(JToken token, int version, int emitterIndex)
+    {
+        string path = $"emitters[{emitterIndex}].collision";
+        if (version < GroundCollisionVersion)
+        {
+            throw new JsonSerializationException($"{path}: ground collision requires particle version {GroundCollisionVersion}.");
+        }
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected a ground collision object.");
+        }
+
+        var collision = new ParticleGroundCollisionModule
+        {
+            GroundHeight = ReadFiniteFloat(node["ground_height"], $"{path}.ground_height"),
+            Restitution = node["restitution"] is { } restitution ? ReadFiniteFloat(restitution, $"{path}.restitution") : 0f,
+            TangentialRetention = node["tangential_retention"] is { } retention ? ReadFiniteFloat(retention, $"{path}.tangential_retention") : 1f,
+        };
+        if (node["contact_limit"] is { } limit)
+        {
+            if (limit.Type != JTokenType.Integer
+                || !int.TryParse(limit.ToString(Formatting.None), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count))
+            {
+                throw new JsonSerializationException($"{path}.contact_limit: expected a non-negative 32-bit integer.");
+            }
+            collision.ContactLimit = count;
+        }
+        if (node["jitter"] is { } jitterToken)
+        {
+            if (jitterToken is not JObject jitter)
+            {
+                throw new JsonSerializationException($"{path}.jitter: expected an object of axis grids.");
+            }
+            collision.JitterX = jitter["x"] is { } x ? LoadDiscreteRange(x, $"{path}.jitter.x", version) : null;
+            collision.JitterY = jitter["y"] is { } y ? LoadDiscreteRange(y, $"{path}.jitter.y", version) : null;
+            collision.JitterZ = jitter["z"] is { } z ? LoadDiscreteRange(z, $"{path}.jitter.z", version) : null;
+        }
+        return collision;
     }
 
     private static JObject SaveRenderer(ParticleRendererModule renderer)
