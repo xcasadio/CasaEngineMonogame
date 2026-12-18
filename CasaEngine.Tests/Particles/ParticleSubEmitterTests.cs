@@ -64,6 +64,60 @@ public class ParticleSubEmitterTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void ContactChildrenUseTheIntersectionNotTheParentsReboundEndpoint(bool stepped)
+    {
+        var (asset, source, _) = CreateEffect(ParticleEventKind.Contact, 1);
+        AddGround(source, limit: 0);
+        source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -2, 0));
+        source.Collision.Restitution = 0.5f;
+        source.Collision.TangentialRetention = 0.5f;
+        var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0, 0.75f, 0) };
+
+        Assert.Equal(1, runtime.Emit(1));
+        Assert.Equal(1, stepped ? runtime.Step(2) : runtime.Update(0.5f));
+        Assert.Equal(new Vector3(0.375f, 0.1875f, 0), Child(runtime.Emitters[0], 0).Position);
+        AssertChild(runtime.Emitters[1], 0, new Vector3(0.25f, 0, 0), Vector3.Zero);
+    }
+
+    [Fact]
+    public void BirthFromALocalSourceUsesItsWorldPosition()
+    {
+        var (asset, source, _) = CreateEffect(ParticleEventKind.Birth, 1);
+        source.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+        var runtime = new ParticleRuntimeInstance(asset)
+        {
+            WorldMatrix = Matrix.CreateScale(2f) * Matrix.CreateTranslation(5, 1, 3),
+        };
+
+        Assert.Equal(2, runtime.Emit(1));
+        Assert.Equal(Vector3.Zero, Child(runtime.Emitters[0], 0).Position);
+        AssertChild(runtime.Emitters[1], 0, new Vector3(5, 1, 3), Vector3.Zero);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PlayingTargetDoesNotEmitItsAuthoredRateOrBurstDuringElapsedPlayback(bool emissionOnly)
+    {
+        var (asset, source, target) = CreateEffect(ParticleEventKind.Birth, 3);
+        source.Emission.RateOverTime = 8f;
+        target.Emission.RateOverTime = 80f;
+        target.Emission.Bursts.Add(new ParticleBurst { CountMin = 5, CountMax = 5 });
+        var runtime = new ParticleRuntimeInstance(asset);
+        runtime.Play();
+        var children = runtime.Emitters[1];
+
+        int born = emissionOnly ? runtime.UpdateEmission(0.25f) : runtime.Update(0.25f);
+
+        Assert.Equal(8, born);
+        Assert.Equal(6, children.AliveCount);
+        Assert.Equal(0f, children.PlaybackTime);
+        AssertChild(children, 5, Vector3.Zero, Vector3.Zero);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void NaturalDeathUsesTheLastPositionInWorldAndClearingDoesNotDispatchDeath(bool stepped)
     {
         var (asset, source, _) = CreateEffect(ParticleEventKind.Death, 1);
