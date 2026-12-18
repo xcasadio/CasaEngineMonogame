@@ -285,7 +285,7 @@ Les points O5 ne s'ouvrent que sur preuve pendant l'exécution.
 | Réf | Question | Recommandation | Tâches |
 |---|---|---|---|
 | O5 | **Tranché le 2026-12-16.** L'auteur autorise l'oubli des échecs de texture pour récupérer après réparation sans relancer l'éditeur. | Invalidation des seuls échecs au démarrage d'un aperçu (T1.0a) ; pas de nouvelle ADR ni d'autorisation générale de changer le runtime. | T1.0a, T1.1 |
-| O5b | **Ouvert le 2026-12-18.** Autoriser une correction du runtime au pas pour qu'un burst à `Duration` d'un émetteur bouclé parte exactement une fois au dernier pas du cycle, ou décider que ce bord est exclu du contrat au pas malgré son acceptation par l'Inspector et sa lecture en temps du monde ? | Corriger uniquement le bord du chemin au pas, avec un test séparant le burst de fin et celui à zéro du cycle suivant. Ne changer ni le format ni le chemin `Update`. L'autorisation est nécessaire car `Step` sert aussi hors de l'éditeur. | T2.4 |
+| O5b | **Décidé : corriger le pas, 2026-12-18.** Un burst à `Duration` d'un émetteur bouclé part exactement une fois, au dernier pas de son cycle. | Correction isolée du chemin au pas, distincte du burst à zéro du cycle suivant. Ni le format ni le chemin `Update` ne changent. | Prérequis de T2.4 |
 
 ## Hors périmètre
 

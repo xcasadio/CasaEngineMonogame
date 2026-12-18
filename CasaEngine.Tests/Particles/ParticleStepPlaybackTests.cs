@@ -177,6 +177,24 @@ public class ParticleStepPlaybackTests
     }
 
     [Fact]
+    public void StepExact_Looping_DurationBurstAndNextCycleZeroBurstFireOnDifferentSteps()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 4.0f / Cadence, lifetime: 100.0f);
+        definition.Looping = true;
+        definition.StartDelay = 1.0f / Cadence;
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.Emission.Bursts.Add(new ParticleBurst { Time = definition.Duration, CountMin = 2, CountMax = 2 });
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+
+        int[] expectedBirths = { 0, 1, 0, 0, 2, 1, 0, 0, 2, 1 };
+        foreach (int expected in expectedBirths)
+        {
+            Assert.Equal(expected, emitter.Step(Cadence));
+        }
+    }
+
+    [Fact]
     public void StepExact_FractionalRate_FollowsTheFloorLaw()
     {
         // 10 per second at 15 steps per second: floor((k + 1) * 10 / 15) - floor(k * 10 / 15).
