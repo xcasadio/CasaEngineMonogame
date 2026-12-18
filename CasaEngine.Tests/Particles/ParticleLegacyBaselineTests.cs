@@ -1,13 +1,18 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
@@ -167,8 +172,10 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         output.WriteLine($"Mixed packets: {string.Join("; ", packets.Select(p => $"{p.EmitterIndex}:{p.DistanceToCameraSquared}:{p.RenderMode}:{p.BlendMode}"))}");
     }
 
-    [GpuFact]
-    public void SaturatedMixedSpritesReportTheLegacyRenderBudget()
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SaturatedParticlesReportTheLegacyOrContactRenderBudget(bool contacts)
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -184,13 +191,24 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
             var previousTargets = device.GetRenderTargets();
             var frame = new RenderFrame(Matrix.CreateLookAt(new Vector3(0, 0, 3), Vector3.Zero, Vector3.Up),
                 Matrix.CreateOrthographic(2, 2, 0.1f, 10), new Vector3(0, 0, 3), new Rectangle(0, 0, 64, 64));
-            var runtime = CreateMixedRuntime(capacity / 2);
+            using var model = contacts ? StaticModel.CreateFromPrimitive(new BoxPrimitive(1, 1, 1)) : null;
+            var assets = new AssetContentManager();
+            assets.Initialize(device);
+            Guid modelId = Guid.NewGuid();
+            using var modelHold = model == null ? null : assets.Register(modelId, model);
+            if (model != null)
+            {
+                model.Meshes[0].Material = new LitDiffuseMaterial();
+            }
+            var runtime = contacts ? CreateContactRuntime(capacity / 2, modelId) : CreateMixedRuntime(capacity / 2);
+            using var meshResources = contacts ? new ParticleMeshResources(runtime.Emitters[0].Definition, assets) : null;
+            runtime.Emitters[0].MeshResources = meshResources;
             var packets = new List<ParticleRenderPacket>(capacity);
             var gameTime = new GameTime();
             var update = new Measurement();
             var extraction = new Measurement();
             var draw = new Measurement();
-            int totalBorn = 0, totalDied = 0, totalDrawCalls = 0, totalTextureBinds = 0;
+            int totalBorn = 0, totalDied = 0, totalDrawCalls = 0, totalTextureBinds = 0, visibleContactBirths = 0;
             int minAlive = capacity, maxAlive = 0, minDrawn = capacity, maxDrawn = 0;
             try
             {
@@ -204,6 +222,7 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
                 }
 
                 Assert.Equal(capacity, runtime.AliveCount);
+                long rejectedBefore = runtime.RejectedSubEmitterBirthCount;
                 update = extraction = draw = default;
                 _ = AllocationWindow.Start();
                 for (int step = 0; step < measuredSteps; step++)
@@ -217,16 +236,42 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
                     maxAlive = Math.Max(maxAlive, runtime.AliveCount);
                     minDrawn = Math.Min(minDrawn, renderer.FrameFlushedParticleCount);
                     maxDrawn = Math.Max(maxDrawn, renderer.FrameFlushedParticleCount);
+                    if (contacts)
+                    {
+                        var children = runtime.Emitters[1];
+                        foreach (int i in children.AliveParticleIndices)
+                        {
+                            ref Particle child = ref children.GetParticle(i);
+                            if (child.AgeSteps == 0 && child.Position.Y == 0)
+                            {
+                                visibleContactBirths++;
+                            }
+                        }
+                    }
                 }
 
                 output.WriteLine($"Stable {measuredSteps} steps at {cadence} Hz: update {update.Describe(measuredSteps)}; extract {extraction.Describe(measuredSteps)}; submit+flush {draw.Describe(measuredSteps)}");
                 output.WriteLine($"Capacity={runtime.Metrics.Capacity}; alive={minAlive}..{maxAlive}; flushed={minDrawn}..{maxDrawn}; births={totalBorn}; deaths={totalDied}; draws={totalDrawCalls}; texture binds={totalTextureBinds}");
                 output.WriteLine($"Element sizes (bytes): particle={Unsafe.SizeOf<Particle>()}; packet={Unsafe.SizeOf<ParticleRenderPacket>()}; vertex={Unsafe.SizeOf<VertexPositionColorTexture>()}; index={sizeof(int)}");
-                Assert.All(new[] { runtime.Metrics.Capacity, minAlive, maxAlive, minDrawn, maxDrawn }, count => Assert.Equal(capacity, count));
-                Assert.Equal(5 * capacity, totalBorn);
-                Assert.Equal(totalBorn, totalDied);
-                Assert.Equal(2 * measuredSteps, totalDrawCalls);
-                Assert.Equal(2 * measuredSteps, totalTextureBinds);
+                Assert.Equal(capacity, runtime.Metrics.Capacity);
+                Assert.Equal(capacity, maxAlive);
+                Assert.Equal(minAlive, minDrawn);
+                Assert.Equal(maxAlive, maxDrawn);
+                if (contacts)
+                {
+                    output.WriteLine($"Contact children={visibleContactBirths}; rejected after warmup={runtime.RejectedSubEmitterBirthCount - rejectedBefore}; " +
+                                     $"event buffer={3 * (capacity / 2)} x {Unsafe.SizeOf<ParticleEvent>()} bytes");
+                    Assert.True(visibleContactBirths > 0);
+                    Assert.True(runtime.RejectedSubEmitterBirthCount > rejectedBefore);
+                }
+                else
+                {
+                    Assert.Equal(capacity, minAlive);
+                    Assert.Equal(5 * capacity, totalBorn);
+                    Assert.Equal(totalBorn, totalDied);
+                    Assert.Equal(2 * measuredSteps, totalDrawCalls);
+                    Assert.Equal(2 * measuredSteps, totalTextureBinds);
+                }
                 Assert.Equal(0L, update.Bytes);
                 Assert.Equal(0L, extraction.Bytes);
                 Assert.Equal(0L, draw.Bytes);
@@ -239,6 +284,11 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
             finally
             {
                 device.SetRenderTargets(previousTargets);
+                if (model != null)
+                {
+                    model.Meshes[0].VertexBuffer.Dispose();
+                    model.Meshes[0].IndexBuffer.Dispose();
+                }
             }
 
             int RenderStep(bool measure)
@@ -261,6 +311,79 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
                 return born;
             }
         });
+    }
+
+    [Fact]
+    public void ReportDistanceSortCostForOrderedAndReversedQueues()
+    {
+        const int passes = 120;
+        foreach (int count in new[] { 512, 1024, 2048 })
+        {
+            var packets = new List<ParticleRenderPacket>(count);
+            var keys = new ParticleRenderPacketSorter.SortKey[count];
+            foreach (bool reversed in new[] { false, true })
+            {
+                var elapsed = new Measurement();
+                for (int pass = -20; pass < passes; pass++)
+                {
+                    packets.Clear();
+                    for (int i = 0; i < count; i++)
+                    {
+                        packets.Add(new ParticleRenderPacket
+                        {
+                            SortMode = ParticleSortMode.Distance,
+                            DistanceToCameraSquared = reversed ? i : count - i - 1,
+                        });
+                    }
+                    var before = Measurement.Read();
+                    ParticleRenderPacketSorter.Sort(packets, keys);
+                    if (pass >= 0)
+                    {
+                        elapsed.Add(before);
+                    }
+                }
+
+                Assert.Equal(count - 1, packets[0].DistanceToCameraSquared);
+                Assert.Equal(0, packets[^1].DistanceToCameraSquared);
+                Assert.Equal(0, elapsed.Bytes);
+                output.WriteLine($"Sort {count} {(reversed ? "reversed" : "ordered")} keys: {elapsed.Describe(passes)}");
+            }
+        }
+    }
+
+    private static ParticleRuntimeInstance CreateContactRuntime(int capacity, Guid modelId)
+    {
+        Guid target = Guid.NewGuid();
+        var source = new ParticleEmitterDefinition
+        {
+            EmitterId = Guid.NewGuid(), MaxParticles = capacity, Duration = 1,
+            Collision = new ParticleGroundCollisionModule { Restitution = 0.65f, ContactLimit = 2 },
+        };
+        source.Emission.RateOverTime = 6000;
+        source.Shape.ShapeType = ParticleShapeType.Sphere;
+        source.Shape.Radius = 0.12f;
+        source.Initial.Lifetime = FloatRange.Constant(1);
+        source.Initial.Speed = new FloatRange(0.1f, 0.3f);
+        source.Initial.Size = Vector2Range.Constant(new Vector2(0.04f));
+        source.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        source.Simulation.Gravity = new Vector3(0, -9.8f, 0);
+        source.Simulation.GravityScale = 1;
+        source.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        source.Renderer.ModelAssetId = modelId;
+        source.Renderer.SortMode = ParticleSortMode.Distance;
+        source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Birth, target, 8));
+        source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Contact, target, 8));
+        var children = new ParticleEmitterDefinition { EmitterId = target, MaxParticles = capacity, Duration = 1 };
+        children.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        children.Renderer.BlendMode = ParticleBlendMode.Additive;
+        children.Renderer.SortMode = ParticleSortMode.Distance;
+        children.Renderer.Layer = 1;
+        children.Initial.Size = Vector2Range.Constant(new Vector2(0.03f));
+        children.Initial.Lifetime = FloatRange.Constant(0.12f);
+        var asset = new ParticleEffectAsset { Seed = Seed, Emitters = { source, children } };
+        var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0, 0.35f, 0) };
+        runtime.Play();
+        return runtime;
     }
 
     private static void AssertHistoricalEmitter(ParticleEffectAsset asset)

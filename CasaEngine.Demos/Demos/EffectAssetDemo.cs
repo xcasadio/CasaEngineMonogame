@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
@@ -44,7 +45,8 @@ namespace CasaEngine.Demos.Demos;
 /// <para/>
 /// The models, the textures and the two particle systems the effects refer to are made by the demo and held in the asset manager
 /// under fixed ids, so the <c>.vfx</c> files name them but the editor cannot resolve them: the files are for reading and for the
-/// format, not for an editor preview.
+/// format, not for an editor preview. The optional catalogued ParticleContacts case shows mesh particles, contact
+/// bursts and projected dust from a walking soldier; use CASAENGINE_PARTICLE_EVENTS_SAMPLE to select its project folder.
 /// <para/>
 /// Types to look at: <see cref="VisualEffectAsset"/>, <see cref="VisualEffectMeshElement"/>, <see cref="VisualEffectParticlesElement"/>,
 /// <see cref="VisualEffectBoundMeshesElement"/>, <see cref="EffectTrack"/>, <see cref="EffectAnchorData"/>.
@@ -60,6 +62,7 @@ public sealed class EffectAssetDemo : Demo
     private const string ChildName = "Companion";
     private const string EffectsFolder = "Effects";
     private const string PauseStepVariable = "CASAENGINE_EFFECT_DEMO_PAUSE_STEP";
+    private const string SampleVariable = "CASAENGINE_PARTICLE_EVENTS_SAMPLE";
 
     private static readonly Guid GlowModelId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a01");
     private static readonly Guid BlockModelId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a02");
@@ -109,6 +112,11 @@ public sealed class EffectAssetDemo : Demo
     private string _sparkComparison = "first play";
     private bool _sparksSame = true;
     private int _pauseAtStep = -1;
+    private VisualEffectAsset _contactEffect;
+    private Func<Guid, AssetInfo> _previousAssetResolver;
+    private bool _usingContactSample;
+    private readonly List<Vector3> _contacts = new(2);
+    private readonly List<string> _firstContactPlayback = [];
 
     public override string Title => "Visual effect asset demo";
 
@@ -119,7 +127,7 @@ public sealed class EffectAssetDemo : Demo
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
-        DemoControl.ForActions("play the three effects again from the start", "Cutscene.Restart"),
+        DemoControl.ForActions("play the effects again from the start", "Cutscene.Restart"),
         DemoControl.ForActions("pause or resume the clock", "Cutscene.Stop"),
         DemoControl.ForActions("while paused, advance the clock by one step", "Cutscene.Reset"),
     };
@@ -156,21 +164,29 @@ public sealed class EffectAssetDemo : Demo
         _game = game;
         _world = game.GameManager.CurrentWorld;
 
-        var riggedModel = game.AssetContentManager.LoadFromFile<RiggedModel>(@"SkinnedMesh\Soldier.glb");
-        var skinnedMesh = new SkinnedMesh();
-        skinnedMesh.SetRiggedModel(riggedModel);
-        _character = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, CastShadows = false, ReceiveShadows = false };
-        _character.LocalPosition = CharacterPosition;
-        _characterEntity = new Entity { Name = CharacterName, RootComponent = _character };
-        _child = new SkinnedMeshComponent
+        string sample = Environment.GetEnvironmentVariable(SampleVariable);
+        if (!string.IsNullOrWhiteSpace(sample))
         {
-            SkinnedMesh = skinnedMesh,
-            CastShadows = false,
-            ReceiveShadows = false,
-            LocalPosition = ChildPosition,
-            LocalScale = new Vector3(0.65f),
-        };
-        _characterEntity.AddChild(new Entity { Name = ChildName, RootComponent = _child });
+            LoadContactSample(Path.GetFullPath(sample));
+        }
+        else
+        {
+            var riggedModel = game.AssetContentManager.LoadFromFile<RiggedModel>(@"SkinnedMesh\Soldier.glb");
+            var skinnedMesh = new SkinnedMesh();
+            skinnedMesh.SetRiggedModel(riggedModel);
+            _character = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, CastShadows = false, ReceiveShadows = false };
+            _character.LocalPosition = CharacterPosition;
+            _characterEntity = new Entity { Name = CharacterName, RootComponent = _character };
+            _child = new SkinnedMeshComponent
+            {
+                SkinnedMesh = skinnedMesh,
+                CastShadows = false,
+                ReceiveShadows = false,
+                LocalPosition = ChildPosition,
+                LocalScale = new Vector3(0.65f),
+            };
+            _characterEntity.AddChild(new Entity { Name = ChildName, RootComponent = _child });
+        }
         _world.AddEntity(_characterEntity);
 
         var ground = new Entity { Name = "EffectGround" };
@@ -204,7 +220,14 @@ public sealed class EffectAssetDemo : Demo
 
     public override void InitializeCamera(CameraComponent camera)
     {
-        camera.SetPositionAndTarget(CameraEye, CameraFocus);
+        if (_usingContactSample)
+        {
+            camera.SetPositionAndTarget(new Vector3(2f, 3f, 5f), new Vector3(0f, 0.65f, 0.25f));
+        }
+        else
+        {
+            camera.SetPositionAndTarget(CameraEye, CameraFocus);
+        }
     }
 
     public override void Update(GameTime gameTime)
@@ -221,7 +244,7 @@ public sealed class EffectAssetDemo : Demo
             PlayFromStart();
         }
 
-        if (_fadeEffect == null)
+        if (_fadeEffect == null && _contactEffect == null)
         {
             return;
         }
@@ -244,6 +267,7 @@ public sealed class EffectAssetDemo : Demo
                 StepOnce();
             }
 
+            DrawContactMarkers();
             return;
         }
 
@@ -255,6 +279,7 @@ public sealed class EffectAssetDemo : Demo
             _accumulatedSeconds -= stepSeconds;
             StepOnce();
         }
+        DrawContactMarkers();
     }
 
     public override void PostDraw(CasaEngineGame game, GameTime gameTime)
@@ -269,7 +294,14 @@ public sealed class EffectAssetDemo : Demo
         _traceText.Clear();
         _traceText.Append("=== Visual effects, ").Append(StepsPerSecond).Append(" steps per second, play ").Append(_playCount)
             .Append(", step ").Append(_playStep).Append(_paused ? " (paused)" : string.Empty).AppendLine(" ===");
-        _traceText.Append("sparks, seed ").Append(SparkSeed).Append(": ").AppendLine(_sparkComparison);
+        if (_usingContactSample)
+        {
+            _traceText.Append("ParticleContacts | recorded ground contacts: ").Append(_contacts.Count).Append(" | ").AppendLine(_sparkComparison);
+        }
+        else
+        {
+            _traceText.Append("sparks, seed ").Append(SparkSeed).Append(": ").AppendLine(_sparkComparison);
+        }
         for (int index = 0; index < _trace.Count; index++)
         {
             _traceText.AppendLine(_trace[index]);
@@ -295,6 +327,15 @@ public sealed class EffectAssetDemo : Demo
         }
 
         _holds.Clear();
+        if (_usingContactSample)
+        {
+            _game.AssetContentManager.RuntimeContext.ResolveAssetInfo = _previousAssetResolver;
+        }
+        _usingContactSample = false;
+        _previousAssetResolver = null;
+        _contactEffect = null;
+        _contacts.Clear();
+        _firstContactPlayback.Clear();
         _trace.Clear();
         _firstPlaySparks.Clear();
         _director = null;
@@ -332,6 +373,16 @@ public sealed class EffectAssetDemo : Demo
     private void Setup()
     {
         AssetContentManager assets = _game!.AssetContentManager;
+        if (_usingContactSample)
+        {
+            if (!_character.PlayAnimation("Soldier_Walk"))
+            {
+                throw new InvalidOperationException("The particle events sample requires the Soldier_Walk clip on Rig/Soldier.");
+            }
+            _character.PauseAnimation();
+            return;
+        }
+
         GraphicsDevice device = _game.GraphicsDevice;
 
         Hold(assets, GlowModelId, CreateGlowModel());
@@ -647,19 +698,15 @@ public sealed class EffectAssetDemo : Demo
 
     private void PlayFromStart()
     {
-        if (_director == null || _fadeEffect == null)
+        if (_director == null || (_fadeEffect == null && _contactEffect == null))
         {
             return;
         }
 
         _restartCountdown = -1;
+        int stopped = _director.EffectCount;
         _director.StopEffects();
         _trace.Clear();
-
-        // The first effect keeps its final state (keep_at_end); put the child back for a replay.
-        _child.Opacity = 1f;
-        _child.BaseTintColor = _initialBaseTint;
-        _child.BaseTintAmount = _initialBaseTintAmount;
 
         // A restart before the first play ended keeps it the first play: its record starts over, so the later plays compare with a whole one.
         if (_firstPlayDone)
@@ -670,12 +717,27 @@ public sealed class EffectAssetDemo : Demo
         {
             _playCount = 1;
             _firstPlaySparks.Clear();
+            _firstContactPlayback.Clear();
         }
 
         _playStep = 0;
         PoseCharacterPair();
         _sparkComparison = _firstPlayDone ? "comparing with the first play" : "first play";
         _sparksSame = true;
+
+        if (_usingContactSample)
+        {
+            _contacts.Clear();
+            Logs.WriteInfo($"[ParticleContacts] Stop: {stopped} -> {_director.EffectCount} active effects.");
+            _director.PlayEffect(_contactEffect, roles: new Dictionary<string, Entity> { ["actor"] = _characterEntity });
+            LogContactStep();
+            return;
+        }
+
+        // The first effect keeps its final state (keep_at_end); put the child back for a replay.
+        _child.Opacity = 1f;
+        _child.BaseTintColor = _initialBaseTint;
+        _child.BaseTintAmount = _initialBaseTintAmount;
 
         var glowAnchor = new EffectAnchorData { Position = GlowPosition };
         var impactAnchor = new EffectAnchorData { Position = ImpactPosition };
@@ -715,7 +777,14 @@ public sealed class EffectAssetDemo : Demo
         _playStep++;
         PoseCharacterPair();
         _director.Step();
-        LogStep();
+        if (_usingContactSample)
+        {
+            LogContactStep();
+        }
+        else
+        {
+            LogStep();
+        }
 
         if (_playCount == 1 && _playStep == _pauseAtStep)
         {
@@ -728,7 +797,8 @@ public sealed class EffectAssetDemo : Demo
             _firstPlayDone = true;
             _sparkComparison = _playCount == 1
                 ? "first play recorded"
-                : _sparksSame ? "same sparks as the first play" : "DIFFERENT from the first play";
+                : !_sparksSame ? "DIFFERENT from the first play"
+                : _usingContactSample ? "same trace as the first play" : "same sparks as the first play";
             Logs.WriteInfo($"[EffectAssetDemo] play {_playCount} ended at step {_playStep}: {_sparkComparison}.");
             _restartCountdown = RestartDelaySteps;
         }
@@ -736,9 +806,145 @@ public sealed class EffectAssetDemo : Demo
 
     private void PoseCharacterPair()
     {
+        if (_usingContactSample)
+        {
+            _character.SeekAnimation(_playStep / (float)StepsPerSecond);
+            return;
+        }
+
         float phase = _playStep * MathHelper.TwoPi / 24f;
         _character.LocalPosition = CharacterPosition + new Vector3(0.45f * MathF.Sin(phase), 0f, 0f);
         _child.LocalPosition = ChildPosition + new Vector3(0f, 0.35f * (1f - MathF.Cos(phase)), 0f);
+    }
+
+    private void LoadContactSample(string directory)
+    {
+        var assets = _game.AssetContentManager;
+        var entries = (JArray)JObject.Parse(File.ReadAllText(Path.Combine(directory, "AssetInfos.json")))["asset_infos"];
+        var sample = new Dictionary<Guid, AssetInfo>();
+        Guid soldier = Guid.Empty;
+        Guid effect = Guid.Empty;
+        foreach (JObject entry in entries)
+        {
+            var info = new AssetInfo();
+            info.Load(entry);
+            string relative = info.FileName.Replace('\\', Path.DirectorySeparatorChar);
+            info.FileName = Path.Combine(directory, relative);
+            sample.Add(info.Id, info);
+            if (info.Name == "SoldierHierarchy") soldier = info.Id;
+            if (info.Name == "ParticleContacts") effect = info.Id;
+        }
+
+        if (soldier == Guid.Empty || effect == Guid.Empty)
+        {
+            throw new InvalidDataException($"Missing SoldierHierarchy or ParticleContacts in the catalog at '{directory}'.");
+        }
+
+        _previousAssetResolver = assets.RuntimeContext.ResolveAssetInfo;
+        assets.RuntimeContext.ResolveAssetInfo = id => sample.TryGetValue(id, out var item) ? item : _previousAssetResolver(id);
+        _usingContactSample = true;
+        _characterEntity = assets.LoadCopy<Entity>(soldier);
+        _character = _characterEntity.Children.Single(item => item.Name == "Rig")
+            .Children.Single(item => item.Name == "Soldier").GetComponent<SkinnedMeshComponent>();
+        var handle = assets.Acquire<VisualEffectAsset>(effect);
+        _contactEffect = handle.Asset;
+        _holds.Add(handle);
+    }
+
+    private void LogContactStep()
+    {
+        var line = new StringBuilder();
+        line.Append(CultureInfo.InvariantCulture, $"s={_playStep / (double)StepsPerSecond:F3}");
+        if (FindElementEntity(_contactEffect, 0)?.GetComponent<ParticleSystemComponent>()?.RuntimeInstance is { } system)
+        {
+            var casing = system.Emitters[0];
+            var sparks = system.Emitters[1];
+            line.Append($" | casing={casing.AliveCount}");
+            foreach (int i in casing.AliveParticleIndices)
+            {
+                ref Particle particle = ref casing.GetParticle(i);
+                line.Append(CultureInfo.InvariantCulture, $" p={Point(particle.Position)} v={Point(particle.Velocity)} yaw={particle.MeshYawDegrees:F1}");
+            }
+
+            int newborns = 0;
+            Vector3 position = default;
+            foreach (int i in sparks.AliveParticleIndices)
+            {
+                ref Particle spark = ref sparks.GetParticle(i);
+                if (spark.AgeSteps == 0)
+                {
+                    position = spark.Position;
+                    newborns++;
+                }
+            }
+
+            if (newborns != 0)
+            {
+                float height = casing.Definition.Collision.GroundHeight;
+                bool contact = MathF.Abs(position.Y - height) < 1e-5f;
+                if (contact)
+                {
+                    _contacts.Add(position);
+                }
+                line.Append($" | {(contact ? $"contact {_contacts.Count}" : "birth")}: {newborns} sparks age=0 at {Point(position)}");
+            }
+        }
+
+        for (int i = 1; i <= 5; i++)
+        {
+            if (FindElementEntity(_contactEffect, i)?.GetComponent<ParticleSystemComponent>()?.RuntimeInstance is not { } systemAtAnchor)
+            {
+                continue;
+            }
+            var emitter = systemAtAnchor.Emitters[0];
+            if (emitter.AliveCount > 0)
+            {
+                ref Particle particle = ref emitter.GetParticle(emitter.AliveParticleIndices[0]);
+                if (i <= 3 && particle.AgeSteps == 0)
+                {
+                    line.Append($" | dust {i} at {Point(particle.Position)}");
+                }
+                else if (i > 3 && _playStep <= 1)
+                {
+                    line.Append(CultureInfo.InvariantCulture, $" | strip {i - 3} {Point(particle.Position)} yaw={particle.MeshYawDegrees:F1}");
+                }
+            }
+        }
+
+        string text = line.ToString();
+        if (!_firstPlayDone)
+        {
+            _firstContactPlayback.Add(text);
+        }
+        else if (_playStep >= _firstContactPlayback.Count || text != _firstContactPlayback[_playStep])
+        {
+            _sparksSame = false;
+        }
+        Logs.WriteInfo($"[ParticleContacts] play {_playCount}: {text}");
+        _trace.Add(text);
+        if (_trace.Count > TraceLineCount)
+        {
+            _trace.RemoveAt(0);
+        }
+
+        static string Point(Vector3 p) => string.Create(CultureInfo.InvariantCulture, $"({p.X:F3},{p.Y:F3},{p.Z:F3})");
+    }
+
+    private void DrawContactMarkers()
+    {
+        if (!_usingContactSample)
+        {
+            return;
+        }
+
+        var lines = _game.Line3dRendererComponent;
+        lines.AddLine(new Vector3(-2, 0.02f, 0), new Vector3(2, 0.02f, 0), Color.SlateGray);
+        lines.AddLine(new Vector3(0, 0.02f, -2), new Vector3(0, 0.02f, 2), Color.SlateGray);
+        foreach (Vector3 point in _contacts)
+        {
+            lines.AddLine(point - Vector3.UnitX * 0.09f, point + Vector3.UnitX * 0.09f, Color.Orange);
+            lines.AddLine(point - Vector3.UnitZ * 0.09f, point + Vector3.UnitZ * 0.09f, Color.Orange);
+        }
     }
 
     // The entities of the elements are named by the director: "Effect '<effect name>' element <index>".

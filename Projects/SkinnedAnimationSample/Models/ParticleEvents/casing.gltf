@@ -1,0 +1,96 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "CasaEngine particle events sample"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "casing",
+      "mesh": 0
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "COLOR_0": 1
+          },
+          "indices": 2,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 12,
+      "type": "VEC3",
+      "min": [
+        -0.26,
+        -0.22516660498395405,
+        -0.5
+      ],
+      "max": [
+        0.26,
+        0.22516660498395408,
+        0.5
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 12,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5123,
+      "count": 60,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 144
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 144,
+      "byteLength": 192
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 336,
+      "byteLength": 120
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 456,
+      "uri": "data:application/octet-stream;base64,uB6FPgAAAAAAAAC/uB4FPhOSZj4AAAC/uB4FvhOSZj4AAAC/uB6FvgDXEiQAAAC/uB4FvhOSZr4AAAC/uB4FPhOSZr4AAAC/uB6FPgAAAAAAAAA/uB4FPhOSZj4AAAA/uB4FvhOSZj4AAAA/uB6FvgDXEiQAAAA/uB4FvhOSZr4AAAA/uB4FPhOSZr4AAAA/H4VrP6RwvT4K1yM9AACAPx+Faz+F69E+CtcjPQAAgD8fhWs/ZmbmPgrXIz0AAIA/H4VrP0jh+j4K1yM9AACAPx+Faz8Urgc/CtcjPQAAgD8fhWs/hesRPwrXIz0AAIA/AACAP+F6VD/NzEw+AACAPwAAgD/helQ/zcxMPgAAgD8AAIA/4XpUP83MTD4AAIA/AACAP+F6VD/NzEw+AACAPwAAgD/helQ/zcxMPgAAgD8AAIA/4XpUP83MTD4AAIA/AAABAAcAAAAHAAYAAQACAAgAAQAIAAcAAgADAAkAAgAJAAgAAwAEAAoAAwAKAAkABAAFAAsABAALAAoABQAAAAYABQAGAAsAAAACAAEABgAHAAgAAAADAAIABgAIAAkAAAAEAAMABgAJAAoAAAAFAAQABgAKAAsA"
+    }
+  ],
+  "materials": [
+    {
+      "name": "casing",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 1
+      }
+    }
+  ]
+}

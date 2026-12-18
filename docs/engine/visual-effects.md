@@ -110,6 +110,8 @@ and, optionally, `offset` ({x,y,z}, world axes, default zero), `follow` (default
 | `offset_in_bone_space` | Apply scale, turn and addition in the joint's axes, turn about its local +Y, then rotate the completed offset into world axes. Needs a single `target` and a `bone`. Default false (world axes and world up). |
 | `ground_height` | Set the final world Y after adding the offset, in meters. Omit to leave Y untouched; `0` projects onto Y = 0. |
 
+The [catalogued particle contacts demo](demos-check-notes.md#catalogued-particle-contacts) uses a rigid hand pose for a casing, takes three independently projected dust positions from that same hand, and keeps two seeded strips on the horizontal plane. The `.vfx` anchor positions the element; only the `.particle` collision module counts contacts and drives sub-emission.
+
 The anchor reads the logical joint pose, not the rendered pose. The joint's world transform determines the position; the rotation uses an orthonormal basis that preserves the joint's up axis and rejects collapsed or reflected transforms. At birth, world-space particles use this rotation without inherited scale or linear bone velocity. They keep their own pose and velocity after birth. A followed element samples once per advance before emitting. If it loses the source, it keeps the last complete placement and logs one warning. If an extended anchor is unreadable at startup, the effect reports an error. A delayed element with no valid sample is not drawn or advanced; it can still start on a later valid sample if it follows the source. These options do not add keys to cutscene actions.
 
 ### Child targets
