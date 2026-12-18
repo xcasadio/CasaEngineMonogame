@@ -156,7 +156,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 
 ## Phase 4 — Édition, démo et recette (après T3.2)
 
-### ⏳ T4.1 — Inspector et piles de S3
+### 🧪 T4.1 — Inspector et piles de S3
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : rendre chaque nouveau champ utilisable sans éditer le JSON et montrer chaque nouveau groupe dans System Overview.
@@ -167,6 +167,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
   3. Ajouter `collision` et `subemitters` à `EmitterGroups` : mêmes identifiants de groupe pour la rangée S3 sélectionnable, la projection de sélection et l'Inspector. Pas d'arête d'événement. Choisir la cible dans l'Inspector ; renommage/réordre préservent l'identifiant de l'émetteur, suppression invalide signalée. Utiliser les transactions de document et garder onglets, timeline et transport.
 - Validation : `ParticleAssetInspectorPanelTests`, `VisualEffectAssetInspectorPanelTests`, `VisualEffectAssetEditingTests`, `VisualEffectPreviewPlaybackTests` et smoke. Chaque réglage est changé, annulé, rétabli, sauvegardé puis relu ; les rangées `collision`, `subemitters` et `anchor` atteignent le groupe de même identifiant. Vérifier validation de la cible, aperçu au même pas et ancien témoin intact.
 - Commit : `feat(editor): author particle meshes, collisions and sub-emitters`
+- Validation d'exécution : 3 457 tests ciblés passent. Les nouveaux réglages sont relus après annulation, rétablissement et réouverture ; les trois groupes conservent leurs identifiants de sélection. Un lien survit au renommage et au déplacement de sa cible ; une cible supprimée reste signalée et l'état de travail peut être annulé ou réparé. Le changement du nombre d'enfants rejoue l'aperçu au même pas, enfants à l'âge zéro. Captures PNG des deux documents dans l'éditeur ; vérification indépendante à faire.
 
 ### ⏳ T4.2 — Exemple catalogué, mesure et recette (après T4.1)
 

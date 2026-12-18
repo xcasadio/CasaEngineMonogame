@@ -676,6 +676,69 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         return Assert.IsType<VisualEffectAsset>(loaded);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Both_Anchor_Stacks_Edit_Pose_Offset_Space_And_Projection_Through_History(bool particles)
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        int index = particles ? 1 : 0;
+        if (particles)
+        {
+            Assert.True(panel.AddElement(VisualEffectElementType.Particles));
+            panel.FlushPendingRefresh();
+        }
+
+        const float height = 1.25f;
+        string path = $"elements/element{index}/anchor";
+        Assert.True(Property<VisualEffectAnchorSource>("source").TrySetValue(VisualEffectAnchorSource.Target));
+        panel.FlushPendingRefresh();
+        Assert.True(Property<string>("bone").TrySetValue("Hand"));
+        var stack = EditorHistoryService.Current;
+        stack.SetActiveContext(Context);
+
+        Edit("inherit_bone_rotation", true);
+        Edit("offset_in_bone_space", true);
+        Assert.False(Property<float>("ground_height").IsEnabled);
+        Edit("project_to_height", true);
+        Edit("ground_height", height);
+
+        var loaded = SaveAndRead(panel);
+        EffectAnchorData? anchor = loaded.Elements[index] switch
+        {
+            VisualEffectMeshElement mesh => mesh.Anchor,
+            VisualEffectParticlesElement effect => effect.Anchor,
+            _ => null,
+        };
+        Assert.NotNull(anchor);
+        Assert.True(anchor.InheritBoneRotation);
+        Assert.True(anchor.OffsetInBoneSpace);
+        Assert.Equal(height, anchor.GroundHeight);
+
+        panel.CreateWorkspaceContent();
+        var anchorRow = Assert.Single(panel.SystemOverview!.Nodes[index].Rows, row => row.Label == "Anchor");
+        Assert.Equal(panel.Selection.GetId(path), anchorRow.Id);
+        Assert.True(panel.Inspector!.Tree.TryFind(path, out var group));
+        panel.Inspector.SetExpanded(group, false);
+        Assert.True(panel.Selection.Select(anchorRow.Id));
+        Assert.True(panel.Inspector.IsExpanded(group));
+
+        IInspectorProperty<T> Property<T>(string field) => InspectorAdoptionAssert.Property<T>(panel.Inspector!, $"{path}/{field}");
+        void Edit<T>(string field, T value)
+        {
+            T previous = Property<T>(field).GetValue();
+            Assert.True(Property<T>(field).TrySetValue(value));
+            Assert.Equal(value, Property<T>(field).GetValue());
+            Assert.True(stack.Undo());
+            panel.FlushPendingRefresh();
+            Assert.Equal(previous, Property<T>(field).GetValue());
+            Assert.True(stack.Redo());
+            panel.FlushPendingRefresh();
+            Assert.Equal(value, Property<T>(field).GetValue());
+        }
+    }
+
     [Fact]
     public void A_Saved_Effect_Reads_Back_And_Opens_As_A_Document()
     {

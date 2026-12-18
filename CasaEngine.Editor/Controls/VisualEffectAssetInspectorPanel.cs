@@ -1428,8 +1428,29 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         anchor.Property(
             "offset",
             AnchorProperty(index, "Anchor offset", a => a.Offset, (a, value) => a.Offset = RoundVector(value), Vector3.Zero),
-            "Offset",
-            "In world axes.");
+            "Offset (m)",
+            "In world axes unless Bone-space offset is on.");
+        anchor.Property(
+            "inherit_bone_rotation",
+            AnchorProperty(index, "Inherit bone rotation", a => a.InheritBoneRotation, (a, value) => a.InheritBoneRotation = value, false),
+            "Inherit bone rotation",
+            "Off: use the element orientation. On: requires a single target with a named bone.");
+        anchor.Property(
+            "offset_in_bone_space",
+            AnchorProperty(index, "Bone-space offset", a => a.OffsetInBoneSpace, (a, value) => a.OffsetInBoneSpace = value, false),
+            "Bone-space offset",
+            "Off: world axes. On: use the rigid axes of the named bone on a single target.");
+        anchor.Property(
+            "project_to_height",
+            AnchorProperty(index, "Project to world Y", a => a.GroundHeight.HasValue, (a, value) => a.GroundHeight = value ? a.GroundHeight ?? 0f : null, false),
+            "Project to world Y",
+            "Off: keep the Y of the anchor plus offset. On: replace it with a fixed world height.");
+        anchor.Property(
+            "ground_height",
+            AnchorProperty(index, "Projection height", a => a.GroundHeight ?? 0f, (a, value) => a.GroundHeight = value, 0f)
+                .WithIsEnabled(() => AnchorAt(index)?.GroundHeight.HasValue == true)
+                .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 }),
+            "Projection height (m)");
         anchor.Property(
             "follow",
             AnchorProperty(index, "Anchor follow", a => a.Follow, (a, value) => a.Follow = value, true),

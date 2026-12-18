@@ -15,6 +15,9 @@ public static class ParticleEffectAssetJsonSerializer
     private const int SubEmitterVersion = 3;
 
     public static void Save(ParticleEffectAsset asset, JObject node)
+        => Save(asset, node, preserveEditorIds: false);
+
+    internal static void Save(ParticleEffectAsset asset, JObject node, bool preserveEditorIds)
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(node);
@@ -23,7 +26,7 @@ public static class ParticleEffectAssetJsonSerializer
         node["name"] = asset.Name;
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
-        int version = subEmitterTargets != null || asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null || emitter.Initial.HasVelocityAddGrid
+        int version = subEmitterTargets != null || preserveEditorIds || asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null || emitter.Initial.HasVelocityAddGrid
             || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh || emitter.Renderer.ModelAssetId != Guid.Empty
             || emitter.Collision != null)
             ? ParticleEffectAsset.CurrentVersion
@@ -43,7 +46,7 @@ public static class ParticleEffectAssetJsonSerializer
             var emitterNode = new JObject();
             ParticleEmitterDefinition emitter = asset.Emitters[emitterIndex];
             SaveEmitter(emitter, emitterNode);
-            if (subEmitterTargets != null && (emitter.SubEmitters.Count > 0 || subEmitterTargets.Contains(emitter.EmitterId)))
+            if (preserveEditorIds || (subEmitterTargets != null && (emitter.SubEmitters.Count > 0 || subEmitterTargets.Contains(emitter.EmitterId))))
             {
                 SaveSubEmitters(emitter, emitterNode);
             }
@@ -54,6 +57,9 @@ public static class ParticleEffectAssetJsonSerializer
     }
 
     public static void Load(ParticleEffectAsset asset, JObject node)
+        => Load(asset, node, allowIncompleteConfiguration: false);
+
+    internal static void Load(ParticleEffectAsset asset, JObject node, bool allowIncompleteConfiguration)
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(node);
@@ -82,10 +88,10 @@ public static class ParticleEffectAssetJsonSerializer
                 continue;
             }
 
-            asset.Emitters.Add(LoadEmitter(emitterNode, version, emitterIndex));
+            asset.Emitters.Add(LoadEmitter(emitterNode, version, emitterIndex, allowIncompleteConfiguration));
         }
 
-        if (asset.ResolveSubEmitters(out _, out _) is { } subEmitterError)
+        if (!allowIncompleteConfiguration && asset.ResolveSubEmitters(out _, out _) is { } subEmitterError)
         {
             throw new JsonSerializationException(subEmitterError);
         }
@@ -135,7 +141,7 @@ public static class ParticleEffectAssetJsonSerializer
         node["renderer"] = SaveRenderer(emitter.Renderer);
     }
 
-    private static ParticleEmitterDefinition LoadEmitter(JObject node, int version, int emitterIndex)
+    private static ParticleEmitterDefinition LoadEmitter(JObject node, int version, int emitterIndex, bool allowIncompleteConfiguration)
     {
         var emitter = new ParticleEmitterDefinition
         {
@@ -158,11 +164,11 @@ public static class ParticleEffectAssetJsonSerializer
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: Mesh rendering requires particle version {MeshRenderingVersion}.");
         }
-        if (emitter.GetMeshConfigurationError() is { } error)
+        if (!allowIncompleteConfiguration && emitter.GetMeshConfigurationError() is { } error)
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: {error}");
         }
-        if (emitter.GetCollisionConfigurationError() is { } collisionError)
+        if (!allowIncompleteConfiguration && emitter.GetCollisionConfigurationError() is { } collisionError)
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].collision: {collisionError}");
         }

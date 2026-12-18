@@ -30,10 +30,12 @@ public sealed class ParticleEffectAsset : ObjectBase
 
     public List<ParticleEmitterDefinition> Emitters { get; } = new();
 
-    public override void Load(JObject element)
+    public override void Load(JObject element) => Load(element, allowIncompleteConfiguration: false);
+
+    internal void Load(JObject element, bool allowIncompleteConfiguration)
     {
         base.Load(element);
-        ParticleEffectAssetJsonSerializer.Load(this, element);
+        ParticleEffectAssetJsonSerializer.Load(this, element, allowIncompleteConfiguration);
     }
 
     public IReadOnlyList<string> Validate()
