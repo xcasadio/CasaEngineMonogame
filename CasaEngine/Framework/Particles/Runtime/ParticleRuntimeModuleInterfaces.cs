@@ -264,17 +264,17 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
                 return false;
             }
 
+            float remainingSeconds = elapsedSeconds * (1f - fraction);
+            float remainingGravity = verticalAcceleration * remainingSeconds;
             Vector3 velocity = particle.Velocity;
+            float impactVelocityY = velocity.Y - remainingGravity;
             velocity.X = velocity.X * collision.TangentialRetention + (collision.JitterX?.Sample(ref random) ?? 0f);
-            velocity.Y = MathF.Max(0f, -collision.Restitution * velocity.Y + (collision.JitterY?.Sample(ref random) ?? 0f));
+            velocity.Y = MathF.Max(0f, -collision.Restitution * impactVelocityY + (collision.JitterY?.Sample(ref random) ?? 0f));
             velocity.Z = velocity.Z * collision.TangentialRetention + (collision.JitterZ?.Sample(ref random) ?? 0f);
             bool settles = velocity.Y <= MathF.Abs(verticalAcceleration) * elapsedSeconds;
-            if (settles)
-            {
-                velocity.Y = 0f;
-            }
+            velocity.Y = settles ? 0f : velocity.Y + remainingGravity;
             particle.Velocity = velocity;
-            end = point + velocity * velocityScale * (elapsedSeconds * (1f - fraction));
+            end = point + velocity * velocityScale * remainingSeconds;
             particle.Grounded = settles || end.Y <= height;
         }
         else if (particle.Velocity.Y == 0f)

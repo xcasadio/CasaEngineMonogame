@@ -109,9 +109,9 @@ public class ParticleSimulationTests
         Assert.True(modules.Update(ref particle, 0.5f, ref random, out var contact));
 
         Assert.Equal(new ParticleGroundContact(new Vector3(1.5f, 0, 3), 1), contact);
-        Assert.Equal(new Vector3(2.25f, 1.5f, 4.5f), particle.Position);
+        Assert.Equal(new Vector3(2.25f, 0.75f, 4.5f), particle.Position);
         Assert.Equal(1.5f * MathF.Exp(-1f), particle.Velocity.X, 5);
-        Assert.Equal(3f, particle.Velocity.Y);
+        Assert.Equal(1.5f, particle.Velocity.Y);
         Assert.Equal(3f * MathF.Exp(-0.25f), particle.Velocity.Z, 5);
     }
 
@@ -214,18 +214,122 @@ public class ParticleSimulationTests
             $"No sustained rest in the first eight seconds: {particle.GroundContactCount} contacts in ten seconds.");
     }
 
+    public static TheoryData<float, int, bool> GroundBounceClocks
+    {
+        get
+        {
+            var cases = new TheoryData<float, int, bool>();
+            foreach (float restitution in new[] { 0.1f, 0.3f, 0.5f, 0.7f, 0.8f, 0.95f })
+            {
+                foreach (int cadence in new[] { 30, 60, 144 })
+                {
+                    cases.Add(restitution, cadence, true);
+                    cases.Add(restitution, cadence, false);
+                }
+                cases.Add(restitution, 0, false);
+            }
+            return cases;
+        }
+    }
+
     [Theory]
-    [InlineData(-1f, true, 0f, 0f)]
-    [InlineData(-1.5f, false, 1.25f, 0.1875f)]
+    [MemberData(nameof(GroundBounceClocks))]
+    public void GroundBounces_DoNotGainHeightAndSettleUnderGravity(float restitution, int cadence, bool stepped)
+    {
+        var definition = GroundDefinition();
+        definition.Collision.Restitution = restitution;
+        definition.Simulation.Gravity = new Vector3(0, -9.8f, 0);
+        definition.Simulation.GravityScale = 1f;
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(Vector3.UnitY, Vector3.Zero);
+        particle.Lifetime = 35f;
+        var random = new ParticleRandom(1);
+        float[] variableSteps = [1f / 30, 1f / 120, 1f / 60, 1f / 144];
+
+        float previousPeak = 1f;
+        float peak = 0f;
+        float? restTime = null;
+        int contacts = 0;
+        float time = 0f;
+        for (int step = 0; time < 30f; step++)
+        {
+            float dt = cadence == 0 ? variableSteps[step % variableSteps.Length] : 1f / cadence;
+            time += dt;
+            bool alive = stepped
+                ? modules.UpdateStep(ref particle, cadence, ref random, out var contact)
+                : modules.Update(ref particle, dt, ref random, out contact);
+            Assert.True(alive);
+
+            if (restTime.HasValue)
+            {
+                Assert.Equal(0, contact.Ordinal);
+                Assert.True(particle.Grounded);
+                Assert.Equal(0f, particle.Position.Y);
+                Assert.Equal(0f, particle.Velocity.Y);
+            }
+            else if (contact.Ordinal != 0)
+            {
+                if (contacts > 0)
+                {
+                    Assert.True(peak <= previousPeak + 1e-6f,
+                        $"Rebound {contacts} rose to {peak:R}, above the previous peak {previousPeak:R}.");
+                    previousPeak = peak;
+                }
+                Assert.Equal(++contacts, contact.Ordinal);
+                peak = 0f;
+                if (particle.Grounded)
+                {
+                    Assert.Equal(0f, particle.Position.Y);
+                    Assert.Equal(0f, particle.Velocity.Y);
+                    restTime = time;
+                }
+            }
+            Assert.True(particle.Position.Y >= 0f);
+            peak = MathF.Max(peak, particle.Position.Y);
+        }
+
+        Assert.True(contacts > 1);
+        Assert.True(restTime is <= 25f, $"No sustained rest by 25 seconds ({contacts} contacts by {time:F2} s).");
+    }
+
+    [Theory]
+    [InlineData(-4f, 0.3125f, -1.5f, 0f)]
+    [InlineData(4f, 0.125f, -2f, 0.25f)]
+    public void GroundContact_UsesTheMagnitudeOfGravityForTheRestThreshold(
+        float gravityY, float initialHeight, float initialVelocityY, float nextHeight)
+    {
+        var definition = GroundDefinition();
+        definition.Collision.Restitution = 0.5f;
+        definition.Simulation.Gravity = new Vector3(0, gravityY, 0);
+        definition.Simulation.GravityScale = 1f;
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(new Vector3(0, initialHeight, 0), new Vector3(0, initialVelocityY, 0));
+        var random = new ParticleRandom(1);
+
+        Assert.True(modules.UpdateStep(ref particle, 4, ref random, out var contact));
+        Assert.Equal(1, contact.Ordinal);
+        Assert.True(particle.Grounded);
+        Assert.Equal(0f, particle.Position.Y);
+        Assert.Equal(0f, particle.Velocity.Y);
+
+        Assert.True(modules.UpdateStep(ref particle, 4, ref random, out contact));
+        Assert.Equal(0, contact.Ordinal);
+        Assert.Equal(nextHeight == 0f, particle.Grounded);
+        Assert.Equal(nextHeight, particle.Position.Y);
+    }
+
+    [Theory]
+    [InlineData(0.3125f, -1.5f, true, 0f, 0f)]
+    [InlineData(0.375f, -2f, false, 0.75f, 0.09375f)]
     public void GroundContact_RestsOnlyAtOrBelowTheVerticalGravitySpeedForTheAdvance(
-        float initialVelocityY, bool grounded, float expectedVelocityY, float expectedHeight)
+        float initialHeight, float initialVelocityY, bool grounded, float expectedVelocityY, float expectedHeight)
     {
         var definition = GroundDefinition();
         definition.Collision.Restitution = 0.5f;
         definition.Simulation.Gravity = new Vector3(8, -8, 0);
         definition.Simulation.GravityScale = 0.5f;
         var modules = new FixedParticleEmitterRuntimeModules(definition);
-        var particle = GroundParticle(new Vector3(0, 0.25f, 0), new Vector3(0, initialVelocityY, 0));
+        var particle = GroundParticle(new Vector3(0, initialHeight, 0), new Vector3(0, initialVelocityY, 0));
         var random = new ParticleRandom(1);
 
         Assert.True(modules.UpdateStep(ref particle, 4, ref random, out var contact));
