@@ -75,7 +75,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 
 ## Phase 1 — Initialisation et rendu du maillage (après T0.1)
 
-### 🧪 T1.1 — Tirages discrets et lacet initial
+### ✅ T1.1 — Tirages discrets et lacet initial
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : tirer sur une grille finie, en réutilisant la graine et sans déplacer les anciens tirages.
@@ -87,7 +87,8 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 - Validation : bornes atteignables, supports à cardinalité non puissance de deux, singleton, pas fractionnaire en unités du monde, données invalides, preuve de réduction sans biais et test ciblant les valeurs rejetées, même trace à graine fixée et égalité avec T0.1 quand désactivé. Sauvegarder et relire le témoin v1/v2 en v2 ; vérifier qu'une grille active force v3, se relit sans perte et est refusée par le lecteur de la base, puis que son retrait permet de réécrire en v2. Les étapes suivantes testent aussi leur propre déclencheur de v3.
 - Commit : `feat(particles): add seeded discrete spawn sampling`
 - Résultat : le lacet est stocké en degrés, distinct de la rotation des billboards ; les axes sans grille gardent leur plage continue. Pour `n` points, le tirage conserve `M − M % n` valeurs après translation du domaine non nul, avec `M = 2³² − 1` : chaque reste a exactement le même nombre de représentants. Un singleton ne tire pas.
-- Validation d'exécution : 379 tests ciblés, dont les 7 témoins de T0.1 ; traces et compteurs historiques inchangés hors taille du slot (`104 → 108` octets), 0 octet alloué à chaud, y compris avec grilles actives. Les deux solutions et les deux démos passent. La DLL historique lit une sortie v2 identique à la sienne, refuse la sortie v3 active et relit le v2 obtenu après retrait de la grille. Vérification indépendante en attente.
+- Validation d'exécution : 379 tests ciblés, dont les 7 témoins de T0.1 ; traces et compteurs historiques inchangés hors taille du slot (`104 → 108` octets), 0 octet alloué à chaud, y compris avec grilles actives. Les deux solutions et les deux démos passent. La DLL historique lit une sortie v2 identique à la sienne, refuse la sortie v3 active et relit le v2 obtenu après retrait de la grille.
+- V1.1 : **CONFIRMED** indépendamment sur `e11067b32`. Le test de suivi vérifie le tirage continu de Y après un tirage discret de X ; il échoue sous M8 (Y figé à son minimum) et passe après remise du code.
 
 ### ⏳ T1.2 — Mode de rendu Mesh (après T1.1)
 

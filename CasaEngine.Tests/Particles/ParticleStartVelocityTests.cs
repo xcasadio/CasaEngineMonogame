@@ -31,6 +31,28 @@ public class ParticleStartVelocityTests
     }
 
     [Fact]
+    public void ContinuousVelocityAxisStillDrawsAfterADiscreteAxis()
+    {
+        const uint seed = 4071982377u;
+        var xGrid = new DiscreteFloatRange(-0.75f, 0.25f, 7);
+        ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 4);
+        definition.Initial.VelocityAdd = new Vector3Range(new Vector3(0f, 2f, 0f), new Vector3(0f, 5f, 0f));
+        definition.Initial.VelocityAddXGrid = xGrid;
+        var emitter = new ParticleEmitterRuntime(definition, seed);
+        var replay = new ParticleRandom(seed);
+
+        Assert.Equal(4, emitter.Emit(4));
+        for (int slot = 0; slot < 4; slot++)
+        {
+            float expectedX = xGrid.Sample(ref replay);
+            float expectedY = replay.NextFloat(2f, 5f);
+            Assert.Equal(new Vector3(expectedX, expectedY, 0f), emitter.Particles[slot].InitialVelocity);
+        }
+
+        Assert.Equal(replay.State, emitter.RandomState);
+    }
+
+    [Fact]
     public void MeshYawIsSeededWithoutReplacingBillboardRotationAndResetsWhenTheSlotIsReused()
     {
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 2);
