@@ -1,6 +1,6 @@
 # Plan agent IA — Particules en maillage, sol et événements
 
-Plan proposé le 2026-12-18, **à approuver puis à lancer explicitement**. Aucun code n'est lancé par sa rédaction. Proposition d'architecture : [ADR-0344](../decisions/0344-particle-meshes-and-contact-events.md). Les décisions D1 à D3 fixent le mandat ; les solutions détaillées dans les tâches sont les recommandations O1 à O7, pas des arbitrages acquis.
+Plan **approuvé et lancé le 2026-12-18** par l'auteur (« Approuvé et lancé »), avec les recommandations O1 à O7. Proposition d'architecture : [ADR-0344](../decisions/0344-particle-meshes-and-contact-events.md). Les décisions D1 à D3 fixent le mandat ; les arbitrages O1 à O7 ci-dessous fixent les choix d'exécution.
 
 ## Objectif
 
@@ -161,9 +161,9 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 
 ---
 
-## Points ouverts
+## Arbitrages tranchés
 
-À soumettre ensemble à l'auteur. Si un choix différent est retenu, ajuster plan, ADR et critères avant de commencer la tâche concernée.
+L'auteur a retenu chacune des recommandations O1 à O7 le 2026-12-18. Les alternatives ci-dessous ne font pas partie du périmètre approuvé.
 
 | Réf | Sujet | Recommandation et alternative | Tâches |
 |---|---|---|---|
@@ -174,6 +174,10 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 | O5 | Sol | Plan horizontal à hauteur monde éditable par module/ancre, même convention pour les deux, sans nouvelle donnée `.world` ni dépendance à la physique ; collision `World` seulement dans cette tranche. Un plan orienté, un sol géométrique ou `Local` avec ancre mobile impliquent d'autres conventions. | T2.1, T3.1 |
 | O6 | Loi et bord du contact | Intersection du déplacement, restitution normale et rétention tangentielle dans `[0,1]`, perturbations signées en unités monde/s, un contact au plus par pas et maintien au sol sans répétition. Notifier le N-ième même s'il tue. L'alternative multi-contacts/sous-pas complexifie le budget et la date logique. | T3.1, T3.2 |
 | O7 | Routage et capacité | Un niveau dans le même `.particle`, identifiants stables pour les participants seulement, cibles dédiées `World`, ordre déterministe et refus comptés à saturation. Vider les naissances des appels d'émission au retour, plutôt que les reporter au prochain pas. Une cible `Local` demanderait une conversion explicite du point, les chaînes ou autres assets un budget de propagation distinct. | T3.2, T4.1 |
+
+## Points ouverts
+
+Aucun au lancement.
 
 ## Hors périmètre
 
