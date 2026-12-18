@@ -12,6 +12,7 @@ public static class ParticleEffectAssetJsonSerializer
     private const int DiscreteSamplingVersion = 3;
     private const int MeshRenderingVersion = 3;
     private const int GroundCollisionVersion = 3;
+    private const int SubEmitterVersion = 3;
 
     public static void Save(ParticleEffectAsset asset, JObject node)
     {
@@ -21,7 +22,8 @@ public static class ParticleEffectAssetJsonSerializer
         node["id"] = asset.Id.ToString();
         node["name"] = asset.Name;
         node["type"] = nameof(ParticleEffectAsset);
-        int version = asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null || emitter.Initial.HasVelocityAddGrid
+        var subEmitterTargets = GetSubEmitterTargets(asset);
+        int version = subEmitterTargets != null || asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null || emitter.Initial.HasVelocityAddGrid
             || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh || emitter.Renderer.ModelAssetId != Guid.Empty
             || emitter.Collision != null)
             ? ParticleEffectAsset.CurrentVersion
@@ -39,7 +41,12 @@ public static class ParticleEffectAssetJsonSerializer
         for (int emitterIndex = 0; emitterIndex < asset.Emitters.Count; emitterIndex++)
         {
             var emitterNode = new JObject();
-            SaveEmitter(asset.Emitters[emitterIndex], emitterNode);
+            ParticleEmitterDefinition emitter = asset.Emitters[emitterIndex];
+            SaveEmitter(emitter, emitterNode);
+            if (subEmitterTargets != null && (emitter.SubEmitters.Count > 0 || subEmitterTargets.Contains(emitter.EmitterId)))
+            {
+                SaveSubEmitters(emitter, emitterNode);
+            }
             emittersNode.Add(emitterNode);
         }
 
@@ -76,6 +83,11 @@ public static class ParticleEffectAssetJsonSerializer
             }
 
             asset.Emitters.Add(LoadEmitter(emitterNode, version, emitterIndex));
+        }
+
+        if (asset.ResolveSubEmitters(out _, out _) is { } subEmitterError)
+        {
+            throw new JsonSerializationException(subEmitterError);
         }
     }
 
@@ -154,8 +166,98 @@ public static class ParticleEffectAssetJsonSerializer
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].collision: {collisionError}");
         }
+        LoadSubEmitters(emitter, node, version, emitterIndex);
         return emitter;
     }
+
+    private static HashSet<Guid> GetSubEmitterTargets(ParticleEffectAsset asset)
+    {
+        HashSet<Guid> targets = null;
+        foreach (ParticleEmitterDefinition emitter in asset.Emitters)
+        {
+            foreach (ParticleSubEmitterRule rule in emitter.SubEmitters)
+            {
+                (targets ??= new HashSet<Guid>()).Add(rule.TargetEmitterId);
+            }
+        }
+        return targets;
+    }
+
+    private static void SaveSubEmitters(ParticleEmitterDefinition emitter, JObject node)
+    {
+        if (emitter.EmitterId != Guid.Empty)
+        {
+            node["emitter_id"] = emitter.EmitterId.ToString();
+        }
+        if (emitter.SubEmitters.Count > 0)
+        {
+            var rules = new JArray();
+            foreach (ParticleSubEmitterRule rule in emitter.SubEmitters)
+            {
+                rules.Add(new JObject
+                {
+                    ["event"] = rule.Event.ToString(),
+                    ["target_emitter_id"] = rule.TargetEmitterId.ToString(),
+                    ["count"] = rule.Count,
+                });
+            }
+            node["subemitters"] = rules;
+        }
+    }
+
+    private static void LoadSubEmitters(ParticleEmitterDefinition emitter, JObject node, int version, int emitterIndex)
+    {
+        JToken id = node["emitter_id"];
+        JToken rules = node["subemitters"];
+        if (id == null && rules == null)
+        {
+            return;
+        }
+
+        string path = $"emitters[{emitterIndex}]";
+        if (version < SubEmitterVersion)
+        {
+            throw new JsonSerializationException($"{path}.subemitters: sub-emission requires particle version {SubEmitterVersion}.");
+        }
+        if (id != null)
+        {
+            emitter.EmitterId = ReadEmitterId(id, $"{path}.emitter_id");
+        }
+        if (rules == null)
+        {
+            return;
+        }
+        if (rules is not JArray entries)
+        {
+            throw new JsonSerializationException($"{path}.subemitters: expected an array of rules.");
+        }
+        for (int index = 0; index < entries.Count; index++)
+        {
+            string rulePath = $"{path}.subemitters[{index}]";
+            if (entries[index] is not JObject rule)
+            {
+                throw new JsonSerializationException($"{rulePath}: expected an object.");
+            }
+            string eventName = rule["event"] is { Type: JTokenType.String } eventToken ? eventToken.Value<string>() : null;
+            if (!Enum.TryParse(eventName, out ParticleEventKind kind) || !Enum.IsDefined(kind) || kind.ToString() != eventName)
+            {
+                throw new JsonSerializationException($"{rulePath}.event: expected Birth, Contact or Death.");
+            }
+            Guid target = ReadEmitterId(rule["target_emitter_id"], $"{rulePath}.target_emitter_id");
+            if (rule["count"] is not { Type: JTokenType.Integer } countToken
+                || !int.TryParse(countToken.ToString(Formatting.None), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count)
+                || count <= 0)
+            {
+                throw new JsonSerializationException($"{rulePath}.count: expected a positive 32-bit integer.");
+            }
+            emitter.SubEmitters.Add(new ParticleSubEmitterRule(kind, target, count));
+        }
+    }
+
+    private static Guid ReadEmitterId(JToken token, string path)
+        => token is { Type: JTokenType.String } && Guid.TryParse(token.Value<string>(), out Guid id) && id != Guid.Empty
+            ? id
+            : throw new JsonSerializationException($"{path}: expected a non-empty emitter GUID.");
 
     private static JObject SaveEmission(ParticleEmissionModule emission)
     {

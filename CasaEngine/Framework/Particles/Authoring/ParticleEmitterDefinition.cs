@@ -9,6 +9,12 @@ public sealed class ParticleEmitterDefinition
 {
     public string Name { get; set; } = "Emitter";
 
+    /// <summary>Stable identifier for emitters participating in sub-emission; independent of name and list order.</summary>
+    public Guid EmitterId { get; set; }
+
+    /// <summary>Rules are dispatched in declaration order. Referenced targets cannot have rules of their own.</summary>
+    public List<ParticleSubEmitterRule> SubEmitters { get; } = new();
+
     public bool Enabled { get; set; } = true;
 
     public float Duration { get; set; } = 5.0f;
@@ -187,6 +193,18 @@ public sealed class ParticleEmitterDefinition
     private static bool IsFinite(float value)
         => !float.IsNaN(value) && !float.IsInfinity(value);
 }
+
+public enum ParticleEventKind
+{
+    Birth,
+    Contact,
+    Death,
+}
+
+/// <summary>Emit <see cref="Count"/> particles at the event position in the dedicated target emitter.</summary>
+public readonly record struct ParticleSubEmitterRule(ParticleEventKind Event, Guid TargetEmitterId, int Count);
+
+internal readonly record struct ResolvedParticleSubEmitter(ParticleEventKind Event, int TargetIndex, int Count);
 
 /// <summary>Collision settings for the horizontal plane <c>Y = GroundHeight</c> in World simulation space.</summary>
 public sealed class ParticleGroundCollisionModule

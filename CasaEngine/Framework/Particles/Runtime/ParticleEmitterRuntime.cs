@@ -97,13 +97,17 @@ public sealed class ParticleEmitterRuntime
 
     public bool HasStarted => PlaybackTime >= Definition.StartDelay;
 
-    public bool IsAlive => PlaybackState != ParticlePlaybackState.Stopped || _aliveCount > 0;
+    public bool IsAlive => _aliveCount > 0 || (!IsEventTarget && PlaybackState != ParticlePlaybackState.Stopped);
 
     public bool AlwaysVisible => Definition.Renderer.AlwaysVisible;
 
     public Matrix WorldMatrix { get; set; } = Matrix.Identity;
 
     internal Quaternion? WorldEmissionRotation { get; set; }
+
+    internal bool IsEventTarget { get; set; }
+
+    internal ParticleEventBuffer CapturedEvents { private get; set; }
 
     public bool HasBounds { get; private set; }
 
@@ -179,7 +183,7 @@ public sealed class ParticleEmitterRuntime
     public int UpdateEmission(float elapsedSeconds)
     {
         LastEmittedCount = 0;
-        if (PlaybackState != ParticlePlaybackState.Playing || elapsedSeconds <= 0.0f || _simulationSpeed <= 0.0f)
+        if (IsEventTarget || PlaybackState != ParticlePlaybackState.Playing || elapsedSeconds <= 0.0f || _simulationSpeed <= 0.0f)
         {
             return 0;
         }
@@ -197,8 +201,21 @@ public sealed class ParticleEmitterRuntime
 
     public int Emit(int particleCount)
     {
-        LastEmittedCount = EmitParticles(particleCount);
+        LastEmittedCount = IsEventTarget ? 0 : EmitParticles(particleCount);
         return LastEmittedCount;
+    }
+
+    internal int EmitAtEvent(Vector3 position, int count)
+    {
+        int born = Math.Min(count, _freeCount);
+        for (int index = 0; index < born; index++)
+        {
+            TrySpawn(out int particleIndex);
+            InitializeParticle(particleIndex);
+            Particles[particleIndex].Position = position;
+        }
+        LastEmittedCount += born;
+        return born;
     }
 
     private int EmitParticles(int particleCount)
@@ -267,7 +284,7 @@ public sealed class ParticleEmitterRuntime
             SimulateStep(stepsPerSecond);
         }
 
-        if (PlaybackState != ParticlePlaybackState.Playing)
+        if (IsEventTarget || PlaybackState != ParticlePlaybackState.Playing)
         {
             return 0;
         }
@@ -318,7 +335,7 @@ public sealed class ParticleEmitterRuntime
 
     public bool AdvancePlayback(float elapsedSeconds)
     {
-        if (PlaybackState != ParticlePlaybackState.Playing || elapsedSeconds <= 0.0f || _simulationSpeed <= 0.0f)
+        if (IsEventTarget || PlaybackState != ParticlePlaybackState.Playing || elapsedSeconds <= 0.0f || _simulationSpeed <= 0.0f)
         {
             return false;
         }
@@ -683,7 +700,13 @@ public sealed class ParticleEmitterRuntime
         while (aliveIndex < _aliveCount)
         {
             int particleIndex = _aliveParticleIndices[aliveIndex];
-            if (_modules.UpdateStep(ref Particles[particleIndex], stepsPerSecond, ref _random, out _))
+            ref Particle particle = ref Particles[particleIndex];
+            bool alive = _modules.UpdateStep(ref particle, stepsPerSecond, ref _random, out var contact);
+            if (CapturedEvents is { } captured)
+            {
+                CaptureSimulationEvents(captured, particle.Position, alive, contact);
+            }
+            if (alive)
             {
                 aliveIndex++;
                 continue;
@@ -730,6 +753,10 @@ public sealed class ParticleEmitterRuntime
         {
             particle.LifeSteps = StepsForLifetime(particle.Lifetime, _stepsPerSecond);
         }
+        if (CapturedEvents is { } captured)
+        {
+            captured.Add(new ParticleEvent(ParticleEventKind.Birth, ToWorld(particle.Position)));
+        }
     }
 
     private void SimulateParticles(float elapsedSeconds)
@@ -748,13 +775,34 @@ public sealed class ParticleEmitterRuntime
     private bool SimulateParticle(int particleIndex, float elapsedSeconds)
     {
         ref Particle particle = ref Particles[particleIndex];
-        if (!_modules.Update(ref particle, elapsedSeconds, ref _random, out _))
+        bool alive = _modules.Update(ref particle, elapsedSeconds, ref _random, out var contact);
+        if (CapturedEvents is { } captured)
+        {
+            CaptureSimulationEvents(captured, particle.Position, alive, contact);
+        }
+        if (!alive)
         {
             Kill(particleIndex);
             return false;
         }
         return true;
     }
+
+    private void CaptureSimulationEvents(ParticleEventBuffer captured, Vector3 position, bool alive, ParticleGroundContact contact)
+    {
+        if (contact.Ordinal != 0)
+        {
+            captured.Add(new ParticleEvent(ParticleEventKind.Contact, contact.Position, contact.Ordinal));
+        }
+        if (!alive)
+        {
+            var cause = contact.Ordinal == 0 ? ParticleDeathCause.Lifetime : ParticleDeathCause.Contact;
+            captured.Add(new ParticleEvent(ParticleEventKind.Death, ToWorld(position), DeathCause: cause));
+        }
+    }
+
+    private Vector3 ToWorld(Vector3 position)
+        => Definition.Simulation.SimulationSpace == ParticleSimulationSpace.World ? position : Vector3.Transform(position, WorldMatrix);
 
     internal static int ResolveFlipbookFrame(ParticleFlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime)
     {

@@ -124,6 +124,14 @@ Flipbook frame (`ParticleEmitterRuntime.ResolveFlipbookFrame`): with `FramesPerS
 
 `UpdateBounds` builds an axis-aligned box from living particle positions padded by half the largest size component; `ParticleRuntimeInstance.Bounds` is the union of the emitters.
 
+### Sub-emission
+
+An emitter can route `Birth`, `Contact` or `Death` to a dedicated `World` emitter in the same effect ([ADR-0344](../decisions/0344-particle-meshes-and-contact-events.md)). Birth uses the initial position; contact uses the intersection and its one-based ordinal; death uses the last valid position, with the cause recorded as lifetime or contact. A terminal contact is captured before its death. Stopping or clearing does not dispatch death. The child starts at the exact event position in world space; the target supplies its own launch direction and velocity, not the parent's.
+
+The instance captures events by value, up to three per source pool slot per call. It drains them in source order, then capture order, then rule order. `Step` and `Update` drain after all ordinary simulation and before bounds, so new children have age zero at return regardless of target order. `Emit` and `UpdateEmission` drain births immediately and include the children in their return counts. `AdvancePlayback` neither emits nor queues events. Targets ignore ordinary rates, bursts and emitter clocks but their live particles are simulated on the same instance clock, even after the source stops emitting.
+
+If the target pool is full, existing children are left alive and extra births are counted in `ParticleRuntimeInstance.RejectedSubEmitterBirthCount`. Clear, or a stop or restart that clears particles, resets the counter. Routes are resolved once when the runtime is created. Missing or duplicate identifiers, `Local` targets, self-links and chains are invalid.
+
 ### Internal module seam
 
 `ParticleEmitterRuntime` runs its spawn and update through the internal interfaces `IParticleEmitterInitializeModule` and `IParticleEmitterUpdateModule` (`Runtime/ParticleRuntimeModuleInterfaces.cs`), implemented by one `FixedParticleEmitterRuntimeModules` built from the emitter definition. They are not public and there is no module list in the asset.
@@ -168,7 +176,7 @@ Owner-driven playback (ADR-0324): `OwnerDriven` (runtime value, not saved nor co
 
 ## Serialization
 
-`ParticleEffectAssetJsonSerializer` (`Save`, `Load`, `CanMigrate`, `MigrateToCurrent`) writes `id`, `name`, `type` (`ParticleEffectAsset`), `version` and `schema_version`, `seed` (only when it differs from 1) and `emitters`. Both headers are v2 for legacy-only content, including a resaved v1 asset, and v3 if any emitter uses a discrete grid, Mesh rendering or ground collision. `Load` accepts versions from 1 to `CurrentVersion` (a newer version throws `InvalidOperationException`); files without a version header are read as v2. `MigrateToCurrent` only rewrites the in-memory headers. Emitter keys: `name`, `enabled`, `duration`, `looping`, `start_delay`, `max_particles`, and the objects:
+`ParticleEffectAssetJsonSerializer` (`Save`, `Load`, `CanMigrate`, `MigrateToCurrent`) writes `id`, `name`, `type` (`ParticleEffectAsset`), `version` and `schema_version`, `seed` (only when it differs from 1) and `emitters`. Both headers are v2 for legacy-only content, including a resaved v1 asset, and v3 if any emitter uses a discrete grid, Mesh rendering, ground collision or a sub-emission rule. `Load` accepts versions from 1 to `CurrentVersion` (a newer version throws `InvalidOperationException`); files without a version header are read as v2. `MigrateToCurrent` only rewrites the in-memory headers. Emitter keys: `name`, `enabled`, `duration`, `looping`, `start_delay`, `max_particles`, optional `emitter_id` (a unique GUID for sources and targets only), and:
 
 | Object | Keys |
 |---|---|
@@ -177,6 +185,7 @@ Owner-driven playback (ADR-0324): `OwnerDriven` (runtime value, not saved nor co
 | `initial` | `lifetime`, `speed`, `rotation`, `angular_velocity` (`min`,`max`), `size` (`min`,`max` as `x`,`y`), `start_color`, `velocity_add` (`min`,`max` as `x`,`y`,`z`, only when not zero), `uniform_size` (only when true), `mesh_yaw_degrees` (optional grid), `velocity_add_grid` (optional `x`, `y`, `z` grids in world units/s) |
 | `simulation` | `simulation_space`, `gravity`, `gravity_scale`, `drag`, `damping` (`x`,`y`,`z`, only when not zero), `size_over_lifetime`, `alpha_over_lifetime`, `velocity_over_lifetime` (`keys` of `time`,`value`), `color_over_lifetime` |
 | `collision` | optional; `ground_height` (required finite world Y, including zero), `restitution` and `tangential_retention` in `[0,1]` (defaults 0 and 1), `contact_limit` (non-negative integer, default 0), `jitter` (optional signed `x`, `y`, `z` grids; omitted axes add zero) |
+| `subemitters` | optional ordered array; each rule has `event` (`Birth`, `Contact` or `Death`), `target_emitter_id` (GUID of a dedicated `World` emitter in the asset), and `count` (positive 32-bit integer) |
 | `renderer` | `render_mode`, `model_asset_id` (static model GUID for `Mesh`), `texture_asset_id`, `flipbook` (`columns`, `rows`, `frame_count`, `random_start_frame`, `frames_per_second`, `frame_over_lifetime`), `blend_mode`, `sort_mode`, `depth_test`, `depth_write`, `render_queue`, `layer`, `always_visible`, `camera_offset` (only when not 0) |
 | `flip` | `x_probability`, `y_probability` (the object is written only when one is above 0) |
 
@@ -204,7 +213,7 @@ A discrete range is an object such as `{ "origin": -0.5, "step": 0.25, "count": 
 ## Limits
 
 - `ParticleRenderMode.Sprite` uses the billboard path. No stretched or velocity-aligned billboards, ribbons, skeletal meshes, or angular motion of meshes.
-- Collision is point-to-ground only. No sub-emitters, event dispatch, force fields, soft particles, lighting, GPU simulation or instancing.
+- Collision is point-to-ground only. Sub-emission is one level within the same effect, with no public callbacks. No force fields, soft particles, lighting, GPU simulation or instancing.
 - Modules are fixed properties; curves and gradients are linear and normalized to 0..1.
 - `ParticleEmitterDefinition.Enabled` and `ParticleRendererModule.AlwaysVisible` are stored but not consumed at runtime.
 - No prewarm and no parameters or overrides on the asset itself; a visual effect ([visual-effects.md](visual-effects.md)) passes a seed and a camera offset per play. The `Seed` of a `.particle` is used when a `ParticleSystemComponent` plays the asset alone.
