@@ -67,23 +67,109 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         public ParticleEmitterDefinition Emitter(int index) => Asset.Emitters[index];
     }
 
-    private Rig Open(int emitterCount = 2)
+    private Rig Open(int emitterCount = 2, bool duplicateNames = false, string historyId = HistoryId)
     {
         var harness = ContentBrowserViewTestHarness.Create(900, 3000, surfaceHeight: 3000);
         var asset = new ParticleEffectAsset { Name = "Fire" };
         for (int index = 0; index < emitterCount; index++)
         {
-            var emitter = new ParticleEmitterDefinition { Name = $"Flame{index}" };
+            var emitter = new ParticleEmitterDefinition { Name = duplicateNames ? "Flame" : $"Flame{index}" };
             emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.5f, CountMin = 2, CountMax = 4 });
             asset.Emitters.Add(emitter);
         }
 
         var panel = new ParticleAssetInspectorPanel(harness.Window);
-        panel.SetHistoryContextId(HistoryId);
+        panel.SetHistoryContextId(historyId);
         MGElement content = panel.CreateContent();
         harness.Window.SetContent(content);
         panel.LoadAsset(asset, Path.Combine(_projectDirectory, "fire.particle"));
         return new Rig { Harness = harness, Panel = panel, Content = content };
+    }
+
+    [Fact]
+    public void Hierarchy_Selection_Is_Tab_Local_And_A_Reload_Invalidates_Old_Ids()
+    {
+        var first = Open(duplicateNames: true);
+        var second = Open(duplicateNames: true, historyId: HistoryId + "-second");
+        using var firstPanel = first.Panel;
+        using var secondPanel = second.Panel;
+        var hierarchy = new EffectHierarchyPanel(first.Harness.Window, "No emitters.");
+        hierarchy.SetSelection(first.Panel.Selection);
+        var firstId = first.Panel.Selection.GetId("emitters/emitter1");
+        Assert.NotEqual(Guid.Empty, firstId);
+        var group = FindNode(first, "emitters/emitter1");
+        first.Panel.Inspector.SetExpanded(group, false);
+
+        hierarchy.Tree.SelectItem(hierarchy.Tree.Items[1]);
+        Assert.True(first.Panel.Inspector.IsExpanded(group));
+        Assert.False(first.Panel.IsDirty);
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out _));
+        hierarchy.SetSelection(second.Panel.Selection);
+        hierarchy.Tree.SelectItem(hierarchy.Tree.Items[0]);
+        Guid selectedInSecondTab = second.Panel.Selection.SelectedId;
+        Assert.NotEqual(firstId, selectedInSecondTab);
+        Assert.Equal(firstId, first.Panel.Selection.SelectedId);
+
+        Assert.True(first.Panel.TrySaveLoadedAsset(out var error, force: true), error);
+        Assert.True(first.Panel.ReloadFromDisk());
+        Assert.False(first.Panel.Selection.Select(firstId));
+        Assert.Equal(selectedInSecondTab, second.Panel.Selection.SelectedId);
+        Assert.Same(hierarchy.Tree.Items[0], hierarchy.Tree.SelectedItem);
+        hierarchy.SetSelection(first.Panel.Selection);
+        Assert.Null(hierarchy.Tree.SelectedItem);
+        hierarchy.SetSelection(second.Panel.Selection);
+        Assert.Same(hierarchy.Tree.Items[0], hierarchy.Tree.SelectedItem);
+        hierarchy.SetSelection(null);
+        Assert.Empty(hierarchy.Tree.Items);
+        Assert.Null(hierarchy.Tree.SelectedItem);
+    }
+
+    [Fact]
+    public void Duplicate_Emitters_And_Bursts_Keep_Their_Identity_When_An_Earlier_Row_Is_Removed()
+    {
+        var rig = Open(duplicateNames: true);
+        using var panel = rig.Panel;
+        panel.AddBurst(1);
+        Guid burst = panel.Selection.GetId("emitters/emitter1/bursts/burst1");
+        var emitter = panel.Selection.GetId("emitters/emitter1");
+        Assert.NotEqual(Guid.Empty, burst);
+        Assert.True(panel.Selection.Select(burst));
+
+        panel.RemoveEmitter(0);
+        Assert.Equal(emitter, panel.Selection.GetId("emitters/emitter0"));
+        Assert.Equal(burst, panel.Selection.GetId("emitters/emitter0/bursts/burst1"));
+        panel.RemoveBurst(0, 0);
+        Assert.Equal(burst, panel.Selection.GetId("emitters/emitter0/bursts/burst0"));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(burst, panel.Selection.GetId("emitters/emitter0/bursts/burst1"));
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(burst, panel.Selection.GetId("emitters/emitter1/bursts/burst1"));
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(burst, panel.Selection.GetId("emitters/emitter0/bursts/burst1"));
+        Assert.Equal(burst, panel.Selection.SelectedId);
+    }
+
+    [Fact]
+    public void Replacing_A_Gradient_By_Preset_Does_Not_Retarget_A_Selected_Key()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string gradient = "emitters/emitter0/colorlifetime";
+        const string firstColor = gradient + "/color0";
+        Guid previousKey = panel.Selection.GetId(firstColor);
+        Assert.NotEqual(Guid.Empty, previousKey);
+        Assert.True(panel.Selection.Select(previousKey));
+
+        Assert.True(panel.TryApplyPropertyValue("emitter0.colorgradientpreset", "fire", (_, _) => null!, out var error), error);
+        Assert.NotEqual(previousKey, panel.Selection.GetId(firstColor));
+        Assert.Equal(panel.Selection.GetId(gradient), panel.Selection.SelectedId);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(previousKey, panel.Selection.GetId(firstColor));
+        Assert.Equal(panel.Selection.GetId(gradient), panel.Selection.SelectedId);
     }
 
     private static IInspectorProperty<T> Prop<T>(Rig rig, string id) => InspectorAdoptionAssert.Property<T>(rig.Panel.Inspector!, id);

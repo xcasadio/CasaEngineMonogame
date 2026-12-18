@@ -112,8 +112,17 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
-        _history = new DocumentInspectorHistory(EditorHistoryContextKind.VisualEffect, OnDocumentChanged, CaptureSnapshot, RestoreSnapshot);
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.VisualEffect, OnDocumentChanged);
+        Selection = new EffectDocumentSelection(RevealSelection);
     }
+
+    private void RevealSelection()
+    {
+        FlushPendingRefresh();
+        Selection.Reveal(_inspector, scrollToGroup: true);
+    }
+
+    internal EffectDocumentSelection Selection { get; }
 
     public VisualEffectAsset? Asset => _asset;
 
@@ -414,7 +423,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
         _inspector?.CommitPendingEdit();
+        _history.Clear();
         _asset = asset;
+        Selection.Reset();
+        BuildSelectionProjection();
+        Selection.Publish();
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
         _history.MarkSaved();
@@ -438,8 +451,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return false;
         }
 
-        // The file replaces the document: what the history holds no longer applies to it.
-        _history.Clear();
         LoadAsset(asset!, fullPath);
         SetStatus($"Reloaded {_loadedRelativePath}");
         return true;
@@ -480,6 +491,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
 
         _disposed = true;
+        Selection.Reset();
 
         // The viewport goes first: it stops showing the preview world before the world is released.
         _viewportPanel?.Dispose();
@@ -498,7 +510,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return DocumentChangeOutcome.Unchanged;
         }
 
-        DocumentChangeOutcome outcome = _history.Apply(label, change, rebuildInspector);
+        DocumentChangeOutcome outcome = _history.ApplySnapshot(
+            label, change, CaptureSnapshot, RestoreSnapshot, EffectEditSnapshot.Comparer, rebuildInspector);
         if (outcome == DocumentChangeOutcome.Untracked)
         {
             SetDirty(true);
@@ -537,10 +550,28 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }, rebuildInspector: true);
 
     internal bool RemoveElement(int index)
-        => TryEdit("Remove element", () => VisualEffectAssetEditing.TryRemoveElement(_asset!, index) ? null : "There is no such element.", rebuildInspector: true);
+        => TryEdit("Remove element", () =>
+        {
+            if (!VisualEffectAssetEditing.TryRemoveElement(_asset!, index))
+            {
+                return "There is no such element.";
+            }
+
+            Selection.Remove(ElementPrefix, _asset!.Elements.Count + 1, index);
+            return null;
+        }, rebuildInspector: true);
 
     internal bool MoveElement(int index, int delta)
-        => TryEdit("Move element", () => VisualEffectAssetEditing.TryMoveElement(_asset!, index, delta) ? null : "The element cannot move there.", rebuildInspector: true);
+        => TryEdit("Move element", () =>
+        {
+            if (!VisualEffectAssetEditing.TryMoveElement(_asset!, index, delta))
+            {
+                return "The element cannot move there.";
+            }
+
+            Selection.Move(ElementPrefix, index, index + delta);
+            return null;
+        }, rebuildInspector: true);
 
     internal bool AddParameter()
         => TryEdit("Add parameter", () =>
@@ -564,25 +595,68 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     internal bool RemoveTrack(int elementIndex, VisualEffectProperty property)
         => TryEdit(
             $"Remove {VisualEffectProperties.GetName(property)} track",
-            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TryRemoveTrack(element, property) ? null : "The element has no such track."),
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryRemoveTrack(element, property))
+                {
+                    return "The element has no such track.";
+                }
+
+                Selection.RemoveBranch(TrackPath(elementIndex, property));
+                return null;
+            }),
             rebuildInspector: true);
 
     internal bool AddKey(int elementIndex, VisualEffectProperty property)
         => TryEdit(
             $"Add {VisualEffectProperties.GetName(property)} key",
-            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TryAddKey(_asset!, element, property, out _, out string error) ? null : error),
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryAddKey(_asset!, element, property, out double time, out string error))
+                {
+                    return error;
+                }
+
+                var track = element.FindTrack(property)!;
+                int index = 0;
+                while (track.Keys[index].Time != time)
+                {
+                    index++;
+                }
+
+                Selection.Insert(TrackPath(elementIndex, property) + "/key", track.KeyCount - 1, index);
+                return null;
+            }),
             rebuildInspector: true);
 
     internal bool RemoveKey(int elementIndex, VisualEffectProperty property, int keyIndex)
         => TryEdit(
             $"Remove {VisualEffectProperties.GetName(property)} key",
-            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TryRemoveKey(element, property, keyIndex, out string error) ? null : error),
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryRemoveKey(element, property, keyIndex, out string error))
+                {
+                    return error;
+                }
+
+                Selection.Remove(TrackPath(elementIndex, property) + "/key", element.FindTrack(property)!.KeyCount + 1, keyIndex);
+                return null;
+            }),
             rebuildInspector: true);
 
     internal bool SetKeyTime(int elementIndex, VisualEffectProperty property, int keyIndex, double time)
         => TryEdit(
             $"{VisualEffectProperties.GetName(property)} key time",
-            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TrySetKeyTime(element, property, keyIndex, time, out _, out string error) ? null : error),
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TrySetKeyTime(element, property, keyIndex, time, out int newIndex, out string error))
+                {
+                    return error;
+                }
+
+                Selection.Move(TrackPath(elementIndex, property) + "/key", keyIndex, newIndex);
+                return null;
+            }),
             rebuildInspector: true);
 
     internal bool SetKeyValue(int elementIndex, VisualEffectProperty property, int keyIndex, Vector4 value)
@@ -600,18 +674,58 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         return change(_asset.Elements[index]);
     }
 
-    private string CaptureSnapshot() => _asset == null ? string.Empty : VisualEffectAssetEditing.Capture(_asset);
+    private const string ElementPrefix = "elements/element";
 
-    private void RestoreSnapshot(string snapshot)
+    private static string TrackPath(int elementIndex, VisualEffectProperty property)
+        => $"{ElementPrefix}{elementIndex}/tracks/track_{VisualEffectProperties.GetName(property)}";
+
+    private void BuildSelectionProjection()
+    {
+        Selection.BeginProjection();
+        for (int index = 0; index < _asset!.Elements.Count; index++)
+        {
+            var element = _asset.Elements[index];
+            string path = ElementPrefix + index;
+            Selection.AddEntry(path, ElementTitle(element, index));
+            if (element is VisualEffectMeshElement or VisualEffectParticlesElement)
+            {
+                Selection.Add(path + "/anchor");
+            }
+
+            Selection.Add(path + "/tracks");
+            foreach (var track in element.Tracks)
+            {
+                string trackPath = TrackPath(index, track.Property);
+                Selection.Add(trackPath);
+                for (int key = 0; key < track.Track.KeyCount; key++)
+                {
+                    Selection.Add(trackPath + "/key" + key);
+                }
+            }
+        }
+
+        Selection.EndProjection();
+    }
+
+    private EffectEditSnapshot CaptureSnapshot()
+    {
+        BuildSelectionProjection();
+        return new EffectEditSnapshot(VisualEffectAssetEditing.Capture(_asset!), Selection.Capture());
+    }
+
+    private void RestoreSnapshot(EffectEditSnapshot snapshot)
     {
         if (_asset != null)
         {
-            _asset = VisualEffectAssetEditing.Restore(snapshot, _asset);
+            _asset = VisualEffectAssetEditing.Restore(snapshot.Data, _asset);
+            Selection.Restore(snapshot.Ids);
+            BuildSelectionProjection();
         }
     }
 
     private void OnDocumentChanged(bool rebuildInspector)
     {
+        Selection.Publish();
         if (_viewport != null)
         {
             _viewport.InvalidateAssessment();
@@ -817,6 +931,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
         _inspector.Tree = builder.Build();
+        Selection.Reveal(_inspector);
     }
 
     private void BuildEffectCategory(InspectorBuilder builder)
@@ -891,10 +1006,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void BuildElement(InspectorNodeBuilder elements, int index)
     {
         VisualEffectElement element = _asset!.Elements[index];
-        string title = string.IsNullOrWhiteSpace(element.Name)
-            ? $"{index + 1}  {DescribeType(element.Type)}"
-            : $"{index + 1}  {DescribeType(element.Type)}  {element.Name}";
-        var group = elements.Group($"element{index}", title);
+        var group = elements.Group($"element{index}", ElementTitle(element, index));
 
         group.Property(
             "name",
@@ -948,6 +1060,10 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         buttons.TryAddChild(CreateButton("Remove element", () => RemoveElement(index), preferredWidth: null));
         group.CustomRow("actions", buttons, spansRow: true);
     }
+
+    private static string ElementTitle(VisualEffectElement element, int index) => string.IsNullOrWhiteSpace(element.Name)
+        ? $"{index + 1}  {DescribeType(element.Type)}"
+        : $"{index + 1}  {DescribeType(element.Type)}  {element.Name}";
 
     private void BuildMeshRows(InspectorNodeBuilder group, int index)
     {

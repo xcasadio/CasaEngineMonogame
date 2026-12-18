@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur d'effets visuels
 
-Plan approuvé par l'auteur le **2026-12-16** avec les recommandations O1 à O4. L'auteur a lancé **S1 uniquement** le même jour. S2 et S3 attendent la recette de S1 et un lancement explicite. Décision d'architecture : [ADR-0337](../decisions/0337-visual-effect-editor-workspace.md), `Proposed`.
+Plan approuvé par l'auteur le **2026-12-16** avec les recommandations O1 à O4. L'auteur a lancé **S1** le même jour et **S2** le **2026-12-18**. S3 attend la recette de S2 et un lancement explicite. Décision d'architecture : [ADR-0337](../decisions/0337-visual-effect-editor-workspace.md), `Proposed`.
 
 ## Objectif
 
@@ -195,9 +195,11 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 ## Phase 2 — S2 : Hierarchy et Timeline éditable
 
+**Lancement et base (2026-12-18) :** « oui lance la tranche 2 ». La branche `chantier/vfx-editor` a avancé en avance rapide sur le `main` local du moteur `8e2f0124a`, qui contient S1 et les plans ADR-0340, 0341 et 0342.
+
 **Livrable autonome :** inspecter, placer les clés et piloter l'aperçu depuis les panneaux existants de l'éditeur, sans attendre le graphe.
 
-### ⏳ T2.1 — Entrées de hiérarchie et sélection par document
+### 🧪 T2.1 — Entrées de hiérarchie et sélection par document
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : afficher les éléments `.vfx` et les émetteurs `.particle`, et ouvrir le bon groupe de l'Inspector en sélectionnant une ligne.
@@ -206,6 +208,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Enregistrer les deux contenus contextuels et relier le panneau à la session active, en réutilisant les mécanismes de cycle de vie des documents. Porter des identités d'édition non sérialisées pour les entrées, groupes et clés : deux noms identiques ou un changement d'ordre ne doivent pas retargeter une sélection. Réconcilier la sélection lors des snapshots d'undo/redo ; choisir explicitement parent ou absence de sélection si l'objet disparaît. Nettoyer les abonnements à la fermeture.
   2. Faire de cette sélection l'unique point de dialogue pour les vues à venir ; ouvrir ou révéler le groupe dans l'Inspector sans boucle d'événements. Un reload remplace la projection et efface les identités qui ne sont plus valides. Une sélection ne salit pas le document et n'entre jamais dans l'historique.
 - Validation : tests de projection/sélection et d'Inspector avec doublons, insertion/suppression, undo/redo et deux onglets ; smoke sur les deux assets de S1.
+- Résultat : les deux solutions Debug compilent ; 55/55 tests ciblés passent. L'éditeur ouvert sur les fixtures S1 montre les secondes lignes sélectionnées (« Independent sparks » et « Cool trailing sparks ») et leurs groupes en haut de l'Inspector, sans écriture sur les assets. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.1 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): add hierarchy selection for effects and emitters`
 
 ### ⏳ T2.2 — Pistes et édition des clés `.vfx`

@@ -45,7 +45,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         }
     }
 
-    private (VisualEffectAssetInspectorPanel Panel, MGElement Content) Open()
+    private (VisualEffectAssetInspectorPanel Panel, MGElement Content) Open(bool duplicate = false)
     {
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
         var window = new MGWindow(desktop, 0, 0, 640, 900);
@@ -58,12 +58,72 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         track.AddNumberKey(0.5, 0f);
         mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, track));
         effect.Elements.Add(mesh);
+        if (duplicate)
+        {
+            effect.Elements.Add(new VisualEffectMeshElement { Name = mesh.Name, ModelAssetId = mesh.ModelAssetId });
+        }
 
         var panel = new VisualEffectAssetInspectorPanel(window, null, null);
         panel.SetHistoryContextId(HistoryId);
         MGElement content = panel.CreateInspectorContent();
         panel.LoadAsset(effect, Path.Combine(_projectDirectory, "impact.vfx"));
         return (panel, content);
+    }
+
+    [Fact]
+    public void Hierarchy_Reveals_The_Selected_Homonym_And_Follows_Its_Identity_Through_History()
+    {
+        var (panel, content) = Open(duplicate: true);
+        using var document = panel;
+        var hierarchy = new EffectHierarchyPanel(content.SelfOrParentWindow, "No elements.");
+        hierarchy.SetSelection(panel.Selection);
+        var second = hierarchy.Tree.Items[1];
+        Guid secondId = panel.Selection.GetId("elements/element1");
+        Assert.NotEqual(Guid.Empty, secondId);
+        Assert.True(panel.Inspector!.Tree.TryFind("elements/element1", out var group));
+        panel.Inspector.SetExpanded(group, false);
+
+        hierarchy.Tree.SelectItem(second);
+        Assert.Equal(secondId, panel.Selection.SelectedId);
+        Assert.True(panel.Inspector.IsExpanded(group));
+        Assert.False(panel.IsModified);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.False(EditorHistoryService.Current.Undo());
+
+        Assert.True(panel.MoveElement(1, -1));
+        Assert.Same(hierarchy.Tree.Items[0], hierarchy.Tree.SelectedItem);
+        Assert.Equal(secondId, panel.Selection.SelectedId);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Same(hierarchy.Tree.Items[1], hierarchy.Tree.SelectedItem);
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Same(hierarchy.Tree.Items[0], hierarchy.Tree.SelectedItem);
+        Assert.True(panel.RemoveElement(0));
+        Assert.Null(hierarchy.Tree.SelectedItem);
+        Assert.Equal(Guid.Empty, panel.Selection.SelectedId);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(hierarchy.Tree.SelectedItem);
+    }
+
+    [Fact]
+    public void Key_Selection_Follows_Reordering_And_Falls_Back_To_The_Track_On_Removal()
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        const string track = "elements/element0/tracks/track_opacity";
+        Guid key = panel.Selection.GetId(track + "/key0");
+        Assert.NotEqual(Guid.Empty, key);
+        Assert.True(panel.Selection.Select(key));
+
+        Assert.True(panel.SetKeyTime(0, VisualEffectProperty.Opacity, 0, 0.75));
+        Assert.Equal(key, panel.Selection.GetId(track + "/key1"));
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(key, panel.Selection.GetId(track + "/key0"));
+        Assert.Equal(key, panel.Selection.SelectedId);
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(key, panel.Selection.GetId(track + "/key1"));
+        Assert.True(panel.RemoveKey(0, VisualEffectProperty.Opacity, 1));
+        Assert.Equal(panel.Selection.GetId(track), panel.Selection.SelectedId);
     }
 
     [Fact]

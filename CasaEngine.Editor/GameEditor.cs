@@ -187,7 +187,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private MGElement _entityAssetHierarchyContent;
     private MaterialHierarchyPanel _materialHierarchyPanel;
     private MGElement _materialHierarchyContent;
-    private MGElement _particleHierarchyContent;
+    private EffectHierarchyPanel _particleHierarchyPanel;
+    private EffectHierarchyPanel _visualEffectHierarchyPanel;
     private ContextualDockPanelHost _inspectorPanelHost;
     private MGElement _inspectorContent;
     private EntityDetailsPanel _entityDetailsPanel;
@@ -585,6 +586,8 @@ public partial class GameEditor : Game, IObservableUpdate
                 _dockHost.PanelClosing -= OnDockHostPanelClosing;
                 _dockHost.DockLayoutChanged -= OnDockHostLayoutChangedRefreshAudioProfilerPresence;
                 _editorContext.ActiveDocumentChanged -= OnActiveDocumentChangedSyncToolPanels;
+                _particleHierarchyPanel?.SetSelection(null);
+                _visualEffectHierarchyPanel?.SetSelection(null);
             }
 
             foreach (var materialInspectorPanel in _materialInspectorPanels.Values)
@@ -1706,7 +1709,14 @@ public partial class GameEditor : Game, IObservableUpdate
                 DocumentKind = EditorDocumentKind.Particle,
                 Title = "Hierarchy",
                 ContentFactory = GetOrCreateParticleHierarchyContent,
-                Refresh = _ => RefreshParticleViews(),
+            });
+
+            _hierarchyPanelHost.Register(new ContextualPanelDefinition
+            {
+                Role = EditorPanelRole.Hierarchy,
+                DocumentKind = EditorDocumentKind.VisualEffect,
+                Title = "Hierarchy",
+                ContentFactory = GetOrCreateVisualEffectHierarchyContent,
             });
 
             _hierarchyPanelHost.Register(new ContextualPanelDefinition
@@ -1766,13 +1776,16 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private MGElement GetOrCreateParticleHierarchyContent()
     {
-        _particleHierarchyContent ??= new MGTextBlock(_mainWindow, "Particle assets do not expose a hierarchy tree. Use Inspector to edit the active particle system.")
-        {
-            Margin = new Thickness(8, 6, 8, 4),
-            Opacity = 0.75f,
-            WrapText = true,
-        };
-        return _particleHierarchyContent;
+        _particleHierarchyPanel ??= new EffectHierarchyPanel(_mainWindow, "No emitters in this particle system.");
+        _particleHierarchyPanel.SetSelection((_editorContext.ActiveDocument?.Payload as ParticleAssetInspectorPanel)?.Selection);
+        return _particleHierarchyPanel.Content;
+    }
+
+    private MGElement GetOrCreateVisualEffectHierarchyContent()
+    {
+        _visualEffectHierarchyPanel ??= new EffectHierarchyPanel(_mainWindow, "No elements in this visual effect.");
+        _visualEffectHierarchyPanel.SetSelection((_editorContext.ActiveDocument?.Payload as VisualEffectAssetInspectorPanel)?.Selection);
+        return _visualEffectHierarchyPanel.Content;
     }
 
     private MGElement GetOrCreateSpriteHierarchyContent()
@@ -3724,6 +3737,7 @@ public partial class GameEditor : Game, IObservableUpdate
             if (ReferenceEquals(_activeParticleInspectorPanel, particleInspectorPanel))
             {
                 _activeParticleInspectorPanel = null;
+                _particleHierarchyPanel?.SetSelection(null);
             }
         }
 
@@ -3773,6 +3787,7 @@ public partial class GameEditor : Game, IObservableUpdate
             if (ReferenceEquals(_activeVisualEffectPanel, visualEffectDocumentPanel))
             {
                 _activeVisualEffectPanel = null;
+                _visualEffectHierarchyPanel?.SetSelection(null);
                 RefreshVisualEffectViews();
             }
 
@@ -4127,6 +4142,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void OnActiveDocumentChangedSyncToolPanels(EditorDocumentContext document)
     {
+        _particleHierarchyPanel?.SetSelection((document?.Payload as ParticleAssetInspectorPanel)?.Selection);
+        _visualEffectHierarchyPanel?.SetSelection((document?.Payload as VisualEffectAssetInspectorPanel)?.Selection);
         SyncContextualToolPanels();
         SilenceInactiveCutscenePreviews(document);
     }
